@@ -1,0 +1,321 @@
+// Etsy shop Noir Zodiac Co. through Etsy's official Open API v3 (owner, 2026-11-28).
+// Auth (developers.etsy.com/documentation/essentials/authentication): OAuth 2.0 authorization
+// code + PKCE (S256). authorize https://www.etsy.com/oauth/connect, token
+// https://api.etsy.com/v3/public/oauth/token. Every v3 call carries `x-api-key: keystring:shared_secret`
+// (the shared secret is part of the header now) and `Authorization: Bearer <access_token>`.
+// Access token lives 1 h; the refresh token ~90 days and a refresh hands out a NEW one, so every
+// refresh is saved and a 30-min cron keeps the chain alive. Scopes: listings_r listings_w shops_r
+// transactions_r (listings_w only ever runs after his Confirm tap).
+// Keys and tokens live in app_settings (etsy_key, etsy_secret, etsy_tokens, etsy_pending), never in the
+// repo, receipts or logs: errors are scrubbed (scrub) and nothing prints a token.
+// Sales: sync() logs each new paid receipt to the synced `revenue` table (business Noir Zodiac Co,
+// etsy_receipt_id) and A.R.A. alerts him. It skips a receipt money-watch already caught from Gmail
+// (alreadyLogged), and money-watch skips Etsy income while this is connected (moneyWatch.js), so a sale
+// is counted once. ETSY=off stops the cron. node server/scripts/test-etsy.js.
+const crypto = require('crypto');
+const sync = () => require('./syncStore');
+
+const AUTH_URL = 'https://www.etsy.com/oauth/connect';
+const TOKEN_URL = 'https://api.etsy.com/v3/public/oauth/token';
+const API = 'https://api.etsy.com/v3/application';
+const SCOPES = 'listings_r listings_w shops_r transactions_r';
+const SHOP = 'Noir Zodiac Co';
+const KEY_RE = /\b[a-z0-9]{20,32}\b/;
+const MAX_SEEN = 1000;
+
+const enabled = () => String(process.env.ETSY || '').toLowerCase() !== 'off';
+const b64url = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// ---- pure helpers ----------------------------------------------------------------------------
+function pkce() {
+  const verifier = b64url(crypto.randomBytes(32));
+  return { verifier, challenge: b64url(crypto.createHash('sha256').update(verifier).digest()), state: b64url(crypto.randomBytes(18)) };
+}
+function redirectUri() {
+  const base = process.env.ETSY_REDIRECT_URI || process.env.PUBLIC_URL || (process.env.REPLIT_DOMAINS ? `https://${String(process.env.REPLIT_DOMAINS).split(',')[0]}` : '');
+  if (/\/etsy\/callback$/.test(base)) return base;
+  return base ? `${base.replace(/\/+$/, '')}/etsy/callback` : '';
+}
+function authorizeUrl({ keystring, challenge, state, redirect }) {
+  const q = new URLSearchParams({ response_type: 'code', client_id: keystring, redirect_uri: redirect, scope: SCOPES, state, code_challenge: challenge, code_challenge_method: 'S256' });
+  return `${AUTH_URL}?${q.toString().replace(/\+/g, '%20')}`;
+}
+// "[ETSY_KEY: keystring]", "keystring:secret", "keystring | secret", "secret=…" (secret alone, key already saved).
+function parseKey(arg) {
+  const s = String(arg || '').trim();
+  const sec = /secret\s*[=:]\s*([A-Za-z0-9]{6,})/i.exec(s);
+  const rest = s.replace(/secret\s*[=:]\s*[A-Za-z0-9]+/i, ' ');
+  const key = KEY_RE.exec(rest);
+  let secret = sec ? sec[1] : '';
+  if (!secret && key) {
+    const after = rest.slice(key.index + key[0].length).replace(/^[\s:|,;]+/, '').trim().split(/\s+/)[0];
+    if (/^[A-Za-z0-9]{6,}$/.test(after)) secret = after;
+  }
+  return { keystring: key ? key[0] : '', secret };
+}
+const userIdOf = (access) => String(access || '').split('.')[0].replace(/\D/g, '');
+const mask = (k) => (k ? `${String(k).slice(0, 4)}…` : '(none)');
+function scrub(text, extra = []) {
+  let t = String(text || '');
+  for (const s of extra) if (s && String(s).length > 5) t = t.split(String(s)).join('…');
+  return t.replace(/\b\d{5,}\.[A-Za-z0-9_-]{20,}\b/g, '…').replace(/x-api-key[^\n,]*/gi, 'x-api-key …');
+}
+const money = (m) => (m && Number(m.divisor) ? Number(m.amount) / Number(m.divisor) : 0);
+const usd = (n) => `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// A paid receipt as a revenue entry (null when unpaid, free, or not USD).
+function receiptEntry(r) {
+  if (!r || !r.receipt_id || r.was_paid === false) return null;
+  const g = r.grandtotal || r.total_price;
+  const amount = Math.round(money(g) * 100) / 100;
+  const cur = String((g && g.currency_code) || 'USD').toUpperCase();
+  if (!(amount > 0)) return null;
+  const items = (r.transactions || []).map((t) => t.title).filter(Boolean).slice(0, 2).map((t) => String(t).slice(0, 40));
+  return { id: String(r.receipt_id), amount, currency: cur, ts: Number(r.created_timestamp || r.create_timestamp || 0) * 1000, buyer: r.name || '', items, subtotal: Math.round(money(r.subtotal) * 100) / 100 };
+}
+// Did money-watch already log this sale from Gmail? An auto Etsy income row of the same amount (the
+// order total or its subtotal) within 4 days that isn't one of ours.
+function alreadyLogged(rows, e) {
+  const day = 4 * 86400e3;
+  return (rows || []).some((r) => r && r.auto && !r.etsy_receipt_id && r.type === 'income' && /etsy/i.test(`${r.note || ''}`)
+    && [e.amount, e.subtotal].some((a) => a > 0 && Math.abs(Number(r.amount) - a) < 0.015)
+    && (!e.ts || !r.created_at || Math.abs(Number(r.created_at) - e.ts) <= day));
+}
+// money-watch asks this once Etsy is linked: its Etsy income entries are covered by the API.
+const isEtsyIncome = (e) => !!e && e.direction === 'in' && /etsy/i.test(`${e.source || ''} ${e.note || ''}`);
+
+// ---- storage -----------------------------------------------------------------------------------
+const getJ = async (k, d) => { try { return JSON.parse(await sync().getSetting(k, '')) || d; } catch { return d; } };
+const setJ = (k, v) => sync().setSetting(k, JSON.stringify(v));
+async function creds() {
+  const s = sync();
+  const keystring = process.env.ETSY_KEYSTRING || String(await s.getSetting('etsy_key', '') || '').trim();
+  const secret = process.env.ETSY_SHARED_SECRET || String(await s.getSetting('etsy_secret', '') || '').trim();
+  return { keystring, secret };
+}
+const apiKeyHeader = (c) => (c.secret ? `${c.keystring}:${c.secret}` : c.keystring);
+async function connected() { const t = await getJ('etsy_tokens', null); return !!(t && t.refresh); }
+
+// ---- HTTP --------------------------------------------------------------------------------------
+async function http(url, opts, c, extraScrub = []) {
+  const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(20000) }).catch((e) => { throw new Error(scrub(e.message, [c.keystring, c.secret, ...extraScrub])); });
+  const text = await r.text();
+  let j = null; try { j = JSON.parse(text); } catch {}
+  if (!r.ok) throw new Error(`Etsy ${r.status}: ${scrub((j && (j.error_description || j.error)) || text, [c.keystring, c.secret, ...extraScrub]).slice(0, 200)}`);
+  return j;
+}
+
+// [ETSY_KEY: keystring (:secret)] — checked against Etsy's openapi-ping before it is saved.
+async function saveKey(arg) {
+  const p = parseKey(arg);
+  const cur = await creds();
+  const keystring = p.keystring || cur.keystring;
+  const secret = p.secret || cur.secret;
+  if (!keystring) return 'ETSY_KEY: no keystring in that (Etsy keystrings are 24 letters/numbers). Not saved.';
+  try { await http(`${API}/openapi-ping`, { headers: { 'x-api-key': secret ? `${keystring}:${secret}` : keystring } }, { keystring, secret }); }
+  catch (e) {
+    return `ETSY_KEY: Etsy refused that key (${e.message})${secret ? '' : ' — Etsy now wants the shared secret too: [ETSY_KEY: keystring:secret]'}. Not saved.`;
+  }
+  await sync().setSetting('etsy_key', keystring);
+  if (secret) await sync().setSetting('etsy_secret', secret);
+  return `ETSY_KEY: ✓ saved (${mask(keystring)}, shared secret ${secret ? 'saved' : 'NOT set — send [ETSY_KEY: keystring:secret]'}), Etsy accepted it. Next: [ETSY_CONNECT] for the one-tap sign-in.`;
+}
+
+// ---- OAuth -------------------------------------------------------------------------------------
+async function connectLink() {
+  const c = await creds();
+  if (!c.keystring) return { error: 'no Etsy key saved yet — [ETSY_KEY: keystring:secret] first' };
+  const redirect = redirectUri();
+  if (!redirect) return { error: 'the server has no public URL (PUBLIC_URL) to receive Etsy\'s redirect' };
+  const p = pkce();
+  await setJ('etsy_pending', { state: p.state, verifier: p.verifier, redirect, ts: Date.now() });
+  return { url: authorizeUrl({ keystring: c.keystring, challenge: p.challenge, state: p.state, redirect }), redirect };
+}
+async function saveTokens(j, extra = {}) {
+  const old = await getJ('etsy_tokens', {});
+  const t = { ...old, access: j.access_token, refresh: j.refresh_token || old.refresh, expires_at: Date.now() + (Number(j.expires_in) || 3600) * 1000, user_id: userIdOf(j.access_token) || old.user_id, refreshed_at: Date.now(), ...extra };
+  await setJ('etsy_tokens', t);
+  return t;
+}
+async function exchange(code, state) {
+  const c = await creds();
+  const pend = await getJ('etsy_pending', null);
+  if (!pend || !state || pend.state !== state) throw new Error('unknown or reused sign-in link (state mismatch) — ask for a new [ETSY_CONNECT]');
+  if (Date.now() - pend.ts > 30 * 60e3) throw new Error('that sign-in link expired — ask for a new [ETSY_CONNECT]');
+  await setJ('etsy_pending', {}); // single use
+  const j = await http(TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: c.keystring, redirect_uri: pend.redirect, code, code_verifier: pend.verifier }) }, c, [code, pend.verifier]);
+  let t = await saveTokens(j);
+  try { t = await saveTokens(j, await findShop(t)); } catch (e) { console.error(`etsy failed: shop lookup: ${scrub(e.message)}`); }
+  return t;
+}
+let refreshing = null;
+async function accessToken({ force = false } = {}) {
+  const t = await getJ('etsy_tokens', null);
+  if (!t || !t.refresh) throw new Error('Etsy is not connected — [ETSY_CONNECT]');
+  if (!force && t.access && t.expires_at - Date.now() > 5 * 60e3) return t.access;
+  if (!refreshing) refreshing = (async () => {
+    const c = await creds();
+    const j = await http(TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', client_id: c.keystring, refresh_token: t.refresh }) }, c, [t.refresh, t.access]);
+    return (await saveTokens(j)).access;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function api(path, { method = 'GET', body = null, query = null } = {}) {
+  const c = await creds();
+  const go = async (tok) => http(`${API}${path}${query ? `?${new URLSearchParams(query)}` : ''}`, {
+    method, headers: { 'x-api-key': apiKeyHeader(c), authorization: `Bearer ${tok}`, ...(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) }, body: body ? new URLSearchParams(body) : undefined,
+  }, c, [tok]);
+  try { return await go(await accessToken()); }
+  catch (e) { if (/Etsy 401/.test(e.message)) return go(await accessToken({ force: true })); throw e; }
+}
+async function findShop(t) {
+  const uid = t.user_id || userIdOf(t.access);
+  const j = await api(`/users/${uid}/shops`);
+  const shops = j && j.shop_id ? [j] : (j && j.results) || [];
+  const s = shops.find((x) => new RegExp(SHOP.replace(/\s+/g, '\\s*'), 'i').test(`${x.shop_name}`)) || shops[0];
+  if (!s) throw new Error('no shop on that Etsy account');
+  return { shop_id: String(s.shop_id), shop_name: s.shop_name };
+}
+async function shopId() {
+  const t = await getJ('etsy_tokens', {});
+  if (t.shop_id) return t.shop_id;
+  const s = await findShop(t); await setJ('etsy_tokens', { ...t, ...s }); return s.shop_id;
+}
+
+// ---- shop reads --------------------------------------------------------------------------------
+async function listings({ limit = 100 } = {}) {
+  const id = await shopId();
+  const j = await api(`/shops/${id}/listings`, { query: { state: 'active', limit: String(limit), includes: 'Images' } });
+  return (j && j.results) || [];
+}
+const fmtListing = (l) => `• #${l.listing_id} ${String(l.title || '').slice(0, 80)} — ${l.price ? usd(money(l.price)) : '?'} · ${l.quantity ?? '?'} in stock · ${l.views ?? 0} views · ${l.num_favorers ?? 0} favs · ${(l.images || []).length} photos · tags: ${(l.tags || []).join(', ') || 'none'}`;
+async function listingsText() {
+  const ls = await listings();
+  if (!ls.length) return 'ETSY: no active listings.';
+  const views = ls.reduce((a, l) => a + (l.views || 0), 0);
+  return `ETSY — ${SHOP}: ${ls.length} active listings, ${views} total views.\n${ls.map(fmtListing).join('\n')}`;
+}
+async function receipts({ since = 0, limit = 100 } = {}) {
+  const id = await shopId();
+  const q = { limit: String(limit), sort_on: 'created', sort_order: 'desc' };
+  if (since) q.min_created = String(Math.floor(since / 1000));
+  const j = await api(`/shops/${id}/receipts`, { query: q });
+  return (j && j.results) || [];
+}
+async function salesText(days = 7) {
+  const rs = (await receipts({ since: Date.now() - days * 86400e3 })).map(receiptEntry).filter(Boolean);
+  if (!rs.length) return `ETSY: no paid sales in the last ${days} days.`;
+  return `ETSY sales, last ${days} days: ${rs.length} orders, ${usd(rs.reduce((a, e) => a + e.amount, 0))}\n` + rs.slice(0, 10).map((e) => `• ${new Date(e.ts).toISOString().slice(0, 10)} ${usd(e.amount)} #${e.id}${e.items.length ? ` — ${e.items.join('; ')}` : ''}`).join('\n');
+}
+
+// ---- sales -> revenue + A.R.A. -----------------------------------------------------------------
+async function syncSales() {
+  if (!enabled() || !(await connected())) return { skipped: 'not connected' };
+  const st = await getJ('etsy_sales_state', null);
+  if (!st) { await setJ('etsy_sales_state', { since: Date.now(), seen: [] }); return { started: true }; } // no back catalog
+  const seen = new Set(st.seen || []);
+  const fresh = (await receipts({ since: st.since - 3600e3 })).map(receiptEntry).filter((e) => e && !seen.has(e.id)).reverse();
+  if (!fresh.length) return { logged: 0 };
+  const rows = await sync().syncedRows('revenue').catch(() => []);
+  const businesses = [...new Set((await sync().syncedRows('business_targets').catch(() => [])).map((b) => b.business).filter(Boolean))];
+  const business = require('./moneyWatch').matchBusiness(SHOP, businesses);
+  const lines = []; let dupes = 0; let logged = 0;
+  for (const e of fresh) {
+    seen.add(e.id);
+    if (e.currency !== 'USD') { lines.push(`+${e.amount} ${e.currency} · order #${e.id} (not USD, not logged — add it by hand)`); continue; }
+    if (alreadyLogged(rows, e)) { dupes++; lines.push(`+${usd(e.amount)} · order #${e.id} (money-watch already logged this one from Gmail)`); continue; }
+    const now = Date.now();
+    await sync().upsertSyncRow('revenue', sync().newId(), { business, amount: e.amount, type: 'income', note: `auto · Etsy order #${e.id}${e.items.length ? ` · ${e.items[0]}` : ''}`, etsy_receipt_id: e.id, auto: true, date: sync().todayET(), created_at: now, updated_at: now });
+    logged++; lines.push(`+${usd(e.amount)} · ${business} · order #${e.id}${e.items.length ? ` — ${e.items.join('; ')}` : ''}`);
+  }
+  await setJ('etsy_sales_state', { since: Date.now(), seen: [...seen].slice(-MAX_SEEN) });
+  await require('./talonAlerts').araNote(`🛍️ Etsy (${SHOP}) → A.R.A.: ${fresh.length} new sale${fresh.length > 1 ? 's' : ''} —\n${lines.join('\n')}`, undefined, { remember: true });
+  return { logged, dupes };
+}
+
+// Keeps the refresh-token chain alive (the old one dies after ~90 days) and pulls sales.
+async function tick() {
+  if (!enabled() || !(await connected())) return { skipped: 'not connected' };
+  await accessToken();
+  return syncSales();
+}
+
+// ---- propose-only edits ------------------------------------------------------------------------
+// [ETSY_PROPOSE: listing_id | title=…; tags=a, b, c; description=…] -> a Confirm card; nothing changes until his tap.
+function parseProposal(arg) {
+  const [id, ...rest] = String(arg || '').split('|');
+  const listing = String(id).replace(/\D/g, '');
+  const body = rest.join('|');
+  const changes = {};
+  const re = /(title|tags|description)\s*=\s*([\s\S]*?)(?=;\s*(?:title|tags|description)\s*=|$)/gi;
+  let m;
+  while ((m = re.exec(body))) changes[m[1].toLowerCase()] = m[2].trim().replace(/;$/, '').trim();
+  if (changes.title && changes.title.length > 140) throw new Error('Etsy titles are 140 characters at most');
+  if (changes.tags) {
+    const tags = changes.tags.split(',').map((t) => t.trim()).filter(Boolean);
+    if (tags.length > 13) throw new Error('Etsy allows 13 tags at most');
+    if (tags.some((t) => t.length > 20)) throw new Error('each Etsy tag is 20 characters at most');
+    changes.tags = tags.join(',');
+  }
+  if (!listing || !Object.keys(changes).length) throw new Error('use [ETSY_PROPOSE: listing id | title=…; tags=a, b; description=…]');
+  return { listing, changes };
+}
+async function propose(persona, arg) {
+  if (!(await connected())) return { text: 'ETSY_PROPOSE: Etsy is not connected yet — [ETSY_CONNECT].' };
+  const { listing, changes } = parseProposal(arg);
+  const tools = require('./personaTools');
+  const detail = Object.entries(changes).map(([k, v]) => `${k}: ${String(v).slice(0, 300)}`).join('\n');
+  const r = await tools.propose(persona, 'etsy_listing', `Update Etsy listing #${listing} (${Object.keys(changes).join(', ')})`, detail, { listing, changes });
+  return { confirm: r.confirm, text: `ETSY_PROPOSE: card sent for listing #${listing} (${Object.keys(changes).join(', ')}). Nothing changes on Etsy until he taps Confirm.` };
+}
+async function applyUpdate(pl) {
+  const id = await shopId();
+  const body = {};
+  for (const k of ['title', 'tags', 'description']) if (pl.changes && pl.changes[k]) body[k] = pl.changes[k];
+  await api(`/shops/${id}/listings/${pl.listing}`, { method: 'PATCH', body });
+  return `Etsy listing #${pl.listing} updated (${Object.keys(body).join(', ')}).`;
+}
+
+// ---- status ------------------------------------------------------------------------------------
+async function status() {
+  const c = await creds();
+  const t = await getJ('etsy_tokens', null);
+  const lines = [`ETSY — ${SHOP}`, `Key: ${c.keystring ? `saved (${mask(c.keystring)})` : 'NOT saved'}; shared secret: ${c.secret ? 'saved' : 'NOT saved'}`];
+  if (!t || !t.refresh) lines.push('Connection: not connected — [ETSY_CONNECT] sends him the one-tap sign-in link.');
+  else {
+    const mins = Math.round((t.expires_at - Date.now()) / 60000);
+    lines.push(`Connection: connected${t.shop_name ? ` as shop ${t.shop_name}` : ''}. Access token ${mins > 0 ? `valid ~${mins} min` : 'expired (refreshes on the next call)'}; last refreshed ${t.refreshed_at ? new Date(t.refreshed_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never'} (refresh token lasts ~90 days and renews each refresh).`);
+    try { await accessToken(); lines.push('Token health: refresh works.'); } catch (e) { lines.push(`Token health: PROBLEM — ${e.message}. Reconnect with [ETSY_CONNECT].`); }
+    try { lines.push(await salesText(7)); } catch (e) { lines.push(`Recent sales: couldn't read (${e.message})`); }
+  }
+  return lines.join('\n');
+}
+
+// ---- tags --------------------------------------------------------------------------------------
+const READERS = { ETSY_LISTINGS: ['jarvis', 'ara', 'selene', 'scribe', 'atlas'], ETSY_SALES: ['jarvis', 'ara', 'atlas'], ETSY_STATUS: ['jarvis', 'ara'] };
+const TAGS = new Set(['ETSY_KEY', 'ETSY_CONNECT', 'ETSY_STATUS', 'ETSY_LISTINGS', 'ETSY_SALES', 'ETSY_SYNC', 'ETSY_PROPOSE']);
+async function tag(name, arg, { persona = 'ara' } = {}) {
+  if (['ETSY_KEY', 'ETSY_CONNECT', 'ETSY_SYNC'].includes(name) && !['jarvis', 'ara'].includes(persona)) return `${name}: only J.A.R.V.I.S. and A.R.A. set up Etsy.`;
+  if (READERS[name] && !READERS[name].includes(persona)) return `${name}: not yours — ask A.R.A. or J.A.R.V.I.S.`;
+  if (name === 'ETSY_PROPOSE' && !['jarvis', 'ara', 'selene', 'scribe'].includes(persona)) return 'ETSY_PROPOSE: only S.E.L.E.N.E., S.C.R.I.B.E., J.A.R.V.I.S. and A.R.A. can propose listing changes.';
+  if (name === 'ETSY_KEY') return saveKey(arg);
+  if (name === 'ETSY_CONNECT') {
+    const r = await connectLink();
+    if (r.error) return `ETSY_CONNECT: ${r.error}`;
+    await require('./talonAlerts').araNote(`🛍️ Etsy sign-in for ${SHOP} — tap, log in as the shop owner and press Allow (scopes: read/write listings, read shop and sales; I never change a listing without your tap):\n${r.url}\n(link good for 30 minutes; Etsy's app must list ${r.redirect} as its redirect URI)`);
+    return `ETSY_CONNECT: ✓ the sign-in link went to him on Telegram. It only works if his Etsy app lists ${r.redirect} as a redirect URI. Say once he taps Allow, then check [ETSY_STATUS].`;
+  }
+  if (name === 'ETSY_STATUS') return status();
+  if (name === 'ETSY_LISTINGS') return listingsText();
+  if (name === 'ETSY_SALES') return salesText(Number(arg) || 7);
+  if (name === 'ETSY_SYNC') return JSON.stringify(await syncSales());
+  return null;
+}
+
+const ETSY_TOOLS = ` NOIR ZODIAC CO. ON ETSY (official Open API):
+ - [ETSY_STATUS] — connection, token health, last 7 days of sales (J.A.R.V.I.S., A.R.A.).
+ - [ETSY_LISTINGS] — active listings with price, stock, views, favorites, tags, photo count (J.A.R.V.I.S., A.R.A., S.E.L.E.N.E., S.C.R.I.B.E., A.T.L.A.S.). [ETSY_SALES: days] — paid orders.
+ - [ETSY_PROPOSE: listing id | title=…; tags=a, b, c; description=…] — propose a change to a listing's title, tags or description: it becomes a Confirm card and NOTHING changes on Etsy until he taps. Photos you can read, not change.
+ - [ETSY_CONNECT] sends him the one-tap Etsy sign-in link; [ETSY_KEY: keystring:sharedsecret] saves the app key (J.A.R.V.I.S., A.R.A.; never repeat a key back). New sales arrive from A.R.A. and are logged as revenue by themselves.`;
+
+module.exports = { tag, TAGS, ETSY_TOOLS, tick, syncSales, saveKey, connectLink, exchange, applyUpdate, propose, status, accessToken, connected, enabled,
+  pkce, authorizeUrl, parseKey, parseProposal, receiptEntry, alreadyLogged, isEtsyIncome, userIdOf, scrub, redirectUri, SCOPES, SHOP };

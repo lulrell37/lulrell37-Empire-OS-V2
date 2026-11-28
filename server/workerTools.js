@@ -32,6 +32,7 @@ const GATED = new Set([
 ]);
 // Tags whose own code already creates a Confirm card (writeTag's propose); they run as-is.
 const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY']);
+// (ETSY_PROPOSE builds its own Confirm card in runInjections' sink, so it runs as-is too.)
 
 const tagText = ({ name, arg }) => `[${name}${arg ? `: ${arg}` : ''}]`;
 

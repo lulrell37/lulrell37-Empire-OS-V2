@@ -30,6 +30,7 @@ const SWITCHES = {
   aisha_politics: ['A.I.S.H.A.\'s politics breakdowns', 'aisha politics political breakdown politics news'],
   stock_desk: ['A.T.L.A.S.\'s stock picks', 'atlas stocks stock picks stock desk'],
   auto_atlas: ['A.T.L.A.S.\'s money review', 'atlas review money review auto atlas'],
+  etsy: ['Etsy shop sync (Noir Zodiac Co. sales and token refresh)', 'etsy shop noir zodiac sales'],
   money_watch: ['A.T.L.A.S.\'s money watch (Gmail money in/out and the daily report)', 'money watch money report spending'],
   stephanie_quiz: ['S.T.E.P.H.A.N.I.E.\'s multiplication questions', 'quiz multiplication math questions stephanie'],
   instagram_watch: ['S.E.L.E.N.E.\'s Instagram watch', 'instagram watch selene trends'],

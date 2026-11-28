@@ -645,6 +645,9 @@ async function runPending(id) {
       text = await require('./autoFix').mergeFix(pl.pr);
     } else if (row.kind === 'redeploy') {
       text = await require('./redeploy').requestRedeploy(row.persona);
+    } else if (row.kind === 'etsy_listing') {
+      // A listing change S.E.L.E.N.E. / S.C.R.I.B.E. / others proposed (server/etsy.js); he tapped Confirm.
+      text = await require('./etsy').applyUpdate(pl);
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
       text = await require('./workers').tag('WORKER_START', pl.arg);
@@ -674,4 +677,4 @@ async function cancelPending(id) {
 // Tags readTag / writeTag own, for the caller's routing.
 const READ_TAGS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR', 'LIST_NOTES', 'SEARCH_DRIVE', 'READ_FILE_ID', 'READ_NOTE', 'READ_TASKS', 'LEADS', 'LEAD_LIST', 'EXPENSE_SUMMARY']);
 
-module.exports = { readTag, writeTag, saveNote, editNote, appendNote, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };
+module.exports = { propose, readTag, writeTag, saveNote, editNote, appendNote, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };
