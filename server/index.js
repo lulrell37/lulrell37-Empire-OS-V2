@@ -168,6 +168,7 @@ db.init()
     startOpenThreadsCron();
     startOwnerProfileCron();
     startChatBackupCron();
+    startChatLogsCron();
     startMemoryMirrorCron();
     startDayNudgeCron();
     startMoneyWatchCron();
@@ -234,6 +235,14 @@ function startChatBackupCron() {
   const cb = require('./chatBackup');
   schedule('chat_backup', '10 3 * * *', () => cb.tick().then((r) => r.backedUp && console.log('chat backup:', JSON.stringify(r))).catch((e) => console.error('chat backup failed:', e.message)), { timezone: 'America/New_York' });
   console.log('chat backup cron scheduled (3:10 AM ET)');
+}
+
+// Readable daily chat logs per persona, appended to Drive notes (server/chatLogs.js).
+function startChatLogsCron() {
+  if (String(process.env.CHAT_LOGS || '').toLowerCase() === 'off') return console.log('chat logs cron disabled (CHAT_LOGS=off)');
+  const cl = require('./chatLogs');
+  schedule('chat_logs', '25 3 * * *', () => cl.tick().then((r) => r.days && console.log('chat logs:', JSON.stringify(r))).catch((e) => console.error('chat logs failed:', e.message)), { timezone: 'America/New_York' });
+  console.log('chat logs cron scheduled (3:25 AM ET)');
 }
 
 // How Mr. Burrus works: preferences and corrections learned for every persona.

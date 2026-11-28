@@ -44,6 +44,7 @@ const SWITCHES = {
   server_memory: ['the server pulling facts out of conversations for its own memory', 'server memory fact extraction memory extraction'],
   memory_mirror: ['the server\'s copy of every memory (from Mem0)', 'memory copy memory mirror memory backup'],
   chat_backup: ['the nightly conversation backup to Drive', 'backup conversation backup chat backup'],
+  chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
   day_nudge: ['A.R.A.\'s day nudges (11, 3, 7)', 'day nudges nudge'],
   nudges: ['the 30-minute nudges', 'nudges reminders nudge cycle'],
   word_reminder: ['the word / verse reminders', 'word of the day verse word reminder'],
