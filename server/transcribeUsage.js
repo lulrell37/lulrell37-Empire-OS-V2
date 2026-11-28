@@ -3,7 +3,7 @@
 // file size. Stored in app_settings.transcribe_usage: { entries: [...last 90 days...], days: { 'YYYY-MM-DD': totals } };
 // entries older than KEEP_DAYS roll into per-day totals (kept). [TRANSCRIBE_USAGE] reads it.
 const KEEP_DAYS = 90;
-const JOBS = ['clip scan', 'auto clip', 'clip captions', 'raw edit', 'transcribe', 'voice note', 'other'];
+const JOBS = ['clip scan', 'auto clip', 'clip captions', 'raw edit', 'transcribe', 'voice note', 'app voice', 'other'];
 const PRICE = { groqPerHour: 0.04, openaiPerMinute: 0.006, elevenPerHour: 0.40 }; // ElevenLabs Scribe v1 list price, an estimate (plans differ)
 const KEY = 'transcribe_usage';
 
@@ -57,7 +57,7 @@ function record(e, now = Date.now()) {
     const data = roll(await load(), now);
     data.entries.push(entry);
     await store.set(KEY, JSON.stringify(data));
-  }).catch((err) => console.error(`transcribe usage failed: ${err.message}`));
+  }).catch((err) => console.error(`transcribe usage failed: ${err && err.stack ? String(err.stack).split('\n').slice(0, 2).join(' ') : err}`));
   return chain;
 }
 
@@ -82,7 +82,8 @@ const hrs = (s) => (s / 3600).toFixed(2);
 function block(label, t) {
   if (!t.n) return `${label}: no transcriptions logged.`;
   const jobs = Object.entries(t.jobs).sort((a, b) => b[1] - a[1]).map(([j, s]) => `${j} ${hrs(s)} h`).join(', ');
-  return `${label}: ${hrs(t.elevenSec + t.groqSec + t.openaiSec)} audio hours in ${t.n} calls. By job: ${jobs}. ElevenLabs ${hrs(t.elevenSec)} h, Groq ${hrs(t.groqSec)} h, OpenAI ${hrs(t.openaiSec)} h; ${t.fallbacks} fell back past ElevenLabs. Estimated cost $${t.cost.toFixed(2)} (estimate from list prices: ElevenLabs Scribe $${PRICE.elevenPerHour}/h, Groq $${PRICE.groqPerHour}/h, OpenAI $${PRICE.openaiPerMinute}/min).`;
+  const old = t.elevenSec + t.groqSec ? ` Earlier (no longer used): ElevenLabs ${hrs(t.elevenSec)} h, Groq ${hrs(t.groqSec)} h.` : '';
+  return `${label}: ${hrs(t.openaiSec)} audio hours of OpenAI whisper-1 in ${t.n} calls. By job: ${jobs}. Estimated cost $${t.cost.toFixed(2)} (estimate: OpenAI $${PRICE.openaiPerMinute}/min).${old}`;
 }
 
 function report(data, now = Date.now()) {
@@ -93,12 +94,12 @@ function report(data, now = Date.now()) {
   const w = summarize(data, (d) => d >= weekFrom && d <= today);
   const why = {};
   for (const e of data.entries || []) if (e.fallback && etDay(e.t) >= weekFrom) why[e.why || 'unknown'] = (why[e.why || 'unknown'] || 0) + 1;
-  const whyLine = Object.keys(why).length ? `\nFallback reasons, last 7 days: ${Object.entries(why).map(([k, v]) => `${k} x${v}`).join(', ')}.` : '';
+  const whyLine = '';
   return `${block(`This month (${month})`, m)}\n${block('Last 7 days', w)}${whyLine}`;
 }
 
 async function usageTag() { return report(await load()); }
 
-const USAGE_TOOLS = ` - [TRANSCRIBE_USAGE] — measured speech-to-text use, this month and the last 7 days: audio hours in total and per job (clip scan, auto clip, clip captions, raw edit, transcribe, voice note), ElevenLabs versus Groq versus OpenAI hours, how many calls fell back past ElevenLabs and why, and the estimated cost in dollars. Use it when he asks what transcription is costing or using.`;
+const USAGE_TOOLS = ` - [TRANSCRIBE_USAGE] — measured speech-to-text use, this month and the last 7 days: audio hours in total and per job (clip scan, auto clip, clip captions, raw edit, transcribe, voice note), OpenAI whisper-1 hours and the estimated cost ($0.006/min) in dollars. Use it when he asks what transcription is costing or using.`;
 
 module.exports = { record, load, roll, summarize, report, usageTag, setStore, normJob, etDay, cost, USAGE_TOOLS, KEEP_DAYS, JOBS, PRICE };
