@@ -13,13 +13,14 @@
 //   [GENERATE_IMAGE: prompt]           AI image (Pollinations — free, no key; xAI / OpenAI as backups)
 //   [DIAGRAM: mermaid source]          flowchart / sequence / mind map… as a PNG
 //   [CHART: Chart.js config JSON]      bar / line / pie… as a PNG (QuickChart)
+//   [ARTWORK: prompt | style | square/portrait/landscape]  finished art, best provider first (OpenAI, xAI, Pollinations); caption names who made it
 //   [DESIGN: kind | headline | subtext | brand | notes]  a finished design, exact text (server/designRender.js)
 //   [SEND_LOCATION: lat | lon]         a map pin
 //   [TRADE_CHART: SYMBOL | timeframe]  a marked-up candlestick chart (server/talonChart.js)
 // A markdown image in the reply — ![alt](url) — is sent as a photo too.
 
 const MEDIA_TAGS = new Set(['SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO',
-  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART', 'DESIGN']);
+  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART', 'DESIGN', 'ARTWORK']);
 
 // --- text -------------------------------------------------------------------
 
@@ -92,7 +93,7 @@ function mediaFromTags(tags) {
     const key = `${name}:${arg}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (name === 'GENERATE_IMAGE' || name === 'DESIGN' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
+    if (name === 'GENERATE_IMAGE' || name === 'ARTWORK' || name === 'DESIGN' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
     else {
       const [url, caption] = splitArg(arg);
       out.push({ name, url, caption });
@@ -106,10 +107,10 @@ function mediaFromTags(tags) {
 // per ~45s per IP — a 402 FREE_LIMIT says how long to wait, so wait it out
 // (several images in one reply go out one after another). POLLINATIONS_KEY
 // (optional) lifts the cap.
-async function pollinationsImage(prompt) {
+async function pollinationsImage(prompt, size = { w: 1024, h: 1024 }) {
   const key = process.env.POLLINATIONS_KEY;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(String(prompt).slice(0, 1500))}`
-    + `?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
+    + `?width=${size.w}&height=${size.h}&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
   const headers = key ? { authorization: `Bearer ${key}` } : {};
   let last;
   for (let i = 0; i < 3; i++) {
@@ -133,40 +134,81 @@ async function pollinationsImage(prompt) {
   throw last;
 }
 
-async function generateImage(prompt) {
-  const errs = [];
-  try { return await pollinationsImage(prompt); } catch (e) { errs.push(e.message); }
-  if (process.env.XAI_API_KEY) {
-    try {
+// One provider chain for every image tag. `order` is the providers to try,
+// first to last. Returns { image, provider } so the caption can say who made it.
+const SHAPES = {
+  square: { openai: '1024x1024', pollinations: { w: 1024, h: 1024 } },
+  portrait: { openai: '1024x1536', pollinations: { w: 832, h: 1216 } },
+  landscape: { openai: '1536x1024', pollinations: { w: 1216, h: 832 } },
+};
+const imageFrom = (d, who) => {
+  const img = (d.data || [])[0] || {};
+  if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
+  if (img.url) return img.url;
+  throw new Error(`${who}: no image returned`);
+};
+const PROVIDERS = {
+  pollinations: { name: 'Pollinations', run: (prompt, shape) => pollinationsImage(prompt, shape.pollinations) },
+  xai: {
+    name: 'xAI grok-2-image', needs: 'XAI_API_KEY', squareOnly: true,
+    async run(prompt) {
       const res = await fetch('https://api.x.ai/v1/images/generations', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.XAI_API_KEY}` },
         body: JSON.stringify({ model: 'grok-2-image', prompt, n: 1, response_format: 'b64_json' }),
       });
       if (!res.ok) throw new Error(`xai ${res.status}: ${(await res.text()).slice(0, 160)}`);
-      const d = await res.json();
-      const img = (d.data || [])[0] || {};
-      if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
-      if (img.url) return img.url;
-      throw new Error('xai: no image returned');
-    } catch (e) { errs.push(e.message); }
-  }
-  if (process.env.OPENAI_API_KEY) {
-    try {
+      return imageFrom(await res.json(), 'xai');
+    },
+  },
+  openai: {
+    name: 'OpenAI gpt-image-1', needs: 'OPENAI_API_KEY',
+    async run(prompt, shape) {
       const res = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-        body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024', n: 1 }),
+        body: JSON.stringify({ model: 'gpt-image-1', prompt, size: shape.openai, n: 1 }),
       });
       if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 160)}`);
-      const d = await res.json();
-      const img = (d.data || [])[0] || {};
-      if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
-      if (img.url) return img.url;
-      throw new Error('openai: no image returned');
-    } catch (e) { errs.push(e.message); }
+      return imageFrom(await res.json(), 'openai');
+    },
+  },
+};
+
+async function imageChain(prompt, order, aspect = 'square', providers = PROVIDERS) {
+  const shape = SHAPES[aspect] || SHAPES.square;
+  const square = shape === SHAPES.square;
+  const errs = [];
+  for (const id of order) {
+    const p = providers[id];
+    if (!p || (p.needs && !process.env[p.needs])) continue;
+    if (p.squareOnly && !square) continue; // xAI makes squares only
+    try { return { image: await p.run(prompt, shape), provider: p.name }; } catch (e) { errs.push(e.message); }
   }
-  throw new Error(errs.join(' | '));
+  throw new Error(errs.join(' | ') || 'no image provider available');
+}
+
+// [GENERATE_IMAGE]: free and fast first, unchanged order.
+async function generateImage(prompt) {
+  return (await imageChain(prompt, ['pollinations', 'xai', 'openai'])).image;
+}
+
+// [ARTWORK: prompt | style | aspect]: quality first, the free one last.
+const ASPECTS = ['square', 'portrait', 'landscape'];
+function parseArtwork(arg) {
+  const parts = String(arg).split('|').map((x) => x.trim());
+  let [prompt, style = '', aspect = ''] = parts;
+  aspect = aspect.toLowerCase();
+  if (!ASPECTS.includes(aspect)) {
+    if (ASPECTS.includes(style.toLowerCase())) { aspect = style.toLowerCase(); style = ''; } else aspect = 'square';
+  }
+  return { prompt, style, aspect };
+}
+async function artwork(arg, providers) {
+  const { prompt, style, aspect } = parseArtwork(arg);
+  const full = style ? `${prompt}. Style: ${style}` : prompt;
+  const r = await imageChain(full, ['openai', 'xai', 'pollinations'], aspect, providers);
+  return { ...r, aspect, prompt, style };
 }
 
 // Mermaid -> PNG. Kroki first, mermaid.ink as the fallback.
@@ -210,6 +252,12 @@ async function sendMedia(bot, chatId, items) {
           await bot.sendChatAction(chatId, 'upload_photo');
           await bot.sendFile(chatId, 'photo', await generateImage(it.arg), { log: false, caption: it.arg.slice(0, 1000) });
           break;
+        case 'ARTWORK': {
+          await bot.sendChatAction(chatId, 'upload_photo');
+          const a = await artwork(it.arg);
+          await bot.sendFile(chatId, 'photo', a.image, { log: false, caption: `${a.prompt}${a.style ? ` — ${a.style}` : ''}\nMade with ${a.provider} (${a.aspect})`.slice(0, 1000) });
+          break;
+        }
         case 'DESIGN': {
           await bot.sendChatAction(chatId, 'upload_photo');
           const d = await require('./designRender').designFromTag(it.arg);
@@ -263,10 +311,11 @@ const MEDIA_TOOLS = ` LINKS, PHOTOS, DIAGRAMS, FILES — there's no limit on wha
  - Links: write [label](https://…) and it's a tappable link; bare URLs are tappable too. Give him the real link whenever you mention a site, article, product, place or source — from a search result, never a made-up URL. **bold**, _italic_ and \`code\` render.
  - [SEND_PHOTO: image url | caption] — a real image from the web (a product, a place, a person, a screenshot). Use direct image URLs from search results.
  - [GENERATE_IMAGE: detailed prompt] — create an image (concept art, a logo idea, a mockup, a visual, anything he asks to see).
+ - [ARTWORK: prompt | style | square, portrait or landscape] — real finished art where quality matters more than speed (concept art, logos, mockups, brand visuals, illustrations). Style and shape are optional. Tries OpenAI first, then xAI, then the free one. [GENERATE_IMAGE] stays for quick, loose pictures.
  - [DIAGRAM: mermaid source] — a flowchart, sequence, org chart, mind map, timeline or gantt, rendered as an image. Write valid Mermaid (e.g. "flowchart TD; A[Lead] --> B[Call] --> C[Close]"); no literal ] closing the tag early — use quotes or () in labels when needed.
  - [CHART: Chart.js config as JSON] — a bar/line/pie/doughnut chart rendered as an image, e.g. {"type":"bar","data":{"labels":["Jan","Feb"],"datasets":[{"label":"Revenue","data":[1200,1900]}]}}.
  - [SEND_FILE: file url | caption] / [SEND_VIDEO: url | caption] / [SEND_AUDIO: url | caption] — send a document (PDF, CSV…), video or audio by link.
  - [SEND_LOCATION: latitude | longitude] — drop a map pin.
  Several in one reply is fine; they arrive right after your text. Don't say "I can't send images/links" — you can.`;
 
-module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia };
+module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia, imageChain, parseArtwork, artwork, SHAPES, PROVIDERS };
