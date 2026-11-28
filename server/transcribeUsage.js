@@ -4,7 +4,7 @@
 // entries older than KEEP_DAYS roll into per-day totals (kept). [TRANSCRIBE_USAGE] reads it.
 const KEEP_DAYS = 90;
 const JOBS = ['clip scan', 'auto clip', 'clip captions', 'raw edit', 'transcribe', 'voice note', 'other'];
-const PRICE = { groqPerHour: 0.04, openaiPerMinute: 0.006 };
+const PRICE = { groqPerHour: 0.04, openaiPerMinute: 0.006, elevenPerHour: 0.40 }; // ElevenLabs Scribe v1 list price, an estimate (plans differ)
 const KEY = 'transcribe_usage';
 
 let store = {
@@ -16,10 +16,11 @@ const setStore = (s) => { store = s; };
 const normJob = (j) => { const x = String(j || '').toLowerCase().trim(); return JOBS.includes(x) ? x : 'other'; };
 const etDay = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms)); // YYYY-MM-DD
 
-const emptyDay = () => ({ n: 0, groqSec: 0, openaiSec: 0, fallbacks: 0, bytes: 0, jobs: {} });
+const emptyDay = () => ({ n: 0, elevenSec: 0, groqSec: 0, openaiSec: 0, fallbacks: 0, bytes: 0, jobs: {} });
 function addTo(day, e) {
   day.n += 1;
-  day[e.provider === 'groq' ? 'groqSec' : 'openaiSec'] += e.sec || 0;
+  const f = e.provider === 'elevenlabs' ? 'elevenSec' : e.provider === 'groq' ? 'groqSec' : 'openaiSec';
+  day[f] = (day[f] || 0) + (e.sec || 0);
   if (e.fallback) day.fallbacks += 1;
   day.bytes += e.bytes || 0;
   day.jobs[e.job] = (day.jobs[e.job] || 0) + (e.sec || 0);
@@ -49,7 +50,7 @@ let chain = Promise.resolve();
 // Never throws and never blocks a transcription: a failed write logs for the sentinel.
 function record(e, now = Date.now()) {
   const entry = {
-    t: now, provider: e.provider === 'groq' ? 'groq' : 'openai', fallback: !!e.fallback, why: e.why ? String(e.why).slice(0, 120) : '',
+    t: now, provider: ['elevenlabs', 'groq'].includes(e.provider) ? e.provider : 'openai', fallback: !!e.fallback, why: e.why ? String(e.why).slice(0, 120) : '',
     job: normJob(e.job), sec: Math.round((Number(e.sec) || 0) * 10) / 10, bytes: Math.round(Number(e.bytes) || 0),
   };
   chain = chain.then(async () => {
@@ -60,20 +61,20 @@ function record(e, now = Date.now()) {
   return chain;
 }
 
-const cost = (groqSec, openaiSec) => (groqSec / 3600) * PRICE.groqPerHour + (openaiSec / 60) * PRICE.openaiPerMinute;
+const cost = (groqSec, openaiSec, elevenSec = 0) => (groqSec / 3600) * PRICE.groqPerHour + (openaiSec / 60) * PRICE.openaiPerMinute + (elevenSec / 3600) * PRICE.elevenPerHour;
 
 // Totals over the days where inRange(dayString) is true, from entries (exact) and rolled-up days.
 function summarize(data, inRange) {
   const t = emptyDay();
   const fold = (d) => {
-    t.n += d.n; t.groqSec += d.groqSec; t.openaiSec += d.openaiSec; t.fallbacks += d.fallbacks; t.bytes += d.bytes;
+    t.n += d.n; t.elevenSec += d.elevenSec || 0; t.groqSec += d.groqSec; t.openaiSec += d.openaiSec; t.fallbacks += d.fallbacks; t.bytes += d.bytes;
     for (const [j, s] of Object.entries(d.jobs || {})) t.jobs[j] = (t.jobs[j] || 0) + s;
   };
   const seen = {};
   for (const e of data.entries || []) { const d = etDay(e.t); if (inRange(d)) addTo(seen[d] = seen[d] || emptyDay(), e); }
   for (const d of Object.values(seen)) fold(d);
   for (const [day, d] of Object.entries(data.days || {})) if (inRange(day)) fold(d);
-  t.cost = cost(t.groqSec, t.openaiSec);
+  t.cost = cost(t.groqSec, t.openaiSec, t.elevenSec);
   return t;
 }
 
@@ -81,7 +82,7 @@ const hrs = (s) => (s / 3600).toFixed(2);
 function block(label, t) {
   if (!t.n) return `${label}: no transcriptions logged.`;
   const jobs = Object.entries(t.jobs).sort((a, b) => b[1] - a[1]).map(([j, s]) => `${j} ${hrs(s)} h`).join(', ');
-  return `${label}: ${hrs(t.groqSec + t.openaiSec)} audio hours in ${t.n} calls. By job: ${jobs}. Groq ${hrs(t.groqSec)} h, OpenAI ${hrs(t.openaiSec)} h; ${t.fallbacks} fell back to OpenAI. Estimated cost $${t.cost.toFixed(2)} (Groq $${PRICE.groqPerHour}/h, OpenAI $${PRICE.openaiPerMinute}/min).`;
+  return `${label}: ${hrs(t.elevenSec + t.groqSec + t.openaiSec)} audio hours in ${t.n} calls. By job: ${jobs}. ElevenLabs ${hrs(t.elevenSec)} h, Groq ${hrs(t.groqSec)} h, OpenAI ${hrs(t.openaiSec)} h; ${t.fallbacks} fell back past ElevenLabs. Estimated cost $${t.cost.toFixed(2)} (estimate from list prices: ElevenLabs Scribe $${PRICE.elevenPerHour}/h, Groq $${PRICE.groqPerHour}/h, OpenAI $${PRICE.openaiPerMinute}/min).`;
 }
 
 function report(data, now = Date.now()) {
@@ -98,6 +99,6 @@ function report(data, now = Date.now()) {
 
 async function usageTag() { return report(await load()); }
 
-const USAGE_TOOLS = ` - [TRANSCRIBE_USAGE] — measured speech-to-text use, this month and the last 7 days: audio hours in total and per job (clip scan, auto clip, clip captions, raw edit, transcribe, voice note), Groq versus OpenAI hours, how many calls fell back from Groq and why, and the estimated cost in dollars. Use it when he asks what transcription is costing or using.`;
+const USAGE_TOOLS = ` - [TRANSCRIBE_USAGE] — measured speech-to-text use, this month and the last 7 days: audio hours in total and per job (clip scan, auto clip, clip captions, raw edit, transcribe, voice note), ElevenLabs versus Groq versus OpenAI hours, how many calls fell back past ElevenLabs and why, and the estimated cost in dollars. Use it when he asks what transcription is costing or using.`;
 
 module.exports = { record, load, roll, summarize, report, usageTag, setStore, normJob, etDay, cost, USAGE_TOOLS, KEEP_DAYS, JOBS, PRICE };

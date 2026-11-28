@@ -58,9 +58,27 @@ function swapModel(buf) {
   const out = s.replace(/(name="model"\r\n(?:[^\r\n]*\r\n)*\r\n)whisper-1(\r\n)/, '$1whisper-large-v3-turbo$2');
   return out === s ? null : Buffer.from(out, 'latin1');
 }
+// ElevenLabs Scribe first for the app's mic: pull the file out of the multipart body, answer in OpenAI's { text } shape.
+async function scribeFirst(body, ct) {
+  const llm = require('../llm');
+  if (!process.env.ELEVENLABS_API_KEY || !ct) return null;
+  try {
+    const form = await new Response(body, { headers: { 'content-type': ct } }).formData();
+    const file = form.get('file');
+    if (!file || typeof file === 'string') return null;
+    const buf = Buffer.from(await file.arrayBuffer());
+    const r = await llm.scribeTry(buf, file.name || 'voice.m4a', { language: String(form.get('language') || '') });
+    if (!r.data) { console.warn(`ai proxy: elevenlabs unavailable on app voice (${r.why}), trying Groq`); return null; }
+    serverLog.recordAi({ provider: 'elevenlabs', method: 'POST', path: 'v1/speech-to-text', ok: true, status: 200, bytes: body.length, ms: 0 });
+    try { require('../transcribeUsage').record({ provider: 'elevenlabs', fallback: false, why: '', job: 'app voice', bytes: body.length, sec: r.data.duration }); } catch {}
+    return { text: llm.fixNames(r.data.text) };
+  } catch (e) { console.warn(`transcribe failed: elevenlabs app voice ${e.message}`); return null; }
+}
 async function groqFirst(req, res) {
   const key = process.env.GROQ_API_KEY || String(await require('../syncStore').getSetting('groq_api_key', '').catch(() => '') || '').trim();
   const body = await readBody(req);
+  const eleven = await scribeFirst(body, req.get('content-type'));
+  if (eleven) return res.status(200).json(eleven);
   if (key && body.length <= 25 * 1024 * 1024) {
     const swapped = swapModel(body);
     if (swapped) {
@@ -337,4 +355,5 @@ async function trySubscription(raw, req, res) {
 }
 
 r._swapModel = swapModel;
+r._groqFirst = groqFirst;
 module.exports = r;
