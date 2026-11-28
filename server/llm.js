@@ -275,6 +275,65 @@ async function groqKey() {
   try { return String(await require('./syncStore').getSetting('groq_api_key', '') || '').trim(); } catch { return ''; }
 }
 
+// ---- ElevenLabs Scribe: first provider (owner, 2026-11-28: "replace Whisper with ElevenLabs") ----
+const SCRIBE_URL = 'https://api.elevenlabs.io/v1/speech-to-text';
+const SCRIBE_MODEL = 'scribe_v1';
+const SCRIBE_MAX_BYTES = 1024 * 1024 * 1024; // Scribe takes uploads up to 1 GB
+const SCRIBE_TIMEOUT_MS = 120000;
+let scribePausedUntil = 0; // after a 429 / quota refusal ElevenLabs is skipped until Retry-After
+
+// Scribe's { text, language_code, words: [{ text, start, end, type: word|spacing|audio_event }] } as the
+// verbose_json shape every caller reads: text, duration, segments (sentence ends or gaps over 1 s),
+// words (type "word" only). Segments carry neutral confidence so transcribeWords' filter keeps them.
+function mapScribe(j) {
+  const all = Array.isArray(j && j.words) ? j.words : [];
+  const words = all.filter((w) => w.type === 'word' && String(w.text || '').trim() && Number.isFinite(Number(w.start)))
+    .map((w) => ({ word: String(w.text).trim(), start: Number(w.start), end: Number.isFinite(Number(w.end)) ? Number(w.end) : Number(w.start) }));
+  const segments = [];
+  let cur = null;
+  const flush = () => { if (cur) { segments.push({ start: cur.start, end: cur.end, text: cur.parts.join(' '), avg_logprob: 0, no_speech_prob: 0, compression_ratio: 1 }); cur = null; } };
+  for (const w of words) {
+    if (cur && w.start - cur.end > 1) flush();
+    if (!cur) cur = { start: w.start, end: w.end, parts: [] };
+    cur.parts.push(w.word); cur.end = w.end;
+    if (/[.!?…]["')\]]*$/.test(w.word)) flush();
+  }
+  flush();
+  const text = String((j && j.text) || '').trim() || words.map((w) => w.word).join(' ');
+  const ends = all.map((w) => Number(w.end)).filter(Number.isFinite);
+  return { text, language: j && j.language_code, duration: ends.length ? Math.max(...ends) : 0, segments, words };
+}
+const scribeKey = async () => process.env.ELEVENLABS_API_KEY || '';
+// One Scribe try. Returns { data } or { why }; never throws. Failures log "transcribe failed: elevenlabs …".
+async function scribeTry(buffer, filename, { language = '', words = false } = {}) {
+  const fail = (why) => { console.warn(`transcribe failed: elevenlabs ${why}`); return { why: `ElevenLabs ${why}` }; };
+  const key = await scribeKey();
+  if (!key) return { why: 'no ElevenLabs key' };
+  if (buffer.length > SCRIBE_MAX_BYTES) return { why: 'over ElevenLabs 1 GB limit' };
+  if (scribePausedUntil > Date.now()) return { why: 'ElevenLabs rate-limited (paused)' };
+  try {
+    const f = new FormData();
+    f.append('file', new Blob([buffer]), filename);
+    f.append('model_id', SCRIBE_MODEL);
+    f.append('timestamps_granularity', 'word');
+    f.append('tag_audio_events', 'true');
+    if (language) f.append('language_code', language);
+    const res = await fetch(SCRIBE_URL, { method: 'POST', headers: { 'xi-api-key': key }, body: f, signal: AbortSignal.timeout(SCRIBE_TIMEOUT_MS) });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.text()).replace(/\s+/g, ' ').slice(0, 120); } catch {}
+      if (res.status === 429 || res.status === 402 || (res.status === 401 && /quota/i.test(detail))) {
+        const wait = Math.min(Math.max(parseFloat(res.headers.get('retry-after')) || 60, 5), 600);
+        scribePausedUntil = Date.now() + wait * 1000;
+      }
+      return fail(`${res.status}${detail ? ' ' + detail : ''}`);
+    }
+    const data = mapScribe(await res.json());
+    if (words && !data.words.length && data.text) return fail('returned no word timestamps');
+    return { data };
+  } catch (e) { return fail(/timeout|abort/i.test(`${e.name} ${e.message}`) ? 'timeout' : `error: ${String(e.message).slice(0, 60)}`); }
+}
+
 // fields: [[name, value]...] (model is added per provider). Returns { data, provider }. Throws only when OpenAI
 // (the last resort) fails too, or when there is no OpenAI key to fall back to.
 async function stt(buffer, filename, fields, { job = 'other', words = false } = {}) {
@@ -292,6 +351,10 @@ async function stt(buffer, filename, fields, { job = 'other', words = false } = 
     sec: Number(data && data.duration) || (data && (data.segments || []).length ? Number(data.segments[data.segments.length - 1].end) || 0 : 0),
   });
   let why = '';
+  const lang = (fields.find(([k]) => k === 'language') || [])[1] || '';
+  const sc = await scribeTry(buffer, filename, { language: lang, words });
+  if (sc.data) { log('elevenlabs', sc.data, false, ''); return { data: sc.data, provider: 'elevenlabs' }; }
+  const whyEleven = sc.why;
   const key = await groqKey();
   if (!key) why = 'no Groq key';
   else if (buffer.length > GROQ_MAX_BYTES) why = 'over Groq 25 MB limit';
@@ -302,7 +365,7 @@ async function stt(buffer, filename, fields, { job = 'other', words = false } = 
       if (res.ok) {
         const data = await res.json();
         if (words && !(data.words || []).length && String(data.text || '').trim()) why = 'Groq returned no word timestamps';
-        else { log('groq', data, false, ''); return { data, provider: 'groq' }; }
+        else { log('groq', data, whyEleven !== 'no ElevenLabs key', whyEleven === 'no ElevenLabs key' ? '' : whyEleven); return { data, provider: 'groq' }; }
       } else {
         if (res.status === 429) {
           const wait = Math.min(Math.max(parseFloat(res.headers.get('retry-after')) || 60, 5), 600);
@@ -312,13 +375,13 @@ async function stt(buffer, filename, fields, { job = 'other', words = false } = 
       }
     } catch (e) { why = /timeout|abort/i.test(`${e.name} ${e.message}`) ? 'Groq timeout' : `Groq error: ${String(e.message).slice(0, 60)}`; }
   }
-  if (!process.env.OPENAI_API_KEY) throw new Error(`transcription needs OPENAI_API_KEY on the server (Groq unavailable: ${why})`);
+  if (!process.env.OPENAI_API_KEY) throw new Error(`transcription needs OPENAI_API_KEY on the server (${whyEleven}; Groq unavailable: ${why})`);
   const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST', headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form('whisper-1'),
   });
   if (!res.ok) throw new Error(`whisper ${res.status}: ${(await res.text()).slice(0, 160)}`);
   const data = await res.json();
-  log('openai', data, true, why);
+  log("openai", data, true, whyEleven === "no ElevenLabs key" ? why : `${whyEleven}; ${why}`);
   return { data, provider: 'openai' };
 }
 
@@ -368,4 +431,4 @@ async function transcribeWords(buffer, filename = 'clip.mp3', { prompt = '', job
     .filter((w) => w.word && Number.isFinite(w.start) && !bad.some((s) => w.start >= s.start - 0.05 && w.end <= s.end + 0.05));
 }
 
-module.exports = { saveGroqKey, GROQ_KEY_RE, stt, GROQ_URL, GROQ_MODEL, GROQ_MAX_BYTES, _resetGroqPause: () => { groqPausedUntil = 0; }, transcribeWords, CLAUDE_MODEL, keyFor, WEB_SEARCH_TOOL, claudeText, creditStatus, subscriptionStatus, openaiCompatText, geminiText, chatAs, webResearch, xSearch, transcribe, transcribeSegments, fixNames };
+module.exports = { saveGroqKey, GROQ_KEY_RE, stt, GROQ_URL, GROQ_MODEL, GROQ_MAX_BYTES, _resetGroqPause: () => { groqPausedUntil = 0; scribePausedUntil = 0; }, scribeTry, mapScribe, SCRIBE_URL, SCRIBE_MODEL, transcribeWords, CLAUDE_MODEL, keyFor, WEB_SEARCH_TOOL, claudeText, creditStatus, subscriptionStatus, openaiCompatText, geminiText, chatAs, webResearch, xSearch, transcribe, transcribeSegments, fixNames };
