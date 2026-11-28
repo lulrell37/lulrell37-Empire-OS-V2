@@ -412,7 +412,8 @@ PERSONA_EXTRA_TOOLS.selene = ` YOUR INSTAGRAM WATCH — runs itself Mondays and 
  - [WATCH_ACCOUNT: handle] / [UNWATCH_ACCOUNT: handle] — who to measure him against (public Business or Creator accounts only).
  - [SOCIAL_NICHE: description] — his niche, which aims the trend research.
  - [MONDAY_SCRIPTS] — have S.C.R.I.B.E. write this week's 7 video scripts now.
-${require('./designRender').DESIGN_TOOLS}`;
+${require('./designRender').DESIGN_TOOLS}
+ - [ARTWORK: detailed prompt] — REAL finished artwork (illustration, concept art, a hero image): OpenAI gpt-image-1 only, high quality, no backup provider; if OpenAI fails it says what OpenAI said and you tell him plainly. Put widescreen (1536x1024) or portrait (1024x1536) in the prompt for those shapes, else square. Pick: [DESIGN] when words must be exact, [ARTWORK] for finished art, [GENERATE_IMAGE] only for a quick generic image.`;
 
 PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
 

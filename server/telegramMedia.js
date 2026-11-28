@@ -13,13 +13,14 @@
 //   [GENERATE_IMAGE: prompt]           AI image (Pollinations — free, no key; xAI / OpenAI as backups)
 //   [DIAGRAM: mermaid source]          flowchart / sequence / mind map… as a PNG
 //   [CHART: Chart.js config JSON]      bar / line / pie… as a PNG (QuickChart)
+//   [ARTWORK: prompt]                  finished artwork, OpenAI gpt-image-1 ONLY (no backup providers, by design)
 //   [DESIGN: kind | headline | subtext | brand | notes]  a finished design, exact text (server/designRender.js)
 //   [SEND_LOCATION: lat | lon]         a map pin
 //   [TRADE_CHART: SYMBOL | timeframe]  a marked-up candlestick chart (server/talonChart.js)
 // A markdown image in the reply — ![alt](url) — is sent as a photo too.
 
 const MEDIA_TAGS = new Set(['SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO',
-  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART', 'DESIGN']);
+  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART', 'DESIGN', 'ARTWORK']);
 
 // --- text -------------------------------------------------------------------
 
@@ -92,7 +93,7 @@ function mediaFromTags(tags) {
     const key = `${name}:${arg}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (name === 'GENERATE_IMAGE' || name === 'DESIGN' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
+    if (name === 'GENERATE_IMAGE' || name === 'ARTWORK' || name === 'DESIGN' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
     else {
       const [url, caption] = splitArg(arg);
       out.push({ name, url, caption });
@@ -169,6 +170,44 @@ async function generateImage(prompt) {
   throw new Error(errs.join(' | '));
 }
 
+// Real finished artwork (S.E.L.E.N.E.). OpenAI gpt-image-1 ONLY: no Pollinations, no xAI,
+// no fallback of any kind (Mr. Burrus, 2026-11-28: "no backups"). A failure is reported
+// as what OpenAI said. Size follows the prompt: widescreen / banner / landscape is
+// 1536x1024, portrait / vertical / story is 1024x1536, else 1024x1024.
+function artworkSize(prompt) {
+  const t = String(prompt);
+  if (/\b(wide ?screen|banner|landscape|cover|horizontal)\b/i.test(t)) return '1536x1024';
+  if (/\b(portrait|vertical|story|poster|tall)\b/i.test(t)) return '1024x1536';
+  return '1024x1024';
+}
+
+async function generateArtwork(prompt, opts = {}) {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new Error('openai: OPENAI_API_KEY is not set (artwork uses OpenAI only, no backup provider)');
+  const size = opts.size || artworkSize(prompt);
+  const doFetch = opts.fetch || fetch;
+  let res;
+  try {
+    res = await doFetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: 'gpt-image-1', prompt: String(prompt).slice(0, 4000), size, quality: 'high', n: 1 }),
+      signal: AbortSignal.timeout(opts.timeoutMs || 240000),
+    });
+  } catch (e) {
+    throw new Error(`openai: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`);
+  }
+  if (!res.ok) {
+    let msg = '';
+    try { const j = await res.json(); msg = (j.error && j.error.message) || JSON.stringify(j); } catch { msg = ''; }
+    throw new Error(`openai ${res.status}: ${String(msg).slice(0, 300)}`);
+  }
+  const d = await res.json();
+  const img = (d.data || [])[0] || {};
+  if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
+  throw new Error('openai: no image returned');
+}
+
 // Mermaid -> PNG. Kroki first, mermaid.ink as the fallback.
 async function renderDiagram(src) {
   const code = String(src).replace(/^```(?:mermaid)?\s*|\s*```$/g, '').trim();
@@ -209,6 +248,10 @@ async function sendMedia(bot, chatId, items) {
         case 'GENERATE_IMAGE':
           await bot.sendChatAction(chatId, 'upload_photo');
           await bot.sendFile(chatId, 'photo', await generateImage(it.arg), { log: false, caption: it.arg.slice(0, 1000) });
+          break;
+        case 'ARTWORK':
+          await bot.sendChatAction(chatId, 'upload_photo');
+          await bot.sendFile(chatId, 'photo', await generateArtwork(it.arg), { log: false, filename: 'artwork.png', caption: it.arg.slice(0, 1000) });
           break;
         case 'DESIGN': {
           await bot.sendChatAction(chatId, 'upload_photo');
@@ -269,4 +312,4 @@ const MEDIA_TOOLS = ` LINKS, PHOTOS, DIAGRAMS, FILES — there's no limit on wha
  - [SEND_LOCATION: latitude | longitude] — drop a map pin.
  Several in one reply is fine; they arrive right after your text. Don't say "I can't send images/links" — you can.`;
 
-module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia };
+module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia, generateArtwork, artworkSize };
