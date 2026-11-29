@@ -95,7 +95,7 @@ function d() {
       await bot.sendVoice(tg.OWNER_ID, ogg);
       return true;
     },
-    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : null),
+    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : w.purpose === 'claimfix' ? require('./claimCheck').finish(w) : null),
     saveNote: (title, body) => require('./google').saveDriveNote(title, body),
     board: tgBoardDeps(),
     boardGapMs: BOARD_GAP_MS,
@@ -856,6 +856,7 @@ async function shipBatch(pick, ctx = {}) {
   const lines = [];
   for (const s of state) {
     if (!s.w.external) update(s.w, { shipped: Date.now() });
+    if (s.w.purpose === 'claimfix') require('./claimCheck').onShipped(s.w);
     if (s.already) { lines.push(`"${s.w.title}": already in main`); continue; }
     lines.push(`"${s.w.title}": merged into main`);
   }
@@ -987,6 +988,7 @@ async function shipRun(ref, ctx) {
     const files = await filesOf(owner, repo, w);
     const r = await ghRetry(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: msgFor(w) } });
     if (!w.external) update(w, { shipped: Date.now() });
+    if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
     if (!r || !r.sha) lines.push(`"${w.title}": already in main`);
     else {
       if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;

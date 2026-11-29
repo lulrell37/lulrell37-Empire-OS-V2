@@ -82,6 +82,25 @@ function follow(persona, reply, asked, final = false) {
   return { check: said ? ft.CHECK_ROUND(said) : '', ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
 }
 
+// Empty claims for the app (server/claimCheck.js). `tags`: the tag names the app's reply carried (its receipts).
+// Not final -> `claim` is the CLAIM_ROUND to run; final -> `notice` says plainly it did not happen, and a
+// repair worker is filed (his own words only). Old APKs send no tags and skip it.
+async function followClaims(persona, reply, asked, final, tags) {
+  const out = { claim: '', notice: '' };
+  const cc = require('../claimCheck');
+  if (!cc.enabled() || !Array.isArray(tags) || !d().ft.enabled()) return out;
+  try {
+    const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String) }));
+    if (!aud.empty.length) return out;
+    if (!final) { out.claim = cc.CLAIM_ROUND(aud.empty[0].said); return out; }
+    const dx = cc.diagnose({ emitted: tags.map(String), finalReply: String(reply || '') });
+    const name = (require('../personas').ROSTER[persona] || {}).name || persona;
+    const filed = await cc.file({ persona, name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked, reply, at: Date.now(), tags: tags.map(String), relayed: '', notes: '', warnings: '' });
+    out.notice = cc.noticeLine(aud.empty, dx.cause, filed);
+  } catch (e) { console.error(`claim check failed: app follow: ${e.message}`); }
+  return out;
+}
+
 // GO LIVE's run_command (owner, 2026-11-27: "all functionalities and capabilities?"):
 // the command tag(s) she'd write in chat run exactly as on her Telegram turn: lookups
 // come back as results, writes run with their receipts, Confirm cards and media go to
@@ -128,9 +147,9 @@ r.post('/tags', async (req, res) => {
   try { res.json({ results: await tags(String(persona), String(text), String(asked)) }); }
   catch (e) { console.error(`shared route failed: tags: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
-r.post('/follow', (req, res) => {
-  const { persona = '', reply = '', asked = '', final = false } = req.body || {};
-  try { res.json(follow(String(persona), String(reply), String(asked), !!final)); }
+r.post('/follow', async (req, res) => {
+  const { persona = '', reply = '', asked = '', final = false, tags } = req.body || {};
+  try { res.json({ ...follow(String(persona), String(reply), String(asked), !!final), ...(await followClaims(String(persona), String(reply), String(asked), !!final, tags)) }); }
   catch (e) { console.error(`shared route failed: follow: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 
@@ -150,6 +169,7 @@ module.exports = r;
 module.exports.context = context;
 module.exports.tags = tags;
 module.exports.follow = follow;
+module.exports.followClaims = followClaims;
 module.exports.runLive = runLive;
 module.exports.SHARED = SHARED;
 module.exports._setDeps = (x) => { deps = x; };

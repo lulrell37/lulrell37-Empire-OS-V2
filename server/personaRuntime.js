@@ -1694,6 +1694,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
+  let claimNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
     const extraRound = async (note, label = 'Follow-through') => {
@@ -1735,6 +1736,31 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
       const still = ft.promisedCheck(stripCues(stripTags(reply)));
       if (still) ft.scheduleFollowUp(persona, still, userText);
+    }
+
+    // EMPTY CLAIMS (server/claimCheck.js, owner 2026-11-29): the reply says something was run / sent / saved /
+    // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
+    // says plainly it did NOT happen and a code worker is filed to find out why. Not for J.A.R.V.I.S.'s engine.
+    const cc = require('./claimCheck');
+    if (cc.enabled() && !engineUsed) {
+      try {
+        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length });
+        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+        if (aud.empty.length) {
+          const said0 = aud.empty[0];
+          await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said').catch((e) => console.error(`claim check failed: claim round: ${e.message}`));
+          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+          if (aud.empty.length) {
+            const finalReply = stripCues(stripTags(reply));
+            const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
+            const filed = cantEligible ? await cc.file({
+              persona, name: p.name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked: userText, reply: finalReply, at: Date.now(),
+              tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
+            }) : '';
+            claimNotice = cc.noticeLine(aud.empty, dx.cause, filed);
+          }
+        }
+      } catch (e) { console.error(`claim check failed: ${e.message}`); }
     }
   }
 
@@ -1782,6 +1808,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (!calRan && /\b(added|put|set|scheduled|booked|moved|updated|blocked)\b[^.\n]{0,50}\b(calendar|schedule)\b|\b(calendar|schedule)\b[^.\n]{0,30}\b(added|updated|set)\b/i.test(clean)) {
     fx.warnings.push('nothing actually went on your Google Calendar this turn (no calendar tag ran) — tell me again and I\'ll add it');
   }
+  if (claimNotice) fx.warnings.push(claimNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (!clean) spoken = clean = fx.notes.length ? `Done — ${fx.notes.join('; ')}.` : media.length ? 'Here you go.' : 'On it.';
   spoken = forSpeech(spoken);
