@@ -95,7 +95,7 @@ function d() {
       await bot.sendVoice(tg.OWNER_ID, ogg);
       return true;
     },
-    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : null),
+    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : null),
     saveNote: (title, body) => require('./google').saveDriveNote(title, body),
     board: tgBoardDeps(),
     boardGapMs: BOARD_GAP_MS,
