@@ -11,7 +11,7 @@ const u = new URL(E.authorizeUrl({ keystring: 'abc123abc123abc123abc123', challe
 assert.strictEqual(u.origin + u.pathname, 'https://www.etsy.com/oauth/connect');
 assert.strictEqual(u.searchParams.get('code_challenge_method'), 'S256');
 assert.strictEqual(u.searchParams.get('response_type'), 'code');
-assert.strictEqual(u.searchParams.get('scope'), 'listings_r listings_w shops_r transactions_r');
+assert.strictEqual(u.searchParams.get('scope'), 'listings_r listings_w listings_d shops_r shops_w transactions_r transactions_w');
 assert.ok(!u.search.includes('+'), 'spaces encoded %20');
 process.env.PUBLIC_URL = 'https://x.test/';
 assert.strictEqual(E.redirectUri(), 'https://x.test/etsy/callback');

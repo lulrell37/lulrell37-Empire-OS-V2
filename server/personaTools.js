@@ -648,6 +648,9 @@ async function runPending(id) {
     } else if (row.kind === 'etsy_listing') {
       // A listing change S.E.L.E.N.E. / S.C.R.I.B.E. / others proposed (server/etsy.js); he tapped Confirm.
       text = await require('./etsy').applyUpdate(pl);
+    } else if (row.kind === 'etsy_edit') {
+      // A planned set of Etsy changes (server/etsyEdit.js); he tapped Confirm.
+      text = await require('./etsyEdit').run(pl.plan);
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
       text = await require('./workers').tag('WORKER_START', pl.arg);
