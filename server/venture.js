@@ -58,7 +58,7 @@ async function runVenture(said, { asker = 'ara', relay, businesses, step = () =>
 
   let added = null;
   if (money) {
-    const msg = `${base}\nSTEP 2, YOURS: S.A.G.E.'s research is below. If this makes money, add it to the business list with [ADD_BUSINESS: name | monthly | weekly | note] and set realistic monthly and weekly targets from her numbers (dollars, plain numbers). Then say what you set and why, in two or three lines.\n\n[S.A.G.E.'S RESEARCH]\n${cut(stripMoney(research), 6000)}`;
+    const msg = `${base}\nSTEP 2, YOURS: S.A.G.E.'s research is below. If this makes money, add it to the business list with [ADD_BUSINESS: name | monthly | weekly | note] and set realistic monthly and weekly targets from her numbers (dollars, plain numbers). Then say what you set and why, in two or three lines.\n\n[S.A.G.E.'S RESEARCH]\n${stripMoney(research)}`;
     await ask(2, 'atlas', 'business + targets', msg);
     added = businesses ? await businesses().catch(() => null) : null;
     if (businesses && !added) {
@@ -68,28 +68,151 @@ async function runVenture(said, { asker = 'ara', relay, businesses, step = () =>
     }
   }
 
-  const sage = cut(stripMoney(research), 3500);
+  // Full texts go on: nothing is cut here. A lane owner gets the whole research (and targets).
+  const sage = stripMoney(research);
   const atlas = (steps.filter((s) => s.id === 'atlas').pop() || {}).text || '';
   const lanes = laneOwners(said, { money, asker });
-  const ctx = `[S.A.G.E.'S RESEARCH]\n${sage}${atlas ? `\n\n[A.T.L.A.S.'S TARGETS]\n${cut(atlas, 1200)}` : ''}`;
+  const ctx = `[S.A.G.E.'S RESEARCH]\n${sage}${atlas ? `\n\n[A.T.L.A.S.'S TARGETS]\n${atlas}` : ''}`;
   const laneRuns = await Promise.all(lanes.map((l) => (async () => {
     const text = await (async () => {
       step(3, l.id);
-      try { return String(await relay(l.id, `${base}\nSTEP 3, YOURS: ${l.what}, for this venture, from your lane only. Use S.A.G.E.'s research${money ? " and A.T.L.A.S.'s targets" : ''}. Do the work, don't ask him questions. Keep it concrete.\n\n${ctx}`) || ''); }
+      try { return String(await relay(l.id, `${base}\nSTEP 3, YOURS: ${l.what}, for this venture, from your lane only. Use S.A.G.E.'s research${money ? " and A.T.L.A.S.'s targets" : ''}. Do the work now and give the finished piece in full; don't wait on anyone else and don't ask him questions. Keep it concrete.\n\n${ctx}`) || ''); }
       catch (e) { console.error(`venture failed: ${l.id}: ${e.message}`); return { fail: e.message }; }
     })();
     return { order: 3, id: l.id, what: l.what, text: text.fail ? `couldn't do it: ${text.fail}` : text, ok: !text.fail };
   })()));
   steps.push(...laneRuns);
-  return { money, added, steps, lanes: lanes.map((l) => l.id) };
+
+  // Promised follow-on work: a lane reply that says "once A.I.S.H.A. finishes, S.C.R.I.B.E. gets her piece" or
+  // "I'll check" is run in order (code, not the persona's good intentions), each fed its predecessor's full output.
+  const missing = await followOns(steps, { asker, relay, base, ctx, step, money });
+  return { money, added, steps, lanes: lanes.map((l) => l.id), missing };
+}
+
+const nameOf = (id) => (require('./personas').ROSTER[id] || {}).name || id;
+const MAX_FOLLOW_ROUNDS = 2;
+const MAX_FOLLOW_CALLS = 6;
+// "once X finishes", "after X is done", "waiting on X", "X goes first/next"
+const WAIT = /\b(?:once|after|when|as soon as|until|waiting (?:on|for)|pending|depends on)\b[^.!?\n]*|\b(?:goes|comes) (?:next|after)\b/i;
+
+// Who this reply says it is waiting on or handing to, and whether it promised to check something itself.
+// -> { waitsOn: [ids], handsTo: [ids], selfCheck: bool }
+function promisedWork(text, self, asker) {
+  const P = require('./personas');
+  const FT = require('./followThrough');
+  const names = P.handoffNames();
+  const clean = String(text || '');
+  const ok = (id) => id && id !== self && id !== asker && id !== 'ara' && P.ROSTER[id];
+  const handsTo = P.promisedHandoffs(clean, names, self).filter(ok);
+  const waitsOn = [];
+  for (const sentence of clean.split(/(?<=[.!?])\s+|\n+/)) {
+    if (!WAIT.test(sentence)) continue;
+    let s = sentence;
+    const found = [];
+    for (const [id, name] of Object.entries(names)) {
+      const plain = String(name).replace(/\./g, '');
+      const word = plain.charAt(0) + plain.slice(1).toLowerCase();
+      const dotted = plain.split('').join('\\.?') + '\\.?';
+      const re = new RegExp(`\\b(?:${dotted}|${word})(?![A-Za-z])`, 'g');
+      if (re.test(s)) found.push({ id, at: s.search(new RegExp(`\\b(?:${dotted}|${word})(?![A-Za-z])`)) });
+    }
+    found.sort((a, b) => a.at - b.at);
+    // The persona named in the wait clause ("once A.I.S.H.A. finishes") is the one awaited; the ones named after
+    // the comma ("S.C.R.I.B.E. gets her piece") are waiting. Both are work that has to run, awaited first.
+    const comma = s.indexOf(',');
+    for (const f of found) {
+      if (!ok(f.id)) continue;
+      if (comma >= 0 && f.at > comma) { if (!handsTo.includes(f.id)) handsTo.push(f.id); } else if (!waitsOn.includes(f.id)) waitsOn.push(f.id);
+    }
+  }
+  return { waitsOn, handsTo, selfCheck: !!FT.promisedCheck(clean) };
+}
+
+async function followOns(steps, { asker, relay, base, ctx, step, money }) {
+  const done = () => new Set(steps.filter((s) => s.ok && !s.stub).map((s) => s.id));
+  const scanned = new Set();
+  const missing = []; // { id, from, why }
+  let calls = 0;
+  for (let round = 1; round <= MAX_FOLLOW_ROUNDS; round++) {
+    const queue = []; // { id, from, kind }
+    for (const s of steps.filter((x) => x.ok && !scanned.has(x))) {
+      scanned.add(s);
+      const w = promisedWork(s.text, s.id, asker);
+      for (const id of w.waitsOn) if (!done().has(id) && !queue.some((q) => q.id === id)) queue.push({ id, from: s.id, kind: 'awaited' });
+      for (const id of w.handsTo) if (!done().has(id) && !queue.some((q) => q.id === id)) queue.push({ id, from: s.id, kind: 'handed' });
+      if (w.waitsOn.length || w.selfCheck) queue.push({ id: s.id, from: s.id, kind: 'rerun', after: w.waitsOn, text: s.text });
+    }
+    if (!queue.length) break;
+    // awaited first, then the persona that was waiting, so each gets its predecessor's output.
+    queue.sort((a, b) => (a.kind === 'rerun') - (b.kind === 'rerun'));
+    step(4, 'follow-on');
+    for (const q of queue) {
+      if (calls >= MAX_FOLLOW_CALLS) { missing.push({ id: q.id, from: q.from, why: 'too many follow-on steps for one run' }); continue; }
+      calls++;
+      const before = steps.filter((s) => s.ok && (q.kind === 'rerun' ? (q.after || []).includes(s.id) : s.id === q.from)).map((s) => `[${nameOf(s.id).toUpperCase()}'S OUTPUT, IN FULL]\n${stripMoney(s.text)}`);
+      const what = q.kind === 'rerun' ? 'finishing the piece with what it was waiting on' : `follow-on from ${nameOf(q.from)}`;
+      const own = q.kind === 'rerun' ? `\n\n[YOUR EARLIER ANSWER]\n${q.text}` : '';
+      const msg = q.kind === 'rerun'
+        ? `${base}\nFOLLOW-ON, YOURS: you said you would finish your piece after others or after checking something. What you were waiting on is below. Do it now and give the finished piece in full. No more promises to check back.\n\n${ctx}\n\n${before.join('\n\n')}${own}`
+        : `${base}\nFOLLOW-ON, YOURS: ${nameOf(q.from)} said you get a piece of this venture after their part. Their full output is below. Do your part now, from your lane, and give it in full. Don't ask him questions.\n\n${ctx}\n\n${before.join('\n\n')}`;
+      step(4, q.id);
+      let text, ok = true;
+      try { text = String(await relay(q.id, msg) || ''); }
+      catch (e) { console.error(`venture failed: ${q.id}: ${e.message}`); text = `couldn't do it: ${e.message}`; ok = false; }
+      steps.push({ order: 3 + round, id: q.id, what, text, ok, supersedes: q.kind === 'rerun' });
+      if (!ok) missing.push({ id: q.id, from: q.from, why: text });
+    }
+  }
+  // What is still promised after the last round, and didn't land.
+  for (const s of steps.filter((x) => x.ok && !scanned.has(x))) {
+    const w = promisedWork(s.text, s.id, asker);
+    for (const id of [...w.waitsOn, ...w.handsTo]) if (!done().has(id) && !missing.some((m) => m.id === id)) missing.push({ id, from: s.id, why: 'promised but the follow-on limit was reached' });
+  }
+  for (const s of steps) if (s.ok && s.supersedes === undefined) {
+    const w = promisedWork(s.text, s.id, asker);
+    if (w.waitsOn.some((id) => !done().has(id)) && !steps.some((x) => x.supersedes && x.id === s.id)) missing.push({ id: s.id, from: s.id, why: 'was still waiting on a teammate' });
+  }
+  return missing;
+}
+
+// The latest ok text per persona is what counts (a follow-on that finishes a piece replaces the earlier answer).
+function latestSteps(steps) {
+  const out = [];
+  for (const s of steps) {
+    const i = s.supersedes ? out.findIndex((x) => x.id === s.id && x.ok) : -1;
+    if (i >= 0 && s.ok) out[i] = { ...s, what: out[i].what }; else out.push(s);
+  }
+  return out;
 }
 
 // What goes back into the asker's turn (step 4): the combined result, to be reported to him.
-function resultBlock(r, asker = 'ara') {
-  const name = (id) => (require('./personas').ROSTER[id] || {}).name || id;
-  const lines = r.steps.map((s) => `${s.order}) ${name(s.id)} (${s.what})${s.ok ? '' : ' ⚠️'}:\n${cut(stripMoney(s.text), 1400)}`);
-  const biz = r.money ? (r.added ? `\nBusiness list: ${r.added} is on it.` : '\n⚠️ A.T.L.A.S. did not get the business onto the list.') : '\nS.A.G.E. says it does not make money, so no business line or targets.';
-  return `[NEW VENTURE RESULT — the Empire ran it in the fixed order (S.A.G.E. → A.T.L.A.S. → lane owners). Report this to Mr. Burrus as ${asker === 'ara' ? 'A.R.A.' : 'yourself'}: what each did, the numbers, the one decision or OK you need from him if any. Don't redo any of it, don't claim anything beyond these receipts.]\n${lines.join('\n\n')}${biz}`;
+// Full texts, never cut. `budget` is how many characters fit in the report call; over it, `summarise(id, text)` (a model
+// call, per persona) shortens the longest ones, and without one they still go in whole.
+const REPORT_BUDGET = 60000;
+async function fitSteps(r, { summarise = null, budget = REPORT_BUDGET } = {}) {
+  const list = latestSteps(r.steps).map((s) => ({ ...s, shown: stripMoney(s.text) }));
+  let total = list.reduce((n, s) => n + s.shown.length, 0);
+  if (summarise && total > budget) {
+    for (const s of [...list].sort((a, b) => b.shown.length - a.shown.length)) {
+      if (total <= budget) break;
+      try {
+        const short = await summarise(s.id, s.shown);
+        if (short && short.length < s.shown.length) { total -= s.shown.length - short.length; s.shown = `[SUMMARY OF ${nameOf(s.id)}'S FULL PIECE — it is saved in full where they put it]\n${short}`; }
+      } catch (e) { console.error(`venture failed: summary ${s.id}: ${e.message}`); }
+    }
+  }
+  return list;
 }
 
-module.exports = { enabled, detectVenture, laneOwners, makesMoney, runVenture, resultBlock, CORE_LANES };
+function resultBlock(r, asker = 'ara', list = null) {
+  const items = list || latestSteps(r.steps).map((s) => ({ ...s, shown: stripMoney(s.text) }));
+  const lines = items.map((s) => `${s.order}) ${nameOf(s.id)} (${s.what})${s.ok ? '' : ' ⚠️ FAILED'}:\n${s.shown}`);
+  const biz = r.money ? (r.added ? `\nBusiness list: ${r.added} is on it.` : '\n⚠️ A.T.L.A.S. did not get the business onto the list.') : '\nS.A.G.E. says it does not make money, so no business line or targets.';
+  const miss = (r.missing || []).length
+    ? `\n\nPIECES PROMISED OR EXPECTED THAT DID NOT LAND (tell him each one, whose it was and why):\n${r.missing.map((m) => `- ${nameOf(m.id)}'s piece (${m.from === m.id ? 'said so itself' : `${nameOf(m.from)} said it was coming`}): ${String(m.why).slice(0, 200)}`).join('\n')}`
+    : '';
+  const me = asker === 'ara' ? 'A.R.A.' : 'yourself';
+  return `[NEW VENTURE RESULT — the Empire ran it in the fixed order (S.A.G.E. → A.T.L.A.S. → lane owners → any follow-on pieces they promised). Report it to Mr. Burrus as ${me}. FIRST answer what he actually asked for, in full and in detail (if he asked for a plan, a rundown or a breakdown, write that complete plan now, built from the team's work below: every step, the numbers, the costs, the timeline). THEN say who did what. THEN list plainly any piece that was promised or expected and did not land (below, and anything you notice missing), with whose it is and why. End with the one decision or OK you need from him, if any. Don't redo their work, don't claim anything beyond these receipts, and never say a piece is coming later unless it is listed as running.]\n${lines.join('\n\n')}${biz}${miss}`;
+}
+
+module.exports = { enabled, detectVenture, laneOwners, makesMoney, runVenture, resultBlock, fitSteps, latestSteps, promisedWork, CORE_LANES };

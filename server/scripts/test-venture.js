@@ -70,3 +70,46 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   assert.strictEqual(detectVenture('I want to start a candle business', ['Acme Candles']), true);
   console.log('venture: existing-business checks passed');
 }
+
+// Owner, 2026-11-29: a lane owner said "once A.I.S.H.A. finishes, S.C.R.I.B.E. gets their piece" and nothing ran,
+// and the report was cut to 1400 characters. Follow-ons run in order, full texts go on, missing pieces are listed.
+(async () => {
+  const assert = require('assert');
+  const V = require('../venture');
+  const big = 'x'.repeat(5000) + ' END-OF-RESEARCH';
+  const calls = [];
+  const relay = async (id, msg) => {
+    calls.push({ id, msg });
+    if (id === 'sage') return big + '\nMONEY: yes';
+    if (id === 'selene') return 'Brand done. Once A.I.S.H.A. finishes, S.C.R.I.B.E. gets her piece.';
+    if (id === 'aisha') return 'AISHA-LEGAL-FULL: form an LLC.';
+    if (id === 'scribe') return /AISHA-LEGAL-FULL/.test(msg) ? 'SCRIBE-COPY with legal.' : 'scribe first pass';
+    return id + ' did it';
+  };
+  const r = await V.runVenture('I want to scale a business', { asker: 'ara', relay, businesses: async () => 'Biz' });
+  const lane = calls.filter((c) => c.id === 'sage' || c.id === 'selene');
+  assert.ok(/END-OF-RESEARCH/.test(calls.find((c) => c.id === 'selene').msg), 'lane owner gets the whole research, uncut');
+  assert.ok(r.steps.some((s) => s.order > 3), 'a follow-on step ran');
+  const out = V.resultBlock(r, 'ara', await V.fitSteps(r));
+  assert.ok(/AISHA-LEGAL-FULL/.test(out), 'full text in the report');
+  assert.ok(/FIRST answer what he actually asked/.test(out));
+
+  // a promise that cannot be kept shows as missing and failed
+  const r2 = await V.runVenture('I want to start a podcast', { asker: 'ara', businesses: async () => 'Biz', relay: async (id) => {
+    if (id === 'sage') return 'ok\nMONEY: yes';
+    if (id === 'selene') return 'Done. Once A.I.S.H.A. finishes, S.C.R.I.B.E. gets their piece.';
+    if (id === 'scribe') throw new Error('scribe down');
+    return 'fine';
+  } });
+  assert.ok(r2.steps.some((s) => s.id === 'scribe' && !s.ok), 'failed piece recorded');
+  assert.ok(/FAILED/.test(V.resultBlock(r2, 'ara')));
+
+  // never truncated; over budget uses the summariser, not slicing
+  const huge = { money: false, steps: [{ order: 1, id: 'sage', what: 'research', text: 'a'.repeat(5000), ok: true }, { order: 3, id: 'selene', what: 'brand', text: 'b'.repeat(3000), ok: true }], missing: [{ id: 'scribe', from: 'selene', why: 'never ran' }] };
+  const l1 = await V.fitSteps(huge, { budget: 100 });
+  assert.strictEqual(l1[0].shown.length, 5000, 'no summariser: whole text kept');
+  const l2 = await V.fitSteps(huge, { budget: 4000, summarise: async () => 'short' });
+  assert.ok(/SUMMARY OF/.test(l2[0].shown) && l2[1].shown.length === 3000);
+  assert.ok(/DID NOT LAND/.test(V.resultBlock(huge, 'ara', l1)) && /S\.C\.R\.I\.B\.E\./.test(V.resultBlock(huge, 'ara', l1)));
+  console.log('venture follow-ons: all checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });
