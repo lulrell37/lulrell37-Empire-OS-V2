@@ -1149,6 +1149,28 @@ async function relayToPersona(id, message, { from = 'ara', convo = '', depth = 1
     reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
     replies.push(reply);
   }
+  // Said it will do the work but emitted no tag at all: one do-it-now round, like a direct
+  // turn's follow-through (owner, 2026-11-29: S.E.L.E.N.E. answered A.R.A.'s mockup hand-off
+  // with "let me proceed" and nothing ran). Never more than one extra round.
+  try {
+    const ft = require('./followThrough');
+    if (ft.enabled() && !findTags(replies.join('\n')).length) {
+      const said = ft.promisedWork(stripCues(stripTags(reply)));
+      if (said) {
+        messages.push({ role: 'assistant', content: reply });
+        messages.push({ role: 'user', content: ft.DO_NOW_ROUND(said) });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        replies.push(reply);
+        const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain });
+        if (inj2) {
+          messages.push({ role: 'assistant', content: reply });
+          messages.push({ role: 'user', content: `[tool results — now answer using these. Write tags you already emitted will run; don't repeat them.]\n\n${inj2}` });
+          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+          replies.push(reply);
+        }
+      }
+    }
+  } catch (e) { console.error(`follow through failed: relay do-it-now round: ${e.message}`); }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -1741,4 +1763,4 @@ const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, delive
 
 module.exports = {
   weatherBlock, newsBlock, araTools, systemPrompt,
-  factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona };
+  factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

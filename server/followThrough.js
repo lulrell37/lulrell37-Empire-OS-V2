@@ -70,6 +70,19 @@ function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELA
   return true;
 }
 
+// A relayed persona that says it WILL do the work ("I'll promptly generate the mockups",
+// "let me proceed with this now") but emitted no tag at all (2026-11-29: S.E.L.E.N.E. on
+// A.R.A.'s 7:08 AM hand-off). relayToPersona gives one do-it-now round, never more.
+const WORK = /\b(?:i'?ll|i will|i'?m going to|let me|lemme|gonna|i can)\s+(?:now\s+|promptly\s+|go\s+ahead\s+and\s+|just\s+|quickly\s+|immediately\s+|get\s+(?:started|going)\s+(?:and\s+|on\s+)?)?(?:proceed|generate|create|make|build|design|render|draft|produce|set up|put together|start|begin|get (?:on|started)|handle|do|run|write|save|add|fix|correct|redo|rework|mock ?up)\b|\b(?:proceeding|working on|generating|creating|building|starting)\b[^.\n]{0,40}\b(?:now|it|this|that)\b|\bon it\b/i;
+function promisedWork(text) {
+  const lines = String(text || '').split(/(?<=[.!?\n])\s+/);
+  for (const l of lines) {
+    if (WORK.test(l) && !NOT_PROMISE.test(l) && !/\?\s*$/.test(l.trim())) return l.trim().slice(0, 300);
+  }
+  return '';
+}
+const DO_NOW_ROUND = (said) => `[You said "${said}" but your reply has no tag, so NOTHING was done. This is a hand-off: the job is yours and it has to be finished in this turn. Do it now: emit the tags that do the work (design/artwork: [ARTWORK: …] / [DESIGN: …]; Printify mockups: [PRINTIFY_CATALOG: …] then [PRINTIFY_PRODUCT: …], drafts only; notes, tasks, research and the rest: their own tags), one per item, full content inside. An error you were told about earlier (e.g. an old image-model name) may already be fixed: the image model is chosen at runtime, so just run the tag and report what it really says. If something truly blocks it, say exactly what and who has it. Don't promise again.]`;
+
 const enabled = () => process.env.FOLLOW_THROUGH !== 'off';
 
-module.exports = { promisedCheck, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+module.exports = { promisedCheck, promisedWork, DO_NOW_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
