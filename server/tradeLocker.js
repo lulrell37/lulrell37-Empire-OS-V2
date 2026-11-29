@@ -167,13 +167,27 @@ async function cachedRead(key, ttlMs, fn) {
   return v;
 }
 
+// A reply that should be JSON but isn't (an HTML maintenance / Cloudflare / login page
+// served with a 200) used to surface as "Unexpected token '<'" from res.json(), with
+// nothing saying which call or what came back. Now: parse it or throw an error that
+// names the HTTP status, the path and the first 200 characters, and log it the same way.
+const notJsonError = (status, path, text) => {
+  const msg = `TradeLocker returned a non-JSON reply (HTTP ${status}) on ${path}: ${String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200)}`;
+  console.error(`tradelocker failed: ${msg}`);
+  return Object.assign(new Error(msg), { notJson: true, status });
+};
+async function readJson(res, path) {
+  const text = await res.text();
+  try { return text ? JSON.parse(text) : {}; } catch { throw notJsonError(res.status, path, text); }
+}
+
 async function authenticate() {
   const creds = await loadTradeCreds();
   if (!creds?.email || !creds?.password || !creds?.server) throw new Error('TradeLocker not connected on the server. Reconnect in the app — Settings › TRADELOCKER.');
   session.env = creds.env === 'live' ? 'live' : 'demo';
   const res = await fetchWithTimeout(base() + '/auth/jwt/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: creds.email, password: creds.password, server: creds.server }) });
   if (!res.ok) throw new Error('TradeLocker login failed: ' + (await res.text()).slice(0, 120));
-  const d = await res.json();
+  const d = await readJson(res, '/auth/jwt/token');
   session.token = d.accessToken; session.refresh = d.refreshToken;
   session.exp = d.expireDate ? Date.parse(d.expireDate) : Date.now() + 55 * 60e3;
 }
@@ -182,7 +196,8 @@ async function refreshToken() {
   if (!session.refresh) return authenticate();
   const res = await fetchWithTimeout(base() + '/auth/jwt/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: session.refresh }) });
   if (!res.ok) return authenticate();
-  const d = await res.json();
+  const d = await readJson(res, '/auth/jwt/refresh').catch(() => null);
+  if (!d) return authenticate(); // an HTML reply to a refresh: log in fresh
   session.token = d.accessToken; session.refresh = d.refreshToken || session.refresh;
   session.exp = d.expireDate ? Date.parse(d.expireDate) : Date.now() + 55 * 60e3;
 }
@@ -209,7 +224,7 @@ let apiChain = Promise.resolve();
 let lastCallAt = 0;
 const MIN_GAP_MS = 170; // ~6 req/s ceiling — keeps bursts under Cloudflare's limit
 
-async function rawApi(path, { method = 'GET', body, query } = {}) {
+async function rawApi(path, { method = 'GET', body, query } = {}, relogged = false) {
   const t = await token();
   const headers = { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
   if (session.accNum != null) headers.accNum = String(session.accNum);
@@ -223,7 +238,19 @@ async function rawApi(path, { method = 'GET', body, query } = {}) {
       await sleep(ra > 0 ? Math.min(ra, 15000) : 800 * Math.pow(2, attempt));
       continue;
     }
-    let json; try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; }
+    let json, parsed = true; try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; parsed = false; }
+    // Not JSON, or the session was refused: the session is the likeliest cause (an expired
+    // token gets the login page back). Log in fresh and try once more, then say what came back.
+    // Only reads (GET) or a 401 (refused before it ran) are replayed; an order that may have gone through never is.
+    if (!parsed || res.status === 401) {
+      if (!relogged && (res.status === 401 || method === 'GET')) {
+        console.error(`tradelocker failed: ${method} ${path} gave ${parsed ? 'HTTP 401' : `a non-JSON reply (HTTP ${res.status}): ${text.replace(/\s+/g, ' ').trim().slice(0, 200)}`}; logging in again and retrying once`);
+        tlReset();
+        await tlConnect();
+        return rawApi(path, { method, body, query }, true);
+      }
+      if (!parsed) throw notJsonError(res.status, `${method} ${path}`, text);
+    }
     if (!res.ok || json.s === 'error') throw new Error(`TradeLocker ${method} ${path}: ${(json.errmsg || text || res.status).toString().slice(0, 140)}`);
     return json;
   }
@@ -246,8 +273,8 @@ function api(path, opts) {
 async function tlConnect() {
   await authenticate();
   const res = await fetchWithTimeout(base() + '/auth/jwt/all-accounts', { headers: { Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json' } });
-  if (!res.ok) throw new Error('TradeLocker: could not list accounts');
-  const { accounts = [] } = await res.json();
+  if (!res.ok) throw new Error(`TradeLocker: could not list accounts (HTTP ${res.status}): ${(await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)}`);
+  const { accounts = [] } = await readJson(res, '/auth/jwt/all-accounts');
   if (!accounts.length) throw new Error('TradeLocker: no accounts on this login');
   const a = accounts[0];
   session.accountId = a.id; session.accNum = a.accNum;
