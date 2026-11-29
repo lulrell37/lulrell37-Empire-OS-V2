@@ -5,8 +5,9 @@
 // Backups › Chat Logs. Every finished ET day is APPENDED under a date heading
 //   === Saturday, November 28, 2026 ===
 // then each message as "6:41 PM — Mr. Burrus: …" / "6:41 PM — A.R.A.: …" in time order
-// (Telegram and the app together; desk alerts and passed-on messages left out, the same
-// filter as chatBackup; voice cues and command tags stripped like the display does).
+// (Telegram and the app together; ONLY his direct conversation with that persona: briefs,
+// pass-offs, desk alerts, hand-offs, group lines, receipts and lookup blocks are left out,
+// see chatFilter.js; voice cues and command tags stripped like the display does).
 //
 // Days are never written twice: `app_settings.chat_logs` keeps each persona's last logged
 // day. A past day that gets messages later (the phone's imported history, chatBackup's
@@ -179,10 +180,10 @@ async function logPersona(folder, persona, state, deadline) {
   const ps = (state.personas[persona] = state.personas[persona] || { lastDay: '', parts: [], days: 0 });
   // Notes written by the nightly-only version: everything up to the last global mark is in.
   if (ps.lastId == null) ps.lastId = ps.lastDay ? Number(state.maxId) || 0 : 0;
-  let written = 0, more = false, buf = '', bufId = ps.lastId, bufDays = 0, bufLastDay = ps.lastDay || '';
+  let carry = !!ps.carry, written = 0, more = false, buf = '', bufId = ps.lastId, bufDays = 0, bufLastDay = ps.lastDay || '';
   const flush = async () => {
     if (buf) await appendLog(folder, persona, ps, buf);
-    ps.lastId = bufId; ps.lastDay = bufLastDay; ps.days = (ps.days || 0) + bufDays; ps.at = Date.now();
+    ps.lastId = bufId; ps.lastDay = bufLastDay; ps.carry = carry; ps.days = (ps.days || 0) + bufDays; ps.at = Date.now();
     written += bufDays; buf = ''; bufDays = 0;
     await saveState(state);
   };
@@ -192,7 +193,9 @@ async function logPersona(folder, persona, state, deadline) {
     const page = await rowsAfter(persona, bufId);
     if (!page.length) break;
     const probe = { lastDay: bufLastDay };
-    const { text, days } = batchText(page.filter((r) => !d().backup.isAlert(r.content)), persona, probe);
+    const conv = require('./chatFilter').conversation(page, carry);
+    carry = conv.carry;
+    const { text, days } = batchText(conv.kept, persona, probe);
     buf += text; bufDays += days; bufLastDay = probe.lastDay;
     bufId = Number(page[page.length - 1].id);
     if (buf.length > FLUSH_CHARS || page.length < PAGE_ROWS) await flush();
@@ -200,6 +203,39 @@ async function logPersona(folder, persona, state, deadline) {
   }
   if (bufId !== ps.lastId || buf) await flush();
   return { written, more };
+}
+
+// ---- rebuild: empty every existing note of a persona, start its log over ------------
+// Used once when the filter changes (FILTER_V) and by [CHAT_LOG: rebuild]. Part 1 is
+// emptied (kept, so its link stays); Part 2+ are trashed; the persona's state is reset so
+// the next run writes the whole history again through the current filter.
+async function emptyDoc(id) {
+  const { gapi } = d().google;
+  const doc = await gapi(`https://docs.googleapis.com/v1/documents/${id}`, { query: { fields: 'body/content/endIndex' } });
+  const c = (doc && doc.body && doc.body.content) || [];
+  const end = ((c[c.length - 1] && c[c.length - 1].endIndex) || 1) - 1;
+  if (end > 1) await gapi(`https://docs.googleapis.com/v1/documents/${id}:batchUpdate`, { method: 'POST', json: { requests: [{ deleteContentRange: { range: { startIndex: 1, endIndex: end } } }] } });
+}
+async function resetPersona(folder, persona, state) {
+  const { gapi } = d().google;
+  const base = partName(persona, 1);
+  const hit = await gapi('/drive/v3/files', { query: { q: `trashed=false and mimeType='${DOC_MIME}' and '${folder}' in parents`, pageSize: 1000, fields: 'files(id,name)' } });
+  const files = (hit && hit.files) || [];
+  const ps = state.personas[persona];
+  const before = ps ? (ps.parts || []).reduce((a, x) => a + x.chars, 0) : 0;
+  for (const f of files) {
+    if (f.name === base) await emptyDoc(f.id);
+    else if (new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(Part \\d+\\)$`).test(f.name)) await gapi(`/drive/v3/files/${f.id}`, { method: 'PATCH', json: { trashed: true } });
+  }
+  state.personas[persona] = { lastDay: '', parts: [], days: 0, lastId: 0, carry: false };
+  return before;
+}
+const FILTER_V = 2;
+async function rebuildAll(folder, state, ids) {
+  state.rebuilt = state.rebuilt || {};
+  for (const persona of ids) state.rebuilt[persona] = { before: await resetPersona(folder, persona, state), at: Date.now() };
+  state.filterV = FILTER_V; state.maxId = 0;
+  await saveState(state);
 }
 
 // One writer at a time: the state is one blob and a Doc's end moves with every append.
@@ -217,6 +253,11 @@ function tick({ only = null, live = false } = {}) {
     const state = await readState();
     const folder = await d().backup.folderId(FOLDER);
     const deadline = Date.now() + BUDGET_MS;
+    if (state.filterV !== FILTER_V || (only === 'rebuild')) {
+      const all = (await personasWithMessages());
+      await rebuildAll(folder, state, all);
+      if (only === 'rebuild') only = 'all';
+    }
     const ids = live && only && only !== 'all' ? [only] : (await personasWithMessages()).filter((p) => !only || only === 'all' || p === only);
     let days = 0, more = false;
     const failures = [];
@@ -272,6 +313,7 @@ const CHAT_LOG_TOOLS = ` - DAILY CHAT LOGS (Drive): each persona has a readable 
 async function chatLogTag(arg) {
   const want = String(arg || '').trim().toLowerCase();
   if (!want) return status();
+  if (want === 'rebuild') { const r = await tick({ only: 'rebuild' }); return r.skipped ? `not run: ${r.skipped}` : `✓ rebuilt every log through the conversation-only filter\n${await status()}`; }
   let id = 'all';
   if (want !== 'all') {
     id = require('./personas').resolvePersonaId(want);
@@ -281,4 +323,4 @@ async function chatLogTag(arg) {
   return r.skipped ? `not run: ${r.skipped}` : `✓ wrote ${r.days} day${r.days === 1 ? '' : 's'} across ${r.personas} persona${r.personas === 1 ? '' : 's'}${r.more ? ' (more waiting for the next run)' : ''}\n${await status()}`;
 }
 
-module.exports = { tick, notify, noteLate, status, chatLogTag, section, stripTagText, clean, appendLog, headingFor, CHAT_LOG_TOOLS, PART_CHARS, FOLDER, _set: (x) => { deps = x; }, _timers: timers };
+module.exports = { tick, rebuildAll, notify, noteLate, status, chatLogTag, section, stripTagText, clean, appendLog, headingFor, CHAT_LOG_TOOLS, PART_CHARS, FOLDER, _set: (x) => { deps = x; }, _timers: timers };

@@ -34,8 +34,12 @@ const google = {
     if (path === '/drive/v3/files/root') return { id: 'root' };
     if (/mimeType='application\/vnd.google-apps.folder'/.test(q.q || '')) return { files: [{ id: 'folder' }] };
     if (path === '/drive/v3/files' && method === 'POST') { calls.create++; const n = `doc${++docSeq}`; docs[n] = { name: json.name, text: '' }; return { id: n }; }
-    if (path === '/drive/v3/files') { const m = (q.q || '').match(/name='([^']+)'/); const f = Object.entries(docs).find(([, v]) => m && v.name === m[1].replace(/\\'/g, "'")); return { files: f ? [{ id: f[0] }] : [] }; }
+    if (path === '/drive/v3/files' && !/name='/.test(q.q || '')) return { files: Object.entries(docs).filter(([, v]) => !v.trashed).map(([id, v]) => ({ id, name: v.name })) };
+    if (path === '/drive/v3/files') { const m = (q.q || '').match(/name='([^']+)'/); const f = Object.entries(docs).find(([, v]) => !v.trashed && m && v.name === m[1].replace(/\\'/g, "'")); return { files: f ? [{ id: f[0] }] : [] }; }
+    const pm = path.match(/files\/(doc\d+)$/);
+    if (pm && method === 'PATCH') { docs[pm[1]].trashed = true; return {}; }
     const dm = path.match(/documents\/(doc\d+)(:batchUpdate)?$/);
+    if (dm && method === 'POST' && json.requests[0].deleteContentRange) { docs[dm[1]].text = ''; return {}; }
     if (dm && method === 'POST') { calls.append++; docs[dm[1]].text += json.requests[0].insertText.text; return {}; }
     if (dm) return { body: { content: [{ endIndex: docs[dm[1]].text.length + 1 }] } };
     throw new Error(`unexpected ${path}`);
@@ -120,6 +124,50 @@ cl._set({ db, google, store, backup: cb, roster, stripCues });
   assert(ps.parts.length >= 2 && /\(Part 2\)$/.test(ps.parts[1].name));
   assert(ps.parts.every((p) => p.chars <= old));
   assert.strictEqual(Object.values(docs).filter((x) => /S\.C\.O\.U\.T\./.test(x.name)).map((x) => x.text).join(''), text);
+
+  // ---- conversation only: every kind of non-conversation row stays out, a real exchange stays in
+  {
+    const cf = require('../chatFilter');
+    const rs = [];
+    let n = 0; const A = (role, content) => rs.push({ id: ++n, persona: 'ara', role, content, ts: n });
+    A('assistant', "[SENT ON YOUR OWN, Sat 7:00 AM ET — not a reply to him]\n☀️ Morning brief: gold 4,215…");
+    A('assistant', "[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A., Sat 9:00 AM ET — it's yours]\nT.A.L.O.N. update");
+    A('assistant', "[IN THE EMPIRE GROUP CHAT, Sat 9:05 AM ET — Ara asked you this in front of Mr. Burrus, not in this chat]\nA.R.A.: x\nYou answered: y");
+    A('assistant', "[A HAND-OFF, Sat 9:06 AM ET — Talon asked you this for Mr. Burrus, not in this chat]\nT: x\nYou answered: y");
+    A('assistant', "[sent him a photo: chart]");
+    A('assistant', "[Send email — confirmed and done: sent]");
+    A('assistant', "[SENT ON YOUR OWN, Sat — worker report]\nWorker 2 is done");
+    A('user', "[SENT ON YOUR OWN — a follow-up you promised him]\ncheck gold");
+    A('assistant', "Gold is 4,215.");
+    A('user', "[The server restarted — carry on]");
+    A('assistant', "Back up, carrying on.");
+    A('user', "what's gold doing?\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's \"I\"/\"my\" is that persona, never him:\nT.A.L.O.N.: I think it dips\n]");
+    A('assistant', "It's at 4,215, a little soft.\n\n✓ Saved note\n⚠️ nothing sent");
+    const { kept } = cf.conversation(rs);
+    assert.deepStrictEqual(kept.map((k) => k.content), ["what's gold doing?", "It's at 4,215, a little soft."]);
+    assert.strictEqual(cf.conversation([{ id: 1, role: 'assistant', content: 'carry reply' }], true).kept.length, 0, 'carry survives a page break');
+    // through the writer: the exchange is the whole section
+    const sec = cl.section('2026-11-28', cf.conversation(rs).kept, 'ara');
+    assert(/what's gold doing\?/.test(sec) && /a little soft/.test(sec) && !/brief|T\.A\.L\.O\.N|worker|photo|restarted|follow-up/i.test(sec), sec);
+  }
+
+  // ---- rebuild: old filter's notes are emptied, extra parts trashed, history rewritten clean
+  {
+    const nameA = 'Chat Log — A.R.A.';
+    const part1 = Object.entries(docs).find(([, v]) => v.name === nameA);
+    docs.doc99 = { name: `${nameA} (Part 2)`, text: 'old junk' }; part1[1].text += '\nBRIEF JUNK';
+    add('ara', 'assistant', "[SENT ON YOUR OWN, Fri]\nsecond brief", at('2026-11-25', 21));
+    add('ara', 'user', 'real q\n\n[NOT Mr. Burrus\'s words — x\n]', at('2026-11-25', 22));
+    add('ara', 'assistant', 'real a\n\n✓ done', at('2026-11-25', 22, 1));
+    const st = JSON.parse(settings.chat_logs); st.filterV = 1; settings.chat_logs = JSON.stringify(st);
+    await cl.tick();
+    assert(docs.doc99.trashed, 'Part 2 trashed');
+    assert(!/BRIEF JUNK|old junk|second brief|NOT Mr/.test(part1[1].text), 'note rewritten clean');
+    assert(/real q\n\n10:01 PM — A\.R\.A\.: real a\n/.test(part1[1].text.replace(/10:00 PM — Mr\. Burrus: /, '')) || /10:00 PM — Mr\. Burrus: real q\n\n10:01 PM — A\.R\.A\.: real a/.test(part1[1].text), part1[1].text.slice(0, 600));
+    assert(/what time is dinner\?/.test(part1[1].text), 'earlier history is back');
+    assert.strictEqual(JSON.parse(settings.chat_logs).filterV, 2);
+    assert(JSON.parse(settings.chat_logs).rebuilt.ara.before > 0, 'before size recorded');
+  }
 
   // tag
   assert(/A\.R\.A\.: through/.test(await cl.chatLogTag('')));
