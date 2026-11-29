@@ -425,7 +425,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
-for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS;
+for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
 // S.A.G.E. researches deep every time (owner, 2026-11-27). Overrides the general
 // "[DEEP_RESEARCH] only when he asks for a deep dive" line for her.
@@ -752,6 +752,14 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (['TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS'].includes(name)) {
         try { return await require('./talonSwitch').tag(name, persona, { asked: depth > 1 ? '' : asked, arg }); }
         catch (e) { console.error(`talon switch failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./etsyEdit').NAMES.has(name)) {
+        // Full Etsy write coverage (server/etsyEdit.js): reads answer now, every write is one Confirm card.
+        try {
+          const r = await require('./etsyEdit').tag(name, arg, { persona });
+          if (r && typeof r === 'object') { if (r.confirm && sink && sink.confirms) sink.confirms.push(r.confirm); return r.text; }
+          return r;
+        } catch (e) { console.error(`etsy failed: ${name}: ${require('./etsy').scrub(e.message)}`); return `${name} failed: ${require('./etsy').scrub(e.message)}`; }
       }
       if (require('./etsy').TAGS.has(name)) {
         try {
