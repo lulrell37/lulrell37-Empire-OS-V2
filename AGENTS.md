@@ -123,8 +123,8 @@ account or voice gets a 400/422 it falls back to `eleven_flash_v2_5` with cues
 stripped and `style` turned up. Grok voice (A.R.A.) is told to act the cues out.
 Keep the two EMOTION blocks in sync.
 
-Except J.A.R.V.I.S.: `emotionFor()` gives him a STEADY block instead (composed,
-no cues), and his ElevenLabs voice runs cue-free at high stability (`isFlat()`).
+Except J.A.R.V.I.S. and S.E.L.E.N.E. (owner, 2026-11-28: "remove Selene's emotions and everything from her voice"; both in `FLAT`, both `voiceCues.js` copies): `emotionFor()` gives them a STEADY block instead (composed,
+no cues), and their ElevenLabs voices run cue-free at high stability (`isFlat()`, `FLAT_SETTINGS`). Her personality and text are unchanged; only her voice is flat. `node server/scripts/test-flat-voices.js`.
 
 A.R.A.'s voice is ElevenLabs voice `cpYoYR8FdKZd8Hpux2dU` (looser `ARA_SETTINGS`
 for range). Every voiced reply goes through a script pass first: her Grok brain,

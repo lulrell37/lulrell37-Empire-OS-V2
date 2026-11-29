@@ -17,7 +17,7 @@ const EMOTION = `[EMOTION — you're a person talking to someone you care about,
 
 // J.A.R.V.I.S. stays out of all this: formal and even, no cues, and his voice
 // runs at high stability. Matched by id or display name ('J.A.R.V.I.S.').
-const FLAT = new Set(['jarvis']);
+const FLAT = new Set(['jarvis', 'selene']);
 const isFlat = (idOrName) => FLAT.has(String(idOrName || '').toLowerCase().replace(/[^a-z]/g, ''));
 
 const STEADY = `[DELIVERY — measured, composed and even, every reply. No emotional performance: no excitement, sighs, laughter, teasing or exclamation marks. Never write voice cues in square brackets.]`;
