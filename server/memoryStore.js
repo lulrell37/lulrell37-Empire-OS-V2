@@ -277,9 +277,10 @@ async function addFact(persona, fact, date, inputId) {
   return rows[0].id;
 }
 
-// -> { added, updated, removed }
-async function extractOne(row) {
-  const date = (row.meta && row.meta.date) || today();
+// The one place a text becomes facts (extractTick for new inputs, backfill for the
+// history). { persona, text, date, id } -> { added, updated, removed }
+async function extractText(row) {
+  const date = row.date || today();
   const related = (await search(row.persona, row.text, { topK: 12, threshold: 0.3 }).catch(() => []));
   const ids = new Map();
   const existing = related.map((f, i) => { ids.set(i + 1, f.id); return `${i + 1}. (${(f.metadata && f.metadata.date) || ''}) ${f.memory}`; }).join('\n');
@@ -308,6 +309,7 @@ async function extractOne(row) {
   }
   return out;
 }
+const extractOne = (row) => extractText({ persona: row.persona, text: row.text, date: row.meta && row.meta.date, id: row.id });
 
 // Every saved input since the switch that hasn't been pulled apart yet, oldest
 // first, a few at a time. Runs on each new input and every 2 minutes, so one cut
@@ -342,11 +344,194 @@ function kick() {
   if (kickTimer.unref) kickTimer.unref();
 }
 
-// Before switching: per persona, how many facts Mem0 has vs the server's copy.
+// ---------------------------------------------------------------------------
+// Backfill: the server's own memory made from data the server already has, with NO
+// Mem0 calls (owner, 2026-11-29: Mem0 ran out of monthly reads, so the 6-hourly copy
+// copies nothing and `memories` was empty). Sources: every memory_inputs row (also the
+// ones older than memory_engine_since, which extractTick skips) and his direct
+// conversations in tg_messages (server/chatFilter.js keeps only him and that persona's
+// direct replies: no desk alerts, pass-offs, relays or receipts), cut into per-persona,
+// per-day chunks of up to BACKFILL_CHUNK_CHARS. Each goes through extractText, the same
+// extraction new inputs use; a replaced fact is kept (deleted, superseded_by).
+// Resumable: app_settings.memory_backfill holds the last input id and, per persona, the
+// last (ts, id) of a chat chunk done. A batch is bounded (BACKFILL_MAX_UNITS 6 per
+// run, BACKFILL_BUDGET_MS 4 min) and stops when memoryRoom() says the VM is short of
+// memory. memory_backfill_running is set while it works; bootCheck treats a mark left
+// over like memory_mirror_running. Runs every 5 min (switch `memory_backfill`) until
+// complete. Failures log `memory backfill failed: …` (sentinel SCHEDULED).
+// Order: all inputs first, then each persona's conversations oldest first; a fact
+// from a later source can update one from an earlier one, never the other way round.
+// node server/scripts/test-memory-backfill.js.
+const CHUNK_CHARS = () => Number(process.env.BACKFILL_CHUNK_CHARS) || 12000;
+const MAX_UNITS = () => Number(process.env.BACKFILL_MAX_UNITS) || 6;
+const BUDGET_MS = () => Number(process.env.BACKFILL_BUDGET_MS) || 4 * 60 * 1000;
+const CHAT_PAGE = 400;
+const TZ = 'America/New_York';
+const etDay = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Number(ms)));
+const personaName = (id) => (d().roster[id] && d().roster[id].name) || id;
+
+// rows (one persona, oldest first, already his conversation) -> chunks
+// [{ day, text, last: {ts, id}, n }]: one ET day each, split at a message boundary
+// when over the size; one huge message is split at lines by splitForMem0.
+function chunkChat(persona, rows, maxChars = CHUNK_CHARS()) {
+  const name = personaName(persona);
+  const out = [];
+  let cur = null;
+  const flush = () => { if (cur && cur.lines.length) out.push({ day: cur.day, text: cur.lines.join('\n\n'), last: cur.last, n: cur.lines.length }); cur = null; };
+  for (const r of rows) {
+    const day = etDay(r.ts);
+    const time = new Date(Number(r.ts)).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+    const who = r.role === 'user' ? 'Mr. Burrus' : name;
+    const line = `${time} — ${who}: ${r.content}`;
+    if (cur && (cur.day !== day || cur.size + line.length > maxChars)) flush();
+    if (!cur) cur = { day, lines: [], size: 0, last: null };
+    cur.lines.push(line); cur.size += line.length + 2; cur.last = { ts: Number(r.ts), id: Number(r.id) };
+  }
+  flush();
+  return out.map((c) => ({ ...c, text: `Conversation between Mr. Burrus and ${name} on ${c.day} (Eastern time). Only what is said here; ${name}'s lines are ${name}'s words, not his decisions.\n\n${c.text}` }));
+}
+
+async function bfState() {
+  const raw = await d().getSetting('memory_backfill').catch(() => null);
+  let st = {};
+  try { st = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {}); } catch (e) { st = {}; }
+  return { inputsLastId: 0, chat: {}, skipped: [], complete: false, ...st };
+}
+const bfSave = (st) => d().setSetting('memory_backfill', JSON.stringify(st));
+
+let backfilling = false;
+// One bounded batch. -> { units, inputs, chunks, added, updated, removed, embedded, stopped?, complete }
+async function backfill({ maxUnits = MAX_UNITS(), budgetMs = BUDGET_MS() } = {}) {
+  if (backfilling) return { skipped: 'a batch is already running' };
+  if (extracting) return { skipped: 'fact extraction is running' };
+  backfilling = true; extracting = true;
+  const t0 = Date.now();
+  const out = { units: 0, inputs: 0, chunks: 0, added: 0, updated: 0, removed: 0, embedded: 0, complete: false };
+  const st = await bfState();
+  if (st.complete) { backfilling = false; extracting = false; return { ...out, complete: true, skipped: 'already complete' }; }
+  await d().setSetting('memory_backfill_running', String(Date.now())).catch(() => {});
+  const room = () => out.units >= maxUnits || Date.now() - t0 > budgetMs;
+  const add = (x) => { out.added += x.added; out.updated += x.updated; out.removed += x.removed; out.units++; };
+  try {
+    // 1. Every saved input, oldest first, whether or not it's before the switch.
+    if (!st.inputsDone) {
+      while (!room()) {
+        memoryRoom();
+        const { rows } = await d().db.query('SELECT id, persona, text, meta, ts, extracted_at, COALESCE(tries, 0) AS tries FROM memory_inputs WHERE id > $1 ORDER BY id LIMIT 1', [st.inputsLastId]);
+        if (!rows.length) { st.inputsDone = true; break; }
+        const r = rows[0];
+        const meta = typeof r.meta === 'string' ? JSON.parse(r.meta || '{}') : (r.meta || {});
+        if (r.extracted_at == null) {
+          try {
+            add(await extractText({ persona: r.persona, text: r.text, date: meta.date || etDay(r.ts || Date.now()), id: r.id }));
+            await d().db.query('UPDATE memory_inputs SET extracted_at = $1 WHERE id = $2', [Date.now(), r.id]);
+            out.inputs++;
+          } catch (e) {
+            const tries = Number(r.tries) + 1;
+            await d().db.query('UPDATE memory_inputs SET tries = $1 WHERE id = $2', [tries, r.id]).catch(() => {});
+            console.error(`memory backfill failed: input #${r.id} (${r.persona}, try ${tries} of 3): ${e.message}`);
+            if (tries < 3) break; // retried next run, in order
+            st.skipped.push(`input #${r.id}`); // left on record, listed in [MEMORY_BACKFILL]
+          }
+        }
+        st.inputsLastId = Number(r.id);
+        await bfSave(st);
+      }
+    }
+    // 2. His conversations, per persona, oldest first.
+    if (st.inputsDone) {
+      const { conversation } = require('./chatFilter');
+      for (const persona of Object.keys(d().roster)) {
+        const ps = st.chat[persona] = st.chat[persona] || { ts: 0, id: 0, carry: false, done: false, tries: 0 };
+        while (!ps.done && !room()) {
+          memoryRoom();
+          const { rows } = await d().db.query('SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 AND (ts > $2 OR (ts = $2 AND id > $3)) ORDER BY ts, id LIMIT $4', [persona, ps.ts, ps.id, CHAT_PAGE]);
+          if (!rows.length) { ps.done = true; await bfSave(st); break; }
+          const { kept, carry } = conversation(rows, ps.carry);
+          const pageEnd = { ts: Number(rows[rows.length - 1].ts), id: Number(rows[rows.length - 1].id) };
+          const chunks = chunkChat(persona, kept);
+          if (!chunks.length) { Object.assign(ps, pageEnd, { carry }); await bfSave(st); continue; }
+          let failed = false;
+          for (let i = 0; i < chunks.length && !room(); i++) {
+            const c = chunks[i];
+            try {
+              memoryRoom();
+              add(await extractText({ persona, text: c.text, date: c.day, id: null }));
+              out.chunks++; ps.tries = 0;
+              Object.assign(ps, c.last); // resume point: the last message of this chunk
+              ps.carry = false;
+              await bfSave(st);
+            } catch (e) {
+              if (/stopped to protect the server/.test(e.message)) throw e;
+              ps.tries = (ps.tries || 0) + 1;
+              console.error(`memory backfill failed: ${persona} ${c.day} (try ${ps.tries} of 3): ${e.message}`);
+              if (ps.tries >= 3) { st.skipped.push(`${persona} ${c.day}`); Object.assign(ps, c.last); ps.tries = 0; await bfSave(st); continue; }
+              failed = true; await bfSave(st); break;
+            }
+          }
+          if (failed) break;
+          // Every chunk of this page done: move past the page's non-conversation tail too.
+          if (i_all(chunks, ps)) { Object.assign(ps, pageEnd, { carry }); await bfSave(st); }
+          else break; // out of units mid-page: the chunk mark is the resume point
+        }
+        if (room()) break;
+      }
+      if (Object.keys(d().roster).every((p) => st.chat[p] && st.chat[p].done)) st.complete = true;
+    }
+    // 3. Search vectors for what this batch made (no Mem0).
+    try { out.embedded = await embedMissing({ max: 500 }); } catch (e) {
+      if (/stopped to protect/.test(e.message)) out.stopped = e.message; else console.error(`memory backfill failed: vectors: ${e.message}`);
+    }
+  } catch (e) {
+    out.stopped = e.message;
+    if (!/stopped to protect the server/.test(e.message)) console.error(`memory backfill failed: ${e.message}`);
+  } finally {
+    await bfSave(st).catch((e) => console.error(`memory backfill failed: saving progress: ${e.message}`));
+    await d().setSetting('memory_backfill_running', '').catch(() => {});
+    backfilling = false; extracting = false;
+  }
+  out.complete = !!st.complete;
+  if (out.stopped && /stopped to protect/.test(out.stopped)) console.error(`memory backfill failed: ${out.stopped} (resumes next run)`);
+  return out;
+}
+// The page is finished when the last chunk's mark reached the last chunk of the page.
+const i_all = (chunks, ps) => chunks.length > 0 && ps.ts === chunks[chunks.length - 1].last.ts && ps.id === chunks[chunks.length - 1].last.id;
+
+// Progress for [MEMORY_BACKFILL].
+async function backfillStatus() {
+  const st = await bfState();
+  const q = async (sql, p = []) => (await d().db.query(sql, p)).rows;
+  const [inp] = await q('SELECT count(*) AS total, count(*) FILTER (WHERE id <= $1) AS done FROM memory_inputs', [st.inputsLastId]);
+  const days = await q(`SELECT persona, count(DISTINCT (to_timestamp(ts / 1000.0) AT TIME ZONE 'America/New_York')::date) AS total FROM tg_messages GROUP BY persona`);
+  const lines = [];
+  let dayTotal = 0, dayDone = 0;
+  for (const r of days) {
+    const ps = st.chat[r.persona] || { ts: 0 };
+    const [dn] = await q(`SELECT count(DISTINCT (to_timestamp(ts / 1000.0) AT TIME ZONE 'America/New_York')::date) AS n FROM tg_messages WHERE persona = $1 AND ts <= $2`, [r.persona, ps.ts || 0]);
+    dayTotal += Number(r.total); dayDone += ps.done ? Number(r.total) : Number(dn.n);
+  }
+  const facts = await q('SELECT persona, count(*) FILTER (WHERE NOT deleted) AS live, count(*) AS every, count(*) FILTER (WHERE embedding IS NOT NULL AND NOT deleted) AS vecs FROM memories GROUP BY persona ORDER BY persona');
+  for (const f of facts) lines.push(`${f.persona}: ${f.live} facts${Number(f.every) > Number(f.live) ? ` (+${Number(f.every) - Number(f.live)} replaced, kept)` : ''}, ${f.vecs} searchable`);
+  const running = Number(await d().getSetting('memory_backfill_running').catch(() => 0)) || 0;
+  return {
+    complete: !!st.complete, skipped: st.skipped, facts: facts.reduce((a, f) => a + Number(f.live), 0),
+    text: `Memory backfill (no Mem0): ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}`,
+  };
+}
+
+// Before switching: per persona, the server's own facts, and how many facts Mem0 has vs
+// the copy. Ready = the backfill is complete and the server has facts, and either Mem0
+// can't be read (it's out of reads: the old empty-vs-empty match no longer counts) or
+// what it holds is copied. Mem0 readable but not copied: not ready until the backfill is
+// complete (the server then made its own facts from the same conversations).
 async function check() {
   const lines = [];
-  let ok = true;
+  let mem0Ok = true, unreadable = 0;
+  const bs = await backfillStatus().catch(() => ({ complete: false, facts: 0, text: '' }));
+  const mine = new Map((await d().db.query("SELECT persona, count(*) FILTER (WHERE NOT deleted) AS live, count(*) FILTER (WHERE origin = 'server' AND NOT deleted) AS own FROM memories GROUP BY persona")).rows.map((r) => [r.persona, r]));
   for (const id of Object.keys(d().roster)) {
+    const own = mine.get(id);
+    const ownTxt = `server's own ${own ? own.own : 0} (${own ? own.live : 0} in all)`;
     let m0 = null;
     try {
       m0 = [];
@@ -354,30 +539,45 @@ async function check() {
       const rest = await d().mem0.apiAll(id, { max: Infinity, onPage: keep });
       if (rest && rest.length) keep(rest);
     }
-    catch (e) { lines.push(`${id}: couldn't read Mem0 (${e.message})`); ok = false; continue; }
+    catch (e) { lines.push(`${id}: couldn't read Mem0 (${String(e.message).slice(0, 80)}); ${ownTxt}`); unreadable++; continue; }
     const { rows } = await d().db.query("SELECT mem0_id, embedding IS NOT NULL AS v FROM memories WHERE persona = $1 AND origin = 'mem0'", [id]);
     const have = new Set(rows.map((r) => r.mem0_id));
     const missing = m0.filter((f) => !have.has(String(f.id))).length;
     const noVec = rows.filter((r) => !r.v).length;
-    if (!m0.length && !rows.length) continue;
-    if (missing || noVec) ok = false;
-    lines.push(`${id}: Mem0 ${m0.length}, copied ${rows.length}${missing ? `, ${missing} NOT copied yet` : ''}${noVec ? `, ${noVec} without search vectors` : ''}`);
+    if (!m0.length && !rows.length && !own) continue;
+    if (missing || noVec) mem0Ok = false;
+    lines.push(`${id}: Mem0 ${m0.length}, copied ${rows.length}${missing ? `, ${missing} NOT copied yet` : ''}${noVec ? `, ${noVec} without search vectors` : ''}; ${ownTxt}`);
   }
-  const head = ok ? '✅ The server\'s copy matches Mem0 for every persona.' : '⚠️ The server\'s copy doesn\'t match Mem0 yet.';
-  return { ok, text: `${head}\n${lines.join('\n') || '(no memories anywhere yet)'}\nMemory engine now: ${await engine()}.` };
+  const hasFacts = bs.facts > 0;
+  // Needs real facts and a finished backfill when Mem0 can't be read; never empty-vs-empty.
+  const ok = hasFacts && ((mem0Ok && unreadable === 0) || bs.complete);
+  const head = ok ? '✅ The server\'s own memory is ready'
+    + (unreadable ? ` (Mem0 can't be read, the backfill is complete: ${bs.facts} facts).` : '.')
+    : `⚠️ The server's memory isn't ready: ${!hasFacts ? 'it has no facts yet' : !bs.complete && unreadable ? 'Mem0 can\'t be read and the backfill isn\'t complete' : 'it doesn\'t match Mem0 yet'}.`;
+  return { ok, backfillComplete: bs.complete, text: `${head}\n${lines.join('\n') || '(no memories anywhere yet)'}\nBackfill: ${bs.complete ? 'complete' : 'not complete (say [MEMORY_BACKFILL] for progress)'}.\nMemory engine now: ${await engine()}.` };
 }
 
 // [MEMORY_ENGINE: server|mem0] / [MEMORY_CHECK] (J.A.R.V.I.S.; A.R.A. can check).
-const MEMORY_TOOLS = ` - MEMORY ENGINE: [MEMORY_CHECK] compares the server's own copy of memory with Mem0, persona by persona. [MEMORY_ENGINE: server] switches every persona to the server's own memory (search, history, and pulling facts out of each conversation itself; Mem0 still gets every add as a safety net); [MEMORY_ENGINE: mem0] switches back. Switch only on his own message asking for it, and run [MEMORY_CHECK] first: if it doesn't match, tell him what's missing instead of switching.`;
+const MEMORY_TOOLS = ` - MEMORY ENGINE: [MEMORY_CHECK] compares the server's own copy of memory with Mem0, persona by persona. [MEMORY_ENGINE: server] switches every persona to the server's own memory (search, history, and pulling facts out of each conversation itself; Mem0 still gets every add as a safety net); [MEMORY_ENGINE: mem0] switches back. [MEMORY_BACKFILL] shows how far the server's own memory has been built from its saved inputs and conversations (no Mem0 reads); [MEMORY_BACKFILL: run] starts a batch now (it also runs every 5 min until complete). Switch only on his own message asking for it, and run [MEMORY_CHECK] first: if it doesn't match, tell him what's missing instead of switching.`;
 async function memoryTag(name, arg, asked = '') {
   if (name === 'MEMORY_CHECK') return (await check()).text;
+  if (name === 'MEMORY_BACKFILL') {
+    let head = '';
+    if (/^\s*run\b/i.test(arg || '')) {
+      const st = await bfState();
+      if (st.complete) head = 'Already complete.\n';
+      else if (backfilling || extracting) head = 'A batch is already running.\n';
+      else { backfill().then((r) => console.log('memory backfill:', JSON.stringify(r))).catch((e) => console.error(`memory backfill failed: ${e.message}`)); head = 'Started a batch now.\n'; }
+    }
+    return head + (await backfillStatus()).text;
+  }
   if (name === 'MEMORY_ENGINE') {
     if (!String(asked || '').trim()) return 'not done — only on his own message';
     const want = String(arg || '').trim().toLowerCase();
     if (!['server', 'mem0'].includes(want)) return 'say server or mem0';
     if (want === 'server') {
       const c = await check();
-      if (!c.ok && !/\bforce\b|anyway/i.test(asked)) return `not switched — the copy isn't complete:\n${c.text}\n(He can say to switch anyway.)`;
+      if (!c.ok && !/\bforce\b|anyway/i.test(asked)) return `not switched — the server's memory isn't ready:\n${c.text}\n(He can say to switch anyway.)`;
     }
     const v = await setEngine(want);
     if (v === 'server') kick();
@@ -385,27 +585,34 @@ async function memoryTag(name, arg, asked = '') {
   }
   return '';
 }
-const MEMORY_TAGS = new Set(['MEMORY_CHECK', 'MEMORY_ENGINE']);
+const MEMORY_TAGS = new Set(['MEMORY_CHECK', 'MEMORY_ENGINE', 'MEMORY_BACKFILL']);
 
 // At boot: a copy that was running when the server went down is the likely cause, so
 // the copy is switched off (his spoken switch `memory_mirror`, so he turns it back on
 // the usual way) and A.R.A. tells him. Never runs it again on its own.
 async function bootCheck() {
-  const mark = Number(await d().getSetting('memory_mirror_running').catch(() => 0)) || 0;
-  if (!mark) return { ok: true };
-  await d().setSetting('memory_mirror_running', '').catch(() => {});
-  await d().setSetting('switch_memory_mirror', 'off').catch(() => {});
-  const when = new Date(mark).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-  const msg = `⚠️ The server went down while it was copying memory from Mem0 (copy started ${when} ET), so I've switched the memory copy off to keep it from happening again. Mem0 is untouched and every persona's memory works as before. Say "turn the memory copy back on" once J.A.R.V.I.S. has looked at it.`;
-  console.error(`memory mirror failed: the server went down during a copy started ${when} ET; copy switched off`);
-  require('./loud').tellAra('memory-mirror-crash', msg).catch(() => {});
-  return { paused: true };
+  const out = { ok: true };
+  for (const [flag, sw, what, key, label] of [
+    ['memory_mirror_running', 'switch_memory_mirror', 'copying memory from Mem0', 'memory-mirror-crash', 'memory copy'],
+    ['memory_backfill_running', 'switch_memory_backfill', 'building the server\'s memory from its saved conversations', 'memory-backfill-crash', 'memory backfill'],
+  ]) {
+    const mark = Number(await d().getSetting(flag).catch(() => 0)) || 0;
+    if (!mark) continue;
+    await d().setSetting(flag, '').catch(() => {});
+    await d().setSetting(sw, 'off').catch(() => {});
+    const when = new Date(mark).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+    const msg = `⚠️ The server went down while it was ${what} (started ${when} ET), so I've switched the ${label} off to keep it from happening again. Mem0 is untouched and every persona's memory works as before. Say "turn the ${label} back on" once J.A.R.V.I.S. has looked at it.`;
+    console.error(`${label === 'memory copy' ? 'memory mirror' : 'memory backfill'} failed: the server went down during ${what} started ${when} ET; ${label} switched off`);
+    require('./loud').tellAra(key, msg).catch(() => {});
+    out.paused = true; out.ok = false;
+  }
+  return out;
 }
 
 module.exports = {
   bootCheck, memoryRoom,
   recordInput, embed, mirrorPersona, embedMissing, tick, status, EMBED_DIMS,
-  engine, useServer, setEngine, search, all, extractOne, extractTick, kick, check, parseOps,
+  engine, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, backfillStatus, chunkChat, kick, check, parseOps,
   MEMORY_TOOLS, MEMORY_TAGS, memoryTag, EXTRACT_SYSTEM,
   _set: (x) => { deps = x; vecReady = null; engineCache = { at: 0, v: 'mem0' }; },
 };
