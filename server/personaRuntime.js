@@ -647,11 +647,14 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
   const one = async (t) => { stepFor(track, t); return one0(t); };
   const one0 = async ({ name, arg }) => {
+    // A replay only reads: anything that could act in the world is reported as "would have run".
+    if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (replay — this tag was emitted but not run)`;
     try {
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
       if (name === 'WEATHER') return `WEATHER${arg ? ` "${arg}"` : ''}:\n${await require('./morningBrief').weatherSection(arg || undefined)}`;
@@ -1576,11 +1579,12 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
 // A turn that runs past ~20 s is a job on its persona's Telegram board, a step per round (owner,
 // 2026-11-29), so "I'm on it" is visible or visibly absent. Shorter turns leave nothing behind.
 async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
-  const T = require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
+  const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
+  if (T === null) return runPersonaTurnRun(personaId, userText, deliver, opts, null); // a replay (server/fixVerify.js): no board
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false } = {}, T = null) {
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
@@ -1593,7 +1597,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem) : personaSystemPrompt(persona, ctx, gs, custom, mem);
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
   // repo itself, so the code brief is only for the plain-model fallback.
-  let engine = persona === 'jarvis' && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
+  let engine = persona === 'jarvis' && !replay && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
   // FRONT DESK (owner, 2026-11-23: "he's never supposed to be gone and yet he still
   // leaves"): the engine runs one turn at a time, so a new message used to wait
   // behind whatever he was working on, sometimes half an hour. While a turn is
@@ -1624,7 +1628,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const history = await loadHistory(persona);
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
-  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group };
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay };
 
   // 4000: a long note lives inside the reply's tag — at 1200 it was cut off
   // mid-note, the tag never closed, and nothing was saved.
@@ -1648,7 +1652,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
-  const ventureOut = await ventureStep(persona, userText, { given, resumes, queue }, sink);
+  const ventureOut = replay ? '' : await ventureStep(persona, userText, { given, resumes, queue }, sink);
   if (ventureOut) messages[messages.length - 1] = { role: 'user', content: `${messages[messages.length - 1].content}\n\n${ventureOut}` };
   const cantEligible = given == null && !resumes && !queue && !/^\s*\[/.test(userText); // his own top-level message only
   let reply = await brain(messages);
@@ -1734,13 +1738,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
       const still = ft.promisedCheck(stripCues(stripTags(reply)));
-      if (still) ft.scheduleFollowUp(persona, still, userText);
+      if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
   }
 
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
+  // A fix-verify replay never acts: the write tags it emitted are listed, not run.
+  const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   fx.notes.push(...sink.notes);
   fx.warnings.push(...sink.warnings);
@@ -1796,6 +1801,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const lookedUp = looked.join('\n\n').slice(0, 2500);
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
+  if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), warnings: fx.warnings } };
   await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
   await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
   // "[on Telegram]" lets the app pick these out (its local table has no

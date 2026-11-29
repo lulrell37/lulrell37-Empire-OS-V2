@@ -642,7 +642,7 @@ async function runPending(id) {
     } else if (row.kind === 'build_merge') {
       text = await builds.mergeBuild(pl.n);
     } else if (row.kind === 'autofix_merge') {
-      text = await require('./autoFix').mergeFix(pl.pr);
+      text = await require('./autoFix').mergeFix(pl.pr, pl.worker);
     } else if (row.kind === 'redeploy') {
       text = await require('./redeploy').requestRedeploy(row.persona);
     } else if (row.kind === 'etsy_listing') {
