@@ -9,6 +9,7 @@ const cron = require('node-cron');
 // never run blind (2026-11-27: two quiz sets at once during the crash loop).
 const schedule = (key, spec, fn, opts) => cron.schedule(spec, async () => {
   if (!(await require('./switches').isOn(key).catch(() => true))) return;
+  if (await require('./away').keyAway(key).catch(() => false)) return; // he told that persona he's busy
   if (!(await claimSlot(`${key}|${spec}`))) return;
   return fn();
 }, opts);

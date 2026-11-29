@@ -130,6 +130,7 @@ async function tick({ force = false, now = new Date() } = {}) {
   if (!enabled()) return { skipped: 'STEPH_QUIZ=off' };
   if (!force && !inWindow(now)) return { skipped: 'outside 8 AM-10 PM ET' };
   if (!force && !(await isOn())) return { skipped: 'paused ([QUIZ_ON] resumes it)' };
+  if (!force && await require('./away').isAway('stephanie').catch(() => false)) return { skipped: 'he told her he is busy (away)' };
   const last = await load();
   // Level moves with how he did on the last set he answered (graded by her).
   let level = Number.isFinite(last.level) ? last.level : 0;
