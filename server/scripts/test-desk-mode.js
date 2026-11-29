@@ -36,25 +36,33 @@ const E = require('../jarvisEngine');
       calls.push({ p, o });
       if (/\/compare\//.test(p)) return { files: [{ filename: /weather/.test(p) ? 'server/personaRuntime.js' : 'src/x.js' }] };
       if (/\/merges$/.test(p)) {
-        if (o.body.head === 'worker/8-clips') throw new Error('GitHub: Merge conflict');
+        if (o.body.head === 'worker/8-clips' && !global.__okClips) throw new Error('GitHub: Merge conflict');
         return { sha: 'abc' };
       }
+      if (/\/git\/ref\/heads\/main$/.test(p)) return { object: { sha: 'm0' } };
+      if (/\/git\/refs/.test(p)) return {};
       throw new Error(p);
     },
   });
   const realTimeout = global.setTimeout;
   let redeployScheduled = 0;
   global.setTimeout = (fn, ms) => { if (ms === 60000) { redeployScheduled++; return { unref() {} }; } return realTimeout(fn, ms); };
+  // Several branches are all or nothing: the conflict stops the whole batch (test-worker-ship.js has the detail).
   let out = await W.tag('WORKER_SHIP', 'all');
+  assert.match(out, /NOTHING merged/);
+  assert.match(out, /Clip speed.*conflict/);
+  assert.doesNotMatch(out, /Nothing"/, 'a worker with no commits has nothing to ship');
+  assert.strictEqual(redeployScheduled, 0);
+  assert.ok(!calls.some((c) => c.p.endsWith('/git/refs/heads/main') && c.o.method === 'PATCH'), 'main never moved');
+  // One branch alone ships as before.
+  out = await W.tag('WORKER_SHIP', '7');
   assert.match(out, /"Weather card": merged into main/);
-  assert.match(out, /"Clip speed": NOT merged — it conflicts with main/);
-  assert.doesNotMatch(out, /Nothing/, 'a worker with no commits has nothing to ship');
   assert.match(out, /server redeploys in about a minute/);
   assert.strictEqual(redeployScheduled, 1);
-  assert.strictEqual(calls.filter((c) => /\/merges$/.test(c.p)).length, 2);
-  // Shipped once: not again.
   out = await W.tag('WORKER_SHIP', 'all');
   assert.doesNotMatch(out, /Weather card/);
+  out = await W.tag('WORKER_SHIP', '8');
+  assert.match(out, /"Clip speed": NOT merged — it conflicts with main/);
   // Any branch name ships too.
   out = await W.tag('WORKER_SHIP', 'empire-site');
   assert.match(out, /"empire-site": merged into main/);

@@ -743,35 +743,52 @@ async function forApp() {
 // left alone), and if server files changed the server redeploys a minute later, once
 // this reply has gone out. App files ship in the APK main's push builds.
 const NO_APK = /^(server\/|docs\/|site\/|scripts\/canva-site\/)|\.md$|^\.github\/workflows\/(server-check|claude|worker)\.yml$/;
-async function ship(ref) {
-  await load();
-  const want = String(ref || 'all').trim().toLowerCase();
-  const done = Object.values(list).filter((w) => w.kind === 'code' && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
-  const pick = want === 'all' || !want ? done : done.filter((w) => w.id === want.replace(/^#/, '') || w.branch === want || String(w.title).toLowerCase().includes(want));
-  // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
-  if (!pick.length && want !== 'all' && /^[\w./-]+$/.test(String(ref).trim())) {
-    pick.push({ id: '', title: String(ref).trim(), branch: String(ref).trim(), createdAt: 0, external: true });
-  }
-  if (!pick.length) return 'nothing to ship: no finished worker with an unmerged branch' + (want !== 'all' ? ` matches "${ref}"` : '');
-  const { owner, repo } = d().repo();
-  const lines = [];
-  let server = false, app = false;
-  for (const w of pick.sort((a, b) => a.createdAt - b.createdAt)) {
-    try {
-      const cmp = await d().gh(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`).catch(() => null);
-      const files = ((cmp && cmp.files) || []).map((f) => f.filename);
-      const r = await d().gh(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: w.external ? `Ship ${w.branch}` : `Ship worker #${w.id}: ${w.title}` } });
-      if (!w.external) update(w, { shipped: Date.now() });
-      if (!r || !r.sha) { lines.push(`"${w.title}": already in main`); continue; }
-      if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;
-      if (files.some((f) => !NO_APK.test(f))) app = true;
-      lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
-    } catch (e) {
-      const conflict = /409|conflict/i.test(e.message);
-      lines.push(`"${w.title}": NOT merged — ${conflict ? 'it conflicts with main; start a worker to rebase its branch ' + w.branch + ' onto main, then ship again' : e.message}`);
-      if (!conflict && !w.external) logFailure(w, `ship failed: ${e.message}`);
+// A GitHub 5xx (or a dropped connection) is retried, up to 3 tries with backoff.
+const transient = (e) => (e && e.status >= 500) || /\b5\d\d\b|server error|bad gateway|unavailable|gateway time|timed? ?out|fetch failed|ECONNRESET/i.test((e && e.message) || '');
+async function ghRetry(path, opts) {
+  let last;
+  for (let i = 1; i <= 3; i++) {
+    try { return await d().gh(path, opts); }
+    catch (e) {
+      last = e;
+      if (!transient(e) || i === 3) throw e;
+      const ms = d().retryMs != null ? d().retryMs * i : 1000 * i;
+      if (ms) await new Promise((r) => setTimeout(r, ms));
     }
   }
+  throw last;
+}
+const isConflict = (e) => (e && e.status === 409) || /409|conflict/i.test((e && e.message) || '');
+const CONFLICT_TEXT = (w) => `it conflicts with main; start a worker to rebase its branch ${w.branch} onto main, then ship again`;
+
+// Which workers (or branches) a ship ref names. Several can be named in one ref:
+// "99, 102, 103" or "all". Returns { pick, missing }.
+function resolveShip(ref) {
+  const done = Object.values(list).filter((w) => w.kind === 'code' && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
+  const tokens = String(ref || 'all').split(/[,;]|\band\b/i).map((x) => x.trim().replace(/^(worker\s*)?#?/i, (m) => /worker/i.test(m) ? '' : '').toLowerCase()).filter(Boolean);
+  const wanted = tokens.length ? tokens : ['all'];
+  const pick = [], missing = [];
+  const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
+  for (const want of wanted) {
+    if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach(add); continue; }
+    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || String(w.title).toLowerCase().includes(want));
+    if (hit.length) { hit.forEach(add); continue; }
+    // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
+    const raw = String(ref).split(/[,;]|\band\b/i).map((x) => x.trim()).find((x) => x.toLowerCase().replace(/^#/, '') === want);
+    if (raw && /^[\w./-]+$/.test(raw) && !/^\d+$/.test(raw)) add({ id: '', title: raw, branch: raw, createdAt: 0, external: true });
+    else missing.push(want);
+  }
+  return { pick, missing };
+}
+
+async function filesOf(owner, repo, w) {
+  const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`).catch(() => null);
+  return ((cmp && cmp.files) || []).map((f) => f.filename);
+}
+const msgFor = (w) => w.external ? `Ship ${w.branch}` : `Ship worker #${w.id}: ${w.title}`;
+
+// After a successful merge: one redeploy (server files) and one APK note (app files).
+function shipTail(lines, server, app) {
   if (server) {
     setTimeout(() => require('./redeploy').requestRedeploy('ship').catch((e) => {
       console.error(`workers failed: redeploy after shipping: ${e.message}`);
@@ -779,6 +796,96 @@ async function ship(ref) {
     }), 60000).unref();
   }
   return `${lines.join('; ')}.${server ? ' Server code changed: the server redeploys in about a minute and A.R.A. confirms when it is live.' + require('./redeploy').runningJobsNote() : ''}${app ? ' App files changed: the new APK builds from main now.' : ''}`;
+}
+
+// Several branches go in all together or not at all (owner's standing rule, 2026-11-26;
+// 2026-11-28 six one-by-one ships merged four and refused two): every branch is test-merged,
+// in order, onto a temporary branch cut from main; only if every merge is clean does main
+// move (a fast-forward to the temp branch tip), then ONE redeploy and ONE APK note.
+async function shipBatch(pick) {
+  const { owner, repo } = d().repo();
+  const base = `/repos/${owner}/${repo}`;
+  const state = pick.map((w) => ({ w, state: 'ok', why: '' }));
+  const tmp = `ship-preflight-${Date.now().toString(36)}`;
+  let tmpMade = false, tip = null, abort = '';
+  try {
+    const main = await ghRetry(`${base}/git/ref/heads/main`);
+    const mainSha = main && main.object && main.object.sha;
+    if (!mainSha) throw new Error('could not read main');
+    await ghRetry(`${base}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${tmp}`, sha: mainSha } });
+    tmpMade = true;
+    tip = mainSha;
+    for (const s of state) {
+      s.files = await filesOf(owner, repo, s.w); // read before main moves
+      try {
+        const r = await ghRetry(`${base}/merges`, { method: 'POST', body: { base: tmp, head: s.w.branch, commit_message: msgFor(s.w) } });
+        if (r && r.sha) { tip = r.sha; s.merged = true; } else s.already = true;
+      } catch (e) {
+        if (isConflict(e)) { s.state = 'conflict'; s.why = CONFLICT_TEXT(s.w); }
+        else { s.state = 'error'; s.why = e.message; if (!s.w.external) logFailure(s.w, `ship failed: ${e.message}`); }
+      }
+    }
+  } catch (e) {
+    abort = e.message;
+  } finally {
+    if (tmpMade) await ghRetry(`${base}/git/refs/heads/${tmp}`, { method: 'DELETE' }).catch((e) => console.error(`workers failed: ship temp branch ${tmp} not deleted: ${e.message}`));
+  }
+  const bad = state.filter((s) => s.state !== 'ok');
+  const report = () => state.map((s) => `"${s.w.title}" (${s.w.branch}): ${s.state}${s.why ? ` — ${s.why}` : ''}`).join('; ');
+  if (abort || bad.length) {
+    return `NOTHING merged — a batch goes in all together or not at all. ${abort ? `Preflight error: ${abort}. ` : `${report()}. `}J.A.R.V.I.S.: tell Mr. Burrus before anything goes in (fix or drop the branch${bad.length === 1 ? '' : 'es'} named above, then ship again).`;
+  }
+  if (tip && state.some((s) => s.merged)) {
+    try {
+      await ghRetry(`${base}/git/refs/heads/main`, { method: 'PATCH', body: { sha: tip, force: false } });
+    } catch (e) {
+      return `NOTHING merged — the preflight was clean (${state.map((s) => s.w.branch).join(', ')}) but moving main failed: ${e.message}. J.A.R.V.I.S.: tell Mr. Burrus, then ship again.`;
+    }
+  }
+  let server = false, app = false;
+  const lines = [];
+  for (const s of state) {
+    if (!s.w.external) update(s.w, { shipped: Date.now() });
+    if (s.already) { lines.push(`"${s.w.title}": already in main`); continue; }
+    lines.push(`"${s.w.title}": merged into main`);
+  }
+  for (const s of state) {
+    const f = s.already ? [] : s.files || [];
+    if (f.some((x) => /^server\//.test(x) || /^site\//.test(x))) server = true;
+    if (f.some((x) => !NO_APK.test(x))) app = true;
+  }
+  return shipTail([`${state.length} branches merged together, in order`, ...lines], server, app);
+}
+
+async function ship(ref) {
+  await load();
+  const { pick, missing } = resolveShip(ref);
+  if (!pick.length) return 'nothing to ship: no finished worker with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
+  if (missing.length) return `NOTHING merged — no finished worker or branch matches: ${missing.join(', ')}. J.A.R.V.I.S.: tell Mr. Burrus before anything goes in.`;
+  if (pick.length > 1) {
+    pick.sort((a, b) => a.createdAt - b.createdAt);
+    return shipBatch(pick);
+  }
+  const { owner, repo } = d().repo();
+  const w = pick[0];
+  const lines = [];
+  let server = false, app = false;
+  try {
+    // Files are read before the merge (after it, main already holds them).
+    const files = await filesOf(owner, repo, w);
+    const r = await ghRetry(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: msgFor(w) } });
+    if (!w.external) update(w, { shipped: Date.now() });
+    if (!r || !r.sha) lines.push(`"${w.title}": already in main`);
+    else {
+      if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;
+      if (files.some((f) => !NO_APK.test(f))) app = true;
+      lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
+    }
+  } catch (e) {
+    lines.push(`"${w.title}": NOT merged — ${isConflict(e) ? CONFLICT_TEXT(w) : e.message}`);
+    if (!isConflict(e) && !w.external) logFailure(w, `ship failed: ${e.message}`);
+  }
+  return shipTail(lines, server, app);
 }
 
 async function tag(name, arg) {
@@ -844,7 +951,7 @@ async function startGate(arg, { asked = '', depth = 0 } = {}) {
     text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so no worker is running. Tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants a worker on it. It starts when he taps Start on the card or says go.` };
 }
 
-const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
+const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
  - [WORKER_STATUS] — every worker: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id] — stop one (a GitHub run is cancelled).`;
 
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
