@@ -145,95 +145,130 @@ async function personasWithMessages() {
   return rows.map((r) => r.persona);
 }
 
-// ET days with readable messages for a persona between two marks: [{ day, n }]
-async function daysFor(persona, fromTs, untilTs) {
-  const { rows } = await d().db.query(
-    `SELECT to_char((to_timestamp(ts / 1000.0) AT TIME ZONE 'America/New_York')::date, 'YYYY-MM-DD') AS day, count(*)::int AS n
-       FROM tg_messages WHERE persona = $1 AND ts > $2 AND ts < $3 AND content NOT LIKE $4 AND content NOT LIKE $5
-       GROUP BY 1 ORDER BY 1`, [persona, fromTs, untilTs, ...OWN_SQL]);
+const PAGE_ROWS = 2000;
+// Rows of a persona after an id mark, oldest id first (alerts are left out by the caller).
+async function rowsAfter(persona, afterId) {
+  const { rows } = await d().db.query('SELECT id, persona, role, content, ts FROM tg_messages WHERE persona = $1 AND id > $2 ORDER BY id ASC LIMIT $3', [persona, afterId, PAGE_ROWS]);
   return rows;
 }
 
-async function dayRows(persona, day, minId = 0) {
-  const [lo, hi] = d().backup.dayBounds(day);
-  const { rows } = await d().db.query('SELECT id, persona, role, content, ts FROM tg_messages WHERE persona = $1 AND ts >= $2 AND ts < $3 AND id > $4 ORDER BY ts ASC, id ASC', [persona, lo, hi, minId]);
-  return rows.filter((r) => !d().backup.isAlert(r.content));
+// Text for a batch of rows, by ET day in order. `ps.lastDay` is the newest day with a
+// heading in the note: a newer day gets its heading (the first message of a day), the same
+// day just continues, an older day (imported history) goes under "(late additions)".
+function batchText(rows, persona, ps) {
+  const byDay = new Map();
+  for (const r of rows.slice().sort((a, b) => Number(a.ts) - Number(b.ts) || Number(a.id) - Number(b.id))) {
+    const day = d().backup.etDay(Number(r.ts));
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(r);
+  }
+  let out = '', days = 0;
+  for (const day of [...byDay.keys()].sort()) {
+    const block = section(day, byDay.get(day), persona, day < (ps.lastDay || ''));
+    if (!block) continue;
+    if (day === ps.lastDay) out += block.replace(/^=== .* ===\n\n/, '').replace(/\n\n\n$/, '\n\n'); // same day: no new heading
+    else { out += block; days += 1; }
+    if (day > (ps.lastDay || '')) ps.lastDay = day;
+  }
+  return { text: out, days };
 }
 
-// One persona: new finished days since its last logged day, then late additions.
-async function logPersona(folder, persona, state, until, deadline) {
+// One persona: every readable message past its id mark goes to the note, in batches; the
+// mark moves only after a batch is in Drive, so nothing is written twice or skipped.
+async function logPersona(folder, persona, state, deadline) {
   const ps = (state.personas[persona] = state.personas[persona] || { lastDay: '', parts: [], days: 0 });
-  const today = d().backup.etDay(until);
-  let written = 0, buf = '', bufLastDay = '', bufDays = 0;
+  // Notes written by the nightly-only version: everything up to the last global mark is in.
+  if (ps.lastId == null) ps.lastId = ps.lastDay ? Number(state.maxId) || 0 : 0;
+  let written = 0, more = false, buf = '', bufId = ps.lastId, bufDays = 0, bufLastDay = ps.lastDay || '';
   const flush = async () => {
     if (buf) await appendLog(folder, persona, ps, buf);
-    if (bufLastDay) { ps.lastDay = bufLastDay; ps.days = (ps.days || 0) + bufDays; }
-    written += bufDays; buf = ''; bufLastDay = ''; bufDays = 0;
-    await saveState(state); // after each batch, so a failure part way keeps what's done
+    ps.lastId = bufId; ps.lastDay = bufLastDay; ps.days = (ps.days || 0) + bufDays; ps.at = Date.now();
+    written += bufDays; buf = ''; bufDays = 0;
+    await saveState(state);
   };
-  // Late additions first: past days already logged, with rows added since the last run.
-  const late = (state.redo || []).filter((x) => x < today && ps.lastDay && x <= ps.lastDay);
-  for (const day of late) {
-    const text = section(day, await dayRows(persona, day, Number(state.maxId) || 0), persona, true);
-    if (text) { buf += text; if (buf.length > FLUSH_CHARS) await flush(); }
-  }
-  if (buf) await flush();
-  // Days after the last logged one (the first run: every day there is).
-  const fromTs = ps.lastDay ? d().backup.dayBounds(ps.lastDay)[1] - 1 : 0;
-  const days = (await daysFor(persona, fromTs, until)).filter((x) => x.day < today && x.day > (ps.lastDay || ''));
-  let more = false;
-  for (const { day } of days) {
+  for (;;) {
     if (Date.now() > deadline) { more = true; break; }
     memoryRoom();
-    const text = section(day, await dayRows(persona, day), persona);
-    if (text) { buf += text; bufDays += 1; }
-    bufLastDay = day; // days with nothing readable still move the mark
-    if (buf.length > FLUSH_CHARS) await flush();
+    const page = await rowsAfter(persona, bufId);
+    if (!page.length) break;
+    const probe = { lastDay: bufLastDay };
+    const { text, days } = batchText(page.filter((r) => !d().backup.isAlert(r.content)), persona, probe);
+    buf += text; bufDays += days; bufLastDay = probe.lastDay;
+    bufId = Number(page[page.length - 1].id);
+    if (buf.length > FLUSH_CHARS || page.length < PAGE_ROWS) await flush();
+    if (page.length < PAGE_ROWS) break;
   }
-  await flush();
+  if (bufId !== ps.lastId || buf) await flush();
   return { written, more };
 }
 
-async function tick({ now = Date.now(), only = null } = {}) {
-  if (String(process.env.CHAT_LOGS || '').toLowerCase() === 'off') return { skipped: 'CHAT_LOGS=off' };
-  const state = await readState();
-  const until = d().backup.startOfTodayET(now);
-  const { rows: mx } = await d().db.query('SELECT COALESCE(MAX(id), 0)::bigint AS m FROM tg_messages');
-  const newMax = Number(mx[0] && mx[0].m) || 0;
-  const folder = await d().backup.folderId(FOLDER);
-  const deadline = Date.now() + BUDGET_MS;
-  const ids = (await personasWithMessages()).filter((p) => !only || only === 'all' || p === only);
-  let days = 0, more = false;
-  const failures = [];
-  for (const persona of ids) {
+// One writer at a time: the state is one blob and a Doc's end moves with every append.
+let chain = Promise.resolve();
+const locked = (fn) => { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run; };
+
+const isOff = () => String(process.env.CHAT_LOGS || '').toLowerCase() === 'off';
+async function switchedOff() { try { return !(await require('./switches').isOn('chat_logs')); } catch { return false; } }
+
+// `only`: a persona id or 'all'. Live flushes and the 3:25 AM catch-up share this.
+function tick({ only = null, live = false } = {}) {
+  if (isOff()) return Promise.resolve({ skipped: 'CHAT_LOGS=off' });
+  return locked(async () => {
+    if (live && await switchedOff()) return { skipped: 'switched off' };
+    const state = await readState();
+    const folder = await d().backup.folderId(FOLDER);
+    const deadline = Date.now() + BUDGET_MS;
+    const ids = live && only && only !== 'all' ? [only] : (await personasWithMessages()).filter((p) => !only || only === 'all' || p === only);
+    let days = 0, more = false;
+    const failures = [];
+    for (const persona of ids) {
+      try {
+        const r = await logPersona(folder, persona, state, deadline);
+        days += r.written; more = more || r.more;
+      } catch (e) {
+        failures.push(`${nameOf(persona)}: ${e.message}`);
+        if (/stopped to protect/.test(e.message)) { more = true; break; }
+      }
+    }
+    state.redo = []; // late days are picked up by id now
+    state.maxId = Math.max(0, ...Object.values(state.personas).map((p) => p.lastId || 0));
+    await saveState(state);
+    if (failures.length) throw new Error(failures.join('; ').slice(0, 400));
+    return { days, more, personas: ids.length };
+  });
+}
+
+// ---- live: called after a message is saved to tg_messages -----------------------------
+// Debounced per persona so a burst is one Drive write; never throws, never waits.
+const DEBOUNCE_MS = () => (Number(process.env.CHAT_LOG_DEBOUNCE_S) || 45) * 1000;
+const RETRY_MS = () => (Number(process.env.CHAT_LOG_RETRY_S) || 60) * 1000;
+const MAX_TRIES = 5;
+const timers = new Map();
+function arm(persona, ms, tries) {
+  if (timers.has(persona)) return;
+  const t = setTimeout(async () => {
+    timers.delete(persona);
     try {
-      const r = await logPersona(folder, persona, state, until, deadline);
-      days += r.written; more = more || r.more;
+      await tick({ only: persona, live: true });
     } catch (e) {
-      failures.push(`${nameOf(persona)}: ${e.message}`);
-      if (/stopped to protect/.test(e.message)) { more = true; break; }
+      console.error(`chat logs failed: live ${persona}: ${e.message}`);
+      if (tries + 1 < MAX_TRIES) arm(persona, RETRY_MS() * (tries + 1), tries + 1); // else the 3:25 AM run catches up
     }
-  }
-  if (!failures.length) {
-    // Late days are done; the id mark moves forward only when every persona got through.
-    if (!more) {
-      state.redo = (state.redo || []).filter((x) => x >= d().backup.etDay(until));
-      state.maxId = newMax;
-    }
-  }
-  await saveState(state);
-  if (failures.length) throw new Error(failures.join('; ').slice(0, 400));
-  return { days, more, personas: ids.length };
+  }, ms);
+  if (t.unref) t.unref();
+  timers.set(persona, t);
+}
+function notify(persona) {
+  try { if (persona && !isOff()) arm(String(persona), DEBOUNCE_MS(), 0); } catch (e) { console.error('chat logs failed: notify:', e.message); }
 }
 
 async function status() {
   const s = await readState();
   const lines = Object.entries(s.personas || {}).filter(([, v]) => v.lastDay).map(([p, v]) => `${nameOf(p)}: through ${v.lastDay}, ${v.days || 0} days, ${(v.parts || []).length} note${(v.parts || []).length === 1 ? '' : 's'} (${(v.parts || []).reduce((a, x) => a + x.chars, 0).toLocaleString('en-US')} chars)`);
-  return lines.length ? `Daily chat logs in Drive › ${FOLDER.join(' › ')}:\n${lines.join('\n')}` : 'No chat log has been written yet (the first run is 3:25 AM ET, or [CHAT_LOG: all] now).';
+  return lines.length ? `Daily chat logs in Drive › ${FOLDER.join(' › ')}:\n${lines.join('\n')}` : 'No chat log has been written yet (it starts a few minutes after boot, or [CHAT_LOG: all] now).';
 }
 
 // [CHAT_LOG] status · [CHAT_LOG: ara] / [CHAT_LOG: all] runs it now.
-const CHAT_LOG_TOOLS = ` - DAILY CHAT LOGS (Drive): each persona has a readable note "Chat Log — <name>" in Empire OS Backups › Chat Logs, a new dated section per finished day (written nightly 3:25 AM ET). [CHAT_LOG] shows how far each one is; [CHAT_LOG: ara] (a persona, or all) writes the finished days now.`;
+const CHAT_LOG_TOOLS = ` - DAILY CHAT LOGS (Drive): each persona has a readable note "Chat Log — <name>" in Empire OS Backups › Chat Logs, a new dated section per finished day (appended within about a minute of each message, plus a 3:25 AM ET catch-up). [CHAT_LOG] shows how far each one is; [CHAT_LOG: ara] (a persona, or all) writes the finished days now.`;
 async function chatLogTag(arg) {
   const want = String(arg || '').trim().toLowerCase();
   if (!want) return status();
@@ -246,4 +281,4 @@ async function chatLogTag(arg) {
   return r.skipped ? `not run: ${r.skipped}` : `✓ wrote ${r.days} day${r.days === 1 ? '' : 's'} across ${r.personas} persona${r.personas === 1 ? '' : 's'}${r.more ? ' (more waiting for the next run)' : ''}\n${await status()}`;
 }
 
-module.exports = { tick, noteLate, status, chatLogTag, section, stripTagText, clean, appendLog, headingFor, CHAT_LOG_TOOLS, PART_CHARS, FOLDER, _set: (x) => { deps = x; } };
+module.exports = { tick, notify, noteLate, status, chatLogTag, section, stripTagText, clean, appendLog, headingFor, CHAT_LOG_TOOLS, PART_CHARS, FOLDER, _set: (x) => { deps = x; }, _timers: timers };

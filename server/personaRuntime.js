@@ -1481,6 +1481,7 @@ function convoLines(history, userText, persona) {
 }
 async function saveMessage(persona, role, content) {
   await query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', [persona, role, content, Date.now()]);
+  require('./chatLogs').notify(persona); // live Drive chat log (debounced, never throws)
 }
 
 // --- the turn -------------------------------------------------------

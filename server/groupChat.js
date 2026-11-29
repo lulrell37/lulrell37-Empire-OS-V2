@@ -128,6 +128,7 @@ function groupLine(from, to, message, answer, ts = Date.now(), inGroup = true) {
 async function remember(from, to, message, answer) {
   const inGroup = !!(await group().catch(() => null));
   await require('./db').query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', [to, 'assistant', groupLine(from, to, message, answer, Date.now(), inGroup), Date.now()])
+    .then(() => require('./chatLogs').notify(to))
     .catch((e) => console.error('group chat history save failed:', e.message));
 }
 // A hand-off that passes on his own words to the persona he named ("Mr. Burrus asks

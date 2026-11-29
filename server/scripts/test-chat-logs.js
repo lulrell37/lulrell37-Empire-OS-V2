@@ -20,6 +20,7 @@ const docs = {}; let docSeq = 0; const calls = { create: 0, append: 0 };
 const db = { query: async (sql, p) => {
   if (/SELECT DISTINCT persona/.test(sql)) return { rows: [...new Set(rows.map((r) => r.persona))].map((persona) => ({ persona })) };
   if (/MAX\(id\)/.test(sql)) return { rows: [{ m: String(id) }] };
+  if (/ORDER BY id ASC LIMIT/.test(sql)) return { rows: rows.filter((r) => r.persona === p[0] && r.id > p[1]).sort((a, b) => a.id - b.id).slice(0, p[2]) };
   if (/GROUP BY 1/.test(sql)) {
     const out = {};
     for (const r of rows.filter((r) => r.persona === p[0] && r.ts > p[1] && r.ts < p[2] && !cb.isAlert(r.content))) { const day = cb.etDay(r.ts); out[day] = (out[day] || 0) + 1; }
@@ -53,12 +54,13 @@ cl._set({ db, google, store, backup: cb, roster, stripCues });
 
   const now = at('2026-11-27', 12);
   let r = await cl.tick({ now });
-  assert.strictEqual(r.days, 3); // ara 25th + 26th, jarvis 26th (talon's only row is passed-on)
+  assert.strictEqual(r.days, 4); // ara 25th, 26th, 27th + jarvis 26th (talon's only row is passed-on)
   const ara = Object.values(docs).find((x) => x.name === 'Chat Log — A.R.A.');
   assert(ara, 'A.R.A. note made');
   assert(/=== Wednesday, November 25, 2026 ===\n\n6:41 PM — Mr\. Burrus: what time is dinner\?\n\n6:42 PM — A\.R\.A\.: Six\.\n/.test(ara.text), ara.text);
   assert(/=== Thursday, November 26, 2026 ===/.test(ara.text));
-  assert(!/alert|today, not logged/.test(ara.text), 'alerts and today left out');
+  assert(!/alert/.test(ara.text), 'alerts left out');
+  assert(/=== Friday, November 27, 2026 ===\n\n8:00 AM — Mr\. Burrus: today, not logged yet/.test(ara.text), 'first message of a day has the heading');
   assert(Object.values(docs).find((x) => x.name === 'Chat Log — J.A.R.V.I.S.'));
   assert(!Object.values(docs).find((x) => /T\.A\.L\.O\.N\./.test(x.name)), 'passed-on only → no note');
 
@@ -67,20 +69,45 @@ cl._set({ db, google, store, backup: cb, roster, stripCues });
   r = await cl.tick({ now });
   assert.strictEqual(r.days, 0); assert.strictEqual(ara.text, before);
 
-  // next day appends under a new heading
-  r = await cl.tick({ now: at('2026-11-28', 12) });
-  assert.strictEqual(r.days, 1);
-  assert(ara.text.startsWith(before) && /=== Friday, November 27, 2026 ===\n\n8:00 AM — Mr\. Burrus: today, not logged yet/.test(ara.text));
+  // live: a burst is one write, the same day continues without a new heading, a new day gets one
+  process.env.CHAT_LOG_DEBOUNCE_S = '0.05'; process.env.CHAT_LOG_RETRY_S = '0.05';
+  const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
+  const t = Date.parse('2026-11-27T20:00:00-05:00');
+  add('ara', 'user', 'one', t); cl.notify('ara');
+  add('ara', 'assistant', 'two', t + 1000); cl.notify('ara'); cl.notify('ara');
+  const appends0 = calls.append;
+  await sleep(300);
+  assert.strictEqual(calls.append - appends0, 1, 'burst = one Drive write');
+  assert(/8:00 AM — Mr\. Burrus: today, not logged yet\n{2,3}8:00 PM — Mr\. Burrus: one\n\n8:00 PM — A\.R\.A\.: two\n\n/.test(ara.text), ara.text.slice(-200));
+  assert.strictEqual((ara.text.match(/November 27, 2026 ===/g) || []).length, 1, 'no second heading for the same day');
+  add('ara', 'user', 'new day', Date.parse('2026-11-28T09:00:00-05:00')); cl.notify('ara');
+  await sleep(300);
+  assert(/=== Saturday, November 28, 2026 ===\n\n9:00 AM — Mr\. Burrus: new day/.test(ara.text));
 
-  // imported history for a past day → late additions, once
+  // nightly catch-up never repeats what live wrote
+  const snap = ara.text;
+  r = await cl.tick();
+  assert.strictEqual(ara.text, snap); assert.strictEqual(r.days, 0);
+
+  // a failed write is retried, logged, and loses nothing
+  let fail = 2; const realGapi = google.gapi; const errs = []; const oe = console.error; console.error = (...a) => errs.push(a.join(' '));
+  google.gapi = async (path, o = {}) => { if (/:batchUpdate/.test(path) && fail-- > 0) throw new Error('drive 503'); return realGapi(path, o); };
+  add('ara', 'user', 'after failure', Date.parse('2026-11-28T10:00:00-05:00')); cl.notify('ara');
+  await sleep(700);
+  console.error = oe; google.gapi = realGapi;
+  assert(errs.some((e) => /chat logs failed: live ara: .*drive 503/.test(e)), errs.join('|'));
+  assert.strictEqual((ara.text.match(/after failure/g) || []).length, 1, 'written once after retry');
+
+  // switched off: live does nothing
+    // imported history for a past day → late additions, once
   add('ara', 'user', 'imported from the phone', at('2026-11-25', 7));
   await cb.redoDays(['2026-11-25']);
   const sizeBefore = ara.text.length;
-  r = await cl.tick({ now: at('2026-11-28', 12) });
+  r = await cl.tick();
   assert(/=== Wednesday, November 25, 2026 \(late additions\) ===\n\n7:00 AM — Mr\. Burrus: imported from the phone/.test(ara.text));
   assert(!/dinner/.test(ara.text.slice(sizeBefore)), 'only the new message');
   const after = ara.text;
-  await cl.tick({ now: at('2026-11-28', 13) });
+  await cl.tick();
   assert.strictEqual(ara.text, after, 'late additions written once');
 
   // rolling into a second part
