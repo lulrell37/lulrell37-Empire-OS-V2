@@ -244,8 +244,11 @@ function startChatBackupCron() {
 function startChatLogsCron() {
   if (String(process.env.CHAT_LOGS || '').toLowerCase() === 'off') return console.log('chat logs cron disabled (CHAT_LOGS=off)');
   const cl = require('./chatLogs');
+  // Messages are appended live (debounced, chatLogs.notify); this is the catch-up.
   schedule('chat_logs', '25 3 * * *', () => cl.tick().then((r) => r.days && console.log('chat logs:', JSON.stringify(r))).catch((e) => console.error('chat logs failed:', e.message)), { timezone: 'America/New_York' });
-  console.log('chat logs cron scheduled (3:25 AM ET)');
+  // Backfill of all past days (and anything a restart missed) shortly after boot; an id mark makes it a no-op once caught up.
+  setTimeout(() => cl.tick().then((r) => r.days && console.log('chat logs:', JSON.stringify(r))).catch((e) => console.error('chat logs failed:', e.message)), 3 * 60 * 1000).unref();
+  console.log('chat logs: live append on, 3:25 AM ET catch-up scheduled');
 }
 
 // How Mr. Burrus works: preferences and corrections learned for every persona.
