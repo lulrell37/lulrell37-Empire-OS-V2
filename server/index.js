@@ -156,6 +156,7 @@ db.init()
     setTimeout(() => require('./jobProgress').recover().catch((e) => console.error('jobs failed: recover:', e.message)), 60000);
     // A build a persona asked J.A.R.V.I.S. for just went live: she comes back to him with the answer.
     setTimeout(() => require('./featureRequests').followUps().catch((e) => console.error('feature requests failed:', e.message)), 40000);
+    setTimeout(() => require('./claimCheck').followUps().catch((e) => console.error('claim check failed: follow-ups:', e.message)), 42000);
     startNudgeCron();
     startReminderCron();
     startDailyBriefingCron();

@@ -1697,8 +1697,8 @@ export default function CommandScreen({navigation,route}){
         inFlight.step='follow-through';
         if(!isGroup&&!myAbort.signal.aborted){
           try{
-            const fn=await followNotes(pid,stripCommands(response)||'',text);
-            const note=[fn&&fn.ask,fn&&fn.check].filter(Boolean).join('\n\n');
+            const fn=await followNotes(pid,stripCommands(response)||'',text,scanTags(response).map(t=>t.name));
+            const note=[fn&&fn.ask,fn&&fn.check,fn&&fn.claim].filter(Boolean).join('\n\n');
             if(note){
               const fix=await callPersona(pid,[...hist,{role:'assistant',content:response},{role:'user',content:`${note}\n\nEmit the tags that get it now (they run before you answer him), then your reply.`}],myAbort.signal,null,{skipSave:true,maxTokens:1500});
               if(fix&&String(fix).trim()){
@@ -2124,7 +2124,7 @@ export default function CommandScreen({navigation,route}){
         }
         if(display){replies.push({name:p.name,text:display});lastSpokenRef.current=display;}
         // Still says it'll check: the server brings the answer back to him by itself (on Telegram).
-        if(display&&!isGroup)followFinal(pid,display,text).then(r=>{if(r&&r.scheduled)pushSystemMsg(`— ${p.name} will come back with the answer on Telegram in a couple of minutes —`);}).catch(()=>{});
+        if(display&&!isGroup)followFinal(pid,display,text,scanTags(response||'').map(t=>t.name)).then(r=>{if(r&&r.notice)pushSystemMsg(`— ⚠️ ${r.notice} —`);if(r&&r.scheduled)pushSystemMsg(`— ${p.name} will come back with the answer on Telegram in a couple of minutes —`);}).catch(()=>{});
         // A tag that fails must not cost the reply its voice: it used to throw out
         // of the turn here, before speakWithReveal, so the answer landed as one
         // silent block of text.
