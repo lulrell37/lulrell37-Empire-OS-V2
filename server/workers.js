@@ -635,11 +635,12 @@ function boardText(now = Date.now()) {
   const shown = Object.values(list)
     .filter((w) => ['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS))
     .sort((a, b) => a.createdAt - b.createdAt);
-  const jobShown = J.shown(now);
-  const jr = J.live().length;
+  const PBj = require('./personaBoards').workerLines(now); // persona boards own the other personas' jobs
+  const jobShown = PBj.entries;
+  const jr = PBj.live;
   const r = running().length, q = queued().length;
   const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.'s workers: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.\'s workers: all done ✓';
-  const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown.map((j) => [j.startedAt, J.boardLine(j, now)])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
   return `${head}\n\n${lines.join('\n')}\n\n${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
@@ -683,7 +684,7 @@ async function boardTick() {
   boardBusy = true;
   try {
     await loadBoard();
-    const active = running().length + queued().length + require('./jobProgress').live().length;
+    const active = running().length + queued().length + require('./personaBoards').workerLines().live;
     if (!board && !active) return;
     const text = boardText();
     if (board && text === board.text) return;
