@@ -1545,7 +1545,10 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const V = require('./venture');
   const text = String(userText || '');
   if (!V.enabled() || given != null || resumes || queue || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(text)) return '';
-  if (!V.detectVenture(text)) return '';
+  // His existing businesses (names + notes, from business_targets) are never a new venture: a rename, merge or promotion just gets done.
+  const known = [];
+  try { for (const b of await syncedRows('business_targets').catch(() => [])) { if (b.business) known.push(b.business); const a = /aka:?\s*([^.;\n]+)/i.exec(b.notes || ''); if (a) known.push(...a[1].split(/[,/]/)); } } catch {}
+  if (!V.detectVenture(text, known)) return '';
   const key = text.toLowerCase().replace(/\W+/g, ' ').trim().slice(0, 200);
   const t = ventureSeen.get(key);
   if (t && Date.now() - t < 600000) return '';

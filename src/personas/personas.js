@@ -419,9 +419,20 @@ export function relayAllowed(userText,id,from,relayText){
 const VENTURE_INTENT = /\b(i (want|wanna|plan|need|would like|'d like|am going|'m going|decided|have decided|am about|'m about|got|have) (to )?(start|starting|launch|launching|open|opening|begin|create|build|build out|set up)|(i'm|i am|im) (thinking (about|of)|planning|going to|gonna) (start|starting|launch|launching|open|opening|create|creating|build|building)|(thinking|planning) (about|of|on) (start|starting|launch|launching|opening)|let'?s (start|launch|open|build) |new (business|channel|product|project|idea|venture|brand|income stream|side ?hustle|company|agency|store|page)|(start|starting|launch|launching) (a|an|my|the|new|another) )/i;
 const VENTURE_THING = /\b(business(es)?|channels?|products?|projects?|ideas?|ventures?|brands?|income stream|side ?hustle|compan(y|ies)|agency|stores?|shops?|pages?|podcast|newsletter|app|service|course|line|clothing|youtube|tiktok|instagram|account|company|llc|website|site|stream)\b/i;
 const NOT_VENTURE = /\b(rename|change the (shop |store |business |brand )?name|(change|switch) (it|the name) to|start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
-export function detectVenture(text) {
+// An existing business is never a new venture (owner, 2026-11-29: renaming Noir Zodiac Co. to Blessed Visionary ran the
+// whole sequence). Static aliases here; the server adds the live business_targets names (names + notes) as `known`.
+const EXISTING_BUSINESS = /\b(noir zodiac( co\.?)?|noir|norozorieko|blessed visionary( clothing)?|bv clothing|empire digital|empire os|the empire)\b/i;
+const EXISTING_WORK = /\b(rename|renaming|rebrand|rebranding|merge|merging|combine|change|changing|switch|switching|update|updating|promot(e|ing|ion)|market(ing)?|advertis(e|ing)|grow|growing|relaunch|expand|expanding|move|moving|fix|fixing|work on|working on|add (it|them|this) to|put (it|them|this) (on|under|in)|list(ing)?|sell(ing)?|post(ing)?)\b/i;
+const GENUINELY_NEW = /\bnew (business|channel|product line|venture|income stream|side ?hustle|company|agency)\b/i;
+function mentionsExisting(t, known) {
+  if (EXISTING_BUSINESS.test(t)) return true;
+  const low = t.toLowerCase();
+  return (known || []).some((k) => { const n = String(k || '').toLowerCase().trim(); return n.length > 2 && low.includes(n); });
+}
+export function detectVenture(text, known) {
   const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
+  if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
   return VENTURE_INTENT.test(t) && VENTURE_THING.test(t);
 }
 
