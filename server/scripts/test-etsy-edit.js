@@ -111,6 +111,17 @@ assert.throws(() => X.safeUrl('file:///etc/passwd'), /http/);
   r = await mod.run(B('ETSY_LISTING_CREATE', create.replace('images=https://x.test/a.png, drive:1AbCdEfGhIjKlMnOpQrStUv', 'images=http://127.0.0.1/a.png, https://x.test/b.png')));
   assert.ok(calls.some((c) => c[0] === 'POST' && c[1] === '/shops/555/listings'));
   assert.ok(/✗ image/.test(r) && /draft #888 exists/.test(r) && /NOT run/.test(r), r);
+  // ids are looked up, never asked of him (2026-11-29)
+  {
+    const L = { shipping: async () => [{ shipping_profile_id: 11 }], returns: async () => [{ return_policy_id: 1489656956809, accepts_returns: false }],
+      readiness: async () => [{ readiness_state_id: 5, readiness_state: 'ready_to_ship' }, { readiness_state_id: 6, readiness_state: 'made_to_order' }],
+      taxonomy: async () => [{ id: 1, path: 'Accessories' }, { id: 2085, path: 'Electronics & Accessories > Phone Cases' }] };
+    const out = X.parseKV(await mod.resolveCreateArg('title=T; taxonomy_id=phone cases; when_made=made_to_order; return_policy_id=abc', L));
+    assert.strictEqual(out.taxonomy_id, '2085'); assert.strictEqual(out.shipping_profile_id, '11');
+    assert.strictEqual(out.return_policy_id, '1489656956809'); assert.strictEqual(out.readiness_state_id, '6');
+    const keep = X.parseKV(await mod.resolveCreateArg('title=T; return_policy_id=#77; shipping_profile_id=9', L));
+    assert.strictEqual(keep.return_policy_id, '77'); assert.strictEqual(keep.shipping_profile_id, '9');
+  }
   Object.assign(E, orig);
   console.log('etsy edit: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

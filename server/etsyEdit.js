@@ -413,12 +413,50 @@ async function run(pl) {
   return `${pl.title} — done.\n${lines.join('\n')}${ctx.listing ? `\nDraft listing #${ctx.listing} (not live until [ETSY_LISTING_STATE: ${ctx.listing} | active]).` : ''}`;
 }
 
+// A create tag's ids are looked up by code, never asked of him (owner, 2026-11-29: A.R.A. asked him for the return policy,
+// then the readiness state, then the category, and each failure only showed after his tap). Fills shipping_profile_id,
+// return_policy_id, readiness_state_id and taxonomy_id when missing or not a plain integer. L = { shipping(), returns(), readiness(), taxonomy() }.
+const asInt = (v) => (/^\s*#?\d+\s*$/.test(String(v == null ? '' : v)) ? String(v).replace(/\D/g, '') : '');
+async function resolveCreateArg(arg, L) {
+  const kv = parseKV(arg);
+  const add = {};
+  const first = async (key, fn, pick) => {
+    if (asInt(kv[key])) { add[key] = asInt(kv[key]); return; }
+    try { const rows = await fn(); const hit = pick(rows || []); if (hit != null) add[key] = String(hit); } catch (e) { /* the builder's own error names what is missing */ }
+  };
+  if (kv.type !== 'download') await first('shipping_profile_id', L.shipping, (r) => r[0] && r[0].shipping_profile_id);
+  await first('return_policy_id', L.returns, (r) => (r.find((x) => x.accepts_returns === false) || r[0] || {}).return_policy_id);
+  const mto = /made.?to.?order|custom|personal/i.test(String(kv.when_made || '')) || /made_to_order/.test(String(kv.readiness_state || ''));
+  await first('readiness_state_id', L.readiness, (r) => { const h = r.find((x) => x.readiness_state === (mto ? 'made_to_order' : 'ready_to_ship')) || r[0]; return h && h.readiness_state_id; });
+  if (kv.taxonomy_id && !asInt(kv.taxonomy_id)) {
+    try {
+      const words = String(kv.taxonomy_id).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      const hits = ((await L.taxonomy()) || []).filter((x) => words.every((w) => x.path.toLowerCase().includes(w)));
+      hits.sort((a, b) => a.path.length - b.path.length);
+      if (hits[0]) add.taxonomy_id = String(hits[0].id);
+    } catch (e) { /* fall through to the builder's error */ }
+  }
+  return Object.entries({ ...kv, ...add }).map(([k, v]) => `${k}=${v}`).join('; ');
+}
+
 // ---- proposing ---------------------------------------------------------------------------------
 async function propose(name, arg, persona) {
   const E = etsy();
   const [build, who] = BUILDERS[name];
   if (!who.includes(persona)) return { text: `${name}: only ${who.map((x) => x.toUpperCase()).join(', ')} can do that.` };
   if (!(await E.connected())) return { text: `${name}: Etsy is not connected yet — [ETSY_CONNECT].` };
+  if (name === 'ETSY_LISTING_CREATE') {
+    try {
+      const shop = await E.shopId();
+      const A = (p) => E.api(p);
+      arg = await resolveCreateArg(arg, {
+        shipping: async () => ((await A(`/shops/${shop}/shipping-profiles`)) || {}).results,
+        returns: async () => ((await A(`/shops/${shop}/policies/return`)) || {}).results,
+        readiness: async () => ((await A(`/shops/${shop}/readiness-state-definitions`)) || {}).results,
+        taxonomy: async () => { const t = await A('/seller-taxonomy/nodes'); const flat = []; (function walk(ns, path) { for (const n of ns || []) { const p = [...path, n.name]; flat.push({ id: n.id, path: p.join(' > ') }); walk(n.children, p); } })((t && t.results) || [], []); return flat; },
+      });
+    } catch (e) { /* the plan below reports what is still missing */ }
+  }
   const pl = build(arg);
   const miss = E.missingScopes(pl.scopes, await E.grantedScopes());
   if (miss.length) {
@@ -499,11 +537,12 @@ async function tag(name, arg, { persona = 'ara' } = {}) {
 const ETSY_EDIT_TOOLS = ` EVERYTHING ELSE ON ETSY (full Open API v3 write coverage; every change is ONE Confirm card he taps, nothing changes before; fields as name=value separated by ;):
  - READ: [ETSY_SHOP] (title, announcement, messages, policies, holiday prefs) · [ETSY_SECTIONS] · [ETSY_SHIPPING_PROFILES] / [..: id] (destinations, upgrades) · [ETSY_RETURN_POLICIES] · [ETSY_PROCESSING_LIST] · [ETSY_TAXONOMY: search words] (category ids) / [ETSY_TAXONOMY: id] (its properties) · [ETSY_LISTING: id] (everything: inventory, photos, personalization) · [ETSY_ORDERS: open | receipt id] · [ETSY_SCOPES] (what his sign-in allows).
  - SHOP (J.A.R.V.I.S., A.R.A.): [ETSY_SHOP_EDIT: title=; announcement=; sale_message=; digital_sale_message=; policy_additional=] · [ETSY_SECTION: create | title] / [update | id | title] / [delete | id] · [ETSY_HOLIDAY: holiday id | is_working=true].
+ - NEVER ask him for an Etsy id: the create tag looks up shipping_profile_id, return_policy_id, readiness_state_id (made-to-order when_made) and a taxonomy_id given as words (taxonomy_id=phone case) itself, so leave them out or give words. Run the tag, read the receipt, fix what it names and run it again; never say you're running it without the tag.
  - LISTINGS: [ETSY_LISTING_CREATE: title=; description=; price=; quantity=; who_made=i_did; when_made=made_to_order; taxonomy_id=; shipping_profile_id=; return_policy_id=; tags=a,b; materials=; styles=; shop_section_id=; type=physical|download; is_supply=false; is_customizable=; processing_min=; processing_max=; readiness_state_id=; item_weight=; …; images=url or drive link, …; video=; file=] makes a DRAFT with its photos attached; [ETSY_LISTING_EDIT: id | any field=value; price=; quantity=; sku= (these three go through the inventory)]; [ETSY_LISTING_STATE: id | active|inactive|renew|delete] (J.A.R.V.I.S., A.R.A. only; active puts it LIVE); [ETSY_INVENTORY: id | set price=; quantity= | variant sku=ABC; price=; quantity=; enabled=false | {products JSON}]; [ETSY_IMAGE: id | add | url or drive link | alt=; rank=] / [delete | image id] / [reorder | id,id,…] / [alt | image id | text]; [ETSY_VIDEO: id | add | source | name] / [delete | video id]; [ETSY_FILE: id | add | source | name | rank] / [delete | file id]; [ETSY_PERSONALIZATION: id | off | {questions JSON}]; [ETSY_TRANSLATE: id | de | title=; description=; tags=].
  - SHIPPING / RETURNS (J.A.R.V.I.S., A.R.A.): [ETSY_SHIPPING: create | fields] · update | id | fields · delete | id · dest_add | id | fields · dest_update | id | dest id | fields · dest_delete | id | dest id · upgrade_add / upgrade_update / upgrade_delete likewise; [ETSY_RETURN: create | accepts_returns=true; accepts_exchanges=false; return_deadline=30] · update | id | fields · delete | id · consolidate | from | into; [ETSY_PROCESSING: create | readiness_state=made_to_order; min_processing_time=1; max_processing_time=3; processing_time_unit=days]. Assign a policy or profile with [ETSY_LISTING_EDIT: id | return_policy_id=…; shipping_profile_id=…].
  - ORDERS (J.A.R.V.I.S., A.R.A.): [ETSY_SHIP_ORDER: receipt id | carrier | tracking number | note to buyer] marks it shipped (Etsy emails the buyer); [ETSY_RECEIPT_EDIT: receipt id | was_shipped=true]. [ETSY_API: METHOD /shops/{shop}/… | body] (J.A.R.V.I.S.) is the raw escape hatch for any other write.
  - Etsy's API cannot do these (tell him honestly, don't pretend): vacation mode, shop banner/logo/name, featured listings, listing styles after creation, refunds. He changes those in Shop Manager.
  - A new permission (shop, shipping, returns, delete, orders) needs one fresh sign-in; if a tag says so, the link has already gone to him.`;
 
-module.exports = { tag, propose, run, read, NAMES, BUILDERS, READ_NAMES, ETSY_EDIT_TOOLS, parseKV, pickFields, inventoryForPut, driveId, safeUrl,
+module.exports = { resolveCreateArg, tag, propose, run, read, NAMES, BUILDERS, READ_NAMES, ETSY_EDIT_TOOLS, parseKV, pickFields, inventoryForPut, driveId, safeUrl,
   SHOP_FIELDS, CREATE_FIELDS, EDIT_FIELDS };
