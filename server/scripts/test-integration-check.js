@@ -144,10 +144,10 @@ const finish = (w, status, result, pushed = '') => { Object.assign(w, { status, 
   assert.match(out, /2 branches merged together/);
   assert.strictEqual(checkers().length, 0);
 
-  // 8. A git conflict still goes to the conflict fixer, not the check.
+  // 8. A git conflict still goes to the (combine) fixer, not the check.
   setup(base((p, o) => (/\/merges$/.test(p) && o.body.head === 'worker/2-b' ? Object.assign(new Error('Merge conflict'), { status: 409 }) : undefined)));
   out = await W.tag('WORKER_SHIP', '1, 2');
-  assert.match(out, /conflict-fix worker/);
+  assert.match(out, /combine worker/);
   assert.strictEqual(checkers().length, 0);
 
   console.log('integration check: all pass');

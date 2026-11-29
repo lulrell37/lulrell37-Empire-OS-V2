@@ -10,6 +10,7 @@ Module._load = function (req, parent, ...rest) {
   return load.call(this, req, parent, ...rest);
 };
 process.env.INTEGRATION_CHECK = 'off'; // these cases are the plain ship; the check is in test-integration-check.js
+process.env.SHIP_COMBINE = 'off'; // these cases are the per-branch fix path (the fallback); the combined path is in test-ship-combine.js
 const W = require('../workers');
 
 const mk = () => ({
