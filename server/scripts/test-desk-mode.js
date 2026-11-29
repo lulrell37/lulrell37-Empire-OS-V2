@@ -61,8 +61,10 @@ const E = require('../jarvisEngine');
   assert.strictEqual(redeployScheduled, 1);
   out = await W.tag('WORKER_SHIP', 'all');
   assert.doesNotMatch(out, /Weather card/);
+  process.env.SHIP_AUTO_FIX = 'off'; // the plain conflict receipt; the auto-fix path is in test-worker-ship.js
   out = await W.tag('WORKER_SHIP', '8');
   assert.match(out, /"Clip speed": NOT merged — it conflicts with main/);
+  delete process.env.SHIP_AUTO_FIX;
   // Any branch name ships too.
   out = await W.tag('WORKER_SHIP', 'empire-site');
   assert.match(out, /"empire-site": merged into main/);

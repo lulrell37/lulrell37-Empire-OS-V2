@@ -130,7 +130,7 @@ async function nextId() {
 const running = () => Object.values(list).filter((w) => w.status === 'running');
 const queued = () => Object.values(list).filter((w) => w.status === 'queued').sort((a, b) => a.createdAt - b.createdAt);
 
-async function start({ kind = 'code', title, task, note = '', purpose = '' }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '' }) {
   if (!enabled()) throw new Error('workers are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : 'code';
   if (!String(task || '').trim()) throw new Error('a worker needs its task');
@@ -140,7 +140,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '' }) {
   }
   await load();
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0 };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}) };
   await save();
   boardKick();
   pump();
@@ -458,6 +458,10 @@ function report(w) {
   });
 }
 function realReport(w) {
+  if (w.purpose === 'rebase') return rebaseReported(w).catch((e) => {
+    console.error(`workers failed: conflict fix #${w.id}: ${e.message}`);
+    require('./loud').tellAra(`rebase:${w.id}`, `J.A.R.V.I.S.'s conflict-fix worker #${w.id} finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
+  });
   Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
     if (handled) return;
     return defaultReport(w);
@@ -576,6 +580,7 @@ async function recover() {
   }
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
+  resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
 }
 
 // ── Telegram board ───────────────────────────────────────────────────────────
@@ -764,7 +769,7 @@ const CONFLICT_TEXT = (w) => `it conflicts with main; start a worker to rebase i
 // Which workers (or branches) a ship ref names. Several can be named in one ref:
 // "99, 102, 103" or "all". Returns { pick, missing }.
 function resolveShip(ref) {
-  const done = Object.values(list).filter((w) => w.kind === 'code' && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
+  const done = Object.values(list).filter((w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
   const tokens = String(ref || 'all').split(/[,;]|\band\b/i).map((x) => x.trim().replace(/^(worker\s*)?#?/i, (m) => /worker/i.test(m) ? '' : '').toLowerCase()).filter(Boolean);
   const wanted = tokens.length ? tokens : ['all'];
   const pick = [], missing = [];
@@ -802,7 +807,7 @@ function shipTail(lines, server, app) {
 // 2026-11-28 six one-by-one ships merged four and refused two): every branch is test-merged,
 // in order, onto a temporary branch cut from main; only if every merge is clean does main
 // move (a fast-forward to the temp branch tip), then ONE redeploy and ONE APK note.
-async function shipBatch(pick) {
+async function shipBatch(pick, ctx = {}) {
   const { owner, repo } = d().repo();
   const base = `/repos/${owner}/${repo}`;
   const state = pick.map((w) => ({ w, state: 'ok', why: '' }));
@@ -832,6 +837,10 @@ async function shipBatch(pick) {
   }
   const bad = state.filter((s) => s.state !== 'ok');
   const report = () => state.map((s) => `"${s.w.title}" (${s.w.branch}): ${s.state}${s.why ? ` — ${s.why}` : ''}`).join('; ');
+  if (!abort && bad.length && bad.every((s) => s.state === 'conflict') && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) {
+    return startRebase(pick, bad.map((s) => s.w), ctx);
+  }
+  if (!abort && bad.length && ctx.round) ctx.capped = bad.every((s) => s.state === 'conflict');
   if (abort || bad.length) {
     return `NOTHING merged — a batch goes in all together or not at all. ${abort ? `Preflight error: ${abort}. ` : `${report()}. `}J.A.R.V.I.S.: tell Mr. Burrus before anything goes in (fix or drop the branch${bad.length === 1 ? '' : 'es'} named above, then ship again).`;
   }
@@ -857,14 +866,116 @@ async function shipBatch(pick) {
   return shipTail([`${state.length} branches merged together, in order`, ...lines], server, app);
 }
 
-async function ship(ref) {
+// ── Conflicts fix themselves (owner's standing rule, 2026-11-28: "if code clashes, fix it
+// and push") ────────────────────────────────────────────────────────────────────────────
+// A ship he ordered that hits a conflict merges nothing yet. One code worker per conflicting
+// branch (purpose 'rebase', no Start card, like autoFix.js) merges main into that branch,
+// keeps both sides, runs the tests and pushes it under the same name. When every one reports
+// DONE, the same all-or-nothing ship of the WHOLE original batch runs again (same order, one
+// redeploy) and he's told on J.A.R.V.I.S.'s bot what clashed and that it's live. A failed fix
+// ships nothing and he hears why. At most MAX_REBASE_ROUNDS fix rounds per batch. The pending
+// batch is app_settings.ship_pending, so a restart carries on. SHIP_AUTO_FIX=off stops it.
+const MAX_REBASE_ROUNDS = 2;
+const PENDING_KEY = 'ship_pending';
+const autoRebaseOn = () => process.env.SHIP_AUTO_FIX !== 'off';
+const inFlight = new Set();
+async function loadPending() {
+  try { const r = await getSetting(PENDING_KEY, '{}'); return (typeof r === 'string' ? JSON.parse(r) : r) || {}; } catch { return {}; }
+}
+const savePending = (p) => setSetting(PENDING_KEY, JSON.stringify(p));
+const rebaseTask = (branch, conflictFiles) => `[CONFLICT FIX — started by the server, not by Mr. Burrus. His standing rule: "if code clashes, fix it and push."]
+
+The branch \`${branch}\` (a finished worker's work) CONFLICTS with main, so it can't be shipped. You are already on that branch. Do this:
+1. \`git fetch origin main\` then \`git merge origin/main\` into this branch (a merge, never a rebase, never a force-push).
+2. Resolve every conflict by keeping BOTH sides' intent: read each side, understand what each change was for, and combine them so neither feature is lost. Never just take one side to make it go away. If both sides edited AGENTS.md or a test list, keep both entries.
+3. Run \`node --check\` on each server file you touched and the server tests that cover the merged files (node server/scripts/test-*.js); they must pass. If the app files changed, run \`node scripts/check-shadowed-calls.js\`.
+4. Commit the merge on this branch (the job pushes it under the same name). Never touch main.${conflictFiles ? `\n\nGitHub said it conflicts. Files changed on this branch: ${conflictFiles}` : ''}
+
+Your report: first line DONE only if the merge is committed AND the tests pass; otherwise FAILED, with the failing test output or the conflict you couldn't combine. Then what clashed (files, what each side did) and how you combined it, with the test output as proof.`;
+
+async function startRebase(pick, conflicts, ctx) {
+  const round = (ctx.round || 0) + 1;
+  const pending = await loadPending();
+  const id = (ctx.batch && pending[ctx.batch] && ctx.batch) || `b${Date.now().toString(36)}`;
+  const prev = pending[id] || { refs: pick.map((w) => w.branch), ids: pick.map((w) => (w.external ? w.branch : w.id)), titles: Object.fromEntries(pick.map((w) => [w.branch, w.title])), createdAt: Date.now(), history: [] };
+  const workers = {};
+  for (const w of conflicts) {
+    const fx = await start({ kind: 'code', title: `Fix conflict: ${w.branch}`.slice(0, 80), task: rebaseTask(w.branch, ''), purpose: 'rebase', branch: w.branch });
+    workers[w.branch] = fx.id;
+  }
+  prev.round = round;
+  prev.workers = workers;
+  prev.state = 'fixing';
+  prev.history.push({ round, branches: conflicts.map((w) => w.branch), at: Date.now() });
+  pending[id] = prev;
+  await savePending(pending);
+  return `NOTHING merged yet — ${conflicts.map((w) => `"${w.title}" (${w.branch})`).join(', ')} conflict${conflicts.length === 1 ? 's' : ''} with main. Per his standing rule (fix it and push), conflict-fix worker${conflicts.length === 1 ? '' : 's'} ${Object.values(workers).map((x) => '#' + x).join(', ')} started on its own (round ${round} of ${MAX_REBASE_ROUNDS}): it merges main into the branch keeping both sides, runs the tests and pushes. When it reports DONE the whole batch (${prev.refs.join(', ')}) ships again automatically, all together, and he's told on your bot. If the fix fails nothing ships and he's told why. J.A.R.V.I.S.: tell him which branch clashed and that it's being fixed; there's nothing for him to do.`;
+}
+
+const tellHim = (text) => Promise.resolve(d().tell(text)).catch((e) => {
+  console.error(`workers failed: conflict fix message: ${e.message}`);
+  require('./loud').tellAra('rebase-msg', String(text).slice(0, 1500));
+});
+
+// Look at a pending batch and act: all fixes DONE → re-ship the whole batch; any failed → tell him.
+async function evaluatePending(id) {
+  if (inFlight.has(id)) return;
+  await load();
+  const pending = await loadPending();
+  const b = pending[id];
+  if (!b || b.state === 'closed') return;
+  const ws = Object.entries(b.workers || {}).map(([branch, wid]) => ({ branch, w: list[wid] }));
+  const bad = ws.filter((x) => !x.w || ['failed', 'stopped'].includes(x.w.status) || (x.w.status === 'needs_you') || (x.w.status === 'done' && !/pushed/.test(x.w.pushed || '')));
+  if (bad.length) {
+    inFlight.add(id);
+    try {
+      const why = bad.map((x) => `${x.branch}: ${!x.w ? 'its worker is gone' : x.w.status === 'done' ? 'the worker finished but pushed nothing' : `worker #${x.w.id} ${x.w.status}`}\n${x.w ? String(x.w.result || '(no report)').slice(0, 1200) : ''}${x.w && x.w.issueUrl ? `\nReport: ${x.w.issueUrl}` : ''}`).join('\n\n');
+      b.state = 'closed';
+      pending[id] = b; await savePending(pending);
+      await tellHim(`🔧 Ship stopped — a conflict couldn't be fixed. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\n\n${why}\n\nTell J.A.R.V.I.S. what to do (fix it by hand, drop the branch, or try again).`);
+    } finally { inFlight.delete(id); }
+    return;
+  }
+  if (ws.some((x) => x.w.status !== 'done')) return; // still working
+  inFlight.add(id);
+  try {
+    const ctx = { round: b.round, batch: id };
+    const out = await shipRun((b.ids || b.refs).join(', '), ctx);
+    if (/^NOTHING merged yet — .*conflict-fix worker/s.test(out)) return; // round 2 started; state saved by startRebase
+    b.state = 'closed';
+    const cur = await loadPending(); cur[id] = b; await savePending(cur);
+    const fixed = (b.history || []).map((h) => `round ${h.round}: ${h.branches.join(', ')}`).join('; ');
+    if (/^NOTHING merged|NOT merged/.test(out)) {
+      await tellHim(`🔧 Conflict fixed, but the ship still did not go through. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nClashed: ${fixed}\n${out.slice(0, 1500)}${ctx.capped ? `\n\nI've used the ${MAX_REBASE_ROUNDS} fix rounds allowed for this batch.` : ''}`);
+    } else {
+      const proof = ws.map((x) => `#${x.w.id}${x.w.issueUrl ? ` ${x.w.issueUrl}` : ''}`).join(', ');
+      await tellHim(`🔧 Conflict fixed and shipped.\n\nClashed with main: ${fixed}.\nHow: worker${ws.length === 1 ? '' : 's'} ${proof} merged main into the branch keeping both sides, ran the tests and pushed it.\nThen the whole batch (${b.refs.join(', ')}) went in together: ${out}`);
+    }
+  } finally { inFlight.delete(id); }
+}
+
+async function rebaseReported(w) {
+  await load();
+  const pending = await loadPending();
+  const id = Object.keys(pending).find((k) => pending[k].state === 'fixing' && Object.values(pending[k].workers || {}).includes(w.id));
+  if (id) await evaluatePending(id);
+}
+
+// At boot: batches waiting on fixes carry on (workers still running get re-watched by recover()).
+async function resumePending() {
+  const pending = await loadPending();
+  for (const [id, b] of Object.entries(pending)) if (b.state === 'fixing') await evaluatePending(id).catch((e) => console.error(`workers failed: resuming conflict fix ${id}: ${e.message}`));
+}
+
+async function ship(ref) { return shipRun(ref, {}); }
+async function shipRun(ref, ctx) {
   await load();
   const { pick, missing } = resolveShip(ref);
   if (!pick.length) return 'nothing to ship: no finished worker with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
   if (missing.length) return `NOTHING merged — no finished worker or branch matches: ${missing.join(', ')}. J.A.R.V.I.S.: tell Mr. Burrus before anything goes in.`;
   if (pick.length > 1) {
     pick.sort((a, b) => a.createdAt - b.createdAt);
-    return shipBatch(pick);
+    return shipBatch(pick, ctx);
   }
   const { owner, repo } = d().repo();
   const w = pick[0];
@@ -882,6 +993,8 @@ async function ship(ref) {
       lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
     }
   } catch (e) {
+    if (isConflict(e) && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) return startRebase(pick, [w], ctx);
+    if (isConflict(e) && ctx.round) ctx.capped = true;
     lines.push(`"${w.title}": NOT merged — ${isConflict(e) ? CONFLICT_TEXT(w) : e.message}`);
     if (!isConflict(e) && !w.external) logFailure(w, `ship failed: ${e.message}`);
   }
@@ -951,10 +1064,10 @@ async function startGate(arg, { asked = '', depth = 0 } = {}) {
     text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so no worker is running. Tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants a worker on it. It starts when he taps Start on the card or says go.` };
 }
 
-const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
+const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts a conflict-fix worker per clashing branch by itself (no Start card; it merges main in keeping both sides, runs the tests, pushes the branch under the same name), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him on your bot what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him it's being fixed, don't ask him anything. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
  - [WORKER_STATUS] — every worker: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id] — stop one (a GitHub run is cancelled).`;
 
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
