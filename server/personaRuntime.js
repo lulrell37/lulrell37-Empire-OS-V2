@@ -399,6 +399,8 @@ const PERSONA_EXTRA_TOOLS = {
  - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key.`,
 };
 
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS;
+PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS;
 PERSONA_EXTRA_TOOLS.woke = ` - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
  - [X_SEARCH: what to look for] — search X yourself: what's being said, by whom, a claim's spread, a handle's posts. Read only, you can't post. A post is a lead to check, never proof: reach and repetition don't make it true, and you only call coordination when you can show it. Each search costs money per post fetched, so use it when X actually matters to the question.`;
@@ -407,7 +409,7 @@ PERSONA_EXTRA_TOOLS.atlas = require('./moneyWatch').MONEY_TOOLS + '\n' + ` YOUR 
  - [STOCK_PICKS] — every open call with its live price, plus your record. Read it before talking about a call.
  - [STOCK_DESK] — run the desk now. Use it when he asks what to buy or get into. It sends him the result through A.R.A.; a pass is an honest answer. Never name a price, a buy or a stop from memory.`;
 
-PERSONA_EXTRA_TOOLS.selene = ` YOUR INSTAGRAM WATCH — runs itself Mondays and Thursdays at 7 AM ET and goes to him directly. Trends come from web reports, never claim they're Instagram's own data. Numbers on his accounts and watched accounts come from the Instagram API; if you don't have them, say so and never estimate them.
+PERSONA_EXTRA_TOOLS.selene += '\n' + ` YOUR INSTAGRAM WATCH — runs itself Mondays and Thursdays at 7 AM ET and goes to him directly. Trends come from web reports, never claim they're Instagram's own data. Numbers on his accounts and watched accounts come from the Instagram API; if you don't have them, say so and never estimate them.
  - [INSTAGRAM_WATCH] — run it now. Use it whenever he asks what's trending or how his Instagram is doing.
  - [WATCH_ACCOUNT: handle] / [UNWATCH_ACCOUNT: handle] — who to measure him against (public Business or Creator accounts only).
  - [SOCIAL_NICHE: description] — his niche, which aims the trend research.
@@ -521,7 +523,7 @@ function systemPrompt(ctx, gs, custom, mem) {
     CONTINUITY,
     mem,
     memoryLine(),
-    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona (switching memory engines is J.A.R.V.I.S.\'s).',
+    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona (switching memory engines is J.A.R.V.I.S.\'s).',
     googleLine(gs),
     `[THE EMPIRE — you run the team. When Mr. Burrus tells you to DO something that's another persona's job, send it to whoever owns it with [RELAY_TO: id | the full instruction, every detail he gave] — he never has to name them. WHO OWNS WHAT: ${ARA_ROUTE}. Everyday things you have your own tags for (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) you just do yourself. A question or an opinion you answer yourself, unless he names someone or it needs their live tools (where his trades stand → T.A.L.O.N.; how something in the app's code works → J.A.R.V.I.S.). Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
@@ -752,6 +754,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'GROQ_KEY' && arg && ['jarvis', 'ara'].includes(persona)) {
         try { return (await require('./llm').saveGroqKey(arg)).text; }
         catch (e) { console.error(`groq key failed: ${e.message}`); return `GROQ_KEY failed: ${e.message}`; }
+      }
+      if (require('./printify').NAMES.has(name) && (arg || name !== 'PRINTIFY_KEY')) {
+        // Print on demand (server/printify.js). Publishing waits on his Confirm tap; drafts never go live.
+        return await require('./printify').tag(name, arg, { persona, sink });
       }
       if (name === 'BROWSER_KEY' && arg && persona === 'jarvis') {
         try { return await require('./browserAgent').browserKeyTag(arg); }
