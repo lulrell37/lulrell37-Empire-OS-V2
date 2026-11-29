@@ -13,7 +13,7 @@
 //   [GENERATE_IMAGE: prompt]           AI image (Pollinations — free, no key; xAI / OpenAI as backups)
 //   [DIAGRAM: mermaid source]          flowchart / sequence / mind map… as a PNG
 //   [CHART: Chart.js config JSON]      bar / line / pie… as a PNG (QuickChart)
-//   [ARTWORK: prompt]                  finished artwork, OpenAI gpt-image-1 ONLY (no backup providers, by design)
+//   [ARTWORK: prompt]                  finished artwork, OpenAI image model ONLY (picked at runtime, server/openaiImage.js) (no backup providers, by design)
 //   [DESIGN: kind | headline | subtext | brand | notes]  a finished design, exact text (server/designRender.js)
 //   [SEND_LOCATION: lat | lon]         a map pin
 //   [TRADE_CHART: SYMBOL | timeframe]  a marked-up candlestick chart (server/talonChart.js)
@@ -134,6 +134,41 @@ async function pollinationsImage(prompt) {
   throw last;
 }
 
+
+// One OpenAI images call with the model picked at runtime (server/openaiImage.js). A "model
+// does not exist / not found" answer refreshes the model list once and retries with the newest.
+async function openaiImages(params, opts = {}) {
+  const oi = require('./openaiImage');
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new Error('openai: OPENAI_API_KEY is not set (images use OpenAI only, no backup provider)');
+  const doFetch = opts.fetch || fetch;
+  const call = async (model) => {
+    let res;
+    try {
+      res = await doFetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, n: 1, ...params }),
+        signal: AbortSignal.timeout(opts.timeoutMs || 240000),
+      });
+    } catch (e) { throw new Error(`openai: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`); }
+    if (res.ok) return { d: await res.json() };
+    let msg = '';
+    try { const j = await res.json(); msg = (j.error && j.error.message) || JSON.stringify(j); } catch { msg = ''; }
+    return { status: res.status, msg: String(msg) };
+  };
+  let model = await oi.imageModel(opts);
+  let r = await call(model);
+  if (!r.d && oi.modelMissing(r.status, r.msg)) {
+    const fresh = await oi.imageModel({ ...opts, refresh: true });
+    console.warn(`artwork: model ${model} not found, retrying with ${fresh}`);
+    model = fresh;
+    r = await call(model);
+  }
+  if (!r.d) throw new Error(`openai ${r.status}: ${r.msg.slice(0, 300)}`);
+  return r.d;
+}
+
 async function generateImage(prompt) {
   const errs = [];
   try { return await pollinationsImage(prompt); } catch (e) { errs.push(e.message); }
@@ -154,13 +189,7 @@ async function generateImage(prompt) {
   }
   if (process.env.OPENAI_API_KEY) {
     try {
-      const res = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-        body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024', n: 1 }),
-      });
-      if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 160)}`);
-      const d = await res.json();
+      const d = await openaiImages({ prompt, size: '1024x1024', quality: 'medium' }, {});
       const img = (d.data || [])[0] || {};
       if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
       if (img.url) return img.url;
@@ -170,7 +199,7 @@ async function generateImage(prompt) {
   throw new Error(errs.join(' | '));
 }
 
-// Real finished artwork (S.E.L.E.N.E.). OpenAI gpt-image-1 ONLY: no Pollinations, no xAI,
+// Real finished artwork (S.E.L.E.N.E.). OpenAI image model ONLY (picked at runtime, server/openaiImage.js): no Pollinations, no xAI,
 // no fallback of any kind (Mr. Burrus, 2026-11-28: "no backups"). A failure is reported
 // as what OpenAI said. Size follows the prompt: widescreen / banner / landscape is
 // 1536x1024, portrait / vertical / story is 1024x1536, else 1024x1024.
@@ -185,24 +214,7 @@ async function generateArtwork(prompt, opts = {}) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new Error('openai: OPENAI_API_KEY is not set (artwork uses OpenAI only, no backup provider)');
   const size = opts.size || artworkSize(prompt);
-  const doFetch = opts.fetch || fetch;
-  let res;
-  try {
-    res = await doFetch('https://api.openai.com/v1/images/generations', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: 'gpt-image-1', prompt: String(prompt).slice(0, 4000), size, quality: 'high', n: 1 }),
-      signal: AbortSignal.timeout(opts.timeoutMs || 240000),
-    });
-  } catch (e) {
-    throw new Error(`openai: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`);
-  }
-  if (!res.ok) {
-    let msg = '';
-    try { const j = await res.json(); msg = (j.error && j.error.message) || JSON.stringify(j); } catch { msg = ''; }
-    throw new Error(`openai ${res.status}: ${String(msg).slice(0, 300)}`);
-  }
-  const d = await res.json();
+  const d = await openaiImages({ prompt: String(prompt).slice(0, 4000), size, quality: 'high' }, opts);
   const img = (d.data || [])[0] || {};
   if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
   throw new Error('openai: no image returned');
@@ -251,7 +263,13 @@ async function sendMedia(bot, chatId, items) {
           break;
         case 'ARTWORK':
           await bot.sendChatAction(chatId, 'upload_photo');
-          await bot.sendFile(chatId, 'photo', await generateArtwork(it.arg), { log: false, filename: 'artwork.png', caption: it.arg.slice(0, 1000) });
+          let art;
+          try { art = await generateArtwork(it.arg); } catch (e) {
+            console.error(`artwork failed: ${e.message}`);
+            require('./loud').tellAra('artwork', `Artwork failed: ${String(e.message).slice(0, 300)}`).catch(() => {});
+            throw e;
+          }
+          await bot.sendFile(chatId, 'photo', art, { log: false, filename: 'artwork.png', caption: it.arg.slice(0, 1000) });
           break;
         case 'DESIGN': {
           await bot.sendChatAction(chatId, 'upload_photo');
