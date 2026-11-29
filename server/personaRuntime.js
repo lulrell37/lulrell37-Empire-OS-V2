@@ -105,7 +105,12 @@ async function gatherContext() {
     if (!String(r.date || '').startsWith(mp)) continue;
     revByBiz[r.business] = (revByBiz[r.business] || 0) + (Number(r.amount) || 0);
   }
+  const isOff = (t) => t.active === false || t.active === 0 || t.active === '0' || t.active === 'false';
+  let changes = [];
+  try { changes = JSON.parse((await getSetting('business_changes')) || '[]'); } catch { /* none */ }
+  const cutoff = Date.now() - 45 * 86400000;
   const businesses = targets
+    .filter((t) => !isOff(t))
     .map((t) => ({
       name: t.business, target: Number(t.target) || 0,
       rev: revByBiz[t.business] || 0, notes: String(t.notes || '').trim(),
@@ -133,7 +138,7 @@ async function gatherContext() {
   const reminders = await require('./reminders').upcoming(8).catch(() => []);
   const trading = await require('./talonAutoTrade').status().catch(() => null);
   const talonAccount = await require('./tradeLocker').tlAccountLine().catch(() => null);
-  return { talonAccount, businesses, tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
+  return { talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
 }
 
 function upcomingDates(dates, days = 21) {
@@ -213,6 +218,7 @@ function contextBlock(ctx, { trading = false } = {}) {
       L.push(`  • ${b.name}: ${money(b.rev)}${b.target ? ` of ${money(b.target)}` : ' (no target)'}`);
       if (b.notes) L.push(`      note: ${b.notes.replace(/\s+/g, ' ').slice(0, 300)}`);
     }
+    for (const c of ctx.bizChanges || []) L.push(`  CHANGED ${c.date}: ${c.text}. Use the current name; the old one is retired.`);
   }
 
   L.push(`\nOpen tasks (${ctx.tasks.length}): ${ctx.tasks.slice(0, 20).map((t) => (t.due_date ? `${t.title} (due ${t.due_date})` : t.title)).join(', ') || 'none'}`);
@@ -327,7 +333,7 @@ const TG_FRAME = `[TELEGRAM: you are talking to Mr. Burrus over Telegram (text),
 const SHARED_OPS = ` TASKS, MONEY, DATES:
  - [ADD_TASK: title | notes | YYYY-MM-DD] (app list) / [CREATE_TASK: title | notes | YYYY-MM-DD] (app + Google Tasks) / [COMPLETE_TASK: name] / [TASK_EDIT: name | new title] / [DELETE_TASK: name] / [READ_TASKS] (app + Google Tasks).
  - [ADD_EXPENSE: amount | category | note] / [EXPENSE_SUMMARY] (this month by category).
- - [ADD_REVENUE: business | amount | income or expense | note] / [SET_TARGET: business | monthly | weekly] / [ADD_BUSINESS: name | monthly | weekly | note] (a NEW business or income stream on the list with its targets — SET_TARGET only changes ones already there).
+ - [ADD_REVENUE: business | amount | income or expense | note] / [SET_TARGET: business | monthly | weekly] / [ADD_BUSINESS: name | monthly | weekly | note] (a NEW business or income stream on the list with its targets — SET_TARGET only changes ones already there). The business list is not set in stone (A.R.A., A.T.L.A.S., J.A.R.V.I.S. only): [BUSINESS_RENAME: old name | new name] (same business, new name — targets and revenue follow) / [BUSINESS_MERGE: name being absorbed | into this name] (revenue moves, the surviving business keeps its own targets) / [BUSINESS_RETIRE: name | reason] (kept for history, off the active list) / [BUSINESS_RESTORE: name] / [BUSINESS_NOTE: name | text] / [READ_BUSINESS: name] (active or retired). Everyone sees the change in their context.
  - [ADD_DATE: label | YYYY-MM-DD | note] / [SET_REMINDER: text | YYYY-MM-DD] (a dated entry on the HUD only — no alert, and NOT his Google Calendar: "put it on my calendar", "add an event", "schedule…" is always [CREATE_EVENT]).
  - [REMIND_ME: what to remind him | YYYY-MM-DD HH:MM] — a real push notification to his phone (plus a ping here) at that Eastern time, 24h clock; "+20m" / "+2h" also work. Use this whenever he says "remind me…". Work out the absolute time from the current time in your context.
  THE HUD (edits land in the app on its next sync):
@@ -939,6 +945,7 @@ async function buildStatus() {
 // Google write tags every persona may use; the rest of personaTools' writes
 // (HUD, money, leads, THE FIRM) are A.R.A.'s.
 // The build loop (Claude Code via GitHub) — A.R.A. and J.A.R.V.I.S.
+const BUSINESS_WRITES = new Set(['BUSINESS_RENAME', 'BUSINESS_MERGE', 'BUSINESS_RETIRE', 'BUSINESS_RESTORE', 'BUSINESS_NOTE']);
 const BUILD_WRITES = new Set(['BUILD_REQUEST', 'BUILD_REPLY', 'BUILD_MERGE', 'BUILD_CANCEL', 'REDEPLOY']);
 // Calendar and Gmail are A.R.A.'s alone — every other persona (relayed or not)
 // hands those to her.
@@ -1058,6 +1065,12 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         notes.push('A.R.A. only uses her ElevenLabs voice now — there is no Grok voice to switch to');
       } else if (ARA_ONLY_WRITES.has(name) && persona !== 'ara') {
         warnings.push(`${name} not run — calendar and email are A.R.A.'s (hand it to her)`);
+      } else if (BUSINESS_WRITES.has(name) && !['ara', 'atlas', 'jarvis'].includes(persona)) {
+        warnings.push(`${name} not run — the business list is A.R.A.'s, A.T.L.A.S.'s and J.A.R.V.I.S.'s ([RELAY_TO: atlas | …])`);
+      } else if (BUSINESS_WRITES.has(name)) {
+        const r = await tools.writeTag({ name, arg }, persona);
+        if (r && r.ok) notes.push(r.ok);
+        if (r && r.warn) warnings.push(r.warn);
       } else if (TALON_WRITES.has(name)) {
         // Hand-placed trading is T.A.L.O.N.'s alone — A.R.A. relays the order to him.
         // The account switch is hers too: getting off live shouldn't depend on a relay.

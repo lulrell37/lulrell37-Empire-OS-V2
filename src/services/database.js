@@ -38,6 +38,9 @@ export async function initDatabase(){
   await migrateColumn('persona_memory','pinned_until','INTEGER');
   await migrateColumn('messages','unread','INTEGER DEFAULT 0');
   await migrateColumn('business_targets','notes','TEXT');
+  await migrateColumn('business_targets','active','INTEGER DEFAULT 1');
+  await migrateColumn('business_targets','retired_reason','TEXT');
+  await migrateColumn('business_targets','retired_at','TEXT');
   await migrateColumn('hud_layout','w','REAL DEFAULT 0');
   await migrateColumn('hud_layout','h','REAL DEFAULT 0');
   await migrateColumn('content_items','gen_phase','TEXT');
@@ -504,8 +507,46 @@ export async function deleteBusiness(name){
   await db.runAsync('DELETE FROM business_targets WHERE business=?',[name]);
   await db.runAsync('DELETE FROM revenue WHERE business=?',[name]);
 }
+// The business list isn't set in stone (owner, 2026-11-29). Mirrors server/personaTools.js:
+// rename (revenue follows), merge (revenue moves, survivor keeps its targets), retire (kept, off the active list).
+const sameBiz=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+const bizActive=(t)=>!(t.active===0||t.active===false||t.active==='0'||t.active==='false');
+async function findBiz(name){return (await getBusinessTargets()).find(x=>sameBiz(x.business,name))||null;}
+async function noteBizChange(text){
+  let list=[];try{list=JSON.parse((await getSetting('business_changes'))||'[]');}catch{}
+  list=(Array.isArray(list)?list:[]).concat({at:Date.now(),date:getTodayStr(),text}).slice(-30);
+  await setSetting('business_changes',JSON.stringify(list));
+}
+export async function renameBusiness(oldName,newName){
+  const b=await findBiz(oldName);const n=String(newName||'').trim();
+  if(!b||!n)return{warn:b?'needs a new name':`no business named "${oldName}" on the list`};
+  if(!sameBiz(oldName,n)&&await findBiz(n))return{warn:`"${n}" is already on the list — merge them instead`};
+  const rev=await db.getFirstAsync('SELECT COUNT(*) as c FROM revenue WHERE lower(business)=lower(?)',[b.business]);
+  await db.runAsync('INSERT INTO business_targets(business,target,week_goal,sort_order,notes,active,retired_reason,retired_at) VALUES(?,?,?,?,?,?,?,?)',[n,b.target||0,b.week_goal||0,b.sort_order||0,b.notes||'',b.active==null?1:b.active,b.retired_reason||null,b.retired_at||null]);
+  await db.runAsync('UPDATE revenue SET business=? WHERE lower(business)=lower(?)',[n,b.business]);
+  await db.runAsync('DELETE FROM business_targets WHERE business=?',[b.business]);
+  await noteBizChange(`'${b.business}' was renamed '${n}' — same business, same targets and revenue`);
+  return{ok:`Renamed '${b.business}' to '${n}' — ${rev?.c||0} revenue entries relinked.`};
+}
+export async function mergeBusiness(absorbed,into){
+  const a=await findBiz(absorbed);const k=await findBiz(into);
+  if(!a||!k||a.business===k.business)return{warn:'merge needs two different businesses on the list'};
+  await db.runAsync('UPDATE revenue SET business=? WHERE lower(business)=lower(?)',[k.business,a.business]);
+  await db.runAsync('UPDATE business_targets SET notes=? WHERE business=?',[[k.notes,`(absorbed ${a.business} on ${getTodayStr()})`].filter(Boolean).join('\n'),k.business]);
+  await db.runAsync('DELETE FROM business_targets WHERE business=?',[a.business]);
+  await noteBizChange(`'${a.business}' was merged into '${k.business}'`);
+  return{ok:`Merged '${a.business}' into '${k.business}' — its targets are unchanged.`};
+}
+export async function setBusinessActive(name,active,reason=''){
+  const b=await findBiz(name);if(!b)return{warn:`no business named "${name}" on the list`};
+  if(active)await db.runAsync('UPDATE business_targets SET active=1,retired_reason=NULL,retired_at=NULL WHERE business=?',[b.business]);
+  else await db.runAsync('UPDATE business_targets SET active=0,retired_reason=?,retired_at=? WHERE business=?',[reason||'',getTodayStr(),b.business]);
+  await noteBizChange(active?`'${b.business}' is active again`:`'${b.business}' was retired${reason?` (${reason})`:''}`);
+  return{ok:active?`'${b.business}' is back on the active list.`:`Retired '${b.business}' — history kept.`};
+}
+export async function getBusinessChanges(){try{return JSON.parse((await getSetting('business_changes'))||'[]');}catch{return [];}}
 export async function getBusinessesWithRevenue(){
-  const targets=await getBusinessTargets();
+  const targets=(await getBusinessTargets()).filter(bizActive);
   const revenue=await getMonthlyRevenueByBusiness();
   const revMap={};revenue.forEach(r=>{revMap[r.business]=r.total;});
   return targets.map(t=>({name:t.business,target:t.target,weekGoal:t.week_goal,notes:t.notes||'',rev:revMap[t.business]||0}));
