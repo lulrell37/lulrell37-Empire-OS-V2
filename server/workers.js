@@ -725,11 +725,37 @@ function line(w) {
   return `${w.slot && w.status === 'running' ? `Worker ${w.slot} of 5` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
 }
 
+// Is a finished worker's branch already in main? Worked out from GitHub, never from
+// memory (owner, 2026-11-29: he was asked to push something already shipped). true =
+// nothing of the branch is missing from main (compare ahead_by 0); false = commits
+// waiting; null = couldn't tell. Cached 60 s per branch.
+const mergedCache = new Map();
+async function mergedInMain(w) {
+  if (!w || !w.branch) return null;
+  const hit = mergedCache.get(w.branch);
+  if (hit && Date.now() - hit.at < 60000) return hit.v;
+  let v = null;
+  try {
+    const { owner, repo } = d().repo();
+    const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
+    if (cmp && typeof cmp.ahead_by === 'number') v = cmp.ahead_by === 0;
+  } catch { /* unknown */ }
+  mergedCache.set(w.branch, { at: Date.now(), v });
+  return v;
+}
+const shippable = (w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
+
 async function statusText() {
   await load();
   const all = Object.values(list).sort((a, b) => a.createdAt - b.createdAt);
   if (!all.length) return 'No workers in the last day.';
-  return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map(line).join('\n')}`;
+  const tags = {};
+  await Promise.all(all.filter(shippable).map(async (w) => {
+    const m = w.shipped ? true : await mergedInMain(w);
+    if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
+    else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
+  }));
+  return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }
 
 // For the app's strip: what's working and what just finished.
@@ -974,6 +1000,24 @@ async function shipRun(ref, ctx) {
   const { pick, missing } = resolveShip(ref);
   if (!pick.length) return 'nothing to ship: no finished worker with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
   if (missing.length) return `NOTHING merged — no finished worker or branch matches: ${missing.join(', ')}. J.A.R.V.I.S.: tell Mr. Burrus before anything goes in.`;
+  // A branch already in main is skipped with a receipt line, never a failure for the batch.
+  const skipped = [];
+  for (let i = pick.length - 1; i >= 0; i--) {
+    mergedCache.delete(pick[i].branch);
+    if (await mergedInMain(pick[i]) === true) {
+      if (!pick[i].external) update(pick[i], { shipped: Date.now() });
+      skipped.unshift(`"${pick[i].title}" (${pick[i].branch}): already in main, skipped`);
+      pick.splice(i, 1);
+    }
+  }
+  if (!pick.length) return `nothing to ship: ${skipped.join('; ')}.`;
+  if (skipped.length) {
+    const rest = await shipRunPick(pick, ctx);
+    return `${rest} Skipped: ${skipped.join('; ')}.`;
+  }
+  return shipRunPick(pick, ctx);
+}
+async function shipRunPick(pick, ctx) {
   if (pick.length > 1) {
     pick.sort((a, b) => a.createdAt - b.createdAt);
     return shipBatch(pick, ctx);

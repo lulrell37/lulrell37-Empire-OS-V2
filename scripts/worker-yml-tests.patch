@@ -1,0 +1,27 @@
+diff --git a/.github/workflows/worker.yml b/.github/workflows/worker.yml
+index 5ddd67e..9cc5180 100644
+--- a/.github/workflows/worker.yml
++++ b/.github/workflows/worker.yml
+@@ -68,9 +68,10 @@ jobs:
+           else
+             git checkout -B "$BRANCH" origin/main
+           fi
+-          # The tests need server/node_modules: npm ci, then npm install if the lock disagrees.
+-          (cd server && (npm ci --ignore-scripts --no-audit --no-fund >/tmp/npm.log 2>&1 || npm install --ignore-scripts --no-audit --no-fund >>/tmp/npm.log 2>&1)) || { echo "server npm install failed; tests may not run"; tail -20 /tmp/npm.log; }
+-          (cd server && node -e "require('express'); require('ffmpeg-static')" && echo "server deps ok") || echo "server deps missing"
++          # The tests need a COMPLETE server/node_modules (pg included). The lockfile's resolved URLs
++          # point at Replit's internal registry, so scripts/install-server-deps.sh installs from a
++          # rewritten temp copy and fails loudly with the reason (2026-11-29).
++          if bash scripts/install-server-deps.sh; then SERVER_DEPS=ok; else SERVER_DEPS=failed; echo "::error::server npm install failed; workers' tests cannot run"; fi
+           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Worker #$WORKER started run $LEG of up to $MAX_LEGS on branch \`$BRANCH\` — [run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+           # A continuation picks the plan back up from the issue (the file is gitignored).
+           if [ "$LEG" != "1" ]; then
+@@ -98,6 +99,8 @@ jobs:
+               echo "Anything that acts in the world (sending email, posting or sending media, buying, deleting, trading, merging, shipping, redeploying) does NOT run: it creates a Confirm card on his phone and the receipt says it is waiting on his tap. Say so in your report; never claim it happened."
+               echo "THE PHONE LINE TO J.A.R.V.I.S. (you are his worker; he is the front desk): stuck, unsure what he meant, or missing something (an account email, a choice, a login, a file, who owns what)? Don't guess and don't stop for Mr. Burrus. Ask: node scripts/jarvis-tool.js '[ASK_JARVIS: your question, with what you've tried]' and carry on with the answer (up to a few minutes; he pulls in A.R.A. or others when needed). Between steps (after each step of .worker-plan.md), read his messages: node scripts/jarvis-tool.js '[WORKER_INBOX]' and follow anything there; it overrides the original task where they differ. Only what nobody but Mr. Burrus can give (a code texted to his phone, a phone approval, his ID or card, his OK to send/post/buy/delete) goes in your report as a question."
+             fi
++            echo "TESTS MUST RUN AND PASS: every test that covers what you changed (node server/scripts/run-tests.js <name> ... runs them with a complete server/node_modules and a throwaway DATABASE_URL; or node server/scripts/test-<name>.js) must actually run and pass before you report DONE. A test you could not run, or one that fails, is never DONE: report PARTLY DONE with the exact reason and output. If server dependencies are missing or incomplete (pg, ws, express, ffmpeg-static), run bash scripts/install-server-deps.sh once; if that still fails, the setup failed and the report is PARTLY DONE, never DONE."
++            if [ "${SERVER_DEPS:-}" = "failed" ]; then echo "WARNING: the runner's server dependency install FAILED before you started (see scripts/install-server-deps.sh output above), so tests may not run; retry bash scripts/install-server-deps.sh and, if it still fails, report PARTLY DONE with its error."; fi
+             echo "Your final message is your report to Mr. Burrus (he reads it on Telegram): first line DONE, PARTLY DONE, FAILED or CONTINUE; then what you did, the proof (test output, sources, links), anything unfinished or that needs his decision. Short and plain."
+             if [ -s /tmp/earlier.md ]; then echo; echo "THIS IS RUN $LEG: earlier runs already did part of it (their commits are on this branch). Their reports:"; cat /tmp/earlier.md | head -c 15000; echo; echo "Carry on from where they stopped; don't redo finished steps."; fi
+             echo
