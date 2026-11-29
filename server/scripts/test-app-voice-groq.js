@@ -1,20 +1,16 @@
-// The app's whisper-1 call through /ai/openai goes to Groq first (routes/ai.js swapModel).
+// The app's whisper-1 call through /ai/openai goes straight to OpenAI: no Groq or ElevenLabs reroute (owner, 2026-11-28),
+// and its success is logged to the transcription usage log. (File name kept from the Groq era.)
 const assert = require('assert');
-(async () => {
-  const f = new FormData();
-  f.append('file', new Blob([Buffer.from('fake audio bytes')], { type: 'audio/m4a' }), 'voice.m4a');
-  f.append('model', 'whisper-1');
-  f.append('language', 'en');
-  const req = new Request('http://x', { method: 'POST', body: f });
-  const ct = req.headers.get('content-type');
-  const buf = Buffer.from(await req.arrayBuffer());
-  const { _swapModel } = require('../routes/ai');
-  const out = _swapModel(buf);
-  assert.ok(out, 'model field swapped');
-  const parsed = await new Response(out, { headers: { 'content-type': ct } }).formData();
-  assert.strictEqual(parsed.get('model'), 'whisper-large-v3-turbo');
-  assert.strictEqual(parsed.get('language'), 'en');
-  assert.strictEqual(Buffer.from(await parsed.get('file').arrayBuffer()).toString(), 'fake audio bytes');
-  assert.strictEqual(_swapModel(Buffer.from('no model here')), null);
-  console.log('app voice groq: all checks passed');
-})().catch((e) => { console.error(e); process.exit(1); });
+const fs = require('fs');
+const path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '../routes/ai.js'), 'utf8');
+const code = src.replace(/\/\/.*$/gm, '');
+assert.ok(!/groqFirst|swapModel|scribeFirst|api\.groq\.com|scribeTry|GROQ_API_KEY/.test(code), 'no Groq / Scribe reroute left in routes/ai.js');
+assert.ok(/v1\/audio\/transcriptions/.test(code) && /isStt/.test(code), 'the transcription route is still recognised');
+assert.ok(/record\(\{ provider: 'openai', job: 'app voice'/.test(code), 'app voice success is logged');
+// the app's own request still targets whisper-1 on /ai/openai (no APK change)
+const app = fs.readFileSync(path.join(__dirname, '../../src/services/aiService.js'), 'utf8');
+assert.ok(/audio\/transcriptions/.test(app) && /whisper-1/.test(app));
+// the router still loads
+try { require('../routes/ai'); } catch (e) { if (!/Cannot find module 'express'/.test(e.message)) throw e; console.log('skip router load (express not installed here)'); }
+console.log('app voice (OpenAI only): all checks passed');

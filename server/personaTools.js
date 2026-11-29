@@ -648,6 +648,9 @@ async function runPending(id) {
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
       text = await require('./workers').tag('WORKER_START', pl.arg);
+    } else if (row.kind === 'printify_publish') {
+      // A draft he has tapped Confirm on (server/printify.js proposePublish).
+      text = await require('./printify').runPublish(pl);
     } else if (row.kind === 'worker_tag') {
       // A code worker's tag (server/workerTools.js) he has now tapped Confirm on.
       text = await require('./workerTools').runConfirmed(pl);
