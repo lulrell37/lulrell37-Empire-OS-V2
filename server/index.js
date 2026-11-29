@@ -156,6 +156,8 @@ db.init()
     // Persona jobs the restart cut off (clip scans, edits, transcripts, research): A.R.A. says so and each restarts once. Waits for a healthy server.
     setTimeout(() => require('./jobProgress').recover().catch((e) => console.error('jobs failed: recover:', e.message)), 60000);
     // A build a persona asked J.A.R.V.I.S. for just went live: she comes back to him with the answer.
+    // Fixes this restart put live are replayed on the live server (server/fixVerify.js).
+    setTimeout(() => require('./fixVerify').afterBoot().catch((e) => console.error('fix verify failed: after boot:', e.message)), 90000);
     setTimeout(() => require('./featureRequests').followUps().catch((e) => console.error('feature requests failed:', e.message)), 40000);
     setTimeout(() => require('./claimCheck').followUps().catch((e) => console.error('claim check failed: follow-ups:', e.message)), 42000);
     startNudgeCron();

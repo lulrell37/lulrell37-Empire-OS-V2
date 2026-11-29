@@ -81,7 +81,7 @@ async function openPR(branch, title, body) {
 }
 
 // Merge the fix and go live. Used by the Confirm card (kind 'autofix_merge') and AUTO_FIX_MERGE=on.
-async function mergeFix(prNumber) {
+async function mergeFix(prNumber, worker = null) {
   const { gh, REPO } = require('./buildAgent');
   const base = `/repos/${REPO.owner}/${REPO.repo}`;
   const r = await gh(`${base}/pulls/${prNumber}/merge`, { method: 'PUT', body: { merge_method: 'squash' } });
@@ -90,6 +90,8 @@ async function mergeFix(prNumber) {
   const serverSide = !files.length || files.some((f) => /^server\//.test(f.filename));
   const app = files.some((f) => !/^server\/|\.md$|^docs\//.test(f.filename));
   let text = `Auto-fix PR #${prNumber} merged into main.${app ? ' It touches the app too, so the APK build starts.' : ''}`;
+  // Prove it live (server/fixVerify.js): the worker's REPLAY is run on the live server once it's up.
+  try { const w = worker && typeof worker === 'object' ? worker : worker ? await require('./workers').get(worker) : null; if (w) await require('./fixVerify').onShipped(w, { server: serverSide }); } catch (e) { console.error(`fix verify failed: record PR #${prNumber}: ${e.message}`); }
   await require('./featureRequests').onTapMerged(prNumber, { willRedeploy: serverSide && process.env.EMPIRE_SUPERVISED === '1' }).catch(() => {});
   if (serverSide) text += ` ${await require('./redeploy').requestRedeploy('autofix')}`;
   return text;
@@ -135,7 +137,7 @@ async function finish(w, kindLabel = '') {
   }
   if (process.env.AUTO_FIX_MERGE === 'on') {
     let done;
-    try { done = await mergeFix(pr.number); } catch (e) { done = `⚠️ Merging it failed: ${e.message.slice(0, 200)}`; }
+    try { done = await mergeFix(pr.number, w); } catch (e) { done = `⚠️ Merging it failed: ${e.message.slice(0, 200)}`; }
     await send(`${report}\n\nPR #${pr.number}: ${pr.url}\n${done}`);
     return true;
   }
@@ -144,7 +146,7 @@ async function finish(w, kindLabel = '') {
   const label = `Merge ${kindLabel ? 'build' : 'auto-fix'} PR #${pr.number} and ship it`;
   const detail = `${title}\n${pr.url}\nSquash-merges it into main. Server changes go live on a redeploy (the server restarts, about 2 min); app changes start the APK build.`;
   await query('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [cid, 'jarvis', 'autofix_merge', label, detail, JSON.stringify({ pr: pr.number }), Date.now()]);
+    [cid, 'jarvis', 'autofix_merge', label, detail, JSON.stringify({ pr: pr.number, worker: w.id }), Date.now()]);
   await send(`${report}\n\nPR #${pr.number}: ${pr.url}`, { id: cid, label, detail });
   return true;
 }

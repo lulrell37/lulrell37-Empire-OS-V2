@@ -79,7 +79,7 @@ async function request(persona, arg, { asked = '', name, from = 'telegram' } = {
   const no = refuse(list, { persona, need });
   if (no) return `NEED_FEATURE: not filed again — ${no}. Tell him in one line it's being built and you'll come back with the answer.`;
   const label = name || (require('./personas').ROSTER[persona] || {}).name || persona.toUpperCase();
-  const w = await require('./workers').start({ kind: 'code', title: `Give ${label}: ${need}`.slice(0, 80), task: task(persona, label, need, why || asked), purpose: 'feature' });
+  const w = await require('./workers').start({ kind: 'code', title: `Give ${label}: ${need}`.slice(0, 80), task: `${task(persona, label, need, why || asked)}\n\nREPLAY: ${persona} | ${String(asked).replace(/[|\n]+/g, ' ').slice(0, 600)} | ${label} can now do this: ${String(need).replace(/[|\n]+/g, ' ').slice(0, 200)}, with a real answer and no "I can't"`, purpose: 'feature' });
   list.push({ at: Date.now(), persona, need, asked: String(asked).slice(0, 2000), from, worker: w.id, state: 'building' });
   await save(list);
   return `NEED_FEATURE: ✓ J.A.R.V.I.S.'s worker #${w.id} is building it ("${need}"). When it's built it goes into the code and live on its own, and then you come back to him with the answer. Reply with ONE short line only — that you're getting that set up and will come back with the answer — and don't guess the answer now.`;
@@ -130,6 +130,7 @@ async function finish(w) {
     return comeBack(`J.A.R.V.I.S. built it (PR #${pr.number}, ${pr.url}) but merging it failed: ${e.message.slice(0, 200)}`).then(() => true);
   }
   const server = files.some((f) => f.startsWith('server/'));
+  await require('./fixVerify').onShipped(w, { server }); // a live replay of his ask once it's up
   const app = files.some((f) => f.startsWith('src/') || /^(App\.js|app\.json|package\.json)$/.test(f));
   console.log(`feature requests: PR #${pr.number} merged (${server ? 'server' : ''}${app ? ' app' : ''})`);
   af.send(`🛠 Built and merged for ${entry.persona ? (require('./personas').ROSTER[entry.persona] || {}).name || entry.persona : 'a persona'}: ${title} (PR #${pr.number}, ${pr.url})${server ? '. Redeploying the server now.' : ''}${app ? ' The app part arrives in the next APK (building now).' : ''}`).catch(() => {});

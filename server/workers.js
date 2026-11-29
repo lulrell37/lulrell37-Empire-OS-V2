@@ -95,7 +95,7 @@ function d() {
       await bot.sendVoice(tg.OWNER_ID, ogg);
       return true;
     },
-    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : w.purpose === 'claimfix' ? require('./claimCheck').finish(w) : null),
+    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : w.purpose === 'claimfix' ? require('./claimCheck').finish(w) : w.purpose === 'annoyance' ? require('./annoyanceReview').finish(w) : w.purpose === 'fixverify' ? require('./fixVerify').finish(w) : null),
     saveNote: (title, body) => require('./google').saveDriveNote(title, body),
     board: tgBoardDeps(),
     boardGapMs: BOARD_GAP_MS,
@@ -885,6 +885,7 @@ async function shipBatch(pick, ctx = {}) {
     if (s.w.purpose === 'claimfix') require('./claimCheck').onShipped(s.w);
     if (s.already) { lines.push(`"${s.w.title}": already in main`); continue; }
     lines.push(`"${s.w.title}": merged into main`);
+    require('./fixVerify').onShipped(s.w, { server: (s.files || []).some((x) => /^server\//.test(x) || /^site\//.test(x)) }); // replayed live after the redeploy
   }
   for (const s of state) {
     const f = s.already ? [] : s.files || [];
@@ -1038,6 +1039,7 @@ async function shipRunPick(pick, ctx) {
       if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;
       if (files.some((f) => !NO_APK.test(f))) app = true;
       lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
+      require('./fixVerify').onShipped(w, { server }); // replayed live once the redeploy is up
     }
   } catch (e) {
     if (isConflict(e) && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) return startRebase(pick, [w], ctx);
@@ -1117,4 +1119,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
