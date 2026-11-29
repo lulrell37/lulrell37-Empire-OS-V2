@@ -53,10 +53,10 @@ function byDay(rows) {
 const pack = (day, messages) => zlib.gzipSync(Buffer.from(JSON.stringify({ day, kind: 'empire-os conversations', version: 1, count: messages.length, messages })));
 const unpack = (buf) => JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
 
-async function folderId() {
+async function folderId(path = FOLDER) {
   const { gapi } = d().google;
   let parent = (await gapi('/drive/v3/files/root', { query: { fields: 'id' } })).id;
-  for (const name of FOLDER) {
+  for (const name of path) {
     const q = `trashed=false and mimeType='application/vnd.google-apps.folder' and name='${name.replace(/'/g, "\\'")}' and '${parent}' in parents`;
     const hit = await gapi('/drive/v3/files', { query: { q, pageSize: 1, fields: 'files(id)' } });
     parent = (hit && hit.files && hit.files[0] && hit.files[0].id)
@@ -99,6 +99,8 @@ async function redoDays(days) {
   const state = await readState();
   const redo = [...new Set([...(state.redo || []), ...days])].sort();
   await d().store.setSetting('chat_backup', JSON.stringify({ ...state, redo }));
+  // The daily Drive logs (server/chatLogs.js) add those days' late messages too.
+  try { await require('./chatLogs').noteLate(days); } catch (e) { console.error('chat logs failed: late days:', e.message); }
 }
 
 async function readState() {
@@ -173,4 +175,4 @@ async function status() {
     : 'No conversation backup has run yet.';
 }
 
-module.exports = { redoDays, dayBounds, tick, restore, status, byDay, pack, unpack, startOfTodayET, isAlert, FOLDER, _set: (x) => { deps = x; } };
+module.exports = { redoDays, dayBounds, tick, restore, status, byDay, folderId, etDay, pack, unpack, startOfTodayET, isAlert, FOLDER, _set: (x) => { deps = x; } };
