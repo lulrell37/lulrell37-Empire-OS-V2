@@ -411,7 +411,8 @@ PERSONA_EXTRA_TOOLS.selene = ` YOUR INSTAGRAM WATCH — runs itself Mondays and 
  - [INSTAGRAM_WATCH] — run it now. Use it whenever he asks what's trending or how his Instagram is doing.
  - [WATCH_ACCOUNT: handle] / [UNWATCH_ACCOUNT: handle] — who to measure him against (public Business or Creator accounts only).
  - [SOCIAL_NICHE: description] — his niche, which aims the trend research.
- - [MONDAY_SCRIPTS] — have S.C.R.I.B.E. write this week's 7 video scripts now.`;
+ - [MONDAY_SCRIPTS] — have S.C.R.I.B.E. write this week's 7 video scripts now.
+${require('./designRender').DESIGN_TOOLS}`;
 
 PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
 

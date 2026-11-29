@@ -13,12 +13,13 @@
 //   [GENERATE_IMAGE: prompt]           AI image (Pollinations — free, no key; xAI / OpenAI as backups)
 //   [DIAGRAM: mermaid source]          flowchart / sequence / mind map… as a PNG
 //   [CHART: Chart.js config JSON]      bar / line / pie… as a PNG (QuickChart)
+//   [DESIGN: kind | headline | subtext | brand | notes]  a finished design, exact text (server/designRender.js)
 //   [SEND_LOCATION: lat | lon]         a map pin
 //   [TRADE_CHART: SYMBOL | timeframe]  a marked-up candlestick chart (server/talonChart.js)
 // A markdown image in the reply — ![alt](url) — is sent as a photo too.
 
 const MEDIA_TAGS = new Set(['SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO',
-  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART']);
+  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART', 'DESIGN']);
 
 // --- text -------------------------------------------------------------------
 
@@ -91,7 +92,7 @@ function mediaFromTags(tags) {
     const key = `${name}:${arg}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (name === 'GENERATE_IMAGE' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
+    if (name === 'GENERATE_IMAGE' || name === 'DESIGN' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
     else {
       const [url, caption] = splitArg(arg);
       out.push({ name, url, caption });
@@ -209,6 +210,12 @@ async function sendMedia(bot, chatId, items) {
           await bot.sendChatAction(chatId, 'upload_photo');
           await bot.sendFile(chatId, 'photo', await generateImage(it.arg), { log: false, caption: it.arg.slice(0, 1000) });
           break;
+        case 'DESIGN': {
+          await bot.sendChatAction(chatId, 'upload_photo');
+          const d = await require('./designRender').designFromTag(it.arg);
+          await bot.sendFile(chatId, 'photo', d.png, { log: false, filename: `${d.kind}.png`, caption: d.caption });
+          break;
+        }
         case 'DIAGRAM':
           await bot.sendChatAction(chatId, 'upload_photo');
           await bot.sendFile(chatId, 'photo', await renderDiagram(it.arg), { log: false, filename: 'diagram.png' });
