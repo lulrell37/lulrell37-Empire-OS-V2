@@ -56,3 +56,17 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   const { detectVenture } = require('../personas');
   assert.strictEqual(detectVenture('this is our first business together, on Etsy we need to change the name to Blessed Visionary, I want to start fresh'), false, 'a rename never starts the venture pipeline');
 }
+
+// Existing businesses are never a new venture (2026-11-29); a genuinely new one still is.
+{
+  const { detectVenture } = require('../personas');
+  const rename = 'Rename Noir Zodiac Co. to Blessed Visionary, I want to start using the new name on Etsy';
+  assert.strictEqual(detectVenture(rename), false, 'the rename must not fire');
+  assert.strictEqual(detectVenture('I want to start promoting Blessed Visionary clothing on Instagram'), false, 'promotion of an existing brand');
+  assert.strictEqual(detectVenture("let's merge Norozorieko into BV Clothing, I want to start with the shop page"), false, 'merge');
+  assert.strictEqual(detectVenture('I want to start a dog-walking business'), true, 'a new business fires');
+  assert.strictEqual(detectVenture('I want to start a new product line under Blessed Visionary'), true, 'a genuinely new product line fires');
+  assert.strictEqual(detectVenture('I want to start changing my Acme Candles shop page', ['Acme Candles']), false, 'live business_targets names count');
+  assert.strictEqual(detectVenture('I want to start a candle business', ['Acme Candles']), true);
+  console.log('venture: existing-business checks passed');
+}
