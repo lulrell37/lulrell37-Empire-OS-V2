@@ -45,6 +45,7 @@ const SWITCHES = {
   server_memory: ['the server pulling facts out of conversations for its own memory', 'server memory fact extraction memory extraction'],
   memory_mirror: ['the server\'s copy of every memory (from Mem0)', 'memory copy memory mirror memory backup'],
   memory_backfill: ['building the server\'s own memory from its saved conversations (no Mem0)', 'memory backfill backfill memory build'],
+  persona_boards: ['the live progress boards in each persona\'s Telegram chat', 'progress boards persona boards progress bars boards'],
   chat_backup: ['the nightly conversation backup to Drive', 'backup conversation backup chat backup'],
   chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
   nightly_review: ['the nightly review of every chat (fixes what he had to repeat)', 'nightly review chat review nightly fixes'],

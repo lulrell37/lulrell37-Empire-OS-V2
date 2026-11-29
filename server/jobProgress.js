@@ -97,7 +97,8 @@ function load() {
       if (j.status === 'running') { // the process that ran it is gone
         j.status = 'failed'; j.endedAt = Date.now(); j.reason = 'cut off by a server restart'; j.progress = 'Failed';
         j.cutOff = true;
-        if (willResume(j)) console.warn(`jobs: ${personaName(j.persona)} ${j.title} was cut off by a restart, resuming it`);
+        if (j.kind) console.warn(`jobs: ${personaName(j.persona)} ${j.title} was cut off by a restart (a ${j.kind}, not resumable)`);
+        else if (willResume(j)) console.warn(`jobs: ${personaName(j.persona)} ${j.title} was cut off by a restart, resuming it`);
         else console.error(`jobs failed: ${personaName(j.persona)} ${j.title}: ${j.reason}`);
       }
       jobs[id] = j;
@@ -120,6 +121,7 @@ function save() {
 
 function kick() {
   try { require('./workers').kick().catch(() => {}); } catch { /* board is optional */ }
+  try { require('./personaBoards').kick(); } catch { /* the persona boards are optional too */ }
 }
 
 function percentOf(j) {
@@ -134,16 +136,20 @@ function touch(j, patch) {
   save(); kick();
 }
 
-function start(persona, title, steps = [], resume = null) {
+// meta (hand-offs and long turns, server/personaBoards.js): { kind: 'handoff'|'turn', from, noEnter }.
+// noEnter keeps the caller's async chain out of the job (a hand-off must not become the owner of
+// whatever the sender does next); a cut-off one is only a warning at boot, never a sentinel alert.
+function start(persona, title, steps = [], resume = null, meta = null) {
   if (!enabled()) return null;
   load();
   const id = String(++seq);
   let attempts = 0;
   if (resume && resume.kind) { const k = keyOf(resume.kind, resume.args); attempts = carry.get(k) || 0; carry.delete(k); }
   jobs[id] = { resume: resume && resume.kind ? { kind: resume.kind, args: resume.args || {}, to: resume.to || '' } : undefined, attempts, id, persona: String(persona || 'ara').toLowerCase(), title: String(title || 'job').slice(0, 80), steps: steps.map((s) => String(s).slice(0, 60)).slice(0, 30), doneCount: 0, current: '', status: 'running', progress: 'Starting', percent: 0, reason: '', startedAt: Date.now(), endedAt: null, updatedAt: Date.now() };
+  if (meta && meta.kind) { jobs[id].kind = meta.kind; if (meta.from) jobs[id].from = String(meta.from).toLowerCase(); }
   jobs[id].percent = percentOf(jobs[id]);
   handles.set(id, { ctl: new AbortController(), children: new Set(), cleanups: [] });
-  als.enterWith(id);
+  if (!(meta && meta.noEnter)) als.enterWith(id);
   save(); kick();
   return id;
 }
@@ -307,14 +313,14 @@ const shown = (now = Date.now()) => Object.values(jobs)
 const BAR = (p) => { const n = Math.max(0, Math.min(10, Math.round((p || 0) / 10))); return '▓'.repeat(n) + '░'.repeat(10 - n); };
 
 // One board line, prefixed with the persona's name.
-function boardLine(j, now = Date.now()) {
+function boardLine(j, now = Date.now(), { noName = false } = {}) {
   const mins = Math.max(0, Math.round(((j.endedAt || now) - j.startedAt) / 60000));
-  const who = personaName(j.persona);
+  const who = noName ? '' : `${personaName(j.persona)} `;
   const title = String(j.title).slice(0, 60);
-  if (j.status === 'running') return `🔧 ${who} ${title} · ${mins} min\n    ${j.percent != null ? `${BAR(j.percent)} ${j.percent}%${j.current ? ` · ${j.current}` : ''}` : 'planning'}`.slice(0, 300);
-  if (j.status === 'done') return `✅ ${who} ${title} · done · ${BAR(100)} 100% · ${mins} min`;
-  if (j.status === 'cancelled') return `🛑 ${who} ${title} · cancelled · ${mins} min`;
-  return `❌ ${who} ${title} · failed${j.percent != null ? ` at ${j.percent}%` : ''} · ${mins} min\n    ${String(j.reason || '').slice(0, 120)}`;
+  if (j.status === 'running') return `🔧 ${who}${title} · ${mins} min\n    ${j.percent != null ? `${BAR(j.percent)} ${j.percent}%${j.current ? ` · ${j.current}` : ''}` : 'planning'}`.slice(0, 300);
+  if (j.status === 'done') return `✅ ${who}${title} · done · ${BAR(100)} 100% · ${mins} min${j.result && j.kind ? `\n    ${String(j.result).replace(/\s+/g, ' ').slice(0, 120)}` : ''}`;
+  if (j.status === 'cancelled') return `🛑 ${who}${title} · cancelled · ${mins} min`;
+  return `❌ ${who}${title} · failed${j.percent != null ? ` at ${j.percent}%` : ''} · ${mins} min\n    ${String(j.reason || '').slice(0, 120)}`;
 }
 
 // For the app's strip: the same shape as a worker (workers.forApp), with kind 'job'
@@ -325,7 +331,7 @@ async function forApp() {
     id: 'job-' + j.id, kind: 'job', persona: j.persona, personaName: personaName(j.persona), title: j.title, status: j.status,
     step: j.doneCount || 0, progress: j.status === 'failed' || j.status === 'cancelled' ? j.reason : j.progress || '', percent: j.percent ?? null, current: j.current || '',
     plan: j.steps.map((name, i) => ({ name, done: j.status === 'done' || i < (j.doneCount || 0) })),
-    branch: null, startedAt: j.startedAt, endedAt: j.endedAt, url: null, slot: null,
+    jobKind: j.kind || null, from: j.from || null, branch: null, startedAt: j.startedAt, endedAt: j.endedAt, url: null, slot: null,
   }));
 }
 
@@ -355,7 +361,7 @@ const how = (j) => `${j.percent != null ? `${j.percent}%` : 'no steps'} done${j.
 // Boot, once the server is healthy: restart each cut-off job once; report the rest.
 async function recover() {
   await load();
-  const cut = Object.values(jobs).filter((j) => j.cutOff && !j.handled);
+  const cut = Object.values(jobs).filter((j) => j.cutOff && !j.handled && !j.kind);
   const out = [];
   for (const j of cut) {
     j.handled = true;
@@ -388,4 +394,4 @@ async function recover() {
 // For the redeploy receipt: what persona jobs are running and will resume.
 const runningLines = () => live().map((j) => `${personaName(j.persona)}'s "${j.title}" (${j.percent != null ? j.percent + '%' : 'starting'})${willResume(j) ? ' — resumes after the restart' : ' — cannot resume, ask again'}`);
 
-module.exports = { asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };
+module.exports = { BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };

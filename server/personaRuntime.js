@@ -637,10 +637,21 @@ function stripTags(text) {
 // next step to whoever can do it, up to MAX_RELAY_DEPTH hand-offs deep; `chain`
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
-async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [] } = {}) {
+// `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE']);
+function stepFor(track, { name, arg }) {
+  if (!track) return;
+  try {
+    if (name === 'RELAY_TO') { const id = resolvePersonaId(String(arg || '').split('|')[0]); track.step(`Relay → ${id && ROSTER[id] ? ROSTER[id].name : 'a teammate'}`); }
+    else if (name === 'BROWSE') track.step('Browsing');
+    else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
+  } catch { /* progress is never allowed to break a turn */ }
+}
+async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
-  const one = async ({ name, arg }) => {
+  const one = async (t) => { stepFor(track, t); return one0(t); };
+  const one0 = async ({ name, arg }) => {
     try {
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
       if (name === 'WEATHER') return `WEATHER${arg ? ` "${arg}"` : ''}:\n${await require('./morningBrief').weatherSection(arg || undefined)}`;
@@ -1108,7 +1119,15 @@ function talkingTo(id, from, message = '') {
   return `${pro ? `[${pro.trim()}] ` : ''}[WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.]`;
 }
 
-async function relayToPersona(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}) {
+// Every hand-off is a job owned by the persona doing the work, "<from> → <task>": received, each
+// lookup, each nested relay, each write tag, answering. It shows on that persona's Telegram board
+// and as "waiting on" on the sender's (server/personaBoards.js, owner 2026-11-29).
+async function relayToPersona(id, message, opts = {}) {
+  const T = require('./personaBoards').handoff(id, opts.from || 'ara', message);
+  try { const out = await relayToPersonaRun(id, message, opts, T); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
+  catch (e) { T.fail(e); throw e; }
+}
+async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}, T = null) {
   const p = ROSTER[id];
   // A hand-off looks at memory too (owner, 2026-11-27): what this persona and he
   // already said on it, the sender's memory of it, and the last day of their chat,
@@ -1142,7 +1161,7 @@ async function relayToPersona(id, message, { from = 'ara', convo = '', depth = 1
   // Room for a long note or several in one go.
   let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
   const replies = [reply];
-  const inj = await runInjections(reply, id, { convo, depth, sink, asked, chain });
+  const inj = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
   if (inj) {
     messages.push({ role: 'assistant', content: reply });
     messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat the read tags; write tags you already emitted will run — emit only ones you still need.]\n\n${inj}` });
@@ -1157,11 +1176,12 @@ async function relayToPersona(id, message, { from = 'ara', convo = '', depth = 1
     if (ft.enabled() && !findTags(replies.join('\n')).length) {
       const said = ft.promisedWork(stripCues(stripTags(reply)));
       if (said) {
+        if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: ft.DO_NOW_ROUND(said) });
         reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
         replies.push(reply);
-        const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain });
+        const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
         if (inj2) {
           messages.push({ role: 'assistant', content: reply });
           messages.push({ role: 'user', content: `[tool results — now answer using these. Write tags you already emitted will run; don't repeat them.]\n\n${inj2}` });
@@ -1174,9 +1194,11 @@ async function relayToPersona(id, message, { from = 'ara', convo = '', depth = 1
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
+  if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
   const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
+  if (T) T.step('Answering');
   const relayMedia = [...mediaFromTags(findTags(replies.join('\n'))), ...pullMarkdownImages(stripTags(reply)).media];
   if (sink) {
     if (sink.media) sink.media.push(...relayMedia);
@@ -1551,7 +1573,14 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
 // { text, effects }. `reply`: J.A.R.V.I.S.'s engine already wrote the first answer
 // (an app job finished after the app stopped listening) — use it instead of
 // asking again; its tags and any lookup rounds still run.
-async function runPersonaTurn(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false } = {}) {
+// A turn that runs past ~20 s is a job on its persona's Telegram board, a step per round (owner,
+// 2026-11-29), so "I'm on it" is visible or visibly absent. Shorter turns leave nothing behind.
+async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
+  const T = require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
+  try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
+  catch (e) { T.fail(e); throw e; }
+}
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false } = {}, T = null) {
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
@@ -1630,7 +1659,8 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
   // calendar and email" often comes back as one tag at a time, and telling her
   // "now reply, no more tags" after the first one answered just the weather.
   for (let round = 0; round < 3; round++) {
-    const inj = await runInjections(reply, persona, { convo, sink, asked: userText });
+    if (T && round) T.note(`lookup round ${round + 1}`);
+    const inj = await runInjections(reply, persona, { convo, sink, asked: userText, track: T });
     if (!inj) break;
     looked.push(inj);
     messages.push({ role: 'assistant', content: reply });
@@ -1646,12 +1676,13 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
   const unsent = () => promisedHandoffs(stripCues(stripTags(reply)), handoffNames(), persona).filter((id) => !(sink.relayed && sink.relayed.has(id)));
   let owed = unsent();
   if (owed.length) {
+    if (T) T.step('Sending the hand-off');
     const who = owed.map((id) => `${ROSTER[id].name} (${id})`).join(', ');
     messages.push({ role: 'assistant', content: reply });
     messages.push({ role: 'user', content: `[Your reply tells Mr. Burrus you're handing this to ${who}, but no [RELAY_TO] went out this turn, so nothing reached them. Saying it isn't doing it. Do it now: emit [RELAY_TO: id | the complete instruction or question, with every number and detail they need] for each one, and nothing else. If you can do it yourself with your own tags instead, emit those.]` });
     const fix = await brain(messages);
     replies.push(fix);
-    const inj = await runInjections(fix, persona, { convo, sink, asked: userText });
+    const inj = await runInjections(fix, persona, { convo, sink, asked: userText, track: T });
     if (inj) looked.push(inj);
     messages.push({ role: 'assistant', content: fix });
     messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj || '(nothing ran)'}\n\n[Now give Mr. Burrus your reply again, reporting what actually happened: what you sent, to whom, and what they said or did. Don't say you're about to hand anything off — it's either done above or it isn't.]` });
@@ -1665,12 +1696,13 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
   // what the team can get. One round each, then the reply is rewritten from receipts.
   const ft = require('./followThrough');
   if (ft.enabled()) {
-    const extraRound = async (note) => {
+    const extraRound = async (note, label = 'Follow-through') => {
+      if (T) T.step(label);
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: note });
       const fix = await brain(messages);
       replies.push(fix);
-      const inj = await runInjections(fix, persona, { convo, sink, asked: userText });
+      const inj = await runInjections(fix, persona, { convo, sink, asked: userText, track: T });
       if (inj) {
         looked.push(inj);
         messages.push({ role: 'assistant', content: fix });
@@ -1688,31 +1720,33 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
         const fresh = owners.filter((o) => !(sink.relayed && sink.relayed.has(o)));
         if (fresh.length) {
           const names = Object.fromEntries(owners.map((o) => [o, ROSTER[o].name]));
-          await extraRound(ft.CANT_ROUND(cant, fresh, names)).catch((e) => console.error(`follow through failed: cant round: ${e.message}`));
+          await extraRound(ft.CANT_ROUND(cant, fresh, names), 'Handing it to the lane owner').catch((e) => console.error(`follow through failed: cant round: ${e.message}`));
         }
       }
     }
     const asked = ft.asksOwner(stripCues(stripTags(reply)));
-    if (asked) await extraRound(ft.ASK_ROUND(asked)).catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
+    if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
     const doing = !findTags(reply).length && ft.promisedWork(stripCues(stripTags(reply)));
-    if (doing) await extraRound(ft.DO_NOW_ROUND(doing)).catch((e) => console.error(`follow through failed: work round: ${e.message}`));
+    if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     const said = ft.promisedCheck(stripCues(stripTags(reply)));
     if (said) {
-      await extraRound(ft.CHECK_ROUND(said)).catch((e) => console.error(`follow through failed: check round: ${e.message}`));
+      await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
       const still = ft.promisedCheck(stripCues(stripTags(reply)));
       if (still) ft.scheduleFollowUp(persona, still, userText);
     }
   }
 
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
+  if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
   const fx = await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   fx.notes.push(...sink.notes);
   fx.warnings.push(...sink.warnings);
   fx.confirms.push(...sink.confirms);
   const all = replies.join('\n');
+  if (T) T.step('Answering');
   if (onJob) {
     for (const t of findTags(all).filter((x) => x.name === 'FOR_ENGINE' && String(x.arg || '').trim())) {
       const ask = `[Mr. Burrus sent this while you were on "${onJob.what}"; the front desk told him you'd pick it up when that turn ended. Do it now:]\n${t.arg}\n\n(His own words: ${userText})`;
