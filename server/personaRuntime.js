@@ -549,6 +549,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     custom ? `${custom}\n\n${TG_FRAME}` : `${personaTgIdentity(personaId)}\n\nYou are talking to Mr. Burrus over Telegram (text), away from the Empire OS app — keep replies tight and mobile-readable. Reply directly to what he just said; no status-briefing preamble. There is a live context block below — read from it, don't invent numbers.`,
     custom ? genderLine(personaId) : '', // the built-in identity already carries it
     OBEY,
+    require('./away').AWAY_TOOLS,
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     personaId === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -755,6 +756,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           return await require('./workers').tag(name, arg);
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./away').AWAY_NAMES.has(name)) {
+        try { return await require('./away').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`away failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['SWITCH_OFF', 'SWITCH_ON', 'SWITCHES'].includes(name)) {
         try { return await require('./switches').tag(name, arg, { asked, persona }); }
@@ -1141,6 +1146,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
     OBEY,
+    require('./away').AWAY_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -1608,6 +1614,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
+  { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
+    const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
+    const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
+    if (was && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
+    else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
+  }
   if (persona === 'stephanie') {
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
