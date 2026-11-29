@@ -52,6 +52,8 @@ const SWITCHES = {
 
   annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
   fix_verify: ['proving every shipped fix live (a silent replay of what failed)', 'fix verify verification fix verification prove fixes replay'],
+
+  integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],
   nightly_review: ['the nightly review of every chat (fixes what he had to repeat)', 'nightly review chat review nightly fixes'],
   day_nudge: ['A.R.A.\'s day nudges (11, 3, 7)', 'day nudges nudge'],
   nudges: ['the 30-minute nudges', 'nudges reminders nudge cycle'],

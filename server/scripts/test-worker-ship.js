@@ -9,6 +9,7 @@ Module._load = function (req, parent, ...rest) {
   if (req === './syncStore') return { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } };
   return load.call(this, req, parent, ...rest);
 };
+process.env.INTEGRATION_CHECK = 'off'; // these cases are the plain ship; the check is in test-integration-check.js
 const W = require('../workers');
 
 const mk = () => ({
