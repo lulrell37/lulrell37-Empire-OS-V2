@@ -40,3 +40,24 @@ for (const t of fine) assert.strictEqual(ft.asksOwner(t), '', `fair to ask him: 
   assert.match(sent[0][1], /when is the party/);
   console.log('follow through: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// "I can't" goes to the lane owner (saysCant / cantOwners / CANT_ROUND).
+{
+  const cants = [
+    "I can't edit videos, that's not something I can do.", "I'm not able to place trades.", "I don't have access to your calendar.",
+    "That's outside my lane.", "Sorry, I am unable to design the logo.", "That's not in my lane, sir.",
+  ];
+  const notCants = [
+    "Can't you just send it?", "I can't wait to see it!", "If you'd like, I can't do X but I can do Y?", "He said \"I can't do that\" in the meeting.",
+    "> I can't do that", "I can't approve the sign-in on your phone, you'll have to tap it.", "I can design the logo now.", "I can't believe how well that went.",
+  ];
+  for (const t of cants) assert.ok(ft.saysCant(t), `says cant: ${t}`);
+  for (const t of notCants) assert.strictEqual(ft.saysCant(t), '', `not a refusal: ${t}`);
+  assert.deepStrictEqual(ft.cantOwners('cut this reel for me', "I can't edit video.", 'ara').slice(0, 1), ['rogue']);
+  assert.ok(ft.cantOwners('make a new logo', "I can't.", 'ara').includes('selene'));
+  assert.ok(!ft.cantOwners('make a new logo', "I can't.", 'selene').includes('selene'), 'never itself');
+  assert.deepStrictEqual(ft.cantOwners('do the thing', "I can't.", 'ara'), ['jarvis'], 'no lane -> J.A.R.V.I.S.');
+  assert.ok(ft.cantOwners('whats on my calendar', "I can't see it.", 'talon').includes('ara'));
+  assert.match(ft.CANT_ROUND("I can't", ['rogue'], { rogue: 'R.O.G.U.E.' }), /\[RELAY_TO: id/);
+}
+console.log('cant round ok');

@@ -360,7 +360,7 @@ function promisedHandoffs(text,names,self){
 const handoffNames = () => Object.fromEntries(Object.entries(ROSTER).map(([id, r]) => [id, r.name]));
 
 module.exports = {
-  detectVenture, LANES_FOR_VENTURE: LANES,
+  detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
   INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
