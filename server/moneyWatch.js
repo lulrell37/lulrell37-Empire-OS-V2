@@ -161,7 +161,10 @@ async function tick() {
   const businesses = [...new Set((await syncedRows('business_targets').catch(() => [])).map((b) => b.business).filter(Boolean))];
   const raw = await claudeText(SYSTEM(businesses), emails.map((e) => `=== message id ${e.id} ===${ownName(e.text) ? ' [HIS NAME APPEARS]' : ''}\n${e.text}`).join('\n\n'), { maxTokens: 1500 });
   const idSet = new Set(emails.map((e) => e.id));
-  const entries = parse(raw, idSet);
+  let entries = parse(raw, idSet);
+  // Etsy sales come from Etsy's own API once it's linked (server/etsy.js), so Gmail's copy isn't counted twice.
+  const etsy = require('./etsy');
+  if (await etsy.connected().catch(() => false)) entries = entries.filter((e) => !etsy.isEtsyIncome(e));
   const notices = parseNotices(raw, idSet);
   const now = Date.now();
   const partners = pairTransfers(entries, await syncedRows('revenue').catch(() => []), now);

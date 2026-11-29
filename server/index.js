@@ -111,6 +111,7 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
   next();
 }, require('./workerTools').handler);
 // His own website, "Welcome to The Empire" (server/site-empire, rebuilt from his Canva design): public.
+app.use('/etsy', require('./routes/etsy'));
 app.use('/empire', require('./routes/empireSite').router);
 setTimeout(() => require('./routes/empireSite').prewarm(), 3 * 60e3).unref();
 
@@ -257,6 +258,7 @@ function startDayNudgeCron() {
 // A.T.L.A.S.'s money watch: money in/out logged from his email every 2h.
 function startMoneyWatchCron() {
   if (String(process.env.MONEY_WATCH || '').toLowerCase() === 'off') return console.log('money watch cron disabled (MONEY_WATCH=off)');
+  schedule('etsy', '*/15 * * * *', () => require('./etsy').tick().catch((e) => console.error('etsy failed:', require('./etsy').scrub(e.message))));
   const mw = require('./moneyWatch');
   schedule('money_watch', '30 */2 * * *', () => mw.tick().catch((e) => console.error('money watch failed:', e.message)));
   schedule('money_watch', '45 21 * * *', () => mw.dailyReport().catch((e) => console.error('money watch failed:', e.message)), { timezone: 'America/New_York' });
