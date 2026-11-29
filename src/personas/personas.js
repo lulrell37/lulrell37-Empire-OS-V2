@@ -418,7 +418,7 @@ export function relayAllowed(userText,id,from,relayText){
 // fixed order S.A.G.E. -> A.T.L.A.S. -> lane owners -> back to the asker (server/venture.js). Keep in sync with the other copy.
 const VENTURE_INTENT = /\b(i (want|wanna|plan|need|would like|'d like|am going|'m going|decided|have decided|am about|'m about|got|have) (to )?(start|starting|launch|launching|open|opening|begin|create|build|build out|set up)|(i'm|i am|im) (thinking (about|of)|planning|going to|gonna) (start|starting|launch|launching|open|opening|create|creating|build|building)|(thinking|planning) (about|of|on) (start|starting|launch|launching|opening)|let'?s (start|launch|open|build) |new (business|channel|product|project|idea|venture|brand|income stream|side ?hustle|company|agency|store|page)|(start|starting|launch|launching) (a|an|my|the|new|another) )/i;
 const VENTURE_THING = /\b(business(es)?|channels?|products?|projects?|ideas?|ventures?|brands?|income stream|side ?hustle|compan(y|ies)|agency|stores?|shops?|pages?|podcast|newsletter|app|service|course|line|clothing|youtube|tiktok|instagram|account|company|llc|website|site|stream)\b/i;
-const NOT_VENTURE = /\b(start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
+const NOT_VENTURE = /\b(rename|change the (shop |store |business |brand )?name|(change|switch) (it|the name) to|start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
 export function detectVenture(text) {
   const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;

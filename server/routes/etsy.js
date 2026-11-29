@@ -10,7 +10,8 @@ router.get('/callback', async (req, res) => {
     if (error) throw new Error(`${error}${why ? `: ${why}` : ''}`);
     if (!code || !state) throw new Error('no code from Etsy');
     const t = await etsy.exchange(String(code), String(state));
-    await require('./../talonAlerts').araNote(`🛍️ Etsy is connected${t.shop_name ? ` — shop ${t.shop_name}` : ''}. Sales will come through me and get logged as revenue; I never change a listing without your tap.`).catch(() => {});
+    // The connection already worked: a failing (or non-promise) notice must never turn into a "sign-in failed" alert.
+    try { await require('./../talonAlerts').araNote(`🛍️ Etsy is connected${t.shop_name ? ` — shop ${t.shop_name}` : ''}. Sales will come through me and get logged as revenue; I never change a listing without your tap.`); } catch (e2) { console.error(`etsy failed: connected notice: ${etsy.scrub(e2.message)}`); }
     res.send(page(true, `Connected${t.shop_name ? ` to ${t.shop_name}` : ''}.`));
   } catch (e) {
     const m = etsy.scrub(e.message);
