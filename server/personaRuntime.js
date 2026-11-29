@@ -1680,6 +1680,10 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
     };
     const asked = ft.asksOwner(stripCues(stripTags(reply)));
     if (asked) await extraRound(ft.ASK_ROUND(asked)).catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
+    // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
+    // actually running it"): one do-it-now round, same as a relayed persona's.
+    const doing = !findTags(reply).length && ft.promisedWork(stripCues(stripTags(reply)));
+    if (doing) await extraRound(ft.DO_NOW_ROUND(doing)).catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     const said = ft.promisedCheck(stripCues(stripTags(reply)));
     if (said) {
       await extraRound(ft.CHECK_ROUND(said)).catch((e) => console.error(`follow through failed: check round: ${e.message}`));
