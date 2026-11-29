@@ -47,62 +47,13 @@ const PROVIDERS = {
   },
 };
 
-// The app's microphone (transcribeAudio in src/services/aiService.js) posts OpenAI's
-// whisper-1 here. Groq hosts the same Whisper for free, so that one request goes to
-// Groq first (model swapped to whisper-large-v3-turbo inside the multipart body) and
-// only falls through to OpenAI when Groq has no key, refuses or times out — no APK
-// needed (owner, 2026-11-26: "replace whisper with groq so I can talk again").
-const GROQ_STT = 'https://api.groq.com/openai/v1/audio/transcriptions';
-function swapModel(buf) {
-  const s = buf.toString('latin1');
-  const out = s.replace(/(name="model"\r\n(?:[^\r\n]*\r\n)*\r\n)whisper-1(\r\n)/, '$1whisper-large-v3-turbo$2');
-  return out === s ? null : Buffer.from(out, 'latin1');
-}
-// ElevenLabs Scribe first for the app's mic: pull the file out of the multipart body, answer in OpenAI's { text } shape.
-async function scribeFirst(body, ct) {
-  const llm = require('../llm');
-  if (!process.env.ELEVENLABS_API_KEY || !ct) return null;
-  try {
-    const form = await new Response(body, { headers: { 'content-type': ct } }).formData();
-    const file = form.get('file');
-    if (!file || typeof file === 'string') return null;
-    const buf = Buffer.from(await file.arrayBuffer());
-    const r = await llm.scribeTry(buf, file.name || 'voice.m4a', { language: String(form.get('language') || '') });
-    if (!r.data) { console.warn(`ai proxy: elevenlabs unavailable on app voice (${r.why}), trying Groq`); return null; }
-    serverLog.recordAi({ provider: 'elevenlabs', method: 'POST', path: 'v1/speech-to-text', ok: true, status: 200, bytes: body.length, ms: 0 });
-    try { require('../transcribeUsage').record({ provider: 'elevenlabs', fallback: false, why: '', job: 'app voice', bytes: body.length, sec: r.data.duration }); } catch {}
-    return { text: llm.fixNames(r.data.text) };
-  } catch (e) { console.warn(`transcribe failed: elevenlabs app voice ${e.message}`); return null; }
-}
-async function groqFirst(req, res) {
-  const key = process.env.GROQ_API_KEY || String(await require('../syncStore').getSetting('groq_api_key', '').catch(() => '') || '').trim();
-  const body = await readBody(req);
-  const eleven = await scribeFirst(body, req.get('content-type'));
-  if (eleven) return res.status(200).json(eleven);
-  if (key && body.length <= 25 * 1024 * 1024) {
-    const swapped = swapModel(body);
-    if (swapped) {
-      try {
-        const g = await fetch(GROQ_STT, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': req.get('content-type') }, body: swapped, signal: AbortSignal.timeout(60000) });
-        const text = await g.text();
-        if (g.ok) {
-          serverLog.recordAi({ provider: 'groq', method: 'POST', path: 'v1/audio/transcriptions', ok: true, status: 200, bytes: body.length, ms: 0 });
-          try { require('../transcribeUsage').record({ provider: 'groq', fallback: false, why: '', job: 'app voice', bytes: body.length, sec: 0 }); } catch {}
-          return res.status(200).set('content-type', 'application/json').send(text);
-        }
-        console.warn(`ai proxy: groq ${g.status} on app voice, falling back to OpenAI: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
-      } catch (e) { console.warn(`ai proxy: groq failed on app voice, falling back to OpenAI: ${e.message}`); }
-    }
-  }
-  return body; // the caller sends it on to OpenAI
-}
-
+// The app's microphone (transcribeAudio in src/services/aiService.js) posts OpenAI's whisper-1 here and it goes
+// straight to OpenAI (owner, 2026-11-28: "wire whisper back, I'll just pay", "no backups"): no Groq, no ElevenLabs.
+// Success is logged to the transcription usage log below, once the reply is read.
 r.all('/:provider/*', async (req, res) => {
   let sttBody = null;
-  if (req.params.provider === 'openai' && req.method === 'POST' && req.params[0] === 'v1/audio/transcriptions') {
-    sttBody = await groqFirst(req, res);
-    if (res.headersSent) return;
-  }
+  const isStt = req.params.provider === 'openai' && req.method === 'POST' && req.params[0] === 'v1/audio/transcriptions';
+  if (isStt) sttBody = await readBody(req);
   const p = PROVIDERS[req.params.provider];
   if (!p) return res.status(404).json({ error: 'unknown provider: ' + req.params.provider });
   const key = process.env[p.envKey];
@@ -216,6 +167,11 @@ r.all('/:provider/*', async (req, res) => {
       const rct = upstream.headers.get('content-type');
       if (rct) res.set('content-type', rct);
       res.set('cache-control', 'no-store');
+    }
+    if (isStt) {
+      const txt = await upstream.text();
+      try { const j = JSON.parse(txt); require('../transcribeUsage').record({ provider: 'openai', job: 'app voice', bytes: sttBody.length, sec: Number(j.duration) || 0 }); } catch {}
+      return res.end(txt);
     }
     if (upstream.body) {
       Readable.fromWeb(upstream.body).pipe(res);
@@ -354,6 +310,4 @@ async function trySubscription(raw, req, res) {
   }
 }
 
-r._swapModel = swapModel;
-r._groqFirst = groqFirst;
 module.exports = r;

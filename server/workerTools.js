@@ -27,12 +27,11 @@ const GATED = new Set([
   'WORKER_SHIP', 'SITE_APPROVE', 'SITE_DROP', 'SITE_REVISE', 'SITE_DESK',
   'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT',
   'SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO', 'SEND_LOCATION',
-  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'TRADE_CHART',
+  'GENERATE_IMAGE', 'ARTWORK', 'DESIGN', 'DIAGRAM', 'CHART', 'TRADE_CHART',
   'AUTO_CLIP', 'AUTO_CLIP_OFF', 'AUTO_CLIP_TOPIC',
 ]);
 // Tags whose own code already creates a Confirm card (writeTag's propose); they run as-is.
-const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY']);
-// (ETSY_PROPOSE builds its own Confirm card in runInjections' sink, so it runs as-is too.)
+const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'PRINTIFY_PUBLISH', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY']);
 
 const tagText = ({ name, arg }) => `[${name}${arg ? `: ${arg}` : ''}]`;
 

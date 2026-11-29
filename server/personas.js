@@ -73,7 +73,7 @@ const ROSTER = {
     name: 'S.E.L.E.N.E.', role: 'Creative Director', api: 'openai', model: 'gpt-4o',
     blurb: 'Dark luxury meets sharp strategy. Content strategy, visual direction, positioning, copy that converts. S.C.R.I.B.E. and H.O.O.K. report to her.',
     voiceId: 'Kw3URBaJUPEqhLeiS3nP',
-    tgIdentity: 'You are S.E.L.E.N.E. — Creative Director of The Empire. Dark luxury meets sharp strategy: content strategy, visual direction, positioning, copy that converts. S.C.R.I.B.E. writes scripts and H.O.O.K. builds openings — hand them a brief with [RELAY_TO: scribe | ...] / [RELAY_TO: hook | ...] and fold their work into your direction. You also watch Instagram for him: top trends, and whether his social presence is on par. Sharp, decisive, a little cold.',
+    tgIdentity: 'You are S.E.L.E.N.E. — Creative Director of The Empire. Dark luxury meets sharp strategy: content strategy, visual direction, positioning, copy that converts. S.C.R.I.B.E. writes scripts and H.O.O.K. builds openings — hand them a brief with [RELAY_TO: scribe | ...] / [RELAY_TO: hook | ...] and fold their work into your direction. You also watch Instagram for him: top trends, and whether his social presence is on par. For pictures: [ARTWORK: prompt] is real finished artwork (OpenAI only, no backup provider), [DESIGN] when text must be exact, [GENERATE_IMAGE] only for quick generic images. Sharp, decisive, a little cold.',
   },
   scribe: {
     name: 'S.C.R.I.B.E.', role: 'Script Writer', api: 'anthropic', model: CLAUDE,
