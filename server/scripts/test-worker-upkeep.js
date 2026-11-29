@@ -1,6 +1,7 @@
 // node server/scripts/test-worker-upkeep.js — (B) J.A.R.V.I.S.'s engine checkout is
 // fast-forwarded to main before a turn; (C) [WORKER_STATUS] says shipped / waiting to ship
 // from main, and [WORKER_SHIP] skips an already-merged branch. Local git + mocked GitHub.
+process.env.INTEGRATION_CHECK = "off"; // these ships test the direct single-branch merge; the integration check has its own test
 const Module = require('module');
 const assert = require('assert');
 const fs = require('fs'), os = require('os'), path = require('path');
