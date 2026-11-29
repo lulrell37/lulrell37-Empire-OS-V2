@@ -1621,6 +1621,7 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
   const ventureOut = await ventureStep(persona, userText, { given, resumes, queue }, sink);
   if (ventureOut) messages[messages.length - 1] = { role: 'user', content: `${messages[messages.length - 1].content}\n\n${ventureOut}` };
+  const cantEligible = given == null && !resumes && !queue && !/^\s*\[/.test(userText); // his own top-level message only
   let reply = await brain(messages);
   const replies = [reply];
   const looked = [];
@@ -1678,6 +1679,19 @@ async function runPersonaTurn(personaId, userText, deliver, { reply: given, resu
         replies.push(reply);
       } else reply = fix;
     };
+    // "I can't" -> the lane owner does it (one round, his own top-level messages only).
+    if (cantEligible) {
+      const plain = stripCues(stripTags(reply));
+      const cant = ft.saysCant(plain);
+      if (cant) {
+        const owners = ft.cantOwners(userText, plain, persona).filter((o) => ROSTER[o]);
+        const fresh = owners.filter((o) => !(sink.relayed && sink.relayed.has(o)));
+        if (fresh.length) {
+          const names = Object.fromEntries(owners.map((o) => [o, ROSTER[o].name]));
+          await extraRound(ft.CANT_ROUND(cant, fresh, names)).catch((e) => console.error(`follow through failed: cant round: ${e.message}`));
+        }
+      }
+    }
     const asked = ft.asksOwner(stripCues(stripTags(reply)));
     if (asked) await extraRound(ft.ASK_ROUND(asked)).catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     const said = ft.promisedCheck(stripCues(stripTags(reply)));

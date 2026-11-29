@@ -83,6 +83,48 @@ function promisedWork(text) {
 }
 const DO_NOW_ROUND = (said) => `[You said "${said}" but your reply has no tag, so NOTHING was done. This is a hand-off: the job is yours and it has to be finished in this turn. Do it now: emit the tags that do the work (design/artwork: [ARTWORK: …] / [DESIGN: …]; Printify mockups: [PRINTIFY_CATALOG: …] then [PRINTIFY_PRODUCT: …], drafts only; notes, tasks, research and the rest: their own tags), one per item, full content inside. An error you were told about earlier (e.g. an old image-model name) may already be fixed: the image model is chosen at runtime, so just run the tag and report what it really says. If something truly blocks it, say exactly what and who has it. Don't promise again.]`;
 
+// 3. "I can't do that" (owner, 2026-11-29): a persona that tells him it can't do something,
+// or that it's outside its lane, hands it to whoever owns that lane first. Before this the hand-off
+// depended only on the prompt (INITIATIVE / ARA_ROUTE / LANES). saysCant() finds the refusal
+// (offers, questions, quoted text and things only he can do don't count); cantOwners() picks the
+// teammates from LANES on his words and on the reply; runPersonaTurn gives ONE CANT_ROUND.
+const CANT = /\b(?:i|i'?m|we)\s*(?:can'?t|cannot|can not|won'?t be able to|am not able to|'?m not able to|am unable to|'?m unable to|am not capable of|'?m not capable of)\b|\bi (?:do not|don'?t) have (?:access|the (?:ability|tools?|means|capability|permission)|a way)\b|\bi have no (?:access|way|ability|tools?)\b|\b(?:that|this|it)(?:'s| is) (?:not something i can|not something i'?m able|beyond what i can|beyond me|outside (?:of )?my (?:lane|scope|abilities|ability|reach|access)|not in my lane|not my lane|not within my)\b|\boutside (?:of )?my (?:lane|scope|abilities|reach|access)\b|\bnot (?:in|within) my (?:lane|scope|abilities)\b|\b(?:isn'?t|is not) (?:something i can|in my lane|my lane|within my)\b|\bnot something i can (?:do|help|handle)\b/i;
+// "I can't wait", "I can't believe", "can't tell you how" are figures of speech, not refusals.
+const CANT_IDIOM = /\b(?:can'?t|cannot) (?:wait|believe|help but|thank you enough|stress enough|tell you how|overstate|say enough|imagine|blame|argue|deny|complain|recommend (?:it |this )?enough)\b/i;
+const stripQuoted = (t) => String(t || '')
+  .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
+  .replace(/^\s*>.*$/gm, ' ')
+  .replace(/"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’/g, ' ');
+function saysCant(text) {
+  const { onlyHim } = require('./workers');
+  const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
+  for (const l of lines) {
+    const t = l.trim();
+    if (!t || /\?\s*$/.test(t)) continue;
+    if (!CANT.test(t) || CANT_IDIOM.test(t) || NOT_PROMISE.test(t)) continue;
+    if (onlyHim(t) || DECISION.test(t)) continue; // a code to his phone, his OK: fair to say
+    return t.slice(0, 300);
+  }
+  return '';
+}
+// Teammates who own the lane of his words or of the reply (LANES, server/personas.js), his words first.
+// A.R.A. owns his calendar and email. With no lane found, J.A.R.V.I.S. is the one who builds a missing tool.
+const ARA_LANE = /\b(calendar|e-?mails?|gmail|inbox|schedule|appointments?|meetings?)\b/;
+function cantOwners(userText, replyText, self) {
+  const { LANES } = require('./personas');
+  const hers = String(userText || '').toLowerCase().replace(/\./g, '');
+  const mine = String(replyText || '').toLowerCase().replace(/\./g, '');
+  const out = [];
+  const add = (id) => { if (id !== self && !out.includes(id)) out.push(id); };
+  for (const src of [hers, mine]) {
+    if (ARA_LANE.test(src)) add('ara');
+    for (const [id, re] of Object.entries(LANES)) if (re.test(src)) add(id);
+  }
+  if (!out.length) add('jarvis');
+  return out.slice(0, 3);
+}
+const CANT_ROUND = (said, owners, names = {}) => `[You told Mr. Burrus "${said}". His rule: never leave it at "I can't". If it's in a teammate's lane, you hand it over now and they do it. The teammate${owners.length > 1 ? 's' : ''} who own${owners.length > 1 ? '' : 's'} this: ${owners.map((o) => `${names[o] || o} (${o})`).join(', ')}. Emit [RELAY_TO: id | the complete job, with every detail they need and what you want back] now, and nothing else. If you can actually do it yourself with your own tags, use those instead. If it truly can't be done by anyone on the team (it needs something only he has), keep your answer, say who you asked and what they said.]`;
+
 const enabled = () => process.env.FOLLOW_THROUGH !== 'off';
 
-module.exports = { promisedCheck, promisedWork, DO_NOW_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+module.exports = { saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
