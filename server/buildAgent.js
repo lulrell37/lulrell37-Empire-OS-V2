@@ -38,7 +38,7 @@ async function gh(path, { method = 'GET', body } = {}) {
   });
   const text = await res.text();
   let json; try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; }
-  if (!res.ok) throw new Error(`GitHub: ${String(json.message || text || res.status).slice(0, 180)}`);
+  if (!res.ok) { const err = new Error(`GitHub: ${String(json.message || text || res.status).slice(0, 180)}`); err.status = res.status; throw err; }
   return json;
 }
 

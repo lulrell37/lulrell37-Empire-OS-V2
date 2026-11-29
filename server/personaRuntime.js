@@ -848,6 +848,13 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     seen.add(k);
     return true;
   });
+  // Several [WORKER_SHIP] tags in one reply are ONE ship call (all together or not at all).
+  const ships = tags.filter((t) => t.name === 'WORKER_SHIP');
+  if (ships.length > 1) {
+    const merged = { name: 'WORKER_SHIP', arg: ships.map((t) => String(t.arg || 'all').trim() || 'all').join(', ') };
+    tags.splice(tags.indexOf(ships[0]), 1, merged);
+    for (const t of ships.slice(1)) tags.splice(tags.indexOf(t), 1);
+  }
   if (!(sink && sink.group)) return (await Promise.all(tags.map(one))).filter(Boolean).join('\n\n');
   // In the group chat the hand-offs go one at a time, each hearing the ones before.
   const out = await Promise.all(tags.filter((t) => t.name !== 'RELAY_TO').map(one));
