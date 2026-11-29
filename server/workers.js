@@ -1027,7 +1027,7 @@ async function tag(name, arg) {
 // finds) don't use the tag and aren't gated.
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted|REDEPLOY|WAKE|OUT OF BAND|A\.R\.A\. FOUND)/i;
 const GO = /\b(go( ahead| for it)?|do (it|that|this|both|all)|yes|yeah|yep|yup|sure|ok(ay)?|approved?|proceed|start (it|that|on it|the worker)|run (it|with it)|fix (it|that|them|this)|build (it|that)|make it so|ship it|let'?s (do|go|try)|sounds good|send (it|that) to a worker|put (a |the )?(worker|bot)s? on|get (a |the )?(worker|bot)s? on|hand it (off|to a worker))\b/i;
-const ORDER = /^(please\s+)?(make|create|set ?up|build|write|draft|design|get|find|research|sign (me )?up|register|open|start|run|fix|update|change|add|put|prepare|handle|finish|redo|retry|try|rebuild|install|connect|look into|check|compare|transcribe|clip|edit|scan|send)\b/i;
+const ORDER = /^(please\s+)?(make|create|set ?up|build|write|draft|design|get|find|research|sign (me )?up|register|open|start|run|fix|update|change|add|put|prepare|handle|finish|redo|retry|try|rebuild|install|connect|look into|check|compare|transcribe|clip|edit|scan|send|remove|leave|stop|turn|switch|rename|replace|disable|enable|drop|swap|use|keep|delete|show|give|take|move|merge|cancel|review|test|deploy)\b/i;
 const QUESTION = /^(why|what|how|when|where|who|which|is|are|was|were|did|does|do|has|have|should|would)\b|\?\s*$/i;
 function ownerGo(text) {
   const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
@@ -1037,7 +1037,7 @@ function ownerGo(text) {
 // His way into an order (owner, 2026-11-26: "try the sign up again" got Start cards
 // when it came as "Jarvis, try…" / "tell him to try…"): a name or filler in front, or
 // handing it to the worker, is still his order.
-const LEAD_IN = /^(?:(?:hey|yo|ok(?:ay)?|alright|all right|so|now|and|but|then|well|please|sir|jarvis|j\.a\.r\.v\.i\.s\.?)(?:[\s,.!:-]+|$))+/i;
+const LEAD_IN = /^(?:(?:hey|yo|ok(?:ay)?|alright|all right|so|now|and|but|then|well|please|also|oh|btw|plus|sir|jarvis|j\.a\.r\.v\.i\.s\.?)(?:[\s,.!:-]+|$))+/i;
 const HAND_OVER = /^(?:i (?:want|need) (?:you|him|them|the workers?|a worker|your workers?) to|tell (?:him|them|the workers?|jarvis|your workers?) to|have (?:him|them|the workers?|a worker|your workers?|jarvis)|let (?:him|them|the workers?)|get (?:him|them|the workers?) to|go ahead and|just)\s+/i;
 // "try … again", "retry", "one more time": a retry of something already agreed.
 const AGAIN = /\b(?:try|retry|redo|run|do|give)\b[^.?!\n]{0,60}\b(?:again|another (?:go|shot|try))\b|\bretry\b|\bone more (?:try|time|shot)\b/i;

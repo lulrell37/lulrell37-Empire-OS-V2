@@ -50,3 +50,9 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   assert.ok(require('../ownerProfile').PINNED.some((l) => /New venture, fixed order/.test(l)), 'pinned');
   console.log('venture: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Owner, 2026-11-28: a rename is not a new venture.
+{
+  const { detectVenture } = require('../personas');
+  assert.strictEqual(detectVenture('this is our first business together, on Etsy we need to change the name to Blessed Visionary, I want to start fresh'), false, 'a rename never starts the venture pipeline');
+}

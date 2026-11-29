@@ -16,6 +16,9 @@ for (const t of no) assert.strictEqual(workers.ownerGo(t), false, `should not be
 for (const t of ['Jarvis, try the sign up again', 'tell him to try the sign up again', 'have the worker try again', 'Alright Jarvis. Try the sign up again', 'give the groq signup another shot', 'okay so try it one more time']) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
 for (const t of ['why did it try again?', 'Jarvis why is the sign up failing', 'so what happened with the sign up']) assert.strictEqual(workers.ownerGo(t), false, `should not be a go: ${t}`);
 
+// Owner, 2026-11-28: "also remove selens emotions…" and "I want you to leave out briefs…" were not a go.
+for (const t of ['also remove selens emotions and everything from her voice.', "I want you to leave out briefs and anything passed on into A.R.A.'s chat, only my conversation with her.", 'Remove Selene\'s emotions', 'and also switch it off']) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
+
 (async () => {
   const rows = [];
   workers._setDeps({ query: async (sql, args) => { rows.push(args); return { rows: [] }; } });
