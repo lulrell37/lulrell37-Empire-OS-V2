@@ -107,6 +107,19 @@ function queueAlbum(personaId, bot, msg) {
 // Telegram's Bot API only lets a bot download files up to 20 MB.
 const TG_MAX_DOWNLOAD = 20 * 1024 * 1024;
 
+// Save a photo he sent under ~/.empire-bin/tg-photos so tags (Printify designs, artwork) can use the real file.
+function keepPhoto(im) {
+  try {
+    const fs = require('fs'), path = require('path'), os = require('os');
+    const dir = path.join(process.env.EMPIRE_BIN || path.join(os.homedir(), '.empire-bin'), 'tg-photos');
+    fs.mkdirSync(dir, { recursive: true });
+    const ext = /png/.test(im.mime || '') ? 'png' : /webp/.test(im.mime || '') ? 'webp' : 'jpg';
+    const f = path.join(dir, `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`);
+    fs.writeFileSync(f, im.data);
+    return f;
+  } catch (e) { console.error(`telegram photo save failed: ${e.message}`); return null; }
+}
+
 // Look at the photos/videos in `msgs` and return the bracketed account that
 // rides into the turn (and history) ahead of his caption.
 async function seeMedia(bot, msgs) {
@@ -122,7 +135,10 @@ async function seeMedia(bot, msgs) {
     const imgs = [];
     for (const it of photos) imgs.push({ mime: it.mime, data: await bot.downloadFile(it.file_id) });
     const desc = await describePhotos(imgs, caption);
-    parts.push(`[He sent ${photos.length > 1 ? `${photos.length} photos` : 'a photo'} — what's in ${photos.length > 1 ? 'them' : 'it'} (you're seeing it through this description; treat it as having looked yourself):\n${desc}\n]`);
+    // Keep the originals: a persona told "put this photo on a case" needs a real file, not only a description.
+    const saved = imgs.map((im) => keepPhoto(im)).filter(Boolean);
+    const files = saved.length ? `\nSAVED FILE${saved.length > 1 ? 'S' : ''} (use as the design/image argument of any tag, e.g. [PRINTIFY_PRODUCT] or [ARTWORK]; pass it to a teammate in a [RELAY_TO]): ${saved.join(' , ')}` : '';
+    parts.push(`[He sent ${photos.length > 1 ? `${photos.length} photos` : 'a photo'} — what's in ${photos.length > 1 ? 'them' : 'it'} (you're seeing it through this description; treat it as having looked yourself):\n${desc}${files}\n]`);
   }
   for (const [i, it] of videos.entries()) {
     const desc = await describeVideo(await bot.downloadFile(it.file_id), it.mime, caption);
@@ -335,10 +351,13 @@ async function handleConfirmTap(personaId, bot, cb) {
     const row = await cancelPending(m[2]);
     outcome = row ? '✖ Cancelled.' : 'Already handled.';
   }
+  let edited = true;
   await bot.tg('editMessageText', {
     chat_id: card.chat.id, message_id: card.message_id,
     text: `${card.text || ''}\n\n${outcome}`.slice(0, 4000),
-  }).catch(() => bot.sendMessage(card.chat.id, outcome).catch(() => {}));
+  }).catch(async () => { edited = false; await bot.sendMessage(card.chat.id, outcome).catch(() => {}); });
+  // Editing a card makes no sound: after a tap he has to be told (owner, 2026-11-29: "come back and tell me that, I can't be waiting in silence").
+  if (m[1] === 'ok' && edited) await bot.sendMessage(card.chat.id, outcome.slice(0, 1500)).catch((e) => console.error(`confirm result failed: ${e.message}`));
 }
 
 r.post('/set-webhook', auth, express.json(), async (req, res) => {
