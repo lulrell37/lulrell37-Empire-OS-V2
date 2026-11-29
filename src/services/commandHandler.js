@@ -1,7 +1,7 @@
 import{rememberCued}from './voiceCues';
 import{setDailyOnServer}from './sharedDesk';
 import{voiceToggleAllowed}from '../personas/personas';
-import{addTask,updateTask,completeTask,deleteTask,saveNote,getNote,addRevenue,getTasks,getHudState,updateHudState,setRoutineDone,addRoutineItem,removeRoutineItem,renameRoutineItem,setBatmanDay,getBusinessTargets,setBusinessTarget,addBusiness,setPanelLayout,addExpense,addImportantDate,addLead,updateLead,appendLeadLog,findLead,leadHasContact,pinMemory,unpinMemory,getPinnedMemories,getSetting,setSetting,addContentItem,updateContentItem,deleteContentItem,getContentItems}from './database';
+import{addTask,updateTask,completeTask,deleteTask,saveNote,getNote,addRevenue,getTasks,getHudState,updateHudState,setRoutineDone,addRoutineItem,removeRoutineItem,renameRoutineItem,setBatmanDay,getBusinessTargets,setBusinessTarget,addBusiness,renameBusiness,mergeBusiness,setBusinessActive,setBusinessNote,setPanelLayout,addExpense,addImportantDate,addLead,updateLead,appendLeadLog,findLead,leadHasContact,pinMemory,unpinMemory,getPinnedMemories,getSetting,setSetting,addContentItem,updateContentItem,deleteContentItem,getContentItems}from './database';
 
 // Resolve a content-item reference — full id or an 8-char prefix from a listing.
 async function findContentByRef(ref){
@@ -453,6 +453,11 @@ export async function handleCommands(response,personaId,callbacks={}){
     }
     hudChanged();
   }
+  for(const m of allMatches(response,/\[BUSINESS_RENAME:\s*([^|\]]+)\|([^\]]+)\]/gi)){await renameBusiness(m[1].trim(),m[2].trim());hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_MERGE:\s*([^|\]]+)\|([^\]]+)\]/gi)){await mergeBusiness(m[1].trim(),m[2].trim());hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_RETIRE:\s*([^|\]]+)(?:\|([^\]]*))?\]/gi)){await setBusinessActive(m[1].trim(),false,(m[2]||'').trim());hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_RESTORE:\s*([^\]]+)\]/gi)){await setBusinessActive(m[1].trim(),true);hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_NOTE:\s*([^|\]]+)\|([^\]]*)\]/gi)){const b=(await getBusinessTargets()).find(x=>x.business.toLowerCase()===m[1].trim().toLowerCase());if(b){await setBusinessNote(b.business,m[2].trim());hudChanged();}}
   for(const m of allMatches(response,/\[SET_TARGET:\s*([^|\]]+)\|([^|\]]+)(?:\|([^\]]+))?\]/gi)){
     const targets=await getBusinessTargets();
     const b=targets.find(x=>x.business.toLowerCase().includes(m[1].trim().toLowerCase()));
@@ -481,7 +486,7 @@ export function stripCommands(text){
     .replace(/\[ROUTINE_ADD:[^\]]*\]/gi,'').replace(/\[ROUTINE_REMOVE:[^\]]*\]/gi,'')
     .replace(/\[ROUTINE_RENAME:[^\]]*\]/gi,'').replace(/\[BATMAN_SET:[^\]]*\]/gi,'')
     .replace(/\[SET_WORD:[^\]]*\]/gi,'').replace(/\[SET_VERSE:[^\]]*\]/gi,'')
-    .replace(/\[SET_FACT:[^\]]*\]/gi,'').replace(/\[SET_TARGET:[^\]]*\]/gi,'').replace(/\[ADD_BUSINESS:[^\]]*\]/gi,'')
+    .replace(/\[SET_FACT:[^\]]*\]/gi,'').replace(/\[SET_TARGET:[^\]]*\]/gi,'').replace(/\[ADD_BUSINESS:[^\]]*\]/gi,'').replace(/\[(?:BUSINESS_RENAME|BUSINESS_MERGE|BUSINESS_RETIRE|BUSINESS_RESTORE|BUSINESS_NOTE|READ_BUSINESS):[^\]]*\]/gi,'')
     .replace(/\[HUD_DETACH:[^\]]*\]/gi,'').replace(/\[HUD_DOCK:[^\]]*\]/gi,'').replace(/\[DIAGRAM_SHOW:[^\]]*\]/gi,'')
     .replace(/\[RELAY_TO:[^\]]*\]/gi,'').replace(/\[SEARCH_WEB:[^\]]*\]/gi,'')
     .replace(/\[COUNCIL_IDEA:[^\]]*\]/gi,'').replace(/\[COUNCIL_IDEAS_CLEAR\]/gi,'')
