@@ -172,6 +172,7 @@ db.init()
     startOwnerProfileCron();
     startChatBackupCron();
     startChatLogsCron();
+    startNightlyReviewCron();
     startMemoryMirrorCron();
     startDayNudgeCron();
     startMoneyWatchCron();
@@ -249,6 +250,14 @@ function startChatLogsCron() {
   // Backfill of all past days (and anything a restart missed) shortly after boot; an id mark makes it a no-op once caught up.
   setTimeout(() => cl.tick().then((r) => r.days && console.log('chat logs:', JSON.stringify(r))).catch((e) => console.error('chat logs failed:', e.message)), 3 * 60 * 1000).unref();
   console.log('chat logs: live append on, 3:25 AM ET catch-up scheduled');
+}
+
+// Nightly review of every chat: friction found, one worker fixes the roots (server/nightlyReview.js).
+function startNightlyReviewCron() {
+  if (String(process.env.NIGHTLY_REVIEW || '').toLowerCase() === 'off') return console.log('nightly review cron disabled (NIGHTLY_REVIEW=off)');
+  const nr = require('./nightlyReview');
+  schedule('nightly_review', '0 4 * * *', () => nr.tick().then((r) => r.findings !== undefined && console.log('nightly review:', JSON.stringify(r))).catch((e) => console.error('nightly review failed:', e.message)), { timezone: 'America/New_York' });
+  console.log('nightly review cron scheduled (4:00 AM ET)');
 }
 
 // How Mr. Burrus works: preferences and corrections learned for every persona.
