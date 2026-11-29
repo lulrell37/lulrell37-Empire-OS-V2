@@ -39,3 +39,13 @@ for (const t of ['[ARTWORK', '[DESIGN', '[PRINTIFY_PRODUCT', '[PRINTIFY_CATALOG'
   console.log('relay does work: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// worker #123: present-progressive "doing it now" lines with no tag count as promised work
+{
+  const ft = require('../followThrough');
+  const yes = ['Pulling print providers for the phone case blueprints (268, 269) right now so I can upload.', 'Got the return policy ID: 1489656956809. Running the create now with that.', 'Pulling the taxonomy for phone cases.'];
+  const no = ['Pulling that up would take a while, so here is the answer.', 'Shop Manager → Listings → Drafts.', 'Want me to run it now?'];
+  for (const t of yes) if (!ft.promisedWork(t)) { console.error('FAIL should be promised work:', t); process.exit(1); }
+  for (const t of no) if (ft.promisedWork(t)) { console.error('FAIL should not be promised work:', t); process.exit(1); }
+  console.log('present-progressive promises ok');
+}
