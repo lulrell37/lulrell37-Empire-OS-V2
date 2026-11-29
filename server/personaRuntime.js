@@ -1191,6 +1191,32 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       }
     }
   } catch (e) { console.error(`follow through failed: relay do-it-now round: ${e.message}`); }
+  // Plain relay chains (owner, 2026-11-29: "once A.I.S.H.A. finishes, S.C.R.I.B.E. gets their piece" and nothing ran): a
+  // relayed persona that says the next teammate gets their piece but sent no [RELAY_TO] to them gets one round to send it
+  // (depth and chain limits still apply inside runInjections); if it still isn't sent, the result says so for the asker.
+  let unsentPieces = [];
+  try {
+    const { promisedHandoffs, handoffNames } = require('./personas');
+    const sentTo = () => new Set(findTags(replies.join('\n')).filter((t) => t.name === 'RELAY_TO').map((t) => resolvePersonaId(String(t.arg || '').split('|')[0].trim())).filter(Boolean));
+    const pending = () => promisedHandoffs(stripCues(stripTags(reply)), handoffNames(), id).filter((x) => x !== from && !chain.includes(x) && !sentTo().has(x) && !(sink && sink.relayed && sink.relayed.has(x)));
+    let owed = pending();
+    if (owed.length && depth < MAX_RELAY_DEPTH) {
+      if (T) T.step('Sending the next piece');
+      messages.push({ role: 'assistant', content: reply });
+      messages.push({ role: 'user', content: `[You said you are handing a piece to ${owed.map((x) => (ROSTER[x] || {}).name || x).join(', ')} but sent no [RELAY_TO]. A job is not done while a promised next step hasn't run. Emit [RELAY_TO: id | the task, with everything they need from your work] now, once per person. If they truly can't start until someone else finishes, send it to the one who finishes first. Then say what you sent.]` });
+      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+      replies.push(reply);
+      const inj3 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
+      if (inj3) {
+        messages.push({ role: 'assistant', content: reply });
+        messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj3}` });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        replies.push(reply);
+      }
+      owed = pending();
+    }
+    unsentPieces = owed;
+  } catch (e) { console.error(`follow through failed: relay hand-off round: ${e.message}`); }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -1206,6 +1232,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     sink.warnings.push(...fx.warnings.map((w) => `${p.name}: ${w}`));
     sink.confirms.push(...fx.confirms);
   }
+  if (unsentPieces.length) fx.warnings.push(`${unsentPieces.map((x) => (ROSTER[x] || {}).name || x).join(', ')}: ${p.name} said they get a piece but it was NOT sent, so it did not run — tell Mr. Burrus this piece is missing`);
   const receipts = [...fx.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...fx.confirms.map((c) => `⏳ waiting on his Confirm tap: ${c.label}`),
     ...relayMedia.map((m) => `✓ ${m.name.toLowerCase().replace(/_/g, ' ')} sent to Mr. Burrus`)];
   const clean = stripCues(stripTags(reply));
@@ -1541,26 +1568,39 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const t = ventureSeen.get(key);
   if (t && Date.now() - t < 600000) return '';
   ventureSeen.set(key, Date.now());
+  // The job stays open (below 100) until A.R.A.'s report exists: it is finished by runPersonaTurn (`sink.ventureJob`)
+  // once her reply is written, or failed if that never happens.
+  const JP = require('./jobProgress');
+  const labels = ['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners', 'Follow-on pieces', 'Report back'];
+  const jobId = JP.start(persona, 'New venture', labels);
+  const jstep = (n) => { try { JP.step(jobId, labels[n - 1]); } catch (e) { if (JP.isCancel(e)) throw e; } };
   try {
-    const r = await require('./jobProgress').run(persona, 'New venture', ['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners', 'Report back'], async (job) => {
-      const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
-      const out = await V.runVenture(text, {
-        asker: persona,
-        relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
-        businesses: async () => {
-          const rows = await syncedRows('business_targets');
-          const fresh = rows.filter((x) => x.business && before.get(String(x.business).toLowerCase()) !== JSON.stringify(x));
-          return fresh.length ? fresh.map((x) => x.business).join(', ') : null;
-        },
-        step: (n) => { try { job.step(['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners'][n - 1]); } catch (e) { if (require('./jobProgress').isCancel(e)) throw e; } },
-      });
-      try { job.step('Report back'); } catch {}
-      return out;
+    const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
+    const r = await V.runVenture(text, {
+      asker: persona,
+      relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
+      businesses: async () => {
+        const rows = await syncedRows('business_targets');
+        const fresh = rows.filter((x) => x.business && before.get(String(x.business).toLowerCase()) !== JSON.stringify(x));
+        return fresh.length ? fresh.map((x) => x.business).join(', ') : null;
+      },
+      step: (n, id) => { jstep(n); if (n === 4 && id && jobId) JP.note(jobId, `Follow-on: ${(ROSTER[id] || {}).name || id}`); },
     });
-    sink.notes.push(`New venture ran in order: S.A.G.E.${r.money ? ' → A.T.L.A.S.' : ''} → ${r.lanes.map((id) => (ROSTER[id] || {}).name || id).join(', ') || 'no lane owners'}`);
-    return V.resultBlock(r, persona);
+    // A failed or missing piece shows on its own line of the job.
+    for (const s of r.steps) if (!s.ok) JP.note(jobId, `${(ROSTER[s.id] || {}).name || s.id} FAILED: ${String(s.text).slice(0, 80)}`);
+    for (const m of r.missing || []) JP.note(jobId, `${(ROSTER[m.id] || {}).name || m.id}'s piece did not land`);
+    jstep(5);
+    const list = await V.fitSteps(r, { summarise: async (id, t) => {
+      const out = await chatAs(ROSTER[persona].api, ROSTER[persona].model, 'You condense one teammate\'s finished work for a report. Keep every number, name, date, step and recommendation; drop only repetition and filler. Plain text, no preamble.', [{ role: 'user', content: t }], { maxTokens: 3000, fallback: true });
+      return String(out || '').trim();
+    } });
+    sink.ventureJob = jobId;
+    sink.ventureMissing = (r.missing || []).length + r.steps.filter((s) => !s.ok).length;
+    sink.notes.push(`New venture ran in order: S.A.G.E.${r.money ? ' → A.T.L.A.S.' : ''} → ${r.lanes.map((id) => (ROSTER[id] || {}).name || id).join(', ') || 'no lane owners'}${(r.missing || []).length ? ` (${r.missing.length} promised piece(s) did not land)` : ''}`);
+    return V.resultBlock(r, persona, list);
   } catch (e) {
-    if (require('./jobProgress').isCancel(e)) { sink.warnings.push('the new-venture run was cancelled by him'); return ''; }
+    if (JP.isCancel(e)) { sink.warnings.push('the new-venture run was cancelled by him'); return ''; }
+    try { JP.fail(jobId, e); } catch {}
     console.error(`venture failed: ${e.message}`);
     sink.warnings.push(`new venture pipeline failed: ${e.message.slice(0, 200)}`);
     return '';
@@ -1651,7 +1691,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const ventureOut = await ventureStep(persona, userText, { given, resumes, queue }, sink);
   if (ventureOut) messages[messages.length - 1] = { role: 'user', content: `${messages[messages.length - 1].content}\n\n${ventureOut}` };
   const cantEligible = given == null && !resumes && !queue && !/^\s*\[/.test(userText); // his own top-level message only
-  let reply = await brain(messages);
+  let reply;
+  try { reply = await brain(messages); }
+  catch (e) { if (sink.ventureJob) require('./jobProgress').fail(sink.ventureJob, `A.R.A.'s report was never written: ${e.message}`); throw e; }
+  if (sink.ventureJob) require('./jobProgress').done(sink.ventureJob, 'Report written'); // 100% only now: every step and the report are done
   const replies = [reply];
   const looked = [];
 
