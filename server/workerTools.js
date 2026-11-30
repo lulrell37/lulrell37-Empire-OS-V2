@@ -31,7 +31,7 @@ const GATED = new Set([
   'AUTO_CLIP', 'AUTO_CLIP_OFF', 'AUTO_CLIP_TOPIC',
 ]);
 // Tags whose own code already creates a Confirm card (writeTag's propose); they run as-is.
-const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'PRINTIFY_PUBLISH', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', ...require('./etsyEdit').NAMES].filter((n) => !/^ETSY_(SHOP|SECTIONS|SHIPPING_PROFILES|RETURN_POLICIES|PROCESSING_LIST|TAXONOMY|LISTING|ORDERS|SCOPES)$/.test(n)));
+const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'PRINTIFY_PUBLISH', 'SHOPIFY_PRODUCT_EDIT', 'SHOPIFY_PUBLISH', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', ...require('./etsyEdit').NAMES].filter((n) => !/^ETSY_(SHOP|SECTIONS|SHIPPING_PROFILES|RETURN_POLICIES|PROCESSING_LIST|TAXONOMY|LISTING|ORDERS|SCOPES)$/.test(n)));
 
 const tagText = ({ name, arg }) => `[${name}${arg ? `: ${arg}` : ''}]`;
 
