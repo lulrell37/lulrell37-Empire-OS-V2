@@ -120,7 +120,7 @@ async function runLive(persona, command, asked) {
   const confirms = [...(fx.confirms || []), ...sink.confirms];
   for (const c of confirms) {
     if (!bot || !bot.isConfigured()) break;
-    await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, { log: false, reply_markup: { inline_keyboard: [[{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }]] } }).catch(() => {});
+    await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, { log: false, reply_markup: { inline_keyboard: [(c.buttons && c.buttons.length ? c.buttons.map((b) => [{ text: b.text, callback_data: b.data }]).flat() : [{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }])] } }).catch(() => {});
   }
   const media = [...require('../telegramMedia').mediaFromTags(rt.findTags(text)), ...sink.media];
   if (media.length && bot && bot.isConfigured()) await require('../telegramMedia').sendMedia(bot, tg.OWNER_ID, media).catch(() => {});

@@ -21,7 +21,7 @@ const { recordTradeOpen, parkOpenTrades } = require('./tradeJournal');
 
 const SYMS = require('./talonBrain').SYMBOLS; // all six of his markets (2026-11-27; Nasdaq was missing here)
 const NAME = { XAUUSD: 'gold', BTCUSD: 'Bitcoin', NAS100: 'Nasdaq', EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY' };
-const num = (v) => { const n = Number(String(v ?? '').replace(/[$,\s]/g, '')); return Number.isFinite(n) ? n : null; };
+const num = (v) => { const t = String(v ?? '').replace(/[$,\s]/g, ''); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? n : null; }; // an empty field is null, never 0
 const parts = (arg) => String(arg || '').split('|').map((s) => s.trim());
 const symOf = (s) => {
   const t = String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -172,8 +172,28 @@ async function account({ env }) {
   return `T.A.L.O.N. is now on the ${env.toUpperCase()} account${info.accNum ? ` (#${info.accNum}` : ''}${info.balance != null ? `, balance $${Number(info.balance).toLocaleString()})` : info.accNum ? ')' : ''}${env === 'live' ? ' — live trading armed: real money from here' : ''}.${leftNote}`;
 }
 
-const RUN = { enter, close, modify, account };
-async function runAction(kind, payload) { return RUN[kind](payload); }
+// His retest order (server/talonRetest.js): starts the 15m watch; nothing is bought until a closed 15m candle retests and holds.
+async function retest({ symbol, side, stop, target, level }) {
+  if (isLive() && (await getSetting('talon_live', '0')) !== '1') throw new Error('this is the LIVE account and live trading isn\'t armed');
+  return `${side.toUpperCase()} ${NAME[symbol]} — ${await require('./talonRetest').arm({ symbol, side, stop, target, level })}`;
+}
+async function retestCancel({ ref }) { return require('./talonRetest').cancel(ref); }
+
+const RUN = { enter, close, modify, account, retest, retestCancel };
+// An order he approved from a "switched off" card: the choice rides in the payload. `group` ties the
+// card's three buttons together, so one tap closes the others; `turnOn` switches that market (or all
+// trading) back on first. Nothing else about the order changes: live arming and the $40 sizing apply.
+async function runAction(kind, payload) {
+  const pl = payload || {};
+  if (pl.group) await query("UPDATE tg_pending SET resolved = 'cancelled' WHERE resolved IS NULL AND payload->>'group' = $1", [pl.group]).catch(() => {});
+  let pre = '';
+  if (pl.turnOn) {
+    const sw = require('./talonSwitch');
+    pre = pl.turnOn === 'all' ? await sw.on() : await sw.marketOn([pl.symbol]);
+    pre = `${pre} `;
+  }
+  return `${pre}${await RUN[kind](pl)}`;
+}
 
 // --- tags -> action (now, or a Confirm card) ---------------------------------
 
@@ -189,7 +209,27 @@ async function act(kind, label, detail, payload, { confirm = false } = {}) {
   return { ok: `T.A.L.O.N.: ${await runAction(kind, payload)}` };
 }
 
-const WRITE_TAGS = new Set(['TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT']);
+// His order on a market that's switched off ([TRADING_OFF], per market or all): don't refuse and don't
+// quietly go around it: ask him, one card, three buttons. (A market-off order by hand used to just run.)
+async function switchedOff(symbol) {
+  const sw = require('./talonSwitch');
+  if (await sw.isHalted().catch(() => false)) return 'all';
+  if (await sw.marketHalted(symbol).catch(() => false)) return 'market';
+  return '';
+}
+async function offCard(kind, symbol, what, detail, payload, off) {
+  const group = newId().slice(0, 10);
+  const mk = async (extra) => (await propose(kind, `T.A.L.O.N.: ${what}`, detail, { ...payload, group, ...extra })).confirm.id;
+  const name = NAME[symbol];
+  const idOn = await mk({ turnOn: off });
+  const idOne = await mk({});
+  const switchedLabel = off === 'all' ? 'ALL trading is switched off' : `${name} is switched off`;
+  return { confirm: { id: idOn, label: `T.A.L.O.N.: ${what} — but ${switchedLabel}. Switch it back on?`,
+    detail: `${detail}\n\n${switchedLabel}. You choose: switch ${off === 'all' ? 'trading' : name} back on and place this, just this one trade and leave it off, or cancel.`,
+    buttons: [{ text: `✅ Switch ${off === 'all' ? 'trading' : name} on + do it`, data: `ok:${idOn}` }, { text: '☝️ Just this one', data: `ok:${idOne}` }, { text: '✖ Cancel', data: `no:${idOn}` }] } };
+}
+
+const WRITE_TAGS = new Set(['TRADE_ENTER', 'TRADE_RETEST', 'TRADE_RETEST_CANCEL', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT']);
 
 async function writeTag({ name, arg }) {
   try {
@@ -208,13 +248,30 @@ async function writeTag({ name, arg }) {
       if (!side) return { warn: 'TRADE_ENTER: needs buy or sell' };
       if (stop == null) return { warn: 'TRADE_ENTER: every trade needs a stop — nothing placed' };
       const label = `T.A.L.O.N.: ${side.toUpperCase()} ${NAME[symbol]} on the LIVE account`;
-      return act('enter', label, `${'sized to the stop ($40 max loss)'} · stop ${stop}${target != null ? ` · target ${target}` : ''}`, { symbol, side, stop, target });
+      const detail = `${'sized to the stop ($40 max loss)'} · stop ${stop}${target != null ? ` · target ${target}` : ''}`;
+      const off = await switchedOff(symbol);
+      if (off) return await offCard('enter', symbol, `${side.toUpperCase()} ${NAME[symbol]} now`, detail, { symbol, side, stop, target }, off);
+      return await act('enter', label, detail, { symbol, side, stop, target });
     }
+    if (name === 'TRADE_RETEST') {
+      // [TRADE_RETEST: SYMBOL | buy|sell | stop | target | level] — stop, target and level optional.
+      const symbol = symOf(p[0]);
+      const side = /^(buy|long)$/i.test(p[1]) ? 'buy' : /^(sell|short)$/i.test(p[1]) ? 'sell' : null;
+      if (!symbol) return { warn: `TRADE_RETEST: "${p[0]}" — T.A.L.O.N. trades XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD and USDJPY only` };
+      if (!side) return { warn: 'TRADE_RETEST: needs buy or sell' };
+      const stop = num(p[2]), target = num(p[3]), level = num(p[4]);
+      const what = `${side.toUpperCase()} ${NAME[symbol]} on the 15m retest${level != null ? ` of ${level}` : ''}`;
+      const detail = `Watches the 15m chart (checked every 5 min) and places a market order only after a closed 15m candle retests the level and holds · stop ${stop ?? 'past the retest candle'}${target != null ? ` · target ${target}` : ''} · sized to the stop ($40 max loss). Nothing is bought now.`;
+      const off = await switchedOff(symbol);
+      if (off) return await offCard('retest', symbol, what, detail, { symbol, side, stop, target, level }, off);
+      return await act('retest', `T.A.L.O.N.: ${what} on the LIVE account`, detail, { symbol, side, stop, target, level });
+    }
+    if (name === 'TRADE_RETEST_CANCEL') return { ok: `T.A.L.O.N.: ${await runAction('retestCancel', { ref: p[0] })}` };
     if (name === 'TRADE_CLOSE') {
       const list = await pick(p[0]);
       if (!list.length) return { warn: `TRADE_CLOSE: no open position matches "${p[0]}"` };
       const ids = list.map((x) => x.id);
-      return act('close', `T.A.L.O.N.: close ${list.length} LIVE position${list.length > 1 ? 's' : ''}`, list.map((x) => `#${x.id} ${String(x.side).toUpperCase()} ${x.symbol} (P/L $${(x.pl || 0).toFixed(2)})`).join('\n'), { ids });
+      return await act('close', `T.A.L.O.N.: close ${list.length} LIVE position${list.length > 1 ? 's' : ''}`, list.map((x) => `#${x.id} ${String(x.side).toUpperCase()} ${x.symbol} (P/L $${(x.pl || 0).toFixed(2)})`).join('\n'), { ids });
     }
     if (name === 'MOVE_STOP' || name === 'MOVE_TP') {
       const list = await pick(p[0]);
@@ -225,7 +282,7 @@ async function writeTag({ name, arg }) {
       if (!be && price == null) return { warn: `${name}: needs a price${name === 'MOVE_STOP' ? ' or "breakeven"' : ''} — a stop can be moved, never removed` };
       const payload = name === 'MOVE_STOP' ? { ids, stop: be ? null : price, breakeven: be } : { ids, target: price };
       const what = name === 'MOVE_STOP' ? `stop → ${be ? 'break-even' : price}` : `target → ${price}`;
-      return act('modify', `T.A.L.O.N.: ${what} on the LIVE account`, list.map((x) => `#${x.id} ${String(x.side).toUpperCase()} ${x.symbol}`).join('\n'), payload);
+      return await act('modify', `T.A.L.O.N.: ${what} on the LIVE account`, list.map((x) => `#${x.id} ${String(x.side).toUpperCase()} ${x.symbol}`).join('\n'), payload);
     }
     if (name === 'TRADE_ACCOUNT') {
       const env = /live|real/i.test(p[0]) ? 'live' : /demo|paper|practice/i.test(p[0]) ? 'demo' : null;
@@ -241,4 +298,4 @@ async function writeTag({ name, arg }) {
   return null;
 }
 
-module.exports = { WRITE_TAGS, writeTag, runAction, positionsText, symOf, SYMS };
+module.exports = { switchedOff, WRITE_TAGS, writeTag, runAction, positionsText, symOf, SYMS };

@@ -167,10 +167,7 @@ async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, foo
     if (ogg) await bot.sendVoice(chatId, ogg).catch((e) => console.error(`tg ${personaId} confirm voice:`, e.message));
     await bot.sendMessage(chatId, `${c.label}?\n\n${c.detail}`, {
       log: false,
-      reply_markup: { inline_keyboard: [[
-        { text: '✅ Confirm', callback_data: `ok:${c.id}` },
-        { text: '✖ Cancel', callback_data: `no:${c.id}` },
-      ]] },
+      reply_markup: { inline_keyboard: [(c.buttons && c.buttons.length ? c.buttons.map((b) => [{ text: b.text, callback_data: b.data }]).flat() : [{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }])] },
     }).catch((e) => console.error(`tg ${personaId} confirm card:`, e.message));
   }
 }
