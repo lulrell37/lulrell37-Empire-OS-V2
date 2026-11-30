@@ -115,5 +115,12 @@ const empty = async (t, r = NONE) => (await C.audit(t, r, { names: NAMES, classi
     assert.ok(cc.covered(claim, cc.receiptsOf({ workerRecent: true })), 'a worker from an earlier step covers a worker claim');
     assert.ok(!cc.covered({ kind: 'write', said: 'Saved it to Drive.', strong: true }, cc.receiptsOf({ workerRecent: true })), 'only worker claims');
   }
+
+  // 2026-11-29 A.R.A.: the action word came after a word that isn't on the list.
+  for (const t of ['Shortening to "Blessed Visionary Mountain Case" and retrying now.', 'Shortening and firing the create now.']) {
+    assert.ok(C.detect(t).length >= 1, `missed: ${t}`);
+  }
+  assert.strictEqual(C.detect('Want me to retry now?').length, 0);
+  assert.strictEqual(C.detect('I will retry once I shorten it.').length, 0);
   console.log('claim check: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

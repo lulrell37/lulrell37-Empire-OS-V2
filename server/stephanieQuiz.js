@@ -174,12 +174,27 @@ function readAnswers(questions, text) {
     if (i >= 0) { out[i] = n; eq++; }
   }
   if (eq) return out;
+  // Numbered lines ("2. 366") say which question they answer: that is position he chose, so honor it.
+  const labelled = [...t.matchAll(/(?:^|\n)\s*([1-9])\s*[.)]\s*(\d+)\s*(?=\n|$)/g)];
+  if (labelled.length >= 2 && labelled.every((m) => Number(m[1]) <= questions.length)) {
+    labelled.forEach((m) => { out[Number(m[1]) - 1] = Number(m[2]); });
+    return out;
+  }
   const cleaned = t.replace(/(^|\s)[1-5][.)](?=\s)/g, ' ');
   const nums = (cleaned.match(/\d+/g) || []).map(Number);
   const words = (cleaned.replace(/\d+/g, ' ').match(/[a-z]{2,}/gi) || []).length;
   // Answers, not a message that happens to have numbers in it.
   if (!nums.length || nums.length > questions.length || (nums.length < 3 && words > 3)) return null;
-  nums.forEach((n, i) => { out[i] = n; });
+  if (nums.length === questions.length) { nums.forEach((n, i) => { out[i] = n; }); return out; }
+  // A short set (2026-11-29: 4 answers to 5 questions, 255 graded against 53 × 6 when it was 15 × 17): never by
+  // position. Each number goes to an unanswered question whose key it equals; any left over can't be placed, so
+  // the set is marked `ambiguous` and nothing is graded wrong until he says which one he skipped.
+  const left = [];
+  for (const n of nums) {
+    const i = questions.findIndex((q, k) => out[k] == null && q.answer === n);
+    if (i >= 0) out[i] = n; else left.push(n);
+  }
+  if (left.length) Object.defineProperty(out, 'ambiguous', { value: left, enumerable: false });
   return out;
 }
 
@@ -218,6 +233,10 @@ async function gradeTurn(text) {
   if (!q.questions || !q.questions.length || q.graded != null) return null;
   const answers = readAnswers(q.questions, text);
   if (!answers) return null;
+  if (answers.ambiguous && answers.ambiguous.length) {
+    // Nothing graded or saved: she asks which one he skipped (see quizBlock).
+    return { short: true, given: answers.ambiguous.concat(answers.filter((x) => x != null)), matched: answers.map((x, i) => (x != null ? i + 1 : null)).filter(Boolean), unplaced: answers.ambiguous, total: q.questions.length, questions: q.questions };
+  }
   const results = grade(q.questions, answers);
   const answered = results.filter((r) => r.said != null);
   const score = answered.filter((r) => r.right).length;
@@ -244,6 +263,10 @@ async function quizBlock(asked = '') {
   const g = asked ? await gradeTurn(asked).catch((e) => { console.error(`stephanie quiz failed: grading: ${e.message}`); return null; }) : null;
   const q = await load();
   if (!q.questions || !q.questions.length) return '';
+  if (g && g.short) {
+    const key = g.questions.map((x, i) => `${i + 1}. ${x.a} × ${x.b}`).join('\n');
+    return `[HE SENT ${g.given.length} ANSWER${g.given.length === 1 ? '' : 's'} (${g.given.join(', ')}) TO A ${g.total}-QUESTION SET, and ${g.unplaced.length} of them (${g.unplaced.join(', ')}) match no question's answer, so the code did NOT grade by position and nothing is scored yet. The set:\n${key}\nDo NOT mark anything wrong and do NOT guess which one he skipped. Tell him the set is short and ask which question he skipped (or to resend the answers with the question numbers). Don't emit [QUIZ_SCORE] yet and never show the answer key.]`;
+  }
   if (g) {
     const misses = g.results.filter((r) => r.said != null && !r.right).length;
     return `[HIS ANSWERS TO YOUR DRILL, GRADED IN CODE just now — use this, not your own arithmetic:\n${gradedLines(g.results)}\nScore: ${g.score}/${g.answered}${g.answered < g.total ? ` (he answered ${g.answered} of ${g.total})` : ''}.\n${misses ? `GO OVER EVERY ✗ — this is the point of the drill, never skip it or just give the score: for each one, the right answer, then walk him through working it out step by step (use the "work it" line above, in your own words), the trick that makes that kind easy (split the bigger number, round and adjust, double and halve…), and where his answer likely went wrong. Don't give him any extra problems: the next set comes on its own. ` : 'All right: tell him so, short and glad. '}${g.answered === g.total ? `Emit [QUIZ_SCORE: ${g.score}].` : 'Ask him for the ones he skipped.'}]`;
