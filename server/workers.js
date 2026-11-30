@@ -95,7 +95,7 @@ function d() {
       await bot.sendVoice(tg.OWNER_ID, ogg);
       return true;
     },
-    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : null),
+    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : w.purpose === 'claimfix' ? require('./claimCheck').finish(w) : w.purpose === 'annoyance' ? require('./annoyanceReview').finish(w) : w.purpose === 'fixverify' ? require('./fixVerify').finish(w) : null),
     saveNote: (title, body) => require('./google').saveDriveNote(title, body),
     board: tgBoardDeps(),
     boardGapMs: BOARD_GAP_MS,
@@ -458,6 +458,10 @@ function report(w) {
   });
 }
 function realReport(w) {
+  if (w.purpose === 'integration') return integrationReported(w).catch((e) => {
+    console.error(`integration check failed: handling worker #${w.id}'s result: ${e.message}`);
+    require('./loud').tellAra(`integration:${w.id}`, `J.A.R.V.I.S.'s integration-check worker #${w.id} finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
+  });
   if (w.purpose === 'rebase') return rebaseReported(w).catch((e) => {
     console.error(`workers failed: conflict fix #${w.id}: ${e.message}`);
     require('./loud').tellAra(`rebase:${w.id}`, `J.A.R.V.I.S.'s conflict-fix worker #${w.id} finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
@@ -524,7 +528,7 @@ async function voiceThenText(w, text) {
   if (send && voiceEnabled()) {
     let timer, late = false;
     try {
-      const job = Promise.resolve().then(() => send(spokenReport(w)));
+      const job = Promise.resolve().then(() => send(w.spoken || spokenReport(w)));
       job.catch(() => {});
       await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => { late = true; rej(new Error(`timed out after ${Math.round(VOICE_TIMEOUT_MS / 1000)}s`)); }, VOICE_TIMEOUT_MS); })]);
     } catch (e) {
@@ -581,6 +585,7 @@ async function recover() {
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
+  resumeIntegration().catch((e) => console.error(`integration check failed: resume: ${e.message}`));
 }
 
 // ── Telegram board ───────────────────────────────────────────────────────────
@@ -725,11 +730,37 @@ function line(w) {
   return `${w.slot && w.status === 'running' ? `Worker ${w.slot} of 5` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
 }
 
+// Is a finished worker's branch already in main? Worked out from GitHub, never from
+// memory (owner, 2026-11-29: he was asked to push something already shipped). true =
+// nothing of the branch is missing from main (compare ahead_by 0); false = commits
+// waiting; null = couldn't tell. Cached 60 s per branch.
+const mergedCache = new Map();
+async function mergedInMain(w) {
+  if (!w || !w.branch) return null;
+  const hit = mergedCache.get(w.branch);
+  if (hit && Date.now() - hit.at < 60000) return hit.v;
+  let v = null;
+  try {
+    const { owner, repo } = d().repo();
+    const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
+    if (cmp && typeof cmp.ahead_by === 'number') v = cmp.ahead_by === 0;
+  } catch { /* unknown */ }
+  mergedCache.set(w.branch, { at: Date.now(), v });
+  return v;
+}
+const shippable = (w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
+
 async function statusText() {
   await load();
   const all = Object.values(list).sort((a, b) => a.createdAt - b.createdAt);
   if (!all.length) return 'No workers in the last day.';
-  return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map(line).join('\n')}`;
+  const tags = {};
+  await Promise.all(all.filter(shippable).map(async (w) => {
+    const m = w.shipped ? true : await mergedInMain(w);
+    if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
+    else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
+  }));
+  return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }
 
 // For the app's strip: what's working and what just finished.
@@ -770,8 +801,8 @@ const CONFLICT_TEXT = (w) => `it conflicts with main; start a worker to rebase i
 // Which workers (or branches) a ship ref names. Several can be named in one ref:
 // "99, 102, 103" or "all". Returns { pick, missing }.
 function resolveShip(ref) {
-  const done = Object.values(list).filter((w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
-  const tokens = String(ref || 'all').split(/[,;]|\band\b/i).map((x) => x.trim().replace(/^(worker\s*)?#?/i, (m) => /worker/i.test(m) ? '' : '').toLowerCase()).filter(Boolean);
+  const done = Object.values(list).filter((w) => w.kind === 'code' && !['rebase', 'integration'].includes(w.purpose) && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
+  const tokens = String(ref || 'all').split(/[,;]|\band\b/i).map((x) => x.trim().replace(/^(worker\s+)?#?/i, (m) => /worker/i.test(m) ? '' : '').toLowerCase()).filter(Boolean);
   const wanted = tokens.length ? tokens : ['all'];
   const pick = [], missing = [];
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
@@ -813,10 +844,10 @@ async function shipBatch(pick, ctx = {}) {
   const base = `/repos/${owner}/${repo}`;
   const state = pick.map((w) => ({ w, state: 'ok', why: '' }));
   const tmp = `ship-preflight-${Date.now().toString(36)}`;
-  let tmpMade = false, tip = null, abort = '';
+  let tmpMade = false, tip = null, abort = '', keepTmp = false, mainSha = null;
   try {
     const main = await ghRetry(`${base}/git/ref/heads/main`);
-    const mainSha = main && main.object && main.object.sha;
+    mainSha = main && main.object && main.object.sha;
     if (!mainSha) throw new Error('could not read main');
     await ghRetry(`${base}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${tmp}`, sha: mainSha } });
     tmpMade = true;
@@ -831,19 +862,32 @@ async function shipBatch(pick, ctx = {}) {
         else { s.state = 'error'; s.why = e.message; if (!s.w.external) logFailure(s.w, `ship failed: ${e.message}`); }
       }
     }
+    // A clean combined branch is kept for the integration check; it is deleted when that ends.
+    keepTmp = state.every((s) => s.state === 'ok') && state.some((s) => s.merged) && await integrationOn();
   } catch (e) {
     abort = e.message;
   } finally {
-    if (tmpMade) await ghRetry(`${base}/git/refs/heads/${tmp}`, { method: 'DELETE' }).catch((e) => console.error(`workers failed: ship temp branch ${tmp} not deleted: ${e.message}`));
+    if (tmpMade && !keepTmp) await ghRetry(`${base}/git/refs/heads/${tmp}`, { method: 'DELETE' }).catch((e) => console.error(`workers failed: ship temp branch ${tmp} not deleted: ${e.message}`));
   }
   const bad = state.filter((s) => s.state !== 'ok');
   const report = () => state.map((s) => `"${s.w.title}" (${s.w.branch}): ${s.state}${s.why ? ` — ${s.why}` : ''}`).join('; ');
   if (!abort && bad.length && bad.every((s) => s.state === 'conflict') && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) {
+    // A batch of 2+ branches that clash gets ONE worker on ONE combined branch (the branches clash
+    // with each other, so fixing each against main alone never converges); one branch keeps its own fix.
+    if (pick.length > 1 && combineOn()) return startCombine(pick, bad.map((s) => s.w), ctx);
     return startRebase(pick, bad.map((s) => s.w), ctx);
   }
   if (!abort && bad.length && ctx.round) ctx.capped = bad.every((s) => s.state === 'conflict');
   if (abort || bad.length) {
     return `NOTHING merged — a batch goes in all together or not at all. ${abort ? `Preflight error: ${abort}. ` : `${report()}. `}J.A.R.V.I.S.: tell Mr. Burrus before anything goes in (fix or drop the branch${bad.length === 1 ? '' : 'es'} named above, then ship again).`;
+  }
+  if (keepTmp) {
+    try { return await integrationBegin(pick, state, tmp, ctx); }
+    catch (e) {
+      console.error(`integration check failed: could not start: ${e.message}`);
+      await ghRetry(`${base}/git/refs/heads/${tmp}`, { method: 'DELETE' }).catch(() => {});
+      return `NOTHING merged — the batch merged cleanly (${state.map((s) => s.w.branch).join(', ')}) but the integration check could not start: ${e.message}. J.A.R.V.I.S.: tell Mr. Burrus (INTEGRATION_CHECK=off or the integration_check switch skips the check).`;
+    }
   }
   if (tip && state.some((s) => s.merged)) {
     try {
@@ -856,8 +900,10 @@ async function shipBatch(pick, ctx = {}) {
   const lines = [];
   for (const s of state) {
     if (!s.w.external) update(s.w, { shipped: Date.now() });
+    if (s.w.purpose === 'claimfix') require('./claimCheck').onShipped(s.w);
     if (s.already) { lines.push(`"${s.w.title}": already in main`); continue; }
     lines.push(`"${s.w.title}": merged into main`);
+    require('./fixVerify').onShipped(s.w, { server: (s.files || []).some((x) => /^server\//.test(x) || /^site\//.test(x)) }); // replayed live after the redeploy
   }
   for (const s of state) {
     const f = s.already ? [] : s.files || [];
@@ -894,6 +940,34 @@ The branch \`${branch}\` (a finished worker's work) CONFLICTS with main, so it c
 
 Your report: first line DONE only if the merge is committed AND the tests pass; otherwise FAILED, with the failing test output or the conflict you couldn't combine. Then what clashed (files, what each side did) and how you combined it, with the test output as proof.`;
 
+const combineOn = () => process.env.SHIP_COMBINE !== 'off';
+const combineTask = (branch, pick) => `[COMBINE FIX — started by the server, not by Mr. Burrus. His standing rule: "if code clashes, fix it and push", and his order: one worker merges the whole batch so we never hit branch-against-branch clashes again.]
+
+These finished branches were shipped as one batch and they clash (with main or with each other). Build ONE combined branch, \`${branch}\`, and fix every clash there. You are on \`${branch}\`, cut from main. Do this:
+1. \`git fetch origin\`. In THIS order, \`git merge --no-ff origin/<branch>\` each one: ${pick.map((w) => `\`${w.branch}\``).join(', ')}.
+2. Resolve every conflict by keeping BOTH sides' intent (read each side; if both edited AGENTS.md, a test list, a switch list or a module.exports, keep both entries). Never drop a feature to make a clash go away. Commit each merge.
+3. \`bash scripts/install-server-deps.sh\`, then \`node --check\` on every changed .js file, \`node server/scripts/run-tests.js\`, \`node scripts/check-shadowed-calls.js\` and the mirror tests (they are in the test-*.js set). A test that fails must also fail on origin/main (git worktree) to count as pre-existing; anything else you fix.
+4. Never rebase, never force-push, never touch main. The job pushes \`${branch}\`; the server then ships that one branch with one redeploy.
+
+Your report: first line DONE only if every merge is committed AND the tests pass (apart from pre-existing failures, listed); otherwise FAILED. Then, for EACH branch: merged cleanly or what clashed (files, what each side did) and how you combined it; then the test results.`;
+
+async function startCombine(pick, conflicts, ctx) {
+  const round = (ctx.round || 0) + 1;
+  const pending = await loadPending();
+  const id = (ctx.batch && pending[ctx.batch] && ctx.batch) || `b${Date.now().toString(36)}`;
+  const branch = `worker/combined-${id}`;
+  const prev = pending[id] || { refs: pick.map((w) => w.branch), ids: pick.map((w) => (w.external ? w.branch : w.id)), titles: Object.fromEntries(pick.map((w) => [w.branch, w.title])), createdAt: Date.now(), history: [] };
+  const fx = await start({ kind: 'code', title: `Combine ${pick.length} branches`.slice(0, 80), task: combineTask(branch, pick), purpose: 'rebase', branch });
+  prev.round = round;
+  prev.combined = branch;
+  prev.workers = { [branch]: fx.id };
+  prev.state = 'fixing';
+  prev.history.push({ round, branches: conflicts.map((w) => w.branch), at: Date.now(), combined: true });
+  pending[id] = prev;
+  await savePending(pending);
+  return `NOTHING merged yet — ${conflicts.map((w) => `"${w.title}" (${w.branch})`).join(', ')} conflict${conflicts.length === 1 ? 's' : ''}. Per his standing rule (fix it and push), ONE combine worker #${fx.id} started on its own on a single branch (${branch}): it merges all ${pick.length} branches together in order, resolves every clash there, runs the tests and pushes. Then that one branch ships with one redeploy and Mr. Burrus is told on J.A.R.V.I.S.'s bot. J.A.R.V.I.S.: tell him it's being combined and fixed; don't ask him anything.`;
+}
+
 async function startRebase(pick, conflicts, ctx) {
   const round = (ctx.round || 0) + 1;
   const pending = await loadPending();
@@ -913,7 +987,28 @@ async function startRebase(pick, conflicts, ctx) {
   return `NOTHING merged yet — ${conflicts.map((w) => `"${w.title}" (${w.branch})`).join(', ')} conflict${conflicts.length === 1 ? 's' : ''} with main. Per his standing rule (fix it and push), conflict-fix worker${conflicts.length === 1 ? '' : 's'} ${Object.values(workers).map((x) => '#' + x).join(', ')} started on its own (round ${round} of ${MAX_REBASE_ROUNDS}): it merges main into the branch keeping both sides, runs the tests and pushes. When it reports DONE the whole batch (${prev.refs.join(', ')}) ships again automatically, all together, and he's told on your bot. If the fix fails nothing ships and he's told why. J.A.R.V.I.S.: tell him which branch clashed and that it's being fixed; there's nothing for him to do.`;
 }
 
-const tellHim = (text) => Promise.resolve(d().tell(text)).catch((e) => {
+// A short plain version of a ship / conflict / integration message for the voice note (no AI):
+// the first line without its emoji, then a sentence or two, never URLs, branches or ids.
+function spokenNote(text) {
+  const clean = (t) => String(t || '')
+    .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\b(?:[\w.-]+\/)+[\w.-]+/g, ' ')
+    .replace(/\b[0-9a-f]{7,40}\b/gi, ' ')
+    .replace(/#\d+/g, ' ')
+    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ')
+    .replace(/[*_>#|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const head = clean(lines[0] || '');
+  const rest = clean(lines.slice(1).filter((l) => !/^(Batch|Clashed|Report|How|Branch)\b/i.test(l)).join(' '));
+  const sentences = (rest.match(/[^.!?]+[.!?]+(?=\s|$)/g) || []).map((x) => x.trim()).filter((x) => x.length > 3);
+  let out = /[.!?]$/.test(head) ? head : head + '.';
+  for (const x of sentences.slice(0, 2)) { if ((out + ' ' + x).length <= VOICE_MAX) out += ' ' + x; else break; }
+  return require('./voiceCues').speakNames(out).slice(0, VOICE_MAX);
+}
+// Voice note first, then the text, exactly like a worker's report (voiceThenText): the voice can't
+// hold the text back past its timeout, and its failure is logged for the sentinel.
+const tellHim = (text) => voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text).catch((e) => {
   console.error(`workers failed: conflict fix message: ${e.message}`);
   require('./loud').tellAra('rebase-msg', String(text).slice(0, 1500));
 });
@@ -941,18 +1036,42 @@ async function evaluatePending(id) {
   inFlight.add(id);
   try {
     const ctx = { round: b.round, batch: id };
-    const out = await shipRun((b.ids || b.refs).join(', '), ctx);
+    let combinedServer = false;
+    if (b.combined) {
+      const { owner, repo } = d().repo();
+      const files = await filesOf(owner, repo, { branch: b.combined }).catch(() => []);
+      combinedServer = files.some((x) => /^server\//.test(x) || /^site\//.test(x));
+    }
+    const out = await shipRun(b.combined || (b.ids || b.refs).join(', '), ctx);
     if (/^NOTHING merged yet — .*conflict-fix worker/s.test(out)) return; // round 2 started; state saved by startRebase
+    if (/^NOTHING merged yet — .*combine worker/s.test(out)) return;
     b.state = 'closed';
     const cur = await loadPending(); cur[id] = b; await savePending(cur);
+    if (b.combined && !/^NOTHING merged|NOT merged|^INTEGRATION CHECK/.test(out)) markCombinedShipped(b, combinedServer);
     const fixed = (b.history || []).map((h) => `round ${h.round}: ${h.branches.join(', ')}`).join('; ');
-    if (/^NOTHING merged|NOT merged/.test(out)) {
+    if (/^INTEGRATION CHECK/.test(out)) {
+      await tellHim(`🔧 Conflict fixed. The batch (${b.refs.join(', ')}) merged cleanly; the integration check on the combined code is running now and it goes live when that passes (you'll get a rundown).`);
+    } else if (/^NOTHING merged|NOT merged/.test(out)) {
       await tellHim(`🔧 Conflict fixed, but the ship still did not go through. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nClashed: ${fixed}\n${out.slice(0, 1500)}${ctx.capped ? `\n\nI've used the ${MAX_REBASE_ROUNDS} fix rounds allowed for this batch.` : ''}`);
     } else {
       const proof = ws.map((x) => `#${x.w.id}${x.w.issueUrl ? ` ${x.w.issueUrl}` : ''}`).join(', ');
-      await tellHim(`🔧 Conflict fixed and shipped.\n\nClashed with main: ${fixed}.\nHow: worker${ws.length === 1 ? '' : 's'} ${proof} merged main into the branch keeping both sides, ran the tests and pushed it.\nThen the whole batch (${b.refs.join(', ')}) went in together: ${out}`);
+      await tellHim(`🔧 Conflict fixed and shipped.\n\nClashed: ${fixed}.\nHow: ${b.combined ? `one worker ${proof} merged all ${b.refs.length} branches together on a single branch, resolved every clash keeping both sides, ran the tests and pushed it` : `worker${ws.length === 1 ? '' : 's'} ${proof} merged main into the branch keeping both sides, ran the tests and pushed it`}.\nThen the whole batch (${b.refs.join(', ')}) went in together: ${out}`);
     }
   } finally { inFlight.delete(id); }
+}
+
+// The combined branch carries every original branch, so the originals are shipped too: same
+// follow-ups shipBatch runs for a branch it merges itself (claim fixes, fix verification).
+function markCombinedShipped(b, server) {
+  for (const wid of b.ids || []) {
+    const w = list[wid];
+    if (!w) continue;
+    if (!w.shipped) update(w, { shipped: Date.now() });
+    try {
+      if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
+      require('./fixVerify').onShipped(w, { server });
+    } catch (e) { console.error(`workers failed: ship follow-up for #${wid}: ${e.message}`); }
+  }
 }
 
 async function rebaseReported(w) {
@@ -968,13 +1087,154 @@ async function resumePending() {
   for (const [id, b] of Object.entries(pending)) if (b.state === 'fixing') await evaluatePending(id).catch((e) => console.error(`workers failed: resuming conflict fix ${id}: ${e.message}`));
 }
 
+// ── The integration check (owner, 2026-11-29: "since we're running all different things at the
+// same time, some code is going to clash… there needs to be a worker that checks all the code,
+// makes sure nothing is clashing. If it is, fix it. Then we can push without any problems.") ──
+// Branches can merge with no git conflict and still break each other (a duplicate function, a
+// changed function another branch relies on, a renamed export, mirrored copies drifting). After the
+// temporary merge succeeds and BEFORE main moves, a code worker (purpose 'integration') runs on the
+// combined branch: node --check, every server test, the shadowed-call check, the mirror-drift
+// tests, then a review of the combined diff. Pass → main fast-forwards to that branch and the
+// server redeploys. Fail → the worker fixes it on the combined branch; if it reports FAILED a second
+// worker gets one more round (INTEGRATION_MAX_ROUNDS, 2); still failing → nothing ships and he's
+// told once. A single-branch ship gets the same check. INTEGRATION_CHECK=off or the
+// integration_check switch ships straight away as before. State: app_settings.integration_pending.
+// Failures log "integration check failed: …". node server/scripts/test-integration-check.js.
+const INTEGRATION_KEY = 'integration_pending';
+const MAX_INTEGRATION_ROUNDS = () => Math.max(1, Number(process.env.INTEGRATION_MAX_ROUNDS) || 2);
+async function integrationOn() {
+  if (String(process.env.INTEGRATION_CHECK || '').toLowerCase() === 'off') return false;
+  try { return await require('./switches').isOn('integration_check'); } catch { return true; }
+}
+async function loadIntegration() {
+  try { const r = await getSetting(INTEGRATION_KEY, '{}'); return (typeof r === 'string' ? JSON.parse(r) : r) || {}; } catch { return {}; }
+}
+const saveIntegration = (p) => setSetting(INTEGRATION_KEY, JSON.stringify(p));
+const integrationTask = (b, round, earlier) => `[INTEGRATION CHECK — started by the server before a ship. Round ${round} of ${MAX_INTEGRATION_ROUNDS()}. Mr. Burrus's order: "since we're running all different things at the same time, some code is going to clash. When everything is pushed, there needs to be a worker that checks all the code, makes sure nothing is clashing. If it is, fix it. Then we can push without any problems."]
+
+The branch \`${b.branch}\` is the COMBINED merge of these branches onto main (each merged with no git conflict): ${b.refs.join(', ')}. You are already on it. Nothing has gone into main yet; it goes in only if you report DONE. Branches that merge cleanly can still break each other, so check:
+1. \`git fetch origin main\`; list the changed files (\`git diff --name-only origin/main...HEAD\`). Run \`node --check\` on every changed .js file.
+2. \`cd server && (npm ci || npm install)\`; make sure \`pg\` is installed (or that tests mock it) so NO test is skipped for a missing module. Run EVERY \`node server/scripts/test-*.js\` (a loop, one at a time, with its exit code and output tail kept). That includes the mirror-drift tests (test-market-structure, test-desks, test-relay-lanes, test-owner-profile, test-holidays, test-relay-promises, test-group-chat and any other that compares server/ and src/ copies).
+3. Run \`node scripts/check-shadowed-calls.js\` from the repo root.
+4. Review the combined diff for logical clashes the tests can't see: the same function or export defined twice, a function one branch changed that another branch calls the old way, a renamed or removed export still imported elsewhere, a tag, switch key or env name defined twice, both copies of a mirrored file (server/ and src/) changed differently, two AGENTS.md sections contradicting each other.
+5. A test that fails: run it on \`origin/main\` too (\`git stash\`-free: use \`git worktree add /tmp/mainwt origin/main\`). Failing there as well = PRE-EXISTING, not this batch's; list it and move on. Failing only here = a clash: FIX IT on this branch, keeping every branch's intent (never delete a branch's feature to make a test pass, never weaken a test), re-run the full set, commit the fix on this branch (a normal commit; the job pushes it; never touch main, never force-push).
+Report: first line DONE only if every check passes at the end (after your fixes); otherwise FAILED. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
+
+async function integrationBegin(pick, state, tmp, ctx) {
+  const id = `i${Date.now().toString(36)}`;
+  const files = new Set(); let server = false, app = false;
+  for (const s of state) for (const f of (s.already ? [] : s.files || [])) files.add(f);
+  for (const f of files) { if (/^server\//.test(f) || /^site\//.test(f)) server = true; if (!NO_APK.test(f)) app = true; }
+  const b = { id, branch: tmp, refs: state.map((s) => s.w.branch), ids: state.map((s) => (s.w.external ? s.w.branch : s.w.id)), titles: state.map((s) => s.w.title), round: 1, server, app, state: 'checking', createdAt: Date.now(), history: [], batch: ctx.batch || '' };
+  const fx = await start({ kind: 'code', title: `Integration check: ${b.refs.length === 1 ? b.refs[0] : `${b.refs.length} branches`}`.slice(0, 80), task: integrationTask(b, 1, ''), purpose: 'integration', branch: tmp });
+  b.workerId = fx.id;
+  const all = await loadIntegration(); all[id] = b; await saveIntegration(all);
+  return `INTEGRATION CHECK running — the ${b.refs.length === 1 ? 'branch' : `${b.refs.length} branches`} (${b.refs.join(', ')}) merged cleanly onto a combined branch, and worker #${fx.id} is now testing it (every test, shadowed-call and mirror checks, a review for logical clashes) and fixing any clash it finds. NOTHING is in main yet: it goes into main and redeploys by itself when the check passes, and Mr. Burrus gets one rundown on your bot. J.A.R.V.I.S.: tell him it is being checked and will go live when it passes; there's nothing for him to do.`;
+}
+
+async function integrationReported(w) {
+  await load();
+  const all = await loadIntegration();
+  const id = Object.keys(all).find((k) => all[k].state === 'checking' && all[k].workerId === w.id);
+  if (id) await integrationEvaluate(id);
+}
+
+async function integrationClose(all, b, id) {
+  b.state = 'closed'; all[id] = b; await saveIntegration(all);
+  const { owner, repo } = d().repo();
+  await ghRetry(`/repos/${owner}/${repo}/git/refs/heads/${b.branch}`, { method: 'DELETE' }).catch((e) => console.error(`integration check failed: branch ${b.branch} not deleted: ${e.message}`));
+}
+
+async function integrationEvaluate(id) {
+  if (inFlight.has(`int:${id}`)) return;
+  await load();
+  const all = await loadIntegration();
+  const b = all[id];
+  if (!b || b.state !== 'checking') return;
+  const w = list[b.workerId];
+  if (!w || ['queued', 'running'].includes(w.status)) return;
+  inFlight.add(`int:${id}`);
+  try {
+    const passed = w.status === 'done' && !w.partial && !/^\s*(FAILED|PARTLY)/i.test(String(w.result || ''));
+    const link = w.issueUrl ? `\nReport: ${w.issueUrl}` : '';
+    b.history.push({ round: b.round, worker: w.id, status: w.status, at: Date.now() });
+    if (!passed) {
+      if (b.round < MAX_INTEGRATION_ROUNDS()) {
+        b.round += 1;
+        const fx = await start({ kind: 'code', title: `Integration check (round ${b.round}): ${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'}`.slice(0, 80), task: integrationTask(b, b.round, w.result || `worker #${w.id} ${w.status}`), purpose: 'integration', branch: b.branch });
+        b.workerId = fx.id; all[id] = b; await saveIntegration(all);
+        return;
+      }
+      console.error(`integration check failed: ${b.refs.join(', ')} still failing after ${b.round} rounds: ${String(w.result || w.status).slice(0, 300)}`);
+      await integrationClose(all, b, id);
+      await tellHim(`🧪 Integration check FAILED — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe combined code still fails after ${b.round} fix round${b.round === 1 ? '' : 's'}. Failing test and reason:\n\n${String(w.result || `worker #${w.id} ${w.status}`).slice(0, 2500)}${link}\n\nTell J.A.R.V.I.S. what to do (fix it by hand, drop a branch, or ship again).`);
+      return;
+    }
+    // Passed: main takes the (possibly fixed) combined branch, a fast-forward.
+    const { owner, repo } = d().repo();
+    const base = `/repos/${owner}/${repo}`;
+    const files = await filesOf(owner, repo, { branch: b.branch }).catch(() => []);
+    if (files.length) { b.server = files.some((f) => /^server\//.test(f) || /^site\//.test(f)); b.app = files.some((f) => !NO_APK.test(f)); }
+    const move = async () => {
+      const ref = await ghRetry(`${base}/git/ref/heads/${b.branch}`);
+      const sha = ref && ref.object && ref.object.sha;
+      if (!sha) throw new Error(`could not read ${b.branch}`);
+      await ghRetry(`${base}/git/refs/heads/main`, { method: 'PATCH', body: { sha, force: false } });
+    };
+    let note = '';
+    try { await move(); }
+    catch (e) {
+      // main moved while the check ran: bring it into the combined branch once, then try again.
+      try {
+        await ghRetry(`${base}/merges`, { method: 'POST', body: { base: b.branch, head: 'main', commit_message: 'Merge main into the integration branch' } });
+        await move();
+        note = ' (main had moved during the check; it was merged into the combined branch first, no clashes)';
+      } catch (e2) {
+        console.error(`integration check failed: moving main: ${e2.message}`);
+        await integrationClose(all, b, id);
+        await tellHim(`🧪 Integration check passed, but moving main failed${isConflict(e2) ? ' (main changed during the check and now clashes with the combined branch)' : ''}: ${e2.message.slice(0, 300)}. NOTHING was merged into main. Ship again to re-run the check.`);
+        return;
+      }
+    }
+    for (const wid of b.ids) { const sw = list[wid]; if (sw) update(sw, { shipped: Date.now() }); }
+    await integrationClose(all, b, id);
+    const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
+    const fixed = w.pushed && !/no commits/i.test(w.pushed);
+    await tellHim(`🧪 Integration check passed — it's live.\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'The worker found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${String(w.result || '').replace(/^\s*DONE\s*/i, '').slice(0, 2200)}${link}\n\n${tail}`);
+  } finally { inFlight.delete(`int:${id}`); }
+}
+
+// At boot: a check whose worker finished while the server was down is evaluated (running ones report into it).
+async function resumeIntegration() {
+  const all = await loadIntegration();
+  for (const [id, b] of Object.entries(all)) if (b.state === 'checking') await integrationEvaluate(id).catch((e) => console.error(`integration check failed: resuming ${id}: ${e.message}`));
+}
+
 async function ship(ref) { return shipRun(ref, {}); }
 async function shipRun(ref, ctx) {
   await load();
   const { pick, missing } = resolveShip(ref);
   if (!pick.length) return 'nothing to ship: no finished worker with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
   if (missing.length) return `NOTHING merged — no finished worker or branch matches: ${missing.join(', ')}. J.A.R.V.I.S.: tell Mr. Burrus before anything goes in.`;
-  if (pick.length > 1) {
+  // A branch already in main is skipped with a receipt line, never a failure for the batch.
+  const skipped = [];
+  for (let i = pick.length - 1; i >= 0; i--) {
+    mergedCache.delete(pick[i].branch);
+    if (await mergedInMain(pick[i]) === true) {
+      if (!pick[i].external) update(pick[i], { shipped: Date.now() });
+      skipped.unshift(`"${pick[i].title}" (${pick[i].branch}): already in main, skipped`);
+      pick.splice(i, 1);
+    }
+  }
+  if (!pick.length) return `nothing to ship: ${skipped.join('; ')}.`;
+  if (skipped.length) {
+    const rest = await shipRunPick(pick, ctx);
+    return `${rest} Skipped: ${skipped.join('; ')}.`;
+  }
+  return shipRunPick(pick, ctx);
+}
+async function shipRunPick(pick, ctx) {
+  if (pick.length > 1 || (pick.length === 1 && await integrationOn())) {
     pick.sort((a, b) => a.createdAt - b.createdAt);
     return shipBatch(pick, ctx);
   }
@@ -987,11 +1247,13 @@ async function shipRun(ref, ctx) {
     const files = await filesOf(owner, repo, w);
     const r = await ghRetry(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: msgFor(w) } });
     if (!w.external) update(w, { shipped: Date.now() });
+    if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
     if (!r || !r.sha) lines.push(`"${w.title}": already in main`);
     else {
       if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;
       if (files.some((f) => !NO_APK.test(f))) app = true;
       lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
+      require('./fixVerify').onShipped(w, { server }); // replayed live once the redeploy is up
     }
   } catch (e) {
     if (isConflict(e) && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) return startRebase(pick, [w], ctx);
@@ -1071,4 +1333,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

@@ -48,6 +48,12 @@ const SWITCHES = {
   persona_boards: ['the live progress boards in each persona\'s Telegram chat', 'progress boards persona boards progress bars boards'],
   chat_backup: ['the nightly conversation backup to Drive', 'backup conversation backup chat backup'],
   chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
+  auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
+
+  annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
+  fix_verify: ['proving every shipped fix live (a silent replay of what failed)', 'fix verify verification fix verification prove fixes replay'],
+
+  integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],
   nightly_review: ['the nightly review of every chat (fixes what he had to repeat)', 'nightly review chat review nightly fixes'],
   day_nudge: ['A.R.A.\'s day nudges (11, 3, 7)', 'day nudges nudge'],
   nudges: ['the 30-minute nudges', 'nudges reminders nudge cycle'],
@@ -64,17 +70,22 @@ const d = () => deps || { getSetting, setSetting };
 
 // One market of T.A.L.O.N.'s (server/talonSwitch.js talon_halt_markets).
 const MARKET_KEYS = { gold: 'XAUUSD', bitcoin: 'BTCUSD', nasdaq: 'NAS100', eurusd: 'EURUSD', gbpusd: 'GBPUSD', usdjpy: 'USDJPY' };
+// Off until he says so (an opt-in, not a loop that runs by default).
+const DEFAULT_OFF = new Set(['auto_fix_live']);
 async function isOn(key) {
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
   if (MARKET_KEYS[key]) return !(await require('./talonSwitch').marketHalted(MARKET_KEYS[key]));
-  try { return String(await d().getSetting(`switch_${key}`, 'on')) !== 'off'; } catch { return true; } // unreadable → run
+  try {
+    const v = String(await d().getSetting(`switch_${key}`, DEFAULT_OFF.has(key) ? 'off' : 'on'));
+    return DEFAULT_OFF.has(key) ? v === 'on' : v !== 'off';
+  } catch { return !DEFAULT_OFF.has(key); } // unreadable → run (an opt-in stays off)
 }
 
 // The keys a phrase names ("the stock picks", "atlas", "all"). Exact key/name first.
 function match(phrase) {
   const p = String(phrase || '').toLowerCase().replace(/[^\w\s.'-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!p) return [];
-  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders'].includes(k));
+  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders', 'auto_fix_live'].includes(k));
   if (SWITCHES[p.replace(/ /g, '_')]) return [p.replace(/ /g, '_')];
   const words = p.replace(/\b(the|his|her|my|off|on|switch|turn|stop|start|please)\b/g, ' ').split(/\s+/).filter((w) => w.length > 2);
   let best = []; let bestScore = 0;

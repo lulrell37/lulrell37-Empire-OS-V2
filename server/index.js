@@ -9,6 +9,7 @@ const cron = require('node-cron');
 // never run blind (2026-11-27: two quiz sets at once during the crash loop).
 const schedule = (key, spec, fn, opts) => cron.schedule(spec, async () => {
   if (!(await require('./switches').isOn(key).catch(() => true))) return;
+  if (await require('./away').keyAway(key).catch(() => false)) return; // he told that persona he's busy
   if (!(await claimSlot(`${key}|${spec}`))) return;
   return fn();
 }, opts);
@@ -155,7 +156,10 @@ db.init()
     // Persona jobs the restart cut off (clip scans, edits, transcripts, research): A.R.A. says so and each restarts once. Waits for a healthy server.
     setTimeout(() => require('./jobProgress').recover().catch((e) => console.error('jobs failed: recover:', e.message)), 60000);
     // A build a persona asked J.A.R.V.I.S. for just went live: she comes back to him with the answer.
+    // Fixes this restart put live are replayed on the live server (server/fixVerify.js).
+    setTimeout(() => require('./fixVerify').afterBoot().catch((e) => console.error('fix verify failed: after boot:', e.message)), 90000);
     setTimeout(() => require('./featureRequests').followUps().catch((e) => console.error('feature requests failed:', e.message)), 40000);
+    setTimeout(() => require('./claimCheck').followUps().catch((e) => console.error('claim check failed: follow-ups:', e.message)), 42000);
     startNudgeCron();
     startReminderCron();
     startDailyBriefingCron();

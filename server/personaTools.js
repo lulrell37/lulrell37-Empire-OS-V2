@@ -44,6 +44,28 @@ function splitPageArg(raw) {
   return m ? { ref: m[1].trim(), page: m[2].toLowerCase() } : { ref: s, page: 1 };
 }
 
+
+// --- business list changes (owner, 2026-11-29: the list isn't set in stone) ---
+const isRetired = (b) => b && (b.active === false || b.active === 0 || b.active === '0' || b.active === 'false');
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// Every change is logged so every persona's context can say what changed and when.
+async function logBusinessChange(text) {
+  const cur = asObject(await getSetting('business_changes'), []);
+  const list = (Array.isArray(cur) ? cur : []).concat({ at: Date.now(), date: todayET(), text }).slice(-30);
+  await setSetting('business_changes', JSON.stringify(list));
+}
+async function findBusiness(name) {
+  const rows = await syncedRows('business_targets');
+  return rows.find((x) => sameName(x.business, name)) || null;
+}
+async function revenueRows(name) {
+  return (await syncedRows('revenue')).filter((r) => sameName(r.business, name));
+}
+const monthIncome = (rows) => {
+  const mp = todayET().slice(0, 7);
+  return rows.filter((r) => (r.type || 'income') === 'income' && String(r.date || '').startsWith(mp)).reduce((t, r) => t + (Number(r.amount) || 0), 0);
+};
+
 async function deleteSyncRow(table, syncId) {
   await query(
     `UPDATE sync_rows SET deleted = true, data = '{}'::jsonb, updated_at = $3, server_seq = nextval('sync_seq')
@@ -122,6 +144,18 @@ async function readTag({ name, arg }, persona) {
     }
     case 'READ_EMAIL_ID':
       return g.gmailRead(arg);
+    case 'READ_BUSINESS': {
+      const rows = await syncedRows('business_targets');
+      const q = String(arg || '').trim();
+      const pick = q ? rows.filter((x) => String(x.business || '').toLowerCase().includes(q.toLowerCase())) : rows;
+      if (!pick.length) return q ? `no business matches "${q}"` : 'no businesses on the list';
+      const revenue = await syncedRows('revenue');
+      return pick.map((b) => {
+        const mine = revenue.filter((r) => sameName(r.business, b.business));
+        const total = mine.filter((r) => (r.type || 'income') === 'income').reduce((t, r) => t + (Number(r.amount) || 0), 0);
+        return `${b.business} [${isRetired(b) ? `RETIRED ${b.retired_at || ''}${b.retired_reason ? `: ${b.retired_reason}` : ''}` : 'active'}] target ${money(b.target)}/mo, ${money(b.week_goal)}/wk; month-to-date ${money(monthIncome(mine))}; all-time income ${money(total)} (${mine.length} entries)${b.notes ? `\n  note: ${b.notes}` : ''}`;
+      }).join('\n');
+    }
     case 'READ_CALENDAR': {
       if (!arg) return g.calendarList();
       const p = parts(arg);
@@ -431,6 +465,67 @@ async function writeTag({ name, arg }, persona) {
       await upsertSyncRow('business_targets', name, { business: name, target: isNaN(monthly) ? 0 : monthly, week_goal: isNaN(weekly) ? 0 : weekly, sort_order: order, notes: note || '', updated_at: now });
       return { ok: `business added: ${name}, target ${money(isNaN(monthly) ? 0 : monthly)}/mo` };
     }
+    case 'BUSINESS_RENAME': {
+      const oldN = String(p[0] || '').trim();
+      const newN = String(p[1] || '').trim();
+      if (!oldN || !newN) return { warn: 'BUSINESS_RENAME needs old name | new name' };
+      const b = await findBusiness(oldN);
+      if (!b) return { warn: `no business named "${oldN}" on the list` };
+      if (!sameName(oldN, newN) && await findBusiness(newN)) return { warn: `"${newN}" is already on the list — use BUSINESS_MERGE to combine them` };
+      const { sync_id: sid, ...data } = b;
+      const rev = await revenueRows(b.business);
+      // New row first, then relink, then drop the old key: a failure part-way leaves the old row intact.
+      await upsertSyncRow('business_targets', newN, { ...data, business: newN, updated_at: now });
+      for (const r of rev) { const { sync_id: rid, ...rd } = r; await upsertSyncRow('revenue', rid, { ...rd, business: newN, updated_at: now }); }
+      if (sid !== newN) await deleteSyncRow('business_targets', sid);
+      await logBusinessChange(`'${b.business}' was renamed '${newN}' — same business, same targets and revenue`);
+      return { ok: `Renamed '${b.business}' to '${newN}' — ${rev.length} revenue entries relinked.` };
+    }
+    case 'BUSINESS_MERGE': {
+      const absorbed = String(p[0] || '').trim();
+      const into = String(p[1] || '').trim();
+      if (!absorbed || !into) return { warn: 'BUSINESS_MERGE needs name being absorbed | into this name' };
+      if (sameName(absorbed, into)) return { warn: 'BUSINESS_MERGE needs two different businesses' };
+      const a = await findBusiness(absorbed);
+      const k = await findBusiness(into);
+      if (!a) return { warn: `no business named "${absorbed}" on the list` };
+      if (!k) return { warn: `no business named "${into}" on the list` };
+      const aRev = await revenueRows(a.business);
+      const moved = monthIncome(aRev);
+      const before = monthIncome(await revenueRows(k.business));
+      for (const r of aRev) { const { sync_id: rid, ...rd } = r; await upsertSyncRow('revenue', rid, { ...rd, business: k.business, updated_at: now }); }
+      const { sync_id: ksid, ...kd } = k;
+      await upsertSyncRow('business_targets', ksid, { ...kd, notes: [k.notes, `(absorbed ${a.business} on ${todayET()})`].filter(Boolean).join('\n'), updated_at: now });
+      await deleteSyncRow('business_targets', a.sync_id);
+      await logBusinessChange(`'${a.business}' was merged into '${k.business}'`);
+      return { ok: `Merged '${a.business}' into '${k.business}' — ${money(moved)} month-to-date moved (${aRev.length} entries); '${k.business}' is now ${money(before + moved)} this month (was ${money(before)}); its targets are unchanged.` };
+    }
+    case 'BUSINESS_RETIRE': {
+      // Never deleted: flagged inactive with the reason and date; revenue history stays.
+      const b = await findBusiness(p[0]);
+      if (!b) return { warn: `no business named "${p[0]}" on the list` };
+      const { sync_id: sid, ...data } = b;
+      const reason = rest(arg, 1);
+      await upsertSyncRow('business_targets', sid, { ...data, active: false, retired_reason: reason, retired_at: todayET(), updated_at: now });
+      await logBusinessChange(`'${b.business}' was retired${reason ? ` (${reason})` : ''}`);
+      return { ok: `Retired '${b.business}'${reason ? ` — ${reason}` : ''}. Its revenue history is kept; [BUSINESS_RESTORE: ${b.business}] brings it back.` };
+    }
+    case 'BUSINESS_RESTORE': {
+      const b = await findBusiness(p[0]);
+      if (!b) return { warn: `no business named "${p[0]}" on the list` };
+      const { sync_id: sid, retired_reason, retired_at, ...data } = b;
+      await upsertSyncRow('business_targets', sid, { ...data, active: true, updated_at: now });
+      await logBusinessChange(`'${b.business}' is active again`);
+      return { ok: `'${b.business}' is back on the active list.` };
+    }
+    case 'BUSINESS_NOTE': {
+      // [BUSINESS_NOTE: name | text] replaces the note.
+      const b = await findBusiness(p[0]);
+      if (!b) return { warn: `no business named "${p[0]}" on the list` };
+      const { sync_id: sid, ...data } = b;
+      await upsertSyncRow('business_targets', sid, { ...data, notes: rest(arg, 1), updated_at: now });
+      return { ok: `note updated: ${b.business}` };
+    }
     case 'SET_TARGET': {
       const q = String(p[0] || '').toLowerCase();
       const b = (await syncedRows('business_targets')).find((x) => String(x.business || '').toLowerCase().includes(q));
@@ -642,7 +737,7 @@ async function runPending(id) {
     } else if (row.kind === 'build_merge') {
       text = await builds.mergeBuild(pl.n);
     } else if (row.kind === 'autofix_merge') {
-      text = await require('./autoFix').mergeFix(pl.pr);
+      text = await require('./autoFix').mergeFix(pl.pr, pl.worker);
     } else if (row.kind === 'redeploy') {
       text = await require('./redeploy').requestRedeploy(row.persona);
     } else if (row.kind === 'etsy_listing') {
@@ -681,6 +776,6 @@ async function cancelPending(id) {
 }
 
 // Tags readTag / writeTag own, for the caller's routing.
-const READ_TAGS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR', 'LIST_NOTES', 'SEARCH_DRIVE', 'READ_FILE_ID', 'READ_NOTE', 'READ_TASKS', 'LEADS', 'LEAD_LIST', 'EXPENSE_SUMMARY']);
+const READ_TAGS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR', 'LIST_NOTES', 'SEARCH_DRIVE', 'READ_FILE_ID', 'READ_NOTE', 'READ_TASKS', 'LEADS', 'LEAD_LIST', 'EXPENSE_SUMMARY', 'READ_BUSINESS']);
 
 module.exports = { propose, readTag, writeTag, saveNote, editNote, appendNote, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };

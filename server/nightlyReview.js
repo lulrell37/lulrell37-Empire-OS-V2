@@ -93,9 +93,10 @@ ${profile ? `HIS STANDING RULES FOR THIS PERSONA:\n${profile}\n` : ''}${past ? `
 Reply with ONLY JSON: {"findings":[{"kind":"repeat|correction|frustration|misread|asked-owner|false-claim|ignored-rule|tool-failed","quotes":["his exact words","…"],"wanted":"…","wrong":"…","cause":"…"}]}`;
 
 // The day's readable messages for a persona, as a time-ordered transcript.
-async function transcript(persona, day) {
+async function transcript(persona, day) { return transcriptRange(persona, ...d().backup.dayBounds(day)); }
+// The same reader for any time range (ms): the live annoyance review (server/annoyanceReview.js) uses it.
+async function transcriptRange(persona, lo, hi) {
   const lg = d().chatLogs();
-  const [lo, hi] = d().backup.dayBounds(day);
   const { rows } = await d().db.query('SELECT id, persona, role, content, ts FROM tg_messages WHERE persona = $1 AND ts >= $2 AND ts < $3 ORDER BY ts ASC, id ASC', [persona, lo, hi]);
   const out = [];
   let users = 0;
@@ -139,24 +140,49 @@ async function reviewPersona(persona, day, state) {
   return { findings: fresh, cost: cost(sys.length + tr.text.length, String(raw || '').length), skipped: false };
 }
 
-function taskText(day, findings) {
+// Findings for one persona over a time range (ms) — what a live review runs on. Returns { findings (new only), text, cost }.
+async function reviewRange(persona, lo, hi, label, state) {
+  const tr = await transcriptRange(persona, lo, hi);
+  if (!tr.users) return { findings: [], text: tr.text, cost: 0, users: 0 };
+  let profile = '';
+  try { const P = d().profile(); profile = P.linesFor(await P.current(), persona); } catch { /* the review still runs */ }
+  const past = Object.entries(state.seen).filter(([fp]) => fp.startsWith(`${persona}|`)).slice(-15).map(([, v]) => `- ${v.summary}`).join('\n');
+  const sys = SYSTEM(persona, profile, past);
+  const raw = await d().claude(sys, `${label}\n\n${tr.text}`, { maxTokens: 2500 });
+  const fresh = [], taken = new Set();
+  for (const f of parseFindings(raw)) {
+    const fp = fingerprint(persona, f);
+    if (state.seen[fp] || taken.has(fp)) continue;
+    taken.add(fp); fresh.push({ ...f, persona, fp });
+  }
+  return { findings: fresh, text: tr.text, cost: cost(sys.length + tr.text.length, String(raw || '').length), users: tr.users };
+}
+
+function taskText(day, findings, live = null) {
   const block = findings.map((f, i) => `ISSUE ${i + 1} — ${nameOf(f.persona)} (${f.persona}), ${f.kind}
   His words: ${f.quotes.map((q) => `"${q}"`).join(' / ')}
   What he wanted: ${f.wanted}
   What went wrong: ${f.wrong}
   Likely root cause: ${f.cause}`).join('\n\n');
-  return `[NIGHTLY REVIEW — started by the server, not by Mr. Burrus. He is asleep; he reads your report on Telegram.]
+  const head = live
+    ? `[LIVE REVIEW — started by the server because Mr. Burrus just showed frustration with ${live.name} (${live.persona}); he did not ask for it. He reads your report on Telegram.]
+
+His order (2026-11-29, approved): when he is annoyed with a persona, that persona's chat is reviewed right away and what went wrong is fixed at the root. He just wrote: "${String(live.trigger).slice(0, 300)}" (${live.reasons.join(', ')}). The chat reviewed runs ${live.span}.
+${block ? `\nThe review found these issues:\n\n${block}\n` : '\nThe automatic read found no specific issue in the chat; the chat itself is below. Read it yourself, find what made him annoyed, and fix it. If it was the persona doing its job right, say so and change nothing.\n'}${live.transcript ? `\nTHE CHAT (${live.span}):\n${live.transcript}\n` : ''}`
+    : `[NIGHTLY REVIEW — started by the server, not by Mr. Burrus. He is asleep; he reads your report on Telegram.]
 
 His standing order (2026-11-28): every night the chats are reviewed, and anything he had to repeat, rephrase or correct that should have gone through the first time gets fixed at the root. Last night's chats (${day}, ET) turned up these issues:
 
 ${block}
-
+`;
+  return `${head}
 Do this:
 1. Evidence first. For each issue read the code that handles it (AGENTS.md has the map: prompts in server/personas.js, server/personaRuntime.js and src/services/aiService.js, gates like ownerGo in server/workers.js and relayAllowed, tag handlers in server/personaTools.js). Find the real cause and name the line. If the quoted exchange doesn't hold up against the code (the model was right, or it's already fixed on main), say so and change nothing for it.
 2. Fix the root cause so the same ask works the first time, not just the quoted wording: widen the gate or regex, fix or add the prompt line (keep mirrored copies in sync), add the missing tool, fix the bug. Smallest change that fixes it, no unrelated cleanups. Add or extend a test under server/scripts/ for each fix, run the tests that cover it and node --check on what you changed. Update AGENTS.md if you change how something works. Commit on your branch. Never touch main, never merge.
 3. NEVER change trading (T.A.L.O.N.), money (A.T.L.A.S., payments, revenue) or auth / login logic on your own. If an issue's fix lives there, don't change it: list it under NEEDS YOUR OK with what you'd change and why.
 
-Your report goes to Mr. Burrus on his phone: short, plain words. One short item per issue: the quoted line, what went wrong, what you changed (or why nothing). Then a NEEDS YOUR OK section only if there is one. Do not say it's live: nothing ships until he says push.`;
+Your report goes to Mr. Burrus on his phone: short, plain words. ${live ? 'A rundown, one short item per issue: what was seen (the time and his words), the root cause with file:line, the fix, what changes for him, and that it is waiting on his push.' : 'One short item per issue: the quoted line, what went wrong, what you changed (or why nothing).'} Then a NEEDS YOUR OK section only if there is one. Do not say it's live: nothing ships until he says push.
+${require('./fixVerify').REPLAY_INSTRUCTION}`;
 }
 
 // ONE worker for the night's findings. Returns the worker.
@@ -218,4 +244,4 @@ async function finish(w) {
   return true;
 }
 
-module.exports = { tick, finish, parseFindings, fingerprint, taskText, transcript, enabled, KEY, KINDS, SYSTEM, readState, _set: (x) => { deps = x; } };
+module.exports = { tick, finish, parseFindings, fingerprint, taskText, transcript, transcriptRange, reviewRange, saveState, nameOf, enabled, KEY, KINDS, SYSTEM, readState, _set: (x) => { deps = x; } };

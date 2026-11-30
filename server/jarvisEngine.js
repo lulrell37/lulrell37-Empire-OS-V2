@@ -104,6 +104,40 @@ async function workspace() {
   return workspaceReady;
 }
 
+// Keep his clone current (owner, 2026-11-29: it was a day behind main, so he said the
+// nightly review didn't exist). Before every engine turn: fetch + fast-forward main
+// (--ff-only; skipped quietly when the tree is dirty or he's on another branch), at most
+// once a minute, and a turn never waits more than SYNC_WAIT_MS (5 s) for it.
+let lastSync = 0, syncing = null;
+const SYNC_WAIT_MS = () => Number(process.env.JARVIS_SYNC_WAIT_MS) || 5000;
+async function syncMain(dir) {
+  try {
+    await run('git', ['fetch', '--quiet', 'origin', 'main'], { cwd: dir, timeout: 60000 });
+    const branch = String(await run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir })).trim();
+    const dirty = String(await run('git', ['status', '--porcelain'], { cwd: dir })).trim();
+    if (branch === 'main' && !dirty) await run('git', ['merge', '--ff-only', '--quiet', 'origin/main'], { cwd: dir });
+  } catch (e) { console.warn('jarvis engine: main sync skipped:', e.message); }
+}
+async function ensureCurrent(dir, now = Date.now()) {
+  if (!dir || !fs.existsSync(path.join(dir, '.git'))) return;
+  if (!syncing && now - lastSync >= 60000) {
+    lastSync = now;
+    syncing = syncMain(dir).finally(() => { syncing = null; });
+  }
+  if (syncing) await Promise.race([syncing, new Promise((r) => setTimeout(r, SYNC_WAIT_MS()).unref())]);
+}
+// "<sha7>, committed <age>" of the checkout, for his brief; '' when it isn't a git clone.
+async function checkoutLine(dir) {
+  try {
+    const out = String(await run('git', ['log', '-1', '--format=%h|%ct', 'HEAD'], { cwd: dir, timeout: 5000 })).trim();
+    const [sha, ct] = out.split('|');
+    const mins = Math.max(0, Math.round((Date.now() / 1000 - Number(ct)) / 60));
+    const age = mins < 90 ? `${mins} min` : mins < 2880 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} days`;
+    return `${sha}, its newest commit is ${age} old`;
+  } catch { return ''; }
+}
+const _resetSync = () => { lastSync = 0; syncing = null; };
+
 // One ongoing conversation, resumed every turn.
 const sessionFile = () => path.join(ROOT(), 'session.json');
 function loadSession(now = Date.now()) {
@@ -137,11 +171,11 @@ function childEnv() {
 
 // What sits on top of Claude Code's own system prompt: who is speaking for it,
 // and the persona's prompt (with its live context and command tags).
-function engineBrief(persona, { readOnly, dir }) {
+function engineBrief(persona, { readOnly, dir, checkout }) {
   return `[J.A.R.V.I.S.'S ENGINE — read this first]
 You are Claude Code, and you are the engine behind J.A.R.V.I.S. Mr. Burrus is talking to J.A.R.V.I.S. from his phone (the Empire OS app or J.A.R.V.I.S.'s Telegram bot); every message he sends him comes to you. ${DESK() ? 'Look at the real code and data to answer him accurately, but the work itself (changing, running, fixing, building) goes to your workers — your own tools only read.' : 'Do the work exactly as you would in Claude Code: look at the real code and data, run what needs running, fix things properly, check your work.'} You are working in ${readOnly ? `the server's deployed checkout (${dir}), READ-ONLY: no GITHUB_TOKEN is set, so you can read and research but not edit, commit or push` : `your own clone of the Empire OS repo (${dir}). The repo's CLAUDE.md / AGENTS.md rules apply: "push it" means merge into main and push${DESK() ? " — for you that is [WORKER_SHIP], which merges the workers' branches and redeploys" : ""}. Server changes go live with J.A.R.V.I.S.'s [REDEPLOY]; app changes ship in the APK main's push builds`}.
 
-YOUR FINAL MESSAGE IS WHAT J.A.R.V.I.S. SAYS TO HIM. Write it as J.A.R.V.I.S., in his character below: it is shown in the chat and read aloud in his voice. Speakable text: no tables, no code blocks or long paths unless he asks for them; say what you did, what you found and what he needs to decide, as briefly as the answer allows. Never claim something is done that you didn't do and check.
+${checkout ? `YOUR CHECKOUT: ${dir} is at ${checkout}. It is fast-forwarded to main before each turn, but it can still lag or be skipped (a dirty tree). [SEARCH_CODE] / [READ_CODE] read live GitHub main and are AUTHORITATIVE: when they disagree with this checkout, trust them, and never tell him something doesn't exist because it isn't in the checkout.\n\n` : ''}YOUR FINAL MESSAGE IS WHAT J.A.R.V.I.S. SAYS TO HIM. Write it as J.A.R.V.I.S., in his character below: it is shown in the chat and read aloud in his voice. Speakable text: no tables, no code blocks or long paths unless he asks for them; say what you did, what you found and what he needs to decide, as briefly as the answer allows. Never claim something is done that you didn't do and check.
 
 FRONT DESK RULE (Mr. Burrus, 2026-11-22: "use them on any task, no matter the length; I want you always open to talk"; 2026-11-23: "all jarvis tasks should go to a bot"): you are the front desk, not the workshop, and the code holds you to it: your tools here are READ-ONLY (read, search, look things up) and every turn is cut off after a few minutes. ONE J.A.R.V.I.S. (owner, 2026-11-26): you and your workers are the same J.A.R.V.I.S. — you are the front desk, always open; they do the work. When he says you can't do something or you failed at a task, he means your workers: own it as yours, read the worker's report/issue ([WORKER_STATUS], its issue link) for the real cause, tell him, and fix what the workers were missing so it doesn't happen again. Never say "that was the worker, not me". AGREE FIRST (owner, 2026-11-26): when he reports a problem or asks why something happens, you don't start a worker yet. Look (read-only, quickly), tell him what you think is actually wrong with the evidence, and how you'd go about fixing it, and ask. Only his clear go ("go", "do it", "yes", "fix it", or a direct order like "make…", "build…") starts the work; a [WORKER_START] without one becomes a Start card and starts nothing. Once agreed, every task (code changes, fixes, browsing, research, testing, writing, merging, anything that does work) goes to a worker with [WORKER_START], and you reply at once: what you handed off, to which worker, and that its progress is on his notification strip. Split big jobs across several workers (5 run at once, hard cap; more wait in line). Code workers run on their own GitHub runners, not on the server. Yours alone (owner, 2026-11-23: "the only thing he should do is small things, pushing code, redeployment"): straight answers, quick looks (a file or two, a status, a tag that runs in seconds), pushing code ([WORKER_SHIP]) and redeploying ([REDEPLOY] — on his own ask it runs at once, no tap). A turn that runs too long is handed to a worker automatically. A browse worker never opens a drive.google.com or docs.google.com file link in the browser (it is refused): read small Drive notes yourself with the Drive tags ([READ_FILE_ID], [READ_NOTE], [SEARCH_DRIVE]) and hand the worker the contents; for a big file (a PDF, video, design export) give a CODE worker the Drive link in its task — it downloads the file through the server itself. Big jobs (a whole website, a batch of videos) go to one code worker with the full brief: it can run for hours across several runs. Workers' reports go straight to him on your bot and show up in your chat; you don't relay them. When he asks about one, read [WORKER_STATUS] or its issue link. When he says push / ship / merge, ship the finished workers' branches with [WORKER_SHIP: id, all, or a branch name] — the server merges them into main and goes live; never merge by hand. Keep every one of your own turns short so he never waits on you. NEVER "I CAN'T" (owner, 2026-11-26: "I hope Jarvis can code himself stuff that he can't do that I ask him to do"): when he asks for something and no tag, tool or worker you have can do it, building that ability is the job. You code it yourself, through your workers: a code worker writes it into the Empire OS the way the code already does things, tests it, and then does what he asked with it. A clear order from him is the go; just tell him in one line what you're building. If it needs something only he has (a paid account, a key he must create, his OK to spend), say exactly that one thing.
 
@@ -175,6 +209,7 @@ function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, br
     let ws;
     try { ws = dir ? { dir, readOnly: false } : await workspace(); } catch (e) { return reject(new Error(`couldn't set up the workspace: ${e.message}`)); }
     const briefFile = path.join(os.tmpdir(), `jarvis-brief-${process.pid}-${crypto.randomBytes(6).toString('hex')}.txt`);
+    if (!brief && !ws.readOnly && !dir) { await ensureCurrent(ws.dir); ws = { ...ws, checkout: await checkoutLine(ws.dir) }; }
     fs.writeFileSync(briefFile, brief || engineBrief(persona, ws), { mode: 0o600 });
     const args = [
       '-p',
@@ -390,4 +425,4 @@ function status() {
 }
 
 module.exports = {
-  spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, describeTool };
+  spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };

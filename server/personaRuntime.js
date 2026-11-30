@@ -105,7 +105,12 @@ async function gatherContext() {
     if (!String(r.date || '').startsWith(mp)) continue;
     revByBiz[r.business] = (revByBiz[r.business] || 0) + (Number(r.amount) || 0);
   }
+  const isOff = (t) => t.active === false || t.active === 0 || t.active === '0' || t.active === 'false';
+  let changes = [];
+  try { changes = JSON.parse((await getSetting('business_changes')) || '[]'); } catch { /* none */ }
+  const cutoff = Date.now() - 45 * 86400000;
   const businesses = targets
+    .filter((t) => !isOff(t))
     .map((t) => ({
       name: t.business, target: Number(t.target) || 0,
       rev: revByBiz[t.business] || 0, notes: String(t.notes || '').trim(),
@@ -133,7 +138,7 @@ async function gatherContext() {
   const reminders = await require('./reminders').upcoming(8).catch(() => []);
   const trading = await require('./talonAutoTrade').status().catch(() => null);
   const talonAccount = await require('./tradeLocker').tlAccountLine().catch(() => null);
-  return { talonAccount, businesses, tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
+  return { talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
 }
 
 function upcomingDates(dates, days = 21) {
@@ -213,6 +218,7 @@ function contextBlock(ctx, { trading = false } = {}) {
       L.push(`  • ${b.name}: ${money(b.rev)}${b.target ? ` of ${money(b.target)}` : ' (no target)'}`);
       if (b.notes) L.push(`      note: ${b.notes.replace(/\s+/g, ' ').slice(0, 300)}`);
     }
+    for (const c of ctx.bizChanges || []) L.push(`  CHANGED ${c.date}: ${c.text}. Use the current name; the old one is retired.`);
   }
 
   L.push(`\nOpen tasks (${ctx.tasks.length}): ${ctx.tasks.slice(0, 20).map((t) => (t.due_date ? `${t.title} (due ${t.due_date})` : t.title)).join(', ') || 'none'}`);
@@ -327,7 +333,7 @@ const TG_FRAME = `[TELEGRAM: you are talking to Mr. Burrus over Telegram (text),
 const SHARED_OPS = ` TASKS, MONEY, DATES:
  - [ADD_TASK: title | notes | YYYY-MM-DD] (app list) / [CREATE_TASK: title | notes | YYYY-MM-DD] (app + Google Tasks) / [COMPLETE_TASK: name] / [TASK_EDIT: name | new title] / [DELETE_TASK: name] / [READ_TASKS] (app + Google Tasks).
  - [ADD_EXPENSE: amount | category | note] / [EXPENSE_SUMMARY] (this month by category).
- - [ADD_REVENUE: business | amount | income or expense | note] / [SET_TARGET: business | monthly | weekly] / [ADD_BUSINESS: name | monthly | weekly | note] (a NEW business or income stream on the list with its targets — SET_TARGET only changes ones already there).
+ - [ADD_REVENUE: business | amount | income or expense | note] / [SET_TARGET: business | monthly | weekly] / [ADD_BUSINESS: name | monthly | weekly | note] (a NEW business or income stream on the list with its targets — SET_TARGET only changes ones already there). The business list is not set in stone (A.R.A., A.T.L.A.S., J.A.R.V.I.S. only): [BUSINESS_RENAME: old name | new name] (same business, new name — targets and revenue follow) / [BUSINESS_MERGE: name being absorbed | into this name] (revenue moves, the surviving business keeps its own targets) / [BUSINESS_RETIRE: name | reason] (kept for history, off the active list) / [BUSINESS_RESTORE: name] / [BUSINESS_NOTE: name | text] / [READ_BUSINESS: name] (active or retired). Everyone sees the change in their context.
  - [ADD_DATE: label | YYYY-MM-DD | note] / [SET_REMINDER: text | YYYY-MM-DD] (a dated entry on the HUD only — no alert, and NOT his Google Calendar: "put it on my calendar", "add an event", "schedule…" is always [CREATE_EVENT]).
  - [REMIND_ME: what to remind him | YYYY-MM-DD HH:MM] — a real push notification to his phone (plus a ping here) at that Eastern time, 24h clock; "+20m" / "+2h" also work. Use this whenever he says "remind me…". Work out the absolute time from the current time in your context.
  THE HUD (edits land in the app on its next sync):
@@ -422,7 +428,7 @@ PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n'
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS;
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
@@ -525,7 +531,7 @@ function systemPrompt(ctx, gs, custom, mem) {
     CONTINUITY,
     mem,
     memoryLine(),
-    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
+    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
     googleLine(gs),
     `[THE EMPIRE — you run the team. When Mr. Burrus tells you to DO something that's another persona's job, send it to whoever owns it with [RELAY_TO: id | the full instruction, every detail he gave] — he never has to name them. WHO OWNS WHAT: ${ARA_ROUTE}. Everyday things you have your own tags for (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) you just do yourself. A question or an opinion you answer yourself, unless he names someone or it needs their live tools (where his trades stand → T.A.L.O.N.; how something in the app's code works → J.A.R.V.I.S.). Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
@@ -549,6 +555,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     custom ? `${custom}\n\n${TG_FRAME}` : `${personaTgIdentity(personaId)}\n\nYou are talking to Mr. Burrus over Telegram (text), away from the Empire OS app — keep replies tight and mobile-readable. Reply directly to what he just said; no status-briefing preamble. There is a live context block below — read from it, don't invent numbers.`,
     custom ? genderLine(personaId) : '', // the built-in identity already carries it
     OBEY,
+    require('./away').AWAY_TOOLS,
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     personaId === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -647,11 +654,14 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
   const one = async (t) => { stepFor(track, t); return one0(t); };
   const one0 = async ({ name, arg }) => {
+    // A replay only reads: anything that could act in the world is reported as "would have run".
+    if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (replay — this tag was emitted but not run)`;
     try {
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
       if (name === 'WEATHER') return `WEATHER${arg ? ` "${arg}"` : ''}:\n${await require('./morningBrief').weatherSection(arg || undefined)}`;
@@ -756,6 +766,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
+      if (require('./away').AWAY_NAMES.has(name)) {
+        try { return await require('./away').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`away failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
       if (['SWITCH_OFF', 'SWITCH_ON', 'SWITCHES'].includes(name)) {
         try { return await require('./switches').tag(name, arg, { asked, persona }); }
         catch (e) { console.error(`switches failed: ${e.message}`); return `${name} failed: ${e.message}`; }
@@ -823,6 +837,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'MOOD' && persona === 'ara' && depth === 0) return await require('./araMood').moodTag(arg);
       if ((name === 'TALON_STRATEGY' || name === 'TALON_STRATEGIES') && (persona === 'talon' || persona === 'ara')) return await require('./talonStrategies').tag(name, arg, { asked: /^\[SENT ON YOUR OWN/.test(String(asked || '')) ? '' : asked });
+      if (name === 'CHAT_HISTORY' && (persona === 'jarvis' || persona === 'ara')) return await require('./chatHistory').chatHistory(arg).catch((e) => `CHAT_HISTORY failed: ${e.message}`);
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
@@ -939,6 +954,7 @@ async function buildStatus() {
 // Google write tags every persona may use; the rest of personaTools' writes
 // (HUD, money, leads, THE FIRM) are A.R.A.'s.
 // The build loop (Claude Code via GitHub) — A.R.A. and J.A.R.V.I.S.
+const BUSINESS_WRITES = new Set(['BUSINESS_RENAME', 'BUSINESS_MERGE', 'BUSINESS_RETIRE', 'BUSINESS_RESTORE', 'BUSINESS_NOTE']);
 const BUILD_WRITES = new Set(['BUILD_REQUEST', 'BUILD_REPLY', 'BUILD_MERGE', 'BUILD_CANCEL', 'REDEPLOY']);
 // Calendar and Gmail are A.R.A.'s alone — every other persona (relayed or not)
 // hands those to her.
@@ -1058,6 +1074,12 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         notes.push('A.R.A. only uses her ElevenLabs voice now — there is no Grok voice to switch to');
       } else if (ARA_ONLY_WRITES.has(name) && persona !== 'ara') {
         warnings.push(`${name} not run — calendar and email are A.R.A.'s (hand it to her)`);
+      } else if (BUSINESS_WRITES.has(name) && !['ara', 'atlas', 'jarvis'].includes(persona)) {
+        warnings.push(`${name} not run — the business list is A.R.A.'s, A.T.L.A.S.'s and J.A.R.V.I.S.'s ([RELAY_TO: atlas | …])`);
+      } else if (BUSINESS_WRITES.has(name)) {
+        const r = await tools.writeTag({ name, arg }, persona);
+        if (r && r.ok) notes.push(r.ok);
+        if (r && r.warn) warnings.push(r.warn);
       } else if (TALON_WRITES.has(name)) {
         // Hand-placed trading is T.A.L.O.N.'s alone — A.R.A. relays the order to him.
         // The account switch is hers too: getting off live shouldn't depend on a relay.
@@ -1141,6 +1163,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
     OBEY,
+    require('./away').AWAY_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -1191,6 +1214,32 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       }
     }
   } catch (e) { console.error(`follow through failed: relay do-it-now round: ${e.message}`); }
+  // Plain relay chains (owner, 2026-11-29: "once A.I.S.H.A. finishes, S.C.R.I.B.E. gets their piece" and nothing ran): a
+  // relayed persona that says the next teammate gets their piece but sent no [RELAY_TO] to them gets one round to send it
+  // (depth and chain limits still apply inside runInjections); if it still isn't sent, the result says so for the asker.
+  let unsentPieces = [];
+  try {
+    const { promisedHandoffs, handoffNames } = require('./personas');
+    const sentTo = () => new Set(findTags(replies.join('\n')).filter((t) => t.name === 'RELAY_TO').map((t) => resolvePersonaId(String(t.arg || '').split('|')[0].trim())).filter(Boolean));
+    const pending = () => promisedHandoffs(stripCues(stripTags(reply)), handoffNames(), id).filter((x) => x !== from && !chain.includes(x) && !sentTo().has(x) && !(sink && sink.relayed && sink.relayed.has(x)));
+    let owed = pending();
+    if (owed.length && depth < MAX_RELAY_DEPTH) {
+      if (T) T.step('Sending the next piece');
+      messages.push({ role: 'assistant', content: reply });
+      messages.push({ role: 'user', content: `[You said you are handing a piece to ${owed.map((x) => (ROSTER[x] || {}).name || x).join(', ')} but sent no [RELAY_TO]. A job is not done while a promised next step hasn't run. Emit [RELAY_TO: id | the task, with everything they need from your work] now, once per person. If they truly can't start until someone else finishes, send it to the one who finishes first. Then say what you sent.]` });
+      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+      replies.push(reply);
+      const inj3 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
+      if (inj3) {
+        messages.push({ role: 'assistant', content: reply });
+        messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj3}` });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        replies.push(reply);
+      }
+      owed = pending();
+    }
+    unsentPieces = owed;
+  } catch (e) { console.error(`follow through failed: relay hand-off round: ${e.message}`); }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -1206,6 +1255,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     sink.warnings.push(...fx.warnings.map((w) => `${p.name}: ${w}`));
     sink.confirms.push(...fx.confirms);
   }
+  if (unsentPieces.length) fx.warnings.push(`${unsentPieces.map((x) => (ROSTER[x] || {}).name || x).join(', ')}: ${p.name} said they get a piece but it was NOT sent, so it did not run — tell Mr. Burrus this piece is missing`);
   const receipts = [...fx.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...fx.confirms.map((c) => `⏳ waiting on his Confirm tap: ${c.label}`),
     ...relayMedia.map((m) => `✓ ${m.name.toLowerCase().replace(/_/g, ' ')} sent to Mr. Burrus`)];
   const clean = stripCues(stripTags(reply));
@@ -1536,31 +1586,47 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const V = require('./venture');
   const text = String(userText || '');
   if (!V.enabled() || given != null || resumes || queue || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(text)) return '';
-  if (!V.detectVenture(text)) return '';
+  // His existing businesses (names + notes, from business_targets) are never a new venture: a rename, merge or promotion just gets done.
+  const known = [];
+  try { for (const b of await syncedRows('business_targets').catch(() => [])) { if (b.business) known.push(b.business); const a = /aka:?\s*([^.;\n]+)/i.exec(b.notes || ''); if (a) known.push(...a[1].split(/[,/]/)); } } catch {}
+  if (!V.detectVenture(text, known)) return '';
   const key = text.toLowerCase().replace(/\W+/g, ' ').trim().slice(0, 200);
   const t = ventureSeen.get(key);
   if (t && Date.now() - t < 600000) return '';
   ventureSeen.set(key, Date.now());
+  // The job stays open (below 100) until A.R.A.'s report exists: it is finished by runPersonaTurn (`sink.ventureJob`)
+  // once her reply is written, or failed if that never happens.
+  const JP = require('./jobProgress');
+  const labels = ['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners', 'Follow-on pieces', 'Report back'];
+  const jobId = JP.start(persona, 'New venture', labels);
+  const jstep = (n) => { try { JP.step(jobId, labels[n - 1]); } catch (e) { if (JP.isCancel(e)) throw e; } };
   try {
-    const r = await require('./jobProgress').run(persona, 'New venture', ['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners', 'Report back'], async (job) => {
-      const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
-      const out = await V.runVenture(text, {
-        asker: persona,
-        relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
-        businesses: async () => {
-          const rows = await syncedRows('business_targets');
-          const fresh = rows.filter((x) => x.business && before.get(String(x.business).toLowerCase()) !== JSON.stringify(x));
-          return fresh.length ? fresh.map((x) => x.business).join(', ') : null;
-        },
-        step: (n) => { try { job.step(['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners'][n - 1]); } catch (e) { if (require('./jobProgress').isCancel(e)) throw e; } },
-      });
-      try { job.step('Report back'); } catch {}
-      return out;
+    const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
+    const r = await V.runVenture(text, {
+      asker: persona,
+      relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
+      businesses: async () => {
+        const rows = await syncedRows('business_targets');
+        const fresh = rows.filter((x) => x.business && before.get(String(x.business).toLowerCase()) !== JSON.stringify(x));
+        return fresh.length ? fresh.map((x) => x.business).join(', ') : null;
+      },
+      step: (n, id) => { jstep(n); if (n === 4 && id && jobId) JP.note(jobId, `Follow-on: ${(ROSTER[id] || {}).name || id}`); },
     });
-    sink.notes.push(`New venture ran in order: S.A.G.E.${r.money ? ' → A.T.L.A.S.' : ''} → ${r.lanes.map((id) => (ROSTER[id] || {}).name || id).join(', ') || 'no lane owners'}`);
-    return V.resultBlock(r, persona);
+    // A failed or missing piece shows on its own line of the job.
+    for (const s of r.steps) if (!s.ok) JP.note(jobId, `${(ROSTER[s.id] || {}).name || s.id} FAILED: ${String(s.text).slice(0, 80)}`);
+    for (const m of r.missing || []) JP.note(jobId, `${(ROSTER[m.id] || {}).name || m.id}'s piece did not land`);
+    jstep(5);
+    const list = await V.fitSteps(r, { summarise: async (id, t) => {
+      const out = await chatAs(ROSTER[persona].api, ROSTER[persona].model, 'You condense one teammate\'s finished work for a report. Keep every number, name, date, step and recommendation; drop only repetition and filler. Plain text, no preamble.', [{ role: 'user', content: t }], { maxTokens: 3000, fallback: true });
+      return String(out || '').trim();
+    } });
+    sink.ventureJob = jobId;
+    sink.ventureMissing = (r.missing || []).length + r.steps.filter((s) => !s.ok).length;
+    sink.notes.push(`New venture ran in order: S.A.G.E.${r.money ? ' → A.T.L.A.S.' : ''} → ${r.lanes.map((id) => (ROSTER[id] || {}).name || id).join(', ') || 'no lane owners'}${(r.missing || []).length ? ` (${r.missing.length} promised piece(s) did not land)` : ''}`);
+    return V.resultBlock(r, persona, list);
   } catch (e) {
-    if (require('./jobProgress').isCancel(e)) { sink.warnings.push('the new-venture run was cancelled by him'); return ''; }
+    if (JP.isCancel(e)) { sink.warnings.push('the new-venture run was cancelled by him'); return ''; }
+    try { JP.fail(jobId, e); } catch {}
     console.error(`venture failed: ${e.message}`);
     sink.warnings.push(`new venture pipeline failed: ${e.message.slice(0, 200)}`);
     return '';
@@ -1576,11 +1642,12 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
 // A turn that runs past ~20 s is a job on its persona's Telegram board, a step per round (owner,
 // 2026-11-29), so "I'm on it" is visible or visibly absent. Shorter turns leave nothing behind.
 async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
-  const T = require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
+  const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
+  if (T === null) return runPersonaTurnRun(personaId, userText, deliver, opts, null); // a replay (server/fixVerify.js): no board
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false } = {}, T = null) {
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
@@ -1593,7 +1660,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem) : personaSystemPrompt(persona, ctx, gs, custom, mem);
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
   // repo itself, so the code brief is only for the plain-model fallback.
-  let engine = persona === 'jarvis' && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
+  let engine = persona === 'jarvis' && !replay && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
   // FRONT DESK (owner, 2026-11-23: "he's never supposed to be gone and yet he still
   // leaves"): the engine runs one turn at a time, so a new message used to wait
   // behind whatever he was working on, sometimes half an hour. While a turn is
@@ -1608,6 +1675,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
+  { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
+    const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
+    const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
+    if (was && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
+    else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
+  }
   if (persona === 'stephanie') {
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
@@ -1624,7 +1697,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const history = await loadHistory(persona);
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
-  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group };
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay };
 
   // 4000: a long note lives inside the reply's tag — at 1200 it was cut off
   // mid-note, the tag never closed, and nothing was saved.
@@ -1648,10 +1721,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
-  const ventureOut = await ventureStep(persona, userText, { given, resumes, queue }, sink);
+  const ventureOut = replay ? '' : await ventureStep(persona, userText, { given, resumes, queue }, sink);
   if (ventureOut) messages[messages.length - 1] = { role: 'user', content: `${messages[messages.length - 1].content}\n\n${ventureOut}` };
   const cantEligible = given == null && !resumes && !queue && !/^\s*\[/.test(userText); // his own top-level message only
-  let reply = await brain(messages);
+  let reply;
+  try { reply = await brain(messages); }
+  catch (e) { if (sink.ventureJob) require('./jobProgress').fail(sink.ventureJob, `A.R.A.'s report was never written: ${e.message}`); throw e; }
+  if (sink.ventureJob) require('./jobProgress').done(sink.ventureJob, 'Report written'); // 100% only now: every step and the report are done
   const replies = [reply];
   const looked = [];
 
@@ -1694,6 +1770,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
+  let claimNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
     const extraRound = async (note, label = 'Follow-through') => {
@@ -1734,13 +1811,39 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
       const still = ft.promisedCheck(stripCues(stripTags(reply)));
-      if (still) ft.scheduleFollowUp(persona, still, userText);
+      if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
+    }
+
+    // EMPTY CLAIMS (server/claimCheck.js, owner 2026-11-29): the reply says something was run / sent / saved /
+    // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
+    // says plainly it did NOT happen and a code worker is filed to find out why. Not for J.A.R.V.I.S.'s engine.
+    const cc = require('./claimCheck');
+    if (cc.enabled() && !engineUsed) {
+      try {
+        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length });
+        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+        if (aud.empty.length) {
+          const said0 = aud.empty[0];
+          await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said').catch((e) => console.error(`claim check failed: claim round: ${e.message}`));
+          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+          if (aud.empty.length) {
+            const finalReply = stripCues(stripTags(reply));
+            const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
+            const filed = cantEligible ? await cc.file({
+              persona, name: p.name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked: userText, reply: finalReply, at: Date.now(),
+              tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
+            }) : '';
+            claimNotice = cc.noticeLine(aud.empty, dx.cause, filed);
+          }
+        }
+      } catch (e) { console.error(`claim check failed: ${e.message}`); }
     }
   }
 
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
+  // A fix-verify replay never acts: the write tags it emitted are listed, not run.
+  const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   fx.notes.push(...sink.notes);
   fx.warnings.push(...sink.warnings);
@@ -1782,6 +1885,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (!calRan && /\b(added|put|set|scheduled|booked|moved|updated|blocked)\b[^.\n]{0,50}\b(calendar|schedule)\b|\b(calendar|schedule)\b[^.\n]{0,30}\b(added|updated|set)\b/i.test(clean)) {
     fx.warnings.push('nothing actually went on your Google Calendar this turn (no calendar tag ran) — tell me again and I\'ll add it');
   }
+  if (claimNotice) fx.warnings.push(claimNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (!clean) spoken = clean = fx.notes.length ? `Done — ${fx.notes.join('; ')}.` : media.length ? 'Here you go.' : 'On it.';
   spoken = forSpeech(spoken);
@@ -1796,6 +1900,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const lookedUp = looked.join('\n\n').slice(0, 2500);
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
+  if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), warnings: fx.warnings } };
   await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
   await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
   // "[on Telegram]" lets the app pick these out (its local table has no

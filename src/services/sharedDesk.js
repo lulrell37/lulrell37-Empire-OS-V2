@@ -54,12 +54,12 @@ export async function sharedInjections(text,pid,asked){
   catch(e){return [`SHARED TOOLS failed — ${e.message}. Nothing was switched or fetched; tell him plainly.`];}
 }
 
-export async function followNotes(pid,reply,asked){
-  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||'')},timeoutMs:8000});}
-  catch{return{check:'',ask:''};}
+export async function followNotes(pid,reply,asked,tags){
+  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),...(Array.isArray(tags)?{tags}:{})},timeoutMs:12000});}
+  catch{return{check:'',ask:'',claim:''};}
 }
-export async function followFinal(pid,reply,asked){
-  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true},timeoutMs:8000});}
+export async function followFinal(pid,reply,asked,tags){
+  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true,...(Array.isArray(tags)?{tags}:{})},timeoutMs:15000});}
   catch{return{scheduled:false};}
 }
 
