@@ -61,3 +61,16 @@ for (const t of fine) assert.strictEqual(ft.asksOwner(t), '', `fair to ask him: 
   assert.match(ft.CANT_ROUND("I can't", ['rogue'], { rogue: 'R.O.G.U.E.' }), /\[RELAY_TO: id/);
 }
 console.log('cant round ok');
+
+// 2026-11-29 nightly review: offers to do a safe step, and "send them one at a time" promises.
+{
+  const ft = require('../followThrough');
+  assert.ok(ft.offersToDo('I need the correct return_policy_id from your Etsy account first. Want me to pull your return policies now to get the right ID and re-run?'), 'offer to pull is a stall');
+  assert.ok(ft.offersToDo('Should I retry the create?'));
+  assert.strictEqual(ft.offersToDo('Want me to publish it live?'), '', 'publishing stays his call');
+  assert.strictEqual(ft.offersToDo('Should I send the email to Dana?'), '', 'sending stays his call');
+  assert.ok(ft.promisedWork("I'll send them one at a time."), 'send promise');
+  assert.ok(ft.promisedWork("I'll retry the mockups with the new model."), 'retry promise');
+  assert.match(ft.OFFER_ROUND('x'), /never ask him/);
+}
+console.log('offers ok');

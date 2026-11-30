@@ -108,5 +108,12 @@ const empty = async (t, r = NONE) => (await C.audit(t, r, { names: NAMES, classi
   assert.ok(sw.SWITCHES.auto_fix_live);
   assert.ok(!sw.match('all').includes('auto_fix_live'));
   assert.deepStrictEqual(sw.match('auto fixes go live'), ['auto_fix_live']);
+  {
+    const cc = require('../claimCheck');
+    const claim = { kind: 'write', said: 'Worker 1 was started in my previous step.', strong: true };
+    assert.ok(!cc.covered(claim, cc.receiptsOf({})), 'no receipt this turn: empty');
+    assert.ok(cc.covered(claim, cc.receiptsOf({ workerRecent: true })), 'a worker from an earlier step covers a worker claim');
+    assert.ok(!cc.covered({ kind: 'write', said: 'Saved it to Drive.', strong: true }, cc.receiptsOf({ workerRecent: true })), 'only worker claims');
+  }
   console.log('claim check: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

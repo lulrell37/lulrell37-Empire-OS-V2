@@ -31,6 +31,11 @@ const PINNED = [
   '- [all] When he disputes a fact (the word of the day, a number, a name), re-read the real source (the brief, the HUD, the note) with a tool BEFORE answering, quote it, and never just repeat the earlier answer or ask him for the correct one (2026-11-28)',
   '- [all] Never tell him something was sent, made or delivered because a teammate said so: only when the receipt shows it; "ran no actions" means it did not happen and you say so plainly (2026-11-28)',
   '- [all] Before telling him a catalog or product search (Printify, Etsy, the web) came back empty, try several varied search terms; never report nothing found after one or two tries (2026-11-28)',
+  '- [all] "Is that everything?" / "what do we have in queue to push?" means what is BUILDING: code workers and branches waiting to ship ([WORKER_STATUS]); answer only that, never Etsy drafts, Printify or other open tasks (2026-11-29)',
+  '- [all] The first sentence of a reply is the literal answer to his last question; when he asks a yes/no (e.g. after sending a link: "is that what they use in the video?") the first word is Yes or No, and a link or a statement is not an order to start a worker (2026-11-29)',
+  '- [all] A missing ability a persona asks for ([NEED_FEATURE]) is an automatic build and deploy: it needs no push and no word from him, so never tell him it is waiting on a push; only fixes from reviews wait for his push (2026-11-29)',
+  '- [all] Before saying a worker is or is not running, read [WORKER_STATUS] for the real list; a worker started in an earlier step of the chat counts, so never call a duplicate-worker warning wrong or right from the last reply alone (2026-11-29)',
+  '- [all] Never ask him whether to fetch an id, policy, title or note you can look up yourself (Etsy return_policy_id, taxonomy_id, shipping profile): pull it with your tags and retry in the same reply (2026-11-29)',
   '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
 ];
 // These see every line: A.R.A. runs the team and J.A.R.V.I.S. builds for all of it.
