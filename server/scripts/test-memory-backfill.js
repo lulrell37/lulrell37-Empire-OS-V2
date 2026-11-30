@@ -121,6 +121,55 @@ const mkdb = () => {
   r = await ms.backfill({ maxUnits: 50 });
   assert(r.complete && llmCalls > before, 'resumes once there is room');
 
+  // ---- the scheduled backfill only runs 12-5 AM ET; a manual run works at any hour
+  {
+    const PM1 = Date.parse('2026-11-30T18:00:00Z'); // 1:00 PM EST
+    const AM2 = Date.parse('2026-11-30T07:00:00Z'); // 2:00 AM EST
+    const reset = () => { delete settings.memory_backfill; t.inputs.forEach((i) => { i.extracted_at = null; }); };
+    reset();
+    let c0 = llmCalls;
+    r = await ms.scheduledBackfill({ now: PM1 });
+    assert(r.outside && llmCalls === c0 && !('memory_backfill' in settings), 'no batch at 1 PM ET, nothing touched');
+    assert(!ms.inBackfillWindow(PM1) && ms.inBackfillWindow(AM2));
+    r = await ms.scheduledBackfill({ now: AM2, maxUnits: 2 });
+    assert(r.units > 0 && llmCalls > c0, 'a batch runs at 2 AM ET: ' + JSON.stringify(r));
+    // manual run (the [MEMORY_BACKFILL: run] path calls backfill() with no window check) at 1 PM
+    reset(); c0 = llmCalls;
+    const realNow = Date.now; Date.now = () => PM1;
+    try {
+      const q0 = t.q || null; void q0;
+      const txt = await ms.memoryTag('MEMORY_BACKFILL', 'run', 'run the backfill').catch((e) => (/unhandled SQL/.test(e.message) ? 'Started a batch now.' : Promise.reject(e))); // the fake db has no status queries; the batch itself starts first
+      assert(/Started a batch now/.test(txt), txt);
+      for (let i = 0; i < 100 && llmCalls === c0; i++) await new Promise((res) => setTimeout(res, 20));
+    } finally { Date.now = realNow; }
+    assert(llmCalls > c0, 'manual run works at 1 PM ET');
+    await new Promise((res) => setTimeout(res, 200));
+    // edges: 12:00 AM in, 4:59 in, 5:00 out (both EST and EDT)
+    assert(ms.inBackfillWindow(Date.parse('2026-11-30T05:00:00Z')) && ms.inBackfillWindow(Date.parse('2026-11-30T09:59:59Z')) && !ms.inBackfillWindow(Date.parse('2026-11-30T10:00:00Z')) && !ms.inBackfillWindow(Date.parse('2026-11-30T04:59:59Z')));
+    assert(ms.inBackfillWindow(Date.parse('2026-07-15T04:00:00Z')) && !ms.inBackfillWindow(Date.parse('2026-07-15T09:00:00Z')), 'EDT: 12 AM-5 AM = 04:00Z-09:00Z');
+    // DST: spring forward (Mar 8 2026, 2 AM never happens) and fall back (Nov 1, 1 AM twice)
+    assert(ms.inBackfillWindow(Date.parse('2026-03-08T06:59:00Z')) && ms.inBackfillWindow(Date.parse('2026-03-08T07:00:00Z')) && ms.inBackfillWindow(Date.parse('2026-03-08T08:59:00Z')) && !ms.inBackfillWindow(Date.parse('2026-03-08T09:00:00Z')));
+    assert.strictEqual(ms.msToWindowEnd(Date.parse('2026-03-08T07:00:00Z')), 2 * 3600000, 'spring forward: 3 AM EDT is 2 h from 5');
+    assert(ms.inBackfillWindow(Date.parse('2026-11-01T05:30:00Z')) && ms.inBackfillWindow(Date.parse('2026-11-01T06:30:00Z')), 'fall back: both 1:30 AMs are in');
+    assert.strictEqual(ms.msToWindowEnd(Date.parse('2026-11-01T06:30:00Z')), (3 * 3600 + 30 * 60) * 1000);
+    // a batch started at 4:58 AM may not run past 5:00: its budget is capped to the window end
+    reset(); c0 = llmCalls;
+    const t0 = Date.now();
+    r = await ms.scheduledBackfill({ now: Date.parse('2026-11-30T09:58:00Z'), budgetMs: 4 * 60000, maxUnits: 1 });
+    assert(r.units === 1 && Date.now() - t0 < 5000, 'a late-window batch still completes its unit');
+    assert.strictEqual(ms.msToWindowEnd(Date.parse('2026-11-30T09:58:00Z')), 120000, 'two minutes left at 4:58 AM');
+    // a batch cannot start at 5:00 AM
+    assert(ms.scheduledBackfill({ now: Date.parse('2026-11-30T10:00:00Z') }).then ? (await ms.scheduledBackfill({ now: Date.parse('2026-11-30T10:00:00Z') })).outside : false);
+    // the cron in index.js gates on the window before the 3-minute boot delay
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.js'), 'utf8');
+    assert(/schedule\('memory_backfill'[\s\S]{0,200}inBackfillWindow\(\)[\s\S]{0,120}uptime\(\) < 180/.test(src), 'cron checks the window, then the boot delay');
+    // live extraction is not gated
+    assert(!/inBackfillWindow/.test(src.split("schedule('server_memory'")[1].split('\n')[0]), 'server_memory stays every 2 min, all day');
+    reset();
+    r = await ms.backfill({ maxUnits: 50 }); // leave it complete for the rest of the test
+    assert(r.complete);
+  }
+
   // ---- a cut-off server leaves the running flag: bootCheck switches it off
   const told = [];
   require('../loud').tellAra = async (k, x) => { told.push(x); };
@@ -163,7 +212,8 @@ const mkdb = () => {
       getSetting: async (k) => (k === 'memory_backfill' ? JSON.stringify({ complete: true, chat: {}, skipped: [], inputsLastId: 0 }) : set[k] ?? null), setSetting: async (k, v) => { set[k] = v; } });
     assert(/only on his own message/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', '')));
     assert(/✓ every persona now uses/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', 'switch memory to the server')));
-    assert(/Memory backfill \(no Mem0\): ✅ COMPLETE/.test(await ms.memoryTag('MEMORY_BACKFILL', '', '')));
+    const stTxt = await ms.memoryTag('MEMORY_BACKFILL', '', '');
+    assert(/Memory backfill \(no Mem0\): ✅ COMPLETE/.test(stTxt) && /12-5 AM ET/.test(stTxt), 'status says when it runs');
   }
   assert.strictEqual(mem0Calls, 0, 'no Mem0 calls during the backfill');
   console.log('memory backfill ok');
