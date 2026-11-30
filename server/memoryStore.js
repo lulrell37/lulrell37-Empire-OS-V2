@@ -357,7 +357,7 @@ function kick() {
 // last (ts, id) of a chat chunk done. A batch is bounded (BACKFILL_MAX_UNITS 6 per
 // run, BACKFILL_BUDGET_MS 4 min) and stops when memoryRoom() says the VM is short of
 // memory. memory_backfill_running is set while it works; bootCheck treats a mark left
-// over like memory_mirror_running. Runs every 5 min (switch `memory_backfill`) until
+// over like memory_mirror_running. Runs every 5 min, 12-5 AM ET only (switch `memory_backfill`), until
 // complete. Failures log `memory backfill failed: …` (sentinel SCHEDULED).
 // Order: all inputs first, then each persona's conversations oldest first; a fact
 // from a later source can update one from an earlier one, never the other way round.
@@ -497,6 +497,30 @@ async function backfill({ maxUnits = MAX_UNITS(), budgetMs = BUDGET_MS() } = {})
 // The page is finished when the last chunk's mark reached the last chunk of the page.
 const i_all = (chunks, ps) => chunks.length > 0 && ps.ts === chunks[chunks.length - 1].last.ts && ps.id === chunks[chunks.length - 1].last.id;
 
+// The scheduled backfill only runs 12:00 AM-4:59 AM ET (owner, 2026-11-30: what's happening
+// now comes first, older stuff is for the night). The ET hour is read with Intl, so DST
+// shifts (23- and 25-hour days) never move the window. A manual [MEMORY_BACKFILL: run]
+// ignores it.
+const WINDOW_START_H = 0, WINDOW_END_H = 5; // ET, end exclusive
+function etParts(now = Date.now()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(now)).map((x) => [x.type, x.value]));
+  return { h: Number(p.hour) % 24, m: Number(p.minute), s: Number(p.second) };
+}
+const inBackfillWindow = (now = Date.now()) => { const { h } = etParts(now); return h >= WINDOW_START_H && h < WINDOW_END_H; };
+// ms left until 5:00 AM ET (0 outside the window).
+function msToWindowEnd(now = Date.now()) {
+  if (!inBackfillWindow(now)) return 0;
+  const { h, m, s } = etParts(now);
+  return ((WINDOW_END_H - h) * 3600 - m * 60 - s) * 1000;
+}
+// What the 5-minute cron calls: outside the window it returns at once (no log, no work);
+// inside, one batch whose time budget never runs past 5:00 AM ET.
+async function scheduledBackfill({ now = Date.now(), ...opts } = {}) {
+  if (!inBackfillWindow(now)) return { skipped: 'outside the 12-5 AM ET window', outside: true };
+  const budgetMs = Math.min(opts.budgetMs || BUDGET_MS(), Math.max(1000, msToWindowEnd(now)));
+  return backfill({ ...opts, budgetMs });
+}
+
 // Progress for [MEMORY_BACKFILL].
 async function backfillStatus() {
   const st = await bfState();
@@ -515,7 +539,7 @@ async function backfillStatus() {
   const running = Number(await d().getSetting('memory_backfill_running').catch(() => 0)) || 0;
   return {
     complete: !!st.complete, skipped: st.skipped, facts: facts.reduce((a, f) => a + Number(f.live), 0),
-    text: `Memory backfill (no Mem0): ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}`,
+    text: `Memory backfill (no Mem0): ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}. It runs on its own 12-5 AM ET only (live conversations come first); [MEMORY_BACKFILL: run] starts a batch at any hour.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}`,
   };
 }
 
@@ -558,7 +582,7 @@ async function check() {
 }
 
 // [MEMORY_ENGINE: server|mem0] / [MEMORY_CHECK] (J.A.R.V.I.S.; A.R.A. can check).
-const MEMORY_TOOLS = ` - MEMORY ENGINE: [MEMORY_CHECK] compares the server's own copy of memory with Mem0, persona by persona. [MEMORY_ENGINE: server] switches every persona to the server's own memory (search, history, and pulling facts out of each conversation itself; Mem0 still gets every add as a safety net); [MEMORY_ENGINE: mem0] switches back. [MEMORY_BACKFILL] shows how far the server's own memory has been built from its saved inputs and conversations (no Mem0 reads); [MEMORY_BACKFILL: run] starts a batch now (it also runs every 5 min until complete). Switch only on his own message asking for it, and run [MEMORY_CHECK] first: if it doesn't match, tell him what's missing instead of switching.`;
+const MEMORY_TOOLS = ` - MEMORY ENGINE: [MEMORY_CHECK] compares the server's own copy of memory with Mem0, persona by persona. [MEMORY_ENGINE: server] switches every persona to the server's own memory (search, history, and pulling facts out of each conversation itself; Mem0 still gets every add as a safety net); [MEMORY_ENGINE: mem0] switches back. [MEMORY_BACKFILL] shows how far the server's own memory has been built from its saved inputs and conversations (no Mem0 reads); [MEMORY_BACKFILL: run] starts a batch now at any hour (on its own it runs every 5 min between 12 and 5 AM ET until complete). Switch only on his own message asking for it, and run [MEMORY_CHECK] first: if it doesn't match, tell him what's missing instead of switching.`;
 async function memoryTag(name, arg, asked = '') {
   if (name === 'MEMORY_CHECK') return (await check()).text;
   if (name === 'MEMORY_BACKFILL') {
@@ -612,7 +636,7 @@ async function bootCheck() {
 module.exports = {
   bootCheck, memoryRoom,
   recordInput, embed, mirrorPersona, embedMissing, tick, status, EMBED_DIMS,
-  engine, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, backfillStatus, chunkChat, kick, check, parseOps,
+  engine, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, scheduledBackfill, inBackfillWindow, msToWindowEnd, backfillStatus, chunkChat, kick, check, parseOps,
   MEMORY_TOOLS, MEMORY_TAGS, memoryTag, EXTRACT_SYSTEM,
   _set: (x) => { deps = x; vecReady = null; engineCache = { at: 0, v: 'mem0' }; },
 };

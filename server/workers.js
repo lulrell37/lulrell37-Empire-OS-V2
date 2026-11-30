@@ -140,7 +140,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   }
   await load();
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}) };
   await save();
   boardKick();
   pump();
@@ -480,7 +480,7 @@ function defaultReport(w) {
     const icon = { done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•';
     const head = w.partial ? 'PARTLY DONE — needs you' : ({ done: 'finished', needs_you: 'stopped — it needs you', failed: 'FAILED' }[w.status] || w.status);
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
-    const text = `${icon} Worker ${w.slot || '?'} of 5 ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${String(w.result || '(no report)').slice(0, 3000)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" to J.A.R.V.I.S. to ship it.' : ''}`;
+    const text = `${icon} Worker ${w.slot || '?'} of 5 ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" to J.A.R.V.I.S. to ship it.' : ''}`;
     return voiceThenText(w, text);
   }
 }
@@ -1116,9 +1116,9 @@ The branch \`${b.branch}\` is the COMBINED merge of these branches onto main (ea
 1. \`git fetch origin main\`; list the changed files (\`git diff --name-only origin/main...HEAD\`). Run \`node --check\` on every changed .js file.
 2. \`cd server && (npm ci || npm install)\`; make sure \`pg\` is installed (or that tests mock it) so NO test is skipped for a missing module. Run EVERY \`node server/scripts/test-*.js\` (a loop, one at a time, with its exit code and output tail kept). That includes the mirror-drift tests (test-market-structure, test-desks, test-relay-lanes, test-owner-profile, test-holidays, test-relay-promises, test-group-chat and any other that compares server/ and src/ copies).
 3. Run \`node scripts/check-shadowed-calls.js\` from the repo root.
-4. Review the combined diff for logical clashes the tests can't see: the same function or export defined twice, a function one branch changed that another branch calls the old way, a renamed or removed export still imported elsewhere, a tag, switch key or env name defined twice, both copies of a mirrored file (server/ and src/) changed differently, two AGENTS.md sections contradicting each other.
+4. Review the combined diff for logical clashes the tests can't see: the same function or export defined twice, a function one branch changed that another branch calls the old way, a renamed or removed export still imported elsewhere, a tag, switch key or env name defined twice, both copies of a mirrored file (server/ and src/) changed differently, two AGENTS.md sections contradicting each other. Also ask WHAT THE COMBINED CHANGE COULD BREAK: ordinary inputs and other callers each branch's change now touches (every persona, quoted or casual text, relays and bot-sent turns, app and Telegram paths, mirrored copies); where a test is missing for a likely misfire, add one.
 5. A test that fails: run it on \`origin/main\` too (\`git stash\`-free: use \`git worktree add /tmp/mainwt origin/main\`). Failing there as well = PRE-EXISTING, not this batch's; list it and move on. Failing only here = a clash: FIX IT on this branch, keeping every branch's intent (never delete a branch's feature to make a test pass, never weaken a test), re-run the full set, commit the fix on this branch (a normal commit; the job pushes it; never touch main, never force-push).
-Report: first line DONE only if every check passes at the end (after your fixes); otherwise FAILED. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
+Report: first line DONE only if every check passes at the end (after your fixes); otherwise FAILED. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, a short WHAT CAN GO WRONG section (the risks you looked at and what you tested), and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
 
 async function integrationBegin(pick, state, tmp, ctx) {
   const id = `i${Date.now().toString(36)}`;

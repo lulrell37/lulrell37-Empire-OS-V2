@@ -232,10 +232,12 @@ function startMemoryMirrorCron() {
   schedule('server_memory', '*/2 * * * *', () => ms.extractTick().then((r) => (r.done || r.failed) && console.log('server memory:', JSON.stringify(r))).catch((e) => console.error('server memory failed:', e.message)));
   // The backfill: the server's own memory from its saved inputs and conversations, no Mem0
   // calls. Every 5 min, a bounded batch, until complete (then each run returns at once).
-  // Not started in the first 3 minutes after boot, and never before bootCheck has run.
+  // Only 12:00-4:59 AM ET (what's happening now comes first; the ET hour is checked in
+  // scheduledBackfill, DST-safe). Not started in the first 3 minutes after boot.
   schedule('memory_backfill', '*/5 * * * *', async () => {
+    if (!ms.inBackfillWindow()) return;
     if (process.uptime() < 180) return;
-    const r = await ms.backfill().catch((e) => { console.error('memory backfill failed:', e.message); return {}; });
+    const r = await ms.scheduledBackfill().catch((e) => { console.error('memory backfill failed:', e.message); return {}; });
     if (r.units || r.embedded) console.log('memory backfill:', JSON.stringify(r));
   });
   // First copy 20 min after boot (not in the busy first minutes), unless a copy was

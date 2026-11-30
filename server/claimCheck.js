@@ -242,7 +242,7 @@ const live = () => require('./switches').isOn('auto_fix_live').catch(() => false
 function rundown(entry, body, title, state) {
   const when = new Date(entry.at || Date.now()).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
   const name = (require('./personas').ROSTER[entry.persona] || {}).name || entry.persona;
-  return `🛠 **Claim fix — ${name}** (worker #${entry.worker})\n\nSEEN: ${when} ET, you said "${String(entry.asked || '').slice(0, 300)}". ${name} told you "${entry.said}" and nothing ran, even after a second round (server guessed: ${entry.cause}).\n\n${body.slice(0, 2500)}\n\n${state}`;
+  return `🛠 **Claim fix — ${name}** (worker #${entry.worker})\n\nSEEN: ${when} ET, you said "${String(entry.asked || '').slice(0, 300)}". ${name} told you "${entry.said}" and nothing ran, even after a second round (server guessed: ${entry.cause}).\n\n${require('./fixVerify').keepSection(body, 2500)}\n\n${state}`;
 }
 
 async function finish(w) {
