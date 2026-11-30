@@ -48,6 +48,23 @@ const d = () => deps || {
 
 const REPLAY_INSTRUCTION = `LAST LINE OF YOUR REPORT, so the fix can be proven live after it ships: REPLAY: <persona id> | <the message he originally sent that failed, word for word> | <what should happen now, in one line (which tag should run, what the reply must contain, what must not appear)>. If several things were fixed, pick the clearest one. If nothing can be replayed as a chat message (a crash, a cron, an app-only screen), write REPLAY: none | why.`;
 
+const WHAT_CAN_GO_WRONG = `WHAT CAN GO WRONG (Mr. Burrus's standing order, 2026-11-30: "when we do fixes… run it through a what can go wrong section as they're building the fix"). While you build, and BEFORE you report DONE, think about what your change could misfire on or break. Worker #125's follow-through / empty-claim checks were right for their target but flagged ordinary text (quiz lines like "let me check you", quoted words, an earlier turn's worker receipt) and derailed another persona's lesson. So list the NORMAL inputs and OTHER callers: every persona, not just the one in the complaint; quoted text; teaching or casual phrasing; relays and bot-sent turns; the app path and the Telegram path; mirrored copies (server/ and src/); other features that call the same function. Add tests for the likely ones: false positives (text that must NOT trigger) as well as the original bug. Put a section headed WHAT CAN GO WRONG in your report (before the REPLAY line): each risk in one plain line, and whether you tested it.`;
+
+// Every fix-type code worker's task carries it (idempotent), whoever started the worker.
+const withWrongCheck = (task) => (/WHAT CAN GO WRONG \(Mr\. Burrus/.test(String(task)) ? String(task) : `${task}\n\n${WHAT_CAN_GO_WRONG}`);
+
+// The report's WHAT CAN GO WRONG section (heading to the next all-caps heading or the end), or ''.
+const WRONG_RE = /^[ \t>*#_-]*WHAT CAN GO WRONG[^\n]*\n[\s\S]*?(?=\n[ \t>*#_-]*(?:REPLAY|CHANGES FOR HIM|ROOT CAUSE|FIXED|SEEN|PROOF|TESTS?)\b[^\n]*(?::|\n)|(?![\s\S]))/im;
+const wrongSection = (text) => { const m = WRONG_RE.exec(String(text || '')); return m ? m[0].trim() : ''; };
+// Cut a report to max characters but never lose its WHAT CAN GO WRONG section.
+function keepSection(text, max, secMax = 900) {
+  text = String(text || '');
+  if (text.length <= max) return text;
+  const sec = wrongSection(text).slice(0, secMax);
+  if (!sec || text.slice(0, max).includes(sec)) return text.slice(0, max);
+  return `${text.slice(0, Math.max(0, max - sec.length - 2)).trimEnd()}\n\n${sec}`;
+}
+
 // ---- reading a replay ------------------------------------------------------------------
 
 function parseReplay(text) {
@@ -244,4 +261,4 @@ async function finish(w) {
   return true;
 }
 
-module.exports = { onShipped, verify, verifyDue, afterBoot, finish, judge, parseReplay, replayOf, chainOf, followUpTask, REPLAY_INSTRUCTION, enabled, KEY, MAX_TRIES, _set: (x) => { deps = x; } };
+module.exports = { onShipped, verify, verifyDue, afterBoot, finish, judge, parseReplay, replayOf, chainOf, followUpTask, REPLAY_INSTRUCTION, WHAT_CAN_GO_WRONG, withWrongCheck, wrongSection, keepSection, enabled, KEY, MAX_TRIES, _set: (x) => { deps = x; } };

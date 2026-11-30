@@ -126,7 +126,7 @@ async function run(kind, reason) {
 async function finish(w, kindLabel = '') {
   const { title, body } = parseReply(w.result);
   const head = kindLabel ? `🛠 **${kindLabel} — ${w.title}** (worker #${w.id})` : `🛠 **Auto-fix — the server ${String(w.title).replace(/^Auto-fix: server /, '')}** (worker #${w.id})`;
-  const report = `${head}\n\n${body.slice(0, 3000)}${w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : ''}`;
+  const report = `${head}\n\n${require('./fixVerify').keepSection(body, 3000)}${w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : ''}`;
   if (w.status !== 'done') { await send(`${report}\n\n⚠️ The worker didn't finish (${w.status}).`); return true; }
   if (!/pushed/.test(w.pushed || '') || !title) { await send(`${report}\n\nNo code change, so there's nothing to merge.`); return true; }
   let pr;

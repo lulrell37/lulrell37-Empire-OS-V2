@@ -232,7 +232,7 @@ async function tick({ now = d().now(), day = null, force = false } = {}) {
 
 // The review worker reported (workers.report → onDone). Returns true: handled here.
 async function finish(w) {
-  const body = String(w.result || '').trim().slice(0, 3200);
+  const body = require('./fixVerify').keepSection(String(w.result || '').trim(), 3200);
   const head = `🔎 Nightly review — ${String(w.title).replace(/^Nightly review:\s*/, '')} (worker #${w.id})`;
   const link = w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : '';
   let text;
