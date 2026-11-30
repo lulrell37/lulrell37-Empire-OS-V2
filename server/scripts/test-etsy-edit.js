@@ -122,6 +122,12 @@ assert.throws(() => X.safeUrl('file:///etc/passwd'), /http/);
     const keep = X.parseKV(await mod.resolveCreateArg('title=T; return_policy_id=#77; shipping_profile_id=9', L));
     assert.strictEqual(keep.return_policy_id, '77'); assert.strictEqual(keep.shipping_profile_id, '9');
   }
+  // over-long title: the error quotes it and says to shorten that one (2026-11-30)
+  {
+    const long = 'Blessed Visionary ' + 'x'.repeat(130);
+    assert.throws(() => X.pickFields({ title: long }, ['title'], 'listing create'), (e) => e.message.includes(long) && /\b148\b/.test(e.message) && /never invent/.test(e.message));
+    assert.ok(/shorten that same text yourself/i.test(X.ETSY_EDIT_TOOLS));
+  }
   Object.assign(E, orig);
   console.log('etsy edit: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
