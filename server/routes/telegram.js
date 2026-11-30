@@ -318,6 +318,8 @@ async function handleMessages(personaId, bot, msgs) {
   const started = Date.now();
   // He sounds annoyed → that persona's chat is reviewed on its own (server/annoyanceReview.js); never holds the turn up.
   if (!require('../groupChat').isGroupChat(msg.chat)) require('../annoyanceReview').consider(personaId, text).catch(() => {});
+  // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
+  if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
     const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat) });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);

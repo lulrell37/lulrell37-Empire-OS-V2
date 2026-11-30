@@ -1176,6 +1176,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   const sys = [
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
+    await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
@@ -1689,6 +1690,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
+  { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
     const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
