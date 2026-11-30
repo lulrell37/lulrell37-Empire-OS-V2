@@ -170,7 +170,7 @@ async function run(persona, trigger, reasons, now, state) {
 
 // The worker reported: the rundown goes to him on J.A.R.V.I.S.'s bot.
 async function finish(w) {
-  const body = String(w.result || '').replace(/^\s*REPLAY\s*:.*$/gim, '').trim().slice(0, 3400);
+  const body = require('./fixVerify').keepSection(String(w.result || '').replace(/^\s*REPLAY\s*:.*$/gim, '').trim(), 3400);
   const who = String(w.title).replace(/^Live review:\s*/, '');
   const head = `🔎 ${who}: you sounded annoyed, so I reviewed the chat (worker #${w.id})`;
   const link = w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : '';
