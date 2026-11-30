@@ -211,11 +211,54 @@ async function listings({ limit = 100, state = 'active' } = {}) {
   return (j && j.results) || [];
 }
 const fmtListing = (l) => `• #${l.listing_id} ${String(l.title || '').slice(0, 80)} — ${l.price ? usd(money(l.price)) : '?'} · ${l.quantity ?? '?'} in stock · ${l.views ?? 0} views · ${l.num_favorers ?? 0} favs · ${(l.images || []).length} photos · tags: ${(l.tags || []).join(', ') || 'none'}`;
-async function listingsText(state = 'active') {
-  const ls = await listings({ state });
-  if (!ls.length) return `ETSY: no ${state} listings.`;
-  const views = ls.reduce((a, l) => a + (l.views || 0), 0);
-  return `ETSY — ${SHOP}: ${ls.length} ${state} listings, ${views} total views.\n${ls.map(fmtListing).join('\n')}`;
+const ALL_STATES = ['active', 'draft', 'inactive']; // a plain read covers these; expired / sold_out only when asked for
+let readListings = listings; // swappable in tests
+let isConnected = () => connected();
+// Every state at once: { active: [...], draft: [...], inactive: [...] }. One state failing is noted, all failing throws.
+async function listingsByState() {
+  const out = {}; const failed = []; let lastErr = null;
+  await Promise.all(ALL_STATES.map(async (st) => {
+    try { out[st] = await readListings({ state: st }); } catch (e) { out[st] = []; failed.push(st); lastErr = e; }
+  }));
+  if (failed.length === ALL_STATES.length) throw lastErr;
+  return { by: out, failed };
+}
+async function listingsText(state) {
+  if (state) { // one explicit state: only that state
+    const ls = await readListings({ state });
+    if (!ls.length) return `ETSY: no ${state} listings.`;
+    const views = ls.reduce((a, l) => a + (l.views || 0), 0);
+    return `ETSY — ${SHOP}: ${ls.length} ${state} listings, ${views} total views.\n${ls.map(fmtListing).join('\n')}`;
+  }
+  const { by, failed } = await listingsByState();
+  const total = ALL_STATES.reduce((a, st) => a + by[st].length, 0);
+  const note = failed.length ? `\n(couldn't read: ${failed.join(', ')} — try [ETSY_LISTINGS: ${failed[0]}] again)` : '';
+  if (!total) return `ETSY — ${SHOP}: no listings in any state (active, draft or inactive).${note}`;
+  const counts = ALL_STATES.map((st) => `${by[st].length} ${st}`).join(', ');
+  const groups = ALL_STATES.filter((st) => by[st].length).map((st) => `${st.toUpperCase()} (${by[st].length}):\n${by[st].map(fmtListing).join('\n')}`);
+  return `ETSY — ${SHOP}: ${total} listings (${counts}).\n${groups.join('\n')}${note}\n(Expired and sold-out listings: [ETSY_LISTINGS: expired|sold_out].)`;
+}
+
+// A.R.A.'s always-on view of the shop (every state, cached ~2 min, cleared after any Etsy write).
+let shopCache = { at: 0, text: '' };
+const SHOP_TTL_MS = 120000;
+const SHOP_RULE = 'Any question about the shop, a listing, a product or the case / shirt photos is answered from THIS list, quoting ids, states and photo counts. A DRAFT is a real listing that exists but isn\'t live yet. Never say a listing doesn\'t exist or that there are none without checking every state here; if it isn\'t on this list, emit [ETSY_LISTINGS] (plain, all states) before saying so.';
+function shopFresh() { shopCache.at = 0; }
+async function shopBlock() {
+  if (!enabled()) return `[HIS ETSY SHOP: the Etsy link is switched off on the server. Say so if he asks about the shop.]`;
+  try {
+    if (!(await isConnected())) return `[HIS ETSY SHOP (${SHOP}): Etsy isn't connected, so no listings could be read. For any shop question, emit [ETSY_LISTINGS] (or [ETSY_CONNECT] if it says not connected) before answering; never claim there are no listings.]`;
+    if (Date.now() - shopCache.at > SHOP_TTL_MS || !shopCache.text) {
+      const { by, failed } = await listingsByState();
+      const rows = ALL_STATES.flatMap((st) => by[st].map((l) => `• #${l.listing_id} [${st}] ${String(l.title || '').slice(0, 70)} — ${l.price ? usd(money(l.price)) : '?'} · ${(l.images || []).length} photos`));
+      const counts = ALL_STATES.map((st) => `${by[st].length} ${st}`).join(', ');
+      shopCache = { at: Date.now(), text: `${rows.length ? `${rows.length} listings (${counts}):\n${rows.join('\n')}` : 'No listings in any state (active, draft or inactive).'}${failed.length ? `\n(couldn't read ${failed.join(', ')} this time — emit [ETSY_LISTINGS: ${failed[0]}] before saying anything about those)` : ''}` };
+      if (failed.length) shopCache.at = Date.now() - SHOP_TTL_MS + 15000; // retry sooner
+    }
+    return `[HIS ETSY SHOP — ${SHOP}, live, read this turn:\n${shopCache.text}\n${SHOP_RULE}]`;
+  } catch (e) {
+    return `[HIS ETSY SHOP (${SHOP}): couldn't be read this turn (${scrub(e.message)}). For any shop or listing question, emit [ETSY_LISTINGS] before answering; don't say a listing doesn't exist.]`;
+  }
 }
 async function receipts({ since = 0, limit = 100 } = {}) {
   const id = await shopId();
@@ -291,6 +334,7 @@ async function propose(persona, arg) {
   return { confirm: r.confirm, text: `ETSY_PROPOSE: card sent for listing #${listing} (${Object.keys(changes).join(', ')}). Nothing changes on Etsy until he taps Confirm.` };
 }
 async function applyUpdate(pl) {
+  shopFresh();
   const id = await shopId();
   const body = {};
   for (const k of ['title', 'tags', 'description']) if (pl.changes && pl.changes[k]) body[k] = pl.changes[k];
@@ -328,7 +372,7 @@ async function tag(name, arg, { persona = 'ara' } = {}) {
     return `ETSY_CONNECT: ✓ the sign-in link went to him on Telegram. It only works if his Etsy app lists ${r.redirect} as a redirect URI. Say once he taps Allow, then check [ETSY_STATUS].`;
   }
   if (name === 'ETSY_STATUS') return status();
-  if (name === 'ETSY_LISTINGS') return listingsText(/^(draft|inactive|expired|sold_out|active)$/i.test(String(arg).trim()) ? String(arg).trim().toLowerCase() : 'active');
+  if (name === 'ETSY_LISTINGS') return listingsText(/^(draft|inactive|expired|sold_out|active)$/i.test(String(arg).trim()) ? String(arg).trim().toLowerCase() : '');
   if (name === 'ETSY_SALES') return salesText(Number(arg) || 7);
   if (name === 'ETSY_SYNC') return JSON.stringify(await syncSales());
   return null;
@@ -336,9 +380,9 @@ async function tag(name, arg, { persona = 'ara' } = {}) {
 
 const ETSY_TOOLS = ` NOIR ZODIAC CO. ON ETSY (official Open API):
  - [ETSY_STATUS] — connection, token health, last 7 days of sales (J.A.R.V.I.S., A.R.A.).
- - [ETSY_LISTINGS] (or [ETSY_LISTINGS: draft|inactive|expired]) — listings with price, stock, views, favorites, tags, photo count (J.A.R.V.I.S., A.R.A., S.E.L.E.N.E., S.C.R.I.B.E., A.T.L.A.S.). [ETSY_SALES: days] — paid orders.
+ - [ETSY_LISTINGS] (a plain call covers EVERY state — active, draft and inactive — grouped with counts; add [ETSY_LISTINGS: draft|inactive|active|expired|sold_out] only to see one state) — listings with price, stock, views, favorites, tags, photo count (J.A.R.V.I.S., A.R.A., S.E.L.E.N.E., S.C.R.I.B.E., A.T.L.A.S.). [ETSY_SALES: days] — paid orders.
  - [ETSY_PROPOSE: listing id | title=…; tags=a, b, c; description=…] — propose a change to a listing's title, tags or description: it becomes a Confirm card and NOTHING changes on Etsy until he taps.
  - [ETSY_CONNECT] sends him the one-tap Etsy sign-in link; [ETSY_KEY: keystring:sharedsecret] saves the app key (J.A.R.V.I.S., A.R.A.; never repeat a key back). New sales arrive from A.R.A. and are logged as revenue by themselves.`;
 
-module.exports = { api, shopId, grantedScopes, missingScopes, checkScopes, getJ, OLD_SCOPES, tag, TAGS, ETSY_TOOLS, tick, syncSales, saveKey, connectLink, exchange, applyUpdate, propose, status, accessToken, connected, enabled,
+module.exports = { api, shopId, grantedScopes, missingScopes, checkScopes, getJ, OLD_SCOPES, tag, TAGS, ETSY_TOOLS, tick, syncSales, shopBlock, shopFresh, listingsByState, ALL_STATES, __test: { setReader: (f) => { readListings = f || listings; shopFresh(); }, setConnected: (f) => { isConnected = f || (() => connected()); } }, saveKey, connectLink, exchange, applyUpdate, propose, status, accessToken, connected, enabled,
   pkce, authorizeUrl, parseKey, parseProposal, receiptEntry, alreadyLogged, isEtsyIncome, userIdOf, scrub, redirectUri, SCOPES, SHOP };
