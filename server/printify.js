@@ -10,6 +10,7 @@
 //   [PRINTIFY_PRODUCTS: shop]  [PRINTIFY_ORDERS: shop]      reads, no card
 //   [PRINTIFY_PRODUCT: shop | blueprint id | provider id | title | design image | description | colors/sizes filter]
 //        J.A.R.V.I.S., A.R.A., S.E.L.E.N.E. — uploads the design and creates a DRAFT product (never published)
+//   [PRINTIFY_SAMPLES: search | ids]  numbered sample photos sent to him; [PRINTIFY_PROVIDERS: id|pick N]; [PRINTIFY_MOCKUPS: shop | product]
 //   [PRINTIFY_PUBLISH: shop | product id]   Confirm tap first (tg_pending `printify_publish`), then publishes
 //   [PRINTIFY_WEBHOOKS: shop]               registers order:created / order:updated / order:shipment:created
 // There is no order-placing tag: Printify fulfils orders that arrive from a connected sales channel.
@@ -138,20 +139,138 @@ async function catalogText(arg) {
   if (/^\d+$/.test(a)) {
     const p = await api('GET', `/catalog/blueprints/${a}/print_providers.json`);
     const list = Array.isArray(p) ? p : [];
-    return `PRINT PROVIDERS for blueprint ${a}:\n${list.map((x) => `- ${x.id}: ${x.title}${x.location && x.location.country ? ` (${x.location.country})` : ''}`).join('\n') || 'none'}\nNext: [PRINTIFY_CATALOG: ${a} | provider id] for its variants.`;
+    const bpd = await blueprintById(a).catch(() => ({}));
+    return `PRINT PROVIDERS for blueprint ${a}${bpd.title ? ` (${bpd.title})` : ''}${imgLine(bpd)}:\n${list.map((x) => `- ${x.id}: ${x.title}${x.location && x.location.country ? ` (${x.location.country})` : ''}`).join('\n') || 'none'}\nNext: [PRINTIFY_PROVIDERS: ${a}] for price, shipping and models; [PRINTIFY_CATALOG: ${a} | provider id] for its variants.`;
   }
-  const all = await api('GET', '/catalog/blueprints.json');
-  const words = a.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = (Array.isArray(all) ? all : []).filter((b) => words.every((w) => `${b.title} ${b.brand} ${b.model}`.toLowerCase().includes(w))).slice(0, 15);
-  if (!hits.length) return `PRINTIFY CATALOG: nothing matched "${a}".`;
-  return `PRINTIFY BLUEPRINTS matching "${a}":\n${hits.map((b) => `- ${b.id}: ${b.title} (${b.brand || ''} ${b.model || ''})`).join('\n')}\nNext: [PRINTIFY_CATALOG: blueprint id] for its print providers.`;
+  const { hits, tried } = await searchBlueprints(a);
+  if (!hits.length) return `PRINTIFY CATALOG: nothing matched "${a}" (also tried: ${tried.slice(1).join(', ') || 'nothing else'}).`;
+  return `PRINTIFY BLUEPRINTS matching "${tried[tried.length - 1]}":\n${hits.map((b) => `- ${b.id}: ${b.title} (${b.brand || ''} ${b.model || ''})${imgLine(b)}`).join('\n')}\nNext: [PRINTIFY_SAMPLES: ${hits.slice(0, 3).map((b) => b.id).join(', ')}] sends him the sample photos; [PRINTIFY_PROVIDERS: blueprint id] gives providers with price and phone models.`;
+}
+
+// Printify's catalog returns an `images` array (sample photos) on every blueprint. First n URLs.
+const sampleImages = (b, n = 3) => (Array.isArray(b && b.images) ? b.images : []).map((x) => (typeof x === 'string' ? x : x && (x.src || x.url))).filter((u) => /^https?:\/\//i.test(String(u || ''))).slice(0, n);
+const imgLine = (b) => { const i = sampleImages(b); return i.length ? `\n    photos: ${i.join(' ')}` : ''; };
+
+// Varied terms so one empty search never proves nothing exists.
+const FALLBACK_TERMS = ['iphone case', 'phone case', 'tough case', 'snap case', 'clear case', 'case'];
+let blueprintCache = { at: 0, list: null };
+async function allBlueprints() {
+  if (blueprintCache.list && Date.now() - blueprintCache.at < 10 * 60e3) return blueprintCache.list;
+  const r = await api('GET', '/catalog/blueprints.json');
+  blueprintCache = { at: Date.now(), list: Array.isArray(r) ? r : [] };
+  return blueprintCache.list;
+}
+// The search words as given, then (when empty or nothing found) each fallback term, then single words.
+async function searchBlueprints(q, limit = 15) {
+  const all = await allBlueprints();
+  const find = (term) => {
+    const words = String(term).toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length ? all.filter((b) => words.every((w) => `${b.title} ${b.brand} ${b.model}`.toLowerCase().includes(w))) : [];
+  };
+  const base = String(q || '').trim();
+  const phoneish = !base || /case|phone|iphone|samsung|galaxy|pixel/i.test(base);
+  const terms = [base, ...(phoneish ? FALLBACK_TERMS : []), ...base.toLowerCase().split(/\s+/).filter((w) => w.length > 3)].filter(Boolean);
+  const tried = [];
+  for (const t of [...new Set(terms)]) {
+    tried.push(t);
+    const h = find(t);
+    if (h.length) return { hits: h.slice(0, limit), tried };
+  }
+  return { hits: [], tried };
+}
+
+// ---- sample photos he can choose from --------------------------------------------------------
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+async function savedPicks() {
+  const v = await getSetting('printify_picks', null).catch(() => null);
+  return v && v.day === today() && Array.isArray(v.items) ? v.items : [];
+}
+async function blueprintById(id) { return api('GET', `/catalog/blueprints/${id}.json`); }
+
+async function samplesTag(arg, sink) {
+  const a = String(arg || '').trim();
+  const ids = a.match(/^\s*\d+(?:\s*[, ]\s*\d+)*\s*$/) ? a.split(/[\s,]+/).filter(Boolean) : null;
+  let bps = []; let tried = [];
+  if (ids) {
+    for (const id of ids.slice(0, 10)) { try { bps.push(await blueprintById(id)); } catch (e) { bps.push({ id, title: `(blueprint ${id} not found: ${String(e.message).slice(0, 80)})`, images: [] }); } }
+  } else {
+    const r = await searchBlueprints(a, 10);
+    bps = r.hits; tried = r.tried;
+    // The list call may omit images; fill them from the blueprint itself.
+    for (const b of bps) if (!sampleImages(b).length) { try { Object.assign(b, { images: (await blueprintById(b.id)).images }); } catch { /* shown without a photo */ } }
+  }
+  if (!bps.length) return `PRINTIFY_SAMPLES: nothing in the catalog matched "${a}" even after trying ${tried.join(', ')}. Tell him that plainly.`;
+  const items = []; const lines = [];
+  for (const b of bps) {
+    const img = sampleImages(b, 1)[0];
+    if (!img) { lines.push(`- (no sample photo from Printify) ${b.id}: ${b.title}`); continue; }
+    const n = items.length + 1;
+    items.push({ n, id: Number(b.id), title: b.title, brand: b.brand || '', model: b.model || '', image: img });
+    lines.push(`- pick ${n}: blueprint ${b.id}: ${b.title}${b.brand ? ` (${b.brand})` : ''}`);
+  }
+  if (!items.length) return `PRINTIFY_SAMPLES: Printify returned no sample photos for ${bps.map((b) => b.id).join(', ')}. Say so, and say you'll need a way to get them (emit [NEED_FEATURE: …]).`;
+  await setSetting('printify_picks', { day: today(), at: Date.now(), items });
+  if (sink && sink.media) {
+    for (const it of items) sink.media.push({ name: 'SEND_PHOTO', url: it.image, caption: `#${it.n} — blueprint ${it.id}: ${it.title}${it.brand ? ` (${it.brand})` : ''}`.slice(0, 1000) });
+  }
+  return `PRINTIFY_SAMPLES: ${sink && sink.media ? `${items.length} sample photo(s) go to him right after your reply, each numbered` : `${items.length} found (photos can only be sent from a chat turn)`}:\n${lines.join('\n')}\nSaved for today: when he says "number 3" or "pick 3", use [PRINTIFY_PROVIDERS: pick 3] and tell him the price. Don't paste the photo links.`;
+}
+
+// "pick 3" / "number 3" / "#3" -> the saved blueprint; a plain number is a blueprint id.
+async function resolveBlueprint(ref) {
+  const r = String(ref || '').trim();
+  const m = /^(?:pick|number|no\.?|#)\s*#?(\d+)$/i.exec(r) || /^#(\d+)$/.exec(r);
+  if (m) {
+    const it = (await savedPicks()).find((x) => x.n === Number(m[1]));
+    if (!it) throw new Error(`no saved pick ${m[1]} for today — run [PRINTIFY_SAMPLES: …] first`);
+    return { id: String(it.id), title: it.title };
+  }
+  if (/^\d+$/.test(r)) return { id: r, title: '' };
+  throw new Error('give a blueprint id or "pick N"');
+}
+
+// Providers with plain-words price, shipping and phone models.
+const phoneModel = (title) => String(title || '').split('/')[0].trim();
+async function providersText(arg) {
+  const { id } = await resolveBlueprint(arg);
+  const bp = await blueprintById(id).catch(() => ({}));
+  const list = await api('GET', `/catalog/blueprints/${id}/print_providers.json`);
+  const provs = (Array.isArray(list) ? list : []).slice(0, 8);
+  if (!provs.length) return `PRINTIFY_PROVIDERS: blueprint ${id} has no print providers.`;
+  const out = [];
+  for (const p of provs) {
+    let vs = []; let ship = '';
+    try { vs = (await api('GET', `/catalog/blueprints/${id}/print_providers/${p.id}/variants.json`)).variants || []; } catch { /* listed without variants */ }
+    try {
+      const s = await api('GET', `/catalog/blueprints/${id}/print_providers/${p.id}/shipping.json`);
+      const us = (s.profiles || []).find((x) => (x.countries || []).includes('US')) || (s.profiles || [])[0];
+      if (us && us.first_item) ship = `shipping ${money(us.first_item.cost)} for the first item, ${money((us.additional_items || {}).cost)} each extra`;
+    } catch { /* shipping is a bonus */ }
+    const models = [...new Set(vs.map((v) => phoneModel(v.title)).filter(Boolean))];
+    const costs = vs.map((v) => Number(v.cost)).filter((c) => c > 0);
+    const price = costs.length ? `base cost ${money(Math.min(...costs))}${Math.max(...costs) !== Math.min(...costs) ? `–${money(Math.max(...costs))}` : ''}` : 'base cost not in Printify\'s catalog (it shows on the draft once made)';
+    out.push(`- provider ${p.id}: ${p.title}${p.location && p.location.country ? ` (${p.location.country})` : ''} — ${price}; ${ship || 'shipping not listed'}; ${vs.length} options${models.length ? `, models/options: ${models.slice(0, 14).join(', ')}${models.length > 14 ? `, +${models.length - 14} more` : ''}` : ''}`);
+  }
+  return `PRINTIFY PROVIDERS for blueprint ${id}${bp.title ? ` (${bp.title})` : ''}:\n${out.join('\n')}\nTell him the cost of the one he picks in plain words. Next: [PRINTIFY_CATALOG: ${id} | provider id] for every variant.`;
 }
 
 async function productsText(shopRef) {
   const shop = await resolveShop(shopRef);
   const r = await api('GET', `/shops/${shop.id}/products.json?limit=50`);
   const list = r.data || [];
-  return `PRINTIFY PRODUCTS in ${shop.title} (${r.total != null ? r.total : list.length}):\n${list.map((p) => `- ${p.id}: ${p.title} — ${p.visible ? 'published' : 'DRAFT'}, ${(p.variants || []).filter((v) => v.is_enabled).length} variants on`).join('\n') || 'none'}`;
+  return `PRINTIFY PRODUCTS in ${shop.title} (${r.total != null ? r.total : list.length}):\n${list.map((p) => `- ${p.id}: ${p.title} — ${p.visible ? 'published' : 'DRAFT'}, ${(p.variants || []).filter((v) => v.is_enabled).length} variants on${mockupLine(p)}`).join('\n') || 'none'}\nTo show him a product's mockups: [PRINTIFY_MOCKUPS: shop | product id] sends the photos.`;
+}
+const mockupUrls = (p, n = 3) => { const im = (Array.isArray(p && p.images) ? p.images : []).slice().sort((x, y) => (y.is_default ? 1 : 0) - (x.is_default ? 1 : 0)); return [...new Set(im.map((x) => x && x.src).filter((u) => /^https?:\/\//i.test(String(u || ''))))].slice(0, n); };
+const mockupLine = (p) => { const u = mockupUrls(p); return u.length ? `\n    mockups: ${u.join(' ')}` : ''; };
+async function mockupsTag(arg, sink) {
+  const [shopRef, pid] = String(arg || '').split('|').map((x) => x.trim());
+  if (!pid) return 'PRINTIFY_MOCKUPS needs: shop | product id';
+  const shop = await resolveShop(shopRef);
+  const p = await api('GET', `/shops/${shop.id}/products/${pid}.json`);
+  const urls = mockupUrls(p, 10);
+  if (!urls.length) return `PRINTIFY_MOCKUPS: Printify has no mockup images for "${p.title}" yet (they can take a minute after a draft is made).`;
+  if (sink && sink.media) urls.forEach((u, i) => sink.media.push({ name: 'SEND_PHOTO', url: u, caption: `${p.title} — mockup ${i + 1}`.slice(0, 1000) }));
+  return `PRINTIFY_MOCKUPS: ${sink && sink.media ? `${urls.length} mockup photo(s) of "${p.title}" go to him right after your reply` : `${urls.length} mockups: ${urls.join(' ')}`}.`;
 }
 
 async function ordersText(shopRef) {
@@ -311,6 +430,9 @@ async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
       case 'PRINTIFY_KEY': return (await saveKey(arg)).text;
       case 'PRINTIFY_SHOPS': return await shopsText();
       case 'PRINTIFY_CATALOG': return await catalogText(arg);
+      case 'PRINTIFY_SAMPLES': return await samplesTag(arg, sink);
+      case 'PRINTIFY_PROVIDERS': return await providersText(arg);
+      case 'PRINTIFY_MOCKUPS': return await mockupsTag(arg, sink);
       case 'PRINTIFY_PRODUCTS': return await productsText(arg);
       case 'PRINTIFY_ORDERS': return await ordersText(arg);
       case 'PRINTIFY_PRODUCT': return await createDraft(arg);
@@ -328,13 +450,14 @@ async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
     return `${name} failed: ${msg}`;
   }
 }
-const NAMES = new Set(['PRINTIFY_KEY', 'PRINTIFY_SHOPS', 'PRINTIFY_CATALOG', 'PRINTIFY_PRODUCTS', 'PRINTIFY_ORDERS', 'PRINTIFY_PRODUCT', 'PRINTIFY_PUBLISH', 'PRINTIFY_WEBHOOKS']);
+const NAMES = new Set(['PRINTIFY_KEY', 'PRINTIFY_SHOPS', 'PRINTIFY_CATALOG', 'PRINTIFY_PRODUCTS', 'PRINTIFY_ORDERS', 'PRINTIFY_PRODUCT', 'PRINTIFY_PUBLISH', 'PRINTIFY_WEBHOOKS', 'PRINTIFY_SAMPLES', 'PRINTIFY_PROVIDERS', 'PRINTIFY_MOCKUPS']);
 
 const PRINTIFY_TOOLS = ` PRINT ON DEMAND (Printify, for Blessed Visionary Clothing shirts and Noir Zodiac Co. phone cases):
  - [PRINTIFY_SHOPS] — his Printify shops. [PRINTIFY_CATALOG: search] — blueprints (before saying a search found nothing, try several terms: e.g. "iPhone case", "iphone", "phone case", "tough case", "snap case", "clear case"; one empty search proves nothing) (products Printify can print); [PRINTIFY_CATALOG: blueprint id] — its print providers; [PRINTIFY_CATALOG: blueprint id | provider id] — variants and shipping.
- - [PRINTIFY_PRODUCTS: shop] and [PRINTIFY_ORDERS: shop] — what's in the shop and its orders (read only; orders come from a connected sales channel and Printify fulfils them, you place none).
+ - WHEN HE ASKS TO SEE, COMPARE OR CHOOSE cases or products: send the PHOTOS, never just a list of names. [PRINTIFY_SAMPLES: search words or blueprint ids, up to 10] sends Printify's real sample photos on Telegram, each numbered with its blueprint id and name, and remembers the numbers for the day. When he picks a number ("number 3"), run [PRINTIFY_PROVIDERS: pick 3] (or a blueprint id): each provider's price, shipping and the phone models it covers, then tell him the cost in plain words. If a search finds nothing, try other words before saying so. If you truly can't show something, say so once and emit [NEED_FEATURE: …]; never answer "here you go" with nothing attached, and never resend a list of names after he asked for pictures.
+ - [PRINTIFY_PRODUCTS: shop] — lists products with their mockup image links; [PRINTIFY_MOCKUPS: shop | product id] sends a product's mockups as photos. [PRINTIFY_PRODUCTS: shop] and [PRINTIFY_ORDERS: shop] — what's in the shop and its orders (read only; orders come from a connected sales channel and Printify fulfils them, you place none).
  - [PRINTIFY_PRODUCT: shop | blueprint id | provider id | title | design image URL | description | optional colors/sizes filter] — uploads the design and creates a DRAFT (priced from the base cost × his markup). Never published by this. DESIGN IMAGE: a photo he sent shows a SAVED FILE path in his message: pass that path as the design image (a server file works, no URL needed). Look up the shop, blueprint and provider ids yourself with [PRINTIFY_SHOPS] / [PRINTIFY_CATALOG] (several lookups in one reply are fine); never answer "no URL" or "ids aren't in context", and never write "pulling it now" without the tag in the same reply.
  - [PRINTIFY_PUBLISH: shop | product id] — puts a draft live; he confirms with a tap first. [PRINTIFY_WEBHOOKS: shop] — has Printify tell A.R.A. about new and shipped orders.
  - [PRINTIFY_KEY: token] (J.A.R.V.I.S., A.R.A.) — saves a Printify token after checking it.`;
 
-module.exports = { tag, NAMES, saveKey, checkExpiry, jwtExp, mask, api, webhook, verifySignature, runPublish, proposePublish, createDraft, catalogText, registerWebhooks, eventText, priceFor, token, PRINTIFY_TOOLS, WEBHOOK_TOPICS, _setFetch };
+module.exports = { tag, NAMES, saveKey, checkExpiry, jwtExp, mask, api, webhook, verifySignature, runPublish, proposePublish, createDraft, catalogText, samplesTag, providersText, mockupsTag, resolveBlueprint, searchBlueprints, sampleImages, registerWebhooks, eventText, priceFor, token, PRINTIFY_TOOLS, WEBHOOK_TOPICS, _setFetch };

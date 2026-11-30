@@ -39,6 +39,9 @@ const REJECT = [
   /\b(?:that|this)\s+(?:isn(?:'|’)?t|is\s+not|ain(?:'|’)?t)\s+(?:it|what|right|working|helping|how)\b/i,
   /\b(?:don(?:'|’)?t|do\s+not|stop)\s+(?:do|doing)\s+(?:it|that|this)\s+(?:like\s+that|that\s+way)\b/i,
   /\bnot\s+(?:this|that)\s+(?:again|way)\b/i,
+  // A repeated ask for something she didn't give (2026-11-30: "I need image references", "you sent me 9 printify types, I need to see all 9").
+  /\byou\s+(?:only\s+|just\s+)?(?:sent|gave|showed|told|listed)\s+me\s+[^.?!]{0,60}[,.;]\s*(?:i|we)\s+(?:need|want)\b/i,
+  /\bi\s+(?:asked|said)\s+(?:for|to\s+see)\s+(?:the\s+)?(?:images?|pictures?|photos?|pics?)\b/i,
   /\b(?:no|nope|nah)[,.!\s]+(?:that(?:'|’)?s|you|i\s+(?:said|meant|asked|wanted)|not|wrong|don(?:'|’)?t)\b/i,
 ];
 // Bare "wrong." / "no." as the whole message (a short verdict on her last reply).
