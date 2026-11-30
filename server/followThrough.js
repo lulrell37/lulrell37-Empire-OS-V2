@@ -146,4 +146,16 @@ const FLAG_TALK = /\b(?:false (?:alarm|flag|positive)|(?:the|that|this|your|a) (
 const arguesFlag = (t) => FLAG_TALK.test(String(t || ''));
 const enabled = () => process.env.FOLLOW_THROUGH !== 'off';
 
-module.exports = { arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+// A hand order that waits for price ("buy on the retest", "when bitcoin goes down to retest, buy",
+// "don't buy right now, watch for the pullback"). [TRADE_ENTER] is a market order and nothing watches
+// a pinned note, so such an order must not become a Confirm card for an immediate buy (2026-11-30).
+const COND_TRIGGER = /\b(?:on|at|upon|when|once|if|after|until|wait(?:s|ing)?\s+for|watch(?:es|ing)?\s+for|look(?:s|ing)?\s+for)\b[^.?!\n]{0,80}?\b(?:re-?test(?:s|ed)?|pull-?back|dip|reclaim|goes?\s+(?:down|back|up|to)|drops?|comes?\s+(?:down|back)|hits?|reaches|touches)\b/i;
+const NOT_NOW = /\b(?:do(?:n't| not)\s+(?:want\s+(?:him\s+)?to\s+)?(?:buy|sell|enter)\b|not\s+(?:right\s+)?now)\b/i;
+const MARKET_NOW = /\b(?:market order|buy now|sell now|enter now|immediately)\b/i;
+function conditionalEntry(text) {
+  const t = stripQuoted(String(text || ''));
+  if (NOT_NOW.test(t) && /\b(?:re-?test|pull-?back|dip|watch|wait)/i.test(t)) return true;
+  return COND_TRIGGER.test(t) && !MARKET_NOW.test(t);
+}
+const CONDITIONAL_WARN = 'TRADE_ENTER not placed — he asked for an entry that waits for price (a retest / pullback), and [TRADE_ENTER] is a market order that would buy or sell NOW. Use [TRADE_RETEST: market | buy or sell | stop | target | level] instead: it watches the 15m chart and enters when a closed candle retests and holds. A pinned note triggers nothing, so never say it is pinned; say the watch started only if the [TRADE_RETEST] receipt says so.';
+module.exports = { conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };

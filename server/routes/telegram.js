@@ -167,10 +167,7 @@ async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, foo
     if (ogg) await bot.sendVoice(chatId, ogg).catch((e) => console.error(`tg ${personaId} confirm voice:`, e.message));
     await bot.sendMessage(chatId, `${c.label}?\n\n${c.detail}`, {
       log: false,
-      reply_markup: { inline_keyboard: [[
-        { text: '✅ Confirm', callback_data: `ok:${c.id}` },
-        { text: '✖ Cancel', callback_data: `no:${c.id}` },
-      ]] },
+      reply_markup: { inline_keyboard: [(c.buttons && c.buttons.length ? c.buttons.map((b) => [{ text: b.text, callback_data: b.data }]).flat() : [{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }])] },
     }).catch((e) => console.error(`tg ${personaId} confirm card:`, e.message));
   }
 }
@@ -321,6 +318,8 @@ async function handleMessages(personaId, bot, msgs) {
   const started = Date.now();
   // He sounds annoyed → that persona's chat is reviewed on its own (server/annoyanceReview.js); never holds the turn up.
   if (!require('../groupChat').isGroupChat(msg.chat)) require('../annoyanceReview').consider(personaId, text).catch(() => {});
+  // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
+  if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
     const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat) });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);

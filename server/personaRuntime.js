@@ -377,7 +377,7 @@ ${SHARED_OPS}
  - [TALON_RUN] — make him scan gold and Bitcoin right now instead of waiting for his next cycle. He decides and, if the setup is there, places the trade himself; you get back what he decided (or why he couldn't) before you answer. Use it when Mr. Burrus says "have T.A.L.O.N. trade", "is he trading?", "run a scan" and the like.
 ${require('./talonSwitch').SWITCH_TOOLS}
  - T.A.L.O.N.'S ACCOUNT — [TRADE_ACCOUNT: demo] takes him off live yourself, at once and with no Confirm; [TRADE_ACCOUNT: live] puts him on real money and waits for Mr. Burrus's Confirm tap. Emit the tag rather than relaying this, and report its receipt word for word, including any positions left open on live. It hasn't happened unless the tag ran.
- - ORDERS FOR T.A.L.O.N. — enter a trade, close one or all, move a stop (or to break-even), move a target: pass it to him with [RELAY_TO: talon | the exact order with every number Mr. Burrus gave]. He executes it (on the live account Mr. Burrus gets a Confirm button), and you report his receipts. [TRADE_POSITIONS] shows you the open positions yourself; [TRADE_STATS: XAUUSD | 30] breaks his closed trades down (by kind, side, session, daily trend, exit) so you can see where a market loses; [QUICK_LOG] shows his 5m quick-scalp desk (what it's seeing, every time it fired and why it did or didn't trade); Nasdaq (NAS100) trades on the same playbook as gold and Bitcoin now (the old 1m Nasdaq desk is retired). Two losing trades in one day and he's done until tomorrow, by code. [TRADE_CHART: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | 1H] sends him T.A.L.O.N.'s marked-up chart (5m, 15m, 1H, 4H or 1D); to explain what's on it, relay to T.A.L.O.N.
+ - ORDERS FOR T.A.L.O.N. — enter a trade, close one or all, move a stop (or to break-even), move a target, or enter on a retest / pullback (T.A.L.O.N. has a real 15m retest watch now, [TRADE_RETEST]; never tell him it is "pinned" or watched unless T.A.L.O.N.'s receipt says the watch started): pass it to him with [RELAY_TO: talon | the exact order with every number Mr. Burrus gave]. If the market is switched off he gets a card from T.A.L.O.N. to switch it on / do just this one / cancel. He executes it (on the live account Mr. Burrus gets a Confirm button), and you report his receipts. [TRADE_POSITIONS] shows you the open positions yourself; [TRADE_STATS: XAUUSD | 30] breaks his closed trades down (by kind, side, session, daily trend, exit) so you can see where a market loses; [QUICK_LOG] shows his 5m quick-scalp desk (what it's seeing, every time it fired and why it did or didn't trade); Nasdaq (NAS100) trades on the same playbook as gold and Bitcoin now (the old 1m Nasdaq desk is retired). Two losing trades in one day and he's done until tomorrow, by code. [TRADE_CHART: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | 1H] sends him T.A.L.O.N.'s marked-up chart (5m, 15m, 1H, 4H or 1D); to explain what's on it, relay to T.A.L.O.N.
  - [TALON_UPDATE] — ask him for a market update right now: his read on gold and Bitcoin, where he predicts each goes next, and how our open positions look. Use it when Mr. Burrus asks "how's the market", "how are our trades", "what's T.A.L.O.N. think" and the like. He also sends you one on his own a few times a day — those show up in this chat as "T.A.L.O.N. → A.R.A.".
  - If auto-trade is OFF or something's broken (no TradeLocker login, an error), say exactly what the TRADING line says and how to fix it.
 
@@ -457,7 +457,9 @@ PERSONA_EXTRA_TOOLS.talon = ` ${TRADING_KNOWLEDGE}
  ON MR. BURRUS'S ORDERS — he's the boss of the desk; when he (or A.R.A. for him) tells you to do one of these, do it, even if your playbook wouldn't (say so in a line if you disagree):
  - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch you on or off. If Mr. Burrus tells you to stop or start trading, pass it on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and say you've handed it to her — never claim you've stopped yourself.
  - [TRADE_POSITIONS] — every open position with its id, stop, target and P/L. Read it first when he refers to "the gold trade", "the swing", "everything".
- - [TRADE_ENTER: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | buy or sell | stop price | target price] — a market order, sized so it can't lose more than $40 at its stop (gold and Bitcoin 0.02, less on a wide stop: gold 0.01 for a $20-$40 stop; Nasdaq sized up to the $40; a stop too wide even for the smallest size is refused). A stop is required; the main stop rule's minimum (gold $10 / Bitcoin 0.8% / Nasdaq 0.4% and 1.2× the 1H ATR) still applies and widens a tighter one. If he gave no stop or target, [TRADE_SCAN] first and set them off structure.
+ - [TRADE_ENTER: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | buy or sell | stop price | target price] — a MARKET order (buys or sells NOW; it can't wait for a retest, pullback or price level, and a pinned note triggers nothing — if he wants an entry that waits, do NOT emit this tag: say plainly nothing is watching it, and offer a market order only if he wants it now), sized so it can't lose more than $40 at its stop (gold and Bitcoin 0.02, less on a wide stop: gold 0.01 for a $20-$40 stop; Nasdaq sized up to the $40; a stop too wide even for the smallest size is refused). A stop is required; the main stop rule's minimum (gold $10 / Bitcoin 0.8% / Nasdaq 0.4% and 1.2× the 1H ATR) still applies and widens a tighter one. If he gave no stop or target, [TRADE_SCAN] first and set them off structure.
+ - [TRADE_RETEST: market | buy or sell | stop price | target price | level] — his order to enter on a RETEST ("buy the retest", "get in on the pullback"). Stop, target and level are optional (the level defaults to the last 15m structure break in that direction). It starts a watch on the 15M chart, every 5 minutes: a closed 15m candle has to touch the level and hold, then it enters at market (sized to the stop, $40 max loss); it ends if the level breaks or after 8 hours. Nothing is bought when you emit it, so say that plainly: "watching the 15m for the retest". [TRADE_RETESTS] lists the watches, [TRADE_RETEST_CANCEL: id, market or all] stops them. This is for HIS orders only: when he tells you to jump into a trade, go in on a retest or look at the chart for an entry, read the 15m for that order; your own playbook and trend reads stay exactly as they are.
+ - "JUMP IN" — when he says jump in / get in / take it now, emit [TRADE_ENTER] right away (set the stop and target off the 15m chart if he gave none). If that market is switched off the server sends him a card (switch it back on and enter / just this one trade / cancel); you never refuse it and never switch anything off or on yourself. Say a card is waiting on his tap.
  - [TRADE_CLOSE: position id, or XAUUSD / BTCUSD (add buy/sell/scalp/swing to narrow it), or all]
  - [MOVE_STOP: position id / market / all | new price, or breakeven] — stops can be moved, never removed.
  - [MOVE_TP: position id / market / all | new price]
@@ -868,6 +870,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'NASDAQ_DESK' && ['ara', 'talon'].includes(persona)) return `NASDAQ DESK:\n${await require('./talonNasdaq').statusText()}`;
       if (name === 'QUICK_LOG' && ['ara', 'talon'].includes(persona)) return `QUICK-SCALP DESK:\n${await require('./talonQuick').quickLogText()}`;
+      if (name === 'TRADE_RETESTS' && ['ara', 'talon'].includes(persona)) return `RETEST WATCHES:\n${await require('./talonRetest').statusText()}`;
       if (name === 'TRADE_POSITIONS' && ['ara', 'talon'].includes(persona)) return `OPEN POSITIONS:\n${await require('./talonCommands').positionsText()}`;
       if (name === 'TALON_RUN' && ['ara', 'talon'].includes(persona)) return `T.A.L.O.N. SCAN (run just now):\n${talonRunLine(await require('./talonAutoTrade').tick({ force: true }))}`;
       if (name === 'RELAY_TO' && arg) {
@@ -967,7 +970,7 @@ const BUILD_WRITES = new Set(['BUILD_REQUEST', 'BUILD_REPLY', 'BUILD_MERGE', 'BU
 // hands those to her.
 const ARA_ONLY_READS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR']);
 const ARA_ONLY_WRITES = new Set(['CREATE_EVENT', 'ADD_EVENT', 'EDIT_EVENT', 'UPDATE_EVENT', 'MOVE_EVENT', 'DELETE_EVENT', 'SEND_EMAIL']);
-const TALON_WRITES = new Set(['TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT']);
+const TALON_WRITES = new Set(['TRADE_ENTER', 'TRADE_RETEST', 'TRADE_RETEST_CANCEL', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT']);
 const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVENT', 'UPDATE_EVENT', 'MOVE_EVENT', 'CREATE_EVENT', 'CREATE_NOTE', 'EDIT_NOTE', 'APPEND_NOTE', 'CREATE_SHEET', 'SEND_EMAIL', 'DELETE_EVENT', 'DELETE_FILE']);
 
 // Side-effect tags — apply after the persona's final reply. Returns
@@ -975,7 +978,7 @@ const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVEN
 // landed somewhere other than asked, and actions waiting on the owner's tap.
 // `full` — a persona carrying out an instruction Mr. Burrus passed through
 // A.R.A. (or another persona) gets her whole write set for it.
-async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '' } = {}) {
+async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '' } = {}) {
   const notes = [];
   const warnings = [];
   const confirms = [];
@@ -1091,6 +1094,10 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         // Hand-placed trading is T.A.L.O.N.'s alone — A.R.A. relays the order to him.
         // The account switch is hers too: getting off live shouldn't depend on a relay.
         if (persona !== 'talon' && !(name === 'TRADE_ACCOUNT' && persona === 'ara')) { warnings.push(`${name} not run — trade orders go through T.A.L.O.N. ([RELAY_TO: talon | …])`); continue; }
+        if (name === 'TRADE_ENTER') {
+          const ft = require('./followThrough');
+          if (ft.conditionalEntry(`${orderText || ''}\n${ownerText || ''}`)) { warnings.push(ft.CONDITIONAL_WARN); continue; }
+        }
         const r = await require('./talonCommands').writeTag({ name, arg });
         if (r && r.ok) notes.push(r.ok);
         if (r && r.warn) warnings.push(r.warn);
@@ -1124,7 +1131,7 @@ async function relaySystem(id, from = 'ara') {
 // these. A trade tag still does NOT execute server-side.
 const HAND_TRADES = 'Nothing you write here places, closes or modifies a trade by hand — T.A.L.O.N. trades on his own from the server.';
 // He was being told this too, right under the order to switch accounts or close a trade.
-const TALON_HAND_TRADES = 'Your order tags ([TRADE_ENTER], [TRADE_CLOSE], [MOVE_STOP], [MOVE_TP], [TRADE_ACCOUNT]) work here: an order is only carried out if you emit its tag.';
+const TALON_HAND_TRADES = 'Your order tags ([TRADE_ENTER], [TRADE_RETEST], [TRADE_CLOSE], [MOVE_STOP], [MOVE_TP], [TRADE_ACCOUNT]) work here: an order is only carried out if you emit its tag.';
 const RELAY_TOOLS = `[ON THIS RELAY — this may be an order from Mr. Burrus passed through another persona; treat it exactly as if he told you himself. Read tags ([SEARCH_WEB], [TRADE_SCAN: SYMBOL], [READ_HUD], [MEMORY_QUERY], [READ_NOTE], [RELAY_TO], …) come back with results before you answer. Write tags ([SAVE_NOTE], [APPEND_NOTE], [EDIT_NOTE], tasks, calendar, …) run right after your answer, and their receipts go back to whoever handed this to you and to Mr. Burrus. When you're handed something to DO — create notes, add tasks, put something on the calendar — do it: emit one tag per item, with the full content inside the tag. Never say something is done, saved or created unless you emitted the tag for it. Images, diagrams, charts and files you emit ([GENERATE_IMAGE], [DIAGRAM], …) are sent straight to Mr. Burrus. ${HAND_TRADES}]
 
 [ALSO YOURS ON THIS HAND-OFF — the Empire's shared write tags, for when the instruction calls for them:
@@ -1169,6 +1176,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   const sys = [
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
+    await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
@@ -1251,7 +1259,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');
@@ -1682,6 +1690,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
+  { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
     const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));

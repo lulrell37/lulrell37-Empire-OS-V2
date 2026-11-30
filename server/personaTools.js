@@ -772,6 +772,8 @@ async function runPending(id) {
 async function cancelPending(id) {
   const row = await takePending(id);
   if (row) await resolvePending(id, 'cancelled');
+  // A card with several buttons (T.A.L.O.N.'s "switched off" choice): cancel closes the others too.
+  if (row && row.payload && row.payload.group) await query("UPDATE tg_pending SET resolved = 'cancelled' WHERE resolved IS NULL AND payload->>'group' = $1", [row.payload.group]).catch(() => {});
   return row;
 }
 
