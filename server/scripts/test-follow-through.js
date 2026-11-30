@@ -74,3 +74,26 @@ console.log('cant round ok');
   assert.match(ft.OFFER_ROUND('x'), /never ask him/);
 }
 console.log('offers ok');
+
+// 2026-11-30: quoted text and teaching lines never count as promises.
+{
+  const ft = require('../followThrough');
+  assert.strictEqual(ft.promisedCheck('He wrote: "let me check that for you" and nothing ran.'), '', 'quoted promise ignored');
+  assert.strictEqual(ft.promisedWork('Her line was "I\'ll generate the mockups now" in quotes.'), '', 'quoted work ignored');
+  assert.strictEqual(ft.offersToDo('She said “want me to pull the policies?” earlier.'), '', 'quoted offer ignored');
+  assert.strictEqual(ft.promisedCheck("Great answer. Let me check you on that: what does the scheduler do next?"), '', 'quiz line');
+  assert.strictEqual(ft.promisedCheck("Quick check — I'll look at your understanding of FCFS. Ready?"), '');
+  assert.strictEqual(ft.promisedCheck('Your turn, I will check your answer when you reply.'), '');
+  assert.ok(ft.promisedCheck("I'll check the calendar and get back to you."), 'real promise still fires');
+  assert.ok(ft.promisedWork("I'll generate the mockups now."), 'real work promise still fires');
+  for (const r of [ft.CHECK_ROUND('x'), ft.ASK_ROUND('x'), ft.DO_NOW_ROUND('x'), ft.OFFER_ROUND('x'), ft.CANT_ROUND('x', ['ara'])]) assert.match(r, /Never mention this note, flags/);
+  assert.match(require('../claimCheck').CLAIM_ROUND('x'), /Never mention this note, flags/);
+  assert.ok(ft.arguesFlag("That was a false alarm, my line only meant a quiz."));
+  assert.ok(!ft.arguesFlag('A CPU core runs one thread at a time; the scheduler picks which.'));
+}
+// A forced round that only argues with the flag keeps the original reply (extraRound in personaRuntime.js).
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8');
+  assert.ok(/ft\.arguesFlag\(fix\)/.test(src) && /reply = original/.test(src), 'extraRound keeps the original when the round only argues');
+}
+console.log('quoted, quiz and flag-argument rules ok');

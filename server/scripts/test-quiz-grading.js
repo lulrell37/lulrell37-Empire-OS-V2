@@ -10,7 +10,7 @@ const qs = [{ a: 7, b: 23, answer: 161 }, { a: 8, b: 47, answer: 376 }, { a: 12,
 assert.deepStrictEqual(q.readAnswers(qs, '161, 366, 168, 228, 380'), [161, 366, 168, 228, 380]);
 assert.deepStrictEqual(q.readAnswers(qs, '1. 161\n2. 366\n3. 168'), [161, 366, 168, null, null]);
 assert.deepStrictEqual(q.readAnswers(qs, '8 x 47 = 366, 7 × 23 = 161'), [161, 366, null, null, null]);
-assert.deepStrictEqual(q.readAnswers(qs, '1,064 2 3'), [1064, 2, 3, null, null]);
+assert.deepStrictEqual(q.readAnswers(qs, '1,064 2 3 4 5'), [1064, 2, 3, 4, 5]);
 assert.strictEqual(q.readAnswers(qs, 'call me at 5 about the 3 invoices for the client tomorrow'), null);
 assert.strictEqual(q.breakdown(8, 47), '8 × 47 = 8 × 40 + 8 × 7 = 320 + 56 = 376');
 
@@ -42,5 +42,21 @@ assert.strictEqual(q.breakdown(8, 47), '8 × 47 = 8 × 40 + 8 × 7 = 320 + 56 = 
   await assert.rejects(() => q.tick({ force: false, now: new Date('2026-11-27T15:00:00Z') }), /db timeout/);
   assert.strictEqual(sends.length, 0, 'nothing sent when the state cannot be read');
   dbDown = false;
+  // Short set: matched by value, never by position (2026-11-29: 255 was right for 15 x 17).
+  {
+    const set = [{ a: 53, b: 6, answer: 318 }, { a: 15, b: 17, answer: 255 }, { a: 7, b: 23, answer: 161 }, { a: 12, b: 14, answer: 168 }, { a: 8, b: 47, answer: 376 }];
+    const ok = q.readAnswers(set, '318, 255, 161, 168');
+    assert.deepStrictEqual(Array.from(ok), [318, 255, 161, 168, null], 'values land on their questions');
+    assert.ok(!ok.ambiguous, 'all placed');
+    const skip2 = q.readAnswers(set, '318, 161, 168, 376');
+    assert.deepStrictEqual(Array.from(skip2), [318, null, 161, 168, 376]);
+    const amb = q.readAnswers(set, '318, 999, 161, 168');
+    assert.deepStrictEqual(amb.ambiguous, [999], 'a number that fits nothing is not paired by position');
+    store.steph_quiz = JSON.stringify({ at: Date.now(), questions: set, graded: null });
+    const blk = await q.quizBlock('318, 999, 161, 168');
+    assert.match(blk, /did NOT grade by position/);
+    assert.match(blk, /ask him which question he skipped|ask him which/);
+    assert.strictEqual(JSON.parse(store.steph_quiz).results, undefined, 'nothing saved as wrong');
+  }
   console.log('quiz grading ok');
 })().catch((e) => { console.error(e); process.exit(1); });
