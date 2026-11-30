@@ -787,6 +787,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try { return await require('./talonSwitch').tag(name, persona, { asked: depth > 1 ? '' : asked, arg }); }
         catch (e) { console.error(`talon switch failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
+      if (require('./etsyEdit').NAMES.has(name) || require('./etsy').TAGS.has(name)) require('./etsy').shopFresh(); // any Etsy tag: A.R.A.'s shop view re-reads
       if (require('./etsyEdit').NAMES.has(name)) {
         // Full Etsy write coverage (server/etsyEdit.js): reads answer now, every write is one Confirm card.
         try {
@@ -1553,6 +1554,9 @@ async function newsBlock({ fresh = false } = {}) {
   return `[W.I.R.E.'S LATEST BRIEF (${when}):\n${String(h.news_brief).slice(0, 2500)}${rule}]`;
 }
 
+// A.R.A. always sees the shop in every state (2026-11-30: she said "no active listings" while the case was a draft).
+const etsyBlock = () => require('./etsy').shopBlock();
+
 async function weatherBlock() {
   if (Date.now() - wxCache.at > 15 * 60000) {
     try { wxCache = { at: Date.now(), text: await require('./morningBrief').weatherLive() }; }
@@ -1708,6 +1712,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && gs && gs.ok) sys = `${sys}\n\n${await calendarBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await weatherBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await newsBlock()}`;
+  if (persona === 'ara') sys = `${sys}\n\n${await etsyBlock()}`;
   // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
   if (persona === 'ara') sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
   const history = await loadHistory(persona);
@@ -1943,5 +1948,5 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
 module.exports = {
-  weatherBlock, newsBlock, araTools, systemPrompt,
+  weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

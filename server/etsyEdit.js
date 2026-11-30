@@ -395,7 +395,10 @@ async function doItem(it, ctx) {
   return it.capture && r ? `created #${r[it.capture]}` : 'done';
 }
 // Runs a confirmed plan step by step; stops at the first failure and says exactly what did and didn't happen.
-async function run(pl) {
+async function run(pl) { // clears A.R.A.'s cached shop view before and after, so she sees what the tap changed
+  try { return await runPlan(pl); } finally { try { etsy().shopFresh(); } catch (e) { /* cache only */ } }
+}
+async function runPlan(pl) {
   const E = etsy();
   const have = await E.grantedScopes();
   const miss = E.missingScopes(pl.scopes, have);
