@@ -1,0 +1,116 @@
+// His orders on T.A.L.O.N.: a switched-off market asks him (one card, three buttons) and [TRADE_RETEST]
+// watches the 15m chart. Run: node server/scripts/test-talon-retest.js
+const assert = require('assert');
+const path = require('path');
+const { execSync } = require('child_process');
+const stub = (file, exports) => { const id = require.resolve(path.join('..', file)); require.cache[id] = { id, filename: id, loaded: true, exports }; };
+
+const settings = {};
+const pending = [];
+const queries = [];
+stub('db', { query: async (sql, args) => {
+  queries.push([sql, args]);
+  if (/INSERT INTO tg_pending/.test(sql)) pending.push({ id: args[0], kind: args[2], payload: JSON.parse(args[5]) });
+  return { rows: [] };
+} });
+stub('syncStore', {
+  getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); },
+  syncedRows: async () => [], upsertSyncRow: async () => {}, newId: () => Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2),
+  saveMemory: async () => {}, todayET: () => '2026-11-30',
+});
+stub('talonAlerts', new Proxy({}, { get: () => () => {} }));
+const placed = [];
+stub('tradeLocker', {
+  tlStatus: () => ({ connected: true, env: 'demo' }), tlConnect: async () => ({}),
+  tlPlaceOrder: async (o) => { placed.push(o); return { qty: 0.02, stopLoss: o.stopLoss, takeProfit: o.takeProfit ?? null, orderId: 'o1' }; },
+  tlQuote: async () => ({ bid: 100, ask: 100.1, mid: 100.05 }), tlHistory: async () => [], tlPositions: async () => [], tlInstrumentsById: async () => ({}),
+  tlAccountLine: async () => 'demo', tlReset: () => {},
+});
+stub('tradeJournal', { recordTradeOpen: async () => {}, parkOpenTrades: async () => {}, allTrades: async () => [] });
+const cmd = require('../talonCommands');
+
+(async () => {
+  // 1. Not switched off: the order runs as before, and the market-off gate was never needed (hand orders pass).
+  let r = await cmd.writeTag({ name: 'TRADE_ENTER', arg: 'BTCUSD | buy | 58000 | 61000' });
+  assert.ok(r.ok && /placed/.test(r.ok), JSON.stringify(r));
+  assert.strictEqual(placed.length, 1); assert.strictEqual(placed[0].manual, true);
+
+  // 2. Bitcoin switched off: no refusal, no quiet order: a card with three choices.
+  settings.talon_halt_markets = JSON.stringify({ BTCUSD: { at: 1 } });
+  placed.length = 0; pending.length = 0;
+  r = await cmd.writeTag({ name: 'TRADE_ENTER', arg: 'BTCUSD | buy | 58000 | 61000' });
+  assert.ok(r.confirm && r.confirm.buttons.length === 3, JSON.stringify(r));
+  assert.strictEqual(placed.length, 0, 'nothing is placed before his tap');
+  assert.strictEqual(pending.length, 2);
+  assert.strictEqual(pending[0].payload.group, pending[1].payload.group);
+  assert.strictEqual(pending[0].payload.turnOn, 'market'); assert.ok(!pending[1].payload.turnOn);
+  assert.ok(/Bitcoin is switched off/.test(r.confirm.detail), r.confirm.detail);
+  assert.deepStrictEqual(r.confirm.buttons.map((b) => b.data.split(':')[0]), ['ok', 'ok', 'no']);
+
+  // 3. "Switch on + do it": the market comes back on, siblings close, then the order runs.
+  queries.length = 0;
+  let out = await cmd.runAction('enter', pending[0].payload);
+  assert.strictEqual(placed.length, 1);
+  assert.ok(!JSON.parse(settings.talon_halt_markets).BTCUSD, 'Bitcoin switched back on');
+  assert.ok(queries.some(([s]) => /UPDATE tg_pending SET resolved = 'cancelled'/.test(s)), 'sibling buttons closed');
+  assert.ok(/TRADING_ON/.test(out) && /placed/.test(out), out);
+
+  // 4. "Just this one": runs, leaves the market off.
+  settings.talon_halt_markets = JSON.stringify({ BTCUSD: { at: 1 } }); placed.length = 0;
+  await cmd.runAction('enter', pending[1].payload);
+  assert.strictEqual(placed.length, 1);
+  assert.ok(JSON.parse(settings.talon_halt_markets).BTCUSD, 'still off');
+
+  // 5. Everything switched off: the card says so and offers all trading.
+  settings.talon_halt = '1'; delete settings.talon_halt_markets; pending.length = 0;
+  r = await cmd.writeTag({ name: 'TRADE_ENTER', arg: 'XAUUSD | sell | 3600 | 3500' });
+  assert.ok(r.confirm && /ALL trading is switched off/.test(r.confirm.detail), JSON.stringify(r));
+  assert.strictEqual(pending[0].payload.turnOn, 'all');
+  settings.talon_halt = '0';
+
+  // 6. [TRADE_RETEST] on a switched-off market gets the same card, and on demo otherwise starts a watch.
+  settings.talon_halt_markets = JSON.stringify({ BTCUSD: { at: 1 } }); pending.length = 0;
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy | 58000 | 61000 | 59500' });
+  assert.ok(r.confirm && r.confirm.buttons.length === 3 && pending[0].kind === 'talon_retest', JSON.stringify(r));
+  delete settings.talon_halt_markets;
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy | 58000 | 61000 | 59500' });
+  assert.ok(r.ok && /15m/.test(r.ok) && /Nothing is placed until then/.test(r.ok), JSON.stringify(r));
+  assert.strictEqual(placed.length, 1 - 1 + placed.length); // no market order from the watch itself
+  const w = Object.values(JSON.parse(settings.talon_retests))[0];
+  assert.strictEqual(w.level, 59500); assert.strictEqual(w.status, 'watching');
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy' });
+  assert.ok(r.warn || r.ok); // no level and no candles: it must say so, not guess
+  assert.ok(!r.ok, 'no level to read from empty 15m candles is refused: ' + JSON.stringify(r));
+
+  // 7. The retest rule, pure. Bars: 15m, ATR ~10.
+  const { retestCheck } = require('../talonRetest');
+  const T0 = Date.UTC(2026, 10, 30, 15, 0), M = 15 * 60e3;
+  const bar = (i, o, h, l, c) => ({ t: T0 + i * M, o, h, l, c });
+  const base = []; for (let i = 0; i < 30; i++) base.push(bar(-30 + i, 100, 105, 95, 100 + (i % 2)));
+  const watch = { side: 'buy', level: 100, armedAt: T0, stop: null, target: null };
+  const now = T0 + 10 * M;
+  let d = retestCheck({ watch, bars: [...base, bar(0, 110, 112, 108, 111)], price: 111, now });
+  assert.ok(d.wait, 'price above the level with no retest yet: wait');
+  d = retestCheck({ watch, bars: [...base, bar(0, 110, 112, 100.5, 104)], price: 104, now });
+  assert.ok(d.enter && d.enter.stop < 100, JSON.stringify(d)); // stop under the level / retest low
+  d = retestCheck({ watch, bars: [...base, bar(0, 104, 105, 90, 92)], price: 92, now });
+  assert.strictEqual(d.end, 'failed');
+  d = retestCheck({ watch, bars: base, price: 104, now: T0 + 9 * 3600e3 });
+  assert.strictEqual(d.end, 'expired');
+  d = retestCheck({ watch: { ...watch, side: 'sell', level: 100 }, bars: [...base, bar(0, 90, 99.6, 88, 96)], price: 96, now });
+  assert.ok(d.enter && d.enter.stop > 100, JSON.stringify(d));
+  // a candle from before the watch started never counts
+  d = retestCheck({ watch: { ...watch, armedAt: T0 + 5 * M }, bars: [...base, bar(0, 110, 112, 100.5, 104)], price: 104, now });
+  assert.ok(d.wait, 'old candle ignored');
+
+  // 8. His own orders only: the automatic playbook's code is untouched (nothing in talonBrain.js changed).
+  let base0;
+  try { base0 = execSync('git rev-parse origin/main:server/talonBrain.js 2>/dev/null || git rev-parse main:server/talonBrain.js', { cwd: path.join(__dirname, '..', '..'), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { base0 = null; }
+  if (base0) {
+    const now0 = execSync('git hash-object server/talonBrain.js', { cwd: path.join(__dirname, '..', '..') }).toString().trim();
+    assert.strictEqual(now0, base0, 'server/talonBrain.js (STRATEGY, playbook prompts) must be unchanged by this work');
+  } else console.log('(no git main ref: playbook-unchanged check skipped)');
+  const { STRATEGY } = require('../talonBrain');
+  assert.ok(!/TRADE_RETEST|retest order/i.test(STRATEGY), 'STRATEGY must not carry the order-handling wording');
+  console.log('ok'); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

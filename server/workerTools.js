@@ -25,7 +25,7 @@ const LOG = 'worker_tool_log';
 // Tags that act in the world and have no confirm of their own: they get the generic card.
 const GATED = new Set([
   'WORKER_SHIP', 'SITE_APPROVE', 'SITE_DROP', 'SITE_REVISE', 'SITE_DESK',
-  'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT',
+  'TRADE_ENTER', 'TRADE_RETEST', 'TRADE_RETEST_CANCEL', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT',
   'SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO', 'SEND_LOCATION',
   'GENERATE_IMAGE', 'ARTWORK', 'DESIGN', 'DIAGRAM', 'CHART', 'TRADE_CHART',
   'AUTO_CLIP', 'AUTO_CLIP_OFF', 'AUTO_CLIP_TOPIC',

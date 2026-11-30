@@ -115,6 +115,9 @@ async function tick({ force = false } = {}) {
     // A setup stopped out by a sweep gets one re-entry at the better price (server/talonReentry.js).
     await reentry.reentryTick({ marketOpen, openPairs, maxPairs }).then(() => systemOk('re-entry pass'))
       .catch((e) => { console.error('talon-reentry failed —', e.message); systemFault('re-entry pass', e.message); });
+    // His own retest orders ([TRADE_RETEST]): the 15m watch he asked for (server/talonRetest.js).
+    await require('./talonRetest').retestTick({ marketOpen }).then(() => systemOk('retest watch pass'))
+      .catch((e) => { console.error('talon-retest failed —', e.message); systemFault('retest watch pass', e.message); });
     await addOnEntries(marketOpen).then(() => systemOk('add-on pass'))
       .catch((e) => { console.error('talon-autotrade: add-on pass failed —', e.message); systemFault('add-on pass', e.message); });
     // Anything unexpected (trade near its stop, spike, broken call, no stop) -> A.R.A.
