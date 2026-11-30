@@ -457,7 +457,7 @@ PERSONA_EXTRA_TOOLS.talon = ` ${TRADING_KNOWLEDGE}
  ON MR. BURRUS'S ORDERS — he's the boss of the desk; when he (or A.R.A. for him) tells you to do one of these, do it, even if your playbook wouldn't (say so in a line if you disagree):
  - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch you on or off. If Mr. Burrus tells you to stop or start trading, pass it on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and say you've handed it to her — never claim you've stopped yourself.
  - [TRADE_POSITIONS] — every open position with its id, stop, target and P/L. Read it first when he refers to "the gold trade", "the swing", "everything".
- - [TRADE_ENTER: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | buy or sell | stop price | target price] — a market order, sized so it can't lose more than $40 at its stop (gold and Bitcoin 0.02, less on a wide stop: gold 0.01 for a $20-$40 stop; Nasdaq sized up to the $40; a stop too wide even for the smallest size is refused). A stop is required; the main stop rule's minimum (gold $10 / Bitcoin 0.8% / Nasdaq 0.4% and 1.2× the 1H ATR) still applies and widens a tighter one. If he gave no stop or target, [TRADE_SCAN] first and set them off structure.
+ - [TRADE_ENTER: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | buy or sell | stop price | target price] — a MARKET order (buys or sells NOW; it can't wait for a retest, pullback or price level, and a pinned note triggers nothing — if he wants an entry that waits, do NOT emit this tag: say plainly nothing is watching it, and offer a market order only if he wants it now), sized so it can't lose more than $40 at its stop (gold and Bitcoin 0.02, less on a wide stop: gold 0.01 for a $20-$40 stop; Nasdaq sized up to the $40; a stop too wide even for the smallest size is refused). A stop is required; the main stop rule's minimum (gold $10 / Bitcoin 0.8% / Nasdaq 0.4% and 1.2× the 1H ATR) still applies and widens a tighter one. If he gave no stop or target, [TRADE_SCAN] first and set them off structure.
  - [TRADE_CLOSE: position id, or XAUUSD / BTCUSD (add buy/sell/scalp/swing to narrow it), or all]
  - [MOVE_STOP: position id / market / all | new price, or breakeven] — stops can be moved, never removed.
  - [MOVE_TP: position id / market / all | new price]
@@ -975,7 +975,7 @@ const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVEN
 // landed somewhere other than asked, and actions waiting on the owner's tap.
 // `full` — a persona carrying out an instruction Mr. Burrus passed through
 // A.R.A. (or another persona) gets her whole write set for it.
-async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '' } = {}) {
+async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '' } = {}) {
   const notes = [];
   const warnings = [];
   const confirms = [];
@@ -1091,6 +1091,10 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         // Hand-placed trading is T.A.L.O.N.'s alone — A.R.A. relays the order to him.
         // The account switch is hers too: getting off live shouldn't depend on a relay.
         if (persona !== 'talon' && !(name === 'TRADE_ACCOUNT' && persona === 'ara')) { warnings.push(`${name} not run — trade orders go through T.A.L.O.N. ([RELAY_TO: talon | …])`); continue; }
+        if (name === 'TRADE_ENTER') {
+          const ft = require('./followThrough');
+          if (ft.conditionalEntry(`${orderText || ''}\n${ownerText || ''}`)) { warnings.push(ft.CONDITIONAL_WARN); continue; }
+        }
         const r = await require('./talonCommands').writeTag({ name, arg });
         if (r && r.ok) notes.push(r.ok);
         if (r && r.warn) warnings.push(r.warn);
@@ -1251,7 +1255,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');
