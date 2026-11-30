@@ -749,6 +749,9 @@ async function runPending(id) {
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
       text = await require('./workers').tag('WORKER_START', pl.arg);
+    } else if (row.kind === 'shopify_edit') {
+      // A Shopify product change he has tapped Confirm on (server/shopify.js proposeEdit / proposePublish).
+      text = await require('./shopify').run(pl);
     } else if (row.kind === 'printify_publish') {
       // A draft he has tapped Confirm on (server/printify.js proposePublish).
       text = await require('./printify').runPublish(pl);
