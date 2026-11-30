@@ -60,6 +60,7 @@ async function context(persona, asked = '') {
     const q = require('../stephanieQuiz');
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
+  { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');
 }
