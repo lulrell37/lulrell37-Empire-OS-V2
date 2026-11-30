@@ -89,6 +89,8 @@ app.use('/telegram', express.json({ limit: '1mb' }), require('./routes/telegram'
 app.use('/sites', require('./routes/sites'));
 // Printify's order webhooks (server/printify.js): raw body for the X-Pfy-Signature check, no bearer.
 app.post('/printify/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => require('./printify').webhook(req).then((s) => res.sendStatus(s)).catch((e) => { console.error(`printify failed: webhook: ${e.message}`); res.sendStatus(500); }));
+// Shopify's order webhooks (server/shopify.js): raw body for the X-Shopify-Hmac-Sha256 check, no bearer.
+app.post('/shopify/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => require('./shopify').webhook(req).then((s) => res.sendStatus(s)).catch((e) => { console.error(`shopify failed: webhook: ${e.message}`); res.sendStatus(500); }));
 // A code worker (on its GitHub runner) downloading a Drive file its task names:
 // token from workers.fileGrant (only that worker, only those files, hours not days).
 app.get('/worker-files/:id', async (req, res) => {

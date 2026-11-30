@@ -16,6 +16,7 @@
 //   loop:<name>  any loop / cron / desk logging "... failed" (2+ times in 30 min;
 //                once is enough for the jobs that run a few times a day, SCHEDULED)
 //   profile      the "How Mr. Burrus Works" list past PROFILE_WARN lines
+//   shopify_token  Shopify refusing the saved store login
 //   printify_token the Printify access token expired or within 14 days of it
 //   push         no phone registered for push notifications
 // State is app_settings.sentinel_state, so a restart doesn't repeat alerts.
@@ -151,7 +152,7 @@ async function tick() {
   const now = Date.now();
   const since = lastRun || now - 15 * 60e3;
   lastRun = now;
-  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), checkProfile(), checkPush(), require('./printify').checkExpiry()].map((p) => Promise.resolve(p).catch(() => [])));
+  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), checkProfile(), checkPush(), require('./printify').checkExpiry(), require('./shopify').checkLogin()].map((p) => Promise.resolve(p).catch(() => [])));
   const found = {};
   for (const i of groups.flat()) if (!found[i.key]) found[i.key] = i;
   const state = await loadState();
