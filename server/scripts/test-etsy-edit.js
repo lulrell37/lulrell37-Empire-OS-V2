@@ -111,6 +111,15 @@ assert.throws(() => X.safeUrl('file:///etc/passwd'), /http/);
   r = await mod.run(B('ETSY_LISTING_CREATE', create.replace('images=https://x.test/a.png, drive:1AbCdEfGhIjKlMnOpQrStUv', 'images=http://127.0.0.1/a.png, https://x.test/b.png')));
   assert.ok(calls.some((c) => c[0] === 'POST' && c[1] === '/shops/555/listings'));
   assert.ok(/✗ image/.test(r) && /draft #888 exists/.test(r) && /NOT run/.test(r), r);
+  // a failed create step quotes the title it sent (2026-11-30: A.R.A. said she had no title)
+  {
+    const prev = E.api;
+    E.api = async (path, o = {}) => { if (path === '/shops/555/listings' && o.method === 'POST') throw new Error('Etsy 400: title too long'); return prev(path, o); };
+    r = await mod.run(B('ETSY_LISTING_CREATE', create));
+    E.api = prev;
+    const t = X.parseKV(create).title;
+    assert.ok(/✗/.test(r) && r.includes(`"${t}"`) && /title sent/.test(r), r);
+  }
   // ids are looked up, never asked of him (2026-11-29)
   {
     const L = { shipping: async () => [{ shipping_profile_id: 11 }], returns: async () => [{ return_policy_id: 1489656956809, accepts_returns: false }],
