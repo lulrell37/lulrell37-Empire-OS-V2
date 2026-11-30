@@ -101,5 +101,7 @@ P._setFetch(async (url, opt) => {
   assert.ok(rej.detect('I asked for pictures').hit);
   assert.ok(!rej.detect('I want the mountain case, I don\'t care about price').hit);
   assert.ok(!rej.detect('Show me some cases, I want to see pictures').hit);
+  assert.ok(!rej.detect('You gave me a plan, I want to start tomorrow').hit);
+  assert.ok(!rej.detect('You sent me the quote, I need to think about it').hit);
   console.log('printify samples: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
