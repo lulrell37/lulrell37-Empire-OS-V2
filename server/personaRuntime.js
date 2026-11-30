@@ -78,6 +78,13 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 
 // --- time -----------------------------------------------------------------
 
+// A worker still running or queued, or started in the last 30 min: a reply saying "worker 1 is on it" in a later turn is true.
+async function recentWorker() {
+  try {
+    const ws = await require('./workers').list();
+    return (ws || []).some((w) => /^(running|queued)$/.test(String(w.status || '')) || Date.now() - Number(w.startedAt || w.createdAt || 0) < 30 * 60 * 1000);
+  } catch (e) { return false; }
+}
 function todayET() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
@@ -1197,7 +1204,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   try {
     const ft = require('./followThrough');
     if (ft.enabled() && !findTags(replies.join('\n')).length) {
-      const said = ft.promisedWork(stripCues(stripTags(reply)));
+      const said = ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply)));
       if (said) {
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
@@ -1805,7 +1812,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
-    const doing = !findTags(reply).length && ft.promisedWork(stripCues(stripTags(reply)));
+    const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     const said = ft.promisedCheck(stripCues(stripTags(reply)));
     if (said) {
@@ -1820,7 +1827,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const cc = require('./claimCheck');
     if (cc.enabled() && !engineUsed) {
       try {
-        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length });
+        const wr = await recentWorker();
+        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr });
         let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
         if (aud.empty.length) {
           const said0 = aud.empty[0];

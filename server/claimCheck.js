@@ -92,17 +92,20 @@ const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRA
 
 // What really ran this turn. `tags`: every tag name emitted in any round. `relayed`: personas a [RELAY_TO] reached.
 // `looked`: lookup results came back. `notes`: ✓ receipts. `media`/`confirms`: counts.
-function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media = 0, confirms = 0 } = {}) {
+function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media = 0, confirms = 0, workerRecent = false } = {}) {
   const names = tags.map((t) => (typeof t === 'string' ? t : t.name)).filter(Boolean);
   const write = names.filter((n) => n !== 'RELAY_TO' && !READ_TAG.test(n));
   return {
     relay: names.includes('RELAY_TO') || (relayed && (relayed.size || relayed.length)) > 0,
     write: write.length > 0 || notes.length > 0 || media > 0 || confirms > 0,
     check: names.length > 0 || !!looked,
+    workerRecent: !!workerRecent,
     tags: names,
   };
 }
 function covered(claim, r) {
+  // A worker started in an earlier step of this chat is still running: "worker 1 is on it" is true, not empty (2026-11-29).
+  if (r.workerRecent && /\bworkers?\b/i.test(claim.said || '')) return true;
   if (claim.kind === 'relay') return r.relay;
   if (claim.kind === 'check') return r.check || r.relay || r.write;
   return r.write || r.relay;

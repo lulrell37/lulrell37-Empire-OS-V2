@@ -73,7 +73,7 @@ function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELA
 // A relayed persona that says it WILL do the work ("I'll promptly generate the mockups",
 // "let me proceed with this now") but emitted no tag at all (2026-11-29: S.E.L.E.N.E. on
 // A.R.A.'s 7:08 AM hand-off). relayToPersona gives one do-it-now round, never more.
-const WORK = /\b(?:i'?ll|i will|i'?m going to|let me|lemme|gonna|i can)\s+(?:now\s+|promptly\s+|go\s+ahead\s+and\s+|just\s+|quickly\s+|immediately\s+|get\s+(?:started|going)\s+(?:and\s+|on\s+)?)?(?:proceed|generate|create|make|build|design|render|draft|produce|set up|put together|start|begin|get (?:on|started)|handle|do|run|write|save|add|fix|correct|redo|rework|mock ?up)\b|\b(?:proceeding|working on|generating|creating|building|starting)\b[^.\n]{0,40}\b(?:now|it|this|that)\b|\bon it\b|^(?:(?:okay|ok|got it|alright|right)[,.!]?\s+)?(?:re-?)?(?:running|pulling|fetching|grabbing|uploading|sending|checking|looking(?: it)? up|searching|creating|building|generating|submitting|retrying|trying|doing|working|setting up|putting)\b[^.\n]{0,80}\b(?:now|right now|again|at this (?:very )?second)\b|^(?:re-?)?(?:running|pulling|fetching|uploading|submitting|retrying)\b(?:(?!\b(?:would|could|will|can|so|but|because|if|takes?)\b)[^.\n,]){0,80}[.!]?$|^got (?:the|it|that)\b[^.\n]{0,80}[.;:]?\s*(?:running|pulling|fetching)\b/i;
+const WORK = /\b(?:i'?ll|i will|i'?m going to|let me|lemme|gonna|i can)\s+(?:now\s+|promptly\s+|go\s+ahead\s+and\s+|just\s+|quickly\s+|immediately\s+|get\s+(?:started|going)\s+(?:and\s+|on\s+)?)?(?:proceed|generate|create|make|build|design|render|draft|produce|send|deliver|pull|fetch|upload|retry|re-?run|re-?try|try|set up|put together|start|begin|get (?:on|started)|handle|do|run|write|save|add|fix|correct|redo|rework|mock ?up)\b|\b(?:proceeding|working on|generating|creating|building|starting)\b[^.\n]{0,40}\b(?:now|it|this|that)\b|\bon it\b|^(?:(?:okay|ok|got it|alright|right)[,.!]?\s+)?(?:re-?)?(?:running|pulling|fetching|grabbing|uploading|sending|checking|looking(?: it)? up|searching|creating|building|generating|submitting|retrying|trying|doing|working|setting up|putting)\b[^.\n]{0,80}\b(?:now|right now|again|at this (?:very )?second)\b|^(?:re-?)?(?:running|pulling|fetching|uploading|submitting|retrying)\b(?:(?!\b(?:would|could|will|can|so|but|because|if|takes?)\b)[^.\n,]){0,80}[.!]?$|^got (?:the|it|that)\b[^.\n]{0,80}[.;:]?\s*(?:running|pulling|fetching)\b/i;
 function promisedWork(text) {
   const lines = String(text || '').split(/(?<=[.!?\n])\s+/);
   for (const l of lines) {
@@ -82,6 +82,18 @@ function promisedWork(text) {
   return '';
 }
 const DO_NOW_ROUND = (said) => `[You said "${said}" but your reply has no tag, so NOTHING was done. This is a hand-off: the job is yours and it has to be finished in this turn. Do it now: emit the tags that do the work (design/artwork: [ARTWORK: …] / [DESIGN: …]; Printify mockups: [PRINTIFY_CATALOG: …] then [PRINTIFY_PRODUCT: …], drafts only; notes, tasks, research and the rest: their own tags), one per item, full content inside. An error you were told about earlier (e.g. an old image-model name) may already be fixed: the image model is chosen at runtime, so just run the tag and report what it really says. If something truly blocks it, say exactly what and who has it. Don't promise again.]`;
+
+// "Want me to pull your return policies and re-run?" (owner, 2026-11-29, A.R.A.: "I don't want you to ask me questions. If
+// you need something, go get it"): an offer to do a safe step the persona can simply do. Not an offer to send / post /
+// publish / delete / buy / trade, which stay his call.
+const OFFER = /\b(?:want me to|do you want me to|should i|shall i|would you like me to)\s+(?:go\s+(?:ahead\s+and\s+)?|just\s+)?(?:pull|fetch|grab|get|look up|look at|check|read|find|search|re-?run|retry|re-?try|try|run|generate|create|make|render|redo|fix|correct|resend)\b/i;
+const OFFER_RISKY = /\b(?:send (?:the |an? )?(?:email|mail|message|text)|post\b|publish|go live|delete|remove|buy|purchase|pay\b|trade|merge|ship it|redeploy|activate|list it live)/i;
+function offersToDo(text) {
+  const lines = String(text || '').split(/(?<=[.!?\n])\s+/);
+  for (const l of lines) if (OFFER.test(l) && !OFFER_RISKY.test(l)) return l.trim().slice(0, 300);
+  return '';
+}
+const OFFER_ROUND = (said) => `[You asked Mr. Burrus "${said}". His rule: never ask him whether to do a step you can just do. Do it now: emit the tags (the read first, then the retry), report what they really returned, and don't ask again. Keep a question only if the step sends, posts, publishes, deletes, buys or trades.]`;
 
 // 3. "I can't do that" (owner, 2026-11-29): a persona that tells him it can't do something,
 // or that it's outside its lane, hands it to whoever owns that lane first. Before this the hand-off
@@ -127,4 +139,4 @@ const CANT_ROUND = (said, owners, names = {}) => `[You told Mr. Burrus "${said}"
 
 const enabled = () => process.env.FOLLOW_THROUGH !== 'off';
 
-module.exports = { saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+module.exports = { saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
