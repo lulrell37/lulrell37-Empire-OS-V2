@@ -108,5 +108,11 @@ const empty = async (t, r = NONE) => (await C.audit(t, r, { names: NAMES, classi
   assert.ok(sw.SWITCHES.auto_fix_live);
   assert.ok(!sw.match('all').includes('auto_fix_live'));
   assert.deepStrictEqual(sw.match('auto fixes go live'), ['auto_fix_live']);
+  // 2026-11-29 A.R.A.: the action word came after a word that isn't on the list.
+  for (const t of ['Shortening to "Blessed Visionary Mountain Case" and retrying now.', 'Shortening and firing the create now.']) {
+    assert.ok(C.detect(t).length >= 1, `missed: ${t}`);
+  }
+  assert.strictEqual(C.detect('Want me to retry now?').length, 0);
+  assert.strictEqual(C.detect('I will retry once I shorten it.').length, 0);
   console.log('claim check: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

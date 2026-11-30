@@ -38,7 +38,9 @@ for (const t of fine) assert.strictEqual(ft.asksOwner(t), '', `fair to ask him: 
   assert.strictEqual(sent[0][0], 'ara');
   assert.ok(sent[0][1].startsWith('[SENT ON YOUR OWN'), 'not treated as his message');
   assert.match(sent[0][1], /when is the party/);
-  console.log('follow through: all checks passed');
+  // J.A.R.V.I.S. 2026-11-29: "say the word and I'll have S.E.L.E.N.E. hand it over" is asking him.
+assert.ok(ft.asksOwner("Say the word and I'll have S.E.L.E.N.E. hand it over."));
+console.log('follow through: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
 
 // "I can't" goes to the lane owner (saysCant / cantOwners / CANT_ROUND).
