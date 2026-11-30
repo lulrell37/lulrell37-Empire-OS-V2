@@ -1784,6 +1784,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (T) T.step(label);
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: note });
+      const original = reply;
       const fix = await brain(messages);
       replies.push(fix);
       const inj = await runInjections(fix, persona, { convo, sink, asked: userText, track: T });
@@ -1793,6 +1794,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n[Now give Mr. Burrus your reply: the answer itself, from what really happened. No tags.]` });
         reply = await brain(messages);
         replies.push(reply);
+        // The rewrite only argues with the flag: his answer (the lesson he asked for) stays.
+        if (ft.arguesFlag(reply)) reply = original;
+      } else if (!findTags(fix).length && ft.arguesFlag(fix)) {
+        // A round that ran nothing and only disputes / explains the note: keep the original reply (2026-11-30).
+        replies.pop();
+        messages.length -= 2;
       } else reply = fix;
     };
     // "I can't" -> the lane owner does it (one round, his own top-level messages only).

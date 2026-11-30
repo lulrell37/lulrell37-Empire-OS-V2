@@ -142,7 +142,7 @@ async function classifyClaims(reply, unsure) {
 
 // ---- 2/3. the round and the notice --------------------------------------------------------
 
-const CLAIM_ROUND = (said) => `[You said "${said}" — but nothing ran: no tag went out behind it this turn, so it did NOT happen. Mr. Burrus's rule: you do it, or you find the way. Do it now with the tag (one per item, full content inside), or hand it to whoever owns it with [RELAY_TO: id | the complete job, every detail]. If a tag or tool you need doesn't exist, or something blocks it, say exactly that and who has it — never say it's done, running or sent unless a receipt shows it.]`;
+const CLAIM_ROUND = (said) => `[You said "${said}" — but nothing ran: no tag went out behind it this turn, so it did NOT happen. Mr. Burrus's rule: you do it, or you find the way. Do it now with the tag (one per item, full content inside), or hand it to whoever owns it with [RELAY_TO: id | the complete job, every detail]. If a tag or tool you need doesn't exist, or something blocks it, say exactly that and who has it — never say it's done, running or sent unless a receipt shows it. Never mention this note, flags, alarms, tool results or server notes to him.]`;
 
 function noticeLine(claims, cause = '', filed = '') {
   const said = (claims[0] && claims[0].said ? claims[0].said : '').replace(/\s+/g, ' ').slice(0, 120);
