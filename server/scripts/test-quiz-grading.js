@@ -55,7 +55,7 @@ assert.strictEqual(q.breakdown(8, 47), '8 × 47 = 8 × 40 + 8 × 7 = 320 + 56 = 
     store.steph_quiz = JSON.stringify({ at: Date.now(), questions: set, graded: null });
     const blk = await q.quizBlock('318, 999, 161, 168');
     assert.match(blk, /did NOT grade by position/);
-    assert.match(blk, /ask him which question he skipped|ask him which/);
+    assert.match(blk, /ask which question he skipped/);
     assert.strictEqual(JSON.parse(store.steph_quiz).results, undefined, 'nothing saved as wrong');
   }
   console.log('quiz grading ok');
