@@ -432,9 +432,10 @@ async function spokenScript(text, past = '') {
 async function sendVoice(ara, ownerId, script, userText, scripted = false) {
   let why;
   try {
-    const { ogg, error } = await require('./personaVoice').voiceNote('ara', String(script || '').trim(), { userText, scripted });
+    const { ogg, error, fallback } = await require('./personaVoice').voiceNote('ara', String(script || '').trim(), { userText, scripted });
     if (ogg) {
       await ara.sendVoice(ownerId, ogg).catch(() => ara.sendVoice(ownerId, ogg));
+      if (fallback) await ara.sendMessage(ownerId, `🔈 backup voice — her ElevenLabs voice failed (${String(error || 'no audio').slice(0, 140)}), so that note is the backup voice`, { plain: true }).catch(() => {});
       return true;
     }
     why = error || 'no audio';

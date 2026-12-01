@@ -1304,11 +1304,15 @@ const LEAD_IN = /^(?:(?:hey|yo|ok(?:ay)?|alright|all right|so|now|and|but|then|w
 const HAND_OVER = /^(?:i (?:want|need) (?:you|him|them|the workers?|a worker|your workers?) to|tell (?:him|them|the workers?|jarvis|your workers?) to|have (?:him|them|the workers?|a worker|your workers?|jarvis)|let (?:him|them|the workers?)|get (?:him|them|the workers?) to|go ahead and|just)\s+/i;
 // "try … again", "retry", "one more time": a retry of something already agreed.
 const AGAIN = /\b(?:try|retry|redo|run|do|give)\b[^.?!\n]{0,60}\b(?:again|another (?:go|shot|try))\b|\bretry\b|\bone more (?:try|time|shot)\b/i;
+// "Continue the job" / "carry on" / "keep going" / "resume" (owner, 2026-11-30: refused twice).
+// Whole sentence only, so "continue explaining" or "should we continue?" stay talk.
+const CONTINUE = /^(?:continue|carry on|keep going|keep at it|resume|proceed|go on)(?:\s+(?:with\s+)?(?:(?:that|this|the|your)\s+)?(?:one|it|job|work|task|worker|workers|build|fix|jobs|thing|please|now|then))*\s*[.!]*$/i;
 function goWords(t) {
   if (!t) return false;
   if (GO.test(t)) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
   first = first.replace(HAND_OVER, '');
+  if (CONTINUE.test(first.trim())) return true;
   if (/^(can|could|will|would) you\b/i.test(first) && ORDER.test(first.replace(/^(can|could|will|would) you\s+(please\s+)?/i, ''))) return true;
   if (QUESTION.test(first)) return false;
   return AGAIN.test(first) || ORDER.test(first);

@@ -14,7 +14,7 @@
 // uses the bundled ffmpeg-static binary (same as araVoice.js).
 const { spawn } = require('child_process');
 const ffmpegPath = require('ffmpeg-static');
-const { ARA_VOICE, ARA_SCRIPT, synthesizeAraVoice, araLongHint, ARA_LONG_CHARS, noWhisper } = require('./araVoice');
+const { ARA_VOICE, ARA_SCRIPT, araLongHint, ARA_LONG_CHARS, noWhisper } = require('./araVoice');
 const { personaVoiceId } = require('./personas');
 
 const { isFlat, stripCues, speakNames } = require('./voiceCues');
@@ -293,10 +293,9 @@ async function voiceNote(personaId, replyText, { userText = '', scripted = false
     error = e.message;
     console.error(`${personaId} voice failed:`, e.message);
   }
-  // A.R.A. speaks only in her ElevenLabs voice (owner, 2026-11-27: "remove Ara's Grok
-  // voice from everything and only use her ElevenLabs voice"): no Grok and no OpenAI
-  // stand-in. The text still goes and says why there's no voice note.
-  if (personaId === 'ara') return { ogg: null, error: error || 'ElevenLabs gave no audio' };
+  // A.R.A.: ElevenLabs first; when it fails she gets a FEMALE OpenAI voice (shimmer),
+  // never her old Grok voice (owner, 2026-11-30: "i dont want a grok voice give her a
+  // girl android voice"). Her words and cue/whisper stripping were done above.
   try {
     return { ogg: await openaiOgg(personaId, text), error, fallback: true };
   } catch (e) {
