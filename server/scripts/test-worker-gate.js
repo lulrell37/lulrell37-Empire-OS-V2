@@ -19,6 +19,14 @@ for (const t of ['why did it try again?', 'Jarvis why is the sign up failing', '
 // Owner, 2026-11-28: "also remove selens emotions…" and "I want you to leave out briefs…" were not a go.
 for (const t of ['also remove selens emotions and everything from her voice.', "I want you to leave out briefs and anything passed on into A.R.A.'s chat, only my conversation with her.", 'Remove Selene\'s emotions', 'and also switch it off']) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
 
+// Worker #171: a hold is not a go; a refusal plus an order is.
+for (const t of ["i dont want a grok voice give her a girl android voice.", "I don't want that, switch her to a female voice"]) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
+for (const t of ["let's implement everything except the last one. Actually, do some research before we do that. Is there anything like Ponytail that gives us lower cost?", 'hold on, do it later', 'go, but not yet', "don't start anything"]) assert.strictEqual(workers.ownerGo(t), false, `should not be a go: ${t}`);
+for (const t of ['I don\'t want to pay for that, why is it charged?', 'I do not want to lose it']) assert.strictEqual(workers.ownerGo(t), false, `should not be a go: ${t}`);
+// Owner, 2026-11-30 9:10/9:11 PM ET: "continue that one" / "Continue the job" was refused as a go.
+for (const t of ['continue that one', 'Continue the job', 'continue', 'carry on', 'keep going', 'Resume', 'proceed', 'Jarvis, continue the job', 'ok continue that one.', 'tell him to continue the job', 'carry on with it', 'Continue the job!']) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
+for (const t of ['should we continue?', 'continue explaining', 'continue the story about the war', 'do we continue with it?', 'when will it resume?', 'resume the conversation about my taxes']) assert.strictEqual(workers.ownerGo(t), false, `should not be a go: ${t}`);
+
 (async () => {
   const rows = [];
   workers._setDeps({ query: async (sql, args) => { rows.push(args); return { rows: [] }; } });

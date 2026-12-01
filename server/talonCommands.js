@@ -260,6 +260,10 @@ async function writeTag({ name, arg }) {
       if (!symbol) return { warn: `TRADE_RETEST: "${p[0]}" — T.A.L.O.N. trades XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD and USDJPY only` };
       if (!side) return { warn: 'TRADE_RETEST: needs buy or sell' };
       const stop = num(p[2]), target = num(p[3]), level = num(p[4]);
+      if (level != null) { // never show a card (or arm) for a retest level on the wrong side of price
+        let c; try { c = await require('./talonRetest').checkLevel({ symbol, side, level }); } catch (e) { return { warn: `TRADE_RETEST not queued: ${e.message}` }; }
+        if (!c.ok) return { warn: `TRADE_RETEST not queued: ${c.text}` };
+      }
       const what = `${side.toUpperCase()} ${NAME[symbol]} on the 15m retest${level != null ? ` of ${level}` : ''}`;
       const detail = `Watches the 15m chart (checked every 5 min) and places a market order only after a closed 15m candle retests the level and holds · stop ${stop ?? 'past the retest candle'}${target != null ? ` · target ${target}` : ''} · sized to the stop ($40 max loss). Nothing is bought now.`;
       const off = await switchedOff(symbol);

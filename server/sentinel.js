@@ -46,7 +46,7 @@ async function checkElevenLabs() {
     const used = Number(j.character_count) || 0, limit = Number(j.character_limit) || 0;
     if (!limit) return [];
     const left = limit - used;
-    if (left <= limit * 0.01) return [{ key: 'elevenlabs', label: 'ElevenLabs voice', msg: `out of characters (${used.toLocaleString()} of ${limit.toLocaleString()} used): every persona is on the phone voice until it's topped up` }];
+    if (left <= limit * 0.01) return [{ key: 'elevenlabs', label: 'ElevenLabs voice', msg: `out of characters (${used.toLocaleString()} of ${limit.toLocaleString()} used): every persona is on a backup voice and A.R.A. has no voice at all (text only) until it's topped up` }];
     if (left <= limit * 0.1) return [{ key: 'elevenlabs_low', label: 'ElevenLabs credits low', severity: 'warn', msg: `${left.toLocaleString()} of ${limit.toLocaleString()} characters left` }];
     return [];
   } catch (e) { return []; } // network blip: not evidence of anything

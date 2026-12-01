@@ -296,7 +296,12 @@ async function voiceNote(personaId, replyText, { userText = '', scripted = false
   // A.R.A. speaks only in her ElevenLabs voice (owner, 2026-11-27: "remove Ara's Grok
   // voice from everything and only use her ElevenLabs voice"): no Grok and no OpenAI
   // stand-in. The text still goes and says why there's no voice note.
-  if (personaId === 'ara') return { ogg: null, error: error || 'ElevenLabs gave no audio' };
+  if (personaId === 'ara') {
+    // Nothing dies in silence (owner, 2026-11-30: A.R.A. went silent with ElevenLabs credits out and nothing told him):
+    // her voice failing tells him at once, in text, once per 30 min, not only when the 10-minute sentinel next looks.
+    require('./loud').tellAra('ara-voice', `A.R.A. has no voice right now: ${String(error || 'ElevenLabs gave no audio').slice(0, 160)}. She has no stand-in voice, so her replies come as text until this is fixed (credits, key or voice id).`).catch(() => {});
+    return { ogg: null, error: error || 'ElevenLabs gave no audio' };
+  }
   try {
     return { ogg: await openaiOgg(personaId, text), error, fallback: true };
   } catch (e) {

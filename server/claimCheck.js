@@ -34,7 +34,7 @@ const SAME_MS = 7 * 24 * 3600e3;
 // ---- 1. the detector -------------------------------------------------------------------
 
 const ING = 'running|pulling|fetching|grabbing|uploading|sending|checking|looking(?: it)? up|looking into|searching|creating|building|generating|submitting|retrying|saving|scheduling|relaying|passing|handing|forwarding|kicking off|starting|adding|booking|logging|posting|drafting|writing|making|setting up|putting|updating|filing|queuing|emailing|syncing|publishing|rendering|loading|pushing|deleting|cancelling|canceling|moving|fixing|firing off|firing|shortening|trimming|cutting|rewriting|editing|redoing|re-running|working on';
-const PAST = 'sent|saved|created|made|added|scheduled|booked|logged|passed|relayed|handed|forwarded|started|kicked off|filed|posted|uploaded|generated|updated|put|pulled|fetched|checked|ran|run|written|wrote|drafted|submitted|queued|emailed|texted|asked|told|flagged|noted|recorded|deleted|cancelled|canceled|moved|fixed|published|rendered|synced|set up|set|looked up|looked into|verified|confirmed|looped in|messaged|pinged|stored|attached|built|opened|closed|placed|ordered';
+const PAST = 'sent|saved|created|made|added|scheduled|booked|logged|passed|relayed|handed|forwarded|started|kicked off|filed|posted|uploaded|generated|updated|put|pulled|fetched|checked|ran|run|written|wrote|drafted|submitted|queued|emailed|texted|asked|told|flagged|noted|recorded|deleted|cancelled|canceled|moved|fixed|published|rendered|synced|set up|set|looked up|looked into|verified|confirmed|looped in|messaged|pinged|stored|attached|built|opened|closed|placed|ordered|redirected|reassigned|re-tasked';
 const WRITE_ING = /^(?:okay[,.!]?\s+|ok[,.!]?\s+|alright[,.!]?\s+|got it[,.!]?\s+|right[,.!]?\s+)?(?:re-?)?(?:running|uploading|sending|creating|building|generating|submitting|saving|scheduling|relaying|passing|handing|forwarding|kicking off|starting|adding|booking|logging|posting|drafting|writing|making|setting up|putting|updating|filing|queuing|emailing|syncing|publishing|rendering|pushing|deleting|cancelling|canceling|moving|fixing|firing off|firing|shortening|trimming|cutting|rewriting|editing|redoing)\b/i;
 const CHECK_ING = /^(?:okay[,.!]?\s+|ok[,.!]?\s+|alright[,.!]?\s+|got it[,.!]?\s+|right[,.!]?\s+)?(?:re-?)?(?:pulling|fetching|grabbing|checking|looking(?: it)? up|looking into|searching|loading|retrying|trying)\b/i;
 const IM_ING = new RegExp(`\\b(?:i'?m|i am|we'?re|am)\\s+(?:now\\s+|just\\s+|currently\\s+|already\\s+)?(?:re-?)?(${ING})\\b`, 'i');
@@ -44,6 +44,10 @@ const HAVE = new RegExp(`\\b(?:i'?ve|i have|i|just|already)\\s+(?:just\\s+|alrea
 const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(${PAST}|done|live|in place|handled|taken care of|ready)\\b`, 'i');
 const DONE_LEAD = /^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all done|all set|finished|complete|completed|handled|taken care of|sorted)\b[\s,.!—:;-]*$|^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all done|all set|finished|handled|sorted)\b[,.!—:;-]/i;
 // Things that aren't claims: offers, questions, conditionals, future, negations, her teammates' words.
+// "Card sent for adding the photo." / "Photo queued." (no "I've"): a bare delivery line is still a claim (2026-11-30).
+const BARE_SENT = /^(?:the\s+)?(?:confirm(?:ation)?\s+)?(?:card|photo|image|images|file|email|draft|mockups?|samples?)\s+(?:is |was |has been |have been )?(?:sent|queued|created|added|uploaded|attached)\b/i;
+// "Here you go." with nothing after it: unsure, so the classifier looks at whether anything was really delivered.
+const HERE_YOU_GO = /^(?:okay[,.!]?\s+)?here (?:you go|they are|it is|you are)[.!]?$/i;
 const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:was|has|got|ran)|no (?:tag|receipt)|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
@@ -82,6 +86,8 @@ function detect(text, { names = null } = {}) {
     else if ((m = HAVE.exec(s))) { kind = /^(?:checked|looked|verified|confirmed|pulled|fetched|loaded)/i.test(m[1]) ? 'check' : 'write'; strong = !WEAK_PAST.test(m[1]); }
     else if ((m = PASSIVE.exec(s))) { kind = /^(?:checked|looked|verified|confirmed|pulled|fetched)/i.test(m[1]) ? 'check' : 'write'; strong = !/^(?:ready|live|set|in place|confirmed|verified|checked)$/i.test(m[1]); }
     else if (DONE_LEAD.test(s)) { kind = 'write'; strong = /[,.!—:;-]\s*\S/.test(s) && s.split(/\s+/).length > 2; if (s.split(/\s+/).length <= 3) strong = false; }
+    else if (BARE_SENT.test(s)) kind = 'write';
+    else if (HERE_YOU_GO.test(s)) { kind = 'write'; strong = false; }
     if (!kind) continue;
     if (kind === 'write' && RELAY_VERB.test(s) && nameRe && nameRe.test(s)) kind = 'relay';
     out.push({ kind, said: s.slice(0, 300), strong });
@@ -91,7 +97,7 @@ function detect(text, { names = null } = {}) {
 
 // ---- receipts --------------------------------------------------------------------------
 
-const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|OPEN_THREADS|TRADING_STATUS|STOCK_PICKS|COURSE_STATUS)/;
+const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|OPEN_THREADS|TRADING_STATUS|STOCK_PICKS|COURSE_STATUS)/;
 
 // What really ran this turn. `tags`: every tag name emitted in any round. `relayed`: personas a [RELAY_TO] reached.
 // `looked`: lookup results came back. `notes`: ✓ receipts. `media`/`confirms`: counts.
