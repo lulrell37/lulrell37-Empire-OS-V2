@@ -1,0 +1,1 @@
+{ "_doc": "Mr. Burrus approves a plugin that SkillSpector flags HIGH/CRITICAL by adding {\"<key>\": {\"commit\": \"<full sha the scan reported>\", \"by\": \"Mr. Burrus\", \"date\": \"YYYY-MM-DD\", \"note\": \"why\"}}. Only that exact commit is allowed; a newer commit is scanned again. Empty = nothing flagged is approved.", "approved": {} }

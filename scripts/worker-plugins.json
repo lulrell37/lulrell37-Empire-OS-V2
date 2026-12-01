@@ -1,0 +1,9 @@
+{
+  "_doc": "The ONLY plugins a code worker can ever install (owner, 2026-11-30). A plugin not listed here is never installed. Every entry is scanned with NVIDIA SkillSpector (scripts/worker-plugins.sh) on the runner right before it is enabled; HIGH or CRITICAL findings = not installed, unless scripts/worker-plugins-approved.json holds Mr. Burrus's approval for that exact commit. To add a plugin: add it here, run the scan, read the report. Agent Reach and FreeLLMAPI are deliberately NOT here.",
+  "plugins": {
+    "setup":    { "name": "claude-code-setup", "marketplace": "https://github.com/anthropics/claude-plugins-official.git", "repo": "anthropics/claude-plugins-official", "subdir": "plugins/claude-code-setup", "install": "claude-code-setup@claude-plugins-official" },
+    "ponytail": { "name": "ponytail", "marketplace": "https://github.com/DietrichGebert/ponytail.git", "repo": "DietrichGebert/ponytail", "subdir": "", "install": "ponytail@ponytail" },
+    "unslop":   { "name": "unslop", "marketplace": "https://github.com/heydamir/unslop.git", "repo": "heydamir/unslop", "subdir": "", "install": "unslop@heydamir" },
+    "egm":      { "name": "egm", "marketplace": "https://github.com/google/elephant-goldfish-model.git", "repo": "google/elephant-goldfish-model", "subdir": "", "install": "egm@egm" }
+  }
+}
