@@ -1304,17 +1304,29 @@ const LEAD_IN = /^(?:(?:hey|yo|ok(?:ay)?|alright|all right|so|now|and|but|then|w
 const HAND_OVER = /^(?:i (?:want|need) (?:you|him|them|the workers?|a worker|your workers?) to|tell (?:him|them|the workers?|jarvis|your workers?) to|have (?:him|them|the workers?|a worker|your workers?|jarvis)|let (?:him|them|the workers?)|get (?:him|them|the workers?) to|go ahead and|just)\s+/i;
 // "try … again", "retry", "one more time": a retry of something already agreed.
 const AGAIN = /\b(?:try|retry|redo|run|do|give)\b[^.?!\n]{0,60}\b(?:again|another (?:go|shot|try))\b|\bretry\b|\bone more (?:try|time|shot)\b/i;
+// "continue (the job)", "carry on", "keep going", "resume it" as an order: at the start of a sentence or after a comma,
+// never mid-sentence ("why did it continue to fail?"). Owner, 2026-11-30: "Continue the job doesn't mean go?"
+const CONTINUE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)[\s,]+)*(?:continue(?!\s+to\b)|carry on|keep going|resume)\b(?!\s*\?)/i;
 function goWords(t) {
   if (!t) return false;
-  if (GO.test(t)) return true;
+  if (GO.test(t) || CONTINUE.test(t.replace(LEAD_IN, ''))) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
   first = first.replace(HAND_OVER, '');
   if (/^(can|could|will|would) you\b/i.test(first) && ORDER.test(first.replace(/^(can|could|will|would) you\s+(please\s+)?/i, ''))) return true;
   if (QUESTION.test(first)) return false;
   return AGAIN.test(first) || ORDER.test(first);
 }
+// A "can it / is it possible" question is answered, never a Start card (owner, 2026-11-30:
+// "I only asked, was it possible? I didn't say build anything"). "can you <order>" is still an order (goWords).
+const POSSIBLE = /^(?:(?:hey|ok(?:ay)?|so|um|and|but|also|jarvis|j\.a\.r\.v\.i\.s\.?)[\s,.!:-]+)*(?:can|could|would|will) (?:we|it|that|this|they|blender|[a-z0-9.]+) (?!you\b)|^(?:is|was) (?:it|that|this) (?:possible|doable|able)|^(?:is|would) there (?:a way|be a way)|^(?:would it be|could it be) possible/i;
+function possibilityQuestion(text) {
+  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!t || SYSTEM_TURN.test(t) || goWords(t)) return false;
+  return t.split(/(?<=[.!?\n])\s+/).some((x) => /\?\s*$/.test(x) && POSSIBLE.test(x.replace(LEAD_IN, '').trim()));
+}
 async function startGate(arg, { asked = '', depth = 0 } = {}) {
   if (depth === 0 && ownerGo(asked)) return { run: true };
+  if (depth === 0 && possibilityQuestion(asked)) return { run: false, text: `WORKER_START: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   const p = String(arg || '').split('|').map((x) => x.trim());
   const title = (p[1] || p[2] || 'a task').slice(0, 80);
   const q = (d().query || require('./db').query);
@@ -1333,4 +1345,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
