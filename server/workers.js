@@ -1313,6 +1313,9 @@ const AGAIN = /\b(?:try|retry|redo|run|do|give)\b[^.?!\n]{0,60}\b(?:again|anothe
 const HOLD = /\b(?:before (?:we|you|i|doing|starting|anything)\b|hold (?:on|off|up)\b|wait\b|not yet\b|(?:haven'?t|hasn'?t|have not) (?:decided|agreed)|(?:don'?t|do not) (?:start|build|implement)\b|(?:don'?t|do not) do (?:it|that|anything)\b)/i;
 // "I don't want a grok voice, give her a girl android voice": a refusal followed by the order.
 const WANT_NOT = /\b(?:i )?(?:don'?t|do not) want\b[^.!?\n]{0,80}?[\s,]+(?:give|use|make|switch|change|set|put|swap|replace)\b/i;
+// "Continue the job" / "carry on" / "keep going" / "resume" (owner, 2026-11-30: refused twice).
+// Whole sentence only, so "continue explaining" or "should we continue?" stay talk.
+const CONTINUE = /^(?:continue|carry on|keep going|keep at it|resume|proceed|go on)(?:\s+(?:with\s+)?(?:(?:that|this|the|your)\s+)?(?:one|it|job|work|task|worker|workers|build|fix|jobs|thing|please|now|then))*\s*[.!]*$/i;
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
@@ -1320,6 +1323,7 @@ function goWords(t) {
   if (WANT_NOT.test(t)) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
   first = first.replace(HAND_OVER, '');
+  if (CONTINUE.test(first.trim())) return true;
   if (/^(can|could|will|would) you\b/i.test(first) && ORDER.test(first.replace(/^(can|could|will|would) you\s+(please\s+)?/i, ''))) return true;
   if (QUESTION.test(first)) return false;
   return AGAIN.test(first) || ORDER.test(first);
