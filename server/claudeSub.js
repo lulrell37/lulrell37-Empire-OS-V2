@@ -295,6 +295,7 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
       finish(() => {
         if (result && !result.is_error && result.subtype === 'success') {
           ownerTold = false;
+          try { require('./workerUsage').recordCli(result); } catch { /* measuring never blocks a reply */ }
           return resolve(String(text || result.result || '').trim());
         }
         const msg = authRejected ? 'Anthropic rejected the subscription login (401 authentication_failed)'

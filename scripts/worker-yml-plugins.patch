@@ -1,0 +1,67 @@
+diff --git a/.github/workflows/worker.yml b/.github/workflows/worker.yml
+index 5ddd67e..150dff9 100644
+--- a/.github/workflows/worker.yml
++++ b/.github/workflows/worker.yml
+@@ -58,8 +58,22 @@ jobs:
+       - uses: actions/setup-node@v4
+         with:
+           node-version: 22
++      - id: plugins
++        name: Plugins (security-scanned before they are enabled)
++        # The plugins this run asks for come from the server (client_payload.plugins, switches
++        # worker_ponytail / worker_unslop / worker_egm, app_settings.worker_plugins). scripts/worker-plugins.js
++        # scans each with NVIDIA SkillSpector and lets through only what finds nothing HIGH or CRITICAL
++        # (or what Mr. Burrus approved for that exact commit). It runs from main's checkout. Fails closed.
++        env:
++          GITHUB_REPOSITORY: ${{ github.repository }}
++        run: |
++          want=$(jq -r '(.client_payload.plugins // []) | join(",")' "$GITHUB_EVENT_PATH")
++          PLUGINS="$want" node scripts/worker-plugins.js || echo "plugin gate failed to run; no plugins"
++          if [ -n "$want" ] && [ -s /tmp/plugin-scan-report.md ]; then gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file /tmp/plugin-scan-report.md || true; fi
+       - id: task
+         name: Branch and task
++        env:
++          PLUGIN_NOTE: ${{ steps.plugins.outputs.note }}
+         run: |
+           git config user.name "J.A.R.V.I.S. worker"
+           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+@@ -84,6 +98,7 @@ jobs:
+             echo "Do the task below fully. Code: read the real code, change what's needed, run the tests that cover it (node server/scripts/test-*.js), check your work, and COMMIT on this branch (don't push, don't merge, never touch main: the job pushes the branch and Mr. Burrus ships it). Research, checks, writing: do it thoroughly and report with sources; commit only if something in the repo changes."
+             echo "PROGRESS (Mr. Burrus watches it live as a percentage): before anything else, write your plan of 3 to 10 numbered steps to the file .worker-plan.md at the root of the repo, one per line, exactly like \"1. [ ] Read the worker code\" — short step names (under 60 characters) he can read on a phone. The moment you finish a step, change its [ ] to [x] in that file (one at a time as you go, never all at the end). If the plan changes, rewrite the file and keep the finished steps ticked. Don't commit it (it is gitignored)."
+             echo "BIG JOBS: you have about 2 h 45 min in this run (run $LEG of up to $MAX_LEGS). Work in steps and commit after each finished step. If the whole job can't fit, stop at a clean point with everything committed and make the FIRST line of your report CONTINUE, then exactly what's left: a fresh run on this branch picks up from your commits and .worker-plan.md. Runs left after this one: $((MAX_LEGS - LEG))."
++            if [ -n "$PLUGIN_NOTE" ]; then echo "$PLUGIN_NOTE"; fi
+             echo "TOOLS on this runner: Bash, Python 3, Node 20 (server/node_modules has ws for the DevTools protocol), google-chrome (headless: --dump-dom, --screenshot, or --remote-debugging-port for a real browser session), ffmpeg, ImageMagick (magick/convert), gh CLI with write access to this repo, curl. You can Read images (screenshots) to check visual work. Large media (images, video, anything over ~1 MB) NEVER goes in the repo: put it in a GitHub release (gh release create <tag> / gh release upload <tag> files --clobber) and reference the release download URL; the server only downloads server/ from GitHub, so anything the server must serve lives under server/."
+             if [ -n "$WORKER_FILES_TOKEN" ]; then echo "HIS GOOGLE DRIVE: the Drive files named in the task download through his server: curl -fsSL -H \"x-worker-token: \$WORKER_FILES_TOKEN\" \"\$EMPIRE_URL/worker-files/<drive file id>\" -o <file> (Google Docs/Sheets/Slides come as PDF; ?format=text for plain text). Never print the token."; fi
+             if [ -n "$WORKER_TOOLS_TOKEN" ]; then
+@@ -132,6 +147,9 @@ jobs:
+           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+           github_token: ${{ github.token }}
+           prompt: ${{ steps.task.outputs.prompt }}
++          # Only plugins the scan gate let through (empty = none), installed before Claude Code starts.
++          plugins: ${{ steps.plugins.outputs.plugins }}
++          plugin_marketplaces: ${{ steps.plugins.outputs.marketplaces }}
+           claude_args: --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,TodoWrite"
+       - name: Push the branch and report
+         id: push
+@@ -139,6 +157,7 @@ jobs:
+         env:
+           LOG: ${{ steps.claude.outputs.execution_file }}
+           OUTCOME: ${{ steps.claude.outcome }}
++          PLUGINS_ON: ${{ steps.plugins.outputs.on }}
+         run: |
+           pushed="no commits"
+           if [ -n "$(git status --porcelain)" ]; then git add -A && git commit -qm "Worker #$WORKER: uncommitted work at the end of the run" || true; fi
+@@ -179,6 +198,13 @@ jobs:
+             printf '%s\n' "$result" | head -c 60000
+             if [ -n "$wfpatch" ]; then echo; echo "**Workflow change held back** (the worker's token can't push .github/workflows):"; echo '```diff'; head -c 20000 /tmp/workflow.patch; echo '```'; fi
+           } > result.md
++          # Measured usage for server/workerUsage.js: Claude Code's own result numbers, hidden comment.
++          verdict=$(printf '%s' "$result" | head -1 | tr -d '*#' | sed -E 's/^ +//' | grep -oiE '^(PARTLY DONE|DONE|FAILED|CONTINUE)' | tr a-z A-Z | head -1)
++          [ -n "$verdict" ] || { [ "$OUTCOME" = "success" ] && verdict=DONE || verdict=FAILED; }
++          if [ -n "$LOG" ] && [ -f "$LOG" ]; then
++            jq -c --arg w "$WORKER" --arg leg "$LEG" --arg plugins "$PLUGINS_ON" --arg verdict "$verdict" '[.[] | select(.type == "result")] | last | select(. != null) | {worker: ($w|tonumber), leg: ($leg|tonumber), model: ((.modelUsage // {}) | keys | join(",")), input: (.usage.input_tokens // 0), output: (.usage.output_tokens // 0), cache_read: (.usage.cache_read_input_tokens // 0), cache_creation: (.usage.cache_creation_input_tokens // 0), cost_usd: (.total_cost_usd // 0), duration_s: ((.duration_ms // 0) / 1000 | floor), turns: (.num_turns // 0), result: $verdict, plugins: ($plugins | split(",") | map(select(length > 0)))}' "$LOG" > /tmp/usage.json 2>/dev/null || true
++            if [ -s /tmp/usage.json ]; then { echo "<!-- worker-usage -->"; cat /tmp/usage.json; } > usage.md; gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file usage.md || echo "usage comment failed"; fi
++          fi
+           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file result.md
+           [ "$status" = continue ] || gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" >/dev/null || true
+       - name: Keep unpushed work
