@@ -1318,7 +1318,7 @@ const WANT_NOT = /\b(?:i )?(?:don'?t|do not) want\b[^.!?\n]{0,80}?[\s,]+(?:give|
 const CONTINUE = /^(?:continue|carry on|keep going|keep at it|resume|proceed|go on)(?:\s+(?:with\s+)?(?:(?:that|this|the|your)\s+)?(?:one|it|job|work|task|worker|workers|build|fix|jobs|thing|please|now|then))*\s*[.!]*$/i;
 // "continue (the job)", "carry on", "keep going", "resume it" as an order: at the start of a sentence or after a comma,
 // never mid-sentence ("why did it continue to fail?"). Owner, 2026-11-30: "Continue the job doesn't mean go?"
-const CONTINUE_LOOSE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)[\s,]+)*(?:continue(?!\s+to\b)|carry on|keep going|resume)\b(?!\s*\?)/i;
+const CONTINUE_LOOSE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)[\s,]+)*(?:continue(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|on|the (?:job|work|task|worker|build|fix)|with (?:it|that|this|the (?:job|work|task|worker|build|fix)))\b)|carry on|keep going|resume(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|the (?:job|work|task|worker|build|fix))\b(?!\s+\w+\s+about)))\b(?!\s*\?)/i;
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
