@@ -39,6 +39,44 @@ function levelFrom15m(side, bars) {
   return { level: ev.level, why: `15m ${ev.type} at ${roundPrice(ev.level)}`, atr: st.atr };
 }
 
+// Which side of price a retest level may sit on: a BUY retests support (level at or below price),
+// a SELL retests resistance (level at or above price). tol = RETEST_TOL_ATR × 15m ATR, so a level
+// price is sitting right on still counts. (2026-12-01: a "retest" buy above price was presented.)
+function levelSideOk(side, level, price, atr) {
+  const dir = side === 'buy' ? 1 : -1;
+  const tol = RETEST_TOL_ATR * (Number(atr) > 0 ? Number(atr) : 0);
+  return (Number(price) - Number(level)) * dir >= -tol;
+}
+// Newest 15m break in the trade's direction whose level is on the correct side of price.
+function validLevelFrom15m(side, bars, price) {
+  const st = analyzeStructure(bars);
+  if (!st) return { error: 'not enough 15m candles to read a level' };
+  const dir = side === 'buy' ? 1 : -1;
+  const evs = (st.events || []).filter((e) => e.dir === dir && levelSideOk(side, e.level, price, st.atr));
+  const ev = evs.slice(-1)[0];
+  if (!ev) return { error: `no 15m ${dir > 0 ? 'break up' : 'break down'} sits ${dir > 0 ? 'below' : 'above'} price ${roundPrice(price)}, so there is nothing to retest`, atr: st.atr };
+  return { level: ev.level, why: `15m ${ev.type} at ${roundPrice(ev.level)}`, atr: st.atr };
+}
+// Live price (same quote path as retestTick; tlQuote refuses impossible broker prices) + 15m bars.
+async function readPrice(symbol, side) {
+  const bars = closedBars(await tl.tlHistory(symbol, '15m', 200), '15m');
+  const q = await tl.tlQuote(symbol);
+  const price = num(side === 'buy' ? q.ask ?? q.mid : q.bid ?? q.mid);
+  if (price == null) throw new Error(`no live ${symbol} price to check the retest level against, so nothing was queued`);
+  return { bars, price };
+}
+// His stated level against price. -> { ok: true } | { ok: false, text }
+async function checkLevel({ symbol, side, level }) {
+  const lv = num(level);
+  if (lv == null) return { ok: true };
+  const { bars, price } = await readPrice(symbol, side);
+  const st = analyzeStructure(bars);
+  if (levelSideOk(side, lv, price, st?.atr)) return { ok: true };
+  const alt = validLevelFrom15m(side, bars, price);
+  const where = side === 'buy' ? 'above' : 'below';
+  return { ok: false, text: `retest level ${roundPrice(lv)} is ${where} current price ${roundPrice(price)}, so it can't be a retest for a ${side} (a ${side} retests support ${side === 'buy' ? 'under' : 'over'} price). Nothing was queued. ${alt.error ? `The 15m chart: ${alt.error}.` : `The 15m chart shows a valid ${side} retest level at ${roundPrice(alt.level)} (${alt.why}) — say the word and I'll watch that one.`}` };
+}
+
 // Pure decision. bars = closed 15m bars, price = current price.
 // -> { wait } | { end, why } | { enter: { stop, bar } }
 function retestCheck({ watch: w, bars, price, now = Date.now() }) {
@@ -74,10 +112,20 @@ async function save(s) {
 // Start a watch (called when his order runs: directly on demo, on his tap on live / switched-off).
 async function arm({ symbol, side, stop, target, level }) {
   let lv = num(level), why = 'his level';
+  const { bars, price } = await readPrice(symbol, side);
   if (lv == null) {
-    const r = levelFrom15m(side, closedBars(await tl.tlHistory(symbol, '15m', 200), '15m'));
+    const r = levelFrom15m(side, bars);
     if (r.error) throw new Error(r.error);
-    lv = r.level; why = r.why;
+    if (levelSideOk(side, r.level, price, r.atr)) { lv = r.level; why = r.why; }
+    else {
+      // the newest break is on the wrong side of price: look back for the newest one that isn't
+      const v = validLevelFrom15m(side, bars, price);
+      if (v.error) throw new Error(`the latest 15m ${r.why} is ${side === 'buy' ? 'above' : 'below'} price ${roundPrice(price)}, not a retest for a ${side}, and ${v.error}. Nothing was queued.`);
+      lv = v.level; why = `${v.why} (the newer break was ${side === 'buy' ? 'above' : 'below'} price)`;
+    }
+  } else if (!levelSideOk(side, lv, price, analyzeStructure(bars)?.atr)) {
+    const c = await checkLevel({ symbol, side, level: lv });
+    throw new Error(c.text || `level ${lv} is on the wrong side of price ${price}; nothing was queued`);
   }
   const state = await load();
   for (const w of Object.values(state)) if (w.status === 'watching' && w.symbol === symbol && w.side === side) { w.status = 'replaced'; w.endedAt = Date.now(); }
@@ -142,4 +190,4 @@ async function retestTick({ marketOpen = true } = {}) {
   if (changed) await save(state);
 }
 
-module.exports = { arm, cancel, statusText, retestTick, retestCheck, levelFrom15m, RETEST_HOURS, RETEST_TOL_ATR, BREAK_ATR };
+module.exports = { checkLevel, levelSideOk, validLevelFrom15m, arm, cancel, statusText, retestTick, retestCheck, levelFrom15m, RETEST_HOURS, RETEST_TOL_ATR, BREAK_ATR };
