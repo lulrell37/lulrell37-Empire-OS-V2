@@ -3,7 +3,6 @@ import{View,Text,StyleSheet,TextInput,TouchableOpacity,FlatList,KeyboardAvoiding
 import{SafeAreaView}from 'react-native-safe-area-context';
 import{Audio}from 'expo-av';
 import*as Speech from 'expo-speech';
-import{phoneVoiceOpts,phoneText,warmPhoneVoice}from '../services/phoneVoice';
 import*as ImagePicker from 'expo-image-picker';
 import*as DocumentPicker from 'expo-document-picker';
 import*as VideoThumbnails from 'expo-video-thumbnails';
@@ -220,9 +219,6 @@ export default function CommandScreen({navigation,route}){
     try{logCrash('voice','Voice fell back to the device voice — '+reason);}catch{}
     try{reportIssue('voice','Voice fell back to the phone voice',new Error(reason),{severity:'error',ttlMs:30*60000});}catch{}
   }
-  // Phone-voice backup text: for A.R.A. cues/whispers stripped and names spoken (never Grok).
-  const phoneSay=(id,t)=>id==='ara'?phoneText(t):t;
-  const phoneSpeakReady=(id)=>id==='ara'?warmPhoneVoice():Promise.resolve();
   const voiceControlRef=useRef(null); // {pause(),resume()} for whatever is currently speaking — set by speakWithReveal, null when nothing is
   // --- streamed sentence-chunked TTS (ElevenLabs personas, voice on) ---
   const streamSpeakActiveRef=useRef(false);
@@ -813,19 +809,7 @@ export default function CommandScreen({navigation,route}){
       }
       const{speakAs}=await import('../services/labVoice');
       await speakAs(pid,text);
-    }catch(e){
-      if(pid==='ara'){
-        // ElevenLabs failed: her backup is the phone's female voice (2026-11-30), never Grok.
-        try{
-          warnVoiceFallback();
-          await warmPhoneVoice();
-          await new Promise(res=>{passoffDoneRef.current=res;Speech.speak(phoneText(text).slice(0,3000),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});});
-          passoffDoneRef.current=null;
-          return;
-        }catch{}
-      }
-      pushSystemMsg?.(`🔇 Couldn't play it: ${e.message}`);
-    }
+    }catch(e){pushSystemMsg?.(`🔇 Couldn't play it: ${e.message}`);}
   }
   async function stopPassoff(){
     const done=passoffDoneRef.current;passoffDoneRef.current=null;
@@ -846,11 +830,7 @@ export default function CommandScreen({navigation,route}){
         const result=await araGrokVoice(text,araVoiceCtx(text));
         soundRef.current=result?.sound||null;
         if(soundRef.current)soundRef.current.setOnPlaybackStatusUpdate(st=>{if(st.didJustFinish){clearSound();maybeAutoListen();}});
-        else{
-          warnVoiceFallback();
-          await phoneSpeakReady('ara');
-          Speech.speak(phoneSay('ara',text).substring(0,500),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
-        }
+        else maybeAutoListen();
       }else if(persona.elevenlabsVoiceId){
         const uri=await textToSpeech(text,persona.elevenlabsVoiceId,persona.name);
         if(uri){
@@ -868,9 +848,9 @@ export default function CommandScreen({navigation,route}){
     }catch(err){
       try{voiceWarnRef.current=null;}catch{}
       warnVoiceFallback();
-      // A.R.A.: ElevenLabs first, the phone's female voice as backup (2026-11-30), never Grok.
-      await phoneSpeakReady(persona.id);
-      Speech.speak(phoneSay(persona.id,text).substring(0,500),{language:'en-US',...phoneVoiceOpts(persona.id),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
+      // A.R.A. speaks only in her ElevenLabs voice (2026-11-27): no phone-voice stand-in.
+      if(persona.id==='ara'){maybeAutoListen();return;}
+      Speech.speak(text.substring(0,500),{language:'en-US',rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
     }
   }
 
@@ -976,8 +956,9 @@ export default function CommandScreen({navigation,route}){
       };
       const nativeFallback=()=>{
         warnVoiceFallback();
-        // A.R.A.'s backup is the phone's female voice (2026-11-30), never Grok.
-        try{Speech.speak(phoneSay(persona?.id,fullText).slice(0,700),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}catch{done(false);return;}
+        // A.R.A. speaks only in her ElevenLabs voice (2026-11-27): the reply shows in full, no phone voice.
+        if(persona?.id==='ara'){done(true);return;}
+        try{Speech.speak(fullText.slice(0,700),{language:'en-US',rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}catch{done(false);return;}
         safety=setTimeout(()=>done(true),Math.min(60000,(fullText.length/11)*1000+4000));
         nativeRevealTimer();
         voiceControlRef.current={
@@ -1001,7 +982,7 @@ export default function CommandScreen({navigation,route}){
             }
             const remaining=fullText.slice(lastRevealed,lastRevealed+700);
             if(!remaining){done(true);return;}
-            try{Speech.speak(phoneSay(persona?.id,remaining),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}
+            try{Speech.speak(remaining,{language:'en-US',rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}
             catch{done(false);return;}
             safety=setTimeout(()=>done(true),Math.min(60000,(remaining.length/11)*1000+4000));
             nativeRevealTimer();
@@ -1189,7 +1170,7 @@ export default function CommandScreen({navigation,route}){
     // leave the reply silent, read it once with the native voice.
     if(ttsPlayedCountRef.current===0&&!ttsCancelRef.current&&!abortRef.current?.signal.aborted){
       warnVoiceFallback(); // this fallback used to be silent: say why
-      try{await new Promise(res=>{Speech.speak(phoneSay(persona?.id,display).slice(0,700),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:res,onStopped:res});setTimeout(res,Math.min(60000,display.length*70+4000));});}catch{}
+      try{await new Promise(res=>{Speech.speak(display.slice(0,700),{language:'en-US',rate:speechRate(0.95),onDone:res,onStopped:res});setTimeout(res,Math.min(60000,display.length*70+4000));});}catch{}
     }
     streamSpeakActiveRef.current=false;
     ttsCancelRef.current=false;

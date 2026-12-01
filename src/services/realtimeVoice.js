@@ -28,8 +28,6 @@ import*as FileSystem from 'expo-file-system';
 import{loadKeys}from './keyStore';
 import{personaSystemPrompt,queryMemory,fixNames,textToSpeech,getLastTtsFailReason}from './aiService';
 import{getPersona}from '../personas/personas';
-import*as Speech from 'expo-speech';
-import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
 import{getSetting}from './database';
 // Her voice through Android's call audio path, so the phone's echo canceller removes
 // it from the mic (modules/call-audio). null on iOS / an APK without it: expo-av.
@@ -214,7 +212,6 @@ function cancelAll(){
   gen++;
   for(const q of queue)if(q.soundP)q.soundP.then(unload);
   if(callAudio){callAudio.stopAll().catch(()=>{});nativePlaying=false;}
-  try{Speech.stop();}catch{}
   try{ttsAbort?.abort();}catch{}
   ttsAbort=new AbortController();
   resetAnswer();
@@ -227,7 +224,7 @@ function enqueue(text,onStateChange,nextText=''){
   spokenSoFar+=(spokenSoFar?' ':'')+t;
   const signal=ttsAbort?.signal;
   const uriP=textToSpeech(t,getPersona('ara').elevenlabsVoiceId,'A.R.A.',{signal,previousText:prev,nextText,live:true}).catch(()=>null);
-  queue.push({gen:my,uriP,text:t});
+  queue.push({gen:my,uriP});
   pump(onStateChange);
 }
 // Pieces, not single sentences (one clip per sentence sounded read out, each with its
@@ -281,18 +278,6 @@ async function playUri(item,onStateChange,my){
   try{await snd.unloadAsync();}catch{}
   if(sound===snd)sound=null;
 }
-async function speakPhone(text,onStateChange,my){
-  const say=phoneText(text);
-  if(!say)return;
-  await warmPhoneVoice();
-  if(my!==gen)return;
-  playedAny=true;
-  onStateChange?.('speaking');
-  await new Promise(res=>{
-    try{Speech.speak(say.slice(0,900),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
-    catch{res();}
-  });
-}
 async function pump(onStateChange){
   if(playing)return;
   playing=true;
@@ -302,13 +287,7 @@ async function pump(onStateChange){
       const uri=await item.uriP;
       if(item.gen!==gen){queue.shift();preload(item).then(unload);continue;}
       queue.shift();
-      if(!uri){
-        // ElevenLabs gave nothing for this piece: her backup is the phone's female voice
-        // (owner, 2026-11-30), never Grok's audio.
-        elevenFailed=true;
-        if(item.text&&item.gen===gen){await speakPhone(item.text,onStateChange,item.gen);}
-        continue;
-      }
+      if(!uri){elevenFailed=true;continue;}
       await playUri(item,onStateChange,item.gen);
     }
   }finally{playing=false;}
@@ -356,7 +335,6 @@ async function playResponseAudio(chunks,onStateChange,onDone){
 
 async function stopPlayback(){
   if(callAudio){callAudio.stopAll().catch(()=>{});nativePlaying=false;}
-  try{Speech.stop();}catch{}
   const snd=sound;sound=null;
   if(!snd)return;
   try{snd.setOnPlaybackStatusUpdate(null);}catch{}
