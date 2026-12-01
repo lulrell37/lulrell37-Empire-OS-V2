@@ -37,6 +37,10 @@ const PINNED = [
   '- [all] Before saying a worker is or is not running, read [WORKER_STATUS] for the real list; a worker started in an earlier step of the chat counts, so never call a duplicate-worker warning wrong or right from the last reply alone (2026-11-29)',
   '- [all] Never ask him whether to fetch an id, policy, title or note you can look up yourself (Etsy return_policy_id, taxonomy_id, shipping profile): pull it with your tags and retry in the same reply (2026-11-29)',
   '- [all] A short "how much / how many / what is the increase" question gets the numbers in the first sentence, as a short list; no background, sourcing or recommendation unless he asks (2026-11-30)',
+  '- [all] A worker brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out, and while he has APK builds on hold the brief touches no app files (src/, app config), server only (2026-11-30)',
+  '- [all] A "can it / is it possible / was it possible" question gets a plain answer, never a plan, Start card or worker; "continue", "carry on", "keep going" on a job he named is a go (2026-11-30)',
+  '- [all] A [WORKER_MESSAGE] / redirect receipt that says the worker isn\'t running means it did NOT happen: say so, never that you redirected it (2026-11-30)',
+  '- [all] "Show me / I need to see" the Printify cases or any product means send the photos ([PRINTIFY_SAMPLES]) in that reply; "Here you go" with nothing attached is a false claim; a card is "sent" only after the tag ran (2026-11-30)',
   '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
 ];
 // These see every line: A.R.A. runs the team and J.A.R.V.I.S. builds for all of it.
