@@ -374,8 +374,10 @@ async function dispatch(w, base, branch, leg) {
   // Same for J.A.R.V.I.S.'s command tags (server/workerTools.js): one token per worker, kept across runs.
   const tools_token = w.toolsToken || await require('./workerTools').grantTools(w).catch((e) => { console.error(`workers failed: #${w.id} tools grant: ${e.message}`); return ''; });
   const server_url = (() => { try { return require('./redeploy').publicUrl() || ''; } catch { return ''; } })();
-  await d().gh(`${base}/dispatches`, { method: 'POST', body: { event_type: 'worker-run', client_payload: { worker: w.id, issue: w.issue, branch, title: w.title.slice(0, 60), leg, max_legs: MAX_LEGS(), server_url, files_token, tools_token } } });
-  update(w, { dispatchedAt: Date.now(), leg, filesToken: files_token || undefined, toolsToken: tools_token || undefined });
+  // Plugins this run asks for (server/workerUsage.js); the runner's scan gate decides what really installs.
+  const plugins = await require('./workerUsage').plugins(w);
+  await d().gh(`${base}/dispatches`, { method: 'POST', body: { event_type: 'worker-run', client_payload: { worker: w.id, issue: w.issue, branch, title: w.title.slice(0, 60), leg, max_legs: MAX_LEGS(), server_url, files_token, tools_token, plugins } } });
+  update(w, { dispatchedAt: Date.now(), leg, filesToken: files_token || undefined, toolsToken: tools_token || undefined, plugins });
 }
 
 // A code worker on its own GitHub runner (.github/workflows/worker.yml).
@@ -406,6 +408,7 @@ async function runCode(w, signal) {
       continue;
     }
     readPlanComment(w, comments); // its plan, mirrored into an issue comment by the job
+    require('./workerUsage').fromComments(w, comments, { update }); // its measured usage, one hidden comment per run
     if (done) {
       const body = String(done.body);
       const ok = /status=(done|continue)/.test(body);
