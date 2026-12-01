@@ -157,6 +157,41 @@ async function grokVoiceUri(text,signal){
   });
 }
 
+// A.R.A.'s phone-voice backup (owner, 2026-11-30: "give her a girl android voice"): used
+// only when ElevenLabs fails, never Grok. The installed female en-US voice is picked once
+// and cached. Android Google TTS: female ids en-us-x-sfg / tpc / iob; male iol / iom / tpd.
+const FEMALE_ID=/en-us-x-(sfg|tpc|iob|sfb|tpf)|female|samantha|allison|ava|susan|zoe|karen|victoria/i;
+const MALE_ID=/en-us-x-(iol|iom|tpd|rjs)|\bmale\b|\bman\b|daniel|alex|fred|tom/i;
+let araPhoneVoiceP=null;
+export function pickFemaleVoice(voices){
+  const us=(Array.isArray(voices)?voices:[]).filter(v=>/^en[-_]us/i.test(v.language||''));
+  const female=us.filter(v=>FEMALE_ID.test(v.identifier||'')||FEMALE_ID.test(v.name||''));
+  const notMale=us.filter(v=>!MALE_ID.test(v.identifier||'')&&!MALE_ID.test(v.name||''));
+  const local=(v)=>!v.networkConnectionRequired&&!/network/i.test(v.identifier||'');
+  const pick=female.find(local)||female[0]||notMale.find(local)||null;
+  return pick?pick.identifier:null;
+}
+export function araPhoneVoice(){
+  if(!araPhoneVoiceP)araPhoneVoiceP=Speech.getAvailableVoicesAsync().then(pickFemaleVoice).catch(()=>null);
+  return araPhoneVoiceP;
+}
+// What the phone says for A.R.A.: cues, whispers and markdown gone, persona names spoken.
+export function phoneText(text){
+  return noWhisper(speakNames(String(text||''))).replace(/\[[^\]]*\]/g,'').replace(/[*#`_]/g,'').replace(/\s+/g,' ').trim();
+}
+// Speech.speak options for a persona's phone voice: A.R.A. gets the female voice.
+export async function phoneVoiceOpts(personaId){
+  if(personaId!=='ara')return{language:'en-US'};
+  const voice=await araPhoneVoice();
+  return voice?{language:'en-US',voice}:{language:'en-US',pitch:1.1};
+}
+// Speak `text` on the phone's own voice as `personaId` (backup when ElevenLabs is down).
+export async function phoneSpeak(personaId,text,cbs={},{max=700}={}){
+  const clean=personaId==='ara'?phoneText(text):String(text||'');
+  const o=await phoneVoiceOpts(personaId);
+  Speech.speak(clean.slice(0,max),{...o,rate:speechRate(0.95),...cbs});
+}
+
 // Speak `text` as `personaId`. Resolves when playback finishes or is aborted.
 export async function speakAs(personaId,text,{signal}={}){
   await stopSpeaking();
@@ -165,15 +200,17 @@ export async function speakAs(personaId,text,{signal}={}){
   const p=getPersona(personaId);
   let uri=null;
   try{
-    // A.R.A.: ElevenLabs only (2026-11-27), never her old Grok voice.
+    // A.R.A.: ElevenLabs first; the phone's female voice below if it fails. Never her old Grok voice.
     if(p?.elevenlabsVoiceId)uri=await textToSpeech(clean,p.elevenlabsVoiceId,p.name,{signal});
   }catch{}
   if(signal?.aborted)return;
   if(uri)return playUri(uri,signal);
-  if(personaId==='ara')return; // her ElevenLabs voice only: no phone-voice stand-in
+  // ElevenLabs failed: the phone's voice (a female one for A.R.A.), never Grok.
+  const o=await phoneVoiceOpts(personaId);
+  if(signal?.aborted)return;
   return new Promise((resolve)=>{
     signal?.addEventListener?.('abort',()=>{try{Speech.stop();}catch{}resolve();});
-    try{Speech.speak(clean.slice(0,900),{language:'en-US',rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
+    try{Speech.speak(clean.slice(0,900),{...o,rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
     catch{resolve();}
   });
 }

@@ -37,5 +37,9 @@ export async function speak(text,voiceId,personaName){
       return;
     }catch{}
   }
+  // A.R.A. (ElevenLabs down): the phone's female voice, never Grok.
+  if(/^a\.?r\.?a\.?$/i.test(String(personaName||'').trim())){
+    try{const{phoneSpeak}=await import('./labVoice');await phoneSpeak('ara',clean,{},{max:600});return;}catch{}
+  }
   try{Speech.speak(clean.slice(0,600),{language:'en-US',rate:speechRate(0.96)});}catch{}
 }

@@ -234,10 +234,12 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
 async function sendSpoken(personaId, bot, chatId, script, userText) {
   let why;
   try {
-    const { ogg, error } = await voiceNote(personaId, script, { userText });
+    const { ogg, error, fallback } = await voiceNote(personaId, script, { userText });
     if (ogg) {
-      try { await bot.sendVoice(chatId, ogg); return ''; }
-      catch { await bot.sendVoice(chatId, ogg); return ''; }
+      try { await bot.sendVoice(chatId, ogg); }
+      catch { await bot.sendVoice(chatId, ogg); }
+      // Her real voice is down: say so (and why) under the text instead of staying quiet.
+      return personaId === 'ara' && fallback ? `🔈 backup voice (ElevenLabs failed: ${String(error || 'no audio').slice(0, 160)})` : '';
     }
     why = error || 'no audio came back';
   } catch (e) { why = e.message; }

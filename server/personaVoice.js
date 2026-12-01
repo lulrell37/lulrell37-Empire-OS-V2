@@ -1,10 +1,9 @@
 // Spoken voice for the Telegram bots.
 //
 //   ara       -> Grok writes her spoken script (flirty, emotion cues in), then
-//                ElevenLabs performs it in her voice at low stability. The
-//                app's Settings › Voice switch (app_settings `ara_voice` =
-//                'grok') puts her back on the old xAI realtime "ara" voice
-//                (server/araVoice.js), untouched.
+//                ElevenLabs performs it in her voice at low stability. When
+//                ElevenLabs fails she falls back to OpenAI TTS (female voice).
+//                Her old Grok voice is never used.
 //   everyone  -> ElevenLabs, keyed by the persona's elevenlabsVoiceId, when
 //   else         ELEVENLABS_API_KEY is set. No key (or no voice id) -> null and
 //                the bot replies text-only.
@@ -120,7 +119,7 @@ async function elevenLabsOgg(voiceId, text, { flat = false, personaId = '' } = {
 
 // Last-resort voice when the persona's own engine is down: OpenAI TTS (the
 // key is already here for Whisper). Not her voice, but he still gets a note.
-const OPENAI_FALLBACK_VOICE = { ara: 'shimmer', selene: 'nova', stephanie: 'coral', haven: 'sage', jarvis: 'onyx', aisha: 'fable', rogue: 'coral', talon: 'ash', atlas: 'sage', scout: 'nova', wire: 'shimmer', sage: 'sage', woke: 'echo' };
+const OPENAI_FALLBACK_VOICE = { ara: 'nova', selene: 'nova', stephanie: 'coral', haven: 'sage', jarvis: 'onyx', aisha: 'fable', rogue: 'coral', talon: 'ash', atlas: 'sage', scout: 'nova', wire: 'shimmer', sage: 'sage', woke: 'echo' };
 // Anyone else gets a backup voice that at least matches them (2026-11-26: R.O.G.U.E. fell
 // back to the neutral "alloy" and didn't sound like herself).
 const fallbackVoice = (id) => OPENAI_FALLBACK_VOICE[id] || (require('./personas').pronouns(id) === 'she/her' ? 'nova' : 'ash');
@@ -293,10 +292,10 @@ async function voiceNote(personaId, replyText, { userText = '', scripted = false
     error = e.message;
     console.error(`${personaId} voice failed:`, e.message);
   }
-  // A.R.A. speaks only in her ElevenLabs voice (owner, 2026-11-27: "remove Ara's Grok
-  // voice from everything and only use her ElevenLabs voice"): no Grok and no OpenAI
-  // stand-in. The text still goes and says why there's no voice note.
-  if (personaId === 'ara') return { ogg: null, error: error || 'ElevenLabs gave no audio' };
+  // A.R.A.: ElevenLabs first. When it fails (credits out, 401/402/429, timeout) she gets
+  // OpenAI TTS in a female voice (owner, 2026-11-30: "i dont want a grok voice give her a
+  // girl android voice"). Her old Grok voice is never used. Cues and whispers are
+  // already stripped from `text` above (noWhisper) and openaiOgg strips the rest.
   try {
     return { ogg: await openaiOgg(personaId, text), error, fallback: true };
   } catch (e) {

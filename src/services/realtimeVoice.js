@@ -552,7 +552,17 @@ export async function startAraLive(opts={}){
             pending='';sentBuf='';answerDone=true;
             await Promise.all(queue.map(q=>q.uriP)).catch(()=>{});
             while(playing&&my===gen)await new Promise(r=>setTimeout(r,100));
-            if(my===gen&&!playedAny&&elevenFailed){onError?.(new Error(`Her ElevenLabs voice didn't come through for that answer (${getLastTtsFailReason()||'no audio'})`));onState?.('listening');}
+            if(my===gen&&!playedAny&&elevenFailed){
+              // ElevenLabs gave nothing: the phone's female voice reads the answer (never Grok's audio).
+              const why=getLastTtsFailReason()||'no audio';
+              onError?.(new Error(`Her ElevenLabs voice didn't come through for that answer (${why}); she's on the phone voice`));
+              try{
+                const{phoneSpeak}=await import('./labVoice');
+                onState?.('speaking');
+                await new Promise(res=>{phoneSpeak('ara',finalText,{onDone:res,onStopped:res,onError:res},{max:900}).catch(res);setTimeout(res,60000);});
+              }catch{}
+              if(my===gen)onState?.('listening');
+            }
             else if(my===gen&&!playing)onState?.('listening');
             if(my===gen)resetAnswer();
           }else onState?.('listening');
