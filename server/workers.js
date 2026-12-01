@@ -1313,6 +1313,16 @@ function goWords(t) {
   if (QUESTION.test(first)) return false;
   return AGAIN.test(first) || ORDER.test(first);
 }
+// His go for WORKER_SHIP: push / ship / merge, or a retry of a push that failed
+// ("do it again", "try again", "retry", "run it again", "carry on"). 2026-12-01: "Do it again.
+// Don't come back until it's fixed." after a crashed combine was refused as not a push.
+const SHIP_WORDS = /\b(push|ship|merge)\b/i;
+const SHIP_RETRY = /\b(?:do|try|run|go|ship|push|combine|send)\b[^.?!\n]{0,30}\b(?:it |that |this )?again\b|\bretry\b|\bone more (?:try|time|shot)\b|\b(?:carry on|keep going|go again)\b/i;
+function shipGo(text) {
+  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+  if (!t || SYSTEM_TURN.test(t)) return false;
+  return SHIP_WORDS.test(t) || SHIP_RETRY.test(t);
+}
 async function startGate(arg, { asked = '', depth = 0 } = {}) {
   if (depth === 0 && ownerGo(asked)) return { run: true };
   const p = String(arg || '').split('|').map((x) => x.trim());
@@ -1333,4 +1343,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, shipGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

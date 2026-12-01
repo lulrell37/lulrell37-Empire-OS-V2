@@ -759,8 +759,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'WORKER_SHIP' && persona === 'jarvis') {
         // Only on his own "push / ship / merge" (not a relay, a wake-up or a resumed turn).
-        if (depth > 0 || !/\b(push|ship|merge)\b/i.test(String(asked || '')) || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) {
-          return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
+        if (depth > 0 || !require('./workers').shipGo(asked) || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) {
+          return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge, or retries one ("do it again", "try again") — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
