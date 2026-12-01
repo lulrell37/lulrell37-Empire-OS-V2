@@ -1304,9 +1304,17 @@ const LEAD_IN = /^(?:(?:hey|yo|ok(?:ay)?|alright|all right|so|now|and|but|then|w
 const HAND_OVER = /^(?:i (?:want|need) (?:you|him|them|the workers?|a worker|your workers?) to|tell (?:him|them|the workers?|jarvis|your workers?) to|have (?:him|them|the workers?|a worker|your workers?|jarvis)|let (?:him|them|the workers?)|get (?:him|them|the workers?) to|go ahead and|just)\s+/i;
 // "try … again", "retry", "one more time": a retry of something already agreed.
 const AGAIN = /\b(?:try|retry|redo|run|do|give)\b[^.?!\n]{0,60}\b(?:again|another (?:go|shot|try))\b|\bretry\b|\bone more (?:try|time|shot)\b/i;
+// A message that defers or holds ("do some research before we do that", "hold on",
+// "not yet") is never a go, even when it contains "do that" (owner, 2026-11-29: "let's
+// implement… actually, do some research before we do that" started a build worker).
+const HOLD = /\b(?:before (?:we|you|i|doing|starting|anything)\b|hold (?:on|off|up)\b|wait\b|not yet\b|(?:haven'?t|hasn'?t|have not) (?:decided|agreed)|(?:don'?t|do not) (?:start|build|implement)\b|(?:don'?t|do not) do (?:it|that|anything)\b)/i;
+// "I don't want a grok voice, give her a girl android voice": a refusal followed by the order.
+const WANT_NOT = /\b(?:i )?(?:don'?t|do not) want\b[^.!?\n]{0,80}?[\s,]+(?:give|use|make|switch|change|set|put|swap|replace)\b/i;
 function goWords(t) {
   if (!t) return false;
+  if (HOLD.test(t)) return false;
   if (GO.test(t)) return true;
+  if (WANT_NOT.test(t)) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
   first = first.replace(HAND_OVER, '');
   if (/^(can|could|will|would) you\b/i.test(first) && ORDER.test(first.replace(/^(can|could|will|would) you\s+(please\s+)?/i, ''))) return true;
