@@ -20,10 +20,11 @@ stub('syncStore', {
 });
 stub('talonAlerts', new Proxy({}, { get: () => () => {} }));
 const placed = [];
+const Q = { px: 100, bars: [] };
 stub('tradeLocker', {
   tlStatus: () => ({ connected: true, env: 'demo' }), tlConnect: async () => ({}),
   tlPlaceOrder: async (o) => { placed.push(o); return { qty: 0.02, stopLoss: o.stopLoss, takeProfit: o.takeProfit ?? null, orderId: 'o1' }; },
-  tlQuote: async () => ({ bid: 100, ask: 100.1, mid: 100.05 }), tlHistory: async () => [], tlPositions: async () => [], tlInstrumentsById: async () => ({}),
+  tlQuote: async () => ({ bid: Q.px, ask: Q.px + 0.1, mid: Q.px + 0.05 }), tlHistory: async () => Q.bars, tlPositions: async () => [], tlInstrumentsById: async () => ({}),
   tlAccountLine: async () => 'demo', tlReset: () => {},
 });
 stub('tradeJournal', { recordTradeOpen: async () => {}, parkOpenTrades: async () => {}, allTrades: async () => [] });
@@ -69,6 +70,7 @@ const cmd = require('../talonCommands');
   settings.talon_halt = '0';
 
   // 6. [TRADE_RETEST] on a switched-off market gets the same card, and on demo otherwise starts a watch.
+  Q.px = 60000;
   settings.talon_halt_markets = JSON.stringify({ BTCUSD: { at: 1 } }); pending.length = 0;
   r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy | 58000 | 61000 | 59500' });
   assert.ok(r.confirm && r.confirm.buttons.length === 3 && pending[0].kind === 'talon_retest', JSON.stringify(r));
@@ -81,6 +83,65 @@ const cmd = require('../talonCommands');
   r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy' });
   assert.ok(r.warn || r.ok); // no level and no candles: it must say so, not guess
   assert.ok(!r.ok, 'no level to read from empty 15m candles is refused: ' + JSON.stringify(r));
+
+
+  // 6b. Level side vs price (2026-12-01): a BUY retest level must be at/below price, a SELL at/above.
+  const R = require('../talonRetest');
+  Q.px = 60000; delete settings.talon_retests; delete settings.talon_halt_markets; pending.length = 0;
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy | 58000 | 63000 | 61000' });
+  assert.ok(r.warn && /above current price/.test(r.warn) && /Nothing was queued/.test(r.warn), JSON.stringify(r));
+  assert.ok(!settings.talon_retests || !Object.keys(JSON.parse(settings.talon_retests)).length, 'no watch for a buy level above price');
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | sell | 62000 | 58000 | 59000' });
+  assert.ok(r.warn && /below current price/.test(r.warn), JSON.stringify(r));
+  await assert.rejects(R.arm({ symbol: 'BTCUSD', side: 'buy', level: 61000 }), /above current price/); // the tap path refuses too
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy | 58000 | 63000 | 59000' });
+  assert.ok(r.ok && /Nothing is placed until then/.test(r.ok), JSON.stringify(r));
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | sell | 62000 | 58000 | 61000' });
+  assert.ok(r.ok, JSON.stringify(r));
+  // within tolerance (0.3 x 15m ATR): a buy level a touch above price still counts
+  const mkBars = (levels) => { // flat ATR ~10 bars ending at 'px' with scripted swings via real structure
+    const out = []; const T = Date.UTC(2026, 10, 30, 0, 0) ; for (let i = 0; i < 80; i++) out.push({ t: T + i * 15 * 60e3, o: 100, h: 105, l: 95, c: 100 }); return out; };
+  assert.ok(R.levelSideOk('buy', 100.2, 100, 10), 'buy level within tolerance of price arms');
+  assert.ok(!R.levelSideOk('buy', 103.1, 100, 10), 'beyond tolerance refused');
+  assert.ok(R.levelSideOk('sell', 99.8, 100, 10) && !R.levelSideOk('sell', 96.9, 100, 10));
+  assert.ok(R.levelSideOk('buy', 90, 100, 10) && R.levelSideOk('sell', 110, 100, 10));
+  assert.ok(R.levelSideOk('buy', 100, 100, 0), 'level exactly on price, no ATR');
+  // forex decimals: tiny prices, tolerance scales with ATR
+  assert.ok(R.levelSideOk('buy', 1.08502, 1.0850, 0.0008) && !R.levelSideOk('buy', 1.0860, 1.0850, 0.0008));
+  // auto level on the wrong side: falls back to an older valid break, else refuses (stubbed structure)
+  const MS = require('../marketStructure');
+  const realA = MS.analyzeStructure;
+  const bars = [{ t: 1, o: 1, h: 1, l: 1, c: 1 }];
+  const fresh = () => { delete require.cache[require.resolve('../talonRetest')]; return require('../talonRetest'); };
+  MS.analyzeStructure = () => ({ atr: 10, events: [{ type: 'BOS', dir: 1, level: 90 }, { type: 'BOS', dir: 1, level: 130 }] });
+  let R2 = fresh();
+  let v = R2.validLevelFrom15m('buy', bars, 100);
+  assert.strictEqual(v.level, 90, 'skips the newer break above price, takes the older valid one');
+  MS.analyzeStructure = () => ({ atr: 10, events: [{ type: 'BOS', dir: 1, level: 130 }] });
+  R2 = fresh(); v = R2.validLevelFrom15m('buy', bars, 100); assert.ok(v.error && /nothing to retest/.test(v.error));
+  MS.analyzeStructure = () => ({ atr: 10, events: [{ type: 'BOS', dir: -1, level: 70 }, { type: 'BOS', dir: -1, level: 120 }] });
+  R2 = fresh(); v = R2.validLevelFrom15m('sell', bars, 100); assert.strictEqual(v.level, 120);
+  // through arm(): auto level, newest wrong side -> older valid; none -> refuse. (talonRetest holds its own import: use cache copy)
+  // arm(): newest auto break (130) is above price 100 -> falls back to the older valid one (90)
+  MS.analyzeStructure = () => ({ atr: 10, events: [{ type: 'BOS', dir: 1, level: 90 }, { type: 'BOS', dir: 1, level: 130 }] });
+  R2 = fresh(); Q.px = 100; Q.bars = [{ t: 1, o: 1, h: 1, l: 1, c: 1 }];
+  delete settings.talon_retests;
+  let ar = await R2.arm({ symbol: 'BTCUSD', side: 'buy' });
+  assert.ok(/retest of 90/.test(ar) && /newer break was above price/.test(ar), ar);
+  MS.analyzeStructure = () => ({ atr: 10, events: [{ type: 'BOS', dir: 1, level: 130 }] });
+  R2 = fresh(); delete settings.talon_retests;
+  await assert.rejects(R2.arm({ symbol: 'BTCUSD', side: 'buy' }), /not a retest for a buy/);
+  assert.ok(!settings.talon_retests, 'refused: nothing queued');
+  MS.analyzeStructure = realA; R2 = fresh();
+  Q.bars = []; Q.px = 100;
+  await assert.rejects(R.arm({ symbol: 'BTCUSD', side: 'buy' }), /not enough 15m|no 15m/);
+  // a bad broker price is refused by tlQuote and nothing is queued
+  const tlm = require('../tradeLocker'); const oq = tlm.tlQuote; tlm.tlQuote = async () => { throw new Error('badPrice'); };
+  r = await cmd.writeTag({ name: 'TRADE_RETEST', arg: 'bitcoin | buy | 58000 | 63000 | 59000' });
+  assert.ok(r.warn && /not queued/.test(r.warn), JSON.stringify(r));
+  tlm.tlQuote = oq;
+  // no stated level: no price check needed at the card (arm reads the 15m itself)
+  Q.px = 100;
 
   // 7. The retest rule, pure. Bars: 15m, ATR ~10.
   const { retestCheck } = require('../talonRetest');
