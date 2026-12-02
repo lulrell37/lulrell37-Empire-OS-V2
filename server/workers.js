@@ -1319,6 +1319,17 @@ const CONTINUE = /^(?:continue|carry on|keep going|keep at it|resume|proceed|go 
 // "continue (the job)", "carry on", "keep going", "resume it" as an order: at the start of a sentence or after a comma,
 // never mid-sentence ("why did it continue to fail?"). Owner, 2026-11-30: "Continue the job doesn't mean go?"
 const CONTINUE_LOOSE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)[\s,]+)*(?:continue(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|on|the (?:job|work|task|worker|build|fix)|with (?:it|that|this|the (?:job|work|task|worker|build|fix)))\b)|carry on|keep going|resume(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|the (?:job|work|task|worker|build|fix))\b(?!\s+\w+\s+about)))\b(?!\s*\?)/i;
+// His "push" for [WORKER_SHIP] (owner, 2026-12-01: "Do it again. Don't come back until it's fixed" was refused
+// as not a push). push / ship / merge / go live, or an obvious retry of the push ("do it again", "try again",
+// "don't come back until it's fixed"). A hold or a negation ("don't push yet", "before we push") is never one.
+const SHIP_WORDS = /\b(?:push|ship|merge|go live|deploy)\b/i;
+const SHIP_NEG = /\b(?:(?:don'?t|do not|dont|never|no need to|not going to|won'?t)\s+(?:\w+\s+)?(?:push|ship|merge|deploy)|(?:before|until|after) (?:we|you|i)\s+(?:push|ship|merge|deploy))\b|\b(?:should|can|could|would|will|did|do|does|when|why|how|what)\b[^.!?\n]{0,40}\b(?:push|ship|merge)\b[^.!?\n]*\?/i;
+const SHIP_RETRY = /\b(?:do (?:it|that|this) again|try (?:it |that |this )?again|retry|run (?:it|that) again|one more time|don'?t come back until|until it'?s (?:fixed|done|live))\b/i;
+function shipGo(text) {
+  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+  if (!t || SYSTEM_TURN.test(t) || HOLD.test(t) || SHIP_NEG.test(t)) return false;
+  return SHIP_WORDS.test(t) || SHIP_RETRY.test(t);
+}
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
@@ -1360,4 +1371,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { shipGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

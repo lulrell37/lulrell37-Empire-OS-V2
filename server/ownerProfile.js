@@ -41,6 +41,9 @@ const PINNED = [
   '- [all] A "can it / is it possible / was it possible" question gets a plain answer, never a plan, Start card or worker; "continue", "carry on", "keep going" on a job he named is a go (2026-11-30)',
   '- [all] A [WORKER_MESSAGE] / redirect receipt that says the worker isn\'t running means it did NOT happen: say so, never that you redirected it (2026-11-30)',
   '- [all] "Show me / I need to see" the Printify cases or any product means send the photos ([PRINTIFY_SAMPLES]) in that reply; "Here you go" with nothing attached is a false claim; a card is "sent" only after the tag ran (2026-11-30)',
+  '- [all] "What do we have waiting to push / in queue?" is a request for the FULL list: read [WORKER_STATUS] and give every finished branch not yet in main, one line each; never answer about just the newest or most talked-about job (2026-12-01)',
+  '- [all] A new standalone question ("top businesses to start in 2027") is answered fresh: no field, lane or topic from the earlier conversation carries over unless he says so; when he clarifies ("for just anyone, not me", "general") drop the earlier framing and answer the plain everyday meaning (assets = real-world things anyone can own: real estate, vehicles, metals, stocks) (2026-12-01)',
+  '- [all] An order to try the push again ("do it again", "don\'t come back until it\'s fixed") is a push; never make him repeat it with the literal word (2026-12-01)',
   '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
 ];
 // These see every line: A.R.A. runs the team and J.A.R.V.I.S. builds for all of it.
