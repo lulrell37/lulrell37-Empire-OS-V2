@@ -998,6 +998,9 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
     if (done.has(key)) continue;
     done.add(key);
     try {
+      if (['SAVE_NOTE', 'ADD_TASK', 'CREATE_TASK', 'CREATE_NOTE', 'APPEND_NOTE'].includes(name) && String(ownerText || '').trim() && require('./followThrough').unaskedWrite(ownerText)) {
+        { const w = require('./followThrough').UNASKED_WARN; if (!warnings.includes(w)) warnings.push(w); } continue;
+      }
       if (name === 'SAVE_NOTE' && arg.includes('|')) {
         const i = arg.indexOf('|');
         const title = arg.slice(0, i).trim();

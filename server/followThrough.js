@@ -158,4 +158,15 @@ function conditionalEntry(text) {
   return COND_TRIGGER.test(t) && !MARKET_NOW.test(t);
 }
 const CONDITIONAL_WARN = 'TRADE_ENTER not placed — he asked for an entry that waits for price (a retest / pullback), and [TRADE_ENTER] is a market order that would buy or sell NOW. Use [TRADE_RETEST: market | buy or sell | stop | target | level] instead: it watches the 15m chart and enters when a closed candle retests and holds. A pinned note triggers nothing, so never say it is pinned; say the watch started only if the [TRADE_RETEST] receipt says so.';
-module.exports = { conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+// A plain question gets an answer, not tasks or notes (owner, 2026-12-02: "What are the top businesses to start in 2027?" became
+// three Google Tasks and a Drive note he never asked for). True when his own message is a question with no ask to save / add / remind.
+const QUESTION = /\?\s*$|^\s*(?:(?:hey|ok|okay|so|and)[,\s]+)?(?:what|whats|what's|which|who|how|why|when|where|is|are|can|could|does|do|did|should|would|will)\b/i;
+const WRITE_ASK = /\b(add|create|save|make|write|put|log|record|store|file|append|track|schedule|remind|reminder|tasks?|notes?|to-?do|checklist|drive|doc|document|sheet|jot|keep)\b/i;
+function unaskedWrite(ownerText) {
+  const t = stripQuoted(String(ownerText || '')).trim();
+  if (!t || t.length > 600) return false;
+  return QUESTION.test(t) && !WRITE_ASK.test(t);
+}
+const UNASKED_WARN = 'not saved: he only asked a question, not for a task or note. Nothing was created. Answer the question in the reply; offer to save it only if he wants.';
+
+module.exports = { unaskedWrite, UNASKED_WARN, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
