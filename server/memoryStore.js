@@ -264,12 +264,39 @@ Lines from a persona, a desk alert or anything marked NOT his words are not his 
 You also get EXISTING facts that may be related, each with an id. If the new text changes one (a new time, a different decision), "update" it with the full corrected fact. If it shows one is no longer true, "remove" it (it is kept on record as superseded, never lost). Never add a fact that is already there in other words.
 Reply with JSON only: {"ops":[{"op":"add","fact":"..."},{"op":"update","id":12,"fact":"..."},{"op":"remove","id":7}]}. Nothing worth keeping: {"ops":[]}.`;
 
+// Complete {...} objects inside the "ops" array, string-aware, so a reply cut off
+// mid-fact (token limit) or with one broken op still yields every op before the break.
+function salvageOps(t) {
+  const m = /"ops"\s*:\s*\[/.exec(t);
+  if (!m) return [];
+  const out = [];
+  let i = m.index + m[0].length, depth = 0, start = -1, inStr = false, esc = false;
+  for (; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') { inStr = true; continue; }
+    if (c === '{') { if (depth === 0) start = i; depth++; }
+    else if (c === '}') {
+      if (depth > 0 && --depth === 0 && start >= 0) { try { out.push(JSON.parse(t.slice(start, i + 1))); } catch { /* skip this op */ } start = -1; }
+    } else if (c === ']' && depth === 0) break;
+  }
+  return out;
+}
+
 function parseOps(text) {
   const t = String(text || '');
   const s = t.indexOf('{'), e = t.lastIndexOf('}');
   if (s < 0 || e <= s) throw new Error('no JSON in the reply');
-  const j = JSON.parse(t.slice(s, e + 1));
-  return (Array.isArray(j.ops) ? j.ops : []).filter((o) => o && ['add', 'update', 'remove'].includes(o.op));
+  let ops;
+  try {
+    const j = JSON.parse(t.slice(s, e + 1));
+    ops = Array.isArray(j.ops) ? j.ops : [];
+  } catch (err) {
+    ops = salvageOps(t.slice(s));
+    if (!ops.length && !/"ops"\s*:\s*\[\s*\]/.test(t)) throw err;
+    console.warn(`server memory: reply was not clean JSON (${err.message}); kept ${ops.length} complete fact change(s)`);
+  }
+  return ops.filter((o) => o && ['add', 'update', 'remove'].includes(o.op));
 }
 
 async function addFact(persona, fact, date, inputId) {
@@ -290,7 +317,7 @@ async function extractText(row) {
   const pieces = splitForMem0 ? splitForMem0(row.text, 30000) : [row.text];
   const out = { added: 0, updated: 0, removed: 0 };
   for (const piece of pieces) {
-    const reply = await d().llm(EXTRACT_SYSTEM, `PERSONA: ${row.persona}\nDATE: ${date}\n\nEXISTING FACTS (ids for update/remove):\n${existing || '(none)'}\n\nNEW TEXT:\n${piece}`, { maxTokens: 1500 });
+    const reply = await d().llm(EXTRACT_SYSTEM, `PERSONA: ${row.persona}\nDATE: ${date}\n\nEXISTING FACTS (ids for update/remove):\n${existing || '(none)'}\n\nNEW TEXT:\n${piece}`, { maxTokens: 4000 });
     for (const o of parseOps(reply)) {
       const fact = String(o.fact || '').replace(/\s+/g, ' ').trim();
       const target = o.id != null ? ids.get(Number(o.id)) : null;
