@@ -113,7 +113,11 @@ async function set(keys, on, { by = '' } = {}) {
     } else if (MARKET_KEYS[k]) {
       const t = require('./talonSwitch');
       if (on) await t.marketOn([MARKET_KEYS[k]]); else await t.marketOff([MARKET_KEYS[k]], { by });
-    } else await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
+    } else {
+      await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
+      // Who switched it off: his own words (owner) always win over a guard (server/memoryStore.js).
+      await d().setSetting(`switch_${k}_by`, on ? '' : 'owner').catch(() => {});
+    }
     done.push(SWITCHES[k][0]);
   }
   return done;

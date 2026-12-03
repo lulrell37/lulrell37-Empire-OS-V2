@@ -170,13 +170,13 @@ const mkdb = () => {
     assert(r.complete);
   }
 
-  // ---- a cut-off server leaves the running flag: bootCheck switches it off
+  // ---- a cut-off server leaves the running flag: bootCheck pauses it (resumes by itself, see test-memory-guards.js)
   const told = [];
   require('../loud').tellAra = async (k, x) => { told.push(x); };
   settings.memory_backfill_running = String(Date.now() - 60000);
   const b = await ms.bootCheck();
-  assert(b.paused && settings.switch_memory_backfill === 'off' && settings.memory_backfill_running === '');
-  assert(/memory backfill off/.test(told[0]), told[0]);
+  assert(b.paused && settings.switch_memory_backfill !== 'off' && settings.memory_backfill_running === '');
+  assert(/paused the memory backfill/.test(told[0]), told[0]);
 
   // ---- readiness: empty-vs-empty is not ready; complete + facts + Mem0 unreadable is
   {
