@@ -4,11 +4,13 @@ const workers = require('../workers');
 const go = [
   'go', 'yes do it', 'Ok go ahead', 'fix it', 'put a worker on it', 'Make me a logo for Empire Digital',
   'build the quiz feature', 'sign me up for groq', 'can you set up the groq account', 'Retry the Groq sign up', 'sounds good',
+  'i nee to verbaly be able to pin message to chat', 'I need to be able to pin messages', 'i want to be able to see the board',
 ];
 const no = [
   'the groq sign up keeps failing', 'why did the worker fail?', 'Jarvis keeps coming back to me',
   'what do you think is wrong', 'is the server down?', '[SENT ON YOUR OWN, 3:00 PM ET — not a reply to him] x', '',
   '[The server restarted] carry on',
+  'I need to know why it failed', 'i want to understand this', 'why do I need to be able to pin?', 'I need to be able to pin, but hold on',
 ];
 for (const t of go) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
 for (const t of no) assert.strictEqual(workers.ownerGo(t), false, `should not be a go: ${t}`);
