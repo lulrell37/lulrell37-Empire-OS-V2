@@ -1222,10 +1222,11 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     const ft = require('./followThrough');
     if (ft.enabled() && !findTags(replies.join('\n')).length) {
       const said = ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply)));
-      if (said) {
+      const gaveUp = !said && ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      if (said || gaveUp) {
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
-        messages.push({ role: 'user', content: ft.DO_NOW_ROUND(said) });
+        messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp) });
         reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
@@ -1843,6 +1844,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     // actually running it"): one do-it-now round, same as a relayed persona's.
     const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
+    else if (!findTags(reply).length) {
+      const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
+    }
     const said = ft.promisedCheck(stripCues(stripTags(reply)));
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
