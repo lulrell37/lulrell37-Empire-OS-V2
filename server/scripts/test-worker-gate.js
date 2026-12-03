@@ -64,7 +64,9 @@ firstDone.then(async () => {
     judge: async (sys, user) => { calls.push(user); if (boom) throw new Error('claude down'); return answer; },
   });
   const t1 = "I already told you about these phrases. Clearly, I want T.A.L.O.N. turned on. We have to understand what I am saying. I need smart A.I., not retarded A.I.";
-  const t2 = 'i nee to verbaly be able to pin message to chat';
+  // (the original t2, 'i nee to verbaly be able to pin message to chat', is now a regex go via worker #192's NEED rule, so the judge cases use a phrase the regex still misses.)
+  assert.strictEqual(workers.ownerGo('i nee to verbaly be able to pin message to chat'), true, 'NEED rule catches the stated capability');
+  const t2 = 'Clearly pinning has to work in Telegram, I already told you that twice.';
   assert.strictEqual(workers.ownerGo(t1), false, 'regex alone still misses it (fast path unchanged)');
   for (const t of [t1, t2]) {
     calls.length = 0;
