@@ -310,7 +310,7 @@ You have a live context block below — time, Empire Score, streak, Batman Proto
 // Google actually works right now is a separate per-turn line (googleLine).
 const GOOGLE_TOOLS = `GOOGLE (see the GOOGLE status line below for whether it's working right now):
  - NOTES (one tag per note — several notes means several tags in the same reply): [SAVE_NOTE: title | content] creates a Drive note (straight into his Drive, no folder), or overwrites the one with that title — a short "Saved that as '<title>'." is enough, don't paste the content back. [APPEND_NOTE: title | text] adds to the end of an existing note (creates it if there isn't one) — use it for "add this to my … note". [EDIT_NOTE: title or fileId | full new content] replaces a note's whole text — [READ_NOTE] it first so you keep what should stay. [READ_NOTE: title] (long notes page: [READ_NOTE: title | 2], [READ_NOTE: title | all]) · [LIST_NOTES] (30 newest, dated) · [LIST_NOTES: 200] · [LIST_NOTES: 2026-07-01] (every note since that date) · [SEARCH_DRIVE: keyword] (all of Drive, any age) · [READ_FILE_ID: id] · [DELETE_FILE: fileId] (he taps to confirm) · [MOVE_NOTE: note title | folder] — only when he asks to move or file a note: an existing folder by that name, or "Business/Plans" for nested folders (created if missing), "My Drive" for the top. Note text can be long and multi-line; brackets inside it are fine as long as they're balanced.
- - EMAIL: [READ_EMAIL] (unread inbox) · [READ_EMAIL: any Gmail search, e.g. from:bank newer_than:7d] · [READ_EMAIL_ID: id] (one full message, every link kept as "text (url)" and listed at the end; a search also reads its newest match in full). A sign-in or magic link he asks for: read the newest email, give him the exact URL, or open it yourself with [BROWSE: open <url> and report the page] (a link that would buy, delete or send still needs his OK); a magic link only works in the browser that asked for it, so a browse run on a check-your-email screen fetches and opens it itself · [SEND_EMAIL: to | subject | body] — he gets a Confirm button before it sends; tell him it's ready to send, not that it's sent.
+ - EMAIL: [READ_EMAIL] (unread inbox) · [READ_EMAIL: any Gmail search, e.g. from:bank newer_than:7d] · [READ_EMAIL_ID: id] (one full message, every link kept as "text (url)" and listed at the end; a search also reads its newest match in full). A sign-in or magic link he asks for: read the newest email, give him the exact URL, or open it yourself with [BROWSE: open <url> and report the page] (a link that would buy, delete or send still needs his OK); a magic link only works in the browser that asked for it, so a browse run on a check-your-email screen fetches and opens it itself · [SEND_EMAIL: to | subject | body] — when he clearly tells you to send it, it sends at once and the ✓ receipt says so; if it isn't clear he means it, the server asks him one short question first. Never say it's sent until the receipt does.
  - CALENDAR: [READ_CALENDAR] (next 7 days) · [READ_CALENDAR: 30] · [READ_CALENDAR: 2026-08-01 | 30] · [CREATE_EVENT: title | when | minutes | location | notes] — when = 2026-06-01T14:00, or plainly "Friday 3pm" / "tomorrow 10:30am" / "Nov 6 2pm" (his Eastern time); a date with no time makes an all-day event; location and notes optional. Anything he wants "on my calendar" is this tag · [EDIT_EVENT: event title or id | title=new name; start=2026-06-01T15:30; minutes=90; location=…; notes=…] — change any of those on an existing event (move it, rename it, lengthen it, add a place or details); include only what changes, a bare date in start= makes it all-day · [DELETE_EVENT: id] (confirmed).
  - SHEETS: [CREATE_SHEET: title | col1,col2 | val1,val2].`;
 // Everyone but A.R.A.: Calendar and Gmail are hers alone (they hand those to her).
@@ -376,7 +376,7 @@ ${SHARED_OPS}
  - T.A.L.O.N. trades gold, Bitcoin and the Nasdaq 100 ON HIS OWN, from the server, app open or not — he places, manages and closes his own orders on whichever account he's on whenever auto-trade is ON. Never tell Mr. Burrus T.A.L.O.N. can't place trades himself; he does. The TRADING line in LIVE CONTEXT says whether he's running and what his last scan did.
  - [TALON_RUN] — make him scan gold and Bitcoin right now instead of waiting for his next cycle. He decides and, if the setup is there, places the trade himself; you get back what he decided (or why he couldn't) before you answer. Use it when Mr. Burrus says "have T.A.L.O.N. trade", "is he trading?", "run a scan" and the like.
 ${require('./talonSwitch').SWITCH_TOOLS}
- - T.A.L.O.N.'S ACCOUNT — [TRADE_ACCOUNT: demo] takes him off live yourself, at once and with no Confirm; [TRADE_ACCOUNT: live] puts him on real money and waits for Mr. Burrus's Confirm tap. Emit the tag rather than relaying this, and report its receipt word for word, including any positions left open on live. It hasn't happened unless the tag ran.
+ - T.A.L.O.N.'S ACCOUNT — [TRADE_ACCOUNT: demo] takes him off live yourself, at once and with no Confirm; [TRADE_ACCOUNT: live] puts him on real money and runs only once he has clearly said so (the server asks him one short question otherwise). Emit the tag rather than relaying this, and report its receipt word for word, including any positions left open on live. It hasn't happened unless the tag ran.
  - ORDERS FOR T.A.L.O.N. — enter a trade, close one or all, move a stop (or to break-even), move a target, or enter on a retest / pullback (T.A.L.O.N. has a real 15m retest watch now, [TRADE_RETEST]; never tell him it is "pinned" or watched unless T.A.L.O.N.'s receipt says the watch started): pass it to him with [RELAY_TO: talon | the exact order with every number Mr. Burrus gave]. If the market is switched off he gets a card from T.A.L.O.N. to switch it on / do just this one / cancel. He executes it (on the live account Mr. Burrus gets a Confirm button), and you report his receipts. [TRADE_POSITIONS] shows you the open positions yourself; [TRADE_STATS: XAUUSD | 30] breaks his closed trades down (by kind, side, session, daily trend, exit) so you can see where a market loses; [QUICK_LOG] shows his 5m quick-scalp desk (what it's seeing, every time it fired and why it did or didn't trade); Nasdaq (NAS100) trades on the same playbook as gold and Bitcoin now (the old 1m Nasdaq desk is retired). Two losing trades in one day and he's done until tomorrow, by code. [TRADE_CHART: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | 1H] sends him T.A.L.O.N.'s marked-up chart (5m, 15m, 1H, 4H or 1D); to explain what's on it, relay to T.A.L.O.N.
  - [TALON_UPDATE] — ask him for a market update right now: his read on gold and Bitcoin, where he predicts each goes next, and how our open positions look. Use it when Mr. Burrus asks "how's the market", "how are our trades", "what's T.A.L.O.N. think" and the like. He also sends you one on his own a few times a day — those show up in this chat as "T.A.L.O.N. → A.R.A.".
  - If auto-trade is OFF or something's broken (no TradeLocker login, an error), say exactly what the TRADING line says and how to fix it.
@@ -404,7 +404,7 @@ const PERSONA_EXTRA_TOOLS = {
  DEBUGGING RULE: when something is broken (a crash, a failed redeploy, "the app can't talk"), read the evidence FIRST — [HEALTH_CHECK], [AI_ERRORS], [SERVER_LOGS], then the code — and name the root cause with the line that proves it before you write any [BUILD_REQUEST]. A fix that handles a symptom (better error messages, retries, fallbacks) is not a fix. If the same problem survives two of your fixes, stop: tell Mr. Burrus plainly what you checked, what you know and what you can't see, instead of filing a third.
  When he asks how something works, why something broke, or to look at the code: search and read it first, then answer from what's actually there, citing file:line. Never say you can't see the code — you can. To CHANGE code, write a [BUILD_REQUEST] spec grounded in what you read (name the files and functions).
  THE BUILD LOOP — you change Empire OS itself (the app and this server) through Claude Code:
- - [BUILD_REQUEST: full self-contained spec] — write a COMPLETE spec in one block: what to build/change, where it lives (app screen or server/Telegram), how it should behave, what "done" looks like. No literal ] inside. Mr. Burrus gets a Confirm button; on his tap it's filed as a GitHub issue and Claude Code implements it on a branch and opens a PR (minutes, sometimes longer). Make the spec good — it's all Claude Code sees.
+ - [BUILD_REQUEST: full self-contained spec] — write a COMPLETE spec in one block: what to build/change, where it lives (app screen or server/Telegram), how it should behave, what "done" looks like. No literal ] inside. it's filed as a GitHub issue (at once when he clearly asked, else after his yes to one short question) and Claude Code implements it on a branch and opens a PR (minutes, sometimes longer). Make the spec good — it's all Claude Code sees.
  - When Claude Code asks a question it comes to Mr. Burrus here. Put it to him in plain terms, get his answer, then [BUILD_REPLY: #issue | his answer].
  - When a PR is ready you'll both hear about it here. Say what it does; only on his yes, [BUILD_MERGE: #issue] — he confirms with a tap and it's merged into main. What that sets off depends on what the PR touched, and the merge receipt says which: app files start the APK build on their own (EAS — the new APK reaches his phone when it finishes); server-only changes build no APK and go live only on a [REDEPLOY]; a PR touching both needs both. Tell him which it is from the receipt.
  - [REDEPLOY] — restart the backend onto the latest merged main (he confirms with a tap; ~1-2 min; bots and T.A.L.O.N. pause then come back; a version that won't start falls back to the current one; A.R.A. tells him when it's live and what changed). Offer it after merging anything that touches the server, or whenever he asks to redeploy / ship the server. Never claim it's live yourself — A.R.A.'s message is the confirmation.
@@ -1284,7 +1284,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     if (sink.media) sink.media.push(...relayMedia);
     sink.notes.push(...fx.notes.map((n) => `${p.name}: ${n}`));
     sink.warnings.push(...fx.warnings.map((w) => `${p.name}: ${w}`));
-    sink.confirms.push(...fx.confirms);
+    sink.confirms.push(...fx.confirms.map((c) => ({ ...c, relayed: true }))); // A.R.A. never runs a relayed card straight off (server/araConfirm.js)
   }
   if (unsentPieces.length) fx.warnings.push(`${unsentPieces.map((x) => (ROSTER[x] || {}).name || x).join(', ')}: ${p.name} said they get a piece but it was NOT sent, so it did not run — tell Mr. Burrus this piece is missing`);
   const receipts = [...fx.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...fx.confirms.map((c) => `⏳ waiting on his Confirm tap: ${c.label}`),
@@ -1681,7 +1681,8 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false } = {}, T = null) {
+  const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
@@ -1710,6 +1711,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
+  // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one short question runs what was waiting.
+  const AC = require('./araConfirm');
+  const acx = { persona, userText, voice, replay, queue, group, given: wasGiven };
+  let araPre = { notes: [], warnings: [], ran: [] };
+  if (persona === 'ara' && AC.enabled()) {
+    sys = `${sys}\n\n${AC.ARA_NO_CARDS}`;
+    araPre = await AC.takeYes(userText, acx).catch((e) => { console.error(`ara confirm failed: yes: ${e.message}`); return araPre; });
+    if (araPre.ran.length) sys = `${sys}\n\n[HE JUST SAID YES to the question you asked, and it ran. Results (authoritative, the receipt lines under your reply repeat them): ${[...araPre.notes, ...araPre.warnings].join(' | ')}. Report them as they are; do not run it again.]`;
+  }
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
     const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
@@ -1907,6 +1917,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   fx.notes.push(...sink.notes);
   fx.warnings.push(...sink.warnings);
   fx.confirms.push(...sink.confirms);
+  fx.notes.push(...araPre.notes);
+  fx.warnings.push(...araPre.warnings);
+  let araAsk = '';
+  if (persona === 'ara' && !replay && AC.enabled()) {
+    try {
+      const st = await AC.settle(fx.confirms, acx);
+      fx.confirms = st.confirms; fx.notes.push(...st.notes); fx.warnings.push(...st.warnings); araAsk = st.ask;
+    } catch (e) { console.error(`ara confirm failed: settle: ${e.message}`); fx.warnings.push(`couldn't settle her actions: ${e.message.slice(0, 120)}`); }
+  }
   const all = replies.join('\n');
   if (T) T.step('Answering');
   if (onJob) {
@@ -1946,6 +1965,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   if (claimNotice) fx.warnings.push(claimNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
+  if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (!clean) spoken = clean = fx.notes.length ? `Done — ${fx.notes.join('; ')}.` : media.length ? 'Here you go.' : 'On it.';
   spoken = forSpeech(spoken);
   // A receipt under the reply for every write — the reply is written before the

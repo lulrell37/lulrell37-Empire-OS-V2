@@ -115,18 +115,27 @@ async function runLive(persona, command, asked) {
   const deliver = async (t, o) => { if (bot && bot.isConfigured()) await bot.sendMessage(tg.OWNER_ID, t, o).catch(() => {}); };
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver };
   const text = String(command || '').slice(0, 20000);
-  if (!rt.findTags(text).length) return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
+  // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one question runs what was waiting.
+  const AC = require('../araConfirm');
+  const acx = { persona, userText: String(asked || '') };
+  const yes = await AC.takeYes(acx.userText, acx).catch(() => ({ notes: [], warnings: [], ran: [] }));
+  const yesLines = [...yes.notes.map((n) => `✓ ${n}`), ...yes.warnings.map((w) => `⚠️ ${w}`)];
+  if (!rt.findTags(text).length) {
+    if (yes.ran.length) return `WHAT RAN (authoritative):\n${yesLines.join('\n')}`;
+    return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
+  }
   const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink }).catch((e) => `lookups failed: ${e.message}`);
   const fx = await rt.applyEffects(text, deliver, persona, { ownerText: String(asked || '') })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
-  const confirms = [...(fx.confirms || []), ...sink.confirms];
+  const st = await AC.settle([...(fx.confirms || []), ...sink.confirms], acx).catch((e) => ({ notes: [], warnings: [`couldn't settle her actions: ${e.message}`], confirms: [...(fx.confirms || []), ...sink.confirms], ask: '' }));
+  const confirms = st.confirms;
   for (const c of confirms) {
     if (!bot || !bot.isConfigured()) break;
     await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, { log: false, reply_markup: { inline_keyboard: [(c.buttons && c.buttons.length ? c.buttons.map((b) => [{ text: b.text, callback_data: b.data }]).flat() : [{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }])] } }).catch(() => {});
   }
   const media = [...require('../telegramMedia').mediaFromTags(rt.findTags(text)), ...sink.media];
   if (media.length && bot && bot.isConfigured()) await require('../telegramMedia').sendMedia(bot, tg.OWNER_ID, media).catch(() => {});
-  const receipts = [...fx.notes.map((n) => `✓ ${n}`), ...sink.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...sink.warnings.map((w) => `⚠️ ${w}`),
+  const receipts = [...yesLines, ...st.notes.map((n) => `✓ ${n}`), ...st.warnings.map((w) => `⚠️ ${w}`), ...(st.ask ? [`NOT RUN — ask him this, in your own words, and run nothing until he says yes: ${st.ask}`] : []), ...fx.notes.map((n) => `✓ ${n}`), ...sink.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...sink.warnings.map((w) => `⚠️ ${w}`),
     ...confirms.map((c) => `⏳ waiting on his Confirm tap on Telegram: ${c.label}`), ...media.map((m) => `✓ ${String(m.name || 'media').toLowerCase().replace(/_/g, ' ')} sent to him on Telegram`)];
   return [lookups ? `RESULTS:\n${String(lookups).slice(0, 12000)}` : '', receipts.length ? `WHAT RAN (authoritative):\n${receipts.join('\n')}` : (lookups ? '' : 'Nothing ran.')].filter(Boolean).join('\n\n');
 }
