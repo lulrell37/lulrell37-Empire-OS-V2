@@ -86,6 +86,20 @@ function promisedWork(text) {
 }
 const DO_NOW_ROUND = (said) => `[You said "${said}" but your reply has no tag, so NOTHING was done. This is a hand-off: the job is yours and it has to be finished in this turn. Do it now: emit the tags that do the work (design/artwork: [ARTWORK: …] / [DESIGN: …]; Printify mockups: [PRINTIFY_CATALOG: …] then [PRINTIFY_PRODUCT: …], drafts only; notes, tasks, research and the rest: their own tags), one per item, full content inside. An error you were told about earlier (e.g. an old image-model name) may already be fixed: the image model is chosen at runtime, so just run the tag and report what it really says. If something truly blocks it, say exactly what and who has it. Don't promise again. Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
 
+// "I don't have the financing details" / "I don't have that list in our talks" / "...so pulling fresh details now" with no
+// tag behind it (owner, 2026-12-02, A.R.A.: "If I ask you a question and you don't have it, go find it"). A reply that
+// gives up on information (or announces a pull in the middle of a sentence) is turned into one search round.
+// Things only he has (your password / code / login / card / ID) and quoted text don't count.
+const NO_DATA = /\b(?:i|we)\s+(?:do not|don'?t|do?n'?t|didn'?t|haven'?t|have no|have not)\s+(?:have\s+|got\s+|found\s+|pulled\s+)?(?:any\s+|that\s+|those\s+|the\s+|a\s+|an\s+|it\b)?[^.?!\n]{0,60}?\b(?:details?|list|definitions?|options?|figures?|numbers?|data|info|information|answer|source|sources|rates?|prices?|pricing|financing|terms|specifics?)\b|\bi\s+(?:do not|don'?t)\s+have\s+(?:it|that|those|this)\b[^.?!\n]{0,40}\b(?:in (?:the|our|my)|on hand|yet)\b|\b(?:it'?s|that'?s|this is)\s+not\s+in\s+(?:the|our|my)\s+(?:data|talks|chats?|logs?|notes|memory|live data)\b|\bso\s+(?:i'?m\s+)?(?:pulling|fetching|searching|looking|grabbing|checking)\b[^.\n]{0,60}\b(?:now|right now)\b/i;
+const NO_DATA_OWNER = /\b(?:your|you)\s+(?:password|passcode|code|login|pin|card|ssn|id\b|face|phone number|email address)|\bdon'?t have (?:a |any )?(?:time|way to know what you)/i;
+function givesUpOnInfo(text) {
+  const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
+  for (const l of lines) {
+    if (NO_DATA.test(l) && !NO_DATA_OWNER.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) return l.trim().slice(0, 300);
+  }
+  return '';
+}
+
 // "Want me to pull your return policies and re-run?" (owner, 2026-11-29, A.R.A.: "I don't want you to ask me questions. If
 // you need something, go get it"): an offer to do a safe step the persona can simply do. Not an offer to send / post /
 // publish / delete / buy / trade, which stay his call.
@@ -177,7 +191,7 @@ async function classifyDeadEnd(reply, asked, call) {
 
 // A forced round's reply that talks about the flag itself instead of answering him ("that was a false alarm",
 // "my line only meant a quiz", "the server note"). Such a reply never replaces the persona's original.
-const FLAG_TALK = /\b(?:false (?:alarm|flag|positive)|(?:the|that|this|your|a) (?:flag|alarm|server note|system note|automated (?:note|check)|follow-?through (?:note|check))|flagged (?:it|that|this|me)|(?:was|is|got) flagged|(?:the |that |this )?(?:note|check) (?:said|says|claims?|flagged)|tool results?|hidden (?:note|instruction)|(?:i|my line) (?:only|just) meant|(?:wasn'?t|was not|isn'?t|is not) (?:a )?(?:promise|promising)|i (?:wasn'?t|was not) (?:promising|going to (?:look|check)))\b/i;
+const FLAG_TALK = /\b(?:false (?:alarm|flag|positive)|(?:the |that |this |your )?(?:server|system|reply|claim|follow-?through)[- ]check|(?:the )?do-?over|answered the check|(?:the|that|this|your|a) (?:flag|alarm|server note|system note|automated (?:note|check)|follow-?through (?:note|check))|flagged (?:it|that|this|me)|(?:was|is|got) flagged|(?:the |that |this )?(?:note|check) (?:said|says|claims?|flagged)|tool results?|hidden (?:note|instruction)|(?:i|my line) (?:only|just) meant|(?:wasn'?t|was not|isn'?t|is not) (?:a )?(?:promise|promising)|i (?:wasn'?t|was not) (?:promising|going to (?:look|check)))\b/i;
 const arguesFlag = (t) => FLAG_TALK.test(String(t || ''));
 const enabled = () => process.env.FOLLOW_THROUGH !== 'off';
 
@@ -193,4 +207,4 @@ function conditionalEntry(text) {
   return COND_TRIGGER.test(t) && !MARKET_NOW.test(t);
 }
 const CONDITIONAL_WARN = 'TRADE_ENTER not placed — he asked for an entry that waits for price (a retest / pullback), and [TRADE_ENTER] is a market order that would buy or sell NOW. Use [TRADE_RETEST: market | buy or sell | stop | target | level] instead: it watches the 15m chart and enters when a closed candle retests and holds. A pinned note triggers nothing, so never say it is pinned; say the watch started only if the [TRADE_RETEST] receipt says so.';
-module.exports = { deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+module.exports = { givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
