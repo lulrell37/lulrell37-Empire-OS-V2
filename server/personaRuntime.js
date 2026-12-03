@@ -565,6 +565,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     custom ? genderLine(personaId) : '', // the built-in identity already carries it
     OBEY,
     require('./away').AWAY_TOOLS,
+    require('./pinTags').PIN_TOOLS,
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     personaId === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -782,6 +783,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./away').AWAY_NAMES.has(name)) {
         try { return await require('./away').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
         catch (e) { console.error(`away failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./pinTags').NAMES.has(name)) {
+        try { return await require('./pinTags').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`pin failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['SWITCH_OFF', 'SWITCH_ON', 'SWITCHES'].includes(name)) {
         try { return await require('./switches').tag(name, arg, { asked, persona }); }
@@ -1188,6 +1193,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
+    require('./pinTags').PIN_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',

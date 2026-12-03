@@ -89,6 +89,7 @@ function chunk(text, max = 3900) {
 // Retries for Telegram's blips (see tg() below): 3 tries, ~1s then ~2.5s apart.
 const TG_TRIES = 3;
 // editMessageText is safe too: editing the same message twice lands the same text.
+const SENT_METHODS = new Set(['sendMessage', 'sendVoice', 'sendPhoto', 'sendDocument', 'sendVideo', 'sendAudio']);
 const SAFE_METHODS = new Set(['getFile', 'getMe', 'getWebhookInfo', 'sendChatAction', 'setWebhook', 'answerCallbackQuery', 'editMessageText', 'pinChatMessage', 'unpinChatMessage']);
 const retryDelay = (attempt) => [1000, 2500, 5000][attempt] || 5000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,6 +102,7 @@ function makeBot(personaId, token) {
   // (SAFE_METHODS) are retried on any of them; a send is retried only on 429
   // ("too many requests" = it wasn't delivered), since a timed-out send may have
   // gone through and a retry would send it twice.
+  let lastSent = null; // the newest message this bot sent (a spoken "pin that" with no reply, server/pinTags.js)
   async function tg(method, params) {
     if (!API) throw new Error(`telegram bot "${personaId}" has no token`);
     const safe = SAFE_METHODS.has(method);
@@ -121,7 +123,10 @@ function makeBot(personaId, token) {
         await sleep(retryDelay(attempt));
         continue;
       }
-      if (d.ok) return d.result;
+      if (d.ok) {
+        if (SENT_METHODS.has(method) && d.result && d.result.message_id) lastSent = { id: d.result.message_id, at: Date.now() };
+        return d.result;
+      }
       last = new Error(`telegram ${method}: ${d.description || res.status}`);
       const wait = res.status === 429 ? Math.min(15000, (Number(d.parameters && d.parameters.retry_after) || 1) * 1000) : null;
       if (wait != null) { await sleep(wait); continue; }
@@ -241,6 +246,7 @@ function makeBot(personaId, token) {
   return {
     personaId, token, secret,
     isConfigured: () => !!(API && OWNER_ID),
+    lastSentId: () => (lastSent ? lastSent.id : null),
     tg, sendMessage, editMessageText, pinChatMessage, unpinChatMessage, sendFile, sendVoice, sendChatAction, downloadFile, setWebhook,
     getMe: () => tg('getMe'),
     getWebhookInfo: () => tg('getWebhookInfo'),

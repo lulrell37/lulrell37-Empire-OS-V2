@@ -196,7 +196,7 @@ async function repliedTo(msg, personaId) {
   // In his private chat with a bot, a bot message is that persona's own; in the group it's whoever's bot sent it.
   const who = !fromBot ? 'his own earlier message' : msg.chat && msg.chat.type === 'private' ? 'your message' : `${r.from.first_name || 'a bot'}'s message`;
   const quote = msg.quote && msg.quote.text ? ` — the part he highlighted: "${String(msg.quote.text).slice(0, 500)}"` : '';
-  return `[HE IS REPLYING TO ${who.toUpperCase()} from ${etClock(r.date)} ET${quote}: "${body.replace(/\s+/g, ' ').slice(0, 1500)}"${body.length > 1500 ? '…' : ''}. What he says next is about THAT message, not whatever came in after it.]`;
+  return `[HE IS REPLYING TO ${who.toUpperCase()} from ${etClock(r.date)} ET${r.message_id ? ` (telegram message ${r.message_id})` : ''}${quote}: "${body.replace(/\s+/g, ' ').slice(0, 1500)}"${body.length > 1500 ? '…' : ''}. What he says next is about THAT message, not whatever came in after it.]`;
 }
 async function withReplyContext(msg, personaId, text) {
   try { const ctx = await repliedTo(msg, personaId); return ctx ? `${ctx}\n${text}` : text; }
