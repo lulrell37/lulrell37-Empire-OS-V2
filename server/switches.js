@@ -129,7 +129,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   const keys = match(arg);
   if (!keys.length) return `${name}: no switch called "${arg}". ${list()}`;
   if (keys.length > 3 && !/^(all|everything)/i.test(String(arg).trim())) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
-  if (on && keys.some((k) => k === 'trading' || MARKET_KEYS[k]) && !require('./talonSwitch').ownerStarts(asked)) return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own "start trading" / "turn Talon back on" does that. Nothing changed.';
+  if (on && keys.some((k) => k === 'trading' || MARKET_KEYS[k]) && (await require('./talonSwitch').ownerIntent(asked, 'on')) !== 'yes') return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own "start trading" / "turn Talon back on" does that. Nothing changed.';
   const done = await set(keys, on, { by: persona });
   return `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ')}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
 }
