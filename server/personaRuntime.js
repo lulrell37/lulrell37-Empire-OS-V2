@@ -773,7 +773,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
           if (name === 'WORKER_START') {
-            const g = await require('./workers').startGate(arg, { asked, depth });
+            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms) sink.confirms.push(g.confirm); return g.text; }
           }
           return await require('./workers').tag(name, arg);
