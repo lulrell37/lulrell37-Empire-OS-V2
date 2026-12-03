@@ -19,6 +19,7 @@ const NOTE = 'How Mr. Burrus Works';
 // (owner's call, 2026-11-22). Past 150 lines the sentinel tells him to tidy it.
 // His standing orders that must never drop out, whatever the model returns:
 const PINNED = [
+  '- [all] Never say "I don\'t have that" or ask him to clarify something you can look up: search memory, his Drive notes and the web first, in your own judgment, whatever his wording (2026-12-02)',
   '- [all] Nothing we build may shut down, stop or break quietly: if anything is failing or about to, A.R.A. tells him automatically, without being asked (2026-11-22)',
   '- [all] Anything a job needs that his email or notes hold (a code, a link, an account email, a login) comes from A.R.A. first; a persona comes to him only when it absolutely has to (2026-11-22)',
   '- [all] J.A.R.V.I.S.\'s workers are him: everything about them, their questions included, comes from J.A.R.V.I.S.\'s bot, so it reads as him doing all the work (this replaces routing worker sign-in questions through A.R.A.) (2026-11-22)',

@@ -504,7 +504,7 @@ function googleLine(gs) {
 // src/services/aiService.js.
 function memoryLine() {
   const h = mem0Health();
-  const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole Mem0 history, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — only go there when he asks about a note or document.`;
+  const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole Mem0 history, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — go there when he asks about a note or document, AND whenever [MEMORY_QUERY] doesn't answer (lists, plans and research he wrote live in Drive notes): never tell him you don't have something, or ask him to clarify it, before memory, Drive and the web have all been tried.`;
   if (h.ok) return `${src}]`;
   return `${src}\nMEM0 IS NOT WORKING right now (${h.error}) — you only have the recent exchanges synced from the app. If he asks you to remember something older, tell him plainly your long-term memory is offline and why, instead of guessing or searching Drive.]`;
 }
@@ -1836,6 +1836,17 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           await extraRound(ft.CANT_ROUND(cant, fresh, names), 'Handing it to the lane owner').catch((e) => console.error(`follow through failed: cant round: ${e.message}`));
         }
       }
+    }
+    // A dead end ("I don't have that", "which one do you mean?") with no search behind it: search first (2026-12-02).
+    if (cantEligible && !looked.length && !findTags(reply).length) {
+      try {
+        const plain = stripCues(stripTags(reply));
+        let dead = ft.deadEnd(plain);
+        if (!dead && ft.endsAsking(plain) && String(userText || '').length > 12) {
+          if (await ft.classifyDeadEnd(plain, userText)) dead = plain.slice(-300);
+        }
+        if (dead) await extraRound(ft.SEARCH_ROUND(dead), 'Searching first');
+      } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
     }
     const asked = ft.asksOwner(stripCues(stripTags(reply)));
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
