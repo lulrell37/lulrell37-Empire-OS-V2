@@ -76,6 +76,13 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio
   out = await W.ship('1');
   assert.match(out, /nothing to ship: .*already in main, skipped/);
   assert.strictEqual(calls.filter((c) => /\/merges$/.test(c.p)).length, 0);
+  // Deleted branch (compare fails): merged PR = shipped; nothing found = UNKNOWN, never blank.
+  for (const [prs, re] of [[[{ merged_at: '2026-12-01' }], /shipped \(in main\)/], [[], /merge state UNKNOWN/]]) {
+    settings.workers = JSON.stringify({ 5: { id: '5', kind: 'code', title: 'Gone', status: 'done', branch: 'worker/5-gone' + prs.length, pushed: 'pushed', createdAt: 5 } });
+    W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), retryMs: 0, tell: async () => {},
+      gh: async (p) => { if (/\/compare\//.test(p)) throw new Error('404 not found'); if (/\/pulls\?/.test(p)) return prs; throw new Error('unexpected ' + p); } });
+    assert.match(await W.tag('WORKER_STATUS', ''), re);
+  }
   console.log('worker upkeep OK');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

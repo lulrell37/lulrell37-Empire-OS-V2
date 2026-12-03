@@ -747,7 +747,14 @@ async function mergedInMain(w) {
     const { owner, repo } = d().repo();
     const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
     if (cmp && typeof cmp.ahead_by === 'number') v = cmp.ahead_by === 0;
-  } catch { /* unknown */ }
+  } catch { /* branch gone or GitHub down: fall back to a merged PR from that branch */ }
+  if (v === null) {
+    try {
+      const { owner, repo } = d().repo();
+      const prs = await ghRetry(`/repos/${owner}/${repo}/pulls?state=closed&head=${encodeURIComponent(owner + ':' + w.branch)}`);
+      if (Array.isArray(prs) && prs.some((x) => x && x.merged_at)) v = true;
+    } catch { /* unknown */ }
+  }
   mergedCache.set(w.branch, { at: Date.now(), v });
   return v;
 }
@@ -762,6 +769,7 @@ async function statusText() {
     const m = w.shipped ? true : await mergedInMain(w);
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
     else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
+    else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
   return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }
@@ -1319,9 +1327,14 @@ const CONTINUE = /^(?:continue|carry on|keep going|keep at it|resume|proceed|go 
 // "continue (the job)", "carry on", "keep going", "resume it" as an order: at the start of a sentence or after a comma,
 // never mid-sentence ("why did it continue to fail?"). Owner, 2026-11-30: "Continue the job doesn't mean go?"
 const CONTINUE_LOOSE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)[\s,]+)*(?:continue(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|on|the (?:job|work|task|worker|build|fix)|with (?:it|that|this|the (?:job|work|task|worker|build|fix)))\b)|carry on|keep going|resume(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|the (?:job|work|task|worker|build|fix))\b(?!\s+\w+\s+about)))\b(?!\s*\?)/i;
+// A stated need for a capability ("I need to verbally be able to pin messages", "i want to be able to…")
+// is an order, the approval his standing rule says a task is (owner, 2026-12-03). Only the "be able to / have a way to"
+// forms, so "I need to know why…" or "I want to understand" stay talk.
+const NEED = /^i\s+(?:really\s+)?(?:ne+d?|want|wish)\s+(?:to\s+)?(?:(?:verbal+y|vocal+y|just|also)\s+)*(?:be able to|(?:have|get) (?:a way to|the ability to)|(?:the )?ability to)\b/i;
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
+  if (NEED.test(t.replace(LEAD_IN, '').trim())) return true;
   if (GO.test(t) || CONTINUE_LOOSE.test(t.replace(LEAD_IN, ''))) return true;
   if (WANT_NOT.test(t)) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
