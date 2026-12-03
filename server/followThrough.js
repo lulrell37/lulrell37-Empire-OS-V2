@@ -86,6 +86,20 @@ function promisedWork(text) {
 }
 const DO_NOW_ROUND = (said) => `[You said "${said}" but your reply has no tag, so NOTHING was done. This is a hand-off: the job is yours and it has to be finished in this turn. Do it now: emit the tags that do the work (design/artwork: [ARTWORK: …] / [DESIGN: …]; Printify mockups: [PRINTIFY_CATALOG: …] then [PRINTIFY_PRODUCT: …], drafts only; notes, tasks, research and the rest: their own tags), one per item, full content inside. An error you were told about earlier (e.g. an old image-model name) may already be fixed: the image model is chosen at runtime, so just run the tag and report what it really says. If something truly blocks it, say exactly what and who has it. Don't promise again. Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
 
+// "I don't have the financing details" / "I don't have that list in our talks" / "...so pulling fresh details now" with no
+// tag behind it (owner, 2026-12-02, A.R.A.: "If I ask you a question and you don't have it, go find it"). A reply that
+// gives up on information (or announces a pull in the middle of a sentence) is turned into one search round.
+// Things only he has (your password / code / login / card / ID) and quoted text don't count.
+const NO_DATA = /\b(?:i|we)\s+(?:do not|don'?t|do?n'?t|didn'?t|haven'?t|have no|have not)\s+(?:have\s+|got\s+|found\s+|pulled\s+)?(?:any\s+|that\s+|those\s+|the\s+|a\s+|an\s+|it\b)?[^.?!\n]{0,60}?\b(?:details?|list|definitions?|options?|figures?|numbers?|data|info|information|answer|source|sources|rates?|prices?|pricing|financing|terms|specifics?)\b|\bi\s+(?:do not|don'?t)\s+have\s+(?:it|that|those|this)\b[^.?!\n]{0,40}\b(?:in (?:the|our|my)|on hand|yet)\b|\b(?:it'?s|that'?s|this is)\s+not\s+in\s+(?:the|our|my)\s+(?:data|talks|chats?|logs?|notes|memory|live data)\b|\bso\s+(?:i'?m\s+)?(?:pulling|fetching|searching|looking|grabbing|checking)\b[^.\n]{0,60}\b(?:now|right now)\b/i;
+const NO_DATA_OWNER = /\b(?:your|you)\s+(?:password|passcode|code|login|pin|card|ssn|id\b|face|phone number|email address)|\bdon'?t have (?:a |any )?(?:time|way to know what you)/i;
+function givesUpOnInfo(text) {
+  const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
+  for (const l of lines) {
+    if (NO_DATA.test(l) && !NO_DATA_OWNER.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) return l.trim().slice(0, 300);
+  }
+  return '';
+}
+
 // "Want me to pull your return policies and re-run?" (owner, 2026-11-29, A.R.A.: "I don't want you to ask me questions. If
 // you need something, go get it"): an offer to do a safe step the persona can simply do. Not an offer to send / post /
 // publish / delete / buy / trade, which stay his call.
@@ -140,9 +154,44 @@ function cantOwners(userText, replyText, self) {
 }
 const CANT_ROUND = (said, owners, names = {}) => `[You told Mr. Burrus "${said}". His rule: never leave it at "I can't". If it's in a teammate's lane, you hand it over now and they do it. The teammate${owners.length > 1 ? 's' : ''} who own${owners.length > 1 ? '' : 's'} this: ${owners.map((o) => `${names[o] || o} (${o})`).join(', ')}. Emit [RELAY_TO: id | the complete job, with every detail they need and what you want back] now, and nothing else. If you can actually do it yourself with your own tags, use those instead. If it truly can't be done by anyone on the team (it needs something only he has), keep your answer, say who you asked and what they said. Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
 
+
+// 4. A dead end instead of a search (owner, 2026-12-02 8:42 PM ET, A.R.A.: "she says, I don't have that in our chat logs...
+// Go find the information. That's why you have a search tool... I want smart AI"; 2026-12-02 7:09 AM: "I don't have the full
+// definitions in the data we pulled"; and asking him to clarify a list that sat in his Drive notes). A reply that gives up on
+// information ("I don't have / don't know / not in our logs / can't find"), or asks him to clarify what could be looked up,
+// gets ONE round to search first: memory, Drive, notes, the web. Wide on purpose (any wording of "I don't have it"), and
+// a model check backs it up for a short reply that just ends in a question to him (deadEndAI in personaRuntime).
+const DEAD_END = /\b(?:i|we)\s*(?:do(?:n'?t| not)|did(?:n'?t| not)|can(?:'?t|not)|could(?:n'?t| not)|have(?:n'?t| not)|am(?: not|n'?t)|'m not)\s+(?:currently\s+|really\s+|yet\s+)?(?:have|know|see|recall|remember|find|found|seeing|finding|sure|certain|aware|able to (?:find|see|locate|pull)|got|seen)\b|\bi have no (?:record|idea|info|information|data|details?|memory|note)\b|\b(?:no|nothing|none)\b[^.\n]{0,40}\b(?:in|on|from)\b[^.\n]{0,30}\b(?:chat|logs?|data|notes?|history|memory|conversation|records?|what we(?:'ve)? (?:pulled|have))\b|\bnot (?:in|on|part of|something in)\b[^.\n]{0,40}\b(?:chat|logs?|data|notes?|history|memory|conversation|records?|we pulled|i pulled)\b|\b(?:no|haven'?t any) (?:record|trace|mention|sign) of\b|\bnothing (?:came|comes) up\b|\bi (?:must have|may have|might have) (?:missed|lost)\b|\b(?:could|can|would) you (?:please )?(?:clarify|specify|elaborate|be (?:more )?specific|remind me|say (?:more|which))\b|\b(?:did|do) you mean\b|\bare you (?:referring|talking) (?:to|about)\b|\bwhat (?:do|did) you mean\b|\bwhich (?:one|ones|of these|of those)\b[^.\n]{0,30}\b(?:are|were|did|do) you (?:mean|referring|talking|asking)\b|\bcan you tell me (?:what|which|more|where|who|when)\b|\bi(?:'m| am) (?:not sure|unsure) (?:what|which|where|who|when|how|if|whether)\b/i;
+// Things only he can supply or decide, teaching lines, and offers aren't a dead end.
+const DEAD_OK = /\b(?:your (?:password|login|code|card|id|ssn)|texted|text message|phone approval|on your phone|your (?:ok|okay|permission|call|decision)|prefer|up to you|your preference|want me to|should i)\b/i;
+function deadEnd(text) {
+  const { onlyHim } = require('./workers');
+  const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
+  for (const l of lines) {
+    const t = l.trim();
+    if (!t || !DEAD_END.test(t) || QUIZ.test(t) || DEAD_OK.test(t) || onlyHim(t) || NOT_PROMISE.test(t)) continue;
+    return t.slice(0, 300);
+  }
+  return '';
+}
+// A short reply that ends by asking him something is a candidate for the model check (no regex hit needed).
+function endsAsking(text) {
+  const t = stripQuoted(text).trim();
+  return t.length > 0 && t.length < 700 && /\?\s*$/.test(t) && !DEAD_OK.test(t) && !QUIZ.test(t);
+}
+const SEARCH_ROUND = (said) => `[You told Mr. Burrus "${said}" and ran no search this turn. His rule: if you don't have it, you go find it, that is what your search tools are for, and you never depend on him wording it a certain way. Search now, in this order until you have it: [MEMORY_QUERY: the question in plain words] (everything you two have said), then [SEARCH_DRIVE: keyword] / [READ_NOTE: title] / [LIST_NOTES] (his notes and documents: lists, plans, research live there), then [SEARCH_WEB: query] or [DEEP_RESEARCH] for anything outside his own stuff, and [RELAY_TO: id | the question] to the teammate who owns it. Emit every read tag you need together. Never ask him to clarify or repeat something you can look up; read what's there and pick the sensible reading. Keep a question only if the answer exists nowhere you can reach (say what you searched) or it's a choice that is his. Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
+async function classifyDeadEnd(reply, asked, call) {
+  const claude = call || ((sys, user, o) => require('./llm').claudeText(sys, user, o));
+  const out = await claude(
+    'You check one chat reply from an assistant that has search tools (memory, his Drive notes, the web). Answer exactly YES or NO. YES = the reply fails to answer by asking the user to clarify, repeat, define or supply something that the assistant could have looked up itself. NO = it asks for a real personal choice, approval, a code or credential only the user has, or it already answers.',
+    `User asked:\n${String(asked || '').slice(0, 600)}\n\nReply:\n${String(reply).slice(0, 1200)}\n\nIs the reply a dead end that a search could have avoided? YES or NO.`,
+    { maxTokens: 8, timeoutMs: 15000 });
+  return /^\s*yes/i.test(String(out || ''));
+}
+
 // A forced round's reply that talks about the flag itself instead of answering him ("that was a false alarm",
 // "my line only meant a quiz", "the server note"). Such a reply never replaces the persona's original.
-const FLAG_TALK = /\b(?:false (?:alarm|flag|positive)|(?:the|that|this|your|a) (?:flag|alarm|server note|system note|automated (?:note|check)|follow-?through (?:note|check))|flagged (?:it|that|this|me)|(?:was|is|got) flagged|(?:the |that |this )?(?:note|check) (?:said|says|claims?|flagged)|tool results?|hidden (?:note|instruction)|(?:i|my line) (?:only|just) meant|(?:wasn'?t|was not|isn'?t|is not) (?:a )?(?:promise|promising)|i (?:wasn'?t|was not) (?:promising|going to (?:look|check)))\b/i;
+const FLAG_TALK = /\b(?:false (?:alarm|flag|positive)|(?:the |that |this |your )?(?:server|system|reply|claim|follow-?through)[- ]check|(?:the )?do-?over|answered the check|(?:the|that|this|your|a) (?:flag|alarm|server note|system note|automated (?:note|check)|follow-?through (?:note|check))|flagged (?:it|that|this|me)|(?:was|is|got) flagged|(?:the |that |this )?(?:note|check) (?:said|says|claims?|flagged)|tool results?|hidden (?:note|instruction)|(?:i|my line) (?:only|just) meant|(?:wasn'?t|was not|isn'?t|is not) (?:a )?(?:promise|promising)|i (?:wasn'?t|was not) (?:promising|going to (?:look|check)))\b/i;
 const arguesFlag = (t) => FLAG_TALK.test(String(t || ''));
 const enabled = () => process.env.FOLLOW_THROUGH !== 'off';
 
@@ -158,4 +207,4 @@ function conditionalEntry(text) {
   return COND_TRIGGER.test(t) && !MARKET_NOW.test(t);
 }
 const CONDITIONAL_WARN = 'TRADE_ENTER not placed — he asked for an entry that waits for price (a retest / pullback), and [TRADE_ENTER] is a market order that would buy or sell NOW. Use [TRADE_RETEST: market | buy or sell | stop | target | level] instead: it watches the 15m chart and enters when a closed candle retests and holds. A pinned note triggers nothing, so never say it is pinned; say the watch started only if the [TRADE_RETEST] receipt says so.';
-module.exports = { conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+module.exports = { givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };

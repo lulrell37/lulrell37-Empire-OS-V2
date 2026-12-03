@@ -504,7 +504,7 @@ function googleLine(gs) {
 // src/services/aiService.js.
 function memoryLine() {
   const h = mem0Health();
-  const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole Mem0 history, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — only go there when he asks about a note or document.`;
+  const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole Mem0 history, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — go there when he asks about a note or document, AND whenever [MEMORY_QUERY] doesn't answer (lists, plans and research he wrote live in Drive notes): never tell him you don't have something, or ask him to clarify it, before memory, Drive and the web have all been tried.`;
   if (h.ok) return `${src}]`;
   return `${src}\nMEM0 IS NOT WORKING right now (${h.error}) — you only have the recent exchanges synced from the app. If he asks you to remember something older, tell him plainly your long-term memory is offline and why, instead of guessing or searching Drive.]`;
 }
@@ -565,6 +565,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     custom ? genderLine(personaId) : '', // the built-in identity already carries it
     OBEY,
     require('./away').AWAY_TOOLS,
+    require('./pinTags').PIN_TOOLS,
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     personaId === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -772,7 +773,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
           if (name === 'WORKER_START') {
-            const g = await require('./workers').startGate(arg, { asked, depth });
+            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms) sink.confirms.push(g.confirm); return g.text; }
           }
           return await require('./workers').tag(name, arg);
@@ -783,12 +784,16 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try { return await require('./away').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
         catch (e) { console.error(`away failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
+      if (require('./pinTags').NAMES.has(name)) {
+        try { return await require('./pinTags').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`pin failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
       if (['SWITCH_OFF', 'SWITCH_ON', 'SWITCHES'].includes(name)) {
         try { return await require('./switches').tag(name, arg, { asked, persona }); }
         catch (e) { console.error(`switches failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS'].includes(name)) {
-        try { return await require('./talonSwitch').tag(name, persona, { asked: depth > 1 ? '' : asked, arg }); }
+        try { return await require('./talonSwitch').tag(name, persona, { asked, arg }); }
         catch (e) { console.error(`talon switch failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (require('./etsyEdit').NAMES.has(name) || require('./etsy').TAGS.has(name)) require('./etsy').shopFresh(); // any Etsy tag: A.R.A.'s shop view re-reads
@@ -1188,6 +1193,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
+    require('./pinTags').PIN_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -1222,10 +1228,11 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     const ft = require('./followThrough');
     if (ft.enabled() && !findTags(replies.join('\n')).length) {
       const said = ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply)));
-      if (said) {
+      const gaveUp = !said && ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      if (said || gaveUp) {
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
-        messages.push({ role: 'user', content: ft.DO_NOW_ROUND(said) });
+        messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp) });
         reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
@@ -1837,12 +1844,27 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         }
       }
     }
+    // A dead end ("I don't have that", "which one do you mean?") with no search behind it: search first (2026-12-02).
+    if (cantEligible && !looked.length && !findTags(reply).length) {
+      try {
+        const plain = stripCues(stripTags(reply));
+        let dead = ft.deadEnd(plain);
+        if (!dead && ft.endsAsking(plain) && String(userText || '').length > 12) {
+          if (await ft.classifyDeadEnd(plain, userText)) dead = plain.slice(-300);
+        }
+        if (dead) await extraRound(ft.SEARCH_ROUND(dead), 'Searching first');
+      } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
+    }
     const asked = ft.asksOwner(stripCues(stripTags(reply)));
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
     const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
+    else if (!findTags(reply).length) {
+      const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
+    }
     const said = ft.promisedCheck(stripCues(stripTags(reply)));
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));

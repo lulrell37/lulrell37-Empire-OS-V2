@@ -99,3 +99,26 @@ console.log('offers ok');
   assert.ok(/ft\.arguesFlag\(fix\)/.test(src) && /reply = original/.test(src), 'extraRound keeps the original when the round only argues');
 }
 console.log('quoted, quiz and flag-argument rules ok');
+
+// Dead end instead of a search (2026-12-02): any wording of "I don't have it" gets a search round.
+(async () => {
+  const dead = [
+    "I don't have the full definitions in the data we pulled.", "I don't have that in our chat logs.", "That's not in our conversation history.",
+    "I'm not sure which business model list you mean.", "Could you clarify which list you're talking about?", "Which one are you referring to?",
+    "Nothing came up for that.", "I couldn't find anything on it.", "I have no record of that.", "What do you mean by dropshipping here?",
+  ];
+  const fine = [
+    "Which do you prefer, the blue or the black?", "Should I go ahead and send it?", "Can you send me the code we texted to your phone?",
+    "Let me check you on that: what's 6 x 7?", 'He said "I don\'t have that" and moved on.', "Here's the list: dropshipping, print-on-demand, affiliate.",
+    "Want me to look it up?", "I don't have your password for that account, only you do.",
+  ];
+  for (const t of dead) assert.ok(ft.deadEnd(t), `dead end: ${t}`);
+  for (const t of fine) assert.strictEqual(ft.deadEnd(t), '', `not a dead end: ${t}`);
+  assert.ok(ft.endsAsking('Which of those are you after?'));
+  assert.ok(!ft.endsAsking('Here is the answer. Anything else?'.repeat(60)));
+  const s = ft.SEARCH_ROUND('x');
+  assert.ok(/MEMORY_QUERY/.test(s) && /SEARCH_DRIVE/.test(s) && /SEARCH_WEB/.test(s));
+  assert.strictEqual(await ft.classifyDeadEnd('What list?', 'what about the list', async () => 'YES'), true);
+  assert.strictEqual(await ft.classifyDeadEnd('Which do you prefer?', 'pick', async () => 'NO'), false);
+  console.log('dead-end checks ok');
+})().catch((e) => { console.error(e); process.exit(1); });

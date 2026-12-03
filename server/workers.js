@@ -747,7 +747,14 @@ async function mergedInMain(w) {
     const { owner, repo } = d().repo();
     const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
     if (cmp && typeof cmp.ahead_by === 'number') v = cmp.ahead_by === 0;
-  } catch { /* unknown */ }
+  } catch { /* branch gone or GitHub down: fall back to a merged PR from that branch */ }
+  if (v === null) {
+    try {
+      const { owner, repo } = d().repo();
+      const prs = await ghRetry(`/repos/${owner}/${repo}/pulls?state=closed&head=${encodeURIComponent(owner + ':' + w.branch)}`);
+      if (Array.isArray(prs) && prs.some((x) => x && x.merged_at)) v = true;
+    } catch { /* unknown */ }
+  }
   mergedCache.set(w.branch, { at: Date.now(), v });
   return v;
 }
@@ -762,6 +769,7 @@ async function statusText() {
     const m = w.shipped ? true : await mergedInMain(w);
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
     else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
+    else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
   return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }
@@ -1319,9 +1327,14 @@ const CONTINUE = /^(?:continue|carry on|keep going|keep at it|resume|proceed|go 
 // "continue (the job)", "carry on", "keep going", "resume it" as an order: at the start of a sentence or after a comma,
 // never mid-sentence ("why did it continue to fail?"). Owner, 2026-11-30: "Continue the job doesn't mean go?"
 const CONTINUE_LOOSE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)[\s,]+)*(?:continue(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|on|the (?:job|work|task|worker|build|fix)|with (?:it|that|this|the (?:job|work|task|worker|build|fix)))\b)|carry on|keep going|resume(?=\s*(?:[.!,]|$)|\s+(?:that|this|it|the (?:job|work|task|worker|build|fix))\b(?!\s+\w+\s+about)))\b(?!\s*\?)/i;
+// A stated need for a capability ("I need to verbally be able to pin messages", "i want to be able to…")
+// is an order, the approval his standing rule says a task is (owner, 2026-12-03). Only the "be able to / have a way to"
+// forms, so "I need to know why…" or "I want to understand" stay talk.
+const NEED = /^i\s+(?:really\s+)?(?:ne+d?|want|wish)\s+(?:to\s+)?(?:(?:verbal+y|vocal+y|just|also)\s+)*(?:be able to|(?:have|get) (?:a way to|the ability to)|(?:the )?ability to)\b/i;
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
+  if (NEED.test(t.replace(LEAD_IN, '').trim())) return true;
   if (GO.test(t) || CONTINUE_LOOSE.test(t.replace(LEAD_IN, ''))) return true;
   if (WANT_NOT.test(t)) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
@@ -1339,8 +1352,36 @@ function possibilityQuestion(text) {
   if (!t || SYSTEM_TURN.test(t) || goWords(t)) return false;
   return t.split(/(?<=[.!?\n])\s+/).some((x) => /\?\s*$/.test(x) && POSSIBLE.test(x.replace(LEAD_IN, '').trim()));
 }
-async function startGate(arg, { asked = '', depth = 0 } = {}) {
+// Second chance for a go the regex missed (owner, 2026-12-03: "I already told you… clearly I want
+// T.A.L.O.N. turned on… I need smart A.I." and "i nee to verbaly be able to pin message to chat"
+// both became Start cards). ownerGo stays the fast path; only when it says no does one cheap
+// Claude yes/no read his message against J.A.R.V.I.S.'s previous reply. The "agree first" rule
+// stands: a go needs a plan already put to him or a direct order. Unsure / failure = no go.
+const INTENT_SYSTEM = `You judge ONE message from Mr. Burrus to his assistant J.A.R.V.I.S. Decide whether he is CLEARLY telling J.A.R.V.I.S. to go ahead and do the work now: either a direct order ("I need X", "I want X turned on", "clearly I want X", "I already told you, do it", "make X happen"), or agreement to a plan or offer J.A.R.V.I.S. already made in his previous reply. Frustration, typos and voice-to-text mistakes are normal and still count if the order is clear.
+It does NOT count: a question ("can we…", "is it possible", "what's wrong with…", "what do we have waiting"), a problem report or complaint with no plan offered and no order, a request only to explain or look at something, a "no", "wait", "not yet", or any rejection of the plan, or a message that only comments.
+If unsure, answer NO. Reply with exactly one word: YES or NO.`;
+async function intentGo(asked, prev) {
+  const raw = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+  const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || HOLD.test(t)) return false;
+  try {
+    const user = `J.A.R.V.I.S.'s previous reply (the plan or offer he may be answering):\n${String(prev || '(none)').slice(0, 2500)}\n\nMr. Burrus's message:\n${t}\n\nIs he clearly telling J.A.R.V.I.S. to go ahead? YES or NO.`;
+    const out = await (deps && deps.judge ? deps.judge(INTENT_SYSTEM, user) : require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
+    return /^\s*yes\b/i.test(String(out || ''));
+  } catch (e) { console.error(`worker gate failed: ${e.message}`); return false; }
+}
+async function lastJarvisReply(q) {
+  try {
+    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = 'jarvis' AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 1", []);
+    return rows && rows[0] ? String(rows[0].content || '') : '';
+  } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
+}
+async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
   if (depth === 0 && ownerGo(asked)) return { run: true };
+  if (depth === 0 && !replay && !possibilityQuestion(asked) && String(asked || '').trim()) {
+    const prev = await lastJarvisReply(d().query || require('./db').query);
+    if (await intentGo(asked, prev)) return { run: true };
+  }
   if (depth === 0 && possibilityQuestion(asked)) return { run: false, text: `WORKER_START: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   const p = String(arg || '').split('|').map((x) => x.trim());
   const title = (p[1] || p[2] || 'a task').slice(0, 80);
@@ -1360,4 +1401,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

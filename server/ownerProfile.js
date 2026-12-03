@@ -19,6 +19,7 @@ const NOTE = 'How Mr. Burrus Works';
 // (owner's call, 2026-11-22). Past 150 lines the sentinel tells him to tidy it.
 // His standing orders that must never drop out, whatever the model returns:
 const PINNED = [
+  '- [all] Never say "I don\'t have that" or ask him to clarify something you can look up: search memory, his Drive notes and the web first, in your own judgment, whatever his wording (2026-12-02)',
   '- [all] Nothing we build may shut down, stop or break quietly: if anything is failing or about to, A.R.A. tells him automatically, without being asked (2026-11-22)',
   '- [all] Anything a job needs that his email or notes hold (a code, a link, an account email, a login) comes from A.R.A. first; a persona comes to him only when it absolutely has to (2026-11-22)',
   '- [all] J.A.R.V.I.S.\'s workers are him: everything about them, their questions included, comes from J.A.R.V.I.S.\'s bot, so it reads as him doing all the work (this replaces routing worker sign-in questions through A.R.A.) (2026-11-22)',
@@ -41,6 +42,8 @@ const PINNED = [
   '- [all] A "can it / is it possible / was it possible" question gets a plain answer, never a plan, Start card or worker; "continue", "carry on", "keep going" on a job he named is a go (2026-11-30)',
   '- [all] A [WORKER_MESSAGE] / redirect receipt that says the worker isn\'t running means it did NOT happen: say so, never that you redirected it (2026-11-30)',
   '- [all] "Show me / I need to see" the Printify cases or any product means send the photos ([PRINTIFY_SAMPLES]) in that reply; "Here you go" with nothing attached is a false claim; a card is "sent" only after the tag ran (2026-11-30)',
+  '- [all] When he asks something you don\'t already have, you search right then in the same reply ([SEARCH_WEB], [DEEP_RESEARCH], [MEMORY_QUERY], your lookup tags); never say "I don\'t have that in our talks / the data" and never ask him where it came from or what he means by it; "pulling fresh details now" is only said with the tag in the same reply (2026-12-02)',
+  '- [all] When he asks for options for "every" situation, type or case, build the list from the real full set of categories first (e.g. air hazards: dust, mold, paint and solvent fumes, wildfire smoke and acid gases, pesticides, mold, ammonia, chlorine), label each with its use and price, and say what you checked it against; never give a first pass of 4 and call it everything (2026-12-02)',
   '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
 ];
 // These see every line: A.R.A. runs the team and J.A.R.V.I.S. builds for all of it.
