@@ -27,9 +27,9 @@ for (const t of ['I don\'t want to pay for that, why is it charged?', 'I do not 
 for (const t of ['continue that one', 'Continue the job', 'continue', 'carry on', 'keep going', 'Resume', 'proceed', 'Jarvis, continue the job', 'ok continue that one.', 'tell him to continue the job', 'carry on with it', 'Continue the job!']) assert.strictEqual(workers.ownerGo(t), true, `should be a go: ${t}`);
 for (const t of ['should we continue?', 'continue explaining', 'continue the story about the war', 'do we continue with it?', 'when will it resume?', 'resume the conversation about my taxes']) assert.strictEqual(workers.ownerGo(t), false, `should not be a go: ${t}`);
 
-(async () => {
+const firstDone = (async () => {
   const rows = [];
-  workers._setDeps({ query: async (sql, args) => { rows.push(args); return { rows: [] }; } });
+  workers._setDeps({ query: async (sql, args) => { if (/FROM tg_messages/.test(sql)) return { rows: [] }; rows.push(args); return { rows: [] }; }, judge: async () => 'NO' });
   let g = await workers.startGate('code | Fix the Groq link | do the thing', { asked: 'groq keeps failing', depth: 0 });
   assert.strictEqual(g.run, false);
   assert.ok(/NOT STARTED/.test(g.text));
@@ -52,3 +52,67 @@ for (const t of ['should we continue?', 'continue explaining', 'continue the sto
     assert.strictEqual(w.onlyHim(q), false, q);
   console.log('test-worker-gate: only-him ok');
 }
+
+// Worker #194 (2026-12-03): a go the regex misses gets one Claude yes/no against J.A.R.V.I.S.'s previous reply.
+firstDone.then(async () => {
+  const calls = [];
+  let answer = 'YES', boom = false, prev = 'I think T.A.L.O.N.\'s switch is stuck off. I\'d put a worker on it: fix the switch and turn trading on. Want that?';
+  workers._setDeps({
+    query: async (sql) => (/FROM tg_messages/.test(sql) ? { rows: prev === null ? [] : [{ content: prev }] } : { rows: [] }),
+    judge: async (sys, user) => { calls.push(user); if (boom) throw new Error('claude down'); return answer; },
+  });
+  const t1 = "I already told you about these phrases. Clearly, I want T.A.L.O.N. turned on. We have to understand what I am saying. I need smart A.I., not retarded A.I.";
+  const t2 = 'i nee to verbaly be able to pin message to chat';
+  assert.strictEqual(workers.ownerGo(t1), false, 'regex alone still misses it (fast path unchanged)');
+  for (const t of [t1, t2]) {
+    calls.length = 0;
+    const g = await workers.startGate('code | x | y', { asked: t, depth: 0 });
+    assert.strictEqual(g.run, true, `intent check should make this a go: ${t}`);
+    assert.ok(calls.length === 1 && calls[0].includes(t.slice(0, 30)) && /T\.A\.L\.O\.N\.'s switch is stuck/.test(calls[0]), 'judge gets his words and J.A.R.V.I.S.\'s previous reply');
+  }
+  // Regex fast path never calls the model.
+  calls.length = 0;
+  assert.strictEqual((await workers.startGate('code | x | y', { asked: 'go', depth: 0 })).run, true);
+  assert.strictEqual(calls.length, 0, 'no model call when the regex already says go');
+  // Model says NO / unsure / garbage / fails: Start card exactly as before.
+  const cases = [['NO', false], ['I am not sure', false], ['', false], [null, false], ['yes', true]];
+  for (const [a, want] of cases) {
+    answer = a;
+    const g = await workers.startGate('code | Fix it | z', { asked: t2, depth: 0 });
+    assert.strictEqual(g.run, want, `answer ${a}`);
+    if (!want) { assert.ok(g.confirm && /NOT STARTED/.test(g.text), 'Start card kept'); }
+  }
+  answer = 'YES';
+  const errs = []; const oe = console.error; console.error = (m) => errs.push(String(m));
+  boom = true;
+  let g = await workers.startGate('code | x | y', { asked: t2, depth: 0 });
+  assert.strictEqual(g.run, false, 'failed check keeps the Start card');
+  assert.ok(g.confirm);
+  assert.ok(errs.some((m) => /^worker gate failed: claude down/.test(m)), 'failure is logged as "worker gate failed: why"');
+  boom = false; console.error = oe;
+  // Never asks the model (so never a go) for: relays, replays, bot-sent turns, holds, empty, possibility questions.
+  calls.length = 0;
+  const blocked = [
+    ['code | x | y', { asked: t2, depth: 1 }],
+    ['code | x | y', { asked: t2, depth: 0, replay: true }],
+    ['code | x | y', { asked: '[SENT ON YOUR OWN, 3:00 PM ET — not a reply to him] I need X done', depth: 0 }],
+    ['code | x | y', { asked: '[The server restarted] I need X', depth: 0 }],
+    ['code | x | y', { asked: 'hold on, I need to think first', depth: 0 }],
+    ['code | x | y', { asked: '', depth: 0 }],
+    ['code | x | y', { asked: 'can it pin messages to the chat?', depth: 0 }],
+    ['code | x | y', { asked: 'is it possible to turn on Talon from here?', depth: 0 }],
+  ];
+  for (const [a, o] of blocked) { const r = await workers.startGate(a, o); assert.strictEqual(r.run, false, JSON.stringify(o)); }
+  assert.strictEqual(calls.length, 0, 'the model is not even asked for those');
+  // Questions / problem reports the regex rejects reach the judge, which says NO: Start card.
+  answer = 'NO';
+  for (const t of ['what do we have waiting to push', "what's wrong with the pin feature", 'Talon keeps being off', 'no, not that one']) {
+    const r = await workers.startGate('code | x | y', { asked: t, depth: 0 });
+    assert.strictEqual(r.run, false, t);
+  }
+  // No previous reply on record: still asks (a direct order needs none) and carries "(none)".
+  answer = 'YES'; prev = null; calls.length = 0;
+  assert.strictEqual((await workers.startGate('code | x | y', { asked: t1, depth: 0 })).run, true);
+  assert.ok(/\(none\)/.test(calls[0]));
+  console.log('test-worker-gate: intent check ok');
+}).catch((e) => { console.error(e); process.exit(1); });

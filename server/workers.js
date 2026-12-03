@@ -1339,8 +1339,36 @@ function possibilityQuestion(text) {
   if (!t || SYSTEM_TURN.test(t) || goWords(t)) return false;
   return t.split(/(?<=[.!?\n])\s+/).some((x) => /\?\s*$/.test(x) && POSSIBLE.test(x.replace(LEAD_IN, '').trim()));
 }
-async function startGate(arg, { asked = '', depth = 0 } = {}) {
+// Second chance for a go the regex missed (owner, 2026-12-03: "I already told you… clearly I want
+// T.A.L.O.N. turned on… I need smart A.I." and "i nee to verbaly be able to pin message to chat"
+// both became Start cards). ownerGo stays the fast path; only when it says no does one cheap
+// Claude yes/no read his message against J.A.R.V.I.S.'s previous reply. The "agree first" rule
+// stands: a go needs a plan already put to him or a direct order. Unsure / failure = no go.
+const INTENT_SYSTEM = `You judge ONE message from Mr. Burrus to his assistant J.A.R.V.I.S. Decide whether he is CLEARLY telling J.A.R.V.I.S. to go ahead and do the work now: either a direct order ("I need X", "I want X turned on", "clearly I want X", "I already told you, do it", "make X happen"), or agreement to a plan or offer J.A.R.V.I.S. already made in his previous reply. Frustration, typos and voice-to-text mistakes are normal and still count if the order is clear.
+It does NOT count: a question ("can we…", "is it possible", "what's wrong with…", "what do we have waiting"), a problem report or complaint with no plan offered and no order, a request only to explain or look at something, a "no", "wait", "not yet", or any rejection of the plan, or a message that only comments.
+If unsure, answer NO. Reply with exactly one word: YES or NO.`;
+async function intentGo(asked, prev) {
+  const raw = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+  const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || HOLD.test(t)) return false;
+  try {
+    const user = `J.A.R.V.I.S.'s previous reply (the plan or offer he may be answering):\n${String(prev || '(none)').slice(0, 2500)}\n\nMr. Burrus's message:\n${t}\n\nIs he clearly telling J.A.R.V.I.S. to go ahead? YES or NO.`;
+    const out = await (deps && deps.judge ? deps.judge(INTENT_SYSTEM, user) : require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
+    return /^\s*yes\b/i.test(String(out || ''));
+  } catch (e) { console.error(`worker gate failed: ${e.message}`); return false; }
+}
+async function lastJarvisReply(q) {
+  try {
+    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = 'jarvis' AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 1", []);
+    return rows && rows[0] ? String(rows[0].content || '') : '';
+  } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
+}
+async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
   if (depth === 0 && ownerGo(asked)) return { run: true };
+  if (depth === 0 && !replay && !possibilityQuestion(asked) && String(asked || '').trim()) {
+    const prev = await lastJarvisReply(d().query || require('./db').query);
+    if (await intentGo(asked, prev)) return { run: true };
+  }
   if (depth === 0 && possibilityQuestion(asked)) return { run: false, text: `WORKER_START: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   const p = String(arg || '').split('|').map((x) => x.trim());
   const title = (p[1] || p[2] || 'a task').slice(0, 80);
@@ -1360,4 +1388,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
