@@ -321,7 +321,7 @@ async function handleMessages(personaId, bot, msgs) {
   // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
-    const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat) });
+    const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat), voice: !!voice });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {
