@@ -788,7 +788,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         catch (e) { console.error(`switches failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS'].includes(name)) {
-        try { return await require('./talonSwitch').tag(name, persona, { asked: depth > 1 ? '' : asked, arg }); }
+        try { return await require('./talonSwitch').tag(name, persona, { asked, arg }); }
         catch (e) { console.error(`talon switch failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (require('./etsyEdit').NAMES.has(name) || require('./etsy').TAGS.has(name)) require('./etsy').shopFresh(); // any Etsy tag: A.R.A.'s shop view re-reads
