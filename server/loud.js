@@ -7,16 +7,16 @@ const recent = new Map();
 
 async function tellAra(key, text) {
   const now = Date.now();
-  if (recent.has(key) && now - recent.get(key) < 30 * 60e3) return;
+  if (recent.has(key) && now - recent.get(key) < 30 * 60e3) return 'deduped';
   recent.set(key, now);
   console.warn(`loud: ${String(text).split('\n')[0].slice(0, 200)}`);
   try {
     const tg = require('./telegram');
     const bot = tg.botFor('ara');
-    if (bot && bot.isConfigured() && tg.OWNER_ID) { await bot.sendMessage(tg.OWNER_ID, `⚠️ ${text}`); return; }
+    if (bot && bot.isConfigured() && tg.OWNER_ID) { await bot.sendMessage(tg.OWNER_ID, `⚠️ ${text}`); return 'telegram'; }
   } catch { /* fall through to the push */ }
-  try { await require('./pushSender').pushAlert(`loud:${key}:${now}`, 'A.R.A. — something stopped', String(text).slice(0, 180), { kind: 'loud' }); }
-  catch (e) { console.error(`loud failed: couldn't reach him at all: ${e.message}`); }
+  try { await require('./pushSender').pushAlert(`loud:${key}:${now}`, 'A.R.A. — something stopped', String(text).slice(0, 180), { kind: 'loud' }); return 'push'; }
+  catch (e) { console.error(`loud failed: couldn't reach him at all: ${e.message}`); return 'failed'; }
 }
 
 module.exports = { tellAra };

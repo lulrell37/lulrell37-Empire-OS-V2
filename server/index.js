@@ -242,8 +242,10 @@ function startMemoryMirrorCron() {
     const r = await ms.scheduledBackfill().catch((e) => { console.error('memory backfill failed:', e.message); return {}; });
     if (r.units || r.embedded) console.log('memory backfill:', JSON.stringify(r));
   });
+  // A job the crash guard gave up on stays off, and he's reminded once a day (not gated by that job's own switch).
+  schedule('memory_guard', '5 * * * *', () => ms.guardReminders().catch((e) => console.error('memory backfill failed: guard reminder:', e.message)));
   // First copy 20 min after boot (not in the busy first minutes), unless a copy was
-  // running when the server last went down: then it's switched off and he's told.
+  // running when the server last went down: then it's paused (resumes by itself, memoryStore's crash guard) and he's told.
   const checked = new Promise((res) => setTimeout(() => ms.bootCheck().then(res, (e) => { console.error('memory mirror failed:', e.message); res({ paused: true }); }), 60 * 1000).unref());
   setTimeout(() => checked.then((b) => !b.paused && require('./switches').isOn('memory_mirror').then((on) => on && run())).catch((e) => console.error('memory mirror failed:', e.message)), 20 * 60 * 1000).unref();
   console.log('memory mirror cron scheduled (every 6h)');

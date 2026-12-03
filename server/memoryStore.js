@@ -120,9 +120,10 @@ async function embedMissing({ max = 2000 } = {}) {
   return done;
 }
 
-async function tick() {
+async function tick({ force = false, now = Date.now() } = {}) {
   if (String(process.env.MEMORY_MIRROR || '').toLowerCase() === 'off') return { skipped: 'MEMORY_MIRROR=off' };
   if (!d().mem0.mem0Enabled()) return { skipped: 'no MEM0_API_KEY: only the inputs are being saved' };
+  if (!force) { const g = await guardGate('mirror', now); if (g.blocked) return { skipped: g.why, paused: true }; }
   const out = { personas: 0, seen: 0, added: 0, changed: 0, embedded: 0, failed: [] };
   // Crash-loop breaker: marked while a copy runs, cleared when it ends. A mark left by
   // a server that went down mid-copy is found at the next boot (bootCheck).
@@ -138,6 +139,7 @@ async function tick() {
   if (await vectorReady()) await d().db.query('UPDATE memories SET vec = NULL WHERE embedding IS NULL AND vec IS NOT NULL').catch(() => {});
   try { out.embedded = await embedMissing(); } catch (e) { out.failed.push(`vectors: ${e.message}`); }
   } finally { await d().setSetting('memory_mirror_running', '').catch(() => {}); }
+  await guardClean('mirror');
   if (out.failed.length) console.error(`memory mirror failed: ${out.failed.join('; ').slice(0, 400)}`);
   if (!d().embedKey()) out.note = 'no OPENAI_API_KEY: facts copied, search vectors wait';
   return out;
@@ -490,6 +492,7 @@ async function backfill({ maxUnits = MAX_UNITS(), budgetMs = BUDGET_MS() } = {})
     await d().setSetting('memory_backfill_running', '').catch(() => {});
     backfilling = false; extracting = false;
   }
+  await guardClean('backfill');
   out.complete = !!st.complete;
   if (out.stopped && /stopped to protect/.test(out.stopped)) console.error(`memory backfill failed: ${out.stopped} (resumes next run)`);
   return out;
@@ -517,6 +520,8 @@ function msToWindowEnd(now = Date.now()) {
 // inside, one batch whose time budget never runs past 5:00 AM ET.
 async function scheduledBackfill({ now = Date.now(), ...opts } = {}) {
   if (!inBackfillWindow(now)) return { skipped: 'outside the 12-5 AM ET window', outside: true };
+  const g = await guardGate('backfill', now);
+  if (g.blocked) return { skipped: g.why, paused: true };
   const budgetMs = Math.min(opts.budgetMs || BUDGET_MS(), Math.max(1000, msToWindowEnd(now)));
   return backfill({ ...opts, budgetMs });
 }
@@ -537,9 +542,10 @@ async function backfillStatus() {
   const facts = await q('SELECT persona, count(*) FILTER (WHERE NOT deleted) AS live, count(*) AS every, count(*) FILTER (WHERE embedding IS NOT NULL AND NOT deleted) AS vecs FROM memories GROUP BY persona ORDER BY persona');
   for (const f of facts) lines.push(`${f.persona}: ${f.live} facts${Number(f.every) > Number(f.live) ? ` (+${Number(f.every) - Number(f.live)} replaced, kept)` : ''}, ${f.vecs} searchable`);
   const running = Number(await d().getSetting('memory_backfill_running').catch(() => 0)) || 0;
+  const guard = await guardText();
   return {
     complete: !!st.complete, skipped: st.skipped, facts: facts.reduce((a, f) => a + Number(f.live), 0),
-    text: `Memory backfill (no Mem0): ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}. It runs on its own 12-5 AM ET only (live conversations come first); [MEMORY_BACKFILL: run] starts a batch at any hour.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}`,
+    text: `Memory backfill (no Mem0): ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}${guard.backfill} It runs on its own 12-5 AM ET only (live conversations come first); [MEMORY_BACKFILL: run] starts a batch at any hour.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}${guard.log}`,
   };
 }
 
@@ -572,13 +578,14 @@ async function check() {
     if (missing || noVec) mem0Ok = false;
     lines.push(`${id}: Mem0 ${m0.length}, copied ${rows.length}${missing ? `, ${missing} NOT copied yet` : ''}${noVec ? `, ${noVec} without search vectors` : ''}; ${ownTxt}`);
   }
+  const gt = await guardText();
   const hasFacts = bs.facts > 0;
   // Needs real facts and a finished backfill when Mem0 can't be read; never empty-vs-empty.
   const ok = hasFacts && ((mem0Ok && unreadable === 0) || bs.complete);
   const head = ok ? '✅ The server\'s own memory is ready'
     + (unreadable ? ` (Mem0 can't be read, the backfill is complete: ${bs.facts} facts).` : '.')
     : `⚠️ The server's memory isn't ready: ${!hasFacts ? 'it has no facts yet' : !bs.complete && unreadable ? 'Mem0 can\'t be read and the backfill isn\'t complete' : 'it doesn\'t match Mem0 yet'}.`;
-  return { ok, backfillComplete: bs.complete, text: `${head}\n${lines.join('\n') || '(no memories anywhere yet)'}\nBackfill: ${bs.complete ? 'complete' : 'not complete (say [MEMORY_BACKFILL] for progress)'}.\nMemory engine now: ${await engine()}.` };
+  return { ok, backfillComplete: bs.complete, text: `${head}\n${lines.join('\n') || '(no memories anywhere yet)'}\nBackfill: ${bs.complete ? 'complete' : 'not complete (say [MEMORY_BACKFILL] for progress)'}.${gt.lines.length ? `\nGuard: ${gt.lines.join('; ')}.` : ''}${gt.log}\nMemory engine now: ${await engine()}.` };
 }
 
 // [MEMORY_ENGINE: server|mem0] / [MEMORY_CHECK] (J.A.R.V.I.S.; A.R.A. can check).
@@ -611,30 +618,132 @@ async function memoryTag(name, arg, asked = '') {
 }
 const MEMORY_TAGS = new Set(['MEMORY_CHECK', 'MEMORY_ENGINE', 'MEMORY_BACKFILL']);
 
-// At boot: a copy that was running when the server went down is the likely cause, so
-// the copy is switched off (his spoken switch `memory_mirror`, so he turns it back on
-// the usual way) and A.R.A. tells him. Never runs it again on its own.
-async function bootCheck() {
+// ---- Crash guard: pause, resume by itself, give up loudly (owner, 2026-12-03: "it needs to be
+// able to turn itself back on... nothing fails in silent"). A job still marked running at boot
+// means the server went down in it. That PAUSES it (`memory_backfill_pause` / `memory_mirror_pause`
+// = { at, until, crashes, why, gaveUp?, lastRemind? }): the backfill until its next 12-5 AM ET
+// window, the copy until its next 6-hourly run; it then resumes by itself from its saved
+// progress. A clean run resets the count. MEMORY_CRASH_MAX (3) crashes in a row = it stays off
+// (`switch_<key>` off, `switch_<key>_by` = guard) and A.R.A. reminds him once a day. His own
+// switch-off (`_by` = owner) always wins: the guard never switches anything on. Every
+// pause / resume / give-up goes through loud.tellAra, a server line, and `memory_guard_log`.
+const GUARDS = {
+  backfill: { flag: 'memory_backfill_running', pause: 'memory_backfill_pause', sw: 'memory_backfill', what: 'building the server\'s memory from its saved conversations', label: 'memory backfill', log: 'memory backfill', key: 'memory-backfill' },
+  mirror: { flag: 'memory_mirror_running', pause: 'memory_mirror_pause', sw: 'memory_mirror', what: 'copying memory from Mem0', label: 'memory copy', log: 'memory mirror', key: 'memory-mirror' },
+};
+const CRASH_MAX = () => Math.max(1, Number(process.env.MEMORY_CRASH_MAX) || 3);
+const LOG_KEEP = 20;
+const etWhen = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+const readJson = async (k) => { try { const v = await d().getSetting(k); return v ? (typeof v === 'string' ? JSON.parse(v) : v) : null; } catch { return null; } };
+const writeJson = (k, v) => d().setSetting(k, v ? JSON.stringify(v) : '').catch((e) => console.error(`${k.includes('mirror') ? 'memory mirror' : 'memory backfill'} failed: saving guard state: ${e.message}`));
+const switchState = async (g) => ({ on: String(await d().getSetting(`switch_${g.sw}`).catch(() => 'on') || 'on') !== 'off', by: String(await d().getSetting(`switch_${g.sw}_by`).catch(() => '') || '') });
+// ms from `now` to the next midnight ET (the next backfill window).
+function msToNextWindow(now) { const { h, m, s } = etParts(now); return ((24 - h) * 3600 - m * 60 - s) * 1000; }
+
+// Tell him (loud.tellAra), log a plain line, keep the entry. -> the entry
+async function guardNote(kind, event, why, text, now = Date.now(), level = 'error') {
+  const g = GUARDS[kind];
+  const line = `${g.log} ${event}: ${why}`;
+  if (level === 'error') console.error(`${g.log} failed: ${event}: ${why}`); else console.log(line);
+  let sent = 'no';
+  try { const r = await require('./loud').tellAra(`${g.key}-${event.replace(/\s/g, '-')}`, text); sent = r === 'telegram' || r === 'push' || r === 'deduped' ? r : 'no'; } catch { sent = 'no'; }
+  const entry = { at: now, kind, event, why: String(why).slice(0, 300), sent };
+  const log = (await readJson('memory_guard_log')) || [];
+  log.push(entry);
+  await writeJson('memory_guard_log', log.slice(-LOG_KEEP));
+  return entry;
+}
+
+// Is the job allowed to run now? A pause ends by itself (resume noted); a give-up stays.
+async function guardGate(kind, now = Date.now()) {
+  const g = GUARDS[kind];
+  const p = await readJson(g.pause);
+  if (!p) return { blocked: false };
+  if (p.gaveUp) return { blocked: true, why: `off after ${p.crashes} crashes in a row (${p.why}); say "turn the ${g.label} back on"` };
+  if (now < p.until) return { blocked: true, why: `paused after a crash until ${etWhen(p.until)}` };
+  if (!p.resumed) {
+    p.resumed = now; await writeJson(g.pause, p);
+    await guardNote(kind, 'resumed', `back on its own after the crash at ${etWhen(p.at)} (${p.crashes} in a row)`, `The ${g.label} is running again on its own after the server went down in it at ${etWhen(p.at)}. It picks up from its saved progress. If it goes down again it pauses once more (${CRASH_MAX() - p.crashes} more before I stop it and tell you every day).`, now, 'log');
+  }
+  return { blocked: false };
+}
+// A run that finished without the server dying: the crash count starts over.
+async function guardClean(kind) {
+  const g = GUARDS[kind];
+  const p = await readJson(g.pause);
+  if (p && !p.gaveUp && p.resumed) await writeJson(g.pause, null);
+}
+
+async function bootCheck({ now = Date.now() } = {}) {
   const out = { ok: true };
-  for (const [flag, sw, what, key, label] of [
-    ['memory_mirror_running', 'switch_memory_mirror', 'copying memory from Mem0', 'memory-mirror-crash', 'memory copy'],
-    ['memory_backfill_running', 'switch_memory_backfill', 'building the server\'s memory from its saved conversations', 'memory-backfill-crash', 'memory backfill'],
-  ]) {
-    const mark = Number(await d().getSetting(flag).catch(() => 0)) || 0;
+  for (const kind of Object.keys(GUARDS)) {
+    const g = GUARDS[kind];
+    const mark = Number(await d().getSetting(g.flag).catch(() => 0)) || 0;
     if (!mark) continue;
-    await d().setSetting(flag, '').catch(() => {});
-    await d().setSetting(sw, 'off').catch(() => {});
-    const when = new Date(mark).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-    const msg = `⚠️ The server went down while it was ${what} (started ${when} ET), so I've switched the ${label} off to keep it from happening again. Mem0 is untouched and every persona's memory works as before. Say "turn the ${label} back on" once J.A.R.V.I.S. has looked at it.`;
-    console.error(`${label === 'memory copy' ? 'memory mirror' : 'memory backfill'} failed: the server went down during ${what} started ${when} ET; ${label} switched off`);
-    require('./loud').tellAra(key, msg).catch(() => {});
+    await d().setSetting(g.flag, '').catch(() => {});
+    const prev = (await readJson(g.pause)) || {};
+    const crashes = (prev.gaveUp ? 0 : prev.crashes || 0) + 1;
+    const when = etWhen(mark);
+    const why = `the server went down during ${g.what} (started ${when})`;
+    const sw = await switchState(g);
     out.paused = true; out.ok = false;
+    if (!sw.on && sw.by !== 'guard') { await writeJson(g.pause, { at: now, until: now, crashes, why }); continue; } // his own off wins; nothing to pause or tell
+    if (crashes >= CRASH_MAX()) {
+      await writeJson(g.pause, { at: now, until: now, crashes, why, gaveUp: true, lastRemind: today() });
+      await d().setSetting(`switch_${g.sw}`, 'off').catch(() => {});
+      await d().setSetting(`switch_${g.sw}_by`, 'guard').catch(() => {});
+      await guardNote(kind, 'gave up', `${crashes} crashes in a row, the last: ${why}`, `The server went down ${crashes} times in a row while ${g.what} (the last one started ${when}), so I've switched the ${g.label} off and it will stay off. I'll remind you once a day until you say "turn the ${g.label} back on" or a fix ships. Mem0 is untouched and every persona's memory works as before.`, now);
+      continue;
+    }
+    const until = kind === 'backfill' ? now + msToNextWindow(now) : now + 6 * 3600e3;
+    await writeJson(g.pause, { at: now, until, crashes, why });
+    await guardNote(kind, 'paused', `${why}; crash ${crashes} of ${CRASH_MAX()}, resumes ${kind === 'backfill' ? 'in its next 12-5 AM ET window' : 'at its next scheduled run'}`, `The server went down while it was ${g.what} (started ${when}), so I've paused the ${g.label} (crash ${crashes} of ${CRASH_MAX()}). It turns itself back on ${kind === 'backfill' ? 'tonight at midnight ET' : 'at its next run'} and carries on from where it was. Mem0 is untouched and every persona's memory works as before.`, now);
   }
   return out;
 }
 
+// Once a day while a job stays off after giving up (called by an hourly cron that isn't gated by
+// the job's own switch). He turned it back on himself = the guard state is cleared.
+async function guardReminders({ now = Date.now() } = {}) {
+  const sent = [];
+  for (const kind of Object.keys(GUARDS)) {
+    const g = GUARDS[kind];
+    const p = await readJson(g.pause);
+    if (!p || !p.gaveUp) continue;
+    const sw = await switchState(g);
+    if (sw.on) { await writeJson(g.pause, null); await guardNote(kind, 'cleared', 'switched back on by him', `The ${g.label} is back on (you switched it on). Its crash count starts over.`, now, 'log'); continue; }
+    if (sw.by !== 'guard') continue; // his own off: not ours to nag about
+    const day = new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    if (p.lastRemind === day) continue;
+    p.lastRemind = day; await writeJson(g.pause, p);
+    await guardNote(kind, 'reminder', `still off after ${p.crashes} crashes: ${p.why}`, `Reminder: the ${g.label} is still OFF. It went down the server ${p.crashes} times in a row (${p.why}). Say "turn the ${g.label} back on" once it's been looked at, or it stays off until a fix ships.`, now);
+    sent.push(kind);
+  }
+  return sent;
+}
+
+// For [MEMORY_BACKFILL] / [MEMORY_CHECK].
+async function guardText() {
+  const out = { backfill: '.', log: '', mirror: '' };
+  const lines = [];
+  for (const kind of Object.keys(GUARDS)) {
+    const g = GUARDS[kind];
+    const p = await readJson(g.pause);
+    if (!p) continue;
+    const sw = await switchState(g);
+    const txt = p.gaveUp ? `${g.label}: OFF after ${p.crashes} crashes in a row${sw.by === 'guard' ? ' (reminder daily)' : ''}` : Date.now() < p.until ? `${g.label}: paused until ${etWhen(p.until)} (crash ${p.crashes} of ${CRASH_MAX()})` : `${g.label}: resumed after crash ${p.crashes} of ${CRASH_MAX()}`;
+    if (kind === 'backfill') out.backfill = ` (${txt}).`; else out.mirror = txt;
+    lines.push(txt);
+  }
+  const log = (await readJson('memory_guard_log')) || [];
+  out.lines = lines;
+  out.log = log.length ? `\nGuard history (last ${Math.min(log.length, 8)}): ${log.slice(-8).map((e) => `${etWhen(e.at)} ${e.kind} ${e.event} (Telegram: ${e.sent})`).join('; ')}` : '';
+  return out;
+}
+
+
 module.exports = {
-  bootCheck, memoryRoom,
+  bootCheck, guardReminders, guardGate, guardText, memoryRoom,
   recordInput, embed, mirrorPersona, embedMissing, tick, status, EMBED_DIMS,
   engine, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, scheduledBackfill, inBackfillWindow, msToWindowEnd, backfillStatus, chunkChat, kick, check, parseOps,
   MEMORY_TOOLS, MEMORY_TAGS, memoryTag, EXTRACT_SYSTEM,
