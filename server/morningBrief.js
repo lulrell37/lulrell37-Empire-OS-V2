@@ -500,6 +500,8 @@ async function runWordReminder() {
 async function catchUp() {
   const h = hourET();
   if (h < 6 || h >= 11) return { skipped: 'outside catch-up window' };
+  // Only the scheduled/boot brief obeys the switch; his on-demand /brief (force) never does.
+  if (!(await require('./switches').isOn('morning_brief').catch(() => true))) return { skipped: 'morning_brief switch is off' };
   return runMorningBrief();
 }
 
