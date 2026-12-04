@@ -757,14 +757,15 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if ((name === 'JOBS' || name === 'JOB_CANCEL') && ['jarvis', 'ara', 'rogue'].includes(persona)) {
         // Cancels exactly one job, only by his words (server/jobProgress.js); never from a wake-up or a resumed turn.
-        if (name === 'JOB_CANCEL' && /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) return 'JOB_CANCEL refused: it only runs on his own message. Nothing cancelled.';
-        if (name === 'JOB_CANCEL' && depth === 0 && !String(asked || '').trim()) return 'JOB_CANCEL refused: no message from him this turn. Nothing cancelled.';
-        try { return await require('./jobProgress').tag(name, arg, { asked: depth ? '' : asked }); }
+        if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a worker or a wake-up). Nothing cancelled.';
+        // A plain cancel / stop / kill order in HIS words, not a question or a "don't cancel" (worker #204); a relay carries his words through.
+        if (name === 'JOB_CANCEL' && !require('./ownerWords').says(asked, /\b(cancel|stop|kill|abort|end|scrap|terminate|halt|quit|drop|shut down)\b/i)) return 'JOB_CANCEL refused: his message this turn is not an order to cancel or stop a job (a question, a "don\'t", or about something else). Nothing cancelled. Ask him which job to cancel.';
+        try { return await require('./jobProgress').tag(name, arg, { asked, depth }); }
         catch (e) { console.error(`jobs failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'WORKER_SHIP' && persona === 'jarvis') {
         // Only on his own "push / ship / merge" (not a relay, a wake-up or a resumed turn).
-        if (depth > 0 || !/\b(push|ship|merge)\b/i.test(String(asked || '')) || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) {
+        if (depth > 0 || !require('./ownerWords').says(asked, /\b(push|ship|merge)\b/i)) {
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
@@ -1084,7 +1085,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
         runDeepResearch(arg, deliver, persona);
-      } else if (name === 'REDEPLOY' && persona === 'jarvis' && /\b(re-?deploy|deploy|push|ship|go live|restart (the )?server)\b/i.test(String(ownerText || '')) && !/^\[(SENT ON YOUR OWN|The server restarted)/.test(String(ownerText || ''))) {
+      } else if (name === 'REDEPLOY' && persona === 'jarvis' && require('./ownerWords').says(ownerText, /\b(re-?deploy|deploy|push|ship|go live|restart (the )?server)\b/i)) {
         // Redeploying is his job (owner, 2026-11-23: "the only thing he should do is small
         // things, pushing code, redeployment"): on his own ask, no Confirm tap. A delay so
         // this reply (and its voice note) goes out before the server restarts.

@@ -278,14 +278,15 @@ const stillRunning = (except) => {
 };
 
 // [JOBS] and [JOB_CANCEL: id | words | all]. `asked` is his own message this turn.
-async function tag(name, arg = '', { asked = '' } = {}) {
+async function tag(name, arg = '', { asked = '', depth = 0 } = {}) {
   if (name === 'JOBS') return listText();
   if (!enabled()) return 'JOB_CANCEL: job tracking is off (JOBS=off), so there is nothing to cancel here.';
   const a = String(arg || '').trim();
   if (!a) return `JOB_CANCEL: say which job: an id or the job's own words. Nothing cancelled.\n${await listText()}`;
   await load();
   if (/^(all|everything)$/i.test(a)) {
-    if (!/\bcancel\s+(all|everything)\b/i.test(String(asked || '')) || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) {
+    // "cancel all" only in his own top-level words (a relay never mass-cancels; a quoted bot line or "don't cancel all" isn't him).
+    if (depth > 0 || !require('./ownerWords').says(asked, /\bcancel\s+(all|everything)\b/i)) {
       return `JOB_CANCEL: all refused. It only runs when his own message literally says "cancel all" or "cancel everything". Nothing cancelled. Ask him which job, or whether he means all.\n${await listText()}`;
     }
     const l = live();
