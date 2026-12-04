@@ -211,6 +211,15 @@ async function verify(e) {
 }
 
 let running = false;
+// Write this pass's entries into the CURRENT stored list: onShipped adds entries while a replay
+// runs for minutes, and writing back the list read at the start would drop them.
+async function persist(list) {
+  const cur = await d().get();
+  const mine = new Map(list.map((e) => [e.id, e]));
+  const merged = cur.map((e) => mine.get(e.id) || e);
+  for (const e of list) if (!cur.some((c) => c.id === e.id)) merged.push(e); // a failed read must never wipe this pass's entries
+  await d().set(merged);
+}
 // Verify everything that's ready: no-redeploy ships now, server ships once this boot is newer than the ship.
 async function verifyDue() {
   if (!enabled() || running) return [];
@@ -220,6 +229,9 @@ async function verifyDue() {
   try {
     const list = await d().get();
     const now = d().now();
+    // A restart in the middle of a replay left it 'verifying' for good (nothing picks that state up): no pass is
+    // running now (the `running` flag), so any such entry is stale and goes back in line.
+    for (const e of list) if (e.state === 'verifying') { e.state = 'pending'; console.error(`fix verify failed: worker #${e.worker} was mid-replay when the server restarted; replaying again`); }
     for (const e of list) {
       if (e.state === 'awaiting live') {
         if (d().bootedAt() < e.shipped_at) continue; // this process is older than the ship: the redeploy hasn't happened
@@ -231,16 +243,16 @@ async function verifyDue() {
       } else if (e.state === 'pending' && e.server && d().bootedAt() < e.shipped_at) { e.state = 'awaiting live'; continue; }
       if (e.state !== 'pending') continue;
       e.state = 'verifying';
-      await d().set(list);
+      await persist(list);
       const s = await verify(e);
       if (s === 'verifying') e.state = 'pending'; // an infra error: try again next time
-      await d().set(list);
+      await persist(list);
       done.push({ id: e.id, state: e.state });
     }
     // A server ship that never saw a redeploy.
     let changed = false;
     for (const e of list) if (e.state === 'awaiting live' && now - e.shipped_at > EXPIRE_MS) { e.state = 'unverified'; e.reason = 'no redeploy came up within 6 h'; changed = true; await d().send(`⚠️ Worker #${e.worker} ("${e.title}") merged but no redeploy followed in 6 hours, so I couldn't prove it live. Say redeploy, then I'll check it.`).catch(() => {}); }
-    if (changed) await d().set(list);
+    if (changed) await persist(list);
   } finally { running = false; }
   return done;
 }

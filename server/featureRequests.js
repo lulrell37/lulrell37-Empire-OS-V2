@@ -85,6 +85,14 @@ async function request(persona, arg, { asked = '', name, from = 'telegram' } = {
   return `NEED_FEATURE: ✓ J.A.R.V.I.S.'s worker #${w.id} is building it ("${need}"). When it's built it goes into the code and live on its own, and then you come back to him with the answer. Reply with ONE short line only — that you're getting that set up and will come back with the answer — and don't guess the answer now.`;
 }
 const save = (list) => setSetting('feature_requests', JSON.stringify(list.slice(-50)));
+// Change one entry in the CURRENT stored list. followUps / finish hold a list for minutes while new
+// requests are filed; writing that old list back dropped them (and the persona never came back).
+async function patch(worker, fields) {
+  const cur = await load();
+  const e = cur.find((r) => String(r.worker) === String(worker));
+  if (e) { Object.assign(e, fields); await save(cur); }
+  return e;
+}
 
 // Trading, money and the workflows: never merged without his tap.
 const GUARDED = /^server\/(talon|tradeLocker|tradeJournal|marketStructure|newsWire|atlasInvest|moneyWatch|siteDesk|scoutOutreach|auth|boot)|^src\/services\/tradeLocker|^\.github\//;
@@ -99,7 +107,7 @@ async function finish(w) {
   const af = require('./autoFix');
   const list = await load();
   const entry = list.find((r) => String(r.worker) === String(w.id)) || {};
-  const done = (state, extra = {}) => { Object.assign(entry, { state, ...extra }); return save(list); };
+  const done = (state, extra = {}) => { Object.assign(entry, { state, ...extra }); return patch(w.id, { state, ...extra }); };
   const { title, body } = af.parseReply(w.result);
   const comeBack = (note) => (entry.persona ? followUp(entry, note) : af.send(`🛠 ${w.title}\n\n${note}`));
   if (w.status === 'stopped') {
@@ -170,18 +178,19 @@ function sendFollowUp(entry, note = '') {
 async function followUps(opts = {}) {
   if (!enabled()) return;
   const list = await load();
-  const due = list.filter((r) => r.state === 'merged, going live' && r.merged_at && Date.now() - r.merged_at < 3 * 3600e3);
+  // 'answering' is a follow-up a restart cut off mid-way: it never went out, so it goes again.
+  const due = list.filter((r) => (r.state === 'merged, going live' || r.state === 'answering') && r.merged_at && Date.now() - r.merged_at < 3 * 3600e3);
   // The new code crashed on startup and the server went back to the old one: it isn't live.
   const fellBack = process.env.EMPIRE_FALLBACK_ERROR;
   for (const r of due) {
     r.state = 'answering';
-    await save(list);
+    await patch(r.worker, { state: 'answering' });
     const note = fellBack
       ? `It was built and merged (PR #${r.pr}), but the new code crashed on startup, so the server went back to the old version and it is NOT live yet; the auto-fix is on it. Don't answer from it`
       : (r.app ? 'It is live on the server now; the app part arrives with the next APK' : '');
     const ok = await followUp(r, note, opts.waits);
     r.state = ok ? (fellBack ? 'merged, not live' : 'answered') : 'follow-up failed';
-    await save(list);
+    await patch(r.worker, { state: r.state });
   }
 }
 

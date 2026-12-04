@@ -33,10 +33,17 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 async function recordInput(persona, text, meta = {}) {
   const t = String(text || '').trim();
   if (!persona || !t) return;
-  try {
-    await d().db.query('INSERT INTO memory_inputs (persona, text, meta, ts) VALUES ($1, $2, $3, $4)',
-      [persona, t, JSON.stringify({ date: today(), ...meta }), Date.now()]);
-  } catch (e) { console.error('memory mirror failed: saving an input:', e.message); }
+  // One retry: a blip in the database must not be what keeps a message out of the server's own memory.
+  for (let i = 0; i < 2; i++) {
+    try {
+      await d().db.query('INSERT INTO memory_inputs (persona, text, meta, ts) VALUES ($1, $2, $3, $4)',
+        [persona, t, JSON.stringify({ date: today(), ...meta }), Date.now()]);
+      return;
+    } catch (e) {
+      console.error('memory mirror failed: saving an input:', e.message);
+      if (i === 0) await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
 }
 
 // texts -> vectors (null when there's no key). Throws on an API error.
@@ -300,6 +307,10 @@ function parseOps(text) {
 }
 
 async function addFact(persona, fact, date, inputId) {
+  // The same fact already on record (a retried input whose first try added some facts before it failed) is
+  // never stored twice.
+  const dup = await d().db.query('SELECT id FROM memories WHERE persona = $1 AND memory = $2 AND NOT deleted LIMIT 1', [persona, fact]);
+  if (dup && dup.rows && dup.rows[0]) return dup.rows[0].id;
   const { rows } = await d().db.query(
     "INSERT INTO memories (persona, memory, date, meta, origin, source_input, created_at, updated_at) VALUES ($1, $2, $3, $4, 'server', $5, $6, $6) RETURNING id",
     [persona, fact, date, JSON.stringify({ metadata: { date } }), inputId, Date.now()]);
@@ -327,6 +338,7 @@ async function extractText(row) {
         const v = await embed([fact]).catch(() => null); if (v && v[0]) await setVector(id, v[0]);
       } else if (o.op === 'update' && fact && oldId) {
         const id = await addFact(row.persona, fact, date, row.id);
+        if (String(id) === String(oldId.id)) continue; // the "new" wording is the old fact: keep it, never delete the only copy
         await d().db.query('UPDATE memories SET deleted = true, superseded_by = $1, updated_at = $2 WHERE id = $3', [id, Date.now(), oldId.id]);
         const v = await embed([fact]).catch(() => null); if (v && v[0]) await setVector(id, v[0]);
         out.updated++;
@@ -345,6 +357,7 @@ const extractOne = (row) => extractText({ persona: row.persona, text: row.text, 
 // off by a restart is picked up again. A failed one is retried on the next pass
 // (up to 5 tries, then logged and left on record, never dropped silently).
 let extracting = false;
+let lastRevive = 0;
 async function extractTick({ max = 20 } = {}) {
   if (!(await useServer()) || extracting) return { skipped: true };
   extracting = true;
@@ -352,6 +365,13 @@ async function extractTick({ max = 20 } = {}) {
   try {
     const since = Number(await d().getSetting('memory_engine_since').catch(() => 0)) || 0;
     const { rows } = await d().db.query('SELECT id, persona, text, meta, tries FROM memory_inputs WHERE extracted_at IS NULL AND ts >= $1 AND COALESCE(tries, 0) < 5 ORDER BY id LIMIT $2', [since, max]);
+    // An outage (credits, Claude down) used up all 5 tries of every input in ~10 minutes, and they were never looked at
+    // again. Once an hour, inputs from the last week that ran out of tries get another round.
+    if (!rows.length && Date.now() - lastRevive > 3600e3) {
+      lastRevive = Date.now();
+      const rv = await d().db.query('UPDATE memory_inputs SET tries = 0 WHERE extracted_at IS NULL AND COALESCE(tries, 0) >= 5 AND ts >= $1 AND ts >= $2', [since, Date.now() - 7 * 86400e3]);
+      if (rv && rv.rowCount) console.error(`server memory failed: ${rv.rowCount} input(s) that ran out of tries are being retried`);
+    }
     for (const r of rows) {
       try {
         const x = await extractOne(r);
