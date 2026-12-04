@@ -141,7 +141,8 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
 async function list() {
   const off = [];
   for (const k of Object.keys(SWITCHES)) if (!(await isOn(k))) off.push(SWITCHES[k][0]);
-  return `SWITCHES — OFF now: ${off.length ? off.join('; ') : 'nothing, everything is on'}.\nEvery one he can switch: ${Object.entries(SWITCHES).map(([k, [n]]) => n).join('; ')}.`;
+  const skips = await require('./cronWatch').summary().catch(() => '');
+  return `SWITCHES — OFF now: ${off.length ? off.join('; ') : 'nothing, everything is on'}.${skips ? `\n${skips}` : ''}\nEvery one he can switch: ${Object.entries(SWITCHES).map(([k, [n]]) => n).join('; ')}.`;
 }
 
 const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): when Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.

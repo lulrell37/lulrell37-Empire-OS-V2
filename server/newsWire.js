@@ -177,7 +177,7 @@ MONEY|<YYYY-MM-DD>|<one line>
     // A.T.L.A.S. reads every brief for her stock desk (throttled in there).
     // Each reader runs only while he has it switched on (server/switches.js).
     const sw = require('./switches');
-    const ifOn = (key, fn) => sentBrief.then(() => sw.isOn(key).catch(() => true)).then((on) => on && fn());
+    const ifOn = (key, fn) => sentBrief.then(() => sw.isOn(key).catch(() => true)).then((on) => (on ? fn() : require('./cronWatch').skipped(key, 'switch')));
     ifOn('stock_desk', () => require('./atlasInvest').onWireBrief(brief)).catch((e) => console.error('newswire->atlas failed', e.message));
     // W.O.K.E. reads it for what's behind it.
     ifOn('woke_read', () => require('./wokeRead').onWireBrief(brief)).catch((e) => console.error('newswire->woke failed', e.message));
@@ -189,7 +189,7 @@ MONEY|<YYYY-MM-DD>|<one line>
     if (impacts.length) await newsTradeHandoff(impacts).catch((e) => console.error('newswire: hand-off failed', e.message));
     return { ok: true, headlines: headlines.length, impacts: impacts.length };
   } catch (e) {
-    console.error('newswire: brief crashed', e.message);
+    console.error('newswire failed: brief crashed:', e.message);
     return { error: e.message };
   } finally {
     busy = false;
@@ -398,7 +398,7 @@ async function tick() {
     if ((await getSetting('news_wire', '1')) !== '1') return;
     await pollHeadlines();
   } catch (e) {
-    console.error('newswire: tick crashed', e.message);
+    console.error('newswire failed: tick crashed:', e.message);
   }
 }
 
