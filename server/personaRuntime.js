@@ -968,6 +968,13 @@ async function readHud() {
 }
 
 // Open build jobs for [BUILD_STATUS] (J.A.R.V.I.S.).
+// The plain-model fallback when J.A.R.V.I.S.'s engine is down: what he's missing, and the real worker ledger.
+async function engineDownBlock(why) {
+  let ledger;
+  try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the worker list: ${e.message})`; }
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
+}
+
 async function buildStatus() {
   const jobs = (await syncedRows('build_jobs').catch(() => []))
     .filter((j) => j.state && !['pushed', 'failed', 'cancelled'].includes(j.state));
@@ -1761,6 +1768,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           catch (err) { console.error(`workers failed: hand-off: ${err.message}`); }
         }
         engineNote = `⚠️ Claude Code (his engine) failed, so this answer is from the plain chat model: ${e.message.slice(0, 200)}`; console.error('jarvis engine:', e.message);
+        // 2026-12-04: the session limit hit and every answer ran on the plain model with no look at the workers,
+        // so it said "nothing was started" five times and "not a capability here". Tell him now, and give the
+        // fallback the real worker ledger + the tools it still has.
+        if (!replay && !queue) require('./loud').tellAra('jarvis-engine-down', `J.A.R.V.I.S.'s Claude Code engine failed: ${e.message.slice(0, 200)}. Until it's back he answers on the plain chat model; workers still run.`).catch(() => {});
+        sys = `${sys}\n\n${await engineDownBlock(e.message)}`;
       }
     }
     return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara' });
