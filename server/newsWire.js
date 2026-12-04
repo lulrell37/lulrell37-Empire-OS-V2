@@ -11,7 +11,7 @@
 const { webResearch, chatAs } = require('./llm');
 const { getSetting, setSetting, upsertSyncRow, syncedRow, syncedRows, saveMemory, todayET } = require('./syncStore');
 const { tlStatus, tlConnect, tlSnapshot, tlFormatSnapshot, tlPlaceOrder, MAX_QTY, entryCopies } = require('./tradeLocker');
-const { recordTradeOpen, sharedTarget, TRADER_ID } = require('./tradeJournal');
+const { recordTradeOpen, journalFailed, sharedTarget, TRADER_ID } = require('./tradeJournal');
 const { newsTradeLevels, guardStop, SYMBOLS } = require('./talonBrain');
 const { orderRejected, tradeOpened, araNote } = require('./talonAlerts');
 const { pushAlert } = require('./pushSender');
@@ -334,7 +334,7 @@ async function newsTradeHandoff(impacts) {
       try {
         const s = await tlPlaceOrder({ symbol: imp.symbol, side: imp.side, qty: MAX_QTY, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit });
         await recordTradeOpen({ symbol: imp.symbol, side: s.side, qty: s.qty, entry: price, stopLoss: s.stopLoss ?? lv.stopLoss, takeProfit: lv.takeProfit,
-          rationale: why, orderId: s.orderId, setup: 'news', auto: true, setupId, alert: false });
+          rationale: why, orderId: s.orderId, setup: 'news', auto: true, setupId, alert: false }).catch(journalFailed);
         r = r || s; copies++;
         console.log(`newswire->talon: ${s.side.toUpperCase()} ${s.qty} ${imp.symbol} @ ~${price ?? 'mkt'} · SL ${lv.stopLoss} TP ${lv.takeProfit} — ${imp.thesis.slice(0, 80)}`);
       } catch (e) {

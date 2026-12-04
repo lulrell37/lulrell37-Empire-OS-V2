@@ -409,7 +409,7 @@ async function webhook(req, send = defaultSend) {
   let title = '';
   try { const sid = ev.resource && ev.resource.data && ev.resource.data.shop_id; if (sid) title = ((await shopsList()).find((s) => String(s.id) === String(sid)) || {}).title || ''; } catch { /* alert without the name */ }
   const text = eventText(ev, title);
-  if (text) await send(text).catch((e) => console.error(`printify failed: alert not sent: ${mask(e.message)}`));
+  if (text) await send(text).catch((e) => { console.error(`printify failed: alert not sent: ${mask(e.message)}`); try { require('./loud').tellAra('printify-webhook', `⚠️ Printify sent an event but the alert couldn't go out on Telegram (${mask(e.message)}), and Printify won't resend it:\n${text}`.slice(0, 1500)).catch(() => {}); } catch {} });
   return 200;
 }
 async function defaultSend(text) {
