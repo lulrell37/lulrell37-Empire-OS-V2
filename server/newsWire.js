@@ -396,7 +396,19 @@ or NOT_YET (today has an 8:30 release but the numbers aren't published yet), or 
   return { reports, numbers, side: side.toLowerCase(), conviction: conviction.toLowerCase(), reason };
 }
 
-// One read. deps are for tests. Returns { pending } | { release: false } | { release: true, … }.
+// Day state (owner, 2026-12-04 8:52 AM ET: "I don't know if all the numbers release at the same time… multiple pairs may
+// shoot up or down, so I don't want it to be maxed at one trade"): the window no longer ends at the first trade. Every
+// report is handled once (`reports`, plus `web` keys for the Claude read), every market the desk traded is in `placed`
+// (one desk trade per market per day: a later report never doubles or flips it), and the loop keeps reading to 8:40
+// until every report on the calendar is handled. Saved BEFORE any order so a restart never repeats one.
+const econDayState = async (today) => {
+  try { const j = JSON.parse(await getSetting('wire_830_state', '')); if (j && j.day === today) return { day: today, reports: j.reports || [], web: j.web || [], placed: j.placed || [] }; } catch { /* none yet */ }
+  return { day: today, reports: [], web: [], placed: [] };
+};
+const webKey = (reports) => `web:${String(reports || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
+
+// One read. deps are for tests. Returns { pending } | { release: false } | { release: true, done, … }.
+// `done` = nothing left to wait for today (the loop stops); a handled report with more still due keeps reading.
 async function runEconDesk(deps = {}) {
   if ((await getSetting('news_wire', '1')) !== '1') return { skipped: 'news wire off' };
   const now = deps.now || new Date();
@@ -404,6 +416,7 @@ async function runEconDesk(deps = {}) {
   if ((await getSetting('wire_830_date', '')) === today) return { skipped: 'already handled today' };
   const t = econ.etParts(now);
   if (econState.day !== today) Object.assign(econState, { day: today, forecasts: null, claudeAt: 0, claudeN: 0 });
+  const st = await econDayState(today);
 
   // Forecasts (cached; normally read before 8:30 by prefetchEconForecasts).
   let ev = econState.forecasts;
@@ -411,57 +424,74 @@ async function runEconDesk(deps = {}) {
     try { ev = await (deps.loadForecasts || econ.loadForecasts)(today); econState.forecasts = ev; }
     catch (e) { console.error(`econ desk failed: forecast calendar unavailable (${e.message}) — using the web read`); ev = null; }
   }
-  if (ev && ev.feedOk && !ev.length) { await setSetting('wire_830_date', today); return { release: false, why: 'no 8:30 release on the calendar' }; }
+  if (ev && ev.feedOk && !ev.length) { await setSetting('wire_830_date', today); return { release: false, done: true, why: 'no 8:30 release on the calendar' }; }
 
-  // 1) BLS: seconds after the release.
+  // 1) BLS: seconds after the release. Only reports not handled yet are read.
   let found = null, blsErr = null;
   const covered = (ev || []).filter((e) => e.report);
-  if (covered.length) {
+  const blsLeft = covered.filter((e) => !st.reports.includes(e.report.key));
+  const newKeys = [];
+  if (blsLeft.length) {
     try {
-      const ids = [...new Set(covered.map((e) => e.report.bls))];
+      const ids = [...new Set(blsLeft.map((e) => e.report.bls))];
       const series = await (deps.fetchBls || econ.fetchBls)(ids, t);
-      const rows = covered.map((e) => ({ rep: e.report, forecast: e.forecast, actual: econ.actualFor(e.report, series[e.report.bls], t) })).filter((r) => r.actual != null);
+      const rows = blsLeft.map((e) => ({ rep: e.report, forecast: e.forecast, actual: econ.actualFor(e.report, series[e.report.bls], t) })).filter((r) => r.actual != null);
       if (rows.length) {
         const sc = econ.score(rows);
+        newKeys.push(...rows.map((r) => r.rep.key));
         found = { source: 'BLS (official numbers)', reports: rows.map((r) => r.rep.name).join(', '), numbers: sc.lines.join('; '), usd: sc.usd, conviction: sc.conviction,
           reason: sc.usd === 'none' ? 'in line / mixed' : `net ${sc.usd === 'up' ? 'hot' : 'soft'} surprise (USD ${sc.usd})` };
       }
     } catch (e) { blsErr = e.message; console.error(`econ desk failed: BLS read (${e.message})`); }
   }
 
-  // 2) Fallback: the Claude web read, throttled (it is slow and costs a search).
-  if (!found) {
+  // 2) Fallback: the Claude web read, throttled (it is slow and costs a search). Only for what BLS doesn't publish
+  // (once it has answered, a repeat of the same reports is not a new release), or when BLS can't answer.
+  const nonBlsEvents = !ev || (!ev.feedOk && !ev.length) || ev.some((e) => !e.report && econ.OTHER_830.test(e.title));
+  let webKeyNew = null;
+  if (!found && (nonBlsEvents || blsLeft.length) && !(st.web.length && !blsLeft.length)) {
     const secs = econ.etSeconds(now);
-    const nonBls = !ev || (!ev.feedOk && !ev.length) || (ev || []).some((e) => !e.report && econ.OTHER_830.test(e.title));
-    const allowed = nonBls || blsErr || secs - econ.WINDOW_START >= ECON_CLAUDE_AFTER_S || deps.forceClaude;
+    const allowed = nonBlsEvents || blsErr || secs - econ.WINDOW_START >= ECON_CLAUDE_AFTER_S || deps.forceClaude;
     const nowMs = now.getTime();
     if (allowed && econState.claudeN < ECON_CLAUDE_MAX && nowMs - econState.claudeAt >= ECON_CLAUDE_GAP_MS) {
       econState.claudeAt = nowMs; econState.claudeN++;
       const c = await (deps.claudeRead || claudeEconRead)();
-      if (c.none) { await setSetting('wire_830_date', today); return { release: false }; }
-      if (!c.pending) {
+      if (c.none && !st.reports.length && !st.web.length) { await setSetting('wire_830_date', today); return { release: false, done: true }; }
+      if (!c.pending && !c.none && !st.web.includes(webKey(c.reports))) {
         const gold = c.side === 'buy' || c.side === 'sell' ? c.side : 'none';
+        webKeyNew = webKey(c.reports);
         found = { source: 'web search (Claude read — BLS had nothing for it)', reports: c.reports, numbers: c.numbers, usd: econ.usdFromGold(gold), conviction: /^high/.test(c.conviction) ? 'high' : /^medium/.test(c.conviction) ? 'medium' : 'low', reason: c.reason };
       }
     }
   }
   if (!found) return { pending: true };
 
-  await setSetting('wire_830_date', today); // before any order: a restart can never trade it twice
+  // Handled BEFORE any order: a restart can never trade a report twice.
+  st.reports.push(...newKeys); if (webKeyNew) st.web.push(webKeyNew);
+  const handledAll = !!ev && !(ev.feedOk === false && !ev.length)
+    && covered.every((e) => st.reports.includes(e.report.key)) && (!ev.some((e) => !e.report && econ.OTHER_830.test(e.title)) || st.web.length > 0);
+  if (handledAll) await setSetting('wire_830_date', today);
+  await setSetting('wire_830_state', JSON.stringify(st));
   const calls = econ.marketCalls(found.usd, found.conviction);
   const thesis = `8:30 data — ${found.reports}: ${found.numbers}. ${found.reason}`.slice(0, 400);
+  // One desk trade per market per day: a market already traded on an earlier report is not doubled or flipped.
+  const already = {};
   const impacts = econ.MARKETS.filter((sym) => calls[sym].side !== 'none')
+    .filter((sym) => { if (st.placed.includes(sym)) { already[sym] = 'already traded on the earlier release'; return false; } return true; })
     .map((sym) => ({ symbol: sym, side: calls[sym].side, confidence: 'high', thesis: `${thesis} (${sym}: ${calls[sym].why})`.slice(0, 400) }));
   await saveMemory('wire', `[8:30 data] ${thesis} -> ${impacts.map((i) => `${i.symbol} ${i.side}`).join(', ') || 'no trades'}`).catch(() => {});
   const res = impacts.length ? await (deps.handoff || newsTradeHandoff)(impacts) : { placed: [], skipped: {} };
+  res.skipped = { ...already, ...res.skipped };
+  if (res.placed.length) { st.placed.push(...res.placed.filter((s) => !st.placed.includes(s))); await setSetting('wire_830_state', JSON.stringify(st)).catch(() => {}); }
   const lines = econ.MARKETS.map((sym) => {
     const c = calls[sym];
     if (c.side === 'none') return `• ${sym}: no call (${c.why})`;
     return res.placed.includes(sym) ? `• ${sym}: **${c.side.toUpperCase()}** (${c.conviction}) — handed to T.A.L.O.N., placed`
       : `• ${sym}: ${c.side.toUpperCase()} (${c.conviction}) — NOT placed: ${res.skipped[sym] || 'no result'}`;
   });
-  (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**, Mr. Burrus: ${found.reports}\n${found.numbers}\n${found.reason}\nSource: ${found.source}\n${lines.join('\n')}`);
-  return { release: true, source: found.source, usd: found.usd, conviction: found.conviction, calls, placed: res.placed, skipped: res.skipped };
+  const more = handledAll ? '' : '\nStill watching until 8:40 for the rest of the 8:30 releases.';
+  (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**, Mr. Burrus: ${found.reports}\n${found.numbers}\n${found.reason}\nSource: ${found.source}\n${lines.join('\n')}${more}`);
+  return { release: true, done: handledAll, source: found.source, usd: found.usd, conviction: found.conviction, calls, placed: res.placed, skipped: res.skipped };
 }
 
 // Cache today's forecasts before the release (index.js, 8:20 ET and at the start of the window).
@@ -489,16 +519,24 @@ async function runEconWindow(deps = {}) {
       try { last = await runEconDesk({ ...deps, now }); }
       catch (e) { console.error(`econ desk failed: ${e.message}`); last = { error: e.message }; }
       console.log('econ desk:', JSON.stringify(last, (k, v) => (k === 'calls' ? undefined : v)));
-      if (!last.pending && !last.error) return { ...last, tries };
+      if (last.done || typeof last.skipped === 'string' || last.release === false) return { ...last, tries };
       const wait = Math.max(0, everyMs - (nowFn() - now));
       if (econ.etSeconds(nowFn()) + wait / 1000 >= econ.WINDOW_END) break;
       await sleep(wait);
     }
-    // The window closed with no usable numbers: say so, never fail quietly.
+    // The window closed: say what was missed, never fail quietly. Whatever was handled stays handled for the day.
     const today = deps.today || todayET();
     if (tries > 0 && (await getSetting('wire_830_date', '')) !== today) {
-      console.error(`econ desk failed: no 8:30 numbers found by 8:40 ET after ${tries} reads${last?.error ? ` (last error: ${last.error})` : ''}`);
-      (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**: I couldn't find the 8:30 numbers by 8:40 (${tries} reads). No news trades were placed from the release.`);
+      const st = await econDayState(today);
+      const got = st.reports.length || st.web.length;
+      await setSetting('wire_830_date', today);
+      if (!got) {
+        console.error(`econ desk failed: no 8:30 numbers found by 8:40 ET after ${tries} reads${last?.error ? ` (last error: ${last.error})` : ''}`);
+        (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**: I couldn't find the 8:30 numbers by 8:40 (${tries} reads). No news trades were placed from the release.`);
+      } else {
+        const left = ((econState.forecasts || []).filter((e) => e.report && !st.reports.includes(e.report.key)).map((e) => e.report.name));
+        (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**: window closed at 8:40 after ${tries} reads. Handled ${st.reports.length + st.web.length} release(s); traded ${st.placed.join(', ') || 'nothing'}.${left.length ? ` Never found: ${left.join(', ')}.` : ''}`);
+      }
     }
     return { gaveUp: true, tries };
   } finally { econState.running = false; }
