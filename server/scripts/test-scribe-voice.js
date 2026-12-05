@@ -94,6 +94,12 @@ const SV = require('../scribeVoice');
   assert.deepStrictEqual(downloads, [urls[1]], 'only the reel without a checkpoint is downloaded');
   assert.ok(claudeCalls.find((c) => /VOICE profile/.test(c.sys)).body.includes('What is pain'), 'cached transcript used for voice');
 
+  // 6b. replay: empty profile must tell her to say none exists, not claim a build
+  const src = fs.readFileSync(path.join(__dirname, '..', 'scribeVoice.js'), 'utf8');
+  const none = src.match(/'(No voice profile has been built yet[^']*)'/);
+  assert.ok(none, 'empty-profile text exists');
+  assert.ok(/NOT building it now/.test(none[1]) && /Do not emit \[STYLE_LEARN\]/.test(none[1]) && /never say it was done/.test(none[1]));
+
   // 7. prompt injection + tag wiring + mirror drift
   const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
   assert.ok((rt.match(/scribeVoice'\)\.block\(\)/g) || []).length >= 2, 'Telegram turn and relay both inject it');

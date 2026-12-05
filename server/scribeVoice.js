@@ -41,7 +41,7 @@ async function block() {
 
 async function tag() {
   const v = await read();
-  if (!v) return 'No voice profile yet. It is built when R.O.G.U.E. runs [STYLE_LEARN] on his own reels (S.C.R.I.B.E. reads the same transcripts); until then the static voice in her prompt is all there is.';
+  if (!v) return 'No voice profile has been built yet. Tell him exactly that, in one plain sentence: nothing has been learned or pulled yet, and you are NOT building it now. It is built only when R.O.G.U.E. runs [STYLE_LEARN] on his own reels (S.C.R.I.B.E. reads those transcripts), which he has to ask R.O.G.U.E. for (A.R.A. can pass it on). Do not emit [STYLE_LEARN] yourself, do not relay to start it unless he asks, and never say it was done, pulled or built. Until then the static voice in your prompt is all there is.';
   return `S.C.R.I.B.E.'s learned voice profile (built ${new Date(v.at).toISOString().slice(0, 10)} from ${(v.from || []).length} reels):\n${v.summary}\n\nFrom: ${(v.from || []).join(', ')}`;
 }
 
