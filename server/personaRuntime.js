@@ -982,7 +982,7 @@ async function readHud() {
 async function engineDownBlock(why) {
   let ledger;
   try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the worker list: ${e.message})`; }
-  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
 }
 
 async function buildStatus() {
@@ -1901,10 +1901,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
     }
-    const said = ft.promisedCheck(stripCues(stripTags(reply)));
+    const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
+    if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced
+    const said = chk.said;
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
-      const still = ft.promisedCheck(stripCues(stripTags(reply)));
+      const still = ft.checkFor(stripCues(stripTags(reply)), userText).said;
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 
