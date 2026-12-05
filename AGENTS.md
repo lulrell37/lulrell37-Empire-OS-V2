@@ -1051,3 +1051,7 @@ Claude Code hit its session limit and J.A.R.V.I.S. answered ten messages on the 
 ## The app's "I'm busy" and brief tags (2026-12-05, one-APK catch-up, worker #243)
 
 `[AWAY]` / `[BACK]` / `[AWAY_STATUS]` and `[MORNING_BRIEF]` now run from the app: `SHARED` in `server/routes/shared.js`, the app's `SHARED_TAG_RE` / `HAS_TAG` (`src/services/sharedDesk.js`) and `stripCommands` list them, and `/shared/context` carries `AWAY_TOOLS` for every persona, so the app and Telegram share one pause state. Before, A.R.A.'s app prompt told her to emit `[MORNING_BRIEF]` but nothing ran or hid it. Not in the app by design: `[PIN_MESSAGE]` (a Telegram chat pin).
+
+## A status question is answered, not turned into a worker (worker #250, 2026-12-05)
+
+He asked "did we log into Instagram?" and got an unrelated Google health-check explanation, then "…we still need to fix that… Is that done?" started a worker. Causes: (1) the lookup round's tool-results message (`personaRuntime.js`, `asking`) never restated his message, and J.A.R.V.I.S.'s resumed engine only sees that message, so it answered another result; it now carries `[HIS MESSAGE, which you are answering…]` first-sentence-literal-answer rule for every persona; (2) `GO` matched "fix that" inside a complaint ending in "Is that done?"; `statusQuestion` (`server/workers.js`) makes a message whose last sentence is an is/did/has… question not a go (also skips the intent AI) unless it opens with its own yes/go, and the Start-card text tells him to answer first. `node server/scripts/test-status-question.js`.
