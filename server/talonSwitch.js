@@ -266,17 +266,37 @@ async function tag(name, persona, { asked = '', arg = '' } = {}) {
     }
     if (verdict !== 'yes') {
       if (x && /\b(trad|talon|t\.?a\.?l\.?o\.?n|turn|switch|start|resume)/i.test(x) && ON_WORDS.test(x)) await clearPending();
-      return 'TRADING_ON refused: T.A.L.O.N. stays OFF — his message was not a request to switch him on (a question, a conditional, a "don\'t", or nothing about trading). Only Mr. Burrus\'s own words ("start trading", "turn Talon back on", "open trading back up") switch him on. Nothing changed.';
+      return 'TRADING_ON refused: T.A.L.O.N. stays OFF — his message was not a request to switch him on (a question, a conditional, a "don\'t", or nothing about trading). Only Mr. Burrus\'s own clear request to switch him on does that. Nothing changed.';
     }
     await clearPending();
     if (named.length) return `${await marketOn(named)}${await clearDayStop()}`;
     // "Start trading" with no market: everything back on, single markets included.
-    const was = Object.keys(await haltedMarkets()).map(marketName);
-    await d().setSetting('talon_halt_markets', '{}');
-    return `${await on()}${was.length ? ` ${was.join(' and ')} ${was.length === 1 ? 'is' : 'are'} back on too.` : ''}${await clearDayStop()}`;
+    return startAll();
   }
   if (name === 'TRADING_STATUS') return statusText();
   return '';
+}
+
+// Everything back on: the halt, auto_trade, every per-market halt and (as a plain "start trading" does) the day stop.
+async function startAll() {
+  const was = Object.keys(await haltedMarkets()).map(marketName);
+  await d().setSetting('talon_halt_markets', '{}');
+  return `${await on()}${was.length ? ` ${was.join(' and ')} ${was.length === 1 ? 'is' : 'are'} back on too.` : ''}${await clearDayStop()}`;
+}
+
+// "Turn everything back on" (owner, 2026-12-05): his own plain, unhedged sentence that turns ALL on.
+// Judged per sentence so a later "when I said stop, I didn't mean..." doesn't spoil it; a question,
+// negation, conditional, quote or report of someone's words in that sentence never counts.
+function ownerEverythingOn(text) {
+  const x = strip(text);
+  if (!x || x.length > 1500 || isBotTurn(x)) return false;
+  const clean = x.replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
+  const all = /\b(?:all|everything|every ?thing|every single thing)\b/i;
+  const neg = /\b(?:not|don'?t|do not|never|except)\s+(?:(?:turn|switch)\s+)?(?:on\s+)?(?:all|everything|every ?thing)\b/i;
+  return (clean.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => {
+    if (/\?\s*$/.test(s) || !all.test(s) || neg.test(s) || !ON_WORDS.test(s) || HEDGE.test(s)) return false;
+    return !OFF_WORDS.test(s.replace(/\b(turn|switch)\s+[\w.\s]{0,12}?on\b/i, ''));
+  });
 }
 
 async function statusText() {
@@ -299,4 +319,4 @@ const SWITCH_TOOLS = ` - [TRADING_OFF] — switch T.A.L.O.N. OFF the moment Mr. 
  - [TRADING_ON] / [TRADING_ON: bitcoin] — switch him (or that market) back on, only when Mr. Burrus himself says start / resume / open / enable / turn it back on (T.A.L.O.N. or Talon, any spelling; code reads his meaning, so a split sentence or a trailing question still counts). If the receipt says it wasn't sure, ask him that ONE short question and re-emit on his yes; never argue or repeat the refusal. A plain "start trading" turns every market back on and lifts today's two-losses stop.
  - [TRADING_STATUS] — whether T.A.L.O.N. is on, which markets are off, and today's losses (two losing trades in a day and he's done until tomorrow, by code).`;
 
-module.exports = { isHalted, off, on, tag, ownerStarts, ownerStops, ownerIntent, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };
+module.exports = { startAll, ownerEverythingOn, isHalted, off, on, tag, ownerStarts, ownerStops, ownerIntent, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };

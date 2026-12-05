@@ -151,17 +151,28 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   const gated = (k) => k === 'trading' || MARKET_KEYS[k];
   let skipped = [];
   let todo = keys;
+  let everything = false;
   if (on && keys.some(gated)) {
-    const yes = (await require('./talonSwitch').ownerIntent(asked, 'on')) === 'yes';
-    if (!yes) {
-      if (!allPhrase) return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own "start trading" / "turn Talon back on" does that. Nothing changed.';
+    const t = require('./talonSwitch');
+    // "Turn everything back on" (owner, 2026-12-05) covers trading and every market too.
+    if (allPhrase && t.ownerEverythingOn(asked)) {
+      everything = true;
+      todo = keys.filter((k) => !gated(k));
+    } else if ((await t.ownerIntent(asked, 'on')) !== 'yes') {
+      if (!allPhrase) return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own clear request to switch trading on does that. Nothing changed.';
       // "turn everything on": the gated ones are skipped, everything else still comes on.
-      skipped = keys.filter(gated).map((k) => `${SWITCHES[k][0]} (needs his own "start trading" / "turn Talon back on")`);
+      skipped = keys.filter(gated).map((k) => `${SWITCHES[k][0]} (his message wasn't a clear turn-everything-on, so trading stays off; ask him if he wants it on)`);
       todo = keys.filter((k) => !gated(k));
     }
   }
   const done = await set(todo, on, { by: persona });
+  let tradingNote = '';
+  if (everything) {
+    tradingNote = await require('./talonSwitch').startAll();
+    done.push('T.A.L.O.N. trading and every market');
+  }
   let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
   if (skipped.length) out += ` SKIPPED (still off): ${skipped.join('; ')}.`;
   if (allPhrase && on) out += ' Not touched by "all": the sentinel, reminders and auto fixes going live (name them to change those).';
   return out;
