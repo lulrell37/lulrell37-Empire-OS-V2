@@ -39,7 +39,11 @@ function wordLine(word) {
 // For her prompt: today's word and how to handle his spelling it back.
 async function spellingBlock(now = new Date()) {
   const s = await load();
-  if (!s.word || s.day !== dayET(now.getTime())) return '';
+  if (!s.word || s.day !== dayET(now.getTime())) {
+    // No word picked yet today (the first set of the day picks it): she still knows the feature exists, so a request
+    // for spelling words gets a real answer, never a "can't" and never a word she made up (the code picks it).
+    return `[SPELLING WORD OF THE DAY: this IS built. Every multiplication drill set carries one 3rd-grade spelling word, one new word per day, never repeated; the CODE picks it (never invent one). Today's hasn't gone out yet: it comes with the next drill set. If he asks for spelling words or says the drill should include one, tell him plainly that it does, starting with the next set; when he spells it back, check it letter by letter. Words already given: ${(s.used || []).length}.]`;
+  }
   return `[SPELLING WORD OF THE DAY: "${s.word}" (3rd-grade level; it goes out with every drill set today). When he spells it back, check it letter by letter against "${s.word}", tell him if it's right, and if it's wrong show him where it slipped and a way to remember it. Never give a different word today; tomorrow's comes with the first set. Words already given: ${(s.used || []).length}.]`;
 }
 

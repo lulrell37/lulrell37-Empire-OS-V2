@@ -35,7 +35,10 @@ const q = require('../stephanieQuiz');
   // Prompt block: today's word only; quiet other days; quiz block still works without a set.
   store.steph_spelling = JSON.stringify({ day: '2026-12-06', word: 'garden', used: ['garden'] });
   assert(/"garden"/.test(await sp.spellingBlock(d1)));
-  assert.strictEqual(await sp.spellingBlock(d2), '');
+  // No word yet today: she still knows the feature is built (replay of his request must not read as "can't").
+  const none = await sp.spellingBlock(d2);
+  assert(/this IS built/.test(none) && /next drill set/.test(none) && /never invent/.test(none), none);
+  assert(/this IS built/.test(await q.quizBlock('')), 'quizBlock carries it even with no set today');
   assert.strictEqual(sp.wordLine(null), '');
   // Spelling storage failing never blocks the drill.
   const real = sp.wordForToday; sp.wordForToday = async () => { throw new Error('db'); };
