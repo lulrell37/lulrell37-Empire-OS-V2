@@ -182,6 +182,7 @@ db.init()
     startChatBackupCron();
     startChatLogsCron();
     startNightlyReviewCron();
+    startGapAuditCron();
     startMemoryMirrorCron();
     startDayNudgeCron();
     startMoneyWatchCron();
@@ -279,6 +280,15 @@ function startNightlyReviewCron() {
   const nr = require('./nightlyReview');
   schedule('nightly_review', '0 4 * * *', () => nr.tick().then((r) => r.findings !== undefined && console.log('nightly review:', JSON.stringify(r))).catch((e) => console.error('nightly review failed:', e.message)), { timezone: 'America/New_York' });
   console.log('nightly review cron scheduled (4:00 AM ET)');
+}
+
+// Weekly code gap audit: Sundays 12-5 AM ET, four code workers, nothing ships on its own (server/gapAudit.js).
+function startGapAuditCron() {
+  if (String(process.env.GAP_AUDIT || '').toLowerCase() === 'off') return console.log('gap audit cron disabled (GAP_AUDIT=off)');
+  const ga = require('./gapAudit');
+  // Every 30 min through the window on Sundays: the code runs once per ET date; the extra ticks only retry a worker that couldn't start.
+  schedule('gap_audit', '10,40 0-4 * * 0', () => ga.tick().then((r) => r.started && r.started.length && console.log('gap audit:', JSON.stringify(r))).catch((e) => console.error('gap audit failed:', e.message)), { timezone: 'America/New_York' });
+  console.log('gap audit cron scheduled (Sundays 12-5 AM ET)');
 }
 
 // How Mr. Burrus works: preferences and corrections learned for every persona.

@@ -57,6 +57,7 @@ const SWITCHES = {
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
   worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
   worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],
+  gap_audit: ['the weekly Sunday code gap audit', 'gap audit code audit weekly audit sunday audit code gaps'],
   nightly_review: ['the nightly review of every chat (fixes what he had to repeat)', 'nightly review chat review nightly fixes'],
   day_nudge: ['A.R.A.\'s day nudges (11, 3, 7)', 'day nudges nudge'],
   nudges: ['the 30-minute nudges', 'nudges reminders nudge cycle'],
