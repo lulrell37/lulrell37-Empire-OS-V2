@@ -385,7 +385,7 @@ async function eveningFood(now) {
 
 const clockMs = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 function escalationBrief(name, wants, at, remindedAt) {
-  return `[H.A.V.E.N. came to you: Mr. Burrus hasn't answered her ${name} (sent ${clockMs(at)} ET, reminded ${clockMs(remindedAt)} ET). She only needs ${wants}. Tell him off, angry but not cruel, and tell him to answer H.A.V.E.N. now. This is about him only; say nothing sharp about H.A.V.E.N. or any teammate.]`;
+  return `[H.A.V.E.N. came to you: Mr. Burrus hasn't answered her ${name} (sent ${clockMs(at)} ET, reminded ${clockMs(remindedAt)} ET). She only needs ${wants}. ${require('./araEscalate').HEAT} Tell him to answer H.A.V.E.N. now. This is about him only; say nothing sharp about H.A.V.E.N. or any teammate.]`;
 }
 
 // ---- the cron --------------------------------------------------------------------------

@@ -15,7 +15,7 @@
 // to Ara and Ara tells me, but she should be angry"): while the last set isn't graded,
 // each 30-min turn re-sends THAT set as a reminder (firmer each time) instead of a new
 // one. After REMIND_MAX (3) reminders the next turn hands it to A.R.A., who tells him
-// off on her bot, angry (an out-of-band A.R.A. turn, posted in the group as the hand-off).
+// off on her bot, furious (all out, araEscalate HEAT) (an out-of-band A.R.A. turn, posted in the group as the hand-off).
 // Then she stays quiet until he answers; a new day starts with a fresh set.
 // node server/scripts/test-stephanie-quiz.js.
 const { getSetting, setSetting } = require('./syncStore');
@@ -136,7 +136,7 @@ async function tick({ force = false, now = new Date() } = {}) {
     }
     const mins = Math.round((t - last.at) / 60000);
     const plain = `S.T.E.P.H.A.N.I.E. → A.R.A.: Mr. Burrus hasn't answered the multiplication set I sent at ${timeET(last.at)} (${mins} minutes ago). I reminded him ${reminders} times. Please tell him.`;
-    await d().escalate(`[SENT ON YOUR OWN — S.T.E.P.H.A.N.I.E. came to you: "${plain}" The questions: ${last.questions.map((q) => `${q.a} × ${q.b}`).join(', ')}. You are ANGRY about it, and you let him have it: tell him off in your own voice, sharp, fed up and disappointed, the way you'd chew him out for ignoring something he asked for himself — he set this drill up. Name how long it's been and that Stephanie had to come to you. No insults, nothing cruel; you're angry because you want him to win. Tell him to answer her now (in her chat) and list the five questions. Not his message — he didn't write to you.]`, plain);
+    await d().escalate(`[SENT ON YOUR OWN — S.T.E.P.H.A.N.I.E. came to you: "${plain}" The questions: ${last.questions.map((q) => `${q.a} × ${q.b}`).join(', ')}. ${require('./araEscalate').HEAT} Name how long it's been and that Stephanie had to come to you. Tell him to answer her now (in her chat) and list the five questions. Not his message — he didn't write to you.]`, plain);
     await setSetting('steph_quiz', JSON.stringify({ ...last, reminders, escalated: t }));
     return { escalated: true };
   }

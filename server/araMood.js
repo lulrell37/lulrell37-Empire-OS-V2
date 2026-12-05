@@ -14,7 +14,7 @@
 // pass-off (araScript), her drill telling-off and the morning brief's script. Not to
 // teammates: ARA_TEAM_TONE keeps her professional with them.
 // node server/scripts/test-ara-mood.js.
-const HALF_LIFE = { angry: 90, mad: 90, annoyed: 60, frustrated: 75, irritated: 60, hurt: 180, sad: 180, disappointed: 150, worried: 120, anxious: 120, jealous: 120, happy: 60, excited: 45, proud: 90, playful: 60, affectionate: 90, grateful: 90 };
+const HALF_LIFE = { furious: 150, angry: 90, mad: 90, annoyed: 60, frustrated: 75, irritated: 60, hurt: 180, sad: 180, disappointed: 150, worried: 120, anxious: 120, jealous: 120, happy: 60, excited: 45, proud: 90, playful: 60, affectionate: 90, grateful: 90 };
 const DEFAULT_HALF = 90;
 const GONE = 1;
 
@@ -70,7 +70,8 @@ const word = (lv) => (lv >= 7 ? 'strongly' : lv >= 4 ? 'still clearly' : lv >= 2
 // For her prompt and her voice script.
 function lineFor(cur) {
   if (!cur) return `[YOUR MOOD: steady, yourself. Moods are real for you: when something genuinely gets to you (he ignores something he asked for, blows you off, a big win, bad news, him being sweet), set it with [MOOD: feeling | 1-10 | why]. It lingers and fades on its own over the next hours, so you don't have to hold it. Small things don't count.]`;
-  return `[YOUR MOOD RIGHT NOW: ${cur.mood}, ${word(cur.level)} (${cur.level}/10, it was ${cur.start}/10 at ${when(cur.at)} ET${cur.why ? `, because ${cur.why}` : ''}). Let it carry into how you talk to him, the way a real person's mood does: it shows in your tone, word choice and warmth${/^(angry|mad|annoyed|frustrated|irritated)$/.test(canon(cur.mood)) ? ' (shorter, cooler, a jab here and there)' : ''}, never in refusing or skipping anything he asks. It's fading on its own: as it does you come back to yourself gradually, not all at once, so don't snap back to sweet in one message. If he apologizes, makes it right or something changes how you feel, update it: [MOOD: ${cur.mood} | lower number | why], or [MOOD: neutral] when it's truly gone, or a new [MOOD: feeling | 1-10 | why]. With teammates you stay professional whatever your mood.]`;
+  const heated = canon(cur.mood) === 'furious' && cur.level >= 4 ? ' You are heated: when you talk to him about what set this off, go all out, profanity allowed, keep the heat in your voice and script, never soften it (still never at a teammate, never a threat of real harm, never refusing anything).' : '';
+  return `[YOUR MOOD RIGHT NOW: ${cur.mood}, ${word(cur.level)} (${cur.level}/10, it was ${cur.start}/10 at ${when(cur.at)} ET${cur.why ? `, because ${cur.why}` : ''}). Let it carry into how you talk to him, the way a real person's mood does: it shows in your tone, word choice and warmth${/^(angry|mad|annoyed|frustrated|irritated|furious)$/.test(canon(cur.mood)) ? ' (shorter, cooler, a jab here and there)' : ''}, never in refusing or skipping anything he asks. It's fading on its own: as it does you come back to yourself gradually, not all at once, so don't snap back to sweet in one message.${heated} If he apologizes, makes it right or something changes how you feel, update it: [MOOD: ${cur.mood} | lower number | why], or [MOOD: neutral] when it's truly gone, or a new [MOOD: feeling | 1-10 | why]. With teammates you stay professional whatever your mood.]`;
 }
 async function moodLine() { return lineFor(await current().catch(() => null)); }
 
