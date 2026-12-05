@@ -159,10 +159,27 @@ ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }
   // SWITCH_ON all: trading gated, everything else comes on, receipt lists both.
   assert.strictEqual(await sw.isOn('money_watch'), false);
   const r1 = await sw.tag('SWITCH_ON', 'all', { asked: 'turn everything back on', persona: 'jarvis' });
-  assert.match(r1, /✓ ON/); assert.match(r1, /SKIPPED/); assert.match(r1, /trading/i);
+  assert.match(r1, /✓ ON/); assert.doesNotMatch(r1, /SKIPPED/); assert.match(r1, /trading and every market are ON/i);
+  assert.strictEqual(store.talon_halt, '0'); assert.strictEqual(store.auto_trade, '1'); assert.strictEqual(store.talon_halt_markets, '{}');
   assert.strictEqual(await sw.isOn('money_watch'), true);
   assert.strictEqual(await sw.isOn('morning_brief'), true);
   assert.strictEqual(await sw.isOn('auto_fix_live'), false, 'auto_fix_live stays as is');
+  // Everything-on must NOT turn trading on for questions, negations, quotes, bot turns, relays without his words.
+  for (const asked of ['is everything on?', "don't turn everything on yet", 'if he loses, turn everything on', 'I said "turn everything on" earlier', '[SENT ON YOUR OWN, 3 PM] turn everything on', 'what happens when I turn everything on?']) {
+    await ts.off({ by: 'ara' }); await ts.marketOff(['BTCUSD'], { by: 'ara' });
+    const r = await sw.tag('SWITCH_ON', 'all', { asked, persona: 'ara' });
+    assert.strictEqual(store.talon_halt, '1', `trading must stay off: ${asked}`);
+    assert.doesNotMatch(r, /trading and every market are ON/i, asked);
+  }
+  // His real message, with a later clause that mentions stop: trading and a halted market come back on.
+  await ts.off({ by: 'ara' }); await ts.marketOff(['BTCUSD'], { by: 'ara' });
+  const r2 = await sw.tag('SWITCH_ON', 'all', { asked: "Turn everything back on. When I said stop, I didn't mean stop everything...", persona: 'ara' });
+  assert.match(r2, /every market are ON/i); assert.strictEqual(store.talon_halt, '0'); assert.strictEqual(store.talon_halt_markets, '{}');
+  // No words of his (relay / loop): refused, nothing changes.
+  assert.match(await sw.tag('SWITCH_ON', 'all', { asked: '', persona: 'ara' }), /refused/);
+  // SWITCH_OFF all still stops trading too.
+  await sw.tag('SWITCH_OFF', 'all', { asked: 'turn everything off', persona: 'ara' });
+  assert.strictEqual(store.talon_halt, '1');
   // Naming trading alone still refuses without his words.
   assert.match(await sw.tag('SWITCH_ON', 'talon trading', { asked: 'turn the brief on', persona: 'ara' }), /refused/);
   // "stop trading" still stops all trading.
