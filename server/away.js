@@ -114,6 +114,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   let targets = parts[0] ? who(parts[0]) : persona ? [persona] : [];
   if (Array.isArray(targets) && !targets.length) return `${name}: no persona called "${parts[0]}". Nothing changed.`;
   if (targets === 'all' && !['ara', 'jarvis'].includes(persona)) return `${name}: only A.R.A. or J.A.R.V.I.S. pause the whole team. Pass it on: [RELAY_TO: ara | Mr. Burrus says: ${String(asked).slice(0, 200)}]. Nothing changed.`;
+  if (name === 'AWAY' && targets === 'all' && !require('./switches').saysAll(asked)) return `AWAY refused: his words didn't say everyone / all / the whole team, so only ONE persona or thing pauses. Nothing changed. Pause just the one he meant (yourself, or the persona he named).`;
   if (Array.isArray(targets) && targets.some((id) => id !== persona) && !['ara', 'jarvis'].includes(persona)) targets = [persona];
   if (name === 'BACK') {
     const back = await setBack(targets);
