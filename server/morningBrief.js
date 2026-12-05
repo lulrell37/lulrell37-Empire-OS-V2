@@ -523,4 +523,4 @@ async function catchUp() {
   return runMorningBrief();
 }
 
-module.exports = { _setBuild: (f) => { buildImpl = f; }, runMorningBrief, runWordReminder, catchUp, buildBrief, weatherSection, weatherLive, trendingSection, goldWatchSection };
+module.exports = { geocode, _setBuild: (f) => { buildImpl = f; }, runMorningBrief, runWordReminder, catchUp, buildBrief, weatherSection, weatherLive, trendingSection, goldWatchSection };

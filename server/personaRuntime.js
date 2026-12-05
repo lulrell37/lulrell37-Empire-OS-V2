@@ -430,6 +430,8 @@ PERSONA_EXTRA_TOOLS.selene += '\n' + ` YOUR INSTAGRAM WATCH — runs itself Mond
 ${require('./designRender').DESIGN_TOOLS}
  - [ARTWORK: detailed prompt] — REAL finished artwork (illustration, concept art, a hero image): OpenAI's current image model only (chosen at runtime), high quality, no backup provider; if OpenAI fails it says what OpenAI said and you tell him plainly. Put widescreen (1536x1024) or portrait (1024x1536) in the prompt for those shapes, else square. Pick: [DESIGN] when words must be exact, [ARTWORK] for finished art, [GENERATE_IMAGE] only for a quick generic image.`;
 
+PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks.';
 PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
@@ -869,6 +871,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'CHAT_HISTORY' && (persona === 'jarvis' || persona === 'ara')) return await require('./chatHistory').chatHistory(arg).catch((e) => `CHAT_HISTORY failed: ${e.message}`);
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
+      if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && name !== 'CHECKUP_LOG'))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
         // Grok's live X + web search, only because he asked (server/newsWire.js).
@@ -1739,6 +1742,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
     if (was && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
+  }
+  if (persona === 'haven') {
+    const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
+    if (ck) sys = `${sys}\n\n${ck}`;
   }
   if (persona === 'stephanie') {
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
