@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
+const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -63,6 +63,7 @@ async function context(persona, asked = '') {
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
   { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
+  parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');
 }
