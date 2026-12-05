@@ -95,6 +95,141 @@ async function logTag(arg, asked, now = new Date()) {
   return `✓ recorded for ${day}: ${Object.entries(f).map(([k, v]) => `${k}=${v}`).join('; ')}`;
 }
 
+
+// ---- meals: what he ate, estimated by her, totalled in code (owner, 2026-12-05) -------------
+// [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1; coffee = 5/0/1/0]
+// item = name = calories/protein g/carbs g/fat g (her estimate, every item its own numbers);
+// optional first segments: a label (breakfast, lunch, dinner, snack) and day=yesterday|YYYY-MM-DD.
+// Totals are summed here, never by the model. app_settings.haven_meals = { 'YYYY-MM-DD': [meal] }.
+const MEAL_TAGS = new Set(['MEAL_LOG', 'MEAL_UNDO', 'MEALS', 'MEAL_TARGET']);
+const LABELS = /^(breakfast|brunch|lunch|dinner|supper|snack|snacks|dessert|drink|drinks|pre-?workout|post-?workout)$/i;
+const MAX_ITEM = { cal: 5000, p: 400, c: 800, f: 400 };
+const MEAL_DAYS_KEPT = 120;
+const loadMeals = async () => { const m = await jget('haven_meals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
+const num = (v) => { const n = parseFloat(String(v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
+
+function parseMealItems(arg) {
+  const segs = String(arg || '').split('|').map((x) => x.trim()).filter(Boolean);
+  let label = '', day = '';
+  const itemSegs = [];
+  for (const sg of segs) {
+    if (!sg.includes('=') && LABELS.test(sg)) { label = sg.toLowerCase(); continue; }
+    const d = sg.match(/^day\s*=\s*(.+)$/i);
+    if (d) { day = d[1].trim().toLowerCase(); continue; }
+    itemSegs.push(sg);
+  }
+  const items = [], bad = [];
+  for (const chunk of itemSegs.join(';').split(/;|\n/)) {
+    const t = chunk.trim();
+    if (!t) continue;
+    const i = t.lastIndexOf('=');
+    const name = (i < 0 ? t : t.slice(0, i)).replace(/\s+/g, ' ').trim().slice(0, 80);
+    const nums = i < 0 ? [] : t.slice(i + 1).split('/').map((x) => num(x.replace(/[a-z\s]+/gi, '')));
+    if (!name || nums.length !== 4 || nums.some((n) => n == null || n < 0)) { bad.push(t.slice(0, 60)); continue; }
+    const [cal, p, c, f] = nums.map((n) => Math.round(n));
+    if (cal > MAX_ITEM.cal || p > MAX_ITEM.p || c > MAX_ITEM.c || f > MAX_ITEM.f) { bad.push(`${name} (numbers too large to be one item)`); continue; }
+    items.push({ name, cal, p, c, f });
+  }
+  return { label, day, items, bad };
+}
+function mealDay(word, now) {
+  if (!word) return dayET(now);
+  if (/^today$/.test(word)) return dayET(now);
+  if (/^yesterday$/.test(word)) return dayET(new Date(now.getTime() - 86400000));
+  if (/^\d{4}-\d{2}-\d{2}$/.test(word) && !isNaN(Date.parse(word))) return word <= dayET(now) ? word : null;
+  return null;
+}
+const totalOf = (meals) => (meals || []).reduce((t, m) => { for (const it of m.items) { t.cal += it.cal; t.p += it.p; t.c += it.c; t.f += it.f; } return t; }, { cal: 0, p: 0, c: 0, f: 0 });
+const totalLine = (t) => `${t.cal} cal · ${t.p} g protein · ${t.c} g carbs · ${t.f} g fat`;
+const ownMessage = (asked) => String(asked || '').trim() && !/^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked));
+
+async function mealTargets() { const t = await jget('haven_targets', {}); return { cal: Number(t.calories) > 0 ? Number(t.calories) : null, protein: Number(t.protein_g) > 0 ? Number(t.protein_g) : DEFAULT_TARGETS.protein_g }; }
+async function dayStatus(day, meals) {
+  const ms = meals[day] || [];
+  const t = totalOf(ms), tg = await mealTargets();
+  let line = `${day}: ${ms.length ? totalLine(t) : 'nothing logged'}`;
+  if (ms.length) {
+    line += ` — protein ${t.p}/${tg.protein} g`;
+    if (tg.cal) line += `, calories ${t.cal}/${tg.cal} (${tg.cal - t.cal >= 0 ? `${tg.cal - t.cal} left` : `${t.cal - tg.cal} over`})`;
+  }
+  return line;
+}
+async function mealLogTag(arg, asked, now = new Date()) {
+  if (!ownMessage(asked)) return 'not recorded — only from his own message';
+  const { label, day: dw, items, bad } = parseMealItems(arg);
+  const day = mealDay(dw, now);
+  if (!day) return `not recorded — couldn't read day=${dw} (use yesterday or YYYY-MM-DD, not a future day)`;
+  if (!items.length) return `nothing recorded — write each item as name = calories/protein/carbs/fat, e.g. [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1]${bad.length ? ` (couldn't read: ${bad.join('; ')})` : ''}`;
+  const meals = await loadMeals();
+  const list = meals[day] = meals[day] || [];
+  const id = list.reduce((m, x) => Math.max(m, x.id || 0), 0) + 1;
+  list.push({ id, at: now.getTime(), label, items });
+  for (const k of Object.keys(meals).sort().slice(0, Math.max(0, Object.keys(meals).length - MEAL_DAYS_KEPT))) delete meals[k];
+  await setSetting('haven_meals', JSON.stringify(meals));
+  const mt = totalOf([{ items }]);
+  return `✓ logged #${id} for ${day}${label ? ` (${label})` : ''}: ${items.map((i) => `${i.name} ${i.cal} cal`).join(', ')} = ${totalLine(mt)}${bad.length ? ` — NOT logged, couldn't read: ${bad.join('; ')}` : ''}\nDay total so far (computed): ${await dayStatus(day, meals)}\nThese are estimates, say so.`;
+}
+async function mealUndoTag(arg, asked, now = new Date()) {
+  if (!ownMessage(asked)) return 'not changed — only on his own message';
+  const a = String(arg || '').trim().toLowerCase();
+  const m = a.match(/^(?:#?(\d+)|last|latest)?\s*(?:\|?\s*day\s*=\s*(\S+))?$/);
+  if (!m) return 'say [MEAL_UNDO: last] or [MEAL_UNDO: 3] (the number from the receipt); add | day=yesterday for another day';
+  const day = mealDay(m[2] || '', now);
+  if (!day) return `couldn't read day=${m[2]}`;
+  const meals = await loadMeals();
+  const list = meals[day] || [];
+  if (!list.length) return `nothing logged on ${day}, so nothing removed`;
+  const idx = m[1] ? list.findIndex((x) => x.id === Number(m[1])) : list.length - 1;
+  if (idx < 0) return `no meal #${m[1]} on ${day}; the meals there are ${list.map((x) => `#${x.id}`).join(', ')}`;
+  const [gone] = list.splice(idx, 1);
+  if (!list.length) delete meals[day];
+  await setSetting('haven_meals', JSON.stringify(meals));
+  return `✓ removed #${gone.id} (${gone.items.map((i) => i.name).join(', ')}). ${await dayStatus(day, meals)}`;
+}
+async function mealsText(arg, now = new Date()) {
+  const meals = await loadMeals();
+  const a = String(arg || '').trim().toLowerCase();
+  const day = mealDay(a === 'week' ? '' : a, now);
+  if (a !== 'week' && !day) return `couldn't read "${arg}" — use [MEALS], [MEALS: yesterday], [MEALS: YYYY-MM-DD] or [MEALS: week]`;
+  if (a === 'week') {
+    const L = [];
+    for (let i = 0; i < 7; i++) L.push(await dayStatus(dayET(new Date(now.getTime() - i * 86400000)), meals));
+    return `Last 7 days of food (estimates he told you; newest first):\n${L.join('\n')}`;
+  }
+  const ms = meals[day] || [];
+  if (!ms.length) return `${day}: nothing logged`;
+  const L = ms.map((m) => `#${m.id}${m.label ? ` ${m.label}` : ''}: ${m.items.map((i) => `${i.name} (${i.cal} cal, ${i.p}p/${i.c}c/${i.f}f)`).join(', ')}`);
+  return `${L.join('\n')}\nTotal (computed): ${await dayStatus(day, meals)}`;
+}
+async function mealTargetTag(arg, asked) {
+  if (!ownMessage(asked)) return 'not changed — only on his own message';
+  const cur = await jget('haven_targets', {});
+  const out = { ...(cur && typeof cur === 'object' ? cur : {}) }, set = [];
+  for (const part of String(arg || '').split(/;|\n/)) {
+    const i = part.indexOf('='); if (i < 0) continue;
+    const k = part.slice(0, i).trim().toLowerCase(), v = num(part.slice(i + 1));
+    if (v == null || v <= 0) continue;
+    const key = { calories: 'calories', cal: 'calories', protein: 'protein_g', water: 'water_oz' }[k];
+    if (!key || v > (key === 'calories' ? 10000 : 1000)) continue;
+    out[key] = Math.round(v); set.push(`${k}=${Math.round(v)}`);
+  }
+  if (!set.length) return 'nothing changed — use [MEAL_TARGET: calories=2400; protein=160; water=100]';
+  await setSetting('haven_targets', JSON.stringify(out));
+  return `✓ targets now ${set.join(', ')}`;
+}
+async function mealBlock(now = new Date()) {
+  const meals = await loadMeals(), day = dayET(now);
+  const ms = meals[day] || [];
+  return `[YOUR FOOD LOG — when he tells you what he ate or drank ("two eggs, toast and a coffee", "chipotle bowl with chicken"), estimate each item with sensible portions and log it at once with [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1; coffee = 5/0/1/0] (name = calories/protein g/carbs g/fat g, every item its own numbers; label breakfast/lunch/dinner/snack; add | day=yesterday for an earlier day). Only what he said he actually ate, never what he plans to or "might"; a question about food is not a log. A brand, restaurant or portion that changes the numbers a lot gets ONE short question first; otherwise estimate and say "about" / "estimate". The running total in the receipt is computed by code: quote it, never add numbers yourself. Corrections: [MEAL_UNDO: last] or [MEAL_UNDO: 3] then log the right one. [MEALS] / [MEALS: yesterday] / [MEALS: week] read the log; [MEAL_TARGET: calories=2400; protein=160] sets his targets only when he asks. No guilt, no scolding, no "good" or "bad" food talk, no weight-loss pressure: just the numbers and what would help his protein or training.
+Eaten so far today (${day}): ${await dayStatus(day, meals)}.${ms.length ? `\n${ms.map((m) => `#${m.id}${m.label ? ` ${m.label}` : ''}: ${m.items.map((i) => i.name).join(', ')}`).join('\n')}` : ''}]`;
+}
+function mealWeekLine(meals, now = new Date()) {
+  const rows = [];
+  for (let i = 6; i >= 0; i--) { const d = dayET(new Date(now.getTime() - i * 86400000)); if ((meals[d] || []).length) rows.push(totalOf(meals[d])); }
+  if (!rows.length) return '';
+  return `• Food (estimates you told me, ${rows.length} day${rows.length === 1 ? '' : 's'} logged): avg ${Math.round(mean(rows.map((r) => r.cal)))} cal, ${Math.round(mean(rows.map((r) => r.p)))} g protein a day.`;
+}
+
 // ---- Batman day, live from the HUD -----------------------------------------------------
 const asArr = (v) => { if (Array.isArray(v)) return v; try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; } };
 async function readHud() { return (await syncedRows('hud_state').catch(() => []))[0] || {}; }
@@ -191,7 +326,7 @@ async function morningText(now) {
   if (bat && bat.outdoor) text += `\n\n${await outdoorBlock()}`;
   return text;
 }
-const eveningText = (tg) => `🌙 Evening check, Mr. Burrus:\n\n1. Did you hit your protein (~${tg.protein_g} g)?\n2. Did you hit your water (~${tg.water_oz} oz)?\n3. Did you do today's training?\n\nYes, no or partly is plenty.`;
+const eveningText = (tg, fed = '') => `🌙 Evening check, Mr. Burrus:\n\n${fed ? `${fed}\n\n` : ''}1. Did you hit your protein (~${tg.protein_g} g)?\n2. Did you hit your water (~${tg.water_oz} oz)?\n3. Did you do today's training?\n\nYes, no or partly is plenty.`;
 
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -205,10 +340,11 @@ function trend(vals) { // vals oldest first
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z ]+/g, '').replace(/\b(a|the|my|is|and|still|some|bit|little|sore|tight|ache|aching|hurts?)\b/g, '').replace(/\s+/g, ' ').trim();
 
 // Built only from the logs of the 7 days ending `now`; never invented.
-function weeklySummary(logs, now = new Date()) {
+function weeklySummary(logs, now = new Date(), meals = {}) {
   const days = [];
   for (let i = 6; i >= 0; i--) days.push(dayET(new Date(now.getTime() - i * 86400000)));
   const rows = days.map((d) => ({ d, ...(logs[d] || {}) })).filter((r) => Object.keys(r).length > 1);
+  if (!rows.length && mealWeekLine(meals, now)) return `📋 Sunday review: no check-ins were logged this week.\n${mealWeekLine(meals, now)}`;
   if (!rows.length) return '📋 Sunday review: nothing was logged this week, so I have nothing to review. Answer the morning check-ins and next Sunday I will have a real read for you.';
   const sleep = rows.filter((r) => r.sleep != null).map((r) => r.sleep);
   const energy = rows.filter((r) => r.energy != null).map((r) => r.energy);
@@ -219,6 +355,8 @@ function weeklySummary(logs, now = new Date()) {
   L.push(trained || skipped ? `• Batman days you reported: ${trained} done${skipped ? `, ${skipped} not done` : ''}.` : '• Batman days: nothing reported.');
   const fuel = rows.filter((r) => r.protein || r.water);
   if (fuel.length) L.push(`• Protein target hit ${rows.filter((r) => r.protein === 'yes').length}/${rows.filter((r) => r.protein).length} logged days; water ${rows.filter((r) => r.water === 'yes').length}/${rows.filter((r) => r.water).length}.`);
+  const food = mealWeekLine(meals, now);
+  if (food) L.push(food);
   const reps = [];
   const low = rows.filter((r) => r.energy != null && r.energy <= 4).length;
   if (low >= 3) reps.push(`low energy (4 or under) on ${low} days`);
@@ -229,6 +367,13 @@ function weeklySummary(logs, now = new Date()) {
   if (short >= 3) reps.push(`under 6 h of sleep on ${short} nights`);
   L.push(reps.length ? `• Repeating: ${reps.join('; ')}.` : '• Repeating: nothing repeated enough to flag.');
   return L.join('\n');
+}
+
+async function eveningFood(now) {
+  try {
+    const ms = (await loadMeals())[dayET(now)] || [];
+    return ms.length ? `From what you told me you ate today (estimates): ${totalLine(totalOf(ms))}.` : '';
+  } catch { return ''; }
 }
 
 // ---- the cron --------------------------------------------------------------------------
@@ -260,7 +405,7 @@ async function tick({ now = new Date(), force = false } = {}) {
   // Sunday review (a summary, not a question, so it can go while another is open).
   const sundayM = SUNDAY.h * 60 + SUNDAY.m;
   if (weekdayET(now) === 'Sunday' && !s.sundayAt && nowM >= sundayM && nowM < sundayM + LATE_WINDOW_H * 60) {
-    await send(weeklySummary(await loadLogs(), now));
+    await send(weeklySummary(await loadLogs(), now, await loadMeals().catch(() => ({}))));
     s.sundayAt = t; await saveState(st);
     return { sent: 'sunday' };
   }
@@ -270,7 +415,7 @@ async function tick({ now = new Date(), force = false } = {}) {
   if (!s.eveningAt) {
     if (nowM >= em && nowM < em + LATE_WINDOW_H * 60) {
       if (open('morning')) return { skipped: 'the morning check-in is still unanswered' };
-      await send(eveningText(await targets()));
+      await send(eveningText(await targets(), await eveningFood(now)));
       s.eveningAt = t; await saveState(st);
       return { sent: 'evening' };
     }
@@ -298,7 +443,7 @@ async function checkupBlock(asked = '', now = new Date()) {
   return `[YOUR DAILY CHECKUP — ${state}. Morning questions (ONLY these): hours slept, energy 1-10, anything sore or off. Evening: did he hit protein (~${tg.protein_g} g) and water (~${tg.water_oz} oz), and did he do today's training. NEVER ask about mood, stress, anxiety or mental health: that is his standing rule.
 Logged today: ${Object.keys(today).length ? Object.entries(today).map(([k, v]) => `${k}=${v}`).join('; ') : 'nothing yet'}.
 ${batLine}
-When his message answers the check-in, record it right away with [CHECKUP_LOG: sleep=6.5; energy=7; sore=left knee; protein=yes; water=no; trained=yes] (only the fields he gave; sore=none if nothing), then give a SHORT adjusted plan for today's Batman entry from his answers: scale back around a sore joint, a lighter day on low sleep or energy, fuel and water advice on hard days. Use only what he told you and the HUD entry; never invent numbers. If the weather was in your check-in, mention what matters. [CHECKUPS] shows the last 7 days.]`;
+When his message answers the check-in, record it right away with [CHECKUP_LOG: sleep=6.5; energy=7; sore=left knee; protein=yes; water=no; trained=yes] (only the fields he gave; sore=none if nothing), then give a SHORT adjusted plan for today's Batman entry from his answers: scale back around a sore joint, a lighter day on low sleep or energy, fuel and water advice on hard days. Use only what he told you and the HUD entry; never invent numbers. If the weather was in your check-in, mention what matters. [CHECKUPS] shows the last 7 days.]\n${await mealBlock(now).catch(() => '')}`;
 }
 
 async function checkupsText(now = new Date()) {
@@ -324,13 +469,19 @@ async function tag(name, arg, { asked = '', now = new Date() } = {}) {
   if (name === 'CHECKUP_LOG') return logTag(arg, asked, now);
   if (name === 'CHECKUPS') return checkupsText(now);
   if (name === 'HAVEN_CHECKUP_TIME') return timeTag(arg, asked);
+  if (name === 'MEAL_LOG') return mealLogTag(arg, asked, now);
+  if (name === 'MEAL_UNDO') return mealUndoTag(arg, asked, now);
+  if (name === 'MEALS') return mealsText(arg, now);
+  if (name === 'MEAL_TARGET') return mealTargetTag(arg, asked);
   return '';
 }
 
-const CHECKUP_TAGS = new Set(['CHECKUP_LOG', 'CHECKUPS', 'HAVEN_CHECKUP_TIME']);
+const CHECKUP_TAGS = new Set(['CHECKUP_LOG', 'CHECKUPS', 'HAVEN_CHECKUP_TIME', ...MEAL_TAGS]);
+const ARA_CAN = new Set(['CHECKUPS', 'HAVEN_CHECKUP_TIME', 'MEALS']); // A.R.A. reads, never logs
 const CHECKUP_TOOLS = ` - YOUR DAILY CHECKUP — runs itself on your own bot: a morning check-in (default 7:00 AM ET) that asks ONLY hours slept, energy 1-10 and anything sore or off (never mood, stress or mental health), a protein and water target, and the weather and air quality on outdoor Batman days; an evening check (8 PM) on protein, water and training; a Sunday review (7 PM) from what he logged. One reminder, then quiet.
  - [CHECKUP_LOG: sleep=6.5; energy=7; sore=left knee; protein=yes; water=no; trained=yes] — record what he just told you (only those fields; only on his own message).
  - [CHECKUPS] — the last 7 days of check-ins (A.R.A. can read it too).
- - [HAVEN_CHECKUP_TIME: 7:30] — change the morning check-in time, only when he asks (A.R.A. can too).`;
+ - [HAVEN_CHECKUP_TIME: 7:30] — change the morning check-in time, only when he asks (A.R.A. can too).
+ - FOOD LOG — he tells you what he ate and you log it with [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1] (each item name = calories/protein/carbs/fat, your estimate; only what he said he ate), fix with [MEAL_UNDO: last], read with [MEALS] / [MEALS: yesterday] / [MEALS: week], set targets with [MEAL_TARGET: calories=2400; protein=160]. Code adds the totals; quote them. Estimates, no guilt talk.`;
 
-module.exports = { tick, checkupBlock, tag, CHECKUP_TAGS, CHECKUP_TOOLS, parseTime, parseLog, batmanToday, outdoorWarnings, weeklySummary, morningText, enabled, _setDeps: (x) => { deps = x; } };
+module.exports = { MEAL_TAGS, ARA_CAN, parseMealItems, totalOf, mealWeekLine, mealBlock, tick, checkupBlock, tag, CHECKUP_TAGS, CHECKUP_TOOLS, parseTime, parseLog, batmanToday, outdoorWarnings, weeklySummary, morningText, enabled, _setDeps: (x) => { deps = x; } };
