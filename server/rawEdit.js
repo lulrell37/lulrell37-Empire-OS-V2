@@ -219,12 +219,19 @@ async function learnStyleInner(argIn, job = NOJOB) {
   if (!urls.length) throw new Error('found no reels to learn from');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rogue-style-'));
   const seen = [];
+  let ckKey0 = '';
   try {
     const watch = urls.slice(0, want);
+    ckKey0 = `rogue_style_ck_${require('crypto').createHash('sha1').update(`${profile}|${watch.join(' ')}`).digest('hex').slice(0, 12)}`;
     job.plan(['List his edits', ...watch.map((_, i) => `Watch edit ${i + 1}`), 'Build the profile'], 1);
     let fails = 0;
+    // Checkpoint: each reel's look + full transcript text, so a resume never downloads one twice.
+    const ckKey = ckKey0;
+    let ck = {};
+    try { const r = await getSetting(ckKey, ''); ck = (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r) || {}; } catch { ck = {}; }
     for (const [i, u] of watch.entries()) {
       job.step(`Watch edit ${i + 1}`);
+      if (ck[u] && ck[u].look) { seen.push(ck[u]); continue; }
       if (i > 0) await new Promise((r) => setTimeout(r, stylePause()));
       if (fails >= STYLE_MAX_FAILS_IN_A_ROW) { seen.push({ url: u, error: 'skipped: the last downloads in a row were refused' }); continue; }
       try {
@@ -243,7 +250,9 @@ async function learnStyleInner(argIn, job = NOJOB) {
         const gaps = words.slice(1).map((w, j) => w.start - words[j].end).filter((g) => g > 0);
         const look = await lookAtImages(frames, `Three frames from one ${profile ? `of the ${profile} reference videos` : 'of his edited short videos'}. Describe the EDITING STYLE only, in 4-6 short lines: captions (on/off, position, size, font feel, colors, how many words at a time), framing (tight/wide, centered), zooms or punch-ins, on-screen titles or graphics, color grade, anything else distinctive. No guesses about what is said.`);
         fails = 0;
-        seen.push({ url: u, secs: Math.round(total), wps: words.length && total ? (words.length / total).toFixed(2) : '?', pause: gaps.length ? (gaps.reduce((x, y) => x + y, 0) / gaps.length).toFixed(2) : '?', look });
+        const entry = { url: u, secs: Math.round(total), wps: words.length && total ? (words.length / total).toFixed(2) : '?', pause: gaps.length ? (gaps.reduce((x, y) => x + y, 0) / gaps.length).toFixed(2) : '?', look, transcript: words.map((w) => w.word || w.text || '').join(' ').replace(/\s+([,.!?])/g, '$1').trim() };
+        seen.push(entry);
+        ck[u] = entry; await setSetting(ckKey, JSON.stringify(ck)).catch(() => {});
       } catch (e) { if (jobs.isCancel(e)) throw e; fails++; seen.push({ url: u, error: e.message.slice(0, 120) }); }
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -258,7 +267,19 @@ async function learnStyleInner(argIn, job = NOJOB) {
   const cur = await style(profile);
   const next = { summary: String(prof.summary || '').slice(0, 2500), prefs: prof.prefs || {}, notes: (cur && cur.notes) || [], from: ok.map((x) => x.url), at: Date.now() };
   await setSetting(keyFor(profile), JSON.stringify(next));
-  return `${profile ? `The "${profile}" style profile` : 'Style profile'} built from ${ok.length} of his edits${seen.length > ok.length ? ` (${seen.length - ok.length} couldn't be read)` : ''}:\n${next.summary}`;
+  await setSetting(ckKey0, '').catch(() => {});
+  // S.C.R.I.B.E. reads the same transcripts (his own profile only; a failure here never fails the style profile).
+  let voiceLine = '';
+  if (!profile) {
+    try {
+      const SV = require('./scribeVoice');
+      const withSpeech = ok.filter((x) => SV.hasSpeech(x.transcript));
+      const v = await SV.build(withSpeech.map((x) => ({ url: x.url, text: x.transcript })));
+      if (v) { await SV.save(v); voiceLine = `\n\nS.C.R.I.B.E.'s voice profile was built from ${v.used} transcripts (${v.used} of ${ok.length} reels had speech).`; }
+      else voiceLine = `\n\nS.C.R.I.B.E.'s voice profile wasn't updated: none of the ${ok.length} reels had speech.`;
+    } catch (e) { console.error(`style learn failed: scribe voice: ${e.message}`); voiceLine = `\n\nS.C.R.I.B.E.'s voice profile couldn't be built (${e.message.slice(0, 120)}); the style profile is fine.`; }
+  }
+  return `${profile ? `The "${profile}" style profile` : 'Style profile'} built from ${ok.length} of his edits${seen.length > ok.length ? ` (${seen.length - ok.length} couldn't be read)` : ''}:\n${next.summary}${voiceLine}`;
 }
 
 async function addStyleNote(textIn) {
