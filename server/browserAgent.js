@@ -289,7 +289,8 @@ async function launch(persona) {
   // A plain desktop Chrome, not "HeadlessChrome" (some sites refuse that outright).
   const { userAgent } = await cdp.send('Browser.getVersion');
   await cdp.send('Network.setUserAgentOverride', { userAgent: userAgent.replace('HeadlessChrome', 'Chrome') }, sessionId).catch(() => {});
-  return { proc, cdp, session: sessionId, persona, steel };
+  const kind = steel ? 'steel' : (proc ? 'local Chrome' : 'a hosted browser');
+  return { proc, cdp, session: sessionId, persona, steel, kind };
 }
 
 function close(persona) {
@@ -547,7 +548,20 @@ function parseAction(raw, baseUrl = '') {
 
 // --- the loop --------------------------------------------------------------------
 
-const AGENT_SYSTEM = (personaName, planned = false) => `You are ${personaName}'s hands on a real web browser — your own computer in the cloud, a desktop Chrome with your own saved logins. You complete Mr. Burrus's task by driving it one step at a time, like a careful person would.
+// Saved values a run holds, as the {{NAME}} placeholders the brain types (never the values).
+const secretKeys = (secrets = {}) => Object.keys(secrets || {}).filter((k) => secrets[k]).map((k) => k.toUpperCase());
+const SECRETS_NOTE = (keys) => keys.length ? `
+- SAVED VALUES: this run holds saved values the server fills in when you type them: ${keys.map((k) => `{{${k}}}`).join(', ')}. They are NOT missing and NOT stand-ins for details you must ask for: type the placeholder EXACTLY as written (e.g. type {id, text:"{{${keys[0]}}}"}) and the server swaps in the real value. Never ask for the real value, never call it missing, and never write it as a result.` : '';
+// A stop that asks him for the login the run already holds (pure).
+const OWNER_ONLY_STOP = /\b(sms|texted|text message|phone|authenticator|approv|checkpoint|captcha|security code|verification code|one[- ]time|2fa|two[- ]factor|selfie|government id|photo id|suspicious|unusual activity|challenge)/i;
+function asksForCredentials(question, secrets = {}) {
+  const keys = secretKeys(secrets);
+  if (!keys.includes('USER') && !keys.includes('PASSWORD')) return false;
+  const q = String(question || '');
+  if (OWNER_ONLY_STOP.test(q)) return false;
+  return /\{\{\s*(user|password)/i.test(q) || /\b(user ?name|password|credentials?|log ?in (details|info|information)|real (values?|email|login))\b/i.test(q);
+}
+const AGENT_SYSTEM = (personaName, planned = false, keys = []) => `You are ${personaName}'s hands on a real web browser — your own computer in the cloud, a desktop Chrome with your own saved logins. You complete Mr. Burrus's task by driving it one step at a time, like a careful person would.
 
 Every turn you get the task, the steps you've taken so far, and the page as it is now: its URL and title, every clickable or typeable element numbered [n], and the visible text. Reply with ONLY one JSON object, and it MUST contain exactly one "action" (a thought alone is never a valid reply; if unsure, scroll or wait, or use done/ask):
 {"thought":"one line: what you see and why this step","action":{"type":"goto","url":"https://..."}}
@@ -563,7 +577,7 @@ RULES
 - Never type a password, card number or code he didn't give you in this task. Don't try to get around a CAPTCHA, 2FA or a block — "ask" him.
 - Prefer going straight to a URL when you know it (a search results URL, a profile URL). Use an element only by its [n] from the CURRENT page.
 - A one-time sign-in link (a magic link, a verify / confirm link) works ONCE: open it once, then read where it landed; it may take a few seconds to redirect. Never open the same link twice. If it says expired, invalid or redirect error, it's spent: go back to the sign-in page, enter the email again and send a new one, then stop with "ask" saying a new link was sent (the newest email is fetched for you).
-- If the same thing fails twice, try another way; if there's no other way, "done" and say what stopped you.
+- If the same thing fails twice, try another way; if there's no other way, "done" and say what stopped you.${SECRETS_NOTE(keys)}
 - Be quick: ${MAX_STEPS} steps at most.${planned ? `
 
 PLAN (Mr. Burrus watches your progress as a percentage): on your FIRST reply add "plan": 3 to 10 short step names (under 60 characters each) for the whole task, e.g. "plan":["Open Canva","Find the design","Read pages 1-8","Write up the text"]. On EVERY reply add "planStep": the number (from 1) of the plan step this action works on, so the steps before it count as done. Send "plan" again only if the plan has to change.` : ''}`;
@@ -714,7 +728,11 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
   const approvedText = pending && approves(ownerText) ? pending.action : null;
   const plan = planTracker(onPlan, startPlan, startStep);
   const guard = waitGuard();
+  const keys = secretKeys(secrets);
+  const sys = AGENT_SYSTEM(personaName, !!onPlan, keys);
+  let reprompted = false;
   let nudge = '';
+  console.warn(`browse: ${persona} using ${b.kind || 'local Chrome'}`);
   try {
     let fails = 0;
     for (let step = 1; step <= MAX_STEPS; step++) {
@@ -723,13 +741,13 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
       const page = await snapshot(b).catch(() => ({ url: 'about:blank', title: '', elements: [], text: '', scroll: 0, height: 0 }));
       const history = log.length ? log.map((l, i) => `${i + 1}. ${l}`).join('\n') : '(none yet — start)';
       const prompt = `TASK: ${task}${plan.prompt()}${pending ? `\n\nEARLIER IN THIS TASK you stopped to ask him: "${pending.question}". His reply: "${String(ownerText).slice(0, 500)}". ${approvedText ? `He APPROVED that action — you may do exactly that, nothing more.` : `That is NOT an approval to act — do not take that action; continue only with what doesn't need it, or ask again.`}` : ''}\n\nSTEPS SO FAR:\n${history}\n\nTHE PAGE NOW (step ${step} of ${MAX_STEPS}):\n${pageText(page)}${nudge}`;
-      const raw = await brain(AGENT_SYSTEM(personaName, !!onPlan), prompt);
+      const raw = await brain(sys, prompt);
       if (signal && signal.aborted) return finish(b, 'stopped', `stopped on request after ${step - 1} steps`, log);
       let a = parseAction(raw, page.url);
       if (a.error) {
         // One corrective re-ask before it counts against the stop limit.
         const fix = `${prompt}\n\nYOUR LAST REPLY WAS UNUSABLE: ${a.error}. Reply again with ONLY one JSON object holding exactly one action, e.g. {"thought":"...","action":{"type":"goto","url":"https://..."}} (types: goto{url} click{id} type{id,text} select{id,option} press{key} scroll{direction} back wait done{result} ask{question}). A goto url must be a full https:// URL.`;
-        const raw2 = await brain(AGENT_SYSTEM(personaName, !!onPlan), fix).catch(() => '');
+        const raw2 = await brain(sys, fix).catch(() => '');
         const a2 = parseAction(raw2, page.url);
         if (!a2.error) { log.push(`(reply fixed on re-ask: ${a.error})`); a = a2; }
       }
@@ -746,6 +764,13 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
         continue;
       }
       if (a.type === 'done') { const f = await finish(b, 'done', String(a.result), log); f.success = doneSuccess(a); f.reason = a.reason ? String(a.reason) : ''; return f; }
+      // He asked for the login the run already holds: tell it ONCE those placeholders are it.
+      if (a.type === 'ask' && !reprompted && asksForCredentials(a.question, secrets)) {
+        reprompted = true;
+        log.push('(asked for the login it already holds — told the {{…}} placeholders are the saved login)');
+        nudge = `\n\nYOU ASKED FOR A LOGIN, BUT YOU ALREADY HAVE IT: ${keys.map((k) => `{{${k}}}`).join(', ')} are the saved values. Type them exactly as written with a type action (the server fills in the real value). Do not ask for them again.`;
+        continue;
+      }
       if (a.type === 'ask') { b.pending = { question: String(a.question), action: String(a.question) }; return finish(b, 'ask', String(a.question), log); }
       // Code-level gate on world-changing clicks / Enter.
       if (a.type === 'click' || a.type === 'press') {
@@ -946,6 +971,6 @@ const BROWSE_TOOLS = ` - [BROWSE: the task, in full] — your own computer: a re
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };
