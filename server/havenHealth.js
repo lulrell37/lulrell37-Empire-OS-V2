@@ -55,7 +55,7 @@ async function onWireBrief(brief, { ask = null, send = null } = {}) {
     const spoken = `Haven flagged something health-wise in the news. ${got.body.split(/(?<=[.!?])\s/)[0] || ''}`;
     const deliver = send || ((t, s) => require('./talonAlerts').sendFromAra(t, s));
     await deliver(text, spoken);
-    await setSetting('haven_health_seen', JSON.stringify([...new Set([...got.stories.map(fp), ...before])].slice(0, SEEN_MAX))).catch(() => {});
+    await setSetting('haven_health_seen', JSON.stringify([...new Set([...got.stories.map(fp), ...before])].slice(0, SEEN_MAX))).catch((e) => console.error('haven health failed: couldn\'t save what was already sent (it may repeat): ' + e.message));
     await saveMemory('haven', `[your health read of W.I.R.E.'s news, sent to him through A.R.A.] ${got.body}`.slice(0, 3000)).catch(() => {});
     await saveMemory('ara', `[H.A.V.E.N.'s health read of the news (her words, relayed to Mr. Burrus)] ${got.body}`.slice(0, 3000)).catch(() => {});
     return { sent: true, stories: got.stories };

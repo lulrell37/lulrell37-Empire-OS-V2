@@ -7,11 +7,14 @@ const cron = require('node-cron');
 // Each slot runs once (claimSlot): a second server process, or a stalled one firing
 // late, finds the slot taken and skips; a database it can't reach means skip too,
 // never run blind (2026-11-27: two quiz sets at once during the crash loop).
+// A run skipped because its switch is off or he said he's busy is recorded (cronWatch):
+// the sentinel tells him a loop is still off, and [SWITCHES] says what was skipped.
 const schedule = (key, spec, fn, opts) => cron.schedule(spec, async () => {
-  if (!(await require('./switches').isOn(key).catch(() => true))) return;
-  if (await require('./away').keyAway(key).catch(() => false)) return; // he told that persona he's busy
+  const cw = require('./cronWatch');
+  if (!(await require('./switches').isOn(key).catch(() => true))) return cw.skipped(key, 'switch');
+  if (await require('./away').keyAway(key).catch(() => false)) return cw.skipped(key, 'away'); // he told that persona he's busy
   if (!(await claimSlot(`${key}|${spec}`))) return;
-  return fn();
+  try { return await fn(); } catch (e) { console.error(`${key.replace(/_/g, ' ')} failed: ${e && e.message}`); } // a job that throws is never an unhandled rejection
 }, opts);
 const { claimSlot } = require('./cronClaims');
 const db = require('./db');
@@ -327,13 +330,14 @@ function startReminderCron() {
 // 05:10 ET so it's ready before the owner's morning. Idempotent per day.
 function startDailyBriefingCron() {
   if (process.env.DAILY_BRIEFING === 'off') return console.log('daily briefing cron disabled (DAILY_BRIEFING=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('daily briefing cron off (no ANTHROPIC_API_KEY)');
-  schedule('daily_briefing', '10 5 * * *', () => {
-    runDailyBriefing()
-      .then((r) => console.log('daily briefing:', JSON.stringify(r)))
-      .catch((e) => console.error('daily briefing failed:', e.message));
-  }, { timezone: 'America/New_York' });
-  runDailyBriefing().then((r) => console.log('daily briefing (startup):', JSON.stringify(r))).catch(() => {});
+  // No ANTHROPIC_API_KEY needed: the briefing runs on claudeText's chain (subscription, Grok…).
+  // Idempotent per day, so 5:10 plus hourly retries until it's done (a missed or failed 5:10 no longer waits for the app).
+  const go = (label) => () => runDailyBriefing()
+    .then((r) => { console.log(`daily briefing${label}:`, JSON.stringify(r)); if (r && r.skipped && r.skipped !== 'disabled') console.error(`daily briefing failed: skipped (${r.skipped})`); })
+    .catch((e) => console.error('daily briefing failed:', e.message));
+  schedule('daily_briefing', '10 5 * * *', go(''), { timezone: 'America/New_York' });
+  schedule('daily_briefing', '40 5-10 * * *', go(' (retry)'), { timezone: 'America/New_York' });
+  go(' (startup)')();
   console.log('daily briefing cron scheduled (05:10 ET)');
 }
 
@@ -343,13 +347,16 @@ function startDailyBriefingCron() {
 // MORNING_BRIEF=off disables this instance's cron.
 function startMorningBriefCron() {
   if (process.env.MORNING_BRIEF === 'off') return console.log('morning brief cron disabled (MORNING_BRIEF=off)');
-  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return console.log("morning brief cron off (A.R.A.'s Telegram bot not configured)");
+  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('morning_brief', "morning brief cron off (A.R.A.'s Telegram bot not configured)");
+  const report = (label) => (r) => { console.log(`morning brief${label}:`, JSON.stringify(r)); if (r && r.skipped && !/already sent|outside catch-up/.test(r.skipped)) console.error(`morning brief failed: skipped${label} (${r.skipped})`); };
   schedule('morning_brief', '0 6 * * *', () => {
     morningBrief.runMorningBrief()
-      .then((r) => console.log('morning brief:', JSON.stringify(r)))
+      .then(report(''))
       .catch((e) => console.error('morning brief failed:', e.message));
   }, { timezone: 'America/New_York' });
-  morningBrief.catchUp().then((r) => console.log('morning brief (startup):', JSON.stringify(r))).catch((e) => console.error('morning brief (startup) failed:', e.message));
+  // A 6:00 run that failed, was skipped or lost its slot is retried every 20 min until 11 AM (not at :00, so it never races the main run).
+  schedule('morning_brief', '10,30,50 6-10 * * *', () => morningBrief.catchUp().then(report(' (retry)')).catch((e) => console.error('morning brief failed:', e.message)), { timezone: 'America/New_York' });
+  morningBrief.catchUp().then(report(' (startup)')).catch((e) => console.error('morning brief failed: startup catch-up:', e.message));
   console.log('morning brief cron scheduled (06:00 ET)');
 }
 
@@ -357,7 +364,7 @@ function startMorningBriefCron() {
 // 3 hours after the brief: 9 AM, noon, 3, 6 and 9 PM ET. WORD_REMINDER=off stops it.
 function startWordReminderCron() {
   if (process.env.WORD_REMINDER === 'off') return console.log('word reminder cron disabled (WORD_REMINDER=off)');
-  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return console.log("word reminder cron off (A.R.A.'s Telegram bot not configured)");
+  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('word_reminder', "word reminder cron off (A.R.A.'s Telegram bot not configured)");
   schedule('word_reminder', '0 9,12,15,18,21 * * *', () => {
     morningBrief.runWordReminder()
       .then((r) => console.log('word reminder:', JSON.stringify(r)))
@@ -374,7 +381,7 @@ function startWordReminderCron() {
 // bring it back.
 function startCouncilCron() {
   if (process.env.COUNCIL !== 'on') return console.log('council cron disabled (set COUNCIL=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('council cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('council', 'council cron off (no ANTHROPIC_API_KEY)');
   schedule('council', '0 5 * * *', () => {
     runCouncilMeeting()
       .then((r) => console.log('council meeting:', JSON.stringify(r)))
@@ -389,7 +396,7 @@ function startCouncilCron() {
 // and at least one source key (ADZUNA_APP_ID/KEY, YELP_API_KEY).
 function startScoutSignalCron() {
   if (process.env.SCOUT_CRON !== 'on') return console.log('scout signal cron disabled (set SCOUT_CRON=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('scout signal cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_signals', 'scout signal cron off (no ANTHROPIC_API_KEY)');
   const mins = Math.min(55, Math.max(10, parseInt(process.env.SCOUT_INTERVAL_MIN || '30', 10) || 30));
   schedule('scout_signals', `*/${mins} * * * *`, () => {
     runScoutSignalCycle()
@@ -418,7 +425,7 @@ function startBuildPollCron() {
 
 function startTalonAutoTradeCron() {
   if (process.env.TALON_AUTOTRADE === 'off') return console.log('T.A.L.O.N. auto-trade cron disabled (TALON_AUTOTRADE=off)');
-  if (!talonAutoTrade.cronEnabled()) return console.log('T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or XAI_API_KEY)');
+  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or XAI_API_KEY)');
   talonAutoTrade.enableOnce().catch((e) => console.error('talon switch-on failed:', e.message));
   // T.A.L.O.N.'s old Nasdaq desk (1m triggers, server/talonNasdaq.js): retired 2026-11-26,
   // Nasdaq now trades on the gold/Bitcoin playbook. TALON_NASDAQ=on brings the desk back.
@@ -451,7 +458,7 @@ function startTalonAutoTradeCron() {
 // do on a given tick. NEWS_WIRE=off disables this instance's cron.
 function startNewsWireCron() {
   if (process.env.NEWS_WIRE === 'off') return console.log('W.I.R.E. news desk cron disabled (NEWS_WIRE=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
   schedule('news_wire', '*/10 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
   // 8:30 AM ET data desk (CPI, jobs, claims…) -> gold trade via T.A.L.O.N.
   // Retries until the numbers are out. ECON_DESK=off to stop.
@@ -479,7 +486,7 @@ function startNewsWireCron() {
 // this instance's cron. Needs Google linked (gmail.send) to actually send.
 function startScoutOutreachCron() {
   if (process.env.SCOUT_OUTREACH === 'off') return console.log('S.C.O.U.T. outreach cron disabled (SCOUT_OUTREACH=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('S.C.O.U.T. outreach cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_outreach', 'S.C.O.U.T. outreach cron off (no ANTHROPIC_API_KEY)');
   schedule('scout_outreach', '*/5 * * * *', () => scoutOutreach.tick().catch((e) => console.error('scout outreach cron failed:', e.message)));
   console.log('S.C.O.U.T. outreach cron scheduled (every 5m, self-paced to auto_scout_interval_min)');
 }
@@ -520,7 +527,7 @@ function startSeleneTrendsCron() {
 // W.O.K.E. on stories that start on X (server/wokeRead.js). WOKE_X=off stops it.
 function startWokeXCron() {
   if (process.env.WOKE_X === 'off') return console.log('W.O.K.E. X stories cron disabled (WOKE_X=off)');
-  if (!process.env.XAI_API_KEY) return console.log('W.O.K.E. X stories cron off (no XAI_API_KEY)');
+  if (!process.env.XAI_API_KEY) return require('./cronWatch').notScheduled('woke_x', 'W.O.K.E. X stories cron off (no XAI_API_KEY)');
   schedule('woke_x', '0 8,12,16,20 * * *', () => require('./wokeRead').runXStories().then((r) => console.log('woke x stories:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('woke x stories failed:', e.message)), { timezone: 'America/New_York' });
   console.log('W.O.K.E. X stories cron scheduled (08:00, 12:00, 16:00, 20:00 ET)');
 }
@@ -543,7 +550,7 @@ function startSentinelCron() {
 
 function startAutoAtlasCron() {
   if (process.env.AUTO_ATLAS === 'off') return console.log('A.T.L.A.S. auto-review cron disabled (AUTO_ATLAS=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('A.T.L.A.S. auto-review cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('auto_atlas', 'A.T.L.A.S. auto-review cron off (no ANTHROPIC_API_KEY)');
   schedule('auto_atlas', '*/30 * * * *', () => autoAtlas.tick().catch((e) => console.error('auto-atlas cron failed:', e.message)));
   console.log('A.T.L.A.S. auto-review cron scheduled (every 30m, self-paced to auto_atlas_interval_hours)');
 }

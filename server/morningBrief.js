@@ -465,18 +465,36 @@ async function runMorningBrief({ force = false } = {}) {
   const ara = telegram.botFor('ara');
   if (!ara || !ara.isConfigured()) return { skipped: "A.R.A.'s Telegram bot isn't configured" };
   const today = todayET();
+  let prevDate = null;
   if (!force) {
-    if ((await getSetting('morning_brief_date')) === today) return { skipped: 'already sent today' };
+    prevDate = await getSetting('morning_brief_date');
+    if (prevDate === today) return { skipped: 'already sent today' };
     // Claim the day before the slow build so an overlapping run can't double it.
     await setSetting('morning_brief_date', today);
   }
-  const text = await buildBrief();
+  // A build or send that dies before anything reached him gives the day back, so the
+  // retry cron (index.js) sends it; before this a failed build marked the day "sent" and
+  // no brief came at all (2026-12-04).
+  let reached = false;
+  try {
+    return await sendBrief(ara, telegram, today, (v) => { reached = v; });
+  } catch (e) {
+    if (!force && !reached) await setSetting('morning_brief_date', prevDate == null ? '' : prevDate).catch((er) => console.error(`morning brief failed: couldn't give the day back: ${er.message}`));
+    throw e;
+  }
+}
+
+let buildImpl = null; // tests only
+async function sendBrief(ara, telegram, today, mark) {
+  const text = await (buildImpl || buildBrief)();
   // Voice note first, then the full text — same order as her normal replies.
   // A voice failure never holds up the text.
   const past = [await briefMemory(text).catch(() => ''), await require('./araMood').moodLine().catch(() => '')].filter(Boolean).join('\n\n');
   const script = await spokenScript(text, past).catch((e) => { console.error('morning brief script failed:', e.message); return ''; });
   const voiced = await sendVoice(ara, telegram.OWNER_ID, script || fallbackScript(text), 'Give me my morning brief.', !!script);
+  if (voiced) mark(true);
   await ara.sendMessage(telegram.OWNER_ID, text, { plain: true, remember: true });
+  mark(true);
   // Into A.R.A.'s Telegram history, so a reply ("tell me more about the 2nd AP
   // story") has the brief in context.
   return { sent: true, voiced, today, chars: text.length };
@@ -505,4 +523,4 @@ async function catchUp() {
   return runMorningBrief();
 }
 
-module.exports = { runMorningBrief, runWordReminder, catchUp, buildBrief, weatherSection, weatherLive, trendingSection, goldWatchSection };
+module.exports = { _setBuild: (f) => { buildImpl = f; }, runMorningBrief, runWordReminder, catchUp, buildBrief, weatherSection, weatherLive, trendingSection, goldWatchSection };

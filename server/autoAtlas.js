@@ -50,7 +50,7 @@ async function tick() {
     console.log('auto-atlas: review —', display.slice(0, 160));
     await pushAlert(`atlas:${lastRun}`, 'A.T.L.A.S. — money review', display.slice(0, 180), { kind: 'atlas' }).catch(() => {});
   } catch (e) {
-    console.error('auto-atlas: tick crashed', e.message);
+    console.error('auto atlas failed: tick crashed:', e.message);
   } finally {
     busy = false;
   }
