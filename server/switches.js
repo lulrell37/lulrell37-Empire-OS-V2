@@ -22,6 +22,7 @@ const SWITCHES = {
   talon_updates: ['T.A.L.O.N.\'s market updates (9:30, 12:30, 3:30, 6:30)', 'market updates talon updates'],
   trade_recap: ['the 9 PM trading recap', 'recap trade recap nightly recap'],
   news_wire: ['W.I.R.E.\'s news briefs', 'wire news briefs news desk'],
+  breaking_x: ['W.I.R.E.\'s hourly X search', 'x search twitter grok hourly x check'],
   breaking_watch: ['W.I.R.E.\'s breaking-news alerts', 'breaking news alerts breaking watch'],
   econ_desk: ['W.I.R.E.\'s 8:30 economic data desk', 'econ economic data cpi jobs desk'],
   woke_read: ['W.O.K.E.\'s reads of the news', 'woke reads woke read'],
