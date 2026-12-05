@@ -39,7 +39,6 @@ export async function speak(text,voiceId,personaName){
     }catch{}
   }
   // A.R.A.'s backup is the phone's female voice (2026-11-30), cues and whispers stripped.
-  const isAra=/^a\.?r\.?a\.?$/i.test(String(personaName||'').trim());
-  if(isAra)await warmPhoneVoice();
-  try{Speech.speak((isAra?phoneText(clean):clean).slice(0,600),{language:'en-US',...phoneVoiceOpts(isAra?'ara':''),rate:speechRate(0.96)});}catch{}
+  await warmPhoneVoice();
+  try{Speech.speak(phoneText(clean).slice(0,600),{...phoneVoiceOpts(personaName),rate:speechRate(0.96)});}catch{}
 }

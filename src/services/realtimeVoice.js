@@ -289,7 +289,7 @@ async function speakPhone(text,onStateChange,my){
   playedAny=true;
   onStateChange?.('speaking');
   await new Promise(res=>{
-    try{Speech.speak(say.slice(0,900),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
+    try{Speech.speak(say.slice(0,900),{...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
     catch{res();}
   });
 }
