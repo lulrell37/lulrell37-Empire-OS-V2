@@ -1376,9 +1376,19 @@ const CONTINUE_LOOSE = /(?:^|[.!?\n]\s*|,\s*)(?:(?:ok(?:ay)?|so|and|please|just)
 // is an order, the approval his standing rule says a task is (owner, 2026-12-03). Only the "be able to / have a way to"
 // forms, so "I need to know why…" or "I want to understand" stay talk.
 const NEED = /^i\s+(?:really\s+)?(?:ne+d?|want|wish)\s+(?:to\s+)?(?:(?:verbal+y|vocal+y|just|also)\s+)*(?:be able to|(?:have|get) (?:a way to|the ability to)|(?:the )?ability to)\b/i;
+// A status question ("Is that done?", "Did we log in?") is answered first, never a Start card (owner,
+// 2026-12-05: "...we still need to fix that... I said log into Instagram. Is that done?" matched GO's "fix that"
+// and started a worker instead of answering). Not when the message opens with its own go.
+const STATUS_Q = /^(?:is|are|was|were|did|does|do|has|have|had)\b[^?]*\?\s*$/i;
+function statusQuestion(t) {
+  const parts = String(t || '').split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).filter(Boolean);
+  if (!parts.length || !STATUS_Q.test(parts[parts.length - 1])) return false;
+  return !(parts.length > 1 && /^(?:yes|yeah|yep|go|go ahead|do it|ok(?:ay)?|sure)\b/i.test(parts[0]));
+}
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
+  if (statusQuestion(t)) return false;
   if (NEED.test(t.replace(LEAD_IN, '').trim())) return true;
   if (GO.test(t) || CONTINUE_LOOSE.test(t.replace(LEAD_IN, ''))) return true;
   if (WANT_NOT.test(t)) return true;
@@ -1423,7 +1433,7 @@ async function lastJarvisReply(q) {
 }
 async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
   if (depth === 0 && ownerGo(asked)) return { run: true };
-  if (depth === 0 && !replay && !possibilityQuestion(asked) && String(asked || '').trim()) {
+  if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '')) && String(asked || '').trim()) {
     const prev = await lastJarvisReply(d().query || require('./db').query);
     if (await intentGo(asked, prev)) return { run: true };
   }
@@ -1437,7 +1447,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
   await q('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg }), Date.now()]);
   return { run: false, confirm: { id, label, detail },
-    text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so no worker is running. Tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants a worker on it. It starts when he taps Start on the card or says go.` };
+    text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so no worker is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants a worker on it. It starts when he taps Start on the card or says go.` };
 }
 
 const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts a conflict-fix worker per clashing branch by itself (no Start card; it merges main in keeping both sides, runs the tests, pushes the branch under the same name), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him on your bot what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him it's being fixed, don't ask him anything. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
@@ -1446,4 +1456,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

@@ -1802,6 +1802,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (sink.ventureJob) require('./jobProgress').done(sink.ventureJob, 'Report written'); // 100% only now: every step and the report are done
   const replies = [reply];
   const looked = [];
+  // 2026-12-05: the resumed engine only sees this tool-results message, not his line, and answered a
+  // different thing (the Google line of a health check) when he asked "did we log into Instagram?".
+  const asking = (t) => { const w = String(t || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim(); return !w || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(t)) ? '' : `[HIS MESSAGE, which you are answering: "${w.slice(0, 600)}" — your first sentence is the literal answer to it (a yes/no question gets Yes or No first), from the receipts above; not about any other result that came back with them.]\n`; };
 
   // Up to 3 lookup rounds. The follow-up must leave room for more: "weather,
   // calendar and email" often comes back as one tag at a time, and telling her
@@ -1812,7 +1815,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (!inj) break;
     looked.push(inj);
     messages.push({ role: 'assistant', content: reply });
-    messages.push({ role: 'user', content: `[tool results — where a persona's actions are listed, those receipts are what really happened: report them, never "done" for something that failed or never ran]\n\n${inj}\n\n[If something Mr. Burrus asked for still needs a lookup you haven't done, emit every remaining read tag now, together, and nothing else. Otherwise reply to him covering everything he asked, using these results — don't re-run a lookup that's already above.]` });
+    messages.push({ role: 'user', content: `[tool results — where a persona's actions are listed, those receipts are what really happened: report them, never "done" for something that failed or never ran]\n\n${inj}\n\n${asking(userText)}[If something Mr. Burrus asked for still needs a lookup you haven't done, emit every remaining read tag now, together, and nothing else. Otherwise reply to him covering everything he asked, using these results — don't re-run a lookup that's already above.]` });
     reply = await brain(messages);
     replies.push(reply);
   }
