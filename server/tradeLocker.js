@@ -31,16 +31,16 @@ const STOP_FLOOR = { XAUUSD: () => 10, BTCUSD: (px) => px * 0.008, NAS100: (px) 
 // Loss = stop distance × lots × $ per 1.0 move per lot (gold 100 oz a lot; Bitcoin and
 // Nasdaq from the instrument's contract size). Gold and Bitcoin take the most that fits
 // in 0.01 steps under MAX_QTY (gold: a stop up to $20 goes in at 0.02, $20-$40 at 0.01,
-// wider is skipped); Nasdaq's lots are much smaller per point, so it is sized UP to the
-// limit (up to INDEX_MAX_QTY). Every order: setups, swings, re-entries, news trades,
+// wider is skipped); Nasdaq and forex keep the order's own size (0.02) and are only cut down
+// when the stop would lose more than the limit (2026-12-04: $40 is a ceiling, not a target; only the retired
+// Nasdaq desk's explicit maxQty sizes up). Every order: setups, swings, re-entries, news trades,
 // quick scalps, add-ons, his own.
 const GOLD_MAX_LOSS = Number(process.env.GOLD_MAX_LOSS) || 40;
 const FX_MAX_LOSS = Number(process.env.FX_MAX_LOSS) || 40;
 const MAX_LOSS = { XAUUSD: GOLD_MAX_LOSS, BTCUSD: Number(process.env.BTC_MAX_LOSS) || 40, NAS100: Number(process.env.NAS_MAX_LOSS) || 40, EURUSD: FX_MAX_LOSS, GBPUSD: FX_MAX_LOSS, USDJPY: FX_MAX_LOSS };
 // Forex (owner, 2026-11-27: "open up beyond gold, Bitcoin and Nasdaq, use the ones she
 // found"): EUR/USD, GBP/USD, USD/JPY. A lot is FX_CONTRACT_SIZE units (100,000 unless
-// the instrument says otherwise). Sized UP to the $40 limit like the Nasdaq (0.02 lots of
-// EUR/USD would risk about $4), never past FX_MAX_QTY. USD/JPY moves in yen, so its
+// the instrument says otherwise). Sized like gold since 2026-12-04: the order's own 0.02, cut down only when the stop would lose more than $40. USD/JPY moves in yen, so its
 // dollars per 1.0 move per lot are the contract ÷ the price.
 const FX = new Set(['EURUSD', 'GBPUSD', 'USDJPY']);
 const isFx = (symbol) => FX.has(String(symbol || '').toUpperCase());
@@ -90,6 +90,8 @@ function riskLots(symbol, stopDist, cap = MAX_QTY, contract = contractKnown(symb
   const fit = Math.floor((maxLossFor(symbol) / (d * contract)) * 100 + 1e-9) / 100;
   return Math.min(cap, +fit.toFixed(2));
 }
+// The most lots an order may be sized to: its own size, except an index with an explicit maxQty.
+const sizingCap = (symbol, q, maxQty) => (isIndex(symbol) && maxQty != null ? Math.min(Number(maxQty) || INDEX_MAX_QTY, INDEX_MAX_QTY) : q);
 function goldLots(stopDist, cap = MAX_QTY) { return riskLots('XAUUSD', stopDist, cap, GOLD_OZ_PER_LOT); }
 const tooWideText = (symbol, stopDist) => `the ${MARKET_NAME[canonical(symbol)] || canonical(symbol)} stop is ${Math.abs(Number(stopDist)).toFixed(2)} from entry: even 0.01 lot would lose more than the $${maxLossFor(symbol)} ${MARKET_NAME[canonical(symbol)] || ''} limit, so it was skipped`.replace(/  +/g, ' ');
 const goldTooWide = (stopDist) => tooWideText('XAUUSD', stopDist);
@@ -536,9 +538,11 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
     if (!(isFinite(entry) && entry)) throw new Error(`no ${MARKET_NAME[canonical(symbol)] || symbol} price to size the order against, so no order was placed`);
     const dist = entry - Number(stopLoss);
     const contract = await tlContractSize(symbol);
-    const idx = isIndex(symbol), fx = isFx(symbol);
     // Dollars per 1.0 move per lot: USD/JPY's moves are in yen.
-    const lots = riskLots(symbol, dist, idx ? Math.min(maxQty != null ? Number(maxQty) || INDEX_MAX_QTY : INDEX_MAX_QTY, INDEX_MAX_QTY) : fx ? FX_MAX_QTY : q, contract, entry);
+    // $40 is a ceiling, never a target (owner, 2026-12-04): the base size is the order's own (the usual
+    // 0.02) and is only cut when the stop would lose more. Only an explicit `maxQty` on an index (the
+    // retired Nasdaq desk, which sizes to its own dollar risk) still sizes up, to INDEX_MAX_QTY.
+    const lots = riskLots(symbol, dist, sizingCap(symbol, q, maxQty), contract, entry);
     if (lots == null) throw new Error(`couldn't read ${symbol}'s contract size, so it can't be sized to the $${maxLossFor(symbol)} limit and no order was placed (NAS_CONTRACT_SIZE sets it)`);
     if (!lots) throw Object.assign(new Error(tooWideText(symbol, dist)), { goldTooWide: true, tooWide: true });
     if (lots !== q) { sizedFrom = q; body.qty = lots; }
@@ -701,7 +705,7 @@ function tlFormatSnapshot(snap) {
   return L.join('\n');
 }
 
-module.exports = { cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
+module.exports = { sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
   MAX_QTY, ENTRY_COPIES, entryCopies, minStopDist, tlAtr1H,
   tlConnect, tlStatus, tlAccountState, tlListInstruments, tlInstrumentsById, tlInstrument,
   tlQuote, tlHistory, tlPositions, tlOrdersHistory, tlPlaceOrder, tlClosePosition, tlModifyPosition, tlOrders, tlCancelOrder, tlOrderState,

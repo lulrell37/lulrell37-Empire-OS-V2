@@ -470,14 +470,14 @@ function startNewsWireCron() {
   if (process.env.NEWS_WIRE === 'off') return console.log('W.I.R.E. news desk cron disabled (NEWS_WIRE=off)');
   if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
   schedule('news_wire', '*/10 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
-  // 8:30 AM ET data desk (CPI, jobs, claims…) -> gold trade via T.A.L.O.N.
-  // Retries until the numbers are out. ECON_DESK=off to stop.
+  // 8:30 AM ET data desk (CPI, jobs, claims…) -> a call on every market the numbers move, through
+  // T.A.L.O.N. First read at 8:30:00 sharp, then every 30 s until a result or 8:40:00
+  // (newsWire.runEconWindow). Forecasts are cached at 8:20. A restart inside the window resumes it.
+  // ECON_DESK=off to stop.
   if (process.env.ECON_DESK !== 'off') {
-    schedule('econ_desk', '32,36,42,50 8 * * 1-5', () => {
-      newsWire.runEconDesk()
-        .then((r) => console.log('econ desk:', JSON.stringify(r)))
-        .catch((e) => console.error('econ desk failed:', e.message));
-    }, { timezone: 'America/New_York' });
+    schedule('econ_desk', '0 20 8 * * 1-5', () => { newsWire.prefetchEconForecasts().then((r) => console.log('econ desk forecasts:', JSON.stringify(r))); }, { timezone: 'America/New_York' });
+    schedule('econ_desk', '0 30 8 * * 1-5', () => { newsWire.runEconWindow().catch((e) => console.error('econ desk failed:', e.message)); }, { timezone: 'America/New_York' });
+    setTimeout(async () => { try { if (!(await require('./switches').isOn('econ_desk').catch(() => true))) return; if (newsWire.resumeEconWindow()) console.log('econ desk: resumed inside the 8:30-8:40 window'); } catch (e) { console.error('econ desk failed:', e.message); } }, 20000);
   }
   console.log('W.I.R.E. news desk cron scheduled (every 10m)');
   // Breaking watch: every few minutes, around the clock (server/newsWire.js).

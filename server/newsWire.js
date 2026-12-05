@@ -298,32 +298,40 @@ Reply ONLY with JSON: {"breaking": true|false, "key": "short story slug", "headl
 }
 
 // --- News -> T.A.L.O.N. trade hand-off (demo account only) ---
+// Returns { placed: [symbol], skipped: { symbol: why } } so the 8:30 desk can tell him what happened to each call.
 async function newsTradeHandoff(impacts) {
-  // T.A.L.O.N. only trades gold and Bitcoin, news calls included.
+  // T.A.L.O.N. trades the markets in SYMBOLS (gold, Bitcoin, Nasdaq, three forex pairs), news calls included.
+  const res = { placed: [], skipped: {} };
   const offMarkets = await require('./talonSwitch').haltedMarkets().catch(() => ({}));
+  for (const i of impacts) {
+    if (!/^high/.test(i.confidence)) res.skipped[i.symbol] = 'not high conviction';
+    else if (!SYMBOLS.includes(i.symbol)) res.skipped[i.symbol] = 'not a market T.A.L.O.N. trades';
+    else if (offMarkets[i.symbol]) res.skipped[i.symbol] = 'that market is switched off';
+  }
   const highs = impacts.filter((i) => /^high/.test(i.confidence) && SYMBOLS.includes(i.symbol) && !offMarkets[i.symbol]);
-  if (!highs.length) return;
+  if (!highs.length) return res;
+  const skipAll = (why) => { for (const i of highs) res.skipped[i.symbol] = why; return res; };
   const blockedNow = await require('./talonSwitch').blocked().catch(() => '');
-  if (blockedNow) { console.log(`newswire: news trades skipped — ${blockedNow}`); return; }
+  if (blockedNow) { console.log(`newswire: news trades skipped — ${blockedNow}`); return skipAll(blockedNow); }
   if ((await getSetting('news_wire_trades', '1')) !== '1') {
     console.log('newswire: high-confidence calls but news trades are off —', highs.map((i) => `${i.side} ${i.symbol}`).join(', '));
-    return;
+    return skipAll('news trades are off');
   }
   let st = tlStatus();
-  if (!st.connected) { try { await tlConnect(); st = tlStatus(); } catch (e) { console.error('newswire->talon: cannot reach TradeLocker', e.message); return; } }
+  if (!st.connected) { try { await tlConnect(); st = tlStatus(); } catch (e) { console.error('newswire->talon: cannot reach TradeLocker', e.message); return skipAll('TradeLocker unreachable'); } }
   const live = st.env !== 'demo';
-  if (live && (await getSetting('talon_live', '0')) !== '1') { console.log('newswire->talon: LIVE account and LIVE TRADING not armed — not placing'); return; }
+  if (live && (await getSetting('talon_live', '0')) !== '1') { console.log('newswire->talon: LIVE account and LIVE TRADING not armed — not placing'); return skipAll('live account not armed'); }
 
   for (const imp of highs) {
     let snap;
-    try { snap = await tlSnapshot(imp.symbol); } catch { console.log(`newswire->talon: no market data for ${imp.symbol}`); continue; }
+    try { snap = await tlSnapshot(imp.symbol); } catch { console.log(`newswire->talon: no market data for ${imp.symbol}`); res.skipped[imp.symbol] = 'no market data'; continue; }
     let lv;
     try { lv = await newsTradeLevels({ symbol: imp.symbol, side: imp.side, snapshot: tlFormatSnapshot(snap), thesis: imp.thesis }); }
-    catch (e) { console.log(`newswire->talon: ${imp.symbol} levels call failed —`, e.message); continue; }
-    if (!lv) { console.log(`newswire->talon: ${imp.symbol} — T.A.L.O.N. couldn't set levels`); continue; }
+    catch (e) { console.log(`newswire->talon: ${imp.symbol} levels call failed —`, e.message); res.skipped[imp.symbol] = 'levels call failed'; continue; }
+    if (!lv) { console.log(`newswire->talon: ${imp.symbol} — T.A.L.O.N. couldn't set levels`); res.skipped[imp.symbol] = "couldn't set levels"; continue; }
     const price = snap.quote?.mid ?? (imp.side === 'buy' ? snap.quote?.ask : snap.quote?.bid);
     const g = guardStop({ symbol: imp.symbol, side: imp.side, entry: price, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit, snap });
-    if (g.skip) { console.log(`newswire->talon: ${imp.symbol} skipped — ${g.skip}`); continue; }
+    if (g.skip) { console.log(`newswire->talon: ${imp.symbol} skipped — ${g.skip}`); res.skipped[imp.symbol] = g.skip; continue; }
     if (g.widened) console.log(`newswire->talon: ${imp.symbol} ${g.note}`);
     lv = { ...lv, stopLoss: g.stopLoss, takeProfit: await sharedTarget({ symbol: imp.symbol, side: imp.side, entry: price, takeProfit: g.takeProfit }) };
     // Every news trade goes in entryCopies() times (once, every market, since 2026-11-22); one alert covers them all.
@@ -340,33 +348,40 @@ async function newsTradeHandoff(impacts) {
       } catch (e) {
         console.error(`newswire->talon: ${imp.symbol} order rejected —`, e.message);
         orderRejected({ symbol: imp.symbol, side: imp.side, error: e.message });
+        res.skipped[imp.symbol] = e.halted ? e.message : `order rejected: ${e.message}`.slice(0, 120);
       }
     }
     if (!r) continue;
+    res.placed.push(imp.symbol); delete res.skipped[imp.symbol];
     tradeOpened({ symbol: imp.symbol, side: r.side, qty: r.qty, entry: price, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit, rationale: why, setup: 'news', copies });
     const note = `[news trade] ${r.side} ${imp.symbol} ×${copies} @ ~${price ?? 'mkt'} on: ${imp.thesis}`;
     await saveMemory(TRADER_ID, note).catch(() => {});
     await saveMemory('wire', note).catch(() => {});
   }
+  return res;
 }
 
-// --- 8:30 AM data desk -> gold trade ---
-// The U.S. economic releases (CPI, PPI, the jobs report, jobless claims, retail
-// sales, GDP, PCE…) all drop at 8:30 AM ET, and gold reacts hard to the surprise
-// vs. forecast. Weekdays at 8:32 / 8:36 / 8:42 / 8:50 ET (server/index.js) W.I.R.E.
-// reads what came out; a clear surprise becomes a BUY/SELL hand-off to T.A.L.O.N.
-// on XAUUSD through the same newsTradeHandoff as any other news call (demo, or live once armed,
-// `news_wire_trades` toggle respected). A.R.A. tells Mr. Burrus what the number
-// was and what was done. Once a day (`wire_830_date`); "not out yet" retries on
-// the next slot. ECON_DESK=off disables the cron.
-async function runEconDesk() {
-  if ((await getSetting('news_wire', '1')) !== '1') return { skipped: 'news wire off' };
-  const today = todayET();
-  if ((await getSetting('wire_830_date', '')) === today) return { skipped: 'already handled today' };
+// --- 8:30 AM data desk -> every market it moves ---
+// The U.S. releases (CPI, PPI, jobs, claims, retail sales, GDP, PCE…) drop at 8:30:00 AM ET and move
+// gold, the dollar pairs and the Nasdaq. Owner, 2026-12-04 (the 8:30 move was over before the old
+// 8:32 / 8:36 / 8:42 / 8:50 retries, and only gold was handed over): the desk now reads at 8:30:00
+// sharp and every 30 s until a result is back or 8:40:00 (`runEconWindow`, started by index.js).
+// The numbers come from BLS's API (server/econData.js: CPI, PPI, jobs, wages) against the forecasts
+// cached from the calendar feed; a Claude web search is only the fallback for what BLS doesn't
+// publish (claims, retail sales, GDP, PCE…), and the alert says which source answered. A hot USD
+// surprise = gold / EUR/USD / GBP/USD / Nasdaq sell, USD/JPY buy (soft = the reverse), Bitcoin only
+// on a strong one. Each high / medium call goes through newsTradeHandoff with its own symbol, so every
+// switch, halt, day stop, live arming and stop rule applies. Once a day (`wire_830_date`, set BEFORE
+// any order so a restart can't trade twice). ECON_DESK=off disables it.
+const econ = require('./econData');
+const ECON_CLAUDE_GAP_MS = 85000, ECON_CLAUDE_MAX = 5, ECON_CLAUDE_AFTER_S = 90;
+const econState = { day: '', forecasts: null, claudeAt: 0, claudeN: 0, running: false };
+
+async function claudeEconRead() {
   const { claudeText, WEB_SEARCH_TOOL } = require('./llm');
   const dateLine = new Date().toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const out = await claudeText(
-    `Today is ${asOf()}. You are W.I.R.E., the news desk, reading the 8:30 AM ET U.S. economic data release for the gold trading desk. Search the live web for the reports released at 8:30 AM ET TODAY (CPI / core CPI, PPI, nonfarm payrolls + unemployment rate + wages, initial jobless claims, retail sales, GDP, PCE / core PCE, durable goods, and similar). Use only numbers actually published today, never last month's.
+    `Today is ${asOf()}. You are W.I.R.E., the news desk, reading the 8:30 AM ET U.S. economic data release for the trading desk. Search the live web for the reports released at 8:30 AM ET TODAY (CPI / core CPI, PPI, nonfarm payrolls + unemployment rate + wages, initial jobless claims, retail sales, GDP, PCE / core PCE, durable goods, and similar). Use only numbers actually published today, never last month's.
 How gold reacts: a HOT surprise (inflation above forecast, payrolls/wages/growth/retail stronger than forecast, jobless claims lower than forecast) lifts the dollar and yields -> gold falls -> "sell". A SOFT surprise (the reverse) -> gold rises -> "buy". In line with forecast (CPI/PCE within 0.1 pt, payrolls within ~50k, claims within ~10k) or mixed signals with no clear lead -> "none". When several reports come out, the inflation and jobs numbers outrank the rest.
 Reply with exactly ONE line, nothing else:
 RELEASED | <report names> | <actual vs forecast, key numbers> | buy|sell|none | high|medium|low | <one-sentence reason>
@@ -376,19 +391,124 @@ or NOT_YET (today has an 8:30 release but the numbers aren't published yet), or 
   );
   const line = String(out || '').split('\n').map((l) => l.trim()).find((l) => /^(RELEASED|NOT_YET|NONE)\b/i.test(l)) || '';
   if (!line || /^NOT_YET/i.test(line)) return { pending: true };
-  await setSetting('wire_830_date', today);
-  if (/^NONE/i.test(line)) return { release: false };
-
+  if (/^NONE/i.test(line)) return { none: true };
   const [, reports = '', numbers = '', side = '', conviction = '', reason = ''] = line.split('|').map((x) => x.trim());
-  const dir = side.toLowerCase();
-  const trade = (dir === 'buy' || dir === 'sell') && /^(high|medium)/i.test(conviction);
-  const thesis = `8:30 data — ${reports}: ${numbers}. ${reason}`.slice(0, 400);
-  await saveMemory('wire', `[8:30 data] ${thesis} -> gold ${trade ? dir : 'no trade'}`);
-  const { araNote } = require('./talonAlerts');
-  araNote(`📊 **W.I.R.E. — 8:30 data**, Mr. Burrus: ${reports}\n${numbers}\n${reason}\n`
-    + (trade ? `→ Gold **${dir.toUpperCase()}** — handed to T.A.L.O.N. to put through.` : `→ No gold trade (${dir === 'none' ? 'in line / mixed' : `${conviction || 'low'} conviction`}).`));
-  if (trade) await newsTradeHandoff([{ symbol: 'XAUUSD', side: dir, confidence: 'high', thesis }]);
-  return { release: true, side: dir, conviction, traded: trade };
+  return { reports, numbers, side: side.toLowerCase(), conviction: conviction.toLowerCase(), reason };
+}
+
+// One read. deps are for tests. Returns { pending } | { release: false } | { release: true, … }.
+async function runEconDesk(deps = {}) {
+  if ((await getSetting('news_wire', '1')) !== '1') return { skipped: 'news wire off' };
+  const now = deps.now || new Date();
+  const today = deps.today || todayET();
+  if ((await getSetting('wire_830_date', '')) === today) return { skipped: 'already handled today' };
+  const t = econ.etParts(now);
+  if (econState.day !== today) Object.assign(econState, { day: today, forecasts: null, claudeAt: 0, claudeN: 0 });
+
+  // Forecasts (cached; normally read before 8:30 by prefetchEconForecasts).
+  let ev = econState.forecasts;
+  if (!ev) {
+    try { ev = await (deps.loadForecasts || econ.loadForecasts)(today); econState.forecasts = ev; }
+    catch (e) { console.error(`econ desk failed: forecast calendar unavailable (${e.message}) — using the web read`); ev = null; }
+  }
+  if (ev && ev.feedOk && !ev.length) { await setSetting('wire_830_date', today); return { release: false, why: 'no 8:30 release on the calendar' }; }
+
+  // 1) BLS: seconds after the release.
+  let found = null, blsErr = null;
+  const covered = (ev || []).filter((e) => e.report);
+  if (covered.length) {
+    try {
+      const ids = [...new Set(covered.map((e) => e.report.bls))];
+      const series = await (deps.fetchBls || econ.fetchBls)(ids, t);
+      const rows = covered.map((e) => ({ rep: e.report, forecast: e.forecast, actual: econ.actualFor(e.report, series[e.report.bls], t) })).filter((r) => r.actual != null);
+      if (rows.length) {
+        const sc = econ.score(rows);
+        found = { source: 'BLS (official numbers)', reports: rows.map((r) => r.rep.name).join(', '), numbers: sc.lines.join('; '), usd: sc.usd, conviction: sc.conviction,
+          reason: sc.usd === 'none' ? 'in line / mixed' : `net ${sc.usd === 'up' ? 'hot' : 'soft'} surprise (USD ${sc.usd})` };
+      }
+    } catch (e) { blsErr = e.message; console.error(`econ desk failed: BLS read (${e.message})`); }
+  }
+
+  // 2) Fallback: the Claude web read, throttled (it is slow and costs a search).
+  if (!found) {
+    const secs = econ.etSeconds(now);
+    const nonBls = !ev || (!ev.feedOk && !ev.length) || (ev || []).some((e) => !e.report && econ.OTHER_830.test(e.title));
+    const allowed = nonBls || blsErr || secs - econ.WINDOW_START >= ECON_CLAUDE_AFTER_S || deps.forceClaude;
+    const nowMs = now.getTime();
+    if (allowed && econState.claudeN < ECON_CLAUDE_MAX && nowMs - econState.claudeAt >= ECON_CLAUDE_GAP_MS) {
+      econState.claudeAt = nowMs; econState.claudeN++;
+      const c = await (deps.claudeRead || claudeEconRead)();
+      if (c.none) { await setSetting('wire_830_date', today); return { release: false }; }
+      if (!c.pending) {
+        const gold = c.side === 'buy' || c.side === 'sell' ? c.side : 'none';
+        found = { source: 'web search (Claude read — BLS had nothing for it)', reports: c.reports, numbers: c.numbers, usd: econ.usdFromGold(gold), conviction: /^high/.test(c.conviction) ? 'high' : /^medium/.test(c.conviction) ? 'medium' : 'low', reason: c.reason };
+      }
+    }
+  }
+  if (!found) return { pending: true };
+
+  await setSetting('wire_830_date', today); // before any order: a restart can never trade it twice
+  const calls = econ.marketCalls(found.usd, found.conviction);
+  const thesis = `8:30 data — ${found.reports}: ${found.numbers}. ${found.reason}`.slice(0, 400);
+  const impacts = econ.MARKETS.filter((sym) => calls[sym].side !== 'none')
+    .map((sym) => ({ symbol: sym, side: calls[sym].side, confidence: 'high', thesis: `${thesis} (${sym}: ${calls[sym].why})`.slice(0, 400) }));
+  await saveMemory('wire', `[8:30 data] ${thesis} -> ${impacts.map((i) => `${i.symbol} ${i.side}`).join(', ') || 'no trades'}`).catch(() => {});
+  const res = impacts.length ? await (deps.handoff || newsTradeHandoff)(impacts) : { placed: [], skipped: {} };
+  const lines = econ.MARKETS.map((sym) => {
+    const c = calls[sym];
+    if (c.side === 'none') return `• ${sym}: no call (${c.why})`;
+    return res.placed.includes(sym) ? `• ${sym}: **${c.side.toUpperCase()}** (${c.conviction}) — handed to T.A.L.O.N., placed`
+      : `• ${sym}: ${c.side.toUpperCase()} (${c.conviction}) — NOT placed: ${res.skipped[sym] || 'no result'}`;
+  });
+  (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**, Mr. Burrus: ${found.reports}\n${found.numbers}\n${found.reason}\nSource: ${found.source}\n${lines.join('\n')}`);
+  return { release: true, source: found.source, usd: found.usd, conviction: found.conviction, calls, placed: res.placed, skipped: res.skipped };
+}
+
+// Cache today's forecasts before the release (index.js, 8:20 ET and at the start of the window).
+async function prefetchEconForecasts(deps = {}) {
+  const today = deps.today || todayET();
+  if (econState.day !== today) Object.assign(econState, { day: today, forecasts: null, claudeAt: 0, claudeN: 0 });
+  try { econState.forecasts = await (deps.loadForecasts || econ.loadForecasts)(today); return { events: econState.forecasts.length }; }
+  catch (e) { console.error(`econ desk failed: forecast prefetch (${e.message})`); return { error: e.message }; }
+}
+
+// The 8:30:00 - 8:40:00 ET loop: read now, then every 30 s until a result or the deadline.
+// `deps.sleep` / `deps.nowFn` are for tests. Single-flight per process.
+async function runEconWindow(deps = {}) {
+  if (econState.running) return { skipped: 'already running' };
+  econState.running = true;
+  const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const nowFn = deps.nowFn || (() => new Date());
+  const everyMs = deps.everyMs || 30000;
+  let tries = 0, last = null;
+  try {
+    for (;;) {
+      const now = nowFn();
+      if (!econ.isWeekday(now) || econ.etSeconds(now) >= econ.WINDOW_END) break;
+      tries++;
+      try { last = await runEconDesk({ ...deps, now }); }
+      catch (e) { console.error(`econ desk failed: ${e.message}`); last = { error: e.message }; }
+      console.log('econ desk:', JSON.stringify(last, (k, v) => (k === 'calls' ? undefined : v)));
+      if (!last.pending && !last.error) return { ...last, tries };
+      const wait = Math.max(0, everyMs - (nowFn() - now));
+      if (econ.etSeconds(nowFn()) + wait / 1000 >= econ.WINDOW_END) break;
+      await sleep(wait);
+    }
+    // The window closed with no usable numbers: say so, never fail quietly.
+    const today = deps.today || todayET();
+    if (tries > 0 && (await getSetting('wire_830_date', '')) !== today) {
+      console.error(`econ desk failed: no 8:30 numbers found by 8:40 ET after ${tries} reads${last?.error ? ` (last error: ${last.error})` : ''}`);
+      (deps.alert || require('./talonAlerts').araNote)(`📊 **W.I.R.E. — 8:30 data**: I couldn't find the 8:30 numbers by 8:40 (${tries} reads). No news trades were placed from the release.`);
+    }
+    return { gaveUp: true, tries };
+  } finally { econState.running = false; }
+}
+// A restart inside the window picks the loop back up (a handled day is skipped by wire_830_date).
+function resumeEconWindow(deps = {}) {
+  const now = (deps.nowFn || (() => new Date()))();
+  if (!econ.inWindow(now)) return false;
+  runEconWindow(deps).catch((e) => console.error('econ desk failed:', e.message));
+  return true;
 }
 
 // --- loop ---
@@ -402,4 +522,4 @@ async function tick() {
   }
 }
 
-module.exports = { tick, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, parseBrief, freshHeadline, freshImpact };
+module.exports = { tick, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };
