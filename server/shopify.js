@@ -331,7 +331,7 @@ async function webhook(req, send = defaultSend) {
   if (seen.has(id)) return 200;
   seen.set(id, now);
   const text = eventText(String(req.headers['x-shopify-topic'] || ''), d, String(req.headers['x-shopify-shop-domain'] || '').replace('.myshopify.com', ''));
-  if (text) await send(text).catch((e) => console.error(`shopify failed: alert not sent: ${mask(e.message)}`));
+  if (text) await send(text).catch((e) => { console.error(`shopify failed: alert not sent: ${mask(e.message)}`); try { require('./loud').tellAra('shopify-webhook', `⚠️ Shopify sent an event but the alert couldn't go out on Telegram (${mask(e.message)}), and Shopify won't resend it:\n${text}`.slice(0, 1500)).catch(() => {}); } catch {} });
   return 200;
 }
 async function defaultSend(text) {

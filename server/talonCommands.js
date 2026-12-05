@@ -17,7 +17,7 @@
 const { query } = require('./db');
 const { syncedRows, upsertSyncRow, getSetting, setSetting, newId } = require('./syncStore');
 const tl = require('./tradeLocker');
-const { recordTradeOpen, parkOpenTrades } = require('./tradeJournal');
+const { recordTradeOpen, journalFailed, parkOpenTrades } = require('./tradeJournal');
 
 const SYMS = require('./talonBrain').SYMBOLS; // all six of his markets (2026-11-27; Nasdaq was missing here)
 const NAME = { XAUUSD: 'gold', BTCUSD: 'Bitcoin', NAS100: 'Nasdaq', EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY' };
@@ -88,7 +88,7 @@ async function enter({ symbol, side, stop, target }) {
   const q = await tl.tlQuote(symbol).catch(() => null);
   const entry = num(side === 'buy' ? q?.ask : q?.bid) ?? num(q?.mid);
   await recordTradeOpen({ symbol, side, qty: r.qty, entry, stopLoss: r.stopLoss, takeProfit: r.takeProfit,
-    rationale: 'placed on Mr. Burrus\'s order', orderId: r.orderId, setup: 'manual', auto: 0, alert: false });
+    rationale: 'placed on Mr. Burrus\'s order', orderId: r.orderId, setup: 'manual', auto: 0, alert: false }).catch(journalFailed);
   return `${side.toUpperCase()} ${NAME[symbol]} ${r.qty} placed — stop ${r.stopLoss}${r.takeProfit != null ? `, target ${r.takeProfit}` : ''}${r.widenedFrom != null ? ` (stop widened from ${r.widenedFrom} to the main stop rule's minimum)` : ''}`;
 }
 
