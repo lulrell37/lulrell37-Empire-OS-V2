@@ -523,7 +523,7 @@ function faithBlock(personaId) {
 // for rogue, ara, jarvis) have to be in her prompt or she says she can't.
 function araTools() {
   return ARA_TOOLS + '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./transcribe').TRANSCRIBE_TOOLS
-    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL
+    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL + '\n' + require('./briefIntent').TOOL
     // Her extra tools (jobs, T.A.L.O.N.'s strategies), which this prompt didn't carry before.
     + (PERSONA_EXTRA_TOOLS.ara ? `\n${PERSONA_EXTRA_TOOLS.ara}` : '');
 }
@@ -655,7 +655,7 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
@@ -873,6 +873,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (r.headline) return `BREAKING_NOW (${r.via}): the latest is ${r.headline}. ${r.detail} (${r.source}) — already alerted earlier.`;
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
+      if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
       if (name === 'NEWS_NOW' && ['ara', 'wire'].includes(persona)) {
         const r = await require('./newsWire').refreshNewsBrief({ force: true, trigger: 'manual' });
         if (r && r.ok) return `NEWS_NOW: ✓ W.I.R.E. pulled a fresh brief and it already went to him in full from A.R.A.'s bot — don't paste it; answer his question from it in a few lines.\n${await newsBlock({ fresh: true })}`;

@@ -289,9 +289,11 @@ async function handleMessages(personaId, bot, msgs) {
     return;
   }
 
-  // /brief — A.R.A.'s morning brief on demand (the 6 AM one, re-run now).
-  if (personaId === 'ara' && text === '/brief') {
-    await bot.sendChatAction(chatId, 'typing');
+  // The morning brief on demand, by meaning (server/briefIntent.js): "/brief", "give me my brief", "brief me",
+  // "where's my brief"... runs the full brief (the 6 AM one, re-run now) before her model can improvise a summary.
+  if (personaId === 'ara' && !require('../groupChat').isGroupChat(msg.chat)) {
+    if (await require('../briefIntent').handle(text, { deliver, typing: () => bot.sendChatAction(chatId, 'typing') })) return;
+  } else if (personaId === 'ara' && text === '/brief') {
     try { await require('../morningBrief').runMorningBrief({ force: true }); }
     catch (e) { await deliver(`Couldn't build the brief: ${e.message}`); }
     return;
