@@ -503,7 +503,7 @@ function fakeGitHub() {
   // ---- A worker's report is voiced first, then the text, unchanged ----
   try {
     const events = []; const re3 = console.error; const errs3 = []; console.error = (...x) => errs3.push(x.join(' '));
-    const long = 'DONE\nRebuilt the report path so it speaks first. Details at https://github.com/x/y/issues/12 on branch worker/37-voice-thing, commit abcdef1234. See server/workers.js `voiceThenText()`. Third sentence that is dropped. ' + 'More text. '.repeat(80);
+    const long = 'DONE\nRebuilt the report path so it speaks first. Details at https://github.com/x/y/issues/12 on branch worker/37-voice-thing, commit abcdef1234. See server/workers.js `voiceThenText()`. Third sentence that is kept. ' + 'More text. '.repeat(80);
     const mk = (extra) => baseDeps(gh, { browse: async () => ({ status: 'done', text: long }), tell: async (t) => events.push(['text', t]), ...extra });
     const run = async (title) => { events.length = 0; await W.start({ kind: 'browse', title, task: 'open example.com' }); await sleep(GAP * 4); };
     delete process.env.WORKER_VOICE;
@@ -511,12 +511,24 @@ function fakeGitHub() {
     await run('voiced job');
     assert.deepStrictEqual(events.map((e) => e[0]), ['voice', 'text'], 'voice first, then text');
     const spoken = events[0][1], text = events[1][1];
-    assert.ok(spoken.length <= 600, 'at most 600 chars');
+    assert.ok(spoken.length > 600, 'long report voiced past the old 600 cap');
     assert.match(spoken, /Worker \d, voiced job, is done/); assert.match(spoken, /Rebuilt the report path/);
     assert.ok(!/https?:|github\.com|worker\/37|abcdef|issues\/12|#\d|server\/workers|voiceThenText|`/.test(spoken), 'no URLs, branches, ids, code: ' + spoken);
     assert.match(text, /^✅ Worker \d of 5 finished — "voiced job" \(browse, \d+ min\)\n\n/, 'text unchanged');
     assert.match(text, /worker\/37-voice-thing/, 'the text keeps its details');
     assert.strictEqual(W.spokenReport({ slot: 2, title: 'Fix thing', kind: 'code', status: 'failed', result: 'FAILED\nIt crashed: no key.' }), 'Worker 2, Fix thing, failed. It crashed: no key. Tell me if you want it tried again.');
+    assert.match(spoken, /Third sentence that is kept/);
+    {
+      const full = 'DONE\nWHAT I BUILT\n- Voice now covers the whole report, see server/workers.js and worker/238-x.\n\nTESTED\n- node server/scripts/test-workers.js passed, 40 of 40, commit abcdef1234 (https://github.com/o/r/pull/9).\n\nWHAT CAN GO WRONG\n- ElevenLabs character use goes up on long reports.\n- A slow voice could hold the text.\n\nNEEDS YOUR OK\n- Nothing on trading.\n\nREPLAY: none';
+      const sp = W.spokenReport({ slot: 3, title: 'Voice', kind: 'code', status: 'done', pushed: 'pushed worker/238-x', result: full });
+      for (const k of [/What i built/i, /whole report/, /Tested/, /passed, 40 of 40/, /What can go wrong/i, /ElevenLabs character use/, /slow voice/, /Needs your ok/i, /Nothing on trading/, /Say push to ship it\.$/]) assert.match(sp, k, String(k) + ' in: ' + sp);
+      assert.ok(!/https?:|github|server\/|worker\/|abcdef|test-workers|\.js|REPLAY|#\d|`/.test(sp), 'clean: ' + sp);
+      // a very long report is never cut mid-thought and says where the rest is
+      const huge = W.spokenReport({ slot: 1, title: 'Big', kind: 'code', status: 'done', result: 'DONE\n' + 'A full sentence about the work. '.repeat(1000) });
+      assert.ok(huge.length <= W.VOICE_MAX + 60 && /The rest is in the written report\.$/.test(huge) && /sentence about the work\. The rest/.test(huge), 'ceiling cuts at a sentence');
+      // ordinary prose with slashes and numbers is kept
+      assert.match(W.spokenReport({ slot: 1, title: 't', kind: 'code', status: 'done', result: 'DONE\nPass/fail was 12 of 12, version 2.5.' }), /Pass\/fail was 12 of 12, version 2\.5\./);
+    }
     assert.match(W.spokenReport({ slot: 1, title: 'x', kind: 'code', status: 'done', pushed: 'pushed worker/1-x', result: 'DONE\nOk.' }), /Say push to ship it\.$/);
     assert.match(W.spokenReport({ slot: 1, title: 'x', kind: 'code', status: 'needs_you', result: 'Which account?' }), /needs you/);
     assert.match(W.spokenReport({ slot: 1, title: 'J.A.R.V.I.S. fix', kind: 'code', status: 'done', result: 'ok' }), /Jarvis fix/, 'speakNames applied');
