@@ -140,6 +140,17 @@ llm.chatAs = async () => '';
   const b2 = await wire.breakingWatch({ search: async () => hit });
   assert.ok(b2.quiet && b2.repeat, 'same story never twice');
   assert.ok(JSON.parse(settings.breaking_seen).length >= 1);
+  // A confirmed death of a famous person is breaking, and major (never held overnight).
+  let askSeen = '';
+  const death = '{"breaking":true,"key":"caine death","headline":"Sir Michael Caine, Oscar-winning actor, dies at 93","detail":"Family statement confirms he died at home; reported by NPR and Deadline.","source":"NPR, family statement","severity":"major","dmv":false}';
+  const d1 = await wire.breakingWatch({ search: async (ask) => { askSeen = ask; return death; } });
+  assert.ok(/death of a famous person/.test(askSeen) && /celebrity/.test(askSeen), 'the ask lists famous deaths and celebrity news');
+  assert.ok(/never a rumor/.test(askSeen) && /"major"/.test(askSeen), 'strict confirmation and major rating are in the ask');
+  assert.ok(d1.sent && !d1.overnight, 'a celebrity death goes out, even overnight: ' + JSON.stringify(d1));
+  assert.ok(wire.parseBreaking(death).severity === 'major');
+  // Not breaking: a rumor / hoax is still judged false by the model and stays quiet.
+  const hoax = await wire.breakingWatch({ search: async () => '{"breaking": false}' });
+  assert.ok(hoax.quiet && !hoax.sent, 'a rumor stays quiet');
   console.log('✓ wire breaking watch');
 
   // --- A.R.A.'s news block ------------------------------------------------------
