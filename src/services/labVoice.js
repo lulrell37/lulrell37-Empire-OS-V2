@@ -171,12 +171,12 @@ export async function speakAs(personaId,text,{signal}={}){
   }catch{}
   if(signal?.aborted)return;
   if(uri)return playUri(uri,signal);
-  if(personaId==='ara')await warmPhoneVoice();
-  const say=personaId==='ara'?phoneText(clean):clean;
+  await warmPhoneVoice();
+  const say=phoneText(clean);
   if(!say)return;
   return new Promise((resolve)=>{
     signal?.addEventListener?.('abort',()=>{try{Speech.stop();}catch{}resolve();});
-    try{Speech.speak(say.slice(0,900),{language:'en-US',...phoneVoiceOpts(personaId),rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
+    try{Speech.speak(say.slice(0,900),{...phoneVoiceOpts(personaId),rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
     catch{resolve();}
   });
 }

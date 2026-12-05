@@ -221,8 +221,8 @@ export default function CommandScreen({navigation,route}){
     try{reportIssue('voice','Voice fell back to the phone voice',new Error(reason),{severity:'error',ttlMs:30*60000});}catch{}
   }
   // Phone-voice backup text: for A.R.A. cues/whispers stripped and names spoken (never Grok).
-  const phoneSay=(id,t)=>id==='ara'?phoneText(t):t;
-  const phoneSpeakReady=(id)=>id==='ara'?warmPhoneVoice():Promise.resolve();
+  const phoneSay=(id,t)=>phoneText(t);
+  const phoneSpeakReady=(id)=>warmPhoneVoice();
   const voiceControlRef=useRef(null); // {pause(),resume()} for whatever is currently speaking — set by speakWithReveal, null when nothing is
   // --- streamed sentence-chunked TTS (ElevenLabs personas, voice on) ---
   const streamSpeakActiveRef=useRef(false);
@@ -819,7 +819,7 @@ export default function CommandScreen({navigation,route}){
         try{
           warnVoiceFallback();
           await warmPhoneVoice();
-          await new Promise(res=>{passoffDoneRef.current=res;Speech.speak(phoneText(text).slice(0,3000),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});});
+          await new Promise(res=>{passoffDoneRef.current=res;Speech.speak(phoneText(text).slice(0,3000),{...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});});
           passoffDoneRef.current=null;
           return;
         }catch{}
@@ -849,7 +849,7 @@ export default function CommandScreen({navigation,route}){
         else{
           warnVoiceFallback();
           await phoneSpeakReady('ara');
-          Speech.speak(phoneSay('ara',text).substring(0,500),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
+          Speech.speak(phoneSay('ara',text).substring(0,500),{...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
         }
       }else if(persona.elevenlabsVoiceId){
         const uri=await textToSpeech(text,persona.elevenlabsVoiceId,persona.name);
@@ -870,7 +870,7 @@ export default function CommandScreen({navigation,route}){
       warnVoiceFallback();
       // A.R.A.: ElevenLabs first, the phone's female voice as backup (2026-11-30), never Grok.
       await phoneSpeakReady(persona.id);
-      Speech.speak(phoneSay(persona.id,text).substring(0,500),{language:'en-US',...phoneVoiceOpts(persona.id),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
+      Speech.speak(phoneSay(persona.id,text).substring(0,500),{...phoneVoiceOpts(persona.id),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
     }
   }
 
@@ -977,7 +977,7 @@ export default function CommandScreen({navigation,route}){
       const nativeFallback=()=>{
         warnVoiceFallback();
         // A.R.A.'s backup is the phone's female voice (2026-11-30), never Grok.
-        try{Speech.speak(phoneSay(persona?.id,fullText).slice(0,700),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}catch{done(false);return;}
+        try{Speech.speak(phoneSay(persona?.id,fullText).slice(0,700),{...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}catch{done(false);return;}
         safety=setTimeout(()=>done(true),Math.min(60000,(fullText.length/11)*1000+4000));
         nativeRevealTimer();
         voiceControlRef.current={
@@ -1001,7 +1001,7 @@ export default function CommandScreen({navigation,route}){
             }
             const remaining=fullText.slice(lastRevealed,lastRevealed+700);
             if(!remaining){done(true);return;}
-            try{Speech.speak(phoneSay(persona?.id,remaining),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}
+            try{Speech.speak(phoneSay(persona?.id,remaining),{...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}
             catch{done(false);return;}
             safety=setTimeout(()=>done(true),Math.min(60000,(remaining.length/11)*1000+4000));
             nativeRevealTimer();
@@ -1189,7 +1189,7 @@ export default function CommandScreen({navigation,route}){
     // leave the reply silent, read it once with the native voice.
     if(ttsPlayedCountRef.current===0&&!ttsCancelRef.current&&!abortRef.current?.signal.aborted){
       warnVoiceFallback(); // this fallback used to be silent: say why
-      try{await new Promise(res=>{Speech.speak(phoneSay(persona?.id,display).slice(0,700),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:res,onStopped:res});setTimeout(res,Math.min(60000,display.length*70+4000));});}catch{}
+      try{await new Promise(res=>{Speech.speak(phoneSay(persona?.id,display).slice(0,700),{...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:res,onStopped:res});setTimeout(res,Math.min(60000,display.length*70+4000));});}catch{}
     }
     streamSpeakActiveRef.current=false;
     ttsCancelRef.current=false;
