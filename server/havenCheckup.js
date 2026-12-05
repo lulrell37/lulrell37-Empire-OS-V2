@@ -9,7 +9,7 @@
 // a check-in is open; she records answers with [CHECKUP_LOG: sleep=6.5; energy=7; sore=left
 // knee; protein=yes; water=no; trained=yes] into app_settings.haven_checkups (by ET date, only
 // those fields). Today's Batman day is read live from hud_state, never hard-coded.
-// One gentle reminder per check-in, then quiet; a new check-in never stacks on an unanswered
+// One gentle reminder per check-in; still unanswered at the next slot, it is handed to A.R.A. once (angry, araEscalate.js), then quiet; a new check-in never stacks on an unanswered
 // one the same day. No wearables. The AI call routing is untouched (this module makes none).
 // The cron (index.js, key haven_checkup, every 10 min) is idempotent: state in
 // app_settings.haven_checkup_state. HAVEN_CHECKUP=off stops it. node server/scripts/test-haven-checkup.js.
@@ -293,6 +293,13 @@ const D = () => ({
     if (!bot || !bot.isConfigured()) throw new Error("H.A.V.E.N.'s Telegram bot isn't set up (TELEGRAM_BOT_TOKEN_HAVEN)");
     await bot.sendMessage(require('./telegram').OWNER_ID, text);
   },
+  // He ignored the check-in and its reminder: A.R.A. tells him, angry (shared with the drill).
+  escalate: (kind, text) => require('./araEscalate').escalate({
+    persona: 'haven', brief: text, plain: text,
+    why: `he ignored H.A.V.E.N.'s ${kind} check-in and her reminder and she had to come to me`,
+    heading: `😤 **A.R.A. — H.A.V.E.N. came to me about your ${kind} check-in**`,
+    failName: 'haven checkup', tellKey: `haven-checkup-ignored-${kind}`,
+  }),
   hud: readHud, weather: readWeather, air: readAir,
   ...(deps || {}),
 });
@@ -376,6 +383,11 @@ async function eveningFood(now) {
   } catch { return ''; }
 }
 
+const clockMs = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+function escalationBrief(name, wants, at, remindedAt) {
+  return `[H.A.V.E.N. came to you: Mr. Burrus hasn't answered her ${name} (sent ${clockMs(at)} ET, reminded ${clockMs(remindedAt)} ET). She only needs ${wants}. Tell him off, angry but not cruel, and tell him to answer H.A.V.E.N. now. This is about him only; say nothing sharp about H.A.V.E.N. or any teammate.]`;
+}
+
 // ---- the cron --------------------------------------------------------------------------
 async function tick({ now = new Date(), force = false } = {}) {
   if (!enabled()) return { skipped: 'HAVEN_CHECKUP=off' };
@@ -400,6 +412,10 @@ async function tick({ now = new Date(), force = false } = {}) {
     await send("⏰ Gentle nudge, Mr. Burrus: the morning check-in is still open. Hours slept, energy 1-10, anything sore. That's all I need, then I'll sort today's training.");
     s.morningReminded = t; await saveState(st);
     return { reminded: 'morning' };
+  } else if (!s.morningAnswered && s.morningReminded && !s.morningEscalated && t - s.morningReminded >= REMIND_AFTER_MIN * 60000 && nowM < mt + MORNING_WINDOW_H * 60 + 240) {
+    s.morningEscalated = t; await saveState(st); // marked first: never a second hand-off
+    await D().escalate('morning', escalationBrief('morning check-in', 'hours slept, energy 1-10 and anything sore or off', s.morningAt, s.morningReminded)).catch((e) => console.error(`haven checkup failed: hand-off to A.R.A.: ${e.message}`));
+    return { escalated: 'morning' };
   }
 
   // Sunday review (a summary, not a question, so it can go while another is open).
@@ -423,6 +439,10 @@ async function tick({ now = new Date(), force = false } = {}) {
     await send('⏰ One nudge: did you hit your protein and water today? Yes, no or partly.');
     s.eveningReminded = t; await saveState(st);
     return { reminded: 'evening' };
+  } else if (!s.eveningAnswered && s.eveningReminded && !s.eveningEscalated && t - s.eveningReminded >= REMIND_AFTER_MIN * 60000 && nowM < em + LATE_WINDOW_H * 60 + 240) {
+    s.eveningEscalated = t; await saveState(st);
+    await D().escalate('evening', escalationBrief('8 PM fuel check', 'whether he hit his protein and water today', s.eveningAt, s.eveningReminded)).catch((e) => console.error(`haven checkup failed: hand-off to A.R.A.: ${e.message}`));
+    return { escalated: 'evening' };
   }
   await saveState(st);
   return { skipped: 'nothing due' };
@@ -484,4 +504,4 @@ const CHECKUP_TOOLS = ` - YOUR DAILY CHECKUP — runs itself on your own bot: a 
  - [HAVEN_CHECKUP_TIME: 7:30] — change the morning check-in time, only when he asks (A.R.A. can too).
  - FOOD LOG — he tells you what he ate and you log it with [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1] (each item name = calories/protein/carbs/fat, your estimate; only what he said he ate), fix with [MEAL_UNDO: last], read with [MEALS] / [MEALS: yesterday] / [MEALS: week], set targets with [MEAL_TARGET: calories=2400; protein=160]. Code adds the totals; quote them. Estimates, no guilt talk.`;
 
-module.exports = { MEAL_TAGS, ARA_CAN, parseMealItems, totalOf, mealWeekLine, mealBlock, tick, checkupBlock, tag, CHECKUP_TAGS, CHECKUP_TOOLS, parseTime, parseLog, batmanToday, outdoorWarnings, weeklySummary, morningText, enabled, _setDeps: (x) => { deps = x; } };
+module.exports = { escalationBrief, MEAL_TAGS, ARA_CAN, parseMealItems, totalOf, mealWeekLine, mealBlock, tick, checkupBlock, tag, CHECKUP_TAGS, CHECKUP_TOOLS, parseTime, parseLog, batmanToday, outdoorWarnings, weeklySummary, morningText, enabled, _setDeps: (x) => { deps = x; } };
