@@ -34,6 +34,8 @@ async function loadState() {
 
 // Should this incident get a run? Pure, for the test.
 function shouldRun(state, sig, now = Date.now()) {
+  // Scheduled but never started (the server restarted inside the delay): that run was lost, so it doesn't count.
+  if (state.started === false && state.last_at && now - state.last_at > 2 * DELAY_MS()) return true;
   if (state.last_at && now - state.last_at < GAP_MS()) return false;
   if (state.sig === sig && state.last_at && now - state.last_at < 24 * 3600000) return false;
   return true;
@@ -93,7 +95,8 @@ async function mergeFix(prNumber, worker = null) {
   // Prove it live (server/fixVerify.js): the worker's REPLAY is run on the live server once it's up.
   try { const w = worker && typeof worker === 'object' ? worker : worker ? await require('./workers').get(worker) : null; if (w) await require('./fixVerify').onShipped(w, { server: serverSide }); } catch (e) { console.error(`fix verify failed: record PR #${prNumber}: ${e.message}`); }
   await require('./featureRequests').onTapMerged(prNumber, { willRedeploy: serverSide && process.env.EMPIRE_SUPERVISED === '1' }).catch(() => {});
-  if (serverSide) text += ` ${await require('./redeploy').requestRedeploy('autofix')}`;
+  // The PR is already merged here: a redeploy that can't start must say so, not read as a failed merge.
+  if (serverSide) text += ` ${await require('./redeploy').requestRedeploy('autofix').catch((e) => `It is merged but the redeploy could NOT start (${e.message.slice(0, 160)}), so it isn't live: say redeploy to J.A.R.V.I.S.`)}`;
   return text;
 }
 
@@ -161,9 +164,9 @@ async function afterRestart(kind, reason) {
     // A.R.A.'s restart note said J.A.R.V.I.S. would look; say why he isn't, rather than going quiet.
     return require('./loud').tellAra('autofix:skip', `About that restart: J.A.R.V.I.S. isn't starting another auto-fix, because ${state.sig === sig ? 'he already looked into this same problem today' : `one already ran in the last ${Math.round(GAP_MS() / 3600000)} hours`}. If it keeps happening, tell him and he'll dig in.`);
   }
-  await setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind })).catch(() => {});
+  await setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind, started: false })).catch(() => {});
   setTimeout(() => {
-    run(kind, reason).catch((e) => {
+    run(kind, reason).then(() => setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind, started: true })).catch(() => {})).catch((e) => {
       console.error('auto-fix failed:', e.message);
       require('./loud').tellAra('autofix:start', `The server ${kind}, and J.A.R.V.I.S. couldn't start looking into it: ${e.message.slice(0, 200)}. Ask him to check [SERVER_LOGS].`);
     });
