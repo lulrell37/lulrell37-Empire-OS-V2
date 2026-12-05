@@ -118,7 +118,7 @@ async function araScold(brief) {
   const sys = `${ARA_VOICE}\n\nYou are A.R.A., Mr. Burrus's personal assistant, writing him a short Telegram message (under 120 words). Plain text, no command tags, no lists except the five questions.\n\n${await require('./araMood').moodLine().catch(() => '')}`;
   const prompt = String(brief).replace(/^\[SENT ON YOUR OWN — /, '[').slice(0, 3000);
   const llm = require('./llm');
-  const out = await llm.chatAs('xai', 'grok-4', sys, [{ role: 'user', content: prompt }], { maxTokens: 500, fallback: true })
+  const out = await llm.chatAs('xai', 'grok-4', sys, [{ role: 'user', content: prompt }], { maxTokens: 500, fallback: true, sub: true, job: 'ara scold' })
     .catch(() => llm.claudeText(sys, prompt, { maxTokens: 500 }));
   return String(out || '').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').trim();
 }

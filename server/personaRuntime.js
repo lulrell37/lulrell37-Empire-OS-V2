@@ -438,6 +438,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
+for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
 // S.A.G.E. researches deep every time (owner, 2026-11-27). Overrides the general
@@ -523,7 +524,7 @@ function faithBlock(personaId) {
 // for rogue, ara, jarvis) have to be in her prompt or she says she can't.
 function araTools() {
   return ARA_TOOLS + '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./transcribe').TRANSCRIBE_TOOLS
-    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL
+    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL + '\n' + require('./briefIntent').TOOL
     // Her extra tools (jobs, T.A.L.O.N.'s strategies), which this prompt didn't carry before.
     + (PERSONA_EXTRA_TOOLS.ara ? `\n${PERSONA_EXTRA_TOOLS.ara}` : '');
 }
@@ -655,7 +656,7 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
@@ -664,7 +665,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -757,14 +758,15 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if ((name === 'JOBS' || name === 'JOB_CANCEL') && ['jarvis', 'ara', 'rogue'].includes(persona)) {
         // Cancels exactly one job, only by his words (server/jobProgress.js); never from a wake-up or a resumed turn.
-        if (name === 'JOB_CANCEL' && /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) return 'JOB_CANCEL refused: it only runs on his own message. Nothing cancelled.';
-        if (name === 'JOB_CANCEL' && depth === 0 && !String(asked || '').trim()) return 'JOB_CANCEL refused: no message from him this turn. Nothing cancelled.';
-        try { return await require('./jobProgress').tag(name, arg, { asked: depth ? '' : asked }); }
+        if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a worker or a wake-up). Nothing cancelled.';
+        // A plain cancel / stop / kill order in HIS words, not a question or a "don't cancel" (worker #204); a relay carries his words through.
+        if (name === 'JOB_CANCEL' && !require('./ownerWords').says(asked, /\b(cancel|stop|kill|abort|end|scrap|terminate|halt|quit|drop|shut down)\b/i)) return 'JOB_CANCEL refused: his message this turn is not an order to cancel or stop a job (a question, a "don\'t", or about something else). Nothing cancelled. Ask him which job to cancel.';
+        try { return await require('./jobProgress').tag(name, arg, { asked, depth }); }
         catch (e) { console.error(`jobs failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'WORKER_SHIP' && persona === 'jarvis') {
         // Only on his own "push / ship / merge" (not a relay, a wake-up or a resumed turn).
-        if (depth > 0 || !/\b(push|ship|merge)\b/i.test(String(asked || '')) || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked || ''))) {
+        if (depth > 0 || !require('./ownerWords').says(asked, /\b(push|ship|merge)\b/i)) {
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
@@ -814,6 +816,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           }
           return await require('./etsy').tag(name, arg, { persona });
         } catch (e) { console.error(`etsy failed: ${name}: ${require('./etsy').scrub(e.message)}`); return `${name} failed: ${require('./etsy').scrub(e.message)}`; }
+      }
+      if (require('./grokSub').TAGS.has(name)) {
+        try { return await require('./grokSub').tag(name, arg, { persona }); }
+        catch (e) { const m = require('./grokSub').scrub(e.message); console.error(`grok sub failed: ${name}: ${m}`); return `${name} failed: ${m}`; }
       }
       if (name === 'GROQ_KEY' && arg && ['jarvis', 'ara'].includes(persona)) {
         try { return (await require('./llm').saveGroqKey(arg)).text; }
@@ -872,6 +878,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (r.headline) return `BREAKING_NOW (${r.via}): the latest is ${r.headline}. ${r.detail} (${r.source}) — already alerted earlier.`;
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
+      if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
       if (name === 'NEWS_NOW' && ['ara', 'wire'].includes(persona)) {
         const r = await require('./newsWire').refreshNewsBrief({ force: true, trigger: 'manual' });
         if (r && r.ok) return `NEWS_NOW: ✓ W.I.R.E. pulled a fresh brief and it already went to him in full from A.R.A.'s bot — don't paste it; answer his question from it in a few lines.\n${await newsBlock({ fresh: true })}`;
@@ -968,6 +975,13 @@ async function readHud() {
 }
 
 // Open build jobs for [BUILD_STATUS] (J.A.R.V.I.S.).
+// The plain-model fallback when J.A.R.V.I.S.'s engine is down: what he's missing, and the real worker ledger.
+async function engineDownBlock(why) {
+  let ledger;
+  try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the worker list: ${e.message})`; }
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
+}
+
 async function buildStatus() {
   const jobs = (await syncedRows('build_jobs').catch(() => []))
     .filter((j) => j.state && !['pushed', 'failed', 'cancelled'].includes(j.state));
@@ -1084,7 +1098,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
         runDeepResearch(arg, deliver, persona);
-      } else if (name === 'REDEPLOY' && persona === 'jarvis' && /\b(re-?deploy|deploy|push|ship|go live|restart (the )?server)\b/i.test(String(ownerText || '')) && !/^\[(SENT ON YOUR OWN|The server restarted)/.test(String(ownerText || ''))) {
+      } else if (name === 'REDEPLOY' && persona === 'jarvis' && require('./ownerWords').says(ownerText, /\b(re-?deploy|deploy|push|ship|go live|restart (the )?server)\b/i)) {
         // Redeploying is his job (owner, 2026-11-23: "the only thing he should do is small
         // things, pushing code, redeployment"): on his own ask, no Confirm tap. A delay so
         // this reply (and its voice note) goes out before the server restarts.
@@ -1212,13 +1226,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   ].filter(Boolean).join('\n\n');
   const messages = [{ role: 'user', content: message }];
   // Room for a long note or several in one go.
-  let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+  let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
   const replies = [reply];
   const inj = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
   if (inj) {
     messages.push({ role: 'assistant', content: reply });
     messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat the read tags; write tags you already emitted will run — emit only ones you still need.]\n\n${inj}` });
-    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
     replies.push(reply);
   }
   // Said it will do the work but emitted no tag at all: one do-it-now round, like a direct
@@ -1233,13 +1247,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp) });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
         if (inj2) {
           messages.push({ role: 'assistant', content: reply });
           messages.push({ role: 'user', content: `[tool results — now answer using these. Write tags you already emitted will run; don't repeat them.]\n\n${inj2}` });
-          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
           replies.push(reply);
         }
       }
@@ -1258,13 +1272,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       if (T) T.step('Sending the next piece');
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: `[You said you are handing a piece to ${owed.map((x) => (ROSTER[x] || {}).name || x).join(', ')} but sent no [RELAY_TO]. A job is not done while a promised next step hasn't run. Emit [RELAY_TO: id | the task, with everything they need from your work] now, once per person. If they truly can't start until someone else finishes, send it to the one who finishes first. Then say what you sent.]` });
-      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
       replies.push(reply);
       const inj3 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
       if (inj3) {
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj3}` });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
         replies.push(reply);
       }
       owed = pending();
@@ -1761,9 +1775,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           catch (err) { console.error(`workers failed: hand-off: ${err.message}`); }
         }
         engineNote = `⚠️ Claude Code (his engine) failed, so this answer is from the plain chat model: ${e.message.slice(0, 200)}`; console.error('jarvis engine:', e.message);
+        // 2026-12-04: the session limit hit and every answer ran on the plain model with no look at the workers,
+        // so it said "nothing was started" five times and "not a capability here". Tell him now, and give the
+        // fallback the real worker ledger + the tools it still has.
+        if (!replay && !queue) require('./loud').tellAra('jarvis-engine-down', `J.A.R.V.I.S.'s Claude Code engine failed: ${e.message.slice(0, 200)}. Until it's back he answers on the plain chat model; workers still run.`).catch(() => {});
+        sys = `${sys}\n\n${await engineDownBlock(e.message)}`;
       }
     }
-    return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara' });
+    return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' });
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).

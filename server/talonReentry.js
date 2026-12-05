@@ -21,7 +21,7 @@
 const { getSetting, setSetting, saveMemory } = require('./syncStore');
 const { tlHistory, tlSnapshot, tlPlaceOrder, MAX_QTY } = require('./tradeLocker');
 const { guardStop, tradeContext } = require('./talonBrain');
-const { allTrades, recordTradeOpen, sharedTargets, TRADER_ID } = require('./tradeJournal');
+const { allTrades, recordTradeOpen, journalFailed, sharedTargets, TRADER_ID } = require('./tradeJournal');
 const { closedBars, roundPrice } = require('./marketStructure');
 const alerts = require('./talonAlerts');
 
@@ -165,12 +165,12 @@ async function reentryTick({ marketOpen, openPairs, maxPairs }) {
       continue;
     }
     await recordTradeOpen({ symbol: w.symbol, side: s.side, qty: s.qty, entry: price, stopLoss: s.stopLoss ?? e.stopLoss, takeProfit: e.takeProfit,
-      rationale: why, orderId: s.orderId, setup: 'scalp', auto: true, pairId, setupId, alert: false }).catch(() => {});
+      rationale: why, orderId: s.orderId, setup: 'scalp', auto: true, pairId, setupId, alert: false }).catch(journalFailed);
     if (pairId) {
       try {
         const s2 = await tlPlaceOrder({ symbol: w.symbol, side: w.side, qty: MAX_QTY, stopLoss: e.stopLoss, takeProfit: swing });
         await recordTradeOpen({ symbol: w.symbol, side: s2.side, qty: s2.qty, entry: price, stopLoss: s2.stopLoss ?? e.stopLoss, takeProfit: swing,
-          rationale: why, orderId: s2.orderId, setup: 'swing', auto: true, pairId, setupId, alert: false }).catch(() => {});
+          rationale: why, orderId: s2.orderId, setup: 'swing', auto: true, pairId, setupId, alert: false }).catch(journalFailed);
       } catch (err) { swing = null; alerts.orderRejected({ symbol: w.symbol, side: `${w.side} (re-entry swing half)`, error: err.message }); }
     }
     console.log(`talon-reentry: RE-ENTERED ${s.side.toUpperCase()} ${w.symbol} @ ~${price} · SL ${e.stopLoss} (sweep ${e.sweep}) TP ${e.takeProfit}${swing != null ? ` + swing ${swing}` : ''}`);

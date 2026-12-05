@@ -122,5 +122,16 @@ const empty = async (t, r = NONE) => (await C.audit(t, r, { names: NAMES, classi
   }
   assert.strictEqual(C.detect('Want me to retry now?').length, 0);
   assert.strictEqual(C.detect('I will retry once I shorten it.').length, 0);
+
+  // 2026-12-04: "everything's back on" with no switch receipt is an empty claim.
+  for (const t of ["Yes, everything's back on.", 'Everything is back on, sir.', "I've turned the briefs back on.", 'All the alerts are switched on now.']) {
+    const c = C.detect(t); assert.ok(c.some((x) => x.kind === 'switch'), `missed: ${t}`);
+    assert.ok(!C.covered(c.find((x) => x.kind === 'switch'), C.receiptsOf({ tags: ['READ_NOTE'] })), t);
+    assert.ok(C.covered(c.find((x) => x.kind === 'switch'), C.receiptsOf({ tags: ['SWITCH_ON'] })), t);
+    assert.ok(C.covered(c.find((x) => x.kind === 'switch'), C.receiptsOf({ tags: ['SWITCHES'] })), t);
+  }
+  for (const t of ['Is everything back on?', 'Want me to turn everything back on?', 'Let me turn it on once you say so.', 'Say "everything is back on" and I will.', "Let's turn to lesson 3, the answer is on page 4.", 'Turn on the light? No, 8 x 47 = 376.']) {
+    assert.ok(!C.detect(t).some((x) => x.kind === 'switch'), `false positive: ${t}`);
+  }
   console.log('claim check: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

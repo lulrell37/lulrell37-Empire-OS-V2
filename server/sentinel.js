@@ -28,7 +28,7 @@ const LOOP_WINDOW_MS = 30 * 60e3;
 // Jobs that run hourly or less often: one failure means the run is lost until the
 // next one hours later, so it is never a blip to wait out (owner, 2026-11-22:
 // nothing we build breaks quietly). Names as their cron logs them in index.js.
-const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill']);
+const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'scout outreach', 'cron watch']);
 const PROFILE_WARN = 150;
 let lastRun = 0;
 
@@ -114,7 +114,9 @@ function checkBoot() {
 function checkLoops(now) {
   const by = {};
   for (const l of serverLog.errorLinesSince(now - LOOP_WINDOW_MS)) {
-    const m = /^([\w .'\-/]{3,60}?)\s+(?:cron\s+)?failed\b[:\s-]*(.*)/i.exec(l.text);
+    let m = /^([\w .'\-/]{3,60}?)\s+(?:cron\s+)?failed\b[:\s-]*(.*)/i.exec(l.text);
+    // Older loops log "newswire: tick crashed" / "auto-atlas: cycle crashed": the sentinel was blind to them.
+    if (!m) { const c = /^([\w .'\-/]{3,60}?):\s*((?:\w+ )?crashed\b.*)/i.exec(l.text); if (c) m = [c[0], c[1].replace(/-/g, ' '), c[2]]; }
     if (!m) continue;
     const name = m[1].trim().toLowerCase().replace(/\s+cron$/, '');
     (by[name] = by[name] || []).push(m[2] || l.text);
@@ -152,15 +154,15 @@ async function tick() {
   const now = Date.now();
   const since = lastRun || now - 15 * 60e3;
   lastRun = now;
-  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), checkProfile(), checkPush(), require('./printify').checkExpiry(), require('./shopify').checkLogin()].map((p) => Promise.resolve(p).catch(() => [])));
+  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), require('./cronWatch').findings(now), checkProfile(), checkPush(), require('./printify').checkExpiry(), require('./shopify').checkLogin()].map((p) => Promise.resolve(p).catch(() => [])));
   const found = {};
   for (const i of groups.flat()) if (!found[i.key]) found[i.key] = i;
   const state = await loadState();
   const next = {};
   for (const [key, i] of Object.entries(found)) {
     const prev = state[key];
-    const item = { label: i.label, msg: i.msg, severity: i.severity || 'error', since: prev ? prev.since : now, told: prev ? prev.told : 0 };
-    if (!prev || now - prev.told > REMIND_MS) {
+    const item = { label: i.label, msg: i.msg, severity: i.severity || 'error', since: prev ? prev.since : now, told: prev ? prev.told : 0, ...(i.remindMs ? { remindMs: i.remindMs } : {}) };
+    if (!prev || now - prev.told > (i.remindMs || REMIND_MS)) {
       const again = prev ? ' (still broken)' : '';
       await tell(`⚠️ ${i.label}${again}: ${i.msg}`, `⚠️ ${i.label}`, `sentinel:${key}:${now}`);
       item.told = now;

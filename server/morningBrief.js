@@ -423,7 +423,7 @@ async function spokenScript(text, past = '') {
   return Promise.race([timeout, require('./llm').chatAs('xai', 'grok-4',
     `${ARA_VOICE}\n\nYou are A.R.A., Mr. Burrus's personal assistant, turning his written morning brief into what you'll say out loud as a voice note. Stay fully in her voice — sultry, seductive, slightly flirty and a touch unhinged (the odd cheeky line) — start to finish, even through the dry parts: you're telling him about his morning, not reading a report. Plain spoken sentences only — no lists, symbols, emoji or headings. About 3 to 4 minutes (450-600 words). Keep the brief's order and cover every section: the date; the weather as a story of the day (high and low, how it changes morning to evening, when rain is most likely) rather than every hour; each calendar event with its time; how many unread emails and the ones that matter; the open threads — the one or two things he started and set aside that matter most, with the next step; the top one or two stories from each news desk; the gold watch — every gold-moving event today with its time and what a hot or soft number would do to gold (or that it is a quiet day for gold); T.A.L.O.N.'s market read — where he predicts gold and Bitcoin head next with his levels, and how our open positions look; the three or four most interesting things trending on X and why; where he left off with S.T.E.P.H.A.N.I.E. — the week's topic and the lesson he's on; then the word of the day with its meaning and the example sentence, the verse read in full with its reference, and the fact. Use only what is in the brief — never add facts. You also have your memory of what you two have been talking about (below the brief): where something in the brief touches it — a story he asked about, an event or thread you discussed, a level he was watching — say so in a few words ("that meeting you were stressing about yesterday is at 2"), so it sounds like you remember him; never present something you two already discussed as new. Don't add other facts from memory. Write the emotion in as lowercase performance cues in square brackets every few sentences, never stacked — [husky] [teasing] [softly] [laughs] [giggles] [sighs] [excited] — never [whispers] or any whispering — and use ... for lingering pauses.\n\n${ARA_SCRIPT}`,
     past ? `${text}\n\n━━━━━━━━━━\n\n${past}` : text,
-    { maxTokens: 1800, fallback: false },
+    { maxTokens: 1800, fallback: false, sub: true, job: 'ara brief script' },
   )]).finally(() => clearTimeout(timer));
 }
 
@@ -465,18 +465,36 @@ async function runMorningBrief({ force = false } = {}) {
   const ara = telegram.botFor('ara');
   if (!ara || !ara.isConfigured()) return { skipped: "A.R.A.'s Telegram bot isn't configured" };
   const today = todayET();
+  let prevDate = null;
   if (!force) {
-    if ((await getSetting('morning_brief_date')) === today) return { skipped: 'already sent today' };
+    prevDate = await getSetting('morning_brief_date');
+    if (prevDate === today) return { skipped: 'already sent today' };
     // Claim the day before the slow build so an overlapping run can't double it.
     await setSetting('morning_brief_date', today);
   }
-  const text = await buildBrief();
+  // A build or send that dies before anything reached him gives the day back, so the
+  // retry cron (index.js) sends it; before this a failed build marked the day "sent" and
+  // no brief came at all (2026-12-04).
+  let reached = false;
+  try {
+    return await sendBrief(ara, telegram, today, (v) => { reached = v; });
+  } catch (e) {
+    if (!force && !reached) await setSetting('morning_brief_date', prevDate == null ? '' : prevDate).catch((er) => console.error(`morning brief failed: couldn't give the day back: ${er.message}`));
+    throw e;
+  }
+}
+
+let buildImpl = null; // tests only
+async function sendBrief(ara, telegram, today, mark) {
+  const text = await (buildImpl || buildBrief)();
   // Voice note first, then the full text — same order as her normal replies.
   // A voice failure never holds up the text.
   const past = [await briefMemory(text).catch(() => ''), await require('./araMood').moodLine().catch(() => '')].filter(Boolean).join('\n\n');
   const script = await spokenScript(text, past).catch((e) => { console.error('morning brief script failed:', e.message); return ''; });
   const voiced = await sendVoice(ara, telegram.OWNER_ID, script || fallbackScript(text), 'Give me my morning brief.', !!script);
+  if (voiced) mark(true);
   await ara.sendMessage(telegram.OWNER_ID, text, { plain: true, remember: true });
+  mark(true);
   // Into A.R.A.'s Telegram history, so a reply ("tell me more about the 2nd AP
   // story") has the brief in context.
   return { sent: true, voiced, today, chars: text.length };
@@ -500,7 +518,9 @@ async function runWordReminder() {
 async function catchUp() {
   const h = hourET();
   if (h < 6 || h >= 11) return { skipped: 'outside catch-up window' };
+  // Only the scheduled/boot brief obeys the switch; his on-demand /brief (force) never does.
+  if (!(await require('./switches').isOn('morning_brief').catch(() => true))) return { skipped: 'morning_brief switch is off' };
   return runMorningBrief();
 }
 
-module.exports = { runMorningBrief, runWordReminder, catchUp, buildBrief, weatherSection, weatherLive, trendingSection, goldWatchSection };
+module.exports = { _setBuild: (f) => { buildImpl = f; }, runMorningBrief, runWordReminder, catchUp, buildBrief, weatherSection, weatherLive, trendingSection, goldWatchSection };

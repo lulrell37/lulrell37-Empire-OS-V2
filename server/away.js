@@ -82,7 +82,8 @@ function who(arg) {
 }
 
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
-const ownerOnly = (asked) => String(asked || '').trim() && !SYSTEM_TURN.test(String(asked));
+// His own words only: not a bot-sent turn, a pasted document, or the bot text he is replying to (worker #204).
+const ownerOnly = (asked) => !!require('./ownerWords').own(asked);
 
 async function setAway(targets, { why = '', until = null } = {}) {
   const s = await load(); const t = d().now();
@@ -114,6 +115,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   let targets = parts[0] ? who(parts[0]) : persona ? [persona] : [];
   if (Array.isArray(targets) && !targets.length) return `${name}: no persona called "${parts[0]}". Nothing changed.`;
   if (targets === 'all' && !['ara', 'jarvis'].includes(persona)) return `${name}: only A.R.A. or J.A.R.V.I.S. pause the whole team. Pass it on: [RELAY_TO: ara | Mr. Burrus says: ${String(asked).slice(0, 200)}]. Nothing changed.`;
+  if (name === 'AWAY' && targets === 'all' && !require('./switches').saysAll(asked)) return `AWAY refused: his words didn't say everyone / all / the whole team, so only ONE persona or thing pauses. Nothing changed. Pause just the one he meant (yourself, or the persona he named).`;
   if (Array.isArray(targets) && targets.some((id) => id !== persona) && !['ara', 'jarvis'].includes(persona)) targets = [persona];
   if (name === 'BACK') {
     const back = await setBack(targets);

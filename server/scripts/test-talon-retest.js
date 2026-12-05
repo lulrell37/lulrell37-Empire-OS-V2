@@ -165,11 +165,13 @@ const cmd = require('../talonCommands');
   assert.ok(d.wait, 'old candle ignored');
 
   // 8. His own orders only: the automatic playbook's code is untouched (nothing in talonBrain.js changed).
-  let base0;
-  try { base0 = execSync('git rev-parse origin/main:server/talonBrain.js 2>/dev/null || git rev-parse main:server/talonBrain.js', { cwd: path.join(__dirname, '..', '..'), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { base0 = null; }
-  if (base0) {
-    const now0 = execSync('git hash-object server/talonBrain.js', { cwd: path.join(__dirname, '..', '..') }).toString().trim();
-    assert.strictEqual(now0, base0, 'server/talonBrain.js (STRATEGY, playbook prompts) must be unchanged by this work');
+  // (2026-12-04: the news-trade stop wording in newsTradeLevels was approved separately, so that one sentence is
+  // masked; everything else in talonBrain.js must still equal main.)
+  let baseText = null;
+  try { baseText = execSync('git show origin/main:server/talonBrain.js 2>/dev/null || git show main:server/talonBrain.js', { cwd: path.join(__dirname, '..', '..'), stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 24 }).toString(); } catch { baseText = null; }
+  if (baseText) {
+    const mask = (t) => t.replace(/Placed once\.[^\n]*?(?=\nReply with ONLY)/, 'PLACED_ONCE');
+    assert.strictEqual(mask(require('fs').readFileSync(path.join(__dirname, '..', 'talonBrain.js'), 'utf8')), mask(baseText), 'server/talonBrain.js (STRATEGY, playbook prompts) must be unchanged by this work');
   } else console.log('(no git main ref: playbook-unchanged check skipped)');
   const { STRATEGY } = require('../talonBrain');
   assert.ok(!/TRADE_RETEST|retest order/i.test(STRATEGY), 'STRATEGY must not carry the order-handling wording');

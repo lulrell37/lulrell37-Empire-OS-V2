@@ -60,7 +60,7 @@ async function onWireBrief(brief, { ask = null, send = null } = {}) {
     const spoken = text;
     const deliver = send || ((t, s) => require('./talonAlerts').sendFromAra(t, s, { from: 'aisha' }));
     await deliver(text, spoken);
-    await setSetting('aisha_politics_seen', JSON.stringify([...new Set([...got.stories.map(fp), ...before])].slice(0, SEEN_MAX))).catch(() => {});
+    await setSetting('aisha_politics_seen', JSON.stringify([...new Set([...got.stories.map(fp), ...before])].slice(0, SEEN_MAX))).catch((e) => console.error('aisha politics failed: couldn\'t save what was already sent (it may repeat): ' + e.message));
     await saveMemory('aisha', `[your breakdown of the politics in W.I.R.E.'s news, sent to him through A.R.A.] ${got.body}`.slice(0, 4000)).catch(() => {});
     await saveMemory('ara', `[A.I.S.H.A.'s breakdown of the politics in the news (her words, relayed to Mr. Burrus)] ${got.body}`.slice(0, 4000)).catch(() => {});
     return { sent: true, stories: got.stories };

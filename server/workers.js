@@ -95,7 +95,7 @@ function d() {
       await bot.sendVoice(tg.OWNER_ID, ogg);
       return true;
     },
-    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : w.purpose === 'claimfix' ? require('./claimCheck').finish(w) : w.purpose === 'annoyance' ? require('./annoyanceReview').finish(w) : w.purpose === 'fixverify' ? require('./fixVerify').finish(w) : null),
+    onDone: (w) => (w.purpose === 'autofix' ? require('./autoFix').finish(w) : w.purpose === 'feature' ? require('./featureRequests').finish(w) : w.purpose === 'review' ? require('./nightlyReview').finish(w) : w.purpose === 'gapaudit' ? require('./gapAudit').finish(w) : w.purpose === 'claimfix' ? require('./claimCheck').finish(w) : w.purpose === 'annoyance' ? require('./annoyanceReview').finish(w) : w.purpose === 'fixverify' ? require('./fixVerify').finish(w) : null),
     saveNote: (title, body) => require('./google').saveDriveNote(title, body),
     board: tgBoardDeps(),
     boardGapMs: BOARD_GAP_MS,
@@ -392,6 +392,8 @@ async function runCode(w, signal) {
     update(w, { issue: issue.number, issueUrl: issue.html_url, progress: 'Starting its own Claude Code on GitHub' });
     await dispatch(w, base, branch, 1);
   }
+  // A restart between opening the issue and dispatching the run left a worker nobody had started: dispatch it now.
+  if (w.issue && !w.dispatchedAt && !w.runId) await dispatch(w, base, branch, w.leg || 1);
   for (;;) {
     const deadline = (w.dispatchedAt || Date.now()) + CODE_TIMEOUT_MS(); // per run
     if (signal.aborted) {
@@ -454,7 +456,9 @@ async function alreadyReported(w) {
 }
 
 function report(w) {
-  if (w.status === 'stopped' && w.purpose !== 'feature') return; // a stopped build request still comes back to him
+  // A stopped conflict-fix / integration worker still settles its batch: otherwise the pending ship sits
+  // 'fixing' / 'checking' forever with its temporary branch kept and nobody told.
+  if (w.status === 'stopped' && w.purpose !== 'feature' && !['rebase', 'integration'].includes(w.purpose)) return; // a stopped build request still comes back to him
   Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
     if (!sent) return realReport(w);
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
@@ -556,7 +560,8 @@ async function message(arg) {
   if (w.status !== 'running' && w.status !== 'queued') return `worker ${w.slot || ref} isn't running (${w.status}) — start a new one instead`;
   if (w.kind !== 'code') return `worker ${w.slot} is a browse worker; those can't take messages mid-run — stop it and start it again with the change`;
   await require('./workerTools').sendToWorker(w.id, text);
-  return `✓ sent to worker ${w.slot || '?'} ("${w.title}"); it reads its messages between steps and follows them.`;
+  // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
+  return `✓ queued in worker ${w.slot || '?'}'s inbox ("${w.title}"). It is NOT read yet: the worker only picks it up between its plan steps, and a worker already past that point or near its end may never read it. Do not say it "has" or "follows" the new instructions; say it is queued, and check [WORKER_STATUS] (it shows "inbox: read" or "inbox: N unread") before telling him it was picked up.`;
 }
 
 async function stop(id) {
@@ -770,6 +775,14 @@ async function statusText() {
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
     else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
+  }));
+  const wt = require('./workerTools');
+  await Promise.all(all.filter((w) => w.kind === 'code' && w.status === 'running').map(async (w) => {
+    try {
+      const b = await wt.inboxState(w.id);
+      if (b.unread) tags[w.id] = `${tags[w.id] || ''} — inbox: ${b.unread} message${b.unread > 1 ? 's' : ''} from J.A.R.V.I.S. NOT read yet`;
+      else if (b.read) tags[w.id] = `${tags[w.id] || ''} — inbox: read`;
+    } catch { /* status still works without it */ }
   }));
   return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }
@@ -1085,6 +1098,15 @@ function markCombinedShipped(b, server) {
   }
 }
 
+// What shipping a branch sets off beyond the merge itself: the claim-fix comes back, the fix is replayed live.
+function shipFollowUps(w, server) {
+  if (!w) return;
+  try {
+    if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
+    require('./fixVerify').onShipped(w, { server });
+  } catch (e) { console.error(`workers failed: ship follow-up for #${w.id}: ${e.message}`); }
+}
+
 async function rebaseReported(w) {
   await load();
   const pending = await loadPending();
@@ -1169,6 +1191,12 @@ async function integrationEvaluate(id) {
     const passed = w.status === 'done' && !w.partial && !/^\s*(FAILED|PARTLY)/i.test(String(w.result || ''));
     const link = w.issueUrl ? `\nReport: ${w.issueUrl}` : '';
     b.history.push({ round: b.round, worker: w.id, status: w.status, at: Date.now() });
+    if (w.status === 'stopped') {
+      // He stopped the check: that is not a failure to retry. Nothing ships, the branch goes, he is told once.
+      await integrationClose(all, b, id);
+      await tellHim(`🧪 Integration check stopped — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nWorker #${w.id} was stopped, so the batch was not shipped. Ship again to re-run the check.${link}`);
+      return;
+    }
     if (!passed) {
       if (b.round < MAX_INTEGRATION_ROUNDS()) {
         b.round += 1;
@@ -1207,7 +1235,10 @@ async function integrationEvaluate(id) {
         return;
       }
     }
-    for (const wid of b.ids) { const sw = list[wid]; if (sw) update(sw, { shipped: Date.now() }); }
+    // A combined branch stands for the batch's real workers (b.batch -> app_settings.ship_pending).
+    const shippedIds = new Set(b.ids);
+    if (b.batch) { const pb = (await loadPending())[b.batch]; if (pb) { (pb.ids || []).forEach((x) => shippedIds.add(x)); pb.state = 'closed'; const cur = await loadPending(); cur[b.batch] = pb; await savePending(cur); } }
+    for (const wid of shippedIds) { const sw = list[wid]; if (sw) { if (!sw.shipped) update(sw, { shipped: Date.now() }); shipFollowUps(sw, !!b.server); } }
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
     const fixed = w.pushed && !/no commits/i.test(w.pushed);

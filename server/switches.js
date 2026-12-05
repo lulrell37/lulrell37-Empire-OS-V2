@@ -22,6 +22,7 @@ const SWITCHES = {
   talon_updates: ['T.A.L.O.N.\'s market updates (9:30, 12:30, 3:30, 6:30)', 'market updates talon updates'],
   trade_recap: ['the 9 PM trading recap', 'recap trade recap nightly recap'],
   news_wire: ['W.I.R.E.\'s news briefs', 'wire news briefs news desk'],
+  breaking_x: ['W.I.R.E.\'s hourly X search', 'x search twitter grok hourly x check'],
   breaking_watch: ['W.I.R.E.\'s breaking-news alerts', 'breaking news alerts breaking watch'],
   econ_desk: ['W.I.R.E.\'s 8:30 economic data desk', 'econ economic data cpi jobs desk'],
   woke_read: ['W.O.K.E.\'s reads of the news', 'woke reads woke read'],
@@ -57,6 +58,7 @@ const SWITCHES = {
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
   worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
   worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],
+  gap_audit: ['the weekly Sunday code gap audit', 'gap audit code audit weekly audit sunday audit code gaps'],
   nightly_review: ['the nightly review of every chat (fixes what he had to repeat)', 'nightly review chat review nightly fixes'],
   day_nudge: ['A.R.A.\'s day nudges (11, 3, 7)', 'day nudges nudge'],
   nudges: ['the 30-minute nudges', 'nudges reminders nudge cycle'],
@@ -102,6 +104,16 @@ function match(phrase) {
   return bestScore >= 0.5 ? best : [];
 }
 
+// Did his OWN words say "all"? (owner, 2026-12-04: a bare "stop" had switched everything off.)
+// Only a literal all / everything / every single thing / the whole team counts.
+const ALL_WORDS = /\b(?:all|everything|every ?thing|every single thing|every one|everyone|everybody|the whole (?:team|empire)|the entire (?:team|empire))\b/i;
+const NEGATED_ALL = /\b(?:not|don'?t|do not|never|except|but not)\s+(?:(?:turn|switch|stop|shut|turning|switching|stopping)\s+)?(?:off\s+|on\s+)?(?:all|everything|every ?thing)\b/i;
+const saysAll = (asked) => {
+  const t = String(asked || '').replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
+  return ALL_WORDS.test(t) && !NEGATED_ALL.test(t);
+};
+const isAllPhrase = (arg) => /^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(String(arg || '').toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim());
+
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
 
 async function set(keys, on, { by = '' } = {}) {
@@ -132,21 +144,39 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (!String(asked || '').trim() || SYSTEM_TURN.test(String(asked))) return `${name} refused: only Mr. Burrus's own words switch things ${on ? 'on' : 'off'}. Nothing changed.`;
   const keys = match(arg);
   if (!keys.length) return `${name}: no switch called "${arg}". ${list()}`;
-  if (keys.length > 3 && !/^(all|everything)/i.test(String(arg).trim())) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
-  if (on && keys.some((k) => k === 'trading' || MARKET_KEYS[k]) && (await require('./talonSwitch').ownerIntent(asked, 'on')) !== 'yes') return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own "start trading" / "turn Talon back on" does that. Nothing changed.';
-  const done = await set(keys, on, { by: persona });
-  return `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ')}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  const allPhrase = isAllPhrase(arg);
+  // A bare "stop" never means everything: "all" / a multi-switch OFF needs his own literal all-words.
+  if (!on && (allPhrase || keys.length > 3) && !saysAll(asked)) return `SWITCH_OFF refused: his words didn't say "all" / "everything", so ONE thing stops, not the whole Empire. Nothing changed. Stop only what he meant: the job running ([JOB_CANCEL: its id]), the desk or loop that sent the last message, or the one switch he named. If you can't tell which, ask him which one.`;
+  if (keys.length > 3 && !allPhrase) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
+  const gated = (k) => k === 'trading' || MARKET_KEYS[k];
+  let skipped = [];
+  let todo = keys;
+  if (on && keys.some(gated)) {
+    const yes = (await require('./talonSwitch').ownerIntent(asked, 'on')) === 'yes';
+    if (!yes) {
+      if (!allPhrase) return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own "start trading" / "turn Talon back on" does that. Nothing changed.';
+      // "turn everything on": the gated ones are skipped, everything else still comes on.
+      skipped = keys.filter(gated).map((k) => `${SWITCHES[k][0]} (needs his own "start trading" / "turn Talon back on")`);
+      todo = keys.filter((k) => !gated(k));
+    }
+  }
+  const done = await set(todo, on, { by: persona });
+  let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  if (skipped.length) out += ` SKIPPED (still off): ${skipped.join('; ')}.`;
+  if (allPhrase && on) out += ' Not touched by "all": the sentinel, reminders and auto fixes going live (name them to change those).';
+  return out;
 }
 
 async function list() {
   const off = [];
   for (const k of Object.keys(SWITCHES)) if (!(await isOn(k))) off.push(SWITCHES[k][0]);
-  return `SWITCHES — OFF now: ${off.length ? off.join('; ') : 'nothing, everything is on'}.\nEvery one he can switch: ${Object.entries(SWITCHES).map(([k, [n]]) => n).join('; ')}.`;
+  const skips = await require('./cronWatch').summary().catch(() => '');
+  return `SWITCHES — OFF now: ${off.length ? off.join('; ') : 'nothing, everything is on'}.${skips ? `\n${skips}` : ''}\nEvery one he can switch: ${Object.entries(SWITCHES).map(([k, [n]]) => n).join('; ')}.`;
 }
 
-const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): when Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
+const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): STOP MEANS ONE THING (his rule, 2026-12-04): a bare "stop" / "stop that" / "stop it" stops only what is running or what just spoke (that job: [JOB_CANCEL: its id]; the desk or loop behind the last message; your own current action), never every switch. [SWITCH_OFF: all] and [AWAY: all] only when his own words say all / everything / every single thing / the whole team. Never say a switch is on or off, or that "everything is back on", without a [SWITCHES] or [SWITCH_ON] receipt in that turn. When Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
  - [SWITCHES] — what's switched off right now, and every switch there is.`;
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;
 
-module.exports = { SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };
+module.exports = { saysAll, isAllPhrase, SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };

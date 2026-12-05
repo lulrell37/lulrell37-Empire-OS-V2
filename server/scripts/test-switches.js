@@ -140,6 +140,38 @@ ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }
   const snap = { candles: { '1H': { atr14: 500, sma20: 90000 } }, structure: { '1H': { swings: [] } } };
   assert.match(guardStop({ symbol: 'BTCUSD', side: 'buy', entry: 92000, stopLoss: 87800, takeProfit: 101000, snap }).skip || '', /Bitcoin stop[\s\S]*\$40/);
 
+
+  // 2026-12-04: a bare "stop" never switches everything off; "all" needs his literal words.
+  for (const k of Object.keys(store)) if (k.startsWith('switch_')) delete store[k];
+  for (const asked of ['stop', 'stop that', 'stop it', 'Stop.', "don't stop everything", 'I said "turn everything off" earlier, but just stop']) {
+    assert.match(await sw.tag('SWITCH_OFF', 'all', { asked, persona: 'ara' }), /refused/, asked);
+  }
+  assert.strictEqual(await sw.isOn('morning_brief'), true);
+  assert.strictEqual(await sw.isOn('money_watch'), true);
+  assert.match(await sw.tag('SWITCH_OFF', 'everything', { asked: 'stop', persona: 'jarvis' }), /refused/);
+  assert.match(await sw.tag('SWITCH_OFF', 'all', { asked: 'turn every single thing off', persona: 'ara' }), /✓ OFF/);
+  assert.strictEqual(await sw.isOn('morning_brief'), false);
+  // A named single switch still works on a bare phrase; quiz-style text with "stop" and a relay/bot turn don't flip anything.
+  assert.match(await sw.tag('SWITCH_ON', 'morning brief', { asked: 'stop', persona: 'ara' }), /✓ ON/);
+  assert.match(await sw.tag('SWITCH_OFF', 'all', { asked: '[SENT ON YOUR OWN, 3 PM] everything', persona: 'ara' }), /refused/);
+  assert.ok(sw.saysAll('turn everything off') && sw.saysAll('shut down the whole team') && !sw.saysAll('stop') && !sw.saysAll('what is 8 x 47, stop me if I am wrong'));
+
+  // SWITCH_ON all: trading gated, everything else comes on, receipt lists both.
+  assert.strictEqual(await sw.isOn('money_watch'), false);
+  const r1 = await sw.tag('SWITCH_ON', 'all', { asked: 'turn everything back on', persona: 'jarvis' });
+  assert.match(r1, /✓ ON/); assert.match(r1, /SKIPPED/); assert.match(r1, /trading/i);
+  assert.strictEqual(await sw.isOn('money_watch'), true);
+  assert.strictEqual(await sw.isOn('morning_brief'), true);
+  assert.strictEqual(await sw.isOn('auto_fix_live'), false, 'auto_fix_live stays as is');
+  // Naming trading alone still refuses without his words.
+  assert.match(await sw.tag('SWITCH_ON', 'talon trading', { asked: 'turn the brief on', persona: 'ara' }), /refused/);
+  // "stop trading" still stops all trading.
+  assert.match(await ts.tag('TRADING_OFF', 'ara', { asked: 'stop trading' }), /switched OFF/);
+
+  // AWAY: all needs his all-words too.
+  const away = require('../away');
+  assert.match(await away.tag('AWAY', 'all | busy', { asked: 'stop', persona: 'ara' }), /refused/);
+
   console.log('switches: all checks passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

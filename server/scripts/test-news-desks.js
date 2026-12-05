@@ -140,6 +140,17 @@ llm.chatAs = async () => '';
   const b2 = await wire.breakingWatch({ search: async () => hit });
   assert.ok(b2.quiet && b2.repeat, 'same story never twice');
   assert.ok(JSON.parse(settings.breaking_seen).length >= 1);
+  // A confirmed death of a famous person is breaking, and major (never held overnight).
+  let askSeen = '';
+  const death = '{"breaking":true,"key":"caine death","headline":"Sir Michael Caine, Oscar-winning actor, dies at 93","detail":"Family statement confirms he died at home; reported by NPR and Deadline.","source":"NPR, family statement","severity":"major","dmv":false}';
+  const d1 = await wire.breakingWatch({ search: async (ask) => { askSeen = ask; return death; } });
+  assert.ok(/death of a famous person/.test(askSeen) && /celebrity/.test(askSeen), 'the ask lists famous deaths and celebrity news');
+  assert.ok(/never a rumor/.test(askSeen) && /"major"/.test(askSeen), 'strict confirmation and major rating are in the ask');
+  assert.ok(d1.sent && !d1.overnight, 'a celebrity death goes out, even overnight: ' + JSON.stringify(d1));
+  assert.ok(wire.parseBreaking(death).severity === 'major');
+  // Not breaking: a rumor / hoax is still judged false by the model and stays quiet.
+  const hoax = await wire.breakingWatch({ search: async () => '{"breaking": false}' });
+  assert.ok(hoax.quiet && !hoax.sent, 'a rumor stays quiet');
   console.log('✓ wire breaking watch');
 
   // --- A.R.A.'s news block ------------------------------------------------------
@@ -157,6 +168,7 @@ llm.chatAs = async () => '';
   assert.ok(rt.araTools().includes('[NEWS_NOW]'));
   console.log('✓ ara news block wired');
   console.log('all news-desk tests passed');
+  await hourlyX();
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
 
@@ -188,4 +200,45 @@ llm.chatAs = async () => '';
     assert(new RegExp(`ifOn\\('[a-z_]+', \\(\\) => require\\('\\./${desk}'\\)\\.onWireBrief`).test(src), `${desk} goes through ifOn`);
   }
   console.log('✓ W.I.R.E. reaches him before the desks');
+}
+
+// Hourly X on one of the 30-min checks (owner, 2026-12-04).
+async function hourlyX() {
+  const assert = require('assert');
+  const llm = require('../llm');
+  const realX = llm.xSearch; const realKey = llm.keyFor;
+  const sync = require('../syncStore');
+  const nw = require('../newsWire');
+  const quiet = '{"breaking": false}';
+  let xCalls = 0, webCalls = 0, xFail = false;
+  llm.xSearch = async () => { xCalls++; if (xFail) throw new Error('boom'); return quiet; };
+  llm.keyFor = (p) => (p === 'xai' ? 'xai-test' : realKey(p));
+  const web = async () => { webCalls++; return quiet; };
+  const errs = []; const realErr = console.error; console.error = (...a) => { errs.push(a.join(' ')); };
+  const reset = () => { xCalls = 0; webCalls = 0; };
+  const T = Date.now() + 10 * 86400e3; const MIN = 60e3;
+  let r;
+  await sync.setSetting('breaking_x_last', '0');
+  r = await nw.breakingWatch({ now: T, web }); assert.strictEqual(xCalls, 1, 'first check uses X'); assert.strictEqual(r.via, 'grok');
+  r = await nw.breakingWatch({ now: T + 30 * MIN, web }); assert.strictEqual(xCalls, 1, '30 min later: web only'); assert.strictEqual(webCalls, 1);
+  r = await nw.breakingWatch({ now: T + 60 * MIN, web }); assert.strictEqual(xCalls, 2, 'an hour later: X again');
+  // a restart (module state gone, setting kept) doesn't double it
+  assert.ok(Number(await sync.getSetting('breaking_x_last', '0')) >= T + 60 * MIN);
+  // failure → web fallback, logged for the sentinel, alert path intact, retried next check
+  reset(); xFail = true;
+  r = await nw.breakingWatch({ now: T + 120 * MIN, web });
+  assert.strictEqual(webCalls, 1, 'fell back to web'); assert.ok(!r.error);
+  assert.ok(errs.some((e) => /breaking watch failed: x search boom/.test(e)), 'logged');
+  xFail = false; reset();
+  // switch and env
+  await sync.setSetting('switch_breaking_x', 'off');
+  await nw.breakingWatch({ now: T + 200 * MIN, web }); assert.strictEqual(xCalls, 0, 'spoken switch off'); await sync.setSetting('switch_breaking_x', 'on');
+  process.env.BREAKING_X = 'off';
+  await nw.breakingWatch({ now: T + 300 * MIN, web }); assert.strictEqual(xCalls, 0, 'env off'); delete process.env.BREAKING_X;
+  llm.keyFor = (p) => (p === 'xai' ? '' : realKey(p));
+  await nw.breakingWatch({ now: T + 400 * MIN, web }); assert.strictEqual(xCalls, 0, 'no XAI key → web only');
+  llm.keyFor = (p) => (p === 'xai' ? 'xai-test' : realKey(p));
+  assert.strictEqual(require('../switches').match('breaking x')[0], 'breaking_x');
+  console.error = realErr; llm.xSearch = realX; llm.keyFor = realKey;
+  console.log('✓ breaking watch: X once an hour, fallback, switches');
 }

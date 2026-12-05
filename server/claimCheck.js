@@ -47,8 +47,11 @@ const DONE_LEAD = /^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all d
 // "Card sent for adding the photo." / "Photo queued." (no "I've"): a bare delivery line is still a claim (2026-11-30).
 const BARE_SENT = /^(?:the\s+)?(?:confirm(?:ation)?\s+)?(?:card|photo|image|images|file|email|draft|mockups?|samples?)\s+(?:is |was |has been |have been )?(?:sent|queued|created|added|uploaded|attached)\b/i;
 // "Here you go." with nothing after it: unsure, so the classifier looks at whether anything was really delivered.
+// A switch-state claim ("everything's back on", "I've turned the brief off", "it's all switched off now")
+// needs a [SWITCHES] / [SWITCH_ON|OFF] / [TRADING_*] receipt in the same turn (owner, 2026-12-04).
+const SWITCH_CLAIM = /\b(?:(?:everything|all of (?:it|them)|all (?:the )?(?:briefs?|alerts?|updates?|switches|desks|loops))(?:'s| is| are)?\s+(?:now\s+|all\s+)?(?:back\s+)?(?:on|off|switched|turned)\b|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+)?(?:turned|switched|flipped)\b.*\b(?:on|off)\b|(?:turned|switched)\s+(?:everything|it all|them all|it|them)\s+(?:back\s+)?(?:on|off)\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:back\s+)?(?:switched|turned)\s+(?:on|off)\b|(?:is|are)\s+(?:now\s+)?back on\b)/i;
 const HERE_YOU_GO = /^(?:okay[,.!]?\s+)?here (?:you go|they are|it is|you are)[.!]?$/i;
-const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:was|has|got|ran)|no (?:tag|receipt)|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
+const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:else )?(?:was|has|got|ran)|no (?:tag|receipt)|^(?:no|nothing|none|neither|nobody)\b|\bno (?:other |more |open |new )?(?:tasks?|workers?|jobs?|work|changes?|items?|branches)\b|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
 
@@ -79,7 +82,8 @@ function detect(text, { names = null } = {}) {
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || NOT_CLAIM.test(s)) continue;
     let m, kind = '', strong = true;
-    if (CHECK_ING.test(s) && /\b(?:now|right now|again|at this (?:very )?second|for you|one sec)\b|[.…!]$/.test(s) && s.split(/\s+/).length <= 18) { kind = 'check'; }
+    if (SWITCH_CLAIM.test(s)) kind = 'switch';
+    else if (CHECK_ING.test(s) && /\b(?:now|right now|again|at this (?:very )?second|for you|one sec)\b|[.…!]$/.test(s) && s.split(/\s+/).length <= 18) { kind = 'check'; }
     else if (WRITE_ING.test(s) && (/\b(?:now|right now|again|at this (?:very )?second)\b/.test(s) || s.split(/\s+/).length <= 8)) kind = 'write';
     else if ((m = MID_ING.exec(s))) kind = CHECK_ING.test(m[0].replace(/^[^a-z]*(?:and|then)?\s*/i, '')) ? 'check' : 'write';
     else if ((m = IM_ING.exec(s))) kind = CHECK_ING.test(m[1]) ? 'check' : 'write';
@@ -97,7 +101,7 @@ function detect(text, { names = null } = {}) {
 
 // ---- receipts --------------------------------------------------------------------------
 
-const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|OPEN_THREADS|TRADING_STATUS|STOCK_PICKS|COURSE_STATUS)/;
+const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|GROK_STATUS|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|OPEN_THREADS|TRADING_STATUS|STOCK_PICKS|COURSE_STATUS)/;
 
 // What really ran this turn. `tags`: every tag name emitted in any round. `relayed`: personas a [RELAY_TO] reached.
 // `looked`: lookup results came back. `notes`: ✓ receipts. `media`/`confirms`: counts.
@@ -109,12 +113,14 @@ function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media
     write: write.length > 0 || notes.length > 0 || media > 0 || confirms > 0,
     check: names.length > 0 || !!looked,
     workerRecent: !!workerRecent,
+    switched: names.some((n) => /^(?:SWITCHES|SWITCH_ON|SWITCH_OFF|TRADING_ON|TRADING_OFF|TRADING_STATUS)$/.test(n)),
     tags: names,
   };
 }
 function covered(claim, r) {
   // A worker started in an earlier step of this chat is still running: "worker 1 is on it" is true, not empty (2026-11-29).
   if (r.workerRecent && /\bworkers?\b/i.test(claim.said || '')) return true;
+  if (claim.kind === 'switch') return !!r.switched;
   if (claim.kind === 'relay') return r.relay;
   if (claim.kind === 'check') return r.check || r.relay || r.write;
   return r.write || r.relay;

@@ -173,11 +173,11 @@ async function retestTick({ marketOpen = true } = {}) {
     }
     w.status = 'entering'; await save(state); // one try, recorded before the order
     try {
-      const { recordTradeOpen } = require('./tradeJournal');
+      const { recordTradeOpen, journalFailed } = require('./tradeJournal');
       const r = await tl.tlPlaceOrder({ symbol: w.symbol, side: w.side, stopLoss: d.enter.stop, takeProfit: w.target, manual: true });
       const entry = num(price);
       await recordTradeOpen({ symbol: w.symbol, side: w.side, qty: r.qty, entry, stopLoss: r.stopLoss, takeProfit: r.takeProfit,
-        rationale: `his retest order: 15m candle retested ${w.level} and held`, orderId: r.orderId, setup: 'manual', auto: 0, alert: false });
+        rationale: `his retest order: 15m candle retested ${w.level} and held`, orderId: r.orderId, setup: 'manual', auto: 0, alert: false }).catch(journalFailed);
       w.status = 'entered'; w.enteredAt = Date.now(); w.endedAt = Date.now();
       alerts.araNote(`🎯 T.A.L.O.N. → A.R.A.: your retest order filled. A 15m candle retested ${w.level} on ${w.symbol} and held, so I went ${w.side.toUpperCase()} ${r.qty} at about ${entry}, stop ${r.stopLoss}${r.takeProfit != null ? `, target ${r.takeProfit}` : ''}.`);
     } catch (e) {
