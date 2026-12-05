@@ -438,6 +438,7 @@ PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('.
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
 for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
@@ -447,7 +448,7 @@ PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.sco
 // "[DEEP_RESEARCH] only when he asks for a deep dive" line for her.
 PERSONA_EXTRA_TOOLS.sage = (PERSONA_EXTRA_TOOLS.sage ? PERSONA_EXTRA_TOOLS.sage + '\n' : '') + ` - YOU ALWAYS RESEARCH DEEP (his standing order, 2026-11-27): every time you research anything, it's a full deep research run, never a quick lookup. Emit [SEARCH_WEB: the question, in full]: from you it runs deep research (about a dozen searches, several minutes), the cited brief comes back into this turn before you answer, and it's saved as a Note. Answer from that brief. This overrides "[DEEP_RESEARCH] only when he asks": for you there is no quick lookup.`;
 
-PERSONA_EXTRA_TOOLS.scribe = ` - [MONDAY_SCRIPTS] — write this week's 7 video scripts now, and file them; A.R.A. tells him they came in. They go out on their own Mondays at 8 AM ET; only use this when he asks for them again or early.`;
+PERSONA_EXTRA_TOOLS.scribe = require('./scribeVoice').VOICE_TOOLS + `\n - [MONDAY_SCRIPTS] — write this week's 7 video scripts now, and file them; A.R.A. tells him they came in. They go out on their own Mondays at 8 AM ET; only use this when he asks for them again or early.`;
 
 PERSONA_EXTRA_TOOLS.talon = ` ${TRADING_KNOWLEDGE}
  - [TRADE_CHART: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | 5m, 15m, 1H, 4H or 1D] — send Mr. Burrus the chart marked up with what you see: trend lines, the current high and low, swing highs and lows, FVGs, order blocks, liquidity, sweeps, BOS/CHoCH, key levels and our open positions. Send it whenever he asks to see a chart or asks you to show him a level, and explain it from the [TRADE_SCAN] read, not from memory. To call a level, [TRADE_SCAN] first: its SMART-MONEY READ has the real prices.
@@ -543,7 +544,7 @@ function systemPrompt(ctx, gs, custom, mem) {
     CONTINUITY,
     mem,
     memoryLine(),
-    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
+    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./scribeVoice').VOICE_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
     googleLine(gs),
     `[THE EMPIRE — you run the team. When Mr. Burrus tells you to DO something that's another persona's job, send it to whoever owns it with [RELAY_TO: id | the full instruction, every detail he gave] — he never has to name them. WHO OWNS WHAT: ${ARA_ROUTE}. Everyday things you have your own tags for (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) you just do yourself. A question or an opinion you answer yourself, unless he names someone or it needs their live tools (where his trades stand → T.A.L.O.N.; how something in the app's code works → J.A.R.V.I.S.). Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
@@ -667,7 +668,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -720,6 +721,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         catch (e) { console.error(`worker usage failed: ${e.message}`); return `WORKER_USAGE failed: ${e.message}`; }
       }
       if (name === 'TRANSCRIBE_USAGE' && ['jarvis', 'ara', 'rogue'].includes(persona)) return `TRANSCRIBE USAGE (measured, server/transcribeUsage.js):\n${await require('./transcribeUsage').usageTag()}`;
+      if (name === 'VOICE_PROFILE' && ['scribe', 'jarvis', 'ara'].includes(persona)) return `VOICE PROFILE (server/scribeVoice.js):\n${await require('./scribeVoice').tag()}`;
       if (name === 'OPEN_THREADS') return `OPEN THREADS (his Drive note "Open Threads"):\n${await require('./openThreads').readTag()}`;
       if (name === 'TRANSCRIBE' && arg) {
         try {
@@ -982,7 +984,7 @@ async function readHud() {
 async function engineDownBlock(why) {
   let ledger;
   try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the worker list: ${e.message})`; }
-  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
 }
 
 async function buildStatus() {
@@ -1207,6 +1209,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   const sys = [
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
+    id === 'scribe' ? await require('./scribeVoice').block().catch(() => '') : '',
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
@@ -1727,6 +1730,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
+  if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
   { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one short question runs what was waiting.
   const AC = require('./araConfirm');
@@ -1802,6 +1806,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (sink.ventureJob) require('./jobProgress').done(sink.ventureJob, 'Report written'); // 100% only now: every step and the report are done
   const replies = [reply];
   const looked = [];
+  // 2026-12-05: the resumed engine only sees this tool-results message, not his line, and answered a
+  // different thing (the Google line of a health check) when he asked "did we log into Instagram?".
+  const asking = (t) => { const w = String(t || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim(); return !w || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(t)) ? '' : `[HIS MESSAGE, which you are answering: "${w.slice(0, 600)}" — your first sentence is the literal answer to it (a yes/no question gets Yes or No first), from the receipts above; not about any other result that came back with them.]\n`; };
 
   // Up to 3 lookup rounds. The follow-up must leave room for more: "weather,
   // calendar and email" often comes back as one tag at a time, and telling her
@@ -1812,7 +1819,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (!inj) break;
     looked.push(inj);
     messages.push({ role: 'assistant', content: reply });
-    messages.push({ role: 'user', content: `[tool results — where a persona's actions are listed, those receipts are what really happened: report them, never "done" for something that failed or never ran]\n\n${inj}\n\n[If something Mr. Burrus asked for still needs a lookup you haven't done, emit every remaining read tag now, together, and nothing else. Otherwise reply to him covering everything he asked, using these results — don't re-run a lookup that's already above.]` });
+    messages.push({ role: 'user', content: `[tool results — where a persona's actions are listed, those receipts are what really happened: report them, never "done" for something that failed or never ran]\n\n${inj}\n\n${asking(userText)}[If something Mr. Burrus asked for still needs a lookup you haven't done, emit every remaining read tag now, together, and nothing else. Otherwise reply to him covering everything he asked, using these results — don't re-run a lookup that's already above.]` });
     reply = await brain(messages);
     replies.push(reply);
   }
@@ -1901,10 +1908,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
     }
-    const said = ft.promisedCheck(stripCues(stripTags(reply)));
+    const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
+    if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced
+    const said = chk.said;
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
-      const still = ft.promisedCheck(stripCues(stripTags(reply)));
+      const still = ft.checkFor(stripCues(stripTags(reply)), userText).said;
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 

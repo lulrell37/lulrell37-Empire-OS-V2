@@ -175,12 +175,28 @@ function renderPrefs(s) {
   return { captions: p.captions !== false, hook: p.hook !== false, zooms: p.zooms !== false, titles: p.titles !== false, captionY: p.caption_position === 'middle' ? 1100 : 1380 };
 }
 
-// [STYLE_LEARN: handle or reel links] — watch up to 5 of his past edits.
+// How many of his newest reels a handle learns from (owner, 2026-12-05: the newest 15). Env STYLE_LEARN_COUNT, or
+// [STYLE_LEARN: tarellb01 count=15] / "newest 15" in the tag. Capped at 30. Links given directly are all watched (up to the cap).
+const STYLE_LEARN_MAX = 30;
+const STYLE_LEARN_COUNT = Math.min(STYLE_LEARN_MAX, Math.max(1, parseInt(process.env.STYLE_LEARN_COUNT, 10) || 15));
+// Pause between downloads so Instagram doesn't see 15 pulls back to back (env STYLE_LEARN_PAUSE_MS; jittered up to +50%).
+const stylePause = () => { const b = process.env.STYLE_LEARN_PAUSE_MS === undefined ? 4000 : Math.max(0, parseInt(process.env.STYLE_LEARN_PAUSE_MS, 10) || 0); return Math.round(b * (1 + Math.random() * 0.5)); };
+const STYLE_MAX_FAILS_IN_A_ROW = 3; // a login wall or rate limit: stop instead of hammering
+// "count=15", "newest 15", "latest 15 reels", "first 15 videos" -> { count, rest } with that phrase taken out. Only these phrasings, so a bare number or a handle with digits is never read as a count.
+function splitCount(arg) {
+  let count = null;
+  const rest = String(arg || '').replace(/\b(?:count\s*=\s*|(?:newest|latest|first|top)\s+)(\d{1,3})\b(?:\s+(?:reels?|videos?|edits?))?/i, (_, n) => { count = Math.min(STYLE_LEARN_MAX, Math.max(1, parseInt(n, 10))); return ' '; }).replace(/\s+/g, ' ').trim();
+  return { count, rest };
+}
+
+// [STYLE_LEARN: handle or reel links] — watch his newest 15 edits (STYLE_LEARN_COUNT).
 // [STYLE_LEARN: tate: x.com/… links] builds the named profile "tate" instead of his own (X and other video links work).
 const learnStyle = (arg) => jobs.run('rogue', `Style learn: ${String(arg || '').slice(0, 45)}`, ['List his edits', 'Watch each edit', 'Build the profile'], (job) => learnStyleInner(arg, job), { kind: 'style_learn', args: { arg: String(arg || '') }, to: 'rogue' });
 
 async function learnStyleInner(argIn, job = NOJOB) {
-  const { name: profile, rest: arg } = splitProfile(argIn);
+  const { count: askedCount, rest: argNoCount } = splitCount(argIn);
+  const { name: profile, rest: arg } = splitProfile(argNoCount);
+  const want = askedCount || STYLE_LEARN_COUNT;
   const clip = require('./clipScan');
   const { transcribeWords } = require('./llm');
   const { lookAtImages } = require('./vision');
@@ -196,18 +212,28 @@ async function learnStyleInner(argIn, job = NOJOB) {
   if (!urls.length) {
     const handle = String(arg || '').replace(/^@/, '').trim();
     if (!/^[\w.]{2,30}$/.test(handle)) throw new Error('needs his Instagram handle or links to his reels');
-    const out = await clip.ytdlp(['--flat-playlist', '--print', 'url', '--playlist-items', '1-8', `https://www.instagram.com/${handle}/reels/`])
+    const out = await clip.ytdlp(['--flat-playlist', '--print', 'url', '--playlist-items', `1-${want}`, `https://www.instagram.com/${handle}/reels/`])
       .catch((e) => { throw new Error(`Instagram wouldn't list @${handle}'s reels (${e.message.slice(0, 140)}). It needs a logged-in session, INSTAGRAM_COOKIES on the server, or send me links to a few of his reels instead`); });
     urls = out.split('\n').map((x) => x.trim()).filter((x) => /^https?:/.test(x));
   }
   if (!urls.length) throw new Error('found no reels to learn from');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rogue-style-'));
   const seen = [];
+  let ckKey0 = '';
   try {
-    const watch = urls.slice(0, 5);
+    const watch = urls.slice(0, want);
+    ckKey0 = `rogue_style_ck_${require('crypto').createHash('sha1').update(`${profile}|${watch.join(' ')}`).digest('hex').slice(0, 12)}`;
     job.plan(['List his edits', ...watch.map((_, i) => `Watch edit ${i + 1}`), 'Build the profile'], 1);
+    let fails = 0;
+    // Checkpoint: each reel's look + full transcript text, so a resume never downloads one twice.
+    const ckKey = ckKey0;
+    let ck = {};
+    try { const r = await getSetting(ckKey, ''); ck = (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r) || {}; } catch { ck = {}; }
     for (const [i, u] of watch.entries()) {
       job.step(`Watch edit ${i + 1}`);
+      if (ck[u] && ck[u].look) { seen.push(ck[u]); continue; }
+      if (i > 0) await new Promise((r) => setTimeout(r, stylePause()));
+      if (fails >= STYLE_MAX_FAILS_IN_A_ROW) { seen.push({ url: u, error: 'skipped: the last downloads in a row were refused' }); continue; }
       try {
         const d = path.join(dir, String(i)); fs.mkdirSync(d);
         const { file } = await clip.downloadYouTube(u, d);
@@ -223,8 +249,11 @@ async function learnStyleInner(argIn, job = NOJOB) {
         const words = await transcribeWords(fs.readFileSync(a), 'a.mp3', { job: 'raw edit' }).catch(() => []);
         const gaps = words.slice(1).map((w, j) => w.start - words[j].end).filter((g) => g > 0);
         const look = await lookAtImages(frames, `Three frames from one ${profile ? `of the ${profile} reference videos` : 'of his edited short videos'}. Describe the EDITING STYLE only, in 4-6 short lines: captions (on/off, position, size, font feel, colors, how many words at a time), framing (tight/wide, centered), zooms or punch-ins, on-screen titles or graphics, color grade, anything else distinctive. No guesses about what is said.`);
-        seen.push({ url: u, secs: Math.round(total), wps: words.length && total ? (words.length / total).toFixed(2) : '?', pause: gaps.length ? (gaps.reduce((x, y) => x + y, 0) / gaps.length).toFixed(2) : '?', look });
-      } catch (e) { if (jobs.isCancel(e)) throw e; seen.push({ url: u, error: e.message.slice(0, 120) }); }
+        fails = 0;
+        const entry = { url: u, secs: Math.round(total), wps: words.length && total ? (words.length / total).toFixed(2) : '?', pause: gaps.length ? (gaps.reduce((x, y) => x + y, 0) / gaps.length).toFixed(2) : '?', look, transcript: words.map((w) => w.word || w.text || '').join(' ').replace(/\s+([,.!?])/g, '$1').trim() };
+        seen.push(entry);
+        ck[u] = entry; await setSetting(ckKey, JSON.stringify(ck)).catch(() => {});
+      } catch (e) { if (jobs.isCancel(e)) throw e; fails++; seen.push({ url: u, error: e.message.slice(0, 120) }); }
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   const ok = seen.filter((x) => !x.error);
@@ -232,13 +261,25 @@ async function learnStyleInner(argIn, job = NOJOB) {
   job.step('Build the profile');
   const { claudeText } = require('./llm');
   const raw = await claudeText('You build an editing style profile for a short-form video editor from notes on several of his own finished videos. Return JSON only: {"summary": "8-12 short lines describing his style, concrete enough to edit by: pacing, captions, framing, zooms, titles, grade, length", "prefs": {"captions": true|false, "caption_position": "lower"|"middle", "hook": true|false, "zooms": true|false, "titles": true|false}}. Only what the notes show; where they disagree, go with the majority.',
-    ok.map((x, i) => `VIDEO ${i + 1} (${x.secs}s, ${x.wps} words/sec, average pause ${x.pause}s):\n${x.look}`).join('\n\n'), { maxTokens: 900 });
+    ok.map((x, i) => `VIDEO ${i + 1} of ${ok.length} (${x.secs}s, ${x.wps} words/sec, average pause ${x.pause}s):\n${x.look}`).join('\n\n'), { maxTokens: 900 });
   const m = String(raw).match(/\{[\s\S]*\}/);
   let prof; try { prof = JSON.parse(m[0]); } catch { prof = { summary: String(raw).slice(0, 1500), prefs: {} }; }
   const cur = await style(profile);
   const next = { summary: String(prof.summary || '').slice(0, 2500), prefs: prof.prefs || {}, notes: (cur && cur.notes) || [], from: ok.map((x) => x.url), at: Date.now() };
   await setSetting(keyFor(profile), JSON.stringify(next));
-  return `${profile ? `The "${profile}" style profile` : 'Style profile'} built from ${ok.length} of his edits${seen.length > ok.length ? ` (${seen.length - ok.length} couldn't be read)` : ''}:\n${next.summary}`;
+  await setSetting(ckKey0, '').catch(() => {});
+  // S.C.R.I.B.E. reads the same transcripts (his own profile only; a failure here never fails the style profile).
+  let voiceLine = '';
+  if (!profile) {
+    try {
+      const SV = require('./scribeVoice');
+      const withSpeech = ok.filter((x) => SV.hasSpeech(x.transcript));
+      const v = await SV.build(withSpeech.map((x) => ({ url: x.url, text: x.transcript })));
+      if (v) { await SV.save(v); voiceLine = `\n\nS.C.R.I.B.E.'s voice profile was built from ${v.used} transcripts (${v.used} of ${ok.length} reels had speech).`; }
+      else voiceLine = `\n\nS.C.R.I.B.E.'s voice profile wasn't updated: none of the ${ok.length} reels had speech.`;
+    } catch (e) { console.error(`style learn failed: scribe voice: ${e.message}`); voiceLine = `\n\nS.C.R.I.B.E.'s voice profile couldn't be built (${e.message.slice(0, 120)}); the style profile is fine.`; }
+  }
+  return `${profile ? `The "${profile}" style profile` : 'Style profile'} built from ${ok.length} of his edits${seen.length > ok.length ? ` (${seen.length - ok.length} couldn't be read)` : ''}:\n${next.summary}${voiceLine}`;
 }
 
 async function addStyleNote(textIn) {
@@ -273,7 +314,7 @@ ${styleText(prof)}${notes ? `\nHis notes for this video: ${notes}` : ''}${songs.
 
 // Live progress (server/jobProgress.js): each edit / style learn is one tracked job.
 const jobs = require('./jobProgress');
-const NOJOB = { step() {}, note() {}, onCancel() {}, checkpoint() {} };
+const NOJOB = { step() {}, plan() {}, note() {}, onCancel() {}, checkpoint() {} };
 const EDIT_STEPS = ['Download footage', 'Transcribe', 'Plan the cut', 'Render', 'Upload'];
 const editOne = (link, notes = '', profile = '') => jobs.run('rogue', `Raw edit: ${String(link).replace(/^https?:\/\/(www\.)?/, '').slice(0, 45)}`, EDIT_STEPS, (job) => editOneInner(link, notes, job, profile), { kind: 'raw_edit', args: { link, notes, profile }, to: 'rogue' });
 
@@ -436,7 +477,7 @@ function editBatch(arg) {
 }
 
 const RAW_EDIT_TOOLS = ` - [RAW_EDIT: Drive link to his raw footage (several links, comma-separated, for a batch) | notes for this edit] — R.O.G.U.E. edits his own recordings into finished 9:16 videos: best take of each line, retakes and stumbles dropped, dead air cut, word-by-word captions, a hook, punch-in zooms, title cards, music from his Drive folder, all to his style profile. Runs in the background; each one comes to him from A.R.A. and lands in his Drive. Say it's started, never that it's done.
- - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his past edits and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`;
+ - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his newest 15 edits (or count=N, max 30, e.g. [STYLE_LEARN: tarellb01 count=15]) and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`;
 
 async function tag(name, arg) {
   if (name === 'RAW_EDIT') return editBatch(arg);
@@ -445,4 +486,4 @@ async function tag(name, arg) {
   return '';
 }
 
-module.exports = { resumeEdit, resumeStyleLearn, editDirFor, splitProfile, keyFor, tag, lines, parsePlan, segments, remap, cutLength, videoChain, audioChain, titleAss, renderPrefs, styleText, RAW_EDIT_TOOLS, enabled, TAIL };
+module.exports = { splitCount, STYLE_LEARN_COUNT, learnStyleInner, resumeEdit, resumeStyleLearn, editDirFor, splitProfile, keyFor, tag, lines, parsePlan, segments, remap, cutLength, videoChain, audioChain, titleAss, renderPrefs, styleText, RAW_EDIT_TOOLS, enabled, TAIL };

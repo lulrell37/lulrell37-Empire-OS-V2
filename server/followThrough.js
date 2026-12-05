@@ -32,6 +32,45 @@ function promisedCheck(text) {
   return '';
 }
 
+// A promise to check something he never raised (2026-12-05, J.A.R.V.I.S.: "let's try the Instagram login now" was answered,
+// plus an unrequested "I'll find out what that HEALTH_CHECK line refers to", which forced a do-over turn about Gemini credits).
+// With his latest message in hand, a check promise counts only when it shares a topic word with what he asked. His message
+// with no topic words ("yes", "is that done?"), a bot-sent turn or no message at all can't be judged, so the promise counts as before.
+const STOP = new Set('that this with have from your what when where which about there their then them they were been being will would could should just like want need please tell make sure into over than also more some very much does done doing know look check thing things still back again right now going gonna lets let\'s'.split(' '));
+function topicWords(t) {
+  const out = new Set();
+  for (const w of String(t || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)) {
+    if (w.length >= 4 && !STOP.has(w)) out.add(w.slice(0, 5));
+  }
+  return out;
+}
+function onTopic(sentence, asked) {
+  const a = String(asked || '');
+  if (!a.trim() || a.trim().startsWith('[')) return true;
+  const aw = topicWords(a);
+  if (!aw.size) return true;
+  for (const w of topicWords(sentence)) if (aw.has(w)) return true;
+  return false;
+}
+// { said, side }: `said` = a promise about what he asked (forces CHECK_ROUND / a follow-up); `side` = the full sentence of a
+// promise about something he never raised (dropped from the reply, never forced).
+function checkFor(text, asked) {
+  const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
+  let side = '';
+  for (const l of lines) {
+    if (PROMISE.test(l) && !NOT_PROMISE.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) {
+      if (onTopic(l, asked)) return { said: l.trim().slice(0, 300), side };
+      if (!side) side = l.trim();
+    }
+  }
+  return { said: '', side };
+}
+function dropSide(reply, side) {
+  const r = String(reply || '');
+  if (!side || !r.includes(side)) return r;
+  return r.replace(side, '').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // Asking him for something (info, a file, a login, a link, a code, an answer someone else has).
 const ASKS = /\b(?:can|could|would) you\s+(?:please\s+)?(?:send|share|give|provide|forward|upload|drop|paste|tell me|confirm|check|look up|find|get me|dm|text)\b|\b(?:please|pls)\s+(?:send|share|provide|forward|upload|paste|confirm)\b|\bsend (?:me|over)\b|\bi(?:'ll)? need (?:you to|your|from you|the (?:login|password|email|code|link|file|details|account))\b|\bwhat(?:'s| is) (?:your|the) (?:email|e-mail|password|login|username|user name|code|account|address|phone|number|link)\b|\bdo you have (?:the|a|your)\b|\bwhere (?:is|are|can i find) (?:the|your)\b|\bonce you (?:send|share|give|provide|confirm)\b|\bjust need you to\b|\bwaiting on you (?:to|for)\b|\bsay the word\b|\b(?:just )?(?:tell|let) me (?:know )?(?:to|if you(?:'d)? (?:want|like) me to) (?:have|ask|get)\b/i;
 
@@ -207,4 +246,4 @@ function conditionalEntry(text) {
   return COND_TRIGGER.test(t) && !MARKET_NOW.test(t);
 }
 const CONDITIONAL_WARN = 'TRADE_ENTER not placed — he asked for an entry that waits for price (a retest / pullback), and [TRADE_ENTER] is a market order that would buy or sell NOW. Use [TRADE_RETEST: market | buy or sell | stop | target | level] instead: it watches the 15m chart and enters when a closed candle retests and holds. A pinned note triggers nothing, so never say it is pinned; say the watch started only if the [TRADE_RETEST] receipt says so.';
-module.exports = { givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+module.exports = { givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };

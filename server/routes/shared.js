@@ -80,7 +80,8 @@ async function tags(persona, text, asked) {
 function follow(persona, reply, asked, final = false) {
   const ft = d().ft;
   if (!ft.enabled()) return { check: '', ask: '', scheduled: false };
-  const said = ft.promisedCheck(reply);
+  const chk = ft.checkFor(reply, asked);
+  const said = chk.said; // a promise about something he never raised is neither forced nor followed up
   if (final) return { check: '', ask: '', scheduled: said ? ft.scheduleFollowUp(persona, said, asked) : false };
   const asks = ft.asksOwner(reply);
   return { check: said ? ft.CHECK_ROUND(said) : '', ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };

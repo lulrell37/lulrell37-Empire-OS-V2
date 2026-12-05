@@ -170,9 +170,10 @@ async function contentAreas() {
 async function write(have, brief, recent, areas) {
   const p = ROSTER.scribe;
   const need = COUNT - have.length;
+  const learned = await require('./scribeVoice').block().catch(() => '');
   const sys = `You are S.C.R.I.B.E., the Empire's script writer. You report to S.E.L.E.N.E.
 
-${p.voice}
+${p.voice}${learned ? `\n\n${learned}` : ''}
 
 THIS WEEK'S JOB: pick ${COUNT} different areas from his Instagram Content Areas note and create one video for each. The note decides what gets made. Think like a storyteller first: what would this actually be on his feed, what's the one feeling or idea, and what would make someone stop scrolling. Then write only what that video needs. A video that isn't a talking head must not read like one.
 
