@@ -182,6 +182,13 @@ async function readInbox(id) {
   await sync().setSetting(INBOX, JSON.stringify(all));
   return `WORKER_INBOX — from J.A.R.V.I.S. (follow it; it overrides the original task where they differ):\n${unread.map((m) => `• ${new Date(m.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York' })} ET: ${m.text}`).join('\n')}`;
 }
+// How many of J.A.R.V.I.S.'s messages to this worker it has read / not yet (for [WORKER_STATUS] and the receipt).
+async function inboxState(id) {
+  let all = {};
+  try { all = JSON.parse(await sync().getSetting(INBOX, '{}')) || {}; } catch { all = {}; }
+  const box = all[id] || [];
+  return { unread: box.filter((m) => !m.read).length, read: box.filter((m) => m.read).length };
+}
 async function sendToWorker(id, text) {
   let all = {};
   try { all = JSON.parse(await sync().getSetting(INBOX, '{}')) || {}; } catch { all = {}; }
@@ -226,4 +233,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { askJarvis, readInbox, sendToWorker, grantTools, toolGrant, revoke, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
+module.exports = { askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };

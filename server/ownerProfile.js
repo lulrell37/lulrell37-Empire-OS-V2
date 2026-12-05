@@ -44,6 +44,7 @@ const PINNED = [
   '- [all] "Show me / I need to see" the Printify cases or any product means send the photos ([PRINTIFY_SAMPLES]) in that reply; "Here you go" with nothing attached is a false claim; a card is "sent" only after the tag ran (2026-11-30)',
   '- [all] When he asks something you don\'t already have, you search right then in the same reply ([SEARCH_WEB], [DEEP_RESEARCH], [MEMORY_QUERY], your lookup tags); never say "I don\'t have that in our talks / the data" and never ask him where it came from or what he means by it; "pulling fresh details now" is only said with the tag in the same reply (2026-12-02)',
   '- [all] When he asks for options for "every" situation, type or case, build the list from the real full set of categories first (e.g. air hazards: dust, mold, paint and solvent fumes, wildfire smoke and acid gases, pesticides, mold, ammonia, chlorine), label each with its use and price, and say what you checked it against; never give a first pass of 4 and call it everything (2026-12-02)',
+  '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "never on until you said so"; never imply he turned something on or off unless the tag ran this turn, and never say a worker "has" a [WORKER_MESSAGE] until [WORKER_STATUS] shows its inbox read (2026-12-04)',
   '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
 ];
 // These see every line: A.R.A. runs the team and J.A.R.V.I.S. builds for all of it.

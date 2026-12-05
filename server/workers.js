@@ -560,7 +560,8 @@ async function message(arg) {
   if (w.status !== 'running' && w.status !== 'queued') return `worker ${w.slot || ref} isn't running (${w.status}) — start a new one instead`;
   if (w.kind !== 'code') return `worker ${w.slot} is a browse worker; those can't take messages mid-run — stop it and start it again with the change`;
   await require('./workerTools').sendToWorker(w.id, text);
-  return `✓ sent to worker ${w.slot || '?'} ("${w.title}"); it reads its messages between steps and follows them.`;
+  // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
+  return `✓ queued in worker ${w.slot || '?'}'s inbox ("${w.title}"). It is NOT read yet: the worker only picks it up between its plan steps, and a worker already past that point or near its end may never read it. Do not say it "has" or "follows" the new instructions; say it is queued, and check [WORKER_STATUS] (it shows "inbox: read" or "inbox: N unread") before telling him it was picked up.`;
 }
 
 async function stop(id) {
@@ -774,6 +775,14 @@ async function statusText() {
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
     else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
+  }));
+  const wt = require('./workerTools');
+  await Promise.all(all.filter((w) => w.kind === 'code' && w.status === 'running').map(async (w) => {
+    try {
+      const b = await wt.inboxState(w.id);
+      if (b.unread) tags[w.id] = `${tags[w.id] || ''} — inbox: ${b.unread} message${b.unread > 1 ? 's' : ''} from J.A.R.V.I.S. NOT read yet`;
+      else if (b.read) tags[w.id] = `${tags[w.id] || ''} — inbox: read`;
+    } catch { /* status still works without it */ }
   }));
   return `${running().length} of ${MAX()} running, ${queued().length} waiting (5 at once, hard cap):\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }

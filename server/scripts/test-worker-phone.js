@@ -16,7 +16,9 @@ const workers = require('../workers');
 
   // His message to a running worker lands in its inbox once.
   await wt.sendToWorker('9', 'use the Google sign-in instead');
+  assert.deepStrictEqual(await wt.inboxState('9'), { unread: 1, read: 0 }, 'queued = unread, not "has it"');
   let box = await wt.readInbox('9');
+  assert.deepStrictEqual(await wt.inboxState('9'), { unread: 0, read: 1 });
   assert.match(box, /use the Google sign-in instead/);
   box = await wt.readInbox('9');
   assert.match(box, /nothing new/);
@@ -28,6 +30,9 @@ const workers = require('../workers');
   // [WORKER_MESSAGE] needs a running code worker.
   assert.match(await workers.message('no bar here'), /give the worker and the message/);
   assert.match(await workers.message('3 | hello'), /no worker 3 running/);
+  // The receipt for a queued message never claims the worker has read it (2026-12-04).
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'workers.js'), 'utf8');
+  assert.ok(/queued in worker .* NOT read yet/.test(src.replace(/\n/g, ' ')) && !/it reads its messages between steps and follows them/.test(src), 'receipt is honest');
   console.log('worker phone: all checks passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
