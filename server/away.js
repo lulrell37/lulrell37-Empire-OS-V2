@@ -82,7 +82,8 @@ function who(arg) {
 }
 
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
-const ownerOnly = (asked) => String(asked || '').trim() && !SYSTEM_TURN.test(String(asked));
+// His own words only: not a bot-sent turn, a pasted document, or the bot text he is replying to (worker #204).
+const ownerOnly = (asked) => !!require('./ownerWords').own(asked);
 
 async function setAway(targets, { why = '', until = null } = {}) {
   const s = await load(); const t = d().now();
