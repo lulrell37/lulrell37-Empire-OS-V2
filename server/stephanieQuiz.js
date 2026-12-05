@@ -19,6 +19,7 @@
 // Then she stays quiet until he answers; a new day starts with a fresh set.
 // node server/scripts/test-stephanie-quiz.js.
 const { getSetting, setSetting } = require('./syncStore');
+const spelling = require('./spellingWords');
 
 const TZ = 'America/New_York';
 const START_HOUR = 8;
@@ -60,8 +61,8 @@ function makeQuiz(level = 0, rand = Math.random) {
   return out;
 }
 
-function quizText(qs) {
-  return `🧮 **5 quick ones, Mr. Burrus** — no calculator.\n\n${qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n')}\n\nReply with your answers (just the numbers, in order) and I'll grade them.`;
+function quizText(qs, word) {
+  return `🧮 **5 quick ones, Mr. Burrus** — no calculator.\n\n${qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n')}\n\nReply with your answers (just the numbers, in order) and I'll grade them.${spelling.wordLine(word)}`;
 }
 
 // A database that doesn't answer throws here (the tick then sends nothing and logs
@@ -75,14 +76,14 @@ async function load() {
 const REMIND_MAX = Math.max(1, Number(process.env.STEPH_QUIZ_REMINDERS) || 3);
 const dayET = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ms));
 
-function reminderText(qs, n, at) {
+function reminderText(qs, n, at, word) {
   const list = qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n');
   const lead = n === 1
     ? `⏰ You haven't answered the ones I sent at ${timeET(at)}, Mr. Burrus. No new set until these are done:`
     : n < REMIND_MAX
       ? `⏰ Still waiting on these from ${timeET(at)}. Five numbers, that's all I need:`
       : `⏰ Last reminder. These have been sitting since ${timeET(at)}. Answer them, or the next one goes to A.R.A.:`;
-  return `${lead}\n\n${list}\n\nJust the numbers, in order.`;
+  return `${lead}\n\n${list}\n\nJust the numbers, in order.${spelling.wordLine(word)}`;
 }
 
 let deps = null;
@@ -143,7 +144,7 @@ async function tick({ force = false, now = new Date() } = {}) {
     const reminders = last.reminders || 0;
     if (last.escalated) return { skipped: 'waiting on his answers (A.R.A. already told him)' };
     if (reminders < REMIND_MAX) {
-      await d().send(reminderText(last.questions, reminders + 1, last.at));
+      await d().send(reminderText(last.questions, reminders + 1, last.at, last.word));
       await setSetting('steph_quiz', JSON.stringify({ ...last, reminders: reminders + 1, remindedAt: t }));
       return { reminded: reminders + 1 };
     }
@@ -154,10 +155,13 @@ async function tick({ force = false, now = new Date() } = {}) {
     return { escalated: true };
   }
   const questions = makeQuiz(level);
-  await d().send(quizText(questions));
+  // One spelling word a day rides with every set; a failure to pick one never blocks the drill.
+  let word = null;
+  try { word = (await spelling.wordForToday(now)).word; } catch (e) { console.error(`stephanie quiz failed: spelling word: ${e.message}`); }
+  await d().send(quizText(questions, word));
   const unanswered = last.questions && last.graded == null && !last.skipped ? (last.unanswered || 0) + 1 : 0;
-  await setSetting('steph_quiz', JSON.stringify({ at: t, level, questions, graded: null, unanswered, reminders: 0 }));
-  return { sent: true, level };
+  await setSetting('steph_quiz', JSON.stringify({ at: t, level, questions, graded: null, unanswered, reminders: 0, word }));
+  return { sent: true, level, word };
 }
 
 // Grading in code (owner, 2026-11-27: "stephanie is not going over the ones i get
@@ -262,6 +266,12 @@ function gradedLines(results) {
 async function quizBlock(asked = '') {
   const g = asked ? await gradeTurn(asked).catch((e) => { console.error(`stephanie quiz failed: grading: ${e.message}`); return null; }) : null;
   const q = await load();
+  const spell = await spelling.spellingBlock().catch(() => '');
+  const out = await quizBlockCore(g, q);
+  return out ? (spell ? `${out}\n${spell}` : out) : spell;
+}
+
+function quizBlockCore(g, q) {
   if (!q.questions || !q.questions.length) return '';
   if (g && g.short) {
     const key = g.questions.map((x, i) => `${i + 1}. ${x.a} × ${x.b}`).join('\n');
@@ -297,6 +307,6 @@ async function quizTag(name, arg, asked = '') {
 }
 
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
-const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own. If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks.`;
+const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 3rd-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks.`;
 
 module.exports = { readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };

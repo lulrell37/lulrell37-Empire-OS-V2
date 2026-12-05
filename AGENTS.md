@@ -430,6 +430,8 @@ the same tracker, not a copy: `src/services/stephanieCourse.js` calls the server
 (`buildSys`) and the second pass (`CommandScreen`), so the app and Telegram can't drift.
 Without a linked backend she says the tracker can't be reached. `node server/scripts/test-stephanie-course.js`.
 
+**Spelling word of the day** (`server/spellingWords.js`, worker #235, owner 2026-12-05: "one word per day, 3rd grade level to start, sent with each quiz set"): every drill set and its reminders carry one 3rd-grade word (`quizText` / `reminderText`), the same word all ET day, a new one the next day, never a word already given (`app_settings.steph_spelling`: day, word, `used`; the list restarts only after every word was given). Pure code, no AI. Her prompt carries today's word (`spellingBlock`, inside `quizBlock`) so she checks his spelling letter by letter. A failed word pick never blocks the set (`stephanie quiz failed: spelling word: …`). `node server/scripts/test-spelling-word.js`.
+
 ## W.O.K.E. (`server/wokeRead.js`, `WOKE_READ=off` to stop)
 
 Reads every story in every W.I.R.E. brief (`onWireBrief`; `NOTHING_TO_FLAG`
