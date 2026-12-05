@@ -147,7 +147,7 @@ const realSetTimeout = global.setTimeout;
   const pr = require('../personaRuntime');
   const sink = { replay: true, notes: [], warnings: [], confirms: [], media: [] };
   const out = await pr.runInjections('[SEND_EMAIL: a@b.c | hi | there] [RELAY_TO: atlas | do the thing] [BROWSE: sign in]', 'ara', { sink, asked: 'x' });
-  assert(/replay — this tag was emitted but not run/.test(out) && !/Relay/.test(out.replace(/RELAY_TO/g, '')), `writes and relays are not run in a replay: ${out}`);
+  assert(/silent test run: this tag is emitted correctly/.test(out) && !/Relay/.test(out.replace(/RELAY_TO/g, '')), `writes and relays are not run in a replay: ${out}`);
   // wiring
   for (const [f, re] of [['workers.js', /fixVerify'\)\.onShipped/], ['featureRequests.js', /fixVerify'\)\.onShipped/], ['autoFix.js', /fixVerify'\)\.onShipped/], ['index.js', /fixVerify'\)\.afterBoot/], ['workers.js', /fixverify' \? require\('\.\/fixVerify'\)\.finish/]]) {
     assert(re.test(require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8')), `${f} is wired`);

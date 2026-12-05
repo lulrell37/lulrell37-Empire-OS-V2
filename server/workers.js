@@ -493,39 +493,62 @@ function defaultReport(w) {
 }
 
 // ---- the voice note before the text (WORKER_VOICE=off to stop) ----
-const VOICE_MAX = 600;
+// Owner, 2026-12-05: "you spoke maybe a low percentage of what you actually typed." The voice
+// covers the WHOLE report in plain spoken form (status, what was built, tested, what can go
+// wrong, what needs his OK, next step). No 600-character cap: only a sanity ceiling, cut at a
+// sentence end with a pointer to the text. Long audio is voiced in sentence-split pieces joined
+// into one note (ttsChunks in personaVoice.js), never cut mid-thought.
+const VOICE_MAX = 9000;
 const VOICE_TIMEOUT_MS = 75e3;
+const VOICE_TIMEOUT_PER_CHUNK_MS = 30e3; // each further ~3800-char piece is another ElevenLabs call
 const voiceEnabled = () => !/^(off|0|false|no)$/i.test(String(process.env.WORKER_VOICE || ''));
+const voiceTimeoutMs = (spoken) => VOICE_TIMEOUT_MS + Math.max(0, Math.ceil(String(spoken || '').length / 3800) - 1) * VOICE_TIMEOUT_PER_CHUNK_MS;
 
-// Short, plain, no AI: slot + title, the outcome, a sentence or two of what it did or why
-// it failed, and what he does next. Never URLs, branches, issue numbers or code.
-function spokenReport(w) {
-  const clean = (t) => String(t || '')
+// Plain spoken form of written text (no AI): no URLs, paths, branch names, commit hashes, issue
+// numbers, file names, code or markup. Lines become sentences, so every section survives.
+function cleanSpoken(text) {
+  const lines = String(text || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]*`/g, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')
-    .replace(/\b(?:[\w.-]+\/)+[\w.-]+/g, ' ')            // paths and branch names
-    .replace(/\b[0-9a-f]{7,40}\b/gi, ' ')                 // commit hashes
-    .replace(/#\d+/g, ' ')                                // issue / PR numbers
-    .replace(/[*_>#|]+/g, ' ')
-    .replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, ' ')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/\bnode\s+[\w.\/-]+\.js\b/g, ' ')
+    .replace(/\b(?:worker|server|src|scripts|docs|\.github)\/[\w.\/-]*/gi, ' ')    // known repo paths and branches
+    .replace(/\b(?:[\w.-]+\/){2,}[\w.-]+/g, ' ')                                    // any deeper path
+    .replace(/\b[\w-]+\.(?:js|json|md|yml|yaml|patch|sh|html|css|kt|ts|tsx)\b/gi, ' ') // file names
+    .replace(/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gi, ' ')           // commit hashes
+    .replace(/#\d+/g, ' ')
+    .split('\n');
+  const out = [];
+  for (let l of lines) {
+    l = l.replace(/^\s*(?:#{1,6}\s+|[-•*]\s+|\d+[.)]\s+|>\s*)/, '').replace(/[*_>#|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/[a-z0-9]/i.test(l)) continue;
+    if (/^(?:REPLAY|GAPS)\s*:/i.test(l)) continue;                                      // machine lines, not for the ear
+    const head = l.match(/^([A-Z][A-Z0-9 &'\/-]{3,}?)\s*:?$/);                          // "WHAT CAN GO WRONG" heading
+    if (head) l = head[1].charAt(0) + head[1].slice(1).toLowerCase();
+    out.push(/[.!?:]$/.test(l) ? l.replace(/:$/, '.') : l + '.');
+  }
+  return out.join(' ').replace(/\s+/g, ' ').replace(/\.\s*\./g, '.').trim();
+}
+// Over the ceiling: stop at a sentence end and say the rest is in the text.
+function fitSpoken(text) {
+  const t = String(text || '');
+  if (t.length <= VOICE_MAX) return t;
+  const head = t.slice(0, VOICE_MAX);
+  const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  return (cut > VOICE_MAX / 2 ? head.slice(0, cut + 1) : head.replace(/\s+\S*$/, '.')) + ' The rest is in the written report.';
+}
+
+function spokenReport(w) {
+  const clean = cleanSpoken;
   const body = clean(String(w.result || '').replace(/^\s*(?:DONE|PARTLY DONE|FAILED|CONTINUE)\b[:.\-—\s]*/i, ''));
-  const sentences = (body.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || []).map((x) => x.trim()).filter((x) => x.length > 3);
   const outcome = { done: 'is done', failed: 'failed', needs_you: 'needs you', stopped: 'was stopped' }[w.status] || w.status;
   const partly = (w.status === 'done' || w.partial) && /^\s*PARTLY DONE/i.test(String(w.result || ''));
   const ask = w.status === 'failed' ? 'Tell me if you want it tried again.'
     : w.status === 'needs_you' ? 'It is waiting on you.'
     : w.kind === 'code' && (w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed) ? 'Say push to ship it.' : '';
-  const head = `Worker ${w.slot || ''}${w.slot ? ', ' : ' '}${clean(w.title)}, ${partly ? 'is partly done' : outcome}.`.replace(/\s+/g, ' ');
-  let out = head;
-  const room = VOICE_MAX - head.length - (ask ? ask.length + 1 : 0) - 1;
-  let mid = '';
-  for (const s of sentences.slice(0, 2)) { if ((mid + ' ' + s).trim().length <= room) mid = (mid + ' ' + s).trim(); else break; }
-  if (!mid && sentences[0] && room > 40) mid = sentences[0].slice(0, room - 1).replace(/\s+\S*$/, '') + '.';
-  if (mid) out += ' ' + mid;
-  if (ask) out += ' ' + ask;
-  return require('./voiceCues').speakNames(out).slice(0, VOICE_MAX);
+  const head = `Worker ${w.slot || ''}${w.slot ? ', ' : ' '}${clean(w.title).replace(/\.$/, '')}, ${partly ? 'is partly done' : outcome}.`.replace(/\s+/g, ' ');
+  const out = [head, body, ask].filter(Boolean).join(' ');
+  return fitSpoken(require('./voiceCues').speakNames(out));
 }
 
 // Voice first, then the text exactly as before. The voice can't hold the text back past its
@@ -535,9 +558,11 @@ async function voiceThenText(w, text) {
   if (send && voiceEnabled()) {
     let timer, late = false;
     try {
-      const job = Promise.resolve().then(() => send(w.spoken || spokenReport(w)));
+      const spoken = w.spoken || spokenReport(w);
+      const limit = voiceTimeoutMs(spoken);
+      const job = Promise.resolve().then(() => send(spoken));
       job.catch(() => {});
-      await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => { late = true; rej(new Error(`timed out after ${Math.round(VOICE_TIMEOUT_MS / 1000)}s`)); }, VOICE_TIMEOUT_MS); })]);
+      await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => { late = true; rej(new Error(`timed out after ${Math.round(limit / 1000)}s`)); }, limit); })]);
     } catch (e) {
       console.error(`workers failed: voice for #${w.id}: ${e.message}`);
     } finally { clearTimeout(timer); }
@@ -1011,24 +1036,13 @@ async function startRebase(pick, conflicts, ctx) {
   return `NOTHING merged yet — ${conflicts.map((w) => `"${w.title}" (${w.branch})`).join(', ')} conflict${conflicts.length === 1 ? 's' : ''} with main. Per his standing rule (fix it and push), conflict-fix worker${conflicts.length === 1 ? '' : 's'} ${Object.values(workers).map((x) => '#' + x).join(', ')} started on its own (round ${round} of ${MAX_REBASE_ROUNDS}): it merges main into the branch keeping both sides, runs the tests and pushes. When it reports DONE the whole batch (${prev.refs.join(', ')}) ships again automatically, all together, and he's told on your bot. If the fix fails nothing ships and he's told why. J.A.R.V.I.S.: tell him which branch clashed and that it's being fixed; there's nothing for him to do.`;
 }
 
-// A short plain version of a ship / conflict / integration message for the voice note (no AI):
-// the first line without its emoji, then a sentence or two, never URLs, branches or ids.
+// The plain spoken version of a ship / conflict / integration message for the voice note (no AI):
+// the whole message, emoji dropped, never URLs, branches or ids. The "Batch / Clashed / Report"
+// reference lines are only branch and link lists, so they stay in the text.
 function spokenNote(text) {
-  const clean = (t) => String(t || '')
-    .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
-    .replace(/https?:\/\/\S+/gi, ' ')
-    .replace(/\b(?:[\w.-]+\/)+[\w.-]+/g, ' ')
-    .replace(/\b[0-9a-f]{7,40}\b/gi, ' ')
-    .replace(/#\d+/g, ' ')
-    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ')
-    .replace(/[*_>#|]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
-  const head = clean(lines[0] || '');
-  const rest = clean(lines.slice(1).filter((l) => !/^(Batch|Clashed|Report|How|Branch)\b/i.test(l)).join(' '));
-  const sentences = (rest.match(/[^.!?]+[.!?]+(?=\s|$)/g) || []).map((x) => x.trim()).filter((x) => x.length > 3);
-  let out = /[.!?]$/.test(head) ? head : head + '.';
-  for (const x of sentences.slice(0, 2)) { if ((out + ' ' + x).length <= VOICE_MAX) out += ' ' + x; else break; }
-  return require('./voiceCues').speakNames(out).slice(0, VOICE_MAX);
+  const noEmoji = (t) => String(t || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ');
+  const lines = noEmoji(text).split('\n').filter((l) => !/^\s*(Batch|Clashed|Report|How|Branch)\b/i.test(l));
+  return fitSpoken(require('./voiceCues').speakNames(cleanSpoken(lines.join('\n'))));
 }
 // Voice note first, then the text, exactly like a worker's report (voiceThenText): the voice can't
 // hold the text back past its timeout, and its failure is logged for the sentinel.

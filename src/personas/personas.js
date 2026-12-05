@@ -301,7 +301,7 @@ If a page's token is missing or expired you report that page's failure and stop 
 export const PERSONA_LIST=Object.values(PERSONAS);
 // Each persona's gender, as Mr. Burrus set it. Every persona is told its own and
 // everyone else's (aiService.buildSys) — unlisted personas have none set.
-export const PERSONA_GENDER={ara:'f',jarvis:'m',selene:'f',atlas:'f',stephanie:'f',haven:'f',aisha:'f',talon:'m',woke:'m',wire:'f',scout:'f',andrew:'m',scribe:'m',hook:'m',rogue:'f',nova:'m',muse1:'f',sage:'f',pulse:'m',abraham:'m',batman:'m',pen:'m',forge:'m',herald:'m'};
+export const PERSONA_GENDER={ara:'f',jarvis:'m',selene:'f',atlas:'f',stephanie:'f',haven:'f',aisha:'f',talon:'m',woke:'m',wire:'f',scout:'f',andrew:'m',scribe:'m',hook:'m',rogue:'f',nova:'m',muse1:'f',muse2:'f',muse3:'f',sage:'f',pulse:'m',abraham:'m',batman:'m',pen:'m',forge:'m',herald:'m'};
 export const pronounsOf=id=>PERSONA_GENDER[id]==='f'?'she/her':PERSONA_GENDER[id]==='m'?'he/him':'';
 export const COUNCIL_PERSONAS=['jarvis','ara','selene'];
 export const EMPIRE_PERSONAS=Object.keys(PERSONAS);

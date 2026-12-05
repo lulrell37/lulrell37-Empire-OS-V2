@@ -61,6 +61,7 @@ app.use('/sync', auth, json, require('./routes/sync'));
 app.use('/push', auth, json, require('./routes/push'));
 app.use('/google', auth, json, require('./routes/google'));
 app.use('/trade', auth, json, require('./routes/trade'));
+app.use('/health', auth, json, require('./routes/health')); // the watch's daily summaries (Health Connect, from the app)
 app.use('/council', auth, json, require('./routes/council'));
 app.use('/stephanie', auth, json, require('./routes/stephanie'));
 app.use('/shared', auth, json, require('./routes/shared')); // the app's copy of Telegram's switches, news, quiz and follow-through
@@ -192,6 +193,7 @@ db.init()
     startAtlasInvestCron();
     startSeleneTrendsCron();
     startStephanieQuizCron();
+    startHavenCheckupCron();
     startMondayScriptsCron();
     startWokeXCron();
     registerTelegramWebhook();
@@ -525,6 +527,15 @@ function startStephanieQuizCron() {
     .then((r) => { if (r && r.sent) console.log('stephanie quiz: sent, level', r.level); })
     .catch((e) => console.error('stephanie quiz failed:', e.message)), { timezone: 'America/New_York' });
   console.log('Stephanie quiz cron scheduled (every 30m, 8 AM-10 PM ET)');
+}
+
+// H.A.V.E.N.'s daily checkup (server/havenCheckup.js): every 10 min the tick sends whichever
+// check-in is due (morning at haven_checkup_time, evening 8 PM, Sunday review 7 PM ET). HAVEN_CHECKUP=off stops it.
+function startHavenCheckupCron() {
+  if (process.env.HAVEN_CHECKUP === 'off') return console.log('H.A.V.E.N. checkup cron disabled (HAVEN_CHECKUP=off)');
+  schedule('haven_checkup', '*/10 * * * *', () => require('./havenCheckup').tick()
+    .then((r) => { if (r && (r.sent || r.reminded)) console.log('haven checkup:', r.sent || `reminded ${r.reminded}`); }), { timezone: 'America/New_York' });
+  console.log('H.A.V.E.N. checkup cron scheduled (checks every 10m; morning 7:00 AM ET by default)');
 }
 
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.

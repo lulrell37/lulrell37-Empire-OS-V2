@@ -75,7 +75,7 @@ llm.chatAs = async () => '';
   assert.deepStrictEqual(await q.tick({ now: et(12) }), { escalated: true });
   assert.strictEqual(escalated.length, 1);
   assert.match(escalated[0].plain, /S\.T\.E\.P\.H\.A\.N\.I\.E\. → A\.R\.A\.: Mr\. Burrus hasn't answered/);
-  assert.match(escalated[0].text, /You are ANGRY/);
+  assert.match(escalated[0].text, /You are FURIOUS/);
   assert.match(escalated[0].text, /^\[SENT ON YOUR OWN/);
   assert.match((await q.tick({ now: et(13) })).skipped, /waiting on his answers/);
   assert.strictEqual(sent.length, q.REMIND_MAX, 'quiet after A.R.A.');

@@ -19,12 +19,12 @@ const SITES = {
   youtube: {
     name: 'YouTube', user: 'YOUTUBE_LOGIN_EMAIL', pass: 'YOUTUBE_LOGIN_PASSWORD',
     domains: /(^|\.)(youtube\.com|google\.com|youtu\.be)$/,
-    task: 'Sign in to YouTube. Go to https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/ . If it already shows the account signed in, open https://www.youtube.com and finish. Otherwise type {{USER}} as the email, go Next, type {{PASSWORD}} as the password, go Next. If Google asks for a code, a phone approval, or anything else only the owner can give, stop and say exactly what it asks for. When youtube.com shows the account avatar (signed in), open any video page and finish with "signed in".',
+    task: 'Sign in to YouTube. {{USER}} and {{PASSWORD}} are the saved login: the server fills in the real values when you type them, so type them exactly as written and never ask for them. Go to https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/ . If it already shows the account signed in, open https://www.youtube.com and finish. Otherwise type {{USER}} as the email, go Next, type {{PASSWORD}} as the password, go Next. If Google asks for a code, a phone approval, or anything else only the owner can give, stop and say exactly what it asks for. When youtube.com shows the account avatar (signed in), open any video page and finish with "signed in".',
   },
   instagram: {
     name: 'Instagram', user: 'INSTAGRAM_LOGIN_USER', pass: 'INSTAGRAM_LOGIN_PASSWORD',
     domains: /(^|\.)instagram\.com$/,
-    task: 'Sign in to Instagram. Go to https://www.instagram.com/accounts/login/ . If it already shows the feed, finish. Otherwise allow the cookie banner if there is one, type {{USER}} as the username, {{PASSWORD}} as the password and log in. Answer "Save your login info?" with Save and "Turn on notifications" with Not now. If it asks for a code, a phone approval or a checkpoint only the owner can pass, stop and say exactly what it asks for. Finish with "signed in" when the feed shows.',
+    task: 'Sign in to Instagram. {{USER}} and {{PASSWORD}} are the saved login: the server fills in the real values when you type them, so type them exactly as written and never ask for them. Go to https://www.instagram.com/accounts/login/ . If it already shows the feed, finish. Otherwise allow the cookie banner if there is one, type {{USER}} as the username, {{PASSWORD}} as the password and log in. Answer "Save your login info?" with Save and "Turn on notifications" with Not now. If it asks for a code, a phone approval or a checkpoint only the owner can pass, stop and say exactly what it asks for. Finish with "signed in" when the feed shows.',
   },
 };
 // Consent/continue buttons on a sign-in he authorized go through without asking.

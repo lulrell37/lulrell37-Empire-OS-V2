@@ -15,7 +15,7 @@
 // to Ara and Ara tells me, but she should be angry"): while the last set isn't graded,
 // each 30-min turn re-sends THAT set as a reminder (firmer each time) instead of a new
 // one. After REMIND_MAX (3) reminders the next turn hands it to A.R.A., who tells him
-// off on her bot, angry (an out-of-band A.R.A. turn, posted in the group as the hand-off).
+// off on her bot, furious (all out, araEscalate HEAT) (an out-of-band A.R.A. turn, posted in the group as the hand-off).
 // Then she stays quiet until he answers; a new day starts with a fresh set.
 // node server/scripts/test-stephanie-quiz.js.
 const { getSetting, setSetting } = require('./syncStore');
@@ -98,31 +98,17 @@ const d = () => ({
   // pass-off like every other (owner, 2026-11-27: "Stephanie send to Ara" was missing):
   // voice + text from her bot, in her activity tab with ▶ in the app, into her memory
   // and S.T.E.P.H.A.N.I.E.'s, and into S.T.E.P.H.A.N.I.E.'s own chat history.
-  escalate: async (text, plain) => {
-    require('./groupChat').relayAsked('stephanie', 'ara', plain.replace(/^.*?→ A\.R\.A\.:\s*/, '')).catch(() => {});
-    // It gets to her: angry, and it lingers and fades (server/araMood.js).
-    await require('./araMood').bump('angry', 7, 'he ignored his multiplication drill three times and Stephanie had to come to me').catch(() => {});
-    let words = '';
-    try { words = await araScold(text); } catch (e) { console.error(`stephanie quiz failed: A.R.A.'s words: ${e.message}`); }
-    const sent = words
-      ? await require('./talonAlerts').sendFromAra(`😤 **A.R.A. — S.T.E.P.H.A.N.I.E. came to me about your drill**\n\n${words}`, words, { from: 'stephanie', ownVoice: true })
-        .catch((e) => { console.error(`stephanie quiz failed: A.R.A. send: ${e.message}`); return false; })
-      : false;
-    if (!sent) await require('./loud').tellAra('steph-quiz-ignored', `😤 ${plain}`);
-  },
+  escalate: (text, plain) => require('./araEscalate').escalate({
+    persona: 'stephanie', brief: text, plain,
+    why: 'he ignored his multiplication drill three times and Stephanie had to come to me',
+    heading: '😤 **A.R.A. — S.T.E.P.H.A.N.I.E. came to me about your drill**',
+    failName: 'stephanie quiz', tellKey: 'steph-quiz-ignored',
+  }),
   ...(deps || {}),
 });
 
-// A.R.A.'s telling-off, in her own words: her voice direction plus Stephanie's brief.
-async function araScold(brief) {
-  const { ARA_VOICE } = require('./araVoice');
-  const sys = `${ARA_VOICE}\n\nYou are A.R.A., Mr. Burrus's personal assistant, writing him a short Telegram message (under 120 words). Plain text, no command tags, no lists except the five questions.\n\n${await require('./araMood').moodLine().catch(() => '')}`;
-  const prompt = String(brief).replace(/^\[SENT ON YOUR OWN — /, '[').slice(0, 3000);
-  const llm = require('./llm');
-  const out = await llm.chatAs('xai', 'grok-4', sys, [{ role: 'user', content: prompt }], { maxTokens: 500, fallback: true, sub: true, job: 'ara scold' })
-    .catch(() => llm.claudeText(sys, prompt, { maxTokens: 500 }));
-  return String(out || '').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').trim();
-}
+// A.R.A.'s telling-off lives in araEscalate.js (shared with H.A.V.E.N.).
+const araScold = (brief) => require('./araEscalate').araScold(brief);
 
 async function isOn() { return (await getSetting('steph_quiz_on', '1').catch(() => '1')) !== '0'; }
 
@@ -150,7 +136,7 @@ async function tick({ force = false, now = new Date() } = {}) {
     }
     const mins = Math.round((t - last.at) / 60000);
     const plain = `S.T.E.P.H.A.N.I.E. → A.R.A.: Mr. Burrus hasn't answered the multiplication set I sent at ${timeET(last.at)} (${mins} minutes ago). I reminded him ${reminders} times. Please tell him.`;
-    await d().escalate(`[SENT ON YOUR OWN — S.T.E.P.H.A.N.I.E. came to you: "${plain}" The questions: ${last.questions.map((q) => `${q.a} × ${q.b}`).join(', ')}. You are ANGRY about it, and you let him have it: tell him off in your own voice, sharp, fed up and disappointed, the way you'd chew him out for ignoring something he asked for himself — he set this drill up. Name how long it's been and that Stephanie had to come to you. No insults, nothing cruel; you're angry because you want him to win. Tell him to answer her now (in her chat) and list the five questions. Not his message — he didn't write to you.]`, plain);
+    await d().escalate(`[SENT ON YOUR OWN — S.T.E.P.H.A.N.I.E. came to you: "${plain}" The questions: ${last.questions.map((q) => `${q.a} × ${q.b}`).join(', ')}. ${require('./araEscalate').HEAT} Name how long it's been and that Stephanie had to come to you. Tell him to answer her now (in her chat) and list the five questions. Not his message — he didn't write to you.]`, plain);
     await setSetting('steph_quiz', JSON.stringify({ ...last, reminders, escalated: t }));
     return { escalated: true };
   }

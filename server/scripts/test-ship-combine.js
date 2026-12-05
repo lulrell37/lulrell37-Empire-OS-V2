@@ -114,7 +114,11 @@ const patches = () => calls.filter((c) => /heads\/main$/.test(c.p) && c.o.method
 
   // 6. The spoken note drops emoji, links, branches and ids.
   const sp = W._spokenNote('🔧 Ship stopped — a conflict could not be fixed. NOTHING was merged into main.\n\nBatch: worker/1-a, worker/2-b\n\nSee https://github.com/o/r/issues/5 for #5.');
-  assert.ok(!/🔧|https|worker\/|#5/.test(sp) && /Ship stopped/.test(sp) && sp.length <= 600, sp);
+  assert.ok(!/🔧|https|worker\/|#5/.test(sp) && /Ship stopped/.test(sp) && /merged into main/.test(sp), sp);
+  const sp2 = W._spokenNote('✅ Integration check passed — live now.\n\nChecked 3 branches. One clash found and fixed. Redeploying now; the app needs a new build.\n\nBatch: worker/1-a, worker/2-b\nReport: https://github.com/o/r/issues/7');
+  assert.ok(/Integration check passed/.test(sp2) && /One clash found and fixed/.test(sp2) && /new build/.test(sp2) && !/Batch|worker\/|https|✅/.test(sp2), sp2);
+  const long = W._spokenNote('🔧 Ship stopped.\n\n' + 'Another full sentence here. '.repeat(100));
+  assert.ok(long.length > 600 && /Another full sentence here\.$/.test(long), 'long note not cut at 600');
   console.log('ship combine: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

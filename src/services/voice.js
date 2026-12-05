@@ -4,6 +4,7 @@
 // simple fire-and-forget path.
 import{Audio}from 'expo-av';
 import{speakNames}from './voiceCues';
+import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
 import{playOpts,speechRate}from './voiceSpeed';
 import*as Speech from 'expo-speech';
 import{textToSpeech}from './aiService';
@@ -37,5 +38,7 @@ export async function speak(text,voiceId,personaName){
       return;
     }catch{}
   }
-  try{Speech.speak(clean.slice(0,600),{language:'en-US',rate:speechRate(0.96)});}catch{}
+  // A.R.A.'s backup is the phone's female voice (2026-11-30), cues and whispers stripped.
+  await warmPhoneVoice();
+  try{Speech.speak(phoneText(clean).slice(0,600),{...phoneVoiceOpts(personaName),rate:speechRate(0.96)});}catch{}
 }
