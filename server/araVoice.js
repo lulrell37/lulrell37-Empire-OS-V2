@@ -123,9 +123,29 @@ async function pcmToOgg(pcm) {
 async function synthesizeAraVoice(replyText, { userText = '' } = {}) {
   const key = process.env.XAI_API_KEY;
   const text = String(replyText || '').trim();
-  if (!key || !text) return null;
+  const G = require('./grokSub');
+  if (!text) return null;
   try {
-    const pcm = await grokVoicePCM(key, text.slice(0, 4000), userText);
+    let pcm = null;
+    // His Grok subscription first; any refusal (handshake 401/403, error, no audio) goes to the key in the same call.
+    let token = null;
+    try { token = G.enabled() ? await G.accessToken() : null; } catch (e) { console.error(`grok sub failed: ${G.scrub(e.message).slice(0, 200)}`); }
+    if (token) {
+      try {
+        pcm = await grokVoicePCM(token, text.slice(0, 4000), userText);
+        if (pcm && pcm.length >= 2000) G.record({ path: 'subscription', ok: true, status: 200, model: 'grok-voice-latest', job: 'ara voice socket' });
+        else { G.record({ path: 'subscription', ok: false, status: 200, model: 'grok-voice-latest', job: 'ara voice socket', error: 'no audio' }); pcm = null; }
+      } catch (e) {
+        console.error(`grok sub failed: voice socket ${G.scrub(e.message, [token]).slice(0, 300)}`);
+        G.record({ path: 'subscription', ok: false, status: Number((/\b(\d{3})\b/.exec(e.message) || [])[1]) || 0, model: 'grok-voice-latest', job: 'ara voice socket', error: e.message });
+      }
+    }
+    if (!pcm && key) {
+      try {
+        pcm = await grokVoicePCM(key, text.slice(0, 4000), userText);
+        G.record({ path: 'key', ok: !!pcm, status: 200, model: 'grok-voice-latest', job: 'ara voice socket' });
+      } catch (e) { G.record({ path: 'key', ok: false, status: 0, model: 'grok-voice-latest', job: 'ara voice socket', error: e.message }); throw e; }
+    }
     if (!pcm || pcm.length < 2000) return null;
     return await pcmToOgg(pcm);
   } catch (e) {

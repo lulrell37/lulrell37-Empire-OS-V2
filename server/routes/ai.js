@@ -117,7 +117,10 @@ r.all('/:provider/*', async (req, res) => {
 
     let upstream;
     let netErr = null;
-    for (let attempt = 0; ; attempt++) {
+    // The app's xAI chat / responses calls: his Grok subscription first, the metered key below as the backup.
+    if (chatCall && req.params.provider === 'xai') upstream = await xaiViaSubscription(url, req.method, headers, body, upstreamPath, rec);
+    const viaSub = !!upstream;
+    if (!upstream) for (let attempt = 0; ; attempt++) {
       // Only Claude calls get the deadline; it covers waiting for the reply to
       // start, not a stream that's already flowing back to the app.
       const ctrl = claudeCall ? new AbortController() : null;
@@ -144,6 +147,7 @@ r.all('/:provider/*', async (req, res) => {
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
     }
     stopKeepAlive();
+    if (chatCall && req.params.provider === 'xai' && !viaSub) require('../grokSub').record({ path: 'key', ok: upstream.ok, status: upstream.status, model: rec.model || '', job: `app /ai/xai ${upstreamPath.replace(/^v1\//, '')}` });
     if (!upstream.ok) {
       // Keep what the provider said: it's the evidence [AI_ERRORS] shows.
       const raw = await upstream.text().catch(() => '');
@@ -194,6 +198,29 @@ r.all('/:provider/*', async (req, res) => {
     sendJson(res, 502, { type: 'error', error: { type: 'proxy_error', message: 'proxy failed: ' + e.message } });
   }
 });
+
+// One xAI call on the subscription bearer. Returns the OK response, or null (not logged in, refused, failed) so the
+// caller makes the same call on XAI_API_KEY. A refusal is logged `grok sub failed: <status> <message>` and measured.
+async function xaiViaSubscription(url, method, headers, body, upstreamPath, rec) {
+  const G = require('../grokSub');
+  const job = `app /ai/xai ${upstreamPath.replace(/^v1\//, '')}`;
+  try {
+    if (!G.enabled()) return null;
+    let token = await G.accessToken();
+    if (!token) return null;
+    const go = (tk) => fetch(url, { method, headers: { ...headers, authorization: `Bearer ${tk}` }, body, signal: AbortSignal.timeout(180000) });
+    let r = await go(token);
+    if (r.status === 401) { token = await G.accessToken({ force: true }); r = await go(token); }
+    if (r.ok) { G.record({ path: 'subscription', ok: true, status: 200, model: rec.model || '', job }); return r; }
+    const msg = G.scrub(await r.text().catch(() => ''), [token]).replace(/\s+/g, ' ').slice(0, 300);
+    console.error(`grok sub failed: ${r.status} ${msg}`);
+    G.record({ path: 'subscription', ok: false, status: r.status, model: rec.model || '', job, error: msg });
+  } catch (e) {
+    console.error(`grok sub failed: network ${G.scrub(e.message).slice(0, 300)}`);
+    G.record({ path: 'subscription', ok: false, status: 0, model: rec.model || '', job, error: e.message });
+  }
+  return null;
+}
 
 // A non-streaming Claude call sends nothing until the whole reply exists — the
 // subscription CLI alone can take minutes — and Replit's edge drops a silent
