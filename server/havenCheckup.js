@@ -301,6 +301,7 @@ const D = () => ({
     failName: 'haven checkup', tellKey: `haven-checkup-ignored-${kind}`,
   }),
   hud: readHud, weather: readWeather, air: readAir,
+  watch: () => require('./healthData'),
   ...(deps || {}),
 });
 
@@ -328,7 +329,13 @@ async function morningText(now) {
   const tg = await targets();
   let hud = {}, bat = null;
   try { hud = await D().hud(); bat = batmanToday(hud, now); } catch { /* the check-in never waits on the HUD */ }
-  let text = `🌅 Good morning, Mr. Burrus. Quick check-in, three things only:\n\n1. Hours slept?\n2. Energy, 1-10?\n3. Anything sore or off?\n\nToday's targets: protein ~${tg.protein_g} g, water ~${tg.water_oz} oz.`;
+  // The watch (Health Connect) has last night's sleep: show it and don't ask hours slept.
+  // Stale or missing watch data falls back to asking, exactly as before.
+  let w = null;
+  try { w = await D().watch().morningLine(now); } catch (e) { console.error(`haven health sync failed: morning read: ${e.message}`); }
+  let text = w
+    ? `🌅 Good morning, Mr. Burrus. Quick check-in, two things only:\n\n${w.text}\n\n1. Energy, 1-10?\n2. Anything sore or off?\n\nToday's targets: protein ~${tg.protein_g} g, water ~${tg.water_oz} oz.`
+    : `🌅 Good morning, Mr. Burrus. Quick check-in, three things only:\n\n1. Hours slept?\n2. Energy, 1-10?\n3. Anything sore or off?\n\nToday's targets: protein ~${tg.protein_g} g, water ~${tg.water_oz} oz.`;
   if (bat && bat.text) text += `\nOn the Batman Protocol today: ${bat.text}. Answer and I'll adjust it.`;
   if (bat && bat.outdoor) text += `\n\n${await outdoorBlock()}`;
   return text;
@@ -347,11 +354,11 @@ function trend(vals) { // vals oldest first
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z ]+/g, '').replace(/\b(a|the|my|is|and|still|some|bit|little|sore|tight|ache|aching|hurts?)\b/g, '').replace(/\s+/g, ' ').trim();
 
 // Built only from the logs of the 7 days ending `now`; never invented.
-function weeklySummary(logs, now = new Date(), meals = {}) {
+function weeklySummary(logs, now = new Date(), meals = {}, watch = []) {
   const days = [];
   for (let i = 6; i >= 0; i--) days.push(dayET(new Date(now.getTime() - i * 86400000)));
   const rows = days.map((d) => ({ d, ...(logs[d] || {}) })).filter((r) => Object.keys(r).length > 1);
-  if (!rows.length && mealWeekLine(meals, now)) return `📋 Sunday review: no check-ins were logged this week.\n${mealWeekLine(meals, now)}`;
+  if (!rows.length && (watch.length || mealWeekLine(meals, now))) return [`📋 Sunday review: no check-ins were logged this week.`, mealWeekLine(meals, now), ...watch].filter(Boolean).join('\n');
   if (!rows.length) return '📋 Sunday review: nothing was logged this week, so I have nothing to review. Answer the morning check-ins and next Sunday I will have a real read for you.';
   const sleep = rows.filter((r) => r.sleep != null).map((r) => r.sleep);
   const energy = rows.filter((r) => r.energy != null).map((r) => r.energy);
@@ -364,6 +371,7 @@ function weeklySummary(logs, now = new Date(), meals = {}) {
   if (fuel.length) L.push(`• Protein target hit ${rows.filter((r) => r.protein === 'yes').length}/${rows.filter((r) => r.protein).length} logged days; water ${rows.filter((r) => r.water === 'yes').length}/${rows.filter((r) => r.water).length}.`);
   const food = mealWeekLine(meals, now);
   if (food) L.push(food);
+  for (const w of watch) L.push(w); // steps, watch sleep and resting HR trends
   const reps = [];
   const low = rows.filter((r) => r.energy != null && r.energy <= 4).length;
   if (low >= 3) reps.push(`low energy (4 or under) on ${low} days`);
@@ -377,10 +385,14 @@ function weeklySummary(logs, now = new Date(), meals = {}) {
 }
 
 async function eveningFood(now) {
+  let food = '', eaten = null;
   try {
     const ms = (await loadMeals())[dayET(now)] || [];
-    return ms.length ? `From what you told me you ate today (estimates): ${totalLine(totalOf(ms))}.` : '';
-  } catch { return ''; }
+    if (ms.length) { eaten = totalOf(ms).cal; food = `From what you told me you ate today (estimates): ${totalLine(totalOf(ms))}.`; }
+  } catch { /* no food line */ }
+  let watch = '';
+  try { watch = await D().watch().fuelLine(eaten, now); } catch (e) { console.error(`haven health sync failed: fuel read: ${e.message}`); }
+  return [food, watch].filter(Boolean).join('\n');
 }
 
 const clockMs = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
@@ -421,7 +433,9 @@ async function tick({ now = new Date(), force = false } = {}) {
   // Sunday review (a summary, not a question, so it can go while another is open).
   const sundayM = SUNDAY.h * 60 + SUNDAY.m;
   if (weekdayET(now) === 'Sunday' && !s.sundayAt && nowM >= sundayM && nowM < sundayM + LATE_WINDOW_H * 60) {
-    await send(weeklySummary(await loadLogs(), now, await loadMeals().catch(() => ({}))));
+    let wk = [];
+    try { wk = await D().watch().weekLines(now); } catch (e) { console.error(`haven health sync failed: week read: ${e.message}`); }
+    await send(weeklySummary(await loadLogs(), now, await loadMeals().catch(() => ({})), wk));
     s.sundayAt = t; await saveState(st);
     return { sent: 'sunday' };
   }
@@ -460,7 +474,9 @@ async function checkupBlock(asked = '', now = new Date()) {
   const batLine = bat ? `Today's Batman Protocol entry (live from the HUD): ${bat.text || '(blank)'}` : "Today's Batman Protocol entry couldn't be matched from the HUD: emit [READ_HUD] and read it before advising; never assume a schedule.";
   const openMorning = s.morningAt && !s.morningAnswered, openEvening = s.eveningAt && !s.eveningAnswered;
   const state = [openMorning ? `the MORNING check-in you sent at ${clock(minutesET(new Date(s.morningAt)))} ET is still open` : '', openEvening ? 'the EVENING check is still open' : ''].filter(Boolean).join('; ') || 'no check-in is waiting on him';
-  return `[YOUR DAILY CHECKUP — ${state}. Morning questions (ONLY these): hours slept, energy 1-10, anything sore or off. Evening: did he hit protein (~${tg.protein_g} g) and water (~${tg.water_oz} oz), and did he do today's training. NEVER ask about mood, stress, anxiety or mental health: that is his standing rule.
+  let watchLine = '';
+  try { watchLine = await D().watch().block(now); } catch { /* she can read [HEALTH_DATA] */ }
+  return `${watchLine ? `${watchLine}\n` : ''}[YOUR DAILY CHECKUP — ${state}. Morning questions (ONLY these): hours slept (skip it when the watch line above has last night's sleep, and don't re-ask it: log sleep= from the watch), energy 1-10, anything sore or off. Evening: did he hit protein (~${tg.protein_g} g) and water (~${tg.water_oz} oz), and did he do today's training. NEVER ask about mood, stress, anxiety or mental health: that is his standing rule.
 Logged today: ${Object.keys(today).length ? Object.entries(today).map(([k, v]) => `${k}=${v}`).join('; ') : 'nothing yet'}.
 ${batLine}
 When his message answers the check-in, record it right away with [CHECKUP_LOG: sleep=6.5; energy=7; sore=left knee; protein=yes; water=no; trained=yes] (only the fields he gave; sore=none if nothing), then give a SHORT adjusted plan for today's Batman entry from his answers: scale back around a sore joint, a lighter day on low sleep or energy, fuel and water advice on hard days. Use only what he told you and the HUD entry; never invent numbers. If the weather was in your check-in, mention what matters. [CHECKUPS] shows the last 7 days.]\n${await mealBlock(now).catch(() => '')}`;
@@ -488,6 +504,7 @@ async function timeTag(arg, asked) {
 async function tag(name, arg, { asked = '', now = new Date() } = {}) {
   if (name === 'CHECKUP_LOG') return logTag(arg, asked, now);
   if (name === 'CHECKUPS') return checkupsText(now);
+  if (name === 'HEALTH_DATA') return D().watch().healthText(arg, now);
   if (name === 'HAVEN_CHECKUP_TIME') return timeTag(arg, asked);
   if (name === 'MEAL_LOG') return mealLogTag(arg, asked, now);
   if (name === 'MEAL_UNDO') return mealUndoTag(arg, asked, now);
@@ -496,11 +513,12 @@ async function tag(name, arg, { asked = '', now = new Date() } = {}) {
   return '';
 }
 
-const CHECKUP_TAGS = new Set(['CHECKUP_LOG', 'CHECKUPS', 'HAVEN_CHECKUP_TIME', ...MEAL_TAGS]);
-const ARA_CAN = new Set(['CHECKUPS', 'HAVEN_CHECKUP_TIME', 'MEALS']); // A.R.A. reads, never logs
+const CHECKUP_TAGS = new Set(['CHECKUP_LOG', 'CHECKUPS', 'HEALTH_DATA', 'HAVEN_CHECKUP_TIME', ...MEAL_TAGS]);
+const ARA_CAN = new Set(['CHECKUPS', 'HEALTH_DATA', 'HAVEN_CHECKUP_TIME', 'MEALS']); // A.R.A. reads, never logs
 const CHECKUP_TOOLS = ` - YOUR DAILY CHECKUP — runs itself on your own bot: a morning check-in (default 7:00 AM ET) that asks ONLY hours slept, energy 1-10 and anything sore or off (never mood, stress or mental health), a protein and water target, and the weather and air quality on outdoor Batman days; an evening check (8 PM) on protein, water and training; a Sunday review (7 PM) from what he logged. One reminder, then quiet.
  - [CHECKUP_LOG: sleep=6.5; energy=7; sore=left knee; protein=yes; water=no; trained=yes] — record what he just told you (only those fields; only on his own message).
  - [CHECKUPS] — the last 7 days of check-ins (A.R.A. can read it too).
+ - [HEALTH_DATA] / [HEALTH_DATA: 2026-12-04] — his Galaxy Watch Ultra's daily summaries (via Samsung Health and Health Connect): sleep and stages, resting and average heart rate, steps, active calories, exercise, SpO2. A.R.A. can read it too. No data or a sync over 36 h old is said plainly; never invent a number.
  - [HAVEN_CHECKUP_TIME: 7:30] — change the morning check-in time, only when he asks (A.R.A. can too).
  - FOOD LOG — he tells you what he ate and you log it with [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1] (each item name = calories/protein/carbs/fat, your estimate; only what he said he ate), fix with [MEAL_UNDO: last], read with [MEALS] / [MEALS: yesterday] / [MEALS: week], set targets with [MEAL_TARGET: calories=2400; protein=160]. Code adds the totals; quote them. Estimates, no guilt talk.`;
 
