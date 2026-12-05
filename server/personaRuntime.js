@@ -438,6 +438,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
+for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
 // S.A.G.E. researches deep every time (owner, 2026-11-27). Overrides the general
@@ -664,7 +665,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -814,6 +815,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           }
           return await require('./etsy').tag(name, arg, { persona });
         } catch (e) { console.error(`etsy failed: ${name}: ${require('./etsy').scrub(e.message)}`); return `${name} failed: ${require('./etsy').scrub(e.message)}`; }
+      }
+      if (require('./grokSub').TAGS.has(name)) {
+        try { return await require('./grokSub').tag(name, arg, { persona }); }
+        catch (e) { const m = require('./grokSub').scrub(e.message); console.error(`grok sub failed: ${name}: ${m}`); return `${name} failed: ${m}`; }
       }
       if (name === 'GROQ_KEY' && arg && ['jarvis', 'ara'].includes(persona)) {
         try { return (await require('./llm').saveGroqKey(arg)).text; }
@@ -1212,13 +1217,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   ].filter(Boolean).join('\n\n');
   const messages = [{ role: 'user', content: message }];
   // Room for a long note or several in one go.
-  let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+  let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
   const replies = [reply];
   const inj = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
   if (inj) {
     messages.push({ role: 'assistant', content: reply });
     messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat the read tags; write tags you already emitted will run — emit only ones you still need.]\n\n${inj}` });
-    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
     replies.push(reply);
   }
   // Said it will do the work but emitted no tag at all: one do-it-now round, like a direct
@@ -1233,13 +1238,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp) });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
         if (inj2) {
           messages.push({ role: 'assistant', content: reply });
           messages.push({ role: 'user', content: `[tool results — now answer using these. Write tags you already emitted will run; don't repeat them.]\n\n${inj2}` });
-          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
           replies.push(reply);
         }
       }
@@ -1258,13 +1263,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       if (T) T.step('Sending the next piece');
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: `[You said you are handing a piece to ${owed.map((x) => (ROSTER[x] || {}).name || x).join(', ')} but sent no [RELAY_TO]. A job is not done while a promised next step hasn't run. Emit [RELAY_TO: id | the task, with everything they need from your work] now, once per person. If they truly can't start until someone else finishes, send it to the one who finishes first. Then say what you sent.]` });
-      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
       replies.push(reply);
       const inj3 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
       if (inj3) {
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj3}` });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
         replies.push(reply);
       }
       owed = pending();
@@ -1763,7 +1768,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         engineNote = `⚠️ Claude Code (his engine) failed, so this answer is from the plain chat model: ${e.message.slice(0, 200)}`; console.error('jarvis engine:', e.message);
       }
     }
-    return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara' });
+    return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' });
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).

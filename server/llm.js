@@ -177,16 +177,26 @@ async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 250
 
 // OpenAI-compatible chat endpoint (xAI + OpenAI). `messages` is the full array
 // (system message included by the caller).
-async function openaiCompatText(provider, model, messages, maxTokens) {
-  const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
-  const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-    body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
-  });
-  if (!res.ok) throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const d = await res.json();
-  return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
+// `sub: true` (A.R.A.'s own calls only, xai only): her Grok subscription first (server/grokSub.js), the metered
+// XAI_API_KEY in the same call when it refuses or isn't logged in. Every xAI call is measured (path, tokens).
+async function openaiCompatText(provider, model, messages, maxTokens, { sub = false, job = 'other' } = {}) {
+  const viaKey = async () => {
+    const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
+    const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+      body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
+    });
+    if (!res.ok) {
+      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job });
+      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    }
+    const d = await res.json();
+    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
+    return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
+  };
+  if (sub && provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job });
+  return viaKey();
 }
 
 async function geminiText(model, system, messages, maxTokens) {
@@ -212,19 +222,19 @@ async function geminiText(model, system, messages, maxTokens) {
 // a string or a [{role,content}] array (no system entry — this adds it).
 // `fallback: false` = this provider or nothing (A.R.A. is Grok only — never
 // Claude); the provider's error is thrown instead.
-async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true } = {}) {
+async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true, sub = false, job = 'other' } = {}) {
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   if (!fallback && api && api !== 'anthropic') {
     if (api === 'google') return geminiText(model, system, msgs, maxTokens);
-    return openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens);
+    return openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens, { sub, job });
   }
-  if (api && api !== 'anthropic' && creditOk(api)) {
+  if (api && api !== 'anthropic' && (creditOk(api) || (sub && api === 'xai'))) {
     try {
       if (api === 'google') {
         const out = await geminiText(model, system, msgs, maxTokens);
         if (out) return out;
       } else {
-        const out = await openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens);
+        const out = await openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens, { sub, job });
         if (out) return out;
       }
     } catch (e) {
