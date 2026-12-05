@@ -121,4 +121,30 @@ console.log('quoted, quiz and flag-argument rules ok');
   assert.strictEqual(await ft.classifyDeadEnd('What list?', 'what about the list', async () => 'YES'), true);
   assert.strictEqual(await ft.classifyDeadEnd('Which do you prefer?', 'pick', async () => 'NO'), false);
   console.log('dead-end checks ok');
+  // 2026-12-05: a check promise about a side topic he never raised is dropped, never forced (worker #249)
+  {
+    const asked = "let's try the Instagram login now";
+    const reply = "Instagram login went through, you're signed in. The server marks Google as not OK in the HEALTH_CHECK line; I'll find out what that refers to before calling it a problem.";
+    const c = ft.checkFor(reply, asked);
+    assert.strictEqual(c.said, '', 'side remark forces no round');
+    assert.ok(/find out what that refers/.test(c.side), 'side remark found');
+    const cut = ft.dropSide(reply, c.side);
+    assert.ok(/Instagram login went through/.test(cut) && !/HEALTH_CHECK/.test(cut), 'side sentence removed, answer kept');
+    assert.strictEqual(ft.checkFor(cut, asked).side, '');
+    // real follow-through intact
+    assert.ok(ft.checkFor("I'll check the Instagram login again in a minute.", asked).said, 'promise about his topic still forced');
+    assert.ok(ft.checkFor("Let me look into your calendar for Friday.", 'what is on my calendar Friday').said);
+    // can't judge -> as before: no message, bot-sent turn, no topic words
+    assert.ok(ft.checkFor("I'll check the Gemini credits.", '').said);
+    assert.ok(ft.checkFor("I'll check the Gemini credits.", '[SENT ON YOUR OWN — x]').said);
+    assert.ok(ft.checkFor("I'll check it now.", 'yes, do it').said);
+    assert.ok(ft.checkFor("Let me look into that.", 'Is that done?').said);
+    // quoted text and quiz lines still never count, either way
+    assert.deepStrictEqual(ft.checkFor('He wrote: "let me check Gemini credits" earlier.', asked), { said: '', side: '' });
+    assert.deepStrictEqual(ft.checkFor("Let me check you on that: what does FCFS do?", 'teach me scheduling'), { said: '', side: '' });
+    // another persona, same rule
+    assert.strictEqual(ft.checkFor("I'll look into the Etsy fees too.", 'how is the gym plan going').said, '');
+    assert.strictEqual(ft.dropSide('no match here', 'absent'), 'no match here');
+    console.log('side-remark checks ok');
+  }
 })().catch((e) => { console.error(e); process.exit(1); });
