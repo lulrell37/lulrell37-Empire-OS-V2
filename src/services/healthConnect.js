@@ -4,15 +4,19 @@
 // calories, sleep + stages, heart rate min/avg/max, resting HR, exercise sessions, SpO2): the raw
 // samples are summarised in healthSummary.js and never leave the phone.
 //
-// Foreground only, said plainly: no background read (READ_HEALTH_DATA_IN_BACKGROUND isn't in
-// react-native-health-connect 3.3.3's Health Connect client, and nothing here runs headless).
-// It syncs when the app opens or returns to the front and every 30 min while the app runs
-// (`syncIfDue`, called from App.js). First connect backfills 7 days; after that today and
+// Two paths. (1) This file, while the app is open: on open / return to the front and every
+// 30 min (`startHealthSync`, App.js). (2) With the app CLOSED: the local module
+// modules/health-background (Kotlin + WorkManager, ~every 15 min, survives reboots) reads the
+// same summaries and posts to the same route; it needs Health Connect's "Access data in the
+// background" switched on for this app (Settings shows it and opens the screen). react-native-
+// health-connect 3.3.3 (and every newer release) is JS-driven only, so it can't do that itself.
+// Without the module (older APK / iOS) or without the permission, path (1) is all there is. First connect backfills 7 days; after that today and
 // yesterday (ET) are re-read each time (sleep is filed under the day he woke up).
 import{Platform,Linking}from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import{loadBackend}from './keyStore';
 import{etDate,dayWindow,summarizeDay,lowestSleepHr}from './healthSummary';
+import bg from '../../modules/health-background';
 
 const KEY='@empire_health_connect';
 const HC_PACKAGE='com.google.android.apps.healthdata';
@@ -52,8 +56,34 @@ export async function getHealthStatus(){
   const avail=await availability();
   let granted=[];
   if(avail==='ready'){try{const hc=lib();await hc.initialize();granted=[...new Set((await hc.getGrantedPermissions()).filter(p=>p.accessType==='read').map(p=>p.recordType))];}catch(e){s.lastError=s.lastError||e.message;}}
-  return{availability:avail,message:AVAILABILITY_TEXT[avail],connected:!!s.connected,granted,missing:TYPES.filter(t=>!granted.includes(t)),lastSync:s.lastSync||null,lastError:s.lastError||null,lastSummary:s.lastSummary||null};
+  return{availability:avail,message:AVAILABILITY_TEXT[avail],connected:!!s.connected,granted,missing:TYPES.filter(t=>!granted.includes(t)),lastSync:s.lastSync||null,lastError:s.lastError||null,lastSummary:s.lastSummary||null,background:await getBackgroundStatus(!!s.connected)};
 }
+
+// Background sync state for Settings. state: 'on' | 'needsPermission' | 'noModule' | 'off' | 'unavailable'.
+export async function getBackgroundStatus(connected=true){
+  if(Platform.OS!=='android')return{state:'unavailable',text:'Background sync is Android only.'};
+  if(!bg)return{state:'noModule',text:'This build has no background sync yet: it syncs only while the app is open. Install the newest APK.'};
+  try{
+    const st=await bg.status();
+    const times={lastRun:st.lastRun||null,lastOk:st.lastOk||null,lastError:st.lastError||null,lastSummary:st.lastSummary||null};
+    if(!st.available)return{state:'unavailable',text:'Health Connect isn\'t available, so there is no background sync.',...times};
+    if(!connected)return{state:'off',text:'Connect Health first; background sync starts after that.',...times};
+    if(!st.backgroundGranted)return{state:'needsPermission',text:'Background access is NOT allowed, so it syncs only while the app is open. Tap ALLOW BACKGROUND, then switch on "Access data in the background" for Empire OS.',...times};
+    return{state:'on',text:'Background sync is on (about every 15 minutes, app closed).',...times};
+  }catch(e){return{state:'unavailable',text:'Background sync status failed: '+e.message};}
+}
+// Hands the background job the server link (it can't read SecureStore) and schedules it. Never throws.
+export async function enableBackground(){
+  try{
+    if(!bg)return false;
+    const be=await loadBackend();
+    if(!be)return false;
+    await bg.enable(be.url,be.token);
+    return true;
+  }catch(e){await save({lastError:'background: '+e.message}).catch(()=>{});return false;}
+}
+export async function openBackgroundPermission(){try{return bg?await bg.openPermissionScreen():false;}catch{return false;}}
+export async function openBatterySettings(){try{return bg?await bg.openBatterySettings():false;}catch{return false;}}
 
 // Asks for the read permissions and syncs. Never throws: returns { ok, message }.
 export async function connectHealth(){
@@ -72,6 +102,7 @@ export async function connectHealth(){
     const names=[...new Set((granted||[]).filter(p=>p.accessType==='read').map(p=>p.recordType))];
     if(!names.length)return{ok:false,message:'No permissions were granted, so nothing is read. Try again and allow at least Sleep and Steps. (Also check Samsung Health › Settings › Health Connect.)'};
     await save({connected:true,backfilled:false,lastError:null});
+    await enableBackground();
     const r=await syncHealth({force:true});
     return r.ok?{ok:true,message:`Connected. ${names.length} of ${TYPES.length} data types allowed. ${r.message}`}:{ok:false,message:r.message};
   }catch(e){return{ok:false,message:e.message};}
@@ -79,6 +110,7 @@ export async function connectHealth(){
 
 export async function disconnectHealth(){
   await save({connected:false,lastError:null});
+  try{if(bg)await bg.disable();}catch{}
   try{lib().openHealthConnectSettings();}catch{}
 }
 
@@ -152,6 +184,7 @@ export async function syncHealth({force=false}={}){
       if(!res.ok)throw new Error(j.error||`server ${res.status}`);
       const summary=`Sent ${j.kept?.length??days.length} day${days.length===1?'':'s'} of summaries.${notes.length?' Skipped: '+notes.slice(0,3).join('; ')+'.':''}`;
       await save({lastSync:Date.now(),backfilled:true,lastError:null,lastSummary:summary});
+      enableBackground().catch(()=>{});   // refresh the job's server link / token
       return{ok:true,message:summary,days:days.length};
     }catch(e){
       await save({lastError:e.message}).catch(()=>{});
@@ -164,6 +197,7 @@ export async function syncHealth({force=false}={}){
 // App.js: on open / foreground, and a 30-minute timer while the app runs.
 let timer=null;
 export function startHealthSync(){
+  load().then(st=>{if(st.connected)enableBackground();}).catch(()=>{});   // re-arms the background job after an update / reboot
   syncHealth().catch(()=>{});
   if(!timer)timer=setInterval(()=>{syncHealth().catch(()=>{});},EVERY_MS);
 }

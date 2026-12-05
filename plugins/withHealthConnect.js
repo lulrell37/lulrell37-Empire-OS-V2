@@ -8,8 +8,9 @@
 //   4. a <queries> entry for the Health Connect package, and
 //   5. HealthConnectPermissionDelegate.setPermissionDelegate(this) in MainActivity.onCreate, or
 //      requestPermission() never returns.
-// No READ_HEALTH_DATA_IN_BACKGROUND / READ_HEALTH_DATA_HISTORY: the 3.3.3 client has no support
-// and nothing here reads in the background. minSdk 26 comes from expo-build-properties in app.json.
+// READ_HEALTH_DATA_IN_BACKGROUND is declared too: modules/health-background (WorkManager) reads
+// with the app closed; the user switches it on in Health Connect (Additional access). No
+// READ_HEALTH_DATA_HISTORY. minSdk 26 comes from expo-build-properties in app.json.
 // Native: ships only in a fresh APK.
 const PERMS=[
   'android.permission.health.READ_STEPS',
@@ -19,6 +20,7 @@ const PERMS=[
   'android.permission.health.READ_RESTING_HEART_RATE',
   'android.permission.health.READ_EXERCISE',
   'android.permission.health.READ_OXYGEN_SATURATION',
+  'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND',
 ];
 const HC_PACKAGE='com.google.android.apps.healthdata';
 const RATIONALE='androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE';

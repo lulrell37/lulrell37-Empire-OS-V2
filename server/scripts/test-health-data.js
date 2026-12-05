@@ -158,7 +158,8 @@ const NOW = at(`${MON}T12:00:00Z`); // 7:00 AM ET
   const perms = man['uses-permission'].map((p) => p.$['android:name']);
   for (const p of ['READ_STEPS', 'READ_ACTIVE_CALORIES_BURNED', 'READ_SLEEP', 'READ_HEART_RATE', 'READ_RESTING_HEART_RATE', 'READ_EXERCISE', 'READ_OXYGEN_SATURATION']) assert.strictEqual(perms.filter((x) => x === `android.permission.health.${p}`).length, 1, p);
   assert(perms.includes('android.permission.INTERNET'), 'existing permissions kept');
-  assert(!perms.some((p) => /BACKGROUND|HISTORY/.test(p)), 'no background / history permission');
+  assert.strictEqual(perms.filter((x) => x === 'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND').length, 1, 'background permission declared once');
+  assert(!perms.some((p) => /HISTORY/.test(p)), 'no history permission');
   assert.strictEqual(man.queries[0].package.length, 2, 'queries block extended, not replaced');
   assert.strictEqual(man.application[0].activity[0]['intent-filter'].length, 1);
   assert.strictEqual(man.application[0]['activity-alias'].length, 1);
@@ -168,6 +169,30 @@ const NOW = at(`${MON}T12:00:00Z`); // 7:00 AM ET
   assert(/super\.onCreate\(null\)\n    HealthConnectPermissionDelegate\.setPermissionDelegate\(this\)/.test(p1) && /^import dev\.matinzd/m.test(p1));
   assert.strictEqual(plug.patchMainActivity(p1), p1, 'idempotent');
   assert.throws(() => plug.patchMainActivity('class X {}'), /super\.onCreate/);
+
+  // ---- the background module (modules/health-background, Kotlin + WorkManager) ----
+  const fs = require('fs'), path = require('path');
+  const root = path.join(__dirname, '..', '..', 'modules', 'health-background');
+  const kdir = path.join(root, 'android', 'src', 'main', 'java', 'expo', 'modules', 'healthbackground');
+  const read = (f) => fs.readFileSync(path.join(kdir, f), 'utf8');
+  const cfg = JSON.parse(fs.readFileSync(path.join(root, 'expo-module.config.json'), 'utf8'));
+  assert.deepStrictEqual(cfg.android.modules, ['expo.modules.healthbackground.HealthBackgroundModule']);
+  const worker = read('HealthSyncWorker.kt'), reader = read('HealthReader.kt'), mod = read('HealthBackgroundModule.kt');
+  assert(/PeriodicWorkRequestBuilder<HealthSyncWorker>\(15, TimeUnit\.MINUTES\)/.test(worker), '15-minute periodic work');
+  assert(/enqueueUniquePeriodicWork\(NAME, ExistingPeriodicWorkPolicy\.UPDATE/.test(worker), 'one unique job, never stacked');
+  assert(/NetworkType\.CONNECTED/.test(worker), 'waits for network');
+  assert(/\/health\/daily/.test(worker), 'posts to the same route as the open-app sync');
+  assert(/catch \(e: Throwable\)/.test(worker) && /getSdkStatus/.test(worker) && /READ_HEALTH_DATA_IN_BACKGROUND/.test(reader), 'permission / missing Health Connect never crash');
+  assert(/Name\("HealthBackground"\)/.test(mod));
+  // every field the Kotlin reader sends is one the server keeps (drift check)
+  const bgSent = new Set([...reader.matchAll(/out\.put\("(\w+)"/g)].map((m) => m[1]).concat(['exercise']));
+  for (const k of bgSent) assert(k === 'exercise' || hd.cleanDay({ [k]: 50 })[k] != null || /_(start|end)$/.test(k), `server drops background field ${k}`);
+  for (const k of ['steps', 'active_kcal', 'sleep_min', 'deep_min', 'hr_avg', 'resting_hr', 'sleep_hr_min', 'spo2_avg']) assert(bgSent.has(k), `background reader sends ${k}`);
+  // a day posted by both paths is ONE day (upsert by date); the later numbers replace the same field
+  await hd.ingest({ days: [{ date: today, steps: 1000 }] });
+  await hd.ingest({ days: [{ date: today, steps: 1500, active_kcal: 90 }] });
+  const dd = (await hd.load()).days;
+  assert.strictEqual(dd[today].steps, 1500); assert.strictEqual(Object.keys(dd).filter((d) => d === today).length, 1);
 
   // ---- failure is logged for the sentinel, never thrown at the app as a crash ----
   const logs = []; const oe = console.error; console.error = (...a) => logs.push(a.join(' '));
