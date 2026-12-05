@@ -153,6 +153,56 @@ const loadFeed = (rows) => async (day) => econ.loadForecasts(day, async () => ro
   reset(); res = await nw.runEconWindow({ ...mkClock(at(8, 41, 0)), loadForecasts: loadFeed(cpiFeed), fetchBls: blsFor(hotCpi), handoff });
   assert.strictEqual(res.gaveUp, true); assert.strictEqual(res.tries, 0);
 
+  // --- the window keeps going after a trade: a second release, other markets (owner 2026-12-04 8:52 AM) ---
+  // CPI out at 8:30:00 (hot), jobless claims only at 8:31:00 (soft) -> the desk trades CPI's markets, keeps reading, then handles claims.
+  reset(); let batches = [];
+  const h2 = async (impacts) => { batches.push(impacts); return { placed: impacts.map((i) => i.symbol), skipped: {} }; };
+  let webOut = { pending: true };
+  const webRead = async () => webOut;
+  const feed2 = cal([['CPI m/m', '0.2%'], ['Unemployment Claims', '225K']]);
+  clock = mkClock(at(8, 30, 0)); reads = [];
+  const claimsOutAt = at(8, 31, 0).getTime();
+  res = await nw.runEconWindow({ ...clock, everyMs: 30000, loadForecasts: loadFeed(feed2), fetchBls: async (i) => blsFor(hotCpi)(i), handoff: h2,
+    claudeRead: async () => { reads.push(clock.nowFn().toISOString().slice(11, 19)); return clock.nowFn().getTime() >= claimsOutAt ? { reports: 'Initial jobless claims', numbers: '260K vs 225K', side: 'buy', conviction: 'high', reason: 'claims jumped' } : { pending: true }; } });
+  assert.strictEqual(batches.length >= 1, true); assert.ok(batches[0].some((i) => i.symbol === 'XAUUSD' && i.side === 'sell'));
+  assert.ok(reads.length >= 1, 'kept reading after the first trade');
+  assert.strictEqual(res.release, true); assert.strictEqual(res.done, true, 'both releases handled -> window done');
+  // second release flips every market: none of the already-traded markets is doubled or flipped
+  const second = batches[1] || [];
+  assert.deepStrictEqual(second.map((i) => `${i.symbol} ${i.side}`), ['BTCUSD buy'], 'only the market CPI left untouched trades; gold/EUR/GBP/JPY/NAS are not flipped');
+  assert.ok(sentAlerts.some((a) => /already traded on the earlier release/.test(a)), 'alert says why');
+  assert.ok(sentAlerts.some((a) => /Still watching until 8:40/.test(a)), 'first alert says it is still watching');
+
+  // a second report that moves markets the first one did not (Bitcoin: medium CPI left it out, strong jobs call it)
+  reset(); batches = [];
+  const medFeed = cal([['CPI m/m', '0.2%'], ['Non-Farm Employment Change', '92K'], ['Unemployment Rate', '4.1%'], ['Average Hourly Earnings m/m', '0.3%']]);
+  const bothBls = { ...medCpi, ...jobs };
+  let phase = 0;
+  const bls2 = async (ids) => (phase === 0 ? blsFor(medCpi)(ids) : blsFor(bothBls)(ids));
+  r = await nw.runEconDesk({ now: at(8, 30, 1), loadForecasts: loadFeed(medFeed), fetchBls: bls2, handoff: h2 });
+  assert.strictEqual(r.done, false, 'jobs still due -> not done'); assert.strictEqual(settings.wire_830_date, undefined);
+  assert.ok(!batches[0].some((i) => i.symbol === 'BTCUSD'));
+  phase = 1;
+  r = await nw.runEconDesk({ now: at(8, 30, 31), loadForecasts: loadFeed(medFeed), fetchBls: bls2, handoff: h2 });
+  assert.deepStrictEqual(batches[1].map((i) => i.symbol), ['BTCUSD'], 'only the market not yet traded goes in');
+  assert.strictEqual(r.done, true); assert.strictEqual(settings.wire_830_date, '2026-12-04');
+  // a handled report is never read again: CPI is not in the second BLS request
+  let askedIds = null; reset(); batches = []; phase = 0;
+  await nw.runEconDesk({ now: at(8, 30, 1), loadForecasts: loadFeed(medFeed), fetchBls: bls2, handoff: h2 });
+  await nw.runEconDesk({ now: at(8, 30, 31), loadForecasts: loadFeed(medFeed), fetchBls: async (ids) => { askedIds = ids; return {}; }, handoff: h2 });
+  assert.ok(askedIds && !askedIds.includes('CUSR0000SA0'), 'CPI already handled, not asked again');
+  // restart mid-window (state saved): CPI is not traded again, jobs still can be
+  batches = []; Object.assign(nw._econState, { forecasts: null });
+  r = await nw.runEconDesk({ now: at(8, 31, 0), loadForecasts: loadFeed(medFeed), fetchBls: async (ids) => blsFor(bothBls)(ids), handoff: h2 });
+  assert.ok(batches.flat().every((i) => i.symbol === 'BTCUSD'), 'after a restart only the new report trades');
+  // a window that ends with part handled: tells him what was traded and what never came
+  reset(); batches = [];
+  clock = mkClock(at(8, 30, 0));
+  res = await nw.runEconWindow({ ...clock, loadForecasts: loadFeed(medFeed), fetchBls: async (ids) => blsFor(medCpi)(ids), handoff: h2, claudeRead });
+  assert.strictEqual(res.gaveUp, true);
+  assert.ok(sentAlerts.some((a) => /window closed at 8:40/.test(a) && /Never found: Nonfarm payrolls/.test(a)), 'partial day reported');
+  assert.strictEqual(settings.wire_830_date, '2026-12-04');
+
   // --- sizing: $40 is a ceiling, never a target ---
   const loss = (sym, dist, lots, px) => lots * dist * (sym === 'USDJPY' ? 100000 / px : 100000);
   // cap = the order's own 0.02
