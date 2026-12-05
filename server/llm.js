@@ -81,7 +81,8 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
   }
   // Out of prepaid API credits (a claude.ai subscription doesn't fund the API):
   // answer on Grok instead of failing every persona turn, cron and search.
-  if (creditOk('xai')) {
+  const G = require('./grokSub');
+  if (creditOk('xai') || (G.enabled() && await G.loggedIn().catch(() => false))) {
     try {
       return await grokFallback(system, msgs, { maxTokens, search: !!tools });
     } catch (e) {
@@ -129,15 +130,32 @@ const flatText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b
 async function grokFallback(system, msgs, { maxTokens, search }) {
   const conv = [{ role: 'system', content: flatText(system) }, ...msgs.map((m) => ({ role: m.role, content: flatText(m.content) }))];
   if (!search) return openaiCompatText('xai', 'grok-4', conv, maxTokens);
-  const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
-    body: JSON.stringify({ model: 'grok-4', max_output_tokens: Math.max(maxTokens, 1500), input: conv, tools: [{ type: 'web_search' }, { type: 'x_search' }] }),
-  });
-  if (!res.ok) throw new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const d = await res.json();
-  return (d.output || []).filter((o) => o.type === 'message')
+  const body = { model: 'grok-4', max_output_tokens: Math.max(maxTokens, 1500), input: conv, tools: [{ type: 'web_search' }, { type: 'x_search' }] };
+  return (await responsesText(body, { job: 'grok fallback search' })).text;
+}
+
+// POST /v1/responses: his Grok subscription first (server/grokSub.js), the metered XAI_API_KEY in the same call when
+// the subscription refuses, fails or isn't logged in. Every call is measured (path, job). Returns the text.
+async function responsesText(body, { job = 'responses', timeoutMs = 180000 } = {}) {
+  const G = require('./grokSub');
+  const textOf = (d) => (d.output || []).filter((o) => o.type === 'message')
     .flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('\n').trim();
+  const viaKey = async () => {
+    if (!keyFor('xai')) throw new Error('no XAI_API_KEY');
+    const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      G.record({ path: 'key', ok: false, status: res.status, model: body.model, job });
+      throw Object.assign(new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status });
+    }
+    const d = await res.json();
+    G.record({ path: 'key', ok: true, status: 200, model: body.model, job, inTok: (d.usage || {}).input_tokens || 0, outTok: (d.usage || {}).output_tokens || 0 });
+    return { text: textOf(d), raw: d };
+  };
+  return G.tryFirst(() => G.responses(body, { job, timeoutMs }).then((r) => (r.text ? r : null)), viaKey, { model: body.model, job });
 }
 
 // Live X (Twitter) search through Grok's x_search tool. Read only: nothing here can
@@ -145,43 +163,40 @@ async function grokFallback(system, msgs, { maxTokens, search }) {
 // caps the search rounds. X_SEARCH_MODEL overrides the model; grok-4 is the backup
 // because the id is the same one the rest of this file calls.
 // `web` adds live web search; `x: false` drops X, for when that's switched off.
-async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000 } = {}) {
-  if (!keyFor('xai')) throw new Error('no XAI_API_KEY');
+async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000, job = 'x search' } = {}) {
+  const G = require('./grokSub');
+  if (!keyFor('xai') && !(G.enabled() && await G.loggedIn())) throw new Error('no XAI_API_KEY');
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);
   const models = [process.env.X_SEARCH_MODEL || 'grok-4.7', 'grok-4'];
   let last;
   for (const model of [...new Set(models)]) {
-    const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
-      body: JSON.stringify({
-        model, max_output_tokens: maxTokens, max_turns: maxTurns,
-        input: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
-        tools: [...(x ? [{ type: 'x_search', from_date: from }] : []), ...(web ? [{ type: 'web_search' }] : [])],
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) {
-      last = new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      if (res.status === 400 || res.status === 404) continue; // model id gone: try the backup
-      throw last;
+    const body = {
+      model, max_output_tokens: maxTokens, max_turns: maxTurns,
+      input: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+      tools: [...(x ? [{ type: 'x_search', from_date: from }] : []), ...(web ? [{ type: 'web_search' }] : [])],
+    };
+    try {
+      const r = await responsesText(body, { job, timeoutMs });
+      const u = r.raw.usage?.server_side_tool_usage_details || {};
+      console.log(`x-search: ${model}, ${u.x_posts_fetched ?? '?'} posts, ${u.x_users_fetched ?? 0} profiles`);
+      return r.text;
+    } catch (e) {
+      last = e;
+      if (e.status === 400 || e.status === 404) continue; // model id gone: try the backup
+      throw e;
     }
-    const d = await res.json();
-    const u = d.usage?.server_side_tool_usage_details || {};
-    console.log(`x-search: ${model}, ${u.x_posts_fetched ?? '?'} posts, ${u.x_users_fetched ?? 0} profiles`);
-    return (d.output || []).filter((o) => o.type === 'message')
-      .flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('\n').trim();
   }
   throw last;
 }
 
 // OpenAI-compatible chat endpoint (xAI + OpenAI). `messages` is the full array
 // (system message included by the caller).
-// `sub: true` (A.R.A.'s own calls only, xai only): her Grok subscription first (server/grokSub.js), the metered
+// xai calls (every persona, `sub` or not): his Grok subscription first (server/grokSub.js), the metered
 // XAI_API_KEY in the same call when it refuses or isn't logged in. Every xAI call is measured (path, tokens).
 async function openaiCompatText(provider, model, messages, maxTokens, { sub = false, job = 'other' } = {}) {
   const viaKey = async () => {
     const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
+    if (!keyFor(provider)) throw new Error(`${provider}: no API key on the server`);
     const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
@@ -195,7 +210,8 @@ async function openaiCompatText(provider, model, messages, maxTokens, { sub = fa
     if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
     return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
   };
-  if (sub && provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job });
+  // Every xAI call tries his subscription first (owner, 2026-12-05); `sub` is kept for old callers and changes nothing.
+  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job });
   return viaKey();
 }
 
@@ -228,7 +244,7 @@ async function chatAs(api, model, system, messages, { maxTokens = 900, fallback 
     if (api === 'google') return geminiText(model, system, msgs, maxTokens);
     return openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens, { sub, job });
   }
-  if (api && api !== 'anthropic' && (creditOk(api) || (sub && api === 'xai'))) {
+  if (api && api !== 'anthropic' && (creditOk(api) || api === 'xai')) {
     try {
       if (api === 'google') {
         const out = await geminiText(model, system, msgs, maxTokens);

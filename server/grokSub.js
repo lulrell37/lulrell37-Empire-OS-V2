@@ -166,14 +166,15 @@ function record({ path, ok, status = 0, model = '', job = 'other', inTok = 0, ou
 async function noteRefusal(text) { await setJ('grok_sub_refusal', { at: Date.now(), text: scrub(text).slice(0, 400) }).catch(() => {}); }
 
 // ---- the call --------------------------------------------------------------------------------------------
-// Chat completions with the subscription bearer. Throws an Error with `.status` on refusal. One refresh+retry on 401.
-async function chat(model, messages, maxTokens, { job = 'ara' } = {}) {
+// One authenticated POST to api.x.ai with the subscription bearer; one refresh+retry on a 401. Throws an Error with
+// `.status` on refusal (`.skip` when not logged in / switched off: nothing was tried).
+async function post_(pathName, bodyObj, { timeoutMs = 120000 } = {}) {
   if (!enabled()) throw Object.assign(new Error('GROK_SUB=off'), { status: 0, skip: true });
   let token = await accessToken();
   if (!token) throw Object.assign(new Error('not logged in'), { status: 0, skip: true });
-  const call = (tk) => fetchFn(`${API_BASE}/chat/completions`, {
+  const call = (tk) => fetchFn(`${API_BASE}${pathName}`, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tk}` },
-    body: JSON.stringify({ model, max_tokens: maxTokens, messages }), signal: AbortSignal.timeout(120000),
+    body: JSON.stringify(bodyObj), signal: AbortSignal.timeout(timeoutMs),
   });
   let res = await call(token);
   if (res.status === 401) { token = await accessToken({ force: true }); res = await call(token); }
@@ -181,19 +182,33 @@ async function chat(model, messages, maxTokens, { job = 'ara' } = {}) {
     const body = scrub(await res.text().catch(() => ''), [token]).replace(/\s+/g, ' ').slice(0, 300);
     throw Object.assign(new Error(`${res.status} ${body}`), { status: res.status });
   }
-  const d = await res.json();
+  return res.json();
+}
+
+// Chat completions with the subscription bearer.
+async function chat(model, messages, maxTokens, { job = 'ara' } = {}) {
+  const d = await post_('/chat/completions', { model, max_tokens: maxTokens, messages });
   const text = ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
-  record({ path: 'subscription', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
+  if (text) record({ path: 'subscription', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
   return text;
 }
 
-// Subscription first, then `viaKey()` (the metered XAI_API_KEY call) in the same call. Returns viaKey's text.
-// A skip (not logged in / off) is silent; a refusal logs `grok sub failed: <status> <message>` for the sentinel.
-async function subThenKey(model, messages, maxTokens, viaKey, { job = 'ara' } = {}) {
+// Responses API (web_search / x_search tools) with the subscription bearer. Returns { text, raw }.
+async function responses(body, { job = 'responses', timeoutMs = 180000 } = {}) {
+  const d = await post_('/responses', body, { timeoutMs });
+  const text = (d.output || []).filter((o) => o.type === 'message').flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('\n').trim();
+  if (text) record({ path: 'subscription', ok: true, status: 200, model: body.model, job, inTok: (d.usage || {}).input_tokens || 0, outTok: (d.usage || {}).output_tokens || 0 });
+  return { text, raw: d };
+}
+
+// Generic: run `subFn()` (a subscription call returning text), and on a refusal / empty / network failure run `keyFn()`
+// (the metered XAI_API_KEY call) in the same call. A skip (not logged in / off) is silent; a refusal logs
+// `grok sub failed: <status> <message>` for the sentinel and is recorded with its job.
+async function tryFirst(subFn, keyFn, { model = '', job = 'other' } = {}) {
   try {
-    const out = await chat(model, messages, maxTokens, { job });
+    const out = await subFn();
     if (out) return out;
-    console.error('grok sub failed: 200 empty reply — using the API key');
+    console.error(`grok sub failed: 200 empty reply (${job}) — using the API key`);
     record({ path: 'subscription', ok: false, status: 200, model, job, error: 'empty reply' });
   } catch (e) {
     if (!e.skip) {
@@ -202,7 +217,33 @@ async function subThenKey(model, messages, maxTokens, viaKey, { job = 'ara' } = 
       record({ path: 'subscription', ok: false, status, model, job, error: e.message });
     }
   }
-  return viaKey();
+  return keyFn();
+}
+
+const subThenKey = (model, messages, maxTokens, viaKey, { job = 'ara' } = {}) =>
+  tryFirst(() => chat(model, messages, maxTokens, { job }), viaKey, { model, job });
+
+// Probe what xAI really accepts on the subscription bearer: chat, /responses with web_search, with x_search, and the
+// realtime socket handshake. Quotes each refusal word for word. Sends nothing to him; costs a few tokens.
+async function probe() {
+  const L = [];
+  const run = async (name, fn) => { try { L.push(`${name}: ✓ ${await fn()}`); } catch (e) { L.push(`${name}: ✗ ${e.skip ? e.message : `${e.status || 'network'} ${scrub(e.message).slice(0, 300)}`}`); } };
+  await run('chat completions', async () => { const t = await chat('grok-4', [{ role: 'user', content: 'Reply with the word ok.' }], 20, { job: 'probe' }); return `"${t.slice(0, 40)}"`; });
+  const q = [{ role: 'user', content: 'In one short sentence: what is today\'s date?' }];
+  await run('/responses + web_search', async () => (await responses({ model: 'grok-4', max_output_tokens: 300, input: q, tools: [{ type: 'web_search' }] }, { job: 'probe', timeoutMs: 90000 })).text.slice(0, 60));
+  await run('/responses + x_search', async () => (await responses({ model: process.env.X_SEARCH_MODEL || 'grok-4.7', max_output_tokens: 300, max_turns: 2, input: q, tools: [{ type: 'x_search' }] }, { job: 'probe', timeoutMs: 90000 })).text.slice(0, 60));
+  await run('realtime voice socket', () => new Promise((resolve, reject) => {
+    accessToken().then((tk) => {
+      if (!tk) return reject(Object.assign(new Error('not logged in'), { skip: true }));
+      const WebSocket = require('ws');
+      const ws = new WebSocket('wss://api.x.ai/v1/realtime?model=grok-voice-latest', ['realtime', 'openai-insecure-api-key.' + tk, 'openai-beta.realtime-v1']);
+      const t = setTimeout(() => { try { ws.terminate(); } catch {} reject(new Error('timed out')); }, 15000);
+      ws.on('open', () => { clearTimeout(t); try { ws.close(); } catch {} resolve('socket opened'); });
+      ws.on('unexpected-response', (_q, r) => { clearTimeout(t); reject(Object.assign(new Error(`handshake refused (${r.statusMessage || ''})`), { status: r.statusCode })); });
+      ws.on('error', (e) => { clearTimeout(t); reject(new Error(e.message)); });
+    }).catch(reject);
+  }));
+  return L.join('\n');
 }
 
 // ---- tags -----------------------------------------------------------------------------------------------
@@ -227,13 +268,14 @@ async function statusText() {
   if (rf) L.push(`Last token refresh problem (${new Date(rf.at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET): ${rf.text}`);
   if (u.lastOk) L.push(`Last subscription call that worked: ${new Date(u.lastOk.at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET (${u.lastOk.model}).`);
   else if (t) L.push('No subscription call has worked yet — whether it counts against the weekly pool is not known until one does.');
-  L.push('Not on the subscription (still the API key): W.O.K.E.\'s X search, T.A.L.O.N., the council, other personas, and A.R.A.\'s live voice socket.');
+  L.push('Every xAI call tries the subscription first and uses the API key only as the backup: chat (all personas, the council, the app\'s /ai/xai proxy), /responses searches (W.O.K.E.\'s X reads, W.I.R.E.\'s breaking search, T.A.L.O.N.\'s last-resort Grok), vision and the server-side voice socket. Anything xAI refuses on the subscription shows above as a refusal and is answered on the key. Still key only: nothing by design (the app\'s own GO LIVE socket, in the APK, is on hold). [GROK_PROBE] tests each path now.');
   return L.join('\n');
 }
 
 async function tag(name, arg, { persona = 'ara' } = {}) {
   if (!WHO.includes(persona)) return `${name}: only J.A.R.V.I.S. and A.R.A. manage the Grok subscription.`;
   if (name === 'GROK_STATUS') return statusText();
+  if (name === 'GROK_PROBE') return probe();
   if (name === 'GROK_LOGIN') {
     const r = await startLogin();
     if (r.error) return `GROK_LOGIN failed: ${r.error}`;
@@ -241,10 +283,10 @@ async function tag(name, arg, { persona = 'ara' } = {}) {
   }
   return null;
 }
-const TAGS = new Set(['GROK_LOGIN', 'GROK_STATUS']);
+const TAGS = new Set(['GROK_LOGIN', 'GROK_STATUS', 'GROK_PROBE']);
 
-const GROK_TOOLS = ` - [GROK_LOGIN] — log A.R.A.'s Grok brain in to his X / SuperGrok subscription (device-code login: the link and code go to him on Telegram as text, he approves, her bot confirms). Her Grok calls then try the subscription first and fall back to the API key by themselves. [GROK_STATUS] — logged in or not, token expiry, calls on each path, the last refusal word for word (J.A.R.V.I.S., A.R.A.). Never repeat a code or token.`;
+const GROK_TOOLS = ` - [GROK_LOGIN] — log A.R.A.'s Grok brain in to his X / SuperGrok subscription (device-code login: the link and code go to him on Telegram as text, he approves, her bot confirms). Her Grok calls then try the subscription first and fall back to the API key by themselves. [GROK_PROBE] — tests now what xAI accepts on the subscription (chat, web search, X search, voice socket), refusals word for word. [GROK_STATUS] — logged in or not, token expiry, calls on each path, the last refusal word for word (J.A.R.V.I.S., A.R.A.). Never repeat a code or token.`;
 
-module.exports = { TAGS, tag, GROK_TOOLS, chat, subThenKey, accessToken, loggedIn, startLogin, statusText, record, scrub, enabled, load,
+module.exports = { TAGS, tag, GROK_TOOLS, chat, responses, tryFirst, probe, subThenKey, accessToken, loggedIn, startLogin, statusText, record, scrub, enabled, load,
   ISSUER, DEVICE_URL, TOKEN_URL, CLIENT_ID, SCOPE, API_BASE,
   _setFetch: (f) => { fetchFn = f || ((...a) => fetch(...a)); }, _setSleep: (f) => { sleepFn = f; }, _flush: () => usageChain, _stopPoll: () => { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; } };
