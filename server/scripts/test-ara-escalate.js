@@ -1,5 +1,5 @@
 // node server/scripts/test-ara-escalate.js — H.A.V.E.N.'s unanswered check-in goes to A.R.A.
-// (angry, once), and the shared helper bumps her mood for both personas.
+// (furious, once), and the shared helper bumps her mood for both personas.
 const assert = require('assert');
 const store = {};
 const ss = require('../syncStore');
@@ -31,7 +31,7 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   assert.strictEqual(sent.length, 1);
   assert.deepStrictEqual(sent[0].opts, { from: 'haven', ownVoice: true });
   assert(/A\.R\.A\. — H\.A\.V\.E\.N\. came to me/.test(sent[0].text));
-  assert.deepStrictEqual(bumps, [{ m: 'angry', l: 7, w: bumps[0].w }]);
+  assert.deepStrictEqual(bumps, [{ m: 'furious', l: 9, w: bumps[0].w }]);
   assert(/H\.A\.V\.E\.N\./.test(bumps[0].w));
   assert.strictEqual(relays.length, 1);
   await hc.tick({ now: d('2026-12-07T15:40:00Z') }); await hc.tick({ now: d('2026-12-07T16:30:00Z') });
@@ -60,11 +60,20 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   await hc.tick({ now: d('2026-12-10T02:31:00Z') });
   assert.deepStrictEqual(await hc.tick({ now: d('2026-12-10T04:02:00Z') }), { escalated: 'evening' });
   assert.strictEqual(sent.length, 1);
-  // Helper: both personas bump angry 7; no words -> plain text to him.
+  // Helper: both personas bump furious 9; no words -> plain text to him.
   bumps.length = 0; told.length = 0; sent.length = 0; llmDown = true;
   await E.escalate({ persona: 'stephanie', brief: 'x', plain: 'plain steph', why: 'w', heading: 'h', failName: 'f', tellKey: 'k1' });
   await E.escalate({ persona: 'haven', brief: 'x', plain: 'plain haven', why: 'w', heading: 'h', failName: 'f', tellKey: 'k2' });
-  assert.strictEqual(bumps.length, 2); assert(bumps.every((b) => b.m === 'angry' && b.l === 7));
+  assert.strictEqual(bumps.length, 2); assert(bumps.every((b) => b.m === 'furious' && b.l === 9));
   assert.strictEqual(sent.length, 0); assert.strictEqual(told.length, 2);
+  // Heat: the prompt A.R.A. writes from is fully heated, aimed at him only, and never "not cruel".
+  assert(/FURIOUS/.test(E.HEAT) && /profanity allowed/.test(E.HEAT) && /never at the teammate/.test(E.HEAT) && /no threats of real-world harm/.test(E.HEAT));
+  assert(!/not cruel/i.test(E.HEAT));
+  let sys = ''; require('../llm').chatAs = async (a, m, s2) => { sys = s2; return 'words'; };
+  await E.araScold('[brief]');
+  assert(/FURIOUS/.test(sys) && /Hammer that point/.test(sys), 'araScold carries the heat');
+  // Mood: furious stacks to 10 and fades slower than plain anger.
+  const mood = require('../araMood');
+  assert(mood.HALF_LIFE.furious > mood.HALF_LIFE.angry);
   console.log('ara escalate ok');
 })().catch((e) => { console.error(e); process.exit(1); });
