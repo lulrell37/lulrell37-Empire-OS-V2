@@ -1431,7 +1431,26 @@ async function lastJarvisReply(q) {
     return rows && rows[0] ? String(rows[0].content || '') : '';
   } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
 }
+// A bare "Yes" answers the question J.A.R.V.I.S. just asked, not an older offer (owner, 2026-12-06: he sent a link
+// that failed, J.A.R.V.I.S. asked "Can you resend it, or just forward the post?", his "Yes" started the earlier
+// ElevenLabs build). When the previous reply ends by asking HIM for something (resend, forward, which one…) and
+// is not an offer to do work, a bare yes is not a go.
+const BARE_YES = /^(?:(?:ok(?:ay)?|so|well)[\s,]+)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|correct|right)(?:\s+(?:please|sir))?\s*[.!]*$/i;
+const ASKS_HIM = /^(?:can|could|would|will) you\b|\b(?:re-?send|forward|send me|give me|share|paste|which (?:one|link|video)|what(?:'s| is) (?:the|your))\b/i;
+const OFFERS_WORK = /\b(?:want me to|should i|shall i|do you want me|would you like me|i can (?:build|start|put))\b/i;
+function bareYesToHisQuestion(asked, prev) {
+  const t = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!BARE_YES.test(t)) return false;
+  const sents = String(prev || '').trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  const last = sents[sents.length - 1] || '';
+  if (!/\?\s*$/.test(last)) return false;
+  return ASKS_HIM.test(last) && !OFFERS_WORK.test(last);
+}
 async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
+  if (depth === 0 && !replay && BARE_YES.test(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim())) {
+    const prev0 = await lastJarvisReply(d().query || require('./db').query);
+    if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `WORKER_START: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start a worker for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
+  }
   if (depth === 0 && ownerGo(asked)) return { run: true };
   if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '')) && String(asked || '').trim()) {
     const prev = await lastJarvisReply(d().query || require('./db').query);
@@ -1456,4 +1475,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
