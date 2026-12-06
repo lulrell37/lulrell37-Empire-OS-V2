@@ -72,6 +72,10 @@ function namesRe(names) {
   return list.length ? new RegExp(`(?:^|[^A-Za-z])(?:${list.join('|')})(?![A-Za-z])`, 'i') : null;
 }
 
+// "Stephanie already confirmed it" reports someone else's past action: HAVE's bare "already|just" lead only
+// counts as hers when nothing (a subject like a name or he/she/they) sits in front of it (2026-12-05).
+const thirdPerson = (s, m) => /^(?:already|just)\b/i.test(m[0]) && /[A-Za-z0-9]\s*$/.test(s.slice(0, m.index).replace(/(?:^|[\s,;:—-])(?:and|so|then|but|ok|okay|alright|yes|yep|well)\s*$/i, '').trim());
+
 // Pure. Returns [{ kind: 'relay'|'check'|'write', said, strong }] for every sentence that claims an action.
 function detect(text, { names = null } = {}) {
   const out = [];
@@ -87,7 +91,7 @@ function detect(text, { names = null } = {}) {
     else if (WRITE_ING.test(s) && (/\b(?:now|right now|again|at this (?:very )?second)\b/.test(s) || s.split(/\s+/).length <= 8)) kind = 'write';
     else if ((m = MID_ING.exec(s))) kind = CHECK_ING.test(m[0].replace(/^[^a-z]*(?:and|then)?\s*/i, '')) ? 'check' : 'write';
     else if ((m = IM_ING.exec(s))) kind = CHECK_ING.test(m[1]) ? 'check' : 'write';
-    else if ((m = HAVE.exec(s))) { kind = /^(?:checked|looked|verified|confirmed|pulled|fetched|loaded)/i.test(m[1]) ? 'check' : 'write'; strong = !WEAK_PAST.test(m[1]); }
+    else if ((m = HAVE.exec(s)) && !thirdPerson(s, m)) { kind = /^(?:checked|looked|verified|confirmed|pulled|fetched|loaded)/i.test(m[1]) ? 'check' : 'write'; strong = !WEAK_PAST.test(m[1]); }
     else if ((m = PASSIVE.exec(s))) { kind = /^(?:checked|looked|verified|confirmed|pulled|fetched)/i.test(m[1]) ? 'check' : 'write'; strong = !/^(?:ready|live|set|in place|confirmed|verified|checked)$/i.test(m[1]); }
     else if (DONE_LEAD.test(s)) { kind = 'write'; strong = /[,.!—:;-]\s*\S/.test(s) && s.split(/\s+/).length > 2; if (s.split(/\s+/).length <= 3) strong = false; }
     else if (BARE_SENT.test(s)) kind = 'write';
