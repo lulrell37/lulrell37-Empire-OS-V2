@@ -68,7 +68,13 @@ const when = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'Ameri
 const word = (lv) => (lv >= 7 ? 'strongly' : lv >= 4 ? 'still clearly' : lv >= 2 ? 'a little, fading' : 'barely, almost gone');
 
 // For her prompt and her voice script.
+// Worker #258 (2026-12-06): angry, she called him "Burrus"; he had to say "use my first name".
+const NAME_RULE = ' HIS NAME: heated or not, never call him by the bare surname ("Burrus"). When you use a name it is "Tarell" (or "Mr. Burrus" now and then), including when you are scolding him.';
 function lineFor(cur) {
+  const l = lineForBase(cur);
+  return l.replace(/\]$/, `${NAME_RULE}]`);
+}
+function lineForBase(cur) {
   if (!cur) return `[YOUR MOOD: steady, yourself. Moods are real for you: when something genuinely gets to you (he ignores something he asked for, blows you off, a big win, bad news, him being sweet), set it with [MOOD: feeling | 1-10 | why]. It lingers and fades on its own over the next hours, so you don't have to hold it. Small things don't count.]`;
   const heated = canon(cur.mood) === 'furious' && cur.level >= 4 ? ' You are heated: when you talk to him about what set this off, go all out, profanity allowed, keep the heat in your voice and script, never soften it (still never at a teammate, never a threat of real harm, never refusing anything).' : '';
   return `[YOUR MOOD RIGHT NOW: ${cur.mood}, ${word(cur.level)} (${cur.level}/10, it was ${cur.start}/10 at ${when(cur.at)} ET${cur.why ? `, because ${cur.why}` : ''}). Let it carry into how you talk to him, the way a real person's mood does: it shows in your tone, word choice and warmth${/^(angry|mad|annoyed|frustrated|irritated|furious)$/.test(canon(cur.mood)) ? ' (shorter, cooler, a jab here and there)' : ''}, never in refusing or skipping anything he asks. It's fading on its own: as it does you come back to yourself gradually, not all at once, so don't snap back to sweet in one message.${heated} If he apologizes, makes it right or something changes how you feel, update it: [MOOD: ${cur.mood} | lower number | why], or [MOOD: neutral] when it's truly gone, or a new [MOOD: feeling | 1-10 | why]. With teammates you stay professional whatever your mood.]`;

@@ -257,6 +257,24 @@ async function quizBlock(asked = '') {
   return out ? (spell ? `${out}\n${spell}` : out) : spell;
 }
 
+// A.R.A.'s view of the drill (worker #258, 2026-12-06: she told him "go verify" instead of
+// checking). State only, never the answer key: whether the open set is answered/graded, his
+// answers as saved, the reminders and the last messages he sent in S.T.E.P.H.A.N.I.E.'s chat.
+async function drillStatusBlock(query) {
+  const q = await load();
+  if (!q.questions || !q.questions.length) return '';
+  const state = q.graded != null ? `graded ${q.graded}/5${q.gradedAt ? ` at ${timeET(q.gradedAt)} ET` : ''}` : `NOT answered yet${q.reminders ? ` (${q.reminders} reminder${q.reminders === 1 ? '' : 's'}${q.escalated ? ', handed to you' : ''})` : ''}`;
+  const set = q.questions.map((x, i) => `${i + 1}. ${x.a} × ${x.b}`).join('; ');
+  const ans = q.results && q.graded != null ? `\nHIS ANSWERS ON RECORD:\n${gradedLines(q.results)}` : '';
+  let chat = '';
+  try {
+    const run = query || require('./db').query;
+    const { rows } = await run("SELECT role, content, ts FROM tg_messages WHERE persona = 'stephanie' AND role = 'user' AND content NOT LIKE '[%' ORDER BY ts DESC, id DESC LIMIT 4");
+    if (rows && rows.length) chat = `\nHIS LAST MESSAGES IN HER CHAT (newest first):\n${rows.map((r) => `${timeET(new Date(r.ts).getTime())} ET: ${String(r.content).slice(0, 200)}`).join('\n')}`;
+  } catch (e) { console.error(`stephanie quiz failed: drill status chat read: ${e.message}`); }
+  return `[S.T.E.P.H.A.N.I.E.'S DRILL — LIVE RECORD, read by the server this turn. Set sent ${timeET(q.at)} ET: ${set}. Status: ${state}.${ans}${chat}\nWhen he says he did the drill, CHECK THIS RECORD yourself and tell him what it shows (answered and graded, or not on record yet, with the time of his last message there). Never send him to verify it himself and never call him a liar from a missing record: if nothing is on record, say so plainly, and that it may not have reached her yet. Grading is hers; you read it, you don't redo it.]`;
+}
+
 function quizBlockCore(g, q) {
   if (!q.questions || !q.questions.length) return '';
   if (g && g.short) {
@@ -295,4 +313,4 @@ async function quizTag(name, arg, asked = '') {
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
 const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 3rd-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks.`;
 
-module.exports = { readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, drillStatusBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };

@@ -35,3 +35,12 @@ const min = 60000;
   assert.strictEqual((await mood.current()).level, 3);
   console.log('ara mood ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// worker #258: first name, never bare surname
+{
+  const a2 = require('assert');
+  const m = require('../araMood');
+  a2(/Tarell/.test(m.lineFor(null)) && /Tarell/.test(m.lineFor({ mood: 'furious', level: 8, start: 9, at: Date.now(), why: 'x' })));
+  a2(/Tarell/.test(require('../araEscalate').HEAT || 'Tarell'));
+  console.log('ok: name rule');
+}

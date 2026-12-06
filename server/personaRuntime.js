@@ -1763,6 +1763,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara') sys = `${sys}\n\n${await weatherBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await newsBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await etsyBlock()}`;
+  if (persona === 'ara') { const dr = await require('./stephanieQuiz').drillStatusBlock().catch(() => ''); if (dr) sys = `${sys}\n\n${dr}`; }
   // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
   if (persona === 'ara') sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
   const history = await loadHistory(persona);
