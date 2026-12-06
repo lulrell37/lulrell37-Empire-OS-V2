@@ -436,6 +436,7 @@ PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n'
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n - [MONDAY_SCRIPTS] — have S.C.R.I.B.E. write this week\'s 7 video scripts now (when he says "I want Scribe to do this week\'s now"): emit it in the same reply as your "on it"; it files them and A.R.A. tells him they came in. Never say "on it" for it without the tag.'
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
@@ -864,7 +865,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if ((name === 'WATCH_ACCOUNT' || name === 'UNWATCH_ACCOUNT') && arg && ['ara', 'selene'].includes(persona)) return `${name}: ${await require('./seleneTrends').watchAccount(arg, name === 'UNWATCH_ACCOUNT')}`;
       if (name === 'SOCIAL_NICHE' && arg && ['ara', 'selene'].includes(persona)) return `SOCIAL_NICHE: ${await require('./seleneTrends').setNiche(arg)}`;
-      if (name === 'MONDAY_SCRIPTS' && ['ara', 'scribe', 'selene'].includes(persona)) {
+      if (name === 'MONDAY_SCRIPTS' && ['ara', 'scribe', 'selene', 'jarvis'].includes(persona)) {
         const r = await require('./scribeMonday').runMondayScripts({ force: true });
         return `MONDAY SCRIPTS: ${r.count} written and filed, and he's been told they came in (don't paste or read them): ${(r.titles || []).join(' | ')}`;
       }
@@ -1921,6 +1922,17 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
     // says plainly it did NOT happen and a code worker is filed to find out why. Not for J.A.R.V.I.S.'s engine.
     const cc = require('./claimCheck');
+    // His engine's turns skip the model audit (it works through tools the audit can't see), but a bare "On it." with no tag,
+    // hand-off or worker behind it is checked in code (2026-12-05 6:59 PM: "I want Scribe to do this week's now" -> "On it.", nothing ran).
+    if (cc.enabled() && engineUsed && !replay && cantEligible) {
+      try {
+        const plain = stripCues(stripTags(reply));
+        const said = ft.promisedWork(plain);
+        if (said && !findTags(replies.join('\n')).length && !(sink.relayed && sink.relayed.size) && !looked.length && !(await recentWorker())) {
+          claimNotice = `"${String(said).replace(/\s+/g, ' ').slice(0, 120)}" did NOT happen: nothing ran this turn (no tag, hand-off or worker went out). Ask again and I'll start it with the tag.`;
+        }
+      } catch (e) { console.error(`claim check failed: engine check: ${e.message}`); }
+    }
     if (cc.enabled() && !engineUsed) {
       try {
         const wr = await recentWorker();

@@ -594,7 +594,11 @@ async function stop(id) {
   const ref = String(id).replace(/^#/, '').trim();
   // "2" means the worker in slot 2 while one is running there; otherwise its id.
   const w = running().find((x) => String(x.slot) === ref) || list[ref];
-  if (!w) return `no worker ${id}`;
+  if (!w) {
+    // 2026-12-05: "no worker 2" was told to him as "it already finished". A slot number only exists while a worker runs; say so, and show the real ledger.
+    const recent = Object.values(list).slice(-5).map((x) => `#${x.id} "${x.title}" (${x.status})`).join('; ') || 'none';
+    return `no worker or slot "${id}" found: nothing is running there (slots only exist while a worker runs, so this does NOT mean it finished or ran). Last workers on record: ${recent}. Read [WORKER_STATUS] before saying anything about it; if it isn't there, say it can't be found, never "finished" or "done".`;
+  }
   if (w.status === 'queued') { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); return `#${w.id} taken out of the line`; }
   const c = ctrls.get(w.id);
   if (c) { c.abort(); return `#${w.id} stopping`; }
