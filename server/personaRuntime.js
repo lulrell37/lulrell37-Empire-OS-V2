@@ -442,6 +442,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
 for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis = (PERSONA_EXTRA_TOOLS.jarvis ? PERSONA_EXTRA_TOOLS.jarvis + '\n' : '') + require('./ownerProfile').PROFILE_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
 // S.A.G.E. researches deep every time (owner, 2026-11-27). Overrides the general
@@ -749,6 +750,15 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (depth > 0) return 'SET_RULE: not saved — only his own message to a persona can set a standing rule.';
         try { return await require('./ownerProfile').setRule(arg, { asked, persona }); }
         catch (e) { console.error(`owner profile failed: set rule: ${e.message}`); return `SET_RULE failed: ${e.message} — tell him it did NOT save.`; }
+      }
+      if ((name === 'PROFILE_EDIT' && arg) || name === 'PROFILE_CLEANUP') {
+        // J.A.R.V.I.S. only, his own top-level message only; one Confirm card lists every change.
+        if (depth > 0 || persona !== 'jarvis') return 'PROFILE_EDIT: nothing queued — only J.A.R.V.I.S., on his own message, can edit his profile.';
+        try {
+          const r = name === 'PROFILE_CLEANUP' ? await require('./ownerProfile').proposeCleanup({ asked, persona }) : await require('./ownerProfile').proposeEdit(arg, { asked, persona });
+          if (r.confirm && sink && sink.confirms) sink.confirms.push(r.confirm);
+          return r.text;
+        } catch (e) { console.error(`owner profile failed: profile edit: ${e.message}`); return `PROFILE_EDIT failed: ${e.message} — tell him nothing changed.`; }
       }
       if (name === 'NEED_FEATURE' && arg) {
         // A persona missing a tool in its own lane asks J.A.R.V.I.S. to build it (server/featureRequests.js).
