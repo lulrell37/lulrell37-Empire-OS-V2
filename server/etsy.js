@@ -23,7 +23,9 @@ const API = 'https://api.etsy.com/v3/application';
 // listing), transactions_w (mark shipped, tracking). The first four are what he signed in with before.
 const OLD_SCOPES = 'listings_r listings_w shops_r transactions_r';
 const SCOPES = 'listings_r listings_w listings_d shops_r shops_w transactions_r transactions_w';
-const SHOP = 'Noir Zodiac Co';
+const SHOP = 'Noir Zodiac Co'; // the shop's name at Etsy, used only to find it
+// What anyone is told (2026-12-05: A.R.A. said "the Noir Zodiac Co. shop" and he had to correct her): the brand is Blessed Visionary.
+const SHOP_LABEL = 'Blessed Visionary (Etsy shop; Noir Zodiac Co. is the retired old name, never use it)';
 const KEY_RE = /\b[a-z0-9]{20,32}\b/;
 const MAX_SEEN = 1000;
 
@@ -228,15 +230,15 @@ async function listingsText(state) {
     const ls = await readListings({ state });
     if (!ls.length) return `ETSY: no ${state} listings.`;
     const views = ls.reduce((a, l) => a + (l.views || 0), 0);
-    return `ETSY — ${SHOP}: ${ls.length} ${state} listings, ${views} total views.\n${ls.map(fmtListing).join('\n')}`;
+    return `ETSY — ${SHOP_LABEL}: ${ls.length} ${state} listings, ${views} total views.\n${ls.map(fmtListing).join('\n')}`;
   }
   const { by, failed } = await listingsByState();
   const total = ALL_STATES.reduce((a, st) => a + by[st].length, 0);
   const note = failed.length ? `\n(couldn't read: ${failed.join(', ')} — try [ETSY_LISTINGS: ${failed[0]}] again)` : '';
-  if (!total) return `ETSY — ${SHOP}: no listings in any state (active, draft or inactive).${note}`;
+  if (!total) return `ETSY — ${SHOP_LABEL}: no listings in any state (active, draft or inactive).${note}`;
   const counts = ALL_STATES.map((st) => `${by[st].length} ${st}`).join(', ');
   const groups = ALL_STATES.filter((st) => by[st].length).map((st) => `${st.toUpperCase()} (${by[st].length}):\n${by[st].map(fmtListing).join('\n')}`);
-  return `ETSY — ${SHOP}: ${total} listings (${counts}).\n${groups.join('\n')}${note}\n(Expired and sold-out listings: [ETSY_LISTINGS: expired|sold_out].)`;
+  return `ETSY — ${SHOP_LABEL}: ${total} listings (${counts}).\n${groups.join('\n')}${note}\n(Expired and sold-out listings: [ETSY_LISTINGS: expired|sold_out].)`;
 }
 
 // A.R.A.'s always-on view of the shop (every state, cached ~2 min, cleared after any Etsy write).
@@ -247,7 +249,7 @@ function shopFresh() { shopCache.at = 0; }
 async function shopBlock() {
   if (!enabled()) return `[HIS ETSY SHOP: the Etsy link is switched off on the server. Say so if he asks about the shop.]`;
   try {
-    if (!(await isConnected())) return `[HIS ETSY SHOP (${SHOP}): Etsy isn't connected, so no listings could be read. For any shop question, emit [ETSY_LISTINGS] (or [ETSY_CONNECT] if it says not connected) before answering; never claim there are no listings.]`;
+    if (!(await isConnected())) return `[HIS ETSY SHOP (${SHOP_LABEL}): Etsy isn't connected, so no listings could be read. For any shop question, emit [ETSY_LISTINGS] (or [ETSY_CONNECT] if it says not connected) before answering; never claim there are no listings.]`;
     if (Date.now() - shopCache.at > SHOP_TTL_MS || !shopCache.text) {
       const { by, failed } = await listingsByState();
       const rows = ALL_STATES.flatMap((st) => by[st].map((l) => `• #${l.listing_id} [${st}] ${String(l.title || '').slice(0, 70)} — ${l.price ? usd(money(l.price)) : '?'} · ${(l.images || []).length} photos`));
@@ -255,9 +257,9 @@ async function shopBlock() {
       shopCache = { at: Date.now(), text: `${rows.length ? `${rows.length} listings (${counts}):\n${rows.join('\n')}` : 'No listings in any state (active, draft or inactive).'}${failed.length ? `\n(couldn't read ${failed.join(', ')} this time — emit [ETSY_LISTINGS: ${failed[0]}] before saying anything about those)` : ''}` };
       if (failed.length) shopCache.at = Date.now() - SHOP_TTL_MS + 15000; // retry sooner
     }
-    return `[HIS ETSY SHOP — ${SHOP}, live, read this turn:\n${shopCache.text}\n${SHOP_RULE}]`;
+    return `[HIS ETSY SHOP — ${SHOP_LABEL}, live, read this turn:\n${shopCache.text}\n${SHOP_RULE}]`;
   } catch (e) {
-    return `[HIS ETSY SHOP (${SHOP}): couldn't be read this turn (${scrub(e.message)}). For any shop or listing question, emit [ETSY_LISTINGS] before answering; don't say a listing doesn't exist.]`;
+    return `[HIS ETSY SHOP (${SHOP_LABEL}): couldn't be read this turn (${scrub(e.message)}). For any shop or listing question, emit [ETSY_LISTINGS] before answering; don't say a listing doesn't exist.]`;
   }
 }
 async function receipts({ since = 0, limit = 100 } = {}) {
@@ -294,7 +296,7 @@ async function syncSales() {
     logged++; lines.push(`+${usd(e.amount)} · ${business} · order #${e.id}${e.items.length ? ` — ${e.items.join('; ')}` : ''}`);
   }
   await setJ('etsy_sales_state', { since: Date.now(), seen: [...seen].slice(-MAX_SEEN) });
-  await require('./talonAlerts').araNote(`🛍️ Etsy (${SHOP}) → A.R.A.: ${fresh.length} new sale${fresh.length > 1 ? 's' : ''} —\n${lines.join('\n')}`, undefined, { remember: true });
+  await require('./talonAlerts').araNote(`🛍️ Etsy (${SHOP_LABEL}) → A.R.A.: ${fresh.length} new sale${fresh.length > 1 ? 's' : ''} —\n${lines.join('\n')}`, undefined, { remember: true });
   return { logged, dupes };
 }
 
@@ -346,7 +348,7 @@ async function applyUpdate(pl) {
 async function status() {
   const c = await creds();
   const t = await getJ('etsy_tokens', null);
-  const lines = [`ETSY — ${SHOP}`, `Key: ${c.keystring ? `saved (${mask(c.keystring)})` : 'NOT saved'}; shared secret: ${c.secret ? 'saved' : 'NOT saved'}`];
+  const lines = [`ETSY — ${SHOP_LABEL}`, `Key: ${c.keystring ? `saved (${mask(c.keystring)})` : 'NOT saved'}; shared secret: ${c.secret ? 'saved' : 'NOT saved'}`];
   if (!t || !t.refresh) lines.push('Connection: not connected — [ETSY_CONNECT] sends him the one-tap sign-in link.');
   else {
     const mins = Math.round((t.expires_at - Date.now()) / 60000);
@@ -368,7 +370,7 @@ async function tag(name, arg, { persona = 'ara' } = {}) {
   if (name === 'ETSY_CONNECT') {
     const r = await connectLink();
     if (r.error) return `ETSY_CONNECT: ${r.error}`;
-    await require('./talonAlerts').araNote(`🛍️ Etsy sign-in for ${SHOP} — tap, log in as the shop owner and press Allow (this asks for full shop control: listings, shop settings, shipping, returns, orders; nothing changes on Etsy without your Confirm tap):\n${r.url}\n(link good for 30 minutes; Etsy's app must list ${r.redirect} as its redirect URI)`);
+    await require('./talonAlerts').araNote(`🛍️ Etsy sign-in for ${SHOP_LABEL} — tap, log in as the shop owner and press Allow (this asks for full shop control: listings, shop settings, shipping, returns, orders; nothing changes on Etsy without your Confirm tap):\n${r.url}\n(link good for 30 minutes; Etsy's app must list ${r.redirect} as its redirect URI)`);
     return `ETSY_CONNECT: ✓ the sign-in link went to him on Telegram. It only works if his Etsy app lists ${r.redirect} as a redirect URI. Say once he taps Allow, then check [ETSY_STATUS].`;
   }
   if (name === 'ETSY_STATUS') return status();
@@ -385,4 +387,4 @@ const ETSY_TOOLS = ` NOIR ZODIAC CO. ON ETSY (official Open API):
  - [ETSY_CONNECT] sends him the one-tap Etsy sign-in link; [ETSY_KEY: keystring:sharedsecret] saves the app key (J.A.R.V.I.S., A.R.A.; never repeat a key back). New sales arrive from A.R.A. and are logged as revenue by themselves.`;
 
 module.exports = { api, shopId, grantedScopes, missingScopes, checkScopes, getJ, OLD_SCOPES, tag, TAGS, ETSY_TOOLS, tick, syncSales, shopBlock, shopFresh, listingsByState, ALL_STATES, __test: { setReader: (f) => { readListings = f || listings; shopFresh(); }, setConnected: (f) => { isConnected = f || (() => connected()); } }, saveKey, connectLink, exchange, applyUpdate, propose, status, accessToken, connected, enabled,
-  pkce, authorizeUrl, parseKey, parseProposal, receiptEntry, alreadyLogged, isEtsyIncome, userIdOf, scrub, redirectUri, SCOPES, SHOP };
+  pkce, authorizeUrl, parseKey, parseProposal, receiptEntry, alreadyLogged, isEtsyIncome, userIdOf, scrub, redirectUri, SCOPES, SHOP, SHOP_LABEL };

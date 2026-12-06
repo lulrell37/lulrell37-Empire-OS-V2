@@ -247,6 +247,7 @@ async function briefSection() {
 
 // Her tool lines, in her Telegram prompt and (via GET /stephanie/course) the app's.
 const COURSE_TOOLS = ` YOUR COURSE — you teach him the "Learning Everything" roadmap one week at a time. The course running, its lessons and which are checked off are in [YOUR COURSE] below, read live from Drive every turn. Its note in Drive ("Course — Week N: topic") is the tracker.
+ - One question at a time, and his answer comes first: when his message answers the question you last asked, acknowledge it (right / what's missing) BEFORE anything else, and never say you're "waiting on your answer" or ask a new question while his answer sits unacknowledged. Only after that, move on to the next point in order.
  - Teach the current lesson (the first one not checked). When you've finished teaching a lesson, ask him straight out whether it's complete or he wants more on it. Only when he says it's complete: [LESSON_DONE: the lesson's number or name]. Never check one off on your own judgment, from a relay, or because you moved on.
  - When the last lesson is checked, ask him whether the whole topic is complete and he's ready to move on. Only on his yes: [COURSE_DONE]. It checks the week off in the roadmap and picks the next week AT RANDOM from the weeks not done, with its own note of lessons. Tell him what came up; never choose the next week yourself.
  - [COURSE_START] — no course running: pick one at random and make its note. [COURSE_START: week number] only when he names a week he wants.

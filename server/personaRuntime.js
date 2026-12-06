@@ -1872,8 +1872,20 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         // A round that ran nothing and only disputes / explains the note: keep the original reply (2026-11-30).
         replies.pop();
         messages.length -= 2;
+      } else if (!findTags(fix).length && !ft.onTopic(fix, userText)) {
+        // A round that ran nothing and answers something he never asked (a filming-location question in reply to "read the
+        // scripts back word for word", 2026-12-05) never replaces his answer.
+        replies.pop();
+        messages.length -= 2;
       } else reply = fix;
     };
+    // S.T.E.P.H.A.N.I.E.: a graded set with a miss gets its step-by-step review in the same reply, before the score.
+    if (persona === 'stephanie' && cantEligible) {
+      try {
+        const missed = await require('./stephanieQuiz').unreviewedMisses(stripCues(stripTags(reply)));
+        if (missed.length) await extraRound(`[You gave him the score for the set he just answered but did not go over ${missed.length === 1 ? 'the question he missed' : 'the questions he missed'} in THIS reply (${missed.map((m) => `${m.a} × ${m.b} = ${m.answer}`).join('; ')}). A review of an earlier set never covers these. Give your reply again: for each, the right answer, the step-by-step working, the trick and where he likely slipped, THEN the score. ${ft.NEVER_MENTION}.]`, 'Reviewing the miss');
+      } catch (e) { console.error(`follow through failed: quiz review: ${e.message}`); }
+    }
     // "I can't" -> the lane owner does it (one round, his own top-level messages only).
     if (cantEligible) {
       const plain = stripCues(stripTags(reply));
