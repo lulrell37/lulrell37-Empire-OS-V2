@@ -752,6 +752,9 @@ async function runPending(id) {
     } else if (row.kind === 'shopify_edit') {
       // A Shopify product change he has tapped Confirm on (server/shopify.js proposeEdit / proposePublish).
       text = await require('./shopify').run(pl);
+    } else if (row.kind === 'eleven_create') {
+      // An ElevenLabs video / ad / MCP generation he has tapped Confirm on (server/elevenCreative.js propose).
+      text = await require('./elevenCreative').runConfirmed(pl);
     } else if (row.kind === 'printify_publish') {
       // A draft he has tapped Confirm on (server/printify.js proposePublish).
       text = await require('./printify').runPublish(pl);

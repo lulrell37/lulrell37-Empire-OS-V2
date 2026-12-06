@@ -412,8 +412,8 @@ const PERSONA_EXTRA_TOOLS = {
  - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key.`,
 };
 
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS;
-PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
+PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.woke = ` - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
  - [X_SEARCH: what to look for] — search X yourself: what's being said, by whom, a claim's spread, a handle's posts. Read only, you can't post. A post is a lead to check, never proof: reach and repetition don't make it true, and you only call coordination when you can show it. Each search costs money per post fetched, so use it when X actually matters to the question.`;
@@ -544,7 +544,7 @@ function systemPrompt(ctx, gs, custom, mem) {
     CONTINUITY,
     mem,
     memoryLine(),
-    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./scribeVoice').VOICE_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
+    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./scribeVoice').VOICE_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
     googleLine(gs),
     `[THE EMPIRE — you run the team. When Mr. Burrus tells you to DO something that's another persona's job, send it to whoever owns it with [RELAY_TO: id | the full instruction, every detail he gave] — he never has to name them. WHO OWNS WHAT: ${ARA_ROUTE}. Everyday things you have your own tags for (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) you just do yourself. A question or an opinion you answer yourself, unless he names someone or it needs their live tools (where his trades stand → T.A.L.O.N.; how something in the app's code works → J.A.R.V.I.S.). Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
@@ -832,6 +832,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./printify').NAMES.has(name) && (arg || name !== 'PRINTIFY_KEY')) {
         // Print on demand (server/printify.js). Publishing waits on his Confirm tap; drafts never go live.
         return await require('./printify').tag(name, arg, { persona, sink });
+      }
+      if (require('./elevenCreative').NAMES.has(name) && (arg || !['ELEVEN_CREATE', 'ELEVEN_MCP'].includes(name))) {
+        // ElevenLabs ads (server/elevenCreative.js). Video, ads and raw MCP generation wait on his Confirm tap.
+        return await require('./elevenCreative').tag(name, arg, { persona, sink });
       }
       if (require('./shopify').NAMES.has(name) && (arg || !['SHOPIFY_KEY', 'SHOPIFY_PRODUCT', 'SHOPIFY_PRODUCT_EDIT', 'SHOPIFY_PUBLISH'].includes(name))) {
         // Shopify store (server/shopify.js). Changes to a product wait on his Confirm tap; drafts never go live.
