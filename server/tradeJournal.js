@@ -125,10 +125,19 @@ async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit,
 // hears once per position when it's fixed and once if it keeps failing.
 const hasStop = (p) => p.stopLossId != null && p.stopLossId !== '' && String(p.stopLossId) !== '0';
 const stopFixTries = new Map(); // position id -> attempts
+const noStopTold = new Set(); // position ids already reported as having no stop and nothing to restore
 async function ensureStop(t, p) {
-  if (hasStop(p)) { stopFixTries.delete(String(p.id)); return; }
+  if (hasStop(p)) { stopFixTries.delete(String(p.id)); noStopTold.delete(String(p.id)); return; }
   const stop = num(t.stop_loss);
-  if (stop == null) return;
+  if (stop == null) {
+    // No stop on the broker and none in the journal to put back: this used to return silently.
+    if (!noStopTold.has(String(p.id))) {
+      noStopTold.add(String(p.id));
+      console.error(`trade-journal failed: position #${p.id} ${t.symbol} has no stop and the journal has none to restore`);
+      try { alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${String(t.side).toUpperCase()} ${t.symbol} (#${p.id}) has NO stop**, and the journal has no stop level to put back. Set one in TradeLocker or close it.`); } catch {}
+    }
+    return;
+  }
   const id = String(p.id), tries = (stopFixTries.get(id) || 0) + 1;
   stopFixTries.set(id, tries);
   const side = String(t.side).toUpperCase();
@@ -544,4 +553,4 @@ async function fixBadFills() {
   return { fixed };
 }
 
-module.exports = { journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };
+module.exports = { ensureStop, journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };
