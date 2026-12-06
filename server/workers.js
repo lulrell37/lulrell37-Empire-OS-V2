@@ -1199,9 +1199,16 @@ async function integrationEvaluate(id) {
   const b = all[id];
   if (!b || b.state !== 'checking') return;
   const w = list[b.workerId];
-  if (!w || ['queued', 'running'].includes(w.status)) return;
+  if (w && ['queued', 'running'].includes(w.status)) return;
   inFlight.add(`int:${id}`);
   try {
+    if (!w) {
+      // The check's worker record is gone (state lost or pruned): nothing would ever settle this, so close it and say so.
+      console.error(`integration check failed: ${b.refs.join(', ')}: its worker #${b.workerId} is gone`);
+      await integrationClose(all, b, id);
+      await tellHim(`🧪 Integration check lost — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe check worker (#${b.workerId}) no longer exists, so the batch was not shipped. Ship again to re-run the check.`);
+      return;
+    }
     const passed = w.status === 'done' && !w.partial && !/^\s*(FAILED|PARTLY)/i.test(String(w.result || ''));
     const link = w.issueUrl ? `\nReport: ${w.issueUrl}` : '';
     b.history.push({ round: b.round, worker: w.id, status: w.status, at: Date.now() });
@@ -1214,7 +1221,15 @@ async function integrationEvaluate(id) {
     if (!passed) {
       if (b.round < MAX_INTEGRATION_ROUNDS()) {
         b.round += 1;
-        const fx = await start({ kind: 'code', title: `Integration check (round ${b.round}): ${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'}`.slice(0, 80), task: integrationTask(b, b.round, w.result || `worker #${w.id} ${w.status}`), purpose: 'integration', branch: b.branch });
+        let fx;
+        try { fx = await start({ kind: 'code', title: `Integration check (round ${b.round}): ${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'}`.slice(0, 80), task: integrationTask(b, b.round, w.result || `worker #${w.id} ${w.status}`), purpose: 'integration', branch: b.branch }); }
+        catch (e) {
+          // A retry that can't start must not leave the check "checking" forever with nobody told.
+          console.error(`integration check failed: round ${b.round} could not start: ${e.message}`);
+          await integrationClose(all, b, id);
+          await tellHim(`🧪 Integration check stopped — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nRound ${b.round} could not start (${String(e.message).slice(0, 200)}). Ship again to re-run the check.${link}`);
+          return;
+        }
         b.workerId = fx.id; all[id] = b; await saveIntegration(all);
         return;
       }
@@ -1256,7 +1271,7 @@ async function integrationEvaluate(id) {
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
     const fixed = w.pushed && !/no commits/i.test(w.pushed);
-    await tellHim(`🧪 Integration check passed — it's live.\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'The worker found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${String(w.result || '').replace(/^\s*DONE\s*/i, '').slice(0, 2200)}${link}\n\n${tail}`);
+    await tellHim(`🧪 Integration check passed — merged into main; the server redeploys by itself (not live until it is back up).\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'The worker found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${String(w.result || '').replace(/^\s*DONE\s*/i, '').slice(0, 2200)}${link}\n\n${tail}`);
   } finally { inFlight.delete(`int:${id}`); }
 }
 

@@ -95,7 +95,7 @@ const finish = (w, status, result, pushed = '') => { Object.assign(w, { status, 
   assert.strictEqual(patches()[0].o.body.sha, 'combined1', 'main takes the checked combined branch');
   assert.strictEqual(patches()[0].o.body.force, false);
   assert.strictEqual(redeployed, 1);
-  assert.match(told[0], /Integration check passed — it's live/);
+  assert.match(told[0], /Integration check passed — merged into main/);
   assert.match(told[0], /found a clash and fixed it/);
   assert.match(told[0], /140 passed/);
   assert.ok(W._list()[1].shipped && W._list()[2].shipped);
@@ -128,7 +128,7 @@ const finish = (w, status, result, pushed = '') => { Object.assign(w, { status, 
   behave = base((p, o) => (/heads\/main$/.test(p) && o.method === 'PATCH' && ++n === 1 ? Object.assign(new Error('not a fast forward'), { status: 422 }) : undefined));
   finish(checkers()[0], 'done', 'DONE\nall pass', 'no commits');
   await until(() => told.length);
-  assert.match(told[0], /passed — it's live/);
+  assert.match(told[0], /passed — merged into main/);
   assert.match(told[0], /main had moved/);
 
   // 7. INTEGRATION_CHECK=off and the spoken switch ship straight away, as before.
@@ -149,6 +149,19 @@ const finish = (w, status, result, pushed = '') => { Object.assign(w, { status, 
   out = await W.tag('WORKER_SHIP', '1, 2');
   assert.match(out, /combine worker/);
   assert.strictEqual(checkers().length, 0);
+
+  // 9. A check whose worker record is gone is closed and he is told, never left "checking" forever.
+  setup(base());
+  await W.tag('WORKER_SHIP', '1, 2');
+  await until(() => checkers().length === 1);
+  const gone = checkers()[0];
+  delete W._list()[gone.id];
+  await W._resumeIntegration();
+  assert.ok(told.length === 1 && /Integration check lost — NOTHING was merged/.test(told[0]), 'told: ' + told[0]);
+  assert.strictEqual(patches().length, 0);
+  assert.ok(Object.values(await W._integration()).every((b) => b.state === 'closed'));
+  await W._resumeIntegration();
+  assert.strictEqual(told.length, 1, 'told once');
 
   console.log('integration check: all pass');
   process.exit(0);
