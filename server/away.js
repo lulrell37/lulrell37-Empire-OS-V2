@@ -119,6 +119,9 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (Array.isArray(targets) && targets.some((id) => id !== persona) && !['ara', 'jarvis'].includes(persona)) targets = [persona];
   if (name === 'BACK') {
     const back = await setBack(targets);
+    // Ending one persona's own pause doesn't end an everyone-pause: say so, never "back on" when they still aren't.
+    const st = await load();
+    if (targets !== 'all' && live(st.all, d().now())) return `BACK: ${targets.join(', ')} had ${back.length ? 'their own pause ended' : 'no pause of their own'}, but EVERYONE is still paused (${fmt(st.all)}). They stay on hold until he says everyone is back ([BACK: all]). Tell him that.`;
     return `BACK: ✓ ${targets === 'all' ? 'everyone' : targets.join(', ')} back on${back.length ? '' : ' (none were away)'}. Their drills, desks and updates run again from their next turn.`;
   }
   const until = parseUntil(parts[2] || parts[1]);

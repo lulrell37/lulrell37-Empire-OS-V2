@@ -142,12 +142,19 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (name === 'SWITCHES') return list();
   if (!SWITCHERS.has(persona)) return `${name}: only A.R.A. and J.A.R.V.I.S. switch things on or off. Pass it on: [RELAY_TO: ara | Mr. Burrus says: ${String(asked || arg).slice(0, 200)}]. Nothing changed.`;
   const on = name === 'SWITCH_ON';
-  if (!String(asked || '').trim() || SYSTEM_TURN.test(String(asked))) return `${name} refused: only Mr. Burrus's own words switch things ${on ? 'on' : 'off'}. Nothing changed.`;
+  // His own words only (ownerWords.own): not a hand-off, group frame, worker question, pasted document or the
+  // bot text he is replying to (weekly gap audit 2026-12-06: only two bot prefixes were refused here).
+  const mine = require('./ownerWords').own(asked);
+  if (!mine || SYSTEM_TURN.test(String(asked))) return `${name} refused: only Mr. Burrus's own words switch things ${on ? 'on' : 'off'}. Nothing changed.`;
+  asked = mine;
   const keys = match(arg);
   if (!keys.length) return `${name}: no switch called "${arg}". ${list()}`;
   const allPhrase = isAllPhrase(arg);
   // A bare "stop" never means everything: "all" / a multi-switch OFF needs his own literal all-words.
   if (!on && (allPhrase || keys.length > 3) && !saysAll(asked)) return `SWITCH_OFF refused: his words didn't say "all" / "everything", so ONE thing stops, not the whole Empire. Nothing changed. Stop only what he meant: the job running ([JOB_CANCEL: its id]), the desk or loop that sent the last message, or the one switch he named. If you can't tell which, ask him which one.`;
+  // A tie between two or three switches ("haven" = checkup + health news) is a question, not a yes to each
+  // (trading + its markets for a bare "talon" is already collapsed to 'trading' by match()).
+  if (keys.length > 1 && !allPhrase && !saysAll(asked)) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — I changed NOTHING. Ask him which one (or say "all of them" if he meant every one).`;
   if (keys.length > 3 && !allPhrase) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
   const gated = (k) => k === 'trading' || MARKET_KEYS[k];
   let skipped = [];
