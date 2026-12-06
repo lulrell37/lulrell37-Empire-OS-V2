@@ -28,7 +28,7 @@ const LOOP_WINDOW_MS = 30 * 60e3;
 // Jobs that run hourly or less often: one failure means the run is lost until the
 // next one hours later, so it is never a blip to wait out (owner, 2026-11-22:
 // nothing we build breaks quietly). Names as their cron logs them in index.js.
-const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'haven health sync', 'haven checkup', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'scout outreach', 'cron watch']);
+const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'haven health sync', 'haven checkup', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'scout outreach', 'cron watch', 'stephanie quiz', 'breaking watch', 'auto-atlas', 'scout signal cycle', 'nudge cycle', 'site desk', 'auto clip']);
 const PROFILE_WARN = 150;
 let lastRun = 0;
 
@@ -144,9 +144,15 @@ async function loadState() {
   try { return JSON.parse(await getSetting('sentinel_state', '{}')) || {}; } catch { return {}; }
 }
 
+// True when at least one channel took it. A delivery that failed on both is logged and the
+// caller does NOT mark the alert as told, so it is tried again on the next tick instead of
+// being lost (it used to be swallowed and recorded as sent).
 async function tell(text, pushTitle, pushKey) {
-  try { await require('./telegram').notifyOwner(text); } catch {}
-  try { await require('./pushSender').pushAlert(pushKey, pushTitle, text.replace(/[*_`]/g, '').slice(0, 200), { kind: 'sentinel' }); } catch {}
+  let ok = false; const errs = [];
+  try { const r = await require('./telegram').notifyOwner(text); if (r && r.sent) ok = true; else errs.push(`telegram: ${(r && (r.error || r.skipped)) || 'not sent'}`); } catch (e) { errs.push(`telegram: ${e && e.message}`); }
+  try { const r = await require('./pushSender').pushAlert(pushKey, pushTitle, text.replace(/[*_`]/g, '').slice(0, 200), { kind: 'sentinel' }); if (r && (r.sent || r.skipped === 'already sent')) ok = true; else errs.push(`push: ${(r && r.skipped) || 'not sent'}`); } catch (e) { errs.push(`push: ${e && e.message}`); }
+  if (!ok) console.error(`sentinel delivery failed: ${short(pushTitle, 60)} not delivered (${errs.join('; ') || 'no channel took it'})`);
+  return ok;
 }
 
 async function tick() {
@@ -154,7 +160,10 @@ async function tick() {
   const now = Date.now();
   const since = lastRun || now - 15 * 60e3;
   lastRun = now;
-  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), require('./cronWatch').findings(now), checkProfile(), checkPush(), require('./printify').checkExpiry(), require('./shopify').checkLogin()].map((p) => Promise.resolve(p).catch(() => [])));
+  const names = ['elevenlabs', 'ai', 'app ai', 'google', 'telegram', 'boot', 'loops', 'cron watch', 'profile', 'push', 'printify', 'shopify'];
+  const checks = [() => checkElevenLabs(), () => checkAi(), () => checkAppAi(since), () => checkGoogle(), () => checkTelegram(), () => checkBoot(), () => checkLoops(now), () => require('./cronWatch').findings(now), () => checkProfile(), () => checkPush(), () => require('./printify').checkExpiry(), () => require('./shopify').checkLogin()];
+  // A check that throws is logged by name (it used to become "nothing found").
+  const groups = await Promise.all(checks.map((f, i) => Promise.resolve().then(f).catch((e) => { console.error(`sentinel check failed: ${names[i]}: ${e && e.message}`); return []; })));
   const found = {};
   for (const i of groups.flat()) if (!found[i.key]) found[i.key] = i;
   const state = await loadState();
@@ -164,8 +173,8 @@ async function tick() {
     const item = { label: i.label, msg: i.msg, severity: i.severity || 'error', since: prev ? prev.since : now, told: prev ? prev.told : 0, ...(i.remindMs ? { remindMs: i.remindMs } : {}) };
     if (!prev || now - prev.told > (i.remindMs || REMIND_MS)) {
       const again = prev ? ' (still broken)' : '';
-      await tell(`⚠️ ${i.label}${again}: ${i.msg}`, `⚠️ ${i.label}`, `sentinel:${key}:${now}`);
-      item.told = now;
+      const sent = await tell(`⚠️ ${i.label}${again}: ${i.msg}`, `⚠️ ${i.label}`, `sentinel:${key}:${now}`);
+      if (sent) item.told = now; // not delivered: told stays old, so the next tick tries again
     }
     next[key] = item;
   }
@@ -175,7 +184,8 @@ async function tick() {
     if (next[key]) continue;
     const sticky = /^(appai:|loop:)/.test(key) || (key === 'elevenlabs' && /refused/.test(prev.msg || ''));
     if (sticky && now - (prev.lastSeen || prev.since) < LOOP_WINDOW_MS) { next[key] = prev; continue; }
-    await tell(`✅ ${prev.label}: working again.`, `✅ ${prev.label}`, `sentinel:${key}:ok:${now}`);
+    const sent = await tell(`✅ ${prev.label}: working again.`, `✅ ${prev.label}`, `sentinel:${key}:ok:${now}`);
+    if (!sent) next[key] = { ...prev, lastSeen: prev.lastSeen || prev.since, recovering: true }; // keep it until the all-clear gets through
   }
   for (const key of Object.keys(found)) next[key].lastSeen = now;
   await setSetting('sentinel_state', JSON.stringify(next));

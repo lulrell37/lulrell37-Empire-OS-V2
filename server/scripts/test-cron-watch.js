@@ -10,7 +10,7 @@ const rowsDb = {};
 const tgBot = { isConfigured: () => true, sendVoice: async () => {}, sendMessage: async (id, t) => { sent.push(t); } };
 const stubs = {
   './syncStore': { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } },
-  './telegram': { notifyOwner: async (t) => sent.push(t), OWNER_ID: 1, botFor: () => tgBot, configuredBots: () => [] },
+  './telegram': { notifyOwner: async (t) => { sent.push(t); return { sent: true }; }, OWNER_ID: 1, botFor: () => tgBot, configuredBots: () => [] },
   './pushSender': { pushAlert: async () => {} },
   './llm': { creditStatus: () => ({}), subscriptionStatus: () => ({ enabled: false }), claudeText: async () => 'no json here' },
   './google': { googleStatus: async () => ({ linked: false }) },

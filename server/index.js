@@ -349,7 +349,8 @@ function startDailyBriefingCron() {
     .catch((e) => console.error('daily briefing failed:', e.message));
   schedule('daily_briefing', '10 5 * * *', go(''), { timezone: 'America/New_York' });
   schedule('daily_briefing', '40 5-10 * * *', go(' (retry)'), { timezone: 'America/New_York' });
-  go(' (startup)')();
+  // The boot run obeys his switch like the cron does (it used to run with the switch off and say nothing).
+  require('./switches').isOn('daily_briefing').catch(() => true).then((on) => (on ? go(' (startup)')() : require('./cronWatch').skipped('daily_briefing', 'switch'))).catch((e) => console.error('daily briefing failed: startup:', e.message));
   console.log('daily briefing cron scheduled (05:10 ET)');
 }
 
@@ -360,7 +361,7 @@ function startDailyBriefingCron() {
 function startMorningBriefCron() {
   if (process.env.MORNING_BRIEF === 'off') return console.log('morning brief cron disabled (MORNING_BRIEF=off)');
   if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('morning_brief', "morning brief cron off (A.R.A.'s Telegram bot not configured)");
-  const report = (label) => (r) => { console.log(`morning brief${label}:`, JSON.stringify(r)); if (r && r.skipped && !/already sent|outside catch-up/.test(r.skipped)) console.error(`morning brief failed: skipped${label} (${r.skipped})`); };
+  const report = (label) => (r) => { console.log(`morning brief${label}:`, JSON.stringify(r)); if (r && /switch is off/.test(r.skipped || '')) return require('./cronWatch').skipped('morning_brief', 'switch'); if (r && r.skipped && !/already sent|outside catch-up/.test(r.skipped)) console.error(`morning brief failed: skipped${label} (${r.skipped})`); };
   schedule('morning_brief', '0 6 * * *', () => {
     morningBrief.runMorningBrief()
       .then(report(''))

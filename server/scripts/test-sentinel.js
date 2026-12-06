@@ -9,8 +9,8 @@ let ellStatus = 200, ellBody = { character_count: 100, character_limit: 1000 };
 let credit = {}, google = { linked: true, ok: true };
 const stubs = {
   './syncStore': { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } },
-  './telegram': { notifyOwner: async (t) => sent.push(t), configuredBots: () => [{ personaId: 'ara', getWebhookInfo: async () => ({ url: 'https://x', last_error_date: 0 }) }] },
-  './pushSender': { pushAlert: async (k, title) => pushes.push(title) },
+  './telegram': { notifyOwner: async (t) => { sent.push(t); return { sent: true }; }, configuredBots: () => [{ personaId: 'ara', getWebhookInfo: async () => ({ url: 'https://x', last_error_date: 0 }) }] },
+  './pushSender': { pushAlert: async (k, title) => { pushes.push(title); return { sent: 1 }; } },
   './llm': { creditStatus: () => credit, subscriptionStatus: () => ({ enabled: false }) },
   './google': { googleStatus: async () => google },
   './redeploy': { codeInfo: () => ({ fell_back: false }) },
