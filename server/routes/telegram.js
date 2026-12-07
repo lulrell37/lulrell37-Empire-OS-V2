@@ -214,7 +214,7 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
   const bot = tg.botFor(personaId);
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return false;
   const chatId = tg.OWNER_ID;
-  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} send:`, e.message));
+  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} failed: send: ${e.message}`));
   deliver.voiced = async (t) => {
     const muted = await sendSpoken(personaId, bot, chatId, String(t).slice(0, 1500), text);
     return deliver(muted ? `${t}\n\n${muted}` : t);
@@ -248,7 +248,7 @@ async function sendSpoken(personaId, bot, chatId, script, userText) {
 async function handleMessages(personaId, bot, msgs) {
   const msg = msgs[0];
   const chatId = msg.chat.id;
-  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} send:`, e.message));
+  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} failed: send: ${e.message}`));
   // Results that land after the turn (council, deep research) are replies too —
   // voice note first, then the text.
   deliver.voiced = async (t) => {
