@@ -354,6 +354,7 @@ const RESUMERS = {
   transcribe: (a) => require('./transcribe').transcribeInBackground(a.url, a.persona || 'ara'),
   raw_edit: (a) => require('./rawEdit').resumeEdit(a),
   style_learn: (a) => require('./rawEdit').resumeStyleLearn(a),
+  venture: (a) => require('./personaRuntime').resumeVenture(a, async (t) => toOwner(a.persona || 'ara', t)),
   deep_research: (a) => require('./personaRuntime').runDeepResearch(a.topic, async (t) => toOwner(a.persona || 'ara', t), a.persona || 'ara'),
 };
 
