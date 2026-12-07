@@ -55,7 +55,7 @@ async function handleUpdate(personaId, bot, update) {
   if (inGroup && (personaId !== 'ara' || !tg.isOwner(from && from.id))) return;
   if (!tg.isOwner(from && from.id)) {
     if (cb) await bot.tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'This bot is private.' }).catch(() => {});
-    else await bot.sendMessage(msg.chat.id, 'This bot is private.').catch(() => {});
+    else await bot.sendMessage(msg.chat.id, 'This bot is private.', { voice: false }).catch(() => {});
     return;
   }
 
@@ -72,7 +72,7 @@ async function handleUpdate(personaId, bot, update) {
   // An album arrives as one update per photo/video — gather them into one turn.
   if (inGroup) {
     const gc = require('../groupChat');
-    if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false }).catch(() => {});
+    if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false, voice: false }).catch(() => {});
   }
   if (msg.media_group_id && mediaOf(msg)) return queueAlbum(personaId, bot, msg);
   return handleMessages(personaId, bot, [msg]);
@@ -279,7 +279,7 @@ async function handleMessages(personaId, bot, msgs) {
     if (!text) { await deliver("That came through silent — say again?"); return; }
     // What he said, as text, threaded under his voice note — so scrolling back
     // (or Telegram search) finds his side of the conversation too.
-    await bot.sendMessage(chatId, `🎙 ${text}`, { plain: true, log: false, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } })
+    await bot.sendMessage(chatId, `🎙 ${text}`, { plain: true, log: false, voice: false, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } })
       .catch((e) => console.error(`tg ${personaId} transcript echo:`, e.message));
   }
   if (!text) return;
@@ -306,7 +306,7 @@ async function handleMessages(personaId, bot, msgs) {
     const at = require('../talonAutoTrade');
     const st = await at.status().catch((e) => ({ error: e.message }));
     const run = await at.tick({ force: true }).catch((e) => ({ skipped: e.message }));
-    await bot.sendMessage(chatId, `T.A.L.O.N. status\n${JSON.stringify(st, null, 1).slice(0, 2500)}\n\nScan just now\n${JSON.stringify(run, null, 1).slice(0, 1200)}`, { plain: true, log: false })
+    await bot.sendMessage(chatId, `T.A.L.O.N. status\n${JSON.stringify(st, null, 1).slice(0, 2500)}\n\nScan just now\n${JSON.stringify(run, null, 1).slice(0, 1200)}`, { plain: true, log: false, voice: false })
       .catch((e) => console.error('tg /talon:', e.message));
     return;
   }

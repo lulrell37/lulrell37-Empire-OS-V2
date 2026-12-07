@@ -141,7 +141,16 @@ function makeBot(personaId, token) {
   }
 
   async function sendMessage(chatId, text, opts = {}) {
-    const { plain, log, remember, ...rest } = opts;
+    const { plain, log, remember, voice, spoken, voiceAfter, noVoice, ...rest } = opts;
+    // Voice by default (server/voiceAll.js): the voice note first, then the text; alerts text first.
+    const VA = require('./voiceAll');
+    let vp = null;
+    try { vp = await VA.plan(personaId, chatId, text, { voice, spoken, voiceAfter, noVoice, reply_markup: rest.reply_markup }); } catch (e) { console.error(`persona voice failed: ${personaId}: ${e.message}`); }
+    if (vp && !vp.after) {
+      const r = await VA.speak(personaId, vp);
+      if (r.ogg) { try { await sendVoice(chatId, r.ogg); } catch (e) { VA.markFailed(personaId); console.error(`persona voice failed: ${personaId}: send ${e.message}`); text = `${text}\n\n🔇 voice note didn't go through — ${e.message.slice(0, 160)}`; } }
+      else if (r.note) text = `${text}\n\n${r.note}`;
+    }
     if (log !== false) await logOwn(personaId, chatId, text, { remember });
     const ids = []; // Telegram ids of the messages sent, in order (the morning brief pins the first)
     const note = (r) => { if (r && r.message_id) ids.push(r.message_id); };
@@ -154,6 +163,7 @@ function makeBot(personaId, token) {
         note(await tg('sendMessage', { chat_id: chatId, text: part, ...rest }));
       }
     }
+    if (vp && vp.after) VA.later(personaId, chatId, vp, (ogg) => sendVoice(chatId, ogg));
     return { ids };
   }
 
@@ -215,6 +225,7 @@ function makeBot(personaId, token) {
     const res = await fetch(`${API}/sendVoice`, { method: 'POST', body: form });
     const d = await res.json().catch(() => ({}));
     if (!d.ok) throw new Error(`telegram sendVoice: ${d.description || res.status}`);
+    require('./voiceAll').markVoiced(personaId, chatId);
     return d.result;
   }
 
