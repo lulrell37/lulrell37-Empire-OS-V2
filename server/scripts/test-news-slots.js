@@ -137,6 +137,7 @@ const D = '2026-12-07';
   assert.match(await nw.setTimesTag('6:15, 21:00', ''), /only on his own message/);
   assert.match(await nw.setTimesTag('6:15, 21:00', '[SENT ON YOUR OWN — a note'), /only on his own message/);
   assert.strictEqual(settings.news_brief_times, undefined);
+  assert.match(await nw.setTimesTag('', ''), /breaking news any hour/); // reading needs no message from him
   assert.match(await nw.setTimesTag('7:00, 21:30', 'move the news to 7 and 9:30pm'), /07:00, 21:30/);
   assert.strictEqual(settings.news_brief_times, '07:00,21:30');
   assert.match(await nw.setTimesTag('nonsense', 'x'), /couldn't read/);
@@ -160,6 +161,12 @@ const D = '2026-12-07';
   assert.deepStrictEqual(JSON.parse(settings.news_slots_done).done, []);
   r = await nw.runScheduled(onReal(6, 21));
   assert.strictEqual(r.slot, '06:15');
+
+  // The replay: "what time are the news briefs?" — A.R.A.'s context carries the times and breaking-any-hour
+  delete settings.news_brief_times;
+  const blk = await require('../personaRuntime').newsBlock();
+  assert.match(blk, /6:15 AM and 8:00 PM ET/);
+  assert.match(blk, /breaking news comes any hour/);
 
   console.error = ce;
   console.log('news slots: ok');
