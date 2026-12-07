@@ -484,6 +484,27 @@ async function runMorningBrief({ force = false } = {}) {
   }
 }
 
+// Only today's brief stays pinned (owner, 2026-12-07: "can we have A.R.A. pin the morning brief
+// whenever she sends it to me?"). The saved ids (app_settings.morning_brief_pin, JSON {ids}) are
+// the briefs' own messages only, so his pins and the worker board's are never touched. An old
+// brief that wouldn't unpin stays in the list and is retried next time. A pin is silent.
+async function pinBrief(ara, chat, id) {
+  if (!id) return;
+  let ids = [];
+  try { const j = JSON.parse((await getSetting('morning_brief_pin')) || '{}'); ids = (Array.isArray(j.ids) ? j.ids : []).map(Number).filter(Boolean); } catch {}
+  const keep = [];
+  for (const old of ids) {
+    if (old === id) continue;
+    try { await ara.unpinChatMessage(chat, old); } catch (e) {
+      if (/not found|not pinned|can't be unpinned/i.test(e.message)) continue; // already gone
+      console.error(`morning brief failed: pin: unpin ${old}: ${e.message}`); keep.push(old);
+    }
+  }
+  let pinned = true;
+  try { await ara.pinChatMessage(chat, id); } catch (e) { pinned = false; console.error(`morning brief failed: pin: ${e.message}`); }
+  await setSetting('morning_brief_pin', JSON.stringify({ ids: pinned ? [...keep, id] : keep }));
+}
+
 let buildImpl = null; // tests only
 async function sendBrief(ara, telegram, today, mark) {
   const text = await (buildImpl || buildBrief)();
@@ -493,8 +514,10 @@ async function sendBrief(ara, telegram, today, mark) {
   const script = await spokenScript(text, past).catch((e) => { console.error('morning brief script failed:', e.message); return ''; });
   const voiced = await sendVoice(ara, telegram.OWNER_ID, script || fallbackScript(text), 'Give me my morning brief.', !!script);
   if (voiced) mark(true);
-  await ara.sendMessage(telegram.OWNER_ID, text, { plain: true, remember: true });
+  const out = await ara.sendMessage(telegram.OWNER_ID, text, { plain: true, remember: true });
   mark(true);
+  // Pin it (owner, 2026-12-07). Never blocks or undoes the brief: failures are logged only.
+  await pinBrief(ara, telegram.OWNER_ID, out && out.ids && out.ids[0]).catch((e) => console.error(`morning brief failed: pin: ${e.message}`));
   // Into A.R.A.'s Telegram history, so a reply ("tell me more about the 2nd AP
   // story") has the brief in context.
   return { sent: true, voiced, today, chars: text.length };
