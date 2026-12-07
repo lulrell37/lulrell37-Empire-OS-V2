@@ -1543,10 +1543,11 @@ async function deepResearchNow(topic, persona = 'sage') {
     });
     job.step('Save the note');
     const title = `Research — ${String(topic).slice(0, 60)}`;
-    try { await saveDriveNote(title, brief); } catch {
+    let link = null;
+    try { const saved = await saveDriveNote(title, brief); link = (saved && saved.link) || null; } catch {
       await upsertSyncRow('notes', newId(), { title, content: brief, persona, created_at: Date.now(), updated_at: Date.now() });
     }
-    return { brief, title };
+    return { brief, title, link };
   });
 }
 
