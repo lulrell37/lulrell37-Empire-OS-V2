@@ -243,7 +243,15 @@ function cancel(id, by = 'owner') {
 }
 
 const mins = (j, now = Date.now()) => Math.max(0, Math.round((now - j.startedAt) / 60000));
-const jobLine = (j) => `#${j.id} · ${personaName(j.persona)} · "${j.title}" · ${j.current || j.progress || 'starting'}${j.percent != null ? ` (${j.percent}%)` : ''} · ${mins(j)} min`;
+// His own words that started the work (when a persona narrowed them into a title, the title can drift:
+// a restart must go back to this, never to the title alone). worker #284, 2026-12-07.
+function setRequest(id, text) {
+  const j = jobs[id]; const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!j || !t || /^\[/.test(t)) return; // bot-sent turns are not his words
+  j.request = t.slice(0, 600); save();
+}
+const requestLine = (j) => (j.request ? `\n   his request that started it: "${j.request}"` : '');
+const jobLine = (j) => `#${j.id} · ${personaName(j.persona)} · "${j.title}" · ${j.current || j.progress || 'starting'}${j.percent != null ? ` (${j.percent}%)` : ''} · ${mins(j)} min${requestLine(j)}`;
 
 async function listText() {
   await load();
@@ -303,7 +311,7 @@ async function tag(name, arg = '', { asked = '', depth = 0 } = {}) {
   return `JOB_CANCEL: cancelled #${j.id} ${personaName(j.persona)}'s "${j.title}" (ran ${mins(j)} min): its work was killed and its temp files cleared. ${stillRunning([j.id])}`;
 }
 
-const JOB_TOOLS = ` - [JOBS] — every long job running right now (clip scans, raw edits, transcripts, research, website builds, browsing): id, who, title, step, minutes. Read it live; never guess what's running.
+const JOB_TOOLS = ` - [JOBS] — every long job running right now (clip scans, raw edits, transcripts, research, website builds, browsing): id, who, title, step, minutes. Read it live; never guess what's running. When a job was cut off and he says to restart it, redo it on his request shown under it ("his request that started it"), never on the job's title alone: a persona's title can drift from what he asked, so check it against his words before rerunning.
  - [JOB_CANCEL: id or the job's own words] — cancel EXACTLY ONE running job, only when he tells you to. Use the id from [JOBS]. Words must match one job's title; if they match several, nothing is cancelled and you ask him which. Never cancel by a persona's name. [JOB_CANCEL: all] works only when his own message says "cancel all" or "cancel everything". The receipt names what was cancelled and what is still running: report it as it is. A new CLIP_SCAN while one runs is refused, never replaces it: tell him which is running and ask whether to cancel it.`;
 
 const live = () => Object.values(jobs).filter((j) => j.status === 'running');
@@ -367,7 +375,7 @@ async function recover() {
   for (const j of cut) {
     j.handled = true;
     const who = personaName(j.persona);
-    const what = `${who}'s job "${j.title}" (${how(j)})`;
+    const what = `${who}'s job "${j.title}" (${how(j)})${j.request ? `, started from his request: "${j.request}"` : ''}`;
     let note;
     if (!j.resume || !j.resume.kind || !RESUMERS[j.resume.kind]) note = `A restart cut off ${what}. It can't be resumed (nothing saved to rerun it), so it needs asking again.`;
     else if (!resumeOn()) note = `A restart cut off ${what}. Resuming is switched off (JOB_RESUME=off), so it was not restarted.`;
@@ -395,4 +403,4 @@ async function recover() {
 // For the redeploy receipt: what persona jobs are running and will resume.
 const runningLines = () => live().map((j) => `${personaName(j.persona)}'s "${j.title}" (${j.percent != null ? j.percent + '%' : 'starting'})${willResume(j) ? ' — resumes after the restart' : ' — cannot resume, ask again'}`);
 
-module.exports = { BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };
+module.exports = { setRequest, BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };
