@@ -77,7 +77,7 @@ ${area.task}
 
 ${past ? `ALREADY REPORTED IN EARLIER AUDITS (skip these unless the code changed and the gap is back):\n${past}\n\n` : ''}For each gap: file:line, how it fails (a concrete message or state), the fix, and a test in server/scripts. Fix what is safe and test it (bash scripts/install-server-deps.sh; node server/scripts/run-tests.js; node --check on what you changed). Commit on your branch. Never touch main, never merge. NEVER change trading (T.A.L.O.N.), money (A.T.L.A.S., payments, revenue) or auth / login logic on your own: list those under NEEDS YOUR OK with the evidence and the fix you'd make. Nothing ships until he says push; do not say it is live.
 
-Report to a phone: short, plain words, a ranked list (fixed / needs his OK / left alone and why), then WHAT CAN GO WRONG. END the report with these lines, exactly (the server reads them): one \`GAP: <one short line>\` per gap you found (fixed or not), and last \`GAPS: found=N fixed=N needs_ok=N\`. A clean area is \`GAPS: found=0 fixed=0 needs_ok=0\`.
+Report to a phone: short, plain words, a ranked list (fixed / needs his OK / left alone and why), then WHAT CAN GO WRONG (fix every risk in your fixes until a pass finds nothing new, max 4 rounds; one line per risk ending FIXED (what, test) or NEEDS YOUR OK (why); last line "Rounds run: N; the final round found nothing new"). END the report with these lines, exactly (the server reads them): one \`GAP: <one short line>\` per gap you found (fixed or not), and last \`GAPS: found=N fixed=N needs_ok=N\`. A clean area is \`GAPS: found=0 fixed=0 needs_ok=0\`.
 ${require('./fixVerify').REPLAY_INSTRUCTION}`;
 }
 
