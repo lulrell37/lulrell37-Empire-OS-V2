@@ -106,7 +106,7 @@ function transcribeInBackground(url, persona = 'ara') {
     const bot = (telegram.botFor(persona) && telegram.botFor(persona).isConfigured()) ? telegram.botFor(persona) : telegram.botFor('ara');
     if (!bot || !bot.isConfigured()) return;
     const saved = r.note && !r.note.error ? `Saved to Drive as "Transcript — ${r.title}"${r.note.link ? `: ${r.note.link}` : ''}` : '⚠️ Not saved to Drive';
-    await bot.sendMessage(telegram.OWNER_ID, `📝 Transcript — "${r.title}" (${SOURCE_NAME[r.kind]}, ${clip.mmss(r.total)})\n${saved}\n\n${r.text.slice(0, 20000)}${r.text.length > 20000 ? '\n…(the rest is in the note)' : ''}`, { remember: true });
+    await bot.sendMessage(telegram.OWNER_ID, `📝 Transcript — "${r.title}" (${SOURCE_NAME[r.kind]}, ${clip.mmss(r.total)})\n${saved}\n\n${r.text.slice(0, 20000)}${r.text.length > 20000 ? '\n…(the rest is in the note)' : ''}`, { remember: true, spoken: `The transcript of ${r.title} is ready. ${r.note && !r.note.error ? 'It is saved to Drive, and the full text is in the message.' : 'The full text is in the message.'}` });
   }).catch(async (e) => {
     if (require('./jobProgress').isCancel(e)) return console.warn('transcribe cancelled by him');
     console.error('transcribe failed:', e.message);

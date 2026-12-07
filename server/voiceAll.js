@@ -1,0 +1,125 @@
+// Every message a persona bot sends him comes with a voice note (owner, 2026-12-07 7:50 AM ET:
+// "everything that a persona sends needs to have speech with it. I don't know why I'm getting
+// things and it's just text"). Voice used to be wired per sender, so any sender nobody wired
+// (check-ins, drill sets, R.O.G.U.E.'s results, store alerts…) came as text only. Now it is the
+// default at the bot level (`sendMessage` in server/telegram.js calls `plan` / `speak` / `later`):
+// the voice note goes out in THAT bot's persona voice (voiceNote: A.R.A. through her script pass,
+// J.A.R.V.I.S. and S.E.L.E.N.E. flat), then the text.
+//
+// Never twice: a bot that already sent a voice note to that chat in the last minute (turn replies,
+// the morning brief, pass-offs, worker reports, trade alerts…) or whose voice just failed doesn't
+// voice the text that follows. Never holds the text up: the voice has a timeout and a failure
+// sends the text with a one-line note why and logs `persona voice failed: …` for the sentinel.
+// Alerts (`voiceAfter: true`: loud.tellAra, the sentinel) send the text FIRST and the voice after,
+// so an alert still lands when ElevenLabs is what broke; with the sentinel already reporting
+// ElevenLabs out, no voice is tried at all.
+// Silent by design: boards (edited in place, `tg('sendMessage')` direct), Confirm cards
+// (`reply_markup`, read out by their own card path), media, and any call with `voice: false`.
+// Off: env PERSONA_VOICE_ALL=off or the spoken switch `voice_all`.
+const { cleanSpoken } = require('./spokenText');
+
+const PAIR_MS = 60e3;            // a voice note this recent to the same chat already covers the text
+const FAIL_MS = 120e3;           // after a failed voice, don't make the next text wait through another failure
+const TIMEOUT_MS = Number(process.env.PERSONA_VOICE_TIMEOUT_MS) || 30e3;
+const PER_CHUNK_MS = 20e3;       // each further ~3800 characters is another ElevenLabs call
+const MAX_CHARS = 3500;          // a very long message is voiced to here, then "the rest is in the text"
+const ELEVEN_CACHE_MS = 60e3;
+
+const voiced = new Map();        // `${persona}|${chat}` -> last voice note sent
+const failed = new Map();        // persona -> last failure
+const pending = new Set();       // text-first voices still running (tests await idle())
+
+const envOff = () => /^(off|0|false|no)$/i.test(String(process.env.PERSONA_VOICE_ALL || ''));
+const key = (persona, chat) => `${persona}|${chat}`;
+const markVoiced = (persona, chat) => voiced.set(key(persona, chat), Date.now());
+const markFailed = (persona) => failed.set(persona, Date.now());
+const recentlyVoiced = (persona, chat) => Date.now() - (voiced.get(key(persona, chat)) || 0) < PAIR_MS;
+const recentlyFailed = (persona) => Date.now() - (failed.get(persona) || 0) < FAIL_MS;
+const reset = () => { voiced.clear(); failed.clear(); elevenAt = 0; };
+
+async function switchOn() {
+  if (envOff()) return false;
+  try { return await require('./switches').isOn('voice_all'); } catch { return true; }
+}
+
+let elevenAt = 0, elevenOutNow = false;
+async function elevenOut() {
+  if (Date.now() - elevenAt < ELEVEN_CACHE_MS) return elevenOutNow;
+  try { elevenOutNow = (await require('./sentinel').status()).some((x) => x.key === 'elevenlabs' && /out of characters|no ELEVENLABS_API_KEY/.test(x.msg || '')); }
+  catch { elevenOutNow = false; }
+  elevenAt = Date.now();
+  return elevenOutNow;
+}
+
+// What he'd hear: no URLs, paths, ids, code, command tags or emoji; "A → B" read as "A to B".
+function spokenText(text, max = MAX_CHARS) {
+  let t = String(text || '')
+    .replace(/\[[A-Z][A-Z0-9_]{2,}(?:\s*:[^\]]*)?\]/g, ' ')            // UPPERCASE command tags
+    .replace(/<\/?[a-z][^>]*>/gi, ' ')                                // stray HTML tags (not "5 < 6 and 7 > 3")
+    .replace(/\s*[→➜➡]\s*/g, ' to ')
+    .replace(/[\p{Extended_Pictographic}️‍]/gu, ' ');
+  t = cleanSpoken(t);
+  t = require('./voiceCues').speakNames(t);
+  if (t.length > max) {
+    const head = t.slice(0, max);
+    const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+    t = (cut > max / 2 ? head.slice(0, cut + 1) : head.replace(/\s+\S*$/, '.')) + ' The rest is in the written message.';
+  }
+  return t;
+}
+
+const limitFor = (spoken, persona) => TIMEOUT_MS + (persona === 'ara' ? 20e3 : 0) + // her script pass (Grok) runs before the voice
+   Math.max(0, Math.ceil(String(spoken).length / 3800) - 1) * PER_CHUNK_MS;
+
+// Decide whether this send gets a voice. null = stays as it is (text only).
+async function plan(persona, chat, text, o = {}) {
+  if (o.voice === false || o.reply_markup || o.noVoice) return null;
+  const raw = String(text || '');
+  if (!raw.trim() || /^\s*🎙/.test(raw) || raw.includes("🔇 voice note didn't go through")) return null;
+  if (recentlyVoiced(persona, chat) || recentlyFailed(persona)) return null;
+  markVoiced(persona, chat);                                       // claim it now: two sends at once don't both speak
+  const give = () => { voiced.delete(key(persona, chat)); return null; };
+  if (!(await switchOn())) return give();
+  const spoken = o.spoken != null ? spokenText(o.spoken) : spokenText(raw);
+  if (spoken.replace(/[^a-z0-9]/gi, '').length < 4) return give();  // nothing a voice could say
+  if (await elevenOut()) return give();                            // the sentinel already told him
+  const named = /→\s*A\.R\.A\.|^\W*(?:[A-Z]\.){3,}[A-Z.]*\s*(?:→|—|-|:)/.test(raw);
+  return { spoken, after: !!o.voiceAfter, relay: persona === 'ara' && named };
+}
+
+// Make the voice. Resolves { ogg } or { error }; never throws and never outlasts its timeout.
+async function synth(persona, p) {
+  let timer;
+  try {
+    const job = require('./personaVoice').voiceNote(persona, p.spoken, { scripted: persona !== 'ara', relay: p.relay });
+    job.catch(() => {});
+    const r = await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`timed out after ${Math.round(limitFor(p.spoken, persona) / 1000)}s`)), limitFor(p.spoken, persona)); })]);
+    if (r && r.ogg) return { ogg: r.ogg };
+    return { error: (r && r.error) || 'no audio came back' };
+  } catch (e) { return { error: e.message }; }
+  finally { clearTimeout(timer); }
+}
+
+// Voice first: the caller sends the voice note when ogg is set; `note` is the one line to put
+// under the text when it didn't work.
+async function speak(persona, p) {
+  const r = await synth(persona, p);
+  if (r.ogg) return { ogg: r.ogg };
+  markFailed(persona);
+  console.error(`persona voice failed: ${persona}: ${String(r.error).slice(0, 200)}`);
+  return { note: `🔇 voice note didn't go through — ${String(r.error).slice(0, 160)}` };
+}
+
+// Text first: the voice follows the already-sent text, off the caller's path. Never throws.
+function later(persona, chat, p, sendVoice) {
+  const job = (async () => {
+    const r = await synth(persona, p);
+    if (!r.ogg) { markFailed(persona); console.error(`persona voice failed: ${persona}: ${String(r.error).slice(0, 200)}`); return; }
+    await sendVoice(r.ogg);
+  })().catch((e) => console.error(`persona voice failed: ${persona}: ${e.message}`)).finally(() => pending.delete(job));
+  pending.add(job);
+  return job;
+}
+const idle = () => Promise.all([...pending]);
+
+module.exports = { plan, speak, later, idle, markVoiced, markFailed, spokenText, recentlyVoiced, switchOn, reset, PAIR_MS };

@@ -100,13 +100,13 @@ async function post(personaId, text) {
   const own = telegram.botFor(personaId);
   const body = t.length > 3800 ? `${t.slice(0, 3800)}…` : t;
   if (own && own.isConfigured()) {
-    try { await own.sendMessage(g.chatId, body, { log: false }); queueVoice(personaId, t, own, g.chatId); return true; } catch (e) {
+    try { await own.sendMessage(g.chatId, body, { log: false, voice: false }); queueVoice(personaId, t, own, g.chatId); return true; } catch (e) {
       if (personaId === 'ara') { console.error('group chat post failed:', e.message); return false; }
     }
   }
   const ara = telegram.botFor('ara');
   if (!ara || !ara.isConfigured()) return false;
-  try { await ara.sendMessage(g.chatId, `${name}:\n${body}`, { log: false }); queueVoice(personaId, t, ara, g.chatId); return true; } catch (e) { console.error('group chat post failed:', e.message); return false; }
+  try { await ara.sendMessage(g.chatId, `${name}:\n${body}`, { log: false, voice: false }); queueVoice(personaId, t, ara, g.chatId); return true; } catch (e) { console.error('group chat post failed:', e.message); return false; }
 }
 
 // A hand-off, shown in the group: the ask, then the answer.
