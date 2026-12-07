@@ -8,6 +8,9 @@ const q = require('../stephanieQuiz');
 (async () => {
   assert.strictEqual(new Set(sp.WORDS).size, sp.WORDS.length, 'no duplicate words');
   assert(sp.WORDS.every((w) => /^[a-z]+$/.test(w)));
+  assert.strictEqual(new Set(sp.WORDS5).size, sp.WORDS5.length, 'no duplicate 5th-grade words');
+  assert(sp.WORDS5.length >= 150 && sp.WORDS5.every((w) => /^[a-z]+$/.test(w)));
+  assert.strictEqual(await sp.level(), 5, 'default level is 5th grade (owner 2026-12-07)');
   const sent = [];
   q._setDeps({ send: async (t) => { sent.push(t); } });
   const d1 = new Date('2026-12-06T15:00:00Z'), d1b = new Date('2026-12-06T15:30:00Z'), d2 = new Date('2026-12-07T15:00:00Z');
@@ -26,9 +29,9 @@ const q = require('../stephanieQuiz');
   // Never repeats until the list runs out.
   const seen = new Set();
   store.steph_spelling = '{}';
-  for (let i = 0; i < sp.WORDS.length; i++) {
+  for (let i = 0; i < sp.WORDS5.length; i++) {
     const w = await sp.wordForToday(new Date(Date.UTC(2027, 0, 1 + i, 15)));
-    assert(w.fresh && !seen.has(w.word)); seen.add(w.word);
+    assert(w.fresh && !seen.has(w.word) && sp.WORDS5.includes(w.word)); seen.add(w.word);
   }
   const again = await sp.wordForToday(new Date(Date.UTC(2028, 0, 1, 15)));
   assert(again.restarted, 'restarts only after every word was given');
