@@ -143,15 +143,18 @@ function makeBot(personaId, token) {
   async function sendMessage(chatId, text, opts = {}) {
     const { plain, log, remember, ...rest } = opts;
     if (log !== false) await logOwn(personaId, chatId, text, { remember });
+    const ids = []; // Telegram ids of the messages sent, in order (the morning brief pins the first)
+    const note = (r) => { if (r && r.message_id) ids.push(r.message_id); };
     for (const part of chunk(text)) {
-      if (plain) { await tg('sendMessage', { chat_id: chatId, text: part, ...rest }); continue; }
+      if (plain) { note(await tg('sendMessage', { chat_id: chatId, text: part, ...rest })); continue; }
       try {
-        await tg('sendMessage', { chat_id: chatId, text: toTelegramHtml(part), parse_mode: 'HTML', ...rest });
+        note(await tg('sendMessage', { chat_id: chatId, text: toTelegramHtml(part), parse_mode: 'HTML', ...rest }));
       } catch (e) {
         if (!/parse|entit|tag/i.test(e.message)) throw e;
-        await tg('sendMessage', { chat_id: chatId, text: part, ...rest });
+        note(await tg('sendMessage', { chat_id: chatId, text: part, ...rest }));
       }
     }
+    return { ids };
   }
 
   // Edit a message the bot sent, in place (J.A.R.V.I.S.'s live worker board).
