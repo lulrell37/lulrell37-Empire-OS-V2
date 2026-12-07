@@ -130,6 +130,7 @@ function isSocialVideo(url) {
   if (!/^https?:$/.test(u.protocol)) return null;
   const host = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
   if ((host === 'instagram.com' || host === 'instagr.am') && /^\/(?:[\w.]+\/)?(reel|reels|p|tv)\/[\w-]+/.test(u.pathname)) return 'instagram';
+  if ((host === 'instagram.com' || host === 'instagr.am') && /^\/share\/[\w-]{5,}\/?$/.test(u.pathname)) return 'instagram'; // the app's bare share link
   if (['x.com', 'twitter.com', 'mobile.twitter.com', 'fxtwitter.com', 'vxtwitter.com'].includes(host) && /^\/(?:\w+\/status(?:es)?\/\d+|i\/(?:web\/)?status\/\d+)/.test(u.pathname)) return 'x';
   if ((host === 'tiktok.com' || host.endsWith('.tiktok.com')) && (/\/video\/\d+/.test(u.pathname) || /^(vm|vt)\./.test(host))) return 'tiktok';
   return null;

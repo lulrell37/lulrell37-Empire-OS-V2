@@ -95,7 +95,7 @@ async function transcribeTag(arg, persona = 'ara') {
     `${cut ? r.text.slice(0, INLINE_CHARS) + '\n…(cut here; the full transcript is in the note)' : r.text}`;
 }
 
-const TRANSCRIBE_TOOLS = ` - [TRANSCRIBE: link] — the full transcript, with timestamps, of one video: a YouTube, Instagram (reel, post, IGTV), TikTok, X (x.com / twitter.com post with a video) or Google Drive link. The transcript comes back to you this turn and is saved to his Drive as "Transcript — <title>". Use it whenever he sends a video and wants what's said in it, a summary, quotes, or to break down how it's built. A short reel takes under a minute, an hour of video several. Report only what the transcript says; if it fails, give him the reason it gave.`;
+const TRANSCRIBE_TOOLS = ` - [TRANSCRIBE: link] — the full transcript, with timestamps, of one video: a YouTube, Instagram (reel, post, IGTV), TikTok, X (x.com / twitter.com post with a video) or Google Drive link. The transcript comes back to you this turn and is saved to his Drive as "Transcript — <title>". Use it whenever he sends a video link (even with one word like "game?" or nothing else: open it first, never ask him what it is) and wants what's said in it, a summary, quotes, or to break down how it's built. A short reel takes under a minute, an hour of video several. Report only what the transcript says; if it fails, give him the reason it gave.`;
 
 // For the app: run it in the background and send it to him on Telegram (the
 // asking persona's bot if it has one, else A.R.A.'s): the note link, then the
