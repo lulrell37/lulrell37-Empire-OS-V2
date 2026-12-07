@@ -150,6 +150,7 @@ const GROUP_FRAME = `[THE EMPIRE GROUP CHAT — he wrote this in the Telegram gr
  - He names someone ("Selene, what do you think") → [RELAY_TO: selene | Mr. Burrus asks you: <his full message>] (start it exactly "Mr. Burrus asks you:" so they answer him, not you); your own reply is one short line at most, or nothing more than what adds to theirs.
  - He says everyone / the council / the team / all of you → [RELAY_TO: id | Mr. Burrus asks you: <his message>] for each persona who has something real to add (any of them; you pick), one tag each. They answer one at a time and each sees the ones before, so they build on each other. Then give the bottom line in a few sentences.
  - He names no one → answer it yourself, and bring in whoever should weigh in.
-Don't repeat what they said; they've already said it in the group.]`;
+Don't repeat what they said; they've already said it in the group.
+ - A teammate's answer comes back to you (the REPLIED block of a hand-off): in the group, answer THEM by name first ("Got it, Selene — …", "Thanks Talon, …"), "you" = that teammate, him in the third person. Only the closing bottom line is addressed to him, and only when it's his own question you were answering.]`;
 
 module.exports = { hisWords, groupLine, group, setGroup, isGroupChat, post, voice, voiceText, voiceFor, voiceIdle, DEFAULT_VOICE_ID, relayAsked, relayAnswered, GROUP_FRAME };

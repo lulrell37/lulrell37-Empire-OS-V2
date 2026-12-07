@@ -13,7 +13,7 @@ const d = () => deps || {
   logs: require('./chatLogs'), roster: () => require('./personas').ROSTER,
 };
 const MAX_CHARS = 60000;
-const CHAT_HISTORY_TOOLS = ' - [CHAT_HISTORY: persona | day | from | to] — read-only: his real conversation with one persona (Telegram and app), his messages and the persona\'s direct replies only, no alerts or pass-offs, in time order. day = YYYY-MM-DD / today / yesterday (ET); from / to like "10:04 AM" or "now". Use this, not the Drive chat log, to review a chat.';
+const CHAT_HISTORY_TOOLS = ' - [CHAT_HISTORY: persona | day | from | to | group] — read-only (add "group" as the 5th field to also see the Empire-group and hand-off exchanges stored in that persona\'s history; use it to check a group-chat complaint, never say they are hidden): his real conversation with one persona (Telegram and app), his messages and the persona\'s direct replies only, no alerts or pass-offs, in time order. day = YYYY-MM-DD / today / yesterday (ET); from / to like "10:04 AM" or "now". Use this, not the Drive chat log, to review a chat.';
 
 function parseClock(s, day, backup) {
   const t = String(s || '').trim().toLowerCase();
@@ -36,7 +36,7 @@ function parseClock(s, day, backup) {
 
 async function chatHistory(arg) {
   const x = d();
-  const [pRaw, dayRaw, fromRaw, toRaw] = String(arg || '').split('|').map((s) => s.trim());
+  const [pRaw, dayRaw, fromRaw, toRaw, modeRaw] = String(arg || '').split('|').map((s) => s.trim());
   const roster = x.roster();
   const q = String(pRaw || '').toLowerCase().replace(/[^a-z]/g, '');
   const persona = Object.keys(roster).find((id) => id === q || String(roster[id].name || '').toLowerCase().replace(/[^a-z]/g, '') === q);
@@ -53,14 +53,19 @@ async function chatHistory(arg) {
   from = Math.max(from, dayStart); to = Math.min(to, dayEnd);
   const { rows } = await x.db.query('SELECT id, persona, role, content, ts FROM tg_messages WHERE persona = $1 AND ts >= $2 AND ts < $3 ORDER BY ts ASC, id ASC', [persona, from, to]);
   const kept = x.filter.conversation(rows, false).kept;
+  // "group" / "handoffs": also the Empire-group and hand-off exchanges stored in that persona's
+  // history (the default view hides them), so a stuck group-chat complaint can be checked (worker #273).
+  const withGroup = /^(group|handoffs?|all)$/i.test(String(modeRaw || '').trim());
+  const extra = withGroup ? rows.filter((r) => /^\[(IN THE EMPIRE GROUP CHAT|A HAND-OFF)/.test(String(r.content || '').trim())).map((r) => ({ ...r, content: String(r.content).trim(), group: true })) : [];
+  if (extra.length) { kept.push(...extra); kept.sort((a, b) => Number(a.ts) - Number(b.ts) || a.id - b.id); }
   const name = (roster[persona] && roster[persona].name) || persona.toUpperCase();
   const fmt = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(new Date(ms)).replace(/ /g, ' ');
   const lines = [];
   for (const r of kept) {
-    const text = x.logs.clean(r.content);
-    if (text) lines.push(`${fmt(Number(r.ts))} — ${r.role === 'user' ? 'Mr. Burrus' : name}: ${text}`);
+    const text = r.group ? r.content : x.logs.clean(r.content);
+    if (text) lines.push(`${fmt(Number(r.ts))} — ${r.group ? `${name} (group / hand-off)` : r.role === 'user' ? 'Mr. Burrus' : name}: ${text}`);
   }
-  const head = `CHAT HISTORY — ${name}, ${day} ET ${fmt(from)} to ${fmt(to)}: ${lines.length} message${lines.length === 1 ? '' : 's'} (${rows.length - kept.length} alert / system rows left out)`;
+  const head = `CHAT HISTORY — ${name}, ${day} ET ${fmt(from)} to ${fmt(to)}: ${lines.length} message${lines.length === 1 ? '' : 's'} (${rows.length - kept.length + (extra.length ? 0 : 0)} alert / system rows left out${withGroup ? `; ${extra.length} group / hand-off rows included` : ''})`;
   if (!lines.length) return `${head}\nNo conversation in that window.`;
   let body = lines.join('\n\n');
   if (body.length > MAX_CHARS) body = `${body.slice(0, MAX_CHARS)}\n\n[cut at ${MAX_CHARS} characters — ask again with a later "from" time to read the rest; last shown message above]`;
