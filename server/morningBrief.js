@@ -492,7 +492,7 @@ async function sendBrief(ara, telegram, today, mark) {
   const past = [await briefMemory(text).catch(() => ''), await require('./araMood').moodLine().catch(() => '')].filter(Boolean).join('\n\n');
   const script = await spokenScript(text, past).catch((e) => { console.error('morning brief script failed:', e.message); return ''; });
   const voiced = await sendVoice(ara, telegram.OWNER_ID, script || fallbackScript(text), 'Give me my morning brief.', !!script);
-  if (voiced) mark(true);
+  // Only a delivered TEXT counts as "reached him": a voice note whose text failed gives the day back so the retry sends it (2026-12-07).
   await ara.sendMessage(telegram.OWNER_ID, text, { plain: true, remember: true });
   mark(true);
   // Into A.R.A.'s Telegram history, so a reply ("tell me more about the 2nd AP
