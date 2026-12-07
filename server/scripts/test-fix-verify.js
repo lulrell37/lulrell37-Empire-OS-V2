@@ -139,6 +139,14 @@ const realSetTimeout = global.setTimeout;
   assert.strictEqual((await fv.judge(ent, { text: 'hi', replay: { tags: [{ name: 'A', arg: '' }] } })).pass, true);
   fv._set({ ...{}, claude: async () => 'not json at all' });
   await assert.rejects(() => fv.judge(ent, { text: 'hi', replay: { tags: [] } }), /wasn't JSON/);
+  // 8b) worker #275's replay: a delivery-only expectation can't be seen in a silent turn; judge by the reply existing
+  const dl = { expect: 'the text reply arrives after the voice note even if one send hits a network blip', message: "what's today's lesson? (reply by voice note)" };
+  assert.strictEqual((await fv.judge(dl, { text: "We're on Lesson 4.", replay: { tags: [] } })).pass, true, 'delivery-only replay passes on a real reply');
+  assert.strictEqual((await fv.judge(dl, { text: '', replay: { tags: [] } })).pass, false, 'but never on an empty reply');
+  for (const x of ['A.R.A. emits [RELAY_TO] to atlas', 'the reply says the lesson number', 'she asks which section he skipped', 'the persona runs the CATALOG tag and lists the cases', 'the reply is sent to him and mentions the price'])
+    assert.strictEqual(fv.deliveryOnly(x), false, 'must still be judged: ' + x);
+  assert.strictEqual(fv.deliveryOnly('the text arrives after the voice note'), true);
+  assert.strictEqual(fv.deliveryOnly('a long reply is split into parts and each is sent'), true);
 
   // 9) the replay mode is read-only: write tags are listed, not run
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'personaRuntime.js'), 'utf8');
