@@ -49,6 +49,7 @@ const SWITCHES = {
   memory_backfill: ['building the server\'s own memory from its saved conversations (no Mem0)', 'memory backfill backfill memory build'],
   persona_boards: ['the live progress boards in each persona\'s Telegram chat', 'progress boards persona boards progress bars boards'],
   chat_backup: ['the nightly conversation backup to Drive', 'backup conversation backup chat backup'],
+  voice_all: ['voice notes on everything a persona sends (not only replies)', 'voice voices voice notes speech spoken speak audio'],
   chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
   auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
 

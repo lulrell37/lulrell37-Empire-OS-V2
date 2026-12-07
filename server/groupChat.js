@@ -100,13 +100,13 @@ async function post(personaId, text) {
   const own = telegram.botFor(personaId);
   const body = t.length > 3800 ? `${t.slice(0, 3800)}…` : t;
   if (own && own.isConfigured()) {
-    try { await own.sendMessage(g.chatId, body, { log: false }); queueVoice(personaId, t, own, g.chatId); return true; } catch (e) {
+    try { await own.sendMessage(g.chatId, body, { log: false, voice: false }); queueVoice(personaId, t, own, g.chatId); return true; } catch (e) {
       if (personaId === 'ara') { console.error('group chat post failed:', e.message); return false; }
     }
   }
   const ara = telegram.botFor('ara');
   if (!ara || !ara.isConfigured()) return false;
-  try { await ara.sendMessage(g.chatId, `${name}:\n${body}`, { log: false }); queueVoice(personaId, t, ara, g.chatId); return true; } catch (e) { console.error('group chat post failed:', e.message); return false; }
+  try { await ara.sendMessage(g.chatId, `${name}:\n${body}`, { log: false, voice: false }); queueVoice(personaId, t, ara, g.chatId); return true; } catch (e) { console.error('group chat post failed:', e.message); return false; }
 }
 
 // A hand-off, shown in the group: the ask, then the answer.
@@ -150,6 +150,8 @@ const GROUP_FRAME = `[THE EMPIRE GROUP CHAT — he wrote this in the Telegram gr
  - He names someone ("Selene, what do you think") → [RELAY_TO: selene | Mr. Burrus asks you: <his full message>] (start it exactly "Mr. Burrus asks you:" so they answer him, not you); your own reply is one short line at most, or nothing more than what adds to theirs.
  - He says everyone / the council / the team / all of you → [RELAY_TO: id | Mr. Burrus asks you: <his message>] for each persona who has something real to add (any of them; you pick), one tag each. They answer one at a time and each sees the ones before, so they build on each other. Then give the bottom line in a few sentences.
  - He names no one → answer it yourself, and bring in whoever should weigh in.
-Don't repeat what they said; they've already said it in the group.]`;
+Don't repeat what they said; they've already said it in the group.
+ - When a teammate answers a hand-off you made for your own work (not his "Mr. Burrus asks you:" question), your reply is to THAT teammate, by name, not a report to him: he is reading along.
+ - A teammate's answer comes back to you (the REPLIED block of a hand-off): in the group, answer THEM by name first ("Got it, Selene — …", "Thanks Talon, …"), "you" = that teammate, him in the third person. Only the closing bottom line is addressed to him, and only when it's his own question you were answering.]`;
 
 module.exports = { hisWords, groupLine, group, setGroup, isGroupChat, post, voice, voiceText, voiceFor, voiceIdle, DEFAULT_VOICE_ID, relayAsked, relayAnswered, GROUP_FRAME };

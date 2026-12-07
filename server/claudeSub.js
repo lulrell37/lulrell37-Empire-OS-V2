@@ -67,6 +67,7 @@ function markAuthFailed(msg) {
     ownerTold = true;
     require('./telegram').notifyOwner(
       `⚠️ Claude subscription login was rejected, so the server is billing the Anthropic API key instead.\n\n${lastError.message}\n\nFix: run \`claude setup-token\` on a machine logged into your Pro/Max account and put the new token in the deployment's CLAUDE_CODE_OAUTH_TOKEN secret, then republish.`,
+      { voiceAfter: true },
     ).catch(() => {});
   }
 }

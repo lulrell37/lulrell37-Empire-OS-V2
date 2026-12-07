@@ -88,6 +88,9 @@ function chunk(text, max = 3900) {
 // Build the API surface for one bot token.
 // Retries for Telegram's blips (see tg() below): 3 tries, ~1s then ~2.5s apart.
 const TG_TRIES = 3;
+// Errors that mean the request never reached Telegram (DNS, refused, connect timeout).
+const CONNECT_CODES = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT|ConnectTimeoutError)$/;
+const VOICE_WINDOW_MS = 5 * 60e3; // a text send failing this soon after a voice note is a "text after voice" loss
 // editMessageText is safe too: editing the same message twice lands the same text.
 const SENT_METHODS = new Set(['sendMessage', 'sendVoice', 'sendPhoto', 'sendDocument', 'sendVideo', 'sendAudio']);
 const SAFE_METHODS = new Set(['getFile', 'getMe', 'getWebhookInfo', 'sendChatAction', 'setWebhook', 'answerCallbackQuery', 'editMessageText', 'pinChatMessage', 'unpinChatMessage']);
@@ -102,6 +105,7 @@ function makeBot(personaId, token) {
   // (SAFE_METHODS) are retried on any of them; a send is retried only on 429
   // ("too many requests" = it wasn't delivered), since a timed-out send may have
   // gone through and a retry would send it twice.
+  let lastVoiceAt = 0; // when this bot last sent a voice note (a text failing right after is reported)
   let lastSent = null; // the newest message this bot sent (a spoken "pin that" with no reply, server/pinTags.js)
   async function tg(method, params) {
     if (!API) throw new Error(`telegram bot "${personaId}" has no token`);
@@ -119,7 +123,16 @@ function makeBot(personaId, token) {
         d = await res.json().catch(() => ({}));
       } catch (e) {
         last = new Error(`telegram ${method}: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`);
-        if (!safe) throw last;
+        const code = (e.cause && (e.cause.code || e.cause.name)) || e.code || '';
+        last.network = true;
+        last.code = String(code);
+        if (code) last.message += ` (${code})`;
+        // A connection that never opened can't have delivered anything: safe to send again.
+        last.notDelivered = CONNECT_CODES.test(String(code));
+        if (!safe) {
+          if (last.notDelivered && attempt < TG_TRIES - 1) { await sleep(retryDelay(attempt)); continue; }
+          throw last;
+        }
         await sleep(retryDelay(attempt));
         continue;
       }
@@ -128,9 +141,11 @@ function makeBot(personaId, token) {
         return d.result;
       }
       last = new Error(`telegram ${method}: ${d.description || res.status}`);
+      last.status = res.status;
+      last.notDelivered = res.status === 429 || res.status === 502 || res.status === 503;
       const wait = res.status === 429 ? Math.min(15000, (Number(d.parameters && d.parameters.retry_after) || 1) * 1000) : null;
       if (wait != null) { await sleep(wait); continue; }
-      if (safe && res.status >= 500) { await sleep(retryDelay(attempt)); continue; }
+      if ((safe || last.notDelivered) && res.status >= 500) { await sleep(retryDelay(attempt)); continue; }
       throw last;
     }
     throw last;
@@ -140,18 +155,66 @@ function makeBot(personaId, token) {
     try { await tg('sendChatAction', { chat_id: chatId, action }); } catch {}
   }
 
-  async function sendMessage(chatId, text, opts = {}) {
-    const { plain, log, remember, ...rest } = opts;
-    if (log !== false) await logOwn(personaId, chatId, text, { remember });
-    for (const part of chunk(text)) {
-      if (plain) { await tg('sendMessage', { chat_id: chatId, text: part, ...rest }); continue; }
-      try {
-        await tg('sendMessage', { chat_id: chatId, text: toTelegramHtml(part), parse_mode: 'HTML', ...rest });
-      } catch (e) {
-        if (!/parse|entit|tag/i.test(e.message)) throw e;
-        await tg('sendMessage', { chat_id: chatId, text: part, ...rest });
+  // One part of a message: HTML first, then plain on ANY 4xx (a bad entity worded any way,
+  // "too long" after HTML escaping: that one is split in two), and a network blip or 5xx
+  // is sent again (the text must arrive whenever a voice note did, 2026-12-07).
+  async function sendPart(chatId, part, rest, plain, depth = 0) {
+    const attempt = async (params) => {
+      let err;
+      for (let i = 0; i < TG_TRIES; i++) {
+        try { return await tg('sendMessage', params); } catch (e) {
+          err = e;
+          const retry = !e.status || e.status >= 500; // network, timeout, 5xx; a 4xx answer is final
+          if (!retry || i === TG_TRIES - 1) throw e;
+          await sleep(retryDelay(i));
+        }
+      }
+      throw err;
+    };
+    if (!plain) {
+      try { return await attempt({ chat_id: chatId, text: toTelegramHtml(part), parse_mode: 'HTML', ...rest }); } catch (e) {
+        if (!(e.status >= 400 && e.status < 500) || e.status === 429) throw e;
       }
     }
+    try { return await attempt({ chat_id: chatId, text: part, ...rest }); } catch (e) {
+      if (e.status === 400 && /too long/i.test(e.message) && part.length > 200 && depth < 4) {
+        const cut = part.lastIndexOf('\n', part.length / 2) > 0 ? part.lastIndexOf('\n', part.length / 2) : Math.floor(part.length / 2);
+        await sendPart(chatId, part.slice(0, cut), rest, true, depth + 1);
+        return sendPart(chatId, part.slice(cut).trim() || '…', rest, true, depth + 1);
+      }
+      throw e;
+    }
+  }
+
+  async function sendMessage(chatId, text, opts = {}) {
+    const { plain, log, remember, voice, spoken, voiceAfter, noVoice, ...rest } = opts;
+    // Voice by default (server/voiceAll.js): the voice note first, then the text; alerts text first.
+    const VA = require('./voiceAll');
+    let vp = null;
+    try { vp = await VA.plan(personaId, chatId, text, { voice, spoken, voiceAfter, noVoice, reply_markup: rest.reply_markup }); } catch (e) { console.error(`persona voice failed: ${personaId}: ${e.message}`); }
+    if (vp && !vp.after) {
+      const r = await VA.speak(personaId, vp);
+      if (r.ogg) { try { await sendVoice(chatId, r.ogg); } catch (e) { VA.markFailed(personaId); console.error(`persona voice failed: ${personaId}: send ${e.message}`); text = `${text}\n\n🔇 voice note didn't go through — ${e.message.slice(0, 160)}`; } }
+      else if (r.note) text = `${text}\n\n${r.note}`;
+    }
+    const ids = []; // Telegram ids of the messages sent, in order (the morning brief pins the first)
+    const note = (r) => { if (r && r.message_id) ids.push(r.message_id); };
+    let sentAny = false;
+    try {
+      for (const part of chunk(text)) { note(await sendPart(chatId, part, rest, plain)); sentAny = true; }
+    } catch (e) {
+      if (lastVoiceAt && Date.now() - lastVoiceAt < VOICE_WINDOW_MS) {
+        // His voice note went out and its text did not: never silent (sentinel line + A.R.A.).
+        console.error(`${personaId} failed: text after voice: ${e.message}`);
+        try { Promise.resolve(require('./loud').tellAra(`text-after-voice:${personaId}`, `${personaId}'s voice note reached you but its text did not (${String(e.message).slice(0, 160)}). Say "resend" and I'll send it again.`)).catch(() => {}); } catch {}
+      }
+      throw e;
+    } finally {
+      // The history copy is written AFTER the send and can never block or fail it.
+      if (sentAny && log !== false) { try { await logOwn(personaId, chatId, text, { remember }); } catch (e) { console.error(`tg ${personaId} history save failed:`, e.message); } }
+    }
+    if (vp && vp.after) VA.later(personaId, chatId, vp, (ogg) => sendVoice(chatId, ogg));
+    return { ids };
   }
 
   // Edit a message the bot sent, in place (J.A.R.V.I.S.'s live worker board).
@@ -212,6 +275,8 @@ function makeBot(personaId, token) {
     const res = await fetch(`${API}/sendVoice`, { method: 'POST', body: form });
     const d = await res.json().catch(() => ({}));
     if (!d.ok) throw new Error(`telegram sendVoice: ${d.description || res.status}`);
+    require('./voiceAll').markVoiced(personaId, chatId);
+    lastVoiceAt = Date.now();
     return d.result;
   }
 

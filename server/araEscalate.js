@@ -34,6 +34,8 @@ async function araScold(brief) {
 // opts: persona (id), brief (text for her to write from), plain (fallback text), why (mood
 // reason), heading (first line of the pass-off), failName (log prefix), tellKey (loud key).
 async function escalate({ persona, brief, plain, why, heading, failName, tellKey }) {
+  // He told that persona to hold (holds.js): nothing is escalated to A.R.A. on its behalf meanwhile.
+  if (await require('./holds').isHeld(persona).catch(() => false)) return false;
   require('./groupChat').relayAsked(persona, 'ara', String(plain).replace(/^.*?→ A\.R\.A\.:\s*/, '')).catch(() => {});
   // It gets to her: angry, and it lingers and fades (server/araMood.js).
   await require('./araMood').bump(MOOD, LEVEL, why).catch(() => {});

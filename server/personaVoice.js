@@ -300,12 +300,14 @@ async function voiceNote(personaId, replyText, { userText = '', scripted = false
     // Nothing dies in silence (owner, 2026-11-30: A.R.A. went silent with ElevenLabs credits out and nothing told him):
     // her voice failing tells him at once, in text, once per 30 min, not only when the 10-minute sentinel next looks.
     require('./loud').tellAra('ara-voice', `A.R.A. has no voice right now: ${String(error || 'ElevenLabs gave no audio').slice(0, 160)}. She has no stand-in voice, so her replies come as text until this is fixed (credits, key or voice id).`).catch(() => {});
+    require('./voiceAll').markFailed('ara'); // the text that follows doesn't retry a voice that just failed
     return { ogg: null, error: error || 'ElevenLabs gave no audio' };
   }
   try {
     return { ogg: await openaiOgg(personaId, text), error, fallback: true };
   } catch (e) {
     console.error(`${personaId} fallback voice failed:`, e.message);
+    require('./voiceAll').markFailed(personaId);
     return { ogg: null, error: error || e.message };
   }
 }

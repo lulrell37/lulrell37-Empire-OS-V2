@@ -55,7 +55,7 @@ async function handleUpdate(personaId, bot, update) {
   if (inGroup && (personaId !== 'ara' || !tg.isOwner(from && from.id))) return;
   if (!tg.isOwner(from && from.id)) {
     if (cb) await bot.tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'This bot is private.' }).catch(() => {});
-    else await bot.sendMessage(msg.chat.id, 'This bot is private.').catch(() => {});
+    else await bot.sendMessage(msg.chat.id, 'This bot is private.', { voice: false }).catch(() => {});
     return;
   }
 
@@ -72,7 +72,7 @@ async function handleUpdate(personaId, bot, update) {
   // An album arrives as one update per photo/video — gather them into one turn.
   if (inGroup) {
     const gc = require('../groupChat');
-    if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false }).catch(() => {});
+    if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false, voice: false }).catch(() => {});
   }
   if (msg.media_group_id && mediaOf(msg)) return queueAlbum(personaId, bot, msg);
   return handleMessages(personaId, bot, [msg]);
@@ -214,7 +214,7 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
   const bot = tg.botFor(personaId);
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return false;
   const chatId = tg.OWNER_ID;
-  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} send:`, e.message));
+  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} failed: send: ${e.message}`));
   deliver.voiced = async (t) => {
     const muted = await sendSpoken(personaId, bot, chatId, String(t).slice(0, 1500), text);
     return deliver(muted ? `${t}\n\n${muted}` : t);
@@ -248,7 +248,7 @@ async function sendSpoken(personaId, bot, chatId, script, userText) {
 async function handleMessages(personaId, bot, msgs) {
   const msg = msgs[0];
   const chatId = msg.chat.id;
-  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} send:`, e.message));
+  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} failed: send: ${e.message}`));
   // Results that land after the turn (council, deep research) are replies too —
   // voice note first, then the text.
   deliver.voiced = async (t) => {
@@ -279,7 +279,7 @@ async function handleMessages(personaId, bot, msgs) {
     if (!text) { await deliver("That came through silent — say again?"); return; }
     // What he said, as text, threaded under his voice note — so scrolling back
     // (or Telegram search) finds his side of the conversation too.
-    await bot.sendMessage(chatId, `🎙 ${text}`, { plain: true, log: false, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } })
+    await bot.sendMessage(chatId, `🎙 ${text}`, { plain: true, log: false, voice: false, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } })
       .catch((e) => console.error(`tg ${personaId} transcript echo:`, e.message));
   }
   if (!text) return;
@@ -306,7 +306,7 @@ async function handleMessages(personaId, bot, msgs) {
     const at = require('../talonAutoTrade');
     const st = await at.status().catch((e) => ({ error: e.message }));
     const run = await at.tick({ force: true }).catch((e) => ({ skipped: e.message }));
-    await bot.sendMessage(chatId, `T.A.L.O.N. status\n${JSON.stringify(st, null, 1).slice(0, 2500)}\n\nScan just now\n${JSON.stringify(run, null, 1).slice(0, 1200)}`, { plain: true, log: false })
+    await bot.sendMessage(chatId, `T.A.L.O.N. status\n${JSON.stringify(st, null, 1).slice(0, 2500)}\n\nScan just now\n${JSON.stringify(run, null, 1).slice(0, 1200)}`, { plain: true, log: false, voice: false })
       .catch((e) => console.error('tg /talon:', e.message));
     return;
   }
@@ -314,6 +314,9 @@ async function handleMessages(personaId, bot, msgs) {
   // He used Telegram's reply on an earlier message: tell the persona which one.
   text = await withReplyContext(msg, personaId, text);
 
+  // The same words sent twice inside ~90 s (a doubled voice note, a double tap) are answered once (server/turnQueue.js).
+  const inGroupChat = require('../groupChat').isGroupChat(msg.chat);
+  if (!inGroupChat && !msgs.some(mediaOf) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
   // Every reply goes out as both a voice note and text, however he wrote in.
   await bot.sendChatAction(chatId, 'record_voice');
   const keepTyping = setInterval(() => bot.sendChatAction(chatId, 'record_voice').catch(() => {}), 6000);
@@ -323,7 +326,11 @@ async function handleMessages(personaId, bot, msgs) {
   // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
-    const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat), voice: !!voice });
+    // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
+    const result = await require('../turnQueue').serialize(personaId, async () => {
+      const out = await runPersonaTurn(personaId, text, deliver, { group: inGroupChat, voice: !!voice });
+      return out;
+    });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {

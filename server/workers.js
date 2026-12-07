@@ -504,31 +504,7 @@ const VOICE_TIMEOUT_PER_CHUNK_MS = 30e3; // each further ~3800-char piece is ano
 const voiceEnabled = () => !/^(off|0|false|no)$/i.test(String(process.env.WORKER_VOICE || ''));
 const voiceTimeoutMs = (spoken) => VOICE_TIMEOUT_MS + Math.max(0, Math.ceil(String(spoken || '').length / 3800) - 1) * VOICE_TIMEOUT_PER_CHUNK_MS;
 
-// Plain spoken form of written text (no AI): no URLs, paths, branch names, commit hashes, issue
-// numbers, file names, code or markup. Lines become sentences, so every section survives.
-function cleanSpoken(text) {
-  const lines = String(text || '')
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
-    .replace(/https?:\/\/\S+/gi, ' ')
-    .replace(/\bnode\s+[\w.\/-]+\.js\b/g, ' ')
-    .replace(/\b(?:worker|server|src|scripts|docs|\.github)\/[\w.\/-]*/gi, ' ')    // known repo paths and branches
-    .replace(/\b(?:[\w.-]+\/){2,}[\w.-]+/g, ' ')                                    // any deeper path
-    .replace(/\b[\w-]+\.(?:js|json|md|yml|yaml|patch|sh|html|css|kt|ts|tsx)\b/gi, ' ') // file names
-    .replace(/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gi, ' ')           // commit hashes
-    .replace(/#\d+/g, ' ')
-    .split('\n');
-  const out = [];
-  for (let l of lines) {
-    l = l.replace(/^\s*(?:#{1,6}\s+|[-•*]\s+|\d+[.)]\s+|>\s*)/, '').replace(/[*_>#|]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!/[a-z0-9]/i.test(l)) continue;
-    if (/^(?:REPLAY|GAPS)\s*:/i.test(l)) continue;                                      // machine lines, not for the ear
-    const head = l.match(/^([A-Z][A-Z0-9 &'\/-]{3,}?)\s*:?$/);                          // "WHAT CAN GO WRONG" heading
-    if (head) l = head[1].charAt(0) + head[1].slice(1).toLowerCase();
-    out.push(/[.!?:]$/.test(l) ? l.replace(/:$/, '.') : l + '.');
-  }
-  return out.join(' ').replace(/\s+/g, ' ').replace(/\.\s*\./g, '.').trim();
-}
+const { cleanSpoken } = require('./spokenText');
 // Over the ceiling: stop at a sentence end and say the rest is in the text.
 function fitSpoken(text) {
   const t = String(text || '');
@@ -1163,9 +1139,9 @@ The branch \`${b.branch}\` is the COMBINED merge of these branches onto main (ea
 1. \`git fetch origin main\`; list the changed files (\`git diff --name-only origin/main...HEAD\`). Run \`node --check\` on every changed .js file.
 2. \`cd server && (npm ci || npm install)\`; make sure \`pg\` is installed (or that tests mock it) so NO test is skipped for a missing module. Run EVERY \`node server/scripts/test-*.js\` (a loop, one at a time, with its exit code and output tail kept). That includes the mirror-drift tests (test-market-structure, test-desks, test-relay-lanes, test-owner-profile, test-holidays, test-relay-promises, test-group-chat and any other that compares server/ and src/ copies).
 3. Run \`node scripts/check-shadowed-calls.js\` from the repo root.
-4. Review the combined diff for logical clashes the tests can't see: the same function or export defined twice, a function one branch changed that another branch calls the old way, a renamed or removed export still imported elsewhere, a tag, switch key or env name defined twice, both copies of a mirrored file (server/ and src/) changed differently, two AGENTS.md sections contradicting each other. Also ask WHAT THE COMBINED CHANGE COULD BREAK: ordinary inputs and other callers each branch's change now touches (every persona, quoted or casual text, relays and bot-sent turns, app and Telegram paths, mirrored copies); where a test is missing for a likely misfire, add one.
+4. Review the combined diff for logical clashes the tests can't see: the same function or export defined twice, a function one branch changed that another branch calls the old way, a renamed or removed export still imported elsewhere, a tag, switch key or env name defined twice, both copies of a mirrored file (server/ and src/) changed differently, two AGENTS.md sections contradicting each other. Also ask WHAT THE COMBINED CHANGE COULD BREAK: ordinary inputs and other callers each branch's change now touches (every persona, quoted or casual text, relays and bot-sent turns, app and Telegram paths, mirrored copies). Fix every such risk on this branch with a test (false-positive tests included), then ask again on the fixed code, up to 4 rounds, until a pass finds nothing new; only trading, money or auth logic changes and things outside the code stay unfixed, under NEEDS YOUR OK with the reason.
 5. A test that fails: run it on \`origin/main\` too (\`git stash\`-free: use \`git worktree add /tmp/mainwt origin/main\`). Failing there as well = PRE-EXISTING, not this batch's; list it and move on. Failing only here = a clash: FIX IT on this branch, keeping every branch's intent (never delete a branch's feature to make a test pass, never weaken a test), re-run the full set, commit the fix on this branch (a normal commit; the job pushes it; never touch main, never force-push).
-Report: first line DONE only if every check passes at the end (after your fixes); otherwise FAILED. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, a short WHAT CAN GO WRONG section (the risks you looked at and what you tested), and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
+Report: first line DONE only if every check passes at the end (after your fixes); otherwise FAILED. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, a WHAT CAN GO WRONG section, one line per risk ending FIXED (what, test name) or NEEDS YOUR OK (why), and a last line "Rounds run: N; the final round found nothing new" (never DONE while a risk is open or round 4 still found one), and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
 
 async function integrationBegin(pick, state, tmp, ctx) {
   const id = `i${Date.now().toString(36)}`;
@@ -1431,7 +1407,26 @@ async function lastJarvisReply(q) {
     return rows && rows[0] ? String(rows[0].content || '') : '';
   } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
 }
+// A bare "Yes" answers the question J.A.R.V.I.S. just asked, not an older offer (owner, 2026-12-06: he sent a link
+// that failed, J.A.R.V.I.S. asked "Can you resend it, or just forward the post?", his "Yes" started the earlier
+// ElevenLabs build). When the previous reply ends by asking HIM for something (resend, forward, which one…) and
+// is not an offer to do work, a bare yes is not a go.
+const BARE_YES = /^(?:(?:ok(?:ay)?|so|well)[\s,]+)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|correct|right)(?:\s+(?:please|sir))?\s*[.!]*$/i;
+const ASKS_HIM = /^(?:can|could|would|will) you\b|\b(?:re-?send|forward|send me|give me|share|paste|which (?:one|link|video)|what(?:'s| is) (?:the|your))\b/i;
+const OFFERS_WORK = /\b(?:want me to|should i|shall i|do you want me|would you like me|i can (?:build|start|put))\b/i;
+function bareYesToHisQuestion(asked, prev) {
+  const t = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!BARE_YES.test(t)) return false;
+  const sents = String(prev || '').trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  const last = sents[sents.length - 1] || '';
+  if (!/\?\s*$/.test(last)) return false;
+  return ASKS_HIM.test(last) && !OFFERS_WORK.test(last);
+}
 async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
+  if (depth === 0 && !replay && BARE_YES.test(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim())) {
+    const prev0 = await lastJarvisReply(d().query || require('./db').query);
+    if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `WORKER_START: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start a worker for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
+  }
   if (depth === 0 && ownerGo(asked)) return { run: true };
   if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '')) && String(asked || '').trim()) {
     const prev = await lastJarvisReply(d().query || require('./db').query);
@@ -1456,4 +1451,4 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full tas
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

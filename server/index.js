@@ -119,6 +119,7 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
 }, require('./workerTools').handler);
 // His own website, "Welcome to The Empire" (server/site-empire, rebuilt from his Canva design): public.
 app.use('/etsy', require('./routes/etsy'));
+app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
 setTimeout(() => require('./routes/empireSite').prewarm(), 3 * 60e3).unref();
 
@@ -471,7 +472,7 @@ function startTalonAutoTradeCron() {
 function startNewsWireCron() {
   if (process.env.NEWS_WIRE === 'off') return console.log('W.I.R.E. news desk cron disabled (NEWS_WIRE=off)');
   if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
-  schedule('news_wire', '*/10 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
+  schedule('news_wire', '*/5 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
   // 8:30 AM ET data desk (CPI, jobs, claims…) -> a call on every market the numbers move, through
   // T.A.L.O.N. First read at 8:30:00 sharp, then every 30 s until a result or 8:40:00
   // (newsWire.runEconWindow). Forecasts are cached at 8:20. A restart inside the window resumes it.

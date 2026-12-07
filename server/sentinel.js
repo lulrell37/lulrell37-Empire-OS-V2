@@ -28,7 +28,7 @@ const LOOP_WINDOW_MS = 30 * 60e3;
 // Jobs that run hourly or less often: one failure means the run is lost until the
 // next one hours later, so it is never a blip to wait out (owner, 2026-11-22:
 // nothing we build breaks quietly). Names as their cron logs them in index.js.
-const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'haven health sync', 'haven checkup', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'scout outreach', 'cron watch']);
+const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'haven health sync', 'haven checkup', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'news wire', 'scout outreach', 'cron watch']);
 const PROFILE_WARN = 150;
 let lastRun = 0;
 
@@ -145,7 +145,7 @@ async function loadState() {
 }
 
 async function tell(text, pushTitle, pushKey) {
-  try { await require('./telegram').notifyOwner(text); } catch {}
+  try { await require('./telegram').notifyOwner(text, { voiceAfter: true }); } catch {}
   try { await require('./pushSender').pushAlert(pushKey, pushTitle, text.replace(/[*_`]/g, '').slice(0, 200), { kind: 'sentinel' }); } catch {}
 }
 

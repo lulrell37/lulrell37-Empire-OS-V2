@@ -11,6 +11,7 @@ const rows = [
   { id: 3, persona: 'ara', role: 'assistant', content: '[softly] Six. [SAVE_NOTE: Dinner | six [pm]]', ts: at(10, 6) },
   { id: 4, persona: 'ara', role: 'assistant', content: '[SENT ON YOUR OWN, Sun — not a reply]\nT.A.L.O.N. alert', ts: at(10, 30) },
   { id: 5, persona: 'ara', role: 'user', content: 'thanks', ts: at(11, 0) },
+  { id: 7, persona: 'ara', role: 'assistant', content: '[IN THE EMPIRE GROUP CHAT, Sun 10:20 AM ET — T.A.L.O.N. asked you this in front of Mr. Burrus, not in this chat]\nT.A.L.O.N.: levels?\nYou answered: Got it, Talon.', ts: at(10, 20) },
   { id: 6, persona: 'talon', role: 'user', content: 'other persona', ts: at(10, 10) },
 ];
 let sql = [];
@@ -25,6 +26,10 @@ ch._set({ db, backup: cb, filter, logs, roster: () => ({ ara: { name: 'A.R.A.' }
   assert(out.includes('thanks'));
   out = await ch.chatHistory('A.R.A. | 2026-11-29');
   assert(out.includes('early message') && out.includes('4 messages'), out);
+  out = await ch.chatHistory('ara | 2026-11-29 | 10:04 AM | 11:30 AM | group');
+  assert(out.includes('group / hand-off') && out.includes('Got it, Talon') && out.includes('what time is dinner?') && !out.includes('T.A.L.O.N. alert'), out);
+  out = await ch.chatHistory('ara | 2026-11-29 | 10:04 AM | 11:30 AM');
+  assert(!out.includes('Got it, Talon'), 'default view still hides group rows');
   assert(/Say which persona/.test(await ch.chatHistory('nobody')));
   assert(/Day must be/.test(await ch.chatHistory('ara | monday')));
   assert(/can't read the time/.test(await ch.chatHistory('ara | 2026-11-29 | soon')));

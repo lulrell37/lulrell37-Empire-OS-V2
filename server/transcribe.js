@@ -95,7 +95,7 @@ async function transcribeTag(arg, persona = 'ara') {
     `${cut ? r.text.slice(0, INLINE_CHARS) + '\n…(cut here; the full transcript is in the note)' : r.text}`;
 }
 
-const TRANSCRIBE_TOOLS = ` - [TRANSCRIBE: link] — the full transcript, with timestamps, of one video: a YouTube, Instagram (reel, post, IGTV), TikTok, X (x.com / twitter.com post with a video) or Google Drive link. The transcript comes back to you this turn and is saved to his Drive as "Transcript — <title>". Use it whenever he sends a video and wants what's said in it, a summary, quotes, or to break down how it's built. A short reel takes under a minute, an hour of video several. Report only what the transcript says; if it fails, give him the reason it gave.`;
+const TRANSCRIBE_TOOLS = ` - [TRANSCRIBE: link] — the full transcript, with timestamps, of one video: a YouTube, Instagram (reel, post, IGTV), TikTok, X (x.com / twitter.com post with a video) or Google Drive link. The transcript comes back to you this turn and is saved to his Drive as "Transcript — <title>". Use it whenever he sends a video link (even with one word like "game?" or nothing else: open it first, never ask him what it is) and wants what's said in it, a summary, quotes, or to break down how it's built. A short reel takes under a minute, an hour of video several. Report only what the transcript says; if it fails, give him the reason it gave.`;
 
 // For the app: run it in the background and send it to him on Telegram (the
 // asking persona's bot if it has one, else A.R.A.'s): the note link, then the
@@ -106,7 +106,7 @@ function transcribeInBackground(url, persona = 'ara') {
     const bot = (telegram.botFor(persona) && telegram.botFor(persona).isConfigured()) ? telegram.botFor(persona) : telegram.botFor('ara');
     if (!bot || !bot.isConfigured()) return;
     const saved = r.note && !r.note.error ? `Saved to Drive as "Transcript — ${r.title}"${r.note.link ? `: ${r.note.link}` : ''}` : '⚠️ Not saved to Drive';
-    await bot.sendMessage(telegram.OWNER_ID, `📝 Transcript — "${r.title}" (${SOURCE_NAME[r.kind]}, ${clip.mmss(r.total)})\n${saved}\n\n${r.text.slice(0, 20000)}${r.text.length > 20000 ? '\n…(the rest is in the note)' : ''}`, { remember: true });
+    await bot.sendMessage(telegram.OWNER_ID, `📝 Transcript — "${r.title}" (${SOURCE_NAME[r.kind]}, ${clip.mmss(r.total)})\n${saved}\n\n${r.text.slice(0, 20000)}${r.text.length > 20000 ? '\n…(the rest is in the note)' : ''}`, { remember: true, spoken: `The transcript of ${r.title} is ready. ${r.note && !r.note.error ? 'It is saved to Drive, and the full text is in the message.' : 'The full text is in the message.'}` });
   }).catch(async (e) => {
     if (require('./jobProgress').isCancel(e)) return console.warn('transcribe cancelled by him');
     console.error('transcribe failed:', e.message);
