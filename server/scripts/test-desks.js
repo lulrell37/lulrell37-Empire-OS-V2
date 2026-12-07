@@ -151,10 +151,10 @@ assert.strictEqual(bottomLine('Just one line'), 'Just one line');
 assert.strictEqual(bottomLine(''), '');
 
 // W.O.K.E.'s X scan.
-assert.deepStrictEqual(parseStories('NONE'), { text: '', stories: [] });
-assert.deepStrictEqual(parseStories(''), { text: '', stories: [] });
-assert.deepStrictEqual(parseStories('Story A claims x\nSTORIES: ["A", "B"]'), { text: 'Story A claims x', stories: ['A', 'B'] });
-assert.deepStrictEqual(parseStories('Story A\nSTORIES: [broken'), { text: 'Story A', stories: [] });
+assert.deepStrictEqual(parseStories('NONE'), { text: '', stories: [], detail: [] });
+assert.deepStrictEqual(parseStories(''), { text: '', stories: [], detail: [] });
+assert.deepStrictEqual(parseStories('Story A claims x\nSTORIES: ["A", "B"]'), { text: 'Story A claims x', stories: ['A', 'B'], detail: [{ name: 'A', severity: 'notable' }, { name: 'B', severity: 'notable' }] });
+assert.deepStrictEqual(parseStories('Story A\nSTORIES: [broken'), { text: 'Story A', stories: [], detail: [] });
 assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').stories.length, 0);
 
 // A Confirm card's voice note says what the card says.

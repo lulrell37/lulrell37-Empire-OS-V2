@@ -180,7 +180,8 @@ MONEY|<YYYY-MM-DD>|<one line>
     const ifOn = (key, fn) => sentBrief.then(() => sw.isOn(key).catch(() => true)).then((on) => (on ? fn() : require('./cronWatch').skipped(key, 'switch')));
     ifOn('stock_desk', () => require('./atlasInvest').onWireBrief(brief)).catch((e) => console.error('newswire->atlas failed', e.message));
     // W.O.K.E. reads it for what's behind it.
-    ifOn('woke_read', () => require('./wokeRead').onWireBrief(brief)).catch((e) => console.error('newswire->woke failed', e.message));
+    // Only the scheduled morning / evening briefs and breaking ones (owner, 2026-12-07); never an on-demand [NEWS_NOW].
+    if (wokeReads(trigger, breaking)) ifOn('woke_read', () => require('./wokeRead').onWireBrief(brief)).catch((e) => console.error('newswire->woke failed', e.message));
     // H.A.V.E.N. reads it for anything that touches his health.
     ifOn('haven_health', () => require('./havenHealth').onWireBrief(brief)).catch((e) => console.error('haven health failed:', e.message));
     // A.I.S.H.A. breaks down the politics in it, in plain English.
@@ -307,6 +308,19 @@ async function xDue(now) {
   if (!require('./llm').keyFor('xai')) return false;
   const last = Number(await getSetting('breaking_x_last', '0')) || 0;
   return now - last >= (xEveryMin() - 2) * 60e3; // 2 min slack for cron jitter
+}
+
+// Which briefs W.O.K.E. reads: the two scheduled slots and breaking ones. A manual [NEWS_NOW] brief never. Pure.
+function wokeReads(trigger, breaking) {
+  if (trigger === 'scheduled') return true;
+  return trigger !== 'manual' && !!String(breaking || '').trim();
+}
+
+// Shared "already sent" keys: W.I.R.E.'s breaking watch and W.O.K.E.'s X read use one list.
+async function markBreakingSeen(...keys) {
+  const seen = await breakingSeen();
+  const add = keys.filter(Boolean);
+  await setSetting('breaking_seen', JSON.stringify([...new Set([...add, ...seen])].slice(0, 60)));
 }
 
 function parseBreaking(text) {
@@ -637,4 +651,4 @@ async function tick() {
   }
 }
 
-module.exports = { tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };
+module.exports = { wokeReads, markBreakingSeen, breakingSeen, fingerprint, DAY_START_HOUR, hourET, tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };
