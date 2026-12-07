@@ -43,8 +43,9 @@ const keyFor = (name) => (profileSlug(name) ? `${STYLE_KEY}_${profileSlug(name)}
 // "tate: link, link" / "tate | link" -> { name: 'tate', rest: 'link, link' }; no name -> { name: '', rest: arg }.
 function splitProfile(arg) {
   const a = String(arg || '').trim();
-  const m = !/^https?:/i.test(a) && a.match(/^([a-z][a-z0-9_-]{1,19})\s*[:|]\s*([\s\S]*)$/i);
-  if (m) return { name: profileSlug(m[1]), rest: m[2].trim() };
+  // A name is one to four short words ("tate", "gta energy", "my life a movie"), 30 characters at most.
+  const m = !/^https?:/i.test(a) && a.match(/^([a-z][a-z0-9_-]*(?:[ \t]+[a-z0-9_-]+){0,3})\s*[:|]\s*([\s\S]*)$/i);
+  if (m && m[1].length <= 30 && profileSlug(m[1]).length >= 2) return { name: profileSlug(m[1]), rest: m[2].trim() };
   if (KNOWN_PROFILES.includes(a.toLowerCase())) return { name: a.toLowerCase(), rest: '' };
   return { name: '', rest: a };
 }
@@ -202,6 +203,11 @@ async function learnStyleInner(argIn, job = NOJOB) {
   const { lookAtImages } = require('./vision');
   job.step('List his edits');
   const links = String(arg || '').match(/https?:\/\/\S+/g) || [];
+  // A label before the links that didn't parse as a profile name must never fall through to HIS profile.
+  if (!profile && links.length) {
+    const before = String(arg).slice(0, String(arg).indexOf(links[0]));
+    if (/[a-z0-9]/i.test(before) && /[:|]\s*$/.test(before)) throw new Error(`"${before.trim().slice(0, 40)}" doesn't work as a profile name (use one to four plain words, letters and numbers). Nothing was changed, and his own style profile was not touched`);
+  }
   let urls = links;
   if (!urls.length && profile) {
     // A named profile has no Instagram account to list: relearn from the links it was built from, or ask for links.
@@ -283,7 +289,9 @@ async function learnStyleInner(argIn, job = NOJOB) {
 }
 
 async function addStyleNote(textIn) {
-  const { name: profile, rest } = splitProfile(textIn);
+  let { name: profile, rest } = splitProfile(textIn);
+  // A several-word lead-in ("no captions at all: …") is only a profile when that profile already exists.
+  if (profile && /^[a-z][a-z0-9_-]*[ \t]+[a-z0-9_ \t-]*?\s*[:|]/i.test(String(textIn || '').trim()) && !/^https?:/i.test(String(textIn || '').trim()) && !KNOWN_PROFILES.includes(profile) && !(await style(profile))) { profile = ''; rest = ''; }
   const t = String(profile ? rest : textIn || '').trim().slice(0, 300);
   if (!t) throw new Error('needs the correction');
   const cur = (await style(profile)) || { summary: '', prefs: {}, notes: [] };
