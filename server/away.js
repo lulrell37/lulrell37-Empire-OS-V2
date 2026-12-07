@@ -36,7 +36,9 @@ const live = (e, t) => e && !(e.until && e.until <= t);
 async function isAway(persona, t = d().now()) {
   if (!persona) return false;
   const s = await load();
-  return !!(live(s.personas[persona], t) || live(s.all, t));
+  if (live(s.personas[persona], t) || live(s.all, t)) return true;
+  // a condition hold ("not until our lesson is finished", holds.js) pauses the same unprompted sends
+  return require('./holds').isHeld(persona).catch(() => false);
 }
 async function entryFor(persona, t = d().now()) {
   const s = await load();
