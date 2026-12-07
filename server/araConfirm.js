@@ -50,6 +50,7 @@ const VERBS = {
   etsy_listing: /\b(update|change|edit|set|put|make|add|rename|fix|apply|use|go ahead|do it)\b/i,
   etsy_edit: /\b(update|change|edit|set|put|make|add|create|rename|fix|renew|publish|list|activate|deactivate|delete|remove|price|ship|translate|upload|go live|take down|do it|apply)\b/i,
   shopify_edit: /\b(update|change|edit|set|put|make|add|create|rename|fix|publish|list|activate|archive|price|go live|do it|apply)\b/i,
+  eleven_create: /\b(make|create|generate|render|produce|build|do it|go ahead)\b/i,
   printify_publish: /\b(publish|list|put|go live|make it live|push|launch|do it)\b/i,
   redeploy: /\b(redeploy|deploy|restart|reboot|go live|ship|push|update the server)\b/i,
   build_request: /\b(build|make|create|add|fix|implement|file|request|do it|have jarvis|get jarvis)\b/i,

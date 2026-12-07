@@ -119,6 +119,7 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
 }, require('./workerTools').handler);
 // His own website, "Welcome to The Empire" (server/site-empire, rebuilt from his Canva design): public.
 app.use('/etsy', require('./routes/etsy'));
+app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
 setTimeout(() => require('./routes/empireSite').prewarm(), 3 * 60e3).unref();
 
