@@ -37,11 +37,23 @@ const MODEL = () => process.env.JARVIS_ENGINE_MODEL || 'claude-opus-5-5';
 const PERMISSION = () => process.env.JARVIS_PERMISSION_MODE || 'auto';
 const ROOT = () => process.env.JARVIS_WORKDIR || path.join(os.homedir(), 'jarvis-workspace');
 const TIMEOUT_MS = () => (Number(process.env.JARVIS_ENGINE_TIMEOUT_MIN) || 30) * 60000;
-// A fresh session after an hour with no turns (JARVIS_SESSION_GAP_MIN; owner's
-// call, 2026-11-21): the prompt cache is cold by then anyway, so resuming would
-// re-read the whole day's transcript at full price. The new session starts with
-// the last few messages of the chat (`recent`), so a follow-up still lands.
-const SESSION_IDLE_MS = () => (Number(process.env.JARVIS_SESSION_GAP_MIN) || 60) * 60000;
+// A fresh session after 5 minutes with no turns (owner's call, 2026-12-07: "Let's do
+// the five minutes"; it was an hour from 2026-11-21): the prompt cache is cold by
+// then anyway, so resuming would re-read the whole transcript at full price. The
+// new session starts with the last few messages of the chat (`recent`), so a
+// follow-up still lands. The gap is env JARVIS_SESSION_GAP_MIN if set (env wins),
+// else app_settings `jarvis_session_gap_min` (minutes, read before each turn so it
+// changes without a redeploy), else 5. "No turns" is measured from when the last
+// turn ENDED (touchSession), and a turn already running is never cut by it.
+const DEFAULT_GAP_MIN = 5;
+let settingGapMin = null;
+const gapMin = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
+const SESSION_IDLE_MS = () => (gapMin(process.env.JARVIS_SESSION_GAP_MIN) || settingGapMin || DEFAULT_GAP_MIN) * 60000;
+async function refreshGap() {
+  try { settingGapMin = gapMin(await require('./syncStore').getSetting('jarvis_session_gap_min', null)); }
+  catch { /* no database: keep the last value */ }
+}
+const _setGap = (v) => { settingGapMin = gapMin(v); };
 // …and a fresh session every night (owner's call, 2026-11-20): every turn resends
 // the whole conversation, so a day-long session got heavy on his Max limit. What
 // matters carries over anyway (Mem0, the owner profile, open threads, notes).
@@ -140,10 +152,10 @@ const _resetSync = () => { lastSync = 0; syncing = null; };
 
 // One ongoing conversation, resumed every turn.
 const sessionFile = () => path.join(ROOT(), 'session.json');
-function loadSession(now = Date.now()) {
+function loadSession(now = Date.now(), { keepAlive = false } = {}) {
   try {
     const s = JSON.parse(fs.readFileSync(sessionFile(), 'utf8'));
-    if (s.id && now - (s.at || 0) < SESSION_IDLE_MS() && (s.day || dayET(s.at || 0)) === dayET(now)) return s.id;
+    if (s.id && (keepAlive || now - (s.at || 0) < SESSION_IDLE_MS()) && (s.day || dayET(s.at || 0)) === dayET(now)) return s.id;
   } catch { /* none yet */ }
   return null;
 }
@@ -153,6 +165,14 @@ function saveSession(id) {
     try { const old = JSON.parse(fs.readFileSync(sessionFile(), 'utf8')); if (old.id === id && old.day) day = old.day; } catch {}
     fs.mkdirSync(ROOT(), { recursive: true });
     fs.writeFileSync(sessionFile(), JSON.stringify({ id, at: Date.now(), day }));
+  } catch {}
+}
+// A turn just ended (answered, failed or cut off): the quiet time starts now, so a
+// long turn is never followed by a "fresh" session just because it ran past the gap.
+function touchSession() {
+  try {
+    const old = JSON.parse(fs.readFileSync(sessionFile(), 'utf8'));
+    if (old.id) fs.writeFileSync(sessionFile(), JSON.stringify({ ...old, at: Date.now() }));
   } catch {}
 }
 function resetSession() { try { fs.unlinkSync(sessionFile()); } catch {} }
@@ -294,15 +314,20 @@ async function turn(prompt, { persona = '', onProgress: progress, signal, source
     running = { id, what: String(ownerText || prompt).replace(/^\[[^\]]*\]\s*/, '').replace(/\s+/g, ' ').slice(0, 200), source, startedAt: Date.now(), step: 'Thinking' };
     logTurn({ id, text: String(ownerText || prompt).slice(0, 6000), source, startedAt: Date.now(), resumes });
     let release = () => {};
+    let usedSession = false;
     try {
       // His own slot (claudeSub.cliSlot 'jarvis'): workers can't take it; it still
       // waits while the machine is low on memory rather than freezing it.
       release = await require('./claudeSub').cliSlot({ pool: 'jarvis', waitMs: 10 * 60000, signal });
-      const resume = loadSession();
+      await refreshGap();
+      // A turn resumed after a restart (resumes > 0) keeps its session however long the
+      // restart took; the idle gap is for conversations, not for cut-off work.
+      const resume = loadSession(Date.now(), { keepAlive: resumes > 0 });
       // A new session hasn't seen the chat: give it the last few messages first.
       const fresh = recent ? `[NEW SESSION — your last messages with him, oldest first, so a follow-up like "push" or "do it" still lands. Check the repo (branches, git log) for what they refer to:\n${recent}\n]\n\n${prompt}` : prompt;
       let out;
       try {
+        usedSession = true;
         out = await spawnTurn({ prompt: resume ? prompt : fresh, persona, resume, onProgress, signal });
       } catch (e) {
         if (!e.resumeFailed) throw e;
@@ -314,6 +339,7 @@ async function turn(prompt, { persona = '', onProgress: progress, signal, source
       return out.text;
     } finally {
       release();
+      if (usedSession) touchSession();
       unlogTurn(id); // finished, failed or cancelled: it has been answered either way
       if (running && running.id === id) running = null;
       busy--;
@@ -377,13 +403,27 @@ async function handToWorker(ownerText, partial = '') {
 // Jobs, for the app: start one, poll it. A job outlives the HTTP request, so a
 // half-hour piece of work doesn't depend on one connection staying open.
 const jobs = new Map();
+// A fresh session (5 min quiet now) hasn't seen the chat. Telegram turns hand it the
+// last messages; the app sends only its text, so read the shared thread (the app
+// pushes its exchanges there) for the same carry-over. Never throws.
+async function appRecent(prompt, now = Date.now()) {
+  try {
+    await refreshGap();
+    if (loadSession(now)) return '';
+    const rows = await require('./routes/chat')._test.thread('jarvis', 12);
+    const last = String(prompt || '').trim();
+    const lines = rows.filter((r) => r.content.trim() !== last)
+      .map((r) => `${r.role === 'user' ? 'Mr. Burrus' : 'J.A.R.V.I.S.'}: ${r.content.replace(/\s+/g, ' ').slice(0, 600)}`);
+    return lines.join('\n');
+  } catch { return ''; }
+}
 function startJob(prompt, persona) {
   const id = crypto.randomUUID();
   const ctrl = new AbortController();
   const job = { id, status: 'running', progress: 'Thinking', text: '', error: '', startedAt: Date.now(), seenAt: Date.now(), detached: false, ctrl, prompt };
   jobs.set(id, job);
   for (const [k, j] of jobs) if (jobs.size > 30 && j.status !== 'running') jobs.delete(k);
-  turn(prompt, { persona, signal: ctrl.signal, source: 'app', ownerText: prompt, onProgress: (p) => { job.progress = p; } })
+  appRecent(prompt).then((recent) => turn(prompt, { persona, signal: ctrl.signal, source: 'app', ownerText: prompt, recent, onProgress: (p) => { job.progress = p; } }))
     .then((text) => { job.status = 'done'; job.text = text; })
     .catch(async (e) => {
       if (e.deskTimeout) {
@@ -427,4 +467,4 @@ function status() {
 }
 
 module.exports = {
-  spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };
+  spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, touchSession, appRecent, refreshGap, _setGap, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };
