@@ -23,4 +23,9 @@ async function claimSlot(name, now = Date.now(), { retryMs = 1500 } = {}) {
   }
 }
 
-module.exports = { claimSlot, _setDb: (x) => { db = x; } };
+// Give a claimed slot back (a job that never reached him), so its retry can claim it again.
+async function release(name, now = Date.now()) {
+  try { await q('DELETE FROM cron_claims WHERE key = $1', [`${name}|${Math.floor(now / 60000)}`]); } catch (e) { console.error(`scheduler failed: ${name} claim not released: ${e.message}`); }
+}
+
+module.exports = { claimSlot, release, _setDb: (x) => { db = x; } };
