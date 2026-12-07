@@ -717,6 +717,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'SUBSCRIPTIONS' && ['atlas', 'ara'].includes(persona)) return `SUBSCRIPTIONS (from his email):\n${await require('./moneyWatch').subscriptionsTag()}`;
       if (name === 'MONEY_IN_OUT' && ['atlas', 'ara'].includes(persona)) return `MONEY IN / OUT:\n${await require('./moneyWatch').monthText()}`;
+      if (name === 'EXPENSES' && ['atlas', 'ara'].includes(persona)) return `EXPENSES (every logged entry):\n${await require('./moneyWatch').expensesTag(arg)}`;
+      if (name === 'MONEY_SWEEP' && ['atlas', 'ara'].includes(persona)) {
+        if (!asked || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(String(asked)) || depth > 1) return 'MONEY_SWEEP: only runs on his own request (it reads his email and logs entries), so it did not run.';
+        try { return await require('./moneyWatch').sweep(arg); } catch (e) { console.error(`money watch failed: sweep: ${e.message}`); return `MONEY_SWEEP failed: ${e.message}`; }
+      }
       if (name === 'WORKER_USAGE' && ['jarvis', 'ara'].includes(persona)) {
         try { return `WORKER USAGE (measured, server/workerUsage.js):\n${await require('./workerUsage').usageTag(arg)}`; }
         catch (e) { console.error(`worker usage failed: ${e.message}`); return `WORKER_USAGE failed: ${e.message}`; }
