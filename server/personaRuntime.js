@@ -915,7 +915,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] });
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
         await gc.relayAnswered(id, answer, { from: persona, message: msg });
-        return `YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first):\n${answer}`;
+        return `YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
       }
       return '';
     } catch (e) {
@@ -1181,6 +1181,16 @@ ${SHARED_OPS}
 // to me"). The message came from a teammate, so the answer goes to that teammate: by
 // name, "you" = them, Mr. Burrus in the third person. He reads it in the group, but it
 // isn't addressed to him. Last in the prompt so it wins over "as if he told you himself".
+// In the Empire group chat the personas' answers are posted where he reads them, so when A.R.A.
+// asked a teammate for their work (not his own question passed on) her reply answers THEM by name:
+// she was reporting to him as if the teammate hadn't spoken (owner, 2026-12-07). Only A.R.A., only
+// in the group, only a teammate-to-teammate ask; every other caller gets nothing added.
+function teammateReplyNote(persona, id, message, sink) {
+  if (persona !== 'ara' || !(sink && sink.group)) return '';
+  if (require('./groupChat').hisWords(message)) return '';
+  const name = (ROSTER[id] && ROSTER[id].name) || 'your teammate';
+  return `\n[IN THE GROUP: ${name} just answered you and he can read it. Your reply is to ${name}: say it to them by name ("Got it, ${name} — …", "you"), react to what they gave you, and say what happens next. Professional, no flirting or pet names with a teammate. Mr. Burrus is "he" / "Mr. Burrus" in this reply, not "you"; don't recap their answer to him as if he hadn't seen it.]`;
+}
 function talkingTo(id, from, message = '') {
   const fromName = (ROSTER[from] && ROSTER[from].name) || 'a teammate';
   if (require('./groupChat').hisWords(message)) return `[WHO YOU'RE TALKING TO — ${fromName} is passing on Mr. Burrus's own question to you (in the team's group chat or for him). Answer HIM directly — "you" is Mr. Burrus — not ${fromName}.]`;
@@ -2032,6 +2042,6 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = {
+module.exports = { teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };
