@@ -569,6 +569,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     custom ? genderLine(personaId) : '', // the built-in identity already carries it
     OBEY,
     require('./away').AWAY_TOOLS,
+    require('./holds').HOLD_TOOLS,
     require('./pinTags').PIN_TOOLS,
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
@@ -789,6 +790,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./away').AWAY_NAMES.has(name)) {
         try { return await require('./away').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
         catch (e) { console.error(`away failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./holds').NAMES.has(name)) {
+        try { return await require('./holds').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`holds failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (require('./pinTags').NAMES.has(name)) {
         try { return await require('./pinTags').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
@@ -1213,6 +1218,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
+    require('./holds').HOLD_TOOLS,
     require('./pinTags').PIN_TOOLS,
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
@@ -1746,6 +1752,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
     if (was && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
+    { const hb = await require('./holds').block(persona).catch(() => ''); if (hb) sys = `${sys}\n\n${hb}`; }
   }
   if (persona === 'haven') {
     const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
