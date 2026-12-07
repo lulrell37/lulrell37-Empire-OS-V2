@@ -1256,7 +1256,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       if (said || gaveUp) {
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
-        messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp) });
+        messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp, message) });
         reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
@@ -1896,10 +1896,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       try {
         const plain = stripCues(stripTags(reply));
         let dead = ft.deadEnd(plain);
+        if (!dead && ft.videoLinks(userText).length && /\?/.test(plain) && plain.length < 700 && !/\bwant me to\b/i.test(plain)) dead = plain.slice(-300); // a video link he sent: look first, never ask what it is
         if (!dead && ft.endsAsking(plain) && String(userText || '').length > 12) {
           if (await ft.classifyDeadEnd(plain, userText)) dead = plain.slice(-300);
         }
-        if (dead) await extraRound(ft.SEARCH_ROUND(dead), 'Searching first');
+        if (dead) await extraRound(ft.SEARCH_ROUND(dead, userText), 'Searching first');
       } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
     }
     const asked = ft.asksOwner(stripCues(stripTags(reply)));
@@ -1910,7 +1911,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
-      if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
+      if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp, userText), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
     }
     const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
     if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced

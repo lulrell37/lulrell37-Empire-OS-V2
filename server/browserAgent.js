@@ -577,6 +577,7 @@ RULES
 - Never type a password, card number or code he didn't give you in this task. Don't try to get around a CAPTCHA, 2FA or a block — "ask" him.
 - Prefer going straight to a URL when you know it (a search results URL, a profile URL). Use an element only by its [n] from the CURRENT page.
 - A one-time sign-in link (a magic link, a verify / confirm link) works ONCE: open it once, then read where it landed; it may take a few seconds to redirect. Never open the same link twice. If it says expired, invalid or redirect error, it's spent: go back to the sign-in page, enter the email again and send a new one, then stop with "ask" saying a new link was sent (the newest email is fetched for you).
+- A page that says "too many requests" / 429 / rate limit means the site is throttling you: do NOT reload or re-open it in a loop (that makes it worse and the browser holds your next load of that site for a minute or more). Wait, come at the page another way (the home page, then click through), and if it is still limited, "done" with success false saying it was rate limited and when.
 - If the same thing fails twice, try another way; if there's no other way, "done" and say what stopped you.${SECRETS_NOTE(keys)}
 - Be quick: ${MAX_STEPS} steps at most.${planned ? `
 
@@ -634,6 +635,38 @@ async function settleRedirects(b, ms = 20000) {
   }
 }
 
+// Rate limits (2026-12-06: Instagram answered "too many requests" to every profile load right after a good sign-in, because
+// the brain reloaded in quick succession). Per host: a minimum gap between page loads on the sites that throttle, and a
+// cool-down that doubles each time a page says too many requests (60 s, 2 min, 4 min, 5 min cap).
+const RATE_LIMITED = /\b(?:too many requests|error 429|http 429|429 too many|rate[- ]limit(?:ed)?|please wait a few minutes|try again later|temporarily blocked)\b/i;
+const THROTTLED_HOSTS = /(?:^|\.)(?:instagram\.com|facebook\.com|x\.com|twitter\.com|tiktok\.com)$/i;
+const HOST_GAP_MS = Number(process.env.BROWSE_HOST_GAP_MS || 8000);
+const HOST_COOL = new Map(); // host -> { until, strikes, lastLoad }
+function hostOf(url) { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } }
+// ms to wait before loading `url` (0 = go now).
+function pacingMs(url, now = Date.now()) {
+  const h = hostOf(url);
+  if (!h || !THROTTLED_HOSTS.test(h)) return 0;
+  const st = HOST_COOL.get(h);
+  if (!st) return 0;
+  return Math.max(0, st.until - now, st.lastLoad ? st.lastLoad + HOST_GAP_MS - now : 0);
+}
+function noteLoad(url, now = Date.now()) {
+  const h = hostOf(url);
+  if (!h || !THROTTLED_HOSTS.test(h)) return;
+  const st = HOST_COOL.get(h) || { until: 0, strikes: 0, lastLoad: 0 };
+  st.lastLoad = now; HOST_COOL.set(h, st);
+}
+function noteRateLimit(url, now = Date.now()) {
+  const h = hostOf(url);
+  const st = HOST_COOL.get(h) || { until: 0, strikes: 0, lastLoad: 0 };
+  st.strikes += 1;
+  st.until = now + Math.min(300000, 60000 * 2 ** (st.strikes - 1));
+  HOST_COOL.set(h, st);
+  return st.until - now;
+}
+function noteLoadedOk(url) { const st = HOST_COOL.get(hostOf(url)); if (st) st.strikes = 0; }
+
 async function doAction(b, a, last, secrets = {}) {
   switch (a.type) {
     case 'goto': {
@@ -648,6 +681,9 @@ async function doAction(b, a, last, secrets = {}) {
       // Page.navigate doesn't throw when the page fails to load; it returns errorText.
       // Ignored, a failed load read as "opened" and a worker re-opened a one-time
       // Groq sign-in link 7 times on a blank page (2026-11-26).
+      const pace = Math.min(pacingMs(url), 120000);
+      if (pace > 0) await new Promise((r) => setTimeout(r, pace));
+      noteLoad(url);
       const nav = await b.cdp.send('Page.navigate', { url }, b.session);
       if (oneTimeLink(url)) SPENT_LINKS.set(url, Date.now());
       if (nav && nav.errorText) throw new Error(`the page didn't load (${nav.errorText}). A one-time sign-in link that fails like this is usually used up or expired: request a fresh one instead of opening it again`);
@@ -655,6 +691,14 @@ async function doAction(b, a, last, secrets = {}) {
       const landed = oneTimeLink(url) ? await ev(b, '({ u: location.href, t: (document.body ? document.body.innerText : "").slice(0, 2000) })').catch(() => null) : null;
       if (landed && (SPENT.test(landed.u) || SPENT.test(landed.t))) {
         return `opened the sign-in link, but it's spent or expired (${String(landed.u).slice(0, 80)}). Don't open it again: go back to the sign-in page, enter the email and send a NEW link; the newest email is fetched and opened for you`;
+      }
+      if (THROTTLED_HOSTS.test(hostOf(url))) {
+        const seen = await ev(b, '(document.body ? document.body.innerText : "").slice(0, 1500)').catch(() => '');
+        if (RATE_LIMITED.test(String(seen))) {
+          const wait = noteRateLimit(url);
+          return `opened ${url}, but ${hostOf(url)} answered "too many requests". Do NOT reload it or try the same page again right now: the site is throttling this browser and every extra load makes it worse. The next load of ${hostOf(url)} is held for about ${Math.round(wait / 1000)} s on its own. Meanwhile do something else, or reach the page a different way (click through from the home page), and if it is still limited after that wait, finish as blocked by the site's rate limit (say the time) instead of retrying in a loop`;
+        }
+        noteLoadedOk(url);
       }
       return `opened ${url === a.url ? a.url : '(a link found in his email)'}`;
     }
@@ -971,6 +1015,6 @@ const BROWSE_TOOLS = ` - [BROWSE: the task, in full] — your own computer: a re
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };
