@@ -18,16 +18,16 @@ const { pushAlert } = require('./pushSender');
 
 const TZ = 'America/New_York';
 const SEEN_MAX = 140;
-const POLL_EVERY_HOURS = 2;
-const DAY_START_HOUR = 6;
-const DAY_END_HOUR = 23;
+const DAY_START_HOUR = 6; // breaking watch: before this only a 'major' one gets through
+const DEFAULT_BRIEF_TIMES = '06:15,20:00';
+const SLOT_CATCHUP_MIN = 180; // a restart inside this window after a slot's time still sends it, once
+const MORNING_WAIT_MIN = 30;
 let busy = false;
 
 function hourET() {
   return parseInt(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date()), 10) % 24;
 }
-const pollSlot = () => `${todayET()}-b${Math.floor(hourET() / POLL_EVERY_HOURS)}`;
-const inPollWindow = () => { const h = hourET(); return h >= DAY_START_HOUR && h < DAY_END_HOUR; };
+const pollSlot = () => `${todayET()}-b${Math.floor(hourET() / 2)}`;
 
 const asOf = () => new Intl.DateTimeFormat('en-US', { timeZone: TZ, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,7 +80,7 @@ function parseBrief(text) {
 
 // --- Tier 2: full brief ---
 // `after`: a send that must reach him before this brief does (the 🚨 breaking alert).
-async function refreshNewsBrief({ force = false, trigger = 'break', breaking = '', after = null } = {}) {
+async function refreshNewsBrief({ force = false, trigger = 'break', breaking = '', after = null, label = '' } = {}) {
   if (busy && !force) return { skipped: 'busy' };
   if ((await getSetting('news_wire', '1')) !== '1' && !force) return { skipped: 'off' };
   busy = true;
@@ -147,7 +147,7 @@ MONEY|<YYYY-MM-DD>|<one line>
     // Nothing current: send nothing, and leave the last brief on the HUD.
     if (!headlines.length) { console.log('newswire: no fresh headlines — brief not sent'); return { skipped: 'no fresh news in the last 24 hours' }; }
 
-    const slotLabel = trigger === 'manual' ? 'manual' : 'break';
+    const slotLabel = trigger === 'manual' ? 'manual' : trigger === 'scheduled' ? 'scheduled' : 'break';
     // Merge into the HUD row, never replace it — it also carries the routine,
     // Batman Protocol and score that every persona's context reads.
     const hudNow = (await syncedRow('hud_state', 'singleton')) || {};
@@ -168,9 +168,9 @@ MONEY|<YYYY-MM-DD>|<one line>
     // below start only once his brief (voice note + text) has gone out. Not awaited
     // here, so [NEWS_NOW] gets the brief back without waiting on the send. If the send
     // fails, the desks still run (logged for the sentinel).
-    const sentBrief = Promise.resolve(after).catch(() => {}).then(() => require('./talonAlerts').sendFromAra(`📰 **W.I.R.E. — ${trigger === 'manual' ? 'news brief' : 'breaking news'}**, Mr. Burrus.\n\n${brief}`))
+    const sentBrief = Promise.resolve(after).catch(() => {}).then(() => require('./talonAlerts').sendFromAra(`📰 **W.I.R.E. — ${trigger === 'manual' ? 'news brief' : trigger === 'scheduled' ? (label || 'news brief') : 'breaking news'}**, Mr. Burrus.\n\n${brief}`))
       .catch((e) => console.error('newswire failed: sending the brief:', e.message));
-    if (trigger !== 'manual') {
+    if (trigger !== 'manual' && breaking) {
       await pushAlert(`newswire:${todayET()}-${pollSlot()}`, 'W.I.R.E. — news brief', lead.slice(0, 160), { kind: 'news' }).catch(() => {});
     }
 
@@ -196,35 +196,91 @@ MONEY|<YYYY-MM-DD>|<one line>
   }
 }
 
-// --- Tier 1: headline poll ---
-async function pollHeadlines() {
-  if (busy) return;
-  if (!inPollWindow()) return;
-  const stamp = pollSlot();
-  if ((await getSetting('news_poll_hour', '')) === stamp) return;
-  await setSetting('news_poll_hour', stamp);
-
-  let scan = '';
-  try { scan = await webResearch(`Breaking U.S., world and market news in the last two hours, as of ${asOf()} — headlines from apnews.com and ground.news, with sources and each one's publish time. Leave out anything older.`); }
-  catch (e) { console.error('newswire: poll search failed', e.message); return; }
-  if (!String(scan).trim()) return;
-
-  const seen = await loadSeen();
-  let verdict = { new: false };
-  try {
-    const j = await chatAs('anthropic', null, 'You are W.I.R.E., the Empire\'s news desk.', [{ role: 'user', content:
-`Right now it is ${asOf()}. Current headlines from the wires:\n${String(scan).slice(0, 4000)}\n\nYou have ALREADY reported these earlier:\n${seen.slice(0, 20).join(' | ') || '(nothing yet)'}\n\nIs there anything genuinely NEW and materially important since — a real development from today, not a rehash or an older story? Reply ONLY JSON:\n{"new": true|false, "headlines": ["short line", ...], "marketMove": true|false}` }], { maxTokens: 400 });
-    const m = String(j).match(/\{[\s\S]*\}/);
-    if (m) verdict = JSON.parse(m[0]);
-  } catch { return; }
-
-  await setSetting('news_last_poll', String(Date.now()));
-  if (Array.isArray(verdict.headlines) && verdict.headlines.length) await rememberHeadlines(verdict.headlines);
-
-  if (verdict.new) {
-    console.log('newswire: something broke — pulling a full read');
-    await refreshNewsBrief({ trigger: 'poll' });
+// --- Tier 1: the two scheduled briefs (owner, 2026-12-07) ---
+// "Turn off news alerts throughout the day. One in the morning after the A.R.A. brief, one at
+// night. Throughout the day is only breaking news." The 2-hourly headline poll is gone; regular
+// briefs go out only at the times in app_settings.news_brief_times (default 06:15 and 20:00 ET).
+// Between them only breakingWatch sends.
+const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+// "6:15, 21:00" / "6:15 AM, 9 PM" -> ['06:15','21:00'] sorted, unique, at most 4; null if nothing readable.
+function parseTimes(text) {
+  const out = [];
+  for (const part of String(text || '').split(/[,;&]|\band\b/i)) {
+    const m = part.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?$/i);
+    if (!m) { if (part.trim()) return null; continue; }
+    let h = parseInt(m[1], 10); const mi = m[2] ? parseInt(m[2], 10) : 0; const ap = (m[3] || '').toLowerCase();
+    if (ap) { if (h < 1 || h > 12) return null; h = (h % 12) + (ap === 'p' ? 12 : 0); }
+    if (h > 23 || mi > 59) return null;
+    out.push(`${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`);
   }
+  const u = [...new Set(out)].sort();
+  return u.length && u.length <= 4 ? u : null;
+}
+async function briefTimes() { return parseTimes(await getSetting('news_brief_times', DEFAULT_BRIEF_TIMES)) || parseTimes(DEFAULT_BRIEF_TIMES); }
+// ET date and minutes since midnight for an instant (Intl, so DST never shifts it).
+function etParts(now = Date.now()) {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(now));
+  const g = (t) => f.find((x) => x.type === t).value;
+  return { date: `${g('year')}-${g('month')}-${g('day')}`, min: (parseInt(g('hour'), 10) % 24) * 60 + parseInt(g('minute'), 10) };
+}
+// Which slots are due right now (pure): time reached, inside the catch-up window, not done today.
+// The day's first slot waits up to MORNING_WAIT_MIN for A.R.A.'s morning brief when it hasn't gone out.
+function dueSlots({ times, done = [], now = Date.now(), morningSent = true }) {
+  const { min } = etParts(now);
+  return times.filter((t, i) => {
+    const s = toMin(t);
+    if (done.includes(t) || min < s || min >= Math.min(s + SLOT_CATCHUP_MIN, 1440)) return false;
+    if (i === 0 && s < 12 * 60 && !morningSent && min < s + MORNING_WAIT_MIN) return false;
+    return true;
+  });
+}
+const SLOT_NAME = (t) => (toMin(t) < 12 * 60 ? 'morning news brief' : 'evening news brief');
+const slotTries = {};
+async function runScheduled(now = Date.now()) {
+  if ((await getSetting('news_wire', '1')) !== '1') return { skipped: 'off' };
+  const { date } = etParts(now);
+  let st = {}; try { st = JSON.parse(await getSetting('news_slots_done', '{}')) || {}; } catch { st = {}; }
+  if (st.date !== date) st = { date, done: [] };
+  const times = await briefTimes();
+  const morningSent = (await getSetting('morning_brief_date', '')) === date;
+  const due = dueSlots({ times, done: st.done, now, morningSent });
+  if (!due.length) return { skipped: 'no slot due' };
+  const t = due[0]; // one per tick; the next waits for the next tick
+  // Claim across processes (one run per slot per day), then save the slot BEFORE the slow build.
+  const [hh, mm] = t.split(':').map(Number);
+  const [y, mo, d] = date.split('-').map(Number);
+  const claims = require('./cronClaims');
+  const claimKey = `news_brief_${date}_${t}`;
+  const claimAt = Date.UTC(y, mo - 1, d, hh, mm);
+  if (!(await claims.claimSlot(claimKey, claimAt))) return { skipped: 'slot already claimed' };
+  const save = async (done) => setSetting('news_slots_done', JSON.stringify({ date, done }));
+  await save([...st.done, t]);
+  let r;
+  try { r = await refreshNewsBrief({ trigger: 'scheduled', label: SLOT_NAME(t) }); } catch (e) { r = { error: e.message }; }
+  if (r && (r.error || r.skipped === 'busy' || r.skipped === 'off')) {
+    // Nothing reached him: give the slot back so the next tick retries (an error up to 3 times, inside the window).
+    const key = `${date}_${t}`; slotTries[key] = (slotTries[key] || 0) + (r.error ? 1 : 0);
+    if (slotTries[key] < 3) { await save(st.done); await claims.release(claimKey, claimAt); }
+    if (r.error) console.error(`news wire failed: ${SLOT_NAME(t)} (${t} ET): ${r.error}`);
+    return { retry: true, ...r };
+  }
+  return { slot: t, ...r };
+}
+
+// [NEWS_TIMES: 6:15, 21:00] (A.R.A., J.A.R.V.I.S.): his own message only.
+async function setTimesTag(arg, asked) {
+  if (!String(asked || '').trim() || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked))) return 'not changed — only on his own message';
+  if (!String(arg || '').trim()) return `W.I.R.E.'s briefs go out at ${(await briefTimes()).join(', ')} ET (breaking news any hour).`;
+  const t = parseTimes(arg);
+  if (!t) return `couldn't read "${arg}" as brief times — use something like 6:15, 21:00 (1 to 4 times)`;
+  await setSetting('news_brief_times', t.join(','));
+  // A new time that has already passed today waits for tomorrow: changing the times never fires a brief by itself.
+  const { date, min } = etParts();
+  let st = {}; try { st = JSON.parse(await getSetting('news_slots_done', '{}')) || {}; } catch { st = {}; }
+  if (st.date !== date) st = { date, done: [] };
+  const passed = t.filter((x) => toMin(x) <= min && !st.done.includes(x));
+  if (passed.length) await setSetting('news_slots_done', JSON.stringify({ date, done: [...st.done, ...passed] }));
+  return `✓ W.I.R.E.'s regular briefs now go out at ${t.join(', ')} ET every day${passed.length ? ` (${passed.join(', ')} already passed today, so it starts tomorrow)` : ''}; a slot already sent today isn't repeated, and breaking news still comes at any hour`;
 }
 
 // --- Tier 0: breaking watch (owner, 2026-11-26) ---
@@ -575,10 +631,10 @@ async function tick() {
   if (busy) return;
   try {
     if ((await getSetting('news_wire', '1')) !== '1') return;
-    await pollHeadlines();
+    await runScheduled();
   } catch (e) {
     console.error('newswire failed: tick crashed:', e.message);
   }
 }
 
-module.exports = { tick, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };
+module.exports = { tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };

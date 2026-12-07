@@ -435,7 +435,7 @@ PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '
 PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
@@ -531,7 +531,7 @@ function araTools() {
     // Her extra tools (jobs, T.A.L.O.N.'s strategies), which this prompt didn't carry before.
     + (PERSONA_EXTRA_TOOLS.ara ? `\n${PERSONA_EXTRA_TOOLS.ara}` : '');
 }
-const NEWS_NOW_TOOL = ` - [NEWS_NOW] — have W.I.R.E. pull a fresh news brief right now (a few minutes; it goes to him in full on its own, so you add one line at most).
+const NEWS_NOW_TOOL = ` - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.'s two regular briefs go out (default 6:15 AM and 8 PM ET; between them only breaking news comes), only when he asks; [NEWS_TIMES] alone shows them.\n - [NEWS_NOW] — have W.I.R.E. pull a fresh news brief right now (a few minutes; it goes to him in full on its own, so you add one line at most).
  - [BREAKING_NOW] — when he asks about breaking news ("anything breaking?", "what's happening right now", "is something going on in DC?"): W.I.R.E. checks X and the web live (Grok) for anything in the last hour. Use it only when he asks; the automatic watch runs on its own every 30 min.`;
 
 function systemPrompt(ctx, gs, custom, mem) {
@@ -893,6 +893,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
+      if (name === 'NEWS_TIMES' && ['ara', 'jarvis'].includes(persona)) return `NEWS_TIMES: ${await require('./newsWire').setTimesTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'NEWS_NOW' && ['ara', 'wire'].includes(persona)) {
         const r = await require('./newsWire').refreshNewsBrief({ force: true, trigger: 'manual' });
         if (r && r.ok) return `NEWS_NOW: ✓ W.I.R.E. pulled a fresh brief and it already went to him in full from A.R.A.'s bot — don't paste it; answer his question from it in a few lines.\n${await newsBlock({ fresh: true })}`;
