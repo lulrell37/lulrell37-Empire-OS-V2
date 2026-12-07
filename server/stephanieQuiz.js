@@ -247,14 +247,53 @@ function gradedLines(results) {
       : `${r.n}. ${r.a} × ${r.b}: he said ${r.said} ✗ (right answer ${r.answer}; work it: ${r.how}${r.slip ? `; likely slip: ${r.slip}` : ''})`)).join('\n');
 }
 
+
+// "Pause the drills" in his words, done in code (owner, 2026-12-07: he asked her to pause the drills, she said done and
+// asked about the lesson again, nothing had run: pausing depended on the model writing [QUIZ_OFF]). His own message only;
+// voice-to-text "drools" / "drills" / "quizzes" count; questions, negations, conditionals and quotes never switch anything.
+const DRILL = /\b(?:drills?|drools?|dr[iu]ll?s|quiz(?:zes)?|multiplication(?: (?:drills?|questions|sets?|problems))?|math (?:questions|problems|drills?))\b/i;
+const PAUSE_VERBS = /\b(?:pause|stop|hold off|hold|cut off|turn(?:ed|ing)? (?:\w+ ){0,3}off|switch(?:ed|ing)? (?:\w+ ){0,3}off|no more|quit|cancel|skip|silence|mute|disable)\b/i;
+const RESUME_VERBS = /\b(?:resume|restart|start (?:\w+ ){0,3}again|turn(?:ed|ing)? (?:\w+ ){0,3}on|switch(?:ed|ing)? (?:\w+ ){0,3}on|back on|unpause|un-pause|bring (?:\w+ )?back|enable)\b/i;
+const NOT_A_COMMAND = /\b(?:if|when|unless|whenever|should|would|did|didn'?t|do not|don'?t|never|not|said|says|told|why|how|what|which|who)\b[^.!?\n]{0,40}\b(?:pause|stop|hold|cut|turn|switch|no more|quit|cancel|skip|resume|restart|start|unpause|enable|disable|mute)/i;
+function drillIntent(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length > 600 || /^\[/.test(raw)) return null;
+  const sentences = raw.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?\n])\s+/);
+  let found = null;
+  for (const s of sentences) {
+    const x = s.trim();
+    if (!x || !DRILL.test(x)) continue;
+    if (/\?\s*$/.test(x) && !/^(?:can|could|will|would) you\b/i.test(x) && !/\bplease\b/i.test(x)) continue; // a question about it, not an order
+    const negated = /\b(?:don'?t|do not|never|not|no need to|without)\s+(?:\w+\s+){0,2}(?:pause|stop|hold|cut|turn|switch|skip|quit|cancel)/i.test(x) || (NOT_A_COMMAND.test(x) && !/^(?:can|could|will|would) you\b/i.test(x) && !/^(?:please\s+)?(?:hey\s+\w+,?\s+)?(?:pause|stop|hold|turn|switch|no more|cut|resume|restart|start)/i.test(x));
+    if (negated) continue;
+    const off = PAUSE_VERBS.test(x), on = RESUME_VERBS.test(x);
+    if (off && !on) found = 'off'; else if (on && !off) found = 'on';
+  }
+  return found;
+}
+async function applyDrillIntent(asked) {
+  const want = drillIntent(asked);
+  if (!want) return '';
+  const now = await isOn();
+  if (want === 'off') {
+    if (!now) return '[DRILL: he asked you to pause the drills and they are ALREADY paused (the code checked). Say so in a few words; nothing to do.]';
+    await setSetting('steph_quiz_on', '0');
+    return '[DRILL PAUSED BY THE CODE just now because he asked: no more sets until he says to start them again. This is done (no tag needed); tell him in a few words and go on with the lesson.]';
+  }
+  if (now) return '';
+  await setSetting('steph_quiz_on', '1');
+  return '[DRILL RESUMED BY THE CODE just now because he asked: a set every 30 min, 8 AM-10 PM ET. Tell him in a few words.]';
+}
+
 // For her prompt every turn: the last set and its answer key. With `asked` (his
 // message this turn) answers to the open set are graded in code first.
 async function quizBlock(asked = '') {
   const g = asked ? await gradeTurn(asked).catch((e) => { console.error(`stephanie quiz failed: grading: ${e.message}`); return null; }) : null;
   const q = await load();
   const spell = await spelling.spellingBlock().catch(() => '');
+  const drill = asked ? await applyDrillIntent(asked).catch((e) => { console.error(`stephanie quiz failed: pause by words: ${e.message}`); return ''; }) : '';
   const out = await quizBlockCore(g, q);
-  return out ? (spell ? `${out}\n${spell}` : out) : spell;
+  return [drill, out, spell].filter(Boolean).join('\n');
 }
 
 function quizBlockCore(g, q) {
@@ -293,6 +332,6 @@ async function quizTag(name, arg, asked = '') {
 }
 
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
-const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 3rd-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks.`;
+const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks.`;
 
-module.exports = { readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };

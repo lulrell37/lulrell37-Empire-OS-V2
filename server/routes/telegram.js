@@ -314,6 +314,9 @@ async function handleMessages(personaId, bot, msgs) {
   // He used Telegram's reply on an earlier message: tell the persona which one.
   text = await withReplyContext(msg, personaId, text);
 
+  // The same words sent twice inside ~90 s (a doubled voice note, a double tap) are answered once (server/turnQueue.js).
+  const inGroupChat = require('../groupChat').isGroupChat(msg.chat);
+  if (!inGroupChat && !msgs.some(mediaOf) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
   // Every reply goes out as both a voice note and text, however he wrote in.
   await bot.sendChatAction(chatId, 'record_voice');
   const keepTyping = setInterval(() => bot.sendChatAction(chatId, 'record_voice').catch(() => {}), 6000);
@@ -323,7 +326,11 @@ async function handleMessages(personaId, bot, msgs) {
   // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
-    const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat), voice: !!voice });
+    // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
+    const result = await require('../turnQueue').serialize(personaId, async () => {
+      const out = await runPersonaTurn(personaId, text, deliver, { group: inGroupChat, voice: !!voice });
+      return out;
+    });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {

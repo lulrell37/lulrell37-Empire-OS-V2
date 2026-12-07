@@ -1754,6 +1754,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'stephanie') {
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
+    { const lb = await require('./stephanieCourse').lessonBlock().catch((e) => { console.error(`stephanie course failed: lesson block: ${e.message}`); return ''; }); if (lb) sys = `${sys}\n\n${lb}`; }
     const quiz = await require('./stephanieQuiz').quizBlock(/^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
     if (quiz) sys = `${sys}\n\n${quiz}`;
   }
@@ -1907,6 +1908,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     else if (!findTags(reply).length) {
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
+    }
+    // S.T.E.P.H.A.N.I.E. inside a lesson: a reply that runs ahead of the saved section (or asks if the lesson is complete with
+    // sections left) gets one rewrite from the saved position (owner, 2026-12-07, "she's jumping around").
+    if (persona === 'stephanie' && cantEligible) {
+      try { const note = await require('./stephanieCourse').lessonProblem(stripCues(stripTags(reply))); if (note) await extraRound(note, 'Back to her place in the lesson'); }
+      catch (e) { console.error(`stephanie course failed: position check: ${e.message}`); }
     }
     const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
     if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced
