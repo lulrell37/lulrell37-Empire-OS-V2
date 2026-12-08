@@ -111,7 +111,19 @@ const d = () => ({
 const araScold = (brief) => require('./araEscalate').araScold(brief);
 
 const SHORT_QUIET_MS = 90 * 60e3;
-async function isOn() { return (await getSetting('steph_quiz_on', '1').catch(() => '1')) !== '0'; }
+// A "rest of the day" pause comes back by itself the next ET day (steph_quiz_resume_day), so it never stays off silently.
+const nextDay = (ymd) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+async function isOn() {
+  const on = (await getSetting('steph_quiz_on', '1').catch(() => '1')) !== '0';
+  if (on) return true;
+  const until = await getSetting('steph_quiz_resume_day', '').catch(() => '');
+  if (until && dayET(Date.now()) >= until) {
+    await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', '');
+    console.log('stephanie quiz resumed: his rest-of-the-day pause ended');
+    return true;
+  }
+  return false;
+}
 
 // The cron: one set, if it's waking hours and the drill is on.
 async function tick({ force = false, now = new Date() } = {}) {
@@ -265,11 +277,27 @@ const DRILL = /\b(?:drills?|drools?|dr[iu]ll?s|quiz(?:zes)?|multiplication(?: (?
 const PAUSE_VERBS = /\b(?:pause|stop|hold off|hold|cut off|turn(?:ed|ing)? (?:\w+ ){0,3}off|switch(?:ed|ing)? (?:\w+ ){0,3}off|no more|quit|cancel|skip|silence|mute|disable)\b/i;
 const RESUME_VERBS = /\b(?:resume|restart|start (?:\w+ ){0,3}again|turn(?:ed|ing)? (?:\w+ ){0,3}on|switch(?:ed|ing)? (?:\w+ ){0,3}on|back on|unpause|un-pause|bring (?:\w+ )?back|enable)\b/i;
 const NOT_A_COMMAND = /\b(?:if|when|unless|whenever|should|would|did|didn'?t|do not|don'?t|never|not|said|says|told|why|how|what|which|who)\b[^.!?\n]{0,40}\b(?:pause|stop|hold|cut|turn|switch|no more|quit|cancel|skip|resume|restart|start|unpause|enable|disable|mute)/i;
+// "Don't send me nothing else for the rest of the day" (owner, 2026-12-07 1:00 PM, to S.T.E.P.H.A.N.I.E.): no drill word, so
+// nothing paused, and A.R.A. told him off for the drill an hour later. In her chat, an order to stop sending him anything is a pause.
+const QUIET = /\b(?:(?:do ?n[o']?t|never|stop)\s+(?:be\s+)?(?:send(?:ing)?|messag(?:e|ing)|text(?:ing)?|bother(?:ing)?|ping(?:ing)?)\s+me\b|(?:leave|let) me (?:alone|be)\b|no more (?:messages|texts|questions|sets))/i;
+const QUIET_DAY = /\b(?:rest of (?:the|today)|for today|today|tonight|the day)\b/i;
+function quietIntent(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length > 400 || /^\[/.test(raw)) return null;
+  for (const s of raw.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?\n])\s+/)) {
+    const x = s.trim();
+    if (!x || /\?\s*$/.test(x)) continue;
+    if (/\b(?:if|when|unless|whenever|should|would|said|says|told|why|how)\b[^.!?\n]{0,40}\b(?:send|message|text|leave|bother|ping)/i.test(x)) continue;
+    if (QUIET.test(x)) return { until: QUIET_DAY.test(raw) ? 'day' : 'ask' };
+  }
+  return null;
+}
 function drillIntent(text) {
   const raw = String(text || '').trim();
   if (!raw || raw.length > 600 || /^\[/.test(raw)) return null;
   const sentences = raw.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?\n])\s+/);
   let found = null;
+  if (quietIntent(raw)) found = 'off';
   for (const s of sentences) {
     const x = s.trim();
     if (!x || !DRILL.test(x)) continue;
@@ -288,10 +316,17 @@ async function applyDrillIntent(asked) {
   if (want === 'off') {
     if (!now) return '[DRILL: he asked you to pause the drills and they are ALREADY paused (the code checked). Say so in a few words; nothing to do.]';
     await setSetting('steph_quiz_on', '0');
+    const qi = quietIntent(asked);
+    if (qi && qi.until === 'day') {
+      const tomorrow = nextDay(dayET(Date.now()));
+      await setSetting('steph_quiz_resume_day', tomorrow);
+      return '[DRILL PAUSED BY THE CODE just now because he asked you not to send him anything for the rest of the day: no sets, reminders or telling-off from A.R.A. today; the drill comes back by itself tomorrow at 8 AM ET (or when he says to start it). This is done (no tag needed); tell him that in a few words.]';
+    }
+    await setSetting('steph_quiz_resume_day', '');
     return '[DRILL PAUSED BY THE CODE just now because he asked: no more sets until he says to start them again. This is done (no tag needed); tell him in a few words and go on with the lesson.]';
   }
   if (now) return '';
-  await setSetting('steph_quiz_on', '1');
+  await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', '');
   return '[DRILL RESUMED BY THE CODE just now because he asked: a set every 30 min, 8 AM-10 PM ET. Tell him in a few words.]';
 }
 
@@ -338,8 +373,8 @@ async function quizTag(name, arg, asked = '') {
     return `✓ scored ${n}/5`;
   }
   if (!String(asked || '').trim()) return 'not done — only on his own message';
-  if (name === 'QUIZ_OFF') { await setSetting('steph_quiz_on', '0'); return '✓ drill paused — no more sets until he says to start again'; }
-  if (name === 'QUIZ_ON') { await setSetting('steph_quiz_on', '1'); return '✓ drill back on — a set every 30 min, 8 AM-10 PM ET'; }
+  if (name === 'QUIZ_OFF') { await setSetting('steph_quiz_on', '0'); await setSetting('steph_quiz_resume_day', ''); return '✓ drill paused — no more sets until he says to start again'; }
+  if (name === 'QUIZ_ON') { await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', ''); return '✓ drill back on — a set every 30 min, 8 AM-10 PM ET'; }
   if (name === 'QUIZ_NOW') { const r = await tick({ force: true }); return r.sent ? '✓ a new set just went out (it\'s already in the chat, don\'t repeat it)' : `not sent: ${r.skipped}`; }
   return '';
 }
@@ -347,4 +382,4 @@ async function quizTag(name, arg, asked = '') {
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
 const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
 
-module.exports = { drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
