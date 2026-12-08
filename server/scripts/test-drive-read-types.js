@@ -6,7 +6,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
 const M = (t) => `application/vnd.google-apps.${t}`;
 
 // id -> { meta, body } ; export bodies keyed `${id}|${mime}`
-let files, exports_, calls;
+let files, exports_, calls; const forms = {};
 function reset() { files = {}; exports_ = {}; calls = []; }
 const res = (status, body) => ({ ok: status < 400, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)), json: async () => body, body: 'STREAM:' + JSON.stringify(body) });
 global.fetch = async (url) => {
@@ -14,6 +14,7 @@ global.fetch = async (url) => {
   calls.push(url.pathname + url.search);
   if (url.hostname === 'oauth2.googleapis.com') return res(200, { access_token: 'tok', expires_in: 3600 });
   const m = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)(\/export)?$/);
+  if (url.hostname === 'forms.googleapis.com') { const fm = url.pathname.match(/^\/v1\/forms\/([^/]+)$/); return fm && forms[fm[1]] ? res(200, forms[fm[1]]) : res(403, 'forms api refused'); }
   if (!m) return res(404, 'nope');
   const f = files[m[1]];
   if (!f) return res(404, 'not found');
@@ -84,12 +85,27 @@ const G = require('../google');
   files.Z = { id: 'Z', name: 'z', mimeType: M('shortcut'), shortcutDetails: { targetId: 'GONE' } };
   await assert.rejects(() => G.driveRawText(files.Z), /google 404/);
   // types Drive can't give as text: clear message naming the type, never a 403 / blank
-  for (const t of ['form', 'site', 'script', 'map']) {
+  for (const t of ['site', 'script', 'map']) {
     reset();
     files.X = { id: 'X', name: 'x', mimeType: M(t) };
     await assert.rejects(() => G.driveRawText(files.X), new RegExp(`Google ${t} file`));
     await assert.rejects(() => G.driveRead({ fileId: 'X' }), /can't give as text/);
   }
+  // Google Form (the Blueprint replay): read through the Forms API, never "can't give as text"
+  reset();
+  files.FB = { id: 'FB', name: 'The Blueprint', mimeType: M('form') };
+  forms.FB = { info: { title: 'The Blueprint', description: 'Intake' }, items: [
+    { title: 'Your goal', questionItem: { question: { required: true } } },
+    { title: 'Pick one', questionItem: { question: { choiceQuestion: { options: [{ value: 'A' }, { value: 'B' }] } } } },
+    { title: 'Section 2' }] };
+  const ft = await G.driveRead({ fileId: 'FB' });
+  assert.ok(/The Blueprint/.test(ft) && /1\. Your goal \(required\)/.test(ft) && /2\. Pick one/.test(ft) && /- B/.test(ft) && /## Section 2/.test(ft), ft);
+  assert.strictEqual(G.formText({}, 'x'), 'x'); // empty form: no crash
+  files.FS = { id: 'FS', name: 'sc', mimeType: M('shortcut'), shortcutDetails: { targetId: 'FB' } };
+  assert.ok(/Your goal/.test(await G.driveRead({ fileId: 'FS' })), 'shortcut to a form');
+  // Forms API refusing says why, not a blank
+  files.FN = { id: 'FN', name: 'n', mimeType: M('form') };
+  await assert.rejects(() => G.driveRead({ fileId: 'FN' }), /google 403|forms api/i);
   // empty Doc gives an empty string, not "undefined"
   reset();
   files.E = { id: 'E', name: 'e', mimeType: M('document') };

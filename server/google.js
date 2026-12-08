@@ -510,6 +510,25 @@ function textExportMime(mimeType) {
   return null;
 }
 
+// Google Forms can't be exported by Drive; the Forms API (covered by the drive scope) gives the structure.
+const FORM_MIME = 'application/vnd.google-apps.form';
+function formText(form, fallbackName) {
+  const info = (form && form.info) || {};
+  const out = [info.title || info.documentTitle || fallbackName || 'Form'];
+  if (info.description) out.push(info.description);
+  let n = 0;
+  for (const it of (form && form.items) || []) {
+    const q = it.questionItem && it.questionItem.question;
+    if (!q && !it.title) continue;
+    const head = q ? `${++n}. ${it.title || '(untitled question)'}` : `## ${it.title}`;
+    out.push('', head + (q && q.required ? ' (required)' : ''));
+    if (it.description) out.push(it.description);
+    const opts = q && q.choiceQuestion && q.choiceQuestion.options;
+    if (opts) for (const o of opts) out.push(`   - ${o.value || (o.isOther ? 'Other' : '')}`);
+  }
+  return out.join('\n');
+}
+
 // Follow shortcuts (up to 5 hops) to the real file; returns { id, name, mimeType }.
 async function resolveDriveFile(file) {
   let f = file;
@@ -531,6 +550,7 @@ async function resolveDriveFile(file) {
 async function driveRawText(file) {
   const f = await resolveDriveFile(file);
   if (GAPPS.test(f.mimeType || '')) {
+    if (f.mimeType === FORM_MIME) return formText(await gapi(`https://forms.googleapis.com/v1/forms/${encodeURIComponent(f.id)}`), f.name);
     const mime = textExportMime(f.mimeType);
     if (!mime) throw new Error(`"${f.name || f.id}" is a ${String(f.mimeType).replace('application/vnd.google-apps.', 'Google ')} file, which Drive can't give as text`);
     return String((await gapi(`/drive/v3/files/${encodeURIComponent(f.id)}/export`, { query: { mimeType: mime }, raw: true })) || '');
@@ -683,6 +703,7 @@ async function driveStream(fileId, { format = '' } = {}) {
 }
 
 module.exports = {
+  formText,
   driveUploadFile, driveDownloadTo, driveStream, driveFolderAudio,
   calendarFind, calendarUpdate, driveMoveNote,
   accessToken, googleLinked, googleStatus, readDriveNote, saveDriveNote, gmailSend,
