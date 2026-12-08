@@ -1927,6 +1927,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
     const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
+    const readMiss = !doing && !findTags(reply).length && ft.readBackMiss(userText, looked.join('\n\n'), stripCues(stripTags(reply)));
+    if (readMiss) await extraRound(ft.READBACK_ROUND(readMiss), 'Reading it back').catch((e) => console.error(`follow through failed: read-back round: ${e.message}`));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));

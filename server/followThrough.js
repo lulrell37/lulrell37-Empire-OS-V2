@@ -254,4 +254,27 @@ function conditionalEntry(text) {
   return COND_TRIGGER.test(t) && !MARKET_NOW.test(t);
 }
 const CONDITIONAL_WARN = 'TRADE_ENTER not placed — he asked for an entry that waits for price (a retest / pullback), and [TRADE_ENTER] is a market order that would buy or sell NOW. Use [TRADE_RETEST: market | buy or sell | stop | target | level] instead: it watches the 15m chart and enters when a closed candle retests and holds. A pinned note triggers nothing, so never say it is pinned; say the watch started only if the [TRADE_RETEST] receipt says so.';
-module.exports = { videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+
+// 2026-12-07: "read me Scribe's scripts" had the note read back to her by READ_NOTE and she answered with a
+// recap of an earlier topic (a Bible tracker) instead. He asked to hear it read: if the lookups hold the note
+// and the reply carries almost none of its words, she gets one round to read it.
+const READ_ASK = /\b(?:read (?:me|them|it|that|this|those)(?: (?:back|out|aloud|over))?|read (?:back|out)|read\b[^.?!\n]{0,60}\bback to me|say it back|go over (?:them|it|those) (?:with me|out loud))\b/i;
+const wordsOf = (t) => new Set(String(t || '').toLowerCase().match(/[a-z']{5,}/g) || []);
+function readBackMiss(userText, lookedText, reply) {
+  const ask = stripQuoted(String(userText || '').replace(/^\[[^\]]{0,200}\]\s*/, ''));
+  if (!READ_ASK.test(ask) || /\?\s*$/.test(ask.trim()) && !/\bread\b[^?]*\bback\b/i.test(ask)) return '';
+  if (/^\s*\[(?:SENT ON YOUR OWN|The server restarted)/.test(String(userText))) return '';
+  const notes = [...String(lookedText || '').matchAll(/Note "([^"]{1,120})" \[id:[^\]]*\]:\n([\s\S]*?)(?=\nNote "|\n\n|$)/g)].filter((m) => m[2].length > 200);
+  if (!notes.length) return '';
+  const r = wordsOf(reply);
+  for (const m of notes) {
+    const w = [...wordsOf(m[2])];
+    if (w.length < 25) continue;
+    const hit = w.filter((x) => r.has(x)).length / w.length;
+    if (hit < 0.3) return m[1];
+  }
+  return '';
+}
+const READBACK_ROUND = (title) => `[He asked you to read something back to him and what you looked up ("${title}") is above, but your reply is about something else. Answer what he asked now: read it to him, in full where it has a script, from the text above, and nothing from earlier topics. No tags. ${'Never mention this note, flags, alarms, tool results or server notes to him'}.]`;
+
+module.exports = { readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
