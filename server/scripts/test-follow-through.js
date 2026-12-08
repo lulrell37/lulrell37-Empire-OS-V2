@@ -105,12 +105,12 @@ console.log('quoted, quiz and flag-argument rules ok');
   const dead = [
     "I don't have the full definitions in the data we pulled.", "I don't have that in our chat logs.", "That's not in our conversation history.",
     "I'm not sure which business model list you mean.", "Could you clarify which list you're talking about?", "Which one are you referring to?",
-    "Nothing came up for that.", "I couldn't find anything on it.", "I have no record of that.", "What do you mean by dropshipping here?",
+    "Nothing came up for that.", "That one's not ringing any bell from our chats, tasks, or Drive notes. Is that a project title, a stuck task, or something else?", "That doesn't ring a bell.", "Doesn't sound familiar to me.", "Is that a project title, or something else?", "I couldn't find anything on it.", "I have no record of that.", "What do you mean by dropshipping here?",
   ];
   const fine = [
     "Which do you prefer, the blue or the black?", "Should I go ahead and send it?", "Can you send me the code we texted to your phone?",
     "Let me check you on that: what's 6 x 7?", 'He said "I don\'t have that" and moved on.', "Here's the list: dropshipping, print-on-demand, affiliate.",
-    "Want me to look it up?", "I don't have your password for that account, only you do.",
+    "Want me to look it up?", 'Mr. Burrus, "Avengers Doomsday Under" is a Marvel film, DIS owns it.', "I don't have your password for that account, only you do.",
   ];
   for (const t of dead) assert.ok(ft.deadEnd(t), `dead end: ${t}`);
   for (const t of fine) assert.strictEqual(ft.deadEnd(t), '', `not a dead end: ${t}`);
