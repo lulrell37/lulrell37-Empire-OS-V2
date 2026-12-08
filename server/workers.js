@@ -354,9 +354,9 @@ function browseStatus(r) {
 // A code worker's report that says it didn't finish: FAILED -> failed, PARTLY DONE -> needs_you (partial, still shippable).
 function codeStatus(out) {
   if (out.status !== 'done') return out;
-  const first = String(out.result || '').trim();
-  if (/^FAILED\b/i.test(first)) return { ...out, status: 'failed' };
-  if (/^PARTLY DONE\b/i.test(first)) return { ...out, status: 'needs_you', partial: true };
+  const { verdict } = verdictOf(out.result);
+  if (verdict === 'FAILED') return { ...out, status: 'failed' };
+  if (verdict === 'PARTLY DONE') return { ...out, status: 'needs_you', partial: true };
   return out;
 }
 
@@ -479,6 +479,30 @@ async function dispatch(w, base, branch, leg) {
 // · [run](…)"). Its facts are shown separately (the branch and report links), and "Worker #12" must never reach him, so the
 // header line is dropped from the report text.
 const stripRunHeader = (t) => String(t || '').replace(/^\s*\*\*Worker #\d+ — [^\n]*\n+/, '').trim();
+// The verdict of a worker's report (DONE / PARTLY DONE / FAILED / CONTINUE), read the same way everywhere.
+// Skips the run header ("**Worker #N — done** …", "Worker #N: …"), blank lines and markdown marks; the verdict is the
+// first real line, or (an uppercase word only, so prose like "Failed tests:" never counts) one of the next two.
+// body = the report without that verdict line. No verdict found -> verdict ''.
+const VERDICT = /^(PARTLY DONE|DONE|FAILED|CONTINUE)(?![A-Za-z])/;
+function verdictOf(text) {
+  const lines = String(text || '').split('\n');
+  const kept = [];
+  let seen = 0, verdict = '', at = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const t = raw.replace(/^[\s>#*_`\-]+/, '').trim();
+    if (!t) continue;
+    if (/^Worker #\d+\b/i.test(t)) { at = at < 0 ? i : at; continue; }
+    if (seen >= 3) break;
+    const m = (seen === 0 ? new RegExp(VERDICT.source, 'i') : VERDICT).exec(t);
+    seen += 1;
+    if (m) { verdict = m[1].toUpperCase(); at = i; break; }
+  }
+  if (!verdict) return { verdict: '', body: stripRunHeader(text) };
+  const rest = lines.slice(at + 1).join('\n');
+  const same = lines[at].replace(/^[\s>#*_`\-]+/, '').trim().slice(verdict.length).replace(/^[*_`:.\-—\s]+/, '');
+  return { verdict, body: (same ? same + '\n' : '') + rest.replace(/^\n+/, '') };
+}
 async function runCode(w, signal) {
   if (!process.env.GITHUB_TOKEN && !deps) throw new Error('no GITHUB_TOKEN on the server, so a code worker can\'t be started on GitHub');
   const R = d().repo();
@@ -630,8 +654,9 @@ function fitSpoken(text) {
 function spokenReport(w) {
   if (w.kind === 'research') return spokenResearch(w);
   const clean = cleanSpoken;
-  const body = clean(String(w.result || '').replace(/^\s*(?:DONE|PARTLY DONE|FAILED|CONTINUE)\b[:.\-—\s]*/i, ''));
-  const partly = (w.status === 'done' || w.partial) && /^\s*PARTLY DONE/i.test(String(w.result || ''));
+  const vd = verdictOf(w.result);
+  const body = clean(vd.verdict ? vd.body : String(w.result || ''));
+  const partly = (w.status === 'done' || w.partial) && vd.verdict === 'PARTLY DONE';
   const ask = w.status === 'failed' ? 'Tell me if you want me to try again.'
     : w.status === 'needs_you' ? 'I am waiting on you.'
     : w.kind === 'code' && (w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed) ? 'Say push to ship it.' : '';
@@ -1262,7 +1287,7 @@ The branch \`${b.branch}\` is the COMBINED merge of these branches onto main (ea
 3. Run \`node scripts/check-shadowed-calls.js\` from the repo root.
 4. Review the combined diff for logical clashes the tests can't see: the same function or export defined twice, a function one branch changed that another branch calls the old way, a renamed or removed export still imported elsewhere, a tag, switch key or env name defined twice, both copies of a mirrored file (server/ and src/) changed differently, two AGENTS.md sections contradicting each other. Also ask WHAT THE COMBINED CHANGE COULD BREAK: ordinary inputs and other callers each branch's change now touches (every persona, quoted or casual text, relays and bot-sent turns, app and Telegram paths, mirrored copies). Fix every such risk on this branch with a test (false-positive tests included), then ask again on the fixed code, up to 4 rounds, until a pass finds nothing new; only trading, money or auth logic changes and things outside the code stay unfixed, under NEEDS YOUR OK with the reason.
 5. A test that fails: run it on \`origin/main\` too (\`git stash\`-free: use \`git worktree add /tmp/mainwt origin/main\`). Failing there as well = PRE-EXISTING, not this batch's; list it and move on. Failing only here = a clash: FIX IT on this branch, keeping every branch's intent (never delete a branch's feature to make a test pass, never weaken a test), re-run the full set, commit the fix on this branch (a normal commit; the job pushes it; never touch main, never force-push).
-Report: first line DONE only if every check passes at the end (after your fixes); otherwise FAILED. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, a WHAT CAN GO WRONG section, one line per risk ending FIXED (what, test name) or NEEDS YOUR OK (why), and a last line "Rounds run: N; the final round found nothing new" (never DONE while a risk is open or round 4 still found one), and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
+Report: first line DONE when every check passes at the end (after your fixes) apart from PRE-EXISTING failures (tests that also fail on origin/main: no database, ffmpeg, API keys or Chrome on this runner and the like). Pre-existing failures NEVER make the verdict FAILED: list them under a line starting "PRE-EXISTING (already failing on main, not caused by this batch):" and still report DONE. First line FAILED only for a failure the combined code introduced and you couldn't fix. The first line must be the bare verdict word, with no header or heading above it. Then: what you checked (the list of tests run and how many passed), every clash found and how you fixed it (files, which branches), pre-existing failures, a WHAT CAN GO WRONG section, one line per risk ending FIXED (what, test name) or NEEDS YOUR OK (why), and a last line "Rounds run: N; the final round found nothing new" (never DONE while a risk is open or round 4 still found one), and for FAILED the exact failing test, its output tail and why you couldn't fix it.${earlier ? `\n\nAN EARLIER ROUND FAILED. Its report:\n${String(earlier).slice(0, 2500)}\nStart from its commits on this branch; fix what it couldn't.` : ''}`;
 
 async function integrationBegin(pick, state, tmp, ctx) {
   const id = `i${Date.now().toString(36)}`;
@@ -1289,6 +1314,18 @@ async function integrationClose(all, b, id) {
   await ghRetry(`/repos/${owner}/${repo}/git/refs/heads/${b.branch}`, { method: 'DELETE' }).catch((e) => console.error(`integration check failed: branch ${b.branch} not deleted: ${e.message}`));
 }
 
+// The body of a passing check, worded so it can't contradict "passed": pre-existing failures (the ones that also fail on
+// main) are labelled as not caused by this push, and the word FAILED never appears in capitals.
+function passBody(body) {
+  let t = String(body || '').trim();
+  t = t.replace(/^[ \t>#*_`-]*PRE-?EXISTING[^\n]*?(?:\(|:|—|-)?[^\n]*$/gim, (line) => {
+    const rest = line.replace(/^[ \t>#*_`-]*PRE-?EXISTING\b[^:\n—]*[:—-]?\s*/i, '').replace(/\*+/g, '').trim();
+    return `Already failing before this push, not caused by it:${rest ? ' ' + rest : ''}`;
+  });
+  t = t.replace(/\bFAILED\b/g, 'failed').replace(/\bPARTLY DONE\b/g, 'partly done');
+  return t.slice(0, 2200);
+}
+
 async function integrationEvaluate(id) {
   if (inFlight.has(`int:${id}`)) return;
   await load();
@@ -1299,7 +1336,9 @@ async function integrationEvaluate(id) {
   if (!w || ['queued', 'running'].includes(w.status)) return;
   inFlight.add(`int:${id}`);
   try {
-    const passed = w.status === 'done' && !w.partial && !/^\s*(FAILED|PARTLY)/i.test(String(w.result || ''));
+    const vd = verdictOf(w.result);
+    // Only an explicit DONE passes: FAILED, PARTLY DONE, CONTINUE or no verdict at all blocks the ship.
+    const passed = w.status === 'done' && !w.partial && vd.verdict === 'DONE';
     const link = w.issueUrl ? `\nReport: ${w.issueUrl}` : '';
     b.history.push({ round: b.round, worker: w.id, status: w.status, at: Date.now() });
     if (w.status === 'stopped') {
@@ -1353,7 +1392,7 @@ async function integrationEvaluate(id) {
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
     const fixed = w.pushed && !/no commits/i.test(w.pushed);
-    await tellHim(`🧪 Integration check passed — it's live.\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'I found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${String(w.result || '').replace(/^\s*DONE\s*/i, '').slice(0, 2200)}${link}\n\n${tail}`);
+    await tellHim(`🧪 Integration check passed — it's live.\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'I found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${passBody(vd.body)}${link}\n\n${tail}`);
   } finally { inFlight.delete(`int:${id}`); }
 }
 
@@ -1589,4 +1628,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

@@ -150,6 +150,49 @@ const finish = (w, status, result, pushed = '') => { Object.assign(w, { status, 
   assert.match(out, /started combining/);
   assert.strictEqual(checkers().length, 0);
 
+  // 9. The verdict is read past the run header (2026-12-07: "**Worker #309 — done**" hid a FAILED, and it shipped).
+  const runCheck = async (status, result) => {
+    redeployed = 0;
+    setup(base());
+    await W.tag('WORKER_SHIP', '1, 2');
+    await until(() => checkers().length === 1 && checkers()[0].status === 'running');
+    finish(checkers()[0], status, result, 'no commits');
+    await until(() => told.length || checkers().length === 2);
+    return told[0] || '';
+  };
+  let msg = await runCheck('done', '**Worker #309 — done** · issue 295\n\nFAILED\n8 of 157 failing');
+  assert.strictEqual(patches().length, 0, 'header line before FAILED must not ship');
+  assert.strictEqual(checkers().length, 2, 'it goes round again');
+  msg = await runCheck('done', 'PARTLY DONE\nran most tests');
+  assert.strictEqual(patches().length, 0, 'PARTLY DONE blocks');
+  msg = await runCheck('done', '**Worker #309 — done**\n\n**DONE**\n157 tests run, 149 passed.\nPRE-EXISTING (already failing on main, not caused by this batch): test-a.js (no database), test-b.js (no ffmpeg)\nRounds run: 1; the final round found nothing new.');
+  assert.strictEqual(patches().length, 1, 'DONE with only pre-existing failures ships');
+  assert.match(msg, /Integration check passed — it's live/);
+  assert.match(msg, /Already failing before this push, not caused by it: test-a\.js/);
+  assert.ok(!/FAILED/.test(msg), 'a pass message never contains FAILED');
+  assert.ok(!/PRE-EXISTING/i.test(msg));
+  msg = await runCheck('done', 'No verdict line at all, just prose.');
+  assert.strictEqual(patches().length, 0, 'no verdict blocks the ship');
+  assert.match(checkers()[0].task, /PRE-EXISTING/);
+  assert.match(checkers()[0].task, /NEVER make the verdict FAILED/);
+
+  // verdictOf: the one parser.
+  const V = (t) => W.verdictOf(t).verdict;
+  assert.strictEqual(V('**Worker #5 — done** x\n\nFAILED\nwhy'), 'FAILED');
+  assert.strictEqual(V('Worker #5: finished\nPARTLY DONE: some'), 'PARTLY DONE');
+  assert.strictEqual(V('DONE\n1 failed test noted'), 'DONE');
+  assert.strictEqual(V('CONTINUE\nleft: x'), 'CONTINUE');
+  assert.strictEqual(V('Done. everything fine'), 'DONE');
+  assert.strictEqual(V('All good.\nFailed tests: none'), '', 'prose "Failed tests" and late words are not a verdict');
+  assert.strictEqual(V('Summary\nTests\nSomething\nFAILED'), '', 'too deep to be the verdict');
+  assert.strictEqual(V(''), '');
+  assert.strictEqual(V(undefined), '');
+  assert.strictEqual(W.codeStatus({ status: 'done', result: '**Worker #1 — done**\nFAILED\nx' }).status, 'failed');
+  assert.strictEqual(W.codeStatus({ status: 'done', result: '**Worker #1 — done**\nPARTLY DONE\nx' }).status, 'needs_you');
+  assert.strictEqual(W.codeStatus({ status: 'done', result: 'DONE\nx' }).status, 'done');
+  assert.strictEqual(W.codeStatus({ status: 'done', result: 'DONE\nFAILED tests were pre-existing' }).status, 'done');
+  assert.ok(!/worker/i.test(W._passBody('DONE only things I did')), 'wording stays first person');
+
   console.log('integration check: all pass');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
