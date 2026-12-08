@@ -1596,7 +1596,15 @@ const WX_RULE = 'Any question about the weather — now, later today, tonight, t
 // A.R.A. always has W.I.R.E.'s latest brief, with its age (owner, 2026-11-26: "if I
 // ask ara for an update she gets the latest from wire").
 const NEWS_STALE_MS = 60 * 60e3;
-async function newsBlock({ fresh = false } = {}) {
+async function newsScheduleLine() {
+  try {
+    const nw = require('./newsWire');
+    const hm = (t) => { const [H, M] = String(t).split(':').map(Number); return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'AM' : 'PM'}`; };
+    return `[W.I.R.E.'S BRIEF TIMES: regular news briefs go out at ${(await nw.briefTimes()).map(hm).join(' and ')} ET every day, and breaking news comes any hour, on its own. When he asks what time the news briefs are, answer from this line (times, and that breaking news comes any hour); no tag needed. To change them, [NEWS_TIMES: …] on his own message.]\n`;
+  } catch (e) { return ''; }
+}
+async function newsBlock(o = {}) { return (await newsScheduleLine()) + (await newsBlockBody(o)); }
+async function newsBlockBody({ fresh = false } = {}) {
   let h = {};
   try { h = (await require('./syncStore').syncedRow('hud_state', 'singleton')) || {}; } catch (e) { return `[W.I.R.E.'S LATEST BRIEF couldn't be read (${e.message}). For news or "what's going on" questions, emit [NEWS_NOW].]`; }
   if (!h.news_brief) return `[W.I.R.E. has no brief on file yet. For news or "what's going on" questions, emit [NEWS_NOW].]`;

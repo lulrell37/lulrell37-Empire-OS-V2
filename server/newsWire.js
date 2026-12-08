@@ -269,8 +269,9 @@ async function runScheduled(now = Date.now()) {
 
 // [NEWS_TIMES: 6:15, 21:00] (A.R.A., J.A.R.V.I.S.): his own message only.
 async function setTimesTag(arg, asked) {
-  if (!String(asked || '').trim() || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked))) return 'not changed — only on his own message';
+  // Reading the times needs no message from him (a replay or bot-sent turn can read them); only changing does.
   if (!String(arg || '').trim()) return `W.I.R.E.'s briefs go out at ${(await briefTimes()).join(', ')} ET (breaking news any hour).`;
+  if (!String(asked || '').trim() || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked))) return 'not changed — only on his own message';
   const t = parseTimes(arg);
   if (!t) return `couldn't read "${arg}" as brief times — use something like 6:15, 21:00 (1 to 4 times)`;
   await setSetting('news_brief_times', t.join(','));
