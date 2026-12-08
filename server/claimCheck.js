@@ -55,6 +55,9 @@ const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|i
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
 
+// "Starting with the first one you gave me:" introduces content that follows; it isn't an action (2026-12-07).
+const LEAD_IN = /^(?:starting|beginning|opening|leading) (?:with|from|at|off with)\b[^.!?]*:$/i;
+
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -80,7 +83,7 @@ function detect(text, { names = null } = {}) {
   for (let s of sentences) {
     s = s.trim().replace(/^[-*•\d.)\s]+/, '');
     if (!s || s.length < 4) continue;
-    if (/\?\s*$/.test(s) || NOT_CLAIM.test(s)) continue;
+    if (/\?\s*$/.test(s) || NOT_CLAIM.test(s) || LEAD_IN.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
     else if (CHECK_ING.test(s) && /\b(?:now|right now|again|at this (?:very )?second|for you|one sec)\b|[.…!]$/.test(s) && s.split(/\s+/).length <= 18) { kind = 'check'; }
