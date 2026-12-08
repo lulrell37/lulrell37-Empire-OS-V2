@@ -69,6 +69,7 @@ async function setRoadmapWeek(n, done = true) {
     const r = await google().gapi(`https://docs.googleapis.com/v1/documents/${file.id}:batchUpdate`, { method: 'POST', json: { requests } });
     return (r?.replies || []).reduce((a, x) => a + (x?.replaceAllText?.occurrencesChanged || 0), 0);
   }
+  if (/^application\/vnd\.google-apps\./.test(file.mimeType || '')) throw new Error(`the roadmap "${file.name}" is a ${file.mimeType} file; it must be a Google Doc or a plain note to tick weeks`);
   const text = await google().driveRawText(file);
   let changed = 0;
   const out = text.split(/\r?\n/).map((line) => {
