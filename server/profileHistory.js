@@ -135,6 +135,6 @@ async function tag(name, arg, ctx = {}) {
   return '';
 }
 
-const TOOLS = ' - [STYLE_HISTORY: profile] — lists the saved earlier versions of a learned profile (date, what replaced it, summary). profile = nothing (his own editing style), tate or another style name, voice (S.C.R.I.B.E.), owner (How Mr. Burrus Works). [STYLE_RESTORE: profile | N] puts version N back (1 = the newest earlier one), only on his own order to restore; the version it replaces is saved too. Say it is restored only after the receipt says so.';
+const TOOLS = ' - [STYLE_HISTORY: profile] — lists the saved earlier versions of a learned profile (date, what replaced it, summary). profile = nothing (his own editing style), tate or another style name, voice (S.C.R.I.B.E.), owner (How Mr. Burrus Works). [STYLE_RESTORE: profile | N] puts version N back (1 = the newest earlier one), only on his own order to restore; the version it replaces is saved too. When he says restore without naming a version, emit [STYLE_HISTORY] first and tell him the saved versions (or that none exist yet), then restore the one he picks (or version 1 if he says the newest). Say it is restored only after the receipt says so, and quote what the receipt says.';
 
 module.exports = { replace, tag, listTag, restoreTag, readHistory, summaryOf, resolve, TOOLS, KEEP, BUILTIN };

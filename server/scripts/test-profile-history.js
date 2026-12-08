@@ -75,6 +75,13 @@ const ASK = 'restore my old editing style';
   assert.ok(!/setSetting\(keyFor\(/.test(src('rawEdit.js')), 'rawEdit writes only through history');
   assert.ok(!/setSetting\(KEY,/.test(src('scribeVoice.js')) && !/setSetting\(KEY,/.test(src('ownerProfile.js')));
   assert.ok(/STYLE_RESTORE/.test(require('../profileHistory').TOOLS) && /STYLE_HISTORY/.test(src('personaRuntime.js')));
+  // 2026-12-08 replay: "[STYLE_RESTORE: |1]" in a silent replay must show the saved versions, never only the stub
+  const rt = src('personaRuntime.js');
+  assert.ok(/sink\.replay && name === 'STYLE_RESTORE'[\s\S]{0,400}listTag\(/.test(rt), 'replay lists versions for STYLE_RESTORE');
+  assert.ok(rt.indexOf("name === 'STYLE_RESTORE'") < rt.indexOf('!REPLAY_SAFE(name)) return'), 'dry-run branch runs before the generic stub');
+  const dry = await H.listTag('|1'.split('|')[0]);
+  assert.ok(/Earlier versions|No earlier versions/.test(dry), dry);
+  assert.ok(/STYLE_HISTORY\] first/.test(H.TOOLS), 'tool line: list first when no version named');
   console.log('profile history tests passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
