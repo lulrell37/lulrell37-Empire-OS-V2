@@ -30,7 +30,7 @@ async function build(transcripts) {
   return { summary, from: list.map((t) => t.url), at: Date.now(), used: list.length };
 }
 
-async function save(p) { await setSetting(KEY, JSON.stringify({ summary: p.summary, from: p.from, at: p.at })); }
+async function save(p) { await require('./profileHistory').replace(KEY, JSON.stringify({ summary: p.summary, from: p.from, at: p.at }), '[STYLE_LEARN] voice profile rebuilt'); }
 
 // Prompt text, appended after the static SCRIBE_VOICE; '' when nothing learned yet.
 async function block() {

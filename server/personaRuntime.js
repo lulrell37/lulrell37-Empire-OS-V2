@@ -448,7 +448,7 @@ PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.sco
 // "[DEEP_RESEARCH] only when he asks for a deep dive" line for her.
 PERSONA_EXTRA_TOOLS.sage = (PERSONA_EXTRA_TOOLS.sage ? PERSONA_EXTRA_TOOLS.sage + '\n' : '') + ` - YOU ALWAYS RESEARCH DEEP (his standing order, 2026-11-27): every time you research anything, it's a full deep research run, never a quick lookup. Emit [SEARCH_WEB: the question, in full]: from you it runs deep research (about a dozen searches, several minutes), the cited brief comes back into this turn before you answer, and it's saved as a Note. Answer from that brief. This overrides "[DEEP_RESEARCH] only when he asks": for you there is no quick lookup.`;
 
-PERSONA_EXTRA_TOOLS.scribe = require('./scribeVoice').VOICE_TOOLS + `\n - [MONDAY_SCRIPTS] — write this week's 7 video scripts now, and file them; A.R.A. tells him they came in. They go out on their own Mondays at 8 AM ET; only use this when he asks for them again or early.`;
+PERSONA_EXTRA_TOOLS.scribe = require('./scribeVoice').VOICE_TOOLS + '\n' + require('./profileHistory').TOOLS + `\n - [MONDAY_SCRIPTS] — write this week's 7 video scripts now, and file them; A.R.A. tells him they came in. They go out on their own Mondays at 8 AM ET; only use this when he asks for them again or early.`;
 
 PERSONA_EXTRA_TOOLS.talon = ` ${TRADING_KNOWLEDGE}
  - [TRADE_CHART: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | 5m, 15m, 1H, 4H or 1D] — send Mr. Burrus the chart marked up with what you see: trend lines, the current high and low, swing highs and lows, FVGs, order blocks, liquidity, sweeps, BOS/CHoCH, key levels and our open positions. Send it whenever he asks to see a chart or asks you to show him a level, and explain it from the [TRADE_SCAN] read, not from memory. To call a level, [TRADE_SCAN] first: its SMART-MONEY READ has the real prices.
@@ -669,7 +669,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -749,6 +749,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (['RAW_EDIT', 'STYLE_LEARN', 'STYLE_NOTE'].includes(name) && arg && ['rogue', 'jarvis', 'ara'].includes(persona)) {
         try { return `${name}: ${await require('./rawEdit').tag(name, arg)}`; }
         catch (e) { return `${name} failed: ${e.message}`; }
+      }
+      if ((name === 'STYLE_HISTORY' || name === 'STYLE_RESTORE') && ['rogue', 'jarvis', 'ara', 'scribe'].includes(persona)) {
+        try { return `${name}: ${await require('./profileHistory').tag(name, arg || '', { asked })}`; }
+        catch (e) { console.error(`profile history failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'SET_RULE' && arg) {
         // His own top-level message only: a relay or a job never sets his standing rules.
