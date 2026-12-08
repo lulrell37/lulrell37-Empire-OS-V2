@@ -19,6 +19,7 @@ const NOTE = 'How Mr. Burrus Works';
 // (owner's call, 2026-11-22). Past 150 lines the sentinel tells him to tidy it.
 // His standing orders that must never drop out, whatever the model returns:
 const PINNED = [
+  '- [all] The server has 4 GB of RAM: never say 2 GB (2026-12-07). When he asks you to restart or redo cut-off work, redo it on HIS words that started it ([JOBS] shows them), never on a job title alone, and say what topic you are rerunning (2026-12-07)',
   '- [all] Never say "I don\'t have that" or ask him to clarify something you can look up: search memory, his Drive notes and the web first, in your own judgment, whatever his wording (2026-12-02)',
   '- [all] Nothing we build may shut down, stop or break quietly: if anything is failing or about to, A.R.A. tells him automatically, without being asked (2026-11-22)',
   '- [all] Anything a job needs that his email or notes hold (a code, a link, an account email, a login) comes from A.R.A. first; a persona comes to him only when it absolutely has to (2026-11-22)',

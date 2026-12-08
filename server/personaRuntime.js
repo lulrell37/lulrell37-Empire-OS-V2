@@ -682,7 +682,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'WEATHER') return `WEATHER${arg ? ` "${arg}"` : ''}:\n${await require('./morningBrief').weatherSection(arg || undefined)}`;
       if (name === 'SEARCH_WEB' && arg && persona === 'sage') {
         try {
-          const { brief, title } = await deepResearchNow(arg, 'sage');
+          const { brief, title } = await deepResearchNow(arg, 'sage', { asked });
           return `DEEP RESEARCH "${arg}" (you always research deep; saved as the Note "${title}"):\n${String(brief).slice(0, 24000)}`;
         } catch (e) { return `DEEP RESEARCH "${arg}" failed: ${e.message}. Say so plainly; don't answer from memory.`; }
       }
@@ -1533,11 +1533,16 @@ const DR_SYSTEM = `You are a research analyst. Produce a thorough, well-structur
 // research every time she researches something"): her [SEARCH_WEB] runs this, waits
 // for the brief and brings it back into her turn (relays and the new-venture order use
 // it at once), saved as a Note like any deep research, shown as a live job.
-async function deepResearchNow(topic, persona = 'sage') {
+async function deepResearchNow(topic, persona = 'sage', { asked = '' } = {}) {
   const jobs = require('./jobProgress');
   return jobs.run(persona, `Deep research: ${String(topic).slice(0, 50)}`, ['Search the web and write the brief', 'Save the note'], async (job) => {
     job.step('Search the web and write the brief');
-    const brief = await claudeText(DR_SYSTEM, `Research this thoroughly:\n\n${String(topic).slice(0, 4000)}`, {
+    // His own words travel with the job: they are on the job record (a restart redoes THEM, not a drifted
+    // title) and in the prompt, so a topic a persona narrowed from memory can't swap his subject.
+    require('./jobProgress').setRequest(job.id, asked);
+    const his = String(asked || '').replace(/\s+/g, ' ').trim();
+    const anchor = his && !/^\[/.test(his) ? `\n\n[HIS ACTUAL REQUEST, the subject to research (if the topic above drifts from it, e.g. to an older business or project, follow his words): "${his.slice(0, 700)}"]` : '';
+    const brief = await claudeText(DR_SYSTEM, `Research this thoroughly:\n\n${String(topic).slice(0, 4000)}${anchor}`, {
       maxTokens: 16000,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 12 }],
     });
