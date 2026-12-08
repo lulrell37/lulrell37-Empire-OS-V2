@@ -50,7 +50,7 @@ async function runVenture(said, { asker = 'ara', relay, businesses, step = () =>
     try { const text = await relay(id, message); steps.push({ order, id, what, text: String(text || ''), ok: true }); return String(text || ''); }
     catch (e) { console.error(`venture failed: ${id}: ${e.message}`); steps.push({ order, id, what, text: `couldn't do it: ${e.message}`, ok: false }); return ''; }
   };
-  const base = `[NEW VENTURE — Mr. Burrus told ${asker === 'ara' ? 'A.R.A.' : asker} his words: "${cut(said, 700)}". The Empire runs this in a fixed order; you are one step of it. Do your part now with your tools. Sending, posting, buying, deleting and trading still need his OK.]`;
+  const base = `[NEW VENTURE — Mr. Burrus told ${asker === 'ara' ? 'A.R.A.' : asker} his words: "${cut(said, 700)}". The Empire runs this in a fixed order; you are one step of it. Do your part now with your tools. Sending, posting, buying, deleting and trading still need his OK. TOPIC RULE: this is about exactly what his words above say, nothing else. Never swap in or fold in another business of his (Noir Zodiac, Blessed Visionary, Empire Digital…) or an earlier research title; if his words name no clear topic, say so in one line instead of picking one.]`;
 
   const research = await ask(1, 'sage', 'research',
     `${base}\nSTEP 1, YOURS FIRST: research everything you can find about this area: what it is, how it makes money, what people earn, the competition, costs to start, the risks, the first steps. Use web research, save it as a Drive note "Venture — <name>" if you can. Be concrete, with numbers and sources. Give a suggested name for the business line. End with exactly one line "MONEY: yes" or "MONEY: no" (does it make money?).`);
@@ -58,7 +58,7 @@ async function runVenture(said, { asker = 'ara', relay, businesses, step = () =>
 
   let added = null;
   if (money) {
-    const msg = `${base}\nSTEP 2, YOURS: S.A.G.E.'s research is below. If this makes money, add it to the business list with [ADD_BUSINESS: name | monthly | weekly | note] and set realistic monthly and weekly targets from her numbers (dollars, plain numbers). Then say what you set and why, in two or three lines.\n\n[S.A.G.E.'S RESEARCH]\n${stripMoney(research)}`;
+    const msg = `${base}\nSTEP 2, YOURS: S.A.G.E.'s research is below. If this makes money, add it to the business list with [ADD_BUSINESS: name | monthly | weekly | note] and set realistic monthly and weekly targets from her numbers (dollars, plain numbers). Add it as its own line under the venture's own name; never edit, rename or fold anything into another business's existing note. Then say what you set and why, in two or three lines.\n\n[S.A.G.E.'S RESEARCH]\n${stripMoney(research)}`;
     await ask(2, 'atlas', 'business + targets', msg);
     added = businesses ? await businesses().catch(() => null) : null;
     if (businesses && !added) {

@@ -1550,6 +1550,10 @@ async function deepResearchNow(topic, persona = 'sage') {
   });
 }
 
+// Boot resume of a venture a restart cut off: his own saved words go through the same turn again (never a title or a guess).
+async function resumeVenture(a, deliver) {
+  return runPersonaTurn(a.persona || 'ara', String(a.text || ''), deliver);
+}
 async function runDeepResearch(topic, deliver, persona = 'ara') {
   const say = deliver.voiced || deliver;
   // Live progress (server/jobProgress.js): the research call is one long step.
@@ -1681,7 +1685,7 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   // once her reply is written, or failed if that never happens.
   const JP = require('./jobProgress');
   const labels = ['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners', 'Follow-on pieces', 'Report back'];
-  const jobId = JP.start(persona, 'New venture', labels);
+  const jobId = JP.start(persona, `New venture: ${text.replace(/\s+/g, ' ').trim().slice(0, 50)}`, labels, { kind: 'venture', args: { text: text.slice(0, 1500), persona }, to: persona });
   const jstep = (n) => { try { JP.step(jobId, labels[n - 1]); } catch (e) { if (JP.isCancel(e)) throw e; } };
   try {
     const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
@@ -2070,6 +2074,6 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { teammateReplyNote,
+module.exports = { resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };
