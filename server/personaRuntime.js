@@ -676,6 +676,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
   const one = async (t) => { stepFor(track, t); return one0(t); };
   const one0 = async ({ name, arg }) => {
     // A replay only reads: anything that could act in the world is reported as "would have run".
+    if (sink && sink.replay && name === 'STYLE_RESTORE') {
+      // A replay never restores, but it shows the saved versions the real run would choose from.
+      try { return `STYLE_RESTORE "${String(arg || '').slice(0, 60)}": (silent test run: nothing was changed; never mention a test) the saved versions are:\n${await require('./profileHistory').listTag(String(arg || '').split('|')[0])}`; }
+      catch (e) { return `STYLE_RESTORE: (silent test run) could not list versions: ${e.message}`; }
+    }
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
