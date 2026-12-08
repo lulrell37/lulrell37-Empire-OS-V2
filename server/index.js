@@ -196,7 +196,6 @@ db.init()
     startStephanieQuizCron();
     startHavenCheckupCron();
     startMondayScriptsCron();
-    startWokeXCron();
     registerTelegramWebhook();
   })
   .catch((e) => {
@@ -546,13 +545,8 @@ function startSeleneTrendsCron() {
   console.log('S.E.L.E.N.E. Instagram watch cron scheduled (07:00 ET Mon + Thu)');
 }
 
-// W.O.K.E. on stories that start on X (server/wokeRead.js). WOKE_X=off stops it.
-function startWokeXCron() {
-  if (process.env.WOKE_X === 'off') return console.log('W.O.K.E. X stories cron disabled (WOKE_X=off)');
-  if (!process.env.XAI_API_KEY) return require('./cronWatch').notScheduled('woke_x', 'W.O.K.E. X stories cron off (no XAI_API_KEY)');
-  schedule('woke_x', '0 8,12,16,20 * * *', () => require('./wokeRead').runXStories().then((r) => console.log('woke x stories:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('woke x stories failed:', e.message)), { timezone: 'America/New_York' });
-  console.log('W.O.K.E. X stories cron scheduled (08:00, 12:00, 16:00, 20:00 ET)');
-}
+// W.O.K.E.'s X stories cron is gone (owner, 2026-12-07): X breaking news reaches him through W.I.R.E.'s hourly
+// X breaking search -> breaking brief -> W.O.K.E. [X_STORIES] is the direct ask only. WOKE_X=off still stops X reads.
 
 // S.C.R.I.B.E.'s 7 Monday videos (server/scribeMonday.js). The later slots are
 // retries: one successful run a Monday, so a failed call doesn't cost him the week.
