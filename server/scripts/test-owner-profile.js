@@ -67,7 +67,7 @@ console.log('owner profile: all checks passed');
   console.log('set-rule ok');
 })().catch((e) => { console.error(e); process.exit(1); });
 {
-  const l = require('../ownerProfile').PINNED.find((x) => /spell interpret/.test(x));
+  const l = require('../ownerProfile').PINNED.find((x) => /spell interpret/.test(x) && /letter by letter/.test(x));
   assert.ok(l && /letter by letter/.test(l) && /no re-sending|no interpretation/.test(l) && /\[all\]/.test(l), 'literal spell rule pinned for everyone');
   console.log('spell rule ok');
 }
