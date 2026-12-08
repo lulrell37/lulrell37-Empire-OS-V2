@@ -130,6 +130,7 @@ async function nextId() {
 const running = () => Object.values(list).filter((w) => w.status === 'running');
 const queued = () => Object.values(list).filter((w) => w.status === 'queued').sort((a, b) => a.createdAt - b.createdAt);
 
+let decidedChain = Promise.resolve();
 async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '' }) {
   if (!enabled()) throw new Error('workers are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : 'code';
@@ -137,6 +138,15 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   if (kind === 'browse' && DRIVE_LINK.test(String(task))) {
     logFailure({ id: '-', title: String(title || task).slice(0, 80), kind }, `refused: ${DRIVE_REFUSAL}`);
     throw new Error(`refused: ${DRIVE_REFUSAL}`);
+  }
+  // A task J.A.R.V.I.S. writes carries what he already decided on the topic (owner, 2026-12-07).
+  // Automated workers (reviews, audits, fixes: purpose set) keep their own fixed tasks.
+  // (Chained, so several starts in a row still queue in the order they were called.)
+  if (!purpose) {
+    const t0 = task;
+    const mine = decidedChain.then(() => require('./decidedSoFar').attach(t0, `${title || ''}\n${String(t0).slice(0, 1500)}`, { persona: 'jarvis' }).catch(() => t0));
+    decidedChain = mine.catch(() => {});
+    task = await mine;
   }
   await load();
   const id = await nextId();
