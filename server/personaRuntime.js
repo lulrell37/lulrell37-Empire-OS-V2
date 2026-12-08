@@ -1238,7 +1238,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   const sys = [
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
-    id === 'scribe' ? await require('./scribeVoice').block().catch(() => '') : '',
+    id === 'scribe' ? [await require('./scribeVoice').block().catch(() => ''), await require('./scribeRealStory').block().catch(() => '')].filter(Boolean).join('\n\n') : '',
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
@@ -1779,6 +1779,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
+  if (persona === 'scribe') { const rs = await require('./scribeRealStory').block().catch(() => ''); if (rs) sys = `${sys}\n\n${rs}`; } // his real life: the only source of personal facts
   { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one short question runs what was waiting.
   const AC = require('./araConfirm');
