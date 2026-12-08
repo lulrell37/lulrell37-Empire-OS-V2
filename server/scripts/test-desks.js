@@ -219,6 +219,11 @@ assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').st
   assert.strictEqual(checkScript('AREA: Empire OS\nTYPE: talking head\nHere is how it runs.').type, 'talking head');
   assert.strictEqual(checkScript(`AREA: God\nTYPE: montage\n${shots}`).type, 'montage');
   assert(checkScript('no labels at all').why);
+  // soft scripts are rejected (his standing rule), hard ones and ordinary words pass
+  const sh = 'SHOT 1: a\nSHOT 2: b\nSHOT 3: c';
+  assert(/too soft/.test(checkScript(`AREA: Empire OS\nTYPE: movie scene\n${sh}\nSHOT 4: he rubs his eyes\nVO: (quiet, almost to himself) "There it is."`).why), 'tired whisper payoff');
+  assert(/too soft/.test(checkScript(`AREA: Empire OS\nTYPE: movie scene\nIDEA: told almost silently\n${sh}`).why));
+  assert(checkScript(`AREA: Empire OS\nTYPE: movie scene\nIDEA: he runs the lab\n${sh}\nVO: "Fix it. Now."`).ok, 'hard scene passes');
   // R.O.G.U.E.'s plan, S.E.L.E.N.E.'s dress-up, and the right style for the video.
   assert(checkEdit('OPENING: x\nCUT: a\nSOUND: c', EDIT_TAGS).ok);
   assert(/MUSIC, TEXT/.test(checkEdit('CUT: a', DRESS_TAGS).why));
