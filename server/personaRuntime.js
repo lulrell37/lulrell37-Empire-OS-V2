@@ -293,7 +293,7 @@ ${pinned.map((r) => `  • ${String(r.content).replace(/^PINNED:\s*/, '').replac
 
 // How to read the thread — without this she'd ask "do you mean what we were
 // just talking about, or something from earlier?" on any short follow-up.
-const CONTINUITY = `[CONTINUITY: the messages before his latest one are your real, ongoing conversation with him — you remember all of it. Read his newest message as the next line of that conversation: "it", "that", "do it", "what about…", a one-word answer or a bare follow-up refers to the most recent exchange unless he clearly says otherwise. Messages marked [SENT ON YOUR OWN …] are ones you (or a desk through you) sent him unprompted: an alert, a clip result, a brief, an error. When one of those is the newest thing in the chat, his next message ("what happened?", "why?", "fix it") is about it. Don't ask which conversation he means, and don't say his message is vague — make the obvious read and act on it. Only ask a clarifying question when two readings would lead to genuinely different actions, and then name both specifically.]`;
+const CONTINUITY = `[CONTINUITY: the messages before his latest one are your real, ongoing conversation with him — you remember all of it. Read his newest message as the next line of that conversation: "it", "that", "do it", "what about…", a one-word answer or a bare follow-up refers to the most recent exchange unless he clearly says otherwise. Messages marked [SENT ON YOUR OWN …] are ones you (or a desk through you) sent him unprompted: an alert, a clip result, a brief, an error. When one of those is the newest thing in the chat, his next BARE follow-up ("what happened?", "why?", "fix it") is about it. A message that states its own request ("read me Scribe's scripts", "what actually needs me", "log my expenses") is about THAT request, whatever alert came last: do it first and never answer it with a recap of alerts or pass-offs he didn't ask about (2026-12-07 7:51 PM: asked to read Scribe's scripts, she summarised a Bible-tracker pass-off instead). Don't ask which conversation he means, and don't say his message is vague — make the obvious read and act on it. Only ask a clarifying question when two readings would lead to genuinely different actions, and then name both specifically.]`;
 
 // Mr. Burrus is the boss: personas may disagree, question and warn, but never
 // refuse. Every persona, every path (his own chat, a relay, a delegation).
@@ -1817,11 +1817,18 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     araPre = await AC.takeYes(userText, acx).catch((e) => { console.error(`ara confirm failed: yes: ${e.message}`); return araPre; });
     if (araPre.ran.length) sys = `${sys}\n\n[HE JUST SAID YES to the question you asked, and it ran. Results (authoritative, the receipt lines under your reply repeat them): ${[...araPre.notes, ...araPre.warnings].join(' | ')}. Report them as they are; do not run it again.]`;
   }
+  const replayActs = [];
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
     const A = require('./away');
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
     let quietNote = '';
     if (!sysTurn && !queue && !replay && !group) quietNote = await A.applyQuiet(persona, userText).catch((e) => { console.error(`away failed: quiet: ${e.message}`); return ''; });
+    // A fix-verify replay never writes, but must show what the code WOULD do (job #299's replay saw a "quiet for the day"
+    // reply with no sign the pause was set, because the pause is skipped in a replay).
+    if (replay && !sysTurn && !queue && !group && A.quietIntent(userText)) {
+      replayActs.push({ name: 'AWAY', arg: `${persona} | he asked for quiet for the rest of the day | until midnight ET (done by the code, not the model: drill sets, reminders and spelling words held)` });
+      quietNote = '[HE ASKED YOU TO STAY QUIET FOR THE REST OF THE DAY: the code pauses everything you send on your own until midnight ET. This is done, no tag needed. Answer in one short line, no questions.]';
+    }
     const was = await A.entryFor(persona).catch(() => null);
     if (quietNote) sys = `${sys}\n\n${quietNote}`;
     else if (was && !was.sticky && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
@@ -1836,13 +1843,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
     { const lb = await require('./stephanieCourse').lessonBlock().catch((e) => { console.error(`stephanie course failed: lesson block: ${e.message}`); return ''; }); if (lb) sys = `${sys}\n\n${lb}`; }
-    const quiz = await require('./stephanieQuiz').quizBlock(/^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
+    const quiz = await require('./stephanieQuiz').quizBlock(replay || /^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
     if (quiz) sys = `${sys}\n\n${quiz}`;
   }
   // A.R.A. always has his calendar in front of her (owner's call, 2026-11-21: "what
   // time is the party?" was answered from chat memory because she never looked).
   if (persona === 'ara' && gs && gs.ok) sys = `${sys}\n\n${await calendarBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await weatherBlock()}`;
+  // Her own turns know the drill's real state: 2026-12-07 2:01 PM he had told S.T.E.P.H.A.N.I.E. to pause it, and A.R.A. still
+  // told him off with the old questions (worker #313).
+  if (persona === 'ara') { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
   if (persona === 'ara') sys = `${sys}\n\n${await newsBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await etsyBlock()}`;
   // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
@@ -1912,7 +1922,24 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // to actually send it, then the reply is rewritten from what really happened.
   const { promisedHandoffs, handoffNames } = require('./personas');
   const unsent = () => promisedHandoffs(stripCues(stripTags(reply)), handoffNames(), persona).filter((id) => !(sink.relayed && sink.relayed.has(id)));
-  let owed = unsent();
+  // Also: "I'll have Scribe redo it" (a promise promisedHandoffs doesn't know) and his own order for someone
+  // ("tell H.A.V.E.N. I'll eat when the work's done", "tell him to push the rest") that no [RELAY_TO] carried (worker #313).
+  const dg = require('./delegation');
+  let ordered = [];
+  if (dg.enabled() && !(sink && sink.replay)) {
+    try {
+      const names = handoffNames();
+      ordered = dg.delegations(stripCues(stripTags(reply)), names, persona);
+      if (dg.countsAsHis(userText)) {
+        const o = dg.orderedTo(dg.userBody(userText), names, persona);
+        ordered = ordered.concat(o.ids);
+        if (o.pronoun) { const who = await dg.lastPassedFrom(); if (who) ordered.push(who); }
+      }
+      ordered = [...new Set(ordered)].filter((x) => x !== persona && ROSTER[x]);
+    } catch (e) { console.error(`delegation failed: ${e.message}`); }
+  }
+  const unsentOrdered = () => ordered.filter((id) => !(sink.relayed && sink.relayed.has(id)));
+  let owed = [...new Set([...unsent(), ...unsentOrdered()])];
   if (owed.length) {
     if (T) T.step('Sending the hand-off');
     const who = owed.map((id) => `${ROSTER[id].name} (${id})`).join(', ');
@@ -1926,7 +1953,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj || '(nothing ran)'}\n\n[Now give Mr. Burrus your reply again, reporting what actually happened: what you sent, to whom, and what they said or did. Don't say you're about to hand anything off — it's either done above or it isn't.]` });
     reply = await brain(messages);
     replies.push(reply);
-    owed = unsent();
+    owed = [...new Set([...unsent(), ...unsentOrdered()])];
   }
 
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
@@ -2109,7 +2136,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const lookedUp = looked.join('\n\n').slice(0, 2500);
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
-  if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), warnings: fx.warnings } };
+  if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
   await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
   await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
   // "[on Telegram]" lets the app pick these out (its local table has no
@@ -2127,6 +2154,6 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { resumeVenture, teammateReplyNote,
+module.exports = { CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };
