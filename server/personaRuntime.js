@@ -1817,11 +1817,18 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     araPre = await AC.takeYes(userText, acx).catch((e) => { console.error(`ara confirm failed: yes: ${e.message}`); return araPre; });
     if (araPre.ran.length) sys = `${sys}\n\n[HE JUST SAID YES to the question you asked, and it ran. Results (authoritative, the receipt lines under your reply repeat them): ${[...araPre.notes, ...araPre.warnings].join(' | ')}. Report them as they are; do not run it again.]`;
   }
+  const replayActs = [];
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
     const A = require('./away');
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
     let quietNote = '';
     if (!sysTurn && !queue && !replay && !group) quietNote = await A.applyQuiet(persona, userText).catch((e) => { console.error(`away failed: quiet: ${e.message}`); return ''; });
+    // A fix-verify replay never writes, but must show what the code WOULD do (job #299's replay saw a "quiet for the day"
+    // reply with no sign the pause was set, because the pause is skipped in a replay).
+    if (replay && !sysTurn && !queue && !group && A.quietIntent(userText)) {
+      replayActs.push({ name: 'AWAY', arg: `${persona} | he asked for quiet for the rest of the day | until midnight ET (done by the code, not the model: drill sets, reminders and spelling words held)` });
+      quietNote = '[HE ASKED YOU TO STAY QUIET FOR THE REST OF THE DAY: the code pauses everything you send on your own until midnight ET. This is done, no tag needed. Answer in one short line, no questions.]';
+    }
     const was = await A.entryFor(persona).catch(() => null);
     if (quietNote) sys = `${sys}\n\n${quietNote}`;
     else if (was && !was.sticky && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
@@ -1836,7 +1843,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
     { const lb = await require('./stephanieCourse').lessonBlock().catch((e) => { console.error(`stephanie course failed: lesson block: ${e.message}`); return ''; }); if (lb) sys = `${sys}\n\n${lb}`; }
-    const quiz = await require('./stephanieQuiz').quizBlock(/^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
+    const quiz = await require('./stephanieQuiz').quizBlock(replay || /^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
     if (quiz) sys = `${sys}\n\n${quiz}`;
   }
   // A.R.A. always has his calendar in front of her (owner's call, 2026-11-21: "what
@@ -2109,7 +2116,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const lookedUp = looked.join('\n\n').slice(0, 2500);
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
-  if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), warnings: fx.warnings } };
+  if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
   await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
   await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
   // "[on Telegram]" lets the app pick these out (its local table has no
