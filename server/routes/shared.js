@@ -63,6 +63,7 @@ async function context(persona, asked = '') {
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
   { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
+  if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');

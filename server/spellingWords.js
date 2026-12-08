@@ -27,15 +27,48 @@ async function load() {
 async function wordForToday(now = new Date(), rand = Math.random) {
   const day = dayET(now.getTime());
   const s = await load();
-  if (s.day === day && s.word) return { word: s.word, day, fresh: false };
+  const lv = await level();
+  // Today's word stands unless the level was raised after it was picked and it isn't on that list (2026-12-07 12:57 PM:
+  // "after", a 3rd-grade word, stayed locked in after he asked for 5th grade).
+  if (s.day === day && s.word && listFor(lv).includes(s.word)) return { word: s.word, day, fresh: false };
   let used = Array.isArray(s.used) ? s.used : [];
   let restarted = false;
-  const lv = await level();
   let pool = listFor(lv).filter((w) => !used.includes(w));
   if (!pool.length) { used = []; pool = listFor(lv).slice(); restarted = true; }
   const word = pool[Math.floor(rand() * pool.length)];
   await setSetting('steph_spelling', JSON.stringify({ day, word, used: [...used, word], restarted: restarted || undefined }));
   return { word, day, fresh: true, restarted };
+}
+
+// "Unlock it and start a fifth grade word" / "give me a new word" / "a different word", his own words, done by the code
+// (2026-12-07: she invented "dialectic", not a 5th-grade word, with nothing behind it). Questions, negations,
+// conditionals, quotes and reports of what he said never change it. Returns the note for her prompt, '' when it isn't a request.
+const WORD_ASK = /\b(?:new|different|another|next|other|fifth[- ]?grade|5th[- ]?grade|change|switch|swap|replace|unlock|reroll|re-?pick|pick|start|give me|get me)\b[^.!?\n]{0,40}\bwords?\b/i;
+const WORD_ASK2 = /\bwords?\b[^.!?\n]{0,25}\b(?:new|different|changed?|unlock(?:ed)?|swapped|replaced)\b/i;
+function wordIntent(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length > 400 || /^\[/.test(raw)) return false;
+  for (const x of raw.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?\n])\s+/)) {
+    const t = x.trim();
+    if (!t || !(WORD_ASK.test(t) || WORD_ASK2.test(t))) continue;
+    if (/\?\s*$/.test(t) && !/^(?:can|could|will|would) you\b/i.test(t) && !/\bplease\b/i.test(t)) continue;
+    if (/\b(?:don'?t|do not|never|not|no need|without|stop|if|when|unless|should|did|didn'?t|said|says|told|why|how|what|which|who|is|isn'?t|was)\b/i.test(t) && !/^(?:can|could|will|would) you\b/i.test(t) && !/^(?:please\s+)?(?:hey\s+\w+,?\s+)?(?:unlock|change|switch|swap|replace|start|give|get|pick|new|another)/i.test(t)) continue;
+    if (!/\b(?:spell|spelling|word|words)\b/i.test(t)) continue;
+    return true;
+  }
+  return false;
+}
+async function applyWordIntent(asked, now = new Date()) {
+  if (!wordIntent(asked)) return '';
+  const day = dayET(now.getTime());
+  const s = await load();
+  const used = Array.isArray(s.used) ? s.used : [];
+  const lv = await level();
+  let pool = listFor(lv).filter((w) => !used.includes(w));
+  if (!pool.length) pool = listFor(lv).slice();
+  const word = pool[Math.floor(Math.random() * pool.length)];
+  await setSetting('steph_spelling', JSON.stringify({ day, word, used: [...used, word] }));
+  return `[SPELLING WORD CHANGED BY THE CODE just now because he asked: today's word is now "${word}" (${lv}th-grade level; it goes out with the next drill set). This is done, no tag needed. Tell him the word, and that it's from the ${lv}th-grade list. Never make up a word yourself.]`;
 }
 
 // The line added under the questions.
@@ -54,4 +87,4 @@ async function spellingBlock(now = new Date()) {
   return `[SPELLING WORD OF THE DAY: "${s.word}" (5th-grade level; it goes out with every drill set today). When he spells it back, check it letter by letter against "${s.word}", tell him if it's right, and if it's wrong show him where it slipped and a way to remember it. Never give a different word today; tomorrow's comes with the first set. Words already given: ${(s.used || []).length}.]`;
 }
 
-module.exports = { WORDS5, level, WORDS, wordForToday, wordLine, spellingBlock, dayET };
+module.exports = { wordIntent, applyWordIntent, WORDS5, level, WORDS, wordForToday, wordLine, spellingBlock, dayET };
