@@ -429,11 +429,21 @@ function mentionsExisting(t, known) {
   const low = t.toLowerCase();
   return (known || []).some((k) => { const n = String(k || '').toLowerCase().trim(); return n.length > 2 && low.includes(n); });
 }
+const VENTURE_HEDGE = /\b(why|what|how|didn'?t|don'?t|do not|did not|never|nowhere|nobody|wasn'?t|haven'?t|said|says|told|asked|asking|stop|if|unless|wrong)\b/i;
+// "no keywords anywhere" (owner, 2026-12-07: "why are we starting a new venture? It's not what I told you"): a venture starts only
+// from a plain statement of what he wants to start, never from a question, a complaint or a correction that merely uses the words.
+function ventureSentence(s) {
+  const t = s.trim();
+  if (!t || /\?\s*$/.test(t)) return false;
+  const m = VENTURE_INTENT.exec(t);
+  if (!m || !VENTURE_THING.test(t.slice(m.index))) return false;
+  return !VENTURE_HEDGE.test(t.slice(0, m.index));
+}
 export function detectVenture(text, known) {
   const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
   if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
-  return VENTURE_INTENT.test(t) && VENTURE_THING.test(t);
+  return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
 }
 
 export const PROJECT_ROLES={

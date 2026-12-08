@@ -352,11 +352,18 @@ function browseStatus(r) {
   return !unfilled && WAITING.test(text) && /\b(waiting|needs? (?:you|mr|him)|ask|verification|captcha|code)\b/i.test(text) ? 'needs_you' : 'failed';
 }
 // A code worker's report that says it didn't finish: FAILED -> failed, PARTLY DONE -> needs_you (partial, still shippable).
+function contradictory(text) {
+  const line = String(text || '').trim().split('\n')[0];
+  return /^DONE\b/i.test(line) && /\b(FAILED|PARTLY DONE)\b/.test(line) || /\b(did not pass|didn'?t pass|not passed)\b/i.test(line);
+}
 function codeStatus(out) {
   if (out.status !== 'done') return out;
   const first = String(out.result || '').trim();
   if (/^FAILED\b/i.test(first)) return { ...out, status: 'failed' };
   if (/^PARTLY DONE\b/i.test(first)) return { ...out, status: 'needs_you', partial: true };
+  // A first line that says DONE and FAILED / not passed in the same line contradicts itself (2026-12-07: "failed" and "live" on one push):
+  // it is never a clean done, so it can't ship or pass an integration check as one.
+  if (contradictory(first)) return { ...out, status: 'needs_you', partial: true };
   return out;
 }
 
@@ -1299,7 +1306,7 @@ async function integrationEvaluate(id) {
   if (!w || ['queued', 'running'].includes(w.status)) return;
   inFlight.add(`int:${id}`);
   try {
-    const passed = w.status === 'done' && !w.partial && !/^\s*(FAILED|PARTLY)/i.test(String(w.result || ''));
+    const passed = w.status === 'done' && !w.partial && !/^\s*(FAILED|PARTLY)/i.test(String(w.result || '')) && !contradictory(w.result);
     const link = w.issueUrl ? `\nReport: ${w.issueUrl}` : '';
     b.history.push({ round: b.round, worker: w.id, status: w.status, at: Date.now() });
     if (w.status === 'stopped') {
@@ -1589,4 +1596,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
