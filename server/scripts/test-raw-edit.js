@@ -55,7 +55,21 @@ console.log('raw edit: all checks passed');
   assert.deepStrictEqual(R.splitProfile('tate'), { name: 'tate', rest: '' });
   assert.deepStrictEqual(R.splitProfile('somehandle'), { name: '', rest: 'somehandle' });
   assert.deepStrictEqual(R.splitProfile('https://x.com/a/status/1'), { name: '', rest: 'https://x.com/a/status/1' });
+  assert.deepStrictEqual(R.splitProfile('gta energy: https://x.com/a/status/1'), { name: 'gtaenergy', rest: 'https://x.com/a/status/1' });
+  assert.strictEqual(R.splitProfile('my life a movie | https://x.com/a/status/1').name, 'mylifeamovie');
+  assert.strictEqual(R.splitProfile('a b c d e: x').name, ''); // five words: not a name
+  assert.strictEqual(R.splitProfile('https://x.com/a/status/1').name, '');
   assert.strictEqual(R.keyFor(''), 'rogue_style');
   assert.strictEqual(R.keyFor('Tate'), 'rogue_style_tate');
   console.log('named profiles + X links ok');
 }
+
+(async () => {
+  const store = {};
+  const db = require('../db');
+  // learnStyleInner must refuse an unusable label before touching any profile
+  await assert.rejects(R.learnStyleInner('gta energy!!: https://x.com/a/status/1'), /doesn't work as a profile name/);
+  assert.strictEqual(R.splitProfile('gta energy!!: https://x.com/a/status/1').name, '');
+  assert.strictEqual(R.splitProfile('@somehandle').name, '');
+  console.log('multi-word profile names ok');
+})().catch((e) => { console.error(e); process.exit(1); });
