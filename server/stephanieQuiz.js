@@ -110,6 +110,7 @@ const d = () => ({
 // A.R.A.'s telling-off lives in araEscalate.js (shared with H.A.V.E.N.).
 const araScold = (brief) => require('./araEscalate').araScold(brief);
 
+const SHORT_QUIET_MS = 90 * 60e3;
 async function isOn() { return (await getSetting('steph_quiz_on', '1').catch(() => '1')) !== '0'; }
 
 // The cron: one set, if it's waking hours and the drill is on.
@@ -127,6 +128,8 @@ async function tick({ force = false, now = new Date() } = {}) {
   // The last set is still unanswered (and from today): remind, then A.R.A., then quiet.
   const pendingSet = last.questions && last.graded == null && !last.skipped && last.at && dayET(last.at) === dayET(t);
   if (pendingSet && !force) {
+    // He sent a short answer set a little while ago and it is still being sorted out: no reminder, no telling-off.
+    if (last.shortAt && t - last.shortAt < SHORT_QUIET_MS) return { skipped: 'he answered it (short set); waiting for him to say which one he skipped' };
     const reminders = last.reminders || 0;
     if (last.escalated) return { skipped: 'waiting on his answers (A.R.A. already told him)' };
     if (reminders < REMIND_MAX) {
@@ -155,7 +158,12 @@ async function tick({ force = false, now = new Date() } = {}) {
 // are matched by their factors; otherwise the numbers in order, list numbers
 // ("1." / "2)") dropped. null when the message isn't answers.
 function readAnswers(questions, text) {
-  const t = String(text || '').replace(/(\d),(\d{3})\b/g, '$1$2');
+  const raw = String(text || '');
+  // "1,064" is one number, but "116,135" typed without a space is two answers (2026-12-07: read as 116135, the set looked
+  // one short). Joining a thousands group is kept unless leaving it apart is what makes the count match the set.
+  const joined = raw.replace(/(\d),(\d{3})\b/g, '$1$2');
+  const count = (x) => (x.replace(/(^|\s)[1-5][.)](?=\s)/g, ' ').match(/\d+/g) || []).length;
+  const t = joined !== raw && count(joined) !== questions.length && count(raw) === questions.length ? raw : joined;
   const out = Array(questions.length).fill(null);
   let eq = 0;
   for (const m of t.matchAll(/(\d+)\s*(?:x|×|\*|times)\s*(\d+)\s*(?:=|is|equals|:)?\s*(\d+)/gi)) {
@@ -224,7 +232,9 @@ async function gradeTurn(text) {
   const answers = readAnswers(q.questions, text);
   if (!answers) return null;
   if (answers.ambiguous && answers.ambiguous.length) {
-    // Nothing graded or saved: she asks which one he skipped (see quizBlock).
+    // Nothing graded: she asks which one he skipped (see quizBlock). Remember he DID answer, so a reminder or a new
+    // set doesn't land on top of it (2026-12-07 12:30 PM) and her prompt can say so.
+    await setSetting('steph_quiz', JSON.stringify({ ...q, shortAt: Date.now(), shortGiven: answers.ambiguous.concat(answers.filter((x) => x != null)) }));
     return { short: true, given: answers.ambiguous.concat(answers.filter((x) => x != null)), matched: answers.map((x, i) => (x != null ? i + 1 : null)).filter(Boolean), unplaced: answers.ambiguous, total: q.questions.length, questions: q.questions };
   }
   const results = grade(q.questions, answers);
@@ -292,8 +302,9 @@ async function quizBlock(asked = '') {
   const q = await load();
   const spell = await spelling.spellingBlock().catch(() => '');
   const drill = asked ? await applyDrillIntent(asked).catch((e) => { console.error(`stephanie quiz failed: pause by words: ${e.message}`); return ''; }) : '';
+  const word = asked ? await spelling.applyWordIntent(asked).catch((e) => { console.error(`stephanie quiz failed: spelling word change: ${e.message}`); return ''; }) : '';
   const out = await quizBlockCore(g, q);
-  return [drill, out, spell].filter(Boolean).join('\n');
+  return [drill, out, word || spell].filter(Boolean).join('\n');
 }
 
 function quizBlockCore(g, q) {
@@ -307,11 +318,13 @@ function quizBlockCore(g, q) {
     return `[HIS ANSWERS TO YOUR DRILL, GRADED IN CODE just now — use this, not your own arithmetic:\n${gradedLines(g.results)}\nScore: ${g.score}/${g.answered}${g.answered < g.total ? ` (he answered ${g.answered} of ${g.total})` : ''}.\n${misses ? `GO OVER EVERY ✗ — this is the point of the drill, never skip it or just give the score: for each one, the right answer, then walk him through working it out step by step (use the "work it" line above, in your own words), the trick that makes that kind easy (split the bigger number, round and adjust, double and halve…), and where his answer likely went wrong. Don't give him any extra problems: the next set comes on its own. ` : 'All right: tell him so, short and glad. '}${g.answered === g.total ? `Emit [QUIZ_SCORE: ${g.score}].` : 'Ask him for the ones he skipped.'}]`;
   }
   const key = q.questions.map((x, i) => `${i + 1}. ${x.a} × ${x.b} = ${x.answer}`).join('\n');
+  const shortNote = q.graded == null && q.shortAt && Date.now() - q.shortAt < SHORT_QUIET_MS
+    ? `\nHE ALREADY ANSWERED THIS SET (short, ${(q.shortGiven || []).join(', ')}), so it is NOT unanswered: no reminder is due. When he says which one he skipped or resends, grade it; if you grade it from his earlier answers, emit [QUIZ_SCORE: n] so it is recorded.` : '';
   const misses = q.missedDay === dayET(Date.now()) && Array.isArray(q.missedToday) && q.missedToday.length
     ? `\nTHE ONES HE GOT WRONG TODAY (he may ask you to go over them; walk each through step by step):\n${q.missedToday.map((m) => `  ${m.a} × ${m.b} = ${m.answer} (he said ${m.said}; ${breakdown(m.a, m.b)})`).join('\n')}` : '';
   const last = q.results && q.graded != null ? `\nHIS ANSWERS TO THIS SET:\n${gradedLines(q.results)}` : '';
   const state = q.graded != null ? `already graded: ${q.graded}/5` : `NOT answered yet${q.reminders ? `; you've reminded him ${q.reminders} time${q.reminders === 1 ? '' : 's'}${q.escalated ? ' and handed it to A.R.A., who told him off' : ''}, so when he answers, be glad he's back, grade them, and let it go` : ''}`;
-  return `[YOUR MULTIPLICATION DRILL — you sent him this set at ${timeET(q.at)} ET (${state}). ANSWER KEY (never show it before he answers):\n${key}\n${last}${misses}\nWhen his message is his answers to it (numbers, in order), grade each one against the key: right ✓; for each wrong ✗, go over it: the right answer, walk it through step by step (split the bigger number), the trick, where he likely slipped. No extra problems. Never just give the score. Then the score, and emit [QUIZ_SCORE: n] with how many he got right (it sets the next set's difficulty). If he only answered some, grade those. Answers to an older set: say this is the newest one. [QUIZ_OFF] pauses the drill and [QUIZ_ON] resumes it, only when he asks.]`;
+  return `[YOUR MULTIPLICATION DRILL — you sent him this set at ${timeET(q.at)} ET (${state}). ANSWER KEY (never show it before he answers):\n${key}\n${last}${misses}${shortNote}\nWhen his message is his answers to it (numbers, in order), grade each one against the key: right ✓; for each wrong ✗, go over it: the right answer, walk it through step by step (split the bigger number), the trick, where he likely slipped. No extra problems. Never just give the score. Then the score, and emit [QUIZ_SCORE: n] with how many he got right (it sets the next set's difficulty). If he only answered some, grade those. Answers to an older set: say this is the newest one. [QUIZ_OFF] pauses the drill and [QUIZ_ON] resumes it, only when he asks.]`;
 }
 
 // [QUIZ_SCORE: n] / [QUIZ_OFF] / [QUIZ_ON] / [QUIZ_NOW]

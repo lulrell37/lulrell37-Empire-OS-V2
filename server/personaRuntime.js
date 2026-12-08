@@ -1790,9 +1790,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (araPre.ran.length) sys = `${sys}\n\n[HE JUST SAID YES to the question you asked, and it ran. Results (authoritative, the receipt lines under your reply repeat them): ${[...araPre.notes, ...araPre.warnings].join(' | ')}. Report them as they are; do not run it again.]`;
   }
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
-    const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
+    const A = require('./away');
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
-    if (was && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
+    let quietNote = '';
+    if (!sysTurn && !queue && !replay && !group) quietNote = await A.applyQuiet(persona, userText).catch((e) => { console.error(`away failed: quiet: ${e.message}`); return ''; });
+    const was = await A.entryFor(persona).catch(() => null);
+    if (quietNote) sys = `${sys}\n\n${quietNote}`;
+    else if (was && !was.sticky && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
     { const hb = await require('./holds').block(persona).catch(() => ''); if (hb) sys = `${sys}\n\n${hb}`; }
   }
