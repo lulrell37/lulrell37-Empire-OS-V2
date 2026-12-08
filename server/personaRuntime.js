@@ -1218,7 +1218,7 @@ function talkingTo(id, from, message = '') {
 // and as "waiting on" on the sender's (server/personaBoards.js, owner 2026-11-29).
 async function relayToPersona(id, message, opts = {}) {
   const T = require('./personaBoards').handoff(id, opts.from || 'ara', message);
-  try { const out = await relayToPersonaRun(id, message, opts, T); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
+  try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
   catch (e) { T.fail(e); throw e; }
 }
 async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}, T = null) {
@@ -1822,6 +1822,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // fails, the turn falls back to his plain model and says so.
   let engineNote = '';
   let engineUsed = false;
+  let roundLabel = 'reply';
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote) {
@@ -1839,7 +1840,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         sys = `${sys}\n\n${await engineDownBlock(e.message)}`;
       }
     }
-    return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' });
+    return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' }));
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
@@ -1900,6 +1901,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (ft.enabled()) {
     const extraRound = async (note, label = 'Follow-through') => {
       if (T) T.step(label);
+      const prevRound = roundLabel; roundLabel = `round: ${label}`;
+      try {
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: note });
       const original = reply;
@@ -1919,6 +1922,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         replies.pop();
         messages.length -= 2;
       } else reply = fix;
+      } finally { roundLabel = prevRound; }
     };
     // "I can't" -> the lane owner does it (one round, his own top-level messages only).
     if (cantEligible) {

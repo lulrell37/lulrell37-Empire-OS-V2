@@ -226,7 +226,7 @@ function describeTool(b) {
 
 // dir/brief/ownSession: a worker (server/workers.js) runs in its own worktree with
 // its own brief and never touches his resumed session.
-function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, brief = null, ownSession = true, timeoutMs = null }) {
+function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, brief = null, ownSession = true, timeoutMs = null, via = '' }) {
   return new Promise(async (resolve, reject) => {
     let ws;
     try { ws = dir ? { dir, readOnly: false } : await workspace(); } catch (e) { return reject(new Error(`couldn't set up the workspace: ${e.message}`)); }
@@ -279,6 +279,8 @@ function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, br
     child.on('close', (code) => {
       if (buf.trim()) handle(buf);
       done(() => {
+        // Measured (worker #293): every engine turn, success or failure, with fresh vs resumed.
+        if (result) { try { require('./workerUsage').recordCli(result, { source: `jarvis engine${dir ? ' (worker dir)' : ''}${via ? `: ${via}` : ''}`, ok: !result.is_error && result.subtype === 'success', fresh: !resume }); } catch { /* measuring never blocks a turn */ } }
         if (result && !result.is_error && result.subtype === 'success') {
           return resolve({ text: String(result.result || lastText || '').trim(), sessionId: result.session_id || sessionId, costUsd: result.total_cost_usd, turns: result.num_turns });
         }
@@ -328,11 +330,11 @@ async function turn(prompt, { persona = '', onProgress: progress, signal, source
       let out;
       try {
         usedSession = true;
-        out = await spawnTurn({ prompt: resume ? prompt : fresh, persona, resume, onProgress, signal });
+        out = await spawnTurn({ prompt: resume ? prompt : fresh, persona, resume, onProgress, signal, via: source });
       } catch (e) {
         if (!e.resumeFailed) throw e;
         resetSession(); // the saved session is gone (new machine, cleared home) — start a new one
-        out = await spawnTurn({ prompt: fresh, persona, resume: null, onProgress, signal });
+        out = await spawnTurn({ prompt: fresh, persona, resume: null, onProgress, signal, via: source });
       }
       if (out.sessionId) saveSession(out.sessionId);
       console.log(`jarvis engine: done in ${out.turns || '?'} turns${out.costUsd != null ? `, $${Number(out.costUsd).toFixed(3)}` : ''}`);
