@@ -85,8 +85,8 @@ async function sendCard(c) {
 async function propose(workerId, tag) {
   const id = sync().newId().slice(0, 12);
   const persona = /^(TRADE_|MOVE_STOP|MOVE_TP)/.test(tag.name) ? 'talon' : 'jarvis';
-  const label = `Worker #${workerId} wants to run ${tag.name}`;
-  const detail = `${tagText(tag).slice(0, 1500)}\n\nAsked by J.A.R.V.I.S.'s worker #${workerId}. Nothing happens until you tap Confirm.`;
+  const label = `Job #${workerId} wants to run ${tag.name}`;
+  const detail = `${tagText(tag).slice(0, 1500)}\n\nAsked by J.A.R.V.I.S. (job #${workerId}). Nothing happens until you tap Confirm.`;
   await (d().query || require('./db').query)(
     'INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, persona, 'worker_tag', label, detail, JSON.stringify({ name: tag.name, arg: tag.arg, persona, worker: workerId }), Date.now()],
@@ -132,7 +132,7 @@ async function run(id, text) {
   for (const c of confirms) {
     try { await sendCard(c); } catch (e) {
       console.error(`workers failed: tool confirm card for #${id}: ${e.message}`);
-      require('./loud').tellAra(`worker-tool-card-${id}`, `Worker #${id} asked for something that needs your tap (${c.label}), but I couldn't send the card: ${e.message}`);
+      require('./loud').tellAra(`worker-tool-card-${id}`, `Job #${id} asked for something that needs your tap (${c.label}), but I couldn't send the card: ${e.message}`);
       out.push(`⚠️ the Confirm card for "${c.label}" could not be sent: ${e.message}`);
     }
   }

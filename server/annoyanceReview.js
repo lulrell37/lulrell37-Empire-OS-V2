@@ -164,7 +164,7 @@ async function run(persona, trigger, reasons, now, state) {
   ps.covered_to = hi; ps.worker = w.id; ps.reasons = reasons;
   state.runs = [...(state.runs || []), { persona, at: now, worker: w.id, from: lo, to: hi, reasons, findings: r.findings.length, cost: Math.round((r.cost || 0) * 10000) / 10000 }].slice(-60);
   await saveState(state);
-  console.log(`annoyance review: ${persona} (${reasons.join(', ')}), worker #${w.id}, ${r.findings.length} findings, ${spanText(lo, hi)}`);
+  console.log(`annoyance review: ${persona} (${reasons.join(', ')}), job #${w.id}, ${r.findings.length} findings, ${spanText(lo, hi)}`);
   return { hit: true, started: true, worker: w.id, reasons, findings: r.findings.length, from: lo, to: hi };
 }
 
@@ -172,12 +172,12 @@ async function run(persona, trigger, reasons, now, state) {
 async function finish(w) {
   const body = require('./fixVerify').keepSection(String(w.result || '').replace(/^\s*REPLAY\s*:.*$/gim, '').trim(), 3400);
   const who = String(w.title).replace(/^Live review:\s*/, '');
-  const head = `🔎 ${who}: you sounded annoyed, so I reviewed the chat (worker #${w.id})`;
+  const head = `🔎 ${who}: you sounded annoyed, so I reviewed the chat (job #${w.id})`;
   const link = w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : '';
   let text;
-  if (w.status !== 'done') text = `${head}\n\n⚠️ The worker didn't finish (${w.status}). Nothing was changed.${link}`;
+  if (w.status !== 'done') text = `${head}\n\n⚠️ I didn't finish (${w.status}). Nothing was changed.${link}`;
   else if (!/pushed/.test(w.pushed || '')) text = `${head}\n\n${body}\n\nNo code change, so there's nothing to ship.${link}`;
-  else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship worker #${w.id}; I'll replay it on the live server after that and tell you when it's proven.`;
+  else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship #${w.id}; I'll replay it on the live server after that and tell you when it's proven.`;
   await d().send(text);
   return true;
 }

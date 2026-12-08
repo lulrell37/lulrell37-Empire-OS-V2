@@ -44,7 +44,7 @@ function similar(a, b) {
 function refuse(list, { persona, need }, now = Date.now()) {
   const recent = list.filter((r) => now - r.at < SAME_MS);
   const dup = recent.find((r) => r.persona === persona && similar(r.need, need));
-  if (dup) return `already asked J.A.R.V.I.S. for this${dup.worker ? ` (worker #${dup.worker})` : ''}`;
+  if (dup) return `already asked J.A.R.V.I.S. for this${dup.worker ? ` (job #${dup.worker})` : ''}`;
   if (recent.filter((r) => now - r.at < 24 * 3600e3).length >= PER_DAY()) return `${PER_DAY()} build requests already went to J.A.R.V.I.S. today`;
   return null;
 }
@@ -82,7 +82,7 @@ async function request(persona, arg, { asked = '', name, from = 'telegram' } = {
   const w = await require('./workers').start({ kind: 'code', title: `Give ${label}: ${need}`.slice(0, 80), task: `${task(persona, label, need, why || asked)}\n\nREPLAY: ${persona} | ${String(asked).replace(/[|\n]+/g, ' ').slice(0, 600)} | ${label} can now do this: ${String(need).replace(/[|\n]+/g, ' ').slice(0, 200)}, with a real answer and no "I can't"`, purpose: 'feature' });
   list.push({ at: Date.now(), persona, need, asked: String(asked).slice(0, 2000), from, worker: w.id, state: 'building' });
   await save(list);
-  return `NEED_FEATURE: ✓ J.A.R.V.I.S.'s worker #${w.id} is building it ("${need}"). When it's built it goes into the code and live on its own, and then you come back to him with the answer. Reply with ONE short line only — that you're getting that set up and will come back with the answer — and don't guess the answer now.`;
+  return `NEED_FEATURE: ✓ J.A.R.V.I.S. (job #${w.id}) is building it ("${need}"). When it's built it goes into the code and live on its own, and then you come back to him with the answer. Reply with ONE short line only — that you're getting that set up and will come back with the answer — and don't guess the answer now.`;
 }
 const save = (list) => setSetting('feature_requests', JSON.stringify(list.slice(-50)));
 // Change one entry in the CURRENT stored list. followUps / finish hold a list for minutes while new
@@ -116,7 +116,7 @@ async function finish(w) {
   }
   if (w.status !== 'done' || !/pushed/.test(w.pushed || '') || !title) {
     await done('not built');
-    return comeBack(`J.A.R.V.I.S.'s worker couldn't build it${w.status !== 'done' ? ` (${w.status})` : ''}. Its report: ${body.slice(0, 1200)}${w.issueUrl ? ` (${w.issueUrl})` : ''}`).then(() => true);
+    return comeBack(`J.A.R.V.I.S. couldn't build it${w.status !== 'done' ? ` (${w.status})` : ''}. Its report: ${body.slice(0, 1200)}${w.issueUrl ? ` (${w.issueUrl})` : ''}`).then(() => true);
   }
   let pr;
   try { pr = await af.openPR(w.branch, title, body); } catch (e) {

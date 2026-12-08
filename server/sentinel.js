@@ -122,7 +122,7 @@ function checkLoops(now) {
     (by[name] = by[name] || []).push(m[2] || l.text);
   }
   return Object.entries(by).filter(([name, v]) => v.length >= 2 || SCHEDULED.has(name)).map(([name, v]) =>
-    ({ key: 'loop:' + name.replace(/\W+/g, '_'), label: name, msg: v.length >= 2 ? `failed ${v.length}× in the last 30 min: ${short(v[v.length - 1], 140)}` : `its last run failed: ${short(v[0], 140)}` }));
+    ({ key: 'loop:' + name.replace(/\W+/g, '_'), label: name.replace(/^workers$/i, 'background jobs'), msg: v.length >= 2 ? `failed ${v.length}× in the last 30 min: ${short(v[v.length - 1], 140)}` : `its last run failed: ${short(v[0], 140)}` }));
 }
 
 // Nothing is ever cut from the profile, so a long one is his call to tidy.

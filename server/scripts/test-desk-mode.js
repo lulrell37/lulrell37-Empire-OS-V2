@@ -77,7 +77,7 @@ const E = require('../jarvisEngine');
   const realStart = W.start;
   require.cache[require.resolve('../workers')].exports.start = async (o) => { started = o; return { id: '12', slot: 2, status: 'running' }; };
   const reply = await E.handToWorker('[Mon 3:00 PM] fix the weather card on the app', 'Looked at weatherBlock…');
-  assert.match(reply, /handed it to worker 2/);
+  assert.match(reply, /taken it on in the background \(slot 2/);
   assert.strictEqual(started.kind, 'code');
   assert.match(started.task, /fix the weather card/);
   assert.match(started.task, /Looked at weatherBlock/);
