@@ -196,7 +196,7 @@ async function claudeSubRun(system, messages, opts = {}) {
   try { return await runCli(system, messages, opts); } finally { release(); }
 }
 
-function runCli(system, messages, { model = 'claude-sonnet-5', search = false, onText, signal, timeoutMs } = {}) {
+function runCli(system, messages, { model = 'claude-sonnet-5', search = false, onText, signal, timeoutMs, source, file } = {}) {
   return new Promise((resolve, reject) => {
     const p = toCliPrompt(system, messages);
     if (!p) return reject(new Error('claude cli: request has non-text content'));
@@ -294,9 +294,10 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
     child.on('close', (code) => {
       if (buf.trim()) handle(buf);
       finish(() => {
+        // Every call that reached a result is measured, failed ones too (they cost usage as well).
+        if (result) { try { require('./workerUsage').recordCli(result, { source: source || require('./claudeSource').resolve(null).source, file, ok: !result.is_error && result.subtype === 'success' }); } catch { /* measuring never blocks a reply */ } }
         if (result && !result.is_error && result.subtype === 'success') {
           ownerTold = false;
-          try { require('./workerUsage').recordCli(result); } catch { /* measuring never blocks a reply */ }
           return resolve(String(text || result.result || '').trim());
         }
         const msg = authRejected ? 'Anthropic rejected the subscription login (401 authentication_failed)'

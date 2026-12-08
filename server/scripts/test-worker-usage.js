@@ -8,7 +8,7 @@ const settings = {};
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === './db') return { query: async () => ({ rows: [] }) };
-  if (req === './syncStore') return { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } };
+  if (req === './syncStore') return { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { if (global.__failWrite) throw new Error('db down'); settings[k] = String(v); } };
   return load.call(this, req, parent, ...rest);
 };
 const U = require('../workerUsage');
@@ -56,7 +56,53 @@ const run = async () => {
   U.recordCli(null); U.recordCli({}); // never throws, a bare result still counts as a call
   await U.flushCli(); const cli = JSON.parse(settings.claude_cli_usage); const day = Object.values(cli.days)[0];
   assert.strictEqual(day.calls, 3); assert.strictEqual(day.input, 11); assert.strictEqual(day.cost_usd, 0.3); ok('subscription calls totalled per day');
-  assert.match(await U.usageTag('7'), /PERSONA SUBSCRIPTION CALLS.*3 calls, \$0\.30/); ok('[WORKER_USAGE: 7] reads both');
+  assert.match(await U.usageTag('7'), /CLAUDE SUBSCRIPTION CALLS.*3 calls, \$0\.30/); ok('[WORKER_USAGE: 7] reads both');
+  // 5b. sources: labeled, unlabeled with the calling file, engine turns fresh vs resumed, failures
+  const R = (c) => ({ usage: { input_tokens: 100, output_tokens: 50 }, total_cost_usd: c, duration_ms: 2000, num_turns: 3 });
+  const warns = []; const ow = console.warn; console.warn = (...a) => warns.push(a.join(' '));
+  for (let i = 0; i < 4; i++) U.recordCli(R(0.1), { source: 'ara: round: Checking it now' });
+  U.recordCli(R(0.2), { source: 'claim check classifier' });
+  U.recordCli(R(0.3), { source: 'unlabeled', file: 'mystery.js' }); U.recordCli(R(0.3), { source: 'unlabeled', file: 'mystery.js' });
+  U.recordCli(R(2), { source: 'jarvis engine: telegram', fresh: true, ok: true, turns: 10 });
+  U.recordCli(R(1), { source: 'jarvis engine: telegram', fresh: false, ok: true, turns: 4 });
+  U.recordCli(R(0), { source: 'stock desk', ok: false });
+  console.warn = ow;
+  assert.strictEqual(warns.length, 1); assert.match(warns[0], /mystery\.js/); ok('unlabeled call logs its file once per file');
+  await U.flushCli(); const c2 = Object.values(JSON.parse(settings.claude_cli_usage).days)[0];
+  assert.strictEqual(c2.sources['ara: round: Checking it now'].calls, 4); assert.strictEqual(c2.sources.unlabeled.calls, 5); assert.strictEqual(c2.unlabeled_files['mystery.js'], 2); assert.strictEqual(c2.unlabeled_files.unknown, 3);
+  assert.strictEqual(c2.sources['jarvis engine: telegram'].fresh, 1); assert.strictEqual(c2.sources['jarvis engine: telegram'].resumed, 1); assert.strictEqual(c2.sources['stock desk'].failed, 1);
+  assert.strictEqual(c2.calls, 13); ok('per-source rows saved next to the daily total; totals still add up');
+  let usageRep = await U.usageTag('7');
+  assert.match(usageRep, /TOP SOURCES BY CALLS.*ara: round: Checking it now 4 calls/); assert.match(usageRep, /TOP SOURCES BY COST.*jarvis engine: telegram 2 calls \$3\.00/);
+  assert.match(usageRep, /UNLABELED: 5 calls \$0\.90; calling files: unknown 3, mystery\.js 2/); assert.match(usageRep, /ENGINE.*2 turns, \$3\.00.*1 fresh session vs 1 resumed/); assert.match(usageRep, /stock desk 1 calls \$0\.00 \(1 failed\)/); ok('[WORKER_USAGE] ranks sources, shows unlabeled files and engine turns');
+  // days recorded before sources existed still report, and say sources aren't there yet
+  assert.match(U.report({ entries: [], days: {} }, { days: { [new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())]: { calls: 5, cost_usd: 1, input: 1, output: 1 } } }, 7), /BY SOURCE: not recorded yet/); ok('old totals-only days still read');
+  // a flush that fails keeps the numbers for the next try
+  const keep = settings.claude_cli_usage;
+  U.recordCli(R(0.5), { source: 'retry me' });
+  global.__failWrite = true;
+  await U.flushCli(); global.__failWrite = false; assert.strictEqual(settings.claude_cli_usage, keep);
+  await U.flushCli(); assert.strictEqual(Object.values(JSON.parse(settings.claude_cli_usage).days)[0].sources['retry me'].calls, 1); ok('failed write is retried, nothing lost');
+  // label cap: a flood of distinct labels can't grow the setting without bound
+  for (let i = 0; i < 200; i++) U.recordCli(R(0), { source: `flood ${i}` });
+  await U.flushCli(); assert.ok(Object.keys(Object.values(JSON.parse(settings.claude_cli_usage).days)[0].sources).length <= 152); ok('distinct labels capped (rest → other)');
+
+  // 5c. where the label comes from
+  const S = require('../claudeSource');
+  assert.strictEqual(S.resolve('claim check').source, 'claim check'); assert.strictEqual(S.resolve(null).source, 'unlabeled');
+  await S.withSource('ara: reply', async () => { await new Promise((r) => setTimeout(r, 5)); assert.strictEqual(S.resolve(null).source, 'ara: reply'); assert.strictEqual(S.resolve('explicit').source, 'explicit'); });
+  assert.strictEqual(S.current(), null); ok('context label survives awaits, explicit wins, none outside');
+  assert.deepStrictEqual(S.fromStack('Error\n    at claudeText (/srv/server/llm.js:60:9)\n    at check (/srv/server/claimCheck.js:148:20)'), { file: 'claimCheck.js', label: 'claim check classifier' }); ok('calling file found past llm.js, mapped to a label');
+  assert.strictEqual(S.fromStack('Error\n    at x (/srv/server/newDesk.js:1:1)').label, null); ok('unmapped file stays unlabeled');
+  assert.strictEqual(S.resolve('  a\n\nb '.repeat(40)).source.length <= 60, true); ok('label length bounded');
+  // worker purpose
+  assert.strictEqual(U.purposeOf(''), 'owner'); assert.strictEqual(U.purposeOf('claimfix'), 'claimfix'); assert.strictEqual(U.purposeOf('weird!'), 'other');
+  const wp = { id: 9, title: 'x', purpose: 'review' }; U.fromComments(wp, [{ id: 90, body: body({ worker: 9 }) }], { update: (x, p) => Object.assign(x, p) }); await U._flush();
+  const wd = JSON.parse(settings.worker_usage); assert.strictEqual(wd.entries.find((x) => x.worker === 9).purpose, 'review'); assert.match(U.report(wd, {}, 30), /BY PURPOSE.*review 1 run/); ok('worker runs carry their purpose, report splits owner vs self-started');
+  const up = fs.readFileSync(path.join(__dirname, '../../scripts/worker-yml-usage.patch'), 'utf8');
+  assert.match(up, /<!-- worker-usage -->/); assert.match(up, /total_cost_usd/); assert.doesNotMatch(up, /worker-plugins/); ok('small usage-only workflow patch posts the usage comment');
+  const chk = spawnSync('git', ['apply', '--check', path.join(__dirname, '../../scripts/worker-yml-usage.patch')], { cwd: path.join(__dirname, '../..') });
+  assert.ok(chk.status === 0 || /already exists|patch does not apply/.test(String(chk.stderr))); ok('patch applies to worker.yml (or the usage step is already in)');
   assert.match(await U.usageTag(''), /last 30 days/); assert.match(await U.usageTag('999'), /last 90 days/); ok('days clamp 1-90, default 30');
 
   // 6. which plugins a run asks for

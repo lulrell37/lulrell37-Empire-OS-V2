@@ -18,6 +18,9 @@ const CLI_KEY = 'claude_cli_usage';
 const KEEP_DAYS = 90;
 const MIN_SAMPLE = 5; // runs on EACH side before a with / without comparison is shown
 const PLUGIN_KEYS = ['ponytail', 'unslop', 'egm', 'setup'];
+const PURPOSES = ['owner', 'feature', 'claimfix', 'annoyance', 'review', 'gapaudit', 'fixverify', 'autofix', 'rebase', 'integration'];
+// A worker he ordered has no purpose on the server ('' → owner); anything unknown is kept as "other".
+const purposeOf = (x) => { const p = String(x || '').toLowerCase().replace(/[^a-z]/g, ''); return !p ? 'owner' : PURPOSES.includes(p) ? p : 'other'; };
 const RESULTS = ['DONE', 'PARTLY DONE', 'FAILED', 'CONTINUE'];
 // Big build = the design-then-review flow pays off. Characters of task text; a later leg is always big.
 const EGM_MIN_CHARS = () => Number(process.env.WORKER_EGM_MIN_CHARS) || 2500;
@@ -47,6 +50,7 @@ function parseUsageComment(body) {
     input: num(j.input), output: num(j.output), cache_read: num(j.cache_read), cache_creation: num(j.cache_creation),
     cost_usd: round(j.cost_usd), duration_s: num(j.duration_s), turns: num(j.turns),
     result: RESULTS.includes(res) ? res : 'FAILED',
+    purpose: j.purpose ? purposeOf(j.purpose) : undefined,
     plugins: (Array.isArray(j.plugins) ? j.plugins : []).map((p) => String(p).toLowerCase()).filter((p) => PLUGIN_KEYS.includes(p)),
   };
 }
@@ -73,7 +77,7 @@ function fromComments(w, comments, { update } = {}) {
       const e = parseUsageComment(c.body);
       seen.add(c.id);
       if (!e) { console.error(`worker usage failed: #${w.id} comment ${c.id} wasn't readable`); continue; }
-      record({ ...e, worker: e.worker || w.id }, { id: c.id, title: w.title });
+      record({ ...e, worker: e.worker || w.id, purpose: purposeOf(w.purpose || e.purpose) }, { id: c.id, title: w.title });
     }
     if (update && seen.size !== (w.usageSeen || []).length) update(w, { usageSeen: [...seen] });
   } catch (e) { console.error(`worker usage failed: ${e.message}`); }
@@ -98,20 +102,50 @@ function roll(data, now = Date.now()) {
   return out;
 }
 
-// ── the subscription calls (claudeSub.js) ────────────────────────────────────────────────────
+// ── the subscription calls (claudeSub.js) and J.A.R.V.I.S.'s engine turns ────────────────────
+// Daily totals PLUS per-source rows: days[day] = { calls, input, output, cache_read, cache_creation,
+// cost_usd, seconds, sources: { label: { calls, failed, …same numbers, turns, fresh, resumed } },
+// unlabeled_files: { file: calls } }. A source is "persona: round", a desk's name, "jarvis engine",
+// or "unlabeled" (its calling file is counted in unlabeled_files and logged once per file).
+const MAX_SOURCES = 150; // distinct labels per day; the rest go in "other" so the setting can't grow without bound
+const NUMS = ['calls', 'failed', 'input', 'output', 'cache_read', 'cache_creation', 'cost_usd', 'seconds', 'turns', 'fresh', 'resumed'];
+const blank = () => Object.fromEntries(NUMS.map((k) => [k, 0]));
+const addInto = (o, v) => { for (const k of NUMS) o[k] = k === 'cost_usd' ? round(num(o[k]) + num(v[k])) : num(o[k]) + num(v[k]); return o; };
+const warned = new Set();
 let pending = null, timer = null;
-// `result` is the CLI's stream-json result event. Cheap and never throws; flushed every 30 s.
-function recordCli(result, now = Date.now()) {
+// `result` is the CLI's stream-json result event. opts: { source, file, ok, turns, fresh } (fresh: true new
+// session, false resumed, undefined n/a). Cheap and never throws; flushed every 30 s.
+function recordCli(result, opts = {}, now = Date.now()) {
   try {
     if (!result || typeof result !== 'object') return;
+    if (typeof opts === 'number') { now = opts; opts = {}; } // old signature recordCli(result, now)
     const u = result.usage || {};
+    const day = etDay(now);
     const p = pending || (pending = {});
-    const d = (p[etDay(now)] = p[etDay(now)] || { calls: 0, input: 0, output: 0, cache_read: 0, cache_creation: 0, cost_usd: 0, seconds: 0 });
-    d.calls += 1; d.input += num(u.input_tokens); d.output += num(u.output_tokens);
-    d.cache_read += num(u.cache_read_input_tokens); d.cache_creation += num(u.cache_creation_input_tokens);
-    d.cost_usd = round(d.cost_usd + num(result.total_cost_usd)); d.seconds += Math.round(num(result.duration_ms) / 1000);
+    const d = (p[day] = p[day] || { ...blank(), sources: {}, unlabeled_files: {} });
+    const one = { calls: 1, failed: opts.ok === false ? 1 : 0, input: num(u.input_tokens), output: num(u.output_tokens), cache_read: num(u.cache_read_input_tokens), cache_creation: num(u.cache_creation_input_tokens), cost_usd: num(result.total_cost_usd), seconds: Math.round(num(result.duration_ms) / 1000), turns: num(opts.turns != null ? opts.turns : result.num_turns), fresh: opts.fresh === true ? 1 : 0, resumed: opts.fresh === false ? 1 : 0 };
+    addInto(d, one);
+    let src = String(opts.source || 'unlabeled').slice(0, 60);
+    if (!d.sources[src] && Object.keys(d.sources).length >= MAX_SOURCES) src = 'other';
+    addInto(d.sources[src] = d.sources[src] || blank(), one);
+    if (src === 'unlabeled') {
+      const f = String(opts.file || 'unknown').slice(0, 60);
+      d.unlabeled_files[f] = (d.unlabeled_files[f] || 0) + 1;
+      if (!warned.has(f)) { warned.add(f); console.warn(`claude usage: unlabeled call from ${f} (add it to FILE_SOURCES in claudeSource.js or pass source:)`); }
+    }
     if (!timer) { timer = setTimeout(() => { timer = null; flushCli(); }, 30000); if (timer.unref) timer.unref(); }
   } catch (e) { console.error(`worker usage failed: cli usage: ${e.message}`); }
+}
+function mergeDay(o, v) {
+  addInto(o, v);
+  o.sources = o.sources || {}; o.unlabeled_files = o.unlabeled_files || {};
+  for (const [k, sv] of Object.entries(v.sources || {})) {
+    let key = k;
+    if (!o.sources[key] && Object.keys(o.sources).length >= MAX_SOURCES) key = 'other';
+    addInto(o.sources[key] = o.sources[key] || blank(), sv);
+  }
+  for (const [f, n] of Object.entries(v.unlabeled_files || {})) o.unlabeled_files[f] = (o.unlabeled_files[f] || 0) + n;
+  return o;
 }
 function flushCli(now = Date.now()) {
   const p = pending; pending = null;
@@ -119,15 +153,15 @@ function flushCli(now = Date.now()) {
   chain = chain.then(async () => {
     let data = {}; try { data = JSON.parse((await store().getSetting(CLI_KEY, '{}')) || '{}') || {}; } catch { data = {}; }
     const days = data.days && typeof data.days === 'object' ? data.days : {};
-    for (const [day, v] of Object.entries(p)) {
-      const o = days[day] || { calls: 0, input: 0, output: 0, cache_read: 0, cache_creation: 0, cost_usd: 0, seconds: 0 };
-      for (const k of Object.keys(o)) o[k] = k === 'cost_usd' ? round(o[k] + v[k]) : o[k] + v[k];
-      days[day] = o;
-    }
+    for (const [day, v] of Object.entries(p)) days[day] = mergeDay(days[day] || { ...blank(), sources: {}, unlabeled_files: {} }, v);
     const cutoff = etDay(now - KEEP_DAYS * 86400000);
     for (const day of Object.keys(days)) if (day < cutoff) delete days[day];
     await store().setSetting(CLI_KEY, JSON.stringify({ days }));
-  }).catch((e) => { console.error(`worker usage failed: cli usage write: ${e && e.message ? e.message : e}`); for (const [k, v] of Object.entries(p)) { pending = pending || {}; pending[k] = pending[k] || v; } });
+  }).catch((e) => {
+    console.error(`worker usage failed: cli usage write: ${e && e.message ? e.message : e}`);
+    pending = pending || {}; // put it back so the next flush retries, never lost
+    for (const [day, v] of Object.entries(p)) pending[day] = pending[day] ? mergeDay(pending[day], v) : v;
+  });
   return chain;
 }
 
@@ -180,6 +214,8 @@ function report(data, cli, days = 30, now = Date.now()) {
     const by = {}; for (const r of rows) { const k = r.result; (by[k] = by[k] || []).push(r); }
     L.push('BY RESULT: ' + Object.keys(by).map((k) => `${k} ${by[k].length} (${usd(agg(by[k]).cost)})`).join(' · '));
     const models = {}; for (const r of rows) { const m = r.model || 'unknown'; models[m] = (models[m] || 0) + r.cost_usd; }
+    const bp = {}; for (const r of rows) { const k = r.purpose || 'unrecorded'; (bp[k] = bp[k] || []).push(r); }
+    L.push('BY PURPOSE (owner = he ordered it; the rest started themselves; "unrecorded" = run before purposes were kept): ' + Object.entries(bp).sort((a, b) => agg(b[1]).cost - agg(a[1]).cost).map(([k, v]) => `${k} ${v.length} run${v.length === 1 ? '' : 's'} ${usd(agg(v).cost)}`).join(' · '));
     L.push('BY MODEL: ' + Object.entries(models).sort((a, b) => b[1] - a[1]).map(([m, c]) => `${m} ${usd(c)}`).join(' · '));
     L.push('PLUGINS (same-task difficulty is NOT controlled — bigger jobs are more likely to have plugins on, so read this as a hint, not proof):');
     for (const p of PLUGIN_KEYS) {
@@ -197,10 +233,30 @@ function report(data, cli, days = 30, now = Date.now()) {
   }
   const cd = Object.entries((cli && cli.days) || {}).filter(([d]) => d >= etDay(since)).sort();
   if (cd.length) {
-    const sum = cd.reduce((s, [, v]) => ({ calls: s.calls + v.calls, cost: s.cost + v.cost_usd, out: s.out + v.output, inp: s.inp + v.input }), { calls: 0, cost: 0, out: 0, inp: 0 });
-    L.push(`PERSONA SUBSCRIPTION CALLS (server's claude CLI, daily totals): ${sum.calls} calls, ${usd(sum.cost)}, input ${fmtN(sum.inp)}, output ${fmtN(sum.out)} tokens`);
+    const sum = cd.reduce((s, [, v]) => ({ calls: s.calls + num(v.calls), cost: s.cost + num(v.cost_usd), out: s.out + num(v.output), inp: s.inp + num(v.input) }), { calls: 0, cost: 0, out: 0, inp: 0 });
+    L.push(`CLAUDE SUBSCRIPTION CALLS (persona calls + J.A.R.V.I.S.'s engine, daily totals): ${sum.calls} calls, ${usd(sum.cost)}, input ${fmtN(sum.inp)}, output ${fmtN(sum.out)} tokens`);
     L.push('  ' + cd.slice(-7).map(([d, v]) => `${d.slice(5)}: ${v.calls} calls ${usd(v.cost_usd)}`).join(' · '));
-  } else L.push('PERSONA SUBSCRIPTION CALLS: none recorded in that window.');
+    const src = {}, files = {};
+    for (const [, v] of cd) {
+      for (const [k, sv] of Object.entries(v.sources || {})) addInto(src[k] = src[k] || blank(), sv);
+      for (const [f, n] of Object.entries(v.unlabeled_files || {})) files[f] = (files[f] || 0) + n;
+    }
+    const names = Object.keys(src), labeled = names.reduce((n, k) => n + src[k].calls, 0);
+    if (!names.length) L.push('  BY SOURCE: not recorded yet (sources are kept from the first call after this version is live; older days only have totals).');
+    else {
+      const line = ([k, v]) => `${k} ${v.calls} calls ${usd(v.cost_usd)}${v.failed ? ` (${v.failed} failed)` : ''}`;
+      const days_ = Math.max(1, cd.length);
+      L.push(`  TOP SOURCES BY CALLS (${labeled} calls with a source over ${days_} recorded day${days_ === 1 ? '' : 's'}): ` + Object.entries(src).sort((a, b) => b[1].calls - a[1].calls).slice(0, 12).map(([k, v]) => `${line([k, v])} (~${Math.round(v.calls / days_)}/day)`).join(' · '));
+      L.push('  TOP SOURCES BY COST: ' + Object.entries(src).sort((a, b) => b[1].cost_usd - a[1].cost_usd).slice(0, 12).map(line).join(' · '));
+      const un = src.unlabeled;
+      if (un) L.push(`  UNLABELED: ${un.calls} calls ${usd(un.cost_usd)}; calling files: ${Object.entries(files).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([f, n]) => `${f} ${n}`).join(', ') || 'unknown'}`);
+      const eng = Object.entries(src).filter(([k]) => /^jarvis engine/.test(k));
+      if (eng.length) {
+        const e = eng.reduce((o, [, v]) => addInto(o, v), blank());
+        L.push(`  J.A.R.V.I.S.'S ENGINE (claude-opus): ${e.calls} turns, ${usd(e.cost_usd)} (avg ${usd(e.cost_usd / Math.max(1, e.calls))}), ${e.fresh} fresh session${e.fresh === 1 ? '' : 's'} vs ${e.resumed} resumed, ${e.turns} model turns, output ${fmtN(e.output)} tokens${e.failed ? `, ${e.failed} failed` : ''} — ${eng.map(([k, v]) => `${k} ${v.calls}`).join(', ')}`);
+      } else L.push("  J.A.R.V.I.S.'S ENGINE: no turns recorded in that window.");
+    }
+  } else L.push('CLAUDE SUBSCRIPTION CALLS: none recorded in that window.');
   return L.join('\n');
 }
 async function usageTag(arg) {
@@ -210,6 +266,6 @@ async function usageTag(arg) {
   return report(await load(), cli, n);
 }
 
-const USAGE_TOOLS = ` - [WORKER_USAGE] / [WORKER_USAGE: days] — what the code workers really cost, measured by Claude Code itself on each run (default 30 days, up to 90): runs, total and per-run dollars, tokens, time, turns, DONE / PARTLY / FAILED counts, per model, with versus without each plugin (Ponytail, Unslop, Elephant-Goldfish), and the persona subscription calls as daily totals. Costs are Claude Code's estimate at API list prices (on Claude Max: what it would cost, not a bill). It says plainly when there are too few runs to compare; never guess a comparison from it.`;
+const USAGE_TOOLS = ` - [WORKER_USAGE] / [WORKER_USAGE: days] — what the code workers really cost, measured by Claude Code itself on each run (default 30 days, up to 90): runs, total and per-run dollars, tokens, time, turns, DONE / PARTLY / FAILED counts, per model, with versus without each plugin (Ponytail, Unslop, Elephant-Goldfish), the persona subscription calls and J.A.R.V.I.S.'s engine turns as daily totals with the top sources ranked by calls and by cost, and workers by purpose (ordered by him vs started by themselves). Costs are Claude Code's estimate at API list prices (on Claude Max: what it would cost, not a bill). It says plainly when there are too few runs to compare; never guess a comparison from it.`;
 
-module.exports = { KEY, CLI_KEY, MIN_SAMPLE, EGM_MIN_CHARS, FRONT_END, parseUsageComment, record, fromComments, recordCli, flushCli, choose, plugins, config, report, usageTag, load, roll, USAGE_TOOLS, _flush: () => chain };
+module.exports = { PURPOSES, purposeOf, KEY, CLI_KEY, MIN_SAMPLE, EGM_MIN_CHARS, FRONT_END, parseUsageComment, record, fromComments, recordCli, flushCli, choose, plugins, config, report, usageTag, load, roll, USAGE_TOOLS, _flush: () => chain };
