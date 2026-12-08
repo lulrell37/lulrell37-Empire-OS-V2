@@ -1260,7 +1260,9 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     require('./holidays').holidayLine(),
     talkingTo(id, from, message),
   ].filter(Boolean).join('\n\n');
-  const messages = [{ role: 'user', content: message }];
+  // Whatever he already decided on this topic travels with the hand-off (owner, 2026-12-07).
+  const handed = await require('./decidedSoFar').attach(message, `${asked ? `${asked}\n` : ''}${String(message).slice(0, 800)}`, { persona: id, also: [from] }).catch(() => message);
+  const messages = [{ role: 'user', content: handed }];
   // Room for a long note or several in one go.
   let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
   const replies = [reply];
@@ -1704,8 +1706,10 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const jstep = (n) => { try { JP.step(jobId, labels[n - 1]); } catch (e) { if (JP.isCancel(e)) throw e; } };
   try {
     const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
+    const decided = await require('./decidedSoFar').block(text, { persona, also: ['sage', 'atlas'] }).catch(() => '');
     const r = await V.runVenture(text, {
       asker: persona,
+      decided,
       relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
       businesses: async () => {
         const rows = await syncedRows('business_targets');
