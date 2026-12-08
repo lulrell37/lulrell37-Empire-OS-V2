@@ -342,6 +342,17 @@ async function quizBlock(asked = '') {
   return [drill, out, word || spell].filter(Boolean).join('\n');
 }
 
+// A.R.A.'s view of the drill (never the answer key): the code-checked on/off state, so she never tells him off for a drill he
+// paused, and never re-lists questions from an old set (2026-12-07 2:01 PM, worker #313).
+async function araDrillBlock() {
+  const on = await isOn();
+  if (!on) return "[THE MULTIPLICATION DRILL IS PAUSED (the code checked, just now). He paused it himself, so it is NOT something he is ignoring: never tell him off for it, never list its questions, never push him to answer. If a hand-off about it is in your history, it is out of date.]";
+  const q = await load().catch(() => null);
+  if (!q || !q.questions || !q.questions.length) return '';
+  if (q.graded == null && q.escalated) return "[THE MULTIPLICATION DRILL IS ON and his last set is still unanswered (S.T.E.P.H.A.N.I.E. already handed it to you). If he says he answered, paused or handled it, check with [RELAY_TO: stephanie | …] before arguing; never repeat the questions from memory.]";
+  return '';
+}
+
 function quizBlockCore(g, q) {
   if (!q.questions || !q.questions.length) return '';
   if (g && g.short) {
@@ -382,4 +393,4 @@ async function quizTag(name, arg, asked = '') {
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
 const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
 
-module.exports = { nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
