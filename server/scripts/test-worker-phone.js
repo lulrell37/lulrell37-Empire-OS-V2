@@ -28,11 +28,11 @@ const workers = require('../workers');
   assert.match(await wt.run('9', '[WORKER_INBOX]'), /nothing new/);
 
   // [WORKER_MESSAGE] needs a running code worker.
-  assert.match(await workers.message('no bar here'), /give the worker and the message/);
-  assert.match(await workers.message('3 | hello'), /no worker 3 running/);
+  assert.match(await workers.message('no bar here'), /give the slot and the message/);
+  assert.match(await workers.message('3 | hello'), /nothing of yours is running in slot 3/);
   // The receipt for a queued message never claims the worker has read it (2026-12-04).
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'workers.js'), 'utf8');
-  assert.ok(/queued in worker .* NOT read yet/.test(src.replace(/\n/g, ' ')) && !/it reads its messages between steps and follows them/.test(src), 'receipt is honest');
+  assert.ok(/queued for the job in slot .* NOT read yet/.test(src.replace(/\n/g, ' ')) && !/it reads its messages between steps and follows them/.test(src), 'receipt is honest');
   console.log('worker phone: all checks passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -13,6 +13,7 @@ const { getSetting, setSetting, saveMemory, todayET } = require('./syncStore');
 const { saveNote } = require('./personaTools');
 const { readDriveNote } = require('./google');
 const { sendFromAra } = require('./talonAlerts');
+const realStory = require('./scribeRealStory');
 
 const COUNT = 7;
 const AREAS_NOTE = 'Instagram Content Areas';
@@ -167,13 +168,15 @@ async function contentAreas() {
   return (await getSetting('scribe_content_areas', '').catch(() => '')) || AREAS_FALLBACK;
 }
 
-async function write(have, brief, recent, areas) {
+async function write(have, brief, recent, areas, story = { text: '', why: 'not read' }) {
   const p = ROSTER.scribe;
   const need = COUNT - have.length;
   const learned = await require('./scribeVoice').block().catch(() => '');
   const sys = `You are S.C.R.I.B.E., the Empire's script writer. You report to S.E.L.E.N.E.
 
 ${p.voice}${learned ? `\n\n${learned}` : ''}
+
+${story.text ? realStory.blockFor(story.text, { full: true }) : realStory.missingBlock(story.why)}
 
 THIS WEEK'S JOB: pick ${COUNT} different areas from his Instagram Content Areas note and create one video for each. The note decides what gets made. Think like a storyteller first: what would this actually be on his feed, what's the one feeling or idea, and what would make someone stop scrolling. Then write only what that video needs. A video that isn't a talking head must not read like one.
 
@@ -196,7 +199,7 @@ AREAS: Talking heads, Montages, My life movie scenes, Video reactions and Random
 - God: faith at the center, not a motivational speech with a verse on the end. Quote scripture only when you are sure of the wording, and name the verse.
 - Empire OS: only what the note and these real parts of it show: the HUD, task tracking, calendar pulls, revenue dashboards, the AI persona team. Never invent a feature or a revenue number; a figure on screen is his real one or blurred.
 
-Everything is something he can really film by himself with a phone and his setup. Never invent personal stories, facts or numbers about him: where a real story of his belongs, write (your story here: <what kind>). Each video has a different idea and a different opening move from the others.
+Everything is something he can really film by himself with a phone and his setup. Never invent personal stories, facts or numbers about him: personal beats come only from the REAL STORY above, and a beat it doesn't cover is left out. Each video has a different idea and a different opening move from the others.
 
 Format exactly, nothing before or after. The lines inside depend on the TYPE:
 === SCRIPT 1: Short title ===
@@ -214,11 +217,28 @@ or CLIP: ... then REACT: ... lines for a reaction.
   for (const s of parseScripts(await chatAs(p.api, p.model, sys, [{ role: 'user', content: user }], { maxTokens: 1000 + need * 700 }))) {
     const c = checkScript(s.body);
     if (!c.ok) { console.error(`monday scripts: rewriting "${s.title}" — ${c.why}`); continue; }
+    const inv = realStory.inventedHistory(s.body, story.text);
+    if (!inv.ok) {
+      console.error(`monday scripts: rewriting "${s.title}" — ${inv.why}`);
+      const fixed = await rewriteClean(p, sys, s, inv, story.text);
+      if (!fixed) continue; // still invents his past: dropped, the next try writes another
+      s.body = fixed;
+    }
     const key = c.area.toLowerCase();
     if ([...taken, ...out.map((x) => x.area)].some((a) => a.toLowerCase() === key)) continue;
     out.push({ ...s, area: c.area, type: c.type });
   }
   return out;
+}
+
+// One rewrite round: same video, without the invented personal history. null if it still invents.
+async function rewriteClean(p, sys, s, inv, note) {
+  try {
+    const out = await chatAs(p.api, p.model, sys, [{ role: 'user', content: `This script invents parts of his life that are not in the REAL STORY: ${inv.found.map((f) => `"${f.frag}"`).join(', ')}.\nRewrite it, same area, type and format, with every invented personal fact, year, win, check, figure or event removed: use only what the REAL STORY says or leave that beat out. Return just the one script block, starting with "=== SCRIPT 1: ${s.title} ===".\n\n=== SCRIPT 1: ${s.title} ===\n${s.body}` }], { maxTokens: 1500 });
+    const r = parseScripts(out)[0];
+    if (!r || !checkScript(r.body).ok || !realStory.inventedHistory(r.body, note).ok) return null;
+    return r.body;
+  } catch (e) { console.error('monday scripts failed: real story rewrite:', e.message); return null; }
 }
 
 async function runMondayScripts({ force = false } = {}) {
@@ -231,11 +251,17 @@ async function runMondayScripts({ force = false } = {}) {
   } catch { /* no brief: he writes from the voice alone */ }
   const recent = await recentTitles();
   const areas = await contentAreas();
+  // His real story, live. Unreadable = no personal-story beats at all, never invented ones.
+  let story = { text: '', why: '' };
+  try { story = { text: await realStory.load(), why: '' }; } catch (e) {
+    story = { text: '', why: e.message };
+    console.error(`monday scripts failed: real story note: ${e.message}`);
+  }
 
   // More tries if he comes back short or a video was the wrong kind.
   let scripts = [];
   for (let i = 0; i < 3 && scripts.length < COUNT; i++) {
-    scripts = [...scripts, ...(await write(scripts, brief, recent, areas))].slice(0, COUNT);
+    scripts = [...scripts, ...(await write(scripts, brief, recent, areas, story))].slice(0, COUNT);
   }
   if (!scripts.length) throw new Error('no scripts came back');
   await setSetting('scribe_monday_date', week);

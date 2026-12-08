@@ -117,6 +117,24 @@ const sp = require('../spellingWords');
   settings.steph_quiz_on = '0'; const sent = []; q._setDeps({ send: async (t) => sent.push(t) });
   assert(/paused/.test((await q.tick({ now: new Date('2026-12-07T15:00:00Z') })).skipped) && !sent.length);
 
+  // --- "don't send me anything for the rest of the day" pauses it (owner, 2026-12-07 1:00 PM) ---
+  for (const t of ["Don't send me nothing else for the rest of the day because you're pissing me off.", 'Stop sending me stuff today', 'leave me alone for today', 'do not message me tonight']) assert.strictEqual(q.drillIntent(t), 'off', t);
+  for (const t of ["Why don't you send me the lesson?", 'If you stop sending me sets, I will fall behind.', 'Send me the lesson notes', 'I said "stop sending me" yesterday', 'Can you send me the answer key?', 'Are you going to stop sending me these?']) assert.strictEqual(q.drillIntent(t), null, `must not switch: ${t}`);
+  settings.steph_quiz_on = '1'; settings.steph_quiz_resume_day = '';
+  blk = await q.quizBlock("Don't send me nothing else for the rest of the day");
+  assert.strictEqual(settings.steph_quiz_on, '0'); assert(/rest of the day/.test(blk) && /tomorrow/.test(blk));
+  assert.strictEqual(settings.steph_quiz_resume_day, q.nextDay(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())));
+  assert.strictEqual(q.nextDay('2026-12-31'), '2027-01-01');
+  assert.strictEqual(await q.isOn(), false, 'still paused today');
+  settings.steph_quiz_resume_day = '2000-01-01';
+  assert.strictEqual(await q.isOn(), true, 'comes back by itself the next day'); assert.strictEqual(settings.steph_quiz_on, '1');
+  settings.steph_quiz_on = '1';
+  // A plain tag pause after a rest-of-day pause must not be undone by the old resume day.
+  settings.steph_quiz_on = '0'; settings.steph_quiz_resume_day = '2000-01-01';
+  await q.quizTag('QUIZ_OFF', '', 'turn the drill off'); assert.strictEqual(settings.steph_quiz_resume_day, '');
+  assert.strictEqual(await q.isOn(), false, 'his own off stays off');
+  settings.steph_quiz_on = '1';
+
   // --- spelling is 5th grade --------------------------------------------------
   assert.strictEqual(await sp.level(), 5);
   settings.steph_spelling = '{}';

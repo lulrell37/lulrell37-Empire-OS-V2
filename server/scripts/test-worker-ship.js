@@ -135,7 +135,7 @@ const mainMerges = () => calls.filter((c) => /\/merges$/.test(c.p) && c.o.body.b
   setup(conflictOn('worker/2-b'));
   out = await W.tag('WORKER_SHIP', '1, 2, 3');
   assert.match(out, /NOTHING merged yet/);
-  assert.match(out, /conflict-fix worker #4/);
+  assert.match(out, /started fixing it myself \(job #4/);
   assert.strictEqual(patches().length, 0);
   assert.strictEqual(redeployed, 0);
   await waitStarted(1);

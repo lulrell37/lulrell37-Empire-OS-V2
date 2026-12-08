@@ -87,9 +87,9 @@ const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
 // His own words only: not a bot-sent turn, a pasted document, or the bot text he is replying to (worker #204).
 const ownerOnly = (asked) => !!require('./ownerWords').own(asked);
 
-async function setAway(targets, { why = '', until = null } = {}) {
+async function setAway(targets, { why = '', until = null, sticky = false } = {}) {
   const s = await load(); const t = d().now();
-  const e = { since: t, ...(until ? { until } : {}), why: String(why || '').slice(0, 200) };
+  const e = { since: t, ...(until ? { until } : {}), ...(sticky ? { sticky: true } : {}), why: String(why || '').slice(0, 200) };
   if (targets === 'all') s.all = e; else for (const id of targets) s.personas[id] = e;
   await save(s); return e;
 }
@@ -131,18 +131,54 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
 
 // He's talking to a persona himself = he's back with them.
 async function noteContact(persona) {
-  try { const s = await load(); if (s.personas[persona]) { delete s.personas[persona]; await save(s); return true; } } catch {}
+  try { const s = await load(); if (s.personas[persona] && !(s.personas[persona].sticky && live(s.personas[persona], d().now()))) { delete s.personas[persona]; await save(s); return true; } } catch {}
   return false;
+}
+
+// "Shut up, don't send me anything else for the rest of the day" (owner, 2026-12-07 1:00 PM, to S.T.E.P.H.A.N.I.E.: she said
+// "I'll stay quiet" and nothing stopped, the drill kept running). His own words, aimed at the persona he is talking to:
+// a request to stop sending him things AND a span (the rest of the day / today / tonight). Questions, negations of the
+// order, conditionals, quotes and reports of what he said never fire. A sticky pause: his next message does NOT end it
+// (he may still talk to her); it ends at midnight ET or on [BACK].
+const QUIET_ASK = /\b(?:shut up|be quiet|stay quiet|keep quiet|leave me alone|stop (?:messaging|texting|sending|bugging|pinging|emailing) me(?! (?:about|with|on|regarding|that|those|the|this|these|so)\b)(?! for (?!the (?:rest|day)|today)\w)|(?:do not|don'?t|dont) (?:send|message|text|ping|bug|contact) me (?:anything|nothing|any ?more|another|else|no more)|no more (?:messages|texts|sets|reminders|pings))\b/i;
+const QUIET_SPAN = /\b(?:rest of (?:the|today|my) day|rest of today|for today|for the day|today|tonight|until tomorrow|till tomorrow|all day)\b/i;
+function quietIntent(text) {
+  const raw = ownerOnly(text) ? require('./ownerWords').own(text) : '';
+  if (!raw || raw.length > 400) return false;
+  const body = raw.replace(/["“”][^"“”]*["“”]/g, ' ');
+  const sentences = body.split(/(?<=[.!?\n])\s+/).map((x) => x.trim()).filter(Boolean);
+  for (let i = 0; i < sentences.length; i++) {
+    const x = sentences[i];
+    if (!QUIET_ASK.test(x)) continue;
+    if (/\?\s*$/.test(x) && !/^(?:can|could|will|would) you\b/i.test(x) && !/\bplease\b/i.test(x)) continue;
+    if (/\b(?:if|when|unless|whenever|should|would|did|didn'?t|said|says|told|why|how|what|which|who|whether)\b[^.!?\n]{0,40}\b(?:shut up|be quiet|stay quiet|stop|send|message|text)/i.test(x) && !/^(?:can|could|will|would) you\b/i.test(x)) continue;
+    if (/\b(?:don'?t|do not|never|not)\b\s+(?:\w+\s+){0,2}(?:shut up|be quiet|stay quiet|leave me alone)/i.test(x)) continue;
+    if (QUIET_SPAN.test(x)) return true;
+  }
+  return false;
+}
+// Midnight ET after `t` (DST-safe: steps minutes until the ET date changes).
+function endOfDayET(t) {
+  const f = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms));
+  const day = f(t); let x = t;
+  for (let i = 0; i < 26 * 60 && f(x) === day; i++) x += 60e3;
+  return x;
+}
+async function applyQuiet(persona, text) {
+  if (!persona || !quietIntent(text)) return '';
+  const e = await setAway([persona], { why: 'he asked for quiet for the rest of the day', until: endOfDayET(d().now()), sticky: true });
+  return `[HE ASKED YOU TO STAY QUIET FOR THE REST OF THE DAY: the code paused everything you send on your own (drill sets, reminders, check-ins) until midnight ET ${fmt(e).replace(/^since [^,]*, /, '')}. This is done, no tag needed. Answer in one short line, no apology speech, no questions, and don't bring up the lesson or the drill. He may still message you; that doesn't end it.]`;
 }
 
 // Line for a persona's prompt.
 async function awayBlock(persona) {
   const e = await entryFor(persona).catch(() => null);
   if (!e) return '';
+  if (e.sticky) return `[HE ASKED YOU TO STAY QUIET ${fmt(e)}. Nothing from you goes to him unprompted until then, and his writing to you does not end it. Answer what he just said briefly, no drill, no reminders, no extra questions.]`;
   return `[HE TOLD YOU HE'S BUSY: you're on pause ${fmt(e)}. Nothing from you goes to him unprompted meanwhile (the drill, updates, nudges are held). In this reply, answer him warmly and briefly like a person — "no problem, see you when you're back" — not a status report. When he writes to you again, he's back: pick up normally; don't dump everything that was held, just what matters.]`;
 }
 
 const AWAY_TOOLS = ` - [AWAY: who | why | until] / [BACK: who] / [AWAY_STATUS] — when Mr. Burrus says he's busy, can't do it right now, "I'll let you know when I'm back", "pause the drill", "hold my nudges": emit [AWAY: you | what he said | until if he gave a time] and answer him like a person ("no problem, go handle it, I'll be here when you're back"). Everything you send on your own is held until he messages you again, says he's back, or the time passes. Say "everyone"/"the team" only if he did (A.R.A. and J.A.R.V.I.S. can pause the whole team: [AWAY: all | why | until]; others pass it to A.R.A.). Only on his own message. Report the receipt, never claim it without it.`;
 const AWAY_NAMES = new Set(['AWAY', 'BACK', 'AWAY_STATUS']);
 
-module.exports = { isAway, keyAway, entryFor, tag, status, noteContact, awayBlock, parseUntil, who, AWAY_TOOLS, AWAY_NAMES, KEY_PERSONA, _setDeps: (x) => { deps = x; } };
+module.exports = { quietIntent, applyQuiet, endOfDayET, isAway, keyAway, entryFor, tag, status, noteContact, awayBlock, parseUntil, who, AWAY_TOOLS, AWAY_NAMES, KEY_PERSONA, _setDeps: (x) => { deps = x; } };

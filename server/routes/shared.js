@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
+const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -57,12 +57,15 @@ async function context(persona, asked = '') {
     parts.push(' - [NEWS_NOW] — have W.I.R.E. pull a fresh news brief right now (it goes to him in full on Telegram; answer his question from it in a few lines).\n - [BREAKING_NOW] — only when he asks about breaking news: W.I.R.E. checks X and the web live for the last hour.');
     parts.push(await d().runtime.newsBlock().catch((e) => `[W.I.R.E.'s latest brief couldn't be read: ${e.message}. For news questions emit [NEWS_NOW].]`));
   }
+  // A.R.A.'s own background jobs (server/araDesk.js): same machinery and cap as J.A.R.V.I.S.'s, reports from her bot.
+  if (persona === 'ara') parts.push(require('../workers').ARA_JOB_TOOLS + '\n - If a job tag in the app gets no receipt back, it did NOT start: say so plainly and offer to start it from Telegram.');
   if (persona === 'ara') parts.push(await Promise.resolve().then(() => d().runtime.etsyBlock()).catch((e) => `[HIS ETSY SHOP couldn't be read: ${e.message}. Emit [ETSY_LISTINGS] before answering shop questions.]`));
   if (persona === 'stephanie') {
     const q = require('../stephanieQuiz');
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
   { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
+  if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');

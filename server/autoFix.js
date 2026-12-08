@@ -122,15 +122,15 @@ async function run(kind, reason) {
   if (!process.env.GITHUB_TOKEN) return console.log('auto-fix: no GITHUB_TOKEN, so no worker can be started — skipping');
   const sha = process.env.EMPIRE_CODE_SHA || '';
   const w = await require('./workers').start({ kind: 'code', title: `Auto-fix: server ${kind}`, task: prompt(kind, reason, sha), purpose: 'autofix' });
-  console.log(`auto-fix: worker #${w.id} is looking into the restart`);
+  console.log(`auto-fix: job #${w.id} is looking into the restart`);
 }
 
 // The auto-fix worker reported (workers.report → onDone). Returns true: handled here.
 async function finish(w, kindLabel = '') {
   const { title, body } = parseReply(w.result);
-  const head = kindLabel ? `🛠 **${kindLabel} — ${w.title}** (worker #${w.id})` : `🛠 **Auto-fix — the server ${String(w.title).replace(/^Auto-fix: server /, '')}** (worker #${w.id})`;
+  const head = kindLabel ? `🛠 **${kindLabel} — ${w.title}** (job #${w.id})` : `🛠 **Auto-fix — the server ${String(w.title).replace(/^Auto-fix: server /, '')}** (job #${w.id})`;
   const report = `${head}\n\n${require('./fixVerify').keepSection(body, 3000)}${w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : ''}`;
-  if (w.status !== 'done') { await send(`${report}\n\n⚠️ The worker didn't finish (${w.status}).`); return true; }
+  if (w.status !== 'done') { await send(`${report}\n\n⚠️ I didn't finish (${w.status}).`); return true; }
   if (!/pushed/.test(w.pushed || '') || !title) { await send(`${report}\n\nNo code change, so there's nothing to merge.`); return true; }
   let pr;
   try { pr = await openPR(w.branch, title, body); } catch (e) {

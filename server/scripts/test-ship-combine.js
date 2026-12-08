@@ -59,7 +59,7 @@ const patches = () => calls.filter((c) => /heads\/main$/.test(c.p) && c.o.method
   setup(conflictOn('worker/2-b', 'worker/3-c'));
   let out = await W.tag('WORKER_SHIP', '1, 2, 3');
   assert.match(out, /NOTHING merged yet/);
-  assert.match(out, /ONE combine worker/);
+  assert.match(out, /started combining/);
   await until(() => fixers().length === 1 && fixers()[0].status === 'running');
   assert.strictEqual(fixers().length, 1, 'one worker, not one per branch');
   const fx = fixers()[0];
@@ -79,7 +79,7 @@ const patches = () => calls.filter((c) => /heads\/main$/.test(c.p) && c.o.method
   assert.strictEqual(mainMerges[0].o.body.base, 'main', 'merged straight into main as one branch');
   assert.strictEqual(redeployed, 1, 'one redeploy');
   assert.match(told[0], /Conflict fixed and shipped/);
-  assert.match(told[0], /one worker/);
+  assert.match(told[0], /I merged all 3 branches/);
   assert.ok(W._list()[1].shipped && W._list()[2].shipped && W._list()[3].shipped, 'originals count as shipped');
   assert.ok(/^voice:/.test(order[0]) && order[order.length - 1] === 'text', 'voice note first, then the text: ' + order.join(' | '));
   assert.ok(!/https?:|worker\//.test(order[0]), 'the spoken version has no urls or branch names');
@@ -92,7 +92,7 @@ const patches = () => calls.filter((c) => /heads\/main$/.test(c.p) && c.o.method
   behave = base(); calls = [];
   await finish(fixers()[0], 'failed');
   await until(() => told.length);
-  assert.match(told[0], /couldn't be fixed/);
+  assert.match(told[0], /couldn't fix a conflict/);
   assert.strictEqual(patches().length, 0);
   assert.strictEqual(redeployed, 0);
   assert.ok(/^voice:/.test(order[0]) && order[order.length - 1] === 'text');
@@ -100,7 +100,7 @@ const patches = () => calls.filter((c) => /heads\/main$/.test(c.p) && c.o.method
   // 4. One branch alone still gets its own fix on its own branch name.
   setup(base((p, o) => (/\/merges$/.test(p) ? err('GitHub: Merge conflict', 409) : undefined)));
   out = await W.tag('WORKER_SHIP', '2');
-  assert.match(out, /conflict-fix worker/);
+  assert.match(out, /I started fixing/);
   await until(() => fixers().length === 1);
   assert.strictEqual(fixers()[0].branch, 'worker/2-b');
 

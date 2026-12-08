@@ -181,7 +181,7 @@ async function driveMoveNote(ref, folder) {
 // the app's driveFindByName: Drive's loose "contains" search, then prefer an
 // exact case-insensitive title match. Returns { name, text } or null when the
 // account isn't linked or no such note exists.
-async function readDriveNote(title) {
+async function readDriveNote(title, opts = {}) {
   if (!(await googleLinked())) return null;
   const esc = String(title).replace(/'/g, "\\'");
   const list = await gapi('/drive/v3/files', {
@@ -194,7 +194,7 @@ async function readDriveNote(title) {
     ? await gapi(`/drive/v3/files/${file.id}/export`, { query: { mimeType: 'text/plain' }, raw: true })
     : await gapi(`/drive/v3/files/${file.id}`, { query: { alt: 'media' }, raw: true });
   // The brief rides in every persona's context on every round — keep it sane.
-  const CAP = Math.max(500, Math.min(20000, Number(process.env.COUNCIL_BRIEF_MAX_CHARS) || 8000));
+  const CAP = opts.cap ? Math.max(500, Math.min(200000, Number(opts.cap))) : Math.max(500, Math.min(20000, Number(process.env.COUNCIL_BRIEF_MAX_CHARS) || 8000));
   let text = (raw || '').trim();
   if (text.length > CAP) text = `${text.slice(0, CAP)}\n\n[brief truncated at ${CAP} chars]`;
   return { name: file.name, text };

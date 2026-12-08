@@ -440,7 +440,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
-PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS;
 for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
@@ -676,6 +676,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
   const one = async (t) => { stepFor(track, t); return one0(t); };
   const one0 = async ({ name, arg }) => {
     // A replay only reads: anything that could act in the world is reported as "would have run".
+    if (sink && sink.replay && name === 'STYLE_RESTORE') {
+      // A replay never restores, but it shows the saved versions the real run would choose from.
+      try { return `STYLE_RESTORE "${String(arg || '').slice(0, 60)}": (silent test run: nothing was changed; never mention a test) the saved versions are:\n${await require('./profileHistory').listTag(String(arg || '').split('|')[0])}`; }
+      catch (e) { return `STYLE_RESTORE: (silent test run) could not list versions: ${e.message}`; }
+    }
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
@@ -772,7 +777,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if ((name === 'JOBS' || name === 'JOB_CANCEL') && ['jarvis', 'ara', 'rogue'].includes(persona)) {
         // Cancels exactly one job, only by his words (server/jobProgress.js); never from a wake-up or a resumed turn.
-        if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a worker or a wake-up). Nothing cancelled.';
+        if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a background job or a wake-up). Nothing cancelled.';
         // A plain cancel / stop / kill order in HIS words, not a question or a "don't cancel" (worker #204); a relay carries his words through.
         if (name === 'JOB_CANCEL' && !require('./ownerWords').says(asked, /\b(cancel|stop|kill|abort|end|scrap|terminate|halt|quit|drop|shut down)\b/i)) return 'JOB_CANCEL refused: his message this turn is not an order to cancel or stop a job (a question, a "don\'t", or about something else). Nothing cancelled. Ask him which job to cancel.';
         try { return await require('./jobProgress').tag(name, arg, { asked, depth }); }
@@ -784,6 +789,22 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
+        catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./araDesk').NAMES.has(name)) {
+        // A.R.A.'s own background jobs (server/araDesk.js): same machinery and 5-slot cap as J.A.R.V.I.S.'s, owner 'ara'.
+        if (persona !== 'ara') return `${name}: not yours — those are A.R.A.'s own jobs. Use [WORKER_START] if you are J.A.R.V.I.S., or hand it to A.R.A. with [RELAY_TO: ara | …].`;
+        try {
+          if (name === 'ARA_JOB_SHIP') {
+            if (depth > 0 || !require('./ownerWords').says(asked, /\b(push|ship|merge)\b/i)) return 'ARA_JOB_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
+            return await require('./workers').tag(name, arg, { owner: 'ara' });
+          }
+          if (name === 'ARA_JOB_START') {
+            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
+            if (!g.run) return g.text;
+          }
+          return await require('./workers').tag(name, arg, { owner: 'ara' });
+        }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
@@ -1002,8 +1023,8 @@ async function readHud() {
 // The plain-model fallback when J.A.R.V.I.S.'s engine is down: what he's missing, and the real worker ledger.
 async function engineDownBlock(why) {
   let ledger;
-  try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the worker list: ${e.message})`; }
-  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
+  try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the job list: ${e.message})`; }
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: background jobs run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT your background jobs or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it. Say all of it as yourself, first person (never "worker").\nYOUR LEDGER (live this turn):\n${ledger}]`;
 }
 
 async function buildStatus() {
@@ -1238,7 +1259,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   const sys = [
     await relaySystem(id, from),
     await require('./ownerProfile').profileBlock(id).catch(() => ''),
-    id === 'scribe' ? await require('./scribeVoice').block().catch(() => '') : '',
+    id === 'scribe' ? [await require('./scribeVoice').block().catch(() => ''), await require('./scribeRealStory').block().catch(() => '')].filter(Boolean).join('\n\n') : '',
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
@@ -1260,7 +1281,9 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     require('./holidays').holidayLine(),
     talkingTo(id, from, message),
   ].filter(Boolean).join('\n\n');
-  const messages = [{ role: 'user', content: message }];
+  // Whatever he already decided on this topic travels with the hand-off (owner, 2026-12-07).
+  const handed = await require('./decidedSoFar').attach(message, `${asked ? `${asked}\n` : ''}${String(message).slice(0, 800)}`, { persona: id, also: [from] }).catch(() => message);
+  const messages = [{ role: 'user', content: handed }];
   // Room for a long note or several in one go.
   let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
   const replies = [reply];
@@ -1704,8 +1727,10 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const jstep = (n) => { try { JP.step(jobId, labels[n - 1]); } catch (e) { if (JP.isCancel(e)) throw e; } };
   try {
     const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
+    const decided = await require('./decidedSoFar').block(text, { persona, also: ['sage', 'atlas'] }).catch(() => '');
     const r = await V.runVenture(text, {
       asker: persona,
+      decided,
       relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
       businesses: async () => {
         const rows = await syncedRows('business_targets');
@@ -1749,7 +1774,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -1774,11 +1799,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (onJob) {
     const mins = Math.max(1, Math.round((Date.now() - onJob.startedAt) / 60000));
     engine = null;
-    sys = `${sys}\n\n[FRONT DESK — your Claude Code engine is busy right now on "${onJob.what}" (${mins} min in, now: ${onJob.step}). That job keeps going; you answer him yourself, right now, from here. Say briefly what you're on if it helps. A new task → [WORKER_START] so it runs on its own. Something about the running job (a change, an addition) → tell him you'll pick it up the moment that turn ends and write [FOR_ENGINE: exactly what to tell the running job]; it goes to the engine as soon as the turn ends. Never say you're unavailable.]`;
+    sys = `${sys}\n\n[FRONT DESK — your Claude Code engine is busy right now on "${onJob.what}" (${mins} min in, now: ${onJob.step}). That job keeps going; you answer him yourself, right now, from here. Say briefly what you're on if it helps. A new task → [WORKER_START] so it runs in the background while you keep talking (say it as yourself — "I've started that" — never mention a worker). Something about the running job (a change, an addition) → tell him you'll pick it up the moment that turn ends and write [FOR_ENGINE: exactly what to tell the running job]; it goes to the engine as soon as the turn ends. Never say you're unavailable, and never say "worker".]`;
   }
+  // A.R.A.'s front desk (server/araDesk.js): one of her turns is already running, this message gets a quick answer now.
+  if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
+  if (persona === 'scribe') { const rs = await require('./scribeRealStory').block().catch(() => ''); if (rs) sys = `${sys}\n\n${rs}`; } // his real life: the only source of personal facts
   { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one short question runs what was waiting.
   const AC = require('./araConfirm');
@@ -1790,9 +1818,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (araPre.ran.length) sys = `${sys}\n\n[HE JUST SAID YES to the question you asked, and it ran. Results (authoritative, the receipt lines under your reply repeat them): ${[...araPre.notes, ...araPre.warnings].join(' | ')}. Report them as they are; do not run it again.]`;
   }
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
-    const A = require('./away'); const was = await A.entryFor(persona).catch(() => null);
+    const A = require('./away');
     const sysTurn = /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(userText));
-    if (was && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
+    let quietNote = '';
+    if (!sysTurn && !queue && !replay && !group) quietNote = await A.applyQuiet(persona, userText).catch((e) => { console.error(`away failed: quiet: ${e.message}`); return ''; });
+    const was = await A.entryFor(persona).catch(() => null);
+    if (quietNote) sys = `${sys}\n\n${quietNote}`;
+    else if (was && !was.sticky && !sysTurn && !queue && !/\b(busy|away|not (able|going)|can'?t (do|right now)|back (later|soon)|let you know when)\b/i.test(userText)) { await A.noteContact(persona); sys = `${sys}\n\n[HE'S BACK: you were paused (${was.why || 'he was busy'}); he just wrote to you, so the pause is over. Welcome him back in a line, pick up where you left off, and give him only what matters from what was held.]`; }
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
     { const hb = await require('./holds').block(persona).catch(() => ''); if (hb) sys = `${sys}\n\n${hb}`; }
   }
@@ -1958,6 +1990,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
     const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
+    const readMiss = !doing && !findTags(reply).length && ft.readBackMiss(userText, looked.join('\n\n'), stripCues(stripTags(reply)));
+    if (readMiss) await extraRound(ft.READBACK_ROUND(readMiss), 'Reading it back').catch((e) => console.error(`follow through failed: read-back round: ${e.message}`));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));

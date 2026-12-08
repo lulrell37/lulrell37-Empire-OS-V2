@@ -13,6 +13,6 @@ for (const t of [
 // real claims still caught
 for (const t of ['Running the create now.', 'I\'ve sent it to Selene.', 'Worker 4 was started on the brief fix.']) assert(hit(t), `still a claim: ${t}`);
 const src = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8');
-assert(/engineDownBlock\(e\.message\)/.test(src) && /WORKER LEDGER/.test(src) && /jarvis-engine-down/.test(src));
+assert(/engineDownBlock\(e\.message\)/.test(src) && /YOUR LEDGER/.test(src) && /jarvis-engine-down/.test(src));
 assert(/never an answer/.test(src));
 console.log('engine-down tests ok');
