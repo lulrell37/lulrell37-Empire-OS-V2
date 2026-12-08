@@ -311,6 +311,7 @@ async function trySubscription(raw, req, res) {
   };
   try {
     const text = await claudeSubRun(b.system, b.messages, {
+      source: 'app proxy /ai/claude',
       model,
       search: tools.length > 0,
       timeoutMs: tools.length > 0 ? SUB_BUDGET_MS.search : SUB_BUDGET_MS.plain,

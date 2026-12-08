@@ -448,7 +448,7 @@ PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.sco
 // "[DEEP_RESEARCH] only when he asks for a deep dive" line for her.
 PERSONA_EXTRA_TOOLS.sage = (PERSONA_EXTRA_TOOLS.sage ? PERSONA_EXTRA_TOOLS.sage + '\n' : '') + ` - YOU ALWAYS RESEARCH DEEP (his standing order, 2026-11-27): every time you research anything, it's a full deep research run, never a quick lookup. Emit [SEARCH_WEB: the question, in full]: from you it runs deep research (about a dozen searches, several minutes), the cited brief comes back into this turn before you answer, and it's saved as a Note. Answer from that brief. This overrides "[DEEP_RESEARCH] only when he asks": for you there is no quick lookup.`;
 
-PERSONA_EXTRA_TOOLS.scribe = require('./scribeVoice').VOICE_TOOLS + `\n - [MONDAY_SCRIPTS] — write this week's 7 video scripts now, and file them; A.R.A. tells him they came in. They go out on their own Mondays at 8 AM ET; only use this when he asks for them again or early.`;
+PERSONA_EXTRA_TOOLS.scribe = require('./scribeVoice').VOICE_TOOLS + '\n' + require('./profileHistory').TOOLS + `\n - [MONDAY_SCRIPTS] — write this week's 7 video scripts now, and file them; A.R.A. tells him they came in. They go out on their own Mondays at 8 AM ET; only use this when he asks for them again or early.`;
 
 PERSONA_EXTRA_TOOLS.talon = ` ${TRADING_KNOWLEDGE}
  - [TRADE_CHART: XAUUSD, BTCUSD, NAS100, EURUSD, GBPUSD or USDJPY | 5m, 15m, 1H, 4H or 1D] — send Mr. Burrus the chart marked up with what you see: trend lines, the current high and low, swing highs and lows, FVGs, order blocks, liquidity, sweeps, BOS/CHoCH, key levels and our open positions. Send it whenever he asks to see a chart or asks you to show him a level, and explain it from the [TRADE_SCAN] read, not from memory. To call a level, [TRADE_SCAN] first: its SMART-MONEY READ has the real prices.
@@ -669,7 +669,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -682,7 +682,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'WEATHER') return `WEATHER${arg ? ` "${arg}"` : ''}:\n${await require('./morningBrief').weatherSection(arg || undefined)}`;
       if (name === 'SEARCH_WEB' && arg && persona === 'sage') {
         try {
-          const { brief, title } = await deepResearchNow(arg, 'sage');
+          const { brief, title } = await deepResearchNow(arg, 'sage', { asked });
           return `DEEP RESEARCH "${arg}" (you always research deep; saved as the Note "${title}"):\n${String(brief).slice(0, 24000)}`;
         } catch (e) { return `DEEP RESEARCH "${arg}" failed: ${e.message}. Say so plainly; don't answer from memory.`; }
       }
@@ -717,6 +717,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'SUBSCRIPTIONS' && ['atlas', 'ara'].includes(persona)) return `SUBSCRIPTIONS (from his email):\n${await require('./moneyWatch').subscriptionsTag()}`;
       if (name === 'MONEY_IN_OUT' && ['atlas', 'ara'].includes(persona)) return `MONEY IN / OUT:\n${await require('./moneyWatch').monthText()}`;
+      if (name === 'EXPENSES' && ['atlas', 'ara'].includes(persona)) return `EXPENSES (every logged entry):\n${await require('./moneyWatch').expensesTag(arg)}`;
+      if (name === 'MONEY_SWEEP' && ['atlas', 'ara'].includes(persona)) {
+        if (!asked || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(String(asked)) || depth > 1) return 'MONEY_SWEEP: only runs on his own request (it reads his email and logs entries), so it did not run.';
+        try { return await require('./moneyWatch').sweep(arg); } catch (e) { console.error(`money watch failed: sweep: ${e.message}`); return `MONEY_SWEEP failed: ${e.message}`; }
+      }
       if (name === 'WORKER_USAGE' && ['jarvis', 'ara'].includes(persona)) {
         try { return `WORKER USAGE (measured, server/workerUsage.js):\n${await require('./workerUsage').usageTag(arg)}`; }
         catch (e) { console.error(`worker usage failed: ${e.message}`); return `WORKER_USAGE failed: ${e.message}`; }
@@ -744,6 +749,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (['RAW_EDIT', 'STYLE_LEARN', 'STYLE_NOTE'].includes(name) && arg && ['rogue', 'jarvis', 'ara'].includes(persona)) {
         try { return `${name}: ${await require('./rawEdit').tag(name, arg)}`; }
         catch (e) { return `${name} failed: ${e.message}`; }
+      }
+      if ((name === 'STYLE_HISTORY' || name === 'STYLE_RESTORE') && ['rogue', 'jarvis', 'ara', 'scribe'].includes(persona)) {
+        try { return `${name}: ${await require('./profileHistory').tag(name, arg || '', { asked })}`; }
+        catch (e) { console.error(`profile history failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'SET_RULE' && arg) {
         // His own top-level message only: a relay or a job never sets his standing rules.
@@ -1213,7 +1222,7 @@ function talkingTo(id, from, message = '') {
 // and as "waiting on" on the sender's (server/personaBoards.js, owner 2026-11-29).
 async function relayToPersona(id, message, opts = {}) {
   const T = require('./personaBoards').handoff(id, opts.from || 'ara', message);
-  try { const out = await relayToPersonaRun(id, message, opts, T); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
+  try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
   catch (e) { T.fail(e); throw e; }
 }
 async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}, T = null) {
@@ -1533,23 +1542,33 @@ const DR_SYSTEM = `You are a research analyst. Produce a thorough, well-structur
 // research every time she researches something"): her [SEARCH_WEB] runs this, waits
 // for the brief and brings it back into her turn (relays and the new-venture order use
 // it at once), saved as a Note like any deep research, shown as a live job.
-async function deepResearchNow(topic, persona = 'sage') {
+async function deepResearchNow(topic, persona = 'sage', { asked = '' } = {}) {
   const jobs = require('./jobProgress');
   return jobs.run(persona, `Deep research: ${String(topic).slice(0, 50)}`, ['Search the web and write the brief', 'Save the note'], async (job) => {
     job.step('Search the web and write the brief');
-    const brief = await claudeText(DR_SYSTEM, `Research this thoroughly:\n\n${String(topic).slice(0, 4000)}`, {
+    // His own words travel with the job: they are on the job record (a restart redoes THEM, not a drifted
+    // title) and in the prompt, so a topic a persona narrowed from memory can't swap his subject.
+    require('./jobProgress').setRequest(job.id, asked);
+    const his = String(asked || '').replace(/\s+/g, ' ').trim();
+    const anchor = his && !/^\[/.test(his) ? `\n\n[HIS ACTUAL REQUEST, the subject to research (if the topic above drifts from it, e.g. to an older business or project, follow his words): "${his.slice(0, 700)}"]` : '';
+    const brief = await claudeText(DR_SYSTEM, `Research this thoroughly:\n\n${String(topic).slice(0, 4000)}${anchor}`, {
       maxTokens: 16000,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 12 }],
     });
     job.step('Save the note');
     const title = `Research — ${String(topic).slice(0, 60)}`;
-    try { await saveDriveNote(title, brief); } catch {
+    let link = null;
+    try { const saved = await saveDriveNote(title, brief); link = (saved && saved.link) || null; } catch {
       await upsertSyncRow('notes', newId(), { title, content: brief, persona, created_at: Date.now(), updated_at: Date.now() });
     }
-    return { brief, title };
+    return { brief, title, link };
   });
 }
 
+// Boot resume of a venture a restart cut off: his own saved words go through the same turn again (never a title or a guess).
+async function resumeVenture(a, deliver) {
+  return runPersonaTurn(a.persona || 'ara', String(a.text || ''), deliver);
+}
 async function runDeepResearch(topic, deliver, persona = 'ara') {
   const say = deliver.voiced || deliver;
   // Live progress (server/jobProgress.js): the research call is one long step.
@@ -1596,7 +1615,15 @@ const WX_RULE = 'Any question about the weather — now, later today, tonight, t
 // A.R.A. always has W.I.R.E.'s latest brief, with its age (owner, 2026-11-26: "if I
 // ask ara for an update she gets the latest from wire").
 const NEWS_STALE_MS = 60 * 60e3;
-async function newsBlock({ fresh = false } = {}) {
+async function newsScheduleLine() {
+  try {
+    const nw = require('./newsWire');
+    const hm = (t) => { const [H, M] = String(t).split(':').map(Number); return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'AM' : 'PM'}`; };
+    return `[W.I.R.E.'S BRIEF TIMES: regular news briefs go out at ${(await nw.briefTimes()).map(hm).join(' and ')} ET every day, and breaking news comes any hour, on its own. When he asks what time the news briefs are, answer from this line (times, and that breaking news comes any hour); no tag needed. To change them, [NEWS_TIMES: …] on his own message.]\n`;
+  } catch (e) { return ''; }
+}
+async function newsBlock(o = {}) { return (await newsScheduleLine()) + (await newsBlockBody(o)); }
+async function newsBlockBody({ fresh = false } = {}) {
   let h = {};
   try { h = (await require('./syncStore').syncedRow('hud_state', 'singleton')) || {}; } catch (e) { return `[W.I.R.E.'S LATEST BRIEF couldn't be read (${e.message}). For news or "what's going on" questions, emit [NEWS_NOW].]`; }
   if (!h.news_brief) return `[W.I.R.E. has no brief on file yet. For news or "what's going on" questions, emit [NEWS_NOW].]`;
@@ -1673,7 +1700,7 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   // once her reply is written, or failed if that never happens.
   const JP = require('./jobProgress');
   const labels = ['S.A.G.E. research', 'A.T.L.A.S. business + targets', 'Lane owners', 'Follow-on pieces', 'Report back'];
-  const jobId = JP.start(persona, 'New venture', labels);
+  const jobId = JP.start(persona, `New venture: ${text.replace(/\s+/g, ' ').trim().slice(0, 50)}`, labels, { kind: 'venture', args: { text: text.slice(0, 1500), persona }, to: persona });
   const jstep = (n) => { try { JP.step(jobId, labels[n - 1]); } catch (e) { if (JP.isCancel(e)) throw e; } };
   try {
     const before = new Map((await syncedRows('business_targets').catch(() => [])).map((x) => [String(x.business || '').toLowerCase(), JSON.stringify(x)]));
@@ -1799,6 +1826,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // fails, the turn falls back to his plain model and says so.
   let engineNote = '';
   let engineUsed = false;
+  let roundLabel = 'reply';
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote) {
@@ -1816,7 +1844,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         sys = `${sys}\n\n${await engineDownBlock(e.message)}`;
       }
     }
-    return chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' });
+    return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' }));
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
@@ -1877,6 +1905,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (ft.enabled()) {
     const extraRound = async (note, label = 'Follow-through') => {
       if (T) T.step(label);
+      const prevRound = roundLabel; roundLabel = `round: ${label}`;
+      try {
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: note });
       const original = reply;
@@ -1896,6 +1926,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         replies.pop();
         messages.length -= 2;
       } else reply = fix;
+      } finally { roundLabel = prevRound; }
     };
     // "I can't" -> the lane owner does it (one round, his own top-level messages only).
     if (cantEligible) {
@@ -2062,6 +2093,6 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { teammateReplyNote,
+module.exports = { resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

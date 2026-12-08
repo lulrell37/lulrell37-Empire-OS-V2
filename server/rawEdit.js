@@ -43,8 +43,9 @@ const keyFor = (name) => (profileSlug(name) ? `${STYLE_KEY}_${profileSlug(name)}
 // "tate: link, link" / "tate | link" -> { name: 'tate', rest: 'link, link' }; no name -> { name: '', rest: arg }.
 function splitProfile(arg) {
   const a = String(arg || '').trim();
-  const m = !/^https?:/i.test(a) && a.match(/^([a-z][a-z0-9_-]{1,19})\s*[:|]\s*([\s\S]*)$/i);
-  if (m) return { name: profileSlug(m[1]), rest: m[2].trim() };
+  // A name is one to four short words ("tate", "gta energy", "my life a movie"), 30 characters at most.
+  const m = !/^https?:/i.test(a) && a.match(/^([a-z][a-z0-9_-]*(?:[ \t]+[a-z0-9_-]+){0,3})\s*[:|]\s*([\s\S]*)$/i);
+  if (m && m[1].length <= 30 && profileSlug(m[1]).length >= 2) return { name: profileSlug(m[1]), rest: m[2].trim() };
   if (KNOWN_PROFILES.includes(a.toLowerCase())) return { name: a.toLowerCase(), rest: '' };
   return { name: '', rest: a };
 }
@@ -202,6 +203,11 @@ async function learnStyleInner(argIn, job = NOJOB) {
   const { lookAtImages } = require('./vision');
   job.step('List his edits');
   const links = String(arg || '').match(/https?:\/\/\S+/g) || [];
+  // A label before the links that didn't parse as a profile name must never fall through to HIS profile.
+  if (!profile && links.length) {
+    const before = String(arg).slice(0, String(arg).indexOf(links[0]));
+    if (/[a-z0-9]/i.test(before) && /[:|]\s*$/.test(before)) throw new Error(`"${before.trim().slice(0, 40)}" doesn't work as a profile name (use one to four plain words, letters and numbers). Nothing was changed, and his own style profile was not touched`);
+  }
   let urls = links;
   if (!urls.length && profile) {
     // A named profile has no Instagram account to list: relearn from the links it was built from, or ask for links.
@@ -266,7 +272,7 @@ async function learnStyleInner(argIn, job = NOJOB) {
   let prof; try { prof = JSON.parse(m[0]); } catch { prof = { summary: String(raw).slice(0, 1500), prefs: {} }; }
   const cur = await style(profile);
   const next = { summary: String(prof.summary || '').slice(0, 2500), prefs: prof.prefs || {}, notes: (cur && cur.notes) || [], from: ok.map((x) => x.url), at: Date.now() };
-  await setSetting(keyFor(profile), JSON.stringify(next));
+  await require('./profileHistory').replace(keyFor(profile), JSON.stringify(next), `[STYLE_LEARN] ${profile || 'his own'} profile rebuilt from ${ok.length} videos`);
   await setSetting(ckKey0, '').catch(() => {});
   // S.C.R.I.B.E. reads the same transcripts (his own profile only; a failure here never fails the style profile).
   let voiceLine = '';
@@ -283,7 +289,9 @@ async function learnStyleInner(argIn, job = NOJOB) {
 }
 
 async function addStyleNote(textIn) {
-  const { name: profile, rest } = splitProfile(textIn);
+  let { name: profile, rest } = splitProfile(textIn);
+  // A several-word lead-in ("no captions at all: …") is only a profile when that profile already exists.
+  if (profile && /^[a-z][a-z0-9_-]*[ \t]+[a-z0-9_ \t-]*?\s*[:|]/i.test(String(textIn || '').trim()) && !/^https?:/i.test(String(textIn || '').trim()) && !KNOWN_PROFILES.includes(profile) && !(await style(profile))) { profile = ''; rest = ''; }
   const t = String(profile ? rest : textIn || '').trim().slice(0, 300);
   if (!t) throw new Error('needs the correction');
   const cur = (await style(profile)) || { summary: '', prefs: {}, notes: [] };
@@ -292,7 +300,7 @@ async function addStyleNote(textIn) {
   if (/captions (back )?on|add captions/i.test(t)) cur.prefs = { ...cur.prefs, captions: true };
   if (/no zoom|stop zoom/i.test(t)) cur.prefs = { ...cur.prefs, zooms: false };
   if (/no hook/i.test(t)) cur.prefs = { ...cur.prefs, hook: false };
-  await setSetting(keyFor(profile), JSON.stringify(cur));
+  await require('./profileHistory').replace(keyFor(profile), JSON.stringify(cur), `[STYLE_NOTE] ${t.slice(0, 80)}`);
   return `Noted for ${profile ? `every ${profile}-style edit` : 'every edit'} from now on: "${t}"`;
 }
 
@@ -477,7 +485,8 @@ function editBatch(arg) {
 }
 
 const RAW_EDIT_TOOLS = ` - [RAW_EDIT: Drive link to his raw footage (several links, comma-separated, for a batch) | notes for this edit] — R.O.G.U.E. edits his own recordings into finished 9:16 videos: best take of each line, retakes and stumbles dropped, dead air cut, word-by-word captions, a hook, punch-in zooms, title cards, music from his Drive folder, all to his style profile. Runs in the background; each one comes to him from A.R.A. and lands in his Drive. Say it's started, never that it's done.
- - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his newest 15 edits (or count=N, max 30, e.g. [STYLE_LEARN: tarellb01 count=15]) and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`;
+ - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his newest 15 edits (or count=N, max 30, e.g. [STYLE_LEARN: tarellb01 count=15]) and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`
+  + '\n' + require('./profileHistory').TOOLS;
 
 async function tag(name, arg) {
   if (name === 'RAW_EDIT') return editBatch(arg);

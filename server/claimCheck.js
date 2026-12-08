@@ -41,7 +41,7 @@ const IM_ING = new RegExp(`\\b(?:i'?m|i am|we'?re|am)\\s+(?:now\\s+|just\\s+|cur
 // An action word anywhere in a "now" sentence: "Shortening to X and retrying now." (2026-11-29: opened with a word not on the list).
 const MID_ING = new RegExp(`\\b(?:and|then|,)\\s*(?:i'?m\\s+)?(?:re-?)?(?:${ING})\\b[^.!?\\n]*\\b(?:now|right now|at this (?:very )?second)\\b`, 'i');
 const HAVE = new RegExp(`\\b(?:i'?ve|i have|i|just|already)\\s+(?:just\\s+|already\\s+|now\\s+|also\\s+|successfully\\s+|gone ahead and\\s+)?(${PAST})\\b`, 'i');
-const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(${PAST}|done|live|in place|handled|taken care of|ready)\\b`, 'i');
+const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(?!(?:built|made|set|put|run)\\s+(?:on|around|upon|of|from|into|for|with|by|up of)\\b)(${PAST}|done|live|in place|handled|taken care of|ready)\\b`, 'i');
 const DONE_LEAD = /^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all done|all set|finished|complete|completed|handled|taken care of|sorted)\b[\s,.!—:;-]*$|^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all done|all set|finished|handled|sorted)\b[,.!—:;-]/i;
 // Things that aren't claims: offers, questions, conditionals, future, negations, her teammates' words.
 // "Card sent for adding the photo." / "Photo queued." (no "I've"): a bare delivery line is still a claim (2026-11-30).
@@ -101,7 +101,7 @@ function detect(text, { names = null } = {}) {
 
 // ---- receipts --------------------------------------------------------------------------
 
-const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|ELEVEN_(?:TOOLS|STATUS)|GROK_STATUS|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|OPEN_THREADS|VOICE_PROFILE|TRADING_STATUS|STOCK_PICKS|COURSE_STATUS)/;
+const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|ELEVEN_(?:TOOLS|STATUS)|GROK_STATUS|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|EXPENSES|MONEY_SWEEP|OPEN_THREADS|VOICE_PROFILE|TRADING_STATUS|STOCK_PICKS|STYLE_HISTORY|COURSE_STATUS)/;
 
 // What really ran this turn. `tags`: every tag name emitted in any round. `relayed`: personas a [RELAY_TO] reached.
 // `looked`: lookup results came back. `notes`: ✓ receipts. `media`/`confirms`: counts.

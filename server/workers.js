@@ -79,6 +79,7 @@ function d() {
     slot: (o) => require('./claudeSub').cliSlot({ pool: 'heavy', ...o }),
     browse: (persona, name, task, opts) => require('./browserAgent').browseRun(persona, name, task, opts),
     find: (q, o) => require('./araFinds').findForJob(q, o),
+    research: (topic, persona) => require('./personaRuntime').deepResearchNow(topic, persona),
     tell: async (text) => {
       const tg = require('./telegram');
       const id = tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? 'jarvis' : 'ara';
@@ -130,14 +131,54 @@ async function nextId() {
 const running = () => Object.values(list).filter((w) => w.status === 'running');
 const queued = () => Object.values(list).filter((w) => w.status === 'queued').sort((a, b) => a.createdAt - b.createdAt);
 
+
+// [WORKER_START: kind | title | task | note]. The task is free text and often holds pipes of its own
+// (tables, "a | b" options, quoted tags), and the old `split('|')` kept only the third piece, so a
+// task was cut off at its first "|" (workers #283, #285, #286 each reported a task that stopped partway).
+// Now: the kind (if given) and title are the first fields; everything after them is the task. Only a
+// browse worker has a fourth field (the Drive note title), taken only when it is short, one line and
+// the last piece, so a pipe inside a browse task isn't mistaken for it.
+const ISSUE_BODY_MAX = 65000;
+const KINDS = /^(code|browse|research)$/i;
+function parseStartArg(arg) {
+  const s = String(arg || '').trim();
+  const parts = s.split('|');
+  let kind = 'code';
+  if (parts.length > 1 && KINDS.test(parts[0].trim())) kind = parts.shift().trim().toLowerCase();
+  let title = '', task = '', note = '';
+  if (parts.length === 1) { task = parts[0].trim(); title = task.slice(0, 60); }
+  else {
+    title = parts.shift().trim();
+    if (kind === 'browse' && parts.length >= 2) {
+      const last = parts[parts.length - 1].trim();
+      if (last && last.length <= 80 && !/[\n\r]/.test(last)) { note = last; parts.pop(); }
+    }
+    task = parts.join('|').trim();
+    if (!task) { task = title; title = title.slice(0, 60); }
+  }
+  return { kind, title, task, note };
+}
+
+// A job that only needs information (no code change) is research, not a build: it goes to S.A.G.E.'s
+// deep research and comes back as a plain brief. Conservative: any sign of code work keeps it a code worker.
+const CODE_WORK = /\b(fix|bug|implement|refactor|patch|commit|branch|pull request|PR|deploy|redeploy|endpoint|server\/|src\/|scripts\/|\.js\b|\.py\b|\.html\b|\.css\b|test(?:s|ing)?\b|build (?:a|an|the|me)\b|add (?:a|an|the) (?:tag|tool|feature|button|switch|route|function)|write (?:a |the )?(?:code|script|function|module|test)|code (?:change|worker)|repo(?:sitory)?|github|npm|wire (?:in|up)|website|landing page|app (?:screen|feature)|server|worker|persona|telegram|bot|cron|crash(?:es|ing)?|broken|error|failing|fails|jumps? around|prompt|tag|switch|desk|loop|memory|voice)\b/i;
+const RESEARCH_WORK = /\b(research|investigate|look into|find out|compare|analy[sz]e (?:the )?(?:market|niche|competition|options)|market research|competitor|what (?:is|are) the best|how (?:do|does) .{0,40}(?:work|make money|earn)|report on|study|survey of|due diligence)\b/i;
+function researchOnly(title, task) {
+  const t = `${title || ''}\n${task || ''}`;
+  return RESEARCH_WORK.test(t) && !CODE_WORK.test(t);
+}
+
 async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '' }) {
   if (!enabled()) throw new Error('workers are switched off (WORKERS=off)');
-  kind = /^b/i.test(kind) ? 'browse' : 'code';
+  kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a worker needs its task');
+  if (kind === 'code' && !purpose && !branch && researchOnly(title, task)) kind = 'research';
   if (kind === 'browse' && DRIVE_LINK.test(String(task))) {
     logFailure({ id: '-', title: String(title || task).slice(0, 80), kind }, `refused: ${DRIVE_REFUSAL}`);
     throw new Error(`refused: ${DRIVE_REFUSAL}`);
   }
+  // A GitHub issue body holds 65,536 characters; a longer task would be refused or cut, so say so up front.
+  if (kind === 'code' && require('./fixVerify').withWrongCheck(task).length > ISSUE_BODY_MAX) throw new Error(`the task is too long for a worker's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
   await load();
   const id = await nextId();
   list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}) };
@@ -145,6 +186,16 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   boardKick();
   pump();
   return list[id];
+}
+
+// A research-only task: S.A.G.E.'s deep research (cited, ~12 searches), saved as a Drive note, and the
+// report to him is that brief, not a build report. No branch, commit or issue is ever made for it.
+async function runResearch(w, signal) {
+  update(w, { progress: 'S.A.G.E. is researching it', step: 1 });
+  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '');
+  const aborted = new Promise((_, rej) => signal && signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true }));
+  const { brief, title, link } = await Promise.race([d().research(task, 'sage'), aborted]);
+  return { status: 'done', result: String(brief || ''), note: { title, link: link || '' } };
 }
 
 // Next in line that may start: total under 3, and browse only while no other browse runs.
@@ -228,7 +279,8 @@ async function launch(w) {
       release = await d().slot({ signal: ctrl.signal });
       update(w, { progress: 'Starting' });
       out = await runBrowse(w, ctrl.signal);
-    } else out = await runCode(w, ctrl.signal);
+    } else if (w.kind === 'research') out = await runResearch(w, ctrl.signal);
+    else out = await runCode(w, ctrl.signal);
   } catch (e) {
     out = { status: ctrl.signal.aborted ? 'stopped' : 'failed', result: e.message };
   }
@@ -237,7 +289,7 @@ async function launch(w) {
   require('./workerTools').revoke(w.id).catch(() => {}); // its tool token ends with it
   if (w.kind === 'code') out = codeStatus(out);
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
   pump();
 }
@@ -481,7 +533,21 @@ function realReport(w) {
     require('./loud').tellAra(`worker:${w.id}`, `J.A.R.V.I.S.'s worker #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
   });
 }
+// A research worker's report is the brief itself (owner, 2026-12-07: "I want it to look like a plain brief"):
+// title, findings, sources (they are in the brief), the Drive link. Never a branch, commit, run link or ship line.
+function researchReport(w) {
+  const brief = String(w.result || '').trim();
+  const where = w.noteLink ? `Saved to Drive: ${w.noteTitle || w.title}\n${w.noteLink}` : (w.noteTitle ? `Saved as the note "${w.noteTitle}".` : '');
+  if (w.status !== 'done') return `❌ Research didn't finish — "${w.title}"\n\n${brief || 'No result.'}\n\nSay the word and I'll run it again.`;
+  return `📋 ${w.noteTitle || `Research — ${w.title}`}\n\n${brief.slice(0, 3600)}${brief.length > 3600 ? '\n\n(The full brief is in the note.)' : ''}${where ? `\n\n${where}` : ''}`;
+}
+function spokenResearch(w) {
+  if (w.status !== 'done') return `The research on ${cleanSpoken(w.title)} didn't finish. Tell me if you want it run again.`;
+  const body = cleanSpoken(String(w.result || '').replace(/\n+\s*(?:#+\s*)?\**sources\**:?[\s\S]*$/i, ''));
+  return fitSpoken(require('./voiceCues').speakNames(`Research done: ${cleanSpoken(w.title).replace(/\.$/, '')}. ${body}${w.noteLink ? ' The full brief is saved in your Drive.' : ''}`));
+}
 function defaultReport(w) {
+  if (w.kind === 'research') return voiceThenText({ ...w, spoken: spokenResearch(w) }, researchReport(w));
   {
     const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
     const icon = { done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•';
@@ -515,6 +581,7 @@ function fitSpoken(text) {
 }
 
 function spokenReport(w) {
+  if (w.kind === 'research') return spokenResearch(w);
   const clean = cleanSpoken;
   const body = clean(String(w.result || '').replace(/^\s*(?:DONE|PARTLY DONE|FAILED|CONTINUE)\b[:.\-—\s]*/i, ''));
   const outcome = { done: 'is done', failed: 'failed', needs_you: 'needs you', stopped: 'was stopped' }[w.status] || w.status;
@@ -559,7 +626,7 @@ async function message(arg) {
   const w = running().find((x) => String(x.slot) === ref) || list[ref];
   if (!w) return `no worker ${ref} running`;
   if (w.status !== 'running' && w.status !== 'queued') return `worker ${w.slot || ref} isn't running (${w.status}) — start a new one instead`;
-  if (w.kind !== 'code') return `worker ${w.slot} is a browse worker; those can't take messages mid-run — stop it and start it again with the change`;
+  if (w.kind !== 'code') return `worker ${w.slot} is a ${w.kind} worker; those can't take messages mid-run — stop it and start it again with the change`;
   await require('./workerTools').sendToWorker(w.id, text);
   // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
   return `✓ queued in worker ${w.slot || '?'}'s inbox ("${w.title}"). It is NOT read yet: the worker only picks it up between its plan steps, and a worker already past that point or near its end may never read it. Do not say it "has" or "follows" the new instructions; say it is queued, and check [WORKER_STATUS] (it shows "inbox: read" or "inbox: N unread") before telling him it was picked up.`;
@@ -1301,10 +1368,7 @@ async function tag(name, arg) {
   if (name === 'WORKER_STOP') return `WORKER_STOP: ${await stop(String(arg || '').trim())}`;
   if (name === 'WORKER_MESSAGE') return `WORKER_MESSAGE: ${await message(arg)}`;
   if (name === 'WORKER_SHIP') return `WORKER_SHIP: ${await ship(arg)}`;
-  const p = String(arg || '').split('|').map((x) => x.trim());
-  let [kind, title, task, note] = p;
-  if (!/^(code|browse)$/i.test(kind || '')) { note = task; task = title; title = kind; kind = 'code'; }
-  if (!task) { task = title; title = String(title || '').slice(0, 60); }
+  const { kind, title, task, note } = parseStartArg(arg);
   const w = await start({ kind, title, task, note });
   const on = running().find((x) => x.id === w.id);
   return `WORKER_START: ✓ ${on ? `worker ${on.slot} of 5` : 'a worker'} (${w.kind}) "${w.title}" ${on ? 'is working on it now' : `is in line (all 5 slots busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on his notification strip; its report goes straight to him on your bot when it's done (you'll see it in this chat).`;
@@ -1433,22 +1497,22 @@ async function startGate(arg, { asked = '', depth = 0, replay = false } = {}) {
     if (await intentGo(asked, prev)) return { run: true };
   }
   if (depth === 0 && possibilityQuestion(asked)) return { run: false, text: `WORKER_START: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
-  const p = String(arg || '').split('|').map((x) => x.trim());
-  const title = (p[1] || p[2] || 'a task').slice(0, 80);
+  const pa = parseStartArg(arg);
+  const title = (pa.title || 'a task').slice(0, 80);
   const q = (d().query || require('./db').query);
   const id = require('./syncStore').newId().slice(0, 12);
   const label = `Start worker: ${title}?`;
-  const detail = `${String(p[2] || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants a ${p[0] === 'browse' ? 'browse' : 'code'} worker on this. Nothing starts until you tap Confirm (or tell him "go").`;
+  const detail = `${String(pa.task || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants a ${pa.kind === 'browse' ? 'browse' : pa.kind === 'research' ? 'research' : 'code'} worker on this. Nothing starts until you tap Confirm (or tell him "go").`;
   await q('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg }), Date.now()]);
   return { run: false, confirm: { id, label, detail },
     text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so no worker is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants a worker on it. It starts when he taps Start on the card or says go.` };
 }
 
-const WORKER_TOOLS = ` - [WORKER_START: code|browse | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts a conflict-fix worker per clashing branch by itself (no Start card; it merges main in keeping both sides, runs the tests, pushes the branch under the same name), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him on your bot what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him it's being fixed, don't ask him anything. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
+const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — hand a task to a worker of your own so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = its own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: a code worker has Chrome, ffmpeg, ImageMagick and Python, keeps large media in GitHub releases, and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": the worker downloads it through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works for a worker too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse worker. HARD CAP: 5 workers running at once, total; the rest wait in line. Call them by their slot, "worker 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code worker in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your workers also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse worker stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code worker's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts a conflict-fix worker per clashing branch by itself (no Start card; it merges main in keeping both sides, runs the tests, pushes the branch under the same name), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him on your bot what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him it's being fixed, don't ask him anything. Use them for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay with you.
  - [WORKER_STATUS] — every worker: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id] — stop one (a GitHub run is cancelled).`;
 
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };

@@ -151,10 +151,10 @@ assert.strictEqual(bottomLine('Just one line'), 'Just one line');
 assert.strictEqual(bottomLine(''), '');
 
 // W.O.K.E.'s X scan.
-assert.deepStrictEqual(parseStories('NONE'), { text: '', stories: [] });
-assert.deepStrictEqual(parseStories(''), { text: '', stories: [] });
-assert.deepStrictEqual(parseStories('Story A claims x\nSTORIES: ["A", "B"]'), { text: 'Story A claims x', stories: ['A', 'B'] });
-assert.deepStrictEqual(parseStories('Story A\nSTORIES: [broken'), { text: 'Story A', stories: [] });
+assert.deepStrictEqual(parseStories('NONE'), { text: '', stories: [], detail: [] });
+assert.deepStrictEqual(parseStories(''), { text: '', stories: [], detail: [] });
+assert.deepStrictEqual(parseStories('Story A claims x\nSTORIES: ["A", "B"]'), { text: 'Story A claims x', stories: ['A', 'B'], detail: [{ name: 'A', severity: 'notable' }, { name: 'B', severity: 'notable' }] });
+assert.deepStrictEqual(parseStories('Story A\nSTORIES: [broken'), { text: 'Story A', stories: [], detail: [] });
 assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').stories.length, 0);
 
 // A Confirm card's voice note says what the card says.
@@ -235,7 +235,7 @@ assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').st
   const assert = require('assert');
   const fs = require('fs'), path = require('path');
   const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
-  assert(/name === 'SEARCH_WEB' && arg && persona === 'sage'[\s\S]{0,200}deepResearchNow\(arg, 'sage'\)/.test(rt), "her [SEARCH_WEB] runs deep research");
+  assert(/name === 'SEARCH_WEB' && arg && persona === 'sage'[\s\S]{0,200}deepResearchNow\(arg, 'sage', \{ asked \}\)/.test(rt), "her [SEARCH_WEB] runs deep research");
   assert(/PERSONA_EXTRA_TOOLS\.sage[\s\S]{0,200}YOU ALWAYS RESEARCH DEEP/.test(rt));
   const app = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'screens', 'CommandScreen.js'), 'utf8');
   assert(/pid==='sage'[\s\S]{0,120}startDeepResearch\(sw\[0\],pid\)/.test(app), 'the app starts deep research for her lookups');
