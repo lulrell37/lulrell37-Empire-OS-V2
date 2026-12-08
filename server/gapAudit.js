@@ -124,12 +124,12 @@ async function tick({ now = d().now(), force = false } = {}) {
 // A gap-audit worker reported (workers.report → onDone). Returns true: handled here.
 async function finish(w) {
   const body = require('./fixVerify').keepSection(String(w.result || '').trim(), 3200);
-  const head = `🔎 ${w.title} (worker #${w.id})`;
+  const head = `🔎 ${w.title} (job #${w.id})`;
   const link = w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : '';
   let text;
-  if (w.status !== 'done') text = `${head}\n\n⚠️ The worker didn't finish (${w.status}). Nothing was changed.${link}`;
+  if (w.status !== 'done') text = `${head}\n\n⚠️ I didn't finish (${w.status}). Nothing was changed.${link}`;
   else if (!/pushed/.test(w.pushed || '')) text = `${head}\n\n${body}\n\nNo code change, so there's nothing to ship.${link}`;
-  else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship worker #${w.id}.`;
+  else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship #${w.id}.`;
   try { await d().send(text); } catch (e) { console.error(`gap audit failed: send report #${w.id}: ${e.message}`); }
   try { await record(w); } catch (e) { console.error(`gap audit failed: record #${w.id}: ${e.message}`); }
   return true;

@@ -440,7 +440,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
-PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS;
 for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
@@ -777,7 +777,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if ((name === 'JOBS' || name === 'JOB_CANCEL') && ['jarvis', 'ara', 'rogue'].includes(persona)) {
         // Cancels exactly one job, only by his words (server/jobProgress.js); never from a wake-up or a resumed turn.
-        if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a worker or a wake-up). Nothing cancelled.';
+        if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a background job or a wake-up). Nothing cancelled.';
         // A plain cancel / stop / kill order in HIS words, not a question or a "don't cancel" (worker #204); a relay carries his words through.
         if (name === 'JOB_CANCEL' && !require('./ownerWords').says(asked, /\b(cancel|stop|kill|abort|end|scrap|terminate|halt|quit|drop|shut down)\b/i)) return 'JOB_CANCEL refused: his message this turn is not an order to cancel or stop a job (a question, a "don\'t", or about something else). Nothing cancelled. Ask him which job to cancel.';
         try { return await require('./jobProgress').tag(name, arg, { asked, depth }); }
@@ -789,6 +789,22 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
+        catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./araDesk').NAMES.has(name)) {
+        // A.R.A.'s own background jobs (server/araDesk.js): same machinery and 5-slot cap as J.A.R.V.I.S.'s, owner 'ara'.
+        if (persona !== 'ara') return `${name}: not yours — those are A.R.A.'s own jobs. Use [WORKER_START] if you are J.A.R.V.I.S., or hand it to A.R.A. with [RELAY_TO: ara | …].`;
+        try {
+          if (name === 'ARA_JOB_SHIP') {
+            if (depth > 0 || !require('./ownerWords').says(asked, /\b(push|ship|merge)\b/i)) return 'ARA_JOB_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
+            return await require('./workers').tag(name, arg, { owner: 'ara' });
+          }
+          if (name === 'ARA_JOB_START') {
+            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
+            if (!g.run) return g.text;
+          }
+          return await require('./workers').tag(name, arg, { owner: 'ara' });
+        }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
@@ -1007,8 +1023,8 @@ async function readHud() {
 // The plain-model fallback when J.A.R.V.I.S.'s engine is down: what he's missing, and the real worker ledger.
 async function engineDownBlock(why) {
   let ledger;
-  try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the worker list: ${e.message})`; }
-  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: workers run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT workers or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it.\nWORKER LEDGER (live this turn):\n${ledger}]`;
+  try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the job list: ${e.message})`; }
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: background jobs run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT your background jobs or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it. Say all of it as yourself, first person (never "worker").\nYOUR LEDGER (live this turn):\n${ledger}]`;
 }
 
 async function buildStatus() {
@@ -1758,7 +1774,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -1783,8 +1799,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (onJob) {
     const mins = Math.max(1, Math.round((Date.now() - onJob.startedAt) / 60000));
     engine = null;
-    sys = `${sys}\n\n[FRONT DESK — your Claude Code engine is busy right now on "${onJob.what}" (${mins} min in, now: ${onJob.step}). That job keeps going; you answer him yourself, right now, from here. Say briefly what you're on if it helps. A new task → [WORKER_START] so it runs on its own. Something about the running job (a change, an addition) → tell him you'll pick it up the moment that turn ends and write [FOR_ENGINE: exactly what to tell the running job]; it goes to the engine as soon as the turn ends. Never say you're unavailable.]`;
+    sys = `${sys}\n\n[FRONT DESK — your Claude Code engine is busy right now on "${onJob.what}" (${mins} min in, now: ${onJob.step}). That job keeps going; you answer him yourself, right now, from here. Say briefly what you're on if it helps. A new task → [WORKER_START] so it runs in the background while you keep talking (say it as yourself — "I've started that" — never mention a worker). Something about the running job (a change, an addition) → tell him you'll pick it up the moment that turn ends and write [FOR_ENGINE: exactly what to tell the running job]; it goes to the engine as soon as the turn ends. Never say you're unavailable, and never say "worker".]`;
   }
+  // A.R.A.'s front desk (server/araDesk.js): one of her turns is already running, this message gets a quick answer now.
+  if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE

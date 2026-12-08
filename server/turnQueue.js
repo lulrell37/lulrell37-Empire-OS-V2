@@ -6,7 +6,9 @@
 //   serialize(persona, fn)   runs fn after that persona's earlier turn finished
 //                            (at most SERIAL_WAIT_MS of waiting, so one hung turn
 //                            can never freeze a chat). J.A.R.V.I.S. is never queued:
-//                            his front desk answers while his engine works.
+//                            his front desk answers while his engine works. A.R.A.'s own (non-group) turns skip this queue too
+//                            (server/araDesk.js via routes/telegram.js, owner 2026-12-07): a new message is
+//                            answered at once while her long turn runs; in the group chat she is still queued.
 //   isRepeat(persona, text)  true when he sent the same words to the same persona
 //                            in the last DUP_WINDOW_MS (default 90 s). Bare yes / no /
 //                            numbers / "next" are never repeats (a real second answer).

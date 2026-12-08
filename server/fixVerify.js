@@ -166,7 +166,7 @@ async function judge(e, out) {
 
 function followUpTask(e, ev, why) {
   const tries = e.tries;
-  return `[FIX FAILED LIVE — started by the server, not by Mr. Burrus. Worker #${e.worker} ("${e.title}") shipped and went live, then the server replayed what originally failed on the live server (a silent turn, nothing sent to him), and it STILL fails.]
+  return `[FIX FAILED LIVE — started by the server, not by Mr. Burrus. job #${e.worker} ("${e.title}") shipped and went live, then the server replayed what originally failed on the live server (a silent turn, nothing sent to him), and it STILL fails.]
 
 THE REPLAY: persona ${e.persona}; his original message: "${e.message}"
 EXPECTED: ${e.expect}
@@ -178,7 +178,7 @@ WHAT THE LIVE SERVER DID (replay ${tries}):
 - Reply: ${ev.reply.slice(0, 800)}
 - Judge: ${why}
 
-Find out why the shipped fix didn't work, with evidence first: read the code on main (the fix is in it: look at what worker #${e.worker} changed with git log), find the line that explains this behavior, then fix the real cause (not the wording). Add or extend a test that reproduces THIS replay and fails before your change, run the tests that cover it and node --check what you changed, commit on your branch. Never touch main, never merge. Never change trading, money or auth logic on your own: list it under NEEDS YOUR OK.
+Find out why the shipped fix didn't work, with evidence first: read the code on main (the fix is in it: look at what job #${e.worker} changed with git log), find the line that explains this behavior, then fix the real cause (not the wording). Add or extend a test that reproduces THIS replay and fails before your change, run the tests that cover it and node --check what you changed, commit on your branch. Never touch main, never merge. Never change trading, money or auth logic on your own: list it under NEEDS YOUR OK.
 Report short and plain: what was still wrong (file:line), the fix, what changes for him, and that it is waiting on his push.
 [VERIFY-CHAIN: ${e.chain} tries=${tries}]
 REPLAY: ${e.persona} | ${e.message} | ${e.expect}`;
@@ -191,30 +191,30 @@ async function verify(e) {
   let out;
   try { out = await d().run(e.persona, e.message); } catch (x) {
     e.infra = (e.infra || 0) + 1;
-    console.error(`fix verify failed: replay of worker #${e.worker} on ${e.persona} did not run: ${x.message}`);
-    if (e.infra >= 3) { e.state = 'unverified'; e.reason = `the replay itself kept failing: ${x.message.slice(0, 200)}`; await d().send(`⚠️ I couldn't prove worker #${e.worker} ("${e.title}") live: the replay on ${nameOf(e.persona)} kept erroring (${x.message.slice(0, 200)}). It shipped, but it is NOT verified.`).catch(() => {}); }
+    console.error(`fix verify failed: replay of job #${e.worker} on ${e.persona} did not run: ${x.message}`);
+    if (e.infra >= 3) { e.state = 'unverified'; e.reason = `the replay itself kept failing: ${x.message.slice(0, 200)}`; await d().send(`⚠️ I couldn't prove job #${e.worker} ("${e.title}") live: the replay on ${nameOf(e.persona)} kept erroring (${x.message.slice(0, 200)}). It shipped, but it is NOT verified.`).catch(() => {}); }
     return e.state;
   }
   let verdict;
   try { verdict = await judge(e, out); } catch (x) {
     e.infra = (e.infra || 0) + 1;
-    console.error(`fix verify failed: judging worker #${e.worker}: ${x.message}`);
-    if (e.infra >= 3) { e.state = 'unverified'; e.reason = `couldn't judge it: ${x.message.slice(0, 200)}`; await d().send(`⚠️ I couldn't prove worker #${e.worker} ("${e.title}") live: ${x.message.slice(0, 200)}. It shipped, but it is NOT verified.`).catch(() => {}); }
+    console.error(`fix verify failed: judging job #${e.worker}: ${x.message}`);
+    if (e.infra >= 3) { e.state = 'unverified'; e.reason = `couldn't judge it: ${x.message.slice(0, 200)}`; await d().send(`⚠️ I couldn't prove job #${e.worker} ("${e.title}") live: ${x.message.slice(0, 200)}. It shipped, but it is NOT verified.`).catch(() => {}); }
     return e.state;
   }
   e.checked_at = d().now();
   e.reason = verdict.reason;
   if (verdict.pass) {
     e.state = 'verified';
-    await d().send(`✅ Fixed and proven live — ${e.title} (worker #${e.worker}). I replayed what failed ("${e.message.slice(0, 160)}") on ${nameOf(e.persona)} on the live server, silently, and it works: ${verdict.reason}`).catch((x) => console.error(`fix verify failed: send: ${x.message}`));
+    await d().send(`✅ Fixed and proven live — ${e.title} (job #${e.worker}). I replayed what failed ("${e.message.slice(0, 160)}") on ${nameOf(e.persona)} on the live server, silently, and it works: ${verdict.reason}`).catch((x) => console.error(`fix verify failed: send: ${x.message}`));
     return e.state;
   }
   e.tries = (e.tries || 0) + 1;
-  console.error(`fix verify failed: worker #${e.worker} "${e.title}" still fails live on ${e.persona} (try ${e.tries}/${MAX_TRIES}): ${verdict.reason}`);
+  console.error(`fix verify failed: job #${e.worker} "${e.title}" still fails live on ${e.persona} (try ${e.tries}/${MAX_TRIES}): ${verdict.reason}`);
   const ev = evidence(out);
   if (e.tries >= MAX_TRIES) {
     e.state = 'failed';
-    await d().send(`⚠️ Still failing after ${MAX_TRIES} tries — ${e.title}. Replaying "${e.message.slice(0, 160)}" on ${nameOf(e.persona)} on the live server: ${verdict.reason}. I'm not starting another worker; this one needs you or J.A.R.V.I.S. to look at it. (Worker #${e.worker}${e.chain && e.chain !== e.id ? `, chain ${e.chain}` : ''}.)`).catch(() => {});
+    await d().send(`⚠️ Still failing after ${MAX_TRIES} tries — ${e.title}. Replaying "${e.message.slice(0, 160)}" on ${nameOf(e.persona)} on the live server: ${verdict.reason}. I'm not starting another attempt; this one needs you or J.A.R.V.I.S. to look at it. (job #${e.worker}${e.chain && e.chain !== e.id ? `, chain ${e.chain}` : ''}.)`).catch(() => {});
     return e.state;
   }
   try {
@@ -223,7 +223,7 @@ async function verify(e) {
   } catch (x) {
     e.state = 'failed';
     console.error(`fix verify failed: follow-up worker for #${e.worker} didn't start: ${x.message}`);
-    await d().send(`⚠️ Worker #${e.worker} ("${e.title}") is still failing live on ${nameOf(e.persona)} (${verdict.reason}) and the follow-up fix couldn't start: ${x.message.slice(0, 160)}.`).catch(() => {});
+    await d().send(`⚠️ job #${e.worker} ("${e.title}") is still failing live on ${nameOf(e.persona)} (${verdict.reason}) and the follow-up fix couldn't start: ${x.message.slice(0, 160)}.`).catch(() => {});
   }
   return e.state;
 }
@@ -249,12 +249,12 @@ async function verifyDue() {
     const now = d().now();
     // A restart in the middle of a replay left it 'verifying' for good (nothing picks that state up): no pass is
     // running now (the `running` flag), so any such entry is stale and goes back in line.
-    for (const e of list) if (e.state === 'verifying') { e.state = 'pending'; console.error(`fix verify failed: worker #${e.worker} was mid-replay when the server restarted; replaying again`); }
+    for (const e of list) if (e.state === 'verifying') { e.state = 'pending'; console.error(`fix verify failed: job #${e.worker} was mid-replay when the server restarted; replaying again`); }
     for (const e of list) {
       if (e.state === 'awaiting live') {
         if (d().bootedAt() < e.shipped_at) continue; // this process is older than the ship: the redeploy hasn't happened
         if (d().fellBack()) {
-          if (now - e.shipped_at > EXPIRE_MS) { e.state = 'unverified'; e.reason = 'the new code never went live (the server fell back)'; await d().send(`⚠️ Worker #${e.worker} ("${e.title}") merged but the server fell back to the old code, so the fix is NOT live and was not verified.`).catch(() => {}); }
+          if (now - e.shipped_at > EXPIRE_MS) { e.state = 'unverified'; e.reason = 'the new code never went live (the server fell back)'; await d().send(`⚠️ job #${e.worker} ("${e.title}") merged but the server fell back to the old code, so the fix is NOT live and was not verified.`).catch(() => {}); }
           continue;
         }
         e.state = 'pending';
@@ -269,7 +269,7 @@ async function verifyDue() {
     }
     // A server ship that never saw a redeploy.
     let changed = false;
-    for (const e of list) if (e.state === 'awaiting live' && now - e.shipped_at > EXPIRE_MS) { e.state = 'unverified'; e.reason = 'no redeploy came up within 6 h'; changed = true; await d().send(`⚠️ Worker #${e.worker} ("${e.title}") merged but no redeploy followed in 6 hours, so I couldn't prove it live. Say redeploy, then I'll check it.`).catch(() => {}); }
+    for (const e of list) if (e.state === 'awaiting live' && now - e.shipped_at > EXPIRE_MS) { e.state = 'unverified'; e.reason = 'no redeploy came up within 6 h'; changed = true; await d().send(`⚠️ job #${e.worker} ("${e.title}") merged but no redeploy followed in 6 hours, so I couldn't prove it live. Say redeploy, then I'll check it.`).catch(() => {}); }
     if (changed) await persist(list);
   } finally { running = false; }
   return done;
@@ -281,12 +281,12 @@ async function afterBoot() { return verifyDue(); }
 // The follow-up fix worker finished: its own report goes to him (waiting on his push); once it ships, onShipped replays it.
 async function finish(w) {
   const body = String(w.result || '').replace(/^\s*REPLAY\s*:.*$/gim, '').trim().slice(0, 3200);
-  const head = `🔁 Fix still failing live — second try (worker #${w.id})`;
+  const head = `🔁 Fix still failing live — second try (job #${w.id})`;
   const link = w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : '';
   let text;
-  if (w.status !== 'done') text = `${head}\n\n⚠️ The follow-up worker didn't finish (${w.status}), so it is still failing live.${link}`;
+  if (w.status !== 'done') text = `${head}\n\n⚠️ I didn't finish the follow-up (${w.status}), so it is still failing live.${link}`;
   else if (!/pushed/.test(w.pushed || '')) text = `${head}\n\n${body}\n\nNo code change, so there's nothing to ship.${link}`;
-  else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship worker #${w.id}; I'll replay it live after that.`;
+  else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship #${w.id}; I'll replay it live after that.`;
   await d().send(text);
   return true;
 }

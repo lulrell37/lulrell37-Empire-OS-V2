@@ -104,7 +104,7 @@ function detect(text, { names = null } = {}) {
 
 // ---- receipts --------------------------------------------------------------------------
 
-const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|ELEVEN_(?:TOOLS|STATUS)|GROK_STATUS|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|EXPENSES|MONEY_SWEEP|OPEN_THREADS|VOICE_PROFILE|TRADING_STATUS|STOCK_PICKS|STYLE_HISTORY|COURSE_STATUS)/;
+const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRADE_STATS|QUICK_LOG|WEATHER|HEALTH_CHECK|WORKER_STATUS|ARA_JOB_STATUS|WORKER_USAGE|SWITCHES|JOBS|BUILD_STATUS|ETSY_(?:STATUS|LISTINGS|SALES|SHOP|SECTIONS|ORDERS|SCOPES|LISTING)\b|PRINTIFY_(?:SHOPS|CATALOG|PRODUCTS|ORDERS|SAMPLES|PROVIDERS|MOCKUPS)|SHOPIFY_(?:STATUS|PRODUCTS|ORDERS)|ELEVEN_(?:TOOLS|STATUS)|GROK_STATUS|CHAT_LOG$|SERVER_LOGS|AI_ERRORS|CODE_TREE|SUBSCRIPTIONS|MONEY_IN_OUT|EXPENSES|MONEY_SWEEP|OPEN_THREADS|VOICE_PROFILE|TRADING_STATUS|STOCK_PICKS|STYLE_HISTORY|COURSE_STATUS)/;
 
 // What really ran this turn. `tags`: every tag name emitted in any round. `relayed`: personas a [RELAY_TO] reached.
 // `looked`: lookup results came back. `notes`: ✓ receipts. `media`/`confirms`: counts.
@@ -122,7 +122,9 @@ function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media
 }
 function covered(claim, r) {
   // A worker started in an earlier step of this chat is still running: "worker 1 is on it" is true, not empty (2026-11-29).
-  if (r.workerRecent && /\bworkers?\b/i.test(claim.said || '')) return true;
+  // Since 2026-12-07 they say it as themselves ("I'm on it", "I've got that going in the background"), never "worker": a claim of
+  // running something in the background is covered by a recent job just like the old "worker 1 is on it".
+  if (r.workerRecent && (/\bworkers?\b/i.test(claim.said || '') || /\b(?:in the background|on the side|still (?:working|going|running)|got (?:it|that|this|two|three|\w+ things?) (?:going|running)|under way|underway)\b/i.test(claim.said || ''))) return true;
   if (claim.kind === 'switch') return !!r.switched;
   if (claim.kind === 'relay') return r.relay;
   if (claim.kind === 'check') return r.check || r.relay || r.write;
@@ -198,7 +200,7 @@ function refuse(list, { persona, kind, said }, now = Date.now()) {
   const recent = list.filter((r) => now - r.at < SAME_MS);
   const sig = signature({ persona, kind, said });
   const dup = recent.find((r) => r.sig === sig || (r.persona === persona && r.kind === kind && similar(r.said, said)));
-  if (dup) return `already filed for this${dup.worker ? ` (worker #${dup.worker})` : ''}`;
+  if (dup) return `already filed for this${dup.worker ? ` (job #${dup.worker})` : ''}`;
   if (recent.filter((r) => now - r.at < 24 * 3600e3).length >= PER_DAY()) return `${PER_DAY()} claim fixes were already filed today`;
   return null;
 }
@@ -243,7 +245,7 @@ async function file(e) {
     const w = await require('./workers').start({ kind: 'code', title: `Claim fix: ${e.name} — ${e.said}`.slice(0, 80), task: task(e), purpose: 'claimfix' });
     list.push({ at: e.at || Date.now(), sig: signature(e), persona: e.persona, kind: e.kind, said: e.said, cause: e.cause, asked: String(e.asked).slice(0, 2000), worker: w.id, state: 'building' });
     await save(list);
-    return `J.A.R.V.I.S.'s worker #${w.id} is finding out why and fixing it.`;
+    return `J.A.R.V.I.S. (job #${w.id}) is finding out why and fixing it.`;
   } catch (err) {
     console.error(`claim check failed: filing: ${err.message}`);
     return '';
@@ -257,7 +259,7 @@ const live = () => require('./switches').isOn('auto_fix_live').catch(() => false
 function rundown(entry, body, title, state) {
   const when = new Date(entry.at || Date.now()).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
   const name = (require('./personas').ROSTER[entry.persona] || {}).name || entry.persona;
-  return `🛠 **Claim fix — ${name}** (worker #${entry.worker})\n\nSEEN: ${when} ET, you said "${String(entry.asked || '').slice(0, 300)}". ${name} told you "${entry.said}" and nothing ran, even after a second round (server guessed: ${entry.cause}).\n\n${require('./fixVerify').keepSection(body, 2500)}\n\n${state}`;
+  return `🛠 **Claim fix — ${name}** (job #${entry.worker})\n\nSEEN: ${when} ET, you said "${String(entry.asked || '').slice(0, 300)}". ${name} told you "${entry.said}" and nothing ran, even after a second round (server guessed: ${entry.cause}).\n\n${require('./fixVerify').keepSection(body, 2500)}\n\n${state}`;
 }
 
 async function finish(w) {
@@ -268,7 +270,7 @@ async function finish(w) {
   const { title, body } = af.parseReply(w.result);
   if (w.status !== 'done') {
     await done('not built');
-    await af.send(rundown(entry, `The worker didn't finish (${w.status}).${w.issueUrl ? ` ${w.issueUrl}` : ''}`, '', 'Nothing changed.'));
+    await af.send(rundown(entry, `I didn't finish (${w.status}).${w.issueUrl ? ` ${w.issueUrl}` : ''}`, '', 'Nothing changed.'));
     return true;
   }
   if (!/pushed/.test(w.pushed || '') || !title) {
@@ -279,7 +281,7 @@ async function finish(w) {
   // Default: wait for his push. [WORKER_SHIP: id] merges the branch; onShipped() brings the persona back.
   if (!(await live())) {
     await done('awaiting push', { branch: w.branch });
-    await af.send(rundown(entry, body, title, `Waiting on your push: say "push" to ship worker #${w.id}${w.issueUrl ? ` (${w.issueUrl})` : ''}. Once it's live ${entry.persona ? ((require('./personas').ROSTER[entry.persona] || {}).name || entry.persona) : 'they'} re-runs your request and comes back to you.`));
+    await af.send(rundown(entry, body, title, `Waiting on your push: say "push" to ship #${w.id}${w.issueUrl ? ` (${w.issueUrl})` : ''}. Once it's live ${entry.persona ? ((require('./personas').ROSTER[entry.persona] || {}).name || entry.persona) : 'they'} re-runs your request and comes back to you.`));
     return true;
   }
   let pr;

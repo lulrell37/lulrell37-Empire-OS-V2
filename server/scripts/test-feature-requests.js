@@ -30,7 +30,7 @@ const F = require('../featureRequests');
   // Only his own message files one.
   assert.match(await F.request('ara', 'live weather in my prompt', { asked: '' }), /not filed/);
   const r = await F.request('ara', 'live weather every turn | what is the weather tonight', { asked: "what's the weather tonight?" });
-  assert.match(r, /worker #21 is building it/);
+  assert.match(r, /job #21\) is building it/);
   assert.match(r, /ONE short line/, 'she only says one line now');
   assert.strictEqual(started[0].purpose, 'feature');
   assert.match(started[0].task, /A\.R\.A\./);

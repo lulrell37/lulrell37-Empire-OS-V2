@@ -55,7 +55,7 @@ const empty = async (t, r = NONE) => (await C.audit(t, r, { names: NAMES, classi
   assert.match(C.CLAIM_ROUND('Running the create now.'), /you said|You said "Running the create now\."[\s\S]*nothing ran[\s\S]*\[RELAY_TO/);
   const note = C.noticeLine([{ said: 'Running the create now.' }], 'prompt');
   assert.match(note, /did NOT happen/); assert.match(note, /never went out/);
-  assert.match(C.noticeLine([{ said: 'x' }], 'capability', 'worker #41 is on it.'), /tool for that[\s\S]*worker #41/);
+  assert.match(C.noticeLine([{ said: 'x' }], 'capability', 'job #41 is on it.'), /tool for that[\s\S]*job #41/);
 
   // Cause.
   assert.strictEqual(C.diagnose({ emitted: [], warnings: [], finalReply: 'Running the create now.' }).cause, 'prompt');
@@ -67,7 +67,7 @@ const empty = async (t, r = NONE) => (await C.audit(t, r, { names: NAMES, classi
   const ev = { persona: 'ara', name: 'A.R.A.', kind: 'write', said: 'Running the create now.', cause: 'prompt', detail: 'x', asked: 'make the phone case draft', reply: 'Running the create now.', at: Date.now(), tags: [], relayed: '', notes: '', warnings: '' };
   assert.strictEqual(await C.file({ ...ev, asked: '' }), '');
   assert.strictEqual(await C.file({ ...ev, asked: '[SENT ON YOUR OWN — x' }), '');
-  assert.match(await C.file(ev), /worker #41/);
+  assert.match(await C.file(ev), /job #41/);
   assert.strictEqual(started[0].purpose, 'claimfix');
   assert.match(started[0].task, /make the phone case draft/); assert.match(started[0].task, /Running the create now/); assert.match(started[0].task, /ROOT CAUSE/);
   assert.match(await C.file({ ...ev, said: 'Running the create now!' }), /already filed/);
