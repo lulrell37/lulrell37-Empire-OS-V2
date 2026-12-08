@@ -116,7 +116,7 @@ async function tick({ force = false } = {}) {
   const next = normalize(raw, await current());
   await setSetting('owner_profile_last', String(convo.newest));
   if (!next || next === now) return { unchanged: true };
-  await setSetting(KEY, next);
+  await require('./profileHistory').replace(KEY, next, 'the 6-hourly profile pass');
   await mirror(next);
   return { saved: true, items: next.split('\n').length };
 }
@@ -153,7 +153,7 @@ async function setRule(arg, { asked = '', persona = '' } = {}) {
   const now = await current();
   if (normalize('', now).split('\n').some((l) => body(l) === body(line))) return `SET_RULE: already in his profile — ${line}`;
   const next = normalize(line, now);
-  await setSetting(KEY, next);
+  await require('./profileHistory').replace(KEY, next, `[SET_RULE] ${p.rule.slice(0, 80)}`);
   await mirror(next);
   return `SET_RULE: ✓ saved ${p.who[0] === 'all' ? 'for the whole team' : 'for ' + p.who.join(', ')} — ${p.rule} (${date}). It's in every affected persona's prompt from their next turn.`;
 }
@@ -164,4 +164,4 @@ async function profileBlock(id) {
   return p ? `[HOW MR. BURRUS WORKS — learned from his conversations with the whole team; follow it without being told again. If he contradicts a line, he wins and the profile updates:\n${p}\n]` : '';
 }
 
-module.exports = { setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
+module.exports = { mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };

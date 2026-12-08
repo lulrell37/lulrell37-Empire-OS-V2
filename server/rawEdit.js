@@ -266,7 +266,7 @@ async function learnStyleInner(argIn, job = NOJOB) {
   let prof; try { prof = JSON.parse(m[0]); } catch { prof = { summary: String(raw).slice(0, 1500), prefs: {} }; }
   const cur = await style(profile);
   const next = { summary: String(prof.summary || '').slice(0, 2500), prefs: prof.prefs || {}, notes: (cur && cur.notes) || [], from: ok.map((x) => x.url), at: Date.now() };
-  await setSetting(keyFor(profile), JSON.stringify(next));
+  await require('./profileHistory').replace(keyFor(profile), JSON.stringify(next), `[STYLE_LEARN] ${profile || 'his own'} profile rebuilt from ${ok.length} videos`);
   await setSetting(ckKey0, '').catch(() => {});
   // S.C.R.I.B.E. reads the same transcripts (his own profile only; a failure here never fails the style profile).
   let voiceLine = '';
@@ -292,7 +292,7 @@ async function addStyleNote(textIn) {
   if (/captions (back )?on|add captions/i.test(t)) cur.prefs = { ...cur.prefs, captions: true };
   if (/no zoom|stop zoom/i.test(t)) cur.prefs = { ...cur.prefs, zooms: false };
   if (/no hook/i.test(t)) cur.prefs = { ...cur.prefs, hook: false };
-  await setSetting(keyFor(profile), JSON.stringify(cur));
+  await require('./profileHistory').replace(keyFor(profile), JSON.stringify(cur), `[STYLE_NOTE] ${t.slice(0, 80)}`);
   return `Noted for ${profile ? `every ${profile}-style edit` : 'every edit'} from now on: "${t}"`;
 }
 
@@ -477,7 +477,8 @@ function editBatch(arg) {
 }
 
 const RAW_EDIT_TOOLS = ` - [RAW_EDIT: Drive link to his raw footage (several links, comma-separated, for a batch) | notes for this edit] — R.O.G.U.E. edits his own recordings into finished 9:16 videos: best take of each line, retakes and stumbles dropped, dead air cut, word-by-word captions, a hook, punch-in zooms, title cards, music from his Drive folder, all to his style profile. Runs in the background; each one comes to him from A.R.A. and lands in his Drive. Say it's started, never that it's done.
- - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his newest 15 edits (or count=N, max 30, e.g. [STYLE_LEARN: tarellb01 count=15]) and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`;
+ - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his newest 15 edits (or count=N, max 30, e.g. [STYLE_LEARN: tarellb01 count=15]) and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`
+  + '\n' + require('./profileHistory').TOOLS;
 
 async function tag(name, arg) {
   if (name === 'RAW_EDIT') return editBatch(arg);
