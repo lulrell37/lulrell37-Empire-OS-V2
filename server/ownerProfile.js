@@ -19,6 +19,7 @@ const NOTE = 'How Mr. Burrus Works';
 // (owner's call, 2026-11-22). Past 150 lines the sentinel tells him to tidy it.
 // His standing orders that must never drop out, whatever the model returns:
 const PINNED = [
+  '- [all] When he says "replace / rewrite / change the dialogue (or script, scene) with something realistic" he is ordering the CONTENT edit, done by you now with the note tag (EDIT_NOTE / SAVE_NOTE with the new full text), not a question about filming or voicing it and not a hand-off back to S.C.R.I.B.E. unless he says so; say the new lines, and never say a script is "updated" unless the new text you wrote is what was saved (2026-12-08).',
   '- [all] The server has 4 GB of RAM: never say 2 GB (2026-12-07). When he asks you to restart or redo cut-off work, redo it on HIS words that started it ([JOBS] shows them), never on a job title alone, and say what topic you are rerunning (2026-12-07)',
   '- [all] Never say "I don\'t have that" or ask him to clarify something you can look up: search memory, his Drive notes and the web first, in your own judgment, whatever his wording (2026-12-02)',
   '- [all] Nothing we build may shut down, stop or break quietly: if anything is failing or about to, A.R.A. tells him automatically, without being asked (2026-11-22)',

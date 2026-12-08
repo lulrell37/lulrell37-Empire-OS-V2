@@ -53,6 +53,14 @@ const wordsIn = (body, tag) => (String(body).match(new RegExp(`^\\s*${tag}\\b.*$
   .join(' ').replace(new RegExp(`\\b${tag}\\b:?`, 'gi'), ' ').split(/\s+/).filter(Boolean).length;
 const countOf = (body, tag) => (String(body).match(new RegExp(`^\\s*${tag}\\b`, 'gim')) || []).length;
 
+// His standing rule: nothing soft. Strong mood-piece phrases only (a scene that
+// is written as quiet, tired or whispered). Returns the phrase found, or ''. Pure.
+const SOFT = /\b(almost (?:completely )?silent(?:ly)?|told almost silently|(?:quiet|soft|whispered|whispering),? (?:almost )?(?:to himself|payoff|voice[- ]?over)|almost to himself|under his breath|rubs? his eyes|rubbing his eyes|looking tired|exhausted)/i;
+function softScript(body) {
+  const m = String(body).split('\n').filter((l) => !/^\s*(AREA|TYPE)\b/i.test(l)).join('\n').match(SOFT);
+  return m ? m[0] : '';
+}
+
 // Is this actually the kind of video its area calls for? A montage written as a
 // monologue comes back as { why } and gets rewritten. Pure.
 function checkScript(body) {
@@ -66,6 +74,8 @@ function checkScript(body) {
   if (type === 'montage' && (shots < 5 || vo > 40)) return { why: `a montage needs 5+ shots and almost no talking (${shots} shots, ${vo} spoken words)` };
   if (type === 'movie scene' && (shots < 3 || vo > 60)) return { why: `a movie scene needs 3+ shots and few words (${shots} shots, ${vo} spoken words)` };
   if (type === 'reaction' && (!countOf(body, 'CLIP') || !countOf(body, 'REACT'))) return { why: 'a reaction needs CLIP and REACT lines' };
+  const soft = softScript(body);
+  if (soft) return { why: `too soft for his standing rule (hard, direct, nothing soft): ${soft}` };
   if ((type === 'talking head' || type === 'random thought') && shots >= 3) return { why: `a ${type} is him talking, not a shot list` };
   return { ok: true, area: area.replace(/[*_]/g, '').trim(), type };
 }
@@ -79,7 +89,7 @@ function styleFor({ area, type }) {
 
 const EDIT_STYLE = {
   tate: 'TATE STYLE. Hard, confident, nothing wasted. Talking: tight jump cuts with every breath gone, punch-ins on the hardest lines, the key words slammed on screen. Montage: hard fast cuts on the beat, dark and high contrast, heavy music, one or two hard lines on screen. Take the energy only; never suggest faking money, cars or a lifestyle.',
-  lab: "IRON MAN LAB STYLE. A lab at night: blue-lit, slow push-ins, the HUD and screens filling the frame, interface sounds and low electronic score, tension while it fails, the music opening up the moment it works. Take the feeling only: no footage, lines or music from the films.",
+  lab: "IRON MAN LAB STYLE. A lab at night: blue-lit, hard push-ins, the HUD and screens filling the frame, interface sounds and electronic score, him in command, the music hitting the moment it works. Take the feeling only: no footage, lines or music from the films.",
 };
 
 // What's really trending on Reels this week, from web reports (Instagram has no
@@ -184,7 +194,7 @@ YOUR JOB IS THE CONTENT: the idea, the words and what happens. He records what y
 
 THE TONE, two separate styles for separate videos. Never blend them in one video:
 - TATE STYLE, for talking videos (talking head and random thought) and Montages: the confrontational self-improvement creators, Andrew Tate being the one he named. Total certainty, high status, blunt, a little provocative, says the thing people avoid, challenges the viewer directly, never asks permission. In a montage that's him training, working, moving through his day like nothing can stop him. Status comes from what he really has and does; never fake money, cars or a lifestyle that isn't his. Take the energy and confidence only. No copied lines, and none of the attacks on women or any group: he's a man of faith and the target is always the viewer's excuses. His own voice above still comes first.
-- IRON MAN LAB STYLE, for Empire OS videos, whatever their TYPE: the workshop scenes in Iron Man. A genius alone in a lab at night, testing something, it fails, he tries again, dry back-and-forth with his AI, then the moment it works. His real HUD and AI team are his version of that. Take the feeling only: no lines from the films.
+- IRON MAN LAB STYLE, for Empire OS videos, whatever their TYPE: the workshop scenes in Iron Man. He is IN COMMAND of the lab: he gives orders, his real HUD and AI team answer and execute, dry confident back-and-forth, a smirk, a hard line at the end. A hiccup gets fixed on his order, he never slumps. NEVER soft: no tired or rubbing his eyes, no muttering, no whispered or quiet payoff, no near-silent mood piece. It is still hard and direct (his standing rule, nothing soft). Take the feeling only: no lines from the films.
 - Everything else (My life movie scenes, Video reactions, God, Current events) uses neither: his own voice and the note decide. A talking video about God stays faith first, with his conviction, not the Tate persona.
 
 KINDS OF VIDEO (TYPE):
@@ -293,4 +303,4 @@ async function runMondayScripts({ force = false } = {}) {
   return { sent, count: scripts.length, titles: scripts.map((s) => s.title) };
 }
 
-module.exports = { runMondayScripts, parseScripts, checkScript, checkEdit, styleFor, typeOf, EDIT_TAGS, DRESS_TAGS };
+module.exports = { softScript, runMondayScripts, parseScripts, checkScript, checkEdit, styleFor, typeOf, EDIT_TAGS, DRESS_TAGS };
