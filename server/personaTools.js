@@ -287,6 +287,11 @@ async function findNote(ref) {
   return row ? { kind: 'app', row } : null;
 }
 
+// Docs Editors files other than a Google Doc (Sheets, Slides, Drawings, shortcuts…) can be READ
+// as text now, but writing text over them would corrupt them: never write those.
+const notWritable = (file) => /^application\/vnd\.google-apps\./.test((file && file.mimeType) || '') && file.mimeType !== 'application/vnd.google-apps.document';
+const notWritableWarn = (file) => ({ warn: `"${file.name || file.id}" is a ${String(file.mimeType).replace('application/vnd.google-apps.', 'Google ')} file; I can read it but not write text into it (a shortcut: edit the original)` });
+
 // Replace a note's whole content. Unknown title -> created, so an "edit" of a
 // note that doesn't exist yet still lands somewhere instead of vanishing.
 async function editNote(ref, content, persona) {
@@ -297,6 +302,7 @@ async function editNote(ref, content, persona) {
     return r.ok ? { ok: `${r.ok} (there was no note named "${ref}", so it's new)` } : r;
   }
   if (hit.kind === 'drive') {
+    if (notWritable(hit.file)) return notWritableWarn(hit.file);
     await g.driveUpdate({ fileId: hit.file.id, content: content || '' });
     return { ok: `Drive note updated: ${hit.file.name || hit.file.id}` };
   }
@@ -316,6 +322,7 @@ async function appendNote(ref, text, persona) {
   }
   if (hit.kind === 'drive') {
     const { file } = hit;
+    if (notWritable(file)) return notWritableWarn(file);
     const cur = (await g.driveRawText(file)).replace(/\s+$/, '');
     await g.driveUpdate({ fileId: file.id, content: cur ? `${cur}\n\n${add}` : add });
     return { ok: `added to Drive note: ${file.name || file.id}` };
