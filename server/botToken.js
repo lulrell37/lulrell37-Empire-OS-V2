@@ -9,7 +9,7 @@ const TOKEN_RE_G = new RegExp(TOKEN_RE.source, 'g');
 const WHO = ['jarvis', 'ara'];
 const ALIASES = { batman: 'batman', bruce: 'batman', abraham: 'abraham', abe: 'abraham' };
 
-const BOT_TOKEN_TOOLS = '- [BOT_TOKEN: persona | token] — give batman or abraham their own Telegram bot from a BotFather token (checked with Telegram first, saved, webhook set). Only on his own message with the token in it; the token is never repeated back.';
+const BOT_TOKEN_TOOLS = '- [BOT_TOKEN: persona | token] — give batman or abraham their own Telegram bot from a BotFather token (checked with Telegram first, saved, webhook set; a saved token wins over an env one). Only on his own message with the token in it; the token is never repeated back.';
 
 const scrub = (t) => String(t == null ? '' : t).replace(TOKEN_RE_G, (x) => `${x.split(':')[0]}:…`);
 
@@ -31,7 +31,6 @@ async function tag(arg, { persona, asked, depth } = {}) {
   if (/^\[(SENT ON YOUR OWN|The server restarted)/.test(hisText)) return 'BOT_TOKEN: not run — only on his own message.';
   if (!hisText.includes(token) || depth > 1) return 'BOT_TOKEN: not run — the token has to be in his own message this turn. Ask him to send it.';
   if (!process.env.TELEGRAM_OWNER_ID) return 'BOT_TOKEN: TELEGRAM_OWNER_ID is not set on the server, so a bot could not be locked to him.';
-  if (telegram.BOT_TOKENS[who]) return `BOT_TOKEN: ${who}'s token is set in the server's environment (TELEGRAM_BOT_TOKEN_${who.toUpperCase()}), and that wins — change it there.`;
   let me;
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/getMe`, { signal: AbortSignal.timeout(20000) });
@@ -48,7 +47,7 @@ async function tag(arg, { persona, asked, depth } = {}) {
     try { await bot.setWebhook(process.env.PUBLIC_URL); hook = 'webhook registered'; }
     catch (e) { console.error(`telegram failed: bot token webhook ${who}: ${scrub(e.message)}`); hook = `saved, but the webhook failed (${scrub(e.message)}); it retries on the next boot`; }
   }
-  return `BOT_TOKEN: ${who}'s bot @${me && me.username || '?'} is checked and saved; ${hook}. Open that bot and say hi (only your own chat is answered).${old ? ' (It replaced an earlier saved token.)' : ''}`;
+  return `BOT_TOKEN: ${who}'s bot @${me && me.username || '?'} is checked and saved; ${hook}. Open that bot and say hi (only your own chat is answered).${old ? ' (It replaced an earlier saved token.)' : ''}${telegram.BOT_TOKENS[who] ? ` It now wins over the TELEGRAM_BOT_TOKEN_${who.toUpperCase()} value in the server's environment.` : ''}`;
 }
 
 module.exports = { tag, parse, scrub, TOKEN_RE, BOT_TOKEN_TOOLS };
