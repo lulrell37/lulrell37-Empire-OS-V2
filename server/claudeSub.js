@@ -196,7 +196,7 @@ async function claudeSubRun(system, messages, opts = {}) {
   try { return await runCli(system, messages, opts); } finally { release(); }
 }
 
-function runCli(system, messages, { model = 'claude-sonnet-5', search = false, onText, signal, timeoutMs, source, file } = {}) {
+function runCli(system, messages, { model = 'claude-sonnet-5', search = false, onText, signal, timeoutMs, source, file, thinking = 0 } = {}) {
   return new Promise((resolve, reject) => {
     const p = toCliPrompt(system, messages);
     if (!p) return reject(new Error('claude cli: request has non-text content'));
@@ -232,6 +232,7 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
     const env = { ...process.env };
     delete env.ANTHROPIC_API_KEY;
     delete env.ANTHROPIC_AUTH_TOKEN;
+    if (thinking) env.MAX_THINKING_TOKENS = String(thinking); // extended thinking budget for this call only
 
     // Neutral cwd so no CLAUDE.md or project settings leak into the persona.
     const child = spawn(resolveCli(), args, { env, cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });

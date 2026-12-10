@@ -56,6 +56,7 @@ const SWITCHES = {
   auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
 
   annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
+  ara_deep: ['A.R.A.\'s deep mode (deep questions answered on Claude with extended thinking)', 'deep mode ara deep deep thinking deep answers thinking mode'],
   fix_verify: ['proving every shipped fix live (a silent replay of what failed)', 'fix verify verification fix verification prove fixes replay'],
 
   integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],

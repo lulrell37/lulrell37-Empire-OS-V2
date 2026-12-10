@@ -1881,6 +1881,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let engineNote = '';
   let engineUsed = false;
   let roundLabel = 'reply';
+  // A.R.A.'s deep mode (server/araDeep.js): a deep question is judged by meaning and answered on Claude with
+  // extended thinking; any failure drops this turn back to her normal Grok call.
+  const AD_DEEP = require('./araDeep');
+  let deepMs = 0;
+  let deepOn = await AD_DEEP.shouldGoDeep({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven });
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote) {
@@ -1897,6 +1902,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         if (!replay && !queue) require('./loud').tellAra('jarvis-engine-down', `J.A.R.V.I.S.'s Claude Code engine failed: ${e.message.slice(0, 200)}. Until it's back he answers on the plain chat model; workers still run.`).catch(() => {});
         sys = `${sys}\n\n${await engineDownBlock(e.message)}`;
       }
+    }
+    if (deepOn) {
+      const t0 = Date.now();
+      try { const out = await AD_DEEP.answer(sys, msgs); deepMs += Date.now() - t0; if (deepMs > AD_DEEP.DEEP_BUDGET_MS) deepOn = false; AD_DEEP.record('claude'); return out; } // later rounds go back to Grok once a turn has spent its deep time
+      catch (e) { deepOn = false; console.error(`ara deep mode failed: ${e.message}`); AD_DEEP.record('fallback'); }
     }
     return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' }));
   };
