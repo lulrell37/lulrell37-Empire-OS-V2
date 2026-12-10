@@ -401,6 +401,7 @@ export function relayAllowed(userText,id,from,relayText){
   if(!said)return false;
   if(hypotheticalAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
   if(from==='ara')return !araExtraRelay(said,id); // he named who does it: no unrequested extra hand-off (mirrors server/personas.js)
+  if(araExtraRelay(said,id)&&!HANDOFF_ASK.test(said))return false; // same guard for every persona (mirrors server/personas.js)
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
   if(LANES[id]&&LANES[id].test(both))return true;
   if(VENTURE_OWNERS.includes(id)&&NEW_VENTURE.test(said))return true;

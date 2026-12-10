@@ -272,6 +272,9 @@ function relayAllowed(userText, id, from, relayText) {
   // A.R.A. may route freely, EXCEPT when he named who does the job and this relay goes to someone he didn't name and whose lane his
   // words don't touch (2026-12-08: "Have Sage research… all I asked for is Sage's research" and she also sent it to W.O.K.E.).
   if (from === 'ara') return !araExtraRelay(said, id);
+  // Same guard for every other persona: he named who does the job, the relay goes to someone he didn't name, and his own words don't
+  // touch that lane (a money word in the relay's own text doesn't count) = no lane-based auto-relay. Asking for a hand-off lets it through.
+  if (araExtraRelay(said, id) && !HANDOFF_ASK.test(said)) return false;
   // Any persona's relay to the owner of the lane (his words or the relay's own) goes through.
   const both = said + ' ' + String(relayText || '').toLowerCase().replace(/\./g, '');
   if (LANES[id] && LANES[id].test(both)) return true;
