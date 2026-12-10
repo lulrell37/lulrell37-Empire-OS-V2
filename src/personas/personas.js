@@ -428,6 +428,15 @@ function araExtraRelay(said,id){
   return !(LANES[id]&&LANES[id].test(said));
 }
 
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+export function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
+}
+
 // --- THE FIRM — A.R.A.'s client/project orchestration ---
 // The role each persona plays when A.R.A. delegates a piece of a client project
 // to them. Only these personas can be delegated to.

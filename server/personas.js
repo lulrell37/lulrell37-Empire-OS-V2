@@ -296,6 +296,15 @@ function araExtraRelay(said, id) {
   return !(LANES[id] && LANES[id].test(said));
 }
 
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
+}
+
 // A new-venture message (owner's standing order, 2026-11-23): he says he wants to start anything. Runs the
 // fixed order S.A.G.E. -> A.T.L.A.S. -> lane owners -> back to the asker (server/venture.js). Keep in sync with the other copy.
 const VENTURE_INTENT = /\b(i (want|wanna|plan|need|would like|'d like|am going|'m going|decided|have decided|am about|'m about|got|have) (to )?(start|starting|launch|launching|open|opening|begin|create|build|build out|set up)|(i'm|i am|im) (thinking (about|of)|planning|going to|gonna) (start|starting|launch|launching|open|opening|create|creating|build|building)|(thinking|planning) (about|of|on) (start|starting|launch|launching|opening)|let'?s (start|launch|open|build) |new (business|channel|product|project|idea|venture|brand|income stream|side ?hustle|company|agency|store|page)|(start|starting|launch|launching) (a|an|my|the|new|another) )/i;
