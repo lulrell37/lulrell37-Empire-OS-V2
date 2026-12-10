@@ -70,6 +70,19 @@ const { ROSTER } = require('../personas');
   const o2 = await bt.tag(`abraham | ${T2}`, { ...mine, asked: T2 });
   assert(/saved, but the webhook failed/.test(o2) && !o2.includes(T2) && !o2.includes(TOK), o2);
 
+  // Replay 2026-12-10: two "<token> <persona>" pairs in one message, only one tag emitted.
+  { const A = '444444444:' + 'A'.repeat(35), B = '555555555:' + 'B'.repeat(35);
+    assert.deepStrictEqual(bt.pairsIn(`${A} batman ${B} Abraham`).map((x) => x.who), ['batman', 'abraham']);
+    assert.deepStrictEqual(bt.pairsIn(`batman ${A}`).map((x) => x.who), ['batman']);
+    global.fetch = async (u) => ({ status: 200, ok: true, json: async () => ({ ok: true, result: { username: 'x_bot' } }) });
+    const r = await bt.tag(`batman | ${A}`, { ...mine, asked: `${A} batman ${B} Abraham` });
+    assert(/batman/.test(r) && store.telegram_token_abraham === B && store.telegram_token_batman === A, r);
+    assert(!r.includes(A) && !r.includes(B));
+    const same = await bt.tag(`batman | ${A}`, { ...mine, asked: `${A} batman ${A} Abraham` });
+    assert(/same token/.test(same) && store.telegram_token_abraham === B, same);
+    assert(!/same token/.test(await bt.tag(`batman | ${A}`, { ...mine, asked: `my token is ${A} for batman` })));
+    assert(/not run/.test(await bt.tag(`batman | ${A}`, { ...mine, asked: `[SENT ON YOUR OWN] ${A} batman ${B} abraham` })));
+  }
   // scrub masks tokens anywhere in text.
   assert(!bt.scrub(`x ${TOK} y`).includes('AAAbbb'));
   assert.strictEqual(bt.scrub('Hello 12:34 there'), 'Hello 12:34 there');
