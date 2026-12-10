@@ -223,6 +223,7 @@ function limitError(model, now = Date.now()) {
   if (!until || until <= now) return null;
   return Object.assign(new Error(`claude code: ${modelWord(model)} is limited until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC (the weekly or session limit was hit); not started again until then`), { limited: true });
 }
+const modelWord = (m) => (/sonnet/i.test(m) ? 'sonnet' : /opus/i.test(m) ? 'opus' : m);
 const costFile = () => path.join(ROOT(), 'session-cost.json');
 // One turn's own cost from the session's running total, kept per session id (a worker's own turns never reset the front desk's).
 // Unknown history (no file, other session) counts the whole total: never under-reports.
