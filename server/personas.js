@@ -255,12 +255,14 @@ const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|dec
 const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
 function relayAllowed(userText, id, from, relayText) {
   const said = String(userText || '').toLowerCase().replace(/\./g, '');
   // J.A.R.V.I.S. asking A.R.A. for what is in his inbox (a code, a link) is her lane on the relay's own words,
   // even when no message of his names it (a worker's hand-off, or a bare "yes" / "continue").
   if (id === 'ara' && from === 'jarvis' && ARA_INBOX.test(String(relayText || '').toLowerCase())) return true;
   if (!said) return false;
+  if (hypotheticalAsk(userText)) return NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said)) || HANDOFF_ASK.test(said); // only when he names them
   if (from === 'ara') return true;
   // Any persona's relay to the owner of the lane (his words or the relay's own) goes through.
   const both = said + ' ' + String(relayText || '').toLowerCase().replace(/\./g, '');
@@ -272,6 +274,15 @@ function relayAllowed(userText, id, from, relayText) {
   if (id === 'ara' && SWITCH_WORDS.test(said)) return true; // only she and J.A.R.V.I.S. switch things on / off
   if (NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said))) return true;
   return HANDOFF_ASK.test(said);
+}
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
 }
 
 // A new-venture message (owner's standing order, 2026-11-23): he says he wants to start anything. Runs the
@@ -383,6 +394,6 @@ const handoffNames = () => Object.fromEntries(Object.entries(ROSTER).map(([id, r
 module.exports = {
   detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
-  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
+  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, hypotheticalAsk, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
 };

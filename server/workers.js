@@ -1623,6 +1623,12 @@ function statusQuestion(t) {
 const PICK_ALL = /^(?:(?:ok(?:ay)?|yes|yeah|yep|so|and|please|just)[\s,]+)*(?:all|both|every(?:thing| one)?)(?:\s+(?:of\s+)?(?:the\s+)?(?:two|three|four|five|six|seven|eight|them|those|these|it|the above|of it))?(?:\s+(?:please|sir|of them))?\s*[.!]*$/i;
 function goWords(t) {
   if (!t) return false;
+  // A hypothetical "if I wanted X, how would you do it?" is never a go ("go about it", "I wanted" matched GO / NEED); an order in another sentence still counts.
+  const P = require('./personas');
+  if (P.hypotheticalAsk(t)) {
+    const rest = t.split(/(?<=[.!?\n])\s+/).filter((x) => !P.hypotheticalAsk(x)).join(' ').trim();
+    return rest ? goWords(rest) : false;
+  }
   if (HOLD.test(t)) return false;
   if (statusQuestion(t)) return false;
   if (PICK_ALL.test(t.replace(LEAD_IN, '').trim())) return true;
@@ -1642,6 +1648,7 @@ const POSSIBLE = /^(?:(?:hey|ok(?:ay)?|so|um|and|but|also|jarvis|j\.a\.r\.v\.i\.
 function possibilityQuestion(text) {
   const t = stripReply(text).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
   if (!t || SYSTEM_TURN.test(t) || goWords(t)) return false;
+  if (require('./personas').hypotheticalAsk(t) && !goWords(t)) return true; // "if I wanted X, how would you do it?" is answered, not started
   return t.split(/(?<=[.!?\n])\s+/).some((x) => /\?\s*$/.test(x) && POSSIBLE.test(x.replace(LEAD_IN, '').trim()));
 }
 // Second chance for a go the regex missed (owner, 2026-12-03: "I already told you… clearly I want

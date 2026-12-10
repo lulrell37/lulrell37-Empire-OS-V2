@@ -393,10 +393,12 @@ const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|dec
 const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
 export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
+  if(hypotheticalAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
   if(from==='ara')return true;
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
   if(LANES[id]&&LANES[id].test(both))return true;
@@ -409,6 +411,15 @@ export function relayAllowed(userText,id,from,relayText){
   const names=[id,String(p?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);
   if(names.some(n=>new RegExp(`\\b${n}\\b`).test(said)))return true;
   return HANDOFF_ASK.test(said);
+}
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+export function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
 }
 
 // --- THE FIRM — A.R.A.'s client/project orchestration ---
