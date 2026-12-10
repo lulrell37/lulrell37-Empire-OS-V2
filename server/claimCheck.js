@@ -69,6 +69,10 @@ const stripQuoted = (t) => String(t || '')
   .replace(/^\s*>.*$/gm, ' ')
   .replace(/"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’/g, ' ');
 
+// Not actions: "not something I made up", "what I sent earlier", "everything I found" are descriptions, not "I made / I sent" claims
+// (2026-12-10: S.T.E.P.H.A.N.I.E.'s "not something I made up to sound nice" read as an empty write claim).
+const NOT_ACTION = new RegExp(`\\b(?:(?:something|anything|nothing|everything|stuff|things?|what|whatever|which|all|whoever)\\s+(?:i|we)(?:'ve| have)?\\s+(?:just\\s+|already\\s+)?(?:${PAST})\\b|(?:i|we)\\s+(?:just\\s+)?(?:made|make)\\s+(?:(?:it|that|this|them|things?|stuff)\\s+)?up\\b|(?:made|make)\\s+up\\s+(?:my|his|her|your|our|their)\\s+mind)`, 'gi');
+
 const personaNames = () => {
   try {
     const { ROSTER } = require('./personas');
@@ -88,7 +92,7 @@ function detect(text, { names = null, jobs = false } = {}) {
   const nameRe = namesRe(names);
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '');
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || NOT_CLAIM.test(s) || LEAD_IN.test(s)) continue;
     let m, kind = '', strong = true;
