@@ -11,7 +11,7 @@ const AIMED = /\b(?:you|y'all|stephanie|ara|a\.r\.a|jarvis|j\.a\.r\.v\.i\.s|have
 const enabled = () => process.env.STANDING_RULE !== 'off';
 
 function detect(text) {
-  const raw = String(text || '').trim();
+  const raw = require('./ownerWords').own(text);
   if (!raw || raw.length < 15 || raw.length > 1500 || /^\[/.test(raw)) return '';
   // quoted words are not his order
   const body = raw.replace(/["“”][^"“”]*["“”]/g, ' ');

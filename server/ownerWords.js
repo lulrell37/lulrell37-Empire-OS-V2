@@ -13,8 +13,12 @@ const REPLY = /^\s*\[HE IS REPLYING TO [\s\S]*?not whatever came in after it\.\]
 const LOOKUP = /\n*\[NOT Mr\. Burrus's words[\s\S]*$/;
 const MAX = 1500; // a pasted document is not an order
 
+// A turn the restart cut off is re-sent wrapped: "[The server restarted … His message was:]\n<his message>" (jarvisEngine.recover).
+// What follows the marker is still his own words (2026-12-10: the wrapper made SET_RULE refuse "only his own message can set a rule").
+const RESTART = /^\s*\[The server restarted [^\]]*?His message was:\]\s*/;
 function own(text) {
   let t = String(text || '');
+  if (RESTART.test(t)) t = t.replace(RESTART, '');
   if (BOT.test(t)) return '';
   t = t.replace(REPLY, '').replace(LOOKUP, '').trim();
   if (!t || t.length > MAX || BOT.test(t)) return '';

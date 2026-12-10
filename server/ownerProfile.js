@@ -19,6 +19,7 @@ const NOTE = 'How Mr. Burrus Works';
 // (owner's call, 2026-11-22). Past 150 lines the sentinel tells him to tidy it.
 // His standing orders that must never drop out, whatever the model returns:
 const PINNED = [
+  '- [all] "Tell me about yourself / your backstory / who are you" (2026-12-10) asks for YOUR character\'s own story (origin, where you live, what you do, how he and you got here, in the canon he gave you), narrated first, in full, start to finish, in the first person. Never answer it with your job lane, and never decide whether a tag is "needed" instead of telling it. A rule save that says "not saved" is told to him as not saved.',
   '- [all] Direct literal requests (2026-12-08): "get Sage\'s research" means only that. Never hand his work to a teammate he did not name, and before you say you have no record of something, search memory, his Drive notes AND the web.',
   '- [all] When he says "replace / rewrite / change the dialogue (or script, scene) with something realistic" he is ordering the CONTENT edit, done by you now with the note tag (EDIT_NOTE / SAVE_NOTE with the new full text), not a question about filming or voicing it and not a hand-off back to S.C.R.I.B.E. unless he says so; say the new lines, and never say a script is "updated" unless the new text you wrote is what was saved (2026-12-08).',
   '- [all] No keyword triggers (2026-12-07): never start a venture, job, worker, switch or any action because words like start / business / fix appeared in his message. Read what he means: a question, a complaint or a correction gets an answer only, never an action; act only on a plain order. When he says "tell me back what I want", re-read his LATEST message and restate all of it, not an earlier summary',
@@ -157,7 +158,8 @@ async function mirror(next) {
   }
 }
 
-const SET_RULE_TOOLS = ' - [SET_RULE: who | the rule] — save a standing rule he just stated, at once (not at the next 6-hourly profile pass). who = all, or persona id(s) comma-separated (e.g. talon, or atlas, ara). Only when he states a lasting rule in his own message ("from now on…", "always…", "never…"), worded as he said it; not for one-off tasks. Reply that it is saved only after the receipt says so.';
+const MAX_RULE = 2500;
+const SET_RULE_TOOLS = ' - [SET_RULE: who | the rule] — save a standing rule he just stated, at once (not at the next 6-hourly profile pass). who = all, or persona id(s) comma-separated (e.g. talon, or atlas, ara). Only when he states a lasting rule in his own message ("from now on…", "always…", "never…"), worded as he said it; not for one-off tasks. Reply that it is saved only after the receipt says so; a receipt that says "not saved" means it did NOT save: tell him that and fix it (e.g. split a long rule into pieces under 2500 characters). Asking you to tell, narrate or explain something (your backstory, a story) is answered in words, never with or instead of a tag.';
 
 // "who | rule" → { who, rule }. who is checked against the roster; unknown → error.
 function parseRule(arg, known = ids()) {
@@ -168,13 +170,14 @@ function parseRule(arg, known = ids()) {
   if (!words.length || bad.length) return { error: `unknown who "${bad.join(', ') || m[1].trim()}" — use all or persona ids: ${known.join(', ')}` };
   const rule = m[2].replace(/\s+/g, ' ').trim().replace(/^-\s+/, '');
   if (rule.length < 8) return { error: 'the rule is too short to save' };
-  if (rule.length > 600) return { error: 'the rule is over 600 characters — say it shorter' };
+  if (rule.length > MAX_RULE) return { error: `the rule is over ${MAX_RULE} characters — save it in two or more [SET_RULE] pieces` };
   return { who: words.includes('all') ? ['all'] : [...new Set(words)], rule };
 }
 
 // Save a standing rule now. Only on his own message (`asked`, top-level turn).
 async function setRule(arg, { asked = '', persona = '' } = {}) {
-  if (!String(asked || '').trim() || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked))) return 'SET_RULE: not saved — only his own message can set a standing rule.';
+  // own(): his words with a reply-to quote or a restart-resume wrapper taken off; '' for a bot-sent turn.
+  if (!require('./ownerWords').own(asked)) return 'SET_RULE: not saved — only his own message can set a standing rule.';
   const p = parseRule(arg);
   if (p.error) return `SET_RULE: not saved — ${p.error}`;
   const date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -193,4 +196,4 @@ async function profileBlock(id) {
   return p ? `[HOW MR. BURRUS WORKS — learned from his conversations with the whole team; follow it without being told again. If he contradicts a line, he wins and the profile updates:\n${p}\n]` : '';
 }
 
-module.exports = { mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
+module.exports = { MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };

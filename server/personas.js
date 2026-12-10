@@ -272,6 +272,9 @@ function relayAllowed(userText, id, from, relayText) {
   // A.R.A. may route freely, EXCEPT when he named who does the job and this relay goes to someone he didn't name and whose lane his
   // words don't touch (2026-12-08: "Have Sage research… all I asked for is Sage's research" and she also sent it to W.O.K.E.).
   if (from === 'ara') return !araExtraRelay(said, id);
+  // Same guard for every other persona: he named who does the job, the relay goes to someone he didn't name, and his own words don't
+  // touch that lane (a money word in the relay's own text doesn't count) = no lane-based auto-relay. Asking for a hand-off lets it through.
+  if (araExtraRelay(said, id) && !HANDOFF_ASK.test(said)) return false;
   // Any persona's relay to the owner of the lane (his words or the relay's own) goes through.
   const both = said + ' ' + String(relayText || '').toLowerCase().replace(/\./g, '');
   if (LANES[id] && LANES[id].test(both)) return true;
@@ -306,6 +309,14 @@ function araExtraRelay(said, id) {
 // automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
 // also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
 const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+// "Don't look at anything I have" / "no armor" / "from scratch": a thought experiment that excludes his real assets (owner, 2026-12-10,
+// DOOM kept citing his ledger and offering to deploy personas until he said "No, no, no, no, no").
+const PURE_HYPO = /\b(?:don'?t (?:look at|use|take|pull|touch|bring in|mention|include)\b[^.!?]{0,40}\b(?:i have|my|mine)|(?:no|without)\s+(?:armor|armour|assets|resources|ledger|team|empire|personas|my (?:business|businesses|stuff))|(?:from )?scratch|all you have is|random city|(?:i want to|let me) hear how you would|pure(?:ly)? (?:hypothetical|thought experiment)|thought experiment|same scenario|change the scenario)\b/i;
+function pureHypothetical(userText) {
+  const t = String(userText || '').replace(/\s+/g, ' ');
+  return PURE_HYPO.test(t) && (hypotheticalAsk(t) || /\b(?:scenario|imagine|pretend|you(?:'re| are) (?:locked|dropped|stuck|in a)|how would you)\b/i.test(t));
+}
+const PURE_HYPO_BLOCK = '[THIS IS A THOUGHT EXPERIMENT. He set a scenario with none of his real assets in it. Answer it from your own mind inside the scenario, in your own voice. Do NOT cite his ledger, businesses, personas, trades, tasks or notes, do NOT offer to deploy or hand anything to a teammate, and run no lookup or relay. When he refines the scenario ("you misunderstood, now on Instagram…"), answer the NEW framing concretely, with steps tied to it, not the earlier general answer.]';
 function hypotheticalAsk(userText) {
   const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
   return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
@@ -340,9 +351,12 @@ function ventureSentence(s) {
   if (!VENTURE_THING.test(t.slice(m.index)) && !thingFirst) return false;
   return thingFirst ? !VENTURE_HEDGE.test(before.replace(/^(?:this|that|it)(?:'s| is| was)/i, '')) : !VENTURE_HEDGE.test(before);
 }
+// An opinion question about what he wrote ("... what do you think?") is answered, never a launch order (owner, 2026-12-10, DOOM: his bio + "what do you think?" ran S.A.G.E., S.E.L.E.N.E., S.C.R.I.B.E., A.I.S.H.A.).
+const OPINION_ASK = /\b(?:what (?:do|did|would) you (?:think|make of)|what(?:'s| is) your (?:take|opinion|read|view|verdict)|your (?:thoughts|take|opinion|feedback)|thoughts\??|how (?:does|do) (?:that|this|it) (?:sound|read|look)|(?:is|does) (?:that|this|it) (?:good|any good|work|read well)|(?:rate|review|critique|grade) (?:this|that|it|my))\b/i;
 function detectVenture(text, known) {
   const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
+  if (OPINION_ASK.test(t)) return false;
   if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
   return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
 }
@@ -425,6 +439,6 @@ module.exports = {
   araExtraRelay,
   detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
-  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, hypotheticalAsk, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
+  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, hypotheticalAsk, pureHypothetical, PURE_HYPO_BLOCK, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
 };

@@ -193,6 +193,7 @@ function talonRunLine(c) {
 // Batman Protocol lines — shared by contextBlock (folded into every persona's
 // live context, so no one needs to ask for it) and readHud (the on-demand
 // [READ_HUD] tag some personas also carry, for a fresh re-pull mid-turn).
+const clean0 = (r) => stripCues(stripTags(String(r || '')));
 function batmanLines(h) {
   const bt = asObject(h.batman_template, []);
   if (Array.isArray(bt) && bt.length) {
@@ -775,7 +776,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'SET_RULE' && arg) {
         // His own top-level message only: a relay or a job never sets his standing rules.
         if (depth > 0) return 'SET_RULE: not saved — only his own message to a persona can set a standing rule.';
-        try { return await require('./ownerProfile').setRule(arg, { asked, persona }); }
+        try {
+          const r = await require('./ownerProfile').setRule(arg, { asked, persona });
+          if (sink && /^SET_RULE: not saved/.test(String(r))) sink.ruleFailed = String(r).replace(/^SET_RULE: not saved — /, '');
+          return r;
+        }
         catch (e) { console.error(`owner profile failed: set rule: ${e.message}`); return `SET_RULE failed: ${e.message} — tell him it did NOT save.`; }
       }
       if (name === 'NEED_FEATURE' && arg) {
@@ -1847,6 +1852,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // A.R.A.'s front desk (server/araDesk.js): one of her turns is already running, this message gets a quick answer now.
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
+  if (!replay && given == null && !resumes && !queue && !/^\[/.test(String(userText || '').trim()) && require('./personas').pureHypothetical(userText)) sys = `${sys}\n\n${require('./personas').PURE_HYPO_BLOCK}`; // 2026-12-10: a thought experiment never pulls his real ledger
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
   if (persona === 'scribe') { const rs = await require('./scribeRealStory').block().catch(() => ''); if (rs) sys = `${sys}\n\n${rs}`; } // his real life: the only source of personal facts
@@ -2027,6 +2033,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
   let claimNotice = '';
+  let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
     // What the checks may treat as a promise: sentences a started / queued job (this turn, or his last 30 min) or a plain
@@ -2160,6 +2167,28 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 
+    // LANE CHECK (server/laneCheck.js, worker #366, owner 2026-12-10): the reply answers another persona's lane itself and
+    // nobody from that lane was consulted this turn. Judged on meaning (one cheap model call, no keywords); one round to get it
+    // from the lane owner with [RELAY_TO], then a plain ⚠️ line if it still wasn't. His own top-level messages only.
+    const lc = require('./laneCheck');
+    if (lc.enabled() && lc.eligible({ persona, userText, reply: stripCues(stripTags(reply)), replay: !!replay, topLevel: cantEligible })) {
+      try {
+        const names = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
+        const ctxFor = () => ({ persona, userText, reply: stripCues(stripTags(reply)), consulted: [...(sink.relayed || [])],
+          relayedReplies: looked.filter((x) => /REPLIED/.test(x)).join('\n'), lookups: looked.filter((x) => !/REPLIED/.test(x)).join('\n') });
+        let lanes = await lc.judge(ctxFor());
+        if (lanes.length && budget.allow()) {
+          plainOnly = engineUsed;
+          const beforeLane = reply;
+          try { await extraRound(lc.LANE_ROUND(lanes, names), 'Getting it from the lane owner'); }
+          catch (e) { console.error(`lane check failed: lane round: ${e.message}`); }
+          finally { if (plainOnly && reply !== beforeLane) engineUsed = false; plainOnly = false; }
+        }
+        lanes = lanes.filter((l) => !(sink.relayed && sink.relayed.has(l.id))); // deterministic: did the relay really go out?
+        if (lanes.length) laneNotice = lc.noticeLine(lanes, names);
+      } catch (e) { console.error(`lane check failed: ${e.message}`); }
+    }
+
     // EMPTY CLAIMS (server/claimCheck.js, owner 2026-11-29): the reply says something was run / sent / saved /
     // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
     // says plainly it did NOT happen and a code worker is filed to find out why. J.A.R.V.I.S.'s engine replies are audited too
@@ -2226,6 +2255,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible });
     if (note) fx.notes.push(note);
   } catch (e) { console.error(`standing rule failed: ${e.message}`); }
+  // The rule did not save but the reply says it did: he is told the truth (2026-12-10, BATMAN "Saved for good" after "over 600 characters").
+  if (sink && sink.ruleFailed && /\b(saved|locked in|locked it|permanent(?:ly)?|noted|stored|logged|it'?s (?:in|set)|written)\b/i.test(clean0(reply))) {
+    fx.warnings.push(`the standing rule did NOT save (${sink.ruleFailed}) — ignore any "saved" above; say it again shorter or in pieces`);
+  }
   if (findTags(all).some((t) => /EVENT$/.test(t.name))) calendarFresh();
   for (const t of openTags(all)) {
     fx.warnings.push(`${t} was cut off before it closed — what ran may be incomplete; ask again for the rest`);
@@ -2255,6 +2288,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     fx.warnings.push('nothing actually went on your Google Calendar this turn (no calendar tag ran) — tell me again and I\'ll add it');
   }
   if (claimNotice) fx.warnings.push(claimNotice);
+  if (laneNotice) fx.warnings.push(laneNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (cantEligible && clean) {

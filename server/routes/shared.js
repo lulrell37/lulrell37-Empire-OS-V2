@@ -100,6 +100,21 @@ function follow(persona, reply, asked, final = false, tags = null) {
 // Empty claims for the app (server/claimCheck.js). `tags`: the tag names the app's reply carried (its receipts).
 // Not final -> `claim` is the CLAIM_ROUND to run; final -> `notice` says plainly it did not happen, and a
 // repair worker is filed (his own words only). Old APKs send no tags and skip it.
+// The lane check for the app's reply (server/laneCheck.js): the reply answers another persona's lane and nobody from
+// it was consulted. The app sends tag NAMES only, so a reply that carries any RELAY_TO is trusted (we can't tell whom
+// it went to, and a false flag is worse than a miss). Reuses the claim fields the app already acts on.
+async function followLane(out, persona, reply, asked, final, tags) {
+  try {
+    const lc = require('../laneCheck');
+    const text = String(reply || '');
+    if (!lc.eligible({ persona, userText: String(asked || ''), reply: text }) || tags.map(String).includes('RELAY_TO')) return;
+    const lanes = await lc.judge({ persona, userText: String(asked || ''), reply: text, consulted: [] });
+    if (!lanes.length) return;
+    const names = Object.fromEntries(Object.entries(require('../personas').ROSTER).map(([k, v]) => [k, v.name]));
+    if (!final) out.claim = lc.LANE_ROUND(lanes, names); else out.notice = lc.noticeLine(lanes, names);
+  } catch (e) { console.error(`lane check failed: app follow: ${e.message}`); }
+}
+
 async function followClaims(persona, reply, asked, final, tags) {
   const out = { claim: '', notice: '' };
   const cc = require('../claimCheck');
@@ -107,7 +122,7 @@ async function followClaims(persona, reply, asked, final, tags) {
   try {
     const jobsToo = persona === 'jarvis' || persona === 'ara';
     const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String), workerRecent: jobsToo ? await Promise.resolve().then(() => d().runtime.recentWorker()).catch(() => false) : false }), { jobs: jobsToo });
-    if (!aud.empty.length) return out;
+    if (!aud.empty.length) { await followLane(out, persona, reply, asked, final, tags); return out; }
     if (!final) { out.claim = cc.CLAIM_ROUND(aud.empty[0].said); return out; }
     const dx = cc.diagnose({ emitted: tags.map(String), finalReply: String(reply || '') });
     const name = (require('../personas').ROSTER[persona] || {}).name || persona;

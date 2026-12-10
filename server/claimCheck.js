@@ -55,6 +55,11 @@ const SWITCH_CLAIM = /\b(?:(?:everything|all of (?:it|them)|all (?:the )?(?:brie
 const SPEC_CLAIM = /\b(?:(?:that|it|this|everything|all of (?:that|it))(?:'s|\s+is|\s+has been)|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+|already\s+)?(?:got\s+)?)\s*(?:now\s+|all\s+|already\s+|been\s+)*(?:locked(?:\s+(?:in|down))?|captured|folded\s+(?:in|into)|recorded|written\s+(?:in|into|down))\b(?!\s+(?:out|up)\b)/i;
 const HERE_YOU_GO = /^(?:okay[,.!]?\s+)?here (?:you go|they are|it is|you are)[.!]?$/i;
 const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:else )?(?:was|has|got|ran)|no (?:tag|receipt)|^(?:no|nothing|none|neither|nobody)\b|\bno (?:other |more |open |new )?(?:tasks?|workers?|jobs?|work|changes?|items?|branches)\b|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
+// A status line about shipped code ("that fix is already done and live", "the update is in place") describes the state of earlier work,
+// not an action taken this turn, so no tag stands behind it (2026-12-10, J.A.R.V.I.S.). Only a code-ish subject + be-verb + done / live /
+// in place / fixed / built / shipped / merged; "the note is saved", "the email is sent" still count as claims.
+const CODE_STATE = /\b(?:(?:that|this|the|your|my|our)\s+(?:\w+\s+){0,2}?)?(?:fix(?:es)?|feature|ability|capability|patch|branch|code|guard)\s+(?:is|are|was|were|'s|has been|have been)\s+(?:all\s+|now\s+|already\s+|been\s+)*(?:done|live|in place|fixed|built|shipped|merged|deployed|in main|in the code)\b/i;
+const EARLIER = /\b(?:earlier(?: today)?|this morning|last night|yesterday|(?:\d+|a few|a couple of) (?:minutes?|hours?|days?) ago|(?:at|around|by) \d{1,2}(?::\d{2})?\s*(?:-\s*\d{1,2}(?::\d{2})?\s*)?(?:a\.?m\.?|p\.?m\.?)|(?:on|back on) (?:mon|tues?|wednes?|thurs?|fri|satur?|sun)[a-z]*\b)/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
 
@@ -67,10 +72,15 @@ const JOBS_RUNNING = /\b(?:(?:all (?:of them|of it|two|three|four|five|\d+)|both
 // A claim about a Start card ("I've put up a Start card", "it's waiting on your go") is backed by a card.
 const CARD_CLAIM = /\b(?:start card|confirm card|card)\b|\bwaiting on (?:your|his) (?:go|tap|ok|okay)\b/i;
 
+const NOTHING_STATE = /\b(?:nothing|none of (?:it|that|them))\b(?:\s+(?:else|further|more|new|other|from\s+[^,.;—]{1,40}?))?\s+(?:\w+\s+){0,3}?(?:has|have|had|was|were|ran|lives?|moved|changed|happened|run|started|sent|written|saved)\b/i;
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
   .replace(/"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’/g, ' ');
+
+// Not actions: "not something I made up", "what I sent earlier", "everything I found" are descriptions, not "I made / I sent" claims
+// (2026-12-10: S.T.E.P.H.A.N.I.E.'s "not something I made up to sound nice" read as an empty write claim).
+const NOT_ACTION = new RegExp(`\\b(?:(?:something|anything|nothing|everything|stuff|things?|what|whatever|which|all|whoever)\\s+(?:i|we)(?:'ve| have)?\\s+(?:just\\s+|already\\s+)?(?:${PAST})\\b|(?:i|we)\\s+(?:just\\s+)?(?:made|make)\\s+(?:(?:it|that|this|them|things?|stuff)\\s+)?up\\b|(?:made|make)\\s+up\\s+(?:my|his|her|your|our|their)\\s+mind)`, 'gi');
 
 const personaNames = () => {
   try {
@@ -91,13 +101,17 @@ function detect(text, { names = null, jobs = false } = {}) {
   const nameRe = namesRe(names);
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '');
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
-    if (/\?\s*$/.test(s) || LEAD_IN.test(s)) continue;
+    if (/\?\s*$/.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     // A spec-recorded claim is judged on its own clause ("That's locked in now — she runs it … when it's ready" tripped the offer words).
     const specLead = s.split(/\s[—–-]\s|[:;]/)[0];
     if (SPEC_CLAIM.test(specLead) && !NOT_CLAIM.test(specLead) && !/\b(?:if|once|when|unless|whether|until|after|before|so|then|not|no)\b/i.test(specLead.slice(0, SPEC_CLAIM.exec(specLead).index))) { out.push({ kind: 'write', said: s.slice(0, 300), strong: true }); continue; }
     if (NOT_CLAIM.test(s)) continue;
+    // Pointing back at something done at an earlier time ("the rule I saved right after, at 11:31 AM") is history, not this turn's action.
+    if (EARLIER.test(s) && !/\b(?:now|right now|just now|at this (?:very )?second)\b/i.test(s)) continue;
+    // A verified negative ("nothing further has run since", "nothing from that chain lives in this note") reports state, it claims no action (2026-12-10, DOOM). A sentence that opens with its own done-claim ("Saved it, and nothing has moved") still counts.
+    if (NOTHING_STATE.test(s) && !/^(?:done|saved|sent|logged|recorded|added|created|updated|i(?:'ve| have)\b)/i.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
     else if (jobs && JOBS_RUNNING.test(s)) kind = 'jobs';
@@ -143,7 +157,14 @@ function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media
     tags: names,
   };
 }
+// A status report ("it's already fixed — the fix shipped and went live at 6:32, the logs show clean") is backed by the
+// status lookups that really ran this turn (HEALTH_CHECK, WORKER_STATUS, ...), not by a write receipt (worker #354, 2026-12-10).
+// Only ship-state wording counts; "I've sent / saved / created it" with only lookups behind it is still an empty claim.
+const STATUS_READ = /^(?:HEALTH_CHECK|WORKER_STATUS|ARA_JOB_STATUS|BUILD_STATUS|SERVER_LOGS|AI_ERRORS|JOBS)$/;
+const STATUS_CLAIM = /\b(?:already (?:fixed|shipped|live|merged|deployed|done)|(?:shipped|merged|deployed|redeployed)\b[^.!?]{0,40}\b(?:live|main)|went live|is live|are live|(?:fix|build|deploy|redeploy)\s+(?:shipped|merged|is live))\b/i;
 function covered(claim, r) {
+  if (claim.kind === 'write' && r.check && (r.tags || []).some((n) => STATUS_READ.test(n)) && STATUS_CLAIM.test(claim.said || '')
+    && !/\b(?:i(?:'ve| have| just)? (?:sent|saved|created|started|filed|queued|pushed|merged|deployed))\b/i.test(claim.said || '')) return true;
   // A worker started in an earlier step of this chat is still running: "worker 1 is on it" is true, not empty (2026-11-29).
   // Since 2026-12-07 they say it as themselves ("I'm on it", "I've got that going in the background"), never "worker": a claim of
   // running something in the background is covered by a recent job just like the old "worker 1 is on it".

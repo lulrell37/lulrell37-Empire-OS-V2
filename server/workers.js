@@ -1577,7 +1577,7 @@ async function tag(name, arg, { owner = '' } = {}) {
 // or on his next "go". Code-driven workers (auto-fix, feature requests, A.R.A.
 // finds) don't use the tag and aren't gated.
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted|REDEPLOY|WAKE|OUT OF BAND|A\.R\.A\. FOUND)/i;
-const GO = /\b(go( ahead| for it)?|do (it|that|this|both|all)|yes|yeah|yep|yup|sure|ok(ay)?|approved?|proceed|start (it|that|on it|the worker)|run (it|with it)|fix (it|that|them|this)|build (it|that)|make it so|ship it|let'?s (do|go|try)|sounds good|send (it|that) to a worker|put (a |the )?(worker|bot)s? on|get (a |the )?(worker|bot)s? on|hand it (off|to a worker))\b/i;
+const GO = /\b(go( ahead| for it)?|do (it|that|this|both|all)|yes|yeah|yep|yup|sure|ok(ay)?|approved?|proceed|start (it|that|on it|the worker)|run (it|with it)|make it so|ship it|let'?s (do|go|try)|sounds good|send (it|that) to a worker|put (a |the )?(worker|bot)s? on|get (a |the )?(worker|bot)s? on|hand it (off|to a worker))\b/i;
 const ORDER = /^(please\s+)?(make|create|set ?up|build|write|draft|design|get|find|research|sign (me )?up|register|open|start|run|fix|update|change|add|put|prepare|handle|finish|redo|retry|try|rebuild|install|connect|look into|check|compare|transcribe|clip|edit|scan|send|remove|leave|stop|turn|switch|rename|replace|disable|enable|drop|swap|use|keep|delete|show|give|take|move|merge|cancel|review|test|deploy)\b/i;
 const QUESTION = /^(why|what|how|when|where|who|which|is|are|was|were|did|does|do|has|have|should|would)\b|\?\s*$/i;
 function ownerGo(text) {
@@ -1633,6 +1633,9 @@ function goWords(t) {
   if (statusQuestion(t)) return false;
   if (PICK_ALL.test(t.replace(LEAD_IN, '').trim())) return true;
   if (NEED.test(t.replace(LEAD_IN, '').trim())) return true;
+  // "fix them" / "build it" are orders only when a sentence opens with them; inside "you need to find out where they are and fix them" they
+  // are a requirement, not a go (2026-12-10: that sentence started a build he had just said not to start).
+  if (t.split(/(?<=[.!?\n])\s+/).some((x) => /^(?:fix|build) (?:it|that|them|this)\b/i.test(x.replace(LEAD_IN, '').replace(HAND_OVER, '').trim()))) return true;
   if (GO.test(t) || CONTINUE_LOOSE.test(t.replace(LEAD_IN, ''))) return true;
   if (WANT_NOT.test(t)) return true;
   let first = t.split(/(?<=[.!?\n])\s+/).map((x) => x.replace(LEAD_IN, '').trim()).find(Boolean) || '';
@@ -1715,6 +1718,21 @@ function bareYesToHisQuestion(asked, prev) {
   if (!/\?\s*$/.test(last)) return false;
   return ASKS_HIM.test(last) && !OFFERS_WORK.test(last);
 }
+// "No builds today" (his 2026-12-10 order: "Do not file anything through cloud code. We're not building."): while it stands for the ET day,
+// only a sentence that opens with an unmistakable go starts a job; everything else gets the Start card (one tap), never a silent start.
+const NO_BUILD = /\b(?:(?:do not|don'?t|no)\s+(?:file|build|start|push|ship)\w*\b[^.!?\n]{0,60}|(?:we'?re|we are|i'?m|i am) not (?:building|filing|shipping)|no builds? (?:today|tonight|until))/i;
+const EXPLICIT_GO = /^(?:go ahead|go for it|do it|start (?:it|that|on it)|build (?:it|that)|fix (?:it|that)|yes|yeah|yep|approved?|proceed|run it|ship it)\b/i;
+async function noBuildToday(q, persona = 'jarvis') {
+  try {
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const { rows } = await q("SELECT content, ts FROM tg_messages WHERE persona = $1 AND role = 'user' ORDER BY ts DESC, id DESC LIMIT 40", [persona === 'ara' ? 'ara' : 'jarvis']);
+    return (rows || []).some((r) => {
+      const t = require('./ownerWords').own(r.content);
+      const d = new Date(Number(r.ts) || 0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      return t && d === day && t.split(/(?<=[.!?\n])\s+/).some((x) => NO_BUILD.test(x) && !/\?\s*$/.test(x));
+    });
+  } catch (e) { console.error(`worker gate failed: no-build check: ${e.message}`); return false; }
+}
 async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
   const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
@@ -1723,6 +1741,9 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
     const prev0 = qr && !qr.his ? qr.body : await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   }
+  const hold = depth === 0 && !replay && ownerGo(asked) && await noBuildToday(d().query || require('./db').query, ara ? 'ara' : 'jarvis')
+    && !stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').split(/(?<=[.!?\n])\s+/).some((x) => EXPLICIT_GO.test(x.replace(LEAD_IN, '').replace(HAND_OVER, '').trim()));
+  if (hold) return { run: false, text: `${tagName}: NOT STARTED — he told you today not to build or file anything, and this message isn't an unmistakable go. Nothing is running. Say so in one line and ask once whether he wants it started now; never say he ordered it.` };
   if (depth === 0 && ownerGo(asked)) return { run: true };
   if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '')) && stripReply(asked)) {
     const prev = await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
