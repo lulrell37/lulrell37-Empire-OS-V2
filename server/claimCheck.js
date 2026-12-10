@@ -143,7 +143,14 @@ function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media
     tags: names,
   };
 }
+// A status report ("it's already fixed — the fix shipped and went live at 6:32, the logs show clean") is backed by the
+// status lookups that really ran this turn (HEALTH_CHECK, WORKER_STATUS, ...), not by a write receipt (worker #354, 2026-12-10).
+// Only ship-state wording counts; "I've sent / saved / created it" with only lookups behind it is still an empty claim.
+const STATUS_READ = /^(?:HEALTH_CHECK|WORKER_STATUS|ARA_JOB_STATUS|BUILD_STATUS|SERVER_LOGS|AI_ERRORS|JOBS)$/;
+const STATUS_CLAIM = /\b(?:already (?:fixed|shipped|live|merged|deployed|done)|(?:shipped|merged|deployed|redeployed)\b[^.!?]{0,40}\b(?:live|main)|went live|is live|are live|(?:fix|build|deploy|redeploy)\s+(?:shipped|merged|is live))\b/i;
 function covered(claim, r) {
+  if (claim.kind === 'write' && r.check && (r.tags || []).some((n) => STATUS_READ.test(n)) && STATUS_CLAIM.test(claim.said || '')
+    && !/\b(?:i(?:'ve| have| just)? (?:sent|saved|created|started|filed|queued|pushed|merged|deployed))\b/i.test(claim.said || '')) return true;
   // A worker started in an earlier step of this chat is still running: "worker 1 is on it" is true, not empty (2026-11-29).
   // Since 2026-12-07 they say it as themselves ("I'm on it", "I've got that going in the background"), never "worker": a claim of
   // running something in the background is covered by a recent job just like the old "worker 1 is on it".
