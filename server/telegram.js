@@ -9,8 +9,8 @@
 //   jarvis    -> TELEGRAM_BOT_TOKEN_JARVIS
 //   selene    -> TELEGRAM_BOT_TOKEN_SELENE
 //   aisha     -> TELEGRAM_BOT_TOKEN_AISHA
-//   batman    -> TELEGRAM_BOT_TOKEN_BATMAN   (else app_settings.telegram_token_batman, set by [BOT_TOKEN])
-//   abraham   -> TELEGRAM_BOT_TOKEN_ABRAHAM  (else app_settings.telegram_token_abraham)
+//   batman    -> app_settings.telegram_token_batman (set by [BOT_TOKEN], wins), else TELEGRAM_BOT_TOKEN_BATMAN
+//   abraham   -> app_settings.telegram_token_abraham (wins), else TELEGRAM_BOT_TOKEN_ABRAHAM
 // TELEGRAM_OWNER_ID is shared across all of them.
 const crypto = require('crypto');
 const { toTelegramHtml } = require('./telegramMedia');
@@ -32,7 +32,8 @@ const BOT_TOKENS = {
 };
 
 // Personas whose token can also come from app_settings (`telegram_token_<id>`, saved by [BOT_TOKEN]).
-// Env always wins; the others stay env-only so nothing changes for them.
+// A token he sent through [BOT_TOKEN] wins over the env value (owner's explicit, newer choice); with none saved the env one is used.
+// The others stay env-only so nothing changes for them.
 const SAVED_TOKEN_PERSONAS = ['batman', 'abraham'];
 
 const isOwner = (id) => OWNER_ID && String(id) === OWNER_ID;
@@ -333,15 +334,14 @@ for (const [personaId, token] of Object.entries(BOT_TOKENS)) {
   bots[personaId] = makeBot(personaId, token);
 }
 
-// Tokens saved by [BOT_TOKEN] (app_settings.telegram_token_<id>) for personas with no env token.
+// Tokens saved by [BOT_TOKEN] (app_settings.telegram_token_<id>); a saved one replaces the env token.
 // Called at boot before the webhooks are registered; never throws.
 async function loadSavedTokens() {
   const loaded = [];
   for (const id of SAVED_TOKEN_PERSONAS) {
-    if (BOT_TOKENS[id]) continue; // env wins
     try {
       const v = await require('./syncStore').getSetting(`telegram_token_${id}`, '');
-      if (v && typeof v === 'string') { bots[id] = makeBot(id, v.trim()); loaded.push(id); }
+      if (v && typeof v === 'string' && v.trim()) { bots[id] = makeBot(id, v.trim()); loaded.push(id); }
     } catch (e) { console.error(`telegram failed: saved token for ${id}: ${e.message}`); }
   }
   return loaded;
