@@ -450,11 +450,15 @@ function ventureSentence(s) {
   const t = s.trim();
   if (!t || /\?\s*$/.test(t)) return false;
   const m = VENTURE_INTENT.exec(t);
-  if (!m || !VENTURE_THING.test(t.slice(m.index))) return false;
-  return !VENTURE_HEDGE.test(t.slice(0, m.index));
+  if (!m) return false;
+  // "This is a business I want to start" (thing first, 2026-12-10 8:29 AM): the thing may sit before the intent, but only in "this / that / it is a <thing>" form.
+  const before = t.slice(0, m.index);
+  const thingFirst = /^(?:this|that|it)(?:'s| is| was)\s+(?:a|an|the|my|another)\b/i.test(before.trim()) && VENTURE_THING.test(before);
+  if (!VENTURE_THING.test(t.slice(m.index)) && !thingFirst) return false;
+  return thingFirst ? !VENTURE_HEDGE.test(before.replace(/^(?:this|that|it)(?:'s| is| was)/i, '')) : !VENTURE_HEDGE.test(before);
 }
 export function detectVenture(text, known) {
-  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
+  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
   if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
   return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
