@@ -815,7 +815,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
-          return await require('./workers').tag(name, arg, { owner: 'ara' });
+          { const out = await require('./workers').tag(name, arg, { owner: 'ara' }); if (name === 'ARA_JOB_START' && sink && !/failed:|NOT STARTED/.test(String(out))) sink.started = (sink.started || 0) + 1; return out; }
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
@@ -823,9 +823,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try {
           if (name === 'WORKER_START') {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
-            if (!g.run) { if (sink && sink.confirms) sink.confirms.push(g.confirm); return g.text; }
+            if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
           }
-          return await require('./workers').tag(name, arg);
+          const out = await require('./workers').tag(name, arg);
+          if (name === 'WORKER_START' && sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
+          return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
@@ -1900,9 +1902,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const lane = await AD_DEEP.route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven, lastReply: lastAra ? String(lastAra.content || '') : '' });
   let deepOn = lane === 'deep';
   let asstOn = lane === 'assistant';
+  let plainOnly = false; // the claim round on an engine turn runs on the plain model (the engine is never re-entered mid-turn)
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
-    if (engine && !engineNote) {
+    if (engine && !engineNote && !plainOnly) {
       try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, recent: convoLines(history.slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
       catch (e) {
         if (e.deskTimeout) {
@@ -2131,17 +2134,25 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 
     // EMPTY CLAIMS (server/claimCheck.js, owner 2026-11-29): the reply says something was run / sent / saved /
     // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
-    // says plainly it did NOT happen and a code worker is filed to find out why. Not for J.A.R.V.I.S.'s engine.
+    // says plainly it did NOT happen and a code worker is filed to find out why. J.A.R.V.I.S.'s engine replies are audited too
+    // (2026-12-09; the round runs on his plain model, see plainOnly).
     const cc = require('./claimCheck');
-    if (cc.enabled() && !engineUsed) {
+    if (cc.enabled()) {
       try {
         const wr = await recentWorker();
-        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr });
-        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr, started: sink.started || 0, startCards: sink.startCards || 0 });
+        const jobsToo = persona === 'jarvis' || persona === 'ara';
+        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
         if (aud.empty.length) {
           const said0 = aud.empty[0];
-          await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said').catch((e) => console.error(`claim check failed: claim round: ${e.message}`));
-          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+          // J.A.R.V.I.S.'s engine can't be re-entered mid-turn (it would run another long Claude Code turn and keep him waiting):
+          // the round runs on his plain model with the same tags and the same persona prompt (2026-12-09).
+          plainOnly = engineUsed;
+          const beforeRound = reply;
+          try { await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said'); }
+          catch (e) { console.error(`claim check failed: claim round: ${e.message}`); }
+          finally { if (plainOnly && reply !== beforeRound) engineUsed = false; plainOnly = false; } // the plain model wrote the final reply: no "✓ Claude Code" on it
+          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
           if (aud.empty.length) {
             const finalReply = stripCues(stripTags(reply));
             const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
@@ -2267,6 +2278,6 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { CONTINUITY, resumeVenture, teammateReplyNote,
+module.exports = { recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

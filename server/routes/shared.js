@@ -105,7 +105,8 @@ async function followClaims(persona, reply, asked, final, tags) {
   const cc = require('../claimCheck');
   if (!cc.enabled() || !Array.isArray(tags) || !d().ft.enabled()) return out;
   try {
-    const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String) }));
+    const jobsToo = persona === 'jarvis' || persona === 'ara';
+    const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String), workerRecent: jobsToo ? await Promise.resolve().then(() => d().runtime.recentWorker()).catch(() => false) : false }), { jobs: jobsToo });
     if (!aud.empty.length) return out;
     if (!final) { out.claim = cc.CLAIM_ROUND(aud.empty[0].said); return out; }
     const dx = cc.diagnose({ emitted: tags.map(String), finalReply: String(reply || '') });
