@@ -20,8 +20,15 @@ const { cleanSpoken } = require('./spokenText');
 
 const PAIR_MS = 60e3;            // a voice note this recent to the same chat already covers the text
 const FAIL_MS = 120e3;           // after a failed voice, don't make the next text wait through another failure
-const TIMEOUT_MS = Number(process.env.PERSONA_VOICE_TIMEOUT_MS) || 30e3;
-const PER_CHUNK_MS = 20e3;       // each further ~3800 characters is another ElevenLabs call
+const TIMEOUT_OVERRIDE = Number(process.env.PERSONA_VOICE_TIMEOUT_MS) || 0;
+const CHUNK_CHARS = 3800;        // personaVoice's ttsChunks size: each further piece is another ElevenLabs call
+// What the inner voice call may legitimately take per chunk: personaVoice.js's ElevenLabs fetch
+// (AbortSignal.timeout(60000)) times the attempts primaryOgg makes (2). test-voice-everything.js
+// reads those two numbers out of personaVoice.js and fails if they drift from these.
+const ELEVEN_FETCH_MS = 60e3;
+const ELEVEN_ATTEMPTS = 2;
+const WORST_CHUNK_MS = ELEVEN_FETCH_MS * ELEVEN_ATTEMPTS;
+const MARGIN_MS = 10e3;          // encode + upload slack on top of the worst case
 const MAX_CHARS = 3500;          // a very long message is voiced to here, then "the rest is in the text"
 const ELEVEN_CACHE_MS = 60e3;
 
@@ -68,8 +75,14 @@ function spokenText(text, max = MAX_CHARS) {
   return t;
 }
 
-const limitFor = (spoken, persona) => TIMEOUT_MS + (persona === 'ara' ? 20e3 : 0) + // her script pass (Grok) runs before the voice
-   Math.max(0, Math.ceil(String(spoken).length / 3800) - 1) * PER_CHUNK_MS;
+// The outer watchdog must never be shorter than what it waits on. Worst case = every chunk
+// uses all its attempts at the full fetch timeout; A.R.A.'s Grok script pass runs first.
+// PERSONA_VOICE_TIMEOUT_MS, when set, is an explicit override of the whole budget (tests, ops).
+const limitFor = (spoken, persona) => {
+  if (TIMEOUT_OVERRIDE) return TIMEOUT_OVERRIDE;
+  const chunks = Math.max(1, Math.ceil(String(spoken).length / CHUNK_CHARS));
+  return chunks * WORST_CHUNK_MS + MARGIN_MS + (persona === 'ara' ? 20e3 : 0);
+};
 
 // Decide whether this send gets a voice. null = stays as it is (text only).
 async function plan(persona, chat, text, o = {}) {
@@ -122,4 +135,4 @@ function later(persona, chat, p, sendVoice) {
 }
 const idle = () => Promise.all([...pending]);
 
-module.exports = { plan, speak, later, idle, markVoiced, markFailed, spokenText, recentlyVoiced, switchOn, reset, PAIR_MS };
+module.exports = { plan, speak, later, idle, markVoiced, markFailed, spokenText, recentlyVoiced, switchOn, reset, PAIR_MS, limitFor, WORST_CHUNK_MS, ELEVEN_FETCH_MS, ELEVEN_ATTEMPTS };
