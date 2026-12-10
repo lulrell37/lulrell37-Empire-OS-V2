@@ -29,6 +29,8 @@ const GREETINGS = {
   jarvis: "J.A.R.V.I.S., sir — on Telegram, away from the app. Operations, execution, systems, the build pipeline. I can read Empire OS's own code, check build status, file builds to Claude Code and read the HUD.",
   selene: "S.E.L.E.N.E. — Creative Director, on Telegram. Content strategy, positioning, copy, visual direction. I can brief S.C.R.I.B.E. and H.O.O.K. and fold their work back into a direction.",
   aisha: "A.I.S.H.A. — Legal Counsel, on Telegram. Contracts, entity structure, IP, terms, compliance. Send me the clause, the contract (photo works), or the situation and I'll tell you what could bite.",
+  batman: "BATMAN — tactics and strategy, on Telegram. Give me the situation, the objective and the constraints and I'll give you the plan, the risks and the contingency.",
+  abraham: "ABRAHAM — scripture, prayer and spiritual counsel, on Telegram. Bring me what's on your heart or a verse you're wrestling with.",
 };
 
 r.post('/webhook/:persona/:secret', (req, res) => {

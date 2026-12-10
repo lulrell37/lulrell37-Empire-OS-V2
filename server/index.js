@@ -576,7 +576,8 @@ function startAutoAtlasCron() {
 // TELEGRAM_OWNER_ID + at least one TELEGRAM_BOT_TOKEN[_PERSONA] + PUBLIC_URL (the
 // deployment's public https origin). Without PUBLIC_URL, register once by hand:
 // POST /telegram/set-webhook { url }.
-function registerTelegramWebhook() {
+async function registerTelegramWebhook() {
+  await telegram.loadSavedTokens().catch((e) => console.error('telegram failed: saved tokens:', e.message));
   if (!telegram.isConfigured()) return console.log('telegram bots disabled (set TELEGRAM_OWNER_ID + a TELEGRAM_BOT_TOKEN[_PERSONA])');
   const live = telegram.configuredBots().map((b) => b.personaId).join(', ');
   if (!process.env.PUBLIC_URL) return console.log(`telegram bots on (${live}) — set PUBLIC_URL to auto-register webhooks, or POST /telegram/set-webhook`);
