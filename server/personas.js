@@ -261,7 +261,9 @@ function relayAllowed(userText, id, from, relayText) {
   // even when no message of his names it (a worker's hand-off, or a bare "yes" / "continue").
   if (id === 'ara' && from === 'jarvis' && ARA_INBOX.test(String(relayText || '').toLowerCase())) return true;
   if (!said) return false;
-  if (from === 'ara') return true;
+  // A.R.A. may route freely, EXCEPT when he named who does the job and this relay goes to someone he didn't name and whose lane his
+  // words don't touch (2026-12-08: "Have Sage research… all I asked for is Sage's research" and she also sent it to W.O.K.E.).
+  if (from === 'ara') return !araExtraRelay(said, id);
   // Any persona's relay to the owner of the lane (his words or the relay's own) goes through.
   const both = said + ' ' + String(relayText || '').toLowerCase().replace(/\./g, '');
   if (LANES[id] && LANES[id].test(both)) return true;
@@ -272,6 +274,23 @@ function relayAllowed(userText, id, from, relayText) {
   if (id === 'ara' && SWITCH_WORDS.test(said)) return true; // only she and J.A.R.V.I.S. switch things on / off
   if (NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said))) return true;
   return HANDOFF_ASK.test(said);
+}
+
+function namedOthers(said) {
+  const out = new Set();
+  for (const k of Object.keys(ALIASES)) {
+    const id = ALIASES[k];
+    if (id === 'ara' || k.length < 3) continue;
+    if (new RegExp(`\\b${k}\\b`).test(said) || NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said))) out.add(id);
+  }
+  return out;
+}
+const WHOLE_TEAM = /\b(everyone|everybody|the team|the council|all of (you|them)|each of (you|them)|whoever|anyone|the whole (team|empire)|loop in|bring in|check with|run (it|this|that) by|get (a|their|his|her) (take|input|read|opinion))\b/;
+function araExtraRelay(said, id) {
+  if (!said || id === 'ara') return false;
+  const named = namedOthers(said);
+  if (!named.size || named.has(id) || WHOLE_TEAM.test(said)) return false;
+  return !(LANES[id] && LANES[id].test(said));
 }
 
 // A new-venture message (owner's standing order, 2026-11-23): he says he wants to start anything. Runs the
@@ -381,6 +400,7 @@ function promisedHandoffs(text,names,self){
 const handoffNames = () => Object.fromEntries(Object.entries(ROSTER).map(([id, r]) => [id, r.name]));
 
 module.exports = {
+  araExtraRelay,
   detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
   INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
