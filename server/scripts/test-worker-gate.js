@@ -131,7 +131,7 @@ firstDone.then(() => new Promise((r) => setTimeout(r, 1500))).then(async () => {
   workers._setDeps({ query: async (sql) => (/FROM tg_messages/.test(sql) ? { rows: [{ content: 'Saved the token.' }, { content: offer }] } : { rows: [] }), judge: async (sys, user) => { seen = user; return /Want me to start all four/.test(user) ? 'YES' : 'NO'; } });
   const g = await workers.startGate('code | Cut usage | task', { asked: '[HE IS REPLYING TO YOUR MESSAGE from Wed 8:20 PM ET (telegram message 6516): "Here\'s how I\'d fix it: 1. a 2. b. Want me to start all four?". What he says next is about THAT message, not whatever came in after it.] The four of them, whatever you think is best', depth: 0 });
   assert.strictEqual(g.run, true, 'intent check should see the offer');
-  assert.ok(/replying to \(his answer is about THIS\)[\s\S]*Here's how I'd fix it/.test(seen), 'quoted message passed to judge');
+  assert.ok(/(?:replying to \(his answer is about THIS\)|HE REPLIED TO THIS MESSAGE[^\n]*)[\s\S]*Here's how I'd fix it/.test(seen), 'quoted message passed to judge');
   assert.ok(seen.includes('Want me to start all four'), 'tail of a long reply kept');
   console.log('worker gate: all-four / reply-to context ok');
 }).catch((e) => { console.error(e); process.exit(1); });

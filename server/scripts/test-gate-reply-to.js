@@ -19,11 +19,11 @@ const reply = (body, extra = '') => `[HE IS REPLYING TO YOUR MESSAGE from Wed 8:
   workers._setDeps({ query: async (sql) => (/FROM tg_messages/.test(sql) ? { rows } : { rows: [] }), judge });
   const gate = (asked) => workers.startGate('code | x | y', { asked, depth: 0 });
   // Tonight's exact exchange: offer, then the token reply, then reply-to "All four."
-  let g = await gate(reply(OFFER) + 'All four.');
-  assert.strictEqual(g.run, true, 'reply-to + All four = go');
+  let g = await gate(reply(OFFER) + 'The first two.');
+  assert.strictEqual(g.run, true, 'reply-to + a pick = go (judge path; plain "All four." is a regex go since #340)');
   assert.ok(calls[calls.length - 1].includes('HE REPLIED TO THIS MESSAGE') && calls[calls.length - 1].includes('Do you want all four'), 'judge sees the quoted offer');
   // Without reply-to the offer two messages back is still seen.
-  g = await gate('All four.');
+  g = await gate('The first two.');
   assert.strictEqual(g.run, true, 'offer two replies back still seen');
   assert.ok(/reply 1 of 2/.test(calls[calls.length - 1]) && /reply 2 of 2/.test(calls[calls.length - 1]));
   // Plain
@@ -57,7 +57,7 @@ const reply = (body, extra = '') => `[HE IS REPLYING TO YOUR MESSAGE from Wed 8:
   // The model failing keeps the Start card (as before).
   const oe = console.error; console.error = () => {};
   workers._setDeps({ query: async () => ({ rows }), judge: async () => { throw new Error('down'); } });
-  g = await gate('All four.');
+  g = await gate('The first two.');
   console.error = oe;
   assert.strictEqual(g.run, false); assert.ok(g.confirm);
   console.log('test-gate-reply-to: ok');

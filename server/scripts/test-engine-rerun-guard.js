@@ -48,5 +48,6 @@ assert.strictEqual(ft.promisedCheck('let me check you on that: what is 6x7?', no
 assert.strictEqual(ft.extraAllowed(true, 0), true); assert.strictEqual(ft.extraAllowed(true, 1), false);
 assert.strictEqual(ft.extraAllowed(false, 3), true, 'other personas keep their rounds');
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'personaRuntime.js'), 'utf8');
-assert.ok(/ft\.extraAllowed\(engineUsed, extraRuns\)/.test(src) && /let extraRuns = owed\.length \? 1 : 0/.test(src), 'cap is wired into runPersonaTurn');
+// merged with worker #338: the cap is wired through roundGuard.roundBudget (same rule as extraAllowed: one extra round per engine turn)
+assert.ok(/RG\.roundBudget\(/.test(src) && /budget\.allow\(\)/.test(src), 'cap is wired into runPersonaTurn');
 console.log('test-engine-rerun-guard: ok');

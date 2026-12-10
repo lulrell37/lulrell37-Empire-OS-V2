@@ -99,7 +99,7 @@ const ol = console.log; console.log = () => {};
   assert.ok(eng.limitReset('resets Mar 1, 1am (UTC)', Date.UTC(2026, 11, 9)) <= Date.UTC(2026, 11, 9) + 36 * 3600000, 'capped at 36 h');
   reset(); modes([`fail:${msg}`, `fail:${msg}`]);
   await assert.rejects(eng.turn('x', { persona: 'P', source: 'telegram' }), /weekly limit/);
-  assert.strictEqual(calls().length, 2, 'sonnet then opus each tried once');
+  assert.strictEqual(calls().length, 1, 'a plain weekly limit is the whole subscription: no Opus retry (merged with #338)');
   assert.ok(eng.limitError('claude-sonnet-5') && eng.limitError('claude-opus-5-5'));
   reset(); modes(['ok:1']);
   await assert.rejects(eng.turn('y', { persona: 'P', source: 'telegram' }), /limited until/);
