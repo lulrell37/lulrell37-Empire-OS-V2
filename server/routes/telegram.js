@@ -31,6 +31,7 @@ const GREETINGS = {
   aisha: "A.I.S.H.A. — Legal Counsel, on Telegram. Contracts, entity structure, IP, terms, compliance. Send me the clause, the contract (photo works), or the situation and I'll tell you what could bite.",
   batman: "BATMAN — tactics and strategy, on Telegram. Give me the situation, the objective and the constraints and I'll give you the plan, the risks and the contingency.",
   abraham: "ABRAHAM — scripture, prayer and spiritual counsel, on Telegram. Bring me what's on your heart or a verse you're wrestling with.",
+  doom: "Doom. You have summoned the Monarch of Latveria to your Telegram, Mr. Burrus. Speak — Doom will attend to it.",
 };
 
 r.post('/webhook/:persona/:secret', (req, res) => {
