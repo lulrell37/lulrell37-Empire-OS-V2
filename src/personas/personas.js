@@ -397,7 +397,7 @@ export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
-  if(from==='ara')return true;
+  if(from==='ara')return !araExtraRelay(said,id); // he named who does it: no unrequested extra hand-off (mirrors server/personas.js)
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
   if(LANES[id]&&LANES[id].test(both))return true;
   if(VENTURE_OWNERS.includes(id)&&NEW_VENTURE.test(said))return true;
@@ -409,6 +409,20 @@ export function relayAllowed(userText,id,from,relayText){
   const names=[id,String(p?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);
   if(names.some(n=>new RegExp(`\\b${n}\\b`).test(said)))return true;
   return HANDOFF_ASK.test(said);
+}
+
+function namedOthers(said){
+  const out=new Set();
+  for(const k of Object.keys(RELAY_NICKS)){const id=RELAY_NICKS[k];if(id==='ara'||k.length<3)continue;if(new RegExp(`\\b${k}\\b`).test(said))out.add(id);}
+  for(const id of Object.keys(PERSONAS)){if(id==='ara'||id.length<3)continue;const n=String(PERSONAS[id]?.name||'').toLowerCase().replace(/\./g,'');if(new RegExp(`\\b${id}\\b`).test(said)||(n.length>2&&new RegExp(`\\b${n}\\b`).test(said)))out.add(id);}
+  return out;
+}
+const WHOLE_TEAM=/\b(everyone|everybody|the team|the council|all of (you|them)|each of (you|them)|whoever|anyone|the whole (team|empire)|loop in|bring in|check with|run (it|this|that) by|get (a|their|his|her) (take|input|read|opinion))\b/;
+function araExtraRelay(said,id){
+  if(!said||id==='ara')return false;
+  const named=namedOthers(said);
+  if(!named.size||named.has(id)||WHOLE_TEAM.test(said))return false;
+  return !(LANES[id]&&LANES[id].test(said));
 }
 
 // --- THE FIRM — A.R.A.'s client/project orchestration ---

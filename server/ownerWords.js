@@ -26,6 +26,21 @@ const HEDGE = /\b(don'?t|do not|dont|never|not (yet|now|till|until)|no need|hold
 // "can you push it" / "please push" is still an order even as a question.
 const POLITE = /^(?:(?:ok(?:ay)?|hey|yo|so|and|now|then|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?|[a-z.]+,)\s+)*(?:(?:can|could|will|would) you\b|please\b|go ahead\b|let'?s\b|just\b)/i;
 
+// A clause that OPENS with the verb is an order even when an earlier clause hedges ("We don't have time, push what we have for
+// all 7", 2026-12-08: the "don't" and "have" of the first half made the gate refuse his clear push). Only a clause that starts
+// with the verb (after filler) counts, so "don't push yet", "wait until you push", "if you push" and "what's waiting to push"
+// are still held back.
+const FILLER = /^(?:(?:ok(?:ay)?|hey|yo|so|and|now|then|just|please|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?|go ahead and|go ahead|let'?s)[\s,]+)*/i;
+function orderClause(sentence, re) {
+  const clauses = sentence.split(/\s*(?:[,;:\u2014]|\s-\s|\bbut\b|\bso\b)\s*/i);
+  for (const c of clauses) {
+    const t = c.trim().replace(FILLER, '');
+    const m = t.match(/^[a-z']+/i);
+    if (m && re.test(m[0]) && !/^[a-z']+\s+(?:notifications?|alerts?|messages?|back|ups?|button|notes?)\b/i.test(t) && !/\b(don'?t|do not|dont|never|not|when|whenever|once|after|until|unless|if|before|whether|later|tomorrow|tonight)\b/i.test(t)) return true;
+  }
+  return false;
+}
+
 function says(text, verb) {
   const t = own(text);
   if (!t) return false;
@@ -36,6 +51,7 @@ function says(text, verb) {
     const q = /\?\s*$/.test(s);
     if (POLITE.test(s) && !/\b(don'?t|do not|dont|never|not)\b/i.test(s)) return true;
     if (q) continue;
+    if (orderClause(s, re)) return true;
     if (HEDGE.test(s.replace(/^(and|so|ok(?:ay)?|now|then)\s+/i, ''))) continue;
     return true;
   }

@@ -149,3 +149,14 @@ const sp = require('../spellingWords');
   assert(/LESSON_PLAN/.test(read('stephanieCourse.js')) && /LESSON POSITION/.test(read('stephanieCourse.js')));
   console.log('stephanie lesson ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// 2026-12-08: her teaching-style rules ride in her course tool lines (one message, kept structure, all style asks at once, no re-ask).
+{
+  const assert = require('assert');
+  const t = require('../stephanieCourse').COURSE_TOOLS || '';
+  if (t) {
+    assert.ok(/ONE message holds the lesson text, the key takeaway AND your question/.test(t));
+    assert.ok(/never ask again what he just answered correctly/.test(t));
+    assert.ok(/banned/.test(t));
+  }
+}

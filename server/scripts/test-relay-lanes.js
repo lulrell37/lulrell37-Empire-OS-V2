@@ -35,3 +35,16 @@ assert.ok(/case 'ADD_BUSINESS'/.test(fs.readFileSync(path.join(__dirname, '..', 
 assert.ok(/ADD_BUSINESS/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'services', 'commandHandler.js'), 'utf8')));
 assert.ok(require('../ownerProfile').PINNED.some((l) => /works in unison/.test(l)), 'pinned');
 console.log('relay lanes: all checks passed');
+
+// 2026-12-08: he named who does the job; A.R.A. adds no unrequested extra hand-off.
+{
+  const assert = require('assert');
+  const { relayAllowed } = require('../personas');
+  const m = 'Have Sage research how I can eliminate my phone carrier and still call, text and have unlimited data. Tell her I need to be fully mobile.';
+  assert.ok(!relayAllowed(m, 'woke', 'ara', 'analyze this plan'), 'W.O.K.E. was never asked');
+  assert.ok(relayAllowed(m, 'sage', 'ara', 'research it'), 'the named persona still gets it');
+  assert.ok(relayAllowed('what is going on today', 'woke', 'ara', 'x'), 'no one named: A.R.A. routes freely');
+  assert.ok(relayAllowed('ask Sage, and loop in Atlas on the cost', 'atlas', 'ara', 'x'), 'a team ask lets more in');
+  assert.ok(relayAllowed('Have Sage dig into the fake news angle', 'woke', 'ara', 'x'), 'his words touch W.O.K.E.\'s lane');
+  console.log('A.R.A. extra-relay gate ok');
+}
