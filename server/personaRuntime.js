@@ -1048,7 +1048,7 @@ async function readHud() {
 async function engineDownBlock(why) {
   let ledger;
   try { ledger = await require('./workers').statusText(); } catch (e) { ledger = `(couldn't read the job list: ${e.message})`; }
-  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: background jobs run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT your background jobs or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it. Say all of it as yourself, first person (never "worker").\nYOUR LEDGER (live this turn):\n${ledger}]`;
+  return `[YOUR ENGINE IS DOWN: ${String(why).slice(0, 200)}. Answer only what he asked: no unrequested side findings and no "I'll look into X" about something he didn't raise. Say so in your first line. You still have [WORKER_START], [WORKER_STATUS], [WORKER_SHIP], [BUILD_STATUS], [SEARCH_CODE] and [READ_CODE]: background jobs run on GitHub, not on the engine. "No tool exists" and "not a capability" are never an answer: a fix he wants ready to push is a [WORKER_START] (or [WORKER_SHIP] when its branch already finished). The build pipeline only lists build jobs, NOT your background jobs or branches. Never say nothing else was started, queued or pushed unless this ledger shows it; if he asks where his work is, read it off the ledger (id, title, status, branch, shipped or not), and if the fix isn't there say so and offer to redo it. Say all of it as yourself, first person (never "worker"). The decisions already made in this chat stand: never re-propose, spec or offer to build something you or he just dropped ("over-engineering", "not doing that"); a "why did you…?" gets a plain answer, not a new spec.\nYOUR LEDGER (live this turn):\n${ledger}]`;
 }
 
 async function buildStatus() {
@@ -1368,6 +1368,24 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     }
     unsentPieces = owed;
   } catch (e) { console.error(`follow through failed: relay hand-off round: ${e.message}`); }
+  // A relayed persona that ends with no words at all (2026-12-10: J.A.R.V.I.S. came back empty on two urgent live-trade asks from
+  // A.R.A.) gets one round to answer in words: what it found, or exactly what blocked it. Never re-run on a replay-free empty tag-only turn.
+  try {
+    if (!stripCues(stripTags(reply)).trim()) {
+      if (T) T.step('Answering in words');
+      messages.push({ role: 'assistant', content: reply || '(no text)' });
+      messages.push({ role: 'user', content: `[Your reply had no words in it, so ${from === 'ara' ? 'A.R.A.' : 'the asker'} got nothing back on: "${String(message).slice(0, 500)}". Answer it now in plain words: what you found, what you did, or exactly what blocked you and what you tried. If you need a lookup first, emit the read tags. Never say you'll look into it later without doing it now; an urgent ask (money at risk, a position without a stop) gets the cause, not a promise.]` });
+      const w1 = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+      replies.push(w1);
+      const injW = await runInjections(w1, id, { convo, depth, sink, asked, chain, track: T });
+      if (injW) {
+        messages.push({ role: 'assistant', content: w1 });
+        messages.push({ role: 'user', content: `[tool results — now answer in words using these. No tags.]\n\n${injW}` });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+        replies.push(reply);
+      } else reply = w1;
+    }
+  } catch (e) { console.error(`follow through failed: relay words round: ${e.message}`); }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -1393,7 +1411,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
   mem0Remember(id, relayMem, { source: 'telegram' });
-  const said = clean || `(${p.name} came back empty)`;
+  const said = clean || `(${p.name} came back empty — this ask is NOT answered; say so to Mr. Burrus and handle it another way, never assume it was handled)`;
   return receipts.length
     ? `${said}\n\nWHAT ${p.name.toUpperCase()}'S ACTIONS ACTUALLY DID (authoritative — report these, not the words above):\n${receipts.join('\n')}`
     : `${said}\n\n(${p.name} ran no actions — if they said something was saved or created, it wasn't.)`;
@@ -2024,7 +2042,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const prevRound = roundLabel; roundLabel = `round: ${label}`;
       try {
       messages.push({ role: 'assistant', content: reply });
-      messages.push({ role: 'user', content: note });
+      // The round's note is about the reply's own claim; his message goes back in front so the do-over still ANSWERS what he asked
+      // (2026-12-10: a claim round answered only "nothing ran this turn" and dropped his 9 PM question).
+      messages.push({ role: 'user', content: `${asking(userText)}${note}${asking(userText) ? '\n[Whatever you correct about the earlier reply, your new reply still answers his message in full — never only the correction.]' : ''}` });
       const original = reply;
       const fix = await brain(messages);
       replies.push(fix);

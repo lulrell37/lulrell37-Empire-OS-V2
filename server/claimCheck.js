@@ -50,6 +50,9 @@ const BARE_SENT = /^(?:the\s+)?(?:confirm(?:ation)?\s+)?(?:card|photo|image|imag
 // A switch-state claim ("everything's back on", "I've turned the brief off", "it's all switched off now")
 // needs a [SWITCHES] / [SWITCH_ON|OFF] / [TRADING_*] receipt in the same turn (owner, 2026-12-04).
 const SWITCH_CLAIM = /\b(?:(?:everything|all of (?:it|them)|all (?:the )?(?:briefs?|alerts?|updates?|switches|desks|loops))(?:'s| is| are)?\s+(?:now\s+|all\s+)?(?:back\s+)?(?:on|off|switched|turned)\b|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+)?(?:turned|switched|flipped)\b.*\b(?:on|off)\b|(?:turned|switched)\s+(?:everything|it all|them all|it|them)\s+(?:back\s+)?(?:on|off)\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:back\s+)?(?:switched|turned)\s+(?:on|off)\b|(?:is|are)\s+(?:now\s+)?back on\b)/i;
+// "That's locked in now" / "That's captured" / "folded into the same request" / "I've locked that in": the spec or a decision
+// was recorded. Needs a write receipt (a BUILD_REQUEST, a note, a rule) in the same turn (2026-12-10: said four times, nothing was filed).
+const SPEC_CLAIM = /\b(?:(?:that|it|this|everything|all of (?:that|it))(?:'s|\s+is|\s+has been)|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+|already\s+)?(?:got\s+)?)\s*(?:now\s+|all\s+|already\s+|been\s+)*(?:locked(?:\s+(?:in|down))?|captured|folded\s+(?:in|into)|recorded|written\s+(?:in|into|down))\b(?!\s+(?:out|up)\b)/i;
 const HERE_YOU_GO = /^(?:okay[,.!]?\s+)?here (?:you go|they are|it is|you are)[.!]?$/i;
 const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:else )?(?:was|has|got|ran)|no (?:tag|receipt)|^(?:no|nothing|none|neither|nobody)\b|\bno (?:other |more |open |new )?(?:tasks?|workers?|jobs?|work|changes?|items?|branches)\b|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
@@ -90,7 +93,11 @@ function detect(text, { names = null, jobs = false } = {}) {
   for (let s of sentences) {
     s = s.trim().replace(/^[-*•\d.)\s]+/, '');
     if (!s || s.length < 4) continue;
-    if (/\?\s*$/.test(s) || NOT_CLAIM.test(s) || LEAD_IN.test(s)) continue;
+    if (/\?\s*$/.test(s) || LEAD_IN.test(s)) continue;
+    // A spec-recorded claim is judged on its own clause ("That's locked in now — she runs it … when it's ready" tripped the offer words).
+    const specLead = s.split(/\s[—–-]\s|[:;]/)[0];
+    if (SPEC_CLAIM.test(specLead) && !NOT_CLAIM.test(specLead) && !/\b(?:if|once|when|unless|whether|until|after|before|so|then|not|no)\b/i.test(specLead.slice(0, SPEC_CLAIM.exec(specLead).index))) { out.push({ kind: 'write', said: s.slice(0, 300), strong: true }); continue; }
+    if (NOT_CLAIM.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
     else if (jobs && JOBS_RUNNING.test(s)) kind = 'jobs';
