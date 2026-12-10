@@ -217,10 +217,18 @@ async function mealTargetTag(arg, asked) {
   await setSetting('haven_targets', JSON.stringify(out));
   return `✓ targets now ${set.join(', ')}`;
 }
+// His real targets, so "how much do I need" is answered from the record and never from a number she made up
+// (2026-12-10: she said "2,200 calories ... 120-something weight" while his saved target was only protein).
+async function targetsLine() {
+  const t = await mealTargets();
+  const cal = t.cal ? `${t.cal} calories` : 'NO calorie target is saved';
+  return `YOUR TARGETS FOR HIM (the record, nothing else): protein ${t.protein} g a day; ${cal}. A question like "what's the amount of calories or protein I need", "how much", "how many" is answered in your FIRST sentence with exactly these numbers, before any food list or advice. ${t.cal ? '' : 'No calorie target is saved: say that plainly in that first sentence and ask what number he wants, or give a clearly labelled estimate range and save it only after he agrees with [MEAL_TARGET: calories=N]. '}Never invent his weight, height, a rest-day or training-day number, or any figure he did not give you; when he states a target himself ("2,000 calories, 150 g protein") save it with [MEAL_TARGET: calories=2000; protein=150] and use it from then on. Food he says he won't eat or buy (tuna, oats, bones, a store) is a standing rule for every list you make; and healthiest option means whole foods (whole-grain bread, not white).`;
+}
 async function mealBlock(now = new Date()) {
   const meals = await loadMeals(), day = dayET(now);
   const ms = meals[day] || [];
   return `[YOUR FOOD LOG — when he tells you what he ate or drank ("two eggs, toast and a coffee", "chipotle bowl with chicken"), estimate each item with sensible portions and log it at once with [MEAL_LOG: breakfast | two eggs = 140/12/1/10; toast = 80/3/14/1; coffee = 5/0/1/0] (name = calories/protein g/carbs g/fat g, every item its own numbers; label breakfast/lunch/dinner/snack; add | day=yesterday for an earlier day). Only what he said he actually ate, never what he plans to or "might"; a question about food is not a log. A brand, restaurant or portion that changes the numbers a lot gets ONE short question first; otherwise estimate and say "about" / "estimate". The running total in the receipt is computed by code: quote it, never add numbers yourself. Corrections: [MEAL_UNDO: last] or [MEAL_UNDO: 3] then log the right one. [MEALS] / [MEALS: yesterday] / [MEALS: week] read the log; [MEAL_TARGET: calories=2400; protein=160] sets his targets only when he asks. No guilt, no scolding, no "good" or "bad" food talk, no weight-loss pressure: just the numbers and what would help his protein or training.
+${await targetsLine()}
 Eaten so far today (${day}): ${await dayStatus(day, meals)}.${ms.length ? `\n${ms.map((m) => `#${m.id}${m.label ? ` ${m.label}` : ''}: ${m.items.map((i) => i.name).join(', ')}`).join('\n')}` : ''}]`;
 }
 function mealWeekLine(meals, now = new Date()) {
