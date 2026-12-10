@@ -25,6 +25,11 @@ assert.ok(ft.promisedWork('Running the create now.', { userText: 'run it', job: 
 assert.ok(ft.promisedCheck("I'll check the positions now.", none));
 // A job receipt does not cover a plain "let me check X now" that does not describe the job.
 assert.ok(ft.promisedCheck('Let me look into the positions.', job));
+// A job in flight never hides a real empty claim or a plain promise to look something up now.
+assert.ok(ft.promisedWork('Running the create now.', job), 'job on, a bare "running it now" is still caught');
+assert.ok(ft.promisedWork("I'll send it now.", job));
+assert.ok(ft.offersToDo('Want me to pull your return policies and re-run?', job));
+assert.ok(ft.givesUpOnInfo("I don't have the financing details.", job));
 // Job tags
 assert.strictEqual(ft.jobTagIn([{ name: 'WORKER_START' }]), true);
 assert.strictEqual(ft.jobTagIn(['ARA_JOB_SHIP']), true);

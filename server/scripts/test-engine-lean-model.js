@@ -113,6 +113,16 @@ const ol = console.log; console.log = () => {};
   for (const k of Object.keys(eng._limits)) eng._limits[k] = 0;
   assert.strictEqual(eng.noteLimit('claude-sonnet-5', 'TypeError: x is not a function'), false);
 
+  // A model id the CLI refuses is parked for an hour (not retried every turn); sessions' totals are kept apart.
+  const badMsg = 'There\'s an issue with the selected model (claude-sonnet-5). It may not exist or you may not have access to it.';
+  assert.strictEqual(eng.noteLimit('claude-sonnet-5', badMsg), true);
+  assert.ok(eng.limitError('claude-sonnet-5'));
+  assert.ok(errs.some((m) => /the CLI doesn't accept this model/.test(m)));
+  for (const k of Object.keys(eng._limits)) eng._limits[k] = 0;
+  assert.strictEqual(eng.turnCost('a', 'a', 5), 5, 'unknown history counts the whole total');
+  assert.ok(Math.abs(eng.turnCost('a', 'a', 5.5) - 0.5) < 1e-9);
+  assert.strictEqual(eng.turnCost(null, 'w1', 3), 3, 'a worker session starts from zero');
+  assert.ok(Math.abs(eng.turnCost('a', 'a', 5.75) - 0.25) < 1e-9, 'a worker turn in between does not reset the front desk');
   console.error = oe; console.log = ol; usage.recordCli = origRec;
   console.log('test-engine-lean-model: ok');
   process.exit(0);

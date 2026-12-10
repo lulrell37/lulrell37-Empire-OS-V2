@@ -214,7 +214,10 @@ function limitReset(msg, now = Date.now()) {
   if (t && t > now) return Math.min(t, cap);
   return now + 30 * 60000;
 }
+// A model id the CLI itself refuses (renamed, retired, not on this plan) would fail every turn before the Opus retry: park it for an hour.
+const BAD_MODEL_RE = /issue with the selected model|\bmodel\b[^.\n]{0,40}\b(?:not found|does not exist|may not exist|not available|don'?t have access)|(?:unknown|unsupported) model/i;
 function noteLimit(model, msg, now = Date.now()) {
+  if (BAD_MODEL_RE.test(String(msg || '')) && !LIMIT_RE.test(String(msg || ''))) { limitedUntil[model] = now + 3600000; console.error(`jarvis engine failed: ${modelWord(model)}: the CLI doesn't accept this model (${String(msg).slice(0, 120)}); using the other one for an hour`); return true; }
   if (!LIMIT_RE.test(String(msg || ''))) return false;
   limitedUntil[model] = limitReset(msg, now);
   return true;
@@ -225,16 +228,20 @@ function limitError(model, now = Date.now()) {
   return Object.assign(new Error(`claude code: ${modelWord(model)} is limited until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC (the weekly or session limit was hit); not started again until then`), { limited: true });
 }
 const costFile = () => path.join(ROOT(), 'session-cost.json');
-// One turn's own cost from the session's running total. Unknown history (no file, other session) counts the whole total: never under-reports.
+// One turn's own cost from the session's running total, kept per session id (a worker's own turns never reset the front desk's).
+// Unknown history (no file, other session) counts the whole total: never under-reports.
 function turnCost(resumeId, resultId, total) {
   const t = Number(total);
   if (!Number.isFinite(t)) return null;
+  let f = {};
+  try { f = JSON.parse(fs.readFileSync(costFile(), 'utf8')) || {}; } catch { f = {}; }
+  const sessions = f.sessions && typeof f.sessions === 'object' ? f.sessions : {};
   let prev = 0;
-  try {
-    const f = JSON.parse(fs.readFileSync(costFile(), 'utf8'));
-    if (resumeId && (f.id === resumeId || f.id === resultId) && Number.isFinite(f.total) && f.total <= t) prev = f.total;
-  } catch { /* none yet */ }
-  try { fs.mkdirSync(ROOT(), { recursive: true }); fs.writeFileSync(costFile(), JSON.stringify({ id: resultId || resumeId, total: t })); } catch {}
+  for (const id of [resumeId, resultId]) if (id && Number.isFinite(sessions[id]) && sessions[id] <= t) { prev = Math.max(prev, sessions[id]); }
+  if (!resumeId) prev = 0; // a fresh session starts from zero
+  sessions[resultId || resumeId || 'unknown'] = t;
+  const keep = Object.entries(sessions).slice(-20);
+  try { fs.mkdirSync(ROOT(), { recursive: true }); fs.writeFileSync(costFile(), JSON.stringify({ sessions: Object.fromEntries(keep) })); } catch {}
   return Math.max(0, +(t - prev).toFixed(6));
 }
 
