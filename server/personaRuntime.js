@@ -82,7 +82,8 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 async function recentWorker() {
   try {
     const ws = await require('./workers').list();
-    return (ws || []).some((w) => /^(running|queued)$/.test(String(w.status || '')) || Date.now() - Number(w.startedAt || w.createdAt || 0) < 30 * 60 * 1000);
+    const rows = Array.isArray(ws) ? ws : Object.values(ws && typeof ws === 'object' ? ws : {});
+    return rows.some((w) => w && /^(running|queued)$/.test(String(w.status || '')) || Date.now() - Number(w.startedAt || w.createdAt || 0) < 30 * 60 * 1000);
   } catch (e) { return false; }
 }
 function todayET() {
