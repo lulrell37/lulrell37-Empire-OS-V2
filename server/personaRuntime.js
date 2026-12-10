@@ -2027,6 +2027,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
   let claimNotice = '';
+  let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
     // What the checks may treat as a promise: sentences a started / queued job (this turn, or his last 30 min) or a plain
@@ -2160,6 +2161,28 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 
+    // LANE CHECK (server/laneCheck.js, worker #366, owner 2026-12-10): the reply answers another persona's lane itself and
+    // nobody from that lane was consulted this turn. Judged on meaning (one cheap model call, no keywords); one round to get it
+    // from the lane owner with [RELAY_TO], then a plain ⚠️ line if it still wasn't. His own top-level messages only.
+    const lc = require('./laneCheck');
+    if (lc.enabled() && lc.eligible({ persona, userText, reply: stripCues(stripTags(reply)), replay: !!replay, topLevel: cantEligible })) {
+      try {
+        const names = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
+        const ctxFor = () => ({ persona, userText, reply: stripCues(stripTags(reply)), consulted: [...(sink.relayed || [])],
+          relayedReplies: looked.filter((x) => /REPLIED/.test(x)).join('\n'), lookups: looked.filter((x) => !/REPLIED/.test(x)).join('\n') });
+        let lanes = await lc.judge(ctxFor());
+        if (lanes.length && budget.allow()) {
+          plainOnly = engineUsed;
+          const beforeLane = reply;
+          try { await extraRound(lc.LANE_ROUND(lanes, names), 'Getting it from the lane owner'); }
+          catch (e) { console.error(`lane check failed: lane round: ${e.message}`); }
+          finally { if (plainOnly && reply !== beforeLane) engineUsed = false; plainOnly = false; }
+        }
+        lanes = lanes.filter((l) => !(sink.relayed && sink.relayed.has(l.id))); // deterministic: did the relay really go out?
+        if (lanes.length) laneNotice = lc.noticeLine(lanes, names);
+      } catch (e) { console.error(`lane check failed: ${e.message}`); }
+    }
+
     // EMPTY CLAIMS (server/claimCheck.js, owner 2026-11-29): the reply says something was run / sent / saved /
     // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
     // says plainly it did NOT happen and a code worker is filed to find out why. J.A.R.V.I.S.'s engine replies are audited too
@@ -2255,6 +2278,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     fx.warnings.push('nothing actually went on your Google Calendar this turn (no calendar tag ran) — tell me again and I\'ll add it');
   }
   if (claimNotice) fx.warnings.push(claimNotice);
+  if (laneNotice) fx.warnings.push(laneNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (cantEligible && clean) {
