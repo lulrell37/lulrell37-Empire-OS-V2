@@ -57,6 +57,7 @@ const SWITCHES = {
 
   annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
   ara_deep: ['A.R.A.\'s deep mode (deep questions answered on Claude with extended thinking)', 'deep mode ara deep deep thinking deep answers thinking mode'],
+  ara_assistant_claude: ['A.R.A.\'s assistant work on Claude (calendar, email, tasks, reminders, notes, orders and lookups answered on Claude instead of Grok)', 'assistant on claude ara assistant assistant work claude assistant assistant mode'],
   fix_verify: ['proving every shipped fix live (a silent replay of what failed)', 'fix verify verification fix verification prove fixes replay'],
 
   integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],
