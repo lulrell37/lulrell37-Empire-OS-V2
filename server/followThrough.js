@@ -277,4 +277,65 @@ function readBackMiss(userText, lookedText, reply) {
 }
 const READBACK_ROUND = (title) => `[He asked you to read something back to him and what you looked up ("${title}") is above, but your reply is about something else. Answer what he asked now: read it to him, in full where it has a script, from the text above, and nothing from earlier topics. No tags. ${'Never mention this note, flags, alarms, tool results or server notes to him'}.]`;
 
-module.exports = { readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+// --- Review 2026-12-09 (worker #332) ---------------------------------------------------------------
+// A. A reply opening "Yes." / "Yes —" to an ORDER or statement ("have ara change it", "adjust the list"): the yes/no-first rule
+//    only fits a yes/no question. Stripped in code, never for a real question (7:18 AM Dec 9 H.A.V.E.N.; A.R.A. Dec 8 11:54 AM).
+const YN_START = /^(?:(?:hey|ok(?:ay)?|so|well|now|and|but|quick(?:ly)?|also|um+|uh+|yeah|please)[,.\s]+)*(?:(?:does|did|is|are|am|was|were|can|could|will|would|should|shall|may|might|has|had|isn'?t|aren'?t|doesn'?t|didn'?t|won'?t|wasn'?t|wouldn'?t|couldn'?t|shouldn'?t|hasn'?t|haven'?t|don'?t\s+(?:i|we|you|they|he|she))\b|(?:have|do)\s+(?:i|we|you|they|he|she)\b)/i;
+function isYesNoQuestion(text) {
+  const t = stripQuoted(String(text || '')).trim();
+  if (!t) return false;
+  if (/\?/.test(t)) return true; // he asked something
+  // a name or filler in front ("Stephanie, is that…")
+  return t.split(/(?<=[.!])\s+/).some((sent) => YN_START.test(sent.replace(/^\w+,\s+/, '')));
+}
+const STRAY_YES = /^\s*(?:yes|yeah|yep)\b[\s,.:;!—–-]+(?=\S)/i;
+function stripStrayYes(userText, reply) {
+  const r = String(reply || '');
+  const m = STRAY_YES.exec(r);
+  if (!m) return r;
+  const u = String(userText || '').trim();
+  if (!u || /^\[/.test(u) || u.length > 900) return r;
+  if (isYesNoQuestion(u)) return r;
+  if (/^\s*(?:yes|yeah|yep|no|nope)\b/i.test(u)) return r; // he said yes / no himself: hers is an answer to that
+  if (/\b(?:right|correct|ok(?:ay)?)\s*\?*\s*$/i.test(u)) return r;
+  const rest = r.slice(m[0].length).replace(/^[a-z]/, (c) => c.toUpperCase());
+  return rest.trim().length >= 12 ? rest : r;
+}
+// The voice script keeps lowercase cues in front ("[softly] Yes. ..."): peel them, strip, put them back.
+function stripStrayYesSpoken(userText, spoken) {
+  const m = /^((?:\s*\[[a-z][a-z ,'-]{0,30}\])*\s*)([\s\S]*)$/.exec(String(spoken || ''));
+  return m ? m[1] + stripStrayYes(userText, m[2]) : String(spoken || '');
+}
+
+// B. Grocery / store prices quoted from nowhere: a store name or brand + 2 or more dollar amounts, with no lookup this turn
+//    (H.A.V.E.N. Dec 9: "Marketside organic 93% ... $30", then "using the live prices" with no search).
+const STORE = /\b(?:walmart|great value|marketside|kroger|aldi|costco|sam'?s club|publix|safeway|wegmans|trader joe'?s)\b/i;
+const MARKETS = /\b(?:stop|entry|target|shares?|ticker|stocks?|eps|earnings|zone|resistance|support|r:r|\d(?:\.\d)?R)\b/i; // a stock call that names a retailer, not a shopping list
+function quotesPricesUnlooked(reply, lookedCount = 0) {
+  if (lookedCount > 0) return '';
+  const t = stripQuoted(String(reply || ''));
+  if (!STORE.test(t) || MARKETS.test(t)) return '';
+  const amounts = t.match(/\$\s?\d[\d,]*(?:\.\d{1,2})?/g) || [];
+  if (amounts.length < 2) return '';
+  const line = t.split('\n').find((l) => STORE.test(l) && /\$\s?\d/.test(l)) || t.split('\n').find((l) => /\$\s?\d/.test(l)) || '';
+  return line.trim().slice(0, 200);
+}
+const PRICE_ROUND = (said, userText = '') => `[You gave Mr. Burrus store prices ("${said}") and ran no lookup this turn, so they came from memory, not from the store. His rule: a price comes from a real lookup. Run [SEARCH_WEB: the exact item and store, current price] for the items you quoted (one search per item or group is fine), then answer his message from what came back: the real price with where it came from. If a price can't be found, say plainly that you couldn't find it and give your estimate labeled as an estimate; never say "live prices" for numbers you did not look up. If he asked you a question about an earlier answer ("what do you mean she couldn't get it?"), answer that question first. ${module.exports.NEVER_MENTION}.]`;
+
+// C. A reply that held only a tag (a note save) and no words: what he reads must still be an answer to him, not "Done — Drive note updated"
+//    (A.R.A. Dec 8 11:52 AM, 12:22 PM, 12:26 PM: his question was answered with a Drive-save receipt; he had to ask again).
+const SAVE_ORDER = /\b(?:save|note|write (?:it|that|this) (?:down|up)|add (?:it|that|this) to|put (?:it|that|this) in|log|record|update the (?:note|doc)|remember|create (?:a|the) (?:note|doc))\b/i;
+const ORDER_CUES = /\b(?:add|create|schedule|set (?:up|a|an|the)|remind|send|put|book|move|change|update|delete|remove|cancel|text|email|call|post|upload|file|pin|track|start|stop|turn|switch|run|pull|build|make|pay|buy|sell|trade)\b|\b(?:want|need) you to\b|^\s*please\b/i;
+function emptyReplyNeedsWords(userText, plainReply, hasNotes) {
+  if (String(plainReply || '').trim()) return false;
+  if (!hasNotes) return false;
+  const u = String(userText || '').trim();
+  if (!u || /^\[/.test(u) || u.length > 1500) return false;
+  const q = stripQuoted(u);
+  if (SAVE_ORDER.test(q) && !/\?/.test(u)) return false; // he asked for the save: the receipt is the answer
+  if (ORDER_CUES.test(q)) return false; // an order (calendar, task, email, post…): the receipt is the answer
+  return true;
+}
+const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so he would read a bare "Done" and nothing else. He wrote: "${String(userText || '').slice(0, 500)}". Answer him now in your own words, as the conversation, and carry it forward (the next question or step). No tags; do not mention saving anything or any note. ${module.exports.NEVER_MENTION}.]`;
+
+module.exports = { stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };

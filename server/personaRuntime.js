@@ -1975,7 +1975,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (inj) {
         looked.push(inj);
         messages.push({ role: 'assistant', content: fix });
-        messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n[Now give Mr. Burrus your reply: the answer itself, from what really happened. No tags.]` });
+        messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n${asking(userText)}[Now give Mr. Burrus your reply: the answer itself, from what really happened. No tags.]` });
         reply = await brain(messages);
         replies.push(reply);
         // The rewrite only argues with the flag: his answer (the lesson he asked for) stays.
@@ -2023,6 +2023,23 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     else if (!findTags(reply).length) {
       const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp, userText), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
+    }
+    // Review 2026-12-09 (worker #332). Store prices quoted from memory get a real lookup; a reply that is only a tag gets words; a drill set she
+    // wrote herself (no key) is redone through [QUIZ_NOW]. His own top-level messages only, one round each.
+    if (cantEligible) {
+      try {
+        const plainNow = () => stripCues(stripTags(reply)).trim();
+        if (!looked.length) {
+          const priced = ft.quotesPricesUnlooked(plainNow(), 0);
+          if (priced) await extraRound(ft.PRICE_ROUND(priced, userText), 'Looking up the real prices');
+        }
+        if (!plainNow() && ft.emptyReplyNeedsWords(userText, plainNow(), findTags(replies.join('\n')).length > 0)) await extraRound(ft.WORDS_ROUND(userText), 'Answering him in words');
+        if (persona === 'stephanie') {
+          const sq = require('./stephanieQuiz');
+          const cur = JSON.parse((await getSetting('steph_quiz').catch(() => '')) || '{}');
+          if (sq.inventedSet(plainNow(), cur) && !findTags(reply).some((t) => t.name === 'QUIZ_NOW')) await extraRound(sq.OWN_SET_ROUND, 'Sending a real drill set');
+        }
+      } catch (e) { console.error(`follow through failed: review 2026-12-09 rounds: ${e.message}`); }
     }
     // S.T.E.P.H.A.N.I.E. inside a lesson: a reply that runs ahead of the saved section (or asks if the lesson is complete with
     // sections left) gets one rewrite from the saved position (owner, 2026-12-07, "she's jumping around").
@@ -2092,6 +2109,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       fx.notes.push('Passed to the job I\'m on — it picks this up when that turn ends');
     }
   }
+  // A standing rule he just stated is saved by the code (never left to "won't happen again"). Own top-level message only.
+  try {
+    const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible });
+    if (note) fx.notes.push(note);
+  } catch (e) { console.error(`standing rule failed: ${e.message}`); }
   if (findTags(all).some((t) => /EVENT$/.test(t.name))) calendarFresh();
   for (const t of openTags(all)) {
     fx.warnings.push(`${t} was cut off before it closed — what ran may be incomplete; ask again for the rest`);
@@ -2123,6 +2145,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (claimNotice) fx.warnings.push(claimNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
+  if (cantEligible && clean) {
+    const noYes = ft.stripStrayYes(userText, clean);
+    if (noYes !== clean) { clean = noYes; spoken = ft.stripStrayYesSpoken(userText, spoken); }
+  }
   if (!clean) spoken = clean = fx.notes.length ? `Done — ${fx.notes.join('; ')}.` : media.length ? 'Here you go.' : 'On it.';
   spoken = forSpeech(spoken);
   // A receipt under the reply for every write — the reply is written before the
