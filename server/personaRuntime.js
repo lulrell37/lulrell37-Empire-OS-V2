@@ -1962,7 +1962,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let claimNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
+    // Lines that only describe a job this turn (or the last 30 min) started or queued, and capability answers, are covered (2026-12-09).
+    const ftCtx = { userText, job: ft.jobTagIn(findTags(replies.join('\n'))) || await recentWorker() };
+    // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most ONE per turn (the hand-off round above counts).
+    let extraRuns = owed.length ? 1 : 0;
     const extraRound = async (note, label = 'Follow-through') => {
+      if (!ft.extraAllowed(engineUsed, extraRuns)) { console.log(`follow through: skipped "${label}" (engine turn already used its one extra round)`); return; }
+      extraRuns++;
       if (T) T.step(label);
       const prevRound = roundLabel; roundLabel = `round: ${label}`;
       try {
@@ -2012,16 +2018,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         if (dead) await extraRound(ft.SEARCH_ROUND(dead, userText), 'Searching first');
       } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
     }
-    const asked = ft.asksOwner(stripCues(stripTags(reply)));
+    const asked = ft.asksOwner(stripCues(stripTags(reply)), ftCtx);
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
-    const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
+    const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply)), ftCtx) || ft.offersToDo(stripCues(stripTags(reply)), ftCtx));
     const readMiss = !doing && !findTags(reply).length && ft.readBackMiss(userText, looked.join('\n\n'), stripCues(stripTags(reply)));
     if (readMiss) await extraRound(ft.READBACK_ROUND(readMiss), 'Reading it back').catch((e) => console.error(`follow through failed: read-back round: ${e.message}`));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
-      const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)), ftCtx);
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp, userText), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
     }
     // S.T.E.P.H.A.N.I.E. inside a lesson: a reply that runs ahead of the saved section (or asks if the lesson is complete with
@@ -2030,12 +2036,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       try { const note = await require('./stephanieCourse').lessonProblem(stripCues(stripTags(reply))); if (note) await extraRound(note, 'Back to her place in the lesson'); }
       catch (e) { console.error(`stephanie course failed: position check: ${e.message}`); }
     }
-    const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
+    const chk = ft.checkFor(stripCues(stripTags(reply)), userText, ftCtx);
     if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced
     const said = chk.said;
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
-      const still = ft.checkFor(stripCues(stripTags(reply)), userText).said;
+      const still = ft.checkFor(stripCues(stripTags(reply)), userText, ftCtx).said;
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 

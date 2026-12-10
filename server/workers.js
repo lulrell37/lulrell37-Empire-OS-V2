@@ -340,7 +340,7 @@ const WAITING = /\b(verif\w*|e-?mail|inbox|code|sign[ -]?in|log[ -]?in|captcha|p
 // What a finished browse run really is: done | needs_you | failed.
 // What only he can give: a code texted to his phone, an approval on his phone or an
 // authenticator, his ID / face / card, or his OK before something acts in the world.
-const ONLY_HIM = /\b(sms|text(ed)? (message|code)|texted|sent to (your|his) (phone|number)|phone number ending|on (your|his) phone|authenticator|2fa app|push notification|approve (it |the sign[ -]?in )?on|government id|photo id|selfie|face (scan|verification)|credit card|debit card|card (number|details)|payment (method|details)|billing|captcha|i'?m not a robot|(approve|ok|okay|permission|go[ -]ahead) (to|before) (send|post|buy|book|pay|delete|submit|connect|publish)|should i (send|post|buy|book|pay|delete|submit|connect|publish))\b/i;
+const ONLY_HIM = /\b(botfather|bot ?father|(?:new |the |a )?bot(?:'s)? tokens?|your telegram (?:account|app|login)|telegram account|sms|text(ed)? (message|code)|texted|sent to (your|his) (phone|number)|phone number ending|on (your|his) phone|authenticator|2fa app|push notification|approve (it |the sign[ -]?in )?on|government id|photo id|selfie|face (scan|verification)|credit card|debit card|card (number|details)|payment (method|details)|billing|captcha|i'?m not a robot|(approve|ok|okay|permission|go[ -]ahead) (to|before) (send|post|buy|book|pay|delete|submit|connect|publish)|should i (send|post|buy|book|pay|delete|submit|connect|publish))\b/i;
 const onlyHim = (q) => ONLY_HIM.test(String(q || ''));
 function browseStatus(r) {
   if (r.status === 'ask') return 'needs_you';
