@@ -55,6 +55,7 @@ const SWITCH_CLAIM = /\b(?:(?:everything|all of (?:it|them)|all (?:the )?(?:brie
 const SPEC_CLAIM = /\b(?:(?:that|it|this|everything|all of (?:that|it))(?:'s|\s+is|\s+has been)|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+|already\s+)?(?:got\s+)?)\s*(?:now\s+|all\s+|already\s+|been\s+)*(?:locked(?:\s+(?:in|down))?|captured|folded\s+(?:in|into)|recorded|written\s+(?:in|into|down))\b(?!\s+(?:out|up)\b)/i;
 const HERE_YOU_GO = /^(?:okay[,.!]?\s+)?here (?:you go|they are|it is|you are)[.!]?$/i;
 const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:else )?(?:was|has|got|ran)|no (?:tag|receipt)|^(?:no|nothing|none|neither|nobody)\b|\bno (?:other |more |open |new )?(?:tasks?|workers?|jobs?|work|changes?|items?|branches)\b|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
+const EARLIER = /\b(?:earlier(?: today)?|this morning|last night|yesterday|(?:\d+|a few|a couple of) (?:minutes?|hours?|days?) ago|(?:at|around|by) \d{1,2}(?::\d{2})?\s*(?:-\s*\d{1,2}(?::\d{2})?\s*)?(?:a\.?m\.?|p\.?m\.?)|(?:on|back on) (?:mon|tues?|wednes?|thurs?|fri|satur?|sun)[a-z]*\b)/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
 
@@ -98,6 +99,8 @@ function detect(text, { names = null, jobs = false } = {}) {
     const specLead = s.split(/\s[—–-]\s|[:;]/)[0];
     if (SPEC_CLAIM.test(specLead) && !NOT_CLAIM.test(specLead) && !/\b(?:if|once|when|unless|whether|until|after|before|so|then|not|no)\b/i.test(specLead.slice(0, SPEC_CLAIM.exec(specLead).index))) { out.push({ kind: 'write', said: s.slice(0, 300), strong: true }); continue; }
     if (NOT_CLAIM.test(s)) continue;
+    // Pointing back at something done at an earlier time ("the rule I saved right after, at 11:31 AM") is history, not this turn's action.
+    if (EARLIER.test(s) && !/\b(?:now|right now|just now|at this (?:very )?second)\b/i.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
     else if (jobs && JOBS_RUNNING.test(s)) kind = 'jobs';
