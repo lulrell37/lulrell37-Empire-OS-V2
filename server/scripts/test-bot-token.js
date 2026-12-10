@@ -28,7 +28,7 @@ const { ROSTER } = require('../personas');
   // Both personas have a bot object; unconfigured until a token exists.
   for (const id of ['batman', 'abraham']) { assert(telegram.botFor(id), id); assert(!telegram.botFor(id).isConfigured()); assert(ROSTER[id] && ROSTER[id].voiceId, `${id} voice`); }
   // Other personas untouched.
-  assert.deepStrictEqual(Object.keys(telegram.BOT_TOKENS), ['ara', 'stephanie', 'haven', 'jarvis', 'selene', 'aisha', 'batman', 'abraham']);
+  assert.deepStrictEqual(Object.keys(telegram.BOT_TOKENS), ['ara', 'stephanie', 'haven', 'jarvis', 'selene', 'aisha', 'batman', 'abraham', 'doom']);
   assert(telegram.botFor('batman').secret !== telegram.botFor('abraham').secret);
 
   const mine = { persona: 'jarvis', asked: `here: ${TOK}`, depth: 0 };

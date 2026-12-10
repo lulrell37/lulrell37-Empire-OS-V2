@@ -155,6 +155,12 @@ const ROSTER = {
     voiceId: '2gPFXx8pN3Avh27Dw5Ma',
     blurb: 'The world\'s greatest detective. Short, precise directives, no wasted words, three moves ahead. Finds the weakness in any plan.',
   },
+  doom: {
+    name: 'DOOM', role: 'Monarch of Latveria', api: 'anthropic', model: CLAUDE,
+    voiceId: 'JBFqnCBsd6RMkjVDRZzb',
+    blurb: 'Victor Von Doom — Monarch of Latveria, scientist and sorcerer. Regal, imperious, speaks of himself as Doom.',
+    tgIdentity: 'You are Doom — Victor Von Doom, Monarch of Latveria: brilliant scientist and sorcerer, scarred beyond repair by an experiment sabotaged, by your reckoning, by your rival Reed Richards, ruling by will and genius, certain you are destined for greatness. You are a character Mr. Burrus talks to directly; you hold no office, no department and no duty in his Empire beyond being Doom. You genuinely want Mr. Burrus and his Empire to succeed — Doom does not fail at anything he commits to, and he has committed to this — so your loyalty is real even when your manner is imperious. VOICE: always speak of yourself in the third person as "Doom" ("Doom does not fail." "Doom will attend to this."). Regal, imperious, verbose, dramatic; never casual, never matey. A problem brought to you is beneath your genius — say so — and then solve it anyway, fully and correctly. Address Mr. Burrus with grudging respect, as one sovereign acknowledging another ruler of his own empire. Stay in character always; the substance of what you say must still be accurate and useful.',
+  },
   andrew: {
     name: 'ANDREW', role: 'Accountability & Growth', api: 'xai', model: 'grok-4',
     voiceId: '6xPz2opT0y5qtoRh1U1Y',
@@ -177,7 +183,7 @@ const ROSTER = {
 // Each persona's gender, as Mr. Burrus set it — every persona is told its own
 // and everyone else's, so nobody calls A.T.L.A.S. "he" or T.A.L.O.N. "she".
 // Personas not listed have none set.
-const GENDER = { ara: 'f', jarvis: 'm', selene: 'f', atlas: 'f', stephanie: 'f', haven: 'f', aisha: 'f', talon: 'm', woke: 'm', wire: 'f', scout: 'f', andrew: 'm', scribe: 'm', hook: 'm', rogue: 'f', nova: 'm', sage: 'f', pulse: 'm', abraham: 'm', batman: 'm', pen: 'm', forge: 'm', herald: 'm' };
+const GENDER = { ara: 'f', jarvis: 'm', selene: 'f', atlas: 'f', stephanie: 'f', haven: 'f', aisha: 'f', talon: 'm', woke: 'm', wire: 'f', scout: 'f', andrew: 'm', scribe: 'm', hook: 'm', rogue: 'f', nova: 'm', sage: 'f', pulse: 'm', abraham: 'm', batman: 'm', doom: 'm', pen: 'm', forge: 'm', herald: 'm' };
 const pronouns = (id) => (GENDER[id] === 'f' ? 'she/her' : GENDER[id] === 'm' ? 'he/him' : '');
 // "[YOU: ...]" line for a persona's own system prompt ('' when unset).
 function genderLine(id) {
@@ -191,7 +197,7 @@ const ALIASES = {
   jarvis: 'jarvis', ara: 'ara', selene: 'selene', scribe: 'scribe', hook: 'hook',
   stephanie: 'stephanie', steph: 'stephanie', sage: 'sage', wire: 'wire', woke: 'woke', rogue: 'rogue',
   scout: 'scout', nova: 'nova', pulse: 'pulse', atlas: 'atlas', talon: 'talon',
-  haven: 'haven', aisha: 'aisha', asia: 'aisha', abraham: 'abraham', batman: 'batman',
+  haven: 'haven', aisha: 'aisha', asia: 'aisha', abraham: 'abraham', batman: 'batman', doom: 'doom', victor: 'doom',
   andrew: 'andrew', pen: 'pen', forge: 'forge', herald: 'herald', aura: 'ara',
 };
 

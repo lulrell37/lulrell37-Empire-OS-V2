@@ -1,5 +1,5 @@
 // [BOT_TOKEN: persona | token] — J.A.R.V.I.S. and A.R.A., his own message only.
-// Gives BATMAN or ABRAHAM their own Telegram bot: checks the token with getMe, saves it to
+// Gives BATMAN, ABRAHAM or DOOM their own Telegram bot: checks the token with getMe, saves it to
 // app_settings.telegram_token_<persona>, swaps the bot in and registers its webhook.
 // The token is never echoed back, logged or put in a receipt (scrub).
 const telegram = require('./telegram');
@@ -7,9 +7,9 @@ const telegram = require('./telegram');
 const TOKEN_RE = /\b\d{6,}:[A-Za-z0-9_-]{30,}\b/;
 const TOKEN_RE_G = new RegExp(TOKEN_RE.source, 'g');
 const WHO = ['jarvis', 'ara'];
-const ALIASES = { batman: 'batman', bruce: 'batman', abraham: 'abraham', abe: 'abraham' };
+const ALIASES = { batman: 'batman', bruce: 'batman', abraham: 'abraham', abe: 'abraham', doom: 'doom', victor: 'doom', drdoom: 'doom' };
 
-const BOT_TOKEN_TOOLS = '- [BOT_TOKEN: persona | token] — give batman or abraham their own Telegram bot from a BotFather token (checked with Telegram first, saved, webhook set; a saved token wins over an env one). Only on his own message with the token in it; the token is never repeated back.';
+const BOT_TOKEN_TOOLS = '- [BOT_TOKEN: persona | token] — give batman, abraham or doom their own Telegram bot from a BotFather token (checked with Telegram first, saved, webhook set; a saved token wins over an env one). Only on his own message with the token in it; the token is never repeated back.';
 
 const scrub = (t) => String(t == null ? '' : t).replace(TOKEN_RE_G, (x) => `${x.split(':')[0]}:…`);
 
@@ -23,7 +23,7 @@ function parse(arg) {
 async function tag(arg, { persona, asked, depth } = {}) {
   if (!WHO.includes(persona)) return 'BOT_TOKEN: only J.A.R.V.I.S. and A.R.A. can do this.';
   const { who, token } = parse(arg);
-  if (!who) return 'BOT_TOKEN: say which persona — batman or abraham: [BOT_TOKEN: batman | token].';
+  if (!who) return 'BOT_TOKEN: say which persona — batman, abraham or doom: [BOT_TOKEN: batman | token].';
   if (!telegram.SAVED_TOKEN_PERSONAS.includes(who)) return `BOT_TOKEN: ${who} has no saved-token bot.`;
   if (!token) return 'BOT_TOKEN: no BotFather token in that (it looks like 123456789:AA…).';
   // His own words only: the token has to be in what HE wrote this turn, never in a relay, a bot-sent turn or a replay.

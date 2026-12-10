@@ -11,6 +11,7 @@
 //   aisha     -> TELEGRAM_BOT_TOKEN_AISHA
 //   batman    -> app_settings.telegram_token_batman (set by [BOT_TOKEN], wins), else TELEGRAM_BOT_TOKEN_BATMAN
 //   abraham   -> app_settings.telegram_token_abraham (wins), else TELEGRAM_BOT_TOKEN_ABRAHAM
+//   doom      -> app_settings.telegram_token_doom (wins), else TELEGRAM_BOT_TOKEN_DOOM
 // TELEGRAM_OWNER_ID is shared across all of them.
 const crypto = require('crypto');
 const { toTelegramHtml } = require('./telegramMedia');
@@ -29,12 +30,13 @@ const BOT_TOKENS = {
   aisha: process.env.TELEGRAM_BOT_TOKEN_AISHA || '',
   batman: process.env.TELEGRAM_BOT_TOKEN_BATMAN || '',
   abraham: process.env.TELEGRAM_BOT_TOKEN_ABRAHAM || '',
+  doom: process.env.TELEGRAM_BOT_TOKEN_DOOM || '',
 };
 
 // Personas whose token can also come from app_settings (`telegram_token_<id>`, saved by [BOT_TOKEN]).
 // A token he sent through [BOT_TOKEN] wins over the env value (owner's explicit, newer choice); with none saved the env one is used.
 // The others stay env-only so nothing changes for them.
-const SAVED_TOKEN_PERSONAS = ['batman', 'abraham'];
+const SAVED_TOKEN_PERSONAS = ['batman', 'abraham', 'doom'];
 
 const isOwner = (id) => OWNER_ID && String(id) === OWNER_ID;
 
