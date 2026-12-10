@@ -171,6 +171,8 @@ function researchOnly(title, task) {
   const t = `${title || ''}\n${task || ''}`;
   return RESEARCH_WORK.test(t) && !CODE_WORK.test(t);
 }
+// A free slot anywhere means J.A.R.V.I.S. takes her code job; with all slots busy it queues as hers (CODE_TO_JARVIS=off turns this off).
+function routeCodeToJarvis() { return process.env.CODE_TO_JARVIS !== 'off' && running().length < MAX(); }
 let decidedChain = Promise.resolve();
 async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '' }) {
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
@@ -193,6 +195,12 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   // A GitHub issue body holds 65,536 characters; a longer task would be refused or cut, so say so up front.
   if (kind === 'code' && require('./fixVerify').withWrongCheck(task).length > ISSUE_BODY_MAX) throw new Error(`the task is too long for a job's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
   await load();
+  // A.R.A.'s code jobs go to J.A.R.V.I.S. first (owner, 2026-12-10: "I want her to route to you first… one of her workers would
+  // delegate that to you"); hers only when every one of the 5 slots is busy. Other kinds (browse, research) stay hers.
+  if (owner === 'ara' && kind === 'code' && !purpose && !branch && routeCodeToJarvis()) {
+    owner = '';
+    task = `[Handed over by A.R.A. from her own turn: this is code work, so it is J.A.R.V.I.S.'s to do. Report it as yours.]\n${task}`;
+  }
   const id = await nextId();
   list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
   await save();
@@ -1563,6 +1571,7 @@ async function tag(name, arg, { owner = '' } = {}) {
   const { kind, title, task, note } = parseStartArg(arg);
   const w = await start({ kind, title, task, note, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
   const on = running().find((x) => x.id === w.id);
+  if (owner === 'ara' && w.kind === 'code' && !isAra(w)) return `ARA_JOB_START: ✓ handed to J.A.R.V.I.S. — this is code work, so it went to him first and he has it (${on ? `slot ${on.slot} of 5` : 'in line'}) "${w.title}". It is his job now: he builds it and reports it to Mr. Burrus. Tell him in the first person that you've passed it to J.A.R.V.I.S. so he can start on it while you stay free. You can't stop, message or ship it yourself.`;
   return `${label}_START: ✓ started — ${on ? `slot ${on.slot} of 5` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all 5 busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }
 
@@ -1756,7 +1765,7 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the
 
 // A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'): the same hard cap and
 // queue as J.A.R.V.I.S., reports from HER bot in her voice, shown on her own board and GET /jobs.
-const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. It is the same machinery J.A.R.V.I.S. uses, but it is YOURS: code = your own Claude Code on a GitHub runner, committing to its own branch (never main); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, builds, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 5 running at once TOTAL with J.A.R.V.I.S.'s own jobs; the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
+const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. It is the same machinery J.A.R.V.I.S. uses, but it is YOURS: code = code work is J.A.R.V.I.S.'s: it is passed to him first, he builds it and reports it (you only keep a code job yourself when all 5 slots are busy, and it waits in line); you do not change code, you delegate it; browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, builds, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 5 running at once TOTAL with J.A.R.V.I.S.'s own jobs; the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
  - YOU ARE ALWAYS FREE (his order, 2026-12-07: "I can't wait for her to do something. I need her here at all times"): while a long turn or job of yours runs, a new message from him is answered at once and the running work is never cancelled. A turn that runs past a few minutes is handed to a background job by itself and you tell him so.
  - ${FIRST_PERSON}`;
 

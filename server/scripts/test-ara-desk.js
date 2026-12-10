@@ -22,6 +22,7 @@ Module._load = function (req, parent, ...rest) {
   return load.call(this, req, parent, ...rest);
 };
 const W = require('../workers');
+process.env.CODE_TO_JARVIS = 'off'; // these cases exercise her own jobs; routing is tested in test-ara-code-to-jarvis.js
 const AD = require('../araDesk');
 const J = require('../jobProgress');
 const PB = require('../personaBoards');

@@ -56,6 +56,7 @@ async function handToJob(ownerText, partial = '') {
       : 'He has NOT agreed on a fix yet. Investigate only: find the real answer with evidence, and propose the next step. Do not change or commit code. Your report ends with the question of whether to go ahead.');
   const w = await W.start({ kind: W.researchOnly(title, ask) ? 'research' : 'code', title: go ? title : `Look into: ${title}`.slice(0, 60), task, owner: 'ara' });
   const going = w.slot && w.status === 'running';
+  if (!W.isAra(w) && w.kind === 'code') return `That's code work, so I've passed it to J.A.R.V.I.S. and he's on it${going ? '' : ' as soon as a slot frees'}. I'm still right here.`;
   const lines = go
     ? (going
       ? [`That's more than a quick answer, so I've moved it to the background (slot ${w.slot} of 5) and I'm still right here. I'll bring you the result when it's done.`,
