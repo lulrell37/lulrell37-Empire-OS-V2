@@ -90,3 +90,14 @@ assert.ok(src.includes('owed.length && budget.allow()'), 'hand-off round counts'
 for (const f of ['forPromise(reply)', 'forOther(reply)']) assert.ok(src.includes(f), f);
 assert.ok(src.includes('ft.promisedWork(forPromise(reply))'), 'promisedWork reads the covered text');
 console.log('round guard: all checks passed');
+
+// The list workers.list() returns is an id -> worker object: it must not throw ".some is not a function" (2026-12-10).
+{
+  const now2 = Date.now();
+  assert.ok(RG.recentJob({ 1: { status: 'running' }, 2: { status: 'done', startedAt: 1 } }, 'jarvis', now2), 'object list: running counts');
+  assert.ok(!RG.recentJob({ 2: { status: 'done', startedAt: 1 } }, 'jarvis', now2), 'object list: old done does not');
+  assert.ok(!RG.recentJob(null, 'jarvis', now2) && !RG.recentJob({}, 'jarvis', now2) && !RG.recentJob({ 1: null }, 'jarvis', now2), 'empty / null safe');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
+  assert.ok(/Object\.values\(ws/.test(src), 'recentWorker handles the object list');
+}
+console.log('round-guard object-list ok');
