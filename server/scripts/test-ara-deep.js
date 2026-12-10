@@ -15,9 +15,10 @@ const T = (userText, extra = {}) => ({ persona: 'ara', userText, ...extra });
 const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts working, and how do I stop it?';
 
 (async () => {
-  // 1. Pre-filter (obvious cases only): tags, commands, pasted documents and pure pleasantries are never routed;
+  // 1. Pre-filter (obvious cases only): tags, commands and pure pleasantries are never routed;
   // plain lookup / status openers are assistant with no call; everything else is asked.
-  for (const t of ['hey', 'thanks Ara', 'good morning', 'lol', 'hey ara!', '[SENT ON YOUR OWN — brief]', '/brief', '[SAVE_NOTE: x | y]', '', 'x'.repeat(1600) + ' why does this work']) assert.strictEqual(AD.pre(t), 'casual', t);
+  for (const t of ['hey', 'thanks Ara', 'good morning', 'lol', 'hey ara!', '[SENT ON YOUR OWN — brief]', '/brief', '[SAVE_NOTE: x | y]', '']) assert.strictEqual(AD.pre(t), 'casual', t);
+  assert.strictEqual(AD.pre('x'.repeat(1600) + ' why does this work'), 'ask'); // length never decides
   for (const t of ["what's on my calendar today", 'what time is the meeting', 'is Talon on right now?', 'did you send that email yet', 'remind me to call mom']) assert.strictEqual(AD.pre(t), 'assistant', t);
   for (const t of [DEEP_Q, 'send the email to Dana', 'yes', 'ok add it', 'no, send it to Dana instead', 'hey can you check my email', 'thanks, now add that to my calendar', 'short question here', 'why do people self-sabotage', 'Is it better to build slowly or fast when money is tight?']) assert.strictEqual(AD.pre(t), 'ask', t);
   assert.strictEqual(AD.pre('[HE IS REPLYING TO a message from 3 PM ET: "x"] ' + DEEP_Q), 'ask');
@@ -38,13 +39,31 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
   verdict = 'ASSISTANT'; calls.length = 0; await AD.route(T('yes', { lastReply: 'Want me to put it on your calendar?' }));
   assert.ok(calls[0].msgs[0].content.includes('Want me to put it on your calendar?')); // a bare yes is read with her last reply
 
-  // 3. Never routed: bot-sent turns, replays, group, queued / resumed / given turns, other personas, pasted documents. No AI call spent.
+  // 3. Never routed: bot-sent turns, replays, group, queued / resumed / given turns, other personas. No AI call spent.
   verdict = 'DEEP'; calls.length = 0;
   for (const extra of [{ replay: true }, { group: true }, { queue: true }, { resumes: 1 }, { given: 'text' }, { wasGiven: true }, { persona: 'jarvis' }, { persona: 'selene' }])
     assert.strictEqual(await AD.route(T(DEEP_Q, extra)), 'casual', JSON.stringify(extra));
   assert.strictEqual(await AD.route(T('[SENT ON YOUR OWN, 8 PM ET — not a reply to him] ' + DEEP_Q)), 'casual');
-  assert.strictEqual(await AD.route(T(DEEP_Q + ' ' + 'word '.repeat(400))), 'casual');
   assert.strictEqual(calls.length, 0);
+
+  // 3b. Length never decides (owner, 2026-12-09 9:04 PM ET): a long message goes through the classifier, which sees head + tail only.
+  const BIZ = 'I am planning the Blessed Visionary launch. ' + 'Here are the details of the supplier quotes and shipping numbers. '.repeat(50) + ' Can you put a reminder on my calendar for Friday to call the supplier?';
+  assert.ok(BIZ.length > 3000);
+  calls.length = 0; verdict = 'ASSISTANT'; assert.strictEqual(await AD.route(T(BIZ)), 'assistant');
+  verdict = 'DEEP'; assert.strictEqual(await AD.route(T(BIZ)), 'deep');
+  verdict = 'CASUAL'; assert.strictEqual(await AD.route(T('babe i had the strangest day today. ' + 'and then we just kept talking about nothing. '.repeat(70))), 'casual');
+  assert.strictEqual(calls.length, 3);
+  const sent = calls[0].msgs[0].content;
+  assert.ok(sent.includes(BIZ.slice(0, 1000)) && sent.includes(BIZ.slice(-500)));
+  assert.ok(!sent.includes(BIZ) && sent.length < 2400);
+  assert.ok(new RegExp('middle omitted: ' + (BIZ.length - 1500) + ' characters; the whole message is ' + BIZ.length + ' characters').test(sent));
+  const EDGE = 'a'.repeat(1500); assert.strictEqual(AD.clip(EDGE), EDGE);
+  calls.length = 0; verdict = 'ASSISTANT'; await AD.route(T('send the email to Dana'));
+  assert.ok(calls[0].msgs[0].content.includes('"send the email to Dana"') && !/omitted/.test(calls[0].msgs[0].content));
+  calls.length = 0; assert.strictEqual(await AD.route(T('[SENT ON YOUR OWN] ' + BIZ)), 'casual'); assert.strictEqual(await AD.route(T(BIZ, { replay: true })), 'casual'); assert.strictEqual(calls.length, 0);
+  verdict = 'ASSISTANT'; await AD.route(T(BIZ, { lastReply: 'Want me to book it?' })); assert.ok(calls[0].msgs[0].content.includes('Want me to book it?'));
+  fail = 'boom'; assert.strictEqual(await AD.route(T(BIZ)), 'casual'); fail = null;
+
 
   // 4. Switches: each lane has its own; both off = no call at all; env too; default on.
   on = false; calls.length = 0; assert.strictEqual(await AD.route(T(DEEP_Q)), 'casual'); assert.strictEqual(calls.length, 0); on = true;
