@@ -1158,3 +1158,7 @@ Every direct message he sends A.R.A. is sorted by meaning by one cheap Claude Ha
 ## A token he sends with [BOT_TOKEN] wins over the env value (worker #357, 2026-12-10)
 
 `[BOT_TOKEN: batman|abraham | token]` saved the token to `app_settings.telegram_token_<id>`, but `telegram.js` (`loadSavedTokens`) and the tag itself let a `TELEGRAM_BOT_TOKEN_BATMAN` / `_ABRAHAM` env value win, so the bot kept running on the old one. Now a checked, saved token replaces the env one at once and after every restart (the receipt says it wins over the env value); with none saved the env token is used as before. Only those two personas; others stay env-only. `node server/scripts/test-bot-token-env.js`, `test-bot-token.js`.
+
+## Live review fixes, 2026-12-10 (worker #361)
+
+Relayed replies are audited for empty claims too (`relayToPersonaRun`, `server/personaRuntime.js`): A.R.A. answered ABRAHAM's Verse-of-the-Day hand-off with "Rule updated … I'll post exactly what you send" and no tag, and he told Mr. Burrus it was set. A claim with no receipt now gets one `CLAIM_ROUND`; still nothing → the result carries a ⚠️ "did NOT happen" line for the asker (no repair worker is filed from a relay). `claimCheck.PASSIVE` no longer reads "was built off …" as a claim. The relay result text tells the asker to open with the literal answer to his why/what question. `node server/scripts/test-relay-claim.js`.

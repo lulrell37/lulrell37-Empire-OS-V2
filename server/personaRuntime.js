@@ -979,7 +979,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] });
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
         await gc.relayAnswered(id, answer, { from: persona, message: msg });
-        return `YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
+        return `YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first. If he asked a question (why / what / how), your FIRST sentence is the literal answer from their words; never open with a decision request or a switch status${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
       }
       return '';
     } catch (e) {
@@ -1368,6 +1368,33 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     }
     unsentPieces = owed;
   } catch (e) { console.error(`follow through failed: relay hand-off round: ${e.message}`); }
+  // EMPTY CLAIMS IN A RELAY (worker #361, 2026-12-10): ABRAHAM's standing-rule hand-off got "Rule updated — Verse of the Day now
+  // comes exclusively from you. I'll post exactly what you send to the HUD" with no tag behind it, and he told Mr. Burrus it was
+  // set. The claim check only ran on direct turns. Same audit here: one do-it-now round, then the result says it did NOT happen.
+  let relayClaimNotice = '';
+  try {
+    const cc = require('./claimCheck');
+    if (cc.enabled() ) {
+      const rcpt = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: (sink && sink.relayed) || [], looked: !!inj, notes: [], media: mediaFromTags(findTags(replies.join('\n'))).length, confirms: 0 });
+      let aud = await cc.audit(stripCues(stripTags(reply)), rcpt(), { jobs: false });
+      if (aud.empty.length) {
+        if (T) T.step('Doing what it said');
+        messages.push({ role: 'assistant', content: reply });
+        messages.push({ role: 'user', content: cc.CLAIM_ROUND(aud.empty[0].said) });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+        replies.push(reply);
+        const inj4 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
+        if (inj4) {
+          messages.push({ role: 'assistant', content: reply });
+          messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj4}` });
+          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+          replies.push(reply);
+        }
+        aud = await cc.audit(stripCues(stripTags(reply)), rcpt(), { jobs: false });
+        if (aud.empty.length) relayClaimNotice = cc.noticeLine(aud.empty, 'prompt', '');
+      }
+    }
+  } catch (e) { console.error(`claim check failed: relay: ${e.message}`); }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -1383,6 +1410,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     sink.warnings.push(...fx.warnings.map((w) => `${p.name}: ${w}`));
     sink.confirms.push(...fx.confirms.map((c) => ({ ...c, relayed: true }))); // A.R.A. never runs a relayed card straight off (server/araConfirm.js)
   }
+  if (relayClaimNotice) fx.warnings.push(`${p.name}: ${relayClaimNotice} Tell Mr. Burrus it is NOT done.`);
   if (unsentPieces.length) fx.warnings.push(`${unsentPieces.map((x) => (ROSTER[x] || {}).name || x).join(', ')}: ${p.name} said they get a piece but it was NOT sent, so it did not run — tell Mr. Burrus this piece is missing`);
   const receipts = [...fx.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...fx.confirms.map((c) => `⏳ waiting on his Confirm tap: ${c.label}`),
     ...relayMedia.map((m) => `✓ ${m.name.toLowerCase().replace(/_/g, ' ')} sent to Mr. Burrus`)];
