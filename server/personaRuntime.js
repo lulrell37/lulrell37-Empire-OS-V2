@@ -441,7 +441,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n'
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS;
-for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
+for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS + '\n' + require('./botToken').BOT_TOKEN_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
 // S.A.G.E. researches deep every time (owner, 2026-11-27). Overrides the general
@@ -859,6 +859,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./grokSub').TAGS.has(name)) {
         try { return await require('./grokSub').tag(name, arg, { persona }); }
         catch (e) { const m = require('./grokSub').scrub(e.message); console.error(`grok sub failed: ${name}: ${m}`); return `${name} failed: ${m}`; }
+      }
+      if (name === 'BOT_TOKEN' && arg) {
+        try { return await require('./botToken').tag(arg, { persona, asked, depth }); }
+        catch (e) { const m = require('./botToken').scrub(e.message); console.error(`telegram failed: bot token: ${m}`); return `BOT_TOKEN failed: ${m}`; }
       }
       if (name === 'GROQ_KEY' && arg && ['jarvis', 'ara'].includes(persona)) {
         try { return (await require('./llm').saveGroqKey(arg)).text; }
@@ -1699,6 +1703,7 @@ function convoLines(history, userText, persona) {
     .join('\n');
 }
 async function saveMessage(persona, role, content) {
+  content = require('./botToken').scrub(content); // a BotFather token he pastes is never stored in the chat history
   await query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', [persona, role, content, Date.now()]);
   require('./chatLogs').notify(persona); // live Drive chat log (debounced, never throws)
 }
