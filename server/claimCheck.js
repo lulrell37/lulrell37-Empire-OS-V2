@@ -52,6 +52,10 @@ const BARE_SENT = /^(?:the\s+)?(?:confirm(?:ation)?\s+)?(?:card|photo|image|imag
 const SWITCH_CLAIM = /\b(?:(?:everything|all of (?:it|them)|all (?:the )?(?:briefs?|alerts?|updates?|switches|desks|loops))(?:'s| is| are)?\s+(?:now\s+|all\s+)?(?:back\s+)?(?:on|off|switched|turned)\b|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+)?(?:turned|switched|flipped)\b.*\b(?:on|off)\b|(?:turned|switched)\s+(?:everything|it all|them all|it|them)\s+(?:back\s+)?(?:on|off)\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:back\s+)?(?:switched|turned)\s+(?:on|off)\b|(?:is|are)\s+(?:now\s+)?back on\b)/i;
 const HERE_YOU_GO = /^(?:okay[,.!]?\s+)?here (?:you go|they are|it is|you are)[.!]?$/i;
 const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|if you(?:'d)? (?:like|want)|happy to|i can also|once i|when i|after i|before i|until i|as soon as|as long as|unless|in case|if i|whether|haven'?t|hasn'?t|hadn'?t|didn'?t|did not|have not|has not|had not|not (?:yet|been)|never|couldn'?t|can'?t|cannot|wasn'?t|weren'?t|isn'?t|aren'?t|won'?t|nothing (?:else )?(?:was|has|got|ran)|no (?:tag|receipt)|^(?:no|nothing|none|neither|nobody)\b|\bno (?:other |more |open |new )?(?:tasks?|workers?|jobs?|work|changes?|items?|branches)\b|failed|wouldn'?t|will be|to be (?:sent|saved|done)|going to be|needs? to be|ready to|ready for|ready when|already (?:have|had)|was already|were already)\b/i;
+// A status line about shipped code ("that fix is already done and live", "the update is in place") describes the state of earlier work,
+// not an action taken this turn, so no tag stands behind it (2026-12-10, J.A.R.V.I.S.). Only a code-ish subject + be-verb + done / live /
+// in place / fixed / built / shipped / merged; "the note is saved", "the email is sent" still count as claims.
+const CODE_STATE = /\b(?:(?:that|this|the|your|my|our)\s+(?:\w+\s+){0,2}?)?(?:fix(?:es)?|feature|ability|capability|patch|branch|code|guard)\s+(?:is|are|was|were|'s|has been|have been)\s+(?:all\s+|now\s+|already\s+|been\s+)*(?:done|live|in place|fixed|built|shipped|merged|deployed|in main|in the code)\b/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
 
@@ -90,7 +94,7 @@ function detect(text, { names = null, jobs = false } = {}) {
   for (let s of sentences) {
     s = s.trim().replace(/^[-*•\d.)\s]+/, '');
     if (!s || s.length < 4) continue;
-    if (/\?\s*$/.test(s) || NOT_CLAIM.test(s) || LEAD_IN.test(s)) continue;
+    if (/\?\s*$/.test(s) || NOT_CLAIM.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
     else if (jobs && JOBS_RUNNING.test(s)) kind = 'jobs';
