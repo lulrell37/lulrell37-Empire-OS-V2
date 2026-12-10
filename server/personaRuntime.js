@@ -2250,6 +2250,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       fx.notes.push('Passed to the job I\'m on — it picks this up when that turn ends');
     }
   }
+  // "Don't build anything until I say" is a code gate, not only a prompt rule (server/buildHold.js, 2026-12-10).
+  try { const hn = await require('./buildHold').apply({ userText }); if (hn) fx.notes.push(hn); } catch (e) { console.error(`build hold failed: ${e.message}`); }
   // A standing rule he just stated is saved by the code (never left to "won't happen again"). Own top-level message only.
   try {
     const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible });

@@ -176,6 +176,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a job needs its task');
+  if (kind === 'code') { const held = await require('./buildHold').blocks(purpose); if (held) throw new Error(`not started: ${held}`); }
   if (kind === 'code' && !purpose && !branch && researchOnly(title, task)) kind = 'research';
   if (kind === 'browse' && DRIVE_LINK.test(String(task))) {
     logFailure({ id: '-', title: String(title || task).slice(0, 80), kind }, `refused: ${DRIVE_REFUSAL}`);
@@ -218,7 +219,7 @@ function pump() {
     const run = running();
     if (run.length >= MAX()) return;
     const browsing = run.filter((w) => w.kind === 'browse').length;
-    const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+    const next = queued().find((w) => !require('./buildHold').heldNow(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
@@ -395,6 +396,7 @@ async function autoRerun(w, out, aborted) {
   try {
     const R = require('./workerRerun');
     const on = await require('./switches').isOn('worker_auto_rerun').catch(() => true);
+    if (w.kind === 'code' && await require('./buildHold').blocks(w.purpose)) return false; // build hold: no automatic job runs again
     const body = verdictOf(out.result).body || String(out.result || '');
     const dec = R.decide(w, out, { on, aborted, body });
     if (!dec) return false;
@@ -816,6 +818,7 @@ async function stop(id, owner = '') {
 async function recover() {
   if (!enabled()) return;
   await load();
+  await require('./buildHold').get().catch(() => {}); // so the queue pump knows about a hold from before the restart
   for (const w of Object.values(list)) {
     if (w.status !== 'running') continue;
     if (w.kind === 'code' && w.issue) { update(w, { status: 'queued', progress: 'Watching it again after a server restart', recovered: true }); continue; }
@@ -1556,7 +1559,7 @@ async function tag(name, arg, { owner = '' } = {}) {
   const base = String(name).replace(/^ARA_JOB_/, 'WORKER_');
   if (/^ARA_JOB_/.test(name)) owner = 'ara';
   const label = owner === 'ara' ? 'ARA_JOB' : 'WORKER';
-  if (base === 'WORKER_STATUS') return `YOUR BACKGROUND JOBS (what you're doing at once):\n${await statusText(owner)}`;
+  if (base === 'WORKER_STATUS') return `YOUR BACKGROUND JOBS (what you're doing at once):\n${await require('./buildHold').line().then((l) => (l ? `${l}\n` : '')).catch(() => '')}${await statusText(owner)}`;
   if (base === 'WORKER_STOP') return `${label}_STOP: ${await stop(String(arg || '').trim(), owner)}`;
   if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner)}`;
   if (base === 'WORKER_SHIP') return `${label}_SHIP: ${await ship(arg, owner)}`;
@@ -1784,4 +1787,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { _pump: pump, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
