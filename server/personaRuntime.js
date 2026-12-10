@@ -1847,6 +1847,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // A.R.A.'s front desk (server/araDesk.js): one of her turns is already running, this message gets a quick answer now.
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
+  if (!replay && given == null && !resumes && !queue && !/^\[/.test(String(userText || '').trim()) && require('./personas').pureHypothetical(userText)) sys = `${sys}\n\n${require('./personas').PURE_HYPO_BLOCK}`; // 2026-12-10: a thought experiment never pulls his real ledger
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
   if (persona === 'scribe') { const rs = await require('./scribeRealStory').block().catch(() => ''); if (rs) sys = `${sys}\n\n${rs}`; } // his real life: the only source of personal facts

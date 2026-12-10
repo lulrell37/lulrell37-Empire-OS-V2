@@ -67,6 +67,7 @@ const JOBS_RUNNING = /\b(?:(?:all (?:of them|of it|two|three|four|five|\d+)|both
 // A claim about a Start card ("I've put up a Start card", "it's waiting on your go") is backed by a card.
 const CARD_CLAIM = /\b(?:start card|confirm card|card)\b|\bwaiting on (?:your|his) (?:go|tap|ok|okay)\b/i;
 
+const NOTHING_STATE = /\b(?:nothing|none of (?:it|that|them))\b(?:\s+(?:else|further|more|new|other|from\s+[^,.;—]{1,40}?))?\s+(?:\w+\s+){0,3}?(?:has|have|had|was|were|ran|lives?|moved|changed|happened|run|started|sent|written|saved)\b/i;
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -98,6 +99,8 @@ function detect(text, { names = null, jobs = false } = {}) {
     const specLead = s.split(/\s[—–-]\s|[:;]/)[0];
     if (SPEC_CLAIM.test(specLead) && !NOT_CLAIM.test(specLead) && !/\b(?:if|once|when|unless|whether|until|after|before|so|then|not|no)\b/i.test(specLead.slice(0, SPEC_CLAIM.exec(specLead).index))) { out.push({ kind: 'write', said: s.slice(0, 300), strong: true }); continue; }
     if (NOT_CLAIM.test(s)) continue;
+    // A verified negative ("nothing further has run since", "nothing from that chain lives in this note") reports state, it claims no action (2026-12-10, DOOM). A sentence that opens with its own done-claim ("Saved it, and nothing has moved") still counts.
+    if (NOTHING_STATE.test(s) && !/^(?:done|saved|sent|logged|recorded|added|created|updated|i(?:'ve| have)\b)/i.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
     else if (jobs && JOBS_RUNNING.test(s)) kind = 'jobs';
