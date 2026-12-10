@@ -14,7 +14,7 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 // calling file -> label, for the claudeText call sites that don't pass one
 const FILE_SOURCES = {
-  'claimCheck.js': 'claim check classifier', 'followThrough.js': 'follow-through classifier',
+  'claimCheck.js': 'claim check classifier', 'laneCheck.js': 'lane check', 'followThrough.js': 'follow-through classifier',
   'talonSwitch.js': 'talon switch intent', 'workers.js': 'worker go intent', 'briefIntent.js': 'brief intent',
   'ownerProfile.js': 'owner profile', 'openThreads.js': 'open threads', 'nightlyReview.js': 'nightly review',
   'memoryStore.js': 'memory extraction', 'newsWire.js': 'news wire / breaking watch', 'atlasInvest.js': 'stock desk',
