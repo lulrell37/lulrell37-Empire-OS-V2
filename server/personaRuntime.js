@@ -1872,8 +1872,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // A.R.A.'s deep mode (server/araDeep.js): a deep question is judged by meaning and answered on Claude with
   // extended thinking; any failure drops this turn back to her normal Grok call.
   const AD_DEEP = require('./araDeep');
-  let deepMs = 0;
-  let deepOn = await AD_DEEP.shouldGoDeep({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven });
+  let deepMs = 0; let asstMs = 0;
+  // ONE router (araDeep.route): deep | assistant | casual by meaning; casual (and any failure) is her normal Grok turn.
+  const lastAra = [...history].reverse().find((m) => m.role === 'assistant');
+  const lane = await AD_DEEP.route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven, lastReply: lastAra ? String(lastAra.content || '') : '' });
+  let deepOn = lane === 'deep';
+  let asstOn = lane === 'assistant';
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote) {
@@ -1894,7 +1898,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (deepOn) {
       const t0 = Date.now();
       try { const out = await AD_DEEP.answer(sys, msgs); deepMs += Date.now() - t0; if (deepMs > AD_DEEP.DEEP_BUDGET_MS) deepOn = false; AD_DEEP.record('claude'); return out; } // later rounds go back to Grok once a turn has spent its deep time
-      catch (e) { deepOn = false; console.error(`ara deep mode failed: ${e.message}`); AD_DEEP.record('fallback'); }
+      catch (e) { deepOn = false; console.error(`ara router failed: deep: ${e.message}`); AD_DEEP.record('fallback'); }
+    }
+    if (asstOn) {
+      const t0 = Date.now();
+      try { const out = await AD_DEEP.answerAssistant(sys, msgs); asstMs += Date.now() - t0; if (asstMs > AD_DEEP.ASSISTANT_BUDGET_MS) asstOn = false; AD_DEEP.record('assistant'); return out; } // later rounds go back to Grok once a turn has spent its Claude time
+      catch (e) { asstOn = false; console.error(`ara router failed: assistant: ${e.message}`); AD_DEEP.record('assistant_fallback'); }
     }
     return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' }));
   };
