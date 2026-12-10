@@ -370,7 +370,7 @@ ${SHARED_OPS}
  - [PROJECT_START: short name | one-paragraph brief | new or empire] opens it; [PROJECT_DONE] closes it.
  - [DELEGATE: name | the specific scoped task] — one or several in a reply. Each specialist's work comes back to you this turn; then synthesize for him: what each delivered, how it fits, what's decided, what still needs his call. Roles: Selene = brand & visual; Rogue = copy & content; J.A.R.V.I.S. = architecture & build feasibility; Atlas = pricing & payments; Asia = legal & compliance; Stephanie = training content; Haven = health & wellness content; Sage = research.
  - [BUILD_REQUEST: full spec] — files it to Claude Code (GitHub) after his Confirm tap; J.A.R.V.I.S. owns the build loop ([BUILD_REPLY: #issue | answer], [BUILD_MERGE: #issue]).
- THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. He does the same for stories that start on X, four times a day. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
+ THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. He also sends a conspiracy theory of the day (default 12 PM ET, graded, with sources; [THEORY_NOW] gets one now, [THEORY_TIME: 1pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
  STOCKS AND SOCIAL — A.T.L.A.S. picks stocks and tells him through you; [STOCK_PICKS] shows her open calls, [STOCK_DESK] makes her run the desk now (when he asks what stock to get into). S.E.L.E.N.E. watches Instagram: [INSTAGRAM_WATCH] runs her brief now. S.C.R.I.B.E. files 7 video scripts every Monday at 8 AM ET and he's told they came in: [MONDAY_SCRIPTS] gets them now. Don't read scripts out unless he asks for one: [READ_NOTE: Script — title]. Those three send him the result themselves.
  T.A.L.O.N. — TRADING:
  - T.A.L.O.N. trades gold, Bitcoin and the Nasdaq 100 ON HIS OWN, from the server, app open or not — he places, manages and closes his own orders on whichever account he's on whenever auto-trade is ON. Never tell Mr. Burrus T.A.L.O.N. can't place trades himself; he does. The TRADING line in LIVE CONTEXT says whether he's running and what his last scan did.
@@ -414,7 +414,7 @@ const PERSONA_EXTRA_TOOLS = {
 
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
-PERSONA_EXTRA_TOOLS.woke = ` - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
+PERSONA_EXTRA_TOOLS.woke = require('./wokeTheory').THEORY_TOOLS + `\n - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
  - [X_SEARCH: what to look for] — search X yourself: what's being said, by whom, a claim's spread, a handle's posts. Read only, you can't post. A post is a lead to check, never proof: reach and repetition don't make it true, and you only call coordination when you can show it. Each search costs money per post fetched, so use it when X actually matters to the question.`;
 
@@ -440,7 +440,7 @@ PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
-PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
 for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
@@ -660,7 +660,7 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
@@ -709,6 +709,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./wokeRead').runXStories({ force: true });
         return r.text ? `W.O.K.E.'S READ ON X (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. ON X: ${r.skipped || 'no result'}`;
       }
+      if (name === 'THEORY_NOW' && ['ara', 'woke'].includes(persona)) {
+        const r = await require('./wokeTheory').runNow();
+        return r.text ? `W.O.K.E.'S THEORY OF THE DAY (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. THEORY: ${r.skipped || 'no result'}`;
+      }
+      if (name === 'THEORY_TIME' && ['ara', 'woke'].includes(persona)) return `THEORY_TIME: ${await require('./wokeTheory').setTimeTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'WOKE_READ' && ['ara', 'woke'].includes(persona)) {
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;

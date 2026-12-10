@@ -193,6 +193,7 @@ db.init()
     startSentinelCron();
     startAtlasInvestCron();
     startSeleneTrendsCron();
+    startWokeTheoryCron();
     startStephanieQuizCron();
     startHavenCheckupCron();
     startMondayScriptsCron();
@@ -543,6 +544,14 @@ function startSeleneTrendsCron() {
   if (process.env.SELENE_TRENDS === 'off') return console.log('S.E.L.E.N.E. Instagram watch cron disabled (SELENE_TRENDS=off)');
   schedule('instagram_watch', '0 7 * * 1,4', () => require('./seleneTrends').runInstagramWatch().then((r) => console.log('instagram watch:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('instagram watch failed:', e.message)), { timezone: 'America/New_York' });
   console.log('S.E.L.E.N.E. Instagram watch cron scheduled (07:00 ET Mon + Thu)');
+}
+
+// W.O.K.E.'s conspiracy theory of the day (server/wokeTheory.js): a 10-min tick sends it once a day from
+// 12 PM ET (changeable by [THEORY_TIME]). WOKE_THEORY=off stops it; spoken switch woke_theory; away skips it.
+function startWokeTheoryCron() {
+  if (process.env.WOKE_THEORY === 'off') return console.log('W.O.K.E. theory of the day cron disabled (WOKE_THEORY=off)');
+  schedule('woke_theory', '*/10 * * * *', () => require('./wokeTheory').tick().then((r) => r && (r.sent || r.failed) && console.log('woke theory:', JSON.stringify(r))).catch((e) => console.error('woke theory failed:', e.message)));
+  console.log('W.O.K.E. theory of the day cron scheduled (12:00 ET by default)');
 }
 
 // W.O.K.E.'s X stories cron is gone (owner, 2026-12-07): X breaking news reaches him through W.I.R.E.'s hourly

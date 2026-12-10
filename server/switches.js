@@ -26,6 +26,7 @@ const SWITCHES = {
   breaking_watch: ['W.I.R.E.\'s breaking-news alerts', 'breaking news alerts breaking watch'],
   econ_desk: ['W.I.R.E.\'s 8:30 economic data desk', 'econ economic data cpi jobs desk'],
   woke_read: ['W.O.K.E.\'s reads of the news', 'woke reads woke read'],
+  woke_theory: ['W.O.K.E.\'s conspiracy theory of the day', 'conspiracy theory of the day daily theory woke theory theories'],
   woke_x: ['W.O.K.E.\'s X stories', 'x stories twitter woke x'],
   haven_checkup: ['H.A.V.E.N.\'s daily checkup (morning, evening and Sunday review)', 'haven checkup check in checkin daily checkup health checkup'],
   haven_health: ['H.A.V.E.N.\'s health news', 'haven health news health alerts'],
