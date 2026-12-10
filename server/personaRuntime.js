@@ -1632,7 +1632,8 @@ async function deepResearchNow(topic, persona = 'sage', { asked = '' } = {}) {
 
 // Boot resume of a venture a restart cut off: his own saved words go through the same turn again (never a title or a guess).
 async function resumeVenture(a, deliver) {
-  return runPersonaTurn(a.persona || 'ara', String(a.text || ''), deliver);
+  // A venture job only exists because he tapped Yes, so a restart carries on from that, never asks again.
+  return runVentureConfirmed({ persona: a.persona || 'ara', text: String(a.text || '') });
 }
 async function runDeepResearch(topic, deliver, persona = 'ara') {
   const say = deliver.voiced || deliver;
@@ -1750,7 +1751,12 @@ async function saveMessage(persona, role, content) {
 
 // Runs the fixed new-venture order for his own message. Same message not twice within 10 min.
 const ventureSeen = new Map();
+// Owner, 2026-12-10 1:34 PM ET: only A.R.A. and J.A.R.V.I.S. can ever start it, and only after he taps Yes on a card
+// ("What if I just want to talk about the business?"). Every other persona returns before detectVenture runs.
+const VENTURE_PERSONAS = new Set(['ara', 'jarvis']);
+const VENTURE_CARD_MS = 30 * 60 * 1000;
 async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
+  if (!VENTURE_PERSONAS.has(persona)) return '';
   const V = require('./venture');
   const text = String(userText || '');
   if (!V.enabled() || given != null || resumes || queue || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(text)) return '';
@@ -1762,6 +1768,36 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const t = ventureSeen.get(key);
   if (t && Date.now() - t < 600000) return '';
   ventureSeen.set(key, Date.now());
+  // Nothing runs yet: ONE real Confirm card, and the turn goes on answering his message normally.
+  try {
+    const id = require('./syncStore').newId().slice(0, 12);
+    const short = text.replace(/\s+/g, ' ').trim().slice(0, 140);
+    const label = `Start a new venture?`;
+    const detail = `Looks like you want to start: ${short}${text.length > 140 ? '…' : ''}\nRun S.A.G.E. → A.T.L.A.S. → the lane owners on it?`;
+    await query('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [id, persona, 'venture_start', label, detail, JSON.stringify({ text: text.slice(0, 4000), persona, known }), Date.now()]);
+    if (sink && sink.confirms) sink.confirms.push({ id, label, detail });
+  } catch (e) { console.error(`venture failed: card: ${e.message}`); }
+  return '';
+}
+
+// He tapped Yes on the card: the fixed order runs as before, then the persona reports back in a turn of its own.
+async function runVentureConfirmed(pl) {
+  const persona = pl.persona;
+  if (!VENTURE_PERSONAS.has(persona)) throw new Error('not allowed for this persona');
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
+  const out = await ventureRun(persona, String(pl.text || ''), sink);
+  if (!out) return `The new-venture run did not produce a result${sink.warnings.length ? ` (${sink.warnings.join('; ')})` : ''}.`;
+  const jobId = sink.ventureJob;
+  const msg = `[SENT ON YOUR OWN — he tapped Yes on the new-venture card for: "${String(pl.text).replace(/\s+/g, ' ').slice(0, 300)}". The pipeline has run; report it to him now.]\n\n${out}`;
+  require('./routes/telegram').personaOutOfBand(persona, msg)
+    .then(() => { if (jobId) require('./jobProgress').done(jobId, 'Report written'); })
+    .catch((e) => { if (jobId) require('./jobProgress').fail(jobId, `report was never written: ${e.message}`); console.error(`venture failed: report: ${e.message}`); });
+  return 'Started: S.A.G.E. → A.T.L.A.S. → the lane owners ran; the report is coming.';
+}
+
+async function ventureRun(persona, text, sink) {
+  const V = require('./venture');
   // The job stays open (below 100) until A.R.A.'s report exists: it is finished by runPersonaTurn (`sink.ventureJob`)
   // once her reply is written, or failed if that never happens.
   const JP = require('./jobProgress');
@@ -2306,6 +2342,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
+module.exports = {
+  runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

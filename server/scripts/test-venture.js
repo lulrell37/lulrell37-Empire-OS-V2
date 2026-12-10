@@ -113,3 +113,25 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   assert.ok(/DID NOT LAND/.test(V.resultBlock(huge, 'ara', l1)) && /S\.C\.R\.I\.B\.E\./.test(V.resultBlock(huge, 'ara', l1)));
   console.log('venture follow-ons: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Owner, 2026-12-10: only A.R.A. / J.A.R.V.I.S., and only behind a real Confirm card.
+(async () => {
+  const assert = require('assert');
+  const fs = require('fs');
+  const rt = fs.readFileSync(require('path').join(__dirname, '..', 'personaRuntime.js'), 'utf8');
+  const step = rt.slice(rt.indexOf('async function ventureStep('), rt.indexOf('async function runVentureConfirmed'));
+  assert.ok(step.indexOf("VENTURE_PERSONAS.has(persona)") < step.indexOf('detectVenture'), 'persona gate comes before detectVenture');
+  assert.ok(!/runVenture\(/.test(step) && /venture_start/.test(step), 'ventureStep only makes a card');
+  assert.ok(/VENTURE_PERSONAS = new Set\(\['ara', 'jarvis'\]\)/.test(rt));
+  assert.ok(/venture_start/.test(fs.readFileSync(require('path').join(__dirname, '..', 'araConfirm.js'), 'utf8').match(/SKIP_KINDS = [^\n]*/)[0]), 'A.R.A. never settles it');
+  assert.ok(/venture_start/.test(fs.readFileSync(require('path').join(__dirname, '..', 'personaTools.js'), 'utf8')), 'runPending knows it');
+  const Module = require('module'); const orig = Module._load;
+  Module._load = function (r, ...a) { return /(^|\/)db$/.test(r) ? { query: async () => ({ rows: [{ id: 'x', persona: 'ara', kind: 'venture_start', label: 'l', resolved: null }] }) } : orig.call(this, r, ...a); };
+  const AC = require('../araConfirm');
+  Module._load = orig;
+  AC._setDeps({ query: async () => ({ rows: [{ id: 'x', persona: 'ara', kind: 'venture_start', label: 'l', resolved: null }] }) });
+  const out = await AC.settle([{ id: 'x' }], { persona: 'ara', userText: 'I want to start a podcast' });
+  assert.strictEqual(out.ask, '', 'no plain question for it');
+  assert.strictEqual(out.confirms.length, 1, 'stays a real card');
+  console.log('venture: persona gate + confirm card checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });
