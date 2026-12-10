@@ -436,6 +436,7 @@ PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n'
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./jarvisEngine').ENGINE_MODEL_TOOL;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
@@ -923,6 +924,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
+      if (name === 'ENGINE_MODEL' && persona === 'jarvis') {
+        const mine = depth === 0 && require('./ownerWords').says(asked, /\b(?:sonnet|opus)\b/i);
+        try { return `ENGINE_MODEL: ${await require('./jarvisEngine').setModelTag(arg, mine)}`; } catch (e) { console.error(`jarvis engine failed: model tag: ${e.message}`); return `ENGINE_MODEL failed: ${e.message}`; }
+      }
       if (name === 'NEWS_TIMES' && ['ara', 'jarvis'].includes(persona)) return `NEWS_TIMES: ${await require('./newsWire').setTimesTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'NEWS_NOW' && ['ara', 'wire'].includes(persona)) {
         const r = await require('./newsWire').refreshNewsBrief({ force: true, trigger: 'manual' });
@@ -1925,6 +1930,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Also: "I'll have Scribe redo it" (a promise promisedHandoffs doesn't know) and his own order for someone
   // ("tell H.A.V.E.N. I'll eat when the work's done", "tell him to push the rest") that no [RELAY_TO] carried (worker #313).
   const dg = require('./delegation');
+  // An engine turn is a full Claude Code run (~$6): ONE extra round in total per turn, hand-off round included (server/roundGuard.js).
+  const RG = require('./roundGuard');
+  const budget = RG.roundBudget(() => !!engine && !engineNote);
   let ordered = [];
   if (dg.enabled() && !(sink && sink.replay)) {
     try {
@@ -1940,7 +1948,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   const unsentOrdered = () => ordered.filter((id) => !(sink.relayed && sink.relayed.has(id)));
   let owed = [...new Set([...unsent(), ...unsentOrdered()])];
-  if (owed.length) {
+  if (owed.length && budget.allow()) {
+    budget.use();
     if (T) T.step('Sending the hand-off');
     const who = owed.map((id) => `${ROSTER[id].name} (${id})`).join(', ');
     messages.push({ role: 'assistant', content: reply });
@@ -1962,7 +1971,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let claimNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
+    // What the checks may treat as a promise: sentences a started / queued job (this turn, or his last 30 min) or a plain
+    // capability answer already covers are dropped first (server/roundGuard.js).
+    const wlist = persona === 'jarvis' || persona === 'ara' ? await require('./workers').list().catch(() => []) : [];
+    const jobCovered = () => (RG.turnJobReceipt(findTags(replies.join('\n')), looked.join('\n')) ? 'turn' : RG.recentJob(wlist, persona) ? 'recent' : false);
+    const forPromise = (t) => RG.dropCovered(stripCues(stripTags(t)), { jobCovered: jobCovered(), userText });
+    const forOther = (t) => RG.dropCovered(stripCues(stripTags(t)), { userText });
     const extraRound = async (note, label = 'Follow-through') => {
+      if (!budget.allow()) return false;
+      budget.use();
       if (T) T.step(label);
       const prevRound = roundLabel; roundLabel = `round: ${label}`;
       try {
@@ -1985,12 +2002,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         replies.pop();
         messages.length -= 2;
       } else reply = fix;
+      return true;
       } finally { roundLabel = prevRound; }
     };
     // "I can't" -> the lane owner does it (one round, his own top-level messages only).
     if (cantEligible) {
       const plain = stripCues(stripTags(reply));
-      const cant = ft.saysCant(plain);
+      const cant = ft.saysCant(forOther(reply));
       if (cant) {
         const owners = ft.cantOwners(userText, plain, persona).filter((o) => ROSTER[o]);
         const fresh = owners.filter((o) => !(sink.relayed && sink.relayed.has(o)));
@@ -2012,16 +2030,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         if (dead) await extraRound(ft.SEARCH_ROUND(dead, userText), 'Searching first');
       } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
     }
-    const asked = ft.asksOwner(stripCues(stripTags(reply)));
+    const asked = ft.asksOwner(forOther(reply));
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
-    const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
+    const doing = !findTags(reply).length && (ft.promisedWork(forPromise(reply)) || ft.offersToDo(forPromise(reply)));
     const readMiss = !doing && !findTags(reply).length && ft.readBackMiss(userText, looked.join('\n\n'), stripCues(stripTags(reply)));
     if (readMiss) await extraRound(ft.READBACK_ROUND(readMiss), 'Reading it back').catch((e) => console.error(`follow through failed: read-back round: ${e.message}`));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
-      const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      const gaveUp = ft.givesUpOnInfo(forOther(reply));
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp, userText), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
     }
     // S.T.E.P.H.A.N.I.E. inside a lesson: a reply that runs ahead of the saved section (or asks if the lesson is complete with
@@ -2030,12 +2048,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       try { const note = await require('./stephanieCourse').lessonProblem(stripCues(stripTags(reply))); if (note) await extraRound(note, 'Back to her place in the lesson'); }
       catch (e) { console.error(`stephanie course failed: position check: ${e.message}`); }
     }
-    const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
+    const chk = ft.checkFor(forPromise(reply), userText);
     if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced
     const said = chk.said;
     if (said) {
-      await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
-      const still = ft.checkFor(stripCues(stripTags(reply)), userText).said;
+      await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => { console.error(`follow through failed: check round: ${e.message}`); return false; });
+      const still = ft.checkFor(forPromise(reply), userText).said;
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 

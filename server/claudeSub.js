@@ -72,6 +72,14 @@ function markAuthFailed(msg) {
   }
 }
 
+// The engine (server/jarvisEngine.js) saw a limit on its own CLI: park the shared subscription state the same way.
+function noteLimit(resetsAtMs, msg) {
+  markLimited(resetsAtMs || 0);
+  lastError = { at: Date.now(), kind: 'limit', message: String(msg || '').slice(0, 300) };
+}
+const limitedNow = () => { subscriptionAvailable(); return !!limitedUntil && Date.now() < limitedUntil; };
+const limitedUntilMs = () => (limitedNow() ? limitedUntil : 0);
+
 function status() {
   return {
     enabled: enabled(),
@@ -186,7 +194,9 @@ function killHard(child) {
   setTimeout(() => { if (child.exitCode == null && !child.signalCode) { try { child.kill('SIGKILL'); } catch {} } }, 5000).unref();
 }
 
-const LIMIT_RE = /usage limit|hit your limit|rate.?limit|limit reached|out of (?:extra )?usage/i;
+// "You've hit your weekly limit · resets Dec 10, 1am (UTC)" (2026-12-09) matched none of the old wording, so the limit was never
+// noticed: health said limited:false and every call, J.A.R.V.I.S.'s engine included, kept starting a CLI that failed at once.
+const LIMIT_RE = /usage limit|hit your (?:\w+ )?limit|(?:weekly|session|daily|monthly) limit|rate.?limit|limit reached|out of (?:extra )?usage|resets? (?:at )?\d/i;
 
 // One completion on the subscription. `onText(delta)` streams text as it comes.
 // Resolves to the full reply text; rejects on any failure. `search` gives the
@@ -311,4 +321,4 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
   });
 }
 
-module.exports = { claudeSubRun, cliSlot, killHard, cliLoad, subscriptionAvailable, subscriptionEnabled: enabled, subscriptionStatus: status, toCliPrompt };
+module.exports = { noteLimit, limitedNow, limitedUntilMs, claudeSubRun, cliSlot, killHard, cliLoad, subscriptionAvailable, subscriptionEnabled: enabled, subscriptionStatus: status, toCliPrompt };
