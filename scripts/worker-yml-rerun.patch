@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/worker.yml b/.github/workflows/worker.yml
+index 5ddd67e..a74b383 100644
+--- a/.github/workflows/worker.yml
++++ b/.github/workflows/worker.yml
+@@ -99,7 +99,7 @@ jobs:
+               echo "THE PHONE LINE TO J.A.R.V.I.S. (you are his worker; he is the front desk): stuck, unsure what he meant, or missing something (an account email, a choice, a login, a file, who owns what)? Don't guess and don't stop for Mr. Burrus. Ask: node scripts/jarvis-tool.js '[ASK_JARVIS: your question, with what you've tried]' and carry on with the answer (up to a few minutes; he pulls in A.R.A. or others when needed). Between steps (after each step of .worker-plan.md), read his messages: node scripts/jarvis-tool.js '[WORKER_INBOX]' and follow anything there; it overrides the original task where they differ. Only what nobody but Mr. Burrus can give (a code texted to his phone, a phone approval, his ID or card, his OK to send/post/buy/delete) goes in your report as a question."
+             fi
+             echo "Your final message is your report to Mr. Burrus (he reads it on Telegram): first line DONE, PARTLY DONE, FAILED or CONTINUE; then what you did, the proof (test output, sources, links), anything unfinished or that needs his decision. Short and plain."
+-            if [ -s /tmp/earlier.md ]; then echo; echo "THIS IS RUN $LEG: earlier runs already did part of it (their commits are on this branch). Their reports:"; cat /tmp/earlier.md | head -c 15000; echo; echo "Carry on from where they stopped; don't redo finished steps."; fi
++            if [ -s /tmp/earlier.md ]; then echo; echo "THIS IS RUN $LEG: earlier runs already did part of it (their commits are on this branch). Their reports:"; cat /tmp/earlier.md | tail -c 15000; echo; echo "Carry on from where they stopped; don't redo finished steps."; fi
+             echo
+             echo "TASK:"
+             gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body -q .body
