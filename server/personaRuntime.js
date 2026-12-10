@@ -432,7 +432,8 @@ ${require('./designRender').DESIGN_TOOLS}
 
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
-PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
+PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./bookReports').ARA_LINE;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
@@ -917,6 +918,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
+      if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
         // Grok's live X + web search, only because he asked (server/newsWire.js).

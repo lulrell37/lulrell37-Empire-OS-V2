@@ -195,6 +195,7 @@ db.init()
     startSeleneTrendsCron();
     startStephanieQuizCron();
     startHavenCheckupCron();
+    startBookReportsCron();
     startMondayScriptsCron();
     registerTelegramWebhook();
   })
@@ -536,6 +537,15 @@ function startHavenCheckupCron() {
   schedule('haven_checkup', '*/10 * * * *', () => require('./havenCheckup').tick()
     .then((r) => { if (r && (r.sent || r.reminded)) console.log('haven checkup:', r.sent || `reminded ${r.reminded}`); }), { timezone: 'America/New_York' });
   console.log('H.A.V.E.N. checkup cron scheduled (checks every 10m; morning 7:00 AM ET by default)');
+}
+
+// S.T.E.P.H.A.N.I.E.'s daily book report (server/bookReports.js): every 10 min the tick sends today's report once the
+// report time (default 7:30 PM ET) has come. BOOK_REPORTS=off stops it.
+function startBookReportsCron() {
+  if (process.env.BOOK_REPORTS === 'off') return console.log('Book reports cron disabled (BOOK_REPORTS=off)');
+  schedule('book_reports', '*/10 * * * *', () => require('./bookReports').tick()
+    .then((r) => { if (r && r.sent) console.log('book reports: sent', r.sent); }), { timezone: 'America/New_York' });
+  console.log('Book reports cron scheduled (checks every 10m; 7:30 PM ET by default)');
 }
 
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.
