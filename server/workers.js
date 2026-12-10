@@ -1493,7 +1493,7 @@ const GO = /\b(go( ahead| for it)?|do (it|that|this|both|all)|yes|yeah|yep|yup|s
 const ORDER = /^(please\s+)?(make|create|set ?up|build|write|draft|design|get|find|research|sign (me )?up|register|open|start|run|fix|update|change|add|put|prepare|handle|finish|redo|retry|try|rebuild|install|connect|look into|check|compare|transcribe|clip|edit|scan|send|remove|leave|stop|turn|switch|rename|replace|disable|enable|drop|swap|use|keep|delete|show|give|take|move|merge|cancel|review|test|deploy)\b/i;
 const QUESTION = /^(why|what|how|when|where|who|which|is|are|was|were|did|does|do|has|have|should|would)\b|\?\s*$/i;
 function ownerGo(text) {
-  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+  const t = stripReply(text);
   if (!t || SYSTEM_TURN.test(t)) return false;
   return goWords(t.replace(/^\[[^\]]{0,40}\]\s*/, '')); // a "[Mon 3:00 PM]" stamp in front
 }
@@ -1547,7 +1547,7 @@ function goWords(t) {
 // "I only asked, was it possible? I didn't say build anything"). "can you <order>" is still an order (goWords).
 const POSSIBLE = /^(?:(?:hey|ok(?:ay)?|so|um|and|but|also|jarvis|j\.a\.r\.v\.i\.s\.?)[\s,.!:-]+)*(?:can|could|would|will) (?:we|it|that|this|they|blender|[a-z0-9.]+) (?!you\b)|^(?:is|was) (?:it|that|this) (?:possible|doable|able)|^(?:is|would) there (?:a way|be a way)|^(?:would it be|could it be) possible/i;
 function possibilityQuestion(text) {
-  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  const t = stripReply(text).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
   if (!t || SYSTEM_TURN.test(t) || goWords(t)) return false;
   return t.split(/(?<=[.!?\n])\s+/).some((x) => /\?\s*$/.test(x) && POSSIBLE.test(x.replace(LEAD_IN, '').trim()));
 }
@@ -1556,24 +1556,48 @@ function possibilityQuestion(text) {
 // both became Start cards). ownerGo stays the fast path; only when it says no does one cheap
 // Claude yes/no read his message against J.A.R.V.I.S.'s previous reply. The "agree first" rule
 // stands: a go needs a plan already put to him or a direct order. Unsure / failure = no go.
-const INTENT_SYSTEM = `You judge ONE message from Mr. Burrus to his assistant J.A.R.V.I.S. Decide whether he is CLEARLY telling J.A.R.V.I.S. to go ahead and do the work now: either a direct order ("I need X", "I want X turned on", "clearly I want X", "I already told you, do it", "make X happen"), or agreement to a plan or offer J.A.R.V.I.S. already made in his previous reply. Frustration, typos and voice-to-text mistakes are normal and still count if the order is clear.
+const INTENT_SYSTEM = `You judge ONE message from Mr. Burrus to his assistant J.A.R.V.I.S. Decide whether he is CLEARLY telling J.A.R.V.I.S. to go ahead and do the work now: either a direct order ("I need X", "I want X turned on", "clearly I want X", "I already told you, do it", "make X happen"), or agreement to a plan or offer J.A.R.V.I.S. already made. Judge by MEANING, never by keywords. Frustration, typos and voice-to-text mistakes are normal and still count if the order is clear.
+If he used Telegram's reply on a specific message, THAT message is the one he is answering, whatever else came after it. Otherwise the plan or offer he answers is in J.A.R.V.I.S.'s recent replies (newest last); an offer may be a few messages back, with unrelated replies after it. A short answer that picks from an offer ("all four", "the first two", "both", "just the second", "do it", "yes, start all four") IS a go when an offer with options is there.
 It does NOT count: a question ("can we…", "is it possible", "what's wrong with…", "what do we have waiting"), a problem report or complaint with no plan offered and no order, a request only to explain or look at something, a "no", "wait", "not yet", or any rejection of the plan, or a message that only comments.
-If unsure, answer NO. Reply with exactly one word: YES or NO.`;
-async function intentGo(asked, prev) {
-  const raw = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
-  const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
-  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || HOLD.test(t)) return false;
-  try {
-    const user = `J.A.R.V.I.S.'s previous reply (the plan or offer he may be answering):\n${String(prev || '(none)').slice(0, 2500)}\n\nMr. Burrus's message:\n${t}\n\nIs he clearly telling J.A.R.V.I.S. to go ahead? YES or NO.`;
-    const out = await (deps && deps.judge ? deps.judge(INTENT_SYSTEM, user) : require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
-    return /^\s*yes\b/i.test(String(out || ''));
-  } catch (e) { console.error(`worker gate failed: ${e.message}`); return false; }
+Answer exactly one word: YES (clearly a go), NO (clearly not: a question, report, hold or comment), or UNSURE (a short answer that might be picking from an offer but you cannot tell which offer or what he picked).`;
+// The message he swiped to reply to (routes/telegram.js repliedTo). It is the offer he is answering; the newest reply in the
+// history may be anything (2026-12-09 8:20 PM: "All four." answered a four-fix offer, the newest row was a bot-token reply).
+const QUOTED = /^\s*\[HE IS REPLYING TO ([\s\S]*?:\s*)"([\s\S]*?)"\.? What he says next is about THAT message[^\]]*\]\s*/;
+function quotedReply(asked) {
+  const m = String(asked || '').match(QUOTED);
+  if (!m) return null;
+  return { body: m[2].trim(), his: /^HIS OWN/i.test(m[1] || '') };
 }
+function stripReply(asked) {
+  return String(asked || '').replace(QUOTED, '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+}
+async function intentVerdict(asked, prev) {
+  const raw = stripReply(asked);
+  const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || HOLD.test(t)) return 'no';
+  try {
+    const q = quotedReply(asked);
+    const quoted = q ? `\n\nHE REPLIED TO THIS MESSAGE (${q.his ? 'one of his own earlier messages' : "J.A.R.V.I.S.'s message"}):\n${q.body.slice(0, 2500)}` : '';
+    const user = `J.A.R.V.I.S.'s recent replies, oldest first (the plan or offer he may be answering):\n${String(prev || '(none)').slice(0, 5000)}${quoted}\n\nMr. Burrus's message:\n${t}\n\nIs he clearly telling J.A.R.V.I.S. to go ahead? YES, NO or UNSURE.`;
+    const out = await (deps && deps.judge ? deps.judge(INTENT_SYSTEM, user) : require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
+    const w = String(out || '');
+    return /^\s*yes\b/i.test(w) ? 'yes' : /^\s*unsure\b/i.test(w) ? 'unsure' : 'no';
+  } catch (e) { console.error(`worker gate failed: ${e.message}`); return 'no'; }
+}
+async function intentGo(asked, prev) { return (await intentVerdict(asked, prev)) === 'yes'; }
 async function lastJarvisReply(q, persona = 'jarvis') {
   try {
     const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 1", [persona === 'ara' ? 'ara' : 'jarvis']);
     return rows && rows[0] ? String(rows[0].content || '') : '';
   } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
+}
+// The last few replies (oldest first), so an offer two or three messages back is still seen.
+async function recentJarvisReplies(q, persona = 'jarvis', n = 4) {
+  try {
+    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT " + (n | 0), [persona === 'ara' ? 'ara' : 'jarvis']);
+    const list = (rows || []).map((r) => String(r.content || '').slice(0, 1800)).reverse();
+    return list.map((c, i) => `--- reply ${i + 1} of ${list.length} ---\n${c}`).join('\n\n');
+  } catch (e) { console.error(`worker gate failed: previous replies: ${e.message}`); return ''; }
 }
 // A bare "Yes" answers the question J.A.R.V.I.S. just asked, not an older offer (owner, 2026-12-06: he sent a link
 // that failed, J.A.R.V.I.S. asked "Can you resend it, or just forward the post?", his "Yes" started the earlier
@@ -1583,7 +1607,7 @@ const BARE_YES = /^(?:(?:ok(?:ay)?|so|well)[\s,]+)?(?:yes|yeah|yep|yup|sure|ok(?
 const ASKS_HIM = /^(?:can|could|would|will) you\b|\b(?:re-?send|forward|send me|give me|share|paste|which (?:one|link|video)|what(?:'s| is) (?:the|your))\b/i;
 const OFFERS_WORK = /\b(?:want me to|should i|shall i|do you want me|would you like me|i can (?:build|start|put))\b/i;
 function bareYesToHisQuestion(asked, prev) {
-  const t = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  const t = stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
   if (!BARE_YES.test(t)) return false;
   const sents = String(prev || '').trim().split(/(?<=[.!?])\s+/).filter(Boolean);
   const last = sents[sents.length - 1] || '';
@@ -1593,14 +1617,18 @@ function bareYesToHisQuestion(asked, prev) {
 async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
   const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
-  if (depth === 0 && !replay && BARE_YES.test(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim())) {
-    const prev0 = await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
+  if (depth === 0 && !replay && BARE_YES.test(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').trim())) {
+    const qr = quotedReply(asked);
+    const prev0 = qr && !qr.his ? qr.body : await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   }
   if (depth === 0 && ownerGo(asked)) return { run: true };
-  if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '')) && String(asked || '').trim()) {
-    const prev = await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
-    if (await intentGo(asked, prev)) return { run: true };
+  if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '')) && stripReply(asked)) {
+    const prev = await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
+    const verdict = await intentVerdict(asked, prev);
+    if (verdict === 'yes') return { run: true };
+    // Unsure what he picked: no silent Start card, J.A.R.V.I.S. asks him one short question.
+    if (verdict === 'unsure') return { run: false, text: `${tagName}: NOT STARTED — his short answer might be picking from an offer, but it isn't clear which offer or which options. Nothing is running and no card was made. Ask him ONE short question that names the options you offered ("All four fixes, or only some?") and start the moment he answers. Speak as yourself, in the first person.` };
   }
   if (depth === 0 && possibilityQuestion(asked)) return { run: false, text: `${tagName}: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   const pa = parseStartArg(arg);
@@ -1634,4 +1662,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
