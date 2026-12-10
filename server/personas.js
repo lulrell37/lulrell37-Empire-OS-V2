@@ -268,7 +268,7 @@ function relayAllowed(userText, id, from, relayText) {
   // even when no message of his names it (a worker's hand-off, or a bare "yes" / "continue").
   if (id === 'ara' && from === 'jarvis' && ARA_INBOX.test(String(relayText || '').toLowerCase())) return true;
   if (!said) return false;
-  if (hypotheticalAsk(userText)) return NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said)) || HANDOFF_ASK.test(said); // only when he names them
+  if (hypotheticalAsk(userText) || storyAsk(userText)) return NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said)) || HANDOFF_ASK.test(said); // only when he names them
   // A.R.A. may route freely, EXCEPT when he named who does the job and this relay goes to someone he didn't name and whose lane his
   // words don't touch (2026-12-08: "Have Sage research… all I asked for is Sage's research" and she also sent it to W.O.K.E.).
   if (from === 'ara') return !araExtraRelay(said, id);
@@ -317,6 +317,14 @@ function pureHypothetical(userText) {
   return PURE_HYPO.test(t) && (hypotheticalAsk(t) || /\b(?:scenario|imagine|pretend|you(?:'re| are) (?:locked|dropped|stuck|in a)|how would you)\b/i.test(t));
 }
 const PURE_HYPO_BLOCK = '[THIS IS A THOUGHT EXPERIMENT. He set a scenario with none of his real assets in it. Answer it from your own mind inside the scenario, in your own voice. Do NOT cite his ledger, businesses, personas, trades, tasks or notes, do NOT offer to deploy or hand anything to a teammate, and run no lookup or relay. When he refines the scenario ("you misunderstood, now on Instagram…"), answer the NEW framing concretely, with steps tied to it, not the earlier general answer.]';
+// "Tell me about yourself / your backstory / who are you" asks for the persona's own story, told in words from its own canon. A relay
+// to a lane owner (worker #374: BATMAN sent "Wayne Enterprises" canon to A.T.L.A.S. because the relay text hit her money lane) is never
+// part of it unless he names them. Keep in sync with src/personas/personas.js.
+const STORY_ASK = /\b(?:tell me (?:about|more about) (?:yourself|you)|about yourself|your (?:back ?story|origin(?: story)?|life story|story|background)|who are you|tell me (?:your|the) (?:story|origin))\b/i;
+function storyAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return STORY_ASK.test(t) && !/\b(?:do it|build|make|create|set up|write|send|schedule|post)\b/i.test(t);
+}
 function hypotheticalAsk(userText) {
   const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
   return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
@@ -439,6 +447,6 @@ module.exports = {
   araExtraRelay,
   detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
-  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, hypotheticalAsk, pureHypothetical, PURE_HYPO_BLOCK, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
+  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, hypotheticalAsk, storyAsk, pureHypothetical, PURE_HYPO_BLOCK, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
 };
