@@ -76,6 +76,13 @@ const own = { asked: 'two eggs, toast and a coffee', now: NOW };
   const blk = await hc.checkupBlock('', NOW);
   assert(/\[MEAL_LOG:/.test(blk) && /Eaten so far today/.test(blk) && /no guilt/i.test(blk) && /NEVER ask about mood/.test(blk) && /\[CHECKUP_LOG:/.test(blk));
   assert(/never what he plans to/.test(blk));
+  // 2026-12-10: "the amount of calories or protein I need" must be answered from the record, first sentence
+  assert(/YOUR TARGETS FOR HIM/.test(blk) && /protein 160 g/.test(blk) && /2400 calories/.test(blk) && /FIRST sentence/.test(blk));
+  assert(/Never invent his weight/.test(blk) && /whole-grain bread, not white/.test(blk));
+  { const saved = store.haven_targets; delete store.haven_targets;
+    const b2 = await hc.checkupBlock('', NOW);
+    assert(/protein 150 g/.test(b2) && /NO calorie target is saved/.test(b2) && /ask what number/.test(b2), 'no calorie target: says so, never invents one');
+    store.haven_targets = saved; }
 
   // evening check carries the food total (no meals => unchanged text)
   store.haven_checkup_state = '{}'; sent.length = 0;
