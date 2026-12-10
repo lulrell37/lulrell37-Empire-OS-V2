@@ -26,7 +26,10 @@ function turnJobReceipt(tags, looked = '') {
 }
 // A job of this persona's started in the last 30 min or is still running/queued (workers.list() rows).
 function recentJob(list, persona, now = Date.now()) {
-  return (list || []).some((w) => {
+  // workers.list() is an id -> worker object, not an array; take either.
+  const rows = Array.isArray(list) ? list : Object.values(list && typeof list === 'object' ? list : {});
+  return rows.some((w) => {
+    if (!w) return false;
     const mine = persona === 'ara' ? w.owner === 'ara' : w.owner !== 'ara';
     if (!mine || (persona !== 'ara' && persona !== 'jarvis')) return false;
     if (/^(?:running|queued)$/.test(String(w.status || ''))) return true;

@@ -54,6 +54,15 @@ const sp = require('../spellingWords');
     'Is that clear? Want another example?',
     '',
   ]) assert.strictEqual(await c.lessonProblem(ok), '', `must not flag: ${ok}`);
+  // One big paragraph (7:46 AM, Section 7) is rewritten; the same text broken up, short replies and quoted-free chat are not.
+  const wall = '**Section 2: Mutual exclusion**\n\n' + 'Imagine your phone playing music while it downloads an update and checks messages at the same time. '.repeat(8) + 'What would happen without mutexes?';
+  assert(c.wallOfText(wall), 'a 700+ char paragraph is a wall');
+  const wn = await c.lessonProblem(wall); assert(/one big block/.test(wn) && !/ahead of where/.test(wn), wn);
+  const broken = '**Section 2: Mutual exclusion**\n\nImagine your phone playing music while it downloads an update.\n\n- A mutex is the key.\n- A semaphore is a traffic light.\n\nWhat would happen without mutexes?';
+  assert(!c.wallOfText(broken) && await c.lessonProblem(broken) === '');
+  assert(!c.wallOfText('Yes, you are right. Next up.') && !c.wallOfText(''));
+  assert(!c.wallOfText(('- a bullet that is fairly long. '.repeat(4) + '\n').repeat(10)), 'many short bullets are not a wall');
+  assert(/short paragraphs/.test(await c.lessonBlock()) && /short paragraphs/.test(c.COURSE_TOOLS));
   // On the last section with nothing open she may ask; with a question open she may not.
   await c.setPosition('3 | Why can a thread starve?');
   assert(await c.lessonProblem('Does this lesson feel complete?'), 'question still open');
@@ -149,3 +158,14 @@ const sp = require('../spellingWords');
   assert(/LESSON_PLAN/.test(read('stephanieCourse.js')) && /LESSON POSITION/.test(read('stephanieCourse.js')));
   console.log('stephanie lesson ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// 2026-12-08: her teaching-style rules ride in her course tool lines (one message, kept structure, all style asks at once, no re-ask).
+{
+  const assert = require('assert');
+  const t = require('../stephanieCourse').COURSE_TOOLS || '';
+  if (t) {
+    assert.ok(/ONE message holds the lesson text, the key takeaway AND your question/.test(t));
+    assert.ok(/never ask again what he just answered correctly/.test(t));
+    assert.ok(/banned/.test(t));
+  }
+}

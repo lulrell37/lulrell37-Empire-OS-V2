@@ -82,7 +82,8 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 async function recentWorker() {
   try {
     const ws = await require('./workers').list();
-    return (ws || []).some((w) => /^(running|queued)$/.test(String(w.status || '')) || Date.now() - Number(w.startedAt || w.createdAt || 0) < 30 * 60 * 1000);
+    const rows = Array.isArray(ws) ? ws : Object.values(ws && typeof ws === 'object' ? ws : {});
+    return rows.some((w) => w && /^(running|queued)$/.test(String(w.status || '')) || Date.now() - Number(w.startedAt || w.createdAt || 0) < 30 * 60 * 1000);
   } catch (e) { return false; }
 }
 function todayET() {
@@ -1306,7 +1307,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   ].filter(Boolean).join('\n\n');
   // Whatever he already decided on this topic travels with the hand-off (owner, 2026-12-07).
   const handed = await require('./decidedSoFar').attach(message, `${asked ? `${asked}\n` : ''}${String(message).slice(0, 800)}`, { persona: id, also: [from] }).catch(() => message);
-  const messages = [{ role: 'user', content: handed }];
+  const messages = [{ role: 'user', content: handed + require('./followThrough').linkHint(`${asked ? `${asked}\n` : ''}${message}`) }];
   // Room for a long note or several in one go.
   let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
   const replies = [reply];
@@ -2056,6 +2057,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           await extraRound(ft.CANT_ROUND(cant, fresh, names), 'Handing it to the lane owner').catch((e) => console.error(`follow through failed: cant round: ${e.message}`));
         }
       }
+    }
+    // A video link he sent that she says can't be read, with no [TRANSCRIBE] behind it: read it first (2026-12-10).
+    if (cantEligible && !findTags(replies.join('\n')).some((t) => t.name === 'TRANSCRIBE')) {
+      try {
+        const lg = ft.linkGiveUp(stripCues(stripTags(reply)), userText);
+        if (lg) await extraRound(ft.SEARCH_ROUND(lg, userText), 'Reading the link');
+      } catch (e) { console.error(`follow through failed: link round: ${e.message}`); }
     }
     // A dead end ("I don't have that", "which one do you mean?") with no search behind it: search first (2026-12-02).
     if (cantEligible && !looked.length && !findTags(reply).length) {

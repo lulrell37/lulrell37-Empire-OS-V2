@@ -12,6 +12,9 @@ const REPLY = (q) => `[HE IS REPLYING TO YOUR MESSAGE from 7:51 AM ET (telegram 
   assert.ok(!o.says(REPLY('worker #5 is done, waiting on your push. Say push to ship it.') + 'looks good', SHIP));
   assert.ok(!o.says(REPLY('cancel all?') + 'hm ok', /\bcancel\s+(all|everything)\b/i));
   // questions, holds, conditionals
+  // 2026-12-08: a hedge in an earlier clause must not cancel a clause that opens with the order.
+  for (const t of ["We don't have time, push what we have for all 7", 'Push what we have', "We're out of time, so merge everything we have", 'ok we have a lot waiting. ship all 7']) assert.ok(o.says(t, SHIP), t);
+  for (const t of ['Push notification is broken', 'push back on it, we have time', "don't push, ship it later", 'we have time, push when the tests pass', "I don't have time. Did you push?"]) assert.ok(!o.says(t, SHIP), t);
   for (const t of ["don't push yet", 'do not ship that', 'did you push it?', 'what do we have waiting to push', 'has it been merged?', 'hold off on the merge', 'push to prod when the tests pass', 'should we push?']) assert.ok(!o.says(t, SHIP), t);
   // bot-sent turns, hand-offs, worker questions, pasted documents
   for (const t of ['[SENT ON YOUR OWN — x] push', '[The server restarted] push it', '[A HAND-OFF from A.R.A.] push it', '[ONE OF YOUR OWN WORKERS — worker 1 — IS ASKING YOU] ship it', 'push it. ' + 'x'.repeat(1600)]) assert.strictEqual(o.own(t), '', t.slice(0, 30));

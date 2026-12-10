@@ -393,11 +393,13 @@ const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|dec
 const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
 export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
-  if(from==='ara')return true;
+  if(hypotheticalAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
+  if(from==='ara')return !araExtraRelay(said,id); // he named who does it: no unrequested extra hand-off (mirrors server/personas.js)
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
   if(LANES[id]&&LANES[id].test(both))return true;
   if(VENTURE_OWNERS.includes(id)&&NEW_VENTURE.test(said))return true;
@@ -409,6 +411,30 @@ export function relayAllowed(userText,id,from,relayText){
   const names=[id,String(p?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);
   if(names.some(n=>new RegExp(`\\b${n}\\b`).test(said)))return true;
   return HANDOFF_ASK.test(said);
+}
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+function namedOthers(said){
+  const out=new Set();
+  for(const k of Object.keys(RELAY_NICKS)){const id=RELAY_NICKS[k];if(id==='ara'||k.length<3)continue;if(new RegExp(`\\b${k}\\b`).test(said))out.add(id);}
+  for(const id of Object.keys(PERSONAS)){if(id==='ara'||id.length<3)continue;const n=String(PERSONAS[id]?.name||'').toLowerCase().replace(/\./g,'');if(new RegExp(`\\b${id}\\b`).test(said)||(n.length>2&&new RegExp(`\\b${n}\\b`).test(said)))out.add(id);}
+  return out;
+}
+const WHOLE_TEAM=/\b(everyone|everybody|the team|the council|all of (you|them)|each of (you|them)|whoever|anyone|the whole (team|empire)|loop in|bring in|check with|run (it|this|that) by|get (a|their|his|her) (take|input|read|opinion))\b/;
+function araExtraRelay(said,id){
+  if(!said||id==='ara')return false;
+  const named=namedOthers(said);
+  if(!named.size||named.has(id)||WHOLE_TEAM.test(said))return false;
+  return !(LANES[id]&&LANES[id].test(said));
+}
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+export function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
 }
 
 // --- THE FIRM — A.R.A.'s client/project orchestration ---
@@ -436,11 +462,15 @@ function ventureSentence(s) {
   const t = s.trim();
   if (!t || /\?\s*$/.test(t)) return false;
   const m = VENTURE_INTENT.exec(t);
-  if (!m || !VENTURE_THING.test(t.slice(m.index))) return false;
-  return !VENTURE_HEDGE.test(t.slice(0, m.index));
+  if (!m) return false;
+  // "This is a business I want to start" (thing first, 2026-12-10 8:29 AM): the thing may sit before the intent, but only in "this / that / it is a <thing>" form.
+  const before = t.slice(0, m.index);
+  const thingFirst = /^(?:this|that|it)(?:'s| is| was)\s+(?:a|an|the|my|another)\b/i.test(before.trim()) && VENTURE_THING.test(before);
+  if (!VENTURE_THING.test(t.slice(m.index)) && !thingFirst) return false;
+  return thingFirst ? !VENTURE_HEDGE.test(before.replace(/^(?:this|that|it)(?:'s| is| was)/i, '')) : !VENTURE_HEDGE.test(before);
 }
 export function detectVenture(text, known) {
-  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
+  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
   if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
   return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
