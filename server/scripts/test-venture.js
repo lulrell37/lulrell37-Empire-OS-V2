@@ -113,3 +113,15 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   assert.ok(/DID NOT LAND/.test(V.resultBlock(huge, 'ara', l1)) && /S\.C\.R\.I\.B\.E\./.test(V.resultBlock(huge, 'ara', l1)));
   console.log('venture follow-ons: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Live review 2026-12-10 (worker #368): a bio sent for review is not a new venture; only A.R.A. / J.A.R.V.I.S. start one.
+{
+  const P = require('../personas');
+  const assert2 = require('assert');
+  assert2.strictEqual(P.detectVenture('Can you spell check my bio? I want to start a brand that helps young men build wealth.'), false);
+  assert2.strictEqual(P.detectVenture("Doom, what do you think of this bio: I'm going to start a clothing business."), false);
+  assert2.strictEqual(P.detectVenture('I want to start a clothing business.'), true); // plain order still works
+  assert2.strictEqual(P.detectVenture('I am going to start a dog walking business, proofread nothing'), false); // review word present: no start, he can say it plainly
+  assert2.ok(/persona !== 'ara' && persona !== 'jarvis'/.test(require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8')));
+  console.log('venture review/persona gate ok');
+}

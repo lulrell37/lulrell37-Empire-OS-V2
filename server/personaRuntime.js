@@ -1753,6 +1753,8 @@ const ventureSeen = new Map();
 async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   const V = require('./venture');
   const text = String(userText || '');
+  // Only A.R.A. or J.A.R.V.I.S. start a new venture (owner, 2026-12-10: "nobody should be able to start a new venture unless it's A.R.A. or maybe you"); everyone else just answers.
+  if (persona !== 'ara' && persona !== 'jarvis') return '';
   if (!V.enabled() || given != null || resumes || queue || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(text)) return '';
   // His existing businesses (names + notes, from business_targets) are never a new venture: a rename, merge or promotion just gets done.
   const known = [];

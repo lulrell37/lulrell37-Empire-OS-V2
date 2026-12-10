@@ -86,14 +86,23 @@ function namesRe(names) {
 
 // Pure. Returns [{ kind: 'relay'|'check'|'write', said, strong }] for every sentence that claims an action.
 // `jobs`: also read "all five are running now" as a claim. Only for the personas that start background jobs (J.A.R.V.I.S., A.R.A.).
+// Owning a past mistake or describing what is already live is an account, not a new action (owner's live review 2026-12-10: "I let it happen ... I filed job 366 anyway" and
+// "That part is already live, not something I'm promising will work later" were flagged as things that "did NOT happen").
+const ADMIT = /\b(?:i let (?:it|that|this) happen|that'?s on me|my (?:fault|mistake|bad)|i (?:was wrong|got (?:that|it) wrong|messed up|screwed up|dropped the ball)|i should(?:'ve| have) (?:stopped|caught|checked|held|asked))\b/i;
+const STATE_ONLY = /\b(?:is|are|was|that part is|it'?s|that'?s)\s+(?:already|currently)\s+(?:live|in main|shipped|in place)\b/i;
+const PAST_I = /\bi\s+(?:filed|started|ran|built|sent|merged|queued|kicked off|pushed|opened|created|made)\b/i;
 function detect(text, { names = null, jobs = false } = {}) {
   const out = [];
   const nameRe = namesRe(names);
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
+  let admitted = false;
   for (let s of sentences) {
     s = s.trim().replace(/^[-*•\d.)\s]+/, '');
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || LEAD_IN.test(s)) continue;
+    if (ADMIT.test(s)) { admitted = true; continue; }
+    if (STATE_ONLY.test(s) && !HAVE.test(s) && !IM_ING.test(s)) continue;
+    if (admitted && PAST_I.test(s) && !/\b(?:now|right now|i'?ve|i have|just)\b/i.test(s)) continue;
     // A spec-recorded claim is judged on its own clause ("That's locked in now — she runs it … when it's ready" tripped the offer words).
     const specLead = s.split(/\s[—–-]\s|[:;]/)[0];
     if (SPEC_CLAIM.test(specLead) && !NOT_CLAIM.test(specLead) && !/\b(?:if|once|when|unless|whether|until|after|before|so|then|not|no)\b/i.test(specLead.slice(0, SPEC_CLAIM.exec(specLead).index))) { out.push({ kind: 'write', said: s.slice(0, 300), strong: true }); continue; }
