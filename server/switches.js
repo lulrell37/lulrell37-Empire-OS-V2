@@ -26,6 +26,7 @@ const SWITCHES = {
   breaking_watch: ['W.I.R.E.\'s breaking-news alerts', 'breaking news alerts breaking watch'],
   econ_desk: ['W.I.R.E.\'s 8:30 economic data desk', 'econ economic data cpi jobs desk'],
   woke_read: ['W.O.K.E.\'s reads of the news', 'woke reads woke read'],
+  woke_theory: ['W.O.K.E.\'s conspiracy theory of the day', 'conspiracy theory of the day daily theory woke theory theories'],
   woke_x: ['W.O.K.E.\'s X stories', 'x stories twitter woke x'],
   haven_checkup: ['H.A.V.E.N.\'s daily checkup (morning, evening and Sunday review)', 'haven checkup check in checkin daily checkup health checkup'],
   haven_health: ['H.A.V.E.N.\'s health news', 'haven health news health alerts'],
@@ -34,6 +35,7 @@ const SWITCHES = {
   auto_atlas: ['A.T.L.A.S.\'s money review', 'atlas review money review auto atlas'],
   etsy: ['Etsy shop sync (Noir Zodiac Co. sales and token refresh)', 'etsy shop noir zodiac sales'],
   money_watch: ['A.T.L.A.S.\'s money watch (Gmail money in/out and the daily report)', 'money watch money report spending'],
+  book_reports: ['S.T.E.P.H.A.N.I.E.\'s daily book report', 'book report book reports daily book books reading stephanie book'],
   stephanie_quiz: ['S.T.E.P.H.A.N.I.E.\'s multiplication questions', 'quiz multiplication math questions stephanie'],
   instagram_watch: ['S.E.L.E.N.E.\'s Instagram watch', 'instagram watch selene trends'],
   monday_scripts: ['S.C.R.I.B.E.\'s Monday scripts', 'monday scripts scribe scripts'],
@@ -54,9 +56,12 @@ const SWITCHES = {
   auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
 
   annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
+  ara_deep: ['A.R.A.\'s deep mode (deep questions answered on Claude with extended thinking)', 'deep mode ara deep deep thinking deep answers thinking mode'],
+  ara_assistant_claude: ['A.R.A.\'s assistant work on Claude (calendar, email, tasks, reminders, notes, orders and lookups answered on Claude instead of Grok)', 'assistant on claude ara assistant assistant work claude assistant assistant mode'],
   fix_verify: ['proving every shipped fix live (a silent replay of what failed)', 'fix verify verification fix verification prove fixes replay'],
 
   integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],
+  worker_auto_rerun: ['failed code jobs rerunning themselves until they are done', 'auto rerun auto re run rerun failed jobs retry failed jobs automatic rerun worker auto rerun'],
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
   worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
   worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],

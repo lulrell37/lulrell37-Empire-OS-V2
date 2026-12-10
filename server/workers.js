@@ -38,6 +38,8 @@ const NO_RUN_MS = 6 * 60e3; // dispatched but GitHub never started it
 const CODE_TIMEOUT_MS = () => (Number(process.env.WORKER_CODE_MIN) || 210) * 60e3; // per run; the job's own limit is 200
 // Big jobs run as several runs on the same branch (CONTINUE or the time limit): up to this many.
 const MAX_LEGS = () => Math.max(1, Math.min(6, Number(process.env.WORKER_MAX_RUNS) || 3));
+// Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
+const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
 const SHOW_DONE_MS = 15 * 60e3; // and on his strip for 15 minutes
 const enabled = () => String(process.env.WORKERS || '').toLowerCase() !== 'off';
@@ -216,7 +218,7 @@ function pump() {
     const run = running();
     if (run.length >= MAX()) return;
     const browsing = run.filter((w) => w.kind === 'browse').length;
-    const next = queued().find((w) => w.kind !== 'browse' || browsing < BROWSE_MAX);
+    const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
@@ -312,6 +314,8 @@ async function launch(w) {
   const taken = new Set(running().filter((x) => x.id !== w.id).map((x) => x.slot));
   w.slot = Array.from({ length: HARD_CAP }, (_, i) => i + 1).find((n) => !taken.has(n)) || 1;
   update(w, { status: 'running', startedAt: w.startedAt && resuming ? w.startedAt : Date.now(), attempts: (w.attempts || 0) + (resuming ? 0 : 1), progress: resuming ? 'Watching it again after a server restart' : 'Starting' });
+  if (w.rerunAt && await rerunSwitchedOff(w)) { ctrls.delete(w.id); pump(); return; } // checked while it holds its slot, so the cap stays true
+  if (w.rerunAt) update(w, { rerunAt: null }); // the wait is over
   let out;
   let release = () => {};
   try {
@@ -329,10 +333,92 @@ async function launch(w) {
   ctrls.delete(w.id);
   require('./workerTools').revoke(w.id).catch(() => {}); // its tool token ends with it
   if (w.kind === 'code') out = codeStatus(out);
+  if (w.kind === 'code' && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
   pump();
+}
+
+// ── A failed code job reruns itself (server/workerRerun.js; spoken switch worker_auto_rerun, default on) ──
+// Owner, 2026-12-09: "If it fails, it needs to rerun until it's fixed and ready." The job goes back in line
+// as queued (so it takes a slot like any job, 5 cap) with rerunAt set; the next run is dispatched on the same
+// branch and issue with the failure reason on the issue, so every earlier report is in its prompt.
+const rerunTimers = new Map();
+function armRerun(w) {
+  clearTimeout(rerunTimers.get(w.id));
+  const ms = Math.max(0, (w.rerunAt || 0) - Date.now());
+  const t = setTimeout(() => { rerunTimers.delete(w.id); pump(); }, Math.min(ms, 2 ** 31 - 1) + 50);
+  if (t.unref) t.unref();
+  rerunTimers.set(w.id, t);
+}
+// He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
+async function rerunSwitchedOff(w) {
+  if (w.kind !== 'code' || !w.rerunAt) return false;
+  if (await require('./switches').isOn('worker_auto_rerun').catch(() => true)) return false;
+  update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
+  report(w);
+  return true;
+}
+const fmtAt = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' ET';
+async function queueRerun(w, dec, { adopted = false } = {}) {
+  const R = require('./workerRerun');
+  const reasons = [...(w.failReasons || [])];
+  if (dec.kind === 'failure') reasons.push(dec.reason);
+  const failStreak = dec.kind === 'failure' ? (w.failStreak || 0) + 1 : (w.failStreak || 0);
+  const withIssue = !!w.issue;
+  const leg = (w.leg || 1) + 1;
+  if (withIssue) {
+    const repo = d().repo();
+    await d().gh(`/repos/${repo.owner}/${repo.repo}/issues/${w.issue}/comments`, { method: 'POST', body: { body: R.issueNote(w, dec, w.leg || 1) } })
+      .catch((e) => console.error(`workers failed: auto rerun: note on #${w.id}'s issue: ${e.message}`));
+  }
+  update(w, {
+    status: 'queued', rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
+    failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
+    rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
+    ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
+    progress: dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
+  });
+  armRerun(w);
+  if (dec.kind === 'failure' && failStreak >= R.NOTIFY_AFTER && !w.streakNoticed) {
+    update(w, { streakNoticed: true });
+    Promise.resolve().then(() => d().tell(R.noticeText(w, w.failReasons), ownerOf(w))).catch((e) => {
+      console.error(`workers failed: auto rerun: couldn't send the notice for #${w.id}: ${e.message}`);
+      require('./loud').tellAra(`rerun:${w.id}`, `"${w.title}" has failed ${R.NOTIFY_AFTER} runs in a row and keeps going; the notice couldn't be sent (${String(e.message).slice(0, 100)}).`);
+    });
+  }
+  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
+}
+// true = the run was turned into a rerun (no report to him now).
+async function autoRerun(w, out, aborted) {
+  try {
+    const R = require('./workerRerun');
+    const on = await require('./switches').isOn('worker_auto_rerun').catch(() => true);
+    const body = verdictOf(out.result).body || String(out.result || '');
+    const dec = R.decide(w, out, { on, aborted, body });
+    if (!dec) return false;
+    if (out.status === 'failed') logFailure(w, out.result); // still on the record, and the sentinel's failure log
+    await queueRerun(w, dec);
+    return true;
+  } catch (e) {
+    console.error(`workers failed: auto rerun: ${e.message}`); // never lose the report: it goes out as before
+    return false;
+  }
+}
+// Jobs that already failed on a usage limit before this existed (the nightly and live reviews, 2026-12-09) wait for the reset too.
+async function adoptLimited() {
+  const R = require('./workerRerun');
+  if (!(await require('./switches').isOn('worker_auto_rerun').catch(() => true))) return;
+  for (const w of Object.values(list)) {
+    if (w.kind !== 'code' || w.status !== 'failed' || w.adopted || R.NO_RERUN_PURPOSE.has(w.purpose) || !w.endedAt) continue;
+    const body = verdictOf(w.result).body || String(w.result || '');
+    if (!R.limitText(body)) continue;
+    const dec = R.decide(w, { status: 'failed', result: body }, { now: w.endedAt, body });
+    if (!dec || dec.kind !== 'limit') continue;
+    update(w, { adopted: true });
+    await queueRerun(w, dec.at > Date.now() ? dec : { ...dec, at: Date.now() + 60e3 }, { adopted: true });
+  }
 }
 
 const BLOCKED = /\b(blocked|could ?n[o']t|cannot|can't|unable to|no account (?:has been|was|exists|yet)|no (?:api )?key (?:exists|was|has)|not (?:been )?(?:created|completed|finished|successful)|(?:did|does|do) not (?:finish|complete|succeed|work)|failed|stuck at|stopped at)\b/i;
@@ -340,7 +426,7 @@ const WAITING = /\b(verif\w*|e-?mail|inbox|code|sign[ -]?in|log[ -]?in|captcha|p
 // What a finished browse run really is: done | needs_you | failed.
 // What only he can give: a code texted to his phone, an approval on his phone or an
 // authenticator, his ID / face / card, or his OK before something acts in the world.
-const ONLY_HIM = /\b(sms|text(ed)? (message|code)|texted|sent to (your|his) (phone|number)|phone number ending|on (your|his) phone|authenticator|2fa app|push notification|approve (it |the sign[ -]?in )?on|government id|photo id|selfie|face (scan|verification)|credit card|debit card|card (number|details)|payment (method|details)|billing|captcha|i'?m not a robot|(approve|ok|okay|permission|go[ -]ahead) (to|before) (send|post|buy|book|pay|delete|submit|connect|publish)|should i (send|post|buy|book|pay|delete|submit|connect|publish))\b/i;
+const ONLY_HIM = /\b(sms|text(ed)? (message|code)|texted|sent to (your|his) (phone|number)|phone number ending|on (your|his) phone|authenticator|2fa app|push notification|approve (it |the sign[ -]?in )?on|government id|photo id|selfie|face (scan|verification)|credit card|debit card|card (number|details)|payment (method|details)|billing|captcha|i'?m not a robot|(approve|ok|okay|permission|go[ -]ahead) (to|before) (send|post|buy|book|pay|delete|submit|connect|publish)|should i (send|post|buy|book|pay|delete|submit|connect|publish)|bot ?father|(?:telegram )?bot token|(?:in|from|on|with) your (?:own )?telegram (?:account|app)|your (?:own )?telegram (?:account|app)|create (?:a |the |your )?(?:new )?telegram bot)\b/i;
 const onlyHim = (q) => ONLY_HIM.test(String(q || ''));
 function browseStatus(r) {
   if (r.status === 'ask') return 'needs_you';
@@ -470,14 +556,14 @@ async function fileGrant(token, id) {
   return g && g.exp > Date.now() && g.ids.includes(id) ? g : null;
 }
 async function dispatch(w, base, branch, leg) {
-  const files_token = (w.leg ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
+  const files_token = (w.leg && !w.regrantFiles ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
   // Same for J.A.R.V.I.S.'s command tags (server/workerTools.js): one token per worker, kept across runs.
   const tools_token = w.toolsToken || await require('./workerTools').grantTools(w).catch((e) => { console.error(`workers failed: #${w.id} tools grant: ${e.message}`); return ''; });
   const server_url = (() => { try { return require('./redeploy').publicUrl() || ''; } catch { return ''; } })();
   // Plugins this run asks for (server/workerUsage.js); the runner's scan gate decides what really installs.
   const plugins = await require('./workerUsage').plugins(w);
-  await d().gh(`${base}/dispatches`, { method: 'POST', body: { event_type: 'worker-run', client_payload: { worker: w.id, issue: w.issue, branch, title: w.title.slice(0, 60), leg, max_legs: MAX_LEGS(), server_url, files_token, tools_token, plugins } } });
-  update(w, { dispatchedAt: Date.now(), leg, filesToken: files_token || undefined, toolsToken: tools_token || undefined, plugins });
+  await d().gh(`${base}/dispatches`, { method: 'POST', body: { event_type: 'worker-run', client_payload: { worker: w.id, issue: w.issue, branch, title: w.title.slice(0, 60), leg, max_legs: legCap(w), server_url, files_token, tools_token, plugins } } });
+  update(w, { dispatchedAt: Date.now(), leg, filesToken: files_token || undefined, toolsToken: tools_token || undefined, plugins, regrantFiles: false });
 }
 
 // A code worker on its own GitHub runner (.github/workflows/worker.yml).
@@ -531,9 +617,9 @@ async function runCode(w, signal) {
     const comments = await d().gh(`${base}/issues/${w.issue}/comments?per_page=100`).catch(() => null);
     const leg = w.leg || 1;
     const done = (comments || []).find((c) => /<!-- worker-result/.test(c.body || '') && ((/leg=(\d+)/.exec(c.body) || [0, '1'])[1] === String(leg)));
-    if (done && /status=continue/.test(done.body) && leg < MAX_LEGS()) {
+    if (done && /status=continue/.test(done.body) && leg < legCap(w)) {
       // Too big for one run: the next run picks up on the same branch and issue.
-      update(w, { leg: leg + 1, runId: null, runUrl: null, completedSeen: null, progress: `Continuing — run ${leg + 1} of up to ${MAX_LEGS()}` });
+      update(w, { leg: leg + 1, runId: null, runUrl: null, completedSeen: null, failStreak: 0, progress: `Continuing — run ${leg + 1} of up to ${legCap(w)}` });
       await dispatch(w, base, branch, leg + 1);
       continue;
     }
@@ -740,6 +826,8 @@ async function recover() {
       report(w);
     } else update(w, { status: 'queued', progress: 'Restarting after a server restart' });
   }
+  await adoptLimited().catch((e) => console.error(`workers failed: auto rerun: adopting limit failures: ${e.message}`));
+  for (const w of Object.values(list)) if (w.status === 'queued' && w.rerunAt) armRerun(w); // a waiting rerun survives the restart
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
@@ -885,7 +973,7 @@ async function boardTick() {
 function line(w) {
   const mins = Math.max(0, Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000));
   const now = w.percent != null ? `${w.percent}%${w.current ? ` (${w.current})` : ''}` : progressLabel(w);
-  return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of 5` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
+  return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of 5` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${w.status === 'queued' && w.rerunAt ? ` — running again ${w.rerunKind === 'limit' ? `after the usage limit resets (${fmtAt(w.rerunAt)})` : 'with a different approach'}; last reason: ${String(w.rerunReason || '').slice(0, 160)}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
 }
 
 // Is a finished worker's branch already in main? Worked out from GitHub, never from
@@ -1493,7 +1581,7 @@ const GO = /\b(go( ahead| for it)?|do (it|that|this|both|all)|yes|yeah|yep|yup|s
 const ORDER = /^(please\s+)?(make|create|set ?up|build|write|draft|design|get|find|research|sign (me )?up|register|open|start|run|fix|update|change|add|put|prepare|handle|finish|redo|retry|try|rebuild|install|connect|look into|check|compare|transcribe|clip|edit|scan|send|remove|leave|stop|turn|switch|rename|replace|disable|enable|drop|swap|use|keep|delete|show|give|take|move|merge|cancel|review|test|deploy)\b/i;
 const QUESTION = /^(why|what|how|when|where|who|which|is|are|was|were|did|does|do|has|have|should|would)\b|\?\s*$/i;
 function ownerGo(text) {
-  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+  const t = stripReply(text);
   if (!t || SYSTEM_TURN.test(t)) return false;
   return goWords(t.replace(/^\[[^\]]{0,40}\]\s*/, '')); // a "[Mon 3:00 PM]" stamp in front
 }
@@ -1529,10 +1617,15 @@ function statusQuestion(t) {
   if (!parts.length || !STATUS_Q.test(parts[parts.length - 1])) return false;
   return !(parts.length > 1 && /^(?:yes|yeah|yep|go|go ahead|do it|ok(?:ay)?|sure)\b/i.test(parts[0]));
 }
+// "All four", "both", "all of them", "everything": picking the whole list J.A.R.V.I.S. just offered (owner, 2026-12-09 8:26 PM
+// ET: "All four" wasn't a go). Whole message only; a bare pick of nothing offered starts nothing, because the model has to
+// emit the start tag for the plan it made.
+const PICK_ALL = /^(?:(?:ok(?:ay)?|yes|yeah|yep|so|and|please|just)[\s,]+)*(?:all|both|every(?:thing| one)?)(?:\s+(?:of\s+)?(?:the\s+)?(?:two|three|four|five|six|seven|eight|them|those|these|it|the above|of it))?(?:\s+(?:please|sir|of them))?\s*[.!]*$/i;
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
   if (statusQuestion(t)) return false;
+  if (PICK_ALL.test(t.replace(LEAD_IN, '').trim())) return true;
   if (NEED.test(t.replace(LEAD_IN, '').trim())) return true;
   if (GO.test(t) || CONTINUE_LOOSE.test(t.replace(LEAD_IN, ''))) return true;
   if (WANT_NOT.test(t)) return true;
@@ -1547,7 +1640,7 @@ function goWords(t) {
 // "I only asked, was it possible? I didn't say build anything"). "can you <order>" is still an order (goWords).
 const POSSIBLE = /^(?:(?:hey|ok(?:ay)?|so|um|and|but|also|jarvis|j\.a\.r\.v\.i\.s\.?)[\s,.!:-]+)*(?:can|could|would|will) (?:we|it|that|this|they|blender|[a-z0-9.]+) (?!you\b)|^(?:is|was) (?:it|that|this) (?:possible|doable|able)|^(?:is|would) there (?:a way|be a way)|^(?:would it be|could it be) possible/i;
 function possibilityQuestion(text) {
-  const t = String(text || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  const t = stripReply(text).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
   if (!t || SYSTEM_TURN.test(t) || goWords(t)) return false;
   return t.split(/(?<=[.!?\n])\s+/).some((x) => /\?\s*$/.test(x) && POSSIBLE.test(x.replace(LEAD_IN, '').trim()));
 }
@@ -1556,24 +1649,49 @@ function possibilityQuestion(text) {
 // both became Start cards). ownerGo stays the fast path; only when it says no does one cheap
 // Claude yes/no read his message against J.A.R.V.I.S.'s previous reply. The "agree first" rule
 // stands: a go needs a plan already put to him or a direct order. Unsure / failure = no go.
-const INTENT_SYSTEM = `You judge ONE message from Mr. Burrus to his assistant J.A.R.V.I.S. Decide whether he is CLEARLY telling J.A.R.V.I.S. to go ahead and do the work now: either a direct order ("I need X", "I want X turned on", "clearly I want X", "I already told you, do it", "make X happen"), or agreement to a plan or offer J.A.R.V.I.S. already made in his previous reply. Frustration, typos and voice-to-text mistakes are normal and still count if the order is clear.
+const INTENT_SYSTEM = `You judge ONE message from Mr. Burrus to his assistant J.A.R.V.I.S. Decide whether he is CLEARLY telling J.A.R.V.I.S. to go ahead and do the work now: either a direct order ("I need X", "I want X turned on", "clearly I want X", "I already told you, do it", "make X happen"), or agreement to a plan or offer J.A.R.V.I.S. already made. Judge by MEANING, never by keywords. Frustration, typos and voice-to-text mistakes are normal and still count if the order is clear.
+If he used Telegram's reply on a specific message, THAT message is the one he is answering, whatever else came after it. Otherwise the plan or offer he answers is in J.A.R.V.I.S.'s recent replies (newest last); an offer may be a few messages back, with unrelated replies after it. A short answer that picks from an offer ("all four", "the first two", "both", "just the second", "do it", "yes, start all four") IS a go when an offer with options is there.
 It does NOT count: a question ("can we…", "is it possible", "what's wrong with…", "what do we have waiting"), a problem report or complaint with no plan offered and no order, a request only to explain or look at something, a "no", "wait", "not yet", or any rejection of the plan, or a message that only comments.
-If unsure, answer NO. Reply with exactly one word: YES or NO.`;
-async function intentGo(asked, prev) {
-  const raw = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
-  const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
-  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || HOLD.test(t)) return false;
-  try {
-    const user = `J.A.R.V.I.S.'s previous reply (the plan or offer he may be answering):\n${String(prev || '(none)').slice(0, 2500)}\n\nMr. Burrus's message:\n${t}\n\nIs he clearly telling J.A.R.V.I.S. to go ahead? YES or NO.`;
-    const out = await (deps && deps.judge ? deps.judge(INTENT_SYSTEM, user) : require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
-    return /^\s*yes\b/i.test(String(out || ''));
-  } catch (e) { console.error(`worker gate failed: ${e.message}`); return false; }
+Answer exactly one word: YES (clearly a go), NO (clearly not: a question, report, hold or comment), or UNSURE (a short answer that might be picking from an offer but you cannot tell which offer or what he picked).`;
+// The message he swiped to reply to (routes/telegram.js repliedTo). It is the offer he is answering; the newest reply in the
+// history may be anything (2026-12-09 8:20 PM: "All four." answered a four-fix offer, the newest row was a bot-token reply).
+const QUOTED = /^\s*\[HE IS REPLYING TO ([\s\S]*?:\s*)"([\s\S]*?)"\.? What he says next is about THAT message[^\]]*\]\s*/;
+function quotedReply(asked) {
+  const m = String(asked || '').match(QUOTED);
+  if (!m) return null;
+  return { body: m[2].trim(), his: /^HIS OWN/i.test(m[1] || '') };
 }
+function stripReply(asked) {
+  return String(asked || '').replace(QUOTED, '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
+}
+async function intentVerdict(asked, prev) {
+  const raw = stripReply(asked);
+  const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || HOLD.test(t)) return 'no';
+  try {
+    const q = quotedReply(asked);
+    const quoted = q ? `\n\nHE REPLIED TO THIS MESSAGE (${q.his ? 'one of his own earlier messages' : "J.A.R.V.I.S.'s message"}):\n${q.body.slice(0, 2500)}` : '';
+    const user = `J.A.R.V.I.S.'s recent replies, oldest first (the plan or offer he may be answering):\n${String(prev || '(none)').slice(0, 5000)}${quoted}\n\nMr. Burrus's message:\n${t}\n\nIs he clearly telling J.A.R.V.I.S. to go ahead? YES, NO or UNSURE.`;
+    const out = await (deps && deps.judge ? deps.judge(INTENT_SYSTEM, user) : require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
+    const w = String(out || '');
+    return /^\s*yes\b/i.test(w) ? 'yes' : /^\s*unsure\b/i.test(w) ? 'unsure' : 'no';
+  } catch (e) { console.error(`worker gate failed: ${e.message}`); return 'no'; }
+}
+async function intentGo(asked, prev) { return (await intentVerdict(asked, prev)) === 'yes'; }
 async function lastJarvisReply(q, persona = 'jarvis') {
   try {
-    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 1", [persona === 'ara' ? 'ara' : 'jarvis']);
-    return rows && rows[0] ? String(rows[0].content || '') : '';
+    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 3", [persona === 'ara' ? 'ara' : 'jarvis']);
+    // newest LAST, so bareYesToHisQuestion still reads the newest reply's final sentence
+    return (rows || []).map((r) => String(r.content || '')).reverse().join('\n\n---\n\n');
   } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
+}
+// The last few replies (oldest first), so an offer two or three messages back is still seen.
+async function recentJarvisReplies(q, persona = 'jarvis', n = 4) {
+  try {
+    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT " + (n | 0), [persona === 'ara' ? 'ara' : 'jarvis']);
+    const list = (rows || []).map((r) => String(r.content || '').slice(0, 1800)).reverse();
+    return list.map((c, i) => `--- reply ${i + 1} of ${list.length} ---\n${c}`).join('\n\n');
+  } catch (e) { console.error(`worker gate failed: previous replies: ${e.message}`); return ''; }
 }
 // A bare "Yes" answers the question J.A.R.V.I.S. just asked, not an older offer (owner, 2026-12-06: he sent a link
 // that failed, J.A.R.V.I.S. asked "Can you resend it, or just forward the post?", his "Yes" started the earlier
@@ -1583,7 +1701,7 @@ const BARE_YES = /^(?:(?:ok(?:ay)?|so|well)[\s,]+)?(?:yes|yeah|yep|yup|sure|ok(?
 const ASKS_HIM = /^(?:can|could|would|will) you\b|\b(?:re-?send|forward|send me|give me|share|paste|which (?:one|link|video)|what(?:'s| is) (?:the|your))\b/i;
 const OFFERS_WORK = /\b(?:want me to|should i|shall i|do you want me|would you like me|i can (?:build|start|put))\b/i;
 function bareYesToHisQuestion(asked, prev) {
-  const t = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
+  const t = stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
   if (!BARE_YES.test(t)) return false;
   const sents = String(prev || '').trim().split(/(?<=[.!?])\s+/).filter(Boolean);
   const last = sents[sents.length - 1] || '';
@@ -1593,14 +1711,18 @@ function bareYesToHisQuestion(asked, prev) {
 async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
   const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
-  if (depth === 0 && !replay && BARE_YES.test(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '').trim())) {
-    const prev0 = await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
+  if (depth === 0 && !replay && BARE_YES.test(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').trim())) {
+    const qr = quotedReply(asked);
+    const prev0 = qr && !qr.his ? qr.body : await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   }
   if (depth === 0 && ownerGo(asked)) return { run: true };
-  if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(String(asked || '').replace(/^\[[^\]]{0,40}\]\s*/, '')) && String(asked || '').trim()) {
-    const prev = await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
-    if (await intentGo(asked, prev)) return { run: true };
+  if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '')) && stripReply(asked)) {
+    const prev = await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
+    const verdict = await intentVerdict(asked, prev);
+    if (verdict === 'yes') return { run: true };
+    // Unsure what he picked: no silent Start card, J.A.R.V.I.S. asks him one short question.
+    if (verdict === 'unsure') return { run: false, text: `${tagName}: NOT STARTED — his short answer might be picking from an offer, but it isn't clear which offer or which options. Nothing is running and no card was made. Ask him ONE short question that names the options you offered ("All four fixes, or only some?") and start the moment he answers. Speak as yourself, in the first person.` };
   }
   if (depth === 0 && possibilityQuestion(asked)) return { run: false, text: `${tagName}: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   const pa = parseStartArg(arg);
@@ -1634,4 +1756,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

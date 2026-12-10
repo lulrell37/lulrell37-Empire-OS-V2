@@ -9,6 +9,8 @@
 //   jarvis    -> TELEGRAM_BOT_TOKEN_JARVIS
 //   selene    -> TELEGRAM_BOT_TOKEN_SELENE
 //   aisha     -> TELEGRAM_BOT_TOKEN_AISHA
+//   batman    -> TELEGRAM_BOT_TOKEN_BATMAN   (else app_settings.telegram_token_batman, set by [BOT_TOKEN])
+//   abraham   -> TELEGRAM_BOT_TOKEN_ABRAHAM  (else app_settings.telegram_token_abraham)
 // TELEGRAM_OWNER_ID is shared across all of them.
 const crypto = require('crypto');
 const { toTelegramHtml } = require('./telegramMedia');
@@ -25,7 +27,13 @@ const BOT_TOKENS = {
   jarvis: process.env.TELEGRAM_BOT_TOKEN_JARVIS || '',
   selene: process.env.TELEGRAM_BOT_TOKEN_SELENE || '',
   aisha: process.env.TELEGRAM_BOT_TOKEN_AISHA || '',
+  batman: process.env.TELEGRAM_BOT_TOKEN_BATMAN || '',
+  abraham: process.env.TELEGRAM_BOT_TOKEN_ABRAHAM || '',
 };
+
+// Personas whose token can also come from app_settings (`telegram_token_<id>`, saved by [BOT_TOKEN]).
+// Env always wins; the others stay env-only so nothing changes for them.
+const SAVED_TOKEN_PERSONAS = ['batman', 'abraham'];
 
 const isOwner = (id) => OWNER_ID && String(id) === OWNER_ID;
 
@@ -325,6 +333,27 @@ for (const [personaId, token] of Object.entries(BOT_TOKENS)) {
   bots[personaId] = makeBot(personaId, token);
 }
 
+// Tokens saved by [BOT_TOKEN] (app_settings.telegram_token_<id>) for personas with no env token.
+// Called at boot before the webhooks are registered; never throws.
+async function loadSavedTokens() {
+  const loaded = [];
+  for (const id of SAVED_TOKEN_PERSONAS) {
+    if (BOT_TOKENS[id]) continue; // env wins
+    try {
+      const v = await require('./syncStore').getSetting(`telegram_token_${id}`, '');
+      if (v && typeof v === 'string') { bots[id] = makeBot(id, v.trim()); loaded.push(id); }
+    } catch (e) { console.error(`telegram failed: saved token for ${id}: ${e.message}`); }
+  }
+  return loaded;
+}
+
+// Swap in a new token for a persona (after [BOT_TOKEN] checked it).
+function useToken(personaId, token) {
+  if (!SAVED_TOKEN_PERSONAS.includes(personaId)) throw new Error(`no saved token for "${personaId}"`);
+  bots[personaId] = makeBot(personaId, token);
+  return bots[personaId];
+}
+
 const configuredBots = () => Object.values(bots).filter((b) => b.isConfigured());
 const botFor = (personaId) => bots[personaId] || null;
 
@@ -358,6 +387,6 @@ async function setWebhook(baseUrl) {
 module.exports = {
   ownLine, OWN_MARK, mem0Line, logOwn,
   OWNER_ID, isOwner,
-  bots, botFor, configuredBots, isConfigured,
+  bots, botFor, configuredBots, isConfigured, loadSavedTokens, useToken, SAVED_TOKEN_PERSONAS, BOT_TOKENS,
   notifyOwner, setWebhook,
 };

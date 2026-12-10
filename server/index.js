@@ -193,8 +193,10 @@ db.init()
     startSentinelCron();
     startAtlasInvestCron();
     startSeleneTrendsCron();
+    startWokeTheoryCron();
     startStephanieQuizCron();
     startHavenCheckupCron();
+    startBookReportsCron();
     startMondayScriptsCron();
     registerTelegramWebhook();
   })
@@ -538,11 +540,28 @@ function startHavenCheckupCron() {
   console.log('H.A.V.E.N. checkup cron scheduled (checks every 10m; morning 7:00 AM ET by default)');
 }
 
+// S.T.E.P.H.A.N.I.E.'s daily book report (server/bookReports.js): every 10 min the tick sends today's report once the
+// report time (default 7:30 PM ET) has come. BOOK_REPORTS=off stops it.
+function startBookReportsCron() {
+  if (process.env.BOOK_REPORTS === 'off') return console.log('Book reports cron disabled (BOOK_REPORTS=off)');
+  schedule('book_reports', '*/10 * * * *', () => require('./bookReports').tick()
+    .then((r) => { if (r && r.sent) console.log('book reports: sent', r.sent); }), { timezone: 'America/New_York' });
+  console.log('Book reports cron scheduled (checks every 10m; 7:30 PM ET by default)');
+}
+
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.
 function startSeleneTrendsCron() {
   if (process.env.SELENE_TRENDS === 'off') return console.log('S.E.L.E.N.E. Instagram watch cron disabled (SELENE_TRENDS=off)');
   schedule('instagram_watch', '0 7 * * 1,4', () => require('./seleneTrends').runInstagramWatch().then((r) => console.log('instagram watch:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('instagram watch failed:', e.message)), { timezone: 'America/New_York' });
   console.log('S.E.L.E.N.E. Instagram watch cron scheduled (07:00 ET Mon + Thu)');
+}
+
+// W.O.K.E.'s conspiracy theory of the day (server/wokeTheory.js): a 10-min tick sends it once a day from
+// 12 PM ET (changeable by [THEORY_TIME]). WOKE_THEORY=off stops it; spoken switch woke_theory; away skips it.
+function startWokeTheoryCron() {
+  if (process.env.WOKE_THEORY === 'off') return console.log('W.O.K.E. theory of the day cron disabled (WOKE_THEORY=off)');
+  schedule('woke_theory', '*/10 * * * *', () => require('./wokeTheory').tick().then((r) => r && (r.sent || r.failed) && console.log('woke theory:', JSON.stringify(r))).catch((e) => console.error('woke theory failed:', e.message)));
+  console.log('W.O.K.E. theory of the day cron scheduled (12:00 ET by default)');
 }
 
 // W.O.K.E.'s X stories cron is gone (owner, 2026-12-07): X breaking news reaches him through W.I.R.E.'s hourly
@@ -576,7 +595,8 @@ function startAutoAtlasCron() {
 // TELEGRAM_OWNER_ID + at least one TELEGRAM_BOT_TOKEN[_PERSONA] + PUBLIC_URL (the
 // deployment's public https origin). Without PUBLIC_URL, register once by hand:
 // POST /telegram/set-webhook { url }.
-function registerTelegramWebhook() {
+async function registerTelegramWebhook() {
+  await telegram.loadSavedTokens().catch((e) => console.error('telegram failed: saved tokens:', e.message));
   if (!telegram.isConfigured()) return console.log('telegram bots disabled (set TELEGRAM_OWNER_ID + a TELEGRAM_BOT_TOKEN[_PERSONA])');
   const live = telegram.configuredBots().map((b) => b.personaId).join(', ');
   if (!process.env.PUBLIC_URL) return console.log(`telegram bots on (${live}) — set PUBLIC_URL to auto-register webhooks, or POST /telegram/set-webhook`);

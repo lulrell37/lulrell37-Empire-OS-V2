@@ -14,7 +14,7 @@ const d = () => deps || { getSetting, setSetting, now: () => Date.now() };
 // Which persona a switch key's loop speaks for. Not listed (trading, sentinel, reminders,
 // nudges, memory, backups) = never paused by away.
 const KEY_PERSONA = {
-  stephanie_quiz: 'stephanie', haven_health: 'haven', haven_checkup: 'haven', aisha_politics: 'aisha', woke_read: 'woke', woke_x: 'woke',
+  stephanie_quiz: 'stephanie', book_reports: 'stephanie', haven_health: 'haven', haven_checkup: 'haven', aisha_politics: 'aisha', woke_read: 'woke', woke_x: 'woke', woke_theory: 'woke',
   stock_desk: 'atlas', auto_atlas: 'atlas', money_watch: 'atlas', instagram_watch: 'selene', monday_scripts: 'scribe',
   scout_signals: 'scout', scout_outreach: 'scout', site_desk: 'scout', auto_clip: 'rogue',
   news_wire: 'wire', breaking_watch: 'wire', econ_desk: 'wire', talon_updates: 'talon',

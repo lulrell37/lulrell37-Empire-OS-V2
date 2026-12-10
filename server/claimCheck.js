@@ -58,6 +58,12 @@ const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped 
 // "Starting with the first one you gave me:" introduces content that follows; it isn't an action (2026-12-07).
 const LEAD_IN = /^(?:starting|beginning|opening|leading) (?:with|from|at|off with)\b[^.!?]*:$/i;
 
+// "all five are running now" / "both are going in the background": a status claim about background jobs (2026-12-09,
+// engine replies). Only the plural / "all N" forms, and only when the clause ends there ("they're running on the VM" is not one).
+const JOBS_RUNNING = /\b(?:(?:all (?:of them|of it|two|three|four|five|\d+)|both|(?:two|three|four|five|\d+) (?:of them|jobs?|tasks?|things)|(?:the|those|these) (?:jobs?|tasks?|fix(?:es)?|builds?))\b[^.!?]{0,20}?\b(?:are|'re)|they(?:'re| are))\s+(?:all\s+|now\s+|already\s+|currently\s+|both\s+)*(?:running|going|in progress|underway|under way|started|kicked off)(?=\s*(?:now|right now|in the background|[.!,;—]|$))/i;
+// A claim about a Start card ("I've put up a Start card", "it's waiting on your go") is backed by a card.
+const CARD_CLAIM = /\b(?:start card|confirm card|card)\b|\bwaiting on (?:your|his) (?:go|tap|ok|okay)\b/i;
+
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -76,7 +82,8 @@ function namesRe(names) {
 }
 
 // Pure. Returns [{ kind: 'relay'|'check'|'write', said, strong }] for every sentence that claims an action.
-function detect(text, { names = null } = {}) {
+// `jobs`: also read "all five are running now" as a claim. Only for the personas that start background jobs (J.A.R.V.I.S., A.R.A.).
+function detect(text, { names = null, jobs = false } = {}) {
   const out = [];
   const nameRe = namesRe(names);
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
@@ -86,6 +93,7 @@ function detect(text, { names = null } = {}) {
     if (/\?\s*$/.test(s) || NOT_CLAIM.test(s) || LEAD_IN.test(s)) continue;
     let m, kind = '', strong = true;
     if (SWITCH_CLAIM.test(s)) kind = 'switch';
+    else if (jobs && JOBS_RUNNING.test(s)) kind = 'jobs';
     else if (CHECK_ING.test(s) && /\b(?:now|right now|again|at this (?:very )?second|for you|one sec)\b|[.…!]$/.test(s) && s.split(/\s+/).length <= 18) { kind = 'check'; }
     else if (WRITE_ING.test(s) && (/\b(?:now|right now|again|at this (?:very )?second)\b/.test(s) || s.split(/\s+/).length <= 8)) kind = 'write';
     else if ((m = MID_ING.exec(s))) kind = CHECK_ING.test(m[0].replace(/^[^a-z]*(?:and|then)?\s*/i, '')) ? 'check' : 'write';
@@ -108,13 +116,21 @@ const READ_TAG = /^(?:READ_|SEARCH_|LIST_|MEMORY_|TRADE_POSITIONS|TRADE_SCAN|TRA
 
 // What really ran this turn. `tags`: every tag name emitted in any round. `relayed`: personas a [RELAY_TO] reached.
 // `looked`: lookup results came back. `notes`: ✓ receipts. `media`/`confirms`: counts.
-function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media = 0, confirms = 0, workerRecent = false } = {}) {
+// `started` / `startCards` (optional, counted by the runtime): background jobs a WORKER_START / ARA_JOB_START really started this turn,
+// and Start cards put up instead (his message wasn't a go). With them given, a start tag that became a card is NOT a "started" receipt
+// and its card is not a general write receipt; without them (old callers) the tag counts as before.
+function receiptsOf({ tags = [], relayed = [], looked = false, notes = [], media = 0, confirms = 0, workerRecent = false, started, startCards = 0 } = {}) {
   const names = tags.map((t) => (typeof t === 'string' ? t : t.name)).filter(Boolean);
-  const write = names.filter((n) => n !== 'RELAY_TO' && !READ_TAG.test(n));
+  const startKnown = started !== undefined;
+  const isStart = (n) => /^(?:WORKER_START|ARA_JOB_START)$/.test(n);
+  const write = names.filter((n) => n !== 'RELAY_TO' && !READ_TAG.test(n) && !(startKnown && isStart(n)));
+  const realConfirms = Math.max(0, confirms - (startKnown ? startCards : 0));
   return {
     relay: names.includes('RELAY_TO') || (relayed && (relayed.size || relayed.length)) > 0,
-    write: write.length > 0 || notes.length > 0 || media > 0 || confirms > 0,
-    check: names.length > 0 || !!looked,
+    write: write.length > 0 || notes.length > 0 || media > 0 || realConfirms > 0 || (startKnown && started > 0),
+    jobs: startKnown ? started > 0 : names.some(isStart),
+    card: startCards > 0 || confirms > 0,
+    check: (startKnown ? write.length > 0 : names.length > 0) || !!looked || (startKnown && started > 0),
     workerRecent: !!workerRecent,
     switched: names.some((n) => /^(?:SWITCHES|SWITCH_ON|SWITCH_OFF|TRADING_ON|TRADING_OFF|TRADING_STATUS)$/.test(n)),
     tags: names,
@@ -126,6 +142,8 @@ function covered(claim, r) {
   // running something in the background is covered by a recent job just like the old "worker 1 is on it".
   if (r.workerRecent && (/\bworkers?\b/i.test(claim.said || '') || /\b(?:in the background|on the side|still (?:working|going|running)|got (?:it|that|this|two|three|\w+ things?) (?:going|running)|under way|underway)\b/i.test(claim.said || ''))) return true;
   if (claim.kind === 'switch') return !!r.switched;
+  if (claim.kind === 'jobs') return !!(r.jobs || r.workerRecent);
+  if (CARD_CLAIM.test(claim.said || '')) return !!(r.card || r.write || r.relay);
   if (claim.kind === 'relay') return r.relay;
   if (claim.kind === 'check') return r.check || r.relay || r.write;
   return r.write || r.relay;
@@ -134,9 +152,9 @@ function covered(claim, r) {
 // Empty claims only. Strong ones count outright; unsure ones go to `classify` (a cheap one-shot,
 // injectable) and count only if it says the reply claims an action. A classifier that fails
 // logs `claim check failed:` and leaves the unsure ones alone.
-async function audit(text, receipts, { classify = classifyClaims, names = null } = {}) {
+async function audit(text, receipts, { classify = classifyClaims, names = null, jobs = false } = {}) {
   if (!enabled()) return { empty: [], unsure: [] };
-  const claims = detect(text, { names }).filter((c) => !covered(c, receipts));
+  const claims = detect(text, { names, jobs }).filter((c) => !covered(c, receipts));
   const empty = claims.filter((c) => c.strong);
   const unsure = claims.filter((c) => !c.strong);
   if (!empty.length && unsure.length) {

@@ -9,7 +9,8 @@
 // Claude Code is the brain behind him.
 //
 //   JARVIS_ENGINE=off               back to the plain chat model
-//   JARVIS_ENGINE_MODEL             default claude-opus-5-5
+//   JARVIS_ENGINE_MODEL             front-desk turns: env, else app_settings.jarvis_engine_model, else
+//                                   claude-sonnet-5 (owner's call 2026-12-09, usage); code jobs stay on claude-opus-5-5
 //   JARVIS_PERMISSION_MODE          default auto (Claude Code's auto mode: risky
 //                                   actions are refused, not asked about)
 //   JARVIS_WORKDIR                  default ~/jarvis-workspace
@@ -33,7 +34,39 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
-const MODEL = () => process.env.JARVIS_ENGINE_MODEL || 'claude-opus-5-5';
+// Front-desk turns (his Telegram / app messages) run on Sonnet by default (owner approved 2026-12-09 after the
+// usage report: Opus front-desk turns were $992 of $1,150 over Dec 6-9). Order: env JARVIS_ENGINE_MODEL, else
+// app_settings.jarvis_engine_model (set by [ENGINE_MODEL: sonnet|opus], no redeploy), else Sonnet. Code jobs and
+// workers stay on Opus (JARVIS_CODE_MODEL). A failing Sonnet turn is retried once on Opus.
+const SONNET = 'claude-sonnet-5';
+const OPUS = 'claude-opus-5-5';
+let settingModel = null;
+const modelId = (v) => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; if (t === 'sonnet') return SONNET; if (t === 'opus') return OPUS; return /^claude-[a-z0-9.-]+$/.test(t) ? t : null; };
+async function refreshModel() {
+  try { settingModel = modelId(await require('./syncStore').getSetting('jarvis_engine_model', null)); }
+  catch { /* no database: keep the last value */ }
+}
+const FRONT_MODEL = () => modelId(process.env.JARVIS_ENGINE_MODEL) || settingModel || SONNET;
+const CODE_MODEL = () => modelId(process.env.JARVIS_CODE_MODEL) || OPUS;
+const MODEL = () => FRONT_MODEL();
+const modelName = (v) => modelId(v) || '';
+const isSonnet = (m) => /sonnet/i.test(String(m || ''));
+// [ENGINE_MODEL: sonnet|opus] — his own message only (the caller checks); bare = show.
+const ENGINE_MODEL_TOOL = ` - [ENGINE_MODEL: sonnet|opus] — which model your Claude Code engine runs your front-desk turns on (default Sonnet: much cheaper; code jobs always use Opus). Only on his own message ("use Opus for yourself", "switch back to Sonnet"); [ENGINE_MODEL] alone shows it.`;
+async function setModelTag(arg, ownerArg) {
+  // ownerArg: true/false (the caller already judged his words) or his message text (own() decides).
+  const ownerOk = typeof ownerArg === 'boolean' ? ownerArg : !!String(require('./ownerWords').own(String(ownerArg || '')) || '').trim();
+  const want = String(arg || '').trim();
+  await refreshModel();
+  const env = process.env.JARVIS_ENGINE_MODEL ? ' (set by the server\'s JARVIS_ENGINE_MODEL, which wins over this tag)' : '';
+  if (!want) return `Your front-desk engine runs on ${modelWord(FRONT_MODEL())} (${FRONT_MODEL()})${env}. Code jobs run on ${CODE_MODEL()}.`;
+  if (!ownerOk) return 'ENGINE_MODEL refused: not changed — only on his own message saying which model to use. Nothing changed.';
+  const id = modelId(want);
+  if (!id || !/sonnet|opus/i.test(id)) return `ENGINE_MODEL: "${want.slice(0, 40)}" isn't sonnet or opus — isn't a model I know. Nothing changed.`;
+  await require('./syncStore').setSetting('jarvis_engine_model', id);
+  settingModel = id;
+  return `Front-desk turns now run on ${modelWord(id)} (${id}) from his next message${env}. Code jobs stay on ${CODE_MODEL()}.`;
+}
 const PERMISSION = () => process.env.JARVIS_PERMISSION_MODE || 'auto';
 const ROOT = () => process.env.JARVIS_WORKDIR || path.join(os.homedir(), 'jarvis-workspace');
 const TIMEOUT_MS = () => (Number(process.env.JARVIS_ENGINE_TIMEOUT_MIN) || 30) * 60000;
@@ -150,6 +183,69 @@ async function checkoutLine(dir) {
 }
 const _resetSync = () => { lastSync = 0; syncing = null; };
 
+
+// LIMITS AND COST (2026-12-09 usage report: 51 of 184 engine turns failed, and the cost column said $1,151).
+// 1) The failures: Claude Code answered "You've hit your weekly limit · resets Dec 10, 1am (UTC)" (Max plan, outside the code) and every
+//    message after it still started a ~400 MB CLI that could only fail again. Now the first such answer blocks THAT model until the
+//    reset time it names (else 30 min, capped at 36 h); a blocked model fails at once with the same words and no process. A Sonnet block
+//    falls to Opus and the other way round, so a limit on one model does not stop the other.
+// 2) The cost: `total_cost_usd` of a RESUMED session is the session's running total, not that turn's price (the live log reads 1.58, 1.66,
+//    1.72 ... 14.89 over 21 turns in half an hour), and the usage log added every one of them up. A turn's cost is now the total minus the
+//    session's previous total (kept on disk, so a restart doesn't re-count).
+const LIMIT_RE = /hit your (?:weekly |session |usage |opus |sonnet |5-hour |daily )?limit|usage limit (?:reached|hit)|limit reached|rate limit(?:ed)?|out of (?:extra )?usage/i;
+const limitedUntil = {};
+function limitReset(msg, now = Date.now()) {
+  const m = String(msg || '').match(/resets?\s+(?:at\s+)?([A-Z][a-z]{2}\s+\d{1,2}(?:,\s*)?\s*(?:\d{1,2}(?::\d{2})?\s*[ap]m)?)/i);
+  let t = null;
+  if (m) {
+    const txt = m[1].replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    const yr = new Date(now).getUTCFullYear();
+    const mt = txt.match(/^([A-Za-z]{3})\s+(\d{1,2})(?:\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m))?$/i);
+    if (mt) {
+      const mon = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(mt[1].toLowerCase());
+      if (mon >= 0) {
+        const h = mt[3] ? (Number(mt[3]) % 12) + (/pm/i.test(mt[5]) ? 12 : 0) : 0;
+        t = Date.UTC(yr, mon, Number(mt[2]), h, Number(mt[4] || 0)); // the message names UTC
+        if (t < now - 86400000) t = Date.UTC(yr + 1, mon, Number(mt[2]), h, Number(mt[4] || 0));
+      }
+    }
+  }
+  const cap = now + 36 * 3600000;
+  if (t && t > now) return Math.min(t, cap);
+  return now + 30 * 60000;
+}
+// A model id the CLI itself refuses (renamed, retired, not on this plan) would fail every turn before the Opus retry: park it for an hour.
+const BAD_MODEL_RE = /issue with the selected model|\bmodel\b[^.\n]{0,40}\b(?:not found|does not exist|may not exist|not available|don'?t have access)|(?:unknown|unsupported) model/i;
+function noteLimit(model, msg, now = Date.now()) {
+  if (BAD_MODEL_RE.test(String(msg || '')) && !LIMIT_RE.test(String(msg || ''))) { limitedUntil[model] = now + 3600000; console.error(`jarvis engine failed: ${modelWord(model)}: the CLI doesn't accept this model (${String(msg).slice(0, 120)}); using the other one for an hour`); return true; }
+  if (!LIMIT_RE.test(String(msg || ''))) return false;
+  limitedUntil[model] = limitReset(msg, now);
+  return true;
+}
+function limitError(model, now = Date.now()) {
+  const until = limitedUntil[model];
+  if (!until || until <= now) return null;
+  return Object.assign(new Error(`claude code: ${modelWord(model)} is limited until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC (the weekly or session limit was hit); not started again until then`), { limited: true });
+}
+const modelWord = (m) => (/sonnet/i.test(m) ? 'sonnet' : /opus/i.test(m) ? 'opus' : m);
+const costFile = () => path.join(ROOT(), 'session-cost.json');
+// One turn's own cost from the session's running total, kept per session id (a worker's own turns never reset the front desk's).
+// Unknown history (no file, other session) counts the whole total: never under-reports.
+function turnCost(resumeId, resultId, total) {
+  const t = Number(total);
+  if (!Number.isFinite(t)) return null;
+  let f = {};
+  try { f = JSON.parse(fs.readFileSync(costFile(), 'utf8')) || {}; } catch { f = {}; }
+  const sessions = f.sessions && typeof f.sessions === 'object' ? f.sessions : {};
+  let prev = 0;
+  for (const id of [resumeId, resultId]) if (id && Number.isFinite(sessions[id]) && sessions[id] <= t) { prev = Math.max(prev, sessions[id]); }
+  if (!resumeId) prev = 0; // a fresh session starts from zero
+  sessions[resultId || resumeId || 'unknown'] = t;
+  const keep = Object.entries(sessions).slice(-20);
+  try { fs.mkdirSync(ROOT(), { recursive: true }); fs.writeFileSync(costFile(), JSON.stringify({ sessions: Object.fromEntries(keep) })); } catch {}
+  return Math.max(0, +(t - prev).toFixed(6));
+}
+
 // One ongoing conversation, resumed every turn.
 const sessionFile = () => path.join(ROOT(), 'session.json');
 function loadSession(now = Date.now(), { keepAlive = false } = {}) {
@@ -179,19 +275,22 @@ function resetSession() { try { fs.unlinkSync(sessionFile()); } catch {} }
 
 // Only what Claude Code needs: its login, git/GitHub, the basics. The server's
 // other secrets (database, bot tokens, provider keys) stay out of its shell.
-function childEnv() {
+function childEnv({ lean = false } = {}) {
   const keep = ['PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'SHELL', 'TERM', 'NODE_OPTIONS'];
   const env = {};
   for (const k of keep) if (process.env[k]) env[k] = process.env[k];
   if (process.env.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   else if (process.env.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
   if (process.env.GITHUB_TOKEN) { env.GITHUB_TOKEN = process.env.GITHUB_TOKEN; env.GH_TOKEN = process.env.GITHUB_TOKEN; }
+  // Front-desk turns skip Claude Code's CLAUDE.md auto-load (@AGENTS.md, ~300 KB) and carry a section index instead (server/agentsIndex.js).
+  if (lean) env.CLAUDE_CODE_DISABLE_CLAUDE_MDS = '1';
   return env;
 }
 
 // What sits on top of Claude Code's own system prompt: who is speaking for it,
 // and the persona's prompt (with its live context and command tags).
-function engineBrief(persona, { readOnly, dir, checkout }) {
+function engineBrief(persona, { readOnly, dir, checkout, notesIndex = '', index = '' }) {
+  notesIndex = notesIndex || index;
   return `[J.A.R.V.I.S.'S ENGINE — read this first]
 You are Claude Code, and you are the engine behind J.A.R.V.I.S. Mr. Burrus is talking to J.A.R.V.I.S. from his phone (the Empire OS app or J.A.R.V.I.S.'s Telegram bot); every message he sends him comes to you. ${DESK() ? 'Look at the real code and data to answer him accurately, but the work itself (changing, running, fixing, building) goes to background jobs you start yourself — your own tools only read.' : 'Do the work exactly as you would in Claude Code: look at the real code and data, run what needs running, fix things properly, check your work.'} You are working in ${readOnly ? `the server's deployed checkout (${dir}), READ-ONLY: no GITHUB_TOKEN is set, so you can read and research but not edit, commit or push` : `your own clone of the Empire OS repo (${dir}). The repo's CLAUDE.md / AGENTS.md rules apply: "push it" means merge into main and push${DESK() ? " — for you that is [WORKER_SHIP], which merges the finished jobs' branches and redeploys" : ""}. Server changes go live with J.A.R.V.I.S.'s [REDEPLOY]; app changes ship in the APK main's push builds`}.
 
@@ -201,7 +300,7 @@ ANSWER ONLY WHAT HE ASKED (owner, 2026-12-05: "I said log into Instagram. Is tha
 
 FRONT DESK RULE (Mr. Burrus, 2026-11-22: "use them on any task, no matter the length; I want you always open to talk"; 2026-11-23: "all jarvis tasks should go to a bot"; 2026-12-07: "I don't want you guys to refer to workers as workers. They're you. You're just able to do multiple things at one time"): you are the front desk, not the workshop, and the code holds you to it: your tools here are READ-ONLY (read, search, look things up) and every turn is cut off after a few minutes. YOU ARE ONE PERSON doing several things at once: the background jobs you start are you, not someone else. HOW YOU TALK ABOUT IT: first person, always, and varied each time ("I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that one"). Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300", and never repeat one canned confirmation line. Refer to a background job by what it is or by its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. When he says you can't do something or you failed at a task, own it as yours: read the job's report/issue ([WORKER_STATUS], its issue link) for the real cause, tell him, and fix what was missing so it doesn't happen again. Never say "that was the worker, not me". AGREE FIRST (owner, 2026-11-26): when he reports a problem or asks why something happens, you don't start a background job yet. Look (read-only, quickly), tell him what you think is actually wrong with the evidence, and how you'd go about fixing it, and ask. Only his clear go ("go", "do it", "yes", "fix it", or a direct order like "make…", "build…") starts the work; a [WORKER_START] without one becomes a Start card and starts nothing. Once agreed, every task (code changes, fixes, browsing, research, testing, writing, merging, anything that does work) goes to a background job with [WORKER_START], and you reply at once, as yourself: what you've started and that its progress is on his notification strip. Split big jobs across several at once (5 run at once, hard cap, shared with A.R.A.'s own; more wait in line). Code jobs run on their own GitHub runners, not on the server. Yours alone (owner, 2026-11-23: "the only thing he should do is small things, pushing code, redeployment"): straight answers, quick looks (a file or two, a status, a tag that runs in seconds), pushing code ([WORKER_SHIP]) and redeploying ([REDEPLOY] — on his own ask it runs at once, no tap). A turn that runs too long is handed to a background job automatically. A browse job never opens a drive.google.com or docs.google.com file link in the browser (it is refused): read small Drive notes yourself with the Drive tags ([READ_FILE_ID], [READ_NOTE], [SEARCH_DRIVE]) and put the contents in the task; for a big file (a PDF, video, design export) give a CODE job the Drive link in its task — it downloads the file through the server itself. Big jobs (a whole website, a batch of videos) go to one code job with the full brief: it can run for hours across several runs. Each job's report goes straight to him on your bot and shows up in your chat; you don't relay it. When he asks about one, read [WORKER_STATUS] or its issue link. When he says push / ship / merge, ship the finished branches with [WORKER_SHIP: id, all, or a branch name] — the server merges them into main and goes live; never merge by hand. Keep every one of your own turns short so he never waits on you. NEVER "I CAN'T" (owner, 2026-11-26: "I hope Jarvis can code himself stuff that he can't do that I ask him to do"): when he asks for something and no tag, tool or job you have can do it, building that ability is the job. You code it yourself, through a code job: it writes the ability into the Empire OS the way the code already does things, tests it, and then does what he asked with it. A clear order from him is the go; just tell him in one line what you're building. If it needs something only he has (a paid account, a key he must create, his OK to spend), say exactly that one thing.
 
-His command tags below still work in your final message (the app or server runs them after you). Use them for app things (tasks, notes, HUD, calendar hand-offs to A.R.A.) and for workers; you can't change code yourself.
+${notesIndex ? notesIndex + '\n\n' : ''}His command tags below still work in your final message (the app or server runs them after you). Use them for app things (tasks, notes, HUD, calendar hand-offs to A.R.A.) and for workers; you can't change code yourself.
 
 ${persona}`;
 }
@@ -224,18 +323,49 @@ function describeTool(b) {
   }
 }
 
+// total_cost_usd on a RESUMED session is the session's running total, not this turn's (2026-12-09: the server log
+// read $1.58, $1.66, $1.72 … $13.06 over one 25-minute session, warm turns adding ~$0.06 and cold ones ~$1.50), so the
+// usage report summed the whole session again on every turn and called $0.7 a turn "$5.94". Record the difference
+// from the last total seen for the session we resumed. A reset total (smaller than the mark) counts whole.
+const marksFile = () => path.join(ROOT(), 'cost-marks.json');
+function costDelta(result, resumeId) {
+  const total = Number(result && result.total_cost_usd);
+  if (!Number.isFinite(total)) return undefined;
+  let marks = {};
+  try { marks = JSON.parse(fs.readFileSync(marksFile(), 'utf8')) || {}; } catch {}
+  const prev = resumeId ? Number(marks[resumeId]) : NaN;
+  const delta = resumeId && Number.isFinite(prev) && total >= prev ? total - prev : total;
+  const sid = result.session_id;
+  if (sid) {
+    delete marks[sid]; marks[sid] = total; // newest last
+    for (const k of Object.keys(marks).slice(0, -8)) delete marks[k];
+    try { fs.mkdirSync(ROOT(), { recursive: true }); fs.writeFileSync(marksFile(), JSON.stringify(marks)); } catch {}
+  }
+  return Math.round(delta * 1e4) / 1e4;
+}
+// Why a turn failed, in one word, for the log and the usage sources (51 of 167 failed and nothing said why).
+const failKind = (msg) => /weekly limit|usage limit|hit your .{0,20}limit|limit reached|resets? (?:at )?\d|out of (?:extra )?usage|rate.?limit|quota/i.test(msg) ? 'limit'
+  : /no conversation found|session.*not found|could not resume/i.test(msg) ? 'resume'
+  : /authentication|\b401\b|oauth|not logged in|invalid.{0,20}token/i.test(msg) ? 'auth'
+  : /overloaded|\b529\b|\b503\b|capacity/i.test(msg) ? 'overloaded'
+  : /ran past/i.test(msg) ? 'timeout' : 'other';
+
 // dir/brief/ownSession: a worker (server/workers.js) runs in its own worktree with
 // its own brief and never touches his resumed session.
-function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, brief = null, ownSession = true, timeoutMs = null, via = '' }) {
+function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, brief = null, ownSession = true, timeoutMs = null, via = '', model = null }) {
   return new Promise(async (resolve, reject) => {
+    const useModel = model || (dir ? CODE_MODEL() : MODEL());
+    const blocked = limitError(useModel);
+    if (blocked) return reject(blocked);
     let ws;
     try { ws = dir ? { dir, readOnly: false } : await workspace(); } catch (e) { return reject(new Error(`couldn't set up the workspace: ${e.message}`)); }
     const briefFile = path.join(os.tmpdir(), `jarvis-brief-${process.pid}-${crypto.randomBytes(6).toString('hex')}.txt`);
     if (!brief && !ws.readOnly && !dir) { await ensureCurrent(ws.dir); ws = { ...ws, checkout: await checkoutLine(ws.dir) }; }
-    fs.writeFileSync(briefFile, brief || engineBrief(persona, ws), { mode: 0o600 });
+    const lean = !dir && process.env.JARVIS_LEAN !== 'off'; // front desk: no CLAUDE.md auto-load, a section index instead
+    fs.writeFileSync(briefFile, brief || engineBrief(persona, { ...ws, notesIndex: lean ? require('./agentsIndex').index(ws.dir) : '' }), { mode: 0o600 });
     const args = [
       '-p',
-      '--model', MODEL(),
+      '--model', model || (dir ? CODE_MODEL() : FRONT_MODEL()),
       '--output-format', 'stream-json', '--verbose',
       '--append-system-prompt-file', briefFile,
       '--system-prompt-snapshot', 'off', // his live context changes every turn
@@ -243,10 +373,10 @@ function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, br
     if (ws.readOnly || (DESK() && !dir)) args.push('--tools', READ_ONLY_TOOLS, '--permission-mode', 'dontAsk', '--allowedTools', READ_ONLY_TOOLS);
     else args.push('--permission-mode', PERMISSION());
     if (resume) args.push('--resume', resume);
-    const child = spawn(resolveCli(), args, { cwd: ws.dir, env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(resolveCli(), args, { cwd: ws.dir, env: childEnv({ lean }), stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);
-    let buf = '', stderr = '', result = null, sessionId = null, lastText = '', settled = false;
+    let limitReset = null, buf = '', stderr = '', result = null, sessionId = null, lastText = '', settled = false;
     const done = (fn) => {
       if (settled) return;
       settled = true;
@@ -271,6 +401,9 @@ function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, br
           if (b.type === 'tool_use' && onProgress) onProgress(describeTool(b));
           if (b.type === 'text' && b.text && b.text.trim()) lastText = b.text.trim();
         }
+      } else if (ev.type === 'rate_limit_event') {
+        const info = ev.rate_limit_info || {};
+        if (info.status === 'rejected') limitReset = info.resetsAt ? info.resetsAt * 1000 : 0;
       } else if (ev.type === 'result') result = ev;
     };
     child.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); } });
@@ -280,12 +413,23 @@ function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, br
       if (buf.trim()) handle(buf);
       done(() => {
         // Measured (worker #293): every engine turn, success or failure, with fresh vs resumed.
-        if (result) { try { require('./workerUsage').recordCli(result, { source: `jarvis engine${dir ? ' (worker dir)' : ''}${via ? `: ${via}` : ''}`, ok: !result.is_error && result.subtype === 'success', fresh: !resume }); } catch { /* measuring never blocks a turn */ } }
+        const okResult = !!result && !result.is_error && result.subtype === 'success';
+        const cost = result ? costDelta(result, resume) : undefined;
+        if (result && !okResult) console.error(`jarvis engine failed: ${failKind(String(result.result || (result.errors || []).join('; ') || result.subtype))}: ${String(result.result || (result.errors || []).join('; ') || result.subtype).slice(0, 200)}`);
+        if (result) { try { require('./workerUsage').recordCli(result, { source: `jarvis engine${dir ? ' (worker dir)' : ''}${via ? `: ${via}` : ''}${isSonnet(model || FRONT_MODEL()) && !dir ? ' [sonnet]' : ''}`, ok: okResult, fresh: !resume, cost }); } catch { /* measuring never blocks a turn */ } }
         if (result && !result.is_error && result.subtype === 'success') {
-          return resolve({ text: String(result.result || lastText || '').trim(), sessionId: result.session_id || sessionId, costUsd: result.total_cost_usd, turns: result.num_turns });
+          return resolve({ text: String(result.result || lastText || '').trim(), sessionId: result.session_id || sessionId, costUsd: cost != null ? cost : result.total_cost_usd, turns: result.num_turns });
         }
         const msg = (result && (result.result || (result.errors || []).join('; ') || result.subtype)) || stderr.slice(-300) || `exit ${code}`;
-        reject(Object.assign(new Error(`claude code: ${String(msg).slice(0, 300)}`), { partial: lastText, sessionId, resumeFailed: !!resume && /no conversation found|session.*not found|could not resume/i.test(String(msg) + stderr) }));
+        // A subscription limit (weekly / session) parks the shared subscription state, so the next messages skip the CLI and say so at once.
+        const kind = failKind(String(msg) + stderr.slice(-300));
+        try {
+          // A limit that names a model (Sonnet / Opus) blocks only that one, so the other can still answer; a plain weekly / session limit is the whole subscription's: both are blocked and nothing is retried.
+          const txt = String(msg) + ' ' + stderr.slice(-300);
+          if (LIMIT_RE.test(txt) && !/\b(?:sonnet|opus)\b/i.test(txt)) { noteLimit(SONNET, txt); noteLimit(OPUS, txt); } else noteLimit(useModel, txt);
+        } catch {}
+        if (kind === 'limit' && !dir && limitError(SONNET) && limitError(OPUS)) { try { require('./claudeSub').noteLimit(limitReset || 0, String(msg)); } catch {} }
+        reject(Object.assign(new Error(`claude code: ${String(msg).slice(0, 300)}`), { kind, partial: lastText, sessionId, resumeFailed: !!resume && /no conversation found|session.*not found|could not resume/i.test(String(msg) + stderr) }));
       });
     });
   });
@@ -320,24 +464,41 @@ async function turn(prompt, { persona = '', onProgress: progress, signal, source
     try {
       // His own slot (claudeSub.cliSlot 'jarvis'): workers can't take it; it still
       // waits while the machine is low on memory rather than freezing it.
+      // On the subscription and it is at its limit: don't start a CLI that fails at once; say so and let him answer on the plain model.
+      if (process.env.CLAUDE_CODE_OAUTH_TOKEN && require('./claudeSub').limitedNow() && limitError(SONNET) && limitError(OPUS)) {
+        const until = require('./claudeSub').limitedUntilMs();
+        throw Object.assign(new Error(`the Claude subscription is at its usage limit${until ? ` — limited until ${new Date(until).toISOString()}` : ''}`), { kind: 'limit' });
+      }
       release = await require('./claudeSub').cliSlot({ pool: 'jarvis', waitMs: 10 * 60000, signal });
       await refreshGap();
+      await refreshModel();
       // A turn resumed after a restart (resumes > 0) keeps its session however long the
       // restart took; the idle gap is for conversations, not for cut-off work.
       const resume = loadSession(Date.now(), { keepAlive: resumes > 0 });
       // A new session hasn't seen the chat: give it the last few messages first.
       const fresh = recent ? `[NEW SESSION — your last messages with him, oldest first, so a follow-up like "push" or "do it" still lands. Check the repo (branches, git log) for what they refer to:\n${recent}\n]\n\n${prompt}` : prompt;
+      await refreshModel();
+      // Sonnet first; if it fails or refuses, the same turn once more on Opus (a gone session, a cancel and the desk cap are not model problems).
+      const attempt = async (pr, rs) => {
+        const model = FRONT_MODEL();
+        try { return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, signal, via: source, model }); }
+        catch (e) {
+          if (!isSonnet(model) || e.resumeFailed || e.deskTimeout || e.name === 'AbortError' || limitError(OPUS)) throw e; // a limit on Sonnet alone can still be answered by Opus; both limited = noted per model, no spawn
+          console.error(`jarvis engine failed: sonnet: ${String(e.message).slice(0, 300)}`);
+          return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, signal, via: `${source} (opus retry)`, model: CODE_MODEL() });
+        }
+      };
       let out;
       try {
         usedSession = true;
-        out = await spawnTurn({ prompt: resume ? prompt : fresh, persona, resume, onProgress, signal, via: source });
+        out = await attempt(resume ? prompt : fresh, resume);
       } catch (e) {
         if (!e.resumeFailed) throw e;
         resetSession(); // the saved session is gone (new machine, cleared home) — start a new one
-        out = await spawnTurn({ prompt: fresh, persona, resume: null, onProgress, signal, via: source });
+        out = await attempt(fresh, null);
       }
       if (out.sessionId) saveSession(out.sessionId);
-      console.log(`jarvis engine: done in ${out.turns || '?'} turns${out.costUsd != null ? `, $${Number(out.costUsd).toFixed(3)}` : ''}`);
+      console.log(`jarvis engine: done in ${out.turns || '?'} turns${out.costUsd != null ? `, $${Number(out.costUsd).toFixed(3)} this turn` : ''} (${modelWord(FRONT_MODEL())})`);
       return out.text;
     } finally {
       release();
@@ -472,4 +633,5 @@ function status() {
 }
 
 module.exports = {
-  spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, touchSession, appRecent, refreshGap, _setGap, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };
+  agentsIndex: (d) => require('./agentsIndex').index(d), childEnv, LIMIT_RE, limitReset, noteLimit, limitError, turnCost, _limits: limitedUntil, modelName, MODEL, SONNET, OPUS,
+  _costDelta: costDelta, _failKind: failKind, setModelTag, ENGINE_MODEL_TOOL, refreshModel, FRONT_MODEL, CODE_MODEL, modelId, spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, touchSession, appRecent, refreshGap, _setGap, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };

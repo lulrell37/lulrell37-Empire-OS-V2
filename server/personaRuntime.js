@@ -370,7 +370,7 @@ ${SHARED_OPS}
  - [PROJECT_START: short name | one-paragraph brief | new or empire] opens it; [PROJECT_DONE] closes it.
  - [DELEGATE: name | the specific scoped task] — one or several in a reply. Each specialist's work comes back to you this turn; then synthesize for him: what each delivered, how it fits, what's decided, what still needs his call. Roles: Selene = brand & visual; Rogue = copy & content; J.A.R.V.I.S. = architecture & build feasibility; Atlas = pricing & payments; Asia = legal & compliance; Stephanie = training content; Haven = health & wellness content; Sage = research.
  - [BUILD_REQUEST: full spec] — files it to Claude Code (GitHub) after his Confirm tap; J.A.R.V.I.S. owns the build loop ([BUILD_REPLY: #issue | answer], [BUILD_MERGE: #issue]).
- THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. He does the same for stories that start on X, four times a day. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
+ THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. He also sends a conspiracy theory of the day (default 12 PM ET, graded, with sources; [THEORY_NOW] gets one now, [THEORY_TIME: 1pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
  STOCKS AND SOCIAL — A.T.L.A.S. picks stocks and tells him through you; [STOCK_PICKS] shows her open calls, [STOCK_DESK] makes her run the desk now (when he asks what stock to get into). S.E.L.E.N.E. watches Instagram: [INSTAGRAM_WATCH] runs her brief now. S.C.R.I.B.E. files 7 video scripts every Monday at 8 AM ET and he's told they came in: [MONDAY_SCRIPTS] gets them now. Don't read scripts out unless he asks for one: [READ_NOTE: Script — title]. Those three send him the result themselves.
  T.A.L.O.N. — TRADING:
  - T.A.L.O.N. trades gold, Bitcoin and the Nasdaq 100 ON HIS OWN, from the server, app open or not — he places, manages and closes his own orders on whichever account he's on whenever auto-trade is ON. Never tell Mr. Burrus T.A.L.O.N. can't place trades himself; he does. The TRADING line in LIVE CONTEXT says whether he's running and what his last scan did.
@@ -414,7 +414,7 @@ const PERSONA_EXTRA_TOOLS = {
 
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
-PERSONA_EXTRA_TOOLS.woke = ` - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
+PERSONA_EXTRA_TOOLS.woke = require('./wokeTheory').THEORY_TOOLS + `\n - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
  - [X_SEARCH: what to look for] — search X yourself: what's being said, by whom, a claim's spread, a handle's posts. Read only, you can't post. A post is a lead to check, never proof: reach and repetition don't make it true, and you only call coordination when you can show it. Each search costs money per post fetched, so use it when X actually matters to the question.`;
 
@@ -432,16 +432,18 @@ ${require('./designRender').DESIGN_TOOLS}
 
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
-PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
+PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./bookReports').ARA_LINE;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./jarvisEngine').ENGINE_MODEL_TOOL;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
-PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS;
-for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
+for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS + '\n' + require('./botToken').BOT_TOKEN_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
 // S.A.G.E. researches deep every time (owner, 2026-11-27). Overrides the general
@@ -660,7 +662,7 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
@@ -698,7 +700,12 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return out ? `${name}${arg ? ` "${arg}"` : ''}:\n${out}` : '';
       }
       if (name === 'DELEGATE' && arg && persona === 'ara') return await delegate(arg);
-      if (name === 'MEMORY_QUERY' && arg) return `MEMORY_QUERY "${arg}":\n${await memoryQuery(arg, persona)}`;
+      if (name === 'MEMORY_QUERY' && arg) {
+        const mq = await memoryQuery(arg, persona);
+        // Empty memory is never the end of the search: the result itself sends the persona on to Drive and the web (2026-12-10).
+        const emptyNote = require('./followThrough').memoryEmpty(mq) ? require('./followThrough').MEMORY_EMPTY_NOTE : '';
+        return `MEMORY_QUERY "${arg}":\n${String(mq).replace(/^\s*NOT_FOUND\b[:.\s-]*/i, 'Nothing found. ')}${emptyNote}`;
+      }
       if (name === 'READ_HUD') return `HUD:\n${await readHud()}`;
       if (name === 'BUILD_STATUS') return `BUILD PIPELINE:\n${await buildStatus()}`;
       if (serverLog.DIAG_TAGS.has(name) && ['jarvis', 'ara'].includes(persona)) return `${name}${arg ? ` "${arg}"` : ''} (live from this server):\n${serverLog.diagTag(name, arg)}`;
@@ -709,6 +716,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./wokeRead').runXStories({ force: true });
         return r.text ? `W.O.K.E.'S READ ON X (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. ON X: ${r.skipped || 'no result'}`;
       }
+      if (name === 'THEORY_NOW' && ['ara', 'woke'].includes(persona)) {
+        const r = await require('./wokeTheory').runNow();
+        return r.text ? `W.O.K.E.'S THEORY OF THE DAY (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. THEORY: ${r.skipped || 'no result'}`;
+      }
+      if (name === 'THEORY_TIME' && ['ara', 'woke'].includes(persona)) return `THEORY_TIME: ${await require('./wokeTheory').setTimeTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'WOKE_READ' && ['ara', 'woke'].includes(persona)) {
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
@@ -803,7 +815,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
-          return await require('./workers').tag(name, arg, { owner: 'ara' });
+          { const out = await require('./workers').tag(name, arg, { owner: 'ara' }); if (name === 'ARA_JOB_START' && sink && !/failed:|NOT STARTED/.test(String(out))) sink.started = (sink.started || 0) + 1; return out; }
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
@@ -811,9 +823,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try {
           if (name === 'WORKER_START') {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
-            if (!g.run) { if (sink && sink.confirms) sink.confirms.push(g.confirm); return g.text; }
+            if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
           }
-          return await require('./workers').tag(name, arg);
+          const out = await require('./workers').tag(name, arg);
+          if (name === 'WORKER_START' && sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
+          return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
@@ -859,6 +873,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./grokSub').TAGS.has(name)) {
         try { return await require('./grokSub').tag(name, arg, { persona }); }
         catch (e) { const m = require('./grokSub').scrub(e.message); console.error(`grok sub failed: ${name}: ${m}`); return `${name} failed: ${m}`; }
+      }
+      if (name === 'BOT_TOKEN' && arg) {
+        try { return await require('./botToken').tag(arg, { persona, asked, depth }); }
+        catch (e) { const m = require('./botToken').scrub(e.message); console.error(`telegram failed: bot token: ${m}`); return `BOT_TOKEN failed: ${m}`; }
       }
       if (name === 'GROQ_KEY' && arg && ['jarvis', 'ara'].includes(persona)) {
         try { return (await require('./llm').saveGroqKey(arg)).text; }
@@ -913,6 +931,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
+      if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
         // Grok's live X + web search, only because he asked (server/newsWire.js).
@@ -923,6 +942,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
+      if (name === 'ENGINE_MODEL' && persona === 'jarvis') {
+        const mine = depth === 0 && require('./ownerWords').says(asked, /\b(?:sonnet|opus)\b/i);
+        try { return `ENGINE_MODEL: ${await require('./jarvisEngine').setModelTag(arg, mine)}`; } catch (e) { console.error(`jarvis engine failed: model tag: ${e.message}`); return `ENGINE_MODEL failed: ${e.message}`; }
+      }
       if (name === 'NEWS_TIMES' && ['ara', 'jarvis'].includes(persona)) return `NEWS_TIMES: ${await require('./newsWire').setTimesTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'NEWS_NOW' && ['ara', 'wire'].includes(persona)) {
         const r = await require('./newsWire').refreshNewsBrief({ force: true, trigger: 'manual' });
@@ -1536,7 +1559,7 @@ async function memoryQuery(question, persona = 'ara') {
     + (rows.length ? `RAW EXCHANGES (synced from the app):\n` + rows.map((r) => `[${r.created_at ? shortMomentET(Number(r.created_at)) : r.date || ''}${r.category ? ' · ' + r.category : ''}]\n${r.content}`).join('\n\n') : '')).slice(0, 140000);
   const who = (ROSTER[persona] && ROSTER[persona].name) || persona;
   return claudeText(
-    `You are the private memory index for ${who}, one of Mr. Burrus's personas. Below are stored exchanges, newest first. Answer the recall question using ONLY what's here. When there is a FULL CONVERSATION section, that is the real record of the day: go through it in order and give every topic, decision, request and open item, with times and specifics (numbers, names, what was agreed, what was left undone), not a summary of the gist. Mem0's lines are short extracted facts; use them to fill in. Be specific — quote dates and details. If it's not covered, say so in one sentence. No preamble.\n\n=== MEMORIES ===\n${corpus}\n=== END ===`,
+    `You are the private memory index for ${who}, one of Mr. Burrus's personas. Below are stored exchanges, newest first. Answer the recall question using ONLY what's here. When there is a FULL CONVERSATION section, that is the real record of the day: go through it in order and give every topic, decision, request and open item, with times and specifics (numbers, names, what was agreed, what was left undone), not a summary of the gist. Mem0's lines are short extracted facts; use them to fill in. Be specific — quote dates and details. If it's not covered, begin your answer with the exact word NOT_FOUND, then one sentence on what was missing. No preamble.\n\n=== MEMORIES ===\n${corpus}\n=== END ===`,
     question,
     { maxTokens: days.length ? 1500 : 800 },
   );
@@ -1699,6 +1722,7 @@ function convoLines(history, userText, persona) {
     .join('\n');
 }
 async function saveMessage(persona, role, content) {
+  content = require('./botToken').scrub(content); // a BotFather token he pastes is never stored in the chat history
   await query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', [persona, role, content, Date.now()]);
   require('./chatLogs').notify(persona); // live Drive chat log (debounced, never throws)
 }
@@ -1869,9 +1893,19 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let engineNote = '';
   let engineUsed = false;
   let roundLabel = 'reply';
+  // A.R.A.'s deep mode (server/araDeep.js): a deep question is judged by meaning and answered on Claude with
+  // extended thinking; any failure drops this turn back to her normal Grok call.
+  const AD_DEEP = require('./araDeep');
+  let deepMs = 0; let asstMs = 0;
+  // ONE router (araDeep.route): deep | assistant | casual by meaning; casual (and any failure) is her normal Grok turn.
+  const lastAra = [...history].reverse().find((m) => m.role === 'assistant');
+  const lane = await AD_DEEP.route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven, lastReply: lastAra ? String(lastAra.content || '') : '' });
+  let deepOn = lane === 'deep';
+  let asstOn = lane === 'assistant';
+  let plainOnly = false; // the claim round on an engine turn runs on the plain model (the engine is never re-entered mid-turn)
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
-    if (engine && !engineNote) {
+    if (engine && !engineNote && !plainOnly) {
       try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, recent: convoLines(history.slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
       catch (e) {
         if (e.deskTimeout) {
@@ -1885,6 +1919,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         if (!replay && !queue) require('./loud').tellAra('jarvis-engine-down', `J.A.R.V.I.S.'s Claude Code engine failed: ${e.message.slice(0, 200)}. Until it's back he answers on the plain chat model; workers still run.`).catch(() => {});
         sys = `${sys}\n\n${await engineDownBlock(e.message)}`;
       }
+    }
+    if (deepOn) {
+      const t0 = Date.now();
+      try { const out = await AD_DEEP.answer(sys, msgs); deepMs += Date.now() - t0; if (deepMs > AD_DEEP.DEEP_BUDGET_MS) deepOn = false; AD_DEEP.record('claude'); return out; } // later rounds go back to Grok once a turn has spent its deep time
+      catch (e) { deepOn = false; console.error(`ara router failed: deep: ${e.message}`); AD_DEEP.record('fallback'); }
+    }
+    if (asstOn) {
+      const t0 = Date.now();
+      try { const out = await AD_DEEP.answerAssistant(sys, msgs); asstMs += Date.now() - t0; if (asstMs > AD_DEEP.ASSISTANT_BUDGET_MS) asstOn = false; AD_DEEP.record('assistant'); return out; } // later rounds go back to Grok once a turn has spent its Claude time
+      catch (e) { asstOn = false; console.error(`ara router failed: assistant: ${e.message}`); AD_DEEP.record('assistant_fallback'); }
     }
     return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' }));
   };
@@ -1925,6 +1969,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Also: "I'll have Scribe redo it" (a promise promisedHandoffs doesn't know) and his own order for someone
   // ("tell H.A.V.E.N. I'll eat when the work's done", "tell him to push the rest") that no [RELAY_TO] carried (worker #313).
   const dg = require('./delegation');
+  // An engine turn is a full Claude Code run (~$6): ONE extra round in total per turn, hand-off round included (server/roundGuard.js).
+  const RG = require('./roundGuard');
+  const budget = RG.roundBudget(() => !!engine && !engineNote);
   let ordered = [];
   if (dg.enabled() && !(sink && sink.replay)) {
     try {
@@ -1940,7 +1987,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   const unsentOrdered = () => ordered.filter((id) => !(sink.relayed && sink.relayed.has(id)));
   let owed = [...new Set([...unsent(), ...unsentOrdered()])];
-  if (owed.length) {
+  if (owed.length && budget.allow()) {
+    budget.use();
     if (T) T.step('Sending the hand-off');
     const who = owed.map((id) => `${ROSTER[id].name} (${id})`).join(', ');
     messages.push({ role: 'assistant', content: reply });
@@ -1962,7 +2010,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let claimNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled()) {
+    // What the checks may treat as a promise: sentences a started / queued job (this turn, or his last 30 min) or a plain
+    // capability answer already covers are dropped first (server/roundGuard.js).
+    const wlist = persona === 'jarvis' || persona === 'ara' ? await require('./workers').list().catch(() => []) : [];
+    const jobCovered = () => (RG.turnJobReceipt(findTags(replies.join('\n')), looked.join('\n')) ? 'turn' : RG.recentJob(wlist, persona) ? 'recent' : false);
+    const forPromise = (t) => RG.dropCovered(stripCues(stripTags(t)), { jobCovered: jobCovered(), userText });
+    const forOther = (t) => RG.dropCovered(stripCues(stripTags(t)), { userText });
     const extraRound = async (note, label = 'Follow-through') => {
+      if (!budget.allow()) return false;
+      budget.use();
       if (T) T.step(label);
       const prevRound = roundLabel; roundLabel = `round: ${label}`;
       try {
@@ -1975,7 +2031,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (inj) {
         looked.push(inj);
         messages.push({ role: 'assistant', content: fix });
-        messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n[Now give Mr. Burrus your reply: the answer itself, from what really happened. No tags.]` });
+        messages.push({ role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n${asking(userText)}[Now give Mr. Burrus your reply: the answer itself, from what really happened. No tags.]` });
         reply = await brain(messages);
         replies.push(reply);
         // The rewrite only argues with the flag: his answer (the lesson he asked for) stays.
@@ -1985,12 +2041,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         replies.pop();
         messages.length -= 2;
       } else reply = fix;
+      return true;
       } finally { roundLabel = prevRound; }
     };
     // "I can't" -> the lane owner does it (one round, his own top-level messages only).
     if (cantEligible) {
       const plain = stripCues(stripTags(reply));
-      const cant = ft.saysCant(plain);
+      const cant = ft.saysCant(forOther(reply));
       if (cant) {
         const owners = ft.cantOwners(userText, plain, persona).filter((o) => ROSTER[o]);
         const fresh = owners.filter((o) => !(sink.relayed && sink.relayed.has(o)));
@@ -2009,20 +2066,56 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         if (!dead && ft.endsAsking(plain) && String(userText || '').length > 12) {
           if (await ft.classifyDeadEnd(plain, userText)) dead = plain.slice(-300);
         }
+        // A short flat answer to a question ("No. It's not saved to Drive." — 8:16 PM Dec 7, nothing was checked) says a stored
+        // thing is absent with no lookup behind it: judged by meaning, only for a question he asked and a reply under 160 chars.
+        if (!dead && plain.length > 0 && plain.length < 160 && /\?/.test(String(userText || '')) && !ft.endsAsking(plain)) {
+          if (await ft.classifyNoInfo(plain, userText)) dead = plain.slice(-300);
+        }
         if (dead) await extraRound(ft.SEARCH_ROUND(dead, userText), 'Searching first');
       } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
     }
-    const asked = ft.asksOwner(stripCues(stripTags(reply)));
+    // A lookup ran (memory came back empty, or only the calendar was read) and the reply still comes up empty or hands the work
+    // back: memory, Drive and the web must ALL have been tried (2026-12-10, "No record of 'Big Papa' anywhere in our conversations,
+    // notes, or memory" after one empty [MEMORY_QUERY]). Judged by meaning; the model check runs only on a short reply after
+    // a lookup with a source still untried.
+    if (cantEligible && looked.length && !findTags(reply).length) {
+      try {
+        const left = ft.untriedSources(findTags(replies.join('\n')).map((t) => t.name));
+        const plain = stripCues(stripTags(reply));
+        if (left.length && plain.length && plain.length < 700) {
+          const said = ft.deadEnd(plain) || ft.givesUpOnInfo(plain) || (ft.searchCoverage(findTags(replies.join('\n')).map((t) => t.name)).any && (await ft.classifyNoInfo(plain, userText)) ? plain.slice(-300) : '');
+          if (said) await extraRound(ft.REMAINING_ROUND(said, left, userText), 'Searching the rest');
+        }
+      } catch (e) { console.error(`follow through failed: remaining sources: ${e.message}`); }
+    }
+    const asked = ft.asksOwner(forOther(reply));
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
     // "Running the create now" with no tag behind it (owner, 2026-11-29, A.R.A.: "Stop saying you're running it and you're not
     // actually running it"): one do-it-now round, same as a relayed persona's.
-    const doing = !findTags(reply).length && (ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply))));
+    const doing = !findTags(reply).length && (ft.promisedWork(forPromise(reply)) || ft.offersToDo(forPromise(reply)));
     const readMiss = !doing && !findTags(reply).length && ft.readBackMiss(userText, looked.join('\n\n'), stripCues(stripTags(reply)));
     if (readMiss) await extraRound(ft.READBACK_ROUND(readMiss), 'Reading it back').catch((e) => console.error(`follow through failed: read-back round: ${e.message}`));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
-      const gaveUp = ft.givesUpOnInfo(stripCues(stripTags(reply)));
+      const gaveUp = ft.givesUpOnInfo(forOther(reply));
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp, userText), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
+    }
+    // Review 2026-12-09 (worker #332). Store prices quoted from memory get a real lookup; a reply that is only a tag gets words; a drill set she
+    // wrote herself (no key) is redone through [QUIZ_NOW]. His own top-level messages only, one round each.
+    if (cantEligible) {
+      try {
+        const plainNow = () => stripCues(stripTags(reply)).trim();
+        if (!looked.length) {
+          const priced = ft.quotesPricesUnlooked(plainNow(), 0);
+          if (priced) await extraRound(ft.PRICE_ROUND(priced, userText), 'Looking up the real prices');
+        }
+        if (!plainNow() && ft.emptyReplyNeedsWords(userText, plainNow(), findTags(replies.join('\n')).length > 0)) await extraRound(ft.WORDS_ROUND(userText), 'Answering him in words');
+        if (persona === 'stephanie') {
+          const sq = require('./stephanieQuiz');
+          const cur = JSON.parse((await getSetting('steph_quiz').catch(() => '')) || '{}');
+          if (sq.inventedSet(plainNow(), cur) && !findTags(reply).some((t) => t.name === 'QUIZ_NOW')) await extraRound(sq.OWN_SET_ROUND, 'Sending a real drill set');
+        }
+      } catch (e) { console.error(`follow through failed: review 2026-12-09 rounds: ${e.message}`); }
     }
     // S.T.E.P.H.A.N.I.E. inside a lesson: a reply that runs ahead of the saved section (or asks if the lesson is complete with
     // sections left) gets one rewrite from the saved position (owner, 2026-12-07, "she's jumping around").
@@ -2030,28 +2123,36 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       try { const note = await require('./stephanieCourse').lessonProblem(stripCues(stripTags(reply))); if (note) await extraRound(note, 'Back to her place in the lesson'); }
       catch (e) { console.error(`stephanie course failed: position check: ${e.message}`); }
     }
-    const chk = ft.checkFor(stripCues(stripTags(reply)), userText);
+    const chk = ft.checkFor(forPromise(reply), userText);
     if (chk.side) reply = ft.dropSide(reply, chk.side); // a check promise about something he never raised is dropped, never forced
     const said = chk.said;
     if (said) {
-      await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => console.error(`follow through failed: check round: ${e.message}`));
-      const still = ft.checkFor(stripCues(stripTags(reply)), userText).said;
+      await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => { console.error(`follow through failed: check round: ${e.message}`); return false; });
+      const still = ft.checkFor(forPromise(reply), userText).said;
       if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
     }
 
     // EMPTY CLAIMS (server/claimCheck.js, owner 2026-11-29): the reply says something was run / sent / saved /
     // started and no tag, hand-off, media or receipt is behind it. One CLAIM_ROUND, then (still nothing) the reply
-    // says plainly it did NOT happen and a code worker is filed to find out why. Not for J.A.R.V.I.S.'s engine.
+    // says plainly it did NOT happen and a code worker is filed to find out why. J.A.R.V.I.S.'s engine replies are audited too
+    // (2026-12-09; the round runs on his plain model, see plainOnly).
     const cc = require('./claimCheck');
-    if (cc.enabled() && !engineUsed) {
+    if (cc.enabled()) {
       try {
         const wr = await recentWorker();
-        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr });
-        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr, started: sink.started || 0, startCards: sink.startCards || 0 });
+        const jobsToo = persona === 'jarvis' || persona === 'ara';
+        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
         if (aud.empty.length) {
           const said0 = aud.empty[0];
-          await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said').catch((e) => console.error(`claim check failed: claim round: ${e.message}`));
-          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow());
+          // J.A.R.V.I.S.'s engine can't be re-entered mid-turn (it would run another long Claude Code turn and keep him waiting):
+          // the round runs on his plain model with the same tags and the same persona prompt (2026-12-09).
+          plainOnly = engineUsed;
+          const beforeRound = reply;
+          try { await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said'); }
+          catch (e) { console.error(`claim check failed: claim round: ${e.message}`); }
+          finally { if (plainOnly && reply !== beforeRound) engineUsed = false; plainOnly = false; } // the plain model wrote the final reply: no "✓ Claude Code" on it
+          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
           if (aud.empty.length) {
             const finalReply = stripCues(stripTags(reply));
             const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
@@ -2092,6 +2193,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       fx.notes.push('Passed to the job I\'m on — it picks this up when that turn ends');
     }
   }
+  // A standing rule he just stated is saved by the code (never left to "won't happen again"). Own top-level message only.
+  try {
+    const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible });
+    if (note) fx.notes.push(note);
+  } catch (e) { console.error(`standing rule failed: ${e.message}`); }
   if (findTags(all).some((t) => /EVENT$/.test(t.name))) calendarFresh();
   for (const t of openTags(all)) {
     fx.warnings.push(`${t} was cut off before it closed — what ran may be incomplete; ask again for the rest`);
@@ -2123,6 +2229,24 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (claimNotice) fx.warnings.push(claimNotice);
   if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
+  if (cantEligible && clean) {
+    const noYes = ft.stripStrayYes(userText, clean);
+    if (noYes !== clean) { clean = noYes; spoken = ft.stripStrayYesSpoken(userText, spoken); }
+  }
+  // The reply was only the receipt ("Done — Drive note created.") — the conversation never moved on. One round writes the real
+  // reply from the receipts (no tags run; nothing new is done). 2026-12-10.
+  if (cantEligible && !replay && ft.enabled() && !engineUsed && ft.receiptOnly(clean, fx.notes, userText, media.length > 0 || (fx.confirms || []).length > 0)) {
+    try {
+      const prevRound = roundLabel; roundLabel = 'round: Carrying on';
+      try {
+        messages.push({ role: 'assistant', content: reply || '(no text)' });
+        messages.push({ role: 'user', content: ft.CONTINUE_ROUND(fx.notes, userText) });
+        const cont = await brain(messages);
+        const plain = stripCues(stripTags(cont)).trim();
+        if (plain && !ft.arguesFlag(plain)) { spoken = plain; clean = plain; }
+      } finally { roundLabel = prevRound; }
+    } catch (e) { console.error(`follow through failed: carry on round: ${e.message}`); }
+  }
   if (!clean) spoken = clean = fx.notes.length ? `Done — ${fx.notes.join('; ')}.` : media.length ? 'Here you go.' : 'On it.';
   spoken = forSpeech(spoken);
   // A receipt under the reply for every write — the reply is written before the
@@ -2154,6 +2278,6 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { CONTINUITY, resumeVenture, teammateReplyNote,
+module.exports = { recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

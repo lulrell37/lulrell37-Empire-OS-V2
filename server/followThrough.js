@@ -17,6 +17,32 @@
 //
 // node server/scripts/test-follow-through.js.
 
+
+// 2026-12-09: one 8:10 PM message cost four engine turns. Three of the rounds were false "you said X but emitted no tag" hits on
+// lines that only DESCRIBE what a job just started (or queued) will do ("I'll try it on a few real deep questions first and show
+// you her answers, and it goes live when you say push"), or that answer a can-it question ("I can send deep questions to
+// ChatGPT…"). Those are covered, never promises. ctx = { userText, job }: `job` is true when this turn or the last 30 minutes holds
+// a WORKER_START / WORKER_SHIP / WORKER_MESSAGE (or the ARA_JOB_ twins) receipt. A bare "Running the create now" with no job
+// behind it is still an empty claim.
+const JOB_TAG = /^(?:WORKER_START|WORKER_SHIP|WORKER_MESSAGE|ARA_JOB_START|ARA_JOB_SHIP|ARA_JOB_MESSAGE)$/;
+const jobTagIn = (tags) => (tags || []).some((t) => JOB_TAG.test(typeof t === 'string' ? t : (t && t.name) || ''));
+const JOB_WILL = /\b(?:it|that|this|she|he|they|the (?:job|fix|build|run|test|check|change|work|update))\s+(?:will|'?ll|goes|gets|comes|ships|lands|reports|runs|shows|should)\b|\bwhen you say (?:push|go|ship)\b|\bonce (?:it|that|the (?:job|fix|build)|you say)\b|\band (?:it|that) (?:goes|ships|lands|comes|reports)\b|\b(?:first and|first,? then|then) (?:show|send|bring|tell|report)\b|\bshow you (?:her|his|its|their|the) (?:answers?|results?|output|numbers)\b|\b(?:in|on) the background\b|\bwhile (?:it|that|the job) runs?\b|\bwhen (?:it|that|the job) (?:finishes|is done|lands|reports)\b|\bi'?ll (?:have|bring|get) (?:that|it|the result|the answer)s? (?:back |to you |for you )?(?:when|once|after|as soon as)\b/i;
+const describesJob = (s) => JOB_WILL.test(String(s || ''));
+// "can it / can you / is it possible …?" (his words) answered with "I can …": a capability, not a promise.
+const CAN_Q = /^(?:\W*(?:hey|ok(?:ay)?|so|and|but|also|um|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)\b[\s,.!:-]*)*(?:can|could|would|will|is it possible|is there a way|are you able|do you (?:have|support))\b[^]*\?/i;
+const stripHis = (t) => String(t || '').replace(/^\s*\[HE IS REPLYING TO[\s\S]*?not whatever came in after it\.\]\s*/, '').replace(/^\s*\[[^\]]{0,40}\]\s*/, '').trim();
+function isCapability(s, userText) {
+  if (!/^(?:(?:yes|yeah|yep|sure|absolutely|definitely)\b[,.!\s—-]*)?(?:i|we)\s+can\b|^(?:yes|yeah|yep)[,.!]?\s+(?:it|that|she|he)\s+can\b/i.test(String(s || '').trim())) return false;
+  const q = stripHis(userText);
+  return !!q && (CAN_Q.test(q) || /\bis (?:it|that) possible\b/i.test(q));
+}
+// true = skip this sentence (it is a description of running work or a capability answer, not a promise to run a tag now).
+function skipSentence(s, ctx) {
+  if (!ctx) return false;
+  if (isCapability(s, ctx.userText)) return true;
+  return !!ctx.job && describesJob(s);
+}
+
 const PROMISE = /\b(?:i'?ll|i will|i'?m going to|let me|lemme|gonna|i can)\s+(?:go\s+|quickly\s+|just\s+|now\s+|double-?\s?)?(?:check|look(?: into| up| at| through)?|find out|dig(?: into)?|pull(?: up)?|verify|confirm|see (?:if|what|whether|where|when|why|how)|get back to you|report back|circle back|follow up|update you|let you know|ask|search|investigate|review|figure out|track (?:it|that|this) down)\b|\b(?:checking|looking into|digging into|on it)\b(?:\s+(?:now|it|that|this|for you))?[.!—-]|\bgive me (?:a|one) (?:sec|second|minute|moment|min)\b|\bi'?ll have (?:an answer|it|that) (?:for you|shortly|soon)\b|\bstand by\b/i;
 // Offers, questions and conditionals aren't promises ("want me to check?", "if you'd like, I can look").
 // A teacher quizzing him ("let me check you on that", "quick check", "your turn") is not a promise of a lookup
@@ -24,9 +50,10 @@ const PROMISE = /\b(?:i'?ll|i will|i'?m going to|let me|lemme|gonna|i can)\s+(?:
 const QUIZ = /\b(?:let me (?:check|test|quiz) (?:you|your)|(?:check|test|quiz)(?:ing)? (?:you|your (?:understanding|knowledge|memory))|check (?:for )?understanding|quick (?:check|quiz|test|question)|pop quiz|your turn|let'?s see (?:if|what) you|see if you (?:got|get|understand|remember)|try (?:this|one) (?:one|problem|question)|can you (?:tell|explain|answer))\b/i;
 const NOT_PROMISE = /\b(?:want me to|should i|shall i|would you like me to|do you want me to|if you(?:'d)? (?:like|want)|happy to|i can also)\b/i;
 
-function promisedCheck(text) {
+function promisedCheck(text, ctx) {
   const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
   for (const l of lines) {
+    if (skipSentence(l, ctx)) continue;
     if (PROMISE.test(l) && !NOT_PROMISE.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) return l.trim().slice(0, 300);
   }
   return '';
@@ -54,10 +81,11 @@ function onTopic(sentence, asked) {
 }
 // { said, side }: `said` = a promise about what he asked (forces CHECK_ROUND / a follow-up); `side` = the full sentence of a
 // promise about something he never raised (dropped from the reply, never forced).
-function checkFor(text, asked) {
+function checkFor(text, asked, ctx) {
   const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
   let side = '';
   for (const l of lines) {
+    if (skipSentence(l, ctx)) continue;
     if (PROMISE.test(l) && !NOT_PROMISE.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) {
       if (onTopic(l, asked)) return { said: l.trim().slice(0, 300), side };
       if (!side) side = l.trim();
@@ -116,9 +144,10 @@ function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELA
 // "let me proceed with this now") but emitted no tag at all (2026-11-29: S.E.L.E.N.E. on
 // A.R.A.'s 7:08 AM hand-off). relayToPersona gives one do-it-now round, never more.
 const WORK = /\b(?:i'?ll|i will|i'?m going to|let me|lemme|gonna|i can)\s+(?:now\s+|promptly\s+|go\s+ahead\s+and\s+|just\s+|quickly\s+|immediately\s+|get\s+(?:started|going)\s+(?:and\s+|on\s+)?)?(?:proceed|generate|create|make|build|design|render|draft|produce|send|deliver|pull|fetch|upload|retry|re-?run|re-?try|try|set up|put together|start|begin|get (?:on|started)|handle|do|run|write|save|add|fix|correct|redo|rework|mock ?up)\b|\b(?:proceeding|working on|generating|creating|building|starting)\b[^.\n]{0,40}\b(?:now|it|this|that)\b|\bon it\b|^(?:(?:okay|ok|got it|alright|right)[,.!]?\s+)?(?:re-?)?(?:running|pulling|fetching|grabbing|uploading|sending|checking|looking(?: it)? up|searching|creating|building|generating|submitting|retrying|trying|doing|working|setting up|putting)\b[^.\n]{0,80}\b(?:now|right now|again|at this (?:very )?second)\b|^(?:re-?)?(?:running|pulling|fetching|uploading|submitting|retrying)\b(?:(?!\b(?:would|could|will|can|so|but|because|if|takes?)\b)[^.\n,]){0,80}[.!]?$|^got (?:the|it|that)\b[^.\n]{0,80}[.;:]?\s*(?:running|pulling|fetching)\b/i;
-function promisedWork(text) {
+function promisedWork(text, ctx) {
   const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
   for (const l of lines) {
+    if (skipSentence(l, ctx)) continue;
     if (WORK.test(l) && !NOT_PROMISE.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) return l.trim().slice(0, 300);
   }
   return '';
@@ -131,9 +160,10 @@ const DO_NOW_ROUND = (said) => `[You said "${said}" but your reply has no tag, s
 // Things only he has (your password / code / login / card / ID) and quoted text don't count.
 const NO_DATA = /\b(?:i|we)\s+(?:do not|don'?t|do?n'?t|didn'?t|haven'?t|have no|have not)\s+(?:have\s+|got\s+|found\s+|pulled\s+)?(?:any\s+|that\s+|those\s+|the\s+|a\s+|an\s+|it\b)?[^.?!\n]{0,60}?\b(?:details?|list|definitions?|options?|figures?|numbers?|data|info|information|answer|source|sources|rates?|prices?|pricing|financing|terms|specifics?)\b|\bi\s+(?:do not|don'?t)\s+have\s+(?:it|that|those|this)\b[^.?!\n]{0,40}\b(?:in (?:the|our|my)|on hand|yet)\b|\b(?:it'?s|that'?s|this is)\s+not\s+in\s+(?:the|our|my)\s+(?:data|talks|chats?|logs?|notes|memory|live data)\b|\bso\s+(?:i'?m\s+)?(?:pulling|fetching|searching|looking|grabbing|checking)\b[^.\n]{0,60}\b(?:now|right now)\b/i;
 const NO_DATA_OWNER = /\b(?:your|you)\s+(?:password|passcode|code|login|pin|card|ssn|id\b|face|phone number|email address)|\bdon'?t have (?:a |any )?(?:time|way to know what you)/i;
-function givesUpOnInfo(text) {
+function givesUpOnInfo(text, ctx) {
   const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
   for (const l of lines) {
+    if (skipSentence(l, ctx)) continue;
     if (NO_DATA.test(l) && !NO_DATA_OWNER.test(l) && !QUIZ.test(l) && !/\?\s*$/.test(l.trim())) return l.trim().slice(0, 300);
   }
   return '';
@@ -144,9 +174,9 @@ function givesUpOnInfo(text) {
 // publish / delete / buy / trade, which stay his call.
 const OFFER = /\b(?:want me to|do you want me to|should i|shall i|would you like me to)\s+(?:go\s+(?:ahead\s+and\s+)?|just\s+)?(?:pull|fetch|grab|get|look up|look at|check|read|find|search|re-?run|retry|re-?try|try|run|generate|create|make|render|redo|fix|correct|resend)\b/i;
 const OFFER_RISKY = /\b(?:send (?:the |an? )?(?:email|mail|message|text)|post\b|publish|go live|delete|remove|buy|purchase|pay\b|trade|merge|ship it|redeploy|activate|list it live)/i;
-function offersToDo(text) {
+function offersToDo(text, ctx) {
   const lines = stripQuoted(text).split(/(?<=[.!?\n])\s+/);
-  for (const l of lines) if (OFFER.test(l) && !OFFER_RISKY.test(l) && !QUIZ.test(l)) return l.trim().slice(0, 300);
+  for (const l of lines) if (!skipSentence(l, ctx) && OFFER.test(l) && !OFFER_RISKY.test(l) && !QUIZ.test(l)) return l.trim().slice(0, 300);
   return '';
 }
 const OFFER_ROUND = (said) => `[You asked Mr. Burrus "${said}". His rule: never ask him whether to do a step you can just do. Do it now: emit the tags (the read first, then the retry), report what they really returned, and don't ask again. Keep a question only if the step sends, posts, publishes, deletes, buys or trades. Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
@@ -227,6 +257,48 @@ function videoLinks(userText) {
 }
 const linkHint = (userText) => { const l = videoLinks(userText); return l.length ? ` His message holds a video link (${l[0]}): that is what he is asking about. Run [TRANSCRIBE: ${l[0]}] FIRST (it works on Instagram, TikTok, X and YouTube links, share links included), then answer from what the video really says. If the transcript fails, say the reason it gave and what you can still tell from the link; do not ask him what the link is.` : ''; };
 const SEARCH_ROUND = (said, userText = '') => `[You told Mr. Burrus "${said}" and ran no search this turn. His rule: if you don't have it, you go find it, that is what your search tools are for, and you never depend on him wording it a certain way. Search now, in this order until you have it: [MEMORY_QUERY: the question in plain words] (everything you two have said), then [SEARCH_DRIVE: keyword] / [READ_NOTE: title] / [LIST_NOTES] (his notes and documents: lists, plans, research live there), then [SEARCH_WEB: query] or [DEEP_RESEARCH] for anything outside his own stuff, and [RELAY_TO: id | the question] to the teammate who owns it. Emit every read tag you need together. Never ask him to clarify or repeat something you can look up; read what's there and pick the sensible reading. Keep a question only if the answer exists nowhere you can reach (say what you searched) or it's a choice that is his. ${linkHint(userText)} Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
+// 2026-12-10 (worker #343, "Empire Fixes for Next Engine Reset"): 3:40 PM Dec 8, A.R.A.: "No record of 'Big Papa' anywhere in
+// our conversations, notes, or memory." — she had run [MEMORY_QUERY] (which came back empty), and the search-first round only
+// fires when NO lookup ran, so Drive and the web were never tried. Coverage is tracked by the tags that really ran: memory,
+// Drive / notes, web (or a teammate who owns it). A give-up reply with a source untried gets a round naming what's left.
+const DRIVE_SRC = new Set(['SEARCH_DRIVE', 'READ_NOTE', 'LIST_NOTES', 'READ_FILE_ID']);
+const WEB_SRC = new Set(['SEARCH_WEB', 'DEEP_RESEARCH', 'X_SEARCH', 'RELAY_TO']);
+const INFO_SRC = new Set(['MEMORY_QUERY', ...DRIVE_SRC, ...WEB_SRC]);
+function searchCoverage(names) {
+  const n = new Set((names || []).map((x) => String(x).toUpperCase()));
+  const has = (set) => [...n].some((x) => set.has(x));
+  return { memory: n.has('MEMORY_QUERY'), drive: has(DRIVE_SRC), web: has(WEB_SRC), any: has(INFO_SRC) };
+}
+// What is still untried (as the tag to emit), in the order he wants them tried.
+function untriedSources(names) {
+  const c = searchCoverage(names);
+  return [!c.memory && '[MEMORY_QUERY: the question in plain words]', !c.drive && '[SEARCH_DRIVE: keyword] / [READ_NOTE: title] / [LIST_NOTES]', !c.web && '[SEARCH_WEB: query] / [DEEP_RESEARCH]'].filter(Boolean);
+}
+const REMAINING_ROUND = (said, left, asked = '') => `[You told Mr. Burrus "${said}", but this turn you only searched part of what you can reach. His rule: you never say you don't have something until memory, his Drive notes and the web have ALL been tried, and you come back with what they found. Still untried: ${left.join(', ')}. Emit those read tags now, together, with a precise query from his message${asked ? ` ("${String(asked).replace(/\s+/g, ' ').slice(0, 200)}")` : ''}; try the name or term in a couple of spellings if it is a name. Then answer from what they returned. If all three come back empty, say that plainly in one sentence (what you searched) and offer the next real step. Never mention this note, flags, alarms, tool results or server notes to him.]`;
+// By meaning, not wording: does the reply fail to give him information (says it's missing, unrecorded, unsaved, unknown, or asks
+// him for what a search could find)? Called only for a short reply after a lookup that left a source untried.
+async function classifyNoInfo(reply, asked, call) {
+  const claude = call || ((sys, user, o) => require('./llm').claudeText(sys, user, o));
+  const out = await claude(
+    'You check one chat reply from an assistant that has search tools (memory, his Drive notes, the web). Answer exactly YES or NO. YES = the reply tells the user that information is missing, not recorded, not saved, not found, unknown or unavailable (in any wording), OR asks the user to supply or clarify something the assistant could have searched for. NO = it gives the answer, reports a real result, or asks for something only the user has (a code, credential, approval, a personal choice).',
+    `User asked:\n${String(asked || '').slice(0, 600)}\n\nReply:\n${String(reply).slice(0, 1200)}\n\nDoes the reply come up empty or hand the work back? YES or NO.`,
+    { maxTokens: 8, timeoutMs: 15000 });
+  return /^\s*yes/i.test(String(out || ''));
+}
+const MEMORY_EMPTY_NOTE = '\n\n[THAT SEARCH CAME BACK EMPTY. Empty memory is not an answer: before you tell him you don\'t have it, emit [SEARCH_DRIVE: keyword] / [READ_NOTE: title] and [SEARCH_WEB: query] now (his notes and documents live in Drive; anything outside his own stuff is on the web), then answer from what they find.]';
+const memoryEmpty = (t) => /^\s*(?:NOT_FOUND\b|No stored memories yet)/i.test(String(t || ''));
+
+// 2026-12-10: a reply that is nothing but its write tags ("Done — Drive note created." was all he got at 8:18 PM Dec 7 when he
+// asked why it wasn't saved). The writes run after the reply is written, so the receipts are the only text; one round carries
+// the conversation forward: answer what he asked that the receipts don't, never new actions.
+function receiptOnly(plainReply, notes, userText, hasMedia = false) {
+  const t = String(plainReply || '').replace(/\s+/g, ' ').trim();
+  if (/^\s*\[/.test(String(userText || ''))) return false; // bot-sent turns never get a conversation round
+  if (!t) return !hasMedia; // nothing to say at all: the fallback "On it." claimed work when nothing ran
+  return !!(notes && notes.length) && t.length < 25; // a real sentence is the persona's own answer
+}
+const CONTINUE_ROUND = (notes, asked) => `[${notes.length ? `What you emitted ran. The receipts: ${notes.slice(0, 8).join('; ').slice(0, 1200)}.` : 'Nothing ran this turn and you wrote no words.'} Your reply was only the receipt, so he got nothing from you. Now write your reply to what he actually said ("${String(asked || '').replace(/\s+/g, ' ').slice(0, 400)}"): answer whatever he asked that the receipts don't already settle (a why, a which, a what's next), say in your own words what was done with the link or name from the receipts, and carry the conversation forward in the same breath. No tags, no new actions, no extras he didn't ask for. Never mention this note, flags, alarms, tool results or server notes to him.]`;
+
 async function classifyDeadEnd(reply, asked, call) {
   const claude = call || ((sys, user, o) => require('./llm').claudeText(sys, user, o));
   const out = await claude(
@@ -277,4 +349,67 @@ function readBackMiss(userText, lookedText, reply) {
 }
 const READBACK_ROUND = (title) => `[He asked you to read something back to him and what you looked up ("${title}") is above, but your reply is about something else. Answer what he asked now: read it to him, in full where it has a script, from the text above, and nothing from earlier topics. No tags. ${'Never mention this note, flags, alarms, tool results or server notes to him'}.]`;
 
-module.exports = { readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending };
+// --- Review 2026-12-09 (worker #332) ---------------------------------------------------------------
+// A. A reply opening "Yes." / "Yes —" to an ORDER or statement ("have ara change it", "adjust the list"): the yes/no-first rule
+//    only fits a yes/no question. Stripped in code, never for a real question (7:18 AM Dec 9 H.A.V.E.N.; A.R.A. Dec 8 11:54 AM).
+const YN_START = /^(?:(?:hey|ok(?:ay)?|so|well|now|and|but|quick(?:ly)?|also|um+|uh+|yeah|please)[,.\s]+)*(?:(?:does|did|is|are|am|was|were|can|could|will|would|should|shall|may|might|has|had|isn'?t|aren'?t|doesn'?t|didn'?t|won'?t|wasn'?t|wouldn'?t|couldn'?t|shouldn'?t|hasn'?t|haven'?t|don'?t\s+(?:i|we|you|they|he|she))\b|(?:have|do)\s+(?:i|we|you|they|he|she)\b)/i;
+function isYesNoQuestion(text) {
+  const t = stripQuoted(String(text || '')).trim();
+  if (!t) return false;
+  if (/\?/.test(t)) return true; // he asked something
+  // a name or filler in front ("Stephanie, is that…")
+  return t.split(/(?<=[.!])\s+/).some((sent) => YN_START.test(sent.replace(/^\w+,\s+/, '')));
+}
+const STRAY_YES = /^\s*(?:yes|yeah|yep)\b[\s,.:;!—–-]+(?=\S)/i;
+function stripStrayYes(userText, reply) {
+  const r = String(reply || '');
+  const m = STRAY_YES.exec(r);
+  if (!m) return r;
+  const u = String(userText || '').trim();
+  if (!u || /^\[/.test(u) || u.length > 900) return r;
+  if (isYesNoQuestion(u)) return r;
+  if (/^\s*(?:yes|yeah|yep|no|nope)\b/i.test(u)) return r; // he said yes / no himself: hers is an answer to that
+  if (/\b(?:right|correct|ok(?:ay)?)\s*\?*\s*$/i.test(u)) return r;
+  const rest = r.slice(m[0].length).replace(/^[a-z]/, (c) => c.toUpperCase());
+  return rest.trim().length >= 12 ? rest : r;
+}
+// The voice script keeps lowercase cues in front ("[softly] Yes. ..."): peel them, strip, put them back.
+function stripStrayYesSpoken(userText, spoken) {
+  const m = /^((?:\s*\[[a-z][a-z ,'-]{0,30}\])*\s*)([\s\S]*)$/.exec(String(spoken || ''));
+  return m ? m[1] + stripStrayYes(userText, m[2]) : String(spoken || '');
+}
+
+// B. Grocery / store prices quoted from nowhere: a store name or brand + 2 or more dollar amounts, with no lookup this turn
+//    (H.A.V.E.N. Dec 9: "Marketside organic 93% ... $30", then "using the live prices" with no search).
+const STORE = /\b(?:walmart|great value|marketside|kroger|aldi|costco|sam'?s club|publix|safeway|wegmans|trader joe'?s)\b/i;
+const MARKETS = /\b(?:stop|entry|target|shares?|ticker|stocks?|eps|earnings|zone|resistance|support|r:r|\d(?:\.\d)?R)\b/i; // a stock call that names a retailer, not a shopping list
+function quotesPricesUnlooked(reply, lookedCount = 0) {
+  if (lookedCount > 0) return '';
+  const t = stripQuoted(String(reply || ''));
+  if (!STORE.test(t) || MARKETS.test(t)) return '';
+  const amounts = t.match(/\$\s?\d[\d,]*(?:\.\d{1,2})?/g) || [];
+  if (amounts.length < 2) return '';
+  const line = t.split('\n').find((l) => STORE.test(l) && /\$\s?\d/.test(l)) || t.split('\n').find((l) => /\$\s?\d/.test(l)) || '';
+  return line.trim().slice(0, 200);
+}
+const PRICE_ROUND = (said, userText = '') => `[You gave Mr. Burrus store prices ("${said}") and ran no lookup this turn, so they came from memory, not from the store. His rule: a price comes from a real lookup. Run [SEARCH_WEB: the exact item and store, current price] for the items you quoted (one search per item or group is fine), then answer his message from what came back: the real price with where it came from. If a price can't be found, say plainly that you couldn't find it and give your estimate labeled as an estimate; never say "live prices" for numbers you did not look up. If he asked you a question about an earlier answer ("what do you mean she couldn't get it?"), answer that question first. ${module.exports.NEVER_MENTION}.]`;
+
+// C. A reply that held only a tag (a note save) and no words: what he reads must still be an answer to him, not "Done — Drive note updated"
+//    (A.R.A. Dec 8 11:52 AM, 12:22 PM, 12:26 PM: his question was answered with a Drive-save receipt; he had to ask again).
+const SAVE_ORDER = /\b(?:save|note|write (?:it|that|this) (?:down|up)|add (?:it|that|this) to|put (?:it|that|this) in|log|record|update the (?:note|doc)|remember|create (?:a|the) (?:note|doc))\b/i;
+const ORDER_CUES = /\b(?:add|create|schedule|set (?:up|a|an|the)|remind|send|put|book|move|change|update|delete|remove|cancel|text|email|call|post|upload|file|pin|track|start|stop|turn|switch|run|pull|build|make|pay|buy|sell|trade)\b|\b(?:want|need) you to\b|^\s*please\b/i;
+function emptyReplyNeedsWords(userText, plainReply, hasNotes) {
+  if (String(plainReply || '').trim()) return false;
+  if (!hasNotes) return false;
+  const u = String(userText || '').trim();
+  if (!u || /^\[/.test(u) || u.length > 1500) return false;
+  const q = stripQuoted(u);
+  if (SAVE_ORDER.test(q) && !/\?/.test(u)) return false; // he asked for the save: the receipt is the answer
+  if (ORDER_CUES.test(q)) return false; // an order (calendar, task, email, post…): the receipt is the answer
+  return true;
+}
+const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so he would read a bare "Done" and nothing else. He wrote: "${String(userText || '').slice(0, 500)}". Answer him now in your own words, as the conversation, and carry it forward (the next question or step). No tags; do not mention saving anything or any note. ${module.exports.NEVER_MENTION}.]`;
+
+// J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
+const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
+module.exports = { stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };

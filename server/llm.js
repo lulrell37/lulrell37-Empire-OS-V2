@@ -53,13 +53,13 @@ function creditStatus() {
 // Anthropic API -> Grok. The subscription is skipped while it's parked on a
 // usage limit (claudeSub.js resumes it at the reported reset time); the API
 // and Grok are skipped while their accounts are known to be out of credits.
-async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source } = {}) {
+async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source, thinking = 0, noGrok = false } = {}) {
   const src = require('./claudeSource').resolve(source, new Error().stack); // measuring only
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   const errs = [];
   if (subscriptionAvailable()) {
     try {
-      const out = await claudeSubRun(system, msgs, { model, search: !!tools, timeoutMs, source: src.source, file: src.file });
+      const out = await claudeSubRun(system, msgs, { model, search: !!tools, timeoutMs, source: src.source, file: src.file, thinking });
       if (out) return out;
       errs.push('subscription: empty reply');
     } catch (e) {
@@ -72,7 +72,7 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
     // second — retry it. Still failing after that, the error stands (no Grok).
     for (let attempt = 0; ; attempt++) {
       try {
-        return await claudeApiText(system, msgs, { maxTokens, tools, model });
+        return await claudeApiText(system, msgs, { maxTokens, tools, model, thinking });
       } catch (e) {
         if (isCreditError('anthropic', e.message)) { markOutOfCredit('anthropic', e.message); errs.push(e.message); break; }
         if (!isTransient(e) || attempt >= 3) throw e;
@@ -82,6 +82,7 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
   }
   // Out of prepaid API credits (a claude.ai subscription doesn't fund the API):
   // answer on Grok instead of failing every persona turn, cron and search.
+  if (noGrok) throw new Error(noCreditMessage(errs)); // a caller that wants Claude or nothing (A.R.A.'s deep mode)
   const G = require('./grokSub');
   if (creditOk('xai') || (G.enabled() && await G.loggedIn().catch(() => false))) {
     try {
@@ -105,8 +106,9 @@ function noCreditMessage(errs) {
   return `no Claude provider available${errs.length ? ` — ${errs.join(' | ').slice(0, 240)}` : ' (set ANTHROPIC_API_KEY or CLAUDE_SUBSCRIPTION)'}`;
 }
 
-async function claudeApiText(system, msgs, { maxTokens, tools, model }) {
-  const body = { model, max_tokens: maxTokens, system, messages: msgs };
+async function claudeApiText(system, msgs, { maxTokens, tools, model, thinking = 0 }) {
+  const body = { model, max_tokens: thinking ? Math.max(maxTokens, thinking + 2000) : maxTokens, system, messages: msgs };
+  if (thinking) body.thinking = { type: 'enabled', budget_tokens: thinking }; // extended thinking (A.R.A.'s deep mode)
   if (tools) body.tools = tools;
   const res = await fetch(`${PROVIDER.anthropic.base}/v1/messages`, {
     method: 'POST',
@@ -326,7 +328,7 @@ async function transcribe(buffer, filename = 'voice.ogg', { job = 'voice note' }
   // The persona names as vocabulary, so "Ara" isn't heard as "Aura".
   const { data } = await stt(buffer, filename, [
     ['language', 'en'],
-    ['prompt', 'A.R.A., Ara, J.A.R.V.I.S., T.A.L.O.N., S.E.L.E.N.E., A.I.S.H.A., H.A.V.E.N. Okay. Here is what I need you to do.'],
+    ['prompt', 'A.R.A., Ara, J.A.R.V.I.S., T.A.L.O.N., S.E.L.E.N.E., A.I.S.H.A., H.A.V.E.N. Also Tello, T-Mobile, Mint Mobile, Verizon, Starlink, Google Voice, Printify, Shopify. Okay. Here is what I need you to do.'],
   ], { job });
   return fixNames(data.text || '');
 }
