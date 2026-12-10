@@ -1529,10 +1529,15 @@ function statusQuestion(t) {
   if (!parts.length || !STATUS_Q.test(parts[parts.length - 1])) return false;
   return !(parts.length > 1 && /^(?:yes|yeah|yep|go|go ahead|do it|ok(?:ay)?|sure)\b/i.test(parts[0]));
 }
+// "All four", "both", "all of them", "everything": picking the whole list J.A.R.V.I.S. just offered (owner, 2026-12-09 8:26 PM
+// ET: "All four" wasn't a go). Whole message only; a bare pick of nothing offered starts nothing, because the model has to
+// emit the start tag for the plan it made.
+const PICK_ALL = /^(?:(?:ok(?:ay)?|yes|yeah|yep|so|and|please|just)[\s,]+)*(?:all|both|every(?:thing| one)?)(?:\s+(?:of\s+)?(?:the\s+)?(?:two|three|four|five|six|seven|eight|them|those|these|it|the above|of it))?(?:\s+(?:please|sir|of them))?\s*[.!]*$/i;
 function goWords(t) {
   if (!t) return false;
   if (HOLD.test(t)) return false;
   if (statusQuestion(t)) return false;
+  if (PICK_ALL.test(t.replace(LEAD_IN, '').trim())) return true;
   if (NEED.test(t.replace(LEAD_IN, '').trim())) return true;
   if (GO.test(t) || CONTINUE_LOOSE.test(t.replace(LEAD_IN, ''))) return true;
   if (WANT_NOT.test(t)) return true;
@@ -1587,8 +1592,9 @@ async function intentVerdict(asked, prev) {
 async function intentGo(asked, prev) { return (await intentVerdict(asked, prev)) === 'yes'; }
 async function lastJarvisReply(q, persona = 'jarvis') {
   try {
-    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 1", [persona === 'ara' ? 'ara' : 'jarvis']);
-    return rows && rows[0] ? String(rows[0].content || '') : '';
+    const { rows } = await q("SELECT content FROM tg_messages WHERE persona = $1 AND role = 'assistant' ORDER BY ts DESC, id DESC LIMIT 3", [persona === 'ara' ? 'ara' : 'jarvis']);
+    // newest LAST, so bareYesToHisQuestion still reads the newest reply's final sentence
+    return (rows || []).map((r) => String(r.content || '')).reverse().join('\n\n---\n\n');
   } catch (e) { console.error(`worker gate failed: previous reply: ${e.message}`); return ''; }
 }
 // The last few replies (oldest first), so an offer two or three messages back is still seen.
