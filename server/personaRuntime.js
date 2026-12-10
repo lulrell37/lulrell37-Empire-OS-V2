@@ -193,6 +193,7 @@ function talonRunLine(c) {
 // Batman Protocol lines — shared by contextBlock (folded into every persona's
 // live context, so no one needs to ask for it) and readHud (the on-demand
 // [READ_HUD] tag some personas also carry, for a fresh re-pull mid-turn).
+const clean0 = (r) => stripCues(stripTags(String(r || '')));
 function batmanLines(h) {
   const bt = asObject(h.batman_template, []);
   if (Array.isArray(bt) && bt.length) {
@@ -775,7 +776,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'SET_RULE' && arg) {
         // His own top-level message only: a relay or a job never sets his standing rules.
         if (depth > 0) return 'SET_RULE: not saved — only his own message to a persona can set a standing rule.';
-        try { return await require('./ownerProfile').setRule(arg, { asked, persona }); }
+        try {
+          const r = await require('./ownerProfile').setRule(arg, { asked, persona });
+          if (sink && /^SET_RULE: not saved/.test(String(r))) sink.ruleFailed = String(r).replace(/^SET_RULE: not saved — /, '');
+          return r;
+        }
         catch (e) { console.error(`owner profile failed: set rule: ${e.message}`); return `SET_RULE failed: ${e.message} — tell him it did NOT save.`; }
       }
       if (name === 'NEED_FEATURE' && arg) {
@@ -2226,6 +2231,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible });
     if (note) fx.notes.push(note);
   } catch (e) { console.error(`standing rule failed: ${e.message}`); }
+  // The rule did not save but the reply says it did: he is told the truth (2026-12-10, BATMAN "Saved for good" after "over 600 characters").
+  if (sink && sink.ruleFailed && /\b(saved|locked in|locked it|permanent(?:ly)?|noted|stored|logged|it'?s (?:in|set)|written)\b/i.test(clean0(reply))) {
+    fx.warnings.push(`the standing rule did NOT save (${sink.ruleFailed}) — ignore any "saved" above; say it again shorter or in pieces`);
+  }
   if (findTags(all).some((t) => /EVENT$/.test(t.name))) calendarFresh();
   for (const t of openTags(all)) {
     fx.warnings.push(`${t} was cut off before it closed — what ran may be incomplete; ask again for the rest`);
