@@ -699,7 +699,12 @@ async function writeTag({ name, arg }, persona) {
     }
     case 'BUILD_CANCEL': {
       const n = parseInt(String(arg).replace(/\D/g, ''), 10);
-      if (!n) return { warn: 'BUILD_CANCEL needs an issue number' };
+      if (!n) {
+        // No number: say what is really open instead of a bare error next to a reply that claims a cancel (2026-12-10).
+        const open = (await syncedRows('build_jobs').catch(() => [])).filter((j) => j.state && !['pushed', 'failed', 'cancelled'].includes(j.state));
+        if (!open.length) return { warn: 'BUILD_CANCEL: nothing was cancelled because no build is open (nothing was filed, so there is nothing to drop)' };
+        return { warn: `BUILD_CANCEL needs an issue number — nothing was cancelled. Open builds: ${open.map((j) => `#${j.issue_number || '?'} ${String(j.title || j.spec || '').slice(0, 50)}`).join('; ')}` };
+      }
       if (!builds.configured()) return { warn: 'cancelling needs GITHUB_TOKEN on the server — cancel it from the app' };
       return { ok: await builds.cancelBuild(n) };
     }
