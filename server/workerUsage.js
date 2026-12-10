@@ -123,7 +123,7 @@ function recordCli(result, opts = {}, now = Date.now()) {
     const day = etDay(now);
     const p = pending || (pending = {});
     const d = (p[day] = p[day] || { ...blank(), sources: {}, unlabeled_files: {} });
-    const one = { calls: 1, failed: opts.ok === false ? 1 : 0, input: num(u.input_tokens), output: num(u.output_tokens), cache_read: num(u.cache_read_input_tokens), cache_creation: num(u.cache_creation_input_tokens), cost_usd: num(result.total_cost_usd), seconds: Math.round(num(result.duration_ms) / 1000), turns: num(opts.turns != null ? opts.turns : result.num_turns), fresh: opts.fresh === true ? 1 : 0, resumed: opts.fresh === false ? 1 : 0 };
+    const one = { calls: 1, failed: opts.ok === false ? 1 : 0, input: num(u.input_tokens), output: num(u.output_tokens), cache_read: num(u.cache_read_input_tokens), cache_creation: num(u.cache_creation_input_tokens), cost_usd: num(opts.cost != null ? opts.cost : result.total_cost_usd), seconds: Math.round(num(result.duration_ms) / 1000), turns: num(opts.turns != null ? opts.turns : result.num_turns), fresh: opts.fresh === true ? 1 : 0, resumed: opts.fresh === false ? 1 : 0 };
     addInto(d, one);
     let src = String(opts.source || 'unlabeled').slice(0, 60);
     if (!d.sources[src] && Object.keys(d.sources).length >= MAX_SOURCES) src = 'other';
