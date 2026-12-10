@@ -176,7 +176,8 @@ function parseRule(arg, known = ids()) {
 
 // Save a standing rule now. Only on his own message (`asked`, top-level turn).
 async function setRule(arg, { asked = '', persona = '' } = {}) {
-  if (!String(asked || '').trim() || /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(asked))) return 'SET_RULE: not saved — only his own message can set a standing rule.';
+  // own(): his words with a reply-to quote or a restart-resume wrapper taken off; '' for a bot-sent turn.
+  if (!require('./ownerWords').own(asked)) return 'SET_RULE: not saved — only his own message can set a standing rule.';
   const p = parseRule(arg);
   if (p.error) return `SET_RULE: not saved — ${p.error}`;
   const date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
