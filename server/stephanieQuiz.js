@@ -309,6 +309,18 @@ function drillIntent(text) {
   }
   return found;
 }
+// Her own "next set" is never graded: the key is the code's. 2026-12-09 10:13 AM: "Continue the drills" and she wrote 7×18, 9×24…
+// herself; his answers were then graded against the OLD saved set (0/5) until he said "re-grade".
+const NO_OWN_SET = 'If he wants a set now, emit [QUIZ_NOW] (the code makes the questions and the answer key and sends them); NEVER write multiplication questions yourself, because only a set the code made can be graded.';
+// Questions in a reply that are not the saved set: 3+ "a × b" lines, fewer than 3 of them in the key.
+function inventedSet(reply, q) {
+  const pairs = [...String(reply || '').matchAll(/(?:^|\n)\s*(?:\d+[.)]\s*)?\**(\d{1,3})\s*[×xX*]\s*(\d{1,3})\s*(?:=\s*\??\s*)?\**\s*(?=$|\n)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  if (pairs.length < 3) return false;
+  const key = ((q && q.questions) || []).map((x) => `${Math.min(x.a, x.b)}x${Math.max(x.a, x.b)}`);
+  const inKey = pairs.filter(([a, b]) => key.includes(`${Math.min(a, b)}x${Math.max(a, b)}`)).length;
+  return inKey < 3;
+}
+const OWN_SET_ROUND = `[You just wrote a multiplication set yourself, but the code did not make it, so it has no answer key and his answers would be graded against an older set. Do it again the right way: emit [QUIZ_NOW] so the code sends a real set, and in your reply do NOT list any questions (the set is already in the chat). Do not mention this note.]`;
 async function applyDrillIntent(asked) {
   const want = drillIntent(asked);
   if (!want) return '';
@@ -327,7 +339,7 @@ async function applyDrillIntent(asked) {
   }
   if (now) return '';
   await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', '');
-  return '[DRILL RESUMED BY THE CODE just now because he asked: a set every 30 min, 8 AM-10 PM ET. Tell him in a few words.]';
+  return `[DRILL RESUMED BY THE CODE just now because he asked: a set every 30 min, 8 AM-10 PM ET. ${NO_OWN_SET} Tell him in a few words.]`;
 }
 
 // For her prompt every turn: the last set and its answer key. With `asked` (his
@@ -385,7 +397,7 @@ async function quizTag(name, arg, asked = '') {
   }
   if (!String(asked || '').trim()) return 'not done — only on his own message';
   if (name === 'QUIZ_OFF') { await setSetting('steph_quiz_on', '0'); await setSetting('steph_quiz_resume_day', ''); return '✓ drill paused — no more sets until he says to start again'; }
-  if (name === 'QUIZ_ON') { await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', ''); return '✓ drill back on — a set every 30 min, 8 AM-10 PM ET'; }
+  if (name === 'QUIZ_ON') { await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', ''); return '✓ drill back on — a set every 30 min, 8 AM-10 PM ET. For a set right now use [QUIZ_NOW]; never write questions yourself'; }
   if (name === 'QUIZ_NOW') { const r = await tick({ force: true }); return r.sent ? '✓ a new set just went out (it\'s already in the chat, don\'t repeat it)' : `not sent: ${r.skipped}`; }
   return '';
 }
@@ -393,4 +405,4 @@ async function quizTag(name, arg, asked = '') {
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
 const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
 
-module.exports = { araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { inventedSet, OWN_SET_ROUND, NO_OWN_SET, araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };

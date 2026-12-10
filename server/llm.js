@@ -326,7 +326,7 @@ async function transcribe(buffer, filename = 'voice.ogg', { job = 'voice note' }
   // The persona names as vocabulary, so "Ara" isn't heard as "Aura".
   const { data } = await stt(buffer, filename, [
     ['language', 'en'],
-    ['prompt', 'A.R.A., Ara, J.A.R.V.I.S., T.A.L.O.N., S.E.L.E.N.E., A.I.S.H.A., H.A.V.E.N. Okay. Here is what I need you to do.'],
+    ['prompt', 'A.R.A., Ara, J.A.R.V.I.S., T.A.L.O.N., S.E.L.E.N.E., A.I.S.H.A., H.A.V.E.N. Also Tello, T-Mobile, Mint Mobile, Verizon, Starlink, Google Voice, Printify, Shopify. Okay. Here is what I need you to do.'],
   ], { job });
   return fixNames(data.text || '');
 }
