@@ -435,7 +435,7 @@ PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '
 PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
-PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n - [ENGINE_MODEL: sonnet|opus] — which model answers his front-desk turns (default Sonnet since 2026-12-09, to cut cost; code jobs stay on Opus). Only on his own message when he asks to switch; [ENGINE_MODEL] alone shows it.\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
@@ -923,6 +923,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
+      if (name === 'ENGINE_MODEL' && ['jarvis'].includes(persona)) return `ENGINE_MODEL: ${await require('./jarvisEngine').setModelTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'NEWS_TIMES' && ['ara', 'jarvis'].includes(persona)) return `NEWS_TIMES: ${await require('./newsWire').setTimesTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'NEWS_NOW' && ['ara', 'wire'].includes(persona)) {
         const r = await require('./newsWire').refreshNewsBrief({ force: true, trigger: 'manual' });
