@@ -24,6 +24,10 @@ const FILE_SOURCES = {
   'araEscalate.js': 'ara escalation', 'araFinds.js': 'ara finds', 'scribeVoice.js': 'scribe voice', 'stephanieCourse.js': 'stephanie course',
   'clipScan.js': 'clip scan', 'rawEdit.js': 'raw edit', 'browserAgent.js': 'browser agent', 'siteLogins.js': 'site logins',
   'fixVerify.js': 'fix verify judge', 'dailyBriefing.js': 'daily briefing',
+  // worker #333: files that showed up unlabeled (persona turns and relays carry their own context label first)
+  'personaRuntime.js': 'persona runtime (memory query / deep research / other)', 'personaVoice.js': 'ara voice script',
+  'scribeMonday.js': 'monday scripts', 'autoAtlas.js': 'atlas auto review', 'inboundScan.js': 'inbound scan', 'autoScout.js': 'scout signals',
+  'seleneTrends.js': 'instagram watch', 'scoutOutreach.js': 'scout outreach',
 };
 // First stack frame outside llm.js / claudeSub.js / this file: { file, label|null }.
 function fromStack(stack = new Error().stack) {
