@@ -17,7 +17,7 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
 (async () => {
   // 1. Prefilter: obvious non-candidates never reach the classifier.
   for (const t of ['hey', 'thanks Ara', 'ok cool', 'good morning', '[SENT ON YOUR OWN — brief]', '/brief', '[SAVE_NOTE: x | y]', 'send the email to Dana',
-    'is Talon on right now?', 'did you send that email yet', "what's on my calendar today", 'what time is the meeting', 'how is my account doing today at all',
+    'is Talon on right now?', 'did you send that email yet', "what's on my calendar today", 'what time is the meeting', "what's the weather like later today for the run",
     'x'.repeat(1600) + ' why does this work', 'short question here', '']) assert.strictEqual(AD.prefilter(t), false, t);
   assert.strictEqual(AD.prefilter(DEEP_Q), true);
   for (const t of ['Is it better to build slowly or fast when money is tight?', 'Does money change who you are, or just reveal it', 'Are people really capable of changing their core habits after thirty', 'How is it that discipline beats motivation over a long enough timeline']) assert.strictEqual(AD.prefilter(t), true, t); // short deep questions reach the classifier
