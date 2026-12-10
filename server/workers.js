@@ -38,6 +38,8 @@ const NO_RUN_MS = 6 * 60e3; // dispatched but GitHub never started it
 const CODE_TIMEOUT_MS = () => (Number(process.env.WORKER_CODE_MIN) || 210) * 60e3; // per run; the job's own limit is 200
 // Big jobs run as several runs on the same branch (CONTINUE or the time limit): up to this many.
 const MAX_LEGS = () => Math.max(1, Math.min(6, Number(process.env.WORKER_MAX_RUNS) || 3));
+// Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
+const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
 const SHOW_DONE_MS = 15 * 60e3; // and on his strip for 15 minutes
 const enabled = () => String(process.env.WORKERS || '').toLowerCase() !== 'off';
@@ -216,7 +218,7 @@ function pump() {
     const run = running();
     if (run.length >= MAX()) return;
     const browsing = run.filter((w) => w.kind === 'browse').length;
-    const next = queued().find((w) => w.kind !== 'browse' || browsing < BROWSE_MAX);
+    const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
@@ -312,6 +314,8 @@ async function launch(w) {
   const taken = new Set(running().filter((x) => x.id !== w.id).map((x) => x.slot));
   w.slot = Array.from({ length: HARD_CAP }, (_, i) => i + 1).find((n) => !taken.has(n)) || 1;
   update(w, { status: 'running', startedAt: w.startedAt && resuming ? w.startedAt : Date.now(), attempts: (w.attempts || 0) + (resuming ? 0 : 1), progress: resuming ? 'Watching it again after a server restart' : 'Starting' });
+  if (w.rerunAt && await rerunSwitchedOff(w)) { ctrls.delete(w.id); pump(); return; } // checked while it holds its slot, so the cap stays true
+  if (w.rerunAt) update(w, { rerunAt: null }); // the wait is over
   let out;
   let release = () => {};
   try {
@@ -329,10 +333,92 @@ async function launch(w) {
   ctrls.delete(w.id);
   require('./workerTools').revoke(w.id).catch(() => {}); // its tool token ends with it
   if (w.kind === 'code') out = codeStatus(out);
+  if (w.kind === 'code' && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
   pump();
+}
+
+// ── A failed code job reruns itself (server/workerRerun.js; spoken switch worker_auto_rerun, default on) ──
+// Owner, 2026-12-09: "If it fails, it needs to rerun until it's fixed and ready." The job goes back in line
+// as queued (so it takes a slot like any job, 5 cap) with rerunAt set; the next run is dispatched on the same
+// branch and issue with the failure reason on the issue, so every earlier report is in its prompt.
+const rerunTimers = new Map();
+function armRerun(w) {
+  clearTimeout(rerunTimers.get(w.id));
+  const ms = Math.max(0, (w.rerunAt || 0) - Date.now());
+  const t = setTimeout(() => { rerunTimers.delete(w.id); pump(); }, Math.min(ms, 2 ** 31 - 1) + 50);
+  if (t.unref) t.unref();
+  rerunTimers.set(w.id, t);
+}
+// He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
+async function rerunSwitchedOff(w) {
+  if (w.kind !== 'code' || !w.rerunAt) return false;
+  if (await require('./switches').isOn('worker_auto_rerun').catch(() => true)) return false;
+  update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
+  report(w);
+  return true;
+}
+const fmtAt = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' ET';
+async function queueRerun(w, dec, { adopted = false } = {}) {
+  const R = require('./workerRerun');
+  const reasons = [...(w.failReasons || [])];
+  if (dec.kind === 'failure') reasons.push(dec.reason);
+  const failStreak = dec.kind === 'failure' ? (w.failStreak || 0) + 1 : (w.failStreak || 0);
+  const withIssue = !!w.issue;
+  const leg = (w.leg || 1) + 1;
+  if (withIssue) {
+    const repo = d().repo();
+    await d().gh(`/repos/${repo.owner}/${repo.repo}/issues/${w.issue}/comments`, { method: 'POST', body: { body: R.issueNote(w, dec, w.leg || 1) } })
+      .catch((e) => console.error(`workers failed: auto rerun: note on #${w.id}'s issue: ${e.message}`));
+  }
+  update(w, {
+    status: 'queued', rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
+    failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
+    rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
+    ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
+    progress: dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
+  });
+  armRerun(w);
+  if (dec.kind === 'failure' && failStreak >= R.NOTIFY_AFTER && !w.streakNoticed) {
+    update(w, { streakNoticed: true });
+    Promise.resolve().then(() => d().tell(R.noticeText(w, w.failReasons), ownerOf(w))).catch((e) => {
+      console.error(`workers failed: auto rerun: couldn't send the notice for #${w.id}: ${e.message}`);
+      require('./loud').tellAra(`rerun:${w.id}`, `"${w.title}" has failed ${R.NOTIFY_AFTER} runs in a row and keeps going; the notice couldn't be sent (${String(e.message).slice(0, 100)}).`);
+    });
+  }
+  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
+}
+// true = the run was turned into a rerun (no report to him now).
+async function autoRerun(w, out, aborted) {
+  try {
+    const R = require('./workerRerun');
+    const on = await require('./switches').isOn('worker_auto_rerun').catch(() => true);
+    const body = verdictOf(out.result).body || String(out.result || '');
+    const dec = R.decide(w, out, { on, aborted, body });
+    if (!dec) return false;
+    if (out.status === 'failed') logFailure(w, out.result); // still on the record, and the sentinel's failure log
+    await queueRerun(w, dec);
+    return true;
+  } catch (e) {
+    console.error(`workers failed: auto rerun: ${e.message}`); // never lose the report: it goes out as before
+    return false;
+  }
+}
+// Jobs that already failed on a usage limit before this existed (the nightly and live reviews, 2026-12-09) wait for the reset too.
+async function adoptLimited() {
+  const R = require('./workerRerun');
+  if (!(await require('./switches').isOn('worker_auto_rerun').catch(() => true))) return;
+  for (const w of Object.values(list)) {
+    if (w.kind !== 'code' || w.status !== 'failed' || w.adopted || R.NO_RERUN_PURPOSE.has(w.purpose) || !w.endedAt) continue;
+    const body = verdictOf(w.result).body || String(w.result || '');
+    if (!R.limitText(body)) continue;
+    const dec = R.decide(w, { status: 'failed', result: body }, { now: w.endedAt, body });
+    if (!dec || dec.kind !== 'limit') continue;
+    update(w, { adopted: true });
+    await queueRerun(w, dec.at > Date.now() ? dec : { ...dec, at: Date.now() + 60e3 }, { adopted: true });
+  }
 }
 
 const BLOCKED = /\b(blocked|could ?n[o']t|cannot|can't|unable to|no account (?:has been|was|exists|yet)|no (?:api )?key (?:exists|was|has)|not (?:been )?(?:created|completed|finished|successful)|(?:did|does|do) not (?:finish|complete|succeed|work)|failed|stuck at|stopped at)\b/i;
@@ -470,14 +556,14 @@ async function fileGrant(token, id) {
   return g && g.exp > Date.now() && g.ids.includes(id) ? g : null;
 }
 async function dispatch(w, base, branch, leg) {
-  const files_token = (w.leg ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
+  const files_token = (w.leg && !w.regrantFiles ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
   // Same for J.A.R.V.I.S.'s command tags (server/workerTools.js): one token per worker, kept across runs.
   const tools_token = w.toolsToken || await require('./workerTools').grantTools(w).catch((e) => { console.error(`workers failed: #${w.id} tools grant: ${e.message}`); return ''; });
   const server_url = (() => { try { return require('./redeploy').publicUrl() || ''; } catch { return ''; } })();
   // Plugins this run asks for (server/workerUsage.js); the runner's scan gate decides what really installs.
   const plugins = await require('./workerUsage').plugins(w);
-  await d().gh(`${base}/dispatches`, { method: 'POST', body: { event_type: 'worker-run', client_payload: { worker: w.id, issue: w.issue, branch, title: w.title.slice(0, 60), leg, max_legs: MAX_LEGS(), server_url, files_token, tools_token, plugins } } });
-  update(w, { dispatchedAt: Date.now(), leg, filesToken: files_token || undefined, toolsToken: tools_token || undefined, plugins });
+  await d().gh(`${base}/dispatches`, { method: 'POST', body: { event_type: 'worker-run', client_payload: { worker: w.id, issue: w.issue, branch, title: w.title.slice(0, 60), leg, max_legs: legCap(w), server_url, files_token, tools_token, plugins } } });
+  update(w, { dispatchedAt: Date.now(), leg, filesToken: files_token || undefined, toolsToken: tools_token || undefined, plugins, regrantFiles: false });
 }
 
 // A code worker on its own GitHub runner (.github/workflows/worker.yml).
@@ -531,9 +617,9 @@ async function runCode(w, signal) {
     const comments = await d().gh(`${base}/issues/${w.issue}/comments?per_page=100`).catch(() => null);
     const leg = w.leg || 1;
     const done = (comments || []).find((c) => /<!-- worker-result/.test(c.body || '') && ((/leg=(\d+)/.exec(c.body) || [0, '1'])[1] === String(leg)));
-    if (done && /status=continue/.test(done.body) && leg < MAX_LEGS()) {
+    if (done && /status=continue/.test(done.body) && leg < legCap(w)) {
       // Too big for one run: the next run picks up on the same branch and issue.
-      update(w, { leg: leg + 1, runId: null, runUrl: null, completedSeen: null, progress: `Continuing — run ${leg + 1} of up to ${MAX_LEGS()}` });
+      update(w, { leg: leg + 1, runId: null, runUrl: null, completedSeen: null, failStreak: 0, progress: `Continuing — run ${leg + 1} of up to ${legCap(w)}` });
       await dispatch(w, base, branch, leg + 1);
       continue;
     }
@@ -740,6 +826,8 @@ async function recover() {
       report(w);
     } else update(w, { status: 'queued', progress: 'Restarting after a server restart' });
   }
+  await adoptLimited().catch((e) => console.error(`workers failed: auto rerun: adopting limit failures: ${e.message}`));
+  for (const w of Object.values(list)) if (w.status === 'queued' && w.rerunAt) armRerun(w); // a waiting rerun survives the restart
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
@@ -885,7 +973,7 @@ async function boardTick() {
 function line(w) {
   const mins = Math.max(0, Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000));
   const now = w.percent != null ? `${w.percent}%${w.current ? ` (${w.current})` : ''}` : progressLabel(w);
-  return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of 5` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
+  return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of 5` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${w.status === 'queued' && w.rerunAt ? ` — running again ${w.rerunKind === 'limit' ? `after the usage limit resets (${fmtAt(w.rerunAt)})` : 'with a different approach'}; last reason: ${String(w.rerunReason || '').slice(0, 160)}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
 }
 
 // Is a finished worker's branch already in main? Worked out from GitHub, never from
@@ -1668,4 +1756,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE };
+module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

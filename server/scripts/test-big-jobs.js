@@ -5,7 +5,7 @@ process.env.WORKER_POLL_MS = '10';
 process.env.WORKER_MAX_RUNS = '3';
 const Module = require('module');
 const assert = require('assert');
-const settings = {};
+const settings = { switch_worker_auto_rerun: 'off' }; // old report-on-failure path; test-worker-rerun.js covers reruns
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === './db') return { query: async () => ({ rows: [] }) };
