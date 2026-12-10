@@ -80,14 +80,21 @@ async function tags(persona, text, asked) {
   return out ? [out] : [];
 }
 
-function follow(persona, reply, asked, final = false) {
+function follow(persona, reply, asked, final = false, tags = null) {
   const ft = d().ft;
   if (!ft.enabled()) return { check: '', ask: '', scheduled: false };
   const chk = ft.checkFor(reply, asked);
   const said = chk.said; // a promise about something he never raised is neither forced nor followed up
   if (final) return { check: '', ask: '', scheduled: said ? ft.scheduleFollowUp(persona, said, asked) : false };
   const asks = ft.asksOwner(reply);
-  return { check: said ? ft.CHECK_ROUND(said) : '', ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
+  // A reply that gives up on information ("not in memory", "no record of…") gets the search round (Drive and the web too, naming
+  // what the app's reply already tried). The app runs `check` as one more round, so it rides there when no promise is pending.
+  const gave = ft.deadEnd(reply) || ft.givesUpOnInfo(reply);
+  const left = Array.isArray(tags) ? ft.untriedSources(tags.map(String)) : null;
+  const search = gave && (!left || left.length) ? (left ? ft.REMAINING_ROUND(gave, left, asked) : ft.SEARCH_ROUND(gave, asked)) : '';
+  const out = { check: said ? ft.CHECK_ROUND(said) : search, ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
+  if (search) out.search = search;
+  return out;
 }
 
 // Empty claims for the app (server/claimCheck.js). `tags`: the tag names the app's reply carried (its receipts).
@@ -166,7 +173,7 @@ r.post('/tags', async (req, res) => {
 });
 r.post('/follow', async (req, res) => {
   const { persona = '', reply = '', asked = '', final = false, tags } = req.body || {};
-  try { res.json({ ...follow(String(persona), String(reply), String(asked), !!final), ...(await followClaims(String(persona), String(reply), String(asked), !!final, tags)) }); }
+  try { res.json({ ...follow(String(persona), String(reply), String(asked), !!final, Array.isArray(tags) ? tags : null), ...(await followClaims(String(persona), String(reply), String(asked), !!final, tags)) }); }
   catch (e) { console.error(`shared route failed: follow: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 

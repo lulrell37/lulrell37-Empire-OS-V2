@@ -700,7 +700,12 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return out ? `${name}${arg ? ` "${arg}"` : ''}:\n${out}` : '';
       }
       if (name === 'DELEGATE' && arg && persona === 'ara') return await delegate(arg);
-      if (name === 'MEMORY_QUERY' && arg) return `MEMORY_QUERY "${arg}":\n${await memoryQuery(arg, persona)}`;
+      if (name === 'MEMORY_QUERY' && arg) {
+        const mq = await memoryQuery(arg, persona);
+        // Empty memory is never the end of the search: the result itself sends the persona on to Drive and the web (2026-12-10).
+        const emptyNote = require('./followThrough').memoryEmpty(mq) ? require('./followThrough').MEMORY_EMPTY_NOTE : '';
+        return `MEMORY_QUERY "${arg}":\n${String(mq).replace(/^\s*NOT_FOUND\b[:.\s-]*/i, 'Nothing found. ')}${emptyNote}`;
+      }
       if (name === 'READ_HUD') return `HUD:\n${await readHud()}`;
       if (name === 'BUILD_STATUS') return `BUILD PIPELINE:\n${await buildStatus()}`;
       if (serverLog.DIAG_TAGS.has(name) && ['jarvis', 'ara'].includes(persona)) return `${name}${arg ? ` "${arg}"` : ''} (live from this server):\n${serverLog.diagTag(name, arg)}`;
@@ -1552,7 +1557,7 @@ async function memoryQuery(question, persona = 'ara') {
     + (rows.length ? `RAW EXCHANGES (synced from the app):\n` + rows.map((r) => `[${r.created_at ? shortMomentET(Number(r.created_at)) : r.date || ''}${r.category ? ' · ' + r.category : ''}]\n${r.content}`).join('\n\n') : '')).slice(0, 140000);
   const who = (ROSTER[persona] && ROSTER[persona].name) || persona;
   return claudeText(
-    `You are the private memory index for ${who}, one of Mr. Burrus's personas. Below are stored exchanges, newest first. Answer the recall question using ONLY what's here. When there is a FULL CONVERSATION section, that is the real record of the day: go through it in order and give every topic, decision, request and open item, with times and specifics (numbers, names, what was agreed, what was left undone), not a summary of the gist. Mem0's lines are short extracted facts; use them to fill in. Be specific — quote dates and details. If it's not covered, say so in one sentence. No preamble.\n\n=== MEMORIES ===\n${corpus}\n=== END ===`,
+    `You are the private memory index for ${who}, one of Mr. Burrus's personas. Below are stored exchanges, newest first. Answer the recall question using ONLY what's here. When there is a FULL CONVERSATION section, that is the real record of the day: go through it in order and give every topic, decision, request and open item, with times and specifics (numbers, names, what was agreed, what was left undone), not a summary of the gist. Mem0's lines are short extracted facts; use them to fill in. Be specific — quote dates and details. If it's not covered, begin your answer with the exact word NOT_FOUND, then one sentence on what was missing. No preamble.\n\n=== MEMORIES ===\n${corpus}\n=== END ===`,
     question,
     { maxTokens: days.length ? 1500 : 800 },
   );
@@ -2058,8 +2063,27 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         if (!dead && ft.endsAsking(plain) && String(userText || '').length > 12) {
           if (await ft.classifyDeadEnd(plain, userText)) dead = plain.slice(-300);
         }
+        // A short flat answer to a question ("No. It's not saved to Drive." — 8:16 PM Dec 7, nothing was checked) says a stored
+        // thing is absent with no lookup behind it: judged by meaning, only for a question he asked and a reply under 160 chars.
+        if (!dead && plain.length > 0 && plain.length < 160 && /\?/.test(String(userText || '')) && !ft.endsAsking(plain)) {
+          if (await ft.classifyNoInfo(plain, userText)) dead = plain.slice(-300);
+        }
         if (dead) await extraRound(ft.SEARCH_ROUND(dead, userText), 'Searching first');
       } catch (e) { console.error(`follow through failed: search round: ${e.message}`); }
+    }
+    // A lookup ran (memory came back empty, or only the calendar was read) and the reply still comes up empty or hands the work
+    // back: memory, Drive and the web must ALL have been tried (2026-12-10, "No record of 'Big Papa' anywhere in our conversations,
+    // notes, or memory" after one empty [MEMORY_QUERY]). Judged by meaning; the model check runs only on a short reply after
+    // a lookup with a source still untried.
+    if (cantEligible && looked.length && !findTags(reply).length) {
+      try {
+        const left = ft.untriedSources(findTags(replies.join('\n')).map((t) => t.name));
+        const plain = stripCues(stripTags(reply));
+        if (left.length && plain.length && plain.length < 700) {
+          const said = ft.deadEnd(plain) || ft.givesUpOnInfo(plain) || (ft.searchCoverage(findTags(replies.join('\n')).map((t) => t.name)).any && (await ft.classifyNoInfo(plain, userText)) ? plain.slice(-300) : '');
+          if (said) await extraRound(ft.REMAINING_ROUND(said, left, userText), 'Searching the rest');
+        }
+      } catch (e) { console.error(`follow through failed: remaining sources: ${e.message}`); }
     }
     const asked = ft.asksOwner(forOther(reply));
     if (asked) await extraRound(ft.ASK_ROUND(asked), 'Getting it from the team').catch((e) => console.error(`follow through failed: ask round: ${e.message}`));
@@ -2197,6 +2221,20 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (cantEligible && clean) {
     const noYes = ft.stripStrayYes(userText, clean);
     if (noYes !== clean) { clean = noYes; spoken = ft.stripStrayYesSpoken(userText, spoken); }
+  }
+  // The reply was only the receipt ("Done — Drive note created.") — the conversation never moved on. One round writes the real
+  // reply from the receipts (no tags run; nothing new is done). 2026-12-10.
+  if (cantEligible && !replay && ft.enabled() && !engineUsed && ft.receiptOnly(clean, fx.notes, userText, media.length > 0 || (fx.confirms || []).length > 0)) {
+    try {
+      const prevRound = roundLabel; roundLabel = 'round: Carrying on';
+      try {
+        messages.push({ role: 'assistant', content: reply || '(no text)' });
+        messages.push({ role: 'user', content: ft.CONTINUE_ROUND(fx.notes, userText) });
+        const cont = await brain(messages);
+        const plain = stripCues(stripTags(cont)).trim();
+        if (plain && !ft.arguesFlag(plain)) { spoken = plain; clean = plain; }
+      } finally { roundLabel = prevRound; }
+    } catch (e) { console.error(`follow through failed: carry on round: ${e.message}`); }
   }
   if (!clean) spoken = clean = fx.notes.length ? `Done — ${fx.notes.join('; ')}.` : media.length ? 'Here you go.' : 'On it.';
   spoken = forSpeech(spoken);

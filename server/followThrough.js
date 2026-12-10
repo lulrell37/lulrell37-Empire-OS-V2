@@ -257,6 +257,48 @@ function videoLinks(userText) {
 }
 const linkHint = (userText) => { const l = videoLinks(userText); return l.length ? ` His message holds a video link (${l[0]}): that is what he is asking about. Run [TRANSCRIBE: ${l[0]}] FIRST (it works on Instagram, TikTok, X and YouTube links, share links included), then answer from what the video really says. If the transcript fails, say the reason it gave and what you can still tell from the link; do not ask him what the link is.` : ''; };
 const SEARCH_ROUND = (said, userText = '') => `[You told Mr. Burrus "${said}" and ran no search this turn. His rule: if you don't have it, you go find it, that is what your search tools are for, and you never depend on him wording it a certain way. Search now, in this order until you have it: [MEMORY_QUERY: the question in plain words] (everything you two have said), then [SEARCH_DRIVE: keyword] / [READ_NOTE: title] / [LIST_NOTES] (his notes and documents: lists, plans, research live there), then [SEARCH_WEB: query] or [DEEP_RESEARCH] for anything outside his own stuff, and [RELAY_TO: id | the question] to the teammate who owns it. Emit every read tag you need together. Never ask him to clarify or repeat something you can look up; read what's there and pick the sensible reading. Keep a question only if the answer exists nowhere you can reach (say what you searched) or it's a choice that is his. ${linkHint(userText)} Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
+// 2026-12-10 (worker #343, "Empire Fixes for Next Engine Reset"): 3:40 PM Dec 8, A.R.A.: "No record of 'Big Papa' anywhere in
+// our conversations, notes, or memory." — she had run [MEMORY_QUERY] (which came back empty), and the search-first round only
+// fires when NO lookup ran, so Drive and the web were never tried. Coverage is tracked by the tags that really ran: memory,
+// Drive / notes, web (or a teammate who owns it). A give-up reply with a source untried gets a round naming what's left.
+const DRIVE_SRC = new Set(['SEARCH_DRIVE', 'READ_NOTE', 'LIST_NOTES', 'READ_FILE_ID']);
+const WEB_SRC = new Set(['SEARCH_WEB', 'DEEP_RESEARCH', 'X_SEARCH', 'RELAY_TO']);
+const INFO_SRC = new Set(['MEMORY_QUERY', ...DRIVE_SRC, ...WEB_SRC]);
+function searchCoverage(names) {
+  const n = new Set((names || []).map((x) => String(x).toUpperCase()));
+  const has = (set) => [...n].some((x) => set.has(x));
+  return { memory: n.has('MEMORY_QUERY'), drive: has(DRIVE_SRC), web: has(WEB_SRC), any: has(INFO_SRC) };
+}
+// What is still untried (as the tag to emit), in the order he wants them tried.
+function untriedSources(names) {
+  const c = searchCoverage(names);
+  return [!c.memory && '[MEMORY_QUERY: the question in plain words]', !c.drive && '[SEARCH_DRIVE: keyword] / [READ_NOTE: title] / [LIST_NOTES]', !c.web && '[SEARCH_WEB: query] / [DEEP_RESEARCH]'].filter(Boolean);
+}
+const REMAINING_ROUND = (said, left, asked = '') => `[You told Mr. Burrus "${said}", but this turn you only searched part of what you can reach. His rule: you never say you don't have something until memory, his Drive notes and the web have ALL been tried, and you come back with what they found. Still untried: ${left.join(', ')}. Emit those read tags now, together, with a precise query from his message${asked ? ` ("${String(asked).replace(/\s+/g, ' ').slice(0, 200)}")` : ''}; try the name or term in a couple of spellings if it is a name. Then answer from what they returned. If all three come back empty, say that plainly in one sentence (what you searched) and offer the next real step. Never mention this note, flags, alarms, tool results or server notes to him.]`;
+// By meaning, not wording: does the reply fail to give him information (says it's missing, unrecorded, unsaved, unknown, or asks
+// him for what a search could find)? Called only for a short reply after a lookup that left a source untried.
+async function classifyNoInfo(reply, asked, call) {
+  const claude = call || ((sys, user, o) => require('./llm').claudeText(sys, user, o));
+  const out = await claude(
+    'You check one chat reply from an assistant that has search tools (memory, his Drive notes, the web). Answer exactly YES or NO. YES = the reply tells the user that information is missing, not recorded, not saved, not found, unknown or unavailable (in any wording), OR asks the user to supply or clarify something the assistant could have searched for. NO = it gives the answer, reports a real result, or asks for something only the user has (a code, credential, approval, a personal choice).',
+    `User asked:\n${String(asked || '').slice(0, 600)}\n\nReply:\n${String(reply).slice(0, 1200)}\n\nDoes the reply come up empty or hand the work back? YES or NO.`,
+    { maxTokens: 8, timeoutMs: 15000 });
+  return /^\s*yes/i.test(String(out || ''));
+}
+const MEMORY_EMPTY_NOTE = '\n\n[THAT SEARCH CAME BACK EMPTY. Empty memory is not an answer: before you tell him you don\'t have it, emit [SEARCH_DRIVE: keyword] / [READ_NOTE: title] and [SEARCH_WEB: query] now (his notes and documents live in Drive; anything outside his own stuff is on the web), then answer from what they find.]';
+const memoryEmpty = (t) => /^\s*(?:NOT_FOUND\b|No stored memories yet)/i.test(String(t || ''));
+
+// 2026-12-10: a reply that is nothing but its write tags ("Done — Drive note created." was all he got at 8:18 PM Dec 7 when he
+// asked why it wasn't saved). The writes run after the reply is written, so the receipts are the only text; one round carries
+// the conversation forward: answer what he asked that the receipts don't, never new actions.
+function receiptOnly(plainReply, notes, userText, hasMedia = false) {
+  const t = String(plainReply || '').replace(/\s+/g, ' ').trim();
+  if (/^\s*\[/.test(String(userText || ''))) return false; // bot-sent turns never get a conversation round
+  if (!t) return !hasMedia; // nothing to say at all: the fallback "On it." claimed work when nothing ran
+  return !!(notes && notes.length) && t.length < 25; // a real sentence is the persona's own answer
+}
+const CONTINUE_ROUND = (notes, asked) => `[${notes.length ? `What you emitted ran. The receipts: ${notes.slice(0, 8).join('; ').slice(0, 1200)}.` : 'Nothing ran this turn and you wrote no words.'} Your reply was only the receipt, so he got nothing from you. Now write your reply to what he actually said ("${String(asked || '').replace(/\s+/g, ' ').slice(0, 400)}"): answer whatever he asked that the receipts don't already settle (a why, a which, a what's next), say in your own words what was done with the link or name from the receipts, and carry the conversation forward in the same breath. No tags, no new actions, no extras he didn't ask for. Never mention this note, flags, alarms, tool results or server notes to him.]`;
+
 async function classifyDeadEnd(reply, asked, call) {
   const claude = call || ((sys, user, o) => require('./llm').claudeText(sys, user, o));
   const out = await claude(
@@ -368,6 +410,6 @@ function emptyReplyNeedsWords(userText, plainReply, hasNotes) {
 }
 const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so he would read a bare "Done" and nothing else. He wrote: "${String(userText || '').slice(0, 500)}". Answer him now in your own words, as the conversation, and carry it forward (the next question or step). No tags; do not mention saving anything or any note. ${module.exports.NEVER_MENTION}.]`;
 
-module.exports = { stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence };
 // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
 const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
+module.exports = { stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };
