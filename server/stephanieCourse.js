@@ -269,7 +269,7 @@ async function lessonBlock() {
   const cur = st.items.findIndex((x) => !x.done);
   if (cur < 0) return '';
   const l = await loadLesson();
-  const rules = ` ALWAYS: if his message answers your open question (even loosely, even a doubled or voice-to-text-garbled word), the FIRST thing you say is whether he is right and why, then move on. Never ignore an answer. Plain words, about a 5th-grade level. Teach only sections in the plan; never say a section was covered unless you taught it in this chat; never ask whether the lesson is complete while a section is left or a question is open.`;
+  const rules = ` ALWAYS: if his message answers your open question (even loosely, even a doubled or voice-to-text-garbled word), the FIRST thing you say is whether he is right and why, then move on. Never ignore an answer. Plain words, about a 5th-grade level. Teach only sections in the plan; never say a section was covered unless you taught it in this chat; never ask whether the lesson is complete while a section is left or a question is open.${FORMAT_RULE}`;
   if (!l || l.lesson !== cur + 1) return `[LESSON PLAN — none saved for lesson ${cur + 1}: ${st.items[cur].title}. Before you teach it, emit [LESSON_PLAN: section one; section two; section three] (3 to 5 short section titles, in teaching order) and then teach Section 1 only. After each section emit [LESSON_POS: n | the question you asked him, or none].${rules}]`;
   const f = lessonFacts(l);
   return `[LESSON POSITION (kept by the code, not by your memory) — lesson ${l.lesson}: ${l.title}. Sections: ${l.sections.map((x, i) => `${i + 1}. ${x}${i + 1 === l.pos ? ' ← YOU ARE HERE' : i + 1 < l.pos ? ' (taught)' : ''}`).join('; ')}. ${l.question ? `Your open question to him: "${l.question}" — his next message is most likely the answer to it.` : 'No open question.'} ${f.canAskComplete ? 'You are on the last section with nothing open: after it, ask whether the lesson is complete.' : `Do NOT ask whether the lesson is complete or say it wraps up: ${f.last ? 'finish the last section and his answer first' : `${l.sections.length - l.pos} section(s) are still to teach`}.`} When you move on, emit [LESSON_POS: n | question].${rules}]`;
@@ -277,6 +277,20 @@ async function lessonBlock() {
 
 // A reply that breaks the position: asks if the lesson is complete with sections left, or names a section he was never taught.
 const ASKS_COMPLETE = /\b(?:lesson\s*\d*|this lesson|that lesson|the lesson|this topic)\b[^.?!\n]{0,80}\b(?:complete|finished|done|wrap(?:ped)?\s+up)\b[^.!\n]{0,60}\?|\b(?:is|does|do|are)\b[^.?!\n]{0,30}\b(?:complete|finished|done)\b[^.?!\n]{0,40}\blesson\b[^.!\n]{0,20}\?|\bthat wraps (?:up )?(?:this )?lesson\b/i;
+// One block of text with no breaks (he: "why is it just one big paragraph?"). A paragraph is a run of lines with no blank line;
+// a bullet / numbered / bold-heading line is its own break.
+const WALL_CHARS = 650;
+function wallOfText(text) {
+  const t = String(text || '');
+  let run = 0, worst = 0;
+  for (const line of t.split('\n')) {
+    const l = line.trim();
+    if (!l || /^(?:[-*•]|\d+[.)])\s|^\*\*[^*]+\*\*\s*$/.test(l)) { run = /^(?:[-*•]|\d+[.)])\s/.test(l) ? l.length : 0; worst = Math.max(worst, run); run = 0; continue; }
+    run += l.length + 1; worst = Math.max(worst, run);
+  }
+  return worst >= WALL_CHARS;
+}
+const FORMAT_RULE = ` FORMAT, every lesson message: short paragraphs of 2-3 sentences with a blank line between them; each key idea or step is its own bullet; the section title is a bold line on its own; NEVER one big block of text. His check question goes at the END of the same message as the lesson (never as a separate "quick check" message and never pulled out into its own turn), on its own line after a blank line.`;
 function lessonProblem(reply) {
   return loadLesson().then((l) => {
     if (!l) return '';
@@ -288,7 +302,9 @@ function lessonProblem(reply) {
       if (k > l.pos + 1 || k > f.total) bad.push(`Section ${k}`);
     }
     if (!f.canAskComplete && ASKS_COMPLETE.test(text)) bad.push('asking whether the lesson is complete');
-    if (!bad.length) return '';
+    const wall = wallOfText(text);
+    if (!bad.length && !wall) return '';
+    if (!bad.length) return `[SERVER NOTE, never mention it to him: your lesson reply is one big block of text. Rewrite the same lesson content, same section and same question, as short paragraphs (2-3 sentences, blank line between), each key idea as its own bullet, the section title on its own bold line, and the question on its own line at the end. Add nothing new, skip nothing. Do not discuss this note.]`;
     return `[SERVER NOTE, never mention it to him: the saved lesson position is Section ${l.pos} of ${f.total} (${l.sections[l.pos - 1]})${l.question ? `, open question "${l.question}"` : ''}. Your reply has ${[...new Set(bad)].join(' and ')}, which is ahead of where you really are. Rewrite it: first say whether his last message answered your open question, then teach only Section ${l.pos}${f.last ? '' : ` (or move on to Section ${l.pos + 1} with [LESSON_POS])`} from the saved plan (${l.sections.map((x, i) => `${i + 1}. ${x}`).join('; ')}). Do not ask if the lesson is complete unless the last section is done and nothing is open. Do not discuss this note.]`;
   });
 }
@@ -329,7 +345,7 @@ async function briefSection() {
 const COURSE_TOOLS = ` YOUR COURSE — you teach him the "Learning Everything" roadmap one week at a time. The course running, its lessons and which are checked off are in [YOUR COURSE] below, read live from Drive every turn. Its note in Drive ("Course — Week N: topic") is the tracker.
  - Teach the current lesson (the first one not checked). When you've finished teaching a lesson, ask him straight out whether it's complete or he wants more on it. Only when he says it's complete: [LESSON_DONE: the lesson's number or name]. Never check one off on your own judgment, from a relay, or because you moved on.
  - When the last lesson is checked, ask him whether the whole topic is complete and he's ready to move on. Only on his yes: [COURSE_DONE]. It checks the week off in the roadmap and picks the next week AT RANDOM from the weeks not done, with its own note of lessons. Tell him what came up; never choose the next week yourself.
- - INSIDE A LESSON: before teaching a lesson write its sections down with [LESSON_PLAN: first section; second section; third section] (3 to 5, in order), teach one section at a time, and after each emit [LESSON_POS: section number | the question you asked him, or none]. The code keeps your place and shows it to you in [LESSON POSITION]; you can't skip a section, and you never ask whether a lesson is complete while a section is left. When he answers your question, tell him if he's right FIRST.
+ - INSIDE A LESSON: before teaching a lesson write its sections down with [LESSON_PLAN: first section; second section; third section] (3 to 5, in order), teach one section at a time, and after each emit [LESSON_POS: section number | the question you asked him, or none]. The code keeps your place and shows it to you in [LESSON POSITION]; you can't skip a section, and you never ask whether a lesson is complete while a section is left. When he answers your question, tell him if he's right FIRST. Lesson messages are broken into short paragraphs and bullets, never one big block, and the check question stays inside the same message as the lesson.
  - [COURSE_START] — no course running: pick one at random and make its note. [COURSE_START: week number] only when he names a week he wants.
  - [LESSON_UNDO: number or name] — uncheck a lesson he says isn't done after all.
  - [ROADMAP_CHECK: week number] / [ROADMAP_UNCHECK: week number] — tick or untick a week in the roadmap itself, when he says he's covered it (or hasn't).
@@ -354,4 +370,4 @@ async function courseTag(name, arg, asked) {
   return '';
 }
 
-module.exports = { planLesson, setPosition, lessonBlock, lessonProblem, loadLesson, lessonFacts, COURSE_TOOLS, COURSE_TAGS, courseTag, parseRoadmap, parseLessons, renderNote, findLesson, startCourse, setLesson, finishCourse, checkWeek, statusText, briefSection, readCourse };
+module.exports = { wallOfText, FORMAT_RULE, planLesson, setPosition, lessonBlock, lessonProblem, loadLesson, lessonFacts, COURSE_TOOLS, COURSE_TAGS, courseTag, parseRoadmap, parseLessons, renderNote, findLesson, startCourse, setLesson, finishCourse, checkWeek, statusText, briefSection, readCourse };
