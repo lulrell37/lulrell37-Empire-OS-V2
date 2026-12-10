@@ -393,10 +393,12 @@ const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|dec
 const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
 export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
+  if(hypotheticalAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
   if(from==='ara')return !araExtraRelay(said,id); // he named who does it: no unrequested extra hand-off (mirrors server/personas.js)
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
   if(LANES[id]&&LANES[id].test(both))return true;
@@ -411,6 +413,7 @@ export function relayAllowed(userText,id,from,relayText){
   return HANDOFF_ASK.test(said);
 }
 
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
 function namedOthers(said){
   const out=new Set();
   for(const k of Object.keys(RELAY_NICKS)){const id=RELAY_NICKS[k];if(id==='ara'||k.length<3)continue;if(new RegExp(`\\b${k}\\b`).test(said))out.add(id);}

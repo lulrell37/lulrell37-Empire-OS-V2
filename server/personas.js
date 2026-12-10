@@ -255,12 +255,14 @@ const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|dec
 const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
 function relayAllowed(userText, id, from, relayText) {
   const said = String(userText || '').toLowerCase().replace(/\./g, '');
   // J.A.R.V.I.S. asking A.R.A. for what is in his inbox (a code, a link) is her lane on the relay's own words,
   // even when no message of his names it (a worker's hand-off, or a bare "yes" / "continue").
   if (id === 'ara' && from === 'jarvis' && ARA_INBOX.test(String(relayText || '').toLowerCase())) return true;
   if (!said) return false;
+  if (hypotheticalAsk(userText)) return NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said)) || HANDOFF_ASK.test(said); // only when he names them
   // A.R.A. may route freely, EXCEPT when he named who does the job and this relay goes to someone he didn't name and whose lane his
   // words don't touch (2026-12-08: "Have Sage research… all I asked for is Sage's research" and she also sent it to W.O.K.E.).
   if (from === 'ara') return !araExtraRelay(said, id);
@@ -276,6 +278,7 @@ function relayAllowed(userText, id, from, relayText) {
   return HANDOFF_ASK.test(said);
 }
 
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
 function namedOthers(said) {
   const out = new Set();
   for (const k of Object.keys(ALIASES)) {
@@ -407,6 +410,6 @@ module.exports = {
   araExtraRelay,
   detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
-  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
+  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, hypotheticalAsk, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
 };
