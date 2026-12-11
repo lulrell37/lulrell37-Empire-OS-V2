@@ -557,6 +557,20 @@ async function namedDriveIds(text, find) {
   }
   return [...new Set(out)].slice(0, 40);
 }
+// Dry run for a silent replay: what a code job with this task would be granted (read-only lookups,
+// nothing started, no token made). Lets a replay SEE the named-file resolution that happens at dispatch.
+async function previewGrant(arg) {
+  const p = parseStartArg(arg);
+  if (p.kind !== 'code') return `${p.kind} job: no Drive file grant (code jobs only).`;
+  const links = driveIdsIn(p.task);
+  const named = [];
+  for (const n of driveNamesIn(p.task)) {
+    try { const f = await (d().driveFindExact || require('./google').driveFindExact)(n); named.push(f.length ? `"${n}" -> Drive id ${f.map((x) => x.id).join(', ')}` : `"${n}" -> not found in Drive (nothing granted)`); }
+    catch (e) { named.push(`"${n}" -> lookup failed: ${e.message}`); }
+  }
+  const ids = links.length || named.some((x) => x.includes('Drive id'));
+  return `files token WOULD be ${ids ? 'granted' : 'omitted (no Drive files resolved)'} at dispatch. Linked ids: ${links.join(', ') || 'none'}. Named files: ${named.join('; ') || 'none'}.`;
+}
 async function grantFiles(w) {
   let ids = driveIdsIn(w.task);
   try { ids = [...new Set([...ids, ...await namedDriveIds(w.task, (n) => (d().driveFindExact || require('./google').driveFindExact)(n))])]; } catch (e) { console.error(`workers failed: #${w.id} drive names: ${e.message}`); }
@@ -1813,4 +1827,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { previewGrant, driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

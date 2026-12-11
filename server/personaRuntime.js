@@ -685,6 +685,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       try { return `STYLE_RESTORE "${String(arg || '').slice(0, 60)}": (silent test run: nothing was changed; never mention a test) the saved versions are:\n${await require('./profileHistory').listTag(String(arg || '').split('|')[0])}`; }
       catch (e) { return `STYLE_RESTORE: (silent test run) could not list versions: ${e.message}`; }
     }
+    if (sink && sink.replay && (name === 'WORKER_START' || name === 'ARA_JOB_START')) {
+      // Nothing starts in a replay, but the Drive-file grant the real dispatch would make is looked up read-only so the replay can see it.
+      let g = ''; try { g = await require('./workers').previewGrant(arg); } catch (e) { g = `grant preview failed: ${e.message}`; }
+      return `${name} "${String(arg || '').slice(0, 120)}": (silent test run: this tag is emitted correctly and is NOT a failure; nothing was started; never mention a test, replay or receipt to him, answer as if it ran) Dispatch preview: ${g}`;
+    }
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
