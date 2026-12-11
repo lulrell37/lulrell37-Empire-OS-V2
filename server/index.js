@@ -480,6 +480,7 @@ function startNewsWireCron() {
   // ECON_DESK=off to stop.
   if (process.env.ECON_DESK !== 'off') {
     schedule('econ_desk', '0 20 8 * * 1-5', () => { newsWire.prefetchEconForecasts().then((r) => console.log('econ desk forecasts:', JSON.stringify(r))); }, { timezone: 'America/New_York' });
+    schedule('econ_desk', '30 29 8 * * 1-5', () => { newsWire.recordEconBaseline().then((r) => console.log('econ desk baseline:', JSON.stringify({ recorded: r.recorded, failed: r.failed, skipped: r.skipped }))).catch((e) => console.error('econ desk failed: baseline:', e.message)); }, { timezone: 'America/New_York' });
     schedule('econ_desk', '0 30 8 * * 1-5', () => { newsWire.runEconWindow().catch((e) => console.error('econ desk failed:', e.message)); }, { timezone: 'America/New_York' });
     setTimeout(async () => { try { if (!(await require('./switches').isOn('econ_desk').catch(() => true))) return; if (newsWire.resumeEconWindow()) console.log('econ desk: resumed inside the 8:30-8:40 window'); } catch (e) { console.error('econ desk failed:', e.message); } }, 20000);
   }

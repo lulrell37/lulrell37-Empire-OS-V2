@@ -80,7 +80,8 @@ async function checkLevel({ symbol, side, level }) {
 // Pure decision. bars = closed 15m bars, price = current price.
 // -> { wait } | { end, why } | { enter: { stop, bar } }
 function retestCheck({ watch: w, bars, price, now = Date.now() }) {
-  if (now - w.armedAt > RETEST_HOURS * 3600e3) return { end: 'expired', why: `no 15m retest of ${w.level} within ${RETEST_HOURS} hours` };
+  const hrs = Number(w.hours) > 0 ? Number(w.hours) : RETEST_HOURS;
+  if (now - w.armedAt > hrs * 3600e3) return { end: 'expired', why: `no 15m retest of ${w.level} within ${hrs} hours` };
   const dir = w.side === 'buy' ? 1 : -1;
   const st = analyzeStructure(bars);
   const atr = Number(st?.atr);
@@ -110,7 +111,7 @@ async function save(s) {
 }
 
 // Start a watch (called when his order runs: directly on demo, on his tap on live / switched-off).
-async function arm({ symbol, side, stop, target, level }) {
+async function arm({ symbol, side, stop, target, level, desk = false, hours = null, note = '' }) {
   let lv = num(level), why = 'his level';
   const { bars, price } = await readPrice(symbol, side);
   if (lv == null) {
@@ -128,11 +129,11 @@ async function arm({ symbol, side, stop, target, level }) {
     throw new Error(c.text || `level ${lv} is on the wrong side of price ${price}; nothing was queued`);
   }
   const state = await load();
-  for (const w of Object.values(state)) if (w.status === 'watching' && w.symbol === symbol && w.side === side) { w.status = 'replaced'; w.endedAt = Date.now(); }
+  for (const w of Object.values(state)) if (w.status === 'watching' && w.symbol === symbol && w.side === side && !!w.desk === !!desk) { w.status = 'replaced'; w.endedAt = Date.now(); }
   const id = newId().slice(0, 8);
-  state[id] = { id, symbol, side, level: lv, levelWhy: why, stop: num(stop), target: num(target), armedAt: Date.now(), status: 'watching' };
+  state[id] = { id, symbol, side, level: lv, levelWhy: why, stop: num(stop), target: num(target), armedAt: Date.now(), status: 'watching', ...(desk ? { desk: true, hours: Number(hours) > 0 ? Number(hours) : 2, note: String(note).slice(0, 200) } : {}) };
   await save(state);
-  return `watching ${symbol} on the 15m for a retest of ${roundPrice(lv)} (${why}); I buy/sell only after a closed 15m candle touches it and holds${num(stop) == null ? ', stop just past the retest candle' : `, stop ${stop}`}${num(target) != null ? `, target ${target}` : ''}. Nothing is placed until then; it ends if the level breaks or after ${RETEST_HOURS} hours. Checked every 5 minutes.`;
+  return `watching ${symbol} on the 15m for a retest of ${roundPrice(lv)} (${why}); I buy/sell only after a closed 15m candle touches it and holds${num(stop) == null ? ', stop just past the retest candle' : `, stop ${stop}`}${num(target) != null ? `, target ${target}` : ''}. Nothing is placed until then; it ends if the level breaks or after ${desk ? (Number(hours) > 0 ? Number(hours) : 2) : RETEST_HOURS} hours. Checked every 5 minutes.`;
 }
 
 async function cancel(ref) {
@@ -171,15 +172,21 @@ async function retestTick({ marketOpen = true } = {}) {
       alerts.araNote(`T.A.L.O.N. → A.R.A.: the ${w.side} ${w.symbol} retest watch ended without a trade — ${d.why}.`);
       continue;
     }
+    if (w.desk) {
+      // The 8:30 desk's watch obeys every switch at the moment of entry, not only when it was armed.
+      const sw = require('./talonSwitch');
+      const why = await sw.blocked().catch(() => '') || ((await sw.haltedMarkets().catch(() => ({})))[w.symbol] ? 'that market is switched off' : '');
+      if (why) { w.status = 'blocked'; w.why = why; w.endedAt = Date.now(); changed = true; alerts.araNote(`T.A.L.O.N. → A.R.A.: the 8:30 ${w.side} ${w.symbol} retest watch ended without a trade — ${why}.`); continue; }
+    }
     w.status = 'entering'; await save(state); // one try, recorded before the order
     try {
       const { recordTradeOpen, journalFailed } = require('./tradeJournal');
-      const r = await tl.tlPlaceOrder({ symbol: w.symbol, side: w.side, stopLoss: d.enter.stop, takeProfit: w.target, manual: true });
+      const r = await tl.tlPlaceOrder({ symbol: w.symbol, side: w.side, stopLoss: d.enter.stop, takeProfit: w.target, manual: !w.desk });
       const entry = num(price);
       await recordTradeOpen({ symbol: w.symbol, side: w.side, qty: r.qty, entry, stopLoss: r.stopLoss, takeProfit: r.takeProfit,
-        rationale: `his retest order: 15m candle retested ${w.level} and held`, orderId: r.orderId, setup: 'manual', auto: 0, alert: false }).catch(journalFailed);
+        rationale: w.desk ? `8:30 data move, retest: ${w.note || ''} 15m candle retested ${w.level} and held`.slice(0, 180) : `his retest order: 15m candle retested ${w.level} and held`, orderId: r.orderId, setup: w.desk ? 'news' : 'manual', auto: w.desk ? 1 : 0, alert: false }).catch(journalFailed);
       w.status = 'entered'; w.enteredAt = Date.now(); w.endedAt = Date.now();
-      alerts.araNote(`🎯 T.A.L.O.N. → A.R.A.: your retest order filled. A 15m candle retested ${w.level} on ${w.symbol} and held, so I went ${w.side.toUpperCase()} ${r.qty} at about ${entry}, stop ${r.stopLoss}${r.takeProfit != null ? `, target ${r.takeProfit}` : ''}.`);
+      alerts.araNote(`🎯 T.A.L.O.N. → A.R.A.: ${w.desk ? 'the 8:30 data-move retest filled' : 'your retest order filled'}. A 15m candle retested ${w.level} on ${w.symbol} and held, so I went ${w.side.toUpperCase()} ${r.qty} at about ${entry}, stop ${r.stopLoss}${r.takeProfit != null ? `, target ${r.takeProfit}` : ''}.`);
     } catch (e) {
       w.status = 'failed'; w.why = e.message; w.endedAt = Date.now();
       console.error(`talon-retest failed: ${w.symbol} order — ${e.message}`);
