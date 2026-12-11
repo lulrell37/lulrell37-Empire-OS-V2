@@ -191,7 +191,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
     task = await mine;
   }
   // A GitHub issue body holds 65,536 characters; a longer task would be refused or cut, so say so up front.
-  if (kind === 'code' && require('./fixVerify').withWrongCheck(task).length > ISSUE_BODY_MAX) throw new Error(`the task is too long for a job's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
+  if (kind === 'code' && (require('./fixVerify').withWrongCheck(task).length + (photosIn(task).length ? PHOTO_HOW(photosIn(task)).length : 0)) > ISSUE_BODY_MAX) throw new Error(`the task is too long for a job's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
   await load();
   const id = await nextId();
   list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
