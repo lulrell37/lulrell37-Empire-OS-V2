@@ -1,16 +1,17 @@
 import*as THREE from 'three';
 import{GLTFLoader}from 'three/examples/jsm/loaders/GLTFLoader.js';
 import{buildRoom}from '../../src/screens/command/officeRoom.js';
+import{buildTower}from '../../src/screens/command/officeShell.js';
 import{dressRoom,buildSkyline,timeOfDay,PROP_SPECS,fitPropLod}from '../../src/screens/command/officeProps.js';
 const q=new URLSearchParams(location.search);
 const L=new GLTFLoader();
 const ld=async f=>{try{return (await L.loadAsync('/assets/models/props/'+f+'.glb')).scene}catch(e){return null}};
 (async()=>{try{
  const canvas=document.getElementById('c');const r=new THREE.WebGLRenderer({canvas,antialias:true});r.setSize(1280,720,false);
- const scene=new THREE.Scene();scene.background=new THREE.Color(0xdfe6ec);
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c6e6);
  scene.add(new THREE.HemisphereLight(0xffffff,0x8a8480,1.0));const k=new THREE.DirectionalLight(0xfff6e6,1.2);k.position.set(4,9,6);scene.add(k);
  const props={};for(const[n,s]of Object.entries(PROP_SPECS)){const near=await ld(s.file);if(!near)continue;const far=await ld(s.file+'_far');props[n]=fitPropLod(near,far,s.w,s.yaw,{cut:s.cut||0});}
- const room=buildRoom(Number(q.get('floor')||1));dressRoom(room,props);room.group.add(buildSkyline());scene.add(room.group);
+ const room=buildRoom(Number(q.get('floor')||1));dressRoom(room,props);room.group.add(buildTower());scene.add(room.group);
  const{clone}=await import('three/examples/jsm/utils/SkeletonUtils.js');
  const{LOOKS,dressBody}=await import('../../src/screens/command/officeOutfits.js');
  const{yawToRotation}=await import('../../src/screens/command/officeCharacter.js');const{scaleClipPositions}=await import('../../src/screens/command/officeSeat.js');

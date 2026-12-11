@@ -5,7 +5,7 @@
 // (the loader lives in officePropsLoader.js).
 import*as THREE from 'three';
 import{getPersona}from '../../personas/personas';
-import{ROOM}from './officeLayout';
+import{ROOM,ZONES}from './officeLayout';
 import{CEIL_H,DESK_W,DESK_D}from './officeRoom';
 import{buildExecutiveDesk,EXEC_TOP_Y}from './officeExec';
 import{chairPose,laptopYaw}from './officeSeat';
@@ -96,7 +96,7 @@ export function dressRoom(room,props){
   for(const d of room.desks){
     const persona=getPersona(d.id);
     const depth=DESK_D*d.scale;
-    const cz=d.z+depth*0.55;
+    const cx=d.x+Math.sin(d.facing)*depth*0.55,cz=d.z+Math.cos(d.facing)*depth*0.55;
     if(needDesk){
       const cp=chairPose(d);
       const chair=place(g,props.chair,cp.x,0,cp.z,cp.yaw,'chair');
@@ -111,41 +111,32 @@ export function dressRoom(room,props){
         continue;
       }
       const k=d.scale*DESK_W/2.0;
-      const desk=place(g,props.desk,d.x,0,cz,d.facing,'desk');desk.scale.setScalar(k);
+      const desk=place(g,props.desk,cx,0,cz,d.facing,'desk');desk.scale.setScalar(k);
       const top=props.desk.userData.size.y*k;
-      if(props.laptop){const l=place(g,props.laptop,d.x+0.35*d.scale*Math.cos(d.facing),top,cz,lyaw,'laptop');l.scale.setScalar(d.scale);}
-      if(props.lamp){const l=place(g,props.lamp,d.x-0.7*d.scale*Math.cos(d.facing),top,cz-0.1*d.scale,d.facing,'lamp');l.scale.setScalar(d.scale);}
+      if(props.laptop){const l=place(g,props.laptop,cx+0.35*d.scale*Math.cos(d.facing),top,cz-0.35*d.scale*Math.sin(d.facing),lyaw,'laptop');l.scale.setScalar(d.scale);}
+      if(props.lamp){const l=place(g,props.lamp,cx-0.7*d.scale*Math.cos(d.facing),top,cz+0.7*d.scale*Math.sin(d.facing)-0.1*d.scale*Math.cos(d.facing),d.facing,'lamp');l.scale.setScalar(d.scale);}
       // a desk mat in the persona's own colour so each desk still reads as theirs
       const mat=new THREE.Mesh(new THREE.PlaneGeometry(0.9*d.scale,0.4*d.scale),
         new THREE.MeshStandardMaterial({color:new THREE.Color(persona.color),roughness:0.7}));
       mat.rotation.x=-Math.PI/2;mat.rotation.z=-d.facing;
-      mat.position.set(d.x,top+0.004,cz+0.12*d.scale);
+      mat.position.set(cx+Math.sin(d.facing)*0.12*d.scale,top+0.004,cz+Math.cos(d.facing)*0.12*d.scale);
       g.add(mat);
     }
   }
-  const midZ=(ROOM.frontZ+ROOM.backZ)/2;
-  if(props.sofa)place(g,props.sofa,ROOM.halfW-2.2,0,ROOM.frontZ-2.2,Math.PI,'sofa');
-  if(props.coffeeTable)place(g,props.coffeeTable,ROOM.halfW-2.2,0,ROOM.frontZ-3.4,0,'table');
-  if(props.bookshelf){
-    for(let z=ROOM.backZ+3;z<ROOM.frontZ-3;z+=7){
-      const b=place(g,props.bookshelf,-ROOM.halfW+0.45,0,z,Math.PI/2,'shelf');
-      void b;
-    }
-  }
-  // the Kenney pieces: a rug under the lounge, plants, a floor lamp, a side table with the coffee machine, a coat rack by the door
-  if(props.rug)place(g,props.rug,ROOM.halfW-2.2,0.01,ROOM.frontZ-3.0,0,'rug');
-  if(props.plant){place(g,props.plant,ROOM.halfW-0.7,0,ROOM.frontZ-0.8,0,'plant');place(g,props.plant,-ROOM.halfW+0.9,0,ROOM.frontZ-0.8,0,'plant');}
-  if(props.floorLamp)place(g,props.floorLamp,ROOM.halfW-0.7,0,ROOM.frontZ-4.4,0,'lamp');
-  if(props.sideTable){
-    const st=place(g,props.sideTable,ROOM.halfW-3.8,0,ROOM.frontZ-2.2,Math.PI,'side');
-    if(props.coffeeMachine)place(g,props.coffeeMachine,ROOM.halfW-3.8,props.sideTable.userData.size.y,ROOM.frontZ-2.2,Math.PI,'coffee');
-    void st;
-  }
-  if(props.coatRack)place(g,props.coatRack,-ROOM.halfW+0.6,0,ROOM.frontZ-2.2,0,'coat');
-  if(props.bookcaseK)place(g,props.bookcaseK,-ROOM.halfW+0.45,0,ROOM.backZ+1.6,Math.PI/2,'shelf');
+  // the lounge in the middle of the floor (the box stand-ins tagged 'lounge' / 'coffee' hide once the real ones are in)
+  const L=ZONES.lounge,Bz=ZONES.bar;
+  if(props.sofa||props.coffeeTable||props.chair)g.children.forEach(o=>{if(o.userData&&o.userData.primitive==='lounge')o.visible=false;});
+  if(props.sofa)place(g,props.sofa,L.x,0,L.z-1.3,0,'sofa');
+  if(props.coffeeTable)place(g,props.coffeeTable,L.x,0,L.z-0.1,0,'table');
+  if(props.chair){place(g,props.chair,L.x-1.8,0,L.z-0.1,Math.PI/2,'armchair');place(g,props.chair,L.x+1.8,0,L.z-0.1,-Math.PI/2,'armchair');}
+  if(props.rug)place(g,props.rug,L.x,0.016,L.z,0,'rug');
+  if(props.coffeeMachine){g.children.forEach(o=>{if(o.userData&&o.userData.primitive==='coffee')o.visible=false;});place(g,props.coffeeMachine,Bz.x+2.0,1.06,Bz.z,Math.PI,'coffee');}
+  if(props.floorLamp){place(g,props.floorLamp,L.x+3.6,0,L.z-0.4,0,'lamp');place(g,props.floorLamp,L.x-3.6,0,L.z-0.4,0,'lamp');}
+  if(props.plant){for(const[x,z]of[[ROOM.halfW-0.8,ROOM.frontZ-0.8],[-ROOM.halfW+1.0,ROOM.backZ+0.9],[-8.4,2.6],[8.6,-1.2]])place(g,props.plant,x,0,z,0,'plant');}
+  if(props.bookcaseK){place(g,props.bookcaseK,-ROOM.halfW+0.5,0,-6.0+0,Math.PI/2,'shelf');place(g,props.bookcaseK,ROOM.halfW-0.5,0,-6.0,-Math.PI/2,'shelf');}
+  if(props.sideTable)place(g,props.sideTable,ROOM.halfW-0.7,0,ROOM.frontZ-3.0,-Math.PI/2,'side');
   if(props.clock)place(g,props.clock,0,CEIL_H-1.0,ROOM.backZ+0.12,0,'clock');
   g.userData.dressed=true;
-  void midZ;
   return swapped;
 }
 
