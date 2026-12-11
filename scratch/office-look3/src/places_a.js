@@ -35,7 +35,7 @@ export function buildChapel(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,
   for(const [x,z] of[[248,8],[284,10],[256,2],[278,2]])tree(K,nav,x,z,.95,'#5b9b4a');
   for(const [x,z] of[[259,7],[273,7]]){box(Sd,x-1.2,.4,z,x+1.2,.55,z+.6,'#7a5636');box(Sd,x-1.2,.4,z+.5,x+1.2,1.1,z+.6,'#7a5636');box(Sd,x-1.1,0,z+.1,x-.9,.4,z+.5,'#444');box(Sd,x+.9,0,z+.1,x+1.1,.4,z+.5,'#444');nav.block(x-1.3,z-.1,x+1.3,z+.8,0);}
   c.tags.push(sprite('✝ CHAPEL',266,9.2,Z0-3,'#ffe8b0'));
-  const ab=person({shirt:'#C89B3C',pants:'#8a6a28',skin:'#c58c5f',hair:'#e8e8e8',hairLong:true,label:'ABRAHAM',labelColor:'#e6c46a',sub:'Pastor & Spiritual Advisor',big:true});deco.robe(ab,'#e4d8b4','#C89B3C');deco.beard(ab);deco.staff(ab);
+  const ab=person({id:'abraham',shirt:'#C89B3C',pants:'#8a6a28',skin:'#c58c5f',hair:'#e8e8e8',hairLong:true,label:'ABRAHAM',labelColor:'#e6c46a',sub:'Pastor & Spiritual Advisor',big:true});deco.robe(ab,'#e4d8b4','#C89B3C');deco.beard(ab);deco.staff(ab);
   actor({id:'abraham',name:'ABRAHAM',role:'Pastor & Spiritual Advisor',place:'chapel',mode:'city',fig:ab,x:266,z:37.5,yaw:Math.PI,color:'#C89B3C',
     lines:{hi:'Peace be with you, Mr. Burrus. Come in, sit a while.',a:'Start with what you can control today, and give the rest to God.',b:'The quiet here is the point. Nobody rushes you in this room.'}});
   return {doorstep:{x:266,z:11},inside:{x:266,z:33}};}
@@ -68,7 +68,7 @@ export function buildWayne(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,d
   box(Sd,372,0,-88.2,374.6,4.2,-86.6,'#5a3a22');box(E,372.4,2.6,-86.7,374.2,3.9,-86.6,'#f0e6c8');box(E,372.7,.6,-86.7,373.9,2.1,-86.6,'#3a2a18');nav.block(371.9,-88.5,374.7,-86.5,0);
   c.tags.push(sprite('🕰 THE CLOCK',373.3,5.2,-86,'#9fe8ff',.8));
   c.tags.push(sprite('WAYNE MANOR',356,12.5,Z1+7,'#d8d0f0',.8));
-  const bm=person({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm,'#12121a',1.2);deco.cowl(bm,'#0b0b12');deco.bat(bm);
+  const bm=person({id:'batman',shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm,'#12121a',1.2);deco.cowl(bm,'#0b0b12');deco.bat(bm);
   actor({id:'batman',name:'BATMAN',role:'Tactical Strategist',place:'wayne',mode:'city',fig:bm,x:364,z:-74,yaw:0,color:'#4A4A8A',
     lines:{hi:'Mr. Burrus. Three moves ahead. Keep up.',a:'Plan first. Act once. Never twice for the same mistake.',b:'The clock opens the way down. Not everyone gets to see what is under this house.'}});
   return {doorstep:{x:356,z:-52},inside:{x:356,z:-70},clock:{x:373.3,z:-84.6}};}

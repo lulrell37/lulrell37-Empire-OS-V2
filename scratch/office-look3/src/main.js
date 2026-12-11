@@ -7,8 +7,14 @@ import {buildOffice,PERSONAS,ORDER,OFFY,drawBoard,JobSim} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
+import {loadBodies,BODIES} from './bodies.js';
+import {loadProps,dressOffice} from './real.js';
+import {loadCity,dressOutskirts} from './outskirts.js';
+import {rng} from './util.js';
 
 const q=new URLSearchParams(location.search);
+const ASSETS=q.get('assets')||'/assets/models';
+if(q.get('bodies')!=='0')await loadBodies(ASSETS);
 const mobile=q.get('q')==='low'||(q.get('q')!=='high'&&(matchMedia('(pointer:coarse)').matches||innerWidth<700));
 const $=id=>document.getElementById(id);
 const canvas=$('c');
@@ -21,15 +27,18 @@ function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get(
 addEventListener('resize',resize);resize();
 
 const sky=new Sky(scene,renderer,mobile);if(q.get('t'))sky.set(+q.get('t'),true);if(q.get('still'))sky.auto=false;
-const world=buildWorld(scene,mobile,mobile?.7:1);
-const office=buildOffice(scene,mobile);
+const CITY=q.get('kenney')==='0'?null:await loadCity(ASSETS);
+const world=buildWorld(scene,mobile,mobile?.7:1,{kenney:!!CITY});if(CITY)world.kenney=dressOutskirts(scene,world.farPlots,CITY,rng(77));
+const PROPS=q.get('props')==='0'?{}:await loadProps(ASSETS);const realOffice=!!PROPS.desk&&!!PROPS.chair;
+const office=buildOffice(scene,mobile,{real:realOffice});if(realOffice)dressOffice(scene,office,PROPS,OFFY,PERSONAS);
 const home=buildHome(scene);
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
+crowd.attachReal(scene,mobile?10:18);
 const cars=new Cars(scene,mobile?28:44,mobile);
 const jobs=new JobSim();
 // ---- player: Mr. Burrus
-const player=makeFigure({shirt:'#1c2233',pants:'#1c2233',tie:'#d4a017',skin:'#8a5a3a',hair:'#0e0b09',label:'MR. BURRUS',labelColor:'#ffd24a',big:true});scene.add(player);
+const player=makeFigure({id:'burrus',shirt:'#1c2233',pants:'#1c2233',tie:'#d4a017',skin:'#8a5a3a',hair:'#0e0b09',label:'MR. BURRUS',labelColor:'#ffd24a',big:true});scene.add(player);
 const P={x:25,z:-3,y:0,yaw:Math.PI,path:null,moving:false,onArrive:null,speed:4.6,mode:'city'};
 // markers
 const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.07,8,24),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.renderOrder=15;scene.add(ring);
@@ -41,10 +50,12 @@ const homeTags=[];
 // ---- camera orbit
 const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:7,max:150,sx:25,sy:1,sz:-3};
 function heightAt(x,z){let h=0;for(const l of world.lots){if(x>l.x0-1&&x<l.x1+1&&z>l.z0-1&&z<l.z1+1&&l.h>h)h=l.h;}return h;}
-function placeCamera(dt,snap){const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
+function placeCamera(dt,snap){if(cam.free){camera.position.set(...cam.free.p);camera.lookAt(...cam.free.l);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.free.l[0],cam.free.l[1],cam.free.l[2]);CUT.uOn.value=0;return;}const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
   let pitch=cam.pitch,dist=cam.dist;let cx,cy,cz;
   const calc=()=>{cx=cam.sx+Math.sin(cam.yaw)*Math.cos(pitch)*dist;cy=cam.sy+Math.sin(pitch)*dist;cz=cam.sz+Math.cos(cam.yaw)*Math.cos(pitch)*dist;};calc();
-  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=P.mode==='home'?0:1;}
+  if(P.mode==='city'||P.mode==='home'){const tx=cam.sx,ty=cam.sy+.9,tz=cam.sz;let lim=1;for(let i=1;i<=40;i++){const t=i/40,x=tx+(cx-tx)*t,y=ty+(cy-ty)*t,z=tz+(cz-tz)*t;if(y<heightAt(x,z)+.6){lim=Math.max(.05,(i-1.6)/40);break;}}
+    if(lim<1){cx=tx+(cx-tx)*lim;cy=ty+(cy-ty)*lim;cz=tz+(cz-tz)*lim;cy=Math.max(cy,1.1);}}
+  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=P.mode==='office'?1:0;}
 let selected=null,follow=true;
 function recenter(){const t=selected&&P.mode==='office'?FIG[selected]:null;if(t){cam.tx=t.x;cam.tz=t.z;cam.ty=OFFY+1;}else{cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}}
 
@@ -188,7 +199,7 @@ if(q.get('jobs')){const pull=async()=>{try{const r=await fetch(q.get('jobs'));jo
 // ---- main loop
 let boardT=0,lastFrame=performance.now(),slow=0;
 function step(dt){t+=dt;for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';updatePlayer(dt);updatePersonas(dt);crowd.update(dt,t);cars.update(dt);jobs.tick(dt);
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';updatePlayer(dt);updatePersonas(dt);crowd.update(dt,t);crowd.updateReal(dt,cam.sx,cam.sz);cars.update(dt);jobs.tick(dt);
   if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;selRing.position.set(a.x,OFFY+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=26.6;cam.tz=-34;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
   if(cam.rise){const u=clamp((t-cam.rise.t0)/cam.rise.dur,0,1),e=smooth(0,1,u);if(P.mode==='city'){cam.ty=lerp(cam.rise.from.ty,OFFY+1.5,smooth(0,.5,u));cam.dist=lerp(cam.rise.from.dist,22,smooth(0,.5,u));cam.pitch=lerp(cam.rise.from.pitch,.72,e);cam.tx=25;cam.tz=-18;}}

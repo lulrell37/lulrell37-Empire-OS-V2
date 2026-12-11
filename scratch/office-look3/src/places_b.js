@@ -41,11 +41,11 @@ export function buildMansion(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1
   const hp=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,.2,24),new THREE.MeshBasicMaterial({color:0xff4d79,toneMapped:false}));hp.position.set(446,.1,48);c.gCity.add(hp);c.anim.push((dt,t)=>{hp.material.color.setHSL(.96,1,.5+Math.sin(t*3)*.1);});
   c.tags.push(sprite('▼ LAB — go downstairs',446,4.6,48,'#ffb0cc',.9));c.tags.push(sprite('THE MANSION',426,10,Z0-8,'#ffd0e6'));
   // Stephanie (photo outfit: white zip-up, pink boots, pink bag) + Malaysia (placeholder look)
-  const st=person({shirt:'#f4f4f8',pants:'#f1f1f4',skin:'#e6b894',hair:'#ff7eb6',hairLong:true,collar:'#ff4d79',label:'S.T.E.P.H.A.N.I.E.',labelColor:'#ff8ab4',sub:'Scientist',big:true});deco.boots(st,'#ff8ac0');
+  const st=person({id:'stephanie',shirt:'#f4f4f8',pants:'#f1f1f4',skin:'#e6b894',hair:'#ff7eb6',hairLong:true,collar:'#ff4d79',label:'S.T.E.P.H.A.N.I.E.',labelColor:'#ff8ab4',sub:'Scientist',big:true});deco.boots(st,'#ff8ac0');
   { const bag=new THREE.Mesh(new THREE.BoxGeometry(.2,.17,.08),new THREE.MeshStandardMaterial({color:0xff9ccb,roughness:.5}));bag.position.set(.36,-.1,.05);st.userData.P.hips.add(bag);}
   actor({id:'stephanie_home',name:'S.T.E.P.H.A.N.I.E.',role:'Scientist · lives here with Malaysia',place:'mansion',mode:'city',fig:st,x:431,z:44,yaw:0,color:'#ff6fa8',
     lines:{hi:'Welcome to the mansion! Malaysia and I just got settled.',a:'The lab is the whole basement. Do not touch the pink button.',b:'I do whatever I want, and somehow it works out.'}});
-  const my=person({shirt:'#b9a4ff',pants:'#24242c',skin:'#c58c5f',hair:'#2a1a14',hairLong:true,label:'MALAYSIA',labelColor:'#d8c8ff',sub:'(placeholder look)',big:true});
+  const my=person({id:'malaysia',shirt:'#b9a4ff',pants:'#24242c',skin:'#c58c5f',hair:'#2a1a14',hairLong:true,label:'MALAYSIA',labelColor:'#d8c8ff',sub:'(placeholder look)',big:true});
   actor({id:'malaysia',name:'MALAYSIA',role:"Stephanie's girlfriend · placeholder look until a photo arrives",place:'mansion',mode:'city',fig:my,x:434.5,z:44,yaw:0,color:'#b9a4ff',
     lines:{hi:'Hi, Mr. Burrus. Make yourself at home.',a:'Steph says the lab is safe. I am not so sure about the alien.',b:'We used to dream about a place like this.'}});
   return {doorstep:{x:426,z:13},inside:{x:426,z:36},hatch:{x:446,z:48}};}
@@ -94,7 +94,7 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   for(let z=-14;z>=-90;z-=12){for(const x of[gate-7,gate+7]){box(Sd,x-.1,0,z-.1,x+.1,4.2,z+.1,'#2d3036');box(E,x-.3,4.2,z-.3,x+.3,4.7,z+.3,'#ffd890');}}
   for(const [x,z] of[[498,-38],[582,-36],[500,-78],[580,-84],[492,-58],[588,-62]])tree(K,nav,x,z,1.05,'#3f7a3a');
   c.tags.push(sprite('LATVERIA',gate,12,-10,'#8fe0a8',1.6));c.tags.push(sprite('👑 DOOM\'S KEEP',gate,50,-156,'#8fe0a8',1.2));
-  const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);
+  const dm=person({id:'doom',shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);
   actor({id:'doom',name:'DOOM',role:'Monarch of Latveria',place:'latveria',mode:'city',fig:dm,x:540,z:-146.3,yaw:0,color:'#3F6B3A',
     lines:{hi:'You stand before Doom. Speak, Mr. Burrus, and be brief.',a:'Latveria does not ask. It decides. So should you.',b:'Every kingdom is built on one man who refused to be small.'}});
   return {doorstep:{x:540,z:-88},inside:{x:540,z:-136},gate:{x:540,z:-98}};}
@@ -150,7 +150,7 @@ export function buildLab(c){const {K,sprite,person,actor,mkNav,labelSprite}=c;co
   actor({id:'spock',name:'SPOCK',role:'Science Officer · works in the lab',place:'lab',mode:'lab',fig:spock,x:430,z:7,yaw:0,color:'#2a62c9',lines:{hi:'Mr. Burrus. Fascinating. Your arrival was ninety-one percent probable.',a:'Logic dictates you rest before the next decision. I merely observe.',b:'The core runs on a source Doctor Stephanie refuses to explain. I have stopped asking.'}});
   const al=person({shirt:'#3a3a52',pants:'#3a3a52',skin:'#7be07b',hair:'#7be07b',label:'ALIEN',labelColor:'#a8ffa8',sub:'Lab resident',big:true});deco.bigHead(al);deco.eyes(al);deco.antennae(al);al.userData.P.hips.children[0].scale.multiplyScalar(.9);
   actor({id:'alien',name:'ALIEN',role:'Lab resident',place:'lab',mode:'lab',fig:al,x:430,z:66,yaw:0,color:'#7be07b',lines:{hi:'Bzzt. Hello, earth-man. (He waves a thin green hand.)',a:'Your planet has... good snacks. Spock says that is not science.',b:'I live here now. Doctor Stephanie says it is not a cage.'}});
-  const stl=person({shirt:'#f7f8fb',pants:'#15151a',skin:'#e6b894',hair:'#ff7eb6',hairLong:true,collar:'#ff4d79',label:'S.T.E.P.H.A.N.I.E.',labelColor:'#ff8ab4',sub:'Lab outfit',big:true});deco.coat(stl,'#f7f8fb','#ff4d79');deco.cap(stl);deco.boots(stl,'#17171c');
+  const stl=person({id:'stephanieLab',shirt:'#f7f8fb',pants:'#15151a',skin:'#e6b894',hair:'#ff7eb6',hairLong:true,collar:'#ff4d79',label:'S.T.E.P.H.A.N.I.E.',labelColor:'#ff8ab4',sub:'Lab outfit',big:true});deco.coat(stl,'#f7f8fb','#ff4d79');deco.cap(stl);deco.boots(stl,'#17171c');
   actor({id:'stephanie_lab',name:'S.T.E.P.H.A.N.I.E.',role:'Scientist · lab outfit',place:'lab',mode:'lab',fig:stl,x:420,z:40,yaw:Math.PI/2,color:'#ff6fa8',lines:{hi:'Lab coat on, trucker hat on. Welcome to the real work.',a:'The clones are my backups. The blue one thinks she is the pretty one.',b:'Everything down here answers to me. Mostly.'}});
   const clone=(hex,name,z,label)=>{const f=person({shirt:'#f7f8fb',pants:'#15151a',skin:'#e6b894',hair:'#ff7eb6',hairLong:true,collar:hex,label,labelColor:hex,sub:name,big:false});deco.coat(f,'#f7f8fb',hex);deco.bow(f,hex);deco.boots(f,hex);return f;};
   const cb=clone('#4aa8ff','the pretty one',26,'BLUE CLONE');actor({id:'clone_blue',name:'BLUE CLONE',role:'Stephanie clone · "the pretty one"',place:'lab',mode:'lab',fig:cb,x:461,z:26,yaw:-Math.PI/2,color:'#4aa8ff',lines:{hi:'Hi! Yes, I am the pretty one. It is in the paperwork.',a:'Same coat, better heels. Blue is just my colour.',b:'The original does the science. I do the looking good.'}});

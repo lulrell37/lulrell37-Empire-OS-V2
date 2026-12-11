@@ -89,6 +89,8 @@ export const deco={
   boots(f,c){for(const side of[P(f).legL,P(f).legR]){const b=BX(.13,.16,.24,MM(c));b.position.set(0,-.38,.04);side.knee.add(b);}},
   scale(f,s){f.scale.setScalar(s);}
 };
+// real (GLB) bodies carry their own outfit, so the rig-based decorations are skipped for them
+for(const n of Object.keys(deco)){const o=deco[n];deco[n]=(f,...a)=>(f&&f.userData&&f.userData.body&&n!=='scale')?undefined:o(f,...a);}
 // ---------- robots ----------
 export function makeRobot(color,{tall=1,label:lb,labelSprite}={}){const g=new THREE.Group(),m=MM(color,{roughness:.35,metalness:.3}),dk=MM('#2a2d36',{roughness:.5,metalness:.4});
   const body=BX(.6,.8*tall,.46,m);body.position.y=.75*tall+.1;g.add(body);const head=BX(.42,.34,.36,m);head.position.y=1.5*tall+.05;g.add(head);

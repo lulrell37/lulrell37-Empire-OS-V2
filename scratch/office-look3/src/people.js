@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,XR,ZR,RW} from './world.js';
 import {labelSprite} from './textures.js';
+import {BODIES,makeBody,randomLook} from './bodies.js';
 
 const matCache=new Map();
 const M=(hex,o={})=>{const k=hex+JSON.stringify(o);if(!matCache.has(k))matCache.set(k,new THREE.MeshStandardMaterial({color:hex,roughness:.7,...o}));return matCache.get(k);};
@@ -9,7 +10,7 @@ const cap=(r,l,m)=>new THREE.Mesh(new THREE.CapsuleGeometry(r,l,3,8),m);
 const bx=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
 
 // Detailed figure: used for Mr. Burrus and the nine personas. Forward = +Z.
-export function makeFigure(o){const g=new THREE.Group();const skin=M(o.skin||'#c58c5f'),shirt=M(o.shirt,{roughness:.55,...(o.glow?{emissive:o.shirt,emissiveIntensity:.18}:{})}),pants=M(o.pants||'#26262e'),hair=M(o.hair||'#1b1410'),shoe=M('#15151a');
+export function makeFigure(o){if(o.id&&BODIES.ready&&o.real!==false)return makeBody(o);const g=new THREE.Group();const skin=M(o.skin||'#c58c5f'),shirt=M(o.shirt,{roughness:.55,...(o.glow?{emissive:o.shirt,emissiveIntensity:.18}:{})}),pants=M(o.pants||'#26262e'),hair=M(o.hair||'#1b1410'),shoe=M('#15151a');
   const root=new THREE.Group();g.add(root);const P={};
   const hips=new THREE.Group();hips.position.y=.93;root.add(hips);P.hips=hips;
   const torso=cap(.2,.36,shirt);torso.position.y=.38;torso.scale.set(1.12,1,.78);hips.add(torso);P.torso=torso;
@@ -68,6 +69,18 @@ export class Crowd{
     else{p.wait-=dt;if(p.wait<=0){if(p.stay){p.wait=6;if(Math.hypot(p.x-p.sx,p.z-p.sz)>6){p.path=n.path(p.x,p.z,p.sx,p.sz);}else{p.yaw+=.6;}}else{p.wait=1+this.R()*4;this.pickDest(p);}}}
     const moving=p.path&&p.path.length&&p.talking<=0;const y=groundY(p.x,p.z)+(moving?Math.abs(Math.sin(p.phase))*.05:0);
     this.e.set(moving?Math.sin(p.phase)*.04:0,p.yaw,moving?Math.sin(p.phase*.5)*.05:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.sc);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
+    this.body.instanceMatrix.needsUpdate=true;this.head.instanceMatrix.needsUpdate=true;}
+  // the nearest strollers become real people (skinned bodies, outfits, walk cycle); the rest stay cheap instances
+  attachReal(scene,n){this.pool=[];this.zero=new THREE.Matrix4().makeScale(0,0,0);if(!BODIES.ready)return;const R=rng(404);
+    for(let i=0;i<n;i++){const k=i%2?'f':'m';const f=makeBody({id:'npc'+i,body:k,lookObj:randomLook(R,k),height:k==='f'?1.66+R()*.1:1.74+R()*.12});f.visible=false;scene.add(f);this.pool.push({f,npc:null});}}
+  updateReal(dt,fx,fz){if(!this.pool||!this.pool.length)return;const RR=46;
+    for(const s of this.pool){if(s.npc){const p=s.npc;if((p.x-fx)**2+(p.z-fz)**2>RR*RR*1.3){s.npc=null;s.f.visible=false;}}}
+    const taken=new Set(this.pool.filter(s=>s.npc).map(s=>s.npc.i));const free=this.pool.filter(s=>!s.npc);
+    if(free.length){const cand=this.list.filter(p=>!taken.has(p.i)&&(p.x-fx)**2+(p.z-fz)**2<RR*RR).sort((a,b)=>((a.x-fx)**2+(a.z-fz)**2)-((b.x-fx)**2+(b.z-fz)**2));
+      for(const s of free){const p=cand.shift();if(!p)break;s.npc=p;s.f.visible=true;}}
+    for(const s of this.pool){const p=s.npc;if(!p)continue;const moving=!!(p.path&&p.path.length&&p.talking<=0);
+      s.f.position.set(p.x,groundY(p.x,p.z),p.z);s.f.rotation.y=p.yaw;s.f.userData.setPose({moving,speed:p.speed,wave:p.talking>0},dt);
+      this.body.setMatrixAt(p.i,this.zero);this.head.setMatrixAt(p.i,this.zero);}
     this.body.instanceMatrix.needsUpdate=true;this.head.instanceMatrix.needsUpdate=true;}
   nearest(x,z,r=1.8){let best=null,bd=r*r;for(const p of this.list){const d=(p.x-x)**2+(p.z-z)**2;if(d<bd){bd=d;best=p;}}return best;}
   // simple dialogue tree

@@ -65,6 +65,30 @@ export const LOOKS={
   resident4:{src:'Resident 4 photo: long dark side-parted hair, pink long-sleeve top, black pants, pink phone case',
     skin:0xD5A482,hair:{color:0x1a1210,style:'long'},wear:[['topLong',0xF08CB0,{rough:0.6}],['pants',0x111111,{rough:0.65}],['boots',0x111111,{rough:0.5}]]},
 };
+// Men and the story characters (no photo references for these: outfits follow the roles he gave, 2026-12-11).
+Object.assign(LOOKS,{
+  burrus:{src:'Mr. Burrus: navy suit, gold tie, short black hair',skin:0x8A5A3A,hair:{color:0x0e0b09,style:'short'},
+    wear:[['topLong',0x1c2233,{rough:0.55}],['pants',0x1c2233,{rough:0.6}],['boots',0x0c0c10,{rough:0.4}]]},
+  jarvis:{src:'J.A.R.V.I.S.: charcoal engineer jacket with orange trim, grey hair',skin:0xE8C4A0,hair:{color:0x6a6a70,style:'short'},
+    wear:[['topLong',0x2b2f36,{rough:0.55}],['jacket',0x3a3f48,{rough:0.45}],['pants',0x1b1d22,{rough:0.6}],['boots',0x101114,{rough:0.4}]]},
+  atlas:{src:'A.T.L.A.S.: gold-trimmed brown suit',skin:0xB57A52,hair:{color:0x1a1a1a,style:'short'},
+    wear:[['topLong',0xE9E2D0,{rough:0.6}],['jacket',0x5a3d24,{rough:0.5}],['pants',0x3a2a1c,{rough:0.6}],['boots',0x14100c,{rough:0.4}]]},
+  talon:{src:'T.A.L.O.N.: green trader jacket, black pants',skin:0x8A5A3A,hair:{color:0x111111,style:'short'},
+    wear:[['topLong',0x161a1c,{rough:0.6}],['jacket',0x17C08B,{rough:0.4}],['pants',0x101214,{rough:0.6}],['boots',0x0c0c0c,{rough:0.4}]]},
+  rogue:{src:'R.O.G.U.E.: green hoodie, dark jeans',skin:0xD9A273,hair:{color:0x262626,style:'short'},
+    wear:[['topLong',0x4A9E7A,{rough:0.75}],['pants',0x1f2733,{rough:0.7}],['boots',0xe8e8e8,{rough:0.5}]]},
+  batman:{src:'Batman: black tactical suit, cowl with ears, long cape, utility belt',skin:0xD9B08C,hair:{color:0x0b0b12,style:'short'},
+    cowl:{color:0x0b0b12},cape:{color:0x12121a,len:1.25},belt:0xC89B3C,
+    wear:[['topLong',0x1d1d28,{rough:0.45}],['pants',0x1d1d28,{rough:0.45}],['jacket',0x23233a,{rough:0.4}],['boots',0x0b0b10,{rough:0.4}]]},
+  doom:{src:'Doctor Doom: iron mask, green hood and cloak, steel armour',skin:0x9AA1A9,hair:{color:0x2f5d2c,style:'short'},
+    mask:{color:0x8d949c},hood:{color:0x2c5a2a},cape:{color:0x2c5a2a,len:1.3},belt:0x8d949c,
+    wear:[['topLong',0x3F6B3A,{rough:0.5}],['jacket',0x6f767e,{rough:0.3,metal:0.6}],['pants',0x2a3a2a,{rough:0.6}],['boots',0x6f767e,{rough:0.3,metal:0.6}]]},
+  abraham:{src:'Abraham: cream robe with a gold sash, white beard, staff',skin:0xC58C5F,hair:{color:0xE8E8E8,style:'short'},beard:0xE8E8E8,
+    wear:[['dress',0xE4D8B4,{rough:0.7}],['topLong',0xE4D8B4,{rough:0.7}],['boots',0x6a4a28,{rough:0.6}]]},
+  malaysia:{src:'Malaysia (no photo yet): long dark hair, lavender dress',skin:0xC58C5F,hair:{color:0x2a1a14,style:'long'},
+    wear:[['dress',0xB9A4FF,{rough:0.5}]]},
+});
+// the same note's stephanie but at home in the mansion
 export const LOOK_IDS=Object.keys(LOOKS);
 
 // vertices' dominant bone name per vertex of a skinned mesh
@@ -203,6 +227,21 @@ export function addHeadAndAccessories(root,body,look){
     add(ell(0.014,0.004,0.004,0,cy-0.014,hr*1.0+0.01,dark));
   }
   if(look.lips){add(ell(0.022,0.007,0.006,0,cy-0.066,hr*0.97,MAT(look.lips,0.3)));}
+  if(look.cowl){const cm=MAT(look.cowl.color,0.45);
+    add(ell(hr*1.14,hr*1.05,hr*1.1,0,cy+0.03,-0.012,cm));add(ell(hr*1.08,0.055,hr*1.0,0,cy-0.075,-0.02,cm));
+    for(const sx of[-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(0.03,0.11,6),cm);ear.position.set(sx*0.062,cy+hr*1.18,-0.004);add(ear);
+      add(ell(0.02,0.006,0.004,sx*0.038,cy-0.004,hr*1.0+0.012,MAT(0xf2f2f2,0.3)));}}
+  if(look.hood){const hm2=MAT(look.hood.color,0.8);add(ell(hr*1.28,hr*1.2,hr*1.25,0,cy+0.02,-0.025,hm2));add(ell(hr*1.12,hr*0.95,0.07,0,cy-0.05,-hr*1.1,hm2));}
+  if(look.mask){const mm=MAT(look.mask.color,0.22,0.75);add(ell(hr*0.92,hr*1.0,0.034,0,cy-0.012,hr*0.9,mm));
+    for(const sx of[-1,1])add(ell(0.017,0.008,0.004,sx*0.036,cy+0.006,hr*0.9+0.03,MAT(0x050505,0.3)));add(ell(0.008,0.026,0.01,0,cy-0.03,hr*0.9+0.032,mm));
+    add(ell(0.02,0.006,0.004,0,cy-0.062,hr*0.9+0.03,MAT(0x050505,0.3)));}
+  if(look.beard){add(ell(hr*0.82,0.075,hr*0.7,0,cy-0.075,hr*0.34,MAT(look.beard,0.9)));}
+  if(look.cape||look.belt){
+    const sp=root.getObjectByName('spine_03')||root.getObjectByName('spine_02');
+    if(sp){root.updateMatrixWorld(true);const sw=new THREE.Vector3().setFromMatrixPosition(sp.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert());
+      if(look.cape){const L=look.cape.len||1.2;const cmat=new THREE.MeshStandardMaterial({color:look.cape.color,roughness:0.6,side:THREE.DoubleSide});
+        const cp=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.42,L,10,1,true,Math.PI*0.62,Math.PI*0.76),cmat);cp.rotation.y=0;cp.position.set(sw.x,sw.y+0.12-L*0.5,sw.z-0.1);out.push(fixToBone(root,sp,cp));}
+      if(look.belt){const bm=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.045,16),MAT(look.belt,0.35,0.6));bm.scale.set(1.15,1,0.8);bm.position.set(sw.x,sw.y-0.2,sw.z);out.push(fixToBone(root,sp,bm));}}}
   if(look.hat){
     const hat=new THREE.Group(),c=MAT(look.hat.color,0.8);
     const crown=ell(hr*1.12,0.065,hr*1.12,0,cy+0.07,0,c);hat.add(crown);

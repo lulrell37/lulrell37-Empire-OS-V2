@@ -24,11 +24,11 @@ function tree(b,x,z,s,leaf,r){const tr=col('#5b4030');const h=2.2*s;cyl(b,x,z,.2
   cone(b,x,z,1.9*s,h*.55,h+2.2*s,7,leaf);cone(b,x,z,1.4*s,h+1.2*s,h+4*s,7,leaf.clone().multiplyScalar(1.12));}
 function roundTree(b,x,z,s,leaf){cyl(b,x,z,.25*s,0,2.4*s,5,col('#5b4030'),1,1,1);for(const [dx,dy,dz,rr] of [[0,3.6,0,1.9],[.9,3.2,.4,1.4],[-.8,3.3,-.5,1.5]])cone(b,x+dx*s,z+dz*s,rr*s,dy*s-1.1*s,dy*s+1.5*s,7,leaf);}
 
-export function buildWorld(scene,mobile,quality=1){
+export function buildWorld(scene,mobile,quality=1,opts={}){
   const R=rng(2026),mats=wallMaterials(),B={glass:new Batch(),brick:new Batch(),concrete:new Batch(),roof:new Batch()};
   const FAR={glass:new Batch(),brick:new Batch(),concrete:new Batch(),roof:new Batch()};
   const shop=new Batch(),flat=new Batch(),roadB=new Batch(),waterB=new Batch(),lamps=new Batch(),lampHeads=new Batch();
-  const nav=new Nav(-172,-172,406,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[]};
+  const nav=new Nav(-172,-172,406,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],farPlots:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -205,6 +205,7 @@ export function buildWorld(scene,mobile,quality=1){
       if(z>90&&near<.1&&R()<.6){const w=9+R()*5,d=7+R()*3,wc=col(pick(wallC)),rc=col(pick(roofC));sideBox(FAR.concrete,null,x-w/2,z-d/2,x+w/2,z+d/2,0,3.4,wc,wc,TILE_W,TILE_H,[0,0],false);gable(FAR.roof,x-w/2,z-d/2,x+w/2,z+d/2,3.4,2.6,rc,rc);continue;}
       if(x>-80&&x<80&&z>60&&z<110)continue;
       const w=12+Math.floor(R()*4)*3,d=12+Math.floor(R()*4)*3;const roll=R();const mat=H>50?'glass':roll<.4?'concrete':roll<.7?'brick':'glass';
+      if(opts.kenney){out.farPlots.push({cx:x,cz:z,w,d,H:snap(H,3.6)});continue;}
       building(x-w/2,z-d/2,x+w/2,z+d/2,snap(H,3.6),mat,R()<.2&&H>40?'stepped':'box',false);}}
   // ---------- ground ----------
   const gt=grassTex();gt.repeat.set(1600,1600);
