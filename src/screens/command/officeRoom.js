@@ -8,6 +8,7 @@ import*as THREE from 'three';
 import{mergeGeometries}from 'three/examples/jsm/utils/BufferGeometryUtils';
 import{getPersona}from '../../personas/personas';
 import{desksForFloor,ROOM}from './officeLayout';
+import{activityForSlot}from './officeRules';
 
 export const CEIL_H=4.4;
 export const DESK_W=1.5,DESK_D=0.85,DESK_TOP_H=0.05,DESK_LEG_H=0.72;
@@ -42,7 +43,9 @@ const CARPET=0x39424c, CARPET_LINE=0x2a3138;
 const WALL=0x817a6c, TRIM=0x2c2620;
 const DESKTOP=0x8a6a48, CHAIR=0x2a2a2e;
 const CEIL=0x8b8476, CEIL_GRID=0x6d6759;
-const WINDOW_GLOW=0xBFE3F0, CEIL_LIGHT=0xFFF3D6, CEIL_LIGHT_BOSS=0xFFE6A8;
+// the reception counter stands to the left so it never hides A.R.A.'s desk from the front
+export const RECEPTION_X=5.5;
+const WINDOW_GLOW=0xBFE3F0, CEIL_LIGHT=0xFFF3D6, CEIL_LIGHT_BOSS=0xC8F6F7; // a cool white-cyan wash over A.R.A.'s desk (her colour is cyan)
 const CLUTTER=0x1f2124, PAPER=0xd8d2c2;
 
 // ---------------------------------------------------------------------
@@ -274,14 +277,15 @@ export function buildRoom(floor){
   // --- a reception counter near the entrance (+Z), purely a "this is a real
   // lobby" anchor, not tied to any persona ---
   g.add(new THREE.Mesh(mergeGeometries([
-    box(3.4,0.95,0.6,0,0.475,ROOM.frontZ-1.2),
-    box(3.6,0.08,0.7,0,0.97,ROOM.frontZ-1.2),
+    box(3.4,0.95,0.6,-RECEPTION_X,0.475,ROOM.frontZ-1.2),
+    box(3.6,0.08,0.7,-RECEPTION_X,0.97,ROOM.frontZ-1.2),
   ]),mat(0x4a4038,{roughness:0.5})));
-  g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.6),glow(0xE8C98A,0.5)).translateY(0.6).translateZ(ROOM.frontZ-1.2+0.31));
+  g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.6),glow(0xE8C98A,0.5)).translateX(-RECEPTION_X).translateY(0.6).translateZ(ROOM.frontZ-1.2+0.31));
 
   // --- framed wall art, evenly spaced along the side walls ---
   const artColors=[0x6C8EBF,0xB05A5A,0x4A9E7A,0xE4572E];
   const spots=[];
+  const activitySpots=[];
   for(const side of[-1,1])
     for(let z=ROOM.backZ+4;z<ROOM.frontZ-3;z+=5)
       spots.push({side,z});
@@ -292,6 +296,13 @@ export function buildRoom(floor){
       m.position.set(side*(ROOM.halfW-0.091),2.4,z);
       m.rotation.y=side>0?-Math.PI/2:Math.PI/2;
       g.add(m);
+      // tappable activity: invisible catcher in front of the frame
+      const act=activityForSlot(i);
+      const c=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.9,0.9),new THREE.MeshBasicMaterial({visible:false}));
+      c.position.set(side*(ROOM.halfW-0.4),2.4,z);
+      c.userData.activityTarget=act.id;
+      g.add(c);
+      activitySpots.push({id:act.id,x:c.position.x,y:2.4,z,side});
     });
   }
 
@@ -332,21 +343,21 @@ export function buildRoom(floor){
     const monOff=-depth*0.32;
     const monX=d.x+Math.sin(d.facing)*monOff, monZ=cz+Math.cos(d.facing)*monOff;
     const bezel=new THREE.Mesh(new THREE.BoxGeometry(0.5*d.scale,0.32*d.scale,0.03),mat(TRIM));
-    bezel.position.set(monX,monY,monZ);bezel.rotation.y=d.facing;g.add(bezel);
+    bezel.position.set(monX,monY,monZ);bezel.rotation.y=d.facing;g.add(bezel);if(d.exec)bezel.userData.primitive='desk';
     const screen=new THREE.Mesh(new THREE.PlaneGeometry(0.42*d.scale,0.25*d.scale),glow(persona.color,1.3));
     screen.position.set(monX+Math.sin(d.facing)*0.017,monY,monZ+Math.cos(d.facing)*0.017);
-    screen.rotation.y=d.facing;g.add(screen);
+    screen.rotation.y=d.facing;g.add(screen);if(d.exec)screen.userData.primitive='desk';
 
     // a nameplate on the desk's front edge — a physical, always-visible cue
     // in the same color as the label overlay and the monitor glow
     const npz=cz+depth*0.42;
     const np=new THREE.Mesh(new THREE.BoxGeometry(0.34*d.scale,0.06*d.scale,0.05*d.scale),mat(persona.color,{roughness:0.4}));
-    np.position.set(d.x,legH+0.03*d.scale,npz);np.rotation.y=d.facing;g.add(np);
+    np.position.set(d.x,legH+0.03*d.scale,npz);np.rotation.y=d.facing;g.add(np);if(d.exec)np.userData.primitive='desk';
 
     // role-specific desk props
     const theme=themeFor(d.id);
     const{geos,extras}=themeProps(theme,d,legH,persona);
-    extras.forEach(m=>g.add(m));
+    extras.forEach(m=>{g.add(m);if(d.exec)m.userData.primitive='desk';});
     if(geos.length){
       clutterByTheme[theme]=clutterByTheme[theme]||[];
       geos.forEach(({geometry})=>clutterByTheme[theme].push(geometry));
@@ -360,11 +371,15 @@ export function buildRoom(floor){
     g.add(catcher);
     deskWorld[d.id]=new THREE.Vector3(d.x,0,d.z);
   });
-  g.add(new THREE.Mesh(mergeGeometries(topGeos),mat(DESKTOP,{roughness:0.5})));
-  g.add(new THREE.Mesh(mergeGeometries(legGeos),mat(TRIM)));
-  g.add(new THREE.Mesh(mergeGeometries(chairGeos),mat(CHAIR)));
+  const primDesk=[new THREE.Mesh(mergeGeometries(topGeos),mat(DESKTOP,{roughness:0.5})),new THREE.Mesh(mergeGeometries(legGeos),mat(TRIM)),new THREE.Mesh(mergeGeometries(chairGeos),mat(CHAIR))];
+  // tagged so officeProps.dressRoom can swap them for real models
+  primDesk.forEach(m=>{m.userData.primitive='desk';g.add(m);});
   Object.entries(clutterByTheme).forEach(([theme,geos])=>{
-    if(geos.length)g.add(new THREE.Mesh(mergeGeometries(geos),mat(theme==='legal'||theme==='academic'?0xEDE6D6:CLUTTER)));
+    if(!geos.length)return;
+    const m=new THREE.Mesh(mergeGeometries(geos),mat(theme==='legal'||theme==='academic'?0xEDE6D6:CLUTTER));
+    // the exec theme is A.R.A.'s alone; her executive desk (officeExec.js) replaces it once dressed
+    if(theme==='exec')m.userData.primitive='desk';
+    g.add(m);
   });
 
   // --- a few potted plants along the window wall ---
@@ -378,5 +393,5 @@ export function buildRoom(floor){
     g.add(new THREE.Mesh(mergeGeometries(leafGeos),mat(0x3f6b45,{roughness:0.8})));
   }
 
-  return{group:g,desks,deskWorld};
+  return{group:g,desks,deskWorld,activitySpots};
 }

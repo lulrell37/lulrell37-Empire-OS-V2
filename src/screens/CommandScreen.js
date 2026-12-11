@@ -1559,6 +1559,15 @@ export default function CommandScreen({navigation,route}){
   const jarvisBuildFilter=useCallback((j)=>!j.project_name,[]);
   const firmBuildFilter=useCallback((j)=>!!projectRef.current&&j.project_name===projectRef.current.name,[project?.name]);// eslint-disable-line react-hooks/exhaustive-deps
   const pickPersonaFromOrb=useCallback((id)=>{setMode('direct');setActivePersona(id);setOrbLevel('desk');},[]);
+  // A wall object was tapped in the office: open the function it stands for.
+  const openActivity=useCallback((act)=>{
+    const o=act&&act.open;if(!o)return;
+    if(o.screen){navigation.navigate(o.screen);return;}
+    setMode('direct');setActivePersona(o.persona);
+    if(o.view==='activity'){setView('activity');}
+    else if(o.view==='text'){setView('text');}
+    else{setOrbLevel('desk');}
+  },[navigation]);
   const launchGroupFromOrb=useCallback((ids)=>{setCustomPersonas(ids);setMode('custom');setView('text');},[]);
 
   // Back to the Empire city — the only way out of the Command screen now that
@@ -2853,6 +2862,7 @@ export default function CommandScreen({navigation,route}){
           busyPersonas={busyPersonas}
           relayBusy={relayBusy}
           onPickPersona={pickPersonaFromOrb}
+          onActivity={openActivity}
           onLaunchGroup={launchGroupFromOrb}
         />
         {artifact&&<Canvas ref={canvasRef} artifact={artifact} accent={cp.color} onClose={()=>setArtifact(null)}/>}

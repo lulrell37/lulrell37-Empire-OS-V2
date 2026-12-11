@@ -1,0 +1,61 @@
+// The places outside the Empire office (Mr. Burrus 2026-12-11): Abraham's chapel, Wayne Manor + Batcave (Batman), Latveria (Doom),
+// the mansion + big underground lab (Stephanie, Malaysia, Spock, an alien, two clones, robots). Batman, Abraham and Doom are not office staff.
+import * as THREE from 'three';
+import {Nav,clamp,rng} from './util.js';
+import {Kit,materials,deco} from './kit.js';
+import {buildChapel,buildWayne,buildCave,LY,CHAPEL,WAYNE,CAVE} from './places_a.js';
+import {buildStudio,STUDIO} from './places_c.js';
+import {buildMansion,buildLatveria,buildLab,MANSION,LATV,KEEP,LAB} from './places_b.js';
+export {STUDIO};
+export {LY,CHAPEL,WAYNE,CAVE,MANSION,LATV,KEEP,LAB};
+export const PLACE_PERSONAS=['abraham','batman','doom'];   // live outside the office
+
+export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite}){
+  const M=materials(world.winMats);
+  const gCity=new THREE.Group(),gCave=new THREE.Group(),gLab=new THREE.Group();gCave.position.y=LY;gLab.position.y=LY;gCave.visible=false;gLab.visible=false;scene.add(gCity,gCave,gLab);
+  const actors=[],tags=[],anim=[],bots=[],guards=[];let curMode='city';
+  const hooks={};const shared={hooks,labelSprite,gCity,gCave,gLab,gWayne:gCity,tags,anim,bots,guards,mode:()=>curMode,
+    sprite(txt,x,y,z,color='#ffd24a',s=1.1,parent=gCity){const l=labelSprite(txt,color,'',parent===gCity?s:s*1.7);l.position.set(x,y,z);parent.add(l);return l;},
+    person:o=>makeFigure(o),mkNav:(x0,z0,w,h,cell)=>new Nav(x0,z0,w,h,cell),
+    actor(a){const grp=a.mode==='cave'?gCave:a.mode==='lab'?gLab:gCity;a.group=grp;a.persona=a.persona||a.id.replace(/_.*/,'');a.fig.position.set(a.x,0,a.z);a.fig.rotation.y=a.yaw;grp.add(a.fig);a.y=a.mode==='city'?0:LY;actors.push(a);return a;}};
+  const kit=()=>new Kit(M);
+  const out={M,actors,tags,bots,guards,gCity,gCave,gLab,places:{}};
+  // ---- ground level, all on the world's own nav, so they can be walked to
+  let K=kit();let c={...shared,K,nav:world.nav};
+  out.places.chapel={id:'chapel',name:"Abraham's chapel",...buildChapel(c),mode:'city',persona:'abraham'};
+  out.places.wayne={id:'wayne',name:'Wayne Manor',...buildWayne(c),mode:'city',persona:'batman'};
+  out.places.mansion={id:'mansion',name:'The mansion',...buildMansion(c),mode:'city',persona:'stephanie_home'};
+  out.places.studio={id:'studio',name:"Jackie's studio",...buildStudio(c),mode:'city',persona:'jackie'};
+  out.places.latveria={id:'latveria',name:'Latveria',...buildLatveria(c),mode:'city',persona:'doom'};
+  K.flush(gCity);out.roofs=K.meshes;
+  // ---- underground
+  K=kit();c={...shared,K};const cave=buildCave(c);K.flush(gCave);out.places.cave={id:'cave',name:'The Batcave',...cave,mode:'cave',persona:'batman'};
+  K=kit();c={...shared,K};const lab=buildLab(c);K.flush(gLab);out.places.lab={id:'lab',name:'The underground lab',...lab,mode:'lab',persona:'spock'};
+  out.navs={cave:cave.nav,lab:lab.nav};
+  // Batman also stands at the batcomputer when you are down there
+  const bm2=makeFigure({id:'batman',shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm2,'#12121a',1.2);deco.cowl(bm2,'#0b0b12');deco.bat(bm2);
+  shared.actor({id:'batman_cave',persona:'batman',name:'BATMAN',role:'Tactical Strategist',place:'cave',mode:'cave',fig:bm2,x:356,z:-94,yaw:0,color:'#4A4A8A',lines:actors.find(a=>a.id==='batman').lines});
+  // ---- fast travel spots (a doorstep outside each place) and the things you tap to go up / down
+  out.GOTO={chapel:{mode:'city',...out.places.chapel.doorstep},wayne:{mode:'city',...out.places.wayne.doorstep},mansion:{mode:'city',...out.places.mansion.doorstep},latveria:{mode:'city',...out.places.latveria.doorstep},studio:{mode:'city',...out.places.studio.doorstep}};
+  out.interactables=mode=>mode==='city'?[{k:'clock',x:out.places.wayne.clock.x,z:out.places.wayne.clock.z,r:3,go:[out.places.wayne.clock.x-1.5,out.places.wayne.clock.z+2.4]},{k:'hatch',x:out.places.mansion.hatch.x,z:out.places.mansion.hatch.z,r:3.4,go:[out.places.mansion.hatch.x,out.places.mansion.hatch.z-.5]}]
+    :mode==='cave'?[{k:'caveup',x:cave.pad.x,z:cave.pad.z,r:3.4,go:[cave.pad.x+3.6,cave.pad.z]}]:mode==='lab'?[{k:'labup',x:lab.pad.x,z:lab.pad.z,r:3.4,go:[lab.pad.x-3.6,lab.pad.z]}]:[];
+  out.navFor=mode=>mode==='cave'?cave.nav:mode==='lab'?lab.nav:null;
+  out.floorY=mode=>mode==='cave'||mode==='lab'?LY:0;
+  // lights: two shared point lights follow the player so interiors glow without 15 lights in the scene
+  const rig=[new THREE.PointLight(0xffe2b0,0,30,1.5),new THREE.PointLight(0xffd0a0,0,22,1.5)];rig.forEach(l=>scene.add(l));
+  const inBox=(x,z,X0,Z0,X1,Z1)=>x>X0&&x<X1&&z>Z0&&z<Z1;
+  out.zone=(mode,x,z)=>mode==='cave'?'cave':mode==='lab'?'lab':inBox(x,z,CHAPEL.X0,CHAPEL.Z0,CHAPEL.X1,CHAPEL.Z1)?'chapel':inBox(x,z,WAYNE.X0,WAYNE.Z0,WAYNE.X1,WAYNE.Z1)?'wayne':inBox(x,z,MANSION.X0,MANSION.Z0,MANSION.X1,MANSION.Z1)?'mansion':inBox(x,z,STUDIO.X0,STUDIO.Z0,STUDIO.X1,STUDIO.Z1)?'studio':inBox(x,z,KEEP.X0,KEEP.Z0,KEEP.X1,KEEP.Z1)?'keep':null;
+  out.setMode=m=>{curMode=m;gCave.visible=m==='cave';gLab.visible=m==='lab';world.ground.visible=!(m==='cave'||m==='lab');};
+  // after sky.update each frame: underground = no sun, dim; inside a building = a warm lamp near the player
+  out.light=(sky,mode,P)=>{const z=out.zone(mode,P.x,P.z),under=mode==='cave'||mode==='lab';sky.sunL.visible=!under;if(under){sky.hemi.intensity=mode==='lab'?.8:1.25;sky.hemi.color.set(mode==='lab'?0xd8e8ff:0x9aa8d8);}
+    const y=(under?LY:0)+4.5;const warm=z==='chapel'?[1,0xffd9a0,90]:z==='wayne'?[1,0xffd8a8,110]:z==='mansion'?[1,0xfff0d8,100]:z==='studio'?[1,0xffe0f0,110]:z==='keep'?[1,0xffb070,110]:mode==='cave'?[1,0x8ad0ff,300]:mode==='lab'?[1,0xcfe8ff,190]:[0,0xffffff,0];
+    rig[0].position.set(P.x,y,P.z);rig[0].color.setHex(warm[1]);rig[0].intensity=warm[0]*warm[2]*(mobile?1.2:1);rig[1].position.set(P.x+(mode==='lab'?8:5),y,P.z-6);rig[1].color.setHex(warm[1]);rig[1].intensity=warm[0]*warm[2]*.45;};
+  let T=0;const bobs=new Map();
+  out.update=(dt,mode,P)=>{T+=dt;{const z=mode==='city'?out.zone('city',P.x,P.z):null;for(const k in out.roofs)if(k.startsWith('roof_'))out.roofs[k].visible=k!=='roof_'+z;}for(const f of anim)f(dt,T);
+    for(const a of actors){const vis=a.group.visible;if(!vis)continue;const d=Math.hypot(P.x-a.x,P.z-a.z);let yaw=a.yaw;if(P.mode===a.mode&&d<9){const want=Math.atan2(P.x-a.x,P.z-a.z);let df=((want-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*3);}else{let df=((yaw-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*2);}
+      a.fig.userData.setPose({moving:false,sit:false,look:Math.sin(T*.5+a.x)*.25,speed:2},dt);}
+    if(gLab.visible)for(const b of bots){if(b.path&&b.path.length){const t=b.path[0],dx=t[0]-b.x,dz=t[1]-b.z,dd=Math.hypot(dx,dz);if(dd<.3){b.path.shift();if(!b.path.length)b.path=null;}else{const s=Math.min(b.speed*dt,dd);b.x+=dx/dd*s;b.z+=dz/dd*s;b.m.rotation.y=Math.atan2(dx,dz);b.m.position.y=Math.abs(Math.sin(T*8))*.04;}}
+      else{b.wait-=dt;if(b.wait<=0){b.wait=2+Math.random()*4;for(let k=0;k<8&&!b.path;k++){const x=b.x+(Math.random()-.5)*40,z=b.z+(Math.random()-.5)*30;if(b.nav.at(x,z)){const pa=b.nav.path(b.x,b.z,x,z);if(pa&&pa.length)b.path=pa;}}}}
+      b.m.position.x=b.x;b.m.position.z=b.z;}};
+  out.houseBot=hooks.houseBot;out.byId=id=>actors.find(a=>a.id===id);
+  return out;}

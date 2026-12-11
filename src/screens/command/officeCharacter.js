@@ -8,6 +8,7 @@
 // "talking" animation (the closest thing to "visibly doing something at the
 // desk") and IDLE is the plain seated-idle loop — a deliberate, documented
 // substitution rather than a missing feature.
+import{scaleClipPositions}from './officeSeat';
 import*as THREE from 'three';
 import{GLTFLoader}from 'three/examples/jsm/loaders/GLTFLoader';
 import{clone as cloneSkeleton}from 'three/examples/jsm/utils/SkeletonUtils';
@@ -15,6 +16,7 @@ import{Asset}from 'expo-asset';
 import*as FileSystem from 'expo-file-system';
 import{TextureLoader}from 'expo-three';
 import{b64ToArrayBuffer}from './holoMaterial';
+import{dressBody,LOOKS}from './officeOutfits';
 
 const MODEL=require('../../../assets/models/officeWorker.glb');
 
@@ -156,6 +158,13 @@ async function loadFaceTexture(personaId,dataUri){
   }catch{return null;}
 }
 
+// A copy of the base clips for a body whose Armature isn't scaled 100x (rule and reason in officeSeat.js).
+const altClipCache={};
+function altClips(key){
+  if(!altClipCache[key])altClipCache[key]=baseGLTF.animations.map(c=>scaleClipPositions(c));
+  return altClipCache[key];
+}
+
 // Creates one character. `baseGLTF` must already be loaded (preloadOfficeModel).
 // Returns {group, setMood, standUp, sitDown, walkTo, update, dispose}.
 export function createOfficeCharacter({persona,bodyType='average',bodyModel='mannequin'}){
@@ -184,8 +193,12 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
       o.material=Array.isArray(o.material)?mats:mats[0];
     });
   }
-  // Alt bodies (Quaternius) ship their own painted PBR skin/hair/eye textures
-  // — leave those materials alone rather than flattening them to a tint.
+  // Alt bodies (Quaternius) ship their own painted PBR skin/eye textures. A persona with an entry
+  // in LOOKS (officeOutfits.js, from his reference photos) gets hair, clothes and accessories on
+  // top; one without keeps the plain painted body. A failure here never stops the office opening.
+  if(!isMannequin&&LOOKS[persona.id]){
+    try{dressBody(root,LOOKS[persona.id]);}catch(e){console.warn('OFFICE: outfit for '+persona.id+' failed, keeping the plain body',e?.message||e);}
+  }
 
   // Body type — scale specific bone groups so slim/average/heavy reads as a
   // build difference on the one shared skeleton.
@@ -256,8 +269,14 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   }
 
   const mixer=new THREE.AnimationMixer(root);
+  // The clips were authored on the mannequin, whose Armature node is scaled 100x, so their bone
+  // translations (the pelvis' seat height especially) are in 1/100 units. The Quaternius bodies have a
+  // 1x Armature, so played raw their pelvis drops to the floor and they sit on the ground instead of in
+  // the chair. Their copy of each clip has every position track scaled to match (the shared clips are
+  // never edited).
+  const clips=isMannequin?baseGLTF.animations:altClips(bodyModel);
   const actionFor=(name)=>{
-    const clip=THREE.AnimationClip.findByName(baseGLTF.animations,name);
+    const clip=THREE.AnimationClip.findByName(clips,name);
     return clip?mixer.clipAction(clip):null;
   };
   const actions={};
