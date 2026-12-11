@@ -7,6 +7,8 @@ import*as THREE from 'three';
 import{getPersona}from '../../personas/personas';
 import{ROOM}from './officeLayout';
 import{CEIL_H,DESK_W,DESK_D}from './officeRoom';
+import{buildExecutiveDesk,EXEC_TOP_Y}from './officeExec';
+import{chairPose,laptopYaw}from './officeSeat';
 
 // name -> target size (and `cut`: tiny props vanish at that distance) in metres (the longest horizontal side is scaled to
 // `w`; height follows) and a yaw so each model's front faces +Z.
@@ -96,12 +98,22 @@ export function dressRoom(room,props){
     const depth=DESK_D*d.scale;
     const cz=d.z+depth*0.55;
     if(needDesk){
+      const cp=chairPose(d);
+      const chair=place(g,props.chair,cp.x,0,cp.z,cp.yaw,'chair');
+      chair.scale.setScalar(d.exec?1.2:d.scale);
+      // a laptop faces the person sitting at the desk (-Z side at facing 0): the model's screen side is +Z
+      const lyaw=laptopYaw(d);
+      if(d.exec){
+        // her own desk: the executive set instead of the metal one, no colour mat (the set carries her colour)
+        g.add(buildExecutiveDesk(d,persona.color));
+        if(props.laptop){const l=place(g,props.laptop,d.x+1.65,EXEC_TOP_Y,d.z+0.55,lyaw,'laptop');l.scale.setScalar(d.scale);}
+        if(props.lamp){const l=place(g,props.lamp,d.x-1.1,EXEC_TOP_Y,d.z+0.85,d.facing,'lamp');l.scale.setScalar(d.scale);}
+        continue;
+      }
       const k=d.scale*DESK_W/2.0;
       const desk=place(g,props.desk,d.x,0,cz,d.facing,'desk');desk.scale.setScalar(k);
       const top=props.desk.userData.size.y*k;
-      const chair=place(g,props.chair,d.x-Math.sin(d.facing)*0.0,0,d.z-0.5*d.scale*Math.cos(d.facing),d.facing+Math.PI,'chair');
-      chair.scale.setScalar(d.scale);
-      if(props.laptop){const l=place(g,props.laptop,d.x+0.35*d.scale*Math.cos(d.facing),top,cz,d.facing,'laptop');l.scale.setScalar(d.scale);}
+      if(props.laptop){const l=place(g,props.laptop,d.x+0.35*d.scale*Math.cos(d.facing),top,cz,lyaw,'laptop');l.scale.setScalar(d.scale);}
       if(props.lamp){const l=place(g,props.lamp,d.x-0.7*d.scale*Math.cos(d.facing),top,cz-0.1*d.scale,d.facing,'lamp');l.scale.setScalar(d.scale);}
       // a desk mat in the persona's own colour so each desk still reads as theirs
       const mat=new THREE.Mesh(new THREE.PlaneGeometry(0.9*d.scale,0.4*d.scale),

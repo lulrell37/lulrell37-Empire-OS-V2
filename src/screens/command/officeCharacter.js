@@ -8,6 +8,7 @@
 // "talking" animation (the closest thing to "visibly doing something at the
 // desk") and IDLE is the plain seated-idle loop — a deliberate, documented
 // substitution rather than a missing feature.
+import{scaleClipPositions}from './officeSeat';
 import*as THREE from 'three';
 import{GLTFLoader}from 'three/examples/jsm/loaders/GLTFLoader';
 import{clone as cloneSkeleton}from 'three/examples/jsm/utils/SkeletonUtils';
@@ -157,6 +158,13 @@ async function loadFaceTexture(personaId,dataUri){
   }catch{return null;}
 }
 
+// A copy of the base clips for a body whose Armature isn't scaled 100x (rule and reason in officeSeat.js).
+const altClipCache={};
+function altClips(key){
+  if(!altClipCache[key])altClipCache[key]=baseGLTF.animations.map(c=>scaleClipPositions(c));
+  return altClipCache[key];
+}
+
 // Creates one character. `baseGLTF` must already be loaded (preloadOfficeModel).
 // Returns {group, setMood, standUp, sitDown, walkTo, update, dispose}.
 export function createOfficeCharacter({persona,bodyType='average',bodyModel='mannequin'}){
@@ -261,8 +269,14 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   }
 
   const mixer=new THREE.AnimationMixer(root);
+  // The clips were authored on the mannequin, whose Armature node is scaled 100x, so their bone
+  // translations (the pelvis' seat height especially) are in 1/100 units. The Quaternius bodies have a
+  // 1x Armature, so played raw their pelvis drops to the floor and they sit on the ground instead of in
+  // the chair. Their copy of each clip has every position track scaled to match (the shared clips are
+  // never edited).
+  const clips=isMannequin?baseGLTF.animations:altClips(bodyModel);
   const actionFor=(name)=>{
-    const clip=THREE.AnimationClip.findByName(baseGLTF.animations,name);
+    const clip=THREE.AnimationClip.findByName(clips,name);
     return clip?mixer.clipAction(clip):null;
   };
   const actions={};

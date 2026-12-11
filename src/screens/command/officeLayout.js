@@ -7,7 +7,7 @@
 // where the overview camera sits and where the entrance/elevator lives — so
 // a desk-tap's face-to-face camera arrives already looking at the character
 // head-on instead of walking around to their back. `scale` multiplies the
-// desk + character size — only A.R.A.'s is boosted.
+// desk + character size — `exec` marks A.R.A.'s own executive desk (officeExec.js).
 import{PERSONA_LIST}from '../../personas/personas';
 
 // Floor 1 — the main desk: everyone Mr. Burrus talks to day-to-day. A.R.A. sits
@@ -24,7 +24,7 @@ function row(ids,z,gap){
 }
 
 function floor1Desks(){
-  const desks=[{id:'ara',x:0,z:5,facing:0,scale:1.6}];
+  const desks=[{id:'ara',x:0,z:5,facing:0,scale:1,exec:true}];
   desks.push(...row(['jarvis','selene','stephanie','atlas'],1,4));
   desks.push(...row(['haven','rogue','aisha'],-4,4.5));
   return desks;
