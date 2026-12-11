@@ -19,6 +19,14 @@ export const PROP_SPECS={
   coffeeTable:{file:'modern_coffee_table_01',w:1.1,yaw:0},
   bookshelf:{file:'wooden_bookshelf_worn',w:1.3,yaw:0},
   clock:{file:'wall_clock',w:0.5,yaw:0},
+  // Kenney Furniture Kit (CC0), approved as part of the three-pack mix (Poly Haven + Kenney + Quaternius)
+  plant:{file:'kenney_pottedPlant',w:0.7,yaw:0},
+  floorLamp:{file:'kenney_lampRoundFloor',w:0.45,yaw:0},
+  bookcaseK:{file:'kenney_bookcaseClosed',w:1.0,yaw:0},
+  rug:{file:'kenney_rugRectangle',w:3.2,yaw:0},
+  sideTable:{file:'kenney_sideTableDrawers',w:0.7,yaw:0},
+  coatRack:{file:'kenney_coatRackStanding',w:0.5,yaw:0},
+  coffeeMachine:{file:'kenney_kitchenCoffeeMachine',w:0.32,yaw:0,cut:9},
 };
 
 // Fit a loaded scene: origin at bottom-centre, longest horizontal side = w.
@@ -112,6 +120,17 @@ export function dressRoom(room,props){
       void b;
     }
   }
+  // the Kenney pieces: a rug under the lounge, plants, a floor lamp, a side table with the coffee machine, a coat rack by the door
+  if(props.rug)place(g,props.rug,ROOM.halfW-2.2,0.01,ROOM.frontZ-3.0,0,'rug');
+  if(props.plant){place(g,props.plant,ROOM.halfW-0.7,0,ROOM.frontZ-0.8,0,'plant');place(g,props.plant,-ROOM.halfW+0.9,0,ROOM.frontZ-0.8,0,'plant');}
+  if(props.floorLamp)place(g,props.floorLamp,ROOM.halfW-0.7,0,ROOM.frontZ-4.4,0,'lamp');
+  if(props.sideTable){
+    const st=place(g,props.sideTable,ROOM.halfW-3.8,0,ROOM.frontZ-2.2,Math.PI,'side');
+    if(props.coffeeMachine)place(g,props.coffeeMachine,ROOM.halfW-3.8,props.sideTable.userData.size.y,ROOM.frontZ-2.2,Math.PI,'coffee');
+    void st;
+  }
+  if(props.coatRack)place(g,props.coatRack,-ROOM.halfW+0.6,0,ROOM.frontZ-2.2,0,'coat');
+  if(props.bookcaseK)place(g,props.bookcaseK,-ROOM.halfW+0.45,0,ROOM.backZ+1.6,Math.PI/2,'shelf');
   if(props.clock)place(g,props.clock,0,CEIL_H-1.0,ROOM.backZ+0.12,0,'clock');
   g.userData.dressed=true;
   void midZ;

@@ -22,6 +22,13 @@ const FILES={
   wooden_bookshelf_worn_far:require('../../../assets/models/props/wooden_bookshelf_worn_far.glb'),
   wall_clock:require('../../../assets/models/props/wall_clock.glb'),
   wall_clock_far:require('../../../assets/models/props/wall_clock_far.glb'),
+  kenney_pottedPlant:require('../../../assets/models/props/kenney_pottedPlant.glb'),
+  kenney_lampRoundFloor:require('../../../assets/models/props/kenney_lampRoundFloor.glb'),
+  kenney_bookcaseClosed:require('../../../assets/models/props/kenney_bookcaseClosed.glb'),
+  kenney_rugRectangle:require('../../../assets/models/props/kenney_rugRectangle.glb'),
+  kenney_sideTableDrawers:require('../../../assets/models/props/kenney_sideTableDrawers.glb'),
+  kenney_coatRackStanding:require('../../../assets/models/props/kenney_coatRackStanding.glb'),
+  kenney_kitchenCoffeeMachine:require('../../../assets/models/props/kenney_kitchenCoffeeMachine.glb'),
 };
 
 async function loadScene(mod){

@@ -121,3 +121,24 @@ version (`<id>_far.glb`, 2-5%) that `THREE.LOD` swaps in by camera distance (`of
 Checked and NOT used: Kenney's City Builder starter kit models are CC0 but its repo license file is MIT for the
 code, and the style is flat low-poly (the look he rejected). Poly Haven's `potted_plant_01` is 5.5 MB after
 resizing, too heavy for the phone, so it is left out.
+
+## props/kenney_*.glb and city/ — Kenney packs (worker #389, 2026-12-11)
+
+All CC0 (public domain), by Kenney (<https://kenney.nl>), from OpenGameArt. Licence texts: `props/KENNEY-FURNITURE-LICENSE.txt`,
+`city/KENNEY-LICENSE.txt`. The mix of Poly Haven + Kenney + Quaternius was approved by Mr. Burrus in the first look test.
+
+| File | Kit | Author |
+| --- | --- | --- |
+| kenney_pottedPlant | Furniture Kit (OBJ converted with obj2gltf, one-time asset prep) | Kenney |
+| kenney_lampRoundFloor | Furniture Kit | Kenney |
+| kenney_bookcaseClosed | Furniture Kit | Kenney |
+| kenney_rugRectangle | Furniture Kit | Kenney |
+| kenney_sideTableDrawers | Furniture Kit | Kenney |
+| kenney_coatRackStanding | Furniture Kit | Kenney |
+| kenney_kitchenCoffeeMachine | Furniture Kit | Kenney |
+
+`assets/models/city/` — 25 buildings from Kenney's City Kit (Commercial) 2.1 (building-a..i, k..m, skyscrapers a-e, and the low-detail
+variants used for the outer ring). Kenney's GLBs point at an external `Textures/colormap.png`; `scratch/office-lookdev/embed-colormap.mjs`
+packs it into each file so the app (which loads one file) shows colour instead of white.
+
+`officeOutfits.js` is our own code: hair, clothes and accessories for the Quaternius female body, built from the body's own skinned triangles.

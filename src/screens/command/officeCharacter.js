@@ -15,6 +15,7 @@ import{Asset}from 'expo-asset';
 import*as FileSystem from 'expo-file-system';
 import{TextureLoader}from 'expo-three';
 import{b64ToArrayBuffer}from './holoMaterial';
+import{dressBody,LOOKS}from './officeOutfits';
 
 const MODEL=require('../../../assets/models/officeWorker.glb');
 
@@ -184,8 +185,12 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
       o.material=Array.isArray(o.material)?mats:mats[0];
     });
   }
-  // Alt bodies (Quaternius) ship their own painted PBR skin/hair/eye textures
-  // — leave those materials alone rather than flattening them to a tint.
+  // Alt bodies (Quaternius) ship their own painted PBR skin/eye textures. A persona with an entry
+  // in LOOKS (officeOutfits.js, from his reference photos) gets hair, clothes and accessories on
+  // top; one without keeps the plain painted body. A failure here never stops the office opening.
+  if(!isMannequin&&LOOKS[persona.id]){
+    try{dressBody(root,LOOKS[persona.id]);}catch(e){console.warn('OFFICE: outfit for '+persona.id+' failed, keeping the plain body',e?.message||e);}
+  }
 
   // Body type — scale specific bone groups so slim/average/heavy reads as a
   // build difference on the one shared skeleton.
