@@ -97,3 +97,27 @@ author, license and URL before it is committed.
 - Kenney asset packs (furniture, city, cars) — CC0, <https://kenney.nl/assets>
 - Poly Haven (models, HDRIs, textures) — CC0, <https://polyhaven.com>
 - Mixamo animations/rigs — free for commercial use under Adobe's terms (animations must not be redistributed as a standalone library): <https://www.mixamo.com>
+
+## props/ — real office furniture (worker #388, 2026-12-11)
+
+Poly Haven models, all CC0 (public domain, no attribution required; Poly Haven's license page
+<https://polyhaven.com/license> says "CC0 means absolute freedom"). Downloaded as the 1k glTF from
+`https://api.polyhaven.com/files/<id>`, textures resized to at most 512 px, welded and decimated with
+meshoptimizer (`@gltf-transform/functions` `simplify`), one-time asset prep, packed to GLB with gltf-pipeline.
+Each has a near version (`<id>.glb`, about 10-25% of the original triangles) and, where it shrinks, a far
+version (`<id>_far.glb`, 2-5%) that `THREE.LOD` swaps in by camera distance (`officeProps.js`).
+
+| File | Poly Haven id | Author |
+| --- | --- | --- |
+| metal_office_desk | metal_office_desk | Ulan Cabanilla |
+| modern_arm_chair_01 | modern_arm_chair_01 | Vibrant Nordic |
+| classic_laptop | classic_laptop | Arrangemonk |
+| desk_lamp_arm_01 | desk_lamp_arm_01 | Yann Kervran, Kuutti Siitonen |
+| sofa_02 | sofa_02 | Kirill Sannikov |
+| modern_coffee_table_01 | modern_coffee_table_01 | Amin |
+| wooden_bookshelf_worn | wooden_bookshelf_worn | Ulan Cabanilla |
+| wall_clock | wall_clock | PierreB3D |
+
+Checked and NOT used: Kenney's City Builder starter kit models are CC0 but its repo license file is MIT for the
+code, and the style is flat low-poly (the look he rejected). Poly Haven's `potted_plant_01` is 5.5 MB after
+resizing, too heavy for the phone, so it is left out.

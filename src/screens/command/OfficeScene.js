@@ -25,6 +25,8 @@ import{Gesture,GestureDetector}from 'react-native-gesture-handler';
 import{getPersona,PERSONA_LIST}from '../../personas/personas';
 import{desksForFloor,deskFor,floorForPersona,ROOM}from './officeLayout';
 import{buildRoom}from './officeRoom';
+import{dressRoom,buildSkyline,timeOfDay}from './officeProps';
+import{loadOfficeProps}from './officePropsLoader';
 import{preloadOfficeModel,preloadBodyModel,createOfficeCharacter,loadFaceTexture,yawToRotation,worldForward}from './officeCharacter';
 import{disposeObject}from './holoMaterial';
 import{pinchDolly,clampDolly,MIN_CAM_HEIGHT,lodTier,lodStride,activityById}from './officeRules';
@@ -198,9 +200,11 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       // A bright, daylit-office look — the ceiling panels and window glow
       // (both emissive) carry the "lit room" read; these just fill it in so
       // nothing goes fully black in the corners.
-      scene.add(new THREE.AmbientLight(0xffffff,0.9));
+      const ambL=new THREE.AmbientLight(0xffffff,0.9);scene.add(ambL);
       scene.add(new THREE.HemisphereLight(0xBFE3F0,0x3b4652,0.65));
       const key=new THREE.DirectionalLight(0xfff6e6,1.15);key.position.set(4,9,6);scene.add(key);
+      // time of day follows the real clock (officeProps.timeOfDay)
+      {const t=timeOfDay(new Date().getHours()+new Date().getMinutes()/60);ambL.intensity=t.ambient;key.color.copy(t.keyColor);key.intensity=t.keyIntensity;scene.background=t.sky;}
       const fill=new THREE.DirectionalLight(0xBFE3F0,0.4);fill.position.set(-6,5,-8);scene.add(fill);
 
       Object.assign(engine,{renderer,scene,camera,raycaster:new THREE.Raycaster(),vw:glW,vh:glH,last:Date.now()});
@@ -220,9 +224,12 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         try{await preloadBodyModel(m);loadedBodyModels.add(m);}
         catch(e){console.warn(`OFFICE: body model "${m}" failed to load, using mannequin`,e?.message||e);}
       }
+      let officeProps={};
+      try{officeProps=await loadOfficeProps();}catch(e){console.warn('OFFICE: props failed',e?.message||e);}
       const rooms={};
       [1,2].forEach(f=>{
         const room=buildRoom(f);
+        try{dressRoom(room,officeProps);room.group.add(buildSkyline());}catch(e){console.warn('OFFICE: dressing failed',e?.message||e);}
         room.group.visible=(f===engine.floor);
         scene.add(room.group);
         rooms[f]=room;

@@ -369,9 +369,9 @@ export function buildRoom(floor){
     g.add(catcher);
     deskWorld[d.id]=new THREE.Vector3(d.x,0,d.z);
   });
-  g.add(new THREE.Mesh(mergeGeometries(topGeos),mat(DESKTOP,{roughness:0.5})));
-  g.add(new THREE.Mesh(mergeGeometries(legGeos),mat(TRIM)));
-  g.add(new THREE.Mesh(mergeGeometries(chairGeos),mat(CHAIR)));
+  const primDesk=[new THREE.Mesh(mergeGeometries(topGeos),mat(DESKTOP,{roughness:0.5})),new THREE.Mesh(mergeGeometries(legGeos),mat(TRIM)),new THREE.Mesh(mergeGeometries(chairGeos),mat(CHAIR))];
+  // tagged so officeProps.dressRoom can swap them for real models
+  primDesk.forEach(m=>{m.userData.primitive='desk';g.add(m);});
   Object.entries(clutterByTheme).forEach(([theme,geos])=>{
     if(geos.length)g.add(new THREE.Mesh(mergeGeometries(geos),mat(theme==='legal'||theme==='academic'?0xEDE6D6:CLUTTER)));
   });
