@@ -1917,6 +1917,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // fails, the turn falls back to his plain model and says so.
   let engineNote = '';
   let engineUsed = false;
+  let engineLooks = 0; // read-only tool calls the engine itself made (Read / Grep / search): real checks that leave no tag (2026-12-11)
   let roundLabel = 'reply';
   // A.R.A.'s deep mode (server/araDeep.js): a deep question is judged by meaning and answered on Claude with
   // extended thinking; any failure drops this turn back to her normal Grok call.
@@ -1931,7 +1932,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const brain = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote && !plainOnly) {
-      try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, recent: convoLines(history.slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
+      try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, onTool: () => { engineLooks++; }, recent: convoLines(history.slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
       catch (e) {
         if (e.deskTimeout) {
           try { const out = await engine.handToWorker(userText, e.partial); engineUsed = true; return out; }
@@ -2103,7 +2104,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         }
         // A short flat answer to a question ("No. It's not saved to Drive." — 8:16 PM Dec 7, nothing was checked) says a stored
         // thing is absent with no lookup behind it: judged by meaning, only for a question he asked and a reply under 160 chars.
-        if (!dead && plain.length > 0 && plain.length < 160 && /\?/.test(String(userText || '')) && !ft.endsAsking(plain)) {
+        if (!dead && !engineLooks && plain.length > 0 && plain.length < 160 && /\?/.test(String(userText || '')) && !ft.endsAsking(plain)) {
           if (await ft.classifyNoInfo(plain, userText)) dead = plain.slice(-300);
         }
         if (dead) await extraRound(ft.SEARCH_ROUND(dead, userText), 'Searching first');
@@ -2132,7 +2133,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (readMiss) await extraRound(ft.READBACK_ROUND(readMiss), 'Reading it back').catch((e) => console.error(`follow through failed: read-back round: ${e.message}`));
     if (doing) await extraRound(ft.DO_NOW_ROUND(doing), 'Doing it now').catch((e) => console.error(`follow through failed: work round: ${e.message}`));
     else if (!findTags(reply).length) {
-      const gaveUp = ft.givesUpOnInfo(forOther(reply));
+      const gaveUp = !engineLooks && ft.givesUpOnInfo(forOther(reply)); // an engine that already read files itself did look
       if (gaveUp) await extraRound(ft.SEARCH_ROUND(gaveUp, userText), 'Searching for it').catch((e) => console.error(`follow through failed: search round: ${e.message}`));
     }
     // Review 2026-12-09 (worker #332). Store prices quoted from memory get a real lookup; a reply that is only a tag gets words; a drill set she
@@ -2197,7 +2198,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (cc.enabled()) {
       try {
         const wr = await recentWorker();
-        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr, started: sink.started || 0, startCards: sink.startCards || 0 });
+        const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0 || engineLooks > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr, started: sink.started || 0, startCards: sink.startCards || 0 });
         const jobsToo = persona === 'jarvis' || persona === 'ara';
         let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
         if (aud.empty.length) {
