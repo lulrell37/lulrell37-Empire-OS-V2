@@ -465,6 +465,21 @@ async function driveFindByName(name) {
   return files.find((f) => baseName(f.name).toLowerCase() === clean.toLowerCase()) || files[0] || null;
 }
 
+// Files whose name is EXACTLY `name` (case-insensitive; a Doc may be named without its extension),
+// folders left out. Used to turn file names in a worker's task into Drive ids: no fuzzy match,
+// so a name that isn't really in his Drive grants nothing.
+async function driveFindExact(name, max = 3) {
+  const raw = String(name || '').trim();
+  if (!raw) return [];
+  const bare = raw.replace(/\.[A-Za-z0-9]{2,5}$/, '');
+  const forms = [...new Set([raw, bare].filter(Boolean))];
+  const esc = (x) => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const q = `trashed=false and mimeType != 'application/vnd.google-apps.folder' and (${forms.map((f) => `name = '${esc(f)}'`).join(' or ')})`;
+  const data = await gapi('/drive/v3/files', { query: { q, pageSize: 10, fields: 'files(id,name,mimeType)' } });
+  const want = new Set(forms.map((f) => f.toLowerCase()));
+  return ((data && data.files) || []).filter((f) => want.has(String(f.name || '').toLowerCase())).slice(0, max);
+}
+
 // Long documents come back a page at a time, same contract as the app's sliceDoc.
 const PAGE_CHARS = 16000;
 const ALL_CAP = 60000;
@@ -687,6 +702,6 @@ module.exports = {
   calendarFind, calendarUpdate, driveMoveNote,
   accessToken, googleLinked, googleStatus, readDriveNote, saveDriveNote, gmailSend,
   gmailList, gmailRead, gmailReadParsed, gmailBodyText, calendarList, calendarCreate, calendarDelete,
-  driveList, driveSearch, driveRead, driveFindByName, driveFile, driveRawText, driveUpdate, driveTrash, sheetCreate,
+  driveList, driveSearch, driveRead, driveFindByName, driveFindExact, driveFile, driveRawText, driveUpdate, driveTrash, sheetCreate,
   gTasksList, gTaskCreate, gTaskComplete, gTaskDelete, zonedDate, gapi,
 };
