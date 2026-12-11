@@ -123,6 +123,9 @@ app.get('/worker-photos/:name', async (req, res) => {
     if (!res.headersSent) res.status(502).json({ error: e.message });
   }
 });
+// A code worker uploading images / video / any file to his Drive (server/jobFiles.js): the job's own token,
+// raw body streamed to disk, nothing shared publicly.
+app.post('/worker-upload/:id', (req, res) => require('./jobFiles').handler(req, res));
 // A code worker running J.A.R.V.I.S.'s command tags (server/workerTools.js): per-worker token;
 // anything that acts in the world waits for his Confirm tap.
 app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (req, res, next) => {
