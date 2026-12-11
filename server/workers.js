@@ -560,6 +560,7 @@ async function namedDriveIds(text, find) {
 async function grantFiles(w) {
   let ids = driveIdsIn(w.task);
   try { ids = [...new Set([...ids, ...await namedDriveIds(w.task, (n) => (d().driveFindExact || require('./google').driveFindExact)(n))])]; } catch (e) { console.error(`workers failed: #${w.id} drive names: ${e.message}`); }
+  try { ids = [...new Set([...ids, ...require('./localMedia').pathsIn(w.task).map((x) => x.id)])]; } catch (e) { console.error(`workers failed: #${w.id} local media: ${e.message}`); }
   if (!ids.length) return '';
   const token = require('crypto').randomBytes(24).toString('hex');
   const { getSetting, setSetting } = require('./syncStore');

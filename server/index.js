@@ -101,6 +101,12 @@ app.get('/worker-files/:id', async (req, res) => {
   const id = String(req.params.id || '');
   try {
     if (!/^[\w-]{20,}$/.test(id) || !(await require('./workers').fileGrant(String(req.get('x-worker-token') || ''), id))) return res.status(403).json({ error: 'no access to that file' });
+    if (id.startsWith('local-')) {
+      const lf = require('./localMedia').stream(id); // re-checked: still inside an allowed saved-media folder
+      if (!lf) return res.status(403).json({ error: 'no access to that file' });
+      res.set({ 'Content-Type': lf.mime, 'Content-Disposition': `attachment; filename="${String(lf.name).replace(/[^\w. -]/g, '_')}"`, 'Cache-Control': 'no-store', 'Content-Length': String(lf.size) });
+      return lf.stream.on('error', (e) => { console.error(`workers failed: local file: ${e.message}`); res.destroy(e); }).pipe(res);
+    }
     const f = await require('./google').driveStream(id, { format: String(req.query.format || '') });
     res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${String(f.name).replace(/[^\w. -]/g, '_')}"`, 'Cache-Control': 'no-store' });
     if (f.size) res.set('Content-Length', String(f.size));

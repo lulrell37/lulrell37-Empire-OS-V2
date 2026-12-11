@@ -58,7 +58,8 @@ const EXTRA = 'worker_file_extra';
 const EXTRA_MAX = 60;
 async function readExtra() { try { return JSON.parse(await sync().getSetting(EXTRA, '{}')) || {}; } catch { return {}; } }
 async function addFiles(id, ids) {
-  const clean = [...new Set((ids || []).map(String).filter((x) => /^[\w-]{20,}$/.test(x)))];
+  const LM = require('./localMedia');
+  const clean = [...new Set((ids || []).map(String).filter((x) => /^[\w-]{20,}$/.test(x) && (!x.startsWith('local-') || LM.pathOf(x))))];
   if (!id || !clean.length) return [];
   const all = await readExtra();
   const now = Date.now();
@@ -182,6 +183,16 @@ async function run(id, text) {
       out.push(`⚠️ the Confirm card for "${c.label}" could not be sent: ${e.message}`);
     }
   }
+  // Server-disk media paths (his Telegram photos) that any receipt names are granted and get a download line.
+  try {
+    const found = require('./localMedia').pathsIn(out.join('\n'));
+    if (found.length) {
+      await addFiles(id, found.map((f) => f.id));
+      const have = await extraFor(id);
+      const ok = found.filter((f) => have.includes(f.id)); // only what the job's cap really granted
+      if (ok.length) out.push(`Server files you can download (curl -fsSL -H "x-worker-token: $WORKER_TOOLS_TOKEN" "$EMPIRE_URL/worker-files/<id>" -o <file>):\n` + ok.map((f) => `• ${f.path}  [id:${f.id}]`).join('\n'));
+    }
+  } catch (e) { console.error(`workers failed: #${id} local media grant: ${e.message}`); }
   await logCall(id, tags, `${direct.length} ran, ${confirms.length} waiting on a tap`);
   return out.join('\n\n') || '(nothing to report)';
 }
