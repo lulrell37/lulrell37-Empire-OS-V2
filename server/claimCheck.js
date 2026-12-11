@@ -73,6 +73,8 @@ const JOBS_RUNNING = /\b(?:(?:all (?:of them|of it|two|three|four|five|\d+)|both
 const CARD_CLAIM = /\b(?:start card|confirm card|card)\b|\bwaiting on (?:your|his) (?:go|tap|ok|okay)\b/i;
 
 const NOTHING_STATE = /\b(?:nothing|none of (?:it|that|them))\b(?:\s+(?:else|further|more|new|other|from\s+[^,.;—]{1,40}?))?\s+(?:\w+\s+){0,3}?(?:has|have|had|was|were|ran|lives?|moved|changed|happened|run|started|sent|written|saved)\b/i;
+const FIRST_DONE = new RegExp(`\\b(?:i|we)(?:'ve| have)?\\s+(?:just\\s+|now\\s+|already\\s+)?(?:${PAST})\\b`, 'i');
+const COND_LEAD = /^(?:if|unless|whenever|once|when)\b/i;
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -108,6 +110,10 @@ function detect(text, { names = null, jobs = false } = {}) {
     const specLead = s.split(/\s[—–-]\s|[:;]/)[0];
     if (SPEC_CLAIM.test(specLead) && !NOT_CLAIM.test(specLead) && !/\b(?:if|once|when|unless|whether|until|after|before|so|then|not|no)\b/i.test(specLead.slice(0, SPEC_CLAIM.exec(specLead).index))) { out.push({ kind: 'write', said: s.slice(0, 300), strong: true }); continue; }
     if (NOT_CLAIM.test(s)) continue;
+    // A sentence that opens with a condition ("If you go quiet partway through the lesson, she starts them once enough time has
+    // passed.") describes how a planned or standing behavior works; "passed" / "sent" inside it is not an action taken
+    // (2026-12-11, J.A.R.V.I.S.). Only when the main clause makes no first-person done-claim ("If it helps, I've saved it" still counts).
+    if (COND_LEAD.test(s) && !FIRST_DONE.test(s.replace(/^[^,;—]*[,;—]/, ''))) continue;
     // Pointing back at something done at an earlier time ("the rule I saved right after, at 11:31 AM") is history, not this turn's action.
     if (EARLIER.test(s) && !/\b(?:now|right now|just now|at this (?:very )?second)\b/i.test(s)) continue;
     // A verified negative ("nothing further has run since", "nothing from that chain lives in this note") reports state, it claims no action (2026-12-10, DOOM). A sentence that opens with its own done-claim ("Saved it, and nothing has moved") still counts.
