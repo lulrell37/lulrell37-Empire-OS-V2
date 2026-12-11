@@ -85,3 +85,15 @@ eyes) instead of the flat-tinted Mannequin, for personas listed in
   character object; every caller of `worldForward` / `yawToRotation` for a
   character that might be on an alt body must pass that character's own
   `forwardOffset`, never assume the Mannequin's.
+
+## Sources approved for the Empire City / office upgrade (worker #385, 2026-12-11)
+
+Nothing below is downloaded into the app yet — this run could not measure frame rate on a phone, so no new
+heavy model was added blind. These are the free, commercially usable sources the preview branches
+(`worker/380`–`384`, `scratch/`) already use; each file that is ever added gets its own entry above with
+author, license and URL before it is committed.
+
+- Quaternius packs (people, furniture, props, vehicles) — CC0, <https://quaternius.com>
+- Kenney asset packs (furniture, city, cars) — CC0, <https://kenney.nl/assets>
+- Poly Haven (models, HDRIs, textures) — CC0, <https://polyhaven.com>
+- Mixamo animations/rigs — free for commercial use under Adobe's terms (animations must not be redistributed as a standalone library): <https://www.mixamo.com>
