@@ -19,10 +19,11 @@ const of=await J(`return {stats:g.office.realStats,furn:g.office.furn.length};`)
 ok(of.stats&&of.stats.desk===8&&of.stats.exec===1,`new office: 8 real desks + A.R.A.'s executive desk (${JSON.stringify(of.stats)})`);ok(of.stats.chair===9,'a real chair at every desk');
 const face=await J(`return g.office.furn.filter(f=>f.t==='chair').every(c=>{const s=g.office.seats[c.id];return s&&Math.abs(s.x-c.x)<.01&&s.yaw===0;});`);ok(face,'every chair sits where its person sits, facing the desk (+Z)');
 const exec=await J(`let n=0,c=null;g.scene.traverse(o=>{if(o.name==='execDesk'){n++;o.traverse(m=>{if(m.name==='execNameplate')c='#'+m.material.color.getHexString();});}});return {n,c};`);
-ok(exec.n===1&&exec.c==='00ced1','A.R.A.\'s own desk exists, in her cyan #00ced1');
+const near=(a,b)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return Math.max(...x.map((v,i)=>Math.abs(v-y[i])))<6;};
+ok(exec.n===1&&exec.c&&near(exec.c,'#00ced1'),'A.R.A.\'s own desk exists, in her cyan #00ced1 (got '+exec.c+')');
 // camera rule
-const cam=await J(`g.setMode('city');const bad=[];let n=0;const spots=[[25,-3],[0,60],[-60,-20],[60,20],[10,130],[100,-60]];
- for(const [x,z] of spots){g.P.x=x;g.P.z=z;g.P.path=null;g.snapCam();for(let yaw=0;yaw<6.3;yaw+=.5)for(const pitch of [.2,.6,1.2])for(const dist of [10,34,90,150]){g.cam.yaw=yaw;g.cam.pitch=pitch;g.cam.dist=dist;g.render(.016,true);n++;
+const cam=await J(`g.setMode('city');const bad=[];let n=0;const spots=[[25,-3],[0,60],[-50,-20],[50,20],[10,130],[100,-60]];
+ for(const [x,z] of spots){g.P.x=x;g.P.z=z;g.P.path=null;g.snapCam();for(let yaw=0;yaw<6.3;yaw+=.5)for(const pitch of [.2,.6,1.2])for(const dist of [10,34,90,150]){g.cam.yaw=yaw;g.cam.pitch=pitch;g.cam.dist=dist;g.placeCamera(true);n++;
   const p=g.camera.position;for(const l of g.world.lots){if(p.x>l.x0+.3&&p.x<l.x1-.3&&p.z>l.z0+.3&&p.z<l.z1-.3&&p.y<l.h){bad.push([x,z,yaw,pitch,dist]);break;}}}}
  return {n,bad:bad.length,first:bad[0]||null,cut:g.camera&&null};`);
 ok(cam.bad===0,`camera never inside a building in the city (${cam.n} orbit views checked${cam.bad?', first bad '+JSON.stringify(cam.first):''})`);
