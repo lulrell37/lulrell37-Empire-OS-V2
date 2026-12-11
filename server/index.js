@@ -111,6 +111,18 @@ app.get('/worker-files/:id', async (req, res) => {
     if (!res.headersSent) res.status(502).json({ error: e.message });
   }
 });
+// A code worker downloading one of his Telegram photos its task / a message named (workers.photoGrant).
+app.get('/worker-photos/:name', async (req, res) => {
+  try {
+    const f = await require('./workers').photoGrant(String(req.get('x-worker-token') || ''), String(req.get('x-worker') || ''), String(req.params.name || ''));
+    if (!f) return res.status(403).json({ error: 'no access to that photo' });
+    res.set({ 'Cache-Control': 'no-store' });
+    res.sendFile(f);
+  } catch (e) {
+    console.error(`workers failed: photo ${req.params.name}: ${e.message}`);
+    if (!res.headersSent) res.status(502).json({ error: e.message });
+  }
+});
 // A code worker running J.A.R.V.I.S.'s command tags (server/workerTools.js): per-worker token;
 // anything that acts in the world waits for his Confirm tap.
 app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (req, res, next) => {

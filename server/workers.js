@@ -194,7 +194,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   if (kind === 'code' && require('./fixVerify').withWrongCheck(task).length > ISSUE_BODY_MAX) throw new Error(`the task is too long for a job's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
   await load();
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
   await save();
   boardKick();
   pump();
@@ -555,7 +555,52 @@ async function fileGrant(token, id) {
   const g = grants[token];
   return g && g.exp > Date.now() && g.ids.includes(id) ? g : null;
 }
+
+// His Telegram photos (saved by routes/telegram.js under <EMPIRE_BIN>/tg-photos) work the same way: a task or a
+// [WORKER_MESSAGE] that names one ("/home/…/tg-photos/photo-123-abcd.jpg" or "tg-photo: photo-123-abcd.jpg") gives
+// THAT job read access, served by GET /worker-photos/:name behind the job's own token (files or tools token).
+// Only the basename counts, only inside the tg-photos dir, same expiry as the Drive grant.
+const PHOTO_NAME = /^photo-\d{10,16}-[a-z0-9]{2,8}\.(?:jpg|png|webp)$/;
+const PHOTO_REFS = /(?:tg-photos[\\/]|\btg[-_ ]?photos?:\s*)(photo-\d{10,16}-[a-z0-9]{2,8}\.(?:jpg|png|webp))(?![\w.-])/gi;
+function photosIn(text) {
+  return [...new Set([...String(text || '').matchAll(PHOTO_REFS)].map((m) => m[1].toLowerCase()).filter((n) => PHOTO_NAME.test(n)))].slice(0, 30);
+}
+const PHOTO_HOW = (names) => `\n\n[HIS PHOTOS: you can download ${names.join(', ')} through his server: curl -fsSL -H "x-worker-token: $WORKER_TOOLS_TOKEN" -H "x-worker: $WORKER" "$EMPIRE_URL/worker-photos/<file name>" -o <file name>, then Read the image. Never print the token.]`;
+const photoDir = () => require('path').join(process.env.EMPIRE_BIN || require('path').join(require('os').homedir(), '.empire-bin'), 'tg-photos');
+async function grantPhotos(workerId, names) {
+  names = (names || []).filter((n) => PHOTO_NAME.test(n));
+  if (!names.length) return [];
+  const { getSetting, setSetting } = require('./syncStore');
+  let g = {};
+  try { g = JSON.parse(await getSetting('worker_photo_grants', '{}')) || {}; } catch { g = {}; }
+  const now = Date.now();
+  for (const [k, v] of Object.entries(g)) if (!v || v.exp < now) delete g[k];
+  const id = String(workerId);
+  g[id] = { names: [...new Set([...(g[id] && g[id].names || []), ...names])].slice(0, 60), exp: now + (Number(process.env.WORKER_FILES_H) || 12) * 3600e3 };
+  await setSetting('worker_photo_grants', JSON.stringify(g));
+  return names;
+}
+// Returns the absolute path to serve, or null. token must belong to that worker (Drive-files token or tools token).
+async function photoGrant(token, workerId, name) {
+  if (!token || !workerId || !PHOTO_NAME.test(String(name || ''))) return null;
+  const { getSetting } = require('./syncStore');
+  let ok = false;
+  try { const fg = (JSON.parse(await getSetting('worker_file_grants', '{}')) || {})[token]; ok = !!(fg && fg.exp > Date.now() && String(fg.worker) === String(workerId)); } catch { /* none */ }
+  if (!ok) ok = !!(await require('./workerTools').toolGrant(token, workerId).catch(() => null));
+  if (!ok) return null;
+  let g = {};
+  try { g = JSON.parse(await getSetting('worker_photo_grants', '{}')) || {}; } catch { return null; }
+  const e = g[String(workerId)];
+  if (!e || e.exp < Date.now() || !e.names.includes(name)) return null;
+  const path = require('path'), fs = require('fs');
+  const dir = photoDir(), f = path.join(dir, path.basename(name));
+  try {
+    if (path.dirname(fs.realpathSync(f)) !== fs.realpathSync(dir)) return null; // a symlink out of the dir is refused
+    return fs.statSync(f).isFile() ? f : null;
+  } catch { return null; }
+}
 async function dispatch(w, base, branch, leg) {
+  await grantPhotos(w.id, photosIn(w.task)).catch((e) => console.error(`workers failed: #${w.id} photo grant: ${e.message}`));
   const files_token = (w.leg && !w.regrantFiles ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
   // Same for J.A.R.V.I.S.'s command tags (server/workerTools.js): one token per worker, kept across runs.
   const tools_token = w.toolsToken || await require('./workerTools').grantTools(w).catch((e) => { console.error(`workers failed: #${w.id} tools grant: ${e.message}`); return ''; });
@@ -792,9 +837,11 @@ async function message(arg, owner = '') {
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} is running in slot ${ref}`;
   if (w.status !== 'running' && w.status !== 'queued') return `the job in slot ${w.slot || ref} isn't running (${w.status}) — start a new one instead`;
   if (w.kind !== 'code') return `slot ${w.slot} is a ${w.kind} job; those can't take messages mid-run — stop it and start it again with the change`;
-  await require('./workerTools').sendToWorker(w.id, text);
+  const granted = await grantPhotos(w.id, photosIn(text)).catch((e) => { console.error(`workers failed: #${w.id} photo grant: ${e.message}`); return []; });
+  await require('./workerTools').sendToWorker(w.id, text + (granted.length ? PHOTO_HOW(granted) : ''));
+  const photoNote = granted.length ? ` Photo access granted now: ${granted.join(', ')} (the job downloads them from /worker-photos/<name>).` : '';
   // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
-  return `✓ queued for the job in slot ${w.slot || '?'} ("${w.title}"). It is NOT read yet: the job only picks it up between its plan steps, and one already past that point or near its end may never read it. Do not say it "has" or "follows" the new instructions; say it is queued, and check the status tag (it shows "inbox: read" or "inbox: N unread") before telling him it was picked up. Say it as yourself ("I've passed that on"), never as a note to someone else.`;
+  return `✓ queued for the job in slot ${w.slot || '?'} ("${w.title}"). It is NOT read yet: the job only picks it up between its plan steps, and one already past that point or near its end may never read it. Do not say it "has" or "follows" the new instructions; say it is queued, and check the status tag (it shows "inbox: read" or "inbox: N unread") before telling him it was picked up. Say it as yourself ("I've passed that on"), never as a note to someone else.${photoNote}`;
 }
 
 // A.R.A. only reaches her own jobs; J.A.R.V.I.S. keeps reaching all of his (and, as before, anything by id).
@@ -1784,4 +1831,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
