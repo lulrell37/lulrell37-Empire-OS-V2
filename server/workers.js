@@ -534,8 +534,32 @@ const DRIVE_IDS = /(?:drive|docs)\.google\.com\/(?:file\/d\/|document\/d\/|sprea
 function driveIdsIn(text) {
   return [...new Set([...String(text || '').matchAll(DRIVE_IDS)].map((m) => m[1] || m[2]).filter(Boolean))].slice(0, 20);
 }
+// File names a task gives without a link ("IMG_2041.jpg", "Brand Photos 1.png", or a quoted
+// name when the task talks about Drive). Only exact Drive names ever resolve, so a name that
+// isn't really in his Drive (code, a path) grants nothing.
+const FILE_EXT = 'jpe?g|png|heic|webp|gif|pdf|mp4|mov|mp3|wav|docx?|xlsx?|pptx?|txt|csv|md|zip';
+function driveNamesIn(text) {
+  const t = String(text || '').replace(/https?:\/\/\S+/g, ' ');
+  const names = new Set();
+  const unquoted = t.replace(/["“'][^"”'\n]{2,80}["”']/g, ' ');
+  for (const m of unquoted.matchAll(new RegExp(`(?<![\\w/.-])([\\w()\\-]+(?:\\.[\\w()\\-]+)*\\.(?:${FILE_EXT}))(?![\\w])`, 'gi'))) names.add(m[1]);
+  const mentionsDrive = /\bdrive\b/i.test(t);
+  for (const m of t.matchAll(/["“']([^"”'\n]{2,80})["”']/g)) {
+    const n = m[1].trim();
+    if (new RegExp(`\\.(?:${FILE_EXT})$`, 'i').test(n) || (mentionsDrive && !/[/\\{}<>=]/.test(n))) names.add(n);
+  }
+  return [...names].slice(0, 20);
+}
+async function namedDriveIds(text, find) {
+  const out = [];
+  for (const n of driveNamesIn(text)) {
+    try { for (const f of await find(n)) out.push(f.id); } catch (e) { console.error(`workers failed: drive name "${n.slice(0, 40)}": ${e.message}`); }
+  }
+  return [...new Set(out)].slice(0, 40);
+}
 async function grantFiles(w) {
-  const ids = driveIdsIn(w.task);
+  let ids = driveIdsIn(w.task);
+  try { ids = [...new Set([...ids, ...await namedDriveIds(w.task, (n) => (d().driveFindExact || require('./google').driveFindExact)(n))])]; } catch (e) { console.error(`workers failed: #${w.id} drive names: ${e.message}`); }
   if (!ids.length) return '';
   const token = require('crypto').randomBytes(24).toString('hex');
   const { getSetting, setSetting } = require('./syncStore');
@@ -553,7 +577,12 @@ async function fileGrant(token, id) {
   let grants = {};
   try { grants = JSON.parse(await getSetting('worker_file_grants', '{}')) || {}; } catch { return null; }
   const g = grants[token];
-  return g && g.exp > Date.now() && g.ids.includes(id) ? g : null;
+  if (g && g.exp > Date.now() && g.ids.includes(id)) return g;
+  const wt = require('./workerTools');
+  // Files its own [SEARCH_DRIVE] found later: reachable with the files token or the tools token.
+  const worker = g && g.exp > Date.now() ? String(g.worker) : await wt.workerOfToken(token).catch(() => null);
+  if (worker && (await wt.extraFor(worker)).includes(id)) return { worker, ids: [id] };
+  return null;
 }
 async function dispatch(w, base, branch, leg) {
   const files_token = (w.leg && !w.regrantFiles ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
@@ -1784,4 +1813,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

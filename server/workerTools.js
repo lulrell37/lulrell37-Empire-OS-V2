@@ -52,7 +52,40 @@ async function toolGrant(token, id) {
   const g = (await readGrants())[token];
   return g && g.exp > Date.now() && String(g.worker) === String(id) ? g : null;
 }
+// Drive files a running job may download beyond the ones its task linked: names resolved at
+// dispatch and files its own [SEARCH_DRIVE] found. Per worker, same expiry, cleared at revoke.
+const EXTRA = 'worker_file_extra';
+const EXTRA_MAX = 60;
+async function readExtra() { try { return JSON.parse(await sync().getSetting(EXTRA, '{}')) || {}; } catch { return {}; } }
+async function addFiles(id, ids) {
+  const clean = [...new Set((ids || []).map(String).filter((x) => /^[\w-]{20,}$/.test(x)))];
+  if (!id || !clean.length) return [];
+  const all = await readExtra();
+  const now = Date.now();
+  for (const [k, g] of Object.entries(all)) if (!g || g.exp < now) delete all[k];
+  const cur = all[String(id)] || { ids: [], exp: now + TTL_MS() };
+  const room = EXTRA_MAX - cur.ids.length;
+  const added = clean.filter((x) => !cur.ids.includes(x)).slice(0, Math.max(0, room));
+  cur.ids = [...cur.ids, ...added];
+  all[String(id)] = cur;
+  await sync().setSetting(EXTRA, JSON.stringify(all));
+  return added;
+}
+async function extraFor(id) {
+  const g = (await readExtra())[String(id)];
+  return g && g.exp > Date.now() ? g.ids : [];
+}
+// Which worker a tools token belongs to (null when unknown / expired).
+async function workerOfToken(token) {
+  if (!token) return null;
+  const g = (await readGrants())[token];
+  return g && g.exp > Date.now() ? String(g.worker) : null;
+}
+const DRIVE_ID_LINES = /\[id:([\w-]{20,})\]/g;
+const idsFromReceipt = (t) => [...String(t || '').matchAll(DRIVE_ID_LINES)].map((m) => m[1]);
+
 async function revoke(id) {
+  try { const all = await readExtra(); if (all[String(id)]) { delete all[String(id)]; await sync().setSetting(EXTRA, JSON.stringify(all)); } } catch { /* expiry clears it */ }
   const grants = await readGrants();
   let n = 0;
   for (const [k, g] of Object.entries(grants)) if (!g || String(g.worker) === String(id) || g.exp < Date.now()) { delete grants[k]; n++; }
@@ -118,6 +151,19 @@ async function run(id, text) {
       } catch (e) { out.push(`⚠️ ${t.name}: could not create the Confirm card — ${e.message}. Not run.`); }
     } else direct.push(t);
   }
+  // A job's own [SEARCH_DRIVE]: each runs alone so only ITS matches join the job's file grant.
+  const searches = direct.filter((t) => t.name === 'SEARCH_DRIVE');
+  for (const t of searches) {
+    const sk = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
+    const r = await pr.runInjections(tagText(t), 'jarvis', { depth: 1, sink: sk, asked: '', chain: ['jarvis'] }).catch((e) => `lookup failed: ${e.message}`);
+    let note = '';
+    try {
+      const added = await addFiles(id, idsFromReceipt(r));
+      if (added.length) note = `\n(${added.length} of these can be downloaded: curl -fsSL -H "x-worker-token: $WORKER_TOOLS_TOKEN" "$EMPIRE_URL/worker-files/<id>" -o <file>.)`;
+    } catch (e) { console.error(`workers failed: #${id} file grant from search: ${e.message}`); }
+    out.push(`${r || ''}${note}`.trim());
+  }
+  direct.splice(0, direct.length, ...direct.filter((t) => t.name !== 'SEARCH_DRIVE'));
   if (direct.length) {
     const body = direct.map(tagText).join('\n');
     const sink = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
@@ -233,4 +279,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
+module.exports = { askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
