@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Empire OS · Look Test 3 (preview)</title>
+<style>
+html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8f4ff;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;pointer-events:none;z-index:5}
+.pill{background:rgba(8,14,24,.72);border:1px solid rgba(143,180,216,.35);border-radius:12px;padding:6px 10px;backdrop-filter:blur(6px);pointer-events:auto}
+#top{top:max(8px,env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#where{font-weight:700;letter-spacing:.04em;font-size:13px}#clock{font-size:12px;color:#9fc3e6}
+button{font:inherit;color:#e8f4ff;background:rgba(20,34,52,.85);border:1px solid rgba(143,180,216,.45);border-radius:10px;padding:8px 11px;font-size:13px;pointer-events:auto;cursor:pointer}
+button:active{background:#2a4a70}button.on{background:#7a5c10;border-color:#d4a017}
+#side{right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}#side button{width:42px;height:42px;padding:0;font-size:18px}
+#hint{pointer-events:none!important;left:8px;bottom:max(8px,env(safe-area-inset-bottom));font-size:12px;color:#b8d2ec;max-width:60vw}
+#toast{pointer-events:none!important;left:50%;top:84px;transform:translateX(-50%);padding:9px 16px;font-size:14px;opacity:0;transition:opacity .3s;text-align:center}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:20}
+#panel{right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:min(330px,calc(100vw - 16px));display:none;pointer-events:auto}
+#panel h3{margin:0 0 2px;font-size:17px}#panel .role{font-size:12px;color:#9fc3e6;margin-bottom:6px}#panel .act{font-size:14px;margin:6px 0}
+.bar{height:9px;background:#16202e;border-radius:5px;overflow:hidden;margin:3px 0 7px}.bar i{display:block;height:100%}
+#dlg{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(520px,calc(100vw - 16px));display:none;pointer-events:auto}
+#dlg .who{font-weight:700;color:#ffd24a;margin-bottom:4px}#dlg .txt{font-size:15px;margin-bottom:8px;line-height:1.35}#dlg .opts{display:flex;flex-wrap:wrap;gap:6px}
+#help{left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 30px));font-size:13px;line-height:1.5;display:none;pointer-events:auto;z-index:30}
+#load{position:fixed;inset:0;background:#0a0f18;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:40;font-size:15px;color:#9fc3e6}
+</style></head><body>
+<div id="load"><div style="font-size:22px;font-weight:700;color:#d4a017">EMPIRE OS</div><div>Building the city…</div></div>
+<canvas id="c"></canvas>
+<div class="hud" id="top"><div class="pill"><div id="where">CITY</div><div id="clock"></div></div>
+<button id="bTime">☀ Time</button><button id="bTower">🏢 Tower</button><button id="bHome">🏠 Home</button><button id="bHelp">?</button></div>
+<div class="hud" id="side"><button id="zIn">＋</button><button id="zOut">－</button><button id="rL">⟲</button><button id="rR">⟳</button></div>
+<div class="hud pill" id="hint"></div><div class="hud pill" id="toast"></div>
+<div class="hud pill" id="panel"></div><div class="hud pill" id="dlg"></div>
+<div class="hud pill" id="help"><b>Look Test 3 — preview only</b><br>• Click / tap the ground to walk. Drag (or swipe) empty space to turn the camera, wheel / pinch to zoom.<br>• Tap people on the street to talk. Tap the gold door at the Empire Tower to ride the elevator up to the office.<br>• In the office: tap a persona to see what they're doing, drag one to move them, tap the wall board for live jobs, tap the elevator to go down.<br>• 🏠 Home walks you to your house in the suburbs; inside, tap the bed to sleep until morning.<br>• ☀ Time cycles dawn / day / dusk / night; the sky also runs on its own.<br><br><button id="hClose">Got it</button></div>
+<div id="fade"></div>
+<script type="module" src="./src/main.js"></script></body></html>
