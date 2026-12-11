@@ -1,0 +1,53 @@
+import * as THREE from 'three';
+import {lerp,rng} from './util.js';
+import {cloudTex} from './textures.js';
+const C=h=>new THREE.Color(h);
+// hour, top, horizon, sunColor, sunIntensity, hemiSky, hemiGround, hemiInt, window glow
+const KEYS=[
+ [0,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
+ [5,'#0c1630','#3b3d68','#ffb08a',.25,'#2a3558','#161a28',.5,1.0],
+ [6.3,'#46709c','#f0a77c','#ffc58a',1.1,'#8aa6c8','#4a4036',.65,.6],
+ [8.5,'#3f86d4','#b9d6ee','#fff0d8',2.2,'#dbe6f8','#9c8c74',.85,.1],
+ [12,'#2f7fe0','#bfdcf5','#fffaf0',2.8,'#e6eefc','#a39478',.95,0],
+ [16.5,'#3a82d2','#c8dcee','#fff0d0',2.5,'#dde6f6','#9c8c72',.9,.05],
+ [18.3,'#4d6aa8','#f3b07c','#ffb070',1.6,'#9aa8c8','#5a4a3a',.7,.45],
+ [19.6,'#1d2c5e','#c0627a','#ff8a6a',.5,'#4a4a7a','#2a2230',.55,.9],
+ [21,'#080f26','#1f2748','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
+ [24,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15]];
+const K=KEYS.map(k=>({h:k[0],top:C(k[1]),hor:C(k[2]),sun:C(k[3]),si:k[4],hs:C(k[5]),hg:C(k[6]),hi:k[7],win:k[8]}));
+export function skyAt(hour){let a=K[0],b=K[1];for(let i=0;i<K.length-1;i++){if(hour>=K[i].h&&hour<=K[i+1].h){a=K[i];b=K[i+1];break;}}
+  const t=(hour-a.h)/(b.h-a.h||1);const o={top:a.top.clone().lerp(b.top,t),hor:a.hor.clone().lerp(b.hor,t),sun:a.sun.clone().lerp(b.sun,t),si:lerp(a.si,b.si,t),hs:a.hs.clone().lerp(b.hs,t),hg:a.hg.clone().lerp(b.hg,t),hi:lerp(a.hi,b.hi,t),win:lerp(a.win,b.win,t)};
+  o.night=Math.max(0,Math.min(1,(o.win-.3)/.8));return o;}
+export function skyMaterial(){return new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+  uniforms:{top:{value:C('#2f7fe0')},hor:{value:C('#bfdcf5')},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:C('#fff')},night:{value:0}},
+  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 vP;uniform vec3 top,hor,sunCol,sunDir;uniform float night;
+   float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+   void main(){vec3 d=normalize(vP);float y=max(d.y,0.);vec3 c=mix(hor,top,pow(y,.55));if(d.y<0.)c=hor*(1.+d.y*.5);
+    float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,900.)*3.+pow(sd,18.)*.22);
+    vec3 q=floor(d*260.);float s=step(.9965,h(q))*night*smoothstep(.05,.3,d.y);c+=vec3(s);
+    gl_FragColor=vec4(c,1.);}`});}
+export class Sky{
+  constructor(scene,renderer,mobile){this.scene=scene;this.renderer=renderer;this.mobile=mobile;this.hour=10;this.auto=true;this.speed=.04; // game hours per real second
+    this.mat=skyMaterial();this.dome=new THREE.Mesh(new THREE.SphereGeometry(2300,24,12),this.mat);this.dome.renderOrder=-10;this.dome.frustumCulled=false;scene.add(this.dome);
+    this.sunL=new THREE.DirectionalLight(0xffffff,2);this.sunL.castShadow=!mobile;scene.add(this.sunL,this.sunL.target);
+    if(!mobile){this.sunL.shadow.mapSize.set(1536,1536);const s=this.sunL.shadow.camera;Object.assign(s,{left:-46,right:46,top:46,bottom:-46,near:1,far:260});this.sunL.shadow.bias=-.0004;this.sunL.shadow.normalBias=.04;}
+    this.hemi=new THREE.HemisphereLight(0xffffff,0x888888,.9);scene.add(this.hemi);
+    scene.fog=new THREE.FogExp2(0xbfdcf5,.00105);
+    this.win=1;this.clouds=[];const r=rng(77);const n=mobile?26:44;
+    for(let i=0;i<n;i++){const m=new THREE.SpriteMaterial({map:cloudTex(i%6+1),transparent:true,depthWrite:false,fog:false,opacity:.85});const s=new THREE.Sprite(m);
+      const a=r()*Math.PI*2,d=300+r()*1500,y=150+r()*320;s.position.set(Math.cos(a)*d,y,Math.sin(a)*d);const w=280+r()*520;s.scale.set(w,w*.42,1);s.userData.v=3+r()*5;scene.add(s);this.clouds.push(s);}
+    this.envScene=new THREE.Scene();this.envMat=skyMaterial();this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,8),this.envMat));this.pm=new THREE.PMREMGenerator(renderer);this.envHour=-99;
+    this.set(this.hour,true);}
+  set(h,force){this.hour=((h%24)+24)%24;const s=skyAt(this.hour);this.s=s;const a=(this.hour-6)/12*Math.PI;const day=this.hour>5.2&&this.hour<19.8;
+    const dir=day?new THREE.Vector3(-Math.cos(a)*.9,Math.sin(a),-.35):new THREE.Vector3(.4,.7,.3);dir.normalize();this.dir=dir;
+    for(const m of [this.mat,this.envMat]){m.uniforms.top.value.copy(s.top);m.uniforms.hor.value.copy(s.hor);m.uniforms.sunDir.value.copy(dir);m.uniforms.sunCol.value.copy(s.sun).multiplyScalar(day?1:.35);m.uniforms.night.value=s.night;}
+    this.sunL.color.copy(s.sun);this.sunL.intensity=s.si;this.hemi.color.copy(s.hs);this.hemi.groundColor.copy(s.hg);this.hemi.intensity=s.hi;
+    this.scene.fog.color.copy(s.hor).lerp(s.top,.12);this.win=s.win;
+    const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8);for(const c of this.clouds)c.material.color.copy(cc);
+    if(force||Math.abs(this.hour-this.envHour)>.6){this.envHour=this.hour;const e=this.pm.fromScene(this.envScene,0,1,100);if(this.scene.environment)this.scene.environment.dispose();this.scene.environment=e.texture;this.scene.environmentIntensity=.25+.55*(1-s.night);}}
+  update(dt,focus,renderCam){if(this.auto)this.set(this.hour+dt*this.speed);
+    this.dome.position.copy(renderCam.position);
+    this.sunL.position.set(focus.x+this.dir.x*120,focus.y+this.dir.y*120+10,focus.z+this.dir.z*120);this.sunL.target.position.copy(focus);this.sunL.target.updateMatrixWorld();
+    for(const c of this.clouds){c.position.x+=c.userData.v*dt;if(c.position.x>1800)c.position.x=-1800;}}
+}

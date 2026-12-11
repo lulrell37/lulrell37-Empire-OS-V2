@@ -1,0 +1,14 @@
+{
+  "name": "office-look3",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Empire OS look test 3: playable city + office preview (scratch, nothing here ships)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs && node test-mobile.mjs && node test-places.mjs",
+    "clip": "node build.mjs && node clip.mjs"
+  },
+  "dependencies": {"three": "0.160.0", "ws": "^8.18.0"},
+  "devDependencies": {"esbuild": "^0.25.0"}
+}
