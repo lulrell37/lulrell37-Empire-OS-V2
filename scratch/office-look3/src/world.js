@@ -4,6 +4,7 @@ import {wallMaterials,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 export const TOWER={x0:6,x1:44,z0:-38,z1:-14,h:70,door:[25,-14]};
+export const ESTATE={chapelX:266,wayneX:355,mansX:426,latX:540};
 export const HOUSE={x:64,z:133,door:[64,140.2]};
 export const RIVER={z0:78,z1:94},BRIDGES=[{x:0,hw:7},{x:-57,hw:3.4}];
 export function groundY(x,z){for(const b of BRIDGES){if(Math.abs(x-b.x)<b.hw&&z>72&&z<100){return .8*clamp(Math.min(z-72,100-z)/5,0,1);}}return 0;}
@@ -26,9 +27,10 @@ function roundTree(b,x,z,s,leaf){cyl(b,x,z,.25*s,0,2.4*s,5,col('#5b4030'),1,1,1)
 export function buildWorld(scene,mobile,quality=1){
   const R=rng(2026),mats=wallMaterials(),B={glass:new Batch(),brick:new Batch(),concrete:new Batch(),roof:new Batch()};
   const FAR={glass:new Batch(),brick:new Batch(),concrete:new Batch(),roof:new Batch()};
-  const flat=new Batch(),roadB=new Batch(),waterB=new Batch(),lamps=new Batch(),lampHeads=new Batch();
-  const nav=new Nav(-172,-172,172,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[]};
-  const tints={glass:['#ffffff','#e8f4ff','#d6ecff','#fff4e0','#d8e8f0'],brick:['#ffffff','#f0d8c8','#d9b8a0','#e8c4a8'],concrete:['#ffffff','#f4f1e8','#dcdcd0','#e8e2d8']};
+  const shop=new Batch(),flat=new Batch(),roadB=new Batch(),waterB=new Batch(),lamps=new Batch(),lampHeads=new Batch();
+  const nav=new Nav(-172,-172,406,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[]};
+  const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
+  const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
   const pick=a=>a[Math.floor(R()*a.length)];
   const awn=['#c0392b','#2c6e49','#1e5aa8','#d4a017','#7b2fbe','#e07b39'];
@@ -42,6 +44,7 @@ export function buildWorld(scene,mobile,quality=1){
   for(const z of ZR)roadQuad(-172,z-RW/2,172,z+RW/2,true,.03);
   for(const x of XR)roadQuad(x-RW/2,-172,x+RW/2,50,false,.04);
   roadQuad(-RW/2,50,RW/2,300,false,.045);
+  roadQuad(172,-RW/2,640,RW/2,true,.03);
   for(const z of [150,220,285])roadQuad(-172,z-RW/2,172,z+RW/2,true,.035);
   // suburb side streets
   for(const x of [-100,100])roadQuad(x-5,100,x+5,300,false,.04);
@@ -68,12 +71,22 @@ export function buildWorld(scene,mobile,quality=1){
       for(let k=0;k<14;k++){}// roof disc
       const seg=14;for(let k=0;k<seg;k++){const a0=k/seg*Math.PI*2,a1=(k+1)/seg*Math.PI*2;rb.quad([cx,H,cz],[cx+Math.cos(a1)*r,H,cz+Math.sin(a1)*r],[cx+Math.cos(a0)*r,H,cz+Math.sin(a0)*r],[cx,H,cz],0,1,0,0,0,1,1,c);}
       cyl(rb,cx,cz,r*.4,H,H+3.6,10,col('#9a9a96'),1,1,1);if(H>60)antenna(rb,cx,cz,H+3.6,12+R()*10);return;}
+    const dress=(a0,b0,a1,b1,hh,base)=>{ // finished look: plinth, glazed shopfront, corner pilasters, cornice
+      const tc=col(pick(trim)),sc=col(pick(stone));
+      if(base){box(rb,a0-.15,0,b0-.15,a1+.15,.9,b1+.15,sc);
+        const gc=col('#1d3550'),f=(xa,za,xb,zb,nx,nz)=>shop.quad([xa,.9,za],[xb,.9,zb],[xb,3.5,zb],[xa,3.5,za],nx,0,nz,0,0,1,1,gc);
+        if(a1-a0>6){f(a0+1,b1+.06,a1-1,b1+.06,0,1);f(a1-1,b0-.06,a0+1,b0-.06,0,-1);}
+        if(b1-b0>6){f(a1+.06,b1-1,a1+.06,b0+1,1,0);f(a0-.06,b0+1,a0-.06,b1-1,-1,0);}
+        for(const [zz,sd] of [[b1+.06,1],[b0-.06,-1]])for(let px=a0+1;px<a1-1;px+=4.5)box(rb,px-.12,.9,zz-.06,px+.12,3.5,zz+.06,tc);
+        for(const [x,z] of [[a0,b0],[a1-.55,b0],[a0,b1-.55],[a1-.55,b1-.55]])box(rb,x-.0,0,z,x+.55,hh,z+.55,tc);}
+      if(mat!=='glass')for(let y=7.2;y<hh-1;y+=7.2){box(rb,a0-.12,y,b0-.12,a1+.12,y+.28,b1+.12,tc);}
+      box(rb,a0-.45,hh-.7,b0-.45,a1+.45,hh,b1+.45,tc);box(rb,a0-.2,hh-1.1,b0-.2,a1+.2,hh-.7,b1+.2,sc);};
     let tiers=[[x0,z0,x1,z1,H]];
     if(style==='stepped'){const s=Math.min(w,d)*.16;tiers=[[x0,z0,x1,z1,H*.55],[x0+s,z0+s,x1-s,z1-s,H*.82],[x0+s*2,z0+s*2,x1-s*2,z1-s*2,H]];}
     else if(style==='lshape'){const mx=x0+snap(w*.55,3),mz=z0+snap(d*.55,3);tiers=[[x0,z0,mx,z1,H],[mx,mz,x1,z1,H*.62]];}
     else if(style==='podium'){const s=2;tiers=[[x0,z0,x1,z1,Math.min(H*.3,16)],[x0+s*2,z0+s*2,x1-s*2,z1-s*2,H]];}
     for(const [a0,b0,a1,b1,h] of tiers){const hh=snap(h,3.6);sideBox(wb,rb,a0,b0,a1,b1,0,hh,tint,rc,TILE_W,TILE_H,off());
-      if(near){// rooftop gear
+      if(near){dress(a0,b0,a1,b1,hh,a0===tiers[0][0]&&b0===tiers[0][1]);// rooftop gear
         const rw=a1-a0,rd2=b1-b0;const gear=1+Math.floor(R()*3);for(let g=0;g<gear;g++){const gx=a0+1.5+R()*(rw-5),gz=b0+1.5+R()*(rd2-5),gs=1.2+R()*2.2;box(rb,gx,hh,gz,gx+gs,hh+1.4+R()*1.6,gz+gs*.8,col(pick(['#8a8a86','#6d7076','#9b9588'])));}
         if(mat==='brick'&&R()<.6&&rw>8){const tx=a0+rw*.6,tz=b0+rd2*.5;cyl(rb,tx,tz,1.5,hh+2.4,hh+5.6,8,col('#7a5a3a'),1,1,1);for(const [lx,lz] of [[-1,-1],[1,-1],[1,1],[-1,1]])box(rb,tx+lx*1.1-.1,hh,tz+lz*1.1-.1,tx+lx*1.1+.1,hh+2.4,tz+lz*1.1+.1,col('#555'));}
         // parapet
@@ -185,7 +198,7 @@ export function buildWorld(scene,mobile,quality=1){
   const clusters=[[-650,-520,160],[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
   const farN=quality<1?.7:1;
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
-      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(R()>.92*farN)continue;
+      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>=200&&x<760&&z>-430&&z<330)continue;if(R()>.92*farN)continue;
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
       H+=near*(70+R()*100)+Math.max(0,1-r/700)*(R()*45);
       if(z>90&&near<.1)H=Math.min(H,16);// south = low rise
@@ -204,6 +217,7 @@ export function buildWorld(scene,mobile,quality=1){
   mk(flat,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95}),false,'flat');
   for(const k of ['glass','brick','concrete'])mk(B[k],mats[k],!mobile,'near-'+k);mk(B.roof,mats.roof,!mobile,'near-roof');
   for(const k of ['glass','brick','concrete'])mk(FAR[k],mats[k],false,'far-'+k);mk(FAR.roof,mats.roof,false,'far-roof');
+  const sm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.2,metalness:.4,emissive:0xffcf80,emissiveIntensity:0});mk(shop,sm,false,'shop');out.shopMat=sm;out.ground=ground;
   mk(lamps,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}));
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
   out.winMats=[mats.glass,mats.brick,mats.concrete];

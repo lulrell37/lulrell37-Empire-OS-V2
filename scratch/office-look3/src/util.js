@@ -52,7 +52,7 @@ export class Nav{
 // ---- merged-geometry batches: addQuad/addBox write straight into arrays, then build one BufferGeometry per batch
 export class Batch{
   constructor(){this.p=[];this.n=[];this.u=[];this.c=[];this.i=[];}
-  quad(a,b,c,d,nx,ny,nz,u0,v0,u1,v1,color){const base=this.p.length/3;this.p.push(...a,...b,...c,...d);for(let k=0;k<4;k++){this.n.push(nx,ny,nz);this.c.push(color.r,color.g,color.b);}
+  quad(a,b,c,d,nx,ny,nz,u0,v0,u1,v1,color,top){const base=this.p.length/3;this.p.push(...a,...b,...c,...d);const t=top||color;for(let k=0;k<4;k++){this.n.push(nx,ny,nz);const cc=k<2?color:t;this.c.push(cc.r,cc.g,cc.b);}
     this.u.push(u0,v0,u1,v0,u1,v1,u0,v1);this.i.push(base,base+1,base+2,base,base+2,base+3);}
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setIndex(this.i);g.computeBoundingSphere();return g;}
@@ -60,15 +60,15 @@ export class Batch{
 }
 // a box whose 4 sides tile a window texture (winW x winH metres per texture repeat), roof into roofBatch
 export function sideBox(wall,roof,x0,z0,x1,z1,y0,y1,color,roofColor,winW,winH,off=[0,0],roofUp=true){
-  const w=x1-x0,d=z1-z0,h=y1-y0,[ou,ov]=off,vv=h/winH;
+  const w=x1-x0,d=z1-z0,h=y1-y0,[ou,ov]=off,vv=h/winH;const T=winW<1e8?color.clone().multiplyScalar(1.06):color,color0=winW<1e8?color.clone().multiplyScalar(.7):color;
   // +z face
-  wall.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],0,0,1,ou,ov,ou+w/winW,ov+vv,color);
+  wall.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],0,0,1,ou,ov,ou+w/winW,ov+vv,color0,T);
   // -z
-  wall.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],0,0,-1,ou,ov,ou+w/winW,ov+vv,color);
+  wall.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],0,0,-1,ou,ov,ou+w/winW,ov+vv,color0,T);
   // +x
-  wall.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],1,0,0,ou,ov,ou+d/winW,ov+vv,color);
+  wall.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],1,0,0,ou,ov,ou+d/winW,ov+vv,color0,T);
   // -x
-  wall.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],-1,0,0,ou,ov,ou+d/winW,ov+vv,color);
+  wall.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],-1,0,0,ou,ov,ou+d/winW,ov+vv,color0,T);
   if(roofUp&&roof)roof.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],0,1,0,0,0,1,1,roofColor);
 }
 // prism (gable roof) over a rectangle: ridge along x

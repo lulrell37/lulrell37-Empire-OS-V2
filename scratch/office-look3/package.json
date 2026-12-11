@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node test.mjs && node test-mobile.mjs",
+    "test": "node build.mjs && node test.mjs && node test-mobile.mjs && node test-places.mjs",
     "clip": "node build.mjs && node clip.mjs"
   },
   "dependencies": {"three": "0.160.0", "ws": "^8.18.0"},
