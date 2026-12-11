@@ -39,7 +39,7 @@ function floor2Desks(){
   desks.push(...col(['pulse','talon','abraham','batman'],-10.8,[-4,-1,2,4.4],HALF_PI));
   desks.push(...col(['andrew','pen','muse1','muse2','muse3'],10.8,[-4,-1.5,1,3.5,6],-HALF_PI));
   desks.push(...row(['forge','herald','woke'],-1.2,[-4,0,4]));
-  desks.push(...row(['doom'],-3.4,[0]));
+  desks.push(...row(['doom'],-4.2,[0]));
   return desks;
 }
 
