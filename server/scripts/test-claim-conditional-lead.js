@@ -15,6 +15,6 @@ for (const t of [
   "I've saved the note.",
   "If it helps, I've saved the note now.",
   'Done, it is saved.',
-  "If you like, I've sent it to S.E.L.E.N.E. now.",
+  "If that's right, I've sent it to S.E.L.E.N.E. now.",
 ]) assert.ok(detect(t).length > 0, t);
 console.log('claim conditional lead ok');
