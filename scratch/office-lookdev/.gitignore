@@ -1,0 +1,6 @@
+assets/
+out/
+node_modules/
+out2/
+*-bundle.js
+out*/

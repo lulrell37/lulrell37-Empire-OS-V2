@@ -85,3 +85,60 @@ eyes) instead of the flat-tinted Mannequin, for personas listed in
   character object; every caller of `worldForward` / `yawToRotation` for a
   character that might be on an alt body must pass that character's own
   `forwardOffset`, never assume the Mannequin's.
+
+## Sources approved for the Empire City / office upgrade (worker #385, 2026-12-11)
+
+Nothing below is downloaded into the app yet — this run could not measure frame rate on a phone, so no new
+heavy model was added blind. These are the free, commercially usable sources the preview branches
+(`worker/380`–`384`, `scratch/`) already use; each file that is ever added gets its own entry above with
+author, license and URL before it is committed.
+
+- Quaternius packs (people, furniture, props, vehicles) — CC0, <https://quaternius.com>
+- Kenney asset packs (furniture, city, cars) — CC0, <https://kenney.nl/assets>
+- Poly Haven (models, HDRIs, textures) — CC0, <https://polyhaven.com>
+- Mixamo animations/rigs — free for commercial use under Adobe's terms (animations must not be redistributed as a standalone library): <https://www.mixamo.com>
+
+## props/ — real office furniture (worker #388, 2026-12-11)
+
+Poly Haven models, all CC0 (public domain, no attribution required; Poly Haven's license page
+<https://polyhaven.com/license> says "CC0 means absolute freedom"). Downloaded as the 1k glTF from
+`https://api.polyhaven.com/files/<id>`, textures resized to at most 512 px, welded and decimated with
+meshoptimizer (`@gltf-transform/functions` `simplify`), one-time asset prep, packed to GLB with gltf-pipeline.
+Each has a near version (`<id>.glb`, about 10-25% of the original triangles) and, where it shrinks, a far
+version (`<id>_far.glb`, 2-5%) that `THREE.LOD` swaps in by camera distance (`officeProps.js`).
+
+| File | Poly Haven id | Author |
+| --- | --- | --- |
+| metal_office_desk | metal_office_desk | Ulan Cabanilla |
+| modern_arm_chair_01 | modern_arm_chair_01 | Vibrant Nordic |
+| classic_laptop | classic_laptop | Arrangemonk |
+| desk_lamp_arm_01 | desk_lamp_arm_01 | Yann Kervran, Kuutti Siitonen |
+| sofa_02 | sofa_02 | Kirill Sannikov |
+| modern_coffee_table_01 | modern_coffee_table_01 | Amin |
+| wooden_bookshelf_worn | wooden_bookshelf_worn | Ulan Cabanilla |
+| wall_clock | wall_clock | PierreB3D |
+
+Checked and NOT used: Kenney's City Builder starter kit models are CC0 but its repo license file is MIT for the
+code, and the style is flat low-poly (the look he rejected). Poly Haven's `potted_plant_01` is 5.5 MB after
+resizing, too heavy for the phone, so it is left out.
+
+## props/kenney_*.glb and city/ — Kenney packs (worker #389, 2026-12-11)
+
+All CC0 (public domain), by Kenney (<https://kenney.nl>), from OpenGameArt. Licence texts: `props/KENNEY-FURNITURE-LICENSE.txt`,
+`city/KENNEY-LICENSE.txt`. The mix of Poly Haven + Kenney + Quaternius was approved by Mr. Burrus in the first look test.
+
+| File | Kit | Author |
+| --- | --- | --- |
+| kenney_pottedPlant | Furniture Kit (OBJ converted with obj2gltf, one-time asset prep) | Kenney |
+| kenney_lampRoundFloor | Furniture Kit | Kenney |
+| kenney_bookcaseClosed | Furniture Kit | Kenney |
+| kenney_rugRectangle | Furniture Kit | Kenney |
+| kenney_sideTableDrawers | Furniture Kit | Kenney |
+| kenney_coatRackStanding | Furniture Kit | Kenney |
+| kenney_kitchenCoffeeMachine | Furniture Kit | Kenney |
+
+`assets/models/city/` — 25 buildings from Kenney's City Kit (Commercial) 2.1 (building-a..i, k..m, skyscrapers a-e, and the low-detail
+variants used for the outer ring). Kenney's GLBs point at an external `Textures/colormap.png`; `scratch/office-lookdev/embed-colormap.mjs`
+packs it into each file so the app (which loads one file) shows colour instead of white.
+
+`officeOutfits.js` is our own code: hair, clothes and accessories for the Quaternius female body, built from the body's own skinned triangles.

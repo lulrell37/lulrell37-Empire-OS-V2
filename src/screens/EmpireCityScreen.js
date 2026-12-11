@@ -46,6 +46,8 @@ import Boundary from './hud/Boundary';
 import NudgeBar from './command/NudgeBar';
 import{colors,FONTS}from '../theme';
 import{makeHoloUniforms,createHoloMaterial,disposeObject}from './command/holoMaterial';
+import{dressCity}from './cityBuildings';
+import{loadCityBuildings}from './cityBuildingsLoader';
 
 // The whole city is closed geometry always seen from outside and above — front
 // faces only, half the fragment cost of the Laboratory's default double-sided
@@ -153,11 +155,12 @@ function buildDust(rnd){
 // Appends a window-grid facade to `facade`, and every bit of trim (base band,
 // cornice, floor ledges, pilaster strips, rooftop clutter, roof cap) to `trim`.
 // Everything is merge-ready geometry.
-function addBuilding(cx,cz,cellW,cellD,rnd,facade,trim){
+function addBuilding(cx,cz,cellW,cellD,rnd,facade,trim,plots){
   const w=Math.max(1.5,Math.min(cellW-1.2,2.0+rnd()*2.4));
   const d=Math.max(1.5,Math.min(cellD-1.2,2.0+rnd()*2.4));
   const tall=rnd()>0.8;
   const h=tall?(9+rnd()*8):(2.6+rnd()*rnd()*7.2);
+  if(plots)plots.push({cx,cz,w,d,h,tall,cellW,cellD}); // real models replace the holo block once loaded (cityBuildings.js)
 
   facade.push(box(w,h,d,cx,h/2,cz));
   trim.push(box(w+0.5,0.9,d+0.5,cx,0.45,cz));        // lobby / base band
@@ -512,7 +515,7 @@ function buildCity(uniforms){
   const nearHero=(x,z,r)=>HEROES.some(h=>Math.hypot(x-h.at[0],z-h.at[1])<r);
   const FOUNTAINS=[[21,21],[-21,21],[21,-21],[-21,-21]];
   const nearFountain=(x,z,r)=>FOUNTAINS.some(([fx,fz])=>Math.hypot(x-fx,z-fz)<r);
-  const slabGeos=[],facadeGeos=[],trimGeos=[],hedgeGeos=[],gardenPts=[];
+  const slabGeos=[],facadeGeos=[],trimGeos=[],hedgeGeos=[],gardenPts=[],plots=[];
   for(let i=0;i<LINES.length-1;i++){
     for(let j=0;j<LINES.length-1;j++){
       const x0=LINES[i],x1=LINES[i+1],z0=LINES[j],z1=LINES[j+1];
@@ -542,25 +545,28 @@ function buildCity(uniforms){
             continue;
           }
           if((nx>1||nz>1)&&rnd()<0.09)continue;         // the odd empty lot
-          addBuilding(px,pz,pw,pd,rnd,facadeGeos,trimGeos);
+          addBuilding(px,pz,pw,pd,rnd,facadeGeos,trimGeos,plots);
         }
       }
     }
   }
   pivot.add(new THREE.Mesh(mergeGeometries(slabGeos),matPave));
   const facadeGeo=mergeGeometries(facadeGeos);
-  pivot.add(new THREE.Mesh(facadeGeo,matBld));
-  pivot.add(new THREE.Mesh(mergeGeometries(trimGeos),matTrim));
+  const facadeMesh=new THREE.Mesh(facadeGeo,matBld);pivot.add(facadeMesh);
+  const trimMesh=new THREE.Mesh(mergeGeometries(trimGeos),matTrim);pivot.add(trimMesh);
   if(hedgeGeos.length)pivot.add(new THREE.Mesh(mergeGeometries(hedgeGeos),matTree));
   if(gardenPts.length){
     const gt=[];
     for(const[gx,gz]of gardenPts){const c=new THREE.ConeGeometry(0.55,2.1,6);c.translate(gx,1.05,gz);gt.push(c);}
     pivot.add(new THREE.Mesh(mergeGeometries(gt),matTree));
   }
-  pivot.add(new THREE.LineSegments(
+  const facadeEdges=new THREE.LineSegments(
     new THREE.EdgesGeometry(facadeGeo,24),
     new THREE.LineBasicMaterial({color:0xF3E3BE,transparent:true,opacity:0.2,depthWrite:false}),
-  ));
+  );
+  pivot.add(facadeEdges);
+  pivot.userData.holoBuildings=[facadeMesh,trimMesh,facadeEdges];
+  pivot.userData.plots=plots;
 
   // --- perimeter wall + gate towers (merged) ---
   const WR=EXTENT+1.6,GAP=AV_HW+1.6,WH=3.2;
@@ -759,6 +765,7 @@ function EmpireCity({navigation}){
   },[engine]));
 
   useEffect(()=>()=>{
+    engine.dead=true;
     if(engine.raf)cancelAnimationFrame(engine.raf);
     try{if(engine.pivot)disposeObject(engine.pivot);}catch{}
     try{engine.renderer?.dispose?.();}catch{}
@@ -839,6 +846,8 @@ function EmpireCity({navigation}){
       scene.add(city.pivot);
       Object.assign(engine,{renderer,scene,camera,uniforms,raycaster:new THREE.Raycaster(),last:Date.now(),...city});
       setStatus('ready');
+      // real building models replace the holo blocks once loaded; a failure keeps the blocks
+      loadCityBuildings().then(sc=>{try{if(!engine.dead)dressCity(city.pivot,sc,mulberry32(20261211));}catch(e){console.warn('CITY: dressing failed, keeping the holo blocks',e?.message||e);}}).catch(e=>console.warn('CITY: building models failed to load',e?.message||e));
 
       const tmp=new THREE.Vector3();
       const dummy=new THREE.Object3D();
@@ -1089,3 +1098,4 @@ const s=StyleSheet.create({
   fallbackBtnT:{fontFamily:FONTS.displaySemi,fontSize:16,letterSpacing:2},
   fallbackBtnS:{fontFamily:FONTS.mono,fontSize:7,color:'#4A4436',letterSpacing:2,marginTop:3},
 });
+export{buildCity,mulberry32,HEROES};

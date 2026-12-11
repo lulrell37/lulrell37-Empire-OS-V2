@@ -25,8 +25,11 @@ import{Gesture,GestureDetector}from 'react-native-gesture-handler';
 import{getPersona,PERSONA_LIST}from '../../personas/personas';
 import{desksForFloor,deskFor,floorForPersona,ROOM}from './officeLayout';
 import{buildRoom}from './officeRoom';
+import{dressRoom,buildSkyline,timeOfDay}from './officeProps';
+import{loadOfficeProps}from './officePropsLoader';
 import{preloadOfficeModel,preloadBodyModel,createOfficeCharacter,loadFaceTexture,yawToRotation,worldForward}from './officeCharacter';
 import{disposeObject}from './holoMaterial';
+import{pinchDolly,clampDolly,MIN_CAM_HEIGHT,lodTier,lodStride,activityById}from './officeRules';
 import bodyTypes from '../../../assets/persona-faces/body-types.json';
 import bodyModels from '../../../assets/persona-faces/body-models.json';
 
@@ -58,7 +61,7 @@ function fitOverview(){
 // contract (an unread-reply dot per desk, multi-select group launch) but
 // aren't wired into the visuals yet — a follow-up, not required for the
 // office itself to work.
-function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPersonas,busyPersonas,relayBusy,onPickPersona,onLaunchGroup,level='office',onLevelChange},ref){
+function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPersonas,busyPersonas,relayBusy,onPickPersona,onActivity,onLaunchGroup,level='office',onLevelChange},ref){
   const[status,setStatus]=useState('loading');
   const[floor,setFloor]=useState(()=>floorForPersona(personaId));
   const[labels,setLabels]=useState([]); // office level: {id,name,color,x,y} per desk on screen right now
@@ -73,6 +76,8 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
   const levelRef=useRef(level);
   const personaIdRef=useRef(personaId);
   const busyRef=useRef(busyPersonas);
+  const onActivityRef=useRef(onActivity);
+  useEffect(()=>{onActivityRef.current=onActivity;},[onActivity]);
   useEffect(()=>{levelRef.current=level;},[level]);
   useEffect(()=>{personaIdRef.current=personaId;},[personaId]);
   useEffect(()=>{busyRef.current=busyPersonas;},[busyPersonas]);
@@ -98,6 +103,17 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
     }
     return null;
   },[engine]);
+  const raycastActivity=useCallback((x,y)=>{
+    const{camera,raycaster,roomsByFloor,floor:f,vw,vh}=engine;
+    const room=roomsByFloor&&roomsByFloor[f];
+    if(!camera||!raycaster||!room)return null;
+    raycaster.setFromCamera(new THREE.Vector2((x/vw)*2-1,-(y/vh)*2+1),camera);
+    for(const hit of raycaster.intersectObject(room.group,true)){
+      let o=hit.object;
+      while(o){if(o.userData?.activityTarget)return o.userData.activityTarget;o=o.parent;}
+    }
+    return null;
+  },[engine]);
 
   // Office level has no pan — the whole floor already fits on screen by
   // design (fitOverview). Pinch still zooms in a bit for anyone who wants a
@@ -107,16 +123,24 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       .onStart(()=>{engine.startDolly=engine.camDolly;})
       .onUpdate(e=>{
         if(levelRef.current!=='office')return;
-        engine.camDolly=Math.max(-8,Math.min(2,engine.startDolly-(e.scale-1)*10));
+        if(engine.activityFocus)return;
+        engine.camDolly=pinchDolly(engine.startDolly,e.scale);
       });
     const tap=Gesture.Tap().runOnJS(true).maxDistance(14)
       .onEnd((e,ok)=>{
         if(!ok||levelRef.current!=='office')return;
         const id=raycastAt(e.x,e.y);
-        if(id)onPickPersona?.(id);
+        if(id){onPickPersona?.(id);return;}
+        const actId=raycastActivity(e.x,e.y);
+        const act=actId&&activityById(actId);
+        const spot=act&&engine.roomsByFloor[engine.floor]?.activitySpots?.find(sp=>sp.id===actId);
+        if(spot){
+          // pan the camera into the object, then open the matching function
+          engine.activityFocus={spot,t:0,act};
+        }
       });
     return Gesture.Simultaneous(pinch,tap);
-  },[engine,raycastAt,onPickPersona]);
+  },[engine,raycastAt,raycastActivity,onPickPersona]);
 
   // --- relay walk-over orchestration ------------------------------------
   // At most one relay target at a time in practice (CommandScreen awaits its
@@ -155,12 +179,13 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
     if(was==='desk'&&level==='office'&&!engine.relayTarget)ch.sitDown?.();
   },[level,personaId,engine]);
 
-  useEffect(()=>{if(level!=='office')setLabels([]);},[level]);
+  useEffect(()=>{if(level!=='office'){setLabels([]);engine.activityFocus=null;}},[level,engine]);
 
   const switchFloor=useCallback((f)=>{
     if(f===engine.floor)return;
     setFloor(f);
     engine.camDolly=0;
+    engine.activityFocus=null;
   },[engine]);
 
   async function onContextCreate(gl){
@@ -175,9 +200,11 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       // A bright, daylit-office look — the ceiling panels and window glow
       // (both emissive) carry the "lit room" read; these just fill it in so
       // nothing goes fully black in the corners.
-      scene.add(new THREE.AmbientLight(0xffffff,0.9));
+      const ambL=new THREE.AmbientLight(0xffffff,0.9);scene.add(ambL);
       scene.add(new THREE.HemisphereLight(0xBFE3F0,0x3b4652,0.65));
       const key=new THREE.DirectionalLight(0xfff6e6,1.15);key.position.set(4,9,6);scene.add(key);
+      // time of day follows the real clock (officeProps.timeOfDay)
+      {const t=timeOfDay(new Date().getHours()+new Date().getMinutes()/60);ambL.intensity=t.ambient;key.color.copy(t.keyColor);key.intensity=t.keyIntensity;scene.background=t.sky;}
       const fill=new THREE.DirectionalLight(0xBFE3F0,0.4);fill.position.set(-6,5,-8);scene.add(fill);
 
       Object.assign(engine,{renderer,scene,camera,raycaster:new THREE.Raycaster(),vw:glW,vh:glH,last:Date.now()});
@@ -197,9 +224,12 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         try{await preloadBodyModel(m);loadedBodyModels.add(m);}
         catch(e){console.warn(`OFFICE: body model "${m}" failed to load, using mannequin`,e?.message||e);}
       }
+      let officeProps={};
+      try{officeProps=await loadOfficeProps();}catch(e){console.warn('OFFICE: props failed',e?.message||e);}
       const rooms={};
       [1,2].forEach(f=>{
         const room=buildRoom(f);
+        try{dressRoom(room,officeProps);room.group.add(buildSkyline());}catch(e){console.warn('OFFICE: dressing failed',e?.message||e);}
         room.group.visible=(f===engine.floor);
         scene.add(room.group);
         rooms[f]=room;
@@ -228,6 +258,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         const dt=Math.min(0.05,(now-engine.last)/1000);
         engine.last=now;
         if(!engine.active)return;
+        engine.frame=(engine.frame||0)+1;
 
         // Only the on-screen floor's characters actually animate — the other
         // floor sits frozen until you switch to it.
@@ -247,7 +278,12 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
             }else if(!isAskerMidRelay&&!ch.isTransitioning()){
               ch.setMood(busyRef.current&&busyRef.current.has(id)?'busy':'idle');
             }
-            ch.update(dt);
+            // level of detail: far characters update less often (lighter shell)
+            const tier=lodTier(camera.position.distanceTo(ch.group.position));
+            const stride=lodStride(tier);
+            engine.frame=(engine.frame||0);
+            ch._lodAcc=(ch._lodAcc||0)+dt;
+            if(stride===1||(engine.frame%stride)===0){ch.update(ch._lodAcc);ch._lodAcc=0;}
           }
         }
 
@@ -271,9 +307,19 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
           }
         }else{
           const{height,zBack}=fitOverview();
-          const dolly=engine.camDolly;
-          const camPos=new THREE.Vector3(0,Math.max(6,height+dolly),midZ+zBack+dolly*0.5);
-          const target=new THREE.Vector3(0,0.8,midZ-1.5);
+          const dolly=clampDolly(engine.camDolly);
+          let camPos=new THREE.Vector3(0,Math.max(MIN_CAM_HEIGHT,height+dolly),midZ+zBack+dolly*0.5);
+          let target=new THREE.Vector3(0,0.8,midZ-1.5);
+          const af=engine.activityFocus;
+          if(af){
+            // glide to the wall object; open its function once close
+            const sp=af.spot;
+            target=new THREE.Vector3(sp.x,sp.y,sp.z);
+            camPos=new THREE.Vector3(sp.x-sp.side*2.2,sp.y,sp.z);
+            af.t+=dt;
+            if(af.t>0.9&&!af.fired){af.fired=true;onActivityRef.current?.(af.act);}
+            if(af.t>1.4){engine.activityFocus=null;}
+          }
           camera.position.lerp(camPos,0.15);
           engine._lookTarget=engine._lookTarget||target.clone();
           engine._lookTarget.lerp(target,0.15);

@@ -8,6 +8,7 @@ import*as THREE from 'three';
 import{mergeGeometries}from 'three/examples/jsm/utils/BufferGeometryUtils';
 import{getPersona}from '../../personas/personas';
 import{desksForFloor,ROOM}from './officeLayout';
+import{activityForSlot}from './officeRules';
 
 export const CEIL_H=4.4;
 export const DESK_W=1.5,DESK_D=0.85,DESK_TOP_H=0.05,DESK_LEG_H=0.72;
@@ -282,6 +283,7 @@ export function buildRoom(floor){
   // --- framed wall art, evenly spaced along the side walls ---
   const artColors=[0x6C8EBF,0xB05A5A,0x4A9E7A,0xE4572E];
   const spots=[];
+  const activitySpots=[];
   for(const side of[-1,1])
     for(let z=ROOM.backZ+4;z<ROOM.frontZ-3;z+=5)
       spots.push({side,z});
@@ -292,6 +294,13 @@ export function buildRoom(floor){
       m.position.set(side*(ROOM.halfW-0.091),2.4,z);
       m.rotation.y=side>0?-Math.PI/2:Math.PI/2;
       g.add(m);
+      // tappable activity: invisible catcher in front of the frame
+      const act=activityForSlot(i);
+      const c=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.9,0.9),new THREE.MeshBasicMaterial({visible:false}));
+      c.position.set(side*(ROOM.halfW-0.4),2.4,z);
+      c.userData.activityTarget=act.id;
+      g.add(c);
+      activitySpots.push({id:act.id,x:c.position.x,y:2.4,z,side});
     });
   }
 
@@ -360,9 +369,9 @@ export function buildRoom(floor){
     g.add(catcher);
     deskWorld[d.id]=new THREE.Vector3(d.x,0,d.z);
   });
-  g.add(new THREE.Mesh(mergeGeometries(topGeos),mat(DESKTOP,{roughness:0.5})));
-  g.add(new THREE.Mesh(mergeGeometries(legGeos),mat(TRIM)));
-  g.add(new THREE.Mesh(mergeGeometries(chairGeos),mat(CHAIR)));
+  const primDesk=[new THREE.Mesh(mergeGeometries(topGeos),mat(DESKTOP,{roughness:0.5})),new THREE.Mesh(mergeGeometries(legGeos),mat(TRIM)),new THREE.Mesh(mergeGeometries(chairGeos),mat(CHAIR))];
+  // tagged so officeProps.dressRoom can swap them for real models
+  primDesk.forEach(m=>{m.userData.primitive='desk';g.add(m);});
   Object.entries(clutterByTheme).forEach(([theme,geos])=>{
     if(geos.length)g.add(new THREE.Mesh(mergeGeometries(geos),mat(theme==='legal'||theme==='academic'?0xEDE6D6:CLUTTER)));
   });
@@ -378,5 +387,5 @@ export function buildRoom(floor){
     g.add(new THREE.Mesh(mergeGeometries(leafGeos),mat(0x3f6b45,{roughness:0.8})));
   }
 
-  return{group:g,desks,deskWorld};
+  return{group:g,desks,deskWorld,activitySpots};
 }

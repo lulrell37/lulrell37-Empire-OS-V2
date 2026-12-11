@@ -1,0 +1,227 @@
+// Clothing for the Quaternius bodies, built from the "Persona Look References" note
+// (Mr. Burrus's reference photos, as described there). A garment is NOT a box on a bone:
+// it is the body's own skinned triangles for a region (chosen by which bone moves each
+// vertex, and by height), pushed out along their normals and given a cloth material.
+// It shares the body's skeleton, so every animation clip moves it with no retargeting.
+// Pure three.js (no Expo imports) so it runs in Node / headless Chrome for the look tests.
+import*as THREE from 'three';
+
+const L=s=>[`${s}_l`,`${s}_r`];
+export const BONES={
+  torso:['pelvis','spine_01','spine_02','spine_03','neck_01',...L('clavicle')],
+  arms:[...L('upperarm'),...L('lowerarm')],
+  hands:[...L('hand')],
+  thighs:[...L('thigh')],
+  calves:[...L('calf')],
+  feet:[...L('foot'),...L('ball')],
+};
+
+// region = {bones:[group names], y:[lo,hi] as a fraction of body height (0 = soles, 1 = head top)}
+// off = how far (metres) the cloth stands off the skin
+export const GARMENTS={
+  topLong:{region:{bones:['torso','arms'],y:[0.58,0.84]},off:0.006},       // long-sleeve top / shirt
+  topSleeveless:{region:{bones:['torso'],y:[0.58,0.84]},off:0.006,noArms:true},
+  cropLong:{region:{bones:['torso','arms'],y:[0.64,0.84]},off:0.006},      // crop top: stops above the waist
+  coat:{region:{bones:['torso','arms','thighs'],y:[0.36,0.85]},off:0.022,flare:0.03,hem:0.36}, // lab coat, to the knee
+  jacket:{region:{bones:['torso','arms'],y:[0.55,0.85]},off:0.014},
+  skirt:{region:{bones:['torso','thighs'],y:[0.44,0.585]},off:0.007,flare:0.05,hem:0.44},      // short skirt
+  dress:{region:{bones:['torso','thighs'],y:[0.34,0.84]},off:0.007,noArms:true,flare:0.025,hem:0.36},
+  pants:{region:{bones:['torso','thighs','calves','feet'],y:[0.04,0.60]},off:0.007,bodyOnly:'legs'},
+  highPants:{region:{bones:['torso','thighs','calves','feet'],y:[0.04,0.66]},off:0.008,bodyOnly:'legs'},
+  boots:{region:{bones:['feet','calves'],y:[0,0.2]},off:0.008},
+  heels:{region:{bones:['feet'],y:[0,0.06]},off:0.006,heel:0.09},
+};
+
+// per-person looks. Colours are sRGB hex; hair.style picks the cap shape.
+// `src` names the note line it came from (Persona Look References, 2026-12-11).
+export const LOOKS={
+  ara:{src:'A.R.A. photo: dark updo, glasses, black long-sleeve button-up, tight black leather skirt, black nails; his change: black heels',
+    skin:0xE0B592,hair:{color:0x1b1412,style:'updo'},glasses:{color:0x111111},
+    wear:[['topLong',0x141414,{rough:0.55}],['skirt',0x0c0c0c,{rough:0.22,metal:0.15}],['heels',0x0c0c0c,{rough:0.3}]]},
+  haven:{src:'H.A.V.E.N. photo: blonde hair, white lab coat with a name tag, stethoscope, clipboard',
+    skin:0xF0CDB0,hair:{color:0xE3C57A,style:'ponytail'},stethoscope:true,nameTag:true,
+    wear:[['topLong',0xDDE3EA,{rough:0.7}],['pants',0x2B3440,{rough:0.7}],['coat',0xF4F6F8,{rough:0.75}],['boots',0x20242A,{rough:0.6}]]},
+  selene:{src:'S.E.L.E.N.E. photo: long dark hair, sleeveless form-fitting pink satin dress, gold bracelet and necklace',
+    skin:0xD9AE8D,hair:{color:0x1a1210,style:'long'},necklace:0xD4AF37,bracelet:0xD4AF37,
+    wear:[['dress',0xE58AB0,{rough:0.25,metal:0.1}]]},
+  muse1:{src:'JACKIE photo: long dark hair, black fur-trimmed bucket hat, black Prada jacket',
+    skin:0xD2A581,hair:{color:0x1a1210,style:'long'},hat:{color:0x0f0f0f,style:'bucket'},
+    wear:[['jacket',0x0d0d0d,{rough:0.4}],['pants',0x15171B,{rough:0.6}],['boots',0x0d0d0d,{rough:0.5}]]},
+  stephanie:{src:'S.T.E.P.H.A.N.I.E. photo: pink hair, white zip-up outfit, pink boots, pink handbag',
+    skin:0xF1D2B8,hair:{color:0xF06AA8,style:'long',flat:true},handbag:0xF49AC2,
+    wear:[['topLong',0xF5F5F5,{rough:0.6}],['pants',0xF5F5F5,{rough:0.6}],['boots',0xF06AA8,{rough:0.45}]]},
+  stephanieLab:{src:'S.T.E.P.H.A.N.I.E. lab outfit: lab coat, black pants, black-and-white Jordans, black-and-white trucker hat',
+    skin:0xF1D2B8,hair:{color:0xF06AA8,style:'long',flat:true},hat:{color:0x111111,style:'trucker'},
+    wear:[['pants',0x101010,{rough:0.6}],['coat',0xF4F6F8,{rough:0.75}],['boots',0xEDEDED,{rough:0.5}]]},
+  aisha:{src:'A.I.S.H.A. photo: hair tied back, large black sunglasses, red lipstick, white long-sleeve crop top, high-waisted black leather pants, black boots, black handbag',
+    skin:0xC99875,hair:{color:0x1a1210,style:'tied'},glasses:{color:0x050505,big:true},lips:0xB3122A,handbag:0x0a0a0a,
+    wear:[['cropLong',0xF2F2F2,{rough:0.6}],['highPants',0x0c0c0c,{rough:0.22,metal:0.15}],['boots',0x0a0a0a,{rough:0.4}]]},
+  resident1:{src:'Resident 1 photo: long straight hair, form-fitting light blue dress, wine glass',
+    skin:0xE2B896,hair:{color:0x3a2a20,style:'long'},wear:[['dress',0x9CC3EA,{rough:0.5}]]},
+  resident2:{src:'Resident 2 photo: hair in two high buns with baby hairs, white tank top, arm tattoo',
+    skin:0xC08E69,hair:{color:0x1a1210,style:'buns'},wear:[['topSleeveless',0xF2F2F2,{rough:0.65}],['pants',0x2A3342,{rough:0.7}]]},
+  resident3:{src:'Resident 3 photo: sunglasses, bright pink halter dress',
+    skin:0xD7A783,hair:{color:0x1a1210,style:'long'},glasses:{color:0x050505,big:true},wear:[['dress',0xFF4FA0,{rough:0.4}]]},
+  resident4:{src:'Resident 4 photo: long dark side-parted hair, pink long-sleeve top, black pants, pink phone case',
+    skin:0xD5A482,hair:{color:0x1a1210,style:'long'},wear:[['topLong',0xF08CB0,{rough:0.6}],['pants',0x111111,{rough:0.65}],['boots',0x111111,{rough:0.5}]]},
+};
+export const LOOK_IDS=Object.keys(LOOKS);
+
+// vertices' dominant bone name per vertex of a skinned mesh
+function dominantBones(mesh){
+  const g=mesh.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,names=mesh.skeleton.bones.map(b=>b.name);
+  const out=new Array(si.count);
+  for(let i=0;i<si.count;i++){
+    let best=0,bw=-1;
+    for(let k=0;k<4;k++){const w=sw.getComponent(i,k);if(w>bw){bw=w;best=si.getComponent(i,k);}}
+    out[i]=names[best];
+  }
+  return out;
+}
+
+// Build one garment mesh from the body skinned mesh. Returns null when the region has no triangles.
+export function makeGarment(body,spec,{color,rough=0.6,metal=0}={}){
+  const g=body.geometry,pos=g.attributes.position,nor=g.attributes.normal;
+  g.computeBoundingBox();
+  const bb=g.boundingBox,H=bb.max.y-bb.min.y;
+  const dom=body.userData._dom||(body.userData._dom=dominantBones(body));
+  const allowed=new Set(spec.region.bones.flatMap(k=>BONES[k]||[]));
+  if(spec.noArms)for(const b of BONES.arms.concat(BONES.hands))allowed.delete(b);
+  const [lo,hi]=spec.region.y;
+  const ok=i=>{
+    const fy=(pos.getY(i)-bb.min.y)/H;
+    return allowed.has(dom[i])&&fy>=lo&&fy<=hi;
+  };
+  const idx=g.index?g.index.array:null;
+  const keep=[];
+  const n=idx?idx.length:pos.count;
+  for(let t=0;t<n;t+=3){
+    const a=idx?idx[t]:t,b=idx?idx[t+1]:t+1,c=idx?idx[t+2]:t+2;
+    if(ok(a)&&ok(b)&&ok(c))keep.push(a,b,c);
+  }
+  if(!keep.length)return null;
+  const ng=new THREE.BufferGeometry();
+  // shell: same vertex arrays (so skin weights / uvs carry over), pushed along the normal
+  const p2=new Float32Array(pos.count*3);
+  // flare: below the hip the cloth swings out sideways (skirt / dress / coat hem) instead of hugging the leg
+  const hipY=bb.min.y+H*0.53,hemY=bb.min.y+H*(spec.hem??0.40),fl=spec.flare||0;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    let o=spec.off,fx=0,fz=0;
+    if(fl&&y<hipY&&dom[i]&&/thigh|calf|foot|ball/.test(dom[i])){
+      const t=Math.min(1,(hipY-y)/Math.max(1e-3,hipY-hemY));
+      const side=dom[i].endsWith('_l')?1:-1;
+      fx=side*fl*t;fz=0;o+=fl*0.35*t;
+    }
+    p2[i*3]=x+nor.getX(i)*o+fx;p2[i*3+1]=y+nor.getY(i)*o;p2[i*3+2]=z+nor.getZ(i)*o+fz;
+  }
+  ng.setAttribute('position',new THREE.BufferAttribute(p2,3));
+  ng.setAttribute('normal',nor);ng.setAttribute('skinIndex',g.attributes.skinIndex);ng.setAttribute('skinWeight',g.attributes.skinWeight);
+  ng.setIndex(keep);
+  const mat=new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,side:THREE.DoubleSide});
+  const m=new THREE.SkinnedMesh(ng,mat);
+  m.bind(body.skeleton,body.bindMatrix);
+  m.frustumCulled=false;m.name='garment';
+  m.userData.garment=true;
+  return m;
+}
+
+// Apply a LOOKS entry to a loaded Quaternius body (a cloned scene). Returns the list of added objects.
+export function dressBody(root,look){
+  const added=[];
+  let body=null,hairMesh=null;
+  root.traverse(o=>{
+    if(o.isSkinnedMesh){
+      const mn=(o.material&&o.material.name)||'';
+      if(/Superhero/.test(mn))body=o;else if(/Hair/.test(mn))hairMesh=o;
+    }
+  });
+  if(!body)return added;
+  // skin: multiply the painted atlas (it is mid-tone) toward the wanted tone
+  // the painted atlas averages about (0.80,0.55,0.42): darken toward a deeper tone, lift toward a lighter one with a little emissive
+  const sm=body.material.clone();const want=new THREE.Color(look.skin||0xC8956F),avg=new THREE.Color(0.80,0.55,0.42);
+  sm.color=new THREE.Color(Math.min(1,want.r/avg.r),Math.min(1,want.g/avg.g),Math.min(1,want.b/avg.b));
+  const lum=c=>0.2126*c.r+0.7152*c.g+0.0722*c.b;
+  sm.emissive=want.clone().multiplyScalar(Math.max(0,lum(want)-lum(avg))*0.7);
+  body.material=sm;
+  if(hairMesh&&look.hair){
+    const hm=hairMesh.material.clone();
+    hm.color=new THREE.Color(look.hair.color);
+    if(look.hair.flat)hm.map=null;   // dyed colours (pink / blonde) replace the dark strand map
+    hairMesh.material=hm;
+  }
+  added.push(...addHeadAndAccessories(root,body,look));
+  for(const [name,color,opt] of look.wear||[]){
+    const spec=GARMENTS[name];if(!spec)continue;
+    const m=makeGarment(body,spec,{color,rough:opt?.rough,metal:opt?.metal});
+    if(m){body.parent.add(m);added.push(m);}
+  }
+  return added;
+}
+
+// ---- hair, hats, glasses, jewellery: small meshes fixed to a bone at the rest pose ----
+function fixToBone(root,bone,mesh){
+  // `mesh` carries its desired transform in the root's space at rest; re-express it in the bone's frame
+  root.updateMatrixWorld(true);mesh.updateMatrix();
+  const boneInRoot=new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(bone.matrixWorld);
+  const local=new THREE.Matrix4().copy(boneInRoot).invert().multiply(mesh.matrix);
+  mesh.matrixAutoUpdate=false;mesh.matrix.copy(local);mesh.matrixWorldNeedsUpdate=true;
+  bone.add(mesh);return mesh;
+}
+const MAT=(color,rough=0.55,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+function ell(rx,ry,rz,x,y,z,mat){const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),mat);m.scale.set(rx,ry,rz);m.position.set(x,y,z);return m;}
+
+export function addHeadAndAccessories(root,body,look){
+  const out=[];
+  const head=root.getObjectByName('Head'),neck=root.getObjectByName('neck_01');
+  if(!head)return out;
+  body.geometry.computeBoundingBox();
+  const top=body.geometry.boundingBox.max.y;       // head top, in the body's own space (rest pose)
+  const hr=0.098;                                  // head half-width
+  const cy=top-0.115;                              // head centre height
+  const add=(m)=>{out.push(fixToBone(root,head,m));};
+  const hm=MAT(look.hair?.color??0x1a1210,0.5);
+  if(look.hair){
+    const style=look.hair.style||'long';
+    const cap=ell(hr*1.06,hr*0.95,hr*1.0,0,cy+0.035,-0.028,hm);add(cap);
+    if(style==='long'||style==='tied'||style==='ponytail'){
+      const len=style==='long'?0.27:style==='ponytail'?0.2:0.12;
+      if(style==='long'){add(ell(hr*1.12,len,0.075,0,cy-len*0.72,-0.075,hm));add(ell(0.03,len*0.8,0.06,hr*1.0,cy-len*0.55,0.0,hm));add(ell(0.03,len*0.8,0.06,-hr*1.0,cy-len*0.55,0.0,hm));}
+      else add(ell(0.04,len,0.04,0,cy-len*0.5,-hr*1.25,hm));
+    }
+    if(style==='updo')add(ell(0.065,0.06,0.065,0,cy+hr*0.95,-0.06,hm));
+    if(style==='buns'){add(ell(0.052,0.052,0.052,0.07,cy+hr*1.0,-0.02,hm));add(ell(0.052,0.052,0.052,-0.07,cy+hr*1.0,-0.02,hm));}
+  }
+  const dark=MAT(look.glasses?.color??0x111111,0.2,0.2);
+  if(look.glasses){
+    const big=look.glasses.big,rw=big?0.045:0.034,ry=big?0.03:0.026;
+    const lensMat=big?dark:new THREE.MeshStandardMaterial({color:0x9fb7c9,roughness:0.1,transparent:true,opacity:0.22});
+    for(const sx of[-1,1]){
+      add(ell(rw,ry,0.005,sx*0.04,cy-0.018,hr*1.0+0.01,lensMat));
+      if(!big){const fr=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.0035,6,20),dark);fr.scale.set(1.1,0.9,1);fr.position.set(sx*0.04,cy-0.018,hr*1.0+0.01);add(fr);}
+    }
+    add(ell(0.014,0.004,0.004,0,cy-0.014,hr*1.0+0.01,dark));
+  }
+  if(look.lips){add(ell(0.022,0.007,0.006,0,cy-0.066,hr*0.97,MAT(look.lips,0.3)));}
+  if(look.hat){
+    const hat=new THREE.Group(),c=MAT(look.hat.color,0.8);
+    const crown=ell(hr*1.12,0.065,hr*1.12,0,cy+0.07,0,c);hat.add(crown);
+    if(look.hat.style==='bucket'){const brim=new THREE.Mesh(new THREE.CylinderGeometry(hr*1.7,hr*1.55,0.012,24),c);brim.position.set(0,cy+0.065,0);hat.add(brim);}
+    else{const brim=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.008,0.09),c);brim.position.set(0,cy+0.05,hr*1.25);hat.add(brim);}
+    out.push(fixToBone(root,head,hat));
+  }
+  if(neck){
+    root.updateMatrixWorld(true);
+    const nw=new THREE.Vector3().setFromMatrixPosition(neck.matrixWorld);
+    const rel=nw.clone().applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert());
+    const ring=(color,R,t,y,rough=0.35,metal=0.6)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(R,t,8,24),MAT(color,rough,metal));m.rotation.x=Math.PI/2;m.position.set(rel.x,y,rel.z);return fixToBone(root,neck,m);};
+    if(look.necklace)out.push(ring(look.necklace,0.062,0.004,rel.y-0.03));
+    if(look.stethoscope)out.push(ring(0x222222,0.075,0.008,rel.y-0.05,0.6,0.2));
+  }
+  if(look.bracelet){
+    const hand=root.getObjectByName('lowerarm_l');
+    if(hand){root.updateMatrixWorld(true);const hw=new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert());
+      const m=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,8,16),MAT(look.bracelet,0.3,0.7));m.rotation.y=Math.PI/2;m.position.set(hw.x+0.2,hw.y,hw.z);out.push(fixToBone(root,hand,m));}
+  }
+  return out;
+}
