@@ -630,7 +630,7 @@ async function gTaskDelete(title) {
 
 // Resumable upload of a local file (a rendered clip) into My Drive. Returns
 // { id, name, link }. Streams from disk, so a big file never sits in memory.
-async function driveUploadFile(filePath, name, mime = 'video/mp4') {
+async function driveUploadFile(filePath, name, mime = 'video/mp4', parentId = '') {
   const fs = require('fs');
   const token = await accessToken();
   if (!token) throw new Error('google not linked');
@@ -638,12 +638,14 @@ async function driveUploadFile(filePath, name, mime = 'video/mp4') {
   const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) },
-    body: JSON.stringify({ name, mimeType: mime }),
+    body: JSON.stringify({ name, mimeType: mime, ...(parentId ? { parents: [parentId] } : {}) }),
   });
   if (!init.ok) throw new Error(`google ${init.status}: ${(await init.text()).slice(0, 160)}`);
   const loc = init.headers.get('location');
   if (!loc) throw new Error('drive upload: no session url');
-  const put = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': mime, 'Content-Length': String(size) }, body: fs.readFileSync(filePath) });
+  // Small files go as a buffer; a big one streams from disk so it never sits in memory (no size cut).
+  const big = size > 64 * 1024 * 1024;
+  const put = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': mime, 'Content-Length': String(size) }, ...(big ? { body: require('stream').Readable.toWeb(fs.createReadStream(filePath)), duplex: 'half' } : { body: fs.readFileSync(filePath) }) });
   if (!put.ok) throw new Error(`google ${put.status}: ${(await put.text()).slice(0, 160)}`);
   const f = await put.json();
   return { id: f.id, name: f.name, link: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` };
