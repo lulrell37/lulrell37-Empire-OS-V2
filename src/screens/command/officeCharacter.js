@@ -103,8 +103,8 @@ export function worldForward(rotationY,offset=MODEL_FORWARD_OFFSET){
 // rotation.y to actually assign so the model faces that way.
 export function yawToRotation(yaw,offset=MODEL_FORWARD_OFFSET){return yaw+offset;}
 
-// One shared mesh/skeleton — body type is a non-uniform scale on the hip/spine
-// (torso) and limb bones rather than a separate model, so all three "builds"
+// One shared mesh/skeleton — body type is a uniform scale on the spine
+// (torso) and limb bones (never non-uniform: that shears the bone's children) rather than a separate model, so all three "builds"
 // reuse the exact same animation clips with no retargeting.
 const BODY_SCALE={
   slim:{torso:0.88,limbX:0.9,limbZ:0.9},
@@ -238,7 +238,10 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   // build difference on the one shared skeleton.
   const bs=BODY_SCALE[bodyType]||BODY_SCALE.average;
   TORSO_BONES.forEach(n=>{const b=root.getObjectByName(n);if(b)b.scale.setScalar(bs.torso);});
-  LIMB_BONES.forEach(n=>{const b=root.getObjectByName(n);if(b)b.scale.set(bs.limbX,1,bs.limbZ);});
+  // UNIFORM scale only. The old set(limbX,1,limbZ) was a NON-uniform scale on a bone with rotated children (forearm, hand, shin, foot):
+  // that shears them, which is what bent and twisted the arms and hands. A uniform scale keeps every child's shape (it also shortens the
+  // limb a little, which is fine for a build difference). Photo-built char_* bodies carry their own build, so they get no limb scale.
+  if(!isCharBody(bodyModel)){const us=(bs.limbX+bs.limbZ)/2;LIMB_BONES.forEach(n=>{const b=root.getObjectByName(n);if(b)b.scale.setScalar(us);});}
 
   // Anything parented to a bone lives in this rig's bone-local space, which
   // on the mannequin is exactly 100x smaller than the world-scale everything
