@@ -9,6 +9,19 @@ const BASE = 'https://api.mem0.ai';
 function key() { return process.env.MEM0_API_KEY || ''; }
 function mem0Enabled() { return !!key(); }
 
+// Mem0's free plan refuses adds after 30 days and reads past 1000 a month, with a 429 (2026-12-12: ~80 failing calls a day
+// in the log while the personas were already reading the server's own memory). Retrying every call only fails, so a 429
+// pauses that kind of call, adds for 24 h, reads until the 1st of next month (UTC), with one log line. The server's own
+// memory (memoryStore.js) is unaffected; a key that works again resumes on its own after the pause.
+const paused = { add: 0, read: 0 };
+function pause(kind, why) {
+  const now = new Date();
+  const until = kind === 'add' ? Date.now() + 24 * 3600e3 : Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  if (paused[kind] < Date.now()) console.warn(`mem0: ${kind}s paused until ${new Date(until).toISOString()}: ${String(why || '').slice(0, 140)} (the server's own memory keeps working)`);
+  paused[kind] = until;
+}
+const isPaused = (kind) => paused[kind] > Date.now();
+
 // Last result of a read — what the personas' MEMORY line and GET /mem0/status
 // report, so a broken Mem0 is said out loud instead of a persona quietly
 // going digging through Drive.
@@ -72,12 +85,14 @@ async function mem0Remember(personaId, text, meta = {}) {
   // sentence end, each marked part i of n.
   const parts = splitForMem0(t);
   for (let i = 0; i < parts.length; i++) {
+    if (isPaused('add')) return;
     try {
       const r = await fetch(`${BASE}/v3/memories/add/`, {
         method: 'POST',
         headers: headers(k),
         body: JSON.stringify({ user_id: personaId, messages: [{ role: 'user', content: parts.length > 1 ? `(part ${i + 1} of ${parts.length})\n${parts[i]}` : parts[i] }], metadata: { app: 'empire-os', date: today(), ...meta, ...(parts.length > 1 ? { part: i + 1, parts: parts.length } : {}) } }),
       });
+      if (r.status === 429) { pause('add', await r.text()); return; }
       if (!r.ok) console.warn(`mem0: add ${r.status}: ${(await r.text()).slice(0, 160)}`);
     } catch (e) {
       console.warn(`mem0: add failed: ${e.message}`);
@@ -90,7 +105,7 @@ async function mem0Remember(personaId, text, meta = {}) {
 async function apiSearch(personaId, query, { topK = 16, threshold = 0.05 } = {}) {
   const k = key();
   const q = String(query || '').trim();
-  if (!k || !personaId || !q) return [];
+  if (!k || !personaId || !q || isPaused('read')) return [];
   try {
     const r = await fetch(`${BASE}/v3/memories/search/`, {
       method: 'POST',
@@ -99,6 +114,7 @@ async function apiSearch(personaId, query, { topK = 16, threshold = 0.05 } = {})
     });
     if (!r.ok) {
       note(false, r.status);
+      if (r.status === 429) { pause('read', await r.text()); return []; }
       console.warn(`mem0: search ${r.status}: ${(await r.text()).slice(0, 160)}`);
       return [];
     }
@@ -118,7 +134,7 @@ async function apiSearch(personaId, query, { topK = 16, threshold = 0.05 } = {})
 // The server's memory copy passes max: Infinity with onPage to take everything a page at a time (memoryStore.js).
 async function apiAll(personaId, { max = 2000, onPage } = {}) {
   const k = key();
-  if (!k || !personaId) return [];
+  if (!k || !personaId || isPaused('read')) return [];
   const out = [];
   let lastFirst = null;
   try {
@@ -130,6 +146,7 @@ async function apiAll(personaId, { max = 2000, onPage } = {}) {
       });
       if (!r.ok) {
         note(false, r.status);
+        if (r.status === 429) { pause('read', await r.text()); break; }
         console.warn(`mem0: list ${r.status}: ${(await r.text()).slice(0, 160)}`);
         break;
       }
@@ -173,4 +190,4 @@ async function mem0All(personaId, opts = {}) {
   return apiAll(personaId, opts);
 }
 
-module.exports = { apiSearch, apiAll, splitForMem0, mem0Enabled, mem0Remember, mem0Search, mem0All, mem0Line, mem0Health };
+module.exports = { _paused: paused, apiSearch, apiAll, splitForMem0, mem0Enabled, mem0Remember, mem0Search, mem0All, mem0Line, mem0Health };

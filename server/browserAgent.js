@@ -306,13 +306,17 @@ function close(persona) {
 // A Steel session with room to wait: STEEL_SESSION_MIN (45), then 15, if the plan
 // allows less. -> { id, key }.
 const STEEL_API = 'https://api.steel.dev/v1';
+// The plan's real cap, learned from the first session Steel grants (2026-12-12: the plan gives 15 min, and asking for 45
+// logged "browse failed" on every session, which the sentinel reads as a failure). A browser that hits the cap mid-job
+// restarts on a fresh session with the shared logins, as any browser crash does.
+let steelCap = 0;
 async function steelSession(wsUrl) {
   const u = new URL(wsUrl);
   const key = u.searchParams.get('apiKey');
   if (!key) throw new Error('no apiKey in the Steel URL');
   const projectId = u.searchParams.get('projectId');
   let last = '';
-  for (const min of [Number(process.env.STEEL_SESSION_MIN) || 45, 15]) {
+  for (const min of [...new Set([steelCap || Number(process.env.STEEL_SESSION_MIN) || 45, 15])]) {
     const r = await fetch(`${STEEL_API}/sessions`, {
       method: 'POST',
       headers: { 'steel-api-key': key, 'content-type': 'application/json', ...(projectId ? { 'steel-project-id': projectId } : {}) },
@@ -322,7 +326,7 @@ async function steelSession(wsUrl) {
     if (r.ok && j.id) {
       // What Steel actually granted (a plan can cap it below what was asked).
       const got = Number(j.timeout || j.sessionTimeout || 0) / 60000;
-      if (got && got < min) console.error(`browse failed: Steel gave a ${Math.round(got)}-minute session, not ${min} (the plan's cap): a browser job has to finish inside it`);
+      if (got && got < min) { if (!steelCap) console.log(`browse: Steel's plan caps a session at ${Math.round(got)} min (asked for ${min}); using that from now on`); steelCap = got; }
       else console.log(`browse: Steel session for ${got ? Math.round(got) : min} min`);
       return { id: j.id, key, minutes: got || min };
     }
