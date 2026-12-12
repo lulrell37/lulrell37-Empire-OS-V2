@@ -13,4 +13,8 @@ assert.ok(/STAND_IDLE/.test(upd) && /STAND_TALK/.test(upd), 'weighted by the sta
 assert.ok(!/from ['"]react-native|expo-/.test(rs), 'relaxedStand stays pure three.js (the render harness imports it)');
 assert.ok(/bindMatrix\.clone\(\)\.invert\(\)/.test(rs), 'bone inverses use inverse(bindMatrix), not the attached-mode bindMatrixInverse');
 assert.ok(/o\.name === 'body'/.test(rs), 'arm joints are fitted from the body skin only (sleeves put the shoulder in the wrong place)');
+assert.ok(/relax\.lift\(1-seatedAmount\(/.test(upd), 'shoe lift in the app follows how seated the character is');
+assert.ok(/function reset\(\) \{ if \(armRest\) armRest\(\);/.test(rs), 'reset clears the lift before the stand measures the feet');
+const rg = fs.readFileSync(path.join(__dirname, '../../scratch/office-look3/src/rigged.js'), 'utf8');
+assert.ok(/m\.relax\.reset\(\);m\.mixer\.update\(dt\)/.test(rg) && /m\.relax\.lift\(1-seatedAmount\(/.test(rg), 'the preview uses the same stand and lift as the app');
 console.log('relaxed stand: ok');

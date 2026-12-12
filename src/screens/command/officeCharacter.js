@@ -15,7 +15,7 @@ import{Asset}from 'expo-asset';
 import*as FileSystem from 'expo-file-system';
 import{TextureLoader}from 'expo-three';
 import{b64ToArrayBuffer}from './holoMaterial';
-import{makeRelaxedStand}from './relaxedStand';
+import{makeRelaxedStand,seatedAmount}from './relaxedStand';
 
 const MODEL=require('../../../assets/models/officeWorker.glb');
 
@@ -381,6 +381,8 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
       const idle=standW(actions.STAND_IDLE),talk=standW(actions.STAND_TALK);
       // legs always settle; while talking the arms keep some of the clip's gestures
       relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*0.4));
+      // heels / soles off the floor while standing and walking, not while seated
+      relax.lift(1-seatedAmount({sitIdle:actions.SIT_IDLE,sitTalk:actions.SIT_TALK,sitIn:actions.SIT_ENTER,sitOut:actions.SIT_EXIT}));
     }
     if(state.walk){
       const{target,onDone}=state.walk;

@@ -111,6 +111,19 @@ function meshLines(root, rootInv) {
   return out;
 }
 
+// How seated a character is right now, 0..1, from its actions: the sitting loops count fully, sitting down / getting up by how
+// far through they are. Used for the shoe lift (lift = 1 - seated).
+export function seatedAmount(actions) {
+  const w = (a) => (a && a.isRunning() ? a.getEffectiveWeight() : 0);
+  const frac = (a) => { const d = a && a.getClip().duration; return d ? Math.min(1, a.time / d) : 0; };
+  let s = w(actions.sitIdle) + w(actions.sitTalk);
+  if (actions.sitIn) s += w(actions.sitIn) * frac(actions.sitIn);
+  if (actions.sitOut) s += w(actions.sitOut) * (1 - frac(actions.sitOut));
+  return Math.min(1, s);
+}
+
+function meshesOf(root) { const out = []; root.traverse((o) => { if (o.isSkinnedMesh && o.geometry?.attributes?.position && !/^(hair|eyes|eyebrows|eyelashes)/.test(o.name)) out.push(o); }); return out; }
+
 // root: the character's scene root (the object the mixer animates). opts.armOutDeg overrides the measured arm angle.
 export function makeRelaxedStand(root, opts = {}) {
   const byName = {};
@@ -248,8 +261,27 @@ export function makeRelaxedStand(root, opts = {}) {
   // doesn't key (spine_01, ball_*, some fingers) would otherwise keep the stand's change after the stand fades out.
   const touched = Object.keys(bind).filter((n) => /^(spine_0[12]|thigh_|calf_|foot_|ball_[lr]$|clavicle_|upperarm_|lowerarm_|hand_|(index|middle|pinky|ring|thumb)_0[123]_)/.test(n));
   let dirty = false;
+  let armRest = null;   // set below: puts the shoe lift back to zero so the stand measures the feet from the bare pose
   const _apply = apply;
-  function reset() { if (!dirty) return; for (const n of touched) bone(n).quaternion.copy(bind[n].local); dirty = false; }
+  function reset() { if (armRest) armRest(); if (!dirty) return; for (const n of touched) bone(n).quaternion.copy(bind[n].local); dirty = false; }
   function applyTracked(legsW, armsW = legsW) { if (legsW > 0.001 || armsW > 0.001) dirty = true; _apply(legsW, armsW); }
-  return { apply: applyTracked, reset, fitted, armOutDeg: THREE.MathUtils.radToDeg(armOut), hipHalf, shoulderX };
+  // Shoes: the builder stood the BARE body on the floor and ignored the shoes, so heels and soles reach below it (A.R.A.'s
+  // booties 22 cm, others ~16 cm) and sink through the floor. lift(w) raises the whole body by that much, w = 1 standing /
+  // walking, 0 seated (a seat is a seat, shoes or not); the caller eases it across sitting down / getting up.
+  let lowest = 0;
+  for (const o of meshesOf(root)) { o.updateWorldMatrix(true, false); _m.multiplyMatrices(rootInv, o.matrixWorld); const pa = o.geometry.attributes.position;
+    for (let i = 0; i < pa.count; i += 3) { const y = _v.fromBufferAttribute(pa, i).applyMatrix4(_m).dot(up); if (y < lowest) lowest = y; } }
+  const shoeLift = lowest < -0.03 ? -lowest : 0;
+  const arm = bone('root') && bone('root').parent, armY0 = arm ? arm.position.clone() : null;
+  const liftDir = arm ? up.clone() : null;
+  if (arm && shoeLift) armRest = () => arm.position.copy(armY0);
+  function lift(w) {
+    if (!arm || !shoeLift) return;
+    // up (root space) into the armature's parent space, scaled to that space's units
+    const par = arm.parent; par.updateWorldMatrix(true, false);
+    const pInv = new THREE.Matrix4().copy(par.matrixWorld).invert().multiply(root.matrixWorld);
+    const a = new THREE.Vector3(0, 0, 0).applyMatrix4(pInv), b = liftDir.clone().multiplyScalar(shoeLift * Math.max(0, Math.min(1, w))).applyMatrix4(pInv);
+    arm.position.copy(armY0).add(b.sub(a));
+  }
+  return { apply: applyTracked, reset, lift, shoeLift, fitted, armOutDeg: THREE.MathUtils.radToDeg(armOut), hipHalf, shoulderX };
 }

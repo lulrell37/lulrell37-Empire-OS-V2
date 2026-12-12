@@ -34,3 +34,12 @@ desk (the Kenney desk chair's front is -z) and lounge chairs face the middle of 
 - The built preview (`dist/empire-look3.html`) is now ~106 MB with full-size textures, over GitHub's 100 MB file limit, so the
   committed copy is still 415's: run `npm run build` for this version.
 - Renders: `node views3.mjs` (office, look test 2's three cameras), `node tower-views.mjs` (outside).
+
+## The photo characters in the office (2026-12-12)
+
+This morning's characters (416: hand fix, uniform limb scale, face bake) plus the relaxed stand, the same code as the app
+(`src/screens/command/relaxedStand.js`, imported by `src/rigged.js`; `build.mjs` pins its `three` to this preview's copy):
+legs straight and arms at the sides on the standing clips, arm joints fitted to each body, and a **shoe lift**: the builder stood
+the bare body on the floor, so heels and soles sank 16-22 cm through it (A.R.A., S.T.E.P.H.A.N.I.E., A.I.S.H.A., Jackie);
+the body is raised by that much while standing / walking and not while seated. Renders: `node char-views.mjs` (standing),
+`node seat-views.mjs` (at their desks).
