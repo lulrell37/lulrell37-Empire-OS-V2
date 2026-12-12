@@ -242,6 +242,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
             // a deliberate 'talk' mood set by the relay effect above — the
             // generic busy/idle sync below must not stomp that.
             const isAskerMidRelay=(id===personaIdRef.current&&engine.relayTarget);
+            if(ch.setDetail)ch.setDetail(!!isFocus);
             if(isFocus){
               ch.setMood(vizRef&&vizRef.speaking?'talk':'standIdle');
             }else if(!isAskerMidRelay&&!ch.isTransitioning()){
