@@ -31,9 +31,10 @@ const CC = require('../claimCheck');
   // no-build-today hold
   const day = Date.now();
   const mk = (msgs) => ({ query: async (sql) => (/role = 'user'/.test(sql) ? { rows: msgs.map((c) => ({ content: c, ts: day })) } : { rows: [] }) });
-  W._setDeps({ query: mk(["Do not file anything through cloud code. We're not building."].map((x) => x)).query });
+  W._setDeps({ query: mk(["Do not file anything through cloud code. We're not building."].map((x) => x)).query, judge: async () => 'NO' });
   let g = await W.startGate('code | x | y', { asked: 'Ok, go fix the lane check and make it work.' });
   assert.strictEqual(g.run, false, 'held while no-build stands');
+  W._setDeps({ query: mk(["Do not file anything through cloud code. We're not building."]).query, judge: async () => 'YES' });
   g = await W.startGate('code | x | y', { asked: 'Go ahead and build it.' });
   assert.strictEqual(g.run, true);
   W._setDeps({ query: mk(['Looks good, thanks']).query });

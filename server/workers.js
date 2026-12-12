@@ -1817,17 +1817,35 @@ function bareYesToHisQuestion(asked, prev) {
 // "No builds today" (his 2026-12-10 order: "Do not file anything through cloud code. We're not building."): while it stands for the ET day,
 // only a sentence that opens with an unmistakable go starts a job; everything else gets the Start card (one tap), never a silent start.
 const NO_BUILD = /\b(?:(?:do not|don'?t|no)\s+(?:file|build|start|push|ship)\w*\b[^.!?\n]{0,60}|(?:we'?re|we are|i'?m|i am) not (?:building|filing|shipping)|no builds? (?:today|tonight|until))/i;
-const EXPLICIT_GO = /^(?:go ahead|go for it|do it|start (?:it|that|on it)|build (?:it|that)|fix (?:it|that)|yes|yeah|yep|approved?|proceed|run it|ship it)\b/i;
-async function noBuildToday(q, persona = 'jarvis') {
+// Which of his messages today (oldest first) from the NEWEST one that put the hold on onward. NO_BUILD only finds
+// the hold message; whether anything after it lifted the hold or ordered a build is judged by MEANING (holdLifted),
+// never by a word list (his standing rule 2026-12-07; his order 2026-12-11 9:58 PM: "if I say take the build hold off
+// or if I say build something, it needs to get done. This is my code and I need to have authority over it").
+async function holdSince(q, persona = 'jarvis') {
   try {
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const { rows } = await q("SELECT content, ts FROM tg_messages WHERE persona = $1 AND role = 'user' ORDER BY ts DESC, id DESC LIMIT 40", [persona === 'ara' ? 'ara' : 'jarvis']);
-    return (rows || []).some((r) => {
-      const t = require('./ownerWords').own(r.content);
-      const d = new Date(Number(r.ts) || 0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-      return t && d === day && t.split(/(?<=[.!?\n])\s+/).some((x) => NO_BUILD.test(x) && !/\?\s*$/.test(x));
-    });
-  } catch (e) { console.error(`worker gate failed: no-build check: ${e.message}`); return false; }
+    const mine = (rows || []).map((r) => ({
+      t: require('./ownerWords').own(r.content),
+      d: new Date(Number(r.ts) || 0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }),
+    })).filter((m) => m.t && m.d === day); // newest first
+    const i = mine.findIndex((m) => m.t.split(/(?<=[.!?\n])\s+/).some((x) => NO_BUILD.test(x) && !/\?\s*$/.test(x)));
+    if (i < 0) return null;
+    return mine.slice(0, i + 1).reverse().map((m) => m.t.slice(0, 600));
+  } catch (e) { console.error(`worker gate failed: no-build check: ${e.message}`); return null; }
+}
+async function noBuildToday(q, persona = 'jarvis') { return !!(await holdSince(q, persona)); }
+const HOLD_SYSTEM = `Mr. Burrus is the owner of this code. Earlier today he put a build hold on (told his assistant not to build, file or start anything). Below are his messages from that hold onward, oldest first, ending with his newest message. Decide, by MEANING only, whether the build hold is lifted right now: YES if, after the hold, he said to take the hold off / lift it / start building again in any wording, OR his newest message (or a later one) is a plain order to build, start, fix, make or run something, including cancelling a job and starting a new one. NO if nothing after the hold orders work or lifts it (his newest message is only a question, comment, status ask, or the hold is his latest word on it, or he repeated or renewed the hold later). UNSURE only if it truly can't be told. Answer one word: YES, NO or UNSURE.`;
+async function holdLifted(msgs, current) {
+  const cur = String(current || '').trim();
+  const list = msgs.slice();
+  if (cur && !list.some((m) => m.trim() === cur.slice(0, 600).trim())) list.push(cur.slice(0, 1500));
+  try {
+    const user = `His messages, oldest first:\n${list.map((m, i) => `${i + 1}. ${m}`).join('\n')}\n\nIs the build hold lifted right now? YES, NO or UNSURE.`;
+    const out = await (deps && deps.judge ? deps.judge(HOLD_SYSTEM, user) : require('./llm').claudeText(HOLD_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 5, timeoutMs: 20000 }));
+    const w = String(out || '');
+    return /^\s*yes\b/i.test(w) ? 'yes' : /^\s*unsure\b/i.test(w) ? 'unsure' : 'no';
+  } catch (e) { console.error(`worker gate failed: hold check: ${e.message}`); return 'unsure'; }
 }
 async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
@@ -1837,9 +1855,14 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
     const prev0 = qr && !qr.his ? qr.body : await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   }
-  const hold = depth === 0 && !replay && ownerGo(asked) && await noBuildToday(d().query || require('./db').query, ara ? 'ara' : 'jarvis')
-    && !stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').split(/(?<=[.!?\n])\s+/).some((x) => EXPLICIT_GO.test(x.replace(LEAD_IN, '').replace(HAND_OVER, '').trim()));
-  if (hold) return { run: false, text: `${tagName}: NOT STARTED — he told you today not to build or file anything, and this message isn't an unmistakable go. Nothing is running. Say so in one line and ask once whether he wants it started now; never say he ordered it.` };
+  if (depth === 0 && !replay && ownerGo(asked)) {
+    const since = await holdSince(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
+    if (since) {
+      const own = stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '');
+      const v = await holdLifted(since, own);
+      if (v !== 'yes') return { run: false, text: `${tagName}: NOT STARTED — he put the build hold on today and nothing he said since lifts it or orders this${v === 'unsure' ? ' (it was unclear)' : ''}. Nothing is running. Say so in one line and ask once whether he wants it started now; never say he ordered it.` };
+    }
+  }
   if (depth === 0 && ownerGo(asked)) return { run: true };
   if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '')) && stripReply(asked)) {
     const prev = await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
