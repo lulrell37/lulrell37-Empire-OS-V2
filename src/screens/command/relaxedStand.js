@@ -194,7 +194,7 @@ export function makeRelaxedStand(root, opts = {}) {
   const meshAxis = meshAxes(root, rootInv, (n) => n);
   for (const s of SIDES) targets['hand_' + s] = { child: null, dir: dir(s === 'l' ? 1 : -1, armOut * 0.5, 0.05) };
   // Root-space orientation each target bone should have: the bind orientation swung so its segment points along the target.
-  const goal = {};
+  const goal = {}, fromDir = {};
   for (const [n, t] of Object.entries(targets)) {
     const boneDir = t.child ? rp(bone(t.child)).sub(rp(bone(n))).normalize() : null;
     let from = boneDir;
@@ -205,6 +205,7 @@ export function makeRelaxedStand(root, opts = {}) {
       if (from.dot(along) < 0) from.negate();
     }
     if (!from) continue;
+    fromDir[n] = from;
     goal[n] = new THREE.Quaternion().setFromUnitVectors(from, t.dir).multiply(bind[n].rq);
   }
   const footY = Math.min(rp(B.foot_l).dot(up), rp(B.foot_r).dot(up));
@@ -219,6 +220,60 @@ export function makeRelaxedStand(root, opts = {}) {
     b.updateMatrixWorld(true);
   }
   function toBind(n, w) { const b = bone(n); if (!b || !bind[n]) return; b.quaternion.slerp(bind[n].local, w); b.updateMatrixWorld(true); }
+
+  // Root-space orientation that points bone n's segment (mesh axis for arms) along d, from the bind pose.
+  const _gq = new THREE.Quaternion();
+  const goalToward = (n, d) => _gq.setFromUnitVectors(fromDir[n], d).multiply(bind[n].rq).clone();
+  // Current root-space direction from bone a to bone b.
+  const _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _ri = new THREE.Matrix4();
+  function curDir(a, b) { _ri.copy(root.matrixWorld).invert(); worldP(bone(a), _pa).applyMatrix4(_ri); worldP(bone(b), _pb).applyMatrix4(_ri); return _pb.sub(_pa).normalize().clone(); }
+  // Swing bone n (whose child is c) from where the clip has it to point along d (root space), keeping the clip's twist.
+  function aimFromCurrent(n, c, d, w) {
+    const cur = curDir(n, c), b = bone(n);
+    const swingW = new THREE.Quaternion().setFromUnitVectors(cur, d);                   // root space
+    const bw = worldQ(b, new THREE.Quaternion()), rq = rootWQ.clone().invert().multiply(bw);   // bone in root space
+    const tgt = swingW.multiply(rq);                                                     // swung, root space
+    setRootQ(n, tgt, w);
+  }
+
+  // WALK: the library walks carry the forearms out in front like a tray. Arms hang as in the stand and swing against the
+  // legs (read from the clip's own thighs, so they stay in step at any speed): an arm goes forward with the opposite leg.
+  function walk(w) {
+    if (w <= 0.001) return;
+    worldQ(root, rootWQ); dirty = true;
+    for (const s of SIDES) {
+      const sgn = s === 'l' ? 1 : -1, o = s === 'l' ? 'r' : 'l';
+      const ang = (x) => { const t = curDir('thigh_' + x, 'calf_' + x); return Math.atan2(t.dot(fwd), t.dot(down)); };   // + = that leg forward
+      // the difference between the legs (the clip leans both thighs a little forward): this arm forward when the OPPOSITE leg leads
+      const swing = THREE.MathUtils.clamp((ang(o) - ang(s)) * 0.5, -0.5, 0.5);
+      const hang = dir(sgn, armOut * 0.8, 0);
+      const fixUp = hang.clone().multiplyScalar(Math.cos(swing)).addScaledVector(fwd, Math.sin(swing)).normalize();   // tilt toward forward by the swing
+      const bend = 0.08 + Math.max(0, swing) * 0.5;                                     // a little more elbow going forward
+      const lower = fixUp.clone().addScaledVector(fwd, bend).normalize();
+      toBind('clavicle_' + s, w * 0.6);
+      setRootQ('upperarm_' + s, goalToward('upperarm_' + s, fixUp), w);
+      setRootQ('lowerarm_' + s, goalToward('lowerarm_' + s, lower), w);
+      if (fromDir['hand_' + s]) setRootQ('hand_' + s, goalToward('hand_' + s, lower.clone().addScaledVector(fwd, 0.05).normalize()), w);
+      for (const f of FINGERS) for (const k of ['01', '02', '03']) toBind(`${f}_${k}_${s}`, w * 0.7);
+    }
+  }
+
+  // SIT: the library sit spreads the knees and angles the shins in. Thighs go parallel (knees over the hips, a touch apart),
+  // shins straight down to flat feet. The clip keeps the hips, seat height, back and the hands on the lap.
+  function sit(w) {
+    if (w <= 0.001) return;
+    worldQ(root, rootWQ); dirty = true;
+    for (const s of SIDES) {
+      const sgn = s === 'l' ? 1 : -1;
+      const th = curDir('thigh_' + s, 'calf_' + s);
+      const lat = th.dot(side), along = th.clone().addScaledVector(side, -lat);         // drop the sideways splay
+      const d = along.addScaledVector(side, sgn * 0.04).normalize();
+      aimFromCurrent('thigh_' + s, 'calf_' + s, d, w);
+      aimFromCurrent('calf_' + s, 'foot_' + s, down.clone().addScaledVector(fwd, 0.06).addScaledVector(side, sgn * 0.02).normalize(), w);
+      setRootQ('foot_' + s, bind['foot_' + s].rq, w);
+      toBind('ball_' + s, w);
+    }
+  }
 
   // legsW / armsW in 0..1: how much of the relaxed stand replaces the clip this frame.
   function apply(legsW, armsW = legsW) {
@@ -283,5 +338,5 @@ export function makeRelaxedStand(root, opts = {}) {
     const a = new THREE.Vector3(0, 0, 0).applyMatrix4(pInv), b = liftDir.clone().multiplyScalar(shoeLift * Math.max(0, Math.min(1, w))).applyMatrix4(pInv);
     arm.position.copy(armY0).add(b.sub(a));
   }
-  return { apply: applyTracked, reset, lift, shoeLift, fitted, armOutDeg: THREE.MathUtils.radToDeg(armOut), hipHalf, shoulderX };
+  return { apply: applyTracked, walk, sit, reset, lift, shoeLift, fitted, armOutDeg: THREE.MathUtils.radToDeg(armOut), hipHalf, shoulderX };
 }

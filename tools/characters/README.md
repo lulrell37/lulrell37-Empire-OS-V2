@@ -28,3 +28,15 @@ no rebuild of the GLBs:
 - `reset()` before `mixer.update()`: bones a clip doesn't key (spine_01, ball_*, some fingers) never keep the stand after it fades.
 Proof: `viewer/render.mjs` with `opts.relax: 1`; a stand->sit fade ends within 0.04 deg of the plain clip for all ten.
 `node server/scripts/test-relaxed-stand.js`. Walking and sitting are unchanged (their own clips).
+
+## Walking, sitting, shoes (2026-12-12)
+
+`relaxedStand.js` also fixes the library's walk and sit on the photo bodies (app and preview, weighted by the clips):
+- `walk(w)`: the walk clips carry the forearms out front like a tray; arms now hang as in the stand and swing against the legs,
+  read each frame from the clip's own thighs (difference between the two, so they alternate at any speed).
+- `sit(w)`: the sit clips spread the knees and angle the shins in; thighs go parallel, shins straight down, feet flat. Hips,
+  seat height, back and hands on the lap stay the clip's.
+- `lift(w)`: heels / soles reach 16-22 cm under the bare body the builder stood on the floor; raised unless seated.
+- `inflate_garment.js <glb> <mesh> <metres> [r g b]`: pushes a garment out along its normals so skin can't show through.
+  H.A.V.E.N.'s flats (`clothes_toigo_flats`, both LODs): 9 mm and white 0.97 (her toes showed through as dark slivers).
+  Run it again after any rebuild of her GLBs.

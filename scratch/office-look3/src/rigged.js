@@ -42,8 +42,10 @@ export class RiggedBody{
   _tick(m,dt){if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;
     const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
     const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
-    const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};   // heels off the floor unless seated
-    m.relax.lift(1-seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)}));}
+    m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)));   // arms hang and swing against the legs
+    const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
+    const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
+    m.relax.sit(seated);m.relax.lift(1-seated);}   // knees together and feet flat when seated; heels off the floor unless seated
   _show(k){if(this.active===this.models[k])return;const prev=this.active;if(prev){this.group.remove(prev.root);}
     this.active=this.models[k];this.group.add(this.active.root);this.activeKey=k;
     if(prev&&prev.cur&&this.active){const n=prev.curName,t=prev.cur.time;this._play(this.active,n,{time:t,fade:0,loop:prev.curLoop,scale:prev.curScale});}}

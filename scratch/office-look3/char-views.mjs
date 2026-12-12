@@ -12,7 +12,7 @@ for(const id of ['ara','haven','selene','stephanie','aisha']){
     for(const o of Object.values(g.office.figs))if(o!==f)o.visible=false;
     rb.lod(2);for(let i=0;i<40&&!rb.models.hi;i++)await new Promise(r=>setTimeout(r,250));rb.lod(2);
     rb.state.phase='stand';for(let i=0;i<40;i++)rb.setPose({},1/30);
-    g.camera.position.set(X,71.2,Z+3.4);g.camera.lookAt(X,71.0,Z);g.camera.fov=34;g.camera.updateProjectionMatrix();g.renderer.render(g.scene,g.camera);
+    g.camera.position.set(X,71.3,Z+4.4);g.camera.lookAt(X,71.05,Z);g.camera.fov=34;g.camera.updateProjectionMatrix();g.renderer.render(g.scene,g.camera);
     for(const o of Object.values(g.office.figs))o.visible=true;f.visible=false;return rb.activeKey+' fitted:'+(rb.active.relax?rb.active.relax.fitted.length:'none');})()`);
   await b.shot('out/char_'+id+'.png');console.log(id,r,b.errors.length?b.errors[0].slice(0,200):'');}
 b.close();process.exit(0);
