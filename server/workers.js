@@ -37,7 +37,7 @@ const POLL_MS = () => Number(process.env.WORKER_POLL_MS) || 60e3;
 const NO_RUN_MS = 6 * 60e3; // dispatched but GitHub never started it
 const CODE_TIMEOUT_MS = () => (Number(process.env.WORKER_CODE_MIN) || 210) * 60e3; // per run; the job's own limit is 200
 // Big jobs run as several runs on the same branch (CONTINUE or the time limit): up to this many.
-const MAX_LEGS = () => Math.max(1, Math.min(6, Number(process.env.WORKER_MAX_RUNS) || 3));
+const MAX_LEGS = () => Math.max(1, Math.min(12, Number(process.env.WORKER_MAX_RUNS) || 6)); // no hard limits on a big job (owner, 2026-12-12): 6 runs of ~2 h 45 min, WORKER_MAX_RUNS up to 12
 // Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
 const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
@@ -1127,6 +1127,21 @@ async function statusText(owner = '') {
 }
 
 // For the app's strip: what's working and what just finished.
+// What earlier workers did on the same problem (owner, 2026-12-12: each worker started blank, so the next one guessed the
+// same way). Past workers whose title or task shares 2+ words with `q`, newest first, with their report. GET /workers/history.
+const STOP = new Set('the a an and or to of in on for with from this that it is be my his her our your fix make add build new get do'.split(' '));
+const words = (t) => new Set(String(t || '').toLowerCase().match(/[a-z0-9][a-z0-9.'-]{2,}/g)?.filter((w) => !STOP.has(w)) || []);
+async function history(q, limit = 6) {
+  await load();
+  const want = words(q);
+  return Object.values(list)
+    .filter((w) => w.endedAt || ['running', 'queued'].includes(w.status))
+    .map((w) => { const have = words(`${w.title} ${w.task || ''}`); let n = 0; for (const x of want) if (have.has(x)) n++; return { w, n }; })
+    .filter((x) => !want.size || x.n >= Math.min(2, want.size))
+    .sort((a, b) => b.n - a.n || (b.w.createdAt || 0) - (a.w.createdAt || 0))
+    .slice(0, limit)
+    .map(({ w }) => ({ id: w.id, title: w.title, kind: w.kind, status: w.status, partial: !!w.partial, branch: w.branch || '', started: w.createdAt, ended: w.endedAt || null, task: String(w.task || '').slice(0, 1500), report: String(w.result || '').slice(0, 4000) }));
+}
 async function forApp() {
   await load();
   const now = Date.now();
@@ -1868,4 +1883,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

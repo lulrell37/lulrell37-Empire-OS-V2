@@ -155,7 +155,7 @@ async function run(id, text) {
   const searches = direct.filter((t) => t.name === 'SEARCH_DRIVE');
   for (const t of searches) {
     const sk = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
-    const r = await pr.runInjections(tagText(t), 'jarvis', { depth: 1, sink: sk, asked: '', chain: ['jarvis'] }).catch((e) => `lookup failed: ${e.message}`);
+    const r = await pr.runInjections(tagText(t), 'jarvis', { depth: 1, sink: sk, asked: '', chain: ['jarvis'], worker: true }).catch((e) => `lookup failed: ${e.message}`);
     let note = '';
     try {
       const added = await addFiles(id, idsFromReceipt(r));
@@ -168,7 +168,7 @@ async function run(id, text) {
     const body = direct.map(tagText).join('\n');
     const sink = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
     // Inside a job (depth 1): hand-offs go through without the top-level gate, as KEEP MOVING says.
-    const looked = await pr.runInjections(body, 'jarvis', { depth: 1, sink, asked: '', chain: ['jarvis'] }).catch((e) => `lookup failed: ${e.message}`);
+    const looked = await pr.runInjections(body, 'jarvis', { depth: 1, sink, asked: '', chain: ['jarvis'], worker: true }).catch((e) => `lookup failed: ${e.message}`);
     if (looked) out.push(looked);
     const fx = await pr.applyEffects(body, sink.deliver, 'jarvis', { ownerText: '' }).catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
     for (const n of [...fx.notes, ...sink.notes]) out.push(`✓ ${n}`);

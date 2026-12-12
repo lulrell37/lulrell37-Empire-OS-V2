@@ -51,6 +51,7 @@ app.post('/redeploy', auth, (req, res) => require('./redeploy').requestRedeploy(
 // What's broken right now (server/sentinel.js) — the app's top strip reads it.
 app.get('/weather/live', auth, (req, res) => require('./morningBrief').weatherLive(req.query.place).then((text) => res.json({ text })).catch((e) => res.status(502).json({ error: e.message })));
 app.post('/features/request', auth, express.json(), (req, res) => require('./featureRequests').request(String(req.body.persona || 'ara'), String(req.body.need || ''), { asked: String(req.body.asked || ''), from: 'app' }).then((text) => res.json({ text })).catch((e) => res.status(500).json({ error: e.message })));
+app.get('/workers/history', auth, (req, res) => require('./workers').history(String(req.query.q || ''), Math.min(20, Number(req.query.limit) || 6)).then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/workers', auth, (req, res) => require('./workers').forApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/jobs', auth, (req, res) => require('./jobProgress').forApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/sentinel', auth, (req, res) => require('./sentinel').status().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
@@ -100,7 +101,10 @@ app.post('/shopify/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, r
 app.get('/worker-files/:id', async (req, res) => {
   const id = String(req.params.id || '');
   try {
-    if (!/^[\w-]{20,}$/.test(id) || !(await require('./workers').fileGrant(String(req.get('x-worker-token') || ''), id))) return res.status(403).json({ error: 'no access to that file' });
+    // Any file in his Drive for a running worker (its tools token + x-worker), or the files its task named (files token).
+    const tok = String(req.get('x-worker-token') || '');
+    const ok = await require('./workers').fileGrant(tok, id) || (req.get('x-worker') && await require('./workerTools').toolGrant(tok, String(req.get('x-worker'))));
+    if (!/^[\w-]{20,}$/.test(id) || !ok) return res.status(403).json({ error: 'no access to that file' });
     const f = await require('./google').driveStream(id, { format: String(req.query.format || '') });
     res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${String(f.name).replace(/[^\w. -]/g, '_')}"`, 'Cache-Control': 'no-store' });
     if (f.size) res.set('Content-Length', String(f.size));
@@ -132,6 +136,9 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
   if (typeof req.body === 'string' && /^\s*\{/.test(req.body)) { try { req.body = JSON.parse(req.body); } catch { /* raw text */ } }
   next();
 }, require('./workerTools').handler);
+// The whole server API for a running worker (server/workerApi.js): his workers are him, no limits; acting-in-the-world
+// writes still go through the tags' Confirm cards.
+require('./workerApi').mount(app);
 // His own website, "Welcome to The Empire" (server/site-empire, rebuilt from his Canva design): public.
 app.use('/etsy', require('./routes/etsy'));
 app.use('/elevencreative', require('./routes/elevenCreative'));

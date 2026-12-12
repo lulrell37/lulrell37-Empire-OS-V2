@@ -674,7 +674,7 @@ function stepFor(track, { name, arg }) {
   } catch { /* progress is never allowed to break a turn */ }
 }
 const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
-async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null } = {}) {
+async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
   const one = async (t) => { stepFor(track, t); return one0(t); };
@@ -696,7 +696,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         } catch (e) { return `DEEP RESEARCH "${arg}" failed: ${e.message}. Say so plainly; don't answer from memory.`; }
       }
       if (name === 'SEARCH_WEB' && arg) return `SEARCH_WEB "${arg}":\n${(await webResearch(arg)) || '(nothing found)'}`;
-      if (ARA_ONLY_READS.has(name) && persona !== 'ara') return `${name}: not yours — calendar and email are A.R.A.'s. Hand it to her: [RELAY_TO: ara | what he wants].`;
+      // His workers read email and the calendar themselves (owner, 2026-12-12: workers are him, no limits); sending stays a card.
+      if (ARA_ONLY_READS.has(name) && persona !== 'ara' && !worker) return `${name}: not yours — calendar and email are A.R.A.'s. Hand it to her: [RELAY_TO: ara | what he wants].`;
       if (tools.READ_TAGS.has(name)) {
         const out = await tools.readTag({ name, arg }, persona);
         return out ? `${name}${arg ? ` "${arg}"` : ''}:\n${out}` : '';
