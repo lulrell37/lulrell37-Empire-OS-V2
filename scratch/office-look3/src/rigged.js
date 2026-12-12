@@ -1,0 +1,80 @@
+// Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
+// 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
+// Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
+export const ANIM_PATH='../../assets/models/officeWorker.glb';
+export const charPath=(id,lod)=>`../../assets/models/characters/${id}${lod?'_lod':''}.glb`;
+export const LOD_NEAR=9;       // metres: closer than this the full-detail model shows
+export const LOD_FAR_HIDE=140; // beyond this nothing of the body needs to draw
+
+const cache=new Map();
+async function loadGLB(path){
+  if(cache.has(path))return cache.get(path);
+  const p=(async()=>{const pack=(typeof window!=='undefined'&&window.__PACK)||{};
+    const src=pack[path]||path;const buf=await(await fetch(src)).arrayBuffer();
+    return new Promise((res,rej)=>new GLTFLoader().parse(buf,'',res,rej));})();
+  cache.set(path,p);p.catch(()=>cache.delete(path));return p;
+}
+// The animation library is authored on the mannequin, whose armature carries a x100 scale: its position keys are in
+// 1/100 m. Our bodies are in metres, so the position keys are multiplied by 100 (rotations are unit-free).
+export const loadAnims=()=>loadGLB(ANIM_PATH).then(g=>g.animations.map(c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;}));
+
+const CLIP={walk:'Walk_Formal_Loop',walkCasual:'Walk_Loop',jog:'Jog_Fwd_Loop',idle:'Idle_Loop',talk:'Idle_Talking_Loop',
+  sitIdle:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',sitIn:'Sitting_Enter',sitOut:'Sitting_Exit',interact:'Interact',dance:'Dance_Loop'};
+const WALK_SPEED=1.6;
+
+// One Sims-style person. Same interface as people.js makeFigure (group + userData.setPose) so offices / city code keeps working.
+export class RiggedBody{
+  constructor(id,anims,opts={}){this.id=id;this.anims=anims;this.group=new THREE.Group();this.casual=!!opts.casual;
+    this.models={};this.active=null;this.state={sit:false,phase:'stand',clip:null,hold:0};this.wantHi=false;this.hiLoading=false;this.ready=false;}
+  async init(){const lod=await loadGLB(charPath(this.id,true));this.models.lod=this._make(lod);this._show('lod');this.ready=true;return this;}
+  _make(gltf){const root=cloneSkel(gltf.scene);root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
+      const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=4;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;}});}});
+    const mixer=new THREE.AnimationMixer(root);return{root,mixer,actions:{},cur:null};}
+  _show(k){if(this.active===this.models[k])return;const prev=this.active;if(prev){this.group.remove(prev.root);}
+    this.active=this.models[k];this.group.add(this.active.root);this.activeKey=k;
+    if(prev&&prev.cur&&this.active){const n=prev.curName,t=prev.cur.time;this._play(this.active,n,{time:t,fade:0,loop:prev.curLoop,scale:prev.curScale});}}
+  _clip(name){return THREE.AnimationClip.findByName(this.anims,'Armature|'+name);}
+  _play(m,name,{loop=true,fade=.3,time=0,scale=1}={}){if(!m)return;if(m.curName===name&&m.curLoop===loop){m.cur.timeScale=scale;return;}
+    const clip=this._clip(name);if(!clip)return;const a=m.mixer.clipAction(clip);a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);a.clampWhenFinished=!loop;a.timeScale=scale;a.time=time;
+    if(m.cur&&fade>0){a.fadeIn(fade).play();m.cur.fadeOut(fade);}else{if(m.cur)m.cur.stop();a.play();}m.cur=a;m.curName=name;m.curLoop=loop;m.curScale=scale;}
+  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;try{const g=await loadGLB(charPath(this.id,false));this.models.hi=this._make(g);if(this.wantHi)this._show('hi');}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;}
+  // distance to camera -> which model shows. Full detail loads the first time you get close.
+  lod(dist){if(!this.ready)return;this.wantHi=dist<LOD_NEAR;if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}else if(this.activeKey!=='lod'&&dist>LOD_NEAR*1.25)this._show('lod');
+    this.group.visible=dist<LOD_FAR_HIDE;}
+  setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;const want=!!p.sit;
+    if(want&&s.phase==='stand'){s.phase='sitIn';this._play(m,CLIP.sitIn,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitIn)||{duration:1}).duration;}
+    else if(!want&&(s.phase==='sit'||s.phase==='sitIn')){s.phase='sitOut';this._play(m,CLIP.sitOut,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitOut)||{duration:1}).duration;}
+    if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);m.mixer.update(dt);return;}}
+    if(s.phase==='sit'){this._play(m,p.typing?CLIP.sitTalk:CLIP.sitIdle,{fade:.35});}
+    else if(p.moving){const sp=p.speed||2.4;this._play(m,sp>5?CLIP.jog:(this.casual?CLIP.walkCasual:CLIP.walk),{fade:.25,scale:Math.max(.6,Math.min(1.6,sp/WALK_SPEED))});}
+    else if(p.talk)this._play(m,CLIP.talk,{fade:.3});
+    else if(p.emote==='interact')this._play(m,CLIP.interact,{fade:.3});
+    else if(p.emote==='dance')this._play(m,CLIP.dance,{fade:.3});
+    else this._play(m,CLIP.idle,{fade:.35});
+    m.mixer.update(dt);}
+}
+
+// Replace a procedural figure from people.js with the photo-built body (the label and everything else on the group stays).
+export async function upgradeFigure(fig,id,anims,opts){const b=new RiggedBody(id,anims,opts);await b.init();
+  fig.children.forEach(c=>{if(c!==fig.userData.label)c.visible=false;});fig.add(b.group);
+  const proc=fig.userData.setPose;fig.userData.rigged=b;fig.userData.setPoseProcedural=proc;fig.userData.setPose=(p,dt)=>b.setPose(p,dt);return b;}
+
+const RES_DEF={muse1:{name:'Jackie',color:'#c9a0ff'},resident1:{name:'Resident 1',color:'#8fd4ff'},resident2:{name:'Resident 2',color:'#ffd9a8'},resident3:{name:'Resident 3',color:'#ff7fb8'},resident4:{name:'Resident 4',color:'#ffb3c9'}};
+// City residents built from his unnamed photos: they live out in the world and wander on the same nav grid as the crowd.
+export class Residents{
+  constructor(scene,nav,anims,labelSprite,starts){this.nav=nav;this.list=[];this.scene=scene;this.labelSprite=labelSprite;this.anims=anims;this.R=Math.random;
+    Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name});});}
+  async init(){for(const p of this.list){const g=new THREE.Group();const b=new RiggedBody(p.id,this.anims,{casual:true});await b.init();g.add(b.group);
+      const s=this.labelSprite(p.name,RES_DEF[p.id].color,'',.5);s.position.y=2.1;g.add(s);this.scene.add(g);p.fig=g;p.body=b;}return this;}
+  pickDest(p){for(let t=0;t<12;t++){const a=this.R()*6.28,r=10+this.R()*45;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}p.wait=3;}
+  update(dt,camera,groundY){for(const p of this.list){if(!p.body)continue;
+      if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.35)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);}}
+      else{p.wait-=dt;if(p.wait<=0){p.wait=2+this.R()*5;this.pickDest(p);}}
+      const moving=!!(p.path&&p.path.length);p.fig.position.set(p.x,groundY(p.x,p.z),p.z);p.fig.rotation.y=p.yaw;
+      p.body.lod(camera.position.distanceTo(p.fig.position));p.body.setPose({moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null},dt);}}
+}

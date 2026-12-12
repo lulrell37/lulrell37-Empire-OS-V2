@@ -30,7 +30,33 @@ const MODEL=require('../../../assets/models/officeWorker.glb');
 const ALT_BODY_MODEL={
   quaterniusMale:require('../../../assets/models/personaBodyMale.glb'),
   quaterniusFemale:require('../../../assets/models/personaBodyFemale.glb'),
+  // Photo-built Sims-style people (tools/characters, MakeHuman -> Blender): the lighter copy is what's loaded and
+  // shown at first; the full-detail copy below swaps in when the camera is close (see setDetail).
+  char_haven:require('../../../assets/models/characters/haven_lod.glb'),
+  char_ara:require('../../../assets/models/characters/ara_lod.glb'),
+  char_selene:require('../../../assets/models/characters/selene_lod.glb'),
+  char_muse1:require('../../../assets/models/characters/muse1_lod.glb'),
+  char_stephanie:require('../../../assets/models/characters/stephanie_lod.glb'),
+  char_aisha:require('../../../assets/models/characters/aisha_lod.glb'),
+  char_resident1:require('../../../assets/models/characters/resident1_lod.glb'),
+  char_resident2:require('../../../assets/models/characters/resident2_lod.glb'),
+  char_resident3:require('../../../assets/models/characters/resident3_lod.glb'),
+  char_resident4:require('../../../assets/models/characters/resident4_lod.glb'),
 };
+// Full-detail copies of the photo-built bodies — same skeleton, same joint order, so geometry + materials swap 1:1.
+const HI_BODY_MODEL={
+  char_haven:require('../../../assets/models/characters/haven.glb'),
+  char_ara:require('../../../assets/models/characters/ara.glb'),
+  char_selene:require('../../../assets/models/characters/selene.glb'),
+  char_muse1:require('../../../assets/models/characters/muse1.glb'),
+  char_stephanie:require('../../../assets/models/characters/stephanie.glb'),
+  char_aisha:require('../../../assets/models/characters/aisha.glb'),
+  char_resident1:require('../../../assets/models/characters/resident1.glb'),
+  char_resident2:require('../../../assets/models/characters/resident2.glb'),
+  char_resident3:require('../../../assets/models/characters/resident3.glb'),
+  char_resident4:require('../../../assets/models/characters/resident4.glb'),
+};
+export const isCharBody=(key)=>typeof key==='string'&&key.startsWith('char_');
 
 export const CLIP={
   SIT_IDLE:'Armature|Sitting_Idle_Loop',
@@ -64,6 +90,7 @@ const WALK_SPEED=1.6; // office units/sec
 // yawToRotation for a character that might be on an alt body.
 export const MODEL_FORWARD_OFFSET=Math.PI;
 const FORWARD_OFFSET={mannequin:MODEL_FORWARD_OFFSET,quaterniusMale:0,quaterniusFemale:0};
+// char_* bodies face +Z at rest like the other Quaternius-skeleton bodies (verified against the exported rest pose).
 function forwardOffsetFor(bodyModel){return FORWARD_OFFSET[bodyModel]??0;}
 // rotation.y -> the unit vector that rotation actually points the model along,
 // in world space. `offset` defaults to the mannequin's for any caller that
@@ -130,6 +157,26 @@ export function preloadBodyModel(key){
   // Don't cache a failure — the next office open should get a fresh attempt.
   altBodyLoading[key].catch(()=>{delete altBodyLoading[key];});
   return altBodyLoading[key];
+}
+
+// Full-detail copy of a photo-built body (loaded the first time the camera gets close to that person).
+const altHiScenes={};
+const altHiLoading={};
+export function preloadBodyDetail(key){
+  if(!HI_BODY_MODEL[key])return Promise.resolve(null);
+  if(altHiScenes[key])return Promise.resolve(altHiScenes[key]);
+  if(altHiLoading[key])return altHiLoading[key];
+  altHiLoading[key]=(async()=>{const gltf=await loadGLTFModule(HI_BODY_MODEL[key]);altHiScenes[key]=gltf.scene;return gltf.scene;})();
+  altHiLoading[key].catch(()=>{delete altHiLoading[key];});
+  return altHiLoading[key];
+}
+// The clip library comes from the mannequin, whose armature has a x100 scale, so its position keys are in 1/100 m.
+// The photo-built bodies are in metres: same clips with the position keys x100 (rotations unchanged).
+let metreClips=null;
+export function clipsForMetreBodies(clips){
+  if(metreClips)return metreClips;
+  metreClips=clips.map(c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position'))t.values=Float32Array.from(t.values,v=>v*100);});return n;});
+  return metreClips;
 }
 
 // personaPics stores a `data:image/jpeg;base64,...` string (Settings' existing
@@ -257,7 +304,7 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
 
   const mixer=new THREE.AnimationMixer(root);
   const actionFor=(name)=>{
-    const clip=THREE.AnimationClip.findByName(baseGLTF.animations,name);
+    const clip=THREE.AnimationClip.findByName(isCharBody(bodyModel)?clipsForMetreBodies(baseGLTF.animations):baseGLTF.animations,name);
     return clip?mixer.clipAction(clip):null;
   };
   const actions={};
@@ -336,6 +383,27 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
     }
   }
 
+  // Level of detail for the photo-built bodies: swap each skinned mesh's geometry + material between the light and the
+  // full-detail copy (same skeleton, so nothing else changes). No-op for the mannequin and the older bodies.
+  let detailHi=false;const lightParts={};
+  function setDetail(hi){
+    if(!isCharBody(bodyModel)||hi===detailHi)return;
+    const hiScene=altHiScenes[bodyModel];
+    if(hi&&!hiScene){preloadBodyDetail(bodyModel).then(()=>{if(detailHi===false&&wantHi)setDetail(true);}).catch(()=>{});wantHi=true;return;}
+    wantHi=hi;
+    const hiMeshes={};if(hiScene)hiScene.traverse(o=>{if(o.isSkinnedMesh)hiMeshes[o.name]=o;});
+    root.traverse(o=>{
+      if(!o.isSkinnedMesh)return;
+      if(!lightParts[o.name])lightParts[o.name]={geometry:o.geometry,material:o.material};
+      const src=hi?hiMeshes[o.name]:null;
+      if(hi&&!src)return;
+      o.geometry=hi?src.geometry:lightParts[o.name].geometry;
+      o.material=hi?src.material:lightParts[o.name].material;
+    });
+    detailHi=hi;
+  }
+  let wantHi=false;
+
   function setFaceTexture(tex){
     if(!facePlate||!tex)return;
     facePlate.material.map=tex;
@@ -355,7 +423,7 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   }
 
   setMood('idle');
-  return{group:root,setMood,standUp,sitDown,walkTo,update,setFaceTexture,isTransitioning,dispose,forwardOffset,userData:{personaId:persona.id}};
+  return{group:root,setMood,standUp,sitDown,walkTo,update,setFaceTexture,setDetail,isTransitioning,dispose,forwardOffset,userData:{personaId:persona.id}};
 }
 
 export{loadFaceTexture};
