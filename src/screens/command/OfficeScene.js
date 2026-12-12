@@ -23,8 +23,12 @@ import{Renderer}from 'expo-three';
 import*as THREE from 'three';
 import{Gesture,GestureDetector}from 'react-native-gesture-handler';
 import{getPersona,PERSONA_LIST}from '../../personas/personas';
-import{desksForFloor,deskFor,floorForPersona,ROOM}from './officeLayout';
+import{desksForFloor,deskFor,floorForPersona,ROOM,ZONES}from './officeLayout';
 import{buildRoom}from './officeRoom';
+import{buildTower}from './officeShell';
+import{createWanderer,tick as wanderTick,arrive as wanderArrive,hold as wanderHold,drop as wanderDrop}from '../../game/wander';
+import{boardRows}from '../../game/officeBoard';
+import{fetchWorkers}from '../../services/sentinel';
 import{dressRoom,buildSkyline,timeOfDay}from './officeProps';
 import{loadOfficeProps}from './officePropsLoader';
 import{preloadOfficeModel,preloadBodyModel,createOfficeCharacter,loadFaceTexture,yawToRotation,worldForward}from './officeCharacter';
@@ -33,6 +37,9 @@ import{pinchDolly,clampDolly,MIN_CAM_HEIGHT,lodTier,lodStride,activityById}from 
 import bodyTypes from '../../../assets/persona-faces/body-types.json';
 import bodyModels from '../../../assets/persona-faces/body-models.json';
 
+// Tapping a persona no longer flies the camera to them: they stay where they are on screen and a chat bubble opens beside
+// them (owner, 2026-12-11). Flip to true to bring the face-to-face camera back.
+const FACE_TO_FACE=false;
 const DESK_CAM_OFFSET=new THREE.Vector3(0,1.55,2.1); // in front of a seated/standing character, roughly head height
 // officeWorker.glb's rig measures 1.83 world units tall at scale 1 (verified
 // directly, not assumed) — this brings every character to a consistent ~1.7
@@ -61,10 +68,16 @@ function fitOverview(){
 // contract (an unread-reply dot per desk, multi-select group launch) but
 // aren't wired into the visuals yet — a follow-up, not required for the
 // office itself to work.
-function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPersonas,busyPersonas,relayBusy,onPickPersona,onActivity,onLaunchGroup,level='office',onLevelChange},ref){
+function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPersonas,busyPersonas,relayBusy,onPickPersona,onActivity,onLaunchGroup,onAnchor,onLeave,level='office',onLevelChange},ref){
   const[status,setStatus]=useState('loading');
   const[floor,setFloor]=useState(()=>floorForPersona(personaId));
   const[labels,setLabels]=useState([]); // office level: {id,name,color,x,y} per desk on screen right now
+  const[boardRect,setBoardRect]=useState(null);
+  const[boardData,setBoardData]=useState(boardRows([]));
+  const[elevMenu,setElevMenu]=useState(false);
+  const[ride,setRide]=useState(null);     // 'Going up…' while the elevator moves
+  const onAnchorRef=useRef(onAnchor);
+  useEffect(()=>{onAnchorRef.current=onAnchor;},[onAnchor]);
   const engine=useRef({
     floor,level,personaId,
     camDolly:0,startDolly:0, // pinch only — the base framing already fits everyone, no pan needed
@@ -103,6 +116,27 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
     }
     return null;
   },[engine]);
+  const raycastKey=useCallback((x,y,key)=>{
+    const{camera,raycaster,roomsByFloor,floor:f,vw,vh}=engine;
+    const room=roomsByFloor&&roomsByFloor[f];
+    if(!camera||!raycaster||!room)return null;
+    raycaster.setFromCamera(new THREE.Vector2((x/vw)*2-1,-(y/vh)*2+1),camera);
+    for(const hit of raycaster.intersectObject(room.group,true)){
+      let o=hit.object;
+      while(o){if(o.userData&&o.userData[key]!=null)return o.userData[key];o=o.parent;}
+    }
+    return null;
+  },[engine]);
+  // where a screen point lands on the floor (y=0), clamped inside the glass
+  const floorPoint=useCallback((x,y)=>{
+    const{camera,raycaster,vw,vh}=engine;
+    if(!camera||!raycaster)return null;
+    raycaster.setFromCamera(new THREE.Vector2((x/vw)*2-1,-(y/vh)*2+1),camera);
+    const p=new THREE.Vector3();
+    if(!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),p))return null;
+    p.x=Math.max(-ROOM.halfW+0.8,Math.min(ROOM.halfW-0.8,p.x));p.z=Math.max(ROOM.backZ+1.2,Math.min(ROOM.frontZ-0.8,p.z));
+    return p;
+  },[engine]);
   const raycastActivity=useCallback((x,y)=>{
     const{camera,raycaster,roomsByFloor,floor:f,vw,vh}=engine;
     const room=roomsByFloor&&roomsByFloor[f];
@@ -128,9 +162,15 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       });
     const tap=Gesture.Tap().runOnJS(true).maxDistance(14)
       .onEnd((e,ok)=>{
-        if(!ok||levelRef.current!=='office')return;
+        if(!ok)return;
+        if(levelRef.current==='desk'){ // the bubble is up: a tap on another persona switches to them, anywhere else leaves the bubble be
+          const other=raycastAt(e.x,e.y);
+          if(other&&other!==personaIdRef.current)onPickPersona?.(other);
+          return;
+        }
         const id=raycastAt(e.x,e.y);
         if(id){onPickPersona?.(id);return;}
+        if(raycastKey(e.x,e.y,'elevatorTarget')!=null){setElevMenu(true);return;}
         const actId=raycastActivity(e.x,e.y);
         const act=actId&&activityById(actId);
         const spot=act&&engine.roomsByFloor[engine.floor]?.activitySpots?.find(sp=>sp.id===actId);
@@ -139,8 +179,30 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
           engine.activityFocus={spot,t:0,act};
         }
       });
-    return Gesture.Simultaneous(pinch,tap);
-  },[engine,raycastAt,raycastActivity,onPickPersona]);
+    // press and hold a persona, then drag: they stand up, follow your finger and stay where you drop them for a moment
+    const drag=Gesture.Pan().runOnJS(true).activateAfterLongPress(320)
+      .onStart(e=>{
+        if(levelRef.current!=='office')return;
+        const id=raycastAt(e.x,e.y);
+        const ch=id&&engine.characters[id];
+        if(!ch)return;
+        engine.drag={id};
+        const w=engine.wander&&engine.wander[id];
+        if(w)wanderHold(w);
+        ch.halt?.();ch.setMood('standIdle');
+      })
+      .onUpdate(e=>{
+        const d=engine.drag;if(!d)return;
+        const ch=engine.characters[d.id];const pt=floorPoint(e.x,e.y);
+        if(ch&&pt){ch.group.position.set(pt.x,0,pt.z);d.x=pt.x;d.z=pt.z;}
+      })
+      .onEnd(()=>{
+        const d=engine.drag;engine.drag=null;if(!d)return;
+        const w=engine.wander&&engine.wander[d.id];
+        if(w&&d.x!=null)wanderDrop(w,d.x,d.z,6);else if(w){w.held=false;w.state='there';w.t=2;w.plan={stop:{kind:'dropped'},dwell:2,wait:20};}
+      });
+    return Gesture.Simultaneous(pinch,Gesture.Exclusive(drag,tap));
+  },[engine,raycastAt,raycastActivity,raycastKey,floorPoint,onPickPersona]);
 
   // --- relay walk-over orchestration ------------------------------------
   // At most one relay target at a time in practice (CommandScreen awaits its
@@ -180,6 +242,27 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
   },[level,personaId,engine]);
 
   useEffect(()=>{if(level!=='office'){setLabels([]);engine.activityFocus=null;}},[level,engine]);
+
+  // the progress board on the wall reads the same job list the top strip used to show
+  useEffect(()=>{
+    if(!active)return;
+    let dead=false;
+    const pull=async()=>{try{const items=await fetchWorkers();if(!dead)setBoardData(boardRows(items));}catch{}};
+    pull();const iv=setInterval(pull,12000);
+    return()=>{dead=true;clearInterval(iv);};
+  },[active]);
+
+  // the elevator: pick a floor, or go down to the street (back to the city). It shows a short ride first.
+  const rideTo=useCallback((dest)=>{
+    setElevMenu(false);
+    const label=dest==='street'?'Going down to the street…':`Going to floor ${dest}…`;
+    setRide(label);
+    setTimeout(()=>{
+      setRide(null);
+      if(dest==='street')onLeave?.();
+      else{engine.camDolly=0;engine.activityFocus=null;setFloor(dest);}
+    },dest==='street'?1500:1100);
+  },[engine,onLeave]);
 
   const switchFloor=useCallback((f)=>{
     if(f===engine.floor)return;
@@ -229,12 +312,13 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       const rooms={};
       [1,2].forEach(f=>{
         const room=buildRoom(f);
-        try{dressRoom(room,officeProps);room.group.add(buildSkyline());}catch(e){console.warn('OFFICE: dressing failed',e?.message||e);}
+        try{dressRoom(room,officeProps);}catch(e){console.warn('OFFICE: dressing failed',e?.message||e);}
         room.group.visible=(f===engine.floor);
         scene.add(room.group);
         rooms[f]=room;
       });
       engine.roomsByFloor=rooms;
+      try{scene.add(buildTower());}catch(e){console.warn('OFFICE: tower failed',e?.message||e);}
 
       // One character per persona, both floors, created up front — cheap
       // (SkeletonUtils.clone shares buffers) and keeps floor-switching instant.
@@ -249,6 +333,12 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         engine.characters[p.id]=ch;
         const pic=personaPics&&personaPics[p.id];
         if(pic)loadFaceTexture(p.id,pic).then(tex=>tex&&ch.setFaceTexture(tex));
+      });
+      // every persona goes on breaks by themselves (game/wander.js); the plan lives here, the walking in officeCharacter
+      engine.wander={};
+      PERSONA_LIST.forEach(p=>{
+        const desk=deskFor(p.id);if(!desk)return;
+        engine.wander[p.id]=createWanderer(p.id,desksForFloor(desk.floor).map(d=>d.id));
       });
       setStatus('ready');
 
@@ -276,7 +366,34 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
             if(isFocus){
               ch.setMood(vizRef&&vizRef.speaking?'talk':'standIdle');
             }else if(!isAskerMidRelay&&!ch.isTransitioning()){
-              ch.setMood(busyRef.current&&busyRef.current.has(id)?'busy':'idle');
+              const w=engine.wander&&engine.wander[id];
+              if(!w||w.state==='seated')ch.setMood(busyRef.current&&busyRef.current.has(id)?'busy':'idle');
+              else if(!(engine.drag&&engine.drag.id===id))ch.setMood('standIdle');
+            }
+            // breaks: stand up, walk to the bar / lounge / whiteboard / a window / someone's door, stay a while, walk back, sit
+            const wd=engine.wander&&engine.wander[id];
+            if(wd&&!isFocus&&!isAskerMidRelay&&!(engine.drag&&engine.drag.id===id)&&!engine.relayTarget){
+              const order=wanderTick(wd,dt,busyRef.current&&busyRef.current.has(id));
+              if(order&&order.order==='walk'){
+                const wp=new THREE.Vector3(desk.x+Math.sin(desk.facing)*1.9,0,desk.z+Math.cos(desk.facing)*1.9);
+                const tgt=new THREE.Vector3(order.x,0,order.z);
+                ch.standUp(()=>ch.walkTo(wp,()=>ch.walkTo(tgt,()=>{
+                  const a=wanderArrive(wd,'stop');
+                  if(a){
+                    const st=a.stop;let yaw=0;
+                    if(st.kind==='whiteboard')yaw=Math.PI;
+                    else if(st.kind==='handoff'){const td=deskFor(st.to);if(td)yaw=Math.atan2(td.x-st.x,td.z-st.z);}
+                    ch.group.rotation.y=yawToRotation(yaw,ch.forwardOffset);ch.setMood('standIdle');
+                  }
+                })));
+              }else if(order&&order.order==='home'){
+                const wp=new THREE.Vector3(desk.x+Math.sin(desk.facing)*1.9,0,desk.z+Math.cos(desk.facing)*1.9);
+                const home=new THREE.Vector3(desk.x,0,desk.z);
+                ch.walkTo(wp,()=>ch.walkTo(home,()=>{
+                  ch.group.rotation.y=yawToRotation(desk.facing,ch.forwardOffset);
+                  ch.sitDown(()=>wanderArrive(wd,'home'));
+                }));
+              }
             }
             // level of detail: far characters update less often (lighter shell)
             const tier=lodTier(camera.position.distanceTo(ch.group.position));
@@ -288,7 +405,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         }
 
         // --- camera ---
-        if(levelRef.current==='desk'){
+        if(FACE_TO_FACE&&levelRef.current==='desk'){
           const ch=engine.characters[personaIdRef.current];
           if(ch){
             const p=ch.group.position;
@@ -334,9 +451,19 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         // EmpireCityScreen.js uses for its landmark labels. Throttled to ~8fps;
         // it's just text position, no need to run it every frame.
         lblAcc+=dt;
-        if(levelRef.current==='office'&&lblAcc>0.12&&room){
+        if(lblAcc>0.12&&room){
           lblAcc=0;
           const out=[];
+          if(levelRef.current==='desk'){ // the chat bubble sits beside whoever he tapped: tell the screen where their head is
+            const fc=engine.characters[personaIdRef.current];
+            if(fc){tmpV.set(fc.group.position.x,1.9,fc.group.position.z).project(camera);onAnchorRef.current?.({x:(tmpV.x*0.5+0.5)*engine.vw,y:(-tmpV.y*0.5+0.5)*engine.vh,w:engine.vw,h:engine.vh});}
+          }
+          // the progress board on the right wall: where it is on screen right now, so the card can sit on it
+          {const B=ZONES.board;let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9,vis=false;
+            for(const[dz,dy]of[[-1,-1],[1,-1],[-1,1],[1,1]]){tmpV.set(B.x,B.y+dy*B.h/2,B.z+dz*B.w/2).project(camera);if(tmpV.z>-1&&tmpV.z<1)vis=true;const bx=(tmpV.x*0.5+0.5)*engine.vw,by=(-tmpV.y*0.5+0.5)*engine.vh;minX=Math.min(minX,bx);maxX=Math.max(maxX,bx);minY=Math.min(minY,by);maxY=Math.max(maxY,by);}
+            const rect=vis&&engine.floor===1&&levelRef.current==='office'?{x:minX,y:minY,w:maxX-minX,h:maxY-minY}:null;
+            const prev=engine._boardRect;if((!rect&&prev)||(rect&&(!prev||Math.abs(prev.x-rect.x)>3||Math.abs(prev.y-rect.y)>3||Math.abs(prev.w-rect.w)>3)))setBoardRect(rect);engine._boardRect=rect;}
+          if(levelRef.current==='office'){
           for(const d of room.desks){
             const ch=engine.characters[d.id];
             if(!ch)continue;
@@ -348,6 +475,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
             out.push({id:d.id,name:persona.name,color:persona.color,x:sx,y:sy});
           }
           setLabels(out);
+          }
         }
       };
       animate();
@@ -390,6 +518,19 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
             </View>
           )}
 
+          {level==='office'&&boardRect&&(
+            <View pointerEvents="none" style={[s.board,{left:Math.max(4,boardRect.x+boardRect.w/2-92),top:Math.max(4,boardRect.y+boardRect.h/2-Math.min(80,22+boardData.rows.length*15))}]}>
+              <Text style={s.boardT}>{boardData.title} · {boardData.summary}</Text>
+              {boardData.empty?<Text style={s.boardRow}>nothing running</Text>:boardData.rows.map((r,i)=>(
+                <View key={i} style={s.boardLine}>
+                  <Text style={s.boardRow} numberOfLines={1}>{r.who} · {r.title}</Text>
+                  <View style={s.boardBar}><View style={[s.boardFill,{width:`${r.percent==null?8:r.percent}%`,backgroundColor:r.state==='failed'?'#E05555':r.state==='done'?'#4CAF50':'#2E86FF'}]}/></View>
+                </View>
+              ))}
+              {boardData.more>0&&<Text style={s.boardRow}>+{boardData.more} more</Text>}
+            </View>
+          )}
+
           {level==='desk'&&(
             <View style={s.rail} pointerEvents="none">
               <Text style={[s.railT,{color}]}>{getPersona(personaId).name}</Text>
@@ -398,6 +539,21 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         </View>
       </GestureDetector>
 
+      {ride&&(
+        <View style={s.ride} pointerEvents="none"><Text style={s.rideT}>{ride}</Text></View>
+      )}
+      {elevMenu&&level==='office'&&(
+        <View style={s.elev}>
+          <Text style={s.elevT}>ELEVATOR</Text>
+          {[1,2].map(f=>(
+            <TouchableOpacity key={f} style={[s.elevBtn,floor===f&&{borderColor:color}]} onPress={()=>rideTo(f)}>
+              <Text style={s.elevBtnT}>{floor===f?`FLOOR ${f} · HERE`:`GO UP/DOWN TO FLOOR ${f}`}</Text>
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity style={s.elevBtn} onPress={()=>rideTo('street')}><Text style={s.elevBtnT}>⬇ LEAVE · GO TO THE STREET</Text></TouchableOpacity>
+          <TouchableOpacity onPress={()=>setElevMenu(false)}><Text style={s.elevClose}>CLOSE</Text></TouchableOpacity>
+        </View>
+      )}
       {level==='office'&&(
         <View style={s.floorCtl} pointerEvents="box-none">
           {[1,2].map(f=>(
@@ -419,6 +575,19 @@ const s=StyleSheet.create({
   labelT:{fontFamily:'monospace',fontSize:10,fontWeight:'700',letterSpacing:1,textShadowColor:'#000',textShadowRadius:4,textShadowOffset:{width:0,height:1}},
   rail:{position:'absolute',top:12,left:0,right:0,alignItems:'center'},
   railT:{fontFamily:'monospace',fontSize:11,fontWeight:'700',letterSpacing:3,textShadowColor:'#000',textShadowRadius:4,textShadowOffset:{width:0,height:1}},
+  board:{position:'absolute',width:184,paddingVertical:6,paddingHorizontal:8,borderRadius:6,backgroundColor:'rgba(10,14,22,0.82)',borderWidth:1,borderColor:'rgba(46,134,255,0.6)'},
+  boardT:{color:'#9fc4ff',fontSize:8,fontFamily:'monospace',fontWeight:'700',letterSpacing:1.4,marginBottom:3},
+  boardLine:{marginBottom:3},
+  boardRow:{color:'#dfe6f2',fontSize:8,fontFamily:'monospace'},
+  boardBar:{height:3,borderRadius:2,backgroundColor:'rgba(255,255,255,0.12)',marginTop:2,overflow:'hidden'},
+  boardFill:{height:3,borderRadius:2},
+  ride:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,0.55)'},
+  rideT:{color:'#ffd24a',fontFamily:'monospace',fontSize:13,fontWeight:'700',letterSpacing:2},
+  elev:{position:'absolute',left:24,right:24,bottom:90,padding:12,borderRadius:10,backgroundColor:'rgba(12,14,20,0.94)',borderWidth:1,borderColor:'#ffd24a',gap:8},
+  elevT:{color:'#ffd24a',fontFamily:'monospace',fontSize:11,fontWeight:'700',letterSpacing:3,textAlign:'center'},
+  elevBtn:{paddingVertical:9,borderRadius:6,borderWidth:1,borderColor:'#333',alignItems:'center'},
+  elevBtnT:{color:'#ddd',fontFamily:'monospace',fontSize:10,fontWeight:'700',letterSpacing:1.2},
+  elevClose:{color:'#777',fontFamily:'monospace',fontSize:9,textAlign:'center',letterSpacing:2,paddingTop:4},
   floorCtl:{position:'absolute',right:12,bottom:16,gap:8},
   floorBtn:{paddingVertical:8,paddingHorizontal:12,borderRadius:6,borderWidth:1,borderColor:'#222',backgroundColor:'rgba(0,0,0,0.5)',alignItems:'center'},
   floorT:{color:'#999',fontSize:9,fontFamily:'monospace',fontWeight:'700',letterSpacing:1.5},

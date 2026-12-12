@@ -47,6 +47,9 @@ import{loadKeys,loadGitHubToken}from '../services/keyStore';
 import useEmpireStore from '../store/useEmpireStore';
 import{useIsFocused,useFocusEffect,CommonActions}from '@react-navigation/native';
 import OfficeScene from './command/OfficeScene';
+import PersonaBubble from './command/PersonaBubble';
+import{relationshipOf,touchFromText}from '../game/gameStore';
+import{treeOf}from '../game/family';
 import Canvas from './command/Canvas';
 import ActivityPane from './command/ActivityPane';
 import{convokeCouncil}from '../services/council';
@@ -110,6 +113,8 @@ export default function CommandScreen({navigation,route}){
   const[activePersona,setActivePersona]=useState('jarvis');
   const[mode,setMode]=useState('direct');
   const[input,setInput]=useState('');
+  const[bubbleAnchor,setBubbleAnchor]=useState(null); // where the tapped persona is on screen: the chat bubble opens beside them
+  const[bubbleRel,setBubbleRel]=useState(null);       // their friendship + romance bars
   const[pendingImages,setPendingImages]=useState([]); // staged {uri,mime} — attached but not sent until SEND
   const[messages,setMessages]=useState([]);
   const[groupMessages,setGroupMessages]=useState([]);
@@ -1558,6 +1563,12 @@ export default function CommandScreen({navigation,route}){
 
   const jarvisBuildFilter=useCallback((j)=>!j.project_name,[]);
   const firmBuildFilter=useCallback((j)=>!!projectRef.current&&j.project_name===projectRef.current.name,[project?.name]);// eslint-disable-line react-hooks/exhaustive-deps
+  // the bars for whoever is open in the bubble
+  useEffect(()=>{
+    if(orbLevel!=='desk'||mode!=='direct'){return;}
+    let dead=false;relationshipOf(activePersona).then(r=>{if(!dead)setBubbleRel(r);}).catch(()=>{});
+    return()=>{dead=true;};
+  },[orbLevel,mode,activePersona]);
   const pickPersonaFromOrb=useCallback((id)=>{setMode('direct');setActivePersona(id);setOrbLevel('desk');},[]);
   // A wall object was tapped in the office: open the function it stands for.
   const openActivity=useCallback((act)=>{
@@ -1632,7 +1643,7 @@ export default function CommandScreen({navigation,route}){
     const shown=text||`[${imgs.length} image${imgs.length>1?'s':''} attached]`;
     const userMsg={id:Date.now().toString(),role:'user',content:shown,persona:'user',images:imgs.map(i=>i.uri)};
     if(isGroup)setGroupMessages(prev=>[...prev,userMsg]);
-    else{setMessages(prev=>[...prev,userMsg]);await saveMessage(activePersona,'user',shown,'direct');}
+    else{setMessages(prev=>[...prev,userMsg]);await saveMessage(activePersona,'user',shown,'direct');touchFromText(activePersona,text).then(r=>setBubbleRel(r)).catch(()=>{});}
     await runRound(modelText,isGroup,[
       ...extractUrls(text).map(u=>({type:'link',url:u})),
       ...imgs.map(i=>({type:'image',uri:i.uri,mime:i.mime})),
@@ -2864,7 +2875,24 @@ export default function CommandScreen({navigation,route}){
           onPickPersona={pickPersonaFromOrb}
           onActivity={openActivity}
           onLaunchGroup={launchGroupFromOrb}
+          onAnchor={setBubbleAnchor}
+          onLeave={goToCity}
         />
+        {orbLevel==='desk'&&mode==='direct'&&bubbleAnchor&&(
+          <PersonaBubble
+            persona={cp}
+            anchor={bubbleAnchor}
+            messages={messages}
+            rel={bubbleRel}
+            input={input}
+            onChangeText={t=>{inputRef.current=t;setInput(t);}}
+            onSend={send}
+            sending={loading}
+            onActivity={()=>setView('activity')}
+            onClose={()=>setOrbLevel('office')}
+            onFamily={()=>{const t=treeOf(activePersona);Alert.alert(t.name+' — family',t.text);}}
+          />
+        )}
         {artifact&&<Canvas ref={canvasRef} artifact={artifact} accent={cp.color} onClose={()=>setArtifact(null)}/>}
         </View>
       ):view==='activity'?(

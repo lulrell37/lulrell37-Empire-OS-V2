@@ -335,6 +335,8 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
     state.walk={target:target.clone(),onDone:cb};
   }
   function isTransitioning(){return!!(state.walk||state.oneShotActive);}
+  // picked up by a drag: drop any walk and any half-played stand/sit one-shot so he can be carried
+  function halt(){state.walk=null;state.oneShotActive=false;crossTo(actions.STAND_IDLE);}
 
   function update(dt){
     mixer.update(dt);
@@ -374,7 +376,7 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   }
 
   setMood('idle');
-  return{group:root,setMood,standUp,sitDown,walkTo,update,setFaceTexture,isTransitioning,dispose,forwardOffset,userData:{personaId:persona.id}};
+  return{group:root,setMood,standUp,sitDown,walkTo,halt,update,setFaceTexture,isTransitioning,dispose,forwardOffset,userData:{personaId:persona.id}};
 }
 
 export{loadFaceTexture};
