@@ -9,6 +9,7 @@ import{mergeGeometries}from 'three/examples/jsm/utils/BufferGeometryUtils';
 import{getPersona}from '../../personas/personas';
 import{desksForFloor,ROOM}from './officeLayout';
 import{buildShell}from './officeShell';
+import{activityForSlot}from './officeRules';
 
 export const CEIL_H=4.4;
 export const DESK_W=1.5,DESK_D=0.85,DESK_TOP_H=0.05,DESK_LEG_H=0.72;
@@ -216,6 +217,18 @@ export function buildRoom(floor){
   // the photo's shell: wood floor, glass walls, bays, lounge, coffee bar, elevator, progress board (officeShell.js)
   const plan=buildShell(g,desks,floor);
   const activitySpots=[];
+  // framed wall art that opens an activity (tap): on the side walls, clear of the progress board (right wall z -4..1) and the elevator (left z 5.9)
+  const artColors=[0x6C8EBF,0xB05A5A,0x4A9E7A,0xE4572E,0xC9A24A];
+  const artSpots=[{side:-1,z:-5.6},{side:-1,z:-2.2},{side:-1,z:1.6},{side:1,z:3.6},{side:1,z:6.2}];
+  g.add(new THREE.Mesh(mergeGeometries(artSpots.map(({side,z})=>new THREE.BoxGeometry(0.02,0.6,0.44).translate(side*(ROOM.halfW-0.08),2.4,z))),mat(TRIM)));
+  artSpots.forEach(({side,z},i)=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(0.44,0.6),mat(artColors[i%artColors.length],{roughness:0.8}));
+    m.position.set(side*(ROOM.halfW-0.091),2.4,z);m.rotation.y=side>0?-Math.PI/2:Math.PI/2;g.add(m);
+    const act=activityForSlot(i);
+    const c=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.9,0.9),new THREE.MeshBasicMaterial({visible:false}));
+    c.position.set(side*(ROOM.halfW-0.4),2.4,z);c.userData.activityTarget=act.id;g.add(c);
+    activitySpots.push({id:act.id,x:c.position.x,y:2.4,z,side});
+  });
 
   // --- desks: shared desktop/legs/chair, per-desk monitor + role props ---
   const deskWorld={};

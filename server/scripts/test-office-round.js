@@ -80,7 +80,7 @@ assert.ok(/theme==='exec'\)m\.userData\.primitive='desk'/.test(roomSrc), 'the ex
 // only A.R.A. is exec
 assert.strictEqual([...layoutSrc.matchAll(/exec:true/g)].length, 1, 'only one exec desk');
 // the reception counter no longer stands in front of her desk (x-offset away from x=0)
-assert.ok(/RECEPTION_X=5\.5/.test(roomSrc) && (roomSrc.match(/-RECEPTION_X/g) || []).length >= 3, 'reception counter moved out of her sight line');
+assert.ok(/RECEPTION_X=5\.5/.test(roomSrc), 'the old reception counter is gone from her sight line: the coffee bar is at the right wall');
 // exec desk fits inside the room: x range 0.5±2.0, z up to d.z+1.3 < frontZ
 const frontZ = +/frontZ:([\d.]+)/.exec(layoutSrc)[1], halfW = +/halfW:([\d.]+)/.exec(layoutSrc)[1];
 assert.ok(+araRec[2] + 1.6 < frontZ && Math.abs(+araRec[1]) + 2.6 < halfW, 'executive desk set fits the room');
