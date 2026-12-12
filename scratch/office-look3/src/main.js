@@ -3,6 +3,7 @@ import {clamp,lerp,smooth,col} from './util.js';
 import {Sky} from './sky.js';
 import {buildWorld,groundY,TOWER,HOUSE} from './world.js';
 import {makeFigure,Crowd,Cars} from './people.js';
+import {loadAnims,upgradeFigure} from './rigged.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,drawBoard,JobSim} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT} from './textures.js';
@@ -28,6 +29,10 @@ const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
 const cars=new Cars(scene,mobile?28:44,mobile);
 const jobs=new JobSim();
+// ---- photo-built Sims-style people (rigged, animated, level of detail); a body that fails to load keeps the simple figure
+const RIGGED=['haven','ara','selene','stephanie','aisha'];
+loadAnims().then(anims=>Promise.all(RIGGED.map(id=>upgradeFigure(office.figs[id],id,anims).catch(e=>console.warn('body failed',id,e&&e.message))))).catch(e=>console.warn('animations failed',e&&e.message));
+const lodFigures=()=>{for(const id of RIGGED){const b=office.figs[id].userData.rigged;if(b)b.lod(camera.position.distanceTo(office.figs[id].position));}};
 // ---- player: Mr. Burrus
 const player=makeFigure({shirt:'#1c2233',pants:'#1c2233',tie:'#d4a017',skin:'#8a5a3a',hair:'#0e0b09',label:'MR. BURRUS',labelColor:'#ffd24a',big:true});scene.add(player);
 const P={x:25,z:-3,y:0,yaw:Math.PI,path:null,moving:false,onArrive:null,speed:4.6,mode:'city'};
@@ -86,7 +91,7 @@ function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
     else if(a.state==='idle'){a.wait-=dt;if(a.wait<=0)sendDesk(a);}
     const moving=a.state==='go'&&a.path&&a.path.length>0,held=a.state==='held';
     f.position.set(a.x,OFFY+(held?.45:0),a.z);f.rotation.y=a.yaw+(held?Math.sin(performance.now()*.01)*.2:0);
-    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0},dt);}}
+    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:id===selected&&a.state!=='go'},dt);}}
 
 // ---- clicks / picking
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -188,7 +193,7 @@ if(q.get('jobs')){const pull=async()=>{try{const r=await fetch(q.get('jobs'));jo
 // ---- main loop
 let boardT=0,lastFrame=performance.now(),slow=0;
 function step(dt){t+=dt;for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';updatePlayer(dt);updatePersonas(dt);crowd.update(dt,t);cars.update(dt);jobs.tick(dt);
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';updatePlayer(dt);updatePersonas(dt);crowd.update(dt,t);lodFigures();cars.update(dt);jobs.tick(dt);
   if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;selRing.position.set(a.x,OFFY+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=26.6;cam.tz=-34;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
   if(cam.rise){const u=clamp((t-cam.rise.t0)/cam.rise.dur,0,1),e=smooth(0,1,u);if(P.mode==='city'){cam.ty=lerp(cam.rise.from.ty,OFFY+1.5,smooth(0,.5,u));cam.dist=lerp(cam.rise.from.dist,22,smooth(0,.5,u));cam.pitch=lerp(cam.rise.from.pitch,.72,e);cam.tx=25;cam.tz=-18;}}
