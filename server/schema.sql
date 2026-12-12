@@ -166,3 +166,37 @@ CREATE TABLE IF NOT EXISTS cron_claims (
   key text PRIMARY KEY,
   at  bigint NOT NULL
 );
+
+-- Empire City's real-life feed (server/routes/game.js, server/tgUser.js).
+-- His personal Telegram account session: full access to his account, so it lives here
+-- and NEVER in sync_rows (nothing syncs it to the phone, logs it or puts it in a prompt).
+CREATE TABLE IF NOT EXISTS tg_user_session (
+  id         int    PRIMARY KEY DEFAULT 1,
+  session    text   NOT NULL,
+  phone_hint text,
+  updated_at bigint NOT NULL
+);
+-- Messages that reached his personal Telegram account, for the game's notifications.
+CREATE TABLE IF NOT EXISTS tg_user_msgs (
+  id         bigserial PRIMARY KEY,
+  msg_key    text   UNIQUE NOT NULL,      -- '<peerId>:<messageId>'
+  peer_id    text   NOT NULL,
+  chat_title text,
+  sender     text,
+  body       text   NOT NULL,
+  is_group   boolean NOT NULL DEFAULT false,
+  muted      boolean NOT NULL DEFAULT false,
+  out        boolean NOT NULL DEFAULT false,
+  ts         bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tg_user_msgs_ts_idx ON tg_user_msgs (ts DESC);
+-- Every notification his phone shows, forwarded by the app (modules/notify-forward).
+CREATE TABLE IF NOT EXISTS phone_notifs (
+  id      bigserial PRIMARY KEY,
+  n_key   text   UNIQUE NOT NULL,
+  app     text,
+  title   text,
+  body    text,
+  ts      bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS phone_notifs_ts_idx ON phone_notifs (ts DESC);

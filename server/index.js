@@ -66,7 +66,8 @@ app.use('/council', auth, json, require('./routes/council'));
 app.use('/stephanie', auth, json, require('./routes/stephanie'));
 app.use('/shared', auth, json, require('./routes/shared')); // the app's copy of Telegram's switches, news, quiz and follow-through
 app.use('/memory', auth, json, require('./routes/memory')); // the app's way to the server's own memory (step 2)
-app.use('/chat', auth, json, require('./routes/chat')); // one thread per persona, app + Telegram; desk alerts split out for the activity tab
+app.use('/chat', auth, json, require('./routes/chat'));
+app.use('/game', auth, json, require('./routes/game')); // Empire City: save, money, talk, feed, HUD, phone notifications, his personal Telegram // one thread per persona, app + Telegram; desk alerts split out for the activity tab
 app.use('/jarvis', auth, json, require('./routes/jarvis'));
 app.use('/clips', auth, json, require('./routes/clips'));
 app.use('/browse', auth, json, require('./routes/browse'));
@@ -136,6 +137,9 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
 app.use('/etsy', require('./routes/etsy'));
 app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
+// Empire City, the game (routes/city.js): public page, served gzipped from the `empire-city` release; its data calls need the key.
+app.use('/city', require('./routes/city').router);
+setTimeout(() => require('./routes/city').prewarm(), 4 * 60e3).unref();
 setTimeout(() => require('./routes/empireSite').prewarm(), 3 * 60e3).unref();
 
 app.use((req, res) => res.status(404).json({ error: 'not found' }));
@@ -181,6 +185,8 @@ db.init()
     // Fixes this restart put live are replayed on the live server (server/fixVerify.js).
     setTimeout(() => require('./fixVerify').afterBoot().catch((e) => console.error('fix verify failed: after boot:', e.message)), 90000);
     setTimeout(() => require('./featureRequests').followUps().catch((e) => console.error('feature requests failed:', e.message)), 40000);
+    // His personal Telegram in Empire City (server/tgUser.js): connects only once he has signed in from the game; TG_USER=off / switch tg_user.
+    setTimeout(() => { try { require('./tgUser').start(); } catch (e) { console.error(`tg user failed: ${e.message}`); } }, 50000);
     setTimeout(() => require('./claimCheck').followUps().catch((e) => console.error('claim check failed: follow-ups:', e.message)), 42000);
     startNudgeCron();
     startReminderCron();

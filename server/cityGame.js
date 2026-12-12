@@ -1,0 +1,118 @@
+// Empire City's save and his real money (owner, 2026-12-12: "money updated by me").
+// The game's whole save is one synced row: sync_rows table `city_state`, sync_id `main`.
+// Its shape belongs to the game, except `money` = { pocket, bank, history: [{ t, field, from,
+// to, note, by }] }, which the server reads and writes too: he sets it in the game's phone,
+// or tells A.R.A. / A.T.L.A.S. ([SET_MONEY]), and both of them see it in their context.
+// node server/scripts/test-city-game.js
+const TABLE = 'city_state';
+const ROW = 'main';
+const HISTORY_MAX = 500;
+const NAMES = new Set(['SET_MONEY', 'MONEY_STATUS']);
+const WHO = new Set(['ara', 'atlas']);
+
+const MONEY_TOOLS = ` - [SET_MONEY: pocket|bank | amount | note] — when Mr. Burrus tells you what cash he has on him (pocket) or what's in his bank ("I've got $240 on me", "bank's at 3,100 after rent"). Sets the number he gave, not a change, unless he says "add"/"spent": then work out the new total from the MONEY ON HAND line and set that. Only on his own words; report the receipt. [MONEY_STATUS] reads both with the last changes. This is his real money as he reports it, shown in Empire City's phone and HUD.`;
+
+let deps = null;
+const d = () => deps || {
+  row: (t, id) => require('./syncStore').syncedRow(t, id),
+  upsert: (t, id, data) => require('./syncStore').upsertSyncRow(t, id, data),
+  query: (...a) => require('./db').query(...a),
+};
+
+const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
+const ownerOnly = (asked) => String(asked || '').trim() && !SYSTEM_TURN.test(String(asked));
+const num = (v) => { const n = Number(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : null; };
+const usd = (n) => `$${(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function cleanMoney(m) {
+  const o = m && typeof m === 'object' ? m : {};
+  return {
+    pocket: num(o.pocket) || 0,
+    bank: num(o.bank) || 0,
+    history: Array.isArray(o.history) ? o.history.slice(-HISTORY_MAX) : [],
+  };
+}
+
+async function getState() {
+  const { rows } = await d().query('SELECT data, updated_at FROM sync_rows WHERE table_name = $1 AND sync_id = $2 AND deleted = false', [TABLE, ROW]);
+  if (!rows[0]) return { state: null, updated_at: 0 };
+  const data = rows[0].data || {};
+  return { state: data.state || null, updated_at: Number(rows[0].updated_at) || 0 };
+}
+
+// The game saves its whole state. Money moves the persona tags made while the game
+// was open would be lost by a blind overwrite, so history is merged by entry and the
+// newest money entry decides the totals.
+async function putState(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('state must be an object');
+  const cur = (await getState()).state || {};
+  const next = { ...state };
+  if (cur.money || next.money) {
+    const a = cleanMoney(cur.money), b = cleanMoney(next.money);
+    const seen = new Set();
+    const history = [...a.history, ...b.history]
+      .filter((h) => { const k = `${h.t}|${h.field}|${h.to}|${h.by}`; if (seen.has(k)) return false; seen.add(k); return true; })
+      .sort((x, y) => (Number(x.t) || 0) - (Number(y.t) || 0))
+      .slice(-HISTORY_MAX);
+    const lastA = a.history.length ? Number(a.history[a.history.length - 1].t) || 0 : 0;
+    const lastB = b.history.length ? Number(b.history[b.history.length - 1].t) || 0 : 0;
+    const base = lastA > lastB ? a : b;
+    next.money = { pocket: base.pocket, bank: base.bank, history };
+  }
+  await d().upsert(TABLE, ROW, { state: next, saved_at: Date.now() });
+  return getState();
+}
+
+async function money() {
+  return cleanMoney(((await getState()).state || {}).money);
+}
+
+async function setMoney(field, amount, note = '', by = 'game') {
+  if (!['pocket', 'bank'].includes(field)) throw Object.assign(new Error('field must be pocket or bank'), { user: true });
+  const to = num(amount);
+  if (to == null) throw Object.assign(new Error(`"${amount}" isn't an amount`), { user: true });
+  const cur = (await getState()).state || {};
+  const m = cleanMoney(cur.money);
+  const entry = { t: Date.now(), field, from: m[field], to, note: String(note || '').slice(0, 200), by };
+  m[field] = to;
+  m.history = [...m.history, entry].slice(-HISTORY_MAX);
+  await d().upsert(TABLE, ROW, { state: { ...cur, money: m }, saved_at: Date.now() });
+  return { money: m, entry };
+}
+
+// The line A.R.A. and A.T.L.A.S. carry every turn.
+async function walletLine() {
+  try {
+    const m = await money();
+    if (!m.history.length && !m.pocket && !m.bank) return '[MONEY ON HAND: he hasn\'t set his pocket cash or bank balance yet (Empire City\'s phone, or tell you and you [SET_MONEY]).]';
+    const last = m.history[m.history.length - 1];
+    const when = last ? new Date(last.t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    return `[MONEY ON HAND — as he reports it: pocket ${usd(m.pocket)}, bank ${usd(m.bank)}, total ${usd(m.pocket + m.bank)}${last ? ` (last change ${when} ET by ${last.by === 'game' ? 'him in Empire City' : last.by})` : ''}. Quote these; never guess his balance.]`;
+  } catch (e) {
+    console.error(`city game failed: money line: ${e.message}`);
+    return '';
+  }
+}
+
+async function tag(name, arg, { asked = '', persona = '' } = {}) {
+  if (!NAMES.has(name)) return `${name}: unknown tag`;
+  if (!WHO.has(persona)) return `${name}: that's A.R.A.'s and A.T.L.A.S.'s. Hand it over with [RELAY_TO: atlas | …].`;
+  try {
+    if (name === 'MONEY_STATUS') {
+      const m = await money();
+      const recent = m.history.slice(-5).reverse().map((h) => `  ${new Date(h.t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: ${h.field} ${usd(h.from)} → ${usd(h.to)}${h.note ? ` (${h.note})` : ''} — ${h.by === 'game' ? 'him in Empire City' : h.by}`);
+      return `MONEY ON HAND: pocket ${usd(m.pocket)}, bank ${usd(m.bank)}, total ${usd(m.pocket + m.bank)}.${recent.length ? `\nLast changes:\n${recent.join('\n')}` : '\nNo changes recorded yet.'}`;
+    }
+    if (!ownerOnly(asked)) return 'SET_MONEY refused: only his own words set his money. Nothing changed.';
+    const [f, amt, ...rest] = String(arg || '').split('|').map((s) => s.trim());
+    const field = /^bank/i.test(f) ? 'bank' : /^(pocket|cash|wallet|on me)/i.test(f) ? 'pocket' : null;
+    if (!field) return 'SET_MONEY: say pocket or bank first, e.g. [SET_MONEY: bank | 3100 | after rent]. Nothing changed.';
+    const { money: m, entry } = await setMoney(field, amt, rest.join(' | '), persona);
+    return `✓ ${field === 'bank' ? 'Bank' : 'Pocket'} set to ${usd(entry.to)} (was ${usd(entry.from)}). Now pocket ${usd(m.pocket)}, bank ${usd(m.bank)}.`;
+  } catch (e) {
+    if (!e.user) console.error(`city game failed: ${name}: ${e.message}`);
+    return `${name} failed: ${e.message}. Nothing changed.`;
+  }
+}
+
+module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, _setDeps: (x) => { deps = x; } };

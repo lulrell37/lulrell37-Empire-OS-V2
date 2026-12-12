@@ -427,6 +427,7 @@ r.get('/info', auth, async (req, res) => {
 
 module.exports = r;
 module.exports.repliedTo = repliedTo;
+module.exports.sendTurnResult = sendTurnResult; // Empire City's talk (routes/game.js) sends the same reply out here
 module.exports.jarvisOutOfBand = jarvisOutOfBand;
 
 // Any persona's turn that didn't start from his message (a build he was waiting
