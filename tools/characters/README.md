@@ -13,3 +13,18 @@ Test: `node server/scripts/test-sims-characters.js`. Look-test renders: `scratch
 - **Distorted arms/hands, cause found by rendering** (`viewer/render.mjs`, before/after): the GLBs carry NO non-uniform bone scale (checked). The mangled hands came from the build: finger weights were copied from the mannequin's FIST mesh onto an OPEN hand, so when the clips curl the finger bones the open fingers collapsed into shards. `fix_rig.py` (Blender, run on the built GLBs, no MPFB needed) makes every hand/finger vertex follow the hand bone rigidly, lets trousers and shoes take the body's leg weights, smooths skirt/dress/long-coat leg weights, and sinks the body 8 mm under garments so skin no longer pokes through at knees/hips. The app side: `officeCharacter.js` applied `scale.set(limbX,1,limbZ)` (NON-uniform) to upperarm/thigh bones, which shears the rotated forearm/hand/shin/foot children; now uniform only, and none at all for `char_*` bodies. `node server/scripts/test-character-limbs.js` (`CHAR_DIR=` to test another folder).
 - **Faces from the photos** (private, NOT committed: photos of real people): `face_atlas.py` finds the face with MediaPipe FaceLandmarker (model: storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) and warps it into an atlas; `bake_face.py` projects the atlas onto the HEAD MESH from the front (eye positions of the character's own eyes, soft ellipse mask, front-facing only) and bakes it into the skin texture's own UVs with Cycles, tinting skin toward the photo's skin tone; `build_faces.sh` runs all ten. Not an AI portrait: OpenAI's image model could not be reached from a worker (no key on the runner, no worker endpoint), so the face is the photo itself with a soft smoothing pass, on the generic MakeHuman head shape. Three-quarter / tilted photos use eyes, brows, glasses and nose only (mouth stays the mesh's own).
 - Render proofs: `viewer/render.mjs <jobs.json>` (headless Chrome, standalone viewer, any clip and time).
+
+## Relaxed stand (2026-12-12)
+
+The library's `Idle_Loop` / `Idle_Talking_Loop` are a fighter's ready stance (legs wide, knees bent, fists forward); on the
+fuller photo bodies the hands landed on the belly. `src/screens/command/relaxedStand.js` (pure three.js) fixes it in the app,
+no rebuild of the GLBs:
+- `fitArmJoints`: in the bind pose, the shoulder / elbow / wrist joints move onto the centre line of the body's own arm skin
+  (the shared skeleton sat ~10 cm above and behind the MakeHuman arms, which kinked bare shoulders). Positions only; the clips
+  key only rotations on these bones, so every clip still plays. Bodies with no arm skin (deleted under sleeves: A.R.A.) are left as built.
+- `apply(legs, arms)`: each frame after the mixer, weighted by how much a standing clip shows: legs straight under the hips,
+  feet flat, pelvis lifted to keep the feet on the floor; arms hang at the sides, angled out just enough to clear that body's
+  own hips (measured from its meshes), aimed by the arm MESH's axis; spine, neck and head keep the clip. While talking the arms keep 60% of the clip.
+- `reset()` before `mixer.update()`: bones a clip doesn't key (spine_01, ball_*, some fingers) never keep the stand after it fades.
+Proof: `viewer/render.mjs` with `opts.relax: 1`; a stand->sit fade ends within 0.04 deg of the plain clip for all ten.
+`node server/scripts/test-relaxed-stand.js`. Walking and sitting are unchanged (their own clips).

@@ -15,6 +15,7 @@ import{Asset}from 'expo-asset';
 import*as FileSystem from 'expo-file-system';
 import{TextureLoader}from 'expo-three';
 import{b64ToArrayBuffer}from './holoMaterial';
+import{makeRelaxedStand}from './relaxedStand';
 
 const MODEL=require('../../../assets/models/officeWorker.glb');
 
@@ -212,6 +213,10 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   const sourceScene=isMannequin?baseGLTF.scene:altBodyScenes[bodyModel];
   if(!sourceScene)throw new Error(`preloadBodyModel(${JSON.stringify(bodyModel)}) must resolve before createOfficeCharacter()`);
   const root=cloneSkeleton(sourceScene);
+  // Photo-built bodies: fit the arm joints to this body's own arm mesh and get the relaxed stand that replaces the
+  // library's fighter-ready idle (see relaxedStand.js). Must run in the bind pose, before any body-type scale or clip.
+  let relax=null;
+  if(isCharBody(bodyModel)){try{relax=makeRelaxedStand(root);}catch(e){console.warn('office character failed: relaxed stand',bodyModel,e&&e.message);relax=null;}}
 
   const tint=new THREE.Color(persona.color||'#E8C98A');
   if(isMannequin){
@@ -367,8 +372,16 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   }
   function isTransitioning(){return!!(state.walk||state.oneShotActive);}
 
+  // How much each standing clip is showing right now (cross-fades included): the relaxed stand follows it in and out.
+  const standW=(a)=>a&&a.isRunning()?a.getEffectiveWeight():0;
   function update(dt){
+    if(relax)relax.reset();
     mixer.update(dt);
+    if(relax){
+      const idle=standW(actions.STAND_IDLE),talk=standW(actions.STAND_TALK);
+      // legs always settle; while talking the arms keep some of the clip's gestures
+      relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*0.4));
+    }
     if(state.walk){
       const{target,onDone}=state.walk;
       const to=new THREE.Vector3(target.x,root.position.y,target.z);
