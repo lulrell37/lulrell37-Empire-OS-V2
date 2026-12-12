@@ -5,7 +5,7 @@
 // robots), Dion's family in their own mansion, and Mr. Burrus in a small bare box with a computer and a phone.
 export const PLACES=[
   {id:'tower',name:'The Empire tower',kind:'office',at:[0,25],door:[0,22.5],owners:['ara','jarvis','selene','stephanie','atlas','haven','rogue','aisha','talon','scribe','hook','sage','wire','scout','nova','pulse','pen','andrew','forge','herald','woke','muse2','muse3'],interior:['floor1','floor2']},
-  {id:'box',name:"Mr. Burrus's place",kind:'home',at:[-30,24],door:[-30,22],owners:['burrus'],interior:['room'],note:'A small, bare place with only a computer and his phone. He levels up as he does in real life.'},
+  {id:'box',name:"Mr. Burrus's place",kind:'home',at:[-38,22],door:[-35.6,22],owners:['burrus'],interior:['room'],note:'A small, bare place with only a computer and his phone. He levels up as he does in real life.'},
   {id:'wayne',name:'Wayne Manor',kind:'estate',at:[34,-28],door:[34,-24.5],owners:['batman'],interior:['hall','study','batcave'],under:'batcave'},
   {id:'batcave',name:'The Batcave',kind:'underground',at:[34,-28],door:null,owners:['batman'],interior:['cave'],via:'wayne'},
   {id:'latveria',name:'Latveria',kind:'castle',at:[-34,-30],door:[-34,-26],owners:['doom'],interior:['throne','lab']},
