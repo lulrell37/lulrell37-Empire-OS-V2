@@ -12,3 +12,11 @@ the play loop Mr. Burrus asked for (2026-12-11).
 - **Code:** `src/world.js` city/suburbs/river/bridge, `src/office.js` the nine offices + live job board, `src/people.js`
   figures, crowd, cars, `src/sky.js` day/night + clouds, `src/home.js` his house, `src/main.js` input/camera/game loop.
 - Persona colours are read from `src/personas/personas.js`; `test.mjs` fails if they drift.
+
+## Office merge (2026-12-11)
+The office is now look test 2's office (free CC0 models: Kenney Furniture Kit, KayKit Furniture Bits, Poly Haven), moved onto the tower roof in place of
+look test 4's old office. Nothing else in the city changed. Door signs and plaques are filled with each persona's own app colour; desk chairs face their
+desk (the Kenney desk chair's front is -z) and lounge chairs face the middle of their room; an elevator stands on the office's east wall.
+`node fetch-office-assets.mjs` downloads the packs into `assets/` (gitignored); `build.mjs` inlines them (textures cut to 256 px) into `dist/empire-look3.html`
+(about 14 MB, so the built file is not committed with this change: run `npm run build`). `npm test` runs `test-office.mjs` first.
+`views2.mjs name:camX,camY,camZ,lookX,lookY,lookZ` takes stills from any camera position.

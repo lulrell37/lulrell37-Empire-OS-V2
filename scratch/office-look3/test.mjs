@@ -64,14 +64,14 @@ const seen=JSON.parse(await E(`(()=>{const g=window.__game;const b=new Set(),w=n
 ok(seen.breaks>=7,`${seen.breaks}/9 personas wander off for a break by themselves in 4 min`);ok(seen.back>=3,`and come back to work (${seen.back} at their desks now)`);
 // ---- 10 board
 const jb=JSON.parse(await E(`JSON.stringify({n:window.__game.jobs.jobs.length,p:window.__game.jobs.jobs.map(j=>Math.round(j.percent))})`));ok(jb.n>=4,'live job board has jobs: '+jb.p.join(','));
-await E(`(()=>{const g=window.__game;g.P.x=26;g.P.z=-33;g.snapCam();g.act('board');for(let i=0;i<40;i++)g.step(.1);g.render(.1,true);})()`);await b.shot('out/t-board.png');
+await E(`(()=>{const g=window.__game;g.P.x=g.office.boardPos.go[0];g.P.z=g.office.boardPos.go[1];g.snapCam();g.act('board');for(let i=0;i<40;i++)g.step(.1);g.render(.1,true);})()`);await b.shot('out/t-board.png');
 // ---- 10b talking to a persona who is out of her chair: she stops and waits
 await E(`(()=>{const g=window.__game;g.sendBreak(g.AI.stephanie,'coffee');for(let i=0;i<10;i++)g.step(.1);g.talkToPersona('stephanie');})()`);const st0=JSON.parse(await E(`JSON.stringify([window.__game.AI.stephanie.x,window.__game.AI.stephanie.z])`));await E(`for(let i=0;i<20;i++)window.__game.step(.1);1`);
 const st1=JSON.parse(await E(`JSON.stringify([window.__game.AI.stephanie.x,window.__game.AI.stephanie.z,window.__game.AI.stephanie.state])`));ok(Math.hypot(st1[0]-st0[0],st1[1]-st0[1])<.3&&st1[2]==='idle','a persona you walk up to stops walking and waits for you');await E(`window.__game.deselect();window.__game.P.path=null;1`);
 // ---- 11 talk to a persona
 await E(`window.__game.talkToPersona('ara')`);await run(500,.05,'g.dlg');ok(await E('window.__game.dlg'),'Talk -> walks to A.R.A. -> dialogue opens');await b.shot('out/t-talk-ara.png');await E(`[...document.querySelectorAll('#dlg .opts button')].pop().click();1`);
 // ---- 12 leave by elevator
-await E(`(()=>{const g=window.__game;g.walkTo(22.5,-35.4,()=>g.act('elev'));})()`);await run(300,.05,'g.busy');
+await E(`(()=>{const g=window.__game;g.walkTo(g.office.elev.go[0],g.office.elev.go[1],()=>g.act('elev'));})()`);await run(300,.05,'g.busy');
 await E(`for(let i=0;i<40;i++)window.__game.step(.1);1`);ok((await E('window.__game.P.mode'))==='city','elevator down -> back on the street');
 // ---- 13 home
 await E(`(()=>{const g=window.__game;g.walkTo(64,142.4,()=>g.act('house'));})()`);const hs=await run(1500,.1,'g.busy');ok(hs>=0||await E('window.__game.busy'),'walks the whole way to his house');
