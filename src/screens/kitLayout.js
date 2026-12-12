@@ -1,7 +1,7 @@
 // The pure part of THE EMPIRE city (no three.js, so Node tests load it): the model lists, the road grid, where every road tile,
 // building plot, suburb house and tree goes. kitCity.js turns these placements into real Kenney models.
 export const SC=3;                         // city units per Kenney unit (tile pitch)
-export const TILES=10;                     // tiles each side of the centre (so the town reaches +-30)
+export const TILES=16;                     // tiles each side of the centre (downtown reaches +-48, out to the fog like look test 2)
 export const ROADS=[-27,-18,-9,0,9,18,27];
 export const EXTENT=32;
 export const MID=['building-a','building-b','building-c','building-d','building-e','building-f','building-g','building-h','building-i'];
@@ -29,22 +29,24 @@ const isRoadLine=v=>Math.round(v/SC)%3===0;
 
 // ---- layout (pure, tested in Node) -----------------------------------------------------------------------------------
 // landmarks: [{name,at:[x,z]}] block centres. Returns road tiles and building plots, no three.js.
-export function layout(landmarks,rnd=mulberry32(20261211),hole=null){
+export function layout(landmarks,rnd=mulberry32(20261211),hole=null,clear=[]){
   const roads=[],plots=[];
   const lm=landmarks.map(l=>l.at);
-  const inTower=(x,z)=>Math.abs(x-TOWER_AT[0])<=6.2&&z>=22.4;
+  const inTower=(x,z)=>Math.abs(x-TOWER_AT[0])<=6.2&&z>=22.4&&z<=32;
   const inHole=(x,z)=>!!hole&&Math.abs(x-hole.x)<=hole.hw&&Math.abs(z-hole.z)<=hole.hd;
+  // the outer downtown (past the original +-30 core) leaves room for the estates, the river and the park
+  const inClear=(x,z)=>(Math.abs(x)>30||Math.abs(z)>30)&&clear.some(([a,b,r])=>Math.hypot(x-a,z-b)<r);
   const inLandmark=(x,z)=>lm.some(([a,b])=>Math.abs(x-a)<=3.1&&Math.abs(z-b)<=3.1);
   for(let i=-TILES;i<=TILES;i++)for(let j=-TILES;j<=TILES;j++){
     const x=i*SC,z=j*SC,rx=isRoadLine(x),rz=isRoadLine(z);
     if(rx||rz){
-      if(inTower(x,z)||inHole(x,z))continue;
+      if(inTower(x,z)||inHole(x,z)||inClear(x,z))continue;
       if(rx&&rz)roads.push({name:'road-crossroad',x,z,ry:0});
       else if(rx)roads.push({name:'road-straight',x,z,ry:Math.PI/2});
       else roads.push({name:'road-straight',x,z,ry:0});
       continue;
     }
-    if(inTower(x,z)||inLandmark(x,z)||inHole(x,z))continue;
+    if(inTower(x,z)||inLandmark(x,z)||inHole(x,z)||inClear(x,z))continue;
     const d=Math.hypot(i,j);
     const pool=d<4.2?(rnd()<0.5?SKY:MID):d<7?(rnd()<0.22?SKY:rnd()<0.18?WIDE:MID):LOW;
     const name=pool[Math.floor(rnd()*pool.length)];
@@ -58,13 +60,13 @@ export function layout(landmarks,rnd=mulberry32(20261211),hole=null){
 export function suburbs(rnd=mulberry32(77),skip=()=>false){
   const houses=[],trees=[];
   for(let k=0;k<44;k++){
-    const a=rnd()*Math.PI*2,r=40+rnd()*26;
+    const a=rnd()*Math.PI*2,r=58+rnd()*28;
     const x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(skip(x,z))continue;
     houses.push({name:HOUSES[Math.floor(rnd()*HOUSES.length)],x,z,ry:Math.round(rnd()*4)*Math.PI/2});
   }
   for(let k=0;k<120;k++){
-    const a=rnd()*Math.PI*2,r=36+rnd()*34;
+    const a=rnd()*Math.PI*2,r=52+rnd()*40;
     const x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(skip(x,z))continue;
     trees.push({name:TREES[k%2],x,z,ry:rnd()*6.28,s:0.9+rnd()*0.7});

@@ -39,12 +39,12 @@ for(const r of lay.roads){ok(L.ROADS.includes(r.x)||L.ROADS.includes(r.z)||Math.
 for(const p of lay.plots){
   ok(files.includes(p.name),'plot uses a real model');
   for(const[a,b]of LM.map(l=>l.at))ok(Math.hypot(p.x-a,p.z-b)>1.5||Math.abs(p.x-a)>3.1||Math.abs(p.z-b)>3.1,'no plot on a landmark block');
-  ok(!(Math.abs(p.x)<=6.2&&p.z>=22.4),'no plot inside the tower');
+  ok(!(Math.abs(p.x)<=6.2&&p.z>=22.4&&p.z<=32),'no plot inside the tower');
 }
 const det=L.layout(LM,L.mulberry32(1));ok(JSON.stringify(det)===JSON.stringify(lay),'same seed = same city');
-ok(!lay.roads.some(r=>r.x===0&&r.z>=22.4),'the x=0 avenue stops at the tower door');
+ok(!lay.roads.some(r=>r.x===0&&r.z>=22.4&&r.z<=32)&&lay.roads.some(r=>r.x===0&&r.z>32),'the x=0 avenue stops at the tower door and carries on behind it');
 const hole=L.layout([],L.mulberry32(1),{x:0,z:0,hw:7,hd:5});ok(!hole.plots.some(p=>Math.abs(p.x)<=7&&Math.abs(p.z)<=5),'the skyline leaves a hole for the tower');
-const sub=L.suburbs(L.mulberry32(77),(x,z)=>Math.abs(x)<36&&Math.abs(z)<36);
+const sub=L.suburbs(L.mulberry32(77),(x,z)=>Math.abs(x)<52&&Math.abs(z)<52);
 ok(sub.houses.length>20&&sub.trees.length>50,'suburbs and trees beyond the grid');
 for(const h of sub.houses)ok(files.includes(h.name)&&(Math.abs(h.x)>=36||Math.abs(h.z)>=36),'houses stay outside the road grid');
 // ---- the old city is gone and nothing imports it
@@ -64,4 +64,12 @@ ok(/catch\(e\)\{console\.warn\('OFFICE: city outside the windows failed/.test(of
 ok(/warn\(`CITY: model "\$\{n\}" failed to load, skipping it`/.test(loader),'a missing model is skipped');
 ok(/frustumCulled=false/.test(kit)&&/multiplyScalar\(night\?0\.5:0\.95\)/.test(kit),'instanced buildings are not culled by their base bounds, and the kit colours are toned');
 ok(!/Roblox/.test(scr+game+kit),'no forbidden word');
+// the outer downtown (to +-48, out to the fog like look test 2) leaves the estates, river and park clear
+{const clear=[[34,-28,16],[-34,-30,16],[22,-34,16],[0,46,9]];
+ const w=L.layout([],L.mulberry32(1),null,clear);
+ const near=(p)=>clear.some(([a,b,r])=>Math.hypot(p.x-a,p.z-b)<r-0.6&&(Math.abs(p.x)>30.6||Math.abs(p.z)>30.6));
+ ok(!w.plots.some(near)&&!w.roads.some(near),'no outer building or road grows on an estate or the river');
+ const wide=L.layout([],L.mulberry32(1),null,[]);
+ ok(wide.plots.some(p=>Math.abs(p.x)>40)&&wide.plots.some(p=>Math.abs(p.z)>40),'downtown reaches out past +-40');
+ ok(w.plots.length<wide.plots.length,'the clear zones really remove plots');}
 console.log('kit city ok ('+n+' checks, '+files.length+' models, '+(total/1048576).toFixed(1)+' MB)');

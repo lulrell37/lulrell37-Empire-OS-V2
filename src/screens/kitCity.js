@@ -65,10 +65,10 @@ export function buildSky(night){
 function buildClouds(rnd,night){
   const n=14;
   const im=new THREE.InstancedMesh(new THREE.CircleGeometry(1,14).rotateX(-Math.PI/2),
-    new THREE.MeshBasicMaterial({color:night?0x2a3350:0xffffff,transparent:true,opacity:night?0.35:0.8,depthWrite:false,fog:false}),n);
+    new THREE.MeshBasicMaterial({color:night?0x2a3350:0xffffff,transparent:true,opacity:night?0.3:0.55,depthWrite:false,fog:false}),n);
   const m=new THREE.Matrix4();im.frustumCulled=false;im.userData.clouds=[];
   for(let i=0;i<n;i++){
-    const c={x:(rnd()-0.5)*220,y:46+rnd()*18,z:(rnd()-0.5)*220,w:14+rnd()*18,d:5+rnd()*5,v:0.4+rnd()*0.5};
+    const c={x:(rnd()-0.5)*220,y:46+rnd()*18,z:(rnd()-0.5)*220,w:6+rnd()*8,d:3+rnd()*3,v:0.4+rnd()*0.5};
     im.userData.clouds.push(c);m.compose(new THREE.Vector3(c.x,c.y,c.z),new THREE.Quaternion(),new THREE.Vector3(c.w,1,c.d));im.setMatrixAt(i,m);
   }
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -107,7 +107,7 @@ export function buildKitCity(scenes,opts={}){
   const slab=new THREE.Mesh(new THREE.PlaneGeometry(TILES*2*SC+SC,TILES*2*SC+SC).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:night?0x14171d:0x505660,roughness:1}));
   slab.position.y=-0.03;pivot.add(slab);
 
-  const L=layout(landmarks,rnd,opts.hole||null);
+  const L=layout(landmarks,rnd,opts.hole||null,opts.keepClear||[]);
   const roadsBy={};for(const r of L.roads)(roadsBy[r.name]=roadsBy[r.name]||[]).push(r);
   for(const[n,list]of Object.entries(roadsBy)){calls+=instance(pivot,scenes,n,list,SC,o);count+=list.length;}
   const plotsBy={};for(const p of L.plots)(plotsBy[p.name]=plotsBy[p.name]||[]).push(p);
@@ -154,7 +154,7 @@ export function buildKitCity(scenes,opts={}){
   }
 
   // suburbs, gardens and trees beyond the grid
-  const avoid=(x,z)=>(opts.keepClear||[]).some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||(Math.abs(x)<36&&Math.abs(z)<36);
+  const avoid=(x,z)=>(opts.keepClear||[]).some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||(Math.abs(x)<52&&Math.abs(z)<52);
   const S=suburbs(mulberry32(77),avoid);
   const hb={};for(const h of S.houses)(hb[h.name]=hb[h.name]||[]).push(h);
   for(const[n,list]of Object.entries(hb)){calls+=instance(pivot,scenes,n,list,SC*1.4,o);count+=list.length;}
