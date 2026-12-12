@@ -162,7 +162,7 @@ export function buildUnderground(){
   const lab=placeById('lab').at,cave=placeById('batcave').at;
   // the lab: a full level, wide and long, with pods, consoles, a lift and walkways
   {const[x,z]=lab;
-    const fl=[box(46,0.3,34,x,0,z)],wl=[box(46,9,0.5,x,4.5,z-17),box(0.5,9,34,x-23,4.5,z),box(0.5,9,34,x+23,4.5,z),box(46,0.3,34,x,9,z)];
+    const fl=[box(46,0.3,34,x,0,z)],wl=[box(46,9,0.5,x,4.5,z-17),box(0.5,9,34,x-23,4.5,z),box(0.5,9,34,x+23,4.5,z)];
     const con=[],pods=[],lights=[];
     for(let i=-3;i<=3;i++){con.push(box(4,1,1.4,x+i*5.5,0.8,z-14));lights.push(box(3,0.15,0.5,x+i*5.5,8.8,z-8),box(3,0.15,0.5,x+i*5.5,8.8,z+8));}
     for(const[px,col]of[[-8,0x3a8bff],[8,0x3adf6a]]){pods.push(cyl(2,2,6,x+px,3,z+2,16));}
