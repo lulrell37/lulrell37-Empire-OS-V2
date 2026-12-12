@@ -48,6 +48,9 @@ import{colors,FONTS}from '../theme';
 import{makeHoloUniforms,createHoloMaterial,disposeObject}from './command/holoMaterial';
 import{dressCity}from './cityBuildings';
 import{loadCityBuildings}from './cityBuildingsLoader';
+import{CityGame}from './cityGame';
+import CityPlayHud from './CityPlayHud';
+import{loadPlaying,savePlaying}from '../game/gameStore';
 
 // The whole city is closed geometry always seen from outside and above — front
 // faces only, half the fragment cost of the Laboratory's default double-sided
@@ -712,6 +715,9 @@ function EmpireCity({navigation}){
   const[errMsg,setErrMsg]=useState('');
   const[labels,setLabels]=useState([]);
   const[centered,setCentered]=useState(null); // hero name nearest screen centre
+  const[playing,setPlaying]=useState(false);
+  const[gstate,setGstate]=useState(null);
+  const[who,setWho]=useState('burrus');
   const setHudState=useEmpireStore(s=>s.setHudState);
 
   const engine=useRef({
@@ -820,9 +826,30 @@ function EmpireCity({navigation}){
         if(e.scale>1&&r<=engine.minR+0.5)engine.wantEnter=true;
       });
     const tap=Gesture.Tap().runOnJS(true).maxDistance(18)
-      .onEnd((e,ok)=>{if(ok){const t=raycastAt(e.x,e.y);if(t){const h=HEROES.find(x=>x.name===t);if(h)enterHero(h);}}});
+      .onEnd((e,ok)=>{if(ok){if(engine.playing){engine.tapGround&&engine.tapGround(e.x,e.y);return;}const t=raycastAt(e.x,e.y);if(t){const h=HEROES.find(x=>x.name===t);if(h)enterHero(h);}}});
     return Gesture.Simultaneous(pinch,orbit,Gesture.Exclusive(tap,move));
   },[engine,raycastAt,enterHero]);
+
+  useEffect(()=>{loadPlaying().then(setWho).catch(()=>{});},[]);
+  const startPlay=useCallback(()=>{engine.playing=true;setPlaying(true);engine.dolly=-8;},[engine]);
+  const stopPlay=useCallback(()=>{engine.playing=false;setPlaying(false);setGstate(null);engine.dolly=0;},[engine]);
+  const switchWho=useCallback(()=>{const n=who==='dion'?'burrus':'dion';setWho(n);savePlaying(n).catch(()=>{});engine.game&&engine.game.setPlaying(n);},[who,engine]);
+  const goHome=useCallback(()=>{const g=engine.game;if(g)g.walkToDoor(g.who==='dion'?'dionMansion':'box');},[engine]);
+  // the elevator: walk to the tower door, then ride up into the office (Command screen)
+  const rideUp=useCallback(()=>{if(engine.entering)return;engine.entering={route:'Command',params:undefined,name:'Office',t:0};},[engine]);
+  const goUnder=useCallback(id=>{engine.game&&engine.game.goUnder(id);},[engine]);
+  const goUp=useCallback(()=>{engine.game&&engine.game.goUp();},[engine]);
+  const chatPersona=useCallback(p=>navigation.navigate('Command',{persona:p}),[navigation]);
+  // a tap on the ground while playing walks him there (along the roads)
+  const tapGround=useCallback((x,y)=>{
+    const g=engine.game;if(!g||!engine.playing||!engine.camera)return;
+    const{camera,raycaster,vw,vh}=engine;raycaster.setFromCamera(new THREE.Vector2((x/vw)*2-1,-(y/vh)*2+1),camera);
+    const ray=raycaster.ray;if(Math.abs(ray.direction.y)<1e-4)return;
+    const y0=g.mode==='city'?0:-60,k=(y0-ray.origin.y)/ray.direction.y;if(k<0)return;
+    const px=ray.origin.x+ray.direction.x*k,pz=ray.origin.z+ray.direction.z*k;
+    g.walkTo(Math.max(-90,Math.min(90,px)),Math.max(-90,Math.min(110,pz)));
+  },[engine]);
+  engine.tapGround=tapGround;
 
   async function onContextCreate(gl){
     try{
@@ -845,6 +872,7 @@ function EmpireCity({navigation}){
       const city=buildCity(uniforms);
       scene.add(city.pivot);
       Object.assign(engine,{renderer,scene,camera,uniforms,raycaster:new THREE.Raycaster(),last:Date.now(),...city});
+      try{engine.game=new CityGame(city.pivot,st=>setGstate(st));}catch(e){console.warn('CITY: play layer failed, the city still works',e?.message||e);}
       setStatus('ready');
       // real building models replace the holo blocks once loaded; a failure keeps the blocks
       loadCityBuildings().then(sc=>{try{if(!engine.dead)dressCity(city.pivot,sc,mulberry32(20261211));}catch(e){console.warn('CITY: dressing failed, keeping the holo blocks',e?.message||e);}}).catch(e=>console.warn('CITY: building models failed to load',e?.message||e));
@@ -912,6 +940,9 @@ function EmpireCity({navigation}){
         // camera orbit around (panX,0,panZ)
         let r=engine.baseR+engine.dolly;
         let tx=engine.panX,tz=engine.panZ;
+        const yOff=(engine.playing&&engine.game&&engine.game.mode!=='city')?-60:0;
+        if(engine.game){try{engine.game.update(dt);}catch{}if(engine.playing){tx=engine.game.me.x;tz=engine.game.me.z;engine.panX=tx;engine.panZ=tz;
+          if(engine.game.mode!=='city'){tx=engine.game.me.x;tz=engine.game.me.z;}}}
         if(engine.entering){
           const e=engine.entering;e.t=Math.min(1,e.t+dt/0.5);
           const hero=HEROES.find(h=>h.name===e.name);
@@ -922,10 +953,10 @@ function EmpireCity({navigation}){
         }
         engine.camera.position.set(
           tx+Math.sin(engine.rotY)*Math.cos(engine.rotX)*r,
-          Math.max(1.5,Math.sin(engine.rotX)*r*0.92+1.5),
+          yOff+Math.max(1.5,Math.sin(engine.rotX)*r*0.92+1.5),
           tz+Math.cos(engine.rotY)*Math.cos(engine.rotX)*r,
         );
-        engine.camera.lookAt(tx,1.4,tz);
+        engine.camera.lookAt(tx,yOff+1.4,tz);
 
         engine.renderer.render(engine.scene,engine.camera);
         gl.endFrameEXP();
@@ -1030,6 +1061,15 @@ function EmpireCity({navigation}){
         </View>
       )}
 
+      {/* play mode (Mr. Burrus walks the city) */}
+      {status==='ready'&&!playing&&(
+        <TouchableOpacity style={s.playBtn} onPress={startPlay}><Text style={s.playT}>▶ PLAY</Text></TouchableOpacity>
+      )}
+      {playing&&(
+        <CityPlayHud state={gstate} who={who} onSwitch={switchWho} onWalkHome={goHome} onElevator={rideUp}
+          onUnder={goUnder} onUp={goUp} onChatPersona={chatPersona} onStop={stopPlay}/>
+      )}
+
       {/* title */}
       <SafeAreaView style={s.telemetry} edges={['top']} pointerEvents="none">
         <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>THE EMPIRE</Text>
@@ -1074,6 +1114,8 @@ const s=StyleSheet.create({
   markerLabel:{fontFamily:FONTS.displaySemi,fontSize:16,letterSpacing:1.5},
   markerSub:{fontFamily:FONTS.mono,fontSize:7,color:'#8A7E63',letterSpacing:1.5,marginTop:2},
 
+  playBtn:{position:'absolute',right:12,bottom:46,backgroundColor:'rgba(4,4,7,0.8)',borderWidth:1,borderColor:colors.gold,borderRadius:4,paddingHorizontal:14,paddingVertical:9},
+  playT:{fontFamily:FONTS.displaySemi,fontSize:14,color:colors.gold,letterSpacing:2},
   reticle:{position:'absolute',left:'50%',top:'50%',width:64,height:64,marginLeft:-32,marginTop:-32},
   retLine:{position:'absolute',backgroundColor:colors.gold,opacity:0.7},
   retTop:{top:0,left:31,width:2,height:14},
