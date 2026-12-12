@@ -54,7 +54,7 @@ export async function furnishOffice(scene,office,{mobile=false,base}={}){
         F('tv',3.4,2.8,{ry:-PI/2+PI,fit:{w:1.0},block:false,y:0});F('relax',3.5,1.8,{ry:-PI/2,tint:'#00CED1'});F('phPlant',-4.5,-1.2);F('phClock',0,0,{block:false,y:2.9,ry:RW,fit:{w:.5}});
         break;}
       case 'jarvis':{ // industrial, glowing server racks
-        for(const dx of[-2.6,-1.5,-.4])W('qRackTall',dx,.55,{emissive:'#7a3200'});
+        for(const dx of[-2.7,-1.6,-.5])W('qComputer',dx,.55,{emissive:'#a04600',fit:{h:2.0}});
         W('phRack',1.5,.55);W('phPower',2.6,.5);S('qCrate',1,2.4,{inset:.7});F('qCrate',2.4,-1.0,{ry:.3});S('qShelfSci',-1,2.8,{});
         F('phCircuit',-.55,deskZ-cz-.15,{y:top,ry:PI,block:false});F('phLaptop',.6,deskZ-cz-.2,{y:top,ry:PI-.3,block:false});F('qPlant5',2.9,3.0);F('coatRack',-2.9,-.6);
         break;}

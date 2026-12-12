@@ -1,0 +1,1692 @@
+{
+ "used": [
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "jarvis"
+  },
+  {
+   "key": "phDesk",
+   "pack": "ph",
+   "file": "metal_office_desk.gltf",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "jarvis"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "jarvis"
+  },
+  {
+   "key": "qComputer",
+   "pack": "quaternius",
+   "file": "Props_Computer.glb",
+   "dir": "modular_sci_fi",
+   "room": "jarvis"
+  },
+  {
+   "key": "qComputer",
+   "pack": "quaternius",
+   "file": "Props_Computer.glb",
+   "dir": "modular_sci_fi",
+   "room": "jarvis"
+  },
+  {
+   "key": "qComputer",
+   "pack": "quaternius",
+   "file": "Props_Computer.glb",
+   "dir": "modular_sci_fi",
+   "room": "jarvis"
+  },
+  {
+   "key": "phRack",
+   "pack": "ph",
+   "file": "worn_metal_rack.gltf",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "phPower",
+   "pack": "ph",
+   "file": "power_box_01.gltf",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "qCrate",
+   "pack": "quaternius",
+   "file": "Props_Crate.glb",
+   "dir": "modular_sci_fi",
+   "room": "jarvis"
+  },
+  {
+   "key": "qCrate",
+   "pack": "quaternius",
+   "file": "Props_Crate.glb",
+   "dir": "modular_sci_fi",
+   "room": "jarvis"
+  },
+  {
+   "key": "qShelfSci",
+   "pack": "quaternius",
+   "file": "Props_Shelf.glb",
+   "dir": "modular_sci_fi",
+   "room": "jarvis"
+  },
+  {
+   "key": "phCircuit",
+   "pack": "ph",
+   "file": "circuit_board.gltf",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "phLaptop",
+   "pack": "ph",
+   "file": "classic_laptop.gltf",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "qPlant5",
+   "pack": "quaternius",
+   "file": "Houseplant_5.glb",
+   "dir": "house_interior_pack",
+   "room": "jarvis"
+  },
+  {
+   "key": "coatRack",
+   "pack": "kenney",
+   "file": "coatRackStanding.obj",
+   "dir": "",
+   "room": "jarvis"
+  },
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "atlas"
+  },
+  {
+   "key": "desk",
+   "pack": "kenney",
+   "file": "desk.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "atlas"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "atlas"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "atlas"
+  },
+  {
+   "key": "phWoodShelf",
+   "pack": "ph",
+   "file": "wooden_bookshelf_worn.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phCabLong",
+   "pack": "ph",
+   "file": "wood_cabinet_worn_long.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phEncyc",
+   "pack": "ph",
+   "file": "book_encyclopedia_set_01.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "booksK",
+   "pack": "kenney",
+   "file": "books.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phEncyc",
+   "pack": "ph",
+   "file": "book_encyclopedia_set_01.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "booksK",
+   "pack": "kenney",
+   "file": "books.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phLaptop",
+   "pack": "ph",
+   "file": "classic_laptop.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "sideDrawers",
+   "pack": "kenney",
+   "file": "sideTableDrawers.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "atlas"
+  },
+  {
+   "key": "relax",
+   "pack": "kenney",
+   "file": "loungeChairRelax.obj",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phDrawer",
+   "pack": "ph",
+   "file": "drawer_cabinet.gltf",
+   "dir": "",
+   "room": "atlas"
+  },
+  {
+   "key": "phDesk",
+   "pack": "ph",
+   "file": "metal_office_desk.gltf",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "qPlant3",
+   "pack": "quaternius",
+   "file": "Houseplant_3.glb",
+   "dir": "house_interior_pack",
+   "room": "talon"
+  },
+  {
+   "key": "phTV",
+   "pack": "ph",
+   "file": "Television_01.gltf",
+   "dir": "",
+   "room": "talon"
+  },
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "desk",
+   "pack": "kenney",
+   "file": "desk.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "phWoodShelf",
+   "pack": "ph",
+   "file": "wooden_bookshelf_worn.gltf",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "bookcaseClosed",
+   "pack": "kenney",
+   "file": "bookcaseClosed.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "phClock",
+   "pack": "ph",
+   "file": "wall_clock.gltf",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "phEncyc",
+   "pack": "ph",
+   "file": "book_encyclopedia_set_01.gltf",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "booksK",
+   "pack": "kenney",
+   "file": "books.obj",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "phArm",
+   "pack": "ph",
+   "file": "modern_arm_chair_01.gltf",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "qTableRound",
+   "pack": "quaternius",
+   "file": "Table_RoundSmall.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "kayBooks",
+   "pack": "kaykit",
+   "file": "book_set.gltf",
+   "dir": "",
+   "room": "aisha"
+  },
+  {
+   "key": "qPlant4",
+   "pack": "quaternius",
+   "file": "Houseplant_4.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "aisha"
+  },
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "desk",
+   "pack": "kenney",
+   "file": "desk.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant5",
+   "pack": "quaternius",
+   "file": "Houseplant_5.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "phPlant",
+   "pack": "ph",
+   "file": "potted_plant_02.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant7",
+   "pack": "quaternius",
+   "file": "Houseplant_7.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "phPlanter",
+   "pack": "ph",
+   "file": "planter_box_01.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant1",
+   "pack": "quaternius",
+   "file": "Houseplant_1.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "phPlanter",
+   "pack": "ph",
+   "file": "planter_box_01.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant8",
+   "pack": "quaternius",
+   "file": "Houseplant_8.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant6",
+   "pack": "quaternius",
+   "file": "Houseplant_6.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "phPlant1",
+   "pack": "ph",
+   "file": "potted_plant_01.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant3",
+   "pack": "quaternius",
+   "file": "Houseplant_3.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "qPlant4",
+   "pack": "quaternius",
+   "file": "Houseplant_4.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "phSofa",
+   "pack": "ph",
+   "file": "sofa_02.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qTableRound",
+   "pack": "quaternius",
+   "file": "Table_RoundSmall.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "kayCactus",
+   "pack": "kaykit",
+   "file": "cactus_medium_A.gltf",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "pottedPlant",
+   "pack": "kenney",
+   "file": "pottedPlant.obj",
+   "dir": "",
+   "room": "haven"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "haven"
+  },
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "rogue"
+  },
+  {
+   "key": "phDesk",
+   "pack": "ph",
+   "file": "metal_office_desk.gltf",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "rogue"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "rogue"
+  },
+  {
+   "key": "speaker",
+   "pack": "kenney",
+   "file": "speaker.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "speaker",
+   "pack": "kenney",
+   "file": "speaker.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "sideDrawers",
+   "pack": "kenney",
+   "file": "sideTableDrawers.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "phCamera",
+   "pack": "ph",
+   "file": "Camera_01.gltf",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "phTV",
+   "pack": "ph",
+   "file": "Television_01.gltf",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "speaker",
+   "pack": "kenney",
+   "file": "speaker.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "speaker",
+   "pack": "kenney",
+   "file": "speaker.obj",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "qTele",
+   "pack": "quaternius",
+   "file": "Props_Teleporter_1.glb",
+   "dir": "modular_sci_fi",
+   "room": "rogue"
+  },
+  {
+   "key": "qDrawer",
+   "pack": "quaternius",
+   "file": "Drawer_3.glb",
+   "dir": "house_interior_pack",
+   "room": "rogue"
+  },
+  {
+   "key": "phSofa",
+   "pack": "ph",
+   "file": "sofa_02.gltf",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "qPlant3",
+   "pack": "quaternius",
+   "file": "Houseplant_3.glb",
+   "dir": "house_interior_pack",
+   "room": "rogue"
+  },
+  {
+   "key": "phLaptop",
+   "pack": "ph",
+   "file": "classic_laptop.gltf",
+   "dir": "",
+   "room": "rogue"
+  },
+  {
+   "key": "qCarpet",
+   "pack": "quaternius",
+   "file": "Carpet_1.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "phDesk",
+   "pack": "ph",
+   "file": "metal_office_desk.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "phDesk",
+   "pack": "ph",
+   "file": "metal_office_desk.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "desk",
+   "pack": "kenney",
+   "file": "desk.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qComputerS",
+   "pack": "quaternius",
+   "file": "Props_ComputerSmall.glb",
+   "dir": "modular_sci_fi",
+   "room": "ara"
+  },
+  {
+   "key": "phLaptop",
+   "pack": "ph",
+   "file": "classic_laptop.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qComputer",
+   "pack": "quaternius",
+   "file": "Props_Computer.glb",
+   "dir": "modular_sci_fi",
+   "room": "ara"
+  },
+  {
+   "key": "qComputer",
+   "pack": "quaternius",
+   "file": "Props_Computer.glb",
+   "dir": "modular_sci_fi",
+   "room": "ara"
+  },
+  {
+   "key": "qComputerS",
+   "pack": "quaternius",
+   "file": "Props_ComputerSmall.glb",
+   "dir": "modular_sci_fi",
+   "room": "ara"
+  },
+  {
+   "key": "qComputerS",
+   "pack": "quaternius",
+   "file": "Props_ComputerSmall.glb",
+   "dir": "modular_sci_fi",
+   "room": "ara"
+  },
+  {
+   "key": "phSofa",
+   "pack": "ph",
+   "file": "sofa_02.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "phCoffeeT",
+   "pack": "ph",
+   "file": "modern_coffee_table_01.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qPlant5",
+   "pack": "quaternius",
+   "file": "Houseplant_5.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "ara"
+  },
+  {
+   "key": "tv",
+   "pack": "kenney",
+   "file": "televisionModern.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "relax",
+   "pack": "kenney",
+   "file": "loungeChairRelax.obj",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "phPlant",
+   "pack": "ph",
+   "file": "potted_plant_02.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "phClock",
+   "pack": "ph",
+   "file": "wall_clock.gltf",
+   "dir": "",
+   "room": "ara"
+  },
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "desk",
+   "pack": "kenney",
+   "file": "desk.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "phChalk",
+   "pack": "ph",
+   "file": "standing_chalkboard_01.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "phChalk",
+   "pack": "ph",
+   "file": "standing_chalkboard_01.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "qBookshelf",
+   "pack": "quaternius",
+   "file": "Bookshelf.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "phWoodShelf",
+   "pack": "ph",
+   "file": "wooden_bookshelf_worn.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "phEncyc",
+   "pack": "ph",
+   "file": "book_encyclopedia_set_01.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "booksK",
+   "pack": "kenney",
+   "file": "books.obj",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "phArm",
+   "pack": "ph",
+   "file": "modern_arm_chair_01.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "qTableRound",
+   "pack": "quaternius",
+   "file": "Table_RoundSmall.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "phEncyc",
+   "pack": "ph",
+   "file": "book_encyclopedia_set_01.gltf",
+   "dir": "",
+   "room": "stephanie"
+  },
+  {
+   "key": "qPlant4",
+   "pack": "quaternius",
+   "file": "Houseplant_4.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "stephanie"
+  },
+  {
+   "key": "qCarpetRound",
+   "pack": "quaternius",
+   "file": "Carpet_Round.glb",
+   "dir": "house_interior_pack",
+   "room": "selene"
+  },
+  {
+   "key": "desk",
+   "pack": "kenney",
+   "file": "desk.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "chairDesk",
+   "pack": "kenney",
+   "file": "chairDesk.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "screen",
+   "pack": "kenney",
+   "file": "computerScreen.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "kb",
+   "pack": "kenney",
+   "file": "computerKeyboard.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "phDeskLamp",
+   "pack": "ph",
+   "file": "desk_lamp_arm_01.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "selene"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "selene"
+  },
+  {
+   "key": "kayFrame",
+   "pack": "kaykit",
+   "file": "pictureframe_large_A.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "kayFrameB",
+   "pack": "kaykit",
+   "file": "pictureframe_large_B.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "kayFrame",
+   "pack": "kaykit",
+   "file": "pictureframe_large_A.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "kayFrameB",
+   "pack": "kaykit",
+   "file": "pictureframe_large_B.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "kayFrame",
+   "pack": "kaykit",
+   "file": "pictureframe_large_A.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "kayFrameB",
+   "pack": "kaykit",
+   "file": "pictureframe_large_B.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "sideDrawers",
+   "pack": "kenney",
+   "file": "sideTableDrawers.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "tv",
+   "pack": "kenney",
+   "file": "televisionModern.obj",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "phChalk",
+   "pack": "ph",
+   "file": "standing_chalkboard_01.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "phCamera",
+   "pack": "ph",
+   "file": "Camera_01.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "phCamera",
+   "pack": "ph",
+   "file": "Camera_01.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "phSofa",
+   "pack": "ph",
+   "file": "sofa_02.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "selene"
+  },
+  {
+   "key": "qPlant3",
+   "pack": "quaternius",
+   "file": "Houseplant_3.glb",
+   "dir": "house_interior_pack",
+   "room": "selene"
+  },
+  {
+   "key": "kayCactus",
+   "pack": "kaykit",
+   "file": "cactus_medium_A.gltf",
+   "dir": "",
+   "room": "selene"
+  },
+  {
+   "key": "qCouch",
+   "pack": "quaternius",
+   "file": "Couch_Medium1.glb",
+   "dir": "house_interior_pack",
+   "room": "lobby"
+  },
+  {
+   "key": "qCouch",
+   "pack": "quaternius",
+   "file": "Couch_Medium1.glb",
+   "dir": "house_interior_pack",
+   "room": "lobby"
+  },
+  {
+   "key": "phCoffeeT",
+   "pack": "ph",
+   "file": "modern_coffee_table_01.gltf",
+   "dir": "",
+   "room": "lobby"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "lobby"
+  },
+  {
+   "key": "qPlant5",
+   "pack": "quaternius",
+   "file": "Houseplant_5.glb",
+   "dir": "house_interior_pack",
+   "room": "lobby"
+  },
+  {
+   "key": "phSecCam",
+   "pack": "ph",
+   "file": "security_camera_01.gltf",
+   "dir": "",
+   "room": "lobby"
+  },
+  {
+   "key": "qColumn",
+   "pack": "quaternius",
+   "file": "Column_Round2.glb",
+   "dir": "house_interior_pack",
+   "room": "lobby"
+  },
+  {
+   "key": "qColumn",
+   "pack": "quaternius",
+   "file": "Column_Round2.glb",
+   "dir": "house_interior_pack",
+   "room": "lobby"
+  },
+  {
+   "key": "cabinet",
+   "pack": "kenney",
+   "file": "kitchenCabinet.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "cabinet",
+   "pack": "kenney",
+   "file": "kitchenCabinet.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "cabinet",
+   "pack": "kenney",
+   "file": "kitchenCabinet.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "cabinet",
+   "pack": "kenney",
+   "file": "kitchenCabinet.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "coffeeMachine",
+   "pack": "kenney",
+   "file": "kitchenCoffeeMachine.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "coffeeMachine",
+   "pack": "kenney",
+   "file": "kitchenCoffeeMachine.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "radio",
+   "pack": "kenney",
+   "file": "radio.obj",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "phStool",
+   "pack": "ph",
+   "file": "metal_stool_01.gltf",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "phStool",
+   "pack": "ph",
+   "file": "metal_stool_01.gltf",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "phStool",
+   "pack": "ph",
+   "file": "metal_stool_01.gltf",
+   "dir": "",
+   "room": "cafe"
+  },
+  {
+   "key": "qTableRound",
+   "pack": "quaternius",
+   "file": "Table_RoundSmall.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qChair1",
+   "pack": "quaternius",
+   "file": "Chair_1.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qTableRound",
+   "pack": "quaternius",
+   "file": "Table_RoundSmall.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qChair3",
+   "pack": "quaternius",
+   "file": "Chair_3.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qPlant5",
+   "pack": "quaternius",
+   "file": "Houseplant_5.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "cafe"
+  },
+  {
+   "key": "phSofa",
+   "pack": "ph",
+   "file": "sofa_02.gltf",
+   "dir": "",
+   "room": "lounge"
+  },
+  {
+   "key": "phCoffeeT",
+   "pack": "ph",
+   "file": "modern_coffee_table_01.gltf",
+   "dir": "",
+   "room": "lounge"
+  },
+  {
+   "key": "relax",
+   "pack": "kenney",
+   "file": "loungeChairRelax.obj",
+   "dir": "",
+   "room": "lounge"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "lounge"
+  },
+  {
+   "key": "qLightFloor",
+   "pack": "quaternius",
+   "file": "Light_Floor1.glb",
+   "dir": "house_interior_pack",
+   "room": "lounge"
+  },
+  {
+   "key": "kayRug",
+   "pack": "kaykit",
+   "file": "rug_rectangle_stripes_A.gltf",
+   "dir": "",
+   "room": "lounge"
+  },
+  {
+   "key": "qPlant2",
+   "pack": "quaternius",
+   "file": "Houseplant_2.glb",
+   "dir": "house_interior_pack",
+   "room": "corridor"
+  },
+  {
+   "key": "qPlant5",
+   "pack": "quaternius",
+   "file": "Houseplant_5.glb",
+   "dir": "house_interior_pack",
+   "room": "corridor"
+  },
+  {
+   "key": "qPlant7",
+   "pack": "quaternius",
+   "file": "Houseplant_7.glb",
+   "dir": "house_interior_pack",
+   "room": "corridor"
+  },
+  {
+   "key": "qPlant1",
+   "pack": "quaternius",
+   "file": "Houseplant_1.glb",
+   "dir": "house_interior_pack",
+   "room": "corridor"
+  }
+ ],
+ "failed": []
+}

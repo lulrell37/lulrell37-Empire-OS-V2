@@ -10,11 +10,11 @@ const ok=await b.open('http://127.0.0.1:8771/dist/empire-look3.html?capture=1&t=
 if(!ok){console.log('PAGE FAILED',b.errors.slice(0,3));process.exit(1);}
 console.log('errors',b.errors.length,await E('window.__furnishErr||""'));
 const info=JSON.parse(await E('JSON.stringify({used:window.__game.office.models.used.length,failed:window.__game.office.models.failed})'));console.log('models placed',info.used,'failed',info.failed);
-await E(`(()=>{const g=window.__game;g.pause(true);g.setMode('office');g.P.x=25;g.P.z=-12;g.P.path=null;g.P.mode='office';for(const id of g.ORDER){const a=g.AI[id],s=g.office.seats[id];a.x=s.x;a.z=s.z;a.state='work';a.sit=true;a.path=null;a.wait=999;a.actT=999;}return 1;})()`);
-const shot=async(name,x,z,{dist=12,pitch=.8,yaw=0,y=1}={})=>{if(only.length&&!only.includes(name))return;await E(`(()=>{const g=window.__game,c=g.cam;c.tx=${x};c.tz=${z};c.ty=70.3+${y};c.sx=c.tx;c.sy=c.ty;c.sz=c.tz;c.dist=${dist};c.pitch=${pitch};c.yaw=${yaw};for(let i=0;i<6;i++)g.step(.1);g.render(.1,true);return 1;})()`);await E('new Promise(r=>setTimeout(r,300))');await E('window.__game.render(.1,true);1');await b.shot(`${OUT}/${name}.png`);console.log('shot',name);};
+await E(`(()=>{const g=window.__game;g.pause(true);g.setMode('office');g.P.x=300;g.P.z=-300;g.P.path=null;g.P.mode='office';for(const id of g.ORDER){const a=g.AI[id],s=g.office.seats[id];a.x=s.x;a.z=s.z;a.state='work';a.sit=true;a.path=null;a.wait=999;a.actT=999;}for(let i=0;i<8;i++)g.step(.1);return 1;})()`);
+const shot=async(name,x,z,{dist=12,pitch=.8,yaw=0,y=1}={})=>{if(only.length&&!only.includes(name))return;await E(`(()=>{const g=window.__game,c=g.cam;c.tx=${x};c.tz=${z};c.ty=70.3+${y};c.sx=c.tx;c.sy=c.ty;c.sz=c.tz;c.dist=${dist};c.pitch=${pitch};c.yaw=${yaw};g.render(.1,true);return 1;})()`);await E('new Promise(r=>setTimeout(r,300))');await E('window.__game.render(.1,true);1');await b.shot(`${OUT}/${name}.png`);console.log('shot',name);};
 await shot('overview',25,-26,{dist:30,pitch:1.05});
 const rooms=JSON.parse(await E('JSON.stringify(window.__game.office.rooms.map(r=>({id:r.id,cx:r.cx,cz:r.cz})))'));
-for(const r of rooms){if(r.id==='lobby'){await shot('lobby',r.cx+1,-32,{dist:11,pitch:.7});continue;}await shot(r.id,r.cx,r.cz+.4,{dist:r.id==='ara'?15:10.5,pitch:.72,yaw:.0});}
+for(const r of rooms){if(r.id==='lobby'){await shot('lobby',r.cx+1,-32,{dist:11,pitch:.7});continue;}await shot(r.id,r.cx,r.cz+.4,{dist:r.id==='ara'?12.5:8.6,pitch:.92,yaw:.0});}
 await shot('cafe',9.5,-26,{dist:10,pitch:.7,yaw:-.5});
 await shot('lounge',41,-27,{dist:10,pitch:.7,yaw:.5});
 fs.writeFileSync(OUT+'/models-used.json',await E('JSON.stringify(window.__game.office.models,null,1)'));
