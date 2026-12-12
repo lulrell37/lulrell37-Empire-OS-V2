@@ -220,6 +220,29 @@ const LOCAL_ONLY = /^site-/;
 const localFails = {};
 function localCrashed(persona) { const now = Date.now(); localFails[persona] = (localFails[persona] || []).filter((t) => now - t < 6 * 3600e3).concat(now); if (localFails[persona].length === 2) console.error(`browse failed: the server's own Chrome for ${persona} crashed twice; the hosted browser stands in for 6 h`); }
 const localDown = (persona) => (localFails[persona] || []).filter((t) => Date.now() - t < 6 * 3600e3).length >= 2;
+// His reels by handle, listed by the logged-in Instagram browser the way a person scrolls (2026-12-07, worker #296: the
+// downloader has no Instagram profile listing, fell back to a plain page fetch, and got "429 Too Many Requests" four times
+// in two hours even right after a good sign-in). Newest first as the page shows them. -> ['https://www.instagram.com/reel/…/']
+async function instagramReels(handle, count = 15) {
+  const b = await browserFor('site-instagram'); b.busy = true;
+  try {
+    const nav = await b.cdp.send('Page.navigate', { url: `https://www.instagram.com/${encodeURIComponent(handle)}/reels/` }, b.session);
+    if (nav && nav.errorText) throw new Error(`the reels page didn't load (${nav.errorText})`);
+    const links = [];
+    for (let i = 0; i < 14 && links.length < count; i++) {
+      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 1500));
+      const got = await ev(b, `[...document.querySelectorAll('a[href*="/reel/"]')].map((a) => a.href.split('?')[0])`).catch(() => []);
+      for (const h of got || []) { const u = h.replace(/\/?$/, '/'); if (!links.includes(u)) links.push(u); }
+      if (!links.length && i >= 1) {
+        const page = String(await ev(b, 'document.body ? document.body.innerText.slice(0, 1500) : ""').catch(() => ''));
+        if (/log ?in|sign ?up|try again later|please wait|suspicious|confirm it'?s you/i.test(page)) throw Object.assign(new Error(`Instagram showed ${/try again|wait/i.test(page) ? 'a "try again later" page' : 'a sign-in page'} instead of the reels`), { wall: !/try again|wait/i.test(page) });
+      }
+      await ev(b, 'window.scrollBy(0, innerHeight * 1.6)').catch(() => {});
+    }
+    if (!links.length) throw new Error('no reels showed on the profile');
+    return links.slice(0, count);
+  } finally { b.busy = false; b.lastUsed = Date.now(); }
+}
 const INSTAGRAM_TASK = /instagram|\binsta\b|\big (?:reel|post|profile|account|feed)s?\b/i;
 async function loadJar(cdp) {
   const now = Date.now() / 1000;
@@ -1041,6 +1064,6 @@ const BROWSE_TOOLS = ` - [BROWSE: the task, in full] — your own computer: a re
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { instagramReels, INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };

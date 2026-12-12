@@ -728,6 +728,7 @@ YouTube and Instagram refuse logged-out downloads from the server. With `YOUTUBE
 - **Logged out first** (`igYtdlp`, `clipScan.js`): a public reel or post goes without the login; the login only when Instagram asks for one; a dead login gets one fresh sign-in.
 - **"Too many requests" waits** 15 min (`igPauseUntil`) and says until when; it never signs in again for it. Instagram requests are spaced `IG_GAP_MS` (8 s).
 - **Share links** (`instagram.com/share/…`) are resolved to the reel first.
+- **His reels are listed by the browser** (`instagramReels`, `browserAgent.js`): the downloader has no Instagram profile listing (worker #296, 2026-12-07: "[generic] reels: … 429" four times right after a good sign-in), so the logged-in Instagram browser scrolls the profile and collects the reel links; each reel then downloads on its own (logged out first). A sign-in page gets one fresh sign-in; the downloader's listing is only the backstop. If the server's own Chrome won't start or crashes twice in 6 h, the hosted browser stands in (`localDown`).
 - **Browsing Instagram is signed in:** any [BROWSE] or browse-worker task about Instagram (`INSTAGRAM_TASK`) runs in that same logged-in browser, so scrolling, searching, saving and liking work; posting, commenting, DMs and follows still stop for his yes (`COMMIT`).
 `node server/scripts/test-instagram-login-flow.js`. The first sign-in on the new browser is a new device to Instagram: expect one "was this you" / emailed code, handled like before.
 

@@ -23,6 +23,9 @@ inject('clipScan', {
   downloadYouTube: async (u) => { downloads.push(u); if (downloads.length > failFrom) throw new Error('login required'); throw new Error('stop-before-ffmpeg'); },
   duration: async () => 10,
 });
+let browserReels = null; // null = no browser in tests (falls back to the downloader's listing)
+inject('browserAgent', { instagramReels: async (h, n) => { if (!browserReels) throw new Error('no Chrome in tests'); return browserReels.slice(0, n); } });
+inject('siteLogins', { ensureLogin: async () => false });
 inject('llm', { transcribeWords: async () => [], claudeText: async () => '{"summary":"s","prefs":{}}' });
 inject('vision', { lookAtImages: async () => 'look' });
 
@@ -38,5 +41,10 @@ inject('vision', { lookAtImages: async () => 'look' });
   await assert.rejects(R.learnStyleInner('https://a.co/1 https://a.co/2'), /couldn't watch any/);
   assert.strictEqual(listed.length, 0);
   assert.strictEqual(downloads.length, 2);
+  // the logged-in browser lists them (2026-12-12): the downloader's listing isn't used at all
+  listed.length = 0; downloads.length = 0; browserReels = Array.from({ length: 20 }, (_, i) => `https://www.instagram.com/reel/b${i}/`);
+  await assert.rejects(R.learnStyleInner('tarellb01'), /couldn't watch any/);
+  assert.strictEqual(listed.length, 0, 'no downloader listing when the browser listed them');
+  assert.ok(downloads[0].includes('/reel/b0/'), 'downloads the reels the browser found');
   console.log('style learn count: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
