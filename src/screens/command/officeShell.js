@@ -148,30 +148,3 @@ export function buildShell(g,desks,floor){
 }
 
 // The tower under the floor and the city around it, like the photo: window-grid facades, varied heights.
-export function buildTower(){
-  const g=new THREE.Group();g.name='tower';
-  const tex=canvas(128,128,(c,w,h)=>{c.fillStyle='#2b3a58';c.fillRect(0,0,w,h);for(let y=6;y<h;y+=14)for(let x=6;x<w;x+=14){c.fillStyle=Math.random()<0.6?'#5f7fa8':'#9fc0e2';c.fillRect(x,y,8,9);}});
-  if(tex){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,12);}
-  const m=std(0xffffff,{map:tex||null,color:tex?0xffffff:0x2b3a58,roughness:0.6});
-  const tw=ROOM.halfW*2+1,td=ROOM.frontZ-ROOM.backZ+1;
-  const tower=new THREE.Mesh(new THREE.BoxGeometry(tw,60,td),m);tower.position.set(0,-30.5,(ROOM.frontZ+ROOM.backZ)/2);g.add(tower);
-  const geos=[];let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  const cz0=(ROOM.frontZ+ROOM.backZ)/2;
-  for(let i=0;i<60;i++){
-    const a=rnd()*Math.PI*2,w=6+rnd()*7,d=6+rnd()*7;
-    const near=rnd()<0.55;
-    const dist=near?12+rnd()*14:28+rnd()*40;
-    // start at the slab's edge along the ray and push out, so the ring never touches or blocks the floor
-    const ex=ROOM.halfW+dist,ez=(ROOM.frontZ-ROOM.backZ)/2+dist;
-    const x=Math.cos(a)*ex*(0.9+rnd()*0.3),z=cz0+Math.sin(a)*ez*(0.9+rnd()*0.3);
-    const top=near?-4+rnd()*12:6+rnd()*34;
-    const h=top+60,bg=new THREE.BoxGeometry(w,h,d);
-    const uv=bg.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*w/7,uv.getY(k)*h/7);
-    bg.translate(x,(top-60)/2,z);geos.push(bg);
-  }
-  const ftex=canvas(128,128,(c,w,h)=>{c.fillStyle='#c9d1e6';c.fillRect(0,0,w,h);for(let y=8;y<h;y+=32)for(let x=8;x<w;x+=32){c.fillStyle='#5a79b8';c.fillRect(x,y,18,24);c.fillStyle='#e6ebf7';c.fillRect(x,y+11,18,2);}});
-  if(ftex)ftex.wrapS=ftex.wrapT=THREE.RepeatWrapping;
-  const bm=std(0xffffff,{map:ftex||null,color:ftex?0xffffff:0x8d9bbd,roughness:0.7});
-  g.add(merged(geos,bm,'cityRing'));
-  return g;
-}

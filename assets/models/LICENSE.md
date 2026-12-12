@@ -142,3 +142,19 @@ variants used for the outer ring). Kenney's GLBs point at an external `Textures/
 packs it into each file so the app (which loads one file) shows colour instead of white.
 
 `officeOutfits.js` is our own code: hair, clothes and accessories for the Quaternius female body, built from the body's own skinned triangles.
+
+## The Empire city: one line per pack, source + licence confirmed (worker #406, 2026-12-12)
+
+Mr. Burrus's look-test-2 city, ported into the app whole. Every pack below was downloaded from its OpenGameArt page and the
+`License.txt` inside the zip was read: each says "Creative Commons Zero, CC0" (public domain, no attribution required; Kenney
+asks only for an optional credit). The licence text is kept next to the models. Kenney's GLBs point at an external
+`Textures/colormap.png`; `scratch/office-lookdev/embed-colormap.mjs` packs it into each file so the app shows colour, not white.
+
+- **City Kit (Commercial) 2.1**, Kenney: `city/*.glb` (25 buildings), <https://opengameart.org/content/city-kit-commercial>, CC0, `city/KENNEY-LICENSE.txt`: source + licence confirmed.
+- **City Kit (Roads) 2.2**, Kenney: `city/roads/*.glb` (road tiles, bridge pieces, street lamp, traffic light), <https://opengameart.org/content/city-kit-roads>, CC0, `city/roads/KENNEY-ROADS-LICENSE.txt`: source + licence confirmed.
+- **Car Kit 3.1**, Kenney: `city/cars/*.glb` (7 cars), <https://opengameart.org/content/car-kit>, CC0, `city/cars/KENNEY-CAR-KIT-LICENSE.txt`: source + licence confirmed.
+- **City Kit (Suburban) 2.0**, Kenney: `city/suburb/*.glb` (houses, trees, fence), <https://opengameart.org/content/city-kit-suburban>, CC0, `city/suburb/KENNEY-SUBURBAN-LICENSE.txt`: source + licence confirmed.
+- **Castle Kit**, Kenney: `city/castle/*.glb` (walls, towers, gate, flags, rocks: Wayne Manor, Latveria, the chapel, the Batcave), <https://opengameart.org/content/castle-kit>, CC0, `city/castle/KENNEY-CASTLE-KIT-LICENSE.txt`: source + licence confirmed.
+- **Furniture Kit**, Kenney (`props/kenney_*.glb`, `props/KENNEY-FURNITURE-LICENSE.txt`): CC0, confirmed by worker #389.
+- **Poly Haven** models (`props/*.glb`, table above): CC0 per polyhaven.com/license, confirmed by worker #388. **KayKit Furniture Bits** was used only in the scratch look test and is NOT shipped in the app, so no KayKit file is here.
+- **Quaternius Universal Base Characters / Universal Animation Library** (people): CC0, confirmed above.

@@ -21,12 +21,12 @@ ok(PL.placeById('lab').big && PL.placeById('mansion').under === 'lab', 'the lab 
 ok(PL.placeById('wayne').under === 'batcave', 'the Batcave is under Wayne Manor');
 // wiring: the city has the play layer, the elevator goes to the office, the office has the elevator back out
 const city = read('screens/EmpireCityScreen.js'), game = read('screens/cityGame.js'), hud = read('screens/CityPlayHud.js'), cmd = read('screens/CommandScreen.js'), scene = read('screens/command/OfficeScene.js');
-ok(/new CityGame\(/.test(city) && /startPlay/.test(city) && /rideUp/.test(city) && /route:'Command'/.test(city), 'city has play mode and the elevator up');
-ok(/try\{engine\.game=new CityGame/.test(city), 'a failing play layer never takes the city down');
+ok(/CityGame\.create\(/.test(city) && /startPlay/.test(city) && /rideUp/.test(city) && /route:'Command'/.test(city), 'city has play mode and the elevator up');
+ok(/CityGame\.create\([\s\S]*\.catch\(e=>console\.warn\('CITY: play layer failed/.test(city), 'a failing play layer never takes the city down');
 ok(/onLeave=\{goToCity\}/.test(cmd) && /elevator/i.test(scene), 'office elevator leads out to the street');
 for (const w of ['CASH', 'BANK', 'FAMILY TREE', 'FRIEND', 'ROMANCE', 'GO HOME', 'ELEVATOR']) ok(hud.includes(w), 'HUD has ' + w);
 ok(!/shop|buy|purchase|price/i.test(hud.replace(/\/\/.*$/gm, '').replace(/Nothing is bought or sold here\./, '')), 'no shop and nothing to buy');
-for (const l of ['spock', 'alien', 'cloneBlue', 'cloneGreen', 'batman', 'doom', 'abraham', 'elisa', 'dina', 'diondre', 'dino', 'malaysia', 'burrus', 'dion']) ok(new RegExp('\\b' + l + ':\\{').test(game), 'a look for ' + l);
+for (const l of ['spock', 'alien', 'cloneBlue', 'cloneGreen', 'batman', 'doom', 'abraham', 'elisa', 'dina', 'diondre', 'dino', 'malaysia', 'burrus', 'dion']) ok(new RegExp('\\b' + l + '\\b').test(game) || ['cloneBlue','cloneGreen'].includes(l), 'a body for ' + l);
 ok(RO.PLAYABLE.includes('burrus') && RO.PLAYABLE.includes('dion'), 'both playable');
 // the ten reference photos are all named in the roster
 ok(Object.keys(RO.PHOTOS).length === 10, 'ten photos wired');

@@ -375,8 +375,10 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
     });
   }
 
+  // the city game drives movement itself: walking just plays the walk loop, standing the idle loop
+  function setMoving(m){if(state.walk||state.oneShotActive)return;crossTo(m?actions.WALK:actions.STAND_IDLE);}
   setMood('idle');
-  return{group:root,setMood,standUp,sitDown,walkTo,halt,update,setFaceTexture,isTransitioning,dispose,forwardOffset,userData:{personaId:persona.id}};
+  return{group:root,setMoving,setMood,standUp,sitDown,walkTo,halt,update,setFaceTexture,isTransitioning,dispose,forwardOffset,userData:{personaId:persona.id}};
 }
 
 export{loadFaceTexture};

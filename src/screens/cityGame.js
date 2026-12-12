@@ -1,193 +1,123 @@
 // The playable layer of the Empire City (Mr. Burrus, 2026-12-11): the places beyond the city (Wayne Manor over the Batcave,
 // Latveria, Abraham's chapel, Jackie's studio, Stephanie and Malaysia's mansion over the BIG underground lab, Dion's
-// mansion, and Mr. Burrus's bare box), a river with a bridge, a park with a playground, suburbs, the people living in them,
+// mansion, and Mr. Burrus's small place), a river with a road bridge, a park, the people living in them,
 // and the player: Mr. Burrus (or Dion) who walks the streets, talks to whoever he passes and rides the elevator in the tower.
-// Pure three.js (no canvas / DOM textures, so it runs in expo-gl), merged per material so it stays a few dozen draw calls.
+// Real CC0 models only (Kenney kits, Quaternius people); pure three.js, no canvas / DOM textures, so it runs in expo-gl.
 // Logic (paths, relationships, family, money) lives in src/game/*, tested in Node.
 import*as THREE from 'three';
-import{mergeGeometries}from 'three/examples/jsm/utils/BufferGeometryUtils';
 import{PLACES,placeById}from '../game/places';
 import{path as roadPath}from '../game/cityPath';
 import{WORLD_PEOPLE}from '../game/roster';
-import{getPersona}from '../personas/personas';
-
-const std=(c,o={})=>new THREE.MeshStandardMaterial({color:new THREE.Color(c),roughness:0.75,metalness:0.05,...o});
-const glow=(c,i=1.2)=>new THREE.MeshStandardMaterial({color:new THREE.Color(c),emissive:new THREE.Color(c),emissiveIntensity:i,roughness:0.5,toneMapped:false});
-function box(w,h,d,x,y,z,ry){const g=new THREE.BoxGeometry(w,h,d);if(ry)g.rotateY(ry);g.translate(x,y,z);return g;}
-function cyl(rt,rb,h,x,y,z,seg=10){return new THREE.CylinderGeometry(rt,rb,h,seg).translate(x,y,z);}
-function cone(r,h,x,y,z,seg=8){return new THREE.ConeGeometry(r,h,seg).translate(x,y,z);}
-const mesh=(geos,mat,name)=>{const m=new THREE.Mesh(mergeGeometries(geos),mat);if(name)m.name=name;return m;};
+import{getPersona,PERSONA_GENDER}from '../personas/personas';
+import{kitClone}from './kitCity';
+import{createOfficeCharacter,preloadOfficeModel,preloadBodyModel}from './command/officeCharacter';
 
 // ---- people ------------------------------------------------------------------------------------------------------
-// A figure is a proper little human: legs and arms that swing, torso, neck, head, hair; `look` picks colours and extras.
-export function makeFigure(look={}){
-  const g=new THREE.Group();const h=look.height||1.75;
-  const skin=std(look.skin||0xC68E6B,{roughness:0.6}),cloth=std(look.shirt||0x445577),pants=std(look.pants||0x222833),hair=std(look.hair||0x1a1410,{roughness:0.5});
-  const legL=new THREE.Group(),legR=new THREE.Group(),armL=new THREE.Group(),armR=new THREE.Group();
-  const lh=h*0.47;
-  for(const[lg,sx]of[[legL,-1],[legR,1]]){lg.position.set(sx*0.1*h/1.75,lh,0);lg.add(new THREE.Mesh(new THREE.BoxGeometry(0.15,lh,0.17).translate(0,-lh/2,0),look.dress?skin:pants));g.add(lg);
-    const shoe=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.08,0.27).translate(0,-lh+0.04,0.04),std(look.shoes||0x15151a));lg.add(shoe);}
-  const th=h*0.34;
-  const torso=new THREE.Mesh(new THREE.BoxGeometry(0.42*h/1.75,th,0.24).translate(0,lh+th/2,0),cloth);g.add(torso);
-  if(look.dress){const sk=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.3,lh*0.7,10).translate(0,lh*0.65,0),cloth);g.add(sk);}
-  for(const[ar,sx]of[[armL,-1],[armR,1]]){ar.position.set(sx*0.27*h/1.75,lh+th-0.06,0);ar.add(new THREE.Mesh(new THREE.BoxGeometry(0.11,th*0.95,0.12).translate(0,-th*0.47,0),look.longSleeve===false?skin:cloth));
-    ar.add(new THREE.Mesh(new THREE.SphereGeometry(0.06,8,6).translate(0,-th*0.97,0),skin));g.add(ar);}
-  const headY=lh+th+0.17;
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,0.1,8).translate(0,lh+th+0.03,0),skin));
-  const head=new THREE.Mesh(new THREE.SphereGeometry(look.bigHead?0.27:0.15,14,12).translate(0,headY+(look.bigHead?0.08:0),0),look.alien?std(look.skin||0x7BC47F):skin);g.add(head);
-  const style=look.hairStyle||'short';
-  if(style!=='bald'){
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(0.162,12,10,0,Math.PI*2,0,Math.PI*0.55).translate(0,headY+0.01,-0.005),hair);g.add(cap);
-    if(style==='long'){g.add(new THREE.Mesh(new THREE.BoxGeometry(0.3,0.5,0.1).translate(0,headY-0.22,-0.1),hair));}
-    if(style==='buns'){for(const sx of[-1,1])g.add(new THREE.Mesh(new THREE.SphereGeometry(0.08,8,6).translate(sx*0.1,headY+0.17,-0.02),hair));}
-    if(style==='bowl'){g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.07,12).translate(0,headY+0.07,0),hair));}
-    if(style==='bob'){g.add(new THREE.Mesh(new THREE.BoxGeometry(0.34,0.22,0.3).translate(0,headY-0.04,-0.02),hair));}
-  }
-  if(look.ears)for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.ConeGeometry(0.04,0.14,6).translate(sx*0.16,headY+0.02,0),skin);e.rotation.z=-sx*0.35;g.add(e);} // pointed ears
-  if(look.brows)for(const sx of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.015,0.02).translate(sx*0.06,headY+0.07,0.14),hair);b.rotation.z=sx*0.4;g.add(b);}
-  if(look.cape){const c=new THREE.Mesh(new THREE.BoxGeometry(0.5,h*0.55,0.04).translate(0,lh+th-h*0.2,-0.17),std(look.cape));g.add(c);}
-  if(look.cowl){g.add(new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8,0,Math.PI*2,0,Math.PI*0.75).translate(0,headY,0),std(look.cowl)));
-    for(const sx of[-1,1])g.add(new THREE.Mesh(new THREE.ConeGeometry(0.04,0.14,4).translate(sx*0.1,headY+0.2,0),std(look.cowl)));}
-  if(look.sunglasses)g.add(new THREE.Mesh(new THREE.BoxGeometry(0.26,0.05,0.04).translate(0,headY+0.02,0.14),std(0x050505)));
-  if(look.hat)g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.08,12).translate(0,headY+0.13,0),std(look.hat)));
-  if(look.coat){g.add(new THREE.Mesh(new THREE.BoxGeometry(0.48*h/1.75,th*1.3,0.28).translate(0,lh+th/2-0.1,0),std(look.coat)));}
-  if(look.collar){g.add(new THREE.Mesh(new THREE.BoxGeometry(0.32,0.04,0.2).translate(0,lh+th,0),std(look.collar)));}
-  g.userData={legL,legR,armL,armR,phase:Math.random()*6.28,h};
-  g.userData.pose=(t,moving,speed=1)=>{
-    const sw=moving?Math.sin(t*9*speed+g.userData.phase)*0.7:0;
-    legL.rotation.x=sw;legR.rotation.x=-sw;armL.rotation.x=-sw*0.8;armR.rotation.x=sw*0.8;
-    g.children[0].parent.position.y=moving?Math.abs(Math.sin(t*9*speed+g.userData.phase))*0.03:0;
-  };
+// Every person is a real rigged human (Quaternius Universal Base Characters, CC0, the same bodies and outfits as the
+// office: officeCharacter.js + officeOutfits.js), walking and standing with the Universal Animation Library's clips.
+// No block figures anywhere. A person with no photo-based outfit keeps the plain painted body.
+const FEMALE=new Set(['elisa','dina','malaysia','resident1','resident2','resident3','resident4','cloneBlue','cloneGreen','muse1','jackie']);
+const HEIGHT={burrus:1.82,dion:1.85,elisa:1.68,dina:1.68,diondre:1.62,dino:0.95,malaysia:1.7,spock:1.83,alien:1.6,batman:1.9,doom:1.85,abraham:1.78};
+const rc=id=>{try{return getPersona(id).color;}catch{return '#888888';}};
+export function preloadPeople(){return Promise.all([preloadOfficeModel(),preloadBodyModel('quaterniusMale'),preloadBodyModel('quaterniusFemale')]);}
+export function makeFigure(id){
+  const lookId=id==='jackie'?'muse1':id;
+  const body=(FEMALE.has(id)||PERSONA_GENDER[lookId]==='f')?'quaterniusFemale':'quaterniusMale';
+  const ch=createOfficeCharacter({persona:{id:lookId,color:rc(lookId)},bodyModel:body});
+  const g=new THREE.Group();
+  ch.group.rotation.y=ch.forwardOffset;g.add(ch.group);
+  g.scale.setScalar((HEIGHT[id]||1.72)/1.78);
+  let last=null,was=null;
+  g.userData={char:ch,
+    pose:(t,moving)=>{const dt=last==null?0:Math.min(0.1,Math.max(0,t-last));last=t;if(moving!==was){was=moving;ch.setMoving(!!moving);}ch.update(dt);}};
   return g;
 }
-// what each person looks like (colours and extras from his notes; the real faces come from his photos on the next pass)
-const rc=id=>{try{return parseInt(getPersona(id).color.replace('#',''),16);}catch{return 0x888888;}};
-export const LOOKS={
-  burrus:{shirt:0x1c2233,pants:0x1c2233,collar:0xd4a017,skin:0x8a5a3a,hair:0x0e0b09,height:1.82},
-  dion:{shirt:0x2a3f6a,pants:0x20242c,skin:0x7a4a30,hair:0x0e0b09,height:1.85,coat:0x1a1f2b},
-  elisa:{dress:true,shirt:0xc9a0b8,skin:0xe3bd9c,hair:0xe6c35c,hairStyle:'long',height:1.68},
-  dina:{dress:true,shirt:0x7a3b6e,skin:0x9a6a4a,hair:0x120d0a,hairStyle:'bob',height:1.68},
-  diondre:{shirt:0x2d7a4f,pants:0x2a2f3a,skin:0x7a4a30,hair:0x0e0b09,height:1.62},
-  dino:{shirt:0xe0a030,pants:0x3a5a9a,skin:0x7a4a30,hair:0x0e0b09,height:0.95},
-  malaysia:{shirt:0x7a5ab0,pants:0x20242c,skin:0xb98363,hair:0x1a1410,hairStyle:'long',height:1.7},
-  spock:{shirt:0x2f6fd0,pants:0x15151a,skin:0xe2c9a0,hair:0x070707,hairStyle:'bowl',ears:true,brows:true,height:1.83},
-  alien:{shirt:0x2a2a40,pants:0x1c1c2a,skin:0x7BC47F,alien:true,bigHead:true,hairStyle:'bald',height:1.6},
-  cloneBlue:{shirt:0xffffff,pants:0x15151a,coat:0xf2f6ff,skin:0xf0b9a8,hair:0x3a8bff,hairStyle:'long',height:1.7},
-  cloneGreen:{shirt:0xffffff,pants:0x15151a,coat:0xf2fff2,skin:0xf0b9a8,hair:0x3adf6a,hairStyle:'long',height:1.7},
-  batman:{shirt:0x2a2a40,pants:0x15151a,cape:0x12121a,cowl:0x0b0b12,skin:0xd9b08c,height:1.9},
-  doom:{shirt:0x3F6B3A,pants:0x20301e,cape:0x2a3a28,skin:0x777777,hair:0x222222,hairStyle:'bald',height:1.85},
-  abraham:{shirt:0x8a6a48,pants:0x3a2e22,coat:0x6a5236,skin:0x8a5a3a,hair:0x2a2018,height:1.78},
-  muse1:{shirt:0x111114,pants:0x111114,hat:0x111114,skin:0xb98363,hair:0x120d0a,hairStyle:'long',coat:0x111114,height:1.68},
-  resident1:{dress:true,shirt:0x8ec5f0,skin:0xc99a7a,hair:0x120d0a,hairStyle:'long',height:1.68},
-  resident2:{shirt:0xf4f4f4,pants:0x20242c,skin:0xb98363,hair:0x120d0a,hairStyle:'buns',height:1.66},
-  resident3:{dress:true,shirt:0xff5fa8,skin:0xc99a7a,hair:0x120d0a,sunglasses:true,hairStyle:'long',height:1.7},
-  resident4:{shirt:0xf2a0c0,pants:0x15151a,skin:0xb98363,hair:0x120d0a,hairStyle:'long',height:1.68},
-};
-export function lookFor(id){return LOOKS[id]||{shirt:rc(id),pants:0x20242c};}
 
 // ---- places ------------------------------------------------------------------------------------------------------
-const STONE=0x8a8a92,BRICK=0x8a5d4a,WHITE=0xe8e4da,SLATE=0x3a3f4a,GOLD=0xd9b45a;
-function buildPlaceGeos(){
-  const M={stone:[],roof:[],white:[],glass:[],wood:[],green:[],dark:[],gold:[],grass:[],glow:{}};
-  const P=id=>placeById(id).at;
-  const add=(k,...g)=>M[k].push(...g);
-  // Wayne Manor: a long gothic house, two towers, a gate, the lit window of the Batcave cave-mouth in the hill behind
-  {const[x,z]=P('wayne');add('grass',box(26,0.06,22,x,0.03,z));
-    add('stone',box(16,7,8,x,3.5,z),box(5,11,5,x-9,5.5,z),box(5,13,5,x+9,6.5,z-1),box(4,1.2,1,x,0.6,z+4.6));
-    add('roof',cone(4.2,4,x-9,13,z,4),cone(4.2,5,x+9,15.5,z-1,4),box(16.6,1,8.6,x,7.5,z));
-    add('dark',box(1.6,3,0.2,x,1.5,z+4.05),box(0.1,5,0.1,x+9,18,z-1));
-    for(let i=-3;i<=3;i++)if(i)add('gold',box(0.9,1.4,0.1,x+i*2.1,4.2,z+4.05));
-    add('stone',box(0.5,2,0.5,x-3,1,z+8),box(0.5,2,0.5,x+3,1,z+8)); add('dark',box(5.5,0.1,0.15,x,2.2,z+8));
-    M.glow.bat=[cone(1.4,0.1,x+9,19.2,z-1)];}
-  // Latveria: castle keep, four corner towers, curtain wall, green banners, Doom's own gate
-  {const[x,z]=P('latveria');add('grass',box(28,0.06,24,x,0.03,z));
-    add('stone',box(9,12,9,x,6,z),box(24,3,0.8,x,1.5,z+10),box(24,3,0.8,x,1.5,z-10),box(0.8,3,20,x-12,1.5,z),box(0.8,3,20,x+12,1.5,z));
-    for(const[sx,sz]of[[-12,10],[12,10],[-12,-10],[12,-10]])add('stone',cyl(1.8,2,7,x+sx,3.5,z+sz,10));
-    for(const[sx,sz]of[[-12,10],[12,10],[-12,-10],[12,-10]])add('roof',cone(2.3,3,x+sx,8.5,z+sz,10));
-    add('roof',cone(6.5,5,x,14.5,z,4));add('green',box(0.1,4,2,x-4.6,7,z+4.6),box(0.1,4,2,x+4.6,7,z+4.6));
-    add('dark',box(3,3,0.3,x,1.5,z+10.1));M.glow.latv=[box(0.8,1.4,0.2,x,9,z+4.6)];}
-  // Abraham's chapel
-  {const[x,z]=P('chapel');add('grass',box(14,0.06,14,x,0.03,z));
-    add('white',box(6,5,10,x,2.5,z),box(2.6,9,2.6,x,4.5,z+4.4));add('roof',box(6.4,0.5,10.4,x,5.2,z),cone(2,3.5,x,10.7,z+4.4,4));
-    add('gold',box(0.18,1.6,0.18,x,13,z+4.4),box(0.9,0.18,0.18,x,13.3,z+4.4));add('dark',box(1.4,2.4,0.2,x,1.2,z+5.05));
-    for(const sx of[-1,1])add('glass',box(0.1,2,1.2,x+sx*3.05,3,z));}
-  // Jackie's studio: a low modern block with a big window wall and light panels
-  {const[x,z]=P('studio');add('grass',box(14,0.06,12,x,0.03,z));
-    add('white',box(10,4,7,x,2,z));add('glass',box(8,2.4,0.1,x,2,z+3.55));add('dark',box(10.4,0.4,7.4,x,4.2,z));
-    M.glow.studio=[box(1.2,2.4,0.1,x-5.05,2.4,z+1,Math.PI/2),box(1.2,2.4,0.1,x+5.05,2.4,z+1,Math.PI/2),box(6,0.5,0.1,x,4.5,z+3.75)];}
-  // the mansion (Stephanie + Malaysia): three floors, a wide glass front, a roof terrace, and the hatch down to the lab
-  {const[x,z]=P('mansion');add('grass',box(26,0.06,22,x,0.03,z));
-    add('white',box(14,9,9,x,4.5,z),box(6,3,5,x-2,10.5,z));add('glass',box(10,6,0.1,x+0.5,4,z+4.55),box(0.1,6,6,x+7.05,4,z));
-    add('dark',box(14.6,0.4,9.6,x,9.1,z),box(6.6,0.4,5.6,x-2,12.1,z));add('stone',box(1.4,0.6,6,x+11,0.3,z+2));
-    M.glow.hatch=[box(3.4,0.12,3.4,x+9.5,0.08,z+7)];M.glow.mans=[box(0.2,5,0.2,x+7.1,3.5,z+2.2)];
-    add('white',box(1.2,3.4,1.2,x+9.5,1.7,z+7));} // a lift shaft down to the lab, pink robot rides it
-  // Dion's mansion: bigger, with columns
-  {const[x,z]=P('dionMansion');add('grass',box(30,0.06,24,x,0.03,z));
-    add('white',box(16,9,10,x,4.5,z),box(7,12,6,x,6,z-2));
-    for(let i=-3;i<=3;i++)add('stone',cyl(0.4,0.4,7,x+i*2.1,3.5,z+5.4,10));
-    add('roof',box(17,0.8,11,x,9.4,z),cone(5.5,4,x,14,z-2,4));add('dark',box(2.2,3.4,0.2,x,1.7,z+5.05));add('gold',box(18,0.4,12,x,0.2,z));}
-  // Mr. Burrus's place: a small bare box, a computer glowing inside, a phone on the floor
-  {const[x,z]=P('box');add('grass',box(8,0.06,8,x,0.03,z));add('stone',box(4,3,4,x,1.5,z),box(4.4,0.3,4.4,x,3.15,z));
-    add('dark',box(1,2,0.15,x+2.02,1,z));M.glow.burrus=[box(0.8,0.5,0.05,x-1,1.4,z-1.8)];}
-  return M;
-}
-const MATS={stone:()=>std(STONE,{roughness:0.9}),roof:()=>std(SLATE,{roughness:0.8}),white:()=>std(WHITE,{roughness:0.7}),glass:()=>new THREE.MeshStandardMaterial({color:0x9fd0e8,transparent:true,opacity:0.5,roughness:0.1,metalness:0.2,emissive:0x2a5a78,emissiveIntensity:0.35}),
-  wood:()=>std(0x7a5236),green:()=>std(0x3F6B3A),dark:()=>std(0x15161a,{roughness:0.5}),gold:()=>glow(GOLD,0.6),grass:()=>std(0x3c6b3c,{roughness:1})};
-export function buildWorldExtras(){
+// The estates are built from the Kenney Castle Kit (Wayne Manor, Latveria, the chapel), City Kit Suburban (the mansions,
+// his small place) and City Kit Commercial (the studio), placed the same way the city is. Nothing is a box.
+export function buildWorldExtras(scenes,night=false){
   const g=new THREE.Group();g.name='worldExtras';
-  const M=buildPlaceGeos();
-  for(const k of Object.keys(MATS))if(M[k].length)g.add(mesh(M[k],MATS[k](),'places_'+k));
-  const colours={bat:0xffe27a,latv:0x6cff6c,studio:0xffe0f0,hatch:0x6fe7ff,mans:0xfff0d8,burrus:0x6fe7ff};
-  for(const[k,list]of Object.entries(M.glow))g.add(mesh(list,glow(colours[k]||0xffffff,1.5),'glow_'+k));
-  // river along the south, a bridge on the tower avenue; a park with a playground; a ring of suburb houses beyond the river
-  const rv=new THREE.Mesh(new THREE.PlaneGeometry(220,10),new THREE.MeshStandardMaterial({color:0x2f6fa0,roughness:0.15,metalness:0.3,transparent:true,opacity:0.92,emissive:0x0a2a44,emissiveIntensity:0.5}));
-  rv.rotation.x=-Math.PI/2;rv.position.set(0,0.04,46);rv.name='river';g.add(rv);
-  g.add(mesh([box(5,0.5,14,0,0.35,46),box(0.3,1,14,-2.4,0.9,46),box(0.3,1,14,2.4,0.9,46)],std(0x9a8f7a),'bridge'));
-  const park=[box(18,0.05,14,-6,0.03,-40)],trees=[],trunks=[],play=[];
-  let seed=5;const r=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  for(let i=0;i<22;i++){const x=-14+r()*16,z=-46+r()*12;trunks.push(cyl(0.12,0.16,1.4,x,0.7,z,6));trees.push(cone(0.9,2.4,x,2.4,z,8));}
-  play.push(box(0.2,2,0.2,-2,1,-38),box(0.2,2,0.2,0.4,1,-38),box(2.8,0.15,0.2,-0.8,2,-38),box(3,0.1,1.2,-9,0.8,-38.5),box(0.12,1.6,0.12,-6.2,0.8,-37.4),box(0.12,1.6,0.12,-6.2,0.8,-39.6));
-  g.add(mesh(park,std(0x3f8a45,{roughness:1}),'park'),mesh(trunks,std(0x5a4030),'treeTrunks'),mesh(trees,std(0x2f7a3a,{roughness:0.9}),'trees'),mesh(play,std(0xe05a3a),'playground'));
-  const walls=[],roofs=[],doors=[];
-  for(let i=0;i<30;i++){const x=-44+(i%10)*9.5+r()*2,z=56+Math.floor(i/10)*9+r()*2,w=4+r()*2,d=4+r()*1.5;
-    walls.push(box(w,2.8,d,x,1.4,z));roofs.push(cone(Math.max(w,d)*0.72,1.8,x,3.7,z,4));doors.push(box(0.7,1.5,0.1,x,0.75,z+d/2+0.03));}
-  g.add(mesh(walls,std(0xd8c8a8,{roughness:0.9}),'houses'),mesh(roofs,std(0x9a4a3a),'houseRoofs'),mesh(doors,std(0x3a2a20),'houseDoors'));
+  const mats=new Map();
+  const put=(name,x,z,ry=0,s=3,y=0)=>{const c=kitClone(scenes,name,x,y,z,ry,s,mats,night);if(c)g.add(c);return c;};
+  const tower=(x,z,s,mids=2,roof='tower-square-top-roof-high')=>{ // a stacked square tower: base, mids, roof
+    let y=0;const unit=1*s;
+    put('tower-square-base',x,z,0,s,y);y+=unit*1.0;
+    for(let i=0;i<mids;i++){put(i%2?'tower-square-mid':'tower-square-mid-windows',x,z,0,s,y);y+=unit*1.0;}
+    put(roof,x,z,0,s,y);return y;};
+  const wallRun=(x0,z0,x1,z1,s=3)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(L/s)),ang=Math.atan2(x1-x0,z1-z0)-Math.PI/2;
+    for(let i=0;i<n;i++){const t=(i+0.5)/n;put('wall',x0+(x1-x0)*t,z0+(z1-z0)*t,ang,s);}};
+  const lawn=(x,z,w,d,col=0x4f8a46)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:night?0x1c2e1c:col,roughness:1}));m.position.set(x,0.03,z);g.add(m);};
+  const P=id=>placeById(id).at;
+  // Wayne Manor: a long gothic house of three stone towers joined by walls, a gate in front
+  {const[x,z]=P('wayne');lawn(x,z,30,24,0x3f6f3f);
+    tower(x,z,3.4,3);tower(x-9,z,3,2,'tower-square-top-roof');tower(x+9,z-1,3,4);
+    wallRun(x-7.5,z+1,x-2.2,z+1,3);wallRun(x+2.2,z+1,x+7.5,z+1,3);
+    put('gate',x,z+8,0,3.2);wallRun(x-12,z+8,x-2.6,z+8,3);wallRun(x+2.6,z+8,x+12,z+8,3);
+    put('flag-wide',x+9,z-1,0,3,14.5);}
+  // Latveria: four corner towers, curtain walls, a gate, the keep, green banners
+  {const[x,z]=P('latveria');lawn(x,z,32,28,0x4a5a44);
+    for(const[sx,sz]of[[-12,10],[12,10],[-12,-10],[12,-10]]){let y=0;const s=3;put('tower-hexagon-base',x+sx,z+sz,0,s,y);y+=s;put('tower-hexagon-mid',x+sx,z+sz,0,s,y);y+=s;put('tower-hexagon-roof',x+sx,z+sz,0,s,y);}
+    wallRun(x-10.5,z+10,x-2.4,z+10,3);wallRun(x+2.4,z+10,x+10.5,z+10,3);put('gate',x,z+10,0,3.2);
+    wallRun(x-10.5,z-10,x+10.5,z-10,3);wallRun(x-12,z+8.5,x-12,z-8.5,3);wallRun(x+12,z+8.5,x+12,z-8.5,3);
+    tower(x,z,4.6,3);put('flag-banner-long',x-3,z+4,0,3,9);put('flag-banner-long',x+3,z+4,0,3,9);}
+  // Abraham's chapel: one stone tower with a high roof, a door, a small yard wall
+  {const[x,z]=P('chapel');lawn(x,z,15,15,0x6f9a58);tower(x,z,3.4,2);put('door',x,z+1.8,0,3.4);put('rocks-small',x+5,z+4,0,3);put('rocks-small',x-5,z+4,2,3);}
+  // Jackie's studio: a modern commercial block
+  {const[x,z]=P('studio');lawn(x,z,14,12,0x7a9a6a);put('building-k',x,z,Math.PI,3.6);}
+  // the mansions and his own small place come from the suburban and commercial kits
+  {const[x,z]=P('mansion');lawn(x,z,26,22,0x5c8f4e);put('building-type-o',x,z,0,6.2);put('fence',x-8,z+8,0,3);put('fence',x+8,z+8,0,3);}
+  {const[x,z]=P('dionMansion');lawn(x,z,30,24,0x5c8f4e);put('building-type-m',x,z,Math.PI,7);put('fence',x-9,z+9,0,3);put('fence',x+9,z+9,0,3);}
+  {const[x,z]=P('box');lawn(x,z,8,8,0x80a070);put('building-d',x,z,Math.PI/2,2.2);}
+  // a river on the south side with a real road bridge on the tower avenue (road tiles on bridge pillars)
+  const rv=new THREE.Mesh(new THREE.PlaneGeometry(260,10).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:night?0x14283c:0x3b86b8,roughness:0.15,metalness:0.2,transparent:true,opacity:0.92}));
+  rv.position.set(0,0.05,46);rv.name='river';g.add(rv);
+  for(let z=40;z<=52;z+=3){put('road-straight-barrier',0,z,Math.PI/2,3,0.35);}
+  for(const z of[42,50])put('bridge-pillar',0,z,0,3,0);
+  // the park: lawn, real trees
+  lawn(-6,-40,22,16,0x4f8f4a);
+  const trng=(()=>{let s=5;return()=>{s=(s*16807)%2147483647;return s/2147483647;};})();
+  for(let i=0;i<22;i++)put(i%3?'tree-large':'tree-small',-16+trng()*20,-46+trng()*12,trng()*6.28,3.2);
   return g;
 }
 
 // ---- interiors under the ground: the Batcave under Wayne Manor and the BIG laboratory under the mansion ---------------
+// Built from the castle kit (cave: stone walls and rocks) and the office's Poly Haven props (lab: desks, laptops, lamps).
 export const UNDER_Y=-60;
-export function buildUnderground(){
+export function buildUnderground(scenes,props,night=false){
   const g=new THREE.Group();g.name='underground';g.position.y=UNDER_Y;g.visible=false;
+  const mats=new Map();
+  const put=(name,x,z,ry=0,s=3,y=0,list=scenes)=>{const c=kitClone(list,name,x,y,z,ry,s,mats,night);if(c)g.add(c);return c;};
+  const floor=(x,z,w,d,col)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:col,roughness:0.6}));m.position.set(x,0,z);g.add(m);};
   const lab=placeById('lab').at,cave=placeById('batcave').at;
-  // the lab: a full level, wide and long, with pods, consoles, a lift and walkways
-  {const[x,z]=lab;
-    const fl=[box(46,0.3,34,x,0,z)],wl=[box(46,9,0.5,x,4.5,z-17),box(0.5,9,34,x-23,4.5,z),box(0.5,9,34,x+23,4.5,z)];
-    const con=[],pods=[],lights=[];
-    for(let i=-3;i<=3;i++){con.push(box(4,1,1.4,x+i*5.5,0.8,z-14));lights.push(box(3,0.15,0.5,x+i*5.5,8.8,z-8),box(3,0.15,0.5,x+i*5.5,8.8,z+8));}
-    for(const[px,col]of[[-8,0x3a8bff],[8,0x3adf6a]]){pods.push(cyl(2,2,6,x+px,3,z+2,16));}
-    g.add(mesh(fl,std(0xcfd8e0,{roughness:0.3}),'labFloor'),mesh(wl,std(0xe8eef4,{roughness:0.7}),'labWalls'),mesh(con,std(0x2a3340),'labConsoles'),mesh(lights,glow(0xcfe8ff,1.6),'labLights'));
-    for(const[px,col]of[[-8,0x3a8bff],[8,0x3adf6a]]){const pod=new THREE.Mesh(new THREE.CylinderGeometry(2,2,6,16),new THREE.MeshStandardMaterial({color:col,transparent:true,opacity:0.35,emissive:col,emissiveIntensity:0.4}));pod.position.set(x+px,3,z+2);g.add(pod);}
-    // the pink household robot
-    const bot=new THREE.Group();bot.add(new THREE.Mesh(new THREE.BoxGeometry(0.7,1,0.6).translate(0,0.9,0),std(0xff6fae)),new THREE.Mesh(new THREE.SphereGeometry(0.28,10,8).translate(0,1.7,0),std(0xff9ac8)));bot.position.set(x+15,0,z+10);bot.name='pinkRobot';g.add(bot);g.userData.bot=bot;}
-  // the cave: dark rock, the batcomputer wall, a car, a platform
-  {const[x,z]=cave;
-    g.add(mesh([box(34,0.3,28,x,0,z)],std(0x1a1b22,{roughness:0.9}),'caveFloor'),mesh([box(34,10,0.5,x,5,z-14),box(0.5,10,28,x-17,5,z),box(0.5,10,28,x+17,5,z)],std(0x23242c,{roughness:1}),'caveWalls'));
-    g.add(mesh([box(8,3,0.2,x,3.4,z-13.6),box(3,1.8,0.2,x-6,2.4,z-13.6),box(3,1.8,0.2,x+6,2.4,z-13.6)],glow(0x4ab0ff,1.3),'batScreens'));
-    g.add(mesh([box(4.4,1,2,x+10,0.8,z+2),box(2.4,0.7,1.8,x+10.4,1.55,z+2)],std(0x0b0b10,{roughness:0.3}),'batmobile'));}
+  {const[x,z]=lab;floor(x,z,46,34,0xcfd8e0);
+    for(let i=-7;i<=7;i++){put('wall',x+i*3,z-17,0,3);put('wall',x+i*3,z+17,Math.PI,3);}
+    for(let i=-5;i<=5;i++){put('wall',x-23,z+i*3,Math.PI/2,3);put('wall',x+23,z+i*3,-Math.PI/2,3);}
+    const desks=[],bot=new THREE.Group();
+    if(props&&props.desk)for(let i=-3;i<=3;i++){const d=(props.desk.clone?props.desk.clone(true):props.desk());if(d){d.position.set(x+i*5.5,0,z-13);g.add(d);}const l=(props.laptop&&(props.laptop.clone?props.laptop.clone(true):props.laptop()));if(l){l.position.set(x+i*5.5,0.8,z-13);g.add(l);}}
+    for(const[px,col]of[[-8,0x3a8bff],[8,0x3adf6a]]){const pod=new THREE.Mesh(new THREE.CylinderGeometry(2,2,6,24),new THREE.MeshStandardMaterial({color:col,transparent:true,opacity:0.3,emissive:col,emissiveIntensity:0.5}));pod.position.set(x+px,3,z+2);g.add(pod);}
+    const pl=new THREE.PointLight(0xcfe8ff,1.6,60);pl.position.set(x,8,z);g.add(pl);
+    const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.35,0.7,6,12),new THREE.MeshStandardMaterial({color:0xff6fae,roughness:0.4}));b.position.set(x+15,0.9,z);bot.add(b);g.add(bot);g.userData.bot=bot;}
+  {const[x,z]=cave;floor(x,z,34,28,0x23242c);
+    for(let i=-5;i<=5;i++){put('wall',x+i*3.2,z-14,0,3.2);}
+    for(let i=-4;i<=4;i++){put('wall',x-17,z+i*3.2,Math.PI/2,3.2);put('wall',x+17,z+i*3.2,-Math.PI/2,3.2);}
+    for(const[rx,rz]of[[-12,8],[13,-6],[-4,10],[8,9]])put('rocks-large',x+rx,z+rz,rx,2.6);
+    const pl=new THREE.PointLight(0x4ab0ff,2,50);pl.position.set(x,6,z-8);g.add(pl);}
   return g;
 }
 
 // ---- the game -----------------------------------------------------------------------------------------------------
 export const TOWER={door:[0,22.5],at:[0,25]};
 export class CityGame{
-  constructor(parent,onState){
+  // people are real rigged humans, so their models load first; the places and the city never wait on it failing
+  static async create(parent,onState,scenes,props,night){try{await preloadPeople();}catch(e){console.warn('CITY: people models failed to load',e?.message||e);throw e;}return new CityGame(parent,onState,scenes,props,night);}
+  constructor(parent,onState,scenes,props,night){
     this.parent=parent;this.onState=onState;this.t=0;this.acc=0;
-    this.extras=buildWorldExtras();parent.add(this.extras);
-    this.under=buildUnderground();parent.add(this.under);
+    this.extras=buildWorldExtras(scenes,night);parent.add(this.extras);
+    this.under=buildUnderground(scenes,props,night);parent.add(this.under);
     this.who='burrus';this.mode='city';this.elevator=null;
     this.people=[];this.figs={};
-    this.player=makeFigure(lookFor('burrus'));this.player.scale.setScalar(1.15);parent.add(this.player);
+    this.player=makeFigure('burrus');parent.add(this.player);
     this.me={x:PLACES.find(p=>p.id==='box').door[0],z:PLACES.find(p=>p.id==='box').door[1],yaw:Math.PI/2,path:null,speed:4.2,moving:false,onArrive:null};
     this.player.position.set(this.me.x,0,this.me.z);
     this._spawnPeople();
@@ -195,7 +125,7 @@ export class CityGame{
   setPlaying(id){ // switch between Mr. Burrus and Dion; each starts from their own front door
     this.who=id==='dion'?'dion':'burrus';
     const old=this.player;this.parent.remove(old);
-    this.player=makeFigure(lookFor(this.who));this.player.scale.setScalar(1.15);this.parent.add(this.player);
+    this.player=makeFigure(this.who);this.parent.add(this.player);
     const home=PLACES.find(p=>p.id===(this.who==='dion'?'dionMansion':'box'));
     this.me.x=home.door[0];this.me.z=home.door[1];this.me.path=null;this.player.position.set(this.me.x,this.mode==='city'?0:UNDER_Y,this.me.z);
     this.mode='city';this.under.visible=false;
@@ -205,14 +135,14 @@ export class CityGame{
     for(const w of WORLD_PEOPLE){
       if(w.id==='burrus'||(w.id==='dion'&&false))continue;
       const home=w.id==='spock'||w.id==='alien'||w.id==='cloneBlue'||w.id==='cloneGreen';
-      const fig=makeFigure(lookFor(w.id));const underground=home;
+      const fig=makeFigure(w.id);const underground=home;
       const base=at(w.persona||w.id);const o={id:w.id,name:w.name,x:base.x+(Math.random()-0.5)*3,z:base.z+(Math.random()-0.5)*3,fig,under:underground,roam:/^resident/.test(w.id),wait:Math.random()*4,path:null,home:w.home};
       if(underground){const lab=placeById('lab').at;const idx=['spock','alien','cloneBlue','cloneGreen'].indexOf(w.id);o.x=lab[0]-10+idx*6;o.z=lab[1]-6+Math.random()*4;}
       fig.position.set(o.x,underground?UNDER_Y:0,o.z);this.parent.add(fig);this.people.push(o);this.figs[w.id]=o;
     }
     for(const id of['batman','doom','abraham']){ // persona residents outside the office
       const home=PLACES.find(p=>p.owners.includes(id));if(!home)continue;
-      const fig=makeFigure(lookFor(id));const o={id,name:getPersona(id).name,persona:id,x:home.door[0],z:home.door[1]+1.6,fig,under:false,roam:false,wait:0,path:null,home:home.id};
+      const fig=makeFigure(id);const o={id,name:getPersona(id).name,persona:id,x:home.door[0],z:home.door[1]+1.6,fig,under:false,roam:false,wait:0,path:null,home:home.id};
       fig.position.set(o.x,0,o.z);this.parent.add(fig);this.people.push(o);this.figs[id]=o;}
   }
   // ---- control

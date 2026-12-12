@@ -25,11 +25,12 @@ import{Gesture,GestureDetector}from 'react-native-gesture-handler';
 import{getPersona,PERSONA_LIST}from '../../personas/personas';
 import{desksForFloor,deskFor,floorForPersona,ROOM,ZONES}from './officeLayout';
 import{buildRoom}from './officeRoom';
-import{buildTower}from './officeShell';
+import{buildKitSkyline,driveCars}from '../kitCity';
+import{loadKitScenes}from '../kitCityLoader';
 import{createWanderer,tick as wanderTick,arrive as wanderArrive,hold as wanderHold,drop as wanderDrop}from '../../game/wander';
 import{boardRows}from '../../game/officeBoard';
 import{fetchWorkers}from '../../services/sentinel';
-import{dressRoom,buildSkyline,timeOfDay}from './officeProps';
+import{dressRoom,timeOfDay}from './officeProps';
 import{loadOfficeProps}from './officePropsLoader';
 import{preloadOfficeModel,preloadBodyModel,createOfficeCharacter,loadFaceTexture,yawToRotation,worldForward}from './officeCharacter';
 import{disposeObject}from './holoMaterial';
@@ -318,7 +319,13 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
         rooms[f]=room;
       });
       engine.roomsByFloor=rooms;
-      try{scene.add(buildTower());}catch(e){console.warn('OFFICE: tower failed',e?.message||e);}
+      // the city outside the windows: the same real-model kit city the home screen shows, seen from the tower
+      try{
+        const kit=await loadKitScenes();
+        const night=timeOfDay(new Date().getHours()+new Date().getMinutes()/60).night>0.5;
+        const sky=buildKitSkyline(kit,{night,cz:midZ,halfW:ROOM.halfW,halfD:(ROOM.frontZ-ROOM.backZ)/2});
+        scene.add(sky.group);engine.skyline=sky;
+      }catch(e){console.warn('OFFICE: city outside the windows failed',e?.message||e);}
 
       // One character per persona, both floors, created up front — cheap
       // (SkeletonUtils.clone shares buffers) and keeps floor-switching instant.
@@ -443,6 +450,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
           camera.lookAt(engine._lookTarget);
         }
 
+        if(engine.skyline){try{driveCars(engine.skyline.city,dt);}catch{}}
         renderer.render(scene,camera);
         gl.endFrameEXP();
 
