@@ -158,3 +158,30 @@ asks only for an optional credit). The licence text is kept next to the models. 
 - **Furniture Kit**, Kenney (`props/kenney_*.glb`, `props/KENNEY-FURNITURE-LICENSE.txt`): CC0, confirmed by worker #389.
 - **Poly Haven** models (`props/*.glb`, table above): CC0 per polyhaven.com/license, confirmed by worker #388. **KayKit Furniture Bits** was used only in the scratch look test and is NOT shipped in the app, so no KayKit file is here.
 - **Quaternius Universal Base Characters / Universal Animation Library** (people): CC0, confirmed above.
+
+## props/ — the rest of the approved three-pack mix (worker #408, 2026-12-11/12)
+
+The office is built from Kenney Furniture Kit + KayKit Furniture Bits + Poly Haven (the mix in the Look Test 2 note,
+`scratch/office-lookdev/catalog2.js`), all CC0 (public domain). People are Quaternius's Universal Base Characters.
+Kenney / KayKit OBJ / glTF converted with obj2gltf / gltf-transform (one-time asset prep); Poly Haven 1k glTF welded,
+decimated to 25% and textures cut to 256 px. KayKit Furniture Bits 1.0 is CC0, <https://kaylousberg.com>.
+
+| File | Pack | Author |
+| --- | --- | --- |
+| kenney_chairDesk | Kenney Furniture Kit | Kenney |
+| kenney_computerScreen | Kenney Furniture Kit | Kenney |
+| kenney_computerKeyboard | Kenney Furniture Kit | Kenney |
+| kenney_kitchenCabinet | Kenney Furniture Kit | Kenney |
+| kenney_kitchenCabinetUpper | Kenney Furniture Kit | Kenney |
+| kenney_kitchenFridgeSmall | Kenney Furniture Kit | Kenney |
+| kenney_trashcan | Kenney Furniture Kit | Kenney |
+| kenney_loungeChairRelax | Kenney Furniture Kit | Kenney |
+| kenney_pillow | Kenney Furniture Kit | Kenney |
+| kenney_bookcaseOpen | Kenney Furniture Kit | Kenney |
+| kaykit_pictureframe_large_A | KayKit Furniture Bits 1.0 | Kay Lousberg |
+| kaykit_book_set | KayKit Furniture Bits 1.0 | Kay Lousberg |
+| kaykit_cactus_medium_A | KayKit Furniture Bits 1.0 | Kay Lousberg |
+| metal_stool_01 | Poly Haven (metal_stool_01) | Poly Haven artists |
+| round_wooden_table_01 | Poly Haven (round_wooden_table_01) | Poly Haven artists |
+| planter_box_01 | Poly Haven (planter_box_01) | Poly Haven artists |
+| steel_frame_shelves_01 | Poly Haven (steel_frame_shelves_01) | Poly Haven artists |

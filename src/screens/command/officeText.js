@@ -1,5 +1,5 @@
-// Text for signs that works everywhere: a 5x7 pixel font turned into merged quads. The phone's GL view has no
-// `document`, so the old canvas-drawn bay signs (officeShell.js) had NO letters in the app, only in the Chrome preview.
+// Text for signs that works everywhere: a 5x7 pixel font turned into merged quads. The phone GL view has no browser DOM
+// (no canvas), so the old canvas-drawn bay signs (officeShell.js) had NO letters in the app, only in the Chrome preview.
 // Pure three.js, no Expo imports, so the Node tests load it.
 import*as THREE from 'three';
 import{mergeGeometries}from 'three/examples/jsm/utils/BufferGeometryUtils';

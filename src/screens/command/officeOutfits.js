@@ -88,6 +88,39 @@ Object.assign(LOOKS,{
   malaysia:{src:'Malaysia (no photo yet): long dark hair, lavender dress',skin:0xC58C5F,hair:{color:0x2a1a14,style:'long'},
     wear:[['dress',0xB9A4FF,{rough:0.5}]]},
 });
+
+// Everyone else on the floor (worker #408): no photo from him yet, so each is a real body (not the mannequin) in a role
+// outfit in their own colour. When he sends a photo, replace the line with one built from it (Persona Look References).
+Object.assign(LOOKS,{
+  scribe:{src:'S.C.R.I.B.E. (no photo yet): writer, blue shirt, dark jeans, short dark hair',skin:0xD9A273,hair:{color:0x1a1412,style:'short'},
+    wear:[['topLong',0x3FA7D6,{rough:0.65}],['pants',0x232a38,{rough:0.7}],['boots',0x14161a,{rough:0.5}]]},
+  hook:{src:'H.O.O.K. (no photo yet): hook writer, orange hoodie, black pants',skin:0xC99875,hair:{color:0x15110f,style:'short'},
+    wear:[['topLong',0xE4572E,{rough:0.75}],['pants',0x15171b,{rough:0.65}],['boots',0xeeeeee,{rough:0.5}]]},
+  sage:{src:'S.A.G.E. (no photo yet): researcher, soft blue sweater, grey trousers, hair tied back',skin:0xE2B896,hair:{color:0x3a2a20,style:'tied'},
+    wear:[['topLong',0x6C8EBF,{rough:0.7}],['pants',0x4a4f58,{rough:0.65}],['boots',0x1c1c20,{rough:0.5}]]},
+  woke:{src:'W.O.K.E. (no photo yet): truth analyst, purple jacket over black, short hair',skin:0xB57A52,hair:{color:0x111111,style:'short'},
+    wear:[['topLong',0x16161c,{rough:0.6}],['jacket',0x9B6BFF,{rough:0.45}],['pants',0x16161c,{rough:0.6}],['boots',0x0c0c10,{rough:0.4}]]},
+  wire:{src:'W.I.R.E. (no photo yet): news analyst, rust blazer, white blouse, dark skirt',skin:0xC99875,hair:{color:0x2a1a14,style:'long'},
+    wear:[['topLong',0xF2F2F2,{rough:0.6}],['jacket',0xC75B4A,{rough:0.5}],['skirt',0x1b1b20,{rough:0.55}],['heels',0x111111,{rough:0.4}]]},
+  scout:{src:'S.C.O.U.T. (no photo yet): outreach, bright blue jacket, white top, jeans',skin:0xD7A783,hair:{color:0x1a1210,style:'ponytail'},
+    wear:[['topLong',0xF2F2F2,{rough:0.6}],['jacket',0x2E86FF,{rough:0.45}],['pants',0x2a3547,{rough:0.7}],['boots',0xf0f0f0,{rough:0.5}]]},
+  nova:{src:'N.O.V.A. (no photo yet): analyst, indigo jacket, grey shirt, dark pants',skin:0xE8C4A0,hair:{color:0x2d2420,style:'short'},
+    wear:[['topLong',0x8a8e99,{rough:0.6}],['jacket',0x7C83FF,{rough:0.45}],['pants',0x1d2029,{rough:0.65}],['boots',0x101114,{rough:0.4}]]},
+  pulse:{src:'P.U.L.S.E. (no photo yet): analytics, light blue shirt, navy trousers',skin:0x8A5A3A,hair:{color:0x0e0b09,style:'short'},
+    wear:[['topLong',0x8FB7C9,{rough:0.6}],['pants',0x1e2638,{rough:0.65}],['boots',0x14100c,{rough:0.45}]]},
+  andrew:{src:'ANDREW (no photo yet): accountability coach, charcoal tracksuit top, black joggers',skin:0xB57A52,hair:{color:0x0e0b09,style:'short'},
+    wear:[['topLong',0x5A5A5A,{rough:0.7}],['pants',0x16171a,{rough:0.7}],['boots',0xf0f0f0,{rough:0.5}]]},
+  pen:{src:'P.E.N. (no photo yet): prompt writer, lilac cardigan, dark trousers',skin:0xF0CDB0,hair:{color:0x3a2a20,style:'short'},
+    wear:[['topLong',0xE9E4F2,{rough:0.7}],['jacket',0x8E7CC3,{rough:0.6}],['pants',0x232530,{rough:0.65}],['boots',0x18181c,{rough:0.5}]]},
+  muse2:{src:'MUSE II (no photo yet): influencer, teal satin top, black high-waisted pants',skin:0xC08E69,hair:{color:0x1a1210,style:'long'},
+    wear:[['topSleeveless',0x14B8A6,{rough:0.3,metal:0.1}],['highPants',0x0c0c0c,{rough:0.3}],['heels',0x0c0c0c,{rough:0.35}]]},
+  muse3:{src:'MUSE III (no photo yet): influencer, amber dress',skin:0xE2B896,hair:{color:0x5a3a22,style:'long'},
+    wear:[['dress',0xF59E0B,{rough:0.4}],['heels',0xf3e7cf,{rough:0.4}]]},
+  forge:{src:'F.O.R.G.E. (no photo yet): batch maker, orange work jacket, black pants',skin:0xD9A273,hair:{color:0x1a1a1a,style:'short'},
+    wear:[['topLong',0x2b2b30,{rough:0.7}],['jacket',0xFF5A1F,{rough:0.5}],['pants',0x1a1a1e,{rough:0.7}],['boots',0x3a2a1c,{rough:0.6}]]},
+  herald:{src:'H.E.R.A.L.D. (no photo yet): publisher, blue blazer, white shirt, grey trousers',skin:0xC99875,hair:{color:0x15110f,style:'short'},
+    wear:[['topLong',0xF4F4F4,{rough:0.6}],['jacket',0x3B82F6,{rough:0.45}],['pants',0x3d414a,{rough:0.65}],['boots',0x111114,{rough:0.45}]]},
+});
 // the same note's stephanie but at home in the mansion
 export const LOOK_IDS=Object.keys(LOOKS);
 

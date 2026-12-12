@@ -252,10 +252,10 @@ export function buildRoom(floor){
     const monOff=-depth*0.32;
     const monX=cx+Math.sin(d.facing)*monOff, monZ=cz+Math.cos(d.facing)*monOff;
     const bezel=new THREE.Mesh(new THREE.BoxGeometry(0.5*d.scale,0.32*d.scale,0.03),mat(TRIM));
-    bezel.position.set(monX,monY,monZ);bezel.rotation.y=d.facing;g.add(bezel);bezel.userData.primitive=d.exec?'desk':'monitor';
+    bezel.position.set(monX,monY,monZ);bezel.rotation.y=d.facing;g.add(bezel);if(d.exec)bezel.userData.primitive='desk';else bezel.userData.primitive='monitor';
     const screen=new THREE.Mesh(new THREE.PlaneGeometry(0.42*d.scale,0.25*d.scale),glow(persona.color,1.3));
     screen.position.set(monX+Math.sin(d.facing)*0.017,monY,monZ+Math.cos(d.facing)*0.017);
-    screen.rotation.y=d.facing;g.add(screen);screen.userData.primitive=d.exec?'desk':'monitor';
+    screen.rotation.y=d.facing;g.add(screen);if(d.exec)screen.userData.primitive='desk';else screen.userData.primitive='monitor';
 
     // a nameplate on the desk's front edge — a physical, always-visible cue
     // in the same color as the label overlay and the monitor glow
