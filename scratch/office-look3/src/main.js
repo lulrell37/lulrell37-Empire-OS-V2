@@ -4,6 +4,7 @@ import {Sky} from './sky.js';
 import {buildWorld,groundY,TOWER,HOUSE} from './world.js';
 import {makeFigure,Crowd,Cars} from './people.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,drawBoard,JobSim} from './office.js';
+import {furnishOffice} from './furnish.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
@@ -23,6 +24,9 @@ addEventListener('resize',resize);resize();
 const sky=new Sky(scene,renderer,mobile);if(q.get('t'))sky.set(+q.get('t'),true);if(q.get('still'))sky.auto=false;
 const world=buildWorld(scene,mobile,mobile?.7:1);
 const office=buildOffice(scene,mobile);
+// real model files (Kenney / Quaternius / Poly Haven) -- loaded from ?assets= (default ../assets/); the page is ready once they are in
+window.__ASSET_BASE=q.get('assets')||'../assets/';
+const furnished=furnishOffice(scene,office,{mobile,base:window.__ASSET_BASE}).catch(e=>{window.__furnishErr=String(e&&e.stack||e);console.error(e);});
 const home=buildHome(scene);
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
@@ -214,4 +218,4 @@ window.__game={mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pau
   places,PLACE_PERSONAS,travel,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}};
 requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
-setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);
+furnished.then(()=>setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400));
