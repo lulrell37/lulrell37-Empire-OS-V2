@@ -40,3 +40,11 @@ Proof: `viewer/render.mjs` with `opts.relax: 1`; a stand->sit fade ends within 0
 - `inflate_garment.js <glb> <mesh> <metres> [r g b]`: pushes a garment out along its normals so skin can't show through.
   H.A.V.E.N.'s flats (`clothes_toigo_flats`, both LODs): 9 mm and white 0.97 (her toes showed through as dark slivers).
   Run it again after any rebuild of her GLBs.
+- `transplant_shoes.js <from.glb> <to.glb> <shoe mesh> --dx --dy --dz [--fit] [--color r g b] [--rough] [--metal]`: gives one
+  character another's shoes (same skeleton). MakeHuman heels have no foot inside (the builder deletes the foot skin and the shoe
+  sits under the ankle), so it hides the target's feet and seats the shoe's collar around its ankle; then drops unused data.
+  S.E.L.E.N.E. (both LODs): A.R.A.'s stiletto booties in her dress's pink satin,
+  `--dx 0.0155 --dy 0.092 --dz -0.015 --fit 0.84 --color 0.78 0.12 0.24 --rough 0.25 --metal 0.1` (~13 cm heel; the stand's shoe lift
+  picks it up). True open pumps need MakeHuman's shoe library, i.e. a Blender rebuild (`build_character.py`), which would also
+  redo her face bake.
+- Shoe check 2026-12-12: A.R.A., Jackie, S.T.E.P.H.A.N.I.E., A.I.S.H.A. clean; Resident 3's sandals pushed out 12 mm (toes showed).
