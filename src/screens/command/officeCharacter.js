@@ -387,7 +387,9 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   // full-detail copy (same skeleton, so nothing else changes). No-op for the mannequin and the older bodies.
   let detailHi=false;const lightParts={};
   function setDetail(hi){
-    if(!isCharBody(bodyModel)||hi===detailHi)return;
+    if(!isCharBody(bodyModel))return;
+    if(!hi)wantHi=false; // focus lost while the full copy was still loading: don't swap when it arrives
+    if(hi===detailHi)return;
     const hiScene=altHiScenes[bodyModel];
     if(hi&&!hiScene){preloadBodyDetail(bodyModel).then(()=>{if(detailHi===false&&wantHi)setDetail(true);}).catch(()=>{});wantHi=true;return;}
     wantHi=hi;
