@@ -150,7 +150,7 @@ function talkToPersona(id){const a=AI[id],p=PERSONAS[id];if(a.state!=='held'){a.
 // ---- transitions
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
-function setMode(m){closeDialogue();P.mode=m;hint();const off=m==='office',hm=m==='home';for(const o of home.meshes)o.visible=hm;for(const l of home.lights)l.visible=hm;
+function setMode(m){closeDialogue();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const o of home.meshes)o.visible=hm;for(const l of home.lights)l.visible=hm;
   places.setMode(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
 function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office

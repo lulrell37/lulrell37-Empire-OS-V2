@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {lerp,rng} from './util.js';
 import {cloudTex} from './textures.js';
 const C=h=>new THREE.Color(h);
@@ -27,6 +28,8 @@ export function skyMaterial(){return new THREE.ShaderMaterial({side:THREE.BackSi
     float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,900.)*3.+pow(sd,18.)*.22);
     vec3 q=floor(d*260.);float s=step(.9965,h(q))*night*smoothstep(.05,.3,d.y);c+=vec3(s);
     gl_FragColor=vec4(c,1.);}`});}
+// look test 2's office light: warm sun, blue-sky / warm-floor fill (night: its blue-violet values)
+const WARM=new THREE.Color(0xfff1d6),FILL_SKY=new THREE.Color(0xbcd6ff),FILL_GND=new THREE.Color(0x8a7a68),NIGHT_SKY=new THREE.Color(0x2a3a66),NIGHT_GND=new THREE.Color(0x1a1420);
 export class Sky{
   constructor(scene,renderer,mobile){this.scene=scene;this.renderer=renderer;this.mobile=mobile;this.hour=10;this.auto=true;this.speed=.04; // game hours per real second
     this.mat=skyMaterial();this.dome=new THREE.Mesh(new THREE.SphereGeometry(2300,24,12),this.mat);this.dome.renderOrder=-10;this.dome.frustumCulled=false;scene.add(this.dome);
@@ -37,6 +40,10 @@ export class Sky{
     this.win=1;this.clouds=[];const r=rng(77);const n=mobile?26:44;
     for(let i=0;i<n;i++){const m=new THREE.SpriteMaterial({map:cloudTex(i%6+1),transparent:true,depthWrite:false,fog:false,opacity:.85});const s=new THREE.Sprite(m);
       const a=r()*Math.PI*2,d=300+r()*1500,y=150+r()*320;s.position.set(Math.cos(a)*d,y,Math.sin(a)*d);const w=280+r()*520;s.scale.set(w,w*.42,1);s.userData.v=3+r()*5;scene.add(s);this.clouds.push(s);}
+    // Inside the office: look test 2's lighting (owner 2026-12-12: 415's office looked flat next to it): a real photo sky for
+    // reflections (day / night, packed in window.__PACK) and its warm sun + soft fill, still following the clock. The city keeps its own.
+    this.interior=false;this.hdr={};const PK=(typeof window!=='undefined'&&window.__PACK)||{};
+    for(const k of['day','night']){const u=PK['assets/ph/hdri/'+k+'.hdr'];if(u)new RGBELoader().load(u,t=>{t.mapping=THREE.EquirectangularReflectionMapping;this.hdr[k]=this.pm.fromEquirectangular(t).texture;t.dispose();if(this.interior)this.set(this.hour,true);},undefined,e=>console.warn('office sky failed',k,e&&e.message));}
     this.envScene=new THREE.Scene();this.envMat=skyMaterial();this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,8),this.envMat));this.pm=new THREE.PMREMGenerator(renderer);this.envHour=-99;
     this.set(this.hour,true);}
   set(h,force){this.hour=((h%24)+24)%24;const s=skyAt(this.hour);this.s=s;const a=(this.hour-6)/12*Math.PI;const day=this.hour>5.2&&this.hour<19.8;
@@ -45,7 +52,16 @@ export class Sky{
     this.sunL.color.copy(s.sun);this.sunL.intensity=s.si;this.hemi.color.copy(s.hs);this.hemi.groundColor.copy(s.hg);this.hemi.intensity=s.hi;
     this.scene.fog.color.copy(s.hor).lerp(s.top,.12);this.win=s.win;
     const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8);for(const c of this.clouds)c.material.color.copy(cc);
-    if(force||Math.abs(this.hour-this.envHour)>.6){this.envHour=this.hour;const e=this.pm.fromScene(this.envScene,0,1,100);if(this.scene.environment)this.scene.environment.dispose();this.scene.environment=e.texture;this.scene.environmentIntensity=.25+.55*(1-s.night);}}
+    if(this.interior&&(this.hdr.day||this.hdr.night)){const n=s.night,env=(n>.5?this.hdr.night:this.hdr.day)||this.hdr.day||this.hdr.night;
+      if(this.scene.environment!==env){if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=env;}
+      this.scene.environmentIntensity=.9+(.45-.9)*n;this.envHour=-99;
+      this.sunL.color.copy(s.sun).lerp(WARM,1-n);this.sunL.intensity=Math.min(2.2,s.si*.85);   // matches look test 2 on the floor (measured: open roof here, so a touch under its 2.4), dims with the clock
+      this.hemi.color.copy(FILL_SKY).lerp(NIGHT_SKY,n);this.hemi.groundColor.copy(FILL_GND).lerp(NIGHT_GND,n);this.hemi.intensity=.4+(.25-.4)*n;
+      this.renderer.toneMappingExposure=.9;return;}
+    this.renderer.toneMappingExposure=.95;
+    if(force||Math.abs(this.hour-this.envHour)>.6){this.envHour=this.hour;const e=this.pm.fromScene(this.envScene,0,1,100);if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=e.texture;this.scene.environmentIntensity=.25+.55*(1-s.night);}}
+  isHdr(t){return t===this.hdr.day||t===this.hdr.night;}
+  setInterior(on){if(this.interior===on)return;this.interior=on;this.envHour=-99;this.set(this.hour,true);}
   update(dt,focus,renderCam){if(this.auto)this.set(this.hour+dt*this.speed);
     this.dome.position.copy(renderCam.position);
     this.sunL.position.set(focus.x+this.dir.x*120,focus.y+this.dir.y*120+10,focus.z+this.dir.z*120);this.sunL.target.position.copy(focus);this.sunL.target.updateMatrixWorld();

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import {Batch,sideBox,gable,cyl,Nav,rng,clamp,smooth,col,cv,CT} from './util.js';
 import {wallMaterials,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
+import {towerFacade} from './tower.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
-export const TOWER={x0:6,x1:44,z0:-38,z1:-14,h:70,door:[25,-14]};
+// The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
+// walls carry the office's curtain wall all the way down (tower.js; owner 2026-12-12). Was 6..44 x -38..-14, which left the office inset on a roof.
+export const TOWER={x0:11,x1:39,z0:-35,z1:-17,h:70,door:[25,-17]};
 export const ESTATE={chapelX:266,wayneX:355,mansX:426,latX:540};
 export const HOUSE={x:64,z:133,door:[64,140.2]};
 export const RIVER={z0:78,z1:94},BRIDGES=[{x:0,hw:7},{x:-57,hw:3.4}];
@@ -99,16 +102,14 @@ export function buildWorld(scene,mobile,quality=1){
   }
   for(const k of blocks){const tw=k.x0===6&&k.z0===-44;
     if(tw){// the tower
-      const T=TOWER,H=T.h;sideBox(B.glass,B.roof,T.x0,T.z0,T.x1,T.z1,0,H,col('#cfe8ff'),col('#555'),TILE_W,TILE_H,[0,0]);
-      // fins
-      for(let x=T.x0+4.75;x<T.x1;x+=9.5)box(B.roof,x-.3,0,T.z1,x+.3,H,T.z1+.5,col('#30404f'));
+      const T=TOWER,H=T.h;out.towerMeshes=towerFacade(scene,T,mobile);   // the office's curtain wall, solid, all the way down
       box(B.roof,T.x0-.3,H-.01,T.z0-.3,T.x1+.3,H+.3,T.z1+.3,col('#2a2f36'));
       box(B.roof,20,0,T.z1-.05,30,4.4,T.z1+.6,col('#1b2a38'));box(B.roof,21,0,T.z1+.5,29,.3,T.z1+1.2,col('#d4a017'));
       box(B.roof,16,4.2,T.z1,34,4.8,T.z1+3,col('#d4a017'));
       nav.block(T.x0-.3,T.z0-.3,T.x1+.3,T.z1+.3,0);out.lots.push({x0:T.x0,z0:T.z0,x1:T.x1,z1:T.z1,h:H});
       // plaza trees and benches
       for(const x of [10,16,34,40])roundTree(B.roof,x,-9,1,col('#4f8a42'));
-      out.doors.tower={x:25,z:-12.2,face:[25,-10.4]};
+      out.doors.tower={x:25,z:T.z1+1.8,face:[25,T.z1+3.6]};
       continue;}
     const cx=(k.x0+k.x1)/2,cz=(k.z0+k.z1)/2;const dd=dc(cx,cz);let hbase=14+78*Math.exp(-((dd/105)**2));
     const sup=supers.some(s=>Math.hypot(s[0]-cx,s[1]-cz)<30);
