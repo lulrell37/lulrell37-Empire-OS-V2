@@ -128,6 +128,9 @@ jobs:
       - id: claude
         uses: anthropics/claude-code-action@v1
         timeout-minutes: 170
+        env:
+          # Lets the job read EAS build logs: npx eas-cli (no interactive login).
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
