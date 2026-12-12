@@ -41,6 +41,7 @@ const reel = 'https://www.instagram.com/reel/Dg01YGsOdmx/';
   await C._ig.igYtdlp(['--skip-download', share], share); global.fetch = realFetch;
   assert.ok(/instagram\.com\/reel\/Dg01YGsOdmx\/(\s|$)/.test(calls()[0]) && !/share/.test(calls()[0]), 'share link resolved');
   // 5. the Instagram browser runs on the server's own Chrome and its cookies stay out of the shared jar
+  const B = require('../browserAgent'); assert.ok(B.INSTAGRAM_TASK.test('scroll my Instagram feed and save Sims builds')); assert.ok(!B.INSTAGRAM_TASK.test('check the gold price'));
   const L = require('../siteLogins'); assert.strictEqual(L.who('instagram'), 'site-instagram'); assert.strictEqual(L.who('youtube'), 'jarvis');
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('instagram login flow: ok');

@@ -214,6 +214,7 @@ const PRIVATE_JAR = /(^|\.)instagram\.com$/;
 const shareable = (c) => !PRIVATE_JAR.test(String(c.domain || '').replace(/^\./, ''));
 // Browser personas that must run on the server's own Chrome, never a hosted one (same address as yt-dlp's downloads).
 const LOCAL_ONLY = /^site-/;
+const INSTAGRAM_TASK = /instagram|\binsta\b|\big (?:reel|post|profile|account|feed)s?\b/i;
 async function loadJar(cdp) {
   const now = Date.now() / 1000;
   const cookies = readJar().filter((c) => shareable(c) && !(c.expires > 0 && c.expires < now))
@@ -977,6 +978,10 @@ function needsEmailed(r, logins) {
 // One browser task, consent banners and emailed codes handled. Also what a worker
 // (server/workers.js) runs, on its own browser profile.
 async function browseRun(persona, name, arg, { ownerText = '', onStep = null, onPlan = null, secrets = {}, signal = null, noMail = false } = {}) {
+  // Anything on Instagram runs in the logged-in Instagram browser (site-instagram: the server's own Chrome, the same
+  // address the login and the downloads use), so scrolling, searching, saving and liking work signed in (owner, 2026-12-12).
+  // Posting, commenting, DMs and follows still stop for his yes (COMMIT), like every other browser task.
+  if (INSTAGRAM_TASK.test(String(arg || '')) && !/^site-/.test(persona)) persona = 'site-instagram';
   // A worker's plan carries over into the emailed-code run below.
   let last = { plan: null, at: 0 };
   const plans = onPlan && ((names, at) => { last = { plan: names, at }; onPlan(names, at); });
@@ -1026,6 +1031,6 @@ const BROWSE_TOOLS = ` - [BROWSE: the task, in full] — your own computer: a re
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };
