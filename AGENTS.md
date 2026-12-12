@@ -723,6 +723,8 @@ YouTube and Instagram refuse logged-out downloads from the server. With `YOUTUBE
 - **worker.yml:** Opus (`--model claude-opus-5-5`), and if the Opus allowance is used up the same task reruns on Sonnet (`limit` → `claude2`) instead of stopping; `EXPO_TOKEN` for Expo build logs; `WORKER_PUSH_TOKEN` (a repo secret, a token with the workflow scope) pushes `.github/workflows` changes instead of holding them back; evidence-first rules in the prompt.
 - **Big jobs:** 6 runs of ~2 h 45 min by default (`WORKER_MAX_RUNS`, up to 12).
 
+**His profile stays tidy (2026-12-12):** a removal written inside a bullet (`- [all] REMOVED: - [jarvis] …`) wasn't recognised, so both the marker and the removed rule were kept and the list passed 240 lines; `normalize` now reads either form (`RM`). The sentinel's warning is at 200 lines (`PROFILE_WARN`, his number); nothing is ever cut automatically.
+
 **Instagram: signed in, then errors (fixed 2026-12-12).** The login was made in a hosted (Steel) browser and used for downloads from the server, a different address; Instagram answered "too many requests" and signed it out (Dec 5), every download carried that login so even public reels failed, and "too many requests" made the server sign in again, which made it worse. Now:
 - **Same address:** Instagram signs in on the server's own Chrome (`site-instagram`, `LOCAL_ONLY` in `browserAgent.js`, its own profile), the address yt-dlp downloads from. Instagram cookies stay out of the shared jar (`PRIVATE_JAR`), so a Steel browser never carries them elsewhere. YouTube is unchanged.
 - **Logged out first** (`igYtdlp`, `clipScan.js`): a public reel or post goes without the login; the login only when Instagram asks for one; a dead login gets one fresh sign-in.

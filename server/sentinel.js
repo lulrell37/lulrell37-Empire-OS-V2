@@ -29,7 +29,7 @@ const LOOP_WINDOW_MS = 30 * 60e3;
 // next one hours later, so it is never a blip to wait out (owner, 2026-11-22:
 // nothing we build breaks quietly). Names as their cron logs them in index.js.
 const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'woke theory', 'monday scripts', 'haven health', 'haven health sync', 'haven checkup', 'book reports', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'news wire', 'scout outreach', 'cron watch']);
-const PROFILE_WARN = 150;
+const PROFILE_WARN = 200; // his number (2026-12-12); nothing is ever cut automatically
 let lastRun = 0;
 
 const short = (s, n = 180) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
