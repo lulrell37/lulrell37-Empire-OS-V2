@@ -52,9 +52,12 @@ function toNetscape(cookies, domains) {
   return rows.length ? `# Netscape HTTP Cookie File\n# Written by Empire OS from J.A.R.V.I.S.'s browser\n${rows.join('\n')}\n` : '';
 }
 
+// Instagram signs in on the server's own Chrome (`site-instagram`), the same address the downloads come from; a login
+// made in a hosted browser and used from the server was flagged and signed out (2026-12-05). YouTube is unchanged.
+const who = (site) => (site === 'instagram' ? 'site-instagram' : 'jarvis');
 async function exportCookies(site) {
   const browser = require('./browserAgent');
-  const b = await browser.browserFor('jarvis');
+  const b = await browser.browserFor(who(site));
   const { cookies } = await b.cdp.send('Storage.getCookies', {});
   const text = toNetscape(cookies || [], SITES[site].domains);
   if (!text) return 0;
@@ -88,7 +91,7 @@ async function signIn(site) {
   if (!hasAccount(site)) return { ok: false, text: `no ${s.name} account on the server yet (${s.user} and ${s.pass} in Replit's secrets)` };
   const jobs = require('./jobProgress');
   const jid = jobs.start('jarvis', `Sign in to ${s.name}`, ['Sign in in the browser', 'Get the emailed code', 'Save the cookies']);
-  jobs.onCancel(jid, () => { try { require('./browserAgent').closeBrowser('jarvis'); } catch { /* none open */ } });
+  jobs.onCancel(jid, () => { try { require('./browserAgent').closeBrowser(who(site)); } catch { /* none open */ } });
   try {
     const r = await signInInner(site, jid);
     if (r.ok) jobs.done(jid, r.text); else jobs.fail(jid, r.text);
@@ -103,7 +106,7 @@ async function signInInner(site, jid) {
   const browser = require('./browserAgent');
   const { claudeText } = require('./llm');
   const r = await browser.runTask({
-    persona: 'jarvis', personaName: 'J.A.R.V.I.S.', task: s.task, ownerText: '', allow: ALLOW,
+    persona: who(site), personaName: 'J.A.R.V.I.S.', task: s.task, ownerText: '', allow: ALLOW,
     secrets: { USER: process.env[s.user], PASSWORD: process.env[s.pass] },
     brain: (sys, prompt) => claudeText(sys, prompt, { maxTokens: 700 }),
   });
@@ -114,7 +117,7 @@ async function signInInner(site, jid) {
     if (code) {
       await require('./groupChat').post('ara', `→ J.A.R.V.I.S.: the ${s.name} code just came into his email, here it is.`).catch(() => {});
       const r2 = await browser.runTask({
-        persona: 'jarvis', personaName: 'J.A.R.V.I.S.', ownerText: '', allow: ALLOW,
+        persona: who(site), personaName: 'J.A.R.V.I.S.', ownerText: '', allow: ALLOW,
         task: `You are partway through signing in to ${s.name}; the page is asking for the code that was emailed. Type {{CODE}} into the code box and continue. Then do the rest: ${s.task}`,
         secrets: { USER: process.env[s.user], PASSWORD: process.env[s.pass], CODE: code },
         brain: (sys, prompt) => claudeText(sys, prompt, { maxTokens: 700 }),
@@ -168,4 +171,4 @@ async function tag(arg) {
 
 const LOGIN_TOOLS = ` - [SITE_LOGIN: youtube|instagram] — sign your browser in to that site with the account saved on the server, so R.O.G.U.E.'s downloads, transcripts and style learning get past the bot check. It also runs by itself whenever a login expires; he's told only when it can't be done (a code or phone approval only he can give). Report only what the result says.`;
 
-module.exports = { codeIn, linkIn, wantsEmailCode, wantsEmailLink, toNetscape, cookieFor, ensureLogin, signIn, tag, hasAccount, LOGIN_TOOLS, SITES, ALLOW };
+module.exports = { who, codeIn, linkIn, wantsEmailCode, wantsEmailLink, toNetscape, cookieFor, ensureLogin, signIn, tag, hasAccount, LOGIN_TOOLS, SITES, ALLOW };

@@ -207,9 +207,16 @@ class Cdp {
 const JAR = () => path.join(PROFILES, 'shared-cookies.json');
 function readJar() { try { return JSON.parse(fs.readFileSync(JAR(), 'utf8')) || []; } catch { return []; } }
 const cookieKey = (c) => `${c.name}|${c.domain}|${c.path}`;
+// Instagram ties a login to where it's used: a session signed in at one address and used from another got "too many
+// requests" and a signed-out page (2026-12-05..12). So Instagram's cookies never go in the shared jar: only the server's own
+// Instagram browser (`site-instagram`, local Chrome, the same address as the downloads) keeps them, in its own profile.
+const PRIVATE_JAR = /(^|\.)instagram\.com$/;
+const shareable = (c) => !PRIVATE_JAR.test(String(c.domain || '').replace(/^\./, ''));
+// Browser personas that must run on the server's own Chrome, never a hosted one (same address as yt-dlp's downloads).
+const LOCAL_ONLY = /^site-/;
 async function loadJar(cdp) {
   const now = Date.now() / 1000;
-  const cookies = readJar().filter((c) => !(c.expires > 0 && c.expires < now))
+  const cookies = readJar().filter((c) => shareable(c) && !(c.expires > 0 && c.expires < now))
     .map(({ name, value, domain, path: p, secure, httpOnly, sameSite, expires }) => ({ name, value, domain, path: p, secure, httpOnly, ...(sameSite ? { sameSite } : {}), ...(expires > 0 ? { expires } : {}) }));
   if (cookies.length) await cdp.send('Storage.setCookies', { cookies }).catch((e) => console.warn(`browse: couldn't load the shared logins: ${e.message}`));
   return cookies.length;
@@ -219,7 +226,7 @@ async function saveJar(b) {
     const { cookies } = await b.cdp.send('Storage.getCookies', {});
     const now = Date.now() / 1000;
     const merged = new Map(readJar().map((c) => [cookieKey(c), c]));
-    for (const c of cookies || []) merged.set(cookieKey(c), c);
+    for (const c of cookies || []) if (shareable(c)) merged.set(cookieKey(c), c);
     const keep = [...merged.values()].filter((c) => !(c.expires > 0 && c.expires < now));
     fs.mkdirSync(PROFILES, { recursive: true });
     fs.writeFileSync(JAR() + '.tmp', JSON.stringify(keep), { mode: 0o600 });
@@ -233,7 +240,7 @@ const browsers = new Map(); // persona -> { proc, cdp, session, idleTimer, busy,
 
 async function launch(persona) {
   // A hosted browser: the env, else the one J.A.R.V.I.S. saved with [BROWSER_KEY].
-  let wsUrl = process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
+  let wsUrl = LOCAL_ONLY.test(persona) ? '' : process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
   if (!wsUrl) {
     const { exe, libs } = await chromePath();
     const dir = path.join(PROFILES, persona.replace(/[^\w-]/g, ''));
