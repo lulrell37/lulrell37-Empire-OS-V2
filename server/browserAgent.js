@@ -214,6 +214,12 @@ const PRIVATE_JAR = /(^|\.)instagram\.com$/;
 const shareable = (c) => !PRIVATE_JAR.test(String(c.domain || '').replace(/^\./, ''));
 // Browser personas that must run on the server's own Chrome, never a hosted one (same address as yt-dlp's downloads).
 const LOCAL_ONLY = /^site-/;
+// The server's own Chrome can run out of memory on the 2 GB VM (2026-11-26: three crashes in a Groq sign-up). If the
+// Instagram browser crashes or won't start twice within 6 h, it uses the hosted browser (Steel) until then, and says so:
+// never worse than before; public reel downloads don't need the login either way.
+const localFails = {};
+function localCrashed(persona) { const now = Date.now(); localFails[persona] = (localFails[persona] || []).filter((t) => now - t < 6 * 3600e3).concat(now); if (localFails[persona].length === 2) console.error(`browse failed: the server's own Chrome for ${persona} crashed twice; the hosted browser stands in for 6 h`); }
+const localDown = (persona) => (localFails[persona] || []).filter((t) => Date.now() - t < 6 * 3600e3).length >= 2;
 const INSTAGRAM_TASK = /instagram|\binsta\b|\big (?:reel|post|profile|account|feed)s?\b/i;
 async function loadJar(cdp) {
   const now = Date.now() / 1000;
@@ -239,9 +245,9 @@ async function saveJar(b) {
 
 const browsers = new Map(); // persona -> { proc, cdp, session, idleTimer, busy, pending }
 
-async function launch(persona) {
+async function launch(persona, { hosted = false } = {}) {
   // A hosted browser: the env, else the one J.A.R.V.I.S. saved with [BROWSER_KEY].
-  let wsUrl = LOCAL_ONLY.test(persona) ? '' : process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
+  let wsUrl = LOCAL_ONLY.test(persona) && !hosted && !localDown(persona) ? '' : process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
   if (!wsUrl) {
     const { exe, libs } = await chromePath();
     const dir = path.join(PROFILES, persona.replace(/[^\w-]/g, ''));
@@ -348,14 +354,18 @@ async function steelRelease({ id, key }) {
 
 async function browserFor(persona) {
   let b = browsers.get(persona);
-  if (b && b.proc && b.proc.exitCode != null) { close(persona); b = null; }
+  if (b && b.proc && b.proc.exitCode != null) { if (LOCAL_ONLY.test(persona)) localCrashed(persona); close(persona); b = null; }
   if (!b) {
     if (browsers.size >= MAX_BROWSERS) {
       const idle = [...browsers.values()].filter((x) => !x.busy).sort((a, c) => a.lastUsed - c.lastUsed)[0];
       if (!idle) throw new Error(`${MAX_BROWSERS} personas are already using their browsers — try again in a few minutes`);
       close(idle.persona);
     }
-    b = await launch(persona);
+    b = await launch(persona).catch((e) => {
+      if (!LOCAL_ONLY.test(persona)) throw e;
+      localCrashed(persona); console.error(`browse failed: the server's own Chrome for ${persona} didn't start (${e.message}); using the hosted browser instead`);
+      return launch(persona, { hosted: true });
+    });
     browsers.set(persona, b);
   }
   clearTimeout(b.idleTimer);
