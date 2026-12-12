@@ -8,6 +8,18 @@ import*as THREE from 'three';
 import{mergeGeometries}from 'three/examples/jsm/utils/BufferGeometryUtils';
 import{getPersona}from '../../personas/personas';
 import{ROOM,ZONES}from './officeLayout';
+import{textGeometry,signText}from './officeText';
+
+// What a bay's sign says: the persona's name; S.E.L.E.N.E.'s also says her desk (checklist item 8: "S.E.L.E.N.E.'s sign reads Marketing").
+export const SIGN_TITLE={selene:'MARKETING'};
+export function signLines(id,name){const l=[signText(name)];if(SIGN_TITLE[id])l.push(SIGN_TITLE[id]);return l;}
+// white pixel-font lettering on a sign, drawn as geometry so it shows on the phone (no canvas there)
+function lettering(lines,w,h,cx,cy,z){
+  const n=lines.length,each=(h*0.8)/n,out=[];
+  lines.forEach((t,i)=>{const gg=textGeometry(t,each*0.82,w*0.88);if(gg){gg.translate(cx,cy+(n===1?0:((n-1)/2-i)*each),z);out.push(gg);}});
+  return out;
+}
+
 
 export const FLOOR_WOOD=0xB5653F,FLOOR_LINE=0x8E4A2B,FRAME=0x15161A,PARTITION=0xD9D6CF,GLASS=0xA9C7DB;
 export const GLASS_H=2.7;
@@ -81,17 +93,23 @@ export function buildShell(g,desks,floor){
   }
   if(part.length){g.add(merged(part,std(PARTITION,{roughness:0.8}),'partitions'));g.add(merged(partEdge,std(FRAME),'partitionEdge'));}
   if(sideDiv.length)g.add(merged(sideDiv,glass(0.3),'sideDividers'));
+  const letters=[];
   for(const b of plan.bays){
-    const p=getPersona(b.id);const label=p.name.replace(/\./g,'');
-    const tex=canvas(256,64,(c,w,h)=>{c.fillStyle='#0b0d12';c.fillRect(0,0,w,h);c.fillStyle=p.color;c.fillRect(0,h-6,w,6);c.font='bold 34px monospace';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(label,w/2,h/2-2);});
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(b.exec?2.4:1.7,b.exec?0.6:0.42),screenMat(tex,p.color));
-    sign.position.set(b.cx,2.5,ROOM.backZ+3.4);sign.rotation.y=0;sign.name='baySign:'+b.id;sign.userData.baySign=b.id;g.add(sign);
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(b.exec?2.5:1.8,b.exec?0.7:0.5,0.05),std(FRAME)).translateX(b.cx).translateY(2.5).translateZ(ROOM.backZ+3.43));
+    const p=getPersona(b.id);
+    const sw=b.exec?2.4:1.7,sh=b.exec?0.6:0.42;
+    // a dark panel, the persona's colour along its foot and the name in white pixel letters (geometry, so it shows in the app)
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(sw,sh),std(0x0b0d12,{roughness:0.6}));
+    sign.position.set(b.cx,2.5,ROOM.backZ+3.4);sign.name='baySign:'+b.id;sign.userData.baySign=b.id;g.add(sign);
+    g.add(new THREE.Mesh(new THREE.PlaneGeometry(sw,0.035),glow(p.color,1.2)).translateX(b.cx).translateY(2.5-sh/2+0.02).translateZ(ROOM.backZ+3.401));
+    letters.push(...lettering(signLines(b.id,p.name),sw,sh,b.cx,2.5+0.02,ROOM.backZ+3.402));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(sw+0.1,sh+0.1,0.05),std(FRAME)).translateX(b.cx).translateY(2.5).translateZ(ROOM.backZ+3.37)); // behind the sign, never over it
     // the wall board in the bay: a whiteboard with the persona's accent strip
     const board=new THREE.Mesh(new THREE.PlaneGeometry(b.exec?3.4:2.2,1.1),std(0xF2F1EC,{roughness:0.6}));
     board.position.set(b.cx,1.65,ROOM.backZ+0.2);g.add(board);
     const strip=new THREE.Mesh(new THREE.PlaneGeometry(b.exec?3.4:2.2,0.07),glow(p.color,1.0));strip.position.set(b.cx,2.24,ROOM.backZ+0.21);g.add(strip);
   }
+
+  if(letters.length){const lm=merged(letters,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),'signLetters');g.add(lm);}
 
   // --- progress board on the right wall: dark panel, frame in white, a title strip; rows are drawn live by OfficeScene ---
   const B=ZONES.board;
@@ -109,21 +127,20 @@ export function buildShell(g,desks,floor){
   const chairs=merged([box(0.7,0.4,0.7,L.x-1.8,0.2,L.z-0.1),box(0.7,0.4,0.7,L.x+1.8,0.2,L.z-0.1)],std(0x2a2a2e),'loungeChairs');chairs.userData.primitive='lounge';g.add(chairs);
   const rt=[],rtTop=[];
   for(const[x,z]of[[-6.4,2.2],[-3.4,5.4],[3.4,6.0]]){rt.push(cyl(0.05,0.05,0.74,x,0.37,z));rtTop.push(cyl(0.6,0.6,0.05,x,0.76,z,18));}
-  g.add(merged(rt,std(FRAME),'roundTableLegs'));g.add(merged(rtTop,std(0xF1F1F1,{roughness:0.4}),'roundTables'));
+  {const a=merged(rt,std(FRAME),'roundTableLegs'),b=merged(rtTop,std(0xF1F1F1,{roughness:0.4}),'roundTables');a.userData.primitive=b.userData.primitive='roundTable';g.add(a);g.add(b);}
 
   // --- coffee station / bar, front-right: dark counter, white top, a row of mugs and stools, an espresso machine ---
   const Bz=ZONES.bar;
   const counter=[box(Bz.w,1.0,0.7,Bz.x,0.5,Bz.z),box(0.7,1.0,2.4,Bz.x-Bz.w/2+0.35,0.5,Bz.z+1.1),box(Bz.w+0.1,0.06,0.8,Bz.x,1.03,Bz.z)];
-  g.add(merged(counter,std(0x222731,{roughness:0.5}),'coffeeBar'));
-  g.add(merged([box(Bz.w,0.9,0.5,Bz.x,2.0,Bz.z-0.6)],std(0x3b3128),'barCabinet'));
+  const barA=merged(counter,std(0x222731,{roughness:0.5}),'coffeeBar'),barB=merged([box(Bz.w,0.9,0.5,Bz.x,2.0,Bz.z-0.6)],std(0x3b3128),'barCabinet');barA.userData.primitive=barB.userData.primitive='bar';g.add(barA);g.add(barB);
   const stools=[],seat=[];
   for(let i=0;i<5;i++){const x=Bz.x-2.2+i*1.1;stools.push(cyl(0.04,0.04,0.62,x,0.31,Bz.z+0.95));seat.push(cyl(0.2,0.2,0.07,x,0.64,Bz.z+0.95,12));}
-  g.add(merged(stools,std(FRAME),'stoolLegs'));g.add(merged(seat,std(0x4a3426),'stoolSeats'));
+  {const a=merged(stools,std(FRAME),'stoolLegs'),b=merged(seat,std(0x4a3426),'stoolSeats');a.userData.primitive=b.userData.primitive='bar';g.add(a);g.add(b);}
   const mugs=[];for(let i=0;i<4;i++)mugs.push(cyl(0.05,0.045,0.1,Bz.x-1.5+i*0.5,1.11,Bz.z+0.05,10));
   g.add(merged(mugs,std(0xF4F4F4),'barMugs'));
   const em=merged([box(0.46,0.5,0.4,Bz.x+2.0,1.31,Bz.z)],std(0xB8BCC4,{metalness:0.8,roughness:0.3}),'espressoMachine');em.userData.primitive='coffee';g.add(em);
-  const coffeeSign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.3),screenMat(canvas(256,52,(c,w,h)=>{c.fillStyle='#14161b';c.fillRect(0,0,w,h);c.fillStyle='#ffd9a0';c.font='bold 30px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText('COFFEE',w/2,h/2);}),0xffd9a0));
-  coffeeSign.position.set(Bz.x,2.55,Bz.z-0.34);g.add(coffeeSign);
+  g.add(new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.3),std(0x14161b,{roughness:0.6})).translateX(Bz.x).translateY(2.55).translateZ(Bz.z-0.34));
+  {const cg=textGeometry('COFFEE',0.2,1.3);if(cg){cg.translate(Bz.x,2.55,Bz.z-0.333);g.add(new THREE.Mesh(cg,new THREE.MeshBasicMaterial({color:0xffd9a0,toneMapped:false})));}}
   g.userData.coffee={x:Bz.x,z:Bz.z+0.9};
 
   // --- elevator: front-left on the glass wall. A steel shaft with two sliding doors, a call panel and a lit arrow ---
@@ -132,8 +149,9 @@ export function buildShell(g,desks,floor){
   const doorM=std(0xC9CED6,{metalness:0.9,roughness:0.25});
   for(const s of[-1,1]){const d=new THREE.Mesh(new THREE.BoxGeometry(0.05,2.4,0.72),doorM);d.position.set(ex+0.64,1.2,E.z+s*0.38);d.name='elevatorDoor';g.add(d);}
   const callPad=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.3,0.14),glow(0xFFD24A,1.6));callPad.position.set(ex+0.64,1.2,E.z+1.0);callPad.name='elevatorCall';g.add(callPad);
-  const arrow=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.34),screenMat(canvas(256,64,(c,w,h)=>{c.fillStyle='#10141c';c.fillRect(0,0,w,h);c.fillStyle='#ffd24a';c.font='bold 30px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText('ELEVATOR',w/2,h/2);}),0xffd24a));
+  const arrow=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.34),std(0x10141c,{roughness:0.6}));
   arrow.rotation.y=Math.PI/2;arrow.position.set(ex+0.66,2.9,E.z);g.add(arrow);
+  {const eg=textGeometry('ELEVATOR',0.22,1.25);if(eg){eg.rotateY(Math.PI/2);eg.translate(ex+0.665,2.9,E.z);g.add(new THREE.Mesh(eg,new THREE.MeshBasicMaterial({color:0xffd24a,toneMapped:false,side:THREE.DoubleSide})));}}
   const tap=new THREE.Mesh(new THREE.BoxGeometry(2.2,3.2,3.6),new THREE.MeshBasicMaterial({visible:false}));
   tap.position.set(ex+0.7,1.6,E.z);tap.userData.elevatorTarget=floor;tap.name='elevatorTap';g.add(tap);
   g.userData.elevator={x:E.x,z:E.z,stop:{x:-ROOM.halfW+2.6,z:E.z}};
@@ -143,7 +161,7 @@ export function buildShell(g,desks,floor){
   g.add(merged([box(1.6,1.0,0.04,W0.x,1.35,W0.z),box(0.05,0.9,0.05,W0.x-0.7,0.45,W0.z),box(0.05,0.9,0.05,W0.x+0.7,0.45,W0.z)],std(0xF4F4F2,{roughness:0.5}),'whiteboard'));
   const pots=[],leaf=[];
   for(const[x,z]of[[-11.3,-6],[11.3,-6.6],[-11.3,7.2],[11.3,7.2],[-1.2,6.8],[1.4,-4.6],[-7.2,4.4],[5.6,-4.2],[9,1]]){pots.push(cyl(0.2,0.16,0.3,x,0.15,z));leaf.push(new THREE.ConeGeometry(0.4,1.0,8).translate(x,0.8,z));}
-  g.add(merged(pots,std(0x5a4a3a),'pots'));g.add(merged(leaf,std(0x3f6b45,{roughness:0.8}),'leaves'));
+  {const a=merged(pots,std(0x5a4a3a),'pots'),b=merged(leaf,std(0x3f6b45,{roughness:0.8}),'leaves');a.userData.primitive=b.userData.primitive='plantBox';g.add(a);g.add(b);}
   return plan;
 }
 
