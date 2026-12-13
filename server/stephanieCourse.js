@@ -235,7 +235,7 @@ async function planLesson(arg) {
   if (cur < 0) return 'Every lesson is checked off; there is nothing left to plan.';
   const sections = String(arg || '').split(/[;\n]+/).map((x) => x.replace(/^\s*(?:section\s*)?\d+[.):-]?\s*/i, '').replace(/[[\]]/g, '').trim()).filter(Boolean).slice(0, 8);
   if (sections.length < 2) return 'not saved — give 2 to 8 section titles separated by ";" ([LESSON_PLAN: first section; second section; third section]).';
-  await saveLesson({ lesson: cur + 1, title: st.items[cur].title, sections, pos: 1, question: '', at: Date.now() });
+  await saveLesson({ lesson: cur + 1, title: st.items[cur].title, sections, pos: 1, question: '', at: Date.now(), startedAt: Date.now() });
   return `Lesson ${cur + 1} (${st.items[cur].title}) planned in ${sections.length} sections: ${sections.map((x, i) => `${i + 1}. ${x}`).join('; ')}. You are on Section 1. Teach only these, in order.`;
 }
 

@@ -138,11 +138,17 @@ const sp = require('../spellingWords');
   settings.steph_quiz_resume_day = '2000-01-01';
   assert.strictEqual(await q.isOn(), true, 'comes back by itself the next day'); assert.strictEqual(settings.steph_quiz_on, '1');
   settings.steph_quiz_on = '1';
-  // A plain tag pause after a rest-of-day pause must not be undone by the old resume day.
+  // Every pause ends that night (Build List #10): a plain tag pause also comes back tomorrow, never stays off for days.
+  const todayYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
   settings.steph_quiz_on = '0'; settings.steph_quiz_resume_day = '2000-01-01';
-  await q.quizTag('QUIZ_OFF', '', 'turn the drill off'); assert.strictEqual(settings.steph_quiz_resume_day, '');
-  assert.strictEqual(await q.isOn(), false, 'his own off stays off');
-  settings.steph_quiz_on = '1';
+  await q.quizTag('QUIZ_OFF', '', 'turn the drill off'); assert.strictEqual(settings.steph_quiz_resume_day, q.nextDay(todayYmd));
+  assert.strictEqual(await q.isOn(), false, 'paused for the rest of today');
+  settings.steph_quiz_on = '1'; settings.steph_quiz_resume_day = '';
+  await q.quizBlock('pause the drills'); assert.strictEqual(settings.steph_quiz_resume_day, q.nextDay(todayYmd), 'a spoken pause ends tonight too');
+  // An old pause saved with no resume day gets tonight as its end.
+  settings.steph_quiz_on = '0'; settings.steph_quiz_resume_day = '';
+  assert.strictEqual(await q.isOn(), false); assert.strictEqual(settings.steph_quiz_resume_day, q.nextDay(todayYmd));
+  settings.steph_quiz_on = '1'; settings.steph_quiz_resume_day = '';
 
   // --- spelling is 5th grade --------------------------------------------------
   assert.strictEqual(await sp.level(), 5);

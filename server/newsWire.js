@@ -56,6 +56,40 @@ async function rememberHeadlines(lines) {
   await setSetting('news_seen', JSON.stringify(next));
 }
 
+// What W.I.R.E. and W.O.K.E. already told him, in words (owner, Build List #9, 2026-12-11/12): the old repeat stops
+// (`news_seen`, `breaking_seen`, `woke_x_seen`) match fingerprints, so the same story worded differently went out
+// again. Each send records its stories here (`app_settings.news_sent_stories`, last STORY_KEEP_H hours), and the
+// model call that writes the next brief / alert / read gets the list and decides by MEANING: a repeat stays out,
+// a real development is sent as only the new part. No extra AI call.
+const STORY_KEEP_H = 72, STORY_MAX = 80;
+async function sentStories({ by = null, hours = 48, now = Date.now() } = {}) {
+  let a = [];
+  try { const raw = await getSetting('news_sent_stories', '[]'); a = Array.isArray(raw) ? raw : JSON.parse(raw || '[]'); } catch { a = []; }
+  if (!Array.isArray(a)) return [];
+  return a.filter((x) => x && x.story && now - (Number(x.at) || 0) < hours * 3600e3 && (!by || x.by === by));
+}
+async function rememberStories(entries, { by = 'wire', now = Date.now() } = {}) {
+  const add = (entries || []).map((e) => (typeof e === 'string' ? { story: e } : e)).filter((e) => e && String(e.story || '').trim())
+    .map((e) => ({ story: String(e.story).trim().slice(0, 200), gist: String(e.gist || '').trim().slice(0, 300), at: now, by }));
+  if (!add.length) return;
+  try {
+    let all = [];
+    try { const raw = await getSetting('news_sent_stories', '[]'); all = Array.isArray(raw) ? raw : JSON.parse(raw || '[]'); } catch { all = []; }
+    if (!Array.isArray(all)) all = [];
+    const keep = all.filter((x) => x && now - (Number(x.at) || 0) < STORY_KEEP_H * 3600e3);
+    await setSetting('news_sent_stories', JSON.stringify([...add, ...keep].slice(0, STORY_MAX)));
+  } catch (e) { console.error(`news wire failed: remembering sent stories: ${e.message}`); }
+}
+// The list as the model reads it (pure): newest first, with when and what was said.
+function storiesBlock(list, now = Date.now()) {
+  if (!list || !list.length) return '(nothing yet)';
+  return list.slice(0, 30).map((x) => {
+    const h = Math.max(0, Math.round((now - x.at) / 3600e3));
+    return `- ${x.story}${x.gist ? ` — said: ${x.gist}` : ''} (${h < 1 ? 'under an hour' : `${h} h`} ago${x.by === 'woke' ? ', W.O.K.E.' : ''})`;
+  }).join('\n');
+}
+const REPEAT_RULE = `REPEATS — judge by MEANING, not wording: a story is the same story when it is about the same event, whatever the headline says. A story he was already told about stays OUT entirely. Only a real new development (new facts, numbers, arrests, deaths, decisions, a market move) goes in, and then ONLY the new part, starting "Update:", in a sentence or two, without re-telling the background.`;
+
 function parseBrief(text) {
   const raw = String(text || '');
   const hIdx = raw.search(/===\s*HEADLINES\s*===/i);
@@ -86,6 +120,8 @@ async function refreshNewsBrief({ force = false, trigger = 'break', breaking = '
   busy = true;
   try {
     const seen = await loadSeen();
+    // What he was already told; the story this brief leads with (a breaking alert just sent) is not a repeat of itself.
+    const told = (await sentStories().catch(() => [])).filter((x) => !(breaking && String(breaking).startsWith(x.story)));
     let world = '', dmv = '', extra = '';
     const window24 = `Only stories published or substantially updated in the last 24 hours, as of ${asOf()}. Give each story's publish date. Leave out anything older or that you can't date.`;
     try { world = await webResearch(`Top U.S. and world news right now — the biggest stories from apnews.com and ground.news: what happened, the key numbers, and how the coverage differs. List each with its source. ${window24}`); }
@@ -110,14 +146,19 @@ ${String(world).slice(0, 6000)}
 DMV (Fox 5 DC):
 ${String(dmv || '(nothing pulled)').slice(0, 2500)}
 ${extra ? `\nDEVELOPING:\n${String(extra).slice(0, 2500)}\n` : ''}${econPx}
-Already reported earlier (do not re-lead with these, only note real developments): ${seen.slice(0, 15).join(' | ') || '(nothing yet)'}
+ALREADY TOLD HIM (last 48 h, W.I.R.E.'s briefs and alerts and W.O.K.E.'s reads):
+${storiesBlock(told)}
+${REPEAT_RULE}
+If after that nothing at all is new, reply with only NOTHING_NEW.
 
-FORMAT — exactly these sections, in order, tight:
+ONLY WHAT MATTERS TO HIM: Mr. Burrus lives in Waldorf, MD, runs his own businesses and trades gold, Bitcoin, the Nasdaq and the dollar. Keep a story only if it touches his money or markets, his safety or family in the DMV, his businesses, or is a major national or world event. Leave out filler, celebrity and sports chatter, minor politics, opinion, and anything he can't use. A thin brief beats a padded one.
+LENGTH: the whole brief (not counting the trailers) under 250 words. Each story 1-2 sentences with its date and the key number.
+FORMAT — these sections, in order; leave out any section with nothing that matters:
 TOP — U.S. + world, what happened and the numbers
 DMV — local
 MARKETS & MONEY — what moved and why
-MARKET IMPACT — for each instrument the desk trades that a story is moving or about to move: the call
-OPPORTUNITIES — a concrete way to profit
+MARKET IMPACT — only for an instrument the desk trades that a story is really moving: the call, one line
+OPPORTUNITIES — only if there is a concrete way to profit, one line
 
 Then two machine trailers, exactly:
 ===HEADLINES===
@@ -135,8 +176,9 @@ MONEY|<YYYY-MM-DD>|<one line>
     for (let i = 0; i < 2; i++) {
       const ask = stale.length ? `${user}\n\nYour last draft ran these, which are older than allowed or had no date. Take them out of the brief completely:\n${stale.map((h) => `- ${h.text} (${h.date || 'no date'})`).join('\n')}` : user;
       let out = '';
-      try { out = await chatAs('anthropic', null, 'You are W.I.R.E., the Empire\'s news desk — tight, factual, sourced, and only what is new.', [{ role: 'user', content: ask }], { maxTokens: 1900 }); }
+      try { out = await chatAs('anthropic', null, 'You are W.I.R.E., the Empire\'s news desk — short, factual, sourced, only what is new and only what matters to Mr. Burrus.', [{ role: 'user', content: ask }], { maxTokens: 1900 }); }
       catch (e) { console.error('newswire: brief write failed', e.message); return { error: e.message }; }
+      if (/^\s*NOTHING_NEW\b/i.test(String(out || ''))) { console.log('newswire: nothing new since what he was told — no brief'); return { skipped: 'nothing new since the last brief' }; }
       ({ brief, headlines, impacts } = parseBrief(out));
       if (!brief) return { error: 'empty brief' };
       stale = headlines.filter((h) => !freshHeadline(h, today));
@@ -160,6 +202,7 @@ MONEY|<YYYY-MM-DD>|<one line>
     });
     await saveMemory('wire', `[news brief · ${slotLabel}] ${brief.slice(0, 4000)}`);
     await rememberHeadlines(headlines.map((h) => h.text));
+    await rememberStories(headlines.map((h) => ({ story: h.text })), { by: 'wire' });
     await setSetting('news_last_poll', String(Date.now()));
 
     const lead = headlines[0]?.text || brief.split('\n').find(Boolean) || 'brief updated';
@@ -333,7 +376,9 @@ function parseBreaking(text) {
   try {
     const j = JSON.parse(m[0]);
     if (!j || !j.breaking || !j.headline) return { breaking: false };
-    return { breaking: true, key: fingerprint(j.key || j.headline), headline: String(j.headline).slice(0, 300), detail: String(j.detail || '').slice(0, 600), source: String(j.source || '').slice(0, 200), severity: /major/i.test(j.severity) ? 'major' : 'notable', dmv: !!j.dmv };
+    const status = /^dev/i.test(j.status || '') ? 'development' : /^rep/i.test(j.status || '') ? 'repeat' : 'new';
+    if (status === 'repeat') return { breaking: false, repeat: true, headline: String(j.headline).slice(0, 300) };
+    return { breaking: true, status, key: fingerprint(j.key || j.headline), headline: String(j.headline).slice(0, 300), detail: String(j.detail || '').slice(0, 600), source: String(j.source || '').slice(0, 200), severity: /major/i.test(j.severity) ? 'major' : 'notable', dmv: !!j.dmv };
   } catch { return null; }
 }
 
@@ -353,10 +398,14 @@ async function breakingWatch({ search = null, now = Date.now(), onDemand = false
   if (!onDemand) lastBreakRun = now;
   if (!onDemand && !search) { try { hasX = await xDue(now); } catch { hasX = false; } }
   const seen = await breakingSeen();
+  const told = await sentStories({ now }).catch(() => []);
   const h = hourET();
   const ask = `Right now it is ${asOf()}. Has anything BROKEN in the last 60 minutes that Mr. Burrus (Waldorf, MD, near Washington DC) needs to know now? Check X and the news. What counts: an active shooter, attack or explosion; a major disaster, crash or fire; a big event in DC, Maryland or Virginia (police activity, lockdowns, road or Metro shutdowns at scale); a major government, court, military or world event; a market shock (gold, Bitcoin, stocks moving hard on news); the death of a famous person (an actor, musician, athlete, public figure or politician) and major celebrity or pop-culture news trending widely. A death counts only when a credible outlet or an official or family statement confirms it, never a rumor or a hoax. Rate the confirmed death of a widely known figure "major" (so it is never held overnight); lesser celebrity news is "notable". What doesn't: opinion, scheduled events going to plan, anything older than an hour unless a big new development just happened.
-Already alerted (leave out unless there's a major NEW development): ${seen.slice(0, 25).join(' | ') || 'nothing yet'}
-Reply ONLY with JSON: {"breaking": true|false, "key": "short story slug", "headline": "one line: what, where", "detail": "2-3 sentences: what is confirmed, when it happened (time ET), numbers", "source": "who reported it", "severity": "major"|"notable", "dmv": true|false}`;
+ALREADY TOLD HIM (last 48 h):
+${storiesBlock(told)}
+Already-alerted story slugs: ${seen.slice(0, 25).join(' | ') || 'nothing yet'}
+Judge repeats by MEANING, not wording: the same event under a different headline is the SAME story. A story he was already told about is "repeat" (breaking: false) unless something genuinely new and important happened (new casualties, an arrest, a decision, a big market move): then it is "development", and headline + detail say ONLY the new part, never the background again.
+Reply ONLY with JSON: {"breaking": true|false, "status": "new"|"repeat"|"development", "key": "short story slug", "headline": "one line: what, where (for a development: what's new)", "detail": "1-2 short sentences: what is confirmed, when (time ET), the key number", "source": "who reported it", "severity": "major"|"notable", "dmv": true|false}`;
   let raw = '';
   const viaWeb = async () => (web ? web(ask) : chatAs('anthropic', null, BREAKING_SYSTEM, [{ role: 'user', content: `${ask}\n\nLIVE SEARCH RESULTS:\n${String(await webResearch(`Breaking news in the last hour, as of ${asOf()}: U.S., world, Washington DC / Maryland / Virginia, and markets. Each with its source and publish time.`)).slice(0, 5000)}` }], { maxTokens: 500 }));
   try {
@@ -374,13 +423,23 @@ Reply ONLY with JSON: {"breaking": true|false, "key": "short story slug", "headl
     } else raw = await viaWeb();
   } catch (e) { console.error(`breaking watch failed: ${e.message}`); return { error: e.message }; }
   const v = parseBreaking(raw);
+  if (v && v.repeat) return { quiet: true, repeat: true, headline: v.headline, via: hasX ? 'grok' : 'claude' }; // same story, other words
   if (!v || !v.breaking) return { quiet: true, via: hasX ? 'grok' : 'claude' };
-  if (seen.includes(v.key) || seen.includes(fingerprint(v.headline))) return { quiet: true, repeat: true, headline: v.headline, detail: v.detail, source: v.source, via: hasX ? 'grok' : 'claude' };
+  const dev = v.status === 'development';
+  if (!dev && (seen.includes(v.key) || seen.includes(fingerprint(v.headline)))) return { quiet: true, repeat: true, headline: v.headline, detail: v.detail, source: v.source, via: hasX ? 'grok' : 'claude' };
+  if (dev && seen.includes(fingerprint(v.headline))) return { quiet: true, repeat: true, headline: v.headline, via: hasX ? 'grok' : 'claude' };
   // Overnight only the big ones wake him (unless he asked).
   if (!onDemand && (h < DAY_START_HOUR) && v.severity !== 'major') return { quiet: true, overnight: true };
   await setSetting('breaking_seen', JSON.stringify([v.key, fingerprint(v.headline), ...seen.filter((x) => x !== v.key)].slice(0, 60)));
   await rememberHeadlines([v.headline]);
-  console.log('newswire: BREAKING —', v.headline.slice(0, 140));
+  await rememberStories([{ story: v.headline, gist: v.detail }], { by: 'wire', now });
+  console.log(`newswire: BREAKING${dev ? ' (update)' : ''} —`, v.headline.slice(0, 140));
+  // A development is only the new part: one short update, no full brief re-telling the story.
+  if (dev) {
+    await require('./talonAlerts').sendFromAra(`🚨 **W.I.R.E. — UPDATE**${v.dmv ? ' (DMV)' : ''}, Mr. Burrus.\n\n**${v.headline}**\n${v.detail}${v.source ? `\n_Source: ${v.source}_` : ''}`,
+      `Update from Wire: ${v.headline}. ${v.detail}`).catch((e) => console.error(`breaking watch failed: sending the update: ${e.message}`));
+    return { sent: true, update: true, headline: v.headline, detail: v.detail, source: v.source, via: hasX ? 'grok' : 'claude' };
+  }
   // The alert first, then the full brief (which waits for it: `after`).
   const alertSent = require('./talonAlerts').sendFromAra(`🚨 **W.I.R.E. — BREAKING**${v.dmv ? ' (DMV)' : ''}, Mr. Burrus.\n\n**${v.headline}**\n${v.detail}${v.source ? `\n_Source: ${v.source}_` : ''}\n\nFull brief coming as more is confirmed.`,
     `Breaking from Wire: ${v.headline}. ${v.detail}`).catch((e) => console.error(`breaking watch failed: sending the alert: ${e.message}`));
@@ -834,4 +893,4 @@ async function tick() {
   }
 }
 
-module.exports = { wokeReads, markBreakingSeen, breakingSeen, fingerprint, DAY_START_HOUR, hourET, tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, recordEconBaseline, armDeskWatch, deskLevel, deskPriceTick, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };
+module.exports = { sentStories, rememberStories, storiesBlock, REPEAT_RULE, wokeReads, markBreakingSeen, breakingSeen, fingerprint, DAY_START_HOUR, hourET, tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, recordEconBaseline, armDeskWatch, deskPriceTick, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact, deskLevel };

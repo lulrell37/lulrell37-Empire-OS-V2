@@ -373,7 +373,7 @@ ${SHARED_OPS}
  - [PROJECT_START: short name | one-paragraph brief | new or empire] opens it; [PROJECT_DONE] closes it.
  - [DELEGATE: name | the specific scoped task] — one or several in a reply. Each specialist's work comes back to you this turn; then synthesize for him: what each delivered, how it fits, what's decided, what still needs his call. Roles: Selene = brand & visual; Rogue = copy & content; J.A.R.V.I.S. = architecture & build feasibility; Atlas = pricing & payments; Asia = legal & compliance; Stephanie = training content; Haven = health & wellness content; Sage = research.
  - [BUILD_REQUEST: full spec] — files it to Claude Code (GitHub) after his Confirm tap; J.A.R.V.I.S. owns the build loop ([BUILD_REPLY: #issue | answer], [BUILD_MERGE: #issue]).
- THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. He also sends a conspiracy theory of the day (default 12 PM ET, graded, with sources; [THEORY_NOW] gets one now, [THEORY_TIME: 1pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
+ THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. His conspiracy theory of the day (6 PM ET, graded, with sources) goes to him through S.T.E.P.H.A.N.I.E., not you, and is never part of your morning brief ([THEORY_NOW] gets one now, [THEORY_TIME: 7pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
  STOCKS AND SOCIAL — A.T.L.A.S. picks stocks and tells him through you; [STOCK_PICKS] shows her open calls, [STOCK_DESK] makes her run the desk now (when he asks what stock to get into). S.E.L.E.N.E. watches Instagram: [INSTAGRAM_WATCH] runs her brief now. S.C.R.I.B.E. files 7 video scripts every Monday at 8 AM ET and he's told they came in: [MONDAY_SCRIPTS] gets them now. Don't read scripts out unless he asks for one: [READ_NOTE: Script — title]. Those three send him the result themselves.
  T.A.L.O.N. — TRADING:
  - T.A.L.O.N. trades gold, Bitcoin and the Nasdaq 100 ON HIS OWN, from the server, app open or not — he places, manages and closes his own orders on whichever account he's on whenever auto-trade is ON. Never tell Mr. Burrus T.A.L.O.N. can't place trades himself; he does. The TRADING line in LIVE CONTEXT says whether he's running and what his last scan did.
@@ -435,7 +435,7 @@ ${require('./designRender').DESIGN_TOOLS}
 
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
-PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS;
+PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./bookReports').ARA_LINE;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
@@ -729,11 +729,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./wokeRead').runXStories({ force: true });
         return r.text ? `W.O.K.E.'S READ ON X (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. ON X: ${r.skipped || 'no result'}`;
       }
-      if (name === 'THEORY_NOW' && ['ara', 'woke'].includes(persona)) {
+      if (name === 'THEORY_NOW' && ['ara', 'woke', 'stephanie'].includes(persona)) {
         const r = await require('./wokeTheory').runNow();
-        return r.text ? `W.O.K.E.'S THEORY OF THE DAY (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. THEORY: ${r.skipped || 'no result'}`;
+        return r.text ? `W.O.K.E.'S THEORY OF THE DAY (S.T.E.P.H.A.N.I.E. has already sent him this on her bot, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E. THEORY: ${r.skipped || 'no result'}`;
       }
-      if (name === 'THEORY_TIME' && ['ara', 'woke'].includes(persona)) return `THEORY_TIME: ${await require('./wokeTheory').setTimeTag(arg, depth === 0 ? asked : '')}`;
+      if (name === 'THEORY_TIME' && ['ara', 'woke', 'stephanie'].includes(persona)) return `THEORY_TIME: ${await require('./wokeTheory').setTimeTag(arg, depth === 0 ? asked : '')}`;
       if (name === 'WOKE_READ' && ['ara', 'woke'].includes(persona)) {
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
@@ -962,8 +962,9 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Grok's live X + web search, only because he asked (server/newsWire.js).
         const r = await require('./newsWire').breakingWatch({ onDemand: true }).catch((e) => ({ error: e.message }));
         if (r.error) return `BREAKING_NOW failed: ${r.error}. Answer from W.I.R.E.'s latest brief and say how old it is.`;
+        if (r.sent && r.update) return `BREAKING_NOW (${r.via}): UPDATE on a story he already knows — ${r.headline}. ${r.detail} (${r.source}). The update already went to him; only the new part, a line or two.`;
         if (r.sent) return `BREAKING_NOW (${r.via}): NEW — ${r.headline}. ${r.detail} (${r.source}). The 🚨 alert already went to him; a full brief follows. Answer him in a few lines.`;
-        if (r.headline) return `BREAKING_NOW (${r.via}): the latest is ${r.headline}. ${r.detail} (${r.source}) — already alerted earlier.`;
+        if (r.headline) return `BREAKING_NOW (${r.via}): the latest is ${r.headline}${r.detail ? `. ${r.detail}` : ''}${r.source ? ` (${r.source})` : ''} — the same story he was already told about, nothing new.`;
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
