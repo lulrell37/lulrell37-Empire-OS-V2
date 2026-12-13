@@ -33,6 +33,27 @@ function cleanMoney(m) {
   };
 }
 
+// Contacts (the phone's people he met in the game, per playable character: { tarell: { id: person }, dion: … }) are
+// never lost by a save from another device: the two lists are joined, and for someone in both the earlier record (the
+// first meeting, the identity) wins while the newest `last` (last texted) is kept.
+function mergeContacts(a, b) {
+  const A = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, B = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const out = {};
+  for (const player of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const x = A[player] && typeof A[player] === 'object' ? A[player] : {}, y = B[player] && typeof B[player] === 'object' ? B[player] : {};
+    const m = {};
+    for (const id of new Set([...Object.keys(x), ...Object.keys(y)])) {
+      const p = x[id], q = y[id];
+      if (!p || !q) { m[id] = p || q; continue; }
+      const pa = Number(p.met && p.met.at) || Infinity, qa = Number(q.met && q.met.at) || Infinity;
+      const first = qa < pa ? q : p, other = first === p ? q : p;
+      m[id] = { ...other, ...first, last: Math.max(Number(p.last) || 0, Number(q.last) || 0) || undefined };
+    }
+    out[player] = m;
+  }
+  return out;
+}
+
 async function getState() {
   const { rows } = await d().query('SELECT data, updated_at FROM sync_rows WHERE table_name = $1 AND sync_id = $2 AND deleted = false', [TABLE, ROW]);
   if (!rows[0]) return { state: null, updated_at: 0 };
@@ -59,6 +80,7 @@ async function putState(state) {
     const base = lastA > lastB ? a : b;
     next.money = { pocket: base.pocket, bank: base.bank, history };
   }
+  if (cur.contacts || next.contacts) next.contacts = mergeContacts(cur.contacts, next.contacts);
   await d().upsert(TABLE, ROW, { state: next, saved_at: Date.now() });
   return getState();
 }
@@ -115,4 +137,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   }
 }
 
-module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, _setDeps: (x) => { deps = x; } };
+module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, _setDeps: (x) => { deps = x; } };

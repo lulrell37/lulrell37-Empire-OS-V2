@@ -58,7 +58,7 @@ export class Life {
   async load() {
     try { const raw = localStorage.getItem(LSK); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
     if (this.api.linked) {
-      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) this.merge(j.state); else if (j && j.state) this.takeServerMoney(j.state); this.serverOk = true; }
+      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts; this.merge(j.state); this.takeContacts(mine); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); } this.serverOk = true; }
       catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
     }
     this.emit();
@@ -70,6 +70,33 @@ export class Life {
     if (last(sm) > last(this.s.money)) this.s.money = { ...this.s.money, ...sm };
   }
   touch() { this.dirty = true; this.emit(); }
+
+  // ---- contacts (owner, 2026-12-13): the people he has met in the game, per playable character. A person's identity is
+  // made once, the first time they meet, and never changes; someone met on another device is joined in, never dropped
+  // (the server joins them too, server/cityGame.js mergeContacts).
+  contacts(player = this.s.player) {
+    if (!this.s.contacts || typeof this.s.contacts !== 'object') this.s.contacts = {};
+    if (!this.s.contacts[player] || typeof this.s.contacts[player] !== 'object') this.s.contacts[player] = {};
+    return this.s.contacts[player];
+  }
+  takeContacts(other) {
+    if (!other || typeof other !== 'object') return;
+    for (const [pl, list] of Object.entries(other)) {
+      if (!list || typeof list !== 'object') continue;
+      const mine = this.contacts(pl);
+      for (const [id, c] of Object.entries(list)) if (c && !mine[id]) mine[id] = c;
+    }
+  }
+  // Returns true the first time this character meets them.
+  meet(c) {
+    if (!c || !c.id || !c.name) return false;
+    const list = this.contacts();
+    if (list[c.id]) return false;
+    list[c.id] = { ...c, met: { ...(c.met || {}), at: Date.now(), by: this.s.player } };
+    this.touch(); this.save(true);
+    return true;
+  }
+  textedNow(id) { const c = this.contacts()[id]; if (c) { c.last = Date.now(); this.touch(); } }
   async save(force) {
     if (!this.dirty && !force) return;
     this.dirty = false; this.s.savedAt = Date.now();

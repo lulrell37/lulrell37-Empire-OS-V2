@@ -10,6 +10,8 @@
 //   GET  /game/feed?since=<ms>       -> { items, serverTime }  every notification: personas, his Telegram, his phone, the sentinel
 //   GET  /game/hud                   -> the in-game HUD in one call; a failing section is { error } alone
 //   POST /game/phone-notify { app, title, text, t, key } -> { ok, dup }  his phone's notifications (modules/notify-forward)
+//   GET  /game/npc/:id?player=       -> { person, messages }   a person he met in the game and his texts with them
+//   POST /game/npc/:id { player, contact, text } -> { reply, person, messages } | { pending, … }   one Grok reply (server/cityTexts.js)
 //   /game/tg/…                       his personal Telegram (server/tgUser.js): status, login, code, logout,
 //                                    dialogs, messages/:peerId, send, read, and (owner, 2026-12-13: "work like the
 //                                    actual telegram… type and speak… see the profile pictures"):
@@ -36,6 +38,7 @@ const d = () => deps || {
   sentinel: () => require('../sentinel').status(),
   tgUser: () => require('../tgUser'),
   game: () => require('../cityGame'),
+  texts: () => require('../cityTexts'),
   roster: () => require('../personas').ROSTER,
   syncedRows: (t) => require('../syncStore').syncedRows(t),
   getSetting: (k, f) => require('../syncStore').getSetting(k, f),
@@ -282,6 +285,15 @@ router.get('/persona-photo/:persona', async (req, res) => {
 router.post('/phone-notify', async (req, res) => {
   try { res.json(await phoneNotify(req.body || {})); }
   catch (e) { fail(res, e, 'phone notify', /empty/.test(e.message) ? 400 : 500); }
+});
+
+// Texting the people he met in the game (contacts come from the game only; personas keep /talk).
+const textErr = (res, e, what) => fail(res, e, what, e.user ? 400 : 502);
+router.get('/npc/:id', async (req, res) => {
+  try { res.json(await d().texts().thread(req.params.id, req.query.player)); } catch (e) { textErr(res, e, 'npc thread'); }
+});
+router.post('/npc/:id', async (req, res) => {
+  try { res.json(await d().texts().send(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc text'); }
 });
 
 // His personal Telegram: his own taps in the game only.

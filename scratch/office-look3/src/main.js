@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {clamp,lerp,smooth,col} from './util.js';
 import {Sky} from './sky.js';
 import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE} from './world.js';
-import {makeFigure,Crowd,Cars} from './people.js';
+import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';
 import {loadAnims,upgradeFigure,Residents} from './rigged.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
@@ -249,7 +249,7 @@ function hitThing(it){if(it.k==='use')return fixtureMenu(it);{if(!walkTo(it.go[0
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible||(a.mode==='city'&&areaAt(a.x,a.z)!==area))continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
 function talkToActor(a){closeDialogue();if(a.resident)residents.hold(a,40,P);else if(a.speed)walkers.hold(a,40);walkTo(a.x,a.z,()=>actorMenu(a),1.9);toast('Walking over to '+a.name+'…');}
-function actorMenu(a){{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);if(a.resident)residents.hold(a,30,P);const L=a.lines;const app=a.app||APP_OF[a.id];const pid=a.persona||a.id;{const d={who:`${a.name} — ${a.role}`,text:L.hi,options:[...(REALCHAT.has(pid)?[{label:'🗣 Speak',k:'speak'}]:[]),...(app?[{label:ROUTES[app].label||'Open '+ROUTES[app].what,k:'app:'+app}]:[]),{label:'💬 Social…',k:'social'},{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]};openDialogue(d,withSocial({id:a.id,name:a.name,real:REALCHAT.has(a.persona||a.id),persona:a.persona||a.id},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(pid,{x:()=>a.x,z:()=>a.z,y:(a.y||0)+2.1,keep:a.speed?()=>walkers.hold(a,3):null});},10);return{text:'',opts:[]};}if(op.k&&op.k.startsWith('app:')){openPlace(op.k.slice(4));return{text:L.go||'Opening it for you, sir.'};}return{text:op.text};},d));}}}
+function actorMenu(a){{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);if(a.resident)residents.hold(a,30,P);meetActor(a);const L=a.lines;const app=a.app||APP_OF[a.id];const pid=a.persona||a.id;{const d={who:`${a.name} — ${a.role}`,text:L.hi,options:[...(REALCHAT.has(pid)?[{label:'🗣 Speak',k:'speak'}]:[]),...(app?[{label:ROUTES[app].label||'Open '+ROUTES[app].what,k:'app:'+app}]:[]),{label:'💬 Social…',k:'social'},{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]};openDialogue(d,withSocial({id:a.id,name:a.name,real:REALCHAT.has(a.persona||a.id),persona:a.persona||a.id},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(pid,{x:()=>a.x,z:()=>a.z,y:(a.y||0)+2.1,keep:a.speed?()=>walkers.hold(a,3):null});},10);return{text:'',opts:[]};}if(op.k&&op.k.startsWith('app:')){openPlace(op.k.slice(4));return{text:L.go||'Opening it for you, sir.'};}return{text:op.text};},d));}}}
 function swapTo(mode,x,z,msg,yaw=0){if(busy)return;busy=true;closeDialogue();if(selected)deselect();toast(msg,2600);fadeTo(1,500);later(()=>{setMode(mode);const nav=navFor(),nn=nav&&nav.nearest(x,z,30)||[x,z];P.x=nn[0];P.z=nn[1];P.yaw=yaw;P.path=null;snapCam();hint();fadeTo(0,650);busy=false;},650);}
 function enterCave(){const c=places.places.cave;swapTo('cave',c.spawn.x,c.spawn.z,'Behind the grandfather clock… down to the Batcave.');}
 function enterLab(){const l=places.places.lab;swapTo('lab',l.spawn.x,l.spawn.z,"Down the hatch… S.T.E.P.H.A.N.I.E.'s lab. Tap her to open the Laboratory.");}
@@ -306,7 +306,13 @@ let dlgOpen=false,talkNpc=null;
 function openDialogue(d,onPick){dlgOpen=true;const e=$('dlg');e.style.display='block';const draw=(who,txt,opts)=>{e.innerHTML=`<div class="who">${who}</div><div class="txt">${txt}</div><div class="opts"></div>`;const o=e.querySelector('.opts');
     opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});};draw(d.who,d.text,d.options);}
 function closeDialogue(){if(talkNpc){talkNpc.talking=Math.min(talkNpc.talking,1.5);talkNpc=null;}dlgOpen=false;$('dlg').style.display='none';}
-function talkToNpc(n){n.talking=40;n.path=null;talkNpc=n;walkTo(n.x,n.z,()=>{n.talking=14;n.yaw=Math.atan2(P.x-n.x,P.z-n.z);P.yaw=Math.atan2(n.x-P.x,n.z-P.z);const d0=crowd.dialogue(n);const L=n.kind.lines;const d={...d0,options:[{label:'💬 Social…',k:'social'},...d0.options]};
+// his phone's Contacts (owner, 2026-12-13: "if I meet somebody, I start talking to them in-game, now they're in my contacts")
+const ACTOR_GENDER={malaysia:'female',spock:'male',alien:'male',clone_blue:'female',clone_green:'female'};
+function whereNow(place){if(place&&places.places[place]&&places.places[place].name)return places.places[place].name;const w=($('where').textContent||'').trim();return !w||w==='CITY'?'downtown Empire City':w.toLowerCase().replace(/(^|[\s·])\S/g,c=>c.toUpperCase());}
+function meetPerson(c){if(c&&life.meet(c))toast(c.name+' is in your contacts now. Text them from 📱 Phone › Messages.',3200);}
+function meetActor(a){const pid=a.persona||a.id;if(REALCHAT.has(pid))return meetPerson({id:'persona:'+pid,persona:pid,name:(ROSTER[pid]||{}).name||a.name,role:a.role||'',met:{where:whereNow(a.place)}});
+  const g=ACTOR_GENDER[a.id];if(!g)return;meetPerson({id:'actor:'+a.id,name:a.name.charAt(0)+a.name.slice(1).toLowerCase(),gender:g,age:null,job:'',role:String(a.role||'').split('·')[0].trim(),look:'',met:{where:whereNow(a.place)},backstory:''});}
+function talkToNpc(n){n.talking=40;n.path=null;talkNpc=n;walkTo(n.x,n.z,()=>{n.talking=14;meetPerson(crowdIdentity(n,whereNow()));n.yaw=Math.atan2(P.x-n.x,P.z-n.z);P.yaw=Math.atan2(n.x-P.x,n.z-P.z);const d0=crowd.dialogue(n);const L=n.kind.lines;const d={...d0,options:[{label:'💬 Social…',k:'social'},...d0.options]};
     openDialogue(d,withSocial({id:'npc:'+n.name,name:n.name},op=>({text:op.text}),d));},1.7);toast('Walking over to '+n.name+'…');}
 function talkToPersona(id){const a=AI[id];if(a.state!=='held'){a.state='idle';a.path=null;a.then=null;a.wait=45;a.act='Talking with you';}
   walkTo(a.x,a.z,()=>{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);personaMenu(id);},id==='ara'?2.2:1.7);}
