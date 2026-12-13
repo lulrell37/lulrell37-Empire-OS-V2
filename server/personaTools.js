@@ -758,6 +758,10 @@ async function runPending(id) {
     } else if (row.kind === 'etsy_edit') {
       // A planned set of Etsy changes (server/etsyEdit.js); he tapped Confirm.
       text = await require('./etsyEdit').run(pl.plan);
+    } else if (row.kind === 'venture_start') {
+      // The new-venture order he tapped Yes on (server/personaRuntime.js ventureStep); a card left for 30 min is dropped.
+      if (Date.now() - Number(row.created_at) > 30 * 60 * 1000) throw new Error('that card expired; say it again if you still want it');
+      text = await require('./personaRuntime').runVentureConfirmed(pl);
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
       text = await require('./workers').tag('WORKER_START', pl.arg);

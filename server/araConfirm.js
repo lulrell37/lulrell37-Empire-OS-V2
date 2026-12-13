@@ -16,7 +16,7 @@ const PENDING_MS = 10 * 60 * 1000;
 const KEY = 'ara_confirm_pending';
 
 // Cards that are never hers to settle: a worker's cards, the auto-fix merge, and J.A.R.V.I.S.'s own Start card.
-const SKIP_KINDS = new Set(['worker_tag', 'worker_start', 'autofix_merge']);
+const SKIP_KINDS = new Set(['worker_tag', 'worker_start', 'autofix_merge', 'venture_start']); // venture_start: his 2026-12-10 order, always a real tappable card
 
 let deps = null;
 const base = () => ({
