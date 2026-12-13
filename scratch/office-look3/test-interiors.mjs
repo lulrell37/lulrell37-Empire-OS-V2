@@ -10,6 +10,9 @@
 // Bathroom fixtures that can't be walked to are reported, not failed: they were already unreachable on main (the 1 m / 2 m nav grid
 // closes the bathroom doorways) and another job (#425, bathroom and shower use) owns that fix.
 import {launch} from './lib.mjs';import os from 'os';import * as HOME from './src/home.js';const LAYOUT=HOME.LAYOUT||{bed:{x:-5.6,z:-3.2},desk:{x:6.15,z:2.5}};
+import fs from 'fs';
+// publishing must fetch models added since the last publish (both fetchers skip what's on disk), not only when assets/city is missing
+{const sh=fs.readFileSync('../../server/scripts/publish-city.sh','utf8');if(!/&& node fetch-office-assets\.mjs && node fetch-city-assets\.mjs/.test(sh)||/\[ -d assets\/city \] \|\|/.test(sh)){console.log('FAIL publish-city.sh only fetches the model packs when assets/city is missing');process.exit(1);}}
 const b=await launch({w:640,h:360,port:9449});
 const dog=setInterval(()=>{if(os.freemem()<700e6){console.error('memory low, stopping');b.close();process.exit(2);}},1000);
 let fails=0;const bad=m=>{fails++;console.log('FAIL',m);},good=m=>console.log('ok  ',m);
@@ -55,6 +58,8 @@ const over=await b.ev(`(async()=>{const g=window.__game;window.__stream&&window.
     const pad=.1;for(const s of spots)for(const [px,pz] of(/tv|nap/.test(s.use)?[s.go]:[[s.x,s.z],s.go])){if(px>b.x0+pad&&px<b.x1-pad&&pz>b.z0+pad&&pz<b.z1-pad){out.push(o.userData.prop+' on '+(s.use||s.name)+' at '+px.toFixed(1)+','+pz.toFixed(1));}}}
   return {n:props.length,out:[...new Set(out)]};})()`);
 over.out.length?bad('furniture on a fixture: '+over.out.slice(0,8).join('; ')):good(`no furniture on any bathroom / kitchen fixture (${over.n} pieces loaded)`);
+const colours=await b.ev(`(()=>{const g=window.__game,c={};for(const id of['tarell','dion']){g.homes[id].furniture.traverse(m=>{if(!m.isMesh)return;let o=m;while(o&&!(o.userData&&o.userData.prop))o=o.parent;if(!o||o.userData.prop!=='bedD')return;for(const mt of[].concat(m.material))if(mt.name==='carpet')c[id]=mt.color.getHexString();});}return c;})()`);
+colours.tarell&&colours.dion&&colours.tarell!==colours.dion?good(`each house keeps its own bed colour (${colours.tarell}, ${colours.dion})`):bad('bed colours: '+JSON.stringify(colours)+' (tinting one house changed the other)');
 const warns=await b.ev(`window.__warns.filter(w=>/estate prop|stream load failed|office models missing/.test(w))`);
 warns.length?bad('models failed to load: '+warns.slice(0,6).join(' | ')):good('every furniture model loaded');
 if(b.errors.length)bad('page errors: '+b.errors.slice(0,3).join(' | '));

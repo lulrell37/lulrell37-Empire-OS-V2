@@ -56,3 +56,17 @@ Owner: "I hate the block and cylinder concept, need more realism ... look up a b
 - Furniture is Poly Haven (CC0) glTF, listed in `src/estateCatalog.js`, loaded by `src/estateProps.js` (cutaway applied). `node fetch-city-assets.mjs` fetches it with the materials; `pack-city.mjs` inlines it (textures 512 px).
 - The bathroom and kitchen rooms inside the estates (`amenities.js`) now use dark oak walls in Wayne Manor and stone in the keep.
 - Stills: `node estate-views.mjs <prefix> [view]`. Views: `wayne`, `doom`, the `in_*` interiors, and `wayne_play` / `doom_play` (the game's own camera with him inside).
+
+## Real furniture inside (2026-12-13)
+
+Owner: "inside the homes is still blocky ... use those packs inside of the homes". His house and Dion's (`src/home.js`) are furnished
+with the office's packs plus more Poly Haven pieces (all CC0) through `estateProps.place` (streamed): photo parquet / walnut floor,
+plaster walls, a bedroom (double bed, nightstands and lamps, wardrobe, rug, picture), a living room (media cabinet + TV, sofa, coffee
+table, armchair, shelves, floor lamp), a kitchen (sink and drawer units, wall cabinets, coffee maker; the fridge, stove and bathroom stay
+in `amenities.js`), a dining table with chairs, the computer desk (monitor, keyboard, desk chair) and the entry (coat stand, bench).
+Every position is relative to the house's origin (`LAYOUT`), so it moves with the house; fabrics are tinted per household (`tint`).
+Also: a study at Wayne Manor, shields, swords, lion heads, chests and lantern chandeliers in Doom's hall, goblets and chandeliers in the
+chapel, Stephanie's bedroom on the villa gallery, glassware and instruments in the lab, work stations and a workshop in the Batcave.
+`estateCatalog.js` now takes Kenney OBJ (`KN`) and KayKit (`KY`) pieces too; `pack-city.mjs` packs them.
+Check: `node test-interiors.mjs` (q=low, no screenshots: every piece loads, every interaction point reachable, nothing on a fixture);
+stills: `node interior-views.mjs <prefix> [view]` (q=low, 640x360).
