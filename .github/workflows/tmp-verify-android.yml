@@ -1,0 +1,23 @@
+name: tmp verify Android build (remove before merge)
+on:
+  push:
+    branches: [fix/apk-health-connect-sdk34]
+jobs:
+  gradle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      KOTLIN_VERSION: 1.9.25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: yarn install --network-timeout 300000
+      - run: npx expo prebuild --platform android --no-install
+      - name: Same Gradle task EAS runs
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" 2>&1 | tail -80
+        shell: bash
+      - run: ls -la android/app/build/outputs/apk/release/ && test -f android/app/build/outputs/apk/release/app-release.apk
