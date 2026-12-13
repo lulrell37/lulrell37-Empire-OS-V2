@@ -24,7 +24,7 @@
 // ChatGPT…"). Those are covered, never promises. ctx = { userText, job }: `job` is true when this turn or the last 30 minutes holds
 // a WORKER_START / WORKER_SHIP / WORKER_MESSAGE (or the ARA_JOB_ twins) receipt. A bare "Running the create now" with no job
 // behind it is still an empty claim.
-const JOB_TAG = /^(?:WORKER_START|WORKER_BATCH|WORKER_SHIP|WORKER_MESSAGE|ARA_JOB_START|ARA_JOB_BATCH|ARA_JOB_SHIP|ARA_JOB_MESSAGE)$/;
+const JOB_TAG = /^(?:WORKER_START|WORKER_SHIP|WORKER_MESSAGE|ARA_JOB_START|ARA_JOB_SHIP|ARA_JOB_MESSAGE)$/;
 const jobTagIn = (tags) => (tags || []).some((t) => JOB_TAG.test(typeof t === 'string' ? t : (t && t.name) || ''));
 const JOB_WILL = /\b(?:it|that|this|she|he|they|the (?:job|fix|build|run|test|check|change|work|update))\s+(?:will|'?ll|goes|gets|comes|ships|lands|reports|runs|shows|should)\b|\bwhen you say (?:push|go|ship)\b|\bonce (?:it|that|the (?:job|fix|build)|you say)\b|\band (?:it|that) (?:goes|ships|lands|comes|reports)\b|\b(?:first and|first,? then|then) (?:show|send|bring|tell|report)\b|\bshow you (?:her|his|its|their|the) (?:answers?|results?|output|numbers)\b|\b(?:in|on) the background\b|\bwhile (?:it|that|the job) runs?\b|\bwhen (?:it|that|the job) (?:finishes|is done|lands|reports)\b|\bi'?ll (?:have|bring|get) (?:that|it|the result|the answer)s? (?:back |to you |for you )?(?:when|once|after|as soon as)\b/i;
 const describesJob = (s) => JOB_WILL.test(String(s || ''));

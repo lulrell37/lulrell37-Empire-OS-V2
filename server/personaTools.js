@@ -764,15 +764,8 @@ async function runPending(id) {
       text = await require('./personaRuntime').runVentureConfirmed(pl);
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
-      if (pl.batch) {
-        // A [WORKER_BATCH] card: one tap starts every part; its plan memory is the batch as one plan (workers.batchGateArg).
-        const W = require('./workers');
-        await W.rememberGo(W.batchGateArg(W.parseBatchArg(pl.arg)), 'card');
-        text = await W.tag('WORKER_BATCH', pl.arg);
-      } else {
-        await require('./workers').rememberGo(pl.arg, 'card'); // his tap is his go on this plan: no second card for it
-        text = await require('./workers').tag('WORKER_START', pl.arg);
-      }
+      await require('./workers').rememberGo(pl.arg, 'card'); // his tap is his go on this plan: no second card for it
+      text = await require('./workers').tag('WORKER_START', pl.arg);
     } else if (row.kind === 'shopify_edit') {
       // A Shopify product change he has tapped Confirm on (server/shopify.js proposeEdit / proposePublish).
       text = await require('./shopify').run(pl);

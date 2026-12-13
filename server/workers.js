@@ -15,8 +15,7 @@
 // raising it from 5 for code jobs on GitHub's runners; was 3, "3 and 3 only", then 5 on 2026-11-28);
 // browse jobs stay one at a time on the server (BROWSE_MAX, cliSlot 'heavy'); the rest wait in line.
 // He sees each by its slot ("2 of 8"), never the internal id, which only counts up (a "#16" read as 16 running).
-// Big multi-part jobs split into parallel parts with [WORKER_BATCH] ("One job in parts" below): each part is a normal code
-// job under the same cap and queue, grouped by batchId, and he gets ONE combined report when every part has ended.
+// NOT BUILT YET: big multi-part jobs splitting into parallel parts ([WORKER_BATCH]); only the cap was raised so far.
 // Browse workers share every browser's logins (browserAgent's shared cookie jar);
 // one stuck on information gets it from A.R.A. (his email and notes, araFinds.js)
 // first; only what nobody can supply reaches him, from J.A.R.V.I.S. (it's his work). Every result goes straight to Mr.
@@ -175,7 +174,7 @@ function researchOnly(title, task) {
   return RESEARCH_WORK.test(t) && !CODE_WORK.test(t);
 }
 let decidedChain = Promise.resolve();
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', batch = null }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '' }) {
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a job needs its task');
@@ -197,124 +196,11 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   if (kind === 'code' && (require('./fixVerify').withWrongCheck(task).length + (photosIn(task).length ? PHOTO_HOW(photosIn(task)).length : 0) + JOB_FILES_HOW.length) > ISSUE_BODY_MAX) throw new Error(`the task is too long for a job's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
   await load();
   const id = await nextId();
-  if (batch) kind = 'code'; // parts are always code jobs (researchOnly never turns one into research)
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), ...(batch ? { batchId: batch.id, batchTitle: batch.title, part: batch.part, parts: batch.parts, partTitle: batch.partTitle } : {}), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
   await save();
   boardKick();
   pump();
   return list[id];
-}
-
-// ── One job in parts: [WORKER_BATCH] (owner, 2026-12-13: "lets do both", raising the cap to 8 AND splitting big jobs) ──
-// [WORKER_BATCH: short title | what every part shares (the goal, rules, files, decisions) | PART: part title — its task |
-// PART: part title — its task …]. Each part is an ordinary code job (its own issue, branch and GitHub runner) under the
-// same cap of 8 and the same line, so parts beyond the free slots wait their turn. They share a batchId: the board shows
-// them under one heading, [WORKER_STATUS] says which part of which job each is, one Stop button (or [WORKER_STOP: <batch
-// id>]) stops every part while each part keeps its own button, [WORKER_SHIP: <batch id>] ships every finished part, and
-// he gets ONE combined report when the last part ends (never one per part). One go covers the whole batch (startGate).
-const BATCH_MIN = 2;
-const PART_SPLIT = /(?:^|\|)\s*PART\s*\d*\s*[:.)]\s*/gi;
-function parseBatchArg(arg) {
-  const s = String(arg || '').trim();
-  const bar = s.indexOf('|');
-  if (bar < 0) throw new Error('a batch needs a title, then PART: entries');
-  const title = s.slice(0, bar).trim().replace(/^code\s*$/i, '');
-  const rest = s.slice(bar + 1);
-  const marks = [...rest.matchAll(PART_SPLIT)];
-  if (!marks.length) throw new Error('no PART: entries found (write each part as "PART: part title — its task")');
-  const shared = rest.slice(0, marks[0].index).replace(/\|\s*$/, '').trim();
-  const parts = marks.map((m, i) => {
-    const text = rest.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : rest.length).replace(/\|\s*$/, '').trim();
-    const sep = /\s+[—–]\s+|\s+--\s+|\n/.exec(text);
-    let pt = sep ? text.slice(0, sep.index).trim() : '';
-    let task = sep ? text.slice(sep.index + sep[0].length).trim() : text;
-    if (!pt || pt.length > 80) { pt = text.slice(0, 60).trim(); task = text; }
-    return { title: pt, task: task || pt };
-  }).filter((p) => p.task);
-  if (!title) throw new Error('a batch needs a short title before the first "|"');
-  if (parts.length < BATCH_MIN) throw new Error(`a batch needs at least ${BATCH_MIN} parts (one part is a plain [WORKER_START])`);
-  if (parts.length > HARD_CAP) throw new Error(`a batch can have at most ${HARD_CAP} parts (the cap); merge some parts`);
-  return { title: title.slice(0, 80), shared, parts };
-}
-// What the go gate and the plan memory see for a batch: one plan with every part in it.
-const batchGateArg = (b) => `code | ${b.title} | ${b.shared}\n${b.parts.map((p, i) => `Part ${i + 1}: ${p.title}: ${p.task}`).join('\n')}`;
-function partTask(b, i) {
-  const others = b.parts.map((p, k) => `${k + 1}. ${p.title}${k === i ? ' (you)' : ''}`).join('\n');
-  return `[ONE JOB IN ${b.parts.length} PARTS — you are part ${i + 1} of ${b.parts.length} of "${b.title}". The other parts run at the same time, each on its own branch:\n${others}\nDo ONLY your part. Do not change what another part owns unless your part cannot work without it, and if so say so in your report. Your report covers your part only; the server combines the parts' reports into one for him.]\n\n${b.shared ? `SHARED BRIEF (every part gets this):\n${b.shared}\n\n` : ''}YOUR PART: ${b.parts[i].title}\n${b.parts[i].task}`;
-}
-async function startBatch(b, owner = '') {
-  if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
-  const id = `b${Date.now().toString(36)}`;
-  const made = [];
-  try {
-    for (let i = 0; i < b.parts.length; i++) {
-      made.push(await start({ kind: 'code', title: `${b.title} — part ${i + 1}: ${b.parts[i].title}`, task: partTask(b, i), ...(owner === 'ara' ? { owner: 'ara' } : {}),
-        batch: { id, title: b.title, part: i + 1, parts: b.parts.length, partTitle: b.parts[i].title } }));
-    }
-  } catch (e) {
-    for (const w of made) await stop(w.id, owner).catch(() => {}); // all or nothing: a half-started batch is taken back
-    throw e;
-  }
-  return { id, parts: made };
-}
-const batchParts = (id) => Object.values(list || {}).filter((w) => w.batchId && w.batchId === id).sort((a, b) => (a.part || 0) - (b.part || 0));
-function findBatch(ref, owner = '') {
-  const r = String(ref || '').trim().toLowerCase().replace(/^#/, '');
-  if (!r) return null;
-  const ids = [...new Set(Object.values(list || {}).filter((w) => w.batchId && (owner === 'ara' ? isAra(w) : !isAra(w))).map((w) => w.batchId))];
-  return ids.find((id) => id.toLowerCase() === r) || null;
-}
-// Stop every part still running or waiting. Returns how many were stopped.
-function stopBatch(id) {
-  let n = 0;
-  for (const w of batchParts(id)) {
-    if (w.status === 'queued') { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); n++; continue; }
-    const c = w.status === 'running' && ctrls.get(w.id);
-    if (c) { c.abort(); n++; }
-  }
-  return n;
-}
-// A part ended: when it was the last one, the one combined report goes out (once, even across a restart: batchReported).
-async function batchEnded(w) {
-  await load();
-  const parts = batchParts(w.batchId);
-  if (parts.some((x) => ['running', 'queued'].includes(x.status))) { console.log(`workers: part ${w.part} of batch ${w.batchId} ended (${w.status}); waiting on the other parts`); return; }
-  if (parts.some((x) => x.batchReported)) return;
-  for (const x of parts) x.batchReported = Date.now();
-  await save();
-  if (parts.every((x) => x.status === 'stopped')) { console.log(`workers: batch ${w.batchId} was stopped; no report`); return; }
-  return batchReport(parts);
-}
-async function batchReport(parts) {
-  const first = parts[0];
-  const title = first.batchTitle || first.title;
-  const n = parts.length;
-  const ok = parts.filter((x) => x.status === 'done' && !x.noVerdict);
-  const mins = Math.max(1, Math.round((Math.max(...parts.map((x) => x.endedAt || Date.now())) - Math.min(...parts.map((x) => x.startedAt || x.createdAt))) / 60000));
-  const icon = ok.length === n ? '✅' : ok.length ? '⚠️' : '❌';
-  const head = ok.length === n ? `I've finished "${title}": all ${n} parts` : ok.length ? `"${title}": ${ok.length} of ${n} parts finished` : `I couldn't finish "${title}": none of the ${n} parts finished`;
-  const mark = { done: '✅', needs_you: '✋', failed: '❌', stopped: '⏹' };
-  const blocks = [];
-  for (const x of parts) {
-    const vd = verdictOf(x.result);
-    const p = await plainBody(x, vd.verdict ? vd.body : String(x.result || ''), x.issueUrl || null).catch(() => ({ text: String(x.result || '').slice(0, 600), link: x.issueUrl || null }));
-    const state = x.status === 'stopped' ? 'stopped' : x.noVerdict ? 'cut off before it finished' : x.partial ? 'partly done' : '';
-    blocks.push(`${mark[x.status] || '•'} Part ${x.part}: ${x.partTitle || x.title}${state ? ` (${state})` : ''}\n${p.text}${p.link ? `\nFull report: ${p.link}` : ''}`);
-  }
-  const shipReady = parts.filter((x) => shippable(x) && x.pushed && /pushed/.test(x.pushed));
-  const live = shipReady.length ? `Is it live? Not yet. Say "push" and I'll ship ${shipReady.length === n ? `all ${n} parts` : `the ${shipReady.length} finished part${shipReady.length > 1 ? 's' : ''}`} together.` : 'Is it live? No, nothing from this went live.';
-  const text = `${icon} ${head} (${mins} min)\n\n${blocks.join('\n\n')}\n\n${live}`.slice(0, 3900);
-  const t = cleanSpoken(title).replace(/\.$/, '');
-  const spoken = fitSpoken(require('./voiceCues').speakNames([
-    ok.length === n ? `I've finished ${t}, all ${n} parts.` : ok.length ? `${t}: ${ok.length} of ${n} parts finished.` : `I couldn't finish ${t}.`,
-    ...parts.filter((x) => x.status !== 'done').map((x) => `Part ${x.part}, ${cleanSpoken(x.partTitle || '')}, ${x.status === 'failed' ? "didn't finish" : x.status === 'needs_you' ? 'needs you' : x.status}.`),
-    shipReady.length ? 'Say push to ship it.' : '',
-  ].filter(Boolean).join(' ')));
-  try { await voiceThenText({ id: first.batchId, title, kind: 'code', status: ok.length === n ? 'done' : 'failed', owner: first.owner, spoken }, text); }
-  catch (e) {
-    console.error(`workers failed: couldn't report batch ${first.batchId}: ${e.message}`);
-    require('./loud').tellAra(`batch:${first.batchId}`, `${ownerOf(first) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job "${title}" (${n} parts) ended, but its report couldn't be sent (${e.message.slice(0, 120)}).`);
-  }
 }
 
 // A research-only task: S.A.G.E.'s deep research (cited, ~12 searches), saved as a Drive note, and the
@@ -905,7 +791,6 @@ async function alreadyReported(w) {
 }
 
 function report(w) {
-  if (w.batchId) return batchEnded(w).catch((e) => console.error(`workers failed: batch ${w.batchId}: ${e.message}`)); // one report for the whole job
   // A stopped conflict-fix / integration worker still settles its batch: otherwise the pending ship sits
   // 'fixing' / 'checking' forever with its temporary branch kept and nobody told.
   if (w.status === 'stopped' && w.purpose !== 'feature' && !['rebase', 'integration'].includes(w.purpose)) return; // a stopped build request still comes back to him
@@ -1150,8 +1035,6 @@ const mine = (w, owner) => (w && (owner === 'ara' ? isAra(w) : !isAra(w)) ? w : 
 async function stop(id, owner = '') {
   await load();
   const ref = String(id).replace(/^#|^(?:number|job|slot)\s*/gi, '').trim();
-  const bid = findBatch(ref, owner);
-  if (bid) { const n = stopBatch(bid); const t = (batchParts(bid)[0] || {}).batchTitle || bid; return n ? `"${t}": all ${n} part${n > 1 ? 's' : ''} still going are stopping` : `"${t}": no part is still running or waiting`; }
   // "2" means the job in slot 2 while one is running there; otherwise its id.
   const w = mine(running().find((x) => String(x.slot) === ref) || list[ref], owner);
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} matches ${id}`;
@@ -1223,7 +1106,7 @@ const BOARD_MARK = { done: '✅', failed: '❌', needs_you: '✋', stopped: '⏹
 const BOARD_STATE = { done: 'done', failed: 'failed', needs_you: 'needs you', stopped: 'stopped' };
 function boardLine(w, now = Date.now()) {
   const mins = Math.max(0, Math.round(((w.endedAt || now) - (w.startedAt || w.createdAt)) / 60000));
-  const title = (w.batchId ? `   part ${w.part}/${w.parts}: ${w.partTitle || w.title}` : String(w.title || '')).slice(0, 60);
+  const title = String(w.title || '').slice(0, 60);
   const who = w.slot ? `${w.slot} of ${HARD_CAP} ·` : '';
   if (w.status === 'running') return `🔧 ${who ? who + ' ' : ''}${title} · ${mins} min\n    ${progressLabel(w).slice(0, 90)}\n    ${String(w.progress || '').slice(0, 120)}`;
   if (w.status === 'queued') return `⏳ Waiting: ${title}`;
@@ -1241,11 +1124,7 @@ function boardText(now = Date.now()) {
   const jr = PBj.live;
   const r = running().filter((w) => !isAra(w)).length, q = queued().filter((w) => !isAra(w)).length;
   const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
-  const heads = [...new Set(shown.filter((w) => w.batchId).map((w) => w.batchId))].map((id) => {
-    const ps = batchParts(id), at = Math.min(...shown.filter((w) => w.batchId === id).map((w) => w.createdAt));
-    return [at - 0.5, `🧩 ${String(ps[0].batchTitle || '').slice(0, 60)} · ${ps.length} parts at once, ${ps.filter((x) => x.status === 'done').length} done`];
-  });
-  const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...heads, ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
   return `${head}\n\n${lines.join('\n')}\n\n${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
@@ -1266,11 +1145,9 @@ function boardButtons(now = Date.now()) {
   const J = require('./jobProgress');
   const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > BTN_TITLE ? t.slice(0, BTN_TITLE - 1) + '…' : t; };
   const ws = Object.values(list || {}).filter((w) => !isAra(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
-    .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : 'waiting'}: ${cut(w.batchId ? `part ${w.part}: ${w.partTitle || w.title}` : w.title)}`, data: `bx:w:${w.id}` }));
-  const bs = [...new Set(Object.values(list || {}).filter((w) => !isAra(w) && w.batchId && ['running', 'queued'].includes(w.status)).map((w) => w.batchId))]
-    .map((id) => ({ text: `✖ Stop all parts: ${cut(batchParts(id)[0].batchTitle)}`, data: `bx:b:${id}` }));
+    .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : 'waiting'}: ${cut(w.title)}`, data: `bx:w:${w.id}` }));
   const js = boardJobs(now).map((j) => ({ text: `✖ Stop ${J.personaName(j.persona)}: ${cut(j.title)}`, data: `bx:j:${j.id}` }));
-  return [...bs, ...ws, ...js].slice(0, 20);
+  return [...ws, ...js].slice(0, 20);
 }
 function boardMarkup(now = Date.now()) {
   return { inline_keyboard: boardButtons(now).map((b) => [{ text: b.text, callback_data: b.data }]) };
@@ -1288,21 +1165,11 @@ async function stopById(id) {
 }
 // A tap on the board or on its confirm message. Returns what the bot does: { answer, ask?, edit? }.
 async function boardTap(data) {
-  const m = /^b([xyn]):([wjb]):([\w-]+)$/.exec(String(data || ''));
+  const m = /^b([xyn]):([wj]):([\w-]+)$/.exec(String(data || ''));
   if (!m) return { answer: 'Unknown button.' };
   const [, act, kind, id] = m;
   await load();
   const J = require('./jobProgress');
-  if (kind === 'b') {
-    const ps = batchParts(id).filter((w) => !isAra(w));
-    const live = ps.filter((w) => ['running', 'queued'].includes(w.status));
-    const bt = ps.length ? `"${ps[0].batchTitle}"` : 'that job';
-    if (act === 'n') return { answer: 'Kept running', edit: `👍 Kept ${bt} running.` };
-    if (!live.length) { boardKick(); return { answer: 'Already ended', edit: act === 'y' ? `${bt} had already ended; nothing was stopped.` : undefined }; }
-    if (act === 'x') return { answer: 'Confirm below', ask: { text: `Stop all ${live.length} part${live.length > 1 ? 's' : ''} of ${bt} still going? Nothing else stops.`, buttons: [{ text: '✖ Yes, stop them', data: `by:b:${id}` }, { text: 'Keep them running', data: `bn:b:${id}` }] } };
-    const n = stopBatch(id); boardKick();
-    return { answer: n ? 'Stopped' : 'Nothing stopped', edit: n ? `⏹ Stopping all ${n} part${n > 1 ? 's' : ''} of ${bt}. Nothing else was touched.` : `${bt} had already ended.`, stopped: n ? `all parts of ${bt}` : '' };
-  }
   if (kind === 'j') await J.load();
   const item = kind === 'w' ? list[id] : J.get(id);
   const title = item ? item.title : '';
@@ -1394,10 +1261,6 @@ async function boardTick() {
 }
 
 function line(w) {
-  if (w.batchId) return `${lineOne(w)} [part ${w.part} of ${w.parts} of the job "${w.batchTitle}", batch ${w.batchId}: [WORKER_STOP: ${w.batchId}] stops every part, [WORKER_SHIP: ${w.batchId}] ships them]`;
-  return lineOne(w);
-}
-function lineOne(w) {
   const mins = Math.max(0, Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000));
   const now = w.percent != null ? `${w.percent}%${w.current ? ` (${w.current})` : ''}` : progressLabel(w);
   return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of ${HARD_CAP}` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${w.status === 'queued' && w.rerunAt ? ` — running again ${w.rerunKind === 'limit' ? `after the usage limit resets (${fmtAt(w.rerunAt)})` : 'with a different approach'}; last reason: ${String(w.rerunReason || '').slice(0, 160)}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
@@ -1476,7 +1339,7 @@ async function forApp() {
   return Object.values(list)
     .filter((w) => !isAra(w) && (['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
     .sort((a, b) => a.createdAt - b.createdAt)
-    .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null, ...(w.batchId ? { batchId: w.batchId, batchTitle: w.batchTitle, part: w.part, parts: w.parts } : {}) }));
+    .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null }));
 }
 
 // [WORKER_SHIP: id | all] — his "push" for workers' work (owner, 2026-11-23: every
@@ -1515,7 +1378,7 @@ function resolveShip(ref, owner = '') {
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
   for (const want of wanted) {
     if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach(add); continue; }
-    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || (w.batchId && w.batchId.toLowerCase() === want) || w.branch.toLowerCase() === want || String(w.title).toLowerCase().includes(want));
+    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || String(w.title).toLowerCase().includes(want));
     if (hit.length) { hit.forEach(add); continue; }
     // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
     const raw = String(ref).split(/[,;]|\band\b/i).map((x) => x.trim()).find((x) => x.toLowerCase().replace(/^#/, '') === want);
@@ -2002,12 +1865,6 @@ async function tag(name, arg, { owner = '' } = {}) {
   if (base === 'WORKER_STOP') return `${label}_STOP: ${await stop(String(arg || '').trim(), owner)}`;
   if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner)}`;
   if (base === 'WORKER_SHIP') return `${label}_SHIP: ${await ship(arg, owner)}`;
-  if (base === 'WORKER_BATCH') {
-    let b; try { b = parseBatchArg(arg); } catch (e) { return `${label}_BATCH: NOT STARTED — ${e.message}. Nothing is running. Write it as [${label}_BATCH: short title | what every part shares | PART: part title — its task | PART: …].`; }
-    const r = await startBatch(b, owner);
-    const on = r.parts.filter((w) => running().some((x) => x.id === w.id));
-    return `${label}_BATCH: ✓ started "${b.title}" as one job in ${b.parts.length} parts at once — ${on.length} running now${on.length < b.parts.length ? `, ${b.parts.length - on.length} waiting for a free slot (${HARD_CAP} at once)` : ''}, each on its own GitHub runner and branch. Batch ${r.id}: [${label}_STOP: ${r.id}] stops every part, [${label}_SHIP: ${r.id}] ships them all. He sees them on the board under one heading and gets ONE combined report when the last part ends. Tell him in your own words, first person, that you've split it into ${b.parts.length} parts working at the same time; never call them workers.`;
-  }
   const { kind, title, task, note } = parseStartArg(arg);
   const w = await start({ kind, title, task, note, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
   const on = running().find((x) => x.id === w.id);
@@ -2167,26 +2024,22 @@ async function approvedEarlier(arg, owner = '') {
 // The "no builds today" hold (2026-12-10) is gone (owner, 2026-12-12: "when I give the word to lift it or start a build, it must
 // go through"; it blocked his go all night). A "don't build" message still means J.A.R.V.I.S. starts nothing on his own, which
 // every other gate here already enforces; his own go always starts the job.
-async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '', batch = false } = {}) {
+async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
-  const tagName = batch ? (ara ? 'ARA_JOB_BATCH' : 'WORKER_BATCH') : ara ? 'ARA_JOB_START' : 'WORKER_START';
-  // A batch is one plan: one go (or one Start card) covers every part; the plan memory sees all its parts together.
-  let bt = null;
-  if (batch) { try { bt = parseBatchArg(arg); } catch (e) { return { run: false, text: `${tagName}: NOT STARTED — ${e.message}. Nothing is running.` }; } }
-  const planArg = bt ? batchGateArg(bt) : arg;
+  const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
   // Only his own top-level message can be a go (a relay, wake-up or bot-sent turn never is).
   const verdict = depth === 0 && stripReply(asked)
     ? await intentVerdict(asked, await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis'))
     : 'no';
-  if (verdict === 'yes') { await rememberGo(planArg, 'go', owner); return { run: true }; }
+  if (verdict === 'yes') { await rememberGo(arg, 'go', owner); return { run: true }; }
   if (verdict === 'answered') return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   // His go on this same plan, given earlier (a tapped Start card or his go in the chat): no second card (build list item 17).
   if (depth === 0) {
-    const ok = await approvedEarlier(planArg, owner).catch((e) => { console.error(`worker gate failed: approvals: ${e.message}`); return null; });
+    const ok = await approvedEarlier(arg, owner).catch((e) => { console.error(`worker gate failed: approvals: ${e.message}`); return null; });
     if (ok) {
       await load();
-      const pa0 = parseStartArg(planArg);
-      const dup = Object.values(list).find((w) => ['running', 'queued'].includes(w.status) && ownerOf(w) === (ara ? 'ara' : 'jarvis') && (bt ? w.batchId && samePlan({ title: w.batchTitle }, { title: bt.title }) : samePlan(w, pa0)));
+      const pa0 = parseStartArg(arg);
+      const dup = Object.values(list).find((w) => ['running', 'queued'].includes(w.status) && ownerOf(w) === (ara ? 'ara' : 'jarvis') && samePlan(w, pa0));
       if (dup) return { run: false, text: `${tagName}: NOT STARTED AGAIN — that plan is already ${dup.status === 'running' ? `running${dup.slot ? ` in slot ${dup.slot}` : ''}` : 'waiting in line'} ("${dup.title}"). Nothing new was started. Tell him it's already under way.` };
       console.log(`workers: ${tagName} "${String(pa0.title).slice(0, 60)}" runs on his earlier go (${ok.via})`);
       return { run: true, earlier: ok };
@@ -2196,18 +2049,18 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   if (verdict === 'unsure') return { run: false, text: `${tagName}: NOT STARTED — his short answer might be picking from an offer, but it isn't clear which offer or which options. Nothing is running and no card was made. Ask him ONE short question that names the options you offered ("All four fixes, or only some?") and start the moment he answers. Speak as yourself, in the first person.` };
   if (verdict === 'possible') return { run: false, text: `${tagName}: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   void replay; // a replay is judged like a live turn (the verdict is what's being checked)
-  const pa = parseStartArg(planArg);
+  const pa = parseStartArg(arg);
   const title = (pa.title || 'a task').slice(0, 80);
   // A.R.A. has no Confirm cards (server/araConfirm.js): not a go means no card and nothing started; his next clear go starts it.
   if (ara) return { run: false, text: `${tagName}: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first). Then tell him in plain words what you think the problem or the job is and how you'd go about it, and ask once if he wants you to get on it. It starts when he says go. Speak as yourself, in the first person.` };
   const q = (d().query || require('./db').query);
   const id = require('./syncStore').newId().slice(0, 12);
-  const label = bt ? `Start: ${title} (${bt.parts.length} parts at once)?` : `Start: ${title}?`;
-  const detail = bt ? `${bt.shared ? `${bt.shared.slice(0, 500)}\n\n` : ''}${bt.parts.map((p, k) => `Part ${k + 1}: ${p.title}`).join('\n')}\n\nJ.A.R.V.I.S. wants to take this on as one job in ${bt.parts.length} parts working at the same time. Nothing starts until you tap Confirm (or tell him "go").` : `${String(pa.task || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants to take this on (${pa.kind === 'browse' ? 'browse' : pa.kind === 'research' ? 'research' : 'code'}). Nothing starts until you tap Confirm (or tell him "go").`;
+  const label = `Start: ${title}?`;
+  const detail = `${String(pa.task || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants to take this on (${pa.kind === 'browse' ? 'browse' : pa.kind === 'research' ? 'research' : 'code'}). Nothing starts until you tap Confirm (or tell him "go").`;
   await q('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [id, 'jarvis', 'worker_start', label, detail, JSON.stringify(bt ? { arg, batch: true } : { arg }), Date.now()]);
+    [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg }), Date.now()]);
   return { run: false, confirm: { id, label, detail },
-    text: `${tagName}: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants you to get on it. It starts when he taps Start on the card or says go. Speak as yourself, in the first person.` };
+    text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants you to get on it. It starts when he taps Start on the card or says go. Speak as yourself, in the first person.` };
 }
 
 // ONE PERSON, SEVERAL THINGS AT ONCE (owner, 2026-12-07 7:55 PM ET: "I don't want you guys to refer to workers as
@@ -2215,7 +2068,6 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
 const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things running at once, total (shared with A.R.A.'s own jobs); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
- - [WORKER_BATCH: short title | what every part shares (the goal, rules, files, decisions) | PART: part title — its task | PART: part title — its task …] — a BIG code job split into 2-8 parts that run AT THE SAME TIME, each on its own runner and branch (same 8-at-once cap and line as any job). Use it when a job has parts that don't depend on each other (several screens, several desks, several files); keep one [WORKER_START] when the parts must happen in order. One go from him covers every part. He sees one heading with the parts under it and gets ONE combined report when the last part ends. The receipt gives a batch id: [WORKER_STOP: <batch id>] stops every part (a part's own id or slot stops only that part), [WORKER_SHIP: <batch id>] ships them all.
  - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
  - ${FIRST_PERSON}`;
 
@@ -2223,11 +2075,10 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the
 // queue as J.A.R.V.I.S., reports from HER bot in her voice, shown on her own board and GET /jobs.
 const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. It is the same machinery J.A.R.V.I.S. uses, but it is YOURS: code = your own Claude Code on a GitHub runner, committing to its own branch (never main); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, builds, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
  - YOU ARE ALWAYS FREE (his order, 2026-12-07: "I can't wait for her to do something. I need her here at all times"): while a long turn or job of yours runs, a new message from him is answered at once and the running work is never cancelled. A turn that runs past a few minutes is handed to a background job by itself and you tell him so.
- - [ARA_JOB_BATCH: short title | what every part shares (the goal, rules, files, decisions) | PART: part title — its task | PART: part title — its task …] — a BIG code job split into 2-8 parts that run AT THE SAME TIME, each on its own runner and branch (same 8-at-once cap and line as any job). Use it when a job has parts that don't depend on each other (several screens, several desks, several files); keep one [ARA_JOB_START] when the parts must happen in order. One go from him covers every part. He sees one heading with the parts under it and gets ONE combined report when the last part ends. The receipt gives a batch id: [ARA_JOB_STOP: <batch id>] stops every part (a part's own id or slot stops only that part), [ARA_JOB_SHIP: <batch id>] ships them all.
  - ${FIRST_PERSON}`;
 
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { boardText, parseBatchArg, startBatch, batchParts, stopBatch, batchGateArg, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT, _ownTask: ownTask };
+module.exports = { _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;
