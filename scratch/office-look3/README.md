@@ -31,8 +31,9 @@ desk (the Kenney desk chair's front is -z) and lounge chairs face the middle of 
   162/108/84 (RGB), this 168/111/85, 415 was 151/109/98.
 - **Tower:** exactly the office's footprint (`TOWER` 11..39 x -35..-17), with the office's curtain wall all the way down
   (`src/tower.js`: same frame, bay spacing and 3.8 m floor rhythm; solid reflective glass below, only the office is see-through).
-- The built preview (`dist/empire-look3.html`) is now ~106 MB with full-size textures, over GitHub's 100 MB file limit, so the
-  committed copy is still 415's: run `npm run build` for this version.
+- The built files are not committed (`dist/` is gitignored; 2026-12-13: the one-file preview reached 147 MB, over GitHub's
+  100 MB limit, and blocked every push). `npm run build` makes the streamed build in `dist/city/` (what /city serves);
+  `SINGLE=1 node build.mjs` makes the one-file `dist/empire-look3.html` the stills scripts open.
 - Renders: `node views3.mjs` (office, look test 2's three cameras), `node tower-views.mjs` (outside).
 
 ## The photo characters in the office (2026-12-12)
