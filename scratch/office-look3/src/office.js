@@ -17,7 +17,7 @@ export const PERSONAS={
  haven:{id:'haven',name:'H.A.V.E.N.',role:'Health',color:'#F0F0F0',skin:'#f1c8a0',hair:'#b08a50',hairLong:true,work:['Reading your watch data','Planning meals and protein','Checking sleep trends','Writing the weekly health review'],screens:['vitals','vitals','docs'],jobs:['Health sync','Meal log']},
  rogue:{id:'rogue',name:'R.O.G.U.E.',role:'Video Editor',color:'#4A9E7A',skin:'#d9a273',hair:'#262626',work:['Cutting a reel','Scanning a long video for clips','Syncing captions','Rendering a 9:16 export'],screens:['timeline','timeline','hud'],jobs:['Clip scan','Raw edit']},
  stephanie:{id:'stephanie',name:'S.T.E.P.H.A.N.I.E.',role:'Teacher',color:'#B05A5A',skin:'#e0b08a',hair:'#4a2a20',hairLong:true,work:['Planning the next lesson','Grading the multiplication drill','Writing a spelling word','Updating the course tracker'],screens:['docs','calendar','hud'],jobs:['Lesson plan','Drill grading']},
- selene:{id:'selene',name:'S.E.L.E.N.E.',role:'Brand & Design',color:'#FF69B4',skin:'#c58c5f',hair:'#2a1030',hairLong:true,work:['Designing an Instagram post','Picking a music track','Sketching a logo','Reviewing the content board'],screens:['hud','timeline','docs'],jobs:['Design render','Instagram watch']}};
+ selene:{id:'selene',name:'S.E.L.E.N.E.',role:'Marketing',color:'#FF69B4',skin:'#c58c5f',hair:'#2a1030',hairLong:true,work:['Designing an Instagram post','Picking a music track','Sketching a logo','Reviewing the content board'],screens:['hud','timeline','docs'],jobs:['Design render','Instagram watch']}};
 export const ORDER=['jarvis','atlas','talon','aisha','haven','rogue','ara','stephanie','selene'];
 export const OFFY=70.3;
 // The office is the one from look test 2 (free CC0 model packs: Kenney, KayKit, Poly Haven), moved onto the tower roof.
@@ -171,7 +171,7 @@ const ROOMS=[
  {id:'haven',pid:'haven',n:'H.A.V.E.N.',s:'wellness',x0:-14,x1:-10,z0:-9,z1:-4.5,face:'z'},
  {id:'jarvis',pid:'jarvis',n:'J.A.R.V.I.S.',s:'engineering · COO',x0:-10,x1:-6,z0:-9,z1:-4.5,face:'z'},
  {id:'ara',pid:'ara',n:'A.R.A.',s:'executive assistant',x0:-6,x1:3.5,z0:-9,z1:-3.5,face:'z',big:true},
- {id:'selene',pid:'selene',n:'S.E.L.E.N.E.',s:'creative director',x0:3.5,x1:8.5,z0:-9,z1:-4.5,face:'z'},
+ {id:'selene',pid:'selene',n:'S.E.L.E.N.E.',s:'Marketing',x0:3.5,x1:8.5,z0:-9,z1:-4.5,face:'z'},
  {id:'steph',pid:'stephanie',n:'S.T.E.P.H.A.N.I.E.',s:'teacher',x0:8.5,x1:14,z0:-9,z1:-4.5,face:'z'},
  {id:'atlas',pid:'atlas',n:'A.T.L.A.S.',s:'wealth strategy',x0:-14,x1:-10,z0:-4.5,z1:-0.5,face:'x'},
  {id:'rogue',pid:'rogue',n:'R.O.G.U.E.',s:'video editing',x0:-14,x1:-10,z0:-0.5,z1:3.5,face:'x'},
