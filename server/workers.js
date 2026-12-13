@@ -37,7 +37,7 @@ const POLL_MS = () => Number(process.env.WORKER_POLL_MS) || 60e3;
 const NO_RUN_MS = 6 * 60e3; // dispatched but GitHub never started it
 const CODE_TIMEOUT_MS = () => (Number(process.env.WORKER_CODE_MIN) || 210) * 60e3; // per run; the job's own limit is 200
 // Big jobs run as several runs on the same branch (CONTINUE or the time limit): up to this many.
-const MAX_LEGS = () => Math.max(1, Math.min(6, Number(process.env.WORKER_MAX_RUNS) || 3));
+const MAX_LEGS = () => Math.max(1, Math.min(12, Number(process.env.WORKER_MAX_RUNS) || 6)); // no hard limits on a big job (owner, 2026-12-12): 6 runs of ~2 h 45 min, WORKER_MAX_RUNS up to 12
 // Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
 const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
@@ -335,7 +335,7 @@ async function launch(w) {
   if (w.kind === 'code') out = codeStatus(out);
   if (w.kind === 'code' && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
   pump();
 }
@@ -449,6 +449,9 @@ function codeStatus(out) {
   if (verdict === 'PARTLY DONE') return { ...out, status: 'needs_you', partial: true };
   // A first line that says DONE and FAILED / not passed in the same line contradicts itself (2026-12-07): never a clean done.
   if (contradictory(String(out.result || '').trim())) return { ...out, status: 'needs_you', partial: true };
+  // No verdict at all (2026-12-12: a run cut off mid-render ended "still rendering, waiting on it" and was announced as
+  // finished with a push offer): a report that never says DONE is not a done. It's reported as stopped part-way.
+  if (!verdict && String(out.result || '').trim()) return { ...out, status: 'needs_you', partial: true, noVerdict: true };
   return out;
 }
 
@@ -807,10 +810,10 @@ function defaultReport(w) {
   {
     const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
     const icon = { done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•';
-    const head = w.partial ? "I'm partly done with it and need you" : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
+    const head = w.noVerdict ? 'It stopped part-way without a final report on' : w.partial ? "I'm partly done with it and need you" : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
     const who = ownerOf(w) === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.';
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
-    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : ''}`;
+    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : w.noVerdict ? '\n\nIt was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.' : ''}`;
     return voiceThenText(w, text);
   }
 }
@@ -845,7 +848,7 @@ function spokenReport(w) {
   const partly = (w.status === 'done' || w.partial) && vd.verdict === 'PARTLY DONE';
   const ask = w.status === 'failed' ? 'Tell me if you want me to try again.'
     : w.status === 'needs_you' ? 'I am waiting on you.'
-    : w.kind === 'code' && (w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed) ? 'Say push to ship it.' : '';
+    : w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? 'Say push to ship it.' : w.noVerdict ? 'It was cut off before it finished; say go and I\'ll pick it up.' : '';
   const t = clean(w.title).replace(/\.$/, '');
   const head = ({ done: `I've finished ${t}.`, failed: `I couldn't finish ${t}.`, needs_you: `I need you on ${t}.`, stopped: `I stopped ${t}.` }[w.status] || `${t}: ${w.status}.`);
   const lead = partly ? `I'm partly done with ${t}.` : head;
@@ -1124,6 +1127,21 @@ async function statusText(owner = '') {
 }
 
 // For the app's strip: what's working and what just finished.
+// What earlier workers did on the same problem (owner, 2026-12-12: each worker started blank, so the next one guessed the
+// same way). Past workers whose title or task shares 2+ words with `q`, newest first, with their report. GET /workers/history.
+const STOP = new Set('the a an and or to of in on for with from this that it is be my his her our your fix make add build new get do'.split(' '));
+const words = (t) => new Set(String(t || '').toLowerCase().match(/[a-z0-9][a-z0-9.'-]{2,}/g)?.filter((w) => !STOP.has(w)) || []);
+async function history(q, limit = 6) {
+  await load();
+  const want = words(q);
+  return Object.values(list)
+    .filter((w) => w.endedAt || ['running', 'queued'].includes(w.status))
+    .map((w) => { const have = words(`${w.title} ${w.task || ''}`); let n = 0; for (const x of want) if (have.has(x)) n++; return { w, n }; })
+    .filter((x) => !want.size || x.n >= Math.min(2, want.size))
+    .sort((a, b) => b.n - a.n || (b.w.createdAt || 0) - (a.w.createdAt || 0))
+    .slice(0, limit)
+    .map(({ w }) => ({ id: w.id, title: w.title, kind: w.kind, status: w.status, partial: !!w.partial, branch: w.branch || '', started: w.createdAt, ended: w.endedAt || null, task: String(w.task || '').slice(0, 1500), report: String(w.result || '').slice(0, 4000) }));
+}
 async function forApp() {
   await load();
   const now = Date.now();
@@ -1814,21 +1832,9 @@ function bareYesToHisQuestion(asked, prev) {
   if (!/\?\s*$/.test(last)) return false;
   return ASKS_HIM.test(last) && !OFFERS_WORK.test(last);
 }
-// "No builds today" (his 2026-12-10 order: "Do not file anything through cloud code. We're not building."): while it stands for the ET day,
-// only a sentence that opens with an unmistakable go starts a job; everything else gets the Start card (one tap), never a silent start.
-const NO_BUILD = /\b(?:(?:do not|don'?t|no)\s+(?:file|build|start|push|ship)\w*\b[^.!?\n]{0,60}|(?:we'?re|we are|i'?m|i am) not (?:building|filing|shipping)|no builds? (?:today|tonight|until))/i;
-const EXPLICIT_GO = /^(?:go ahead|go for it|do it|start (?:it|that|on it)|build (?:it|that)|fix (?:it|that)|yes|yeah|yep|approved?|proceed|run it|ship it)\b/i;
-async function noBuildToday(q, persona = 'jarvis') {
-  try {
-    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-    const { rows } = await q("SELECT content, ts FROM tg_messages WHERE persona = $1 AND role = 'user' ORDER BY ts DESC, id DESC LIMIT 40", [persona === 'ara' ? 'ara' : 'jarvis']);
-    return (rows || []).some((r) => {
-      const t = require('./ownerWords').own(r.content);
-      const d = new Date(Number(r.ts) || 0).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-      return t && d === day && t.split(/(?<=[.!?\n])\s+/).some((x) => NO_BUILD.test(x) && !/\?\s*$/.test(x));
-    });
-  } catch (e) { console.error(`worker gate failed: no-build check: ${e.message}`); return false; }
-}
+// The "no builds today" hold (2026-12-10) is gone (owner, 2026-12-12: "when I give the word to lift it or start a build, it must
+// go through"; it blocked his go all night). A "don't build" message still means J.A.R.V.I.S. starts nothing on his own, which
+// every other gate here already enforces; his own go always starts the job.
 async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
   const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
@@ -1837,9 +1843,6 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
     const prev0 = qr && !qr.his ? qr.body : await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   }
-  const hold = depth === 0 && !replay && ownerGo(asked) && await noBuildToday(d().query || require('./db').query, ara ? 'ara' : 'jarvis')
-    && !stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').split(/(?<=[.!?\n])\s+/).some((x) => EXPLICIT_GO.test(x.replace(LEAD_IN, '').replace(HAND_OVER, '').trim()));
-  if (hold) return { run: false, text: `${tagName}: NOT STARTED — he told you today not to build or file anything, and this message isn't an unmistakable go. Nothing is running. Say so in one line and ask once whether he wants it started now; never say he ordered it.` };
   if (depth === 0 && ownerGo(asked)) return { run: true };
   if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '')) && stripReply(asked)) {
     const prev = await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
@@ -1880,4 +1883,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

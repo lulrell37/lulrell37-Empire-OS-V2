@@ -207,9 +207,46 @@ class Cdp {
 const JAR = () => path.join(PROFILES, 'shared-cookies.json');
 function readJar() { try { return JSON.parse(fs.readFileSync(JAR(), 'utf8')) || []; } catch { return []; } }
 const cookieKey = (c) => `${c.name}|${c.domain}|${c.path}`;
+// Instagram ties a login to where it's used: a session signed in at one address and used from another got "too many
+// requests" and a signed-out page (2026-12-05..12). So Instagram's cookies never go in the shared jar: only the server's own
+// Instagram browser (`site-instagram`, local Chrome, the same address as the downloads) keeps them, in its own profile.
+const PRIVATE_JAR = /(^|\.)instagram\.com$/;
+const shareable = (c) => !PRIVATE_JAR.test(String(c.domain || '').replace(/^\./, ''));
+// Browser personas that must run on the server's own Chrome, never a hosted one (same address as yt-dlp's downloads).
+const LOCAL_ONLY = /^site-/;
+// The server's own Chrome can run out of memory on the 2 GB VM (2026-11-26: three crashes in a Groq sign-up). If the
+// Instagram browser crashes or won't start twice within 6 h, it uses the hosted browser (Steel) until then, and says so:
+// never worse than before; public reel downloads don't need the login either way.
+const localFails = {};
+function localCrashed(persona) { const now = Date.now(); localFails[persona] = (localFails[persona] || []).filter((t) => now - t < 6 * 3600e3).concat(now); if (localFails[persona].length === 2) console.error(`browse failed: the server's own Chrome for ${persona} crashed twice; the hosted browser stands in for 6 h`); }
+const localDown = (persona) => (localFails[persona] || []).filter((t) => Date.now() - t < 6 * 3600e3).length >= 2;
+// His reels by handle, listed by the logged-in Instagram browser the way a person scrolls (2026-12-07, worker #296: the
+// downloader has no Instagram profile listing, fell back to a plain page fetch, and got "429 Too Many Requests" four times
+// in two hours even right after a good sign-in). Newest first as the page shows them. -> ['https://www.instagram.com/reel/…/']
+async function instagramReels(handle, count = 15) {
+  const b = await browserFor('site-instagram'); b.busy = true;
+  try {
+    const nav = await b.cdp.send('Page.navigate', { url: `https://www.instagram.com/${encodeURIComponent(handle)}/reels/` }, b.session);
+    if (nav && nav.errorText) throw new Error(`the reels page didn't load (${nav.errorText})`);
+    const links = [];
+    for (let i = 0; i < 14 && links.length < count; i++) {
+      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 1500));
+      const got = await ev(b, `[...document.querySelectorAll('a[href*="/reel/"]')].map((a) => a.href.split('?')[0])`).catch(() => []);
+      for (const h of got || []) { const u = h.replace(/\/?$/, '/'); if (!links.includes(u)) links.push(u); }
+      if (!links.length && i >= 1) {
+        const page = String(await ev(b, 'document.body ? document.body.innerText.slice(0, 1500) : ""').catch(() => ''));
+        if (/log ?in|sign ?up|try again later|please wait|suspicious|confirm it'?s you/i.test(page)) throw Object.assign(new Error(`Instagram showed ${/try again|wait/i.test(page) ? 'a "try again later" page' : 'a sign-in page'} instead of the reels`), { wall: !/try again|wait/i.test(page) });
+      }
+      await ev(b, 'window.scrollBy(0, innerHeight * 1.6)').catch(() => {});
+    }
+    if (!links.length) throw new Error('no reels showed on the profile');
+    return links.slice(0, count);
+  } finally { b.busy = false; b.lastUsed = Date.now(); }
+}
+const INSTAGRAM_TASK = /instagram|\binsta\b|\big (?:reel|post|profile|account|feed)s?\b/i;
 async function loadJar(cdp) {
   const now = Date.now() / 1000;
-  const cookies = readJar().filter((c) => !(c.expires > 0 && c.expires < now))
+  const cookies = readJar().filter((c) => shareable(c) && !(c.expires > 0 && c.expires < now))
     .map(({ name, value, domain, path: p, secure, httpOnly, sameSite, expires }) => ({ name, value, domain, path: p, secure, httpOnly, ...(sameSite ? { sameSite } : {}), ...(expires > 0 ? { expires } : {}) }));
   if (cookies.length) await cdp.send('Storage.setCookies', { cookies }).catch((e) => console.warn(`browse: couldn't load the shared logins: ${e.message}`));
   return cookies.length;
@@ -219,7 +256,7 @@ async function saveJar(b) {
     const { cookies } = await b.cdp.send('Storage.getCookies', {});
     const now = Date.now() / 1000;
     const merged = new Map(readJar().map((c) => [cookieKey(c), c]));
-    for (const c of cookies || []) merged.set(cookieKey(c), c);
+    for (const c of cookies || []) if (shareable(c)) merged.set(cookieKey(c), c);
     const keep = [...merged.values()].filter((c) => !(c.expires > 0 && c.expires < now));
     fs.mkdirSync(PROFILES, { recursive: true });
     fs.writeFileSync(JAR() + '.tmp', JSON.stringify(keep), { mode: 0o600 });
@@ -231,9 +268,9 @@ async function saveJar(b) {
 
 const browsers = new Map(); // persona -> { proc, cdp, session, idleTimer, busy, pending }
 
-async function launch(persona) {
+async function launch(persona, { hosted = false } = {}) {
   // A hosted browser: the env, else the one J.A.R.V.I.S. saved with [BROWSER_KEY].
-  let wsUrl = process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
+  let wsUrl = LOCAL_ONLY.test(persona) && !hosted && !localDown(persona) ? '' : process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
   if (!wsUrl) {
     const { exe, libs } = await chromePath();
     const dir = path.join(PROFILES, persona.replace(/[^\w-]/g, ''));
@@ -306,13 +343,17 @@ function close(persona) {
 // A Steel session with room to wait: STEEL_SESSION_MIN (45), then 15, if the plan
 // allows less. -> { id, key }.
 const STEEL_API = 'https://api.steel.dev/v1';
+// The plan's real cap, learned from the first session Steel grants (2026-12-12: the plan gives 15 min, and asking for 45
+// logged "browse failed" on every session, which the sentinel reads as a failure). A browser that hits the cap mid-job
+// restarts on a fresh session with the shared logins, as any browser crash does.
+let steelCap = 0;
 async function steelSession(wsUrl) {
   const u = new URL(wsUrl);
   const key = u.searchParams.get('apiKey');
   if (!key) throw new Error('no apiKey in the Steel URL');
   const projectId = u.searchParams.get('projectId');
   let last = '';
-  for (const min of [Number(process.env.STEEL_SESSION_MIN) || 45, 15]) {
+  for (const min of [...new Set([steelCap || Number(process.env.STEEL_SESSION_MIN) || 45, 15])]) {
     const r = await fetch(`${STEEL_API}/sessions`, {
       method: 'POST',
       headers: { 'steel-api-key': key, 'content-type': 'application/json', ...(projectId ? { 'steel-project-id': projectId } : {}) },
@@ -322,7 +363,7 @@ async function steelSession(wsUrl) {
     if (r.ok && j.id) {
       // What Steel actually granted (a plan can cap it below what was asked).
       const got = Number(j.timeout || j.sessionTimeout || 0) / 60000;
-      if (got && got < min) console.error(`browse failed: Steel gave a ${Math.round(got)}-minute session, not ${min} (the plan's cap): a browser job has to finish inside it`);
+      if (got && got < min) { if (!steelCap) console.log(`browse: Steel's plan caps a session at ${Math.round(got)} min (asked for ${min}); using that from now on`); steelCap = got; }
       else console.log(`browse: Steel session for ${got ? Math.round(got) : min} min`);
       return { id: j.id, key, minutes: got || min };
     }
@@ -336,14 +377,18 @@ async function steelRelease({ id, key }) {
 
 async function browserFor(persona) {
   let b = browsers.get(persona);
-  if (b && b.proc && b.proc.exitCode != null) { close(persona); b = null; }
+  if (b && b.proc && b.proc.exitCode != null) { if (LOCAL_ONLY.test(persona)) localCrashed(persona); close(persona); b = null; }
   if (!b) {
     if (browsers.size >= MAX_BROWSERS) {
       const idle = [...browsers.values()].filter((x) => !x.busy).sort((a, c) => a.lastUsed - c.lastUsed)[0];
       if (!idle) throw new Error(`${MAX_BROWSERS} personas are already using their browsers — try again in a few minutes`);
       close(idle.persona);
     }
-    b = await launch(persona);
+    b = await launch(persona).catch((e) => {
+      if (!LOCAL_ONLY.test(persona)) throw e;
+      localCrashed(persona); console.error(`browse failed: the server's own Chrome for ${persona} didn't start (${e.message}); using the hosted browser instead`);
+      return launch(persona, { hosted: true });
+    });
     browsers.set(persona, b);
   }
   clearTimeout(b.idleTimer);
@@ -966,6 +1011,10 @@ function needsEmailed(r, logins) {
 // One browser task, consent banners and emailed codes handled. Also what a worker
 // (server/workers.js) runs, on its own browser profile.
 async function browseRun(persona, name, arg, { ownerText = '', onStep = null, onPlan = null, secrets = {}, signal = null, noMail = false } = {}) {
+  // Anything on Instagram runs in the logged-in Instagram browser (site-instagram: the server's own Chrome, the same
+  // address the login and the downloads use), so scrolling, searching, saving and liking work signed in (owner, 2026-12-12).
+  // Posting, commenting, DMs and follows still stop for his yes (COMMIT), like every other browser task.
+  if (INSTAGRAM_TASK.test(String(arg || '')) && !/^site-/.test(persona)) persona = 'site-instagram';
   // A worker's plan carries over into the emailed-code run below.
   let last = { plan: null, at: 0 };
   const plans = onPlan && ((names, at) => { last = { plan: names, at }; onPlan(names, at); });
@@ -1015,6 +1064,6 @@ const BROWSE_TOOLS = ` - [BROWSE: the task, in full] — your own computer: a re
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { instagramReels, INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };

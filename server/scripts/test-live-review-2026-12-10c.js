@@ -28,12 +28,13 @@ const CC = require('../claimCheck');
   assert.strictEqual(W.ownerGo('Jarvis, fix that now.'), true);
   assert.strictEqual(W.ownerGo('Please build it.'), true);
   assert.strictEqual(W.ownerGo('Why would we build it that way?'), false);
-  // no-build-today hold
+  // no-build-today hold: removed 2026-12-12
   const day = Date.now();
   const mk = (msgs) => ({ query: async (sql) => (/role = 'user'/.test(sql) ? { rows: msgs.map((c) => ({ content: c, ts: day })) } : { rows: [] }) });
   W._setDeps({ query: mk(["Do not file anything through cloud code. We're not building."].map((x) => x)).query });
+  // owner, 2026-12-12: the hold is gone; his go always starts the job, even on a day he said "not building"
   let g = await W.startGate('code | x | y', { asked: 'Ok, go fix the lane check and make it work.' });
-  assert.strictEqual(g.run, false, 'held while no-build stands');
+  assert.strictEqual(g.run, true, 'his go goes through');
   g = await W.startGate('code | x | y', { asked: 'Go ahead and build it.' });
   assert.strictEqual(g.run, true);
   W._setDeps({ query: mk(['Looks good, thanks']).query });

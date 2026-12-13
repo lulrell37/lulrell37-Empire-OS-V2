@@ -7,6 +7,7 @@
 // session actually survives between cycles instead of resetting on every
 // cold app open.
 const { query } = require('./db');
+const droppedLogged = new Set(); // bad-candle log lines already written today (cleanBars)
 
 const BASE = { demo: 'https://demo.tradelocker.com/backend-api', live: 'https://live.tradelocker.com/backend-api' };
 
@@ -417,7 +418,10 @@ async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
     const j = await api('/trade/history', { query: { routeId: m.infoRouteId, tradableInstrumentId: m.id, resolution, from, to } });
     const raw = (j.d?.barDetails || []).map((b) => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
     const { bars: clean, dropped } = cleanBars(raw, resolution);
-    if (dropped) console.error(`tradelocker failed: ${symbol} ${resolution}: ${dropped} candle(s) with an impossible price left out`);
+    // The same old bad candle is dropped on every read (2026-12-12: hourly "tradelocker failed" lines for one 1D Bitcoin
+    // candle): logged once per market, chart and day, so a NEW bad feed still reaches the sentinel.
+    const dk = `${symbol}|${resolution}|${dropped}|${new Date().toISOString().slice(0, 10)}`;
+    if (dropped && !droppedLogged.has(dk)) { droppedLogged.add(dk); console.error(`tradelocker failed: ${symbol} ${resolution}: ${dropped} candle(s) with an impossible price left out`); }
     const last = clean[clean.length - 1];
     // The reference for quotes: refreshed from clean candles every 10 min at most.
     if (last && Number(last.c) > 0 && resolution !== '1D') {

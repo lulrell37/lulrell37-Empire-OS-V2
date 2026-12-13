@@ -109,9 +109,12 @@ function cleanLine(l, known = ids()) {
 // The model's output, plus every line of `prev` it left out without a REMOVED:.
 function normalize(raw, prev = '') {
   const lines = String(raw || '').split('\n').map((l) => l.trim());
-  const removed = new Set(lines.filter((l) => /^REMOVED:/i.test(l)).map((l) => body(l.replace(/^REMOVED:\s*/i, ''))));
+  // A removal can come as "REMOVED: …" or inside a bullet, "- [all] REMOVED: - [jarvis] …" (2026-12-12: those weren't
+  // recognised, so the marker AND the rule it removed were both kept, and the list grew past 240 lines).
+  const RM = /^(?:-\s*(?:\[[^\]]*\]\s*)?)?REMOVED:\s*/i;
+  const removed = new Set(lines.filter((l) => RM.test(l)).map((l) => body(l.replace(RM, ''))));
   const out = []; const seen = new Set();
-  const add = (l) => { const c = cleanLine(l); const b = c && body(c); if (b && !seen.has(b) && !removed.has(b)) { seen.add(b); out.push(c); } };
+  const add = (l) => { if (RM.test(l)) return; const c = cleanLine(l); const b = c && body(c); if (b && !seen.has(b) && !removed.has(b)) { seen.add(b); out.push(c); } };
   PINNED.forEach((l) => { const b = body(l); if (!seen.has(b)) { seen.add(b); out.push(l); } });
   lines.filter((l) => /^-\s+\S/.test(l)).forEach(add);
   String(prev || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l)).forEach(add);

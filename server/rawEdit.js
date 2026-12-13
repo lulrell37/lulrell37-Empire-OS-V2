@@ -218,9 +218,20 @@ async function learnStyleInner(argIn, job = NOJOB) {
   if (!urls.length) {
     const handle = String(arg || '').replace(/^@/, '').trim();
     if (!/^[\w.]{2,30}$/.test(handle)) throw new Error('needs his Instagram handle or links to his reels');
-    const out = await clip.ytdlp(['--flat-playlist', '--print', 'url', '--playlist-items', `1-${want}`, `https://www.instagram.com/${handle}/reels/`])
-      .catch((e) => { throw new Error(`Instagram wouldn't list @${handle}'s reels (${e.message.slice(0, 140)}). It needs a logged-in session, INSTAGRAM_COOKIES on the server, or send me links to a few of his reels instead`); });
-    urls = out.split('\n').map((x) => x.trim()).filter((x) => /^https?:/.test(x));
+    // The logged-in Instagram browser scrolls his profile and collects the reel links (browserAgent.instagramReels);
+    // a sign-in page gets one fresh sign-in. Only if the browser can't run at all, the downloader's listing as before.
+    const B = require('./browserAgent');
+    let viaBrowser = null, why = '';
+    try { viaBrowser = await B.instagramReels(handle, want); } catch (e) {
+      why = e.message;
+      if (e.wall && await require('./siteLogins').ensureLogin('instagram', 'rogue').catch(() => false)) viaBrowser = await B.instagramReels(handle, want).catch((e2) => { why = e2.message; return null; });
+    }
+    if (viaBrowser && viaBrowser.length) urls = viaBrowser;
+    else {
+      const out = await clip.ytdlp(['--flat-playlist', '--print', 'url', '--playlist-items', `1-${want}`, `https://www.instagram.com/${handle}/reels/`])
+        .catch((e) => { throw new Error(`Instagram wouldn't list @${handle}'s reels (browser: ${why.slice(0, 120) || 'not available'}; downloader: ${e.message.slice(0, 120)}). Send me links to a few of his reels instead: each one downloads on its own`); });
+      urls = out.split('\n').map((x) => x.trim()).filter((x) => /^https?:/.test(x));
+    }
   }
   if (!urls.length) throw new Error('found no reels to learn from');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rogue-style-'));

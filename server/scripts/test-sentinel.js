@@ -82,11 +82,11 @@ const sentinel = require(path.join(__dirname, '..', 'sentinel'));
   await sentinel.tick();
   assert(sent.some((t) => /morning brief: its last run failed: claude 529/.test(t)), sent.join('\n'));
 
-  // the profile past 150 lines (nothing is cut, so he hears about it)
+  // the profile past 200 lines (his number, 2026-12-12; nothing is cut, so he hears about it)
   sent.length = 0;
-  settings.owner_profile = Array.from({ length: 151 }, (_, i) => `- [all] rule ${i}`).join('\n');
+  settings.owner_profile = Array.from({ length: 201 }, (_, i) => `- [all] rule ${i}`).join('\n');
   await sentinel.tick();
-  assert(sent.some((t) => /How Mr. Burrus Works: the list is at 151 lines/.test(t)), sent.join('\n'));
+  assert(sent.some((t) => /How Mr. Burrus Works: the list is at 201 lines/.test(t)), sent.join('\n'));
   delete settings.owner_profile;
 
   // app's ElevenLabs calls refused through the proxy
