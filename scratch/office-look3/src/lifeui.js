@@ -296,6 +296,7 @@ export class LifeUI {
         if (this._listening) return;
         this._listening = true; this.toast('🎤 Listening… (this app version sends what you say as text; the next app update sends real voice messages)', 6000);
         try { const r = await listen(); if (r && r.text && r.text.trim()) await sendText(r.text.trim()); else if (r && r.error) this.toast(r.error, 4000); }
+        catch (e) { this.toast("The mic didn't work" + (e && e.message ? ': ' + e.message : '') + '. You can still type.', 5000); }
         finally { this._listening = false; }
       },
     });
