@@ -41,7 +41,9 @@ const IM_ING = new RegExp(`\\b(?:i'?m|i am|we'?re|am)\\s+(?:now\\s+|just\\s+|cur
 // An action word anywhere in a "now" sentence: "Shortening to X and retrying now." (2026-11-29: opened with a word not on the list).
 const MID_ING = new RegExp(`\\b(?:and|then|,)\\s*(?:i'?m\\s+)?(?:re-?)?(?:${ING})\\b[^.!?\\n]*\\b(?:now|right now|at this (?:very )?second)\\b`, 'i');
 const HAVE = new RegExp(`\\b(?:i'?ve|i have|i|just|already)\\s+(?:just\\s+|already\\s+|now\\s+|also\\s+|successfully\\s+|gone ahead and\\s+)?(${PAST})\\b`, 'i');
-const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(?!(?:built|made|set|put|run)\\s+(?:on|around|upon|of|from|into|for|with|by|up of)\\b)(${PAST}|done|live|in place|handled|taken care of|ready)\\b`, 'i');
+const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(?!(?:built|made|set|put|run)\\s+(?:on|around|upon|of|from|into|for|with|by|up of)\\b)(${PAST}|done|live|in place|handled|taken care of|ready)\\b(?!\\s+(?:right|well|properly|correctly|the way|like that)\\b)`, 'i');
+// A subordinate clause about how things work ("phones handle that look well when it's done right", "if it's saved first") is a description, not a claim (2026-12-11, J.A.R.V.I.S.).
+const SUB_CLAUSE = /,?\s*\b(?:when|if|once|whenever|after|until|unless|as soon as|so long as|provided)\s+(?:it|that|this|they|everything|all of it)(?:'s|'re|\s+is|\s+are|\s+was|\s+were|\s+gets?|\s+has been)\b[^.!?\n,;—]*/gi;
 const DONE_LEAD = /^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all done|all set|finished|complete|completed|handled|taken care of|sorted)\b[\s,.!—:;-]*$|^(?:(?:okay|ok|alright|great|perfect)[,.!]?\s+)?(?:done|all done|all set|finished|handled|sorted)\b[,.!—:;-]/i;
 // Things that aren't claims: offers, questions, conditionals, future, negations, her teammates' words.
 // "Card sent for adding the photo." / "Photo queued." (no "I've"): a bare delivery line is still a claim (2026-11-30).
@@ -101,7 +103,7 @@ function detect(text, { names = null, jobs = false } = {}) {
   const nameRe = namesRe(names);
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(/\s+/g, ' ').trim();
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     // A spec-recorded claim is judged on its own clause ("That's locked in now — she runs it … when it's ready" tripped the offer words).
