@@ -104,8 +104,17 @@ const RETIRED = [
 // turn to a background job) stays as it is.
 const RETIRED_LIKE = [
   /do not give it to your worker\.?\s*you\b/i,
+  // 2026-12-13: he lifted both Dec 10 holds (the code side went on 2026-12-12).
+  /^mr\.? burrus'?s order, 2026-12-10 5:24 pm et: hold everything\b/i,
+  /^mr\.? burrus'?s order, 2026-12-10 5:09 pm et: nothing gets built\b/i,
+  // 2026-12-13: J.A.R.V.I.S. reads email himself now, so a sign-in no longer has to go through A.R.A.
+  /^when a login\/sign-in needs something from him .*route it through a\.r\.a\./i,
+  // 2026-12-13: duplicates (two cut-off copies of a full rule; the longer brief rule carried a stale APK-hold clause).
+  /^say exactly what a switch status receipt says: "still off, never touched" is not "\s*$/i,
+  /^a busy clip-scan \(or similar\) lock must always show which job is holding it and how\s*$/i,
+  /^a background brief holds only what he said yes to: .*while he has apk builds on hold/i,
 ];
-const retiredLike = (l) => RETIRED_LIKE.some((re) => re.test(l));
+const retiredLike = (l) => RETIRED_LIKE.some((re) => re.test(l) || re.test(body(l)));
 // A line's text without its "- [who]" prefix, for matching.
 const body = (l) => String(l).replace(/^-\s+(\[[^\]]*\]\s*)?/, '').replace(/\s+/g, ' ').trim().toLowerCase();
 

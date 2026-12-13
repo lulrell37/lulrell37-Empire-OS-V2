@@ -47,6 +47,27 @@ assert.deepStrictEqual([...P.SEES_ALL].sort(), ['ara', 'jarvis'], 'SEES_ALL chan
   assert.ok(!OP.linesFor(line + '\n- [jarvis] keep me', 'jarvis').includes('Do not give it to your worker'), 'dropped on read');
   assert.ok(OP.linesFor(line + '\n- [jarvis] keep me', 'jarvis').includes('keep me'));
 }
+{ // 2026-12-13: the Dec 10 holds, the old A.R.A. sign-in route and three duplicates are gone; the full copies stay.
+  const OP = require('../ownerProfile');
+  const gone = [
+    "- [all] Mr. Burrus's order, 2026-12-10 5:24 PM ET: hold everything. No builds, no scoping, no planning, no auto review of any kind. The chat stays silent — nothing sent unprompted — until he speaks first. Holds across every persona and every automatic trigger until he lifts it. (2026-12-10)",
+    "- [all] Mr. Burrus's order, 2026-12-10 5:09 PM ET: nothing gets built — no code worker, automatic check, nightly review, live review, claim fix, gap audit or any other job — until he explicitly says to start it. This holds across every persona and every automatic trigger until he lifts it. (2026-12-10)",
+    '- [all] When a login/sign-in needs something from him (code, number, approval), route it through A.R.A. (voice note, text, screenshot), not a direct message from J.A.R.V.I.S. 2026-11-21',
+    '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "',
+    '- [jarvis] A busy clip-scan (or similar) lock must always show which job is holding it and how',
+    '- [all] A background brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out, and while he has APK builds on hold the brief touches no app files (src/, app config), server only (2026-11-30)',
+  ];
+  const kept = [
+    '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "never on until you said so"; never imply he turned something on or off unless the tag ran this turn (2026-12-04)',
+    "- [jarvis] A busy clip-scan (or similar) lock must always show which job is holding it and how long it's been running (2026-11-23)",
+    '- [all] A background brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out (2026-11-30)',
+  ];
+  const out = OP.normalize([...gone, ...kept].join('\n'), '');
+  for (const g of gone) assert.ok(!out.split('\n').includes(g), 'dropped on save: ' + g.slice(0, 60));
+  for (const k of kept) assert.ok(out.split('\n').includes(k), 'kept: ' + k.slice(0, 60));
+  const read = OP.linesFor([...gone, ...kept].join('\n'), 'jarvis');
+  for (const g of gone) assert.ok(!read.split('\n').includes(g), 'dropped on read: ' + g.slice(0, 60));
+}
 console.log('owner profile: all checks passed');
 
 // [SET_RULE: who | rule] — saved at once, his own message only.
