@@ -336,7 +336,10 @@ async function tlInstrument(symbol = 'XAUUSD') {
   const routes = inst.routes || [];
   const trade = routes.find((r) => r.type === 'TRADE');
   const info = routes.find((r) => r.type === 'INFO');
-  const meta = { id: inst.tradableInstrumentId, name: inst.name, tradeRouteId: trade?.id, infoRouteId: info?.id, precision: inst.quantityPrecision ?? inst.pricePrecision ?? 2, pricePrecision: Number.isInteger(inst.pricePrecision) ? inst.pricePrecision : 2 };
+  const meta = { id: inst.tradableInstrumentId, name: inst.name, tradeRouteId: trade?.id, infoRouteId: info?.id, precision: inst.quantityPrecision ?? inst.pricePrecision ?? 2,
+    // null when the broker's instrument list doesn't carry it (roundPx then rounds by the price's size;
+    // the old fallback of 2 decimals sent EUR/USD stops as 1.08 / 1.09, see roundPx).
+    pricePrecision: Number.isInteger(inst.pricePrecision) ? inst.pricePrecision : null };
   session.instruments[symbol] = meta;
   return meta;
 }
@@ -475,7 +478,18 @@ async function tlOrdersHistory() {
 // Stop/target prices go out on the instrument's own price precision — an
 // off-tick level (an AI's 3985.375) can get the stop dropped while the market
 // order still fills.
-const roundPx = (m, v) => +Number(v).toFixed(m?.pricePrecision ?? 2);
+//
+// EUR/USD's lost stops (2026-12-11): the instrument list doesn't always carry
+// pricePrecision, and the fallback was 2 decimals, so a forex stop went out as
+// 1.08 / 1.09 — up to 50 pips off, and often on the wrong side of price (a buy at
+// 1.0870 with its stop at 1.0860 was sent a stop of 1.09, above the entry), which the
+// broker drops while the market order fills; ensureStop then re-sent the same bad
+// price every 5 minutes. Now, with no precision from the broker, a price keeps the
+// decimals its size needs (roundPrice: 2 from 100 up, 3 from 10, 5 below), the same
+// as before for gold, Bitcoin, the Nasdaq and USD/JPY. `legacy` (his own hand orders,
+// owner's rule 2026-12-11: nothing about his manual orders changes) keeps the old 2.
+const roundPx = (m, v, legacy = false) => (Number.isInteger(m?.pricePrecision) ? +Number(v).toFixed(m.pricePrecision)
+  : legacy ? +Number(v).toFixed(2) : roundPrice(v));
 
 // `limitPrice`: a resting limit order at that price (GTC) instead of a market
 // order — quick scalps wait back at the pullback zone rather than buying the
@@ -504,7 +518,7 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
   // Never a trade without a stop — same refusal as the app's tlPlaceOrder.
   if (stopLoss == null || !isFinite(Number(stopLoss))) throw new Error('no stop loss given — every trade needs one');
   const m = await tlInstrument(symbol);
-  const limit = limitPrice != null && isFinite(Number(limitPrice)) && Number(limitPrice) > 0 ? roundPx(m, limitPrice) : null;
+  const limit = limitPrice != null && isFinite(Number(limitPrice)) && Number(limitPrice) > 0 ? roundPx(m, limitPrice, manual) : null;
   const body = limit != null
     ? { tradableInstrumentId: m.id, routeId: m.tradeRouteId, side, qty: q, type: 'limit', validity: 'GTC', price: limit }
     : { tradableInstrumentId: m.id, routeId: m.tradeRouteId, side, qty: q, type: 'market', validity: 'IOC', price: 0 };
@@ -533,8 +547,8 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
       } catch (e) { console.error(`tradelocker: ${symbol} zone check failed —`, e.message); }
     }
   }
-  if (stopLoss != null && isFinite(Number(stopLoss))) { stopLoss = roundPx(m, stopLoss); body.stopLoss = stopLoss; body.stopLossType = 'absolute'; }
-  if (takeProfit != null && isFinite(Number(takeProfit))) { takeProfit = roundPx(m, takeProfit); body.takeProfit = takeProfit; body.takeProfitType = 'absolute'; }
+  if (stopLoss != null && isFinite(Number(stopLoss))) { stopLoss = roundPx(m, stopLoss, manual); body.stopLoss = stopLoss; body.stopLossType = 'absolute'; }
+  if (takeProfit != null && isFinite(Number(takeProfit))) { takeProfit = roundPx(m, takeProfit, manual); body.takeProfit = takeProfit; body.takeProfitType = 'absolute'; }
   // Sized to the final stop (after any widening above) so it loses at most the
   // market's limit, or refused.
   let sizedFrom = null;
@@ -596,7 +610,9 @@ async function tlOrderState(orderId) {
   const filled = Number(row.filledQty) > 0 || /fill/i.test(String(row.status || ''));
   if (!filled) return { state: 'gone', status: String(row.status || 'unknown') };
   const px = Number(row.avgPrice);
-  return { state: 'filled', avgPrice: isFinite(px) && px ? px : null, positionId: row.position != null ? String(row.position) : null };
+  // The column is `position` on some brokers' config and `positionId` on others (the journal reads both).
+  const pid = row.position ?? row.positionId ?? row.positionID;
+  return { state: 'filled', avgPrice: isFinite(px) && px ? px : null, positionId: pid != null && pid !== '' ? String(pid) : null };
 }
 
 async function tlClosePosition(positionId, qty = 0) {
@@ -606,16 +622,18 @@ async function tlClosePosition(positionId, qty = 0) {
   return { closed: positionId };
 }
 
-async function tlModifyPosition(positionId, { stopLoss, takeProfit, symbol } = {}) {
+// `manual`: the position is one of his hand orders, which keep the old rounding (see roundPx).
+async function tlModifyPosition(positionId, { stopLoss, takeProfit, symbol, manual = false } = {}) {
+  if (positionId == null || /^(|undefined|null|nan|0)$/i.test(String(positionId).trim())) throw new Error(`no broker position id to change (got ${JSON.stringify(positionId)})`);
   await ensureAccount();
   const m = symbol ? await tlInstrument(symbol).catch(() => null) : null;
   const body = {};
   if (stopLoss !== undefined) {
-    body.stopLoss = stopLoss === null ? null : roundPx(m, stopLoss);
+    body.stopLoss = stopLoss === null ? null : roundPx(m, stopLoss, manual);
     if (stopLoss !== null) body.stopLossType = 'absolute';
   }
   if (takeProfit !== undefined) {
-    body.takeProfit = takeProfit === null ? null : roundPx(m, takeProfit);
+    body.takeProfit = takeProfit === null ? null : roundPx(m, takeProfit, manual);
     if (takeProfit !== null) body.takeProfitType = 'absolute';
   }
   await api(`/trade/positions/${positionId}`, { method: 'PATCH', body });
@@ -709,7 +727,7 @@ function tlFormatSnapshot(snap) {
   return L.join('\n');
 }
 
-module.exports = { sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
+module.exports = { roundPx, sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
   MAX_QTY, ENTRY_COPIES, entryCopies, minStopDist, tlAtr1H,
   tlConnect, tlStatus, tlAccountState, tlListInstruments, tlInstrumentsById, tlInstrument,
   tlQuote, tlHistory, tlPositions, tlOrdersHistory, tlPlaceOrder, tlClosePosition, tlModifyPosition, tlOrders, tlCancelOrder, tlOrderState,

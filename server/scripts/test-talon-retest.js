@@ -170,7 +170,13 @@ const cmd = require('../talonCommands');
   let baseText = null;
   try { baseText = execSync('git show origin/main:server/talonBrain.js 2>/dev/null || git show main:server/talonBrain.js', { cwd: path.join(__dirname, '..', '..'), stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 24 }).toString(); } catch { baseText = null; }
   if (baseText) {
-    const mask = (t) => t.replace(/Placed once\.[^\n]*?(?=\nReply with ONLY)/, 'PLACED_ONCE');
+    // 2026-12-11 (owner's go): zone-edge entries for his own setups (the STRATEGY rule 2
+    // sentence and entryLocation's `zone`) and the sizing sentence are masked the same way.
+    const mask = (t) => t.replace(/Placed once\.[^\n]*?(?=\nReply with ONLY)/, 'PLACED_ONCE')
+      .replace(/ Code also places the entry at the zone's edge, never mid-zone:[^\n]*?from that edge\./, '')
+      .replace(/Bitcoin goes in at 0\.02 lot, less when the stop is wide; Nasdaq is sized to lose \$40 at its stop\.|Bitcoin, Nasdaq and forex go in at 0\.02 lot, less when the stop is wide: \$40 is a ceiling, never a target\./, 'SIZING')
+      .replace(/ {2}\/\/ `zone` is the value area[^\n]*\n/, '')
+      .replace(/, zone: \{ name: best\.name, low: best\.low, high: best\.high \}/, '');
     assert.strictEqual(mask(require('fs').readFileSync(path.join(__dirname, '..', 'talonBrain.js'), 'utf8')), mask(baseText), 'server/talonBrain.js (STRATEGY, playbook prompts) must be unchanged by this work');
   } else console.log('(no git main ref: playbook-unchanged check skipped)');
   const { STRATEGY } = require('../talonBrain');
