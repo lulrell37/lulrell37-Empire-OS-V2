@@ -10,10 +10,12 @@ import {labelSprite,CUT} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
 import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars} from './social.js';
 import {buildAmenities,USES} from './amenities.js';import {LifeUI} from './lifeui.js';
+import * as stream from './stream.js';
 
 const q=new URLSearchParams(location.search);
 const mobile=q.get('q')==='low'||(q.get('q')!=='high'&&(matchMedia('(pointer:coarse)').matches||innerWidth<700));
 const $=id=>document.getElementById(id);
+stream.showProgress($('loadMsg'));   // streamed build: "Loading the city… 37%" while the start set comes in
 const canvas=$('c');
 let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:q.has('capture')});}catch(e){document.getElementById('load').innerHTML='<div style="padding:24px;text-align:center">This preview needs WebGL, which this browser has turned off. Try Chrome or Safari with hardware acceleration on.</div>';throw e;}
 let pr=Math.min(devicePixelRatio||1,mobile?1.5:2);if(q.get('pr'))pr=+q.get('pr');renderer.setPixelRatio(pr);
@@ -240,8 +242,10 @@ function switchPlayer(){if(busy)return;busy=true;closeDialogue();if(selected)des
 const ui=new LifeUI({api,life,PERSONAS,ORDER,toast,onSwitch:switchPlayer,mount:document.body});
 
 // ---- main loop
-let boardT=0,lastFrame=performance.now(),slow=0;
-function step(dt){t+=dt;for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
+let boardT=0,lastFrame=performance.now(),slow=0,streamT=0;
+function step(dt){t+=dt;
+  // streaming (stream.js): what's near him or the camera loads, four times a second
+  streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
   $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);lodFigures();cars.update(dt);jobs.tick(dt);
   if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;selRing.position.set(a.x,OFFY+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
@@ -265,6 +269,9 @@ function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if
 await life.load().catch(e=>console.warn('life load failed',e&&e.message));
 if(life.s.player==='dion'){player=figs.dion;}
 {const pos=life.me.pos;if(pos&&!q.has('capture'))placeAs(pos);else{setMode('city');snapCam();}}hint();cam.yaw=0;cam.pitch=.95;cam.dist=P.mode==='city'?34:cam.dist;ui.start();
+// the start set: every streamed material and the estates' furniture are zones now; whatever is near where he stands loads before
+// the city shows (with the progress bar), the rest streams in as he gets close
+stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 window.__game={life,ui,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
   places,PLACE_PERSONAS,travel,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,

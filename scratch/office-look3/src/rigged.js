@@ -6,18 +6,23 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 // The same relaxed stand the app uses (arm joints fitted to each body; straight legs and arms at the sides on the standing clips).
 import {makeRelaxedStand,seatedAmount} from '../../../src/screens/command/relaxedStand.js';
+import {fetchBuf,track,STREAMED,EAGER} from './stream.js';
 
 export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
 export const ANIM_PATH='../../assets/models/officeWorker.glb';
 export const charPath=(id,lod)=>`../../assets/models/characters/${id}${lod?'_lod':''}.glb`;
 export const LOD_NEAR=9;       // metres: closer than this the full-detail model shows
 export const LOD_FAR_HIDE=140; // beyond this nothing of the body needs to draw
+// Streamed build: the full-detail body (3-7 MB) is fetched once the camera is this close, so it is there by LOD_NEAR; the light
+// one-file build has it in memory already and keeps loading it at LOD_NEAR as before.
+export const CHAR_PREFETCH=40;
+// residents' light bodies load when the camera is within this (they draw only inside LOD_FAR_HIDE anyway)
+export const RES_LOAD=200;
 
 const cache=new Map();
 async function loadGLB(path){
   if(cache.has(path))return cache.get(path);
-  const p=(async()=>{const pack=(typeof window!=='undefined'&&window.__PACK)||{};
-    const src=pack[path]||path;const buf=await(await fetch(src)).arrayBuffer();
+  const p=(async()=>{const buf=await fetchBuf(path);
     return new Promise((res,rej)=>new GLTFLoader().parse(buf,'',res,rej));})();
   cache.set(path,p);p.catch(()=>cache.delete(path));return p;
 }
@@ -53,9 +58,9 @@ export class RiggedBody{
   _play(m,name,{loop=true,fade=.3,time=0,scale=1}={}){if(!m)return;if(m.curName===name&&m.curLoop===loop){m.cur.timeScale=scale;return;}
     const clip=this._clip(name);if(!clip)return;const a=m.mixer.clipAction(clip);a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);a.clampWhenFinished=!loop;a.timeScale=scale;a.time=time;
     if(m.cur&&fade>0){a.fadeIn(fade).play();m.cur.fadeOut(fade);}else{if(m.cur)m.cur.stop();a.play();}m.cur=a;m.curName=name;m.curLoop=loop;m.curScale=scale;}
-  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;try{const g=await loadGLB(charPath(this.id,false));this.models.hi=this._make(g);if(this.wantHi)this._show('hi');}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;}
+  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const g=await loadGLB(charPath(this.id,false));this.models.hi=this._make(g);if(this.wantHi)this._show('hi');}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
   // distance to camera -> which model shows. Full detail loads the first time you get close.
-  lod(dist){if(!this.ready)return;this.wantHi=dist<LOD_NEAR;if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}else if(this.activeKey!=='lod'&&dist>LOD_NEAR*1.25)this._show('lod');
+  lod(dist){if(!this.ready)return;this.wantHi=dist<LOD_NEAR;if(STREAMED&&!this.wantHi&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}else if(this.activeKey!=='lod'&&dist>LOD_NEAR*1.25)this._show('lod');
     this.group.visible=dist<LOD_FAR_HIDE;}
   setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;const want=!!p.sit;
     if(want&&s.phase==='stand'){s.phase='sitIn';this._play(m,CLIP.sitIn,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitIn)||{duration:1}).duration;}
@@ -80,12 +85,16 @@ const RES_DEF={muse1:{name:'Jackie',color:'#c9a0ff'},resident1:{name:'Resident 1
 export class Residents{
   constructor(scene,nav,anims,labelSprite,starts){this.nav=nav;this.list=[];this.scene=scene;this.labelSprite=labelSprite;this.anims=anims;this.R=Math.random;
     Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name});});}
-  async init(){for(const p of this.list){const g=new THREE.Group();const b=new RiggedBody(p.id,this.anims,{casual:true});await b.init();g.add(b.group);
-      const s=this.labelSprite(p.name,RES_DEF[p.id].color,'',.5);s.position.y=2.1;g.add(s);this.scene.add(g);p.fig=g;p.body=b;}return this;}
+  // Their light bodies load when the camera first comes within RES_LOAD (they walk and wear their label meanwhile, as before);
+  // the one-file build (and eager stills) load them all here, as it always did.
+  async init(){for(const p of this.list){const g=new THREE.Group();const s=this.labelSprite(p.name,RES_DEF[p.id].color,'',.5);s.position.y=2.1;g.add(s);this.scene.add(g);p.fig=g;
+      if(!STREAMED||EAGER)await this._body(p);}return this;}
+  _body(p){return p.loading||(p.loading=track((async()=>{const b=new RiggedBody(p.id,this.anims,{casual:true});await b.init();p.fig.add(b.group);p.body=b;})().catch(e=>console.warn('resident failed',p.id,e&&e.message))));}
   pickDest(p){for(let t=0;t<12;t++){const a=this.R()*6.28,r=10+this.R()*45;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}p.wait=3;}
-  update(dt,camera,groundY){for(const p of this.list){if(!p.body)continue;
+  update(dt,camera,groundY){for(const p of this.list){if(!p.fig)continue;
       if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.35)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);}}
       else{p.wait-=dt;if(p.wait<=0){p.wait=2+this.R()*5;this.pickDest(p);}}
       const moving=!!(p.path&&p.path.length);p.fig.position.set(p.x,groundY(p.x,p.z),p.z);p.fig.rotation.y=p.yaw;
-      p.body.lod(camera.position.distanceTo(p.fig.position));p.body.setPose({moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null},dt);}}
+      const d=camera.position.distanceTo(p.fig.position);if(!p.body){if(d<RES_LOAD)this._body(p);continue;}
+      p.body.lod(d);p.body.setPose({moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null},dt);}}
 }

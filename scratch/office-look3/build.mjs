@@ -1,11 +1,29 @@
-// node build.mjs  ->  dist/empire-look3.html (one self-contained file: opens by double-click, no server needed)
-// The office's free model packs are inlined as data URIs (window.__PACK); fetch them first with `node fetch-office-assets.mjs`.
-import {build} from 'esbuild';import {createRequire} from 'module';import fs from 'fs';import {packOffice} from './pack-office.mjs';import {packCity} from './pack-city.mjs';
+// node build.mjs  ->  dist/city/ : index.html (page + asset manifest), a/<hash>.js (the game) and a/<content-hash>.<ext> (every
+//   model, texture and sky, as plain files; hashed names never change, so they can be cached for good). The game streams them:
+//   the start set near the spawn loads behind a progress bar, the rest as he gets close (src/stream.js). Serve it over http
+//   (server/routes/city.js serves it at /city/; lib.mjs runs a local server for the Node scripts).
+// SINGLE=1 node build.mjs  ->  dist/empire-look3.html, the old one self-contained file (every asset inlined as a data URI;
+//   opens by double-click, no server needed). Both builds read the same manifest: window.__PACK maps each asset's path to its URL.
+// Fetch the free model packs first: node fetch-office-assets.mjs && node fetch-city-assets.mjs
+import {build} from 'esbuild';import {createRequire} from 'module';import fs from 'fs';import crypto from 'crypto';import {packOffice} from './pack-office.mjs';import {packCity} from './pack-city.mjs';
+const SINGLE=!!process.env.SINGLE;
 // The relaxed stand is shared with the app (src/screens/command/relaxedStand.js): its bare `three` import must be this preview's
 // copy, not the app's (a second, different three.js in the bundle). Only the bare name is pinned; `three/addons/...` resolve as before.
 const THREE_MAIN=createRequire(import.meta.url).resolve('three');
 const oneThree={name:'one-three',setup(b){b.onResolve({filter:/^three$/},()=>({path:THREE_MAIN}));}};
 const r=await build({entryPoints:['src/main.js'],bundle:true,minify:!process.env.NOMIN,format:'esm',write:false,target:'es2022',plugins:[oneThree]});
-const {pack,files,bytes}=packOffice();const city=packCity();Object.assign(pack,city.pack);console.log(`city materials: ${city.files} files, ${(city.bytes/1024|0)} KB`);
-let html=fs.readFileSync('index.html','utf8').replace(/<script type="module" src=".\/src\/main.js"><\/script>/,()=>'<script>window.__PACK='+JSON.stringify(pack)+';</script><script type="module">'+r.outputFiles[0].text.replace(/<\/script/g,'<\\/script')+'</script>');
-fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/empire-look3.html',html);console.log('dist/empire-look3.html',(html.length/1024|0)+' KB',`(office assets: ${files} files, ${(bytes/1024|0)} KB before base64)`);
+const {pack:files,files:nOffice,bytes}=packOffice();const city=packCity();Object.assign(files,city.pack);console.log(`city materials: ${city.files} files, ${(city.bytes/1024|0)} KB`);
+const code=r.outputFiles[0].text;const page=fs.readFileSync('index.html','utf8');const SRC=/<script type="module" src=".\/src\/main.js"><\/script>/;
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16);
+fs.mkdirSync('dist',{recursive:true});
+if(SINGLE){const pack={};for(const [k,f] of Object.entries(files))pack[k]=`data:${f.mime};base64,${f.buf.toString('base64')}`;
+  const html=page.replace(SRC,()=>'<script>window.__PACK='+JSON.stringify(pack)+';</script><script type="module">'+code.replace(/<\/script/g,'<\\/script')+'</script>');
+  fs.writeFileSync('dist/empire-look3.html',html);console.log('dist/empire-look3.html',(html.length/1024|0)+' KB',`(office assets: ${nOffice} files, ${(bytes/1024|0)} KB before base64)`);}
+else{const out='dist/city',A=out+'/a';fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(A,{recursive:true});
+  // __PACK: path -> a/<hash>.<ext>; __PACKINFO: path -> [bytes, mean colour of a photo material] (progress + streamed stand-ins)
+  const pack={},info={};let total=0;
+  for(const [k,f] of Object.entries(files)){const name=hash(f.buf)+f.ext;const p=A+'/'+name;if(!fs.existsSync(p))fs.writeFileSync(p,f.buf);pack[k]='a/'+name;info[k]=f.avg?[f.buf.length,f.avg]:[f.buf.length];total+=f.buf.length;}
+  const js='a/'+hash(code)+'.js';fs.writeFileSync(out+'/'+js,code);
+  const html=page.replace(SRC,()=>'<script>window.__PACK='+JSON.stringify(pack)+';window.__PACKINFO='+JSON.stringify(info)+';</script><script type="module" src="'+js+'"></script>');
+  fs.writeFileSync(out+'/index.html',html);
+  console.log(`${out}/index.html ${(html.length/1024|0)} KB + ${js} ${(code.length/1024|0)} KB + ${Object.keys(pack).length} assets ${(total/1048576).toFixed(1)} MB in ${A}`);}

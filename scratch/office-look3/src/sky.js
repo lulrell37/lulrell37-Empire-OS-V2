@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {lerp,rng} from './util.js';
 import {cloudTex} from './textures.js';
+import {url,manager,later,track} from './stream.js';
 const C=h=>new THREE.Color(h);
 // hour, top, horizon, sunColor, sunIntensity, hemiSky, hemiGround, hemiInt, window glow
 const KEYS=[
@@ -41,9 +42,9 @@ export class Sky{
     for(let i=0;i<n;i++){const m=new THREE.SpriteMaterial({map:cloudTex(i%6+1),transparent:true,depthWrite:false,fog:false,opacity:.85});const s=new THREE.Sprite(m);
       const a=r()*Math.PI*2,d=300+r()*1500,y=150+r()*320;s.position.set(Math.cos(a)*d,y,Math.sin(a)*d);const w=280+r()*520;s.scale.set(w,w*.42,1);s.userData.v=3+r()*5;scene.add(s);this.clouds.push(s);}
     // Inside the office: look test 2's lighting (owner 2026-12-12: 415's office looked flat next to it): a real photo sky for
-    // reflections (day / night, packed in window.__PACK) and its warm sun + soft fill, still following the clock. The city keeps its own.
-    this.interior=false;this.hdr={};const PK=(typeof window!=='undefined'&&window.__PACK)||{};
-    for(const k of['day','night']){const u=PK['assets/ph/hdri/'+k+'.hdr'];if(u)new RGBELoader().load(u,t=>{t.mapping=THREE.EquirectangularReflectionMapping;this.hdr[k]=this.pm.fromEquirectangular(t).texture;t.dispose();if(this.interior)this.set(this.hour,true);},undefined,e=>console.warn('office sky failed',k,e&&e.message));}
+    // reflections (day / night, listed in window.__PACK) and its warm sun + soft fill, still following the clock. The city keeps its own.
+    // Only the office uses them, so they load right after the start set (stream.later), or at once if he rides up first.
+    this.interior=false;this.hdr={};later(()=>this.loadHdr());
     this.envScene=new THREE.Scene();this.envMat=skyMaterial();this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,8),this.envMat));this.pm=new THREE.PMREMGenerator(renderer);this.envHour=-99;
     this.set(this.hour,true);}
   set(h,force){this.hour=((h%24)+24)%24;const s=skyAt(this.hour);this.s=s;const a=(this.hour-6)/12*Math.PI;const day=this.hour>5.2&&this.hour<19.8;
@@ -60,8 +61,11 @@ export class Sky{
       this.renderer.toneMappingExposure=.9;return;}
     this.renderer.toneMappingExposure=.95;
     if(force||Math.abs(this.hour-this.envHour)>.6){this.envHour=this.hour;const e=this.pm.fromScene(this.envScene,0,1,100);if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=e.texture;this.scene.environmentIntensity=.25+.55*(1-s.night);}}
+  loadHdr(){if(this.hdrP)return this.hdrP;
+    return this.hdrP=track(Promise.all(['day','night'].map(k=>new Promise(res=>{const u=url('assets/ph/hdri/'+k+'.hdr');if(!u)return res();
+      new RGBELoader(manager).load(u,t=>{t.mapping=THREE.EquirectangularReflectionMapping;this.hdr[k]=this.pm.fromEquirectangular(t).texture;t.dispose();if(this.interior)this.set(this.hour,true);res();},undefined,e=>{console.warn('office sky failed',k,e&&e.message);res();});}))));}
   isHdr(t){return t===this.hdr.day||t===this.hdr.night;}
-  setInterior(on){if(this.interior===on)return;this.interior=on;this.envHour=-99;this.set(this.hour,true);}
+  setInterior(on){if(this.interior===on)return;this.interior=on;if(on)this.loadHdr();this.envHour=-99;this.set(this.hour,true);}
   update(dt,focus,renderCam){if(this.auto)this.set(this.hour+dt*this.speed);
     this.dome.position.copy(renderCam.position);
     this.sunL.position.set(focus.x+this.dir.x*120,focus.y+this.dir.y*120+10,focus.z+this.dir.z*120);this.sunL.target.position.copy(focus);this.sunL.target.updateMatrixWorld();

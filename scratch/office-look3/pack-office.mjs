@@ -1,4 +1,4 @@
-// Packs the office's models + textures into {path: data URI} for build.mjs to inline (so the preview stays one file).
+// Packs the office's models + textures into {path: {buf, ext}} for build.mjs (hashed files in dist/city/a, or data URIs with SINGLE=1).
 // Textures (owner 2026-12-12: 415's office looked flat and blurry next to look test 2's): the room surfaces (floor, walls,
 // carpet) and the big pieces you see up close stay at look test 2's full 1024 px; small props go to 512. Run
 // `node fetch-office-assets.mjs` first. The two photo skies (assets/ph/hdri) light the office the way look test 2 did (sky.js).
@@ -21,5 +21,5 @@ export function packOffice(){
   const tmp=fs.mkdtempSync('/tmp/pack-office-');const pack={};let bytes=0;
   for(const f of files){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (run node fetch-office-assets.mjs)');
     let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const px=texSize(f);execFileSync('convert',[f,'-resize',`${px}x${px}>`,'-quality','85',p]);}
-    const b=fs.readFileSync(p);bytes+=b.length;pack[f]=`data:${MIME[path.extname(f)]||'application/octet-stream'};base64,${b.toString('base64')}`;}
-  return{pack,files:files.size,bytes};}
+    const b=fs.readFileSync(p);bytes+=b.length;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}
+  fs.rmSync(tmp,{recursive:true,force:true});return{pack,files:files.size,bytes};}

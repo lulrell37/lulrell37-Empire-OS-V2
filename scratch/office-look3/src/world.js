@@ -3,6 +3,7 @@ import {Batch,sideBox,gable,cyl,Nav,rng,clamp,smooth,col,cv,CT} from './util.js'
 import {wallMaterials,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
 import {towerFacade} from './tower.js';
 import {facade,surface,FACADE,track} from './pbr.js';
+import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
@@ -232,10 +233,10 @@ export function buildWorld(scene,mobile,quality=1){
   rg.fillStyle='#e8c34a';rg.fillRect(30,0,2,256);rg.fillRect(34,0,2,256);rg.fillStyle='#d8d8d8';for(let y=0;y<256;y+=48)rg.fillRect(15,y,2,24),rg.fillRect(47,y,2,24);rg.fillStyle='#bdbdbd';rg.fillRect(0,0,3,256);rg.fillRect(61,0,3,256);
   const rt=CT(rcv[0],8);rt.wrapS=rt.wrapT=THREE.RepeatWrapping;
   // the road's lane paint over a photo of asphalt (owner 2026-12-12, realism): one repeat = 12 m across x 16 m along
-  {const PK=(typeof window!=='undefined'&&window.__PACK)||{},src=PK['assets/city/surf/asphalt/color.jpg'];if(src){rcv[0].width=384;rcv[0].height=512;const img=new Image();
-    track(new Promise(res=>{img.onload=()=>{const W=384,H=512,t=128;for(let y=0;y<H;y+=t)for(let x=0;x<W;x+=t)rg.drawImage(img,x,y,t,t);rg.fillStyle='rgba(0,0,0,.12)';rg.fillRect(0,0,W,H);
+  {const src=assetURL('assets/city/surf/asphalt/color.jpg');if(src){rcv[0].width=384;rcv[0].height=512;const img=new Image();itemStart(src);
+    track(new Promise(res=>{img.onerror=()=>{itemEnd(src);res();};img.onload=()=>{itemEnd(src);const W=384,H=512,t=128;for(let y=0;y<H;y+=t)for(let x=0;x<W;x+=t)rg.drawImage(img,x,y,t,t);rg.fillStyle='rgba(0,0,0,.12)';rg.fillRect(0,0,W,H);
       rg.fillStyle='rgba(232,195,74,.92)';rg.fillRect(W/2-7,0,5,H);rg.fillRect(W/2+2,0,5,H);rg.fillStyle='rgba(236,236,232,.9)';for(let y=0;y<H;y+=96)rg.fillRect(W/4-3,y,5,48),rg.fillRect(3*W/4-2,y,5,48);
-      rg.fillStyle='#a9a69e';rg.fillRect(0,0,6,H);rg.fillRect(W-6,0,6,H);rt.needsUpdate=true;res();};img.onerror=res;img.src=src;}));}}
+      rg.fillStyle='#a9a69e';rg.fillRect(0,0,6,H);rg.fillRect(W-6,0,6,H);rt.needsUpdate=true;res();};img.src=src;}));}}
   const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';scene.add(me);return me;};
   mk(roadB,new THREE.MeshStandardMaterial({map:rt,roughness:1,envMapIntensity:.25}));
   for(const id of FAC){const m=facade(id);mk(FB[id],m,!mobile,'facade-'+id);mk(FBF[id],m,false,'far-facade-'+id);}

@@ -21,12 +21,12 @@ export const PERSONAS={
 export const ORDER=['jarvis','atlas','talon','aisha','haven','rogue','ara','stephanie','selene'];
 export const OFFY=70.3;
 // The office is the one from look test 2 (free CC0 model packs: Kenney, KayKit, Poly Haven), moved onto the tower roof.
-// Models and textures are inlined by build.mjs into window.__PACK (data URIs); nothing is fetched at play time.
+// Models and textures come through window.__PACK (stream.js): hashed files in the folder build, data URIs in the one-file build.
+// The office stands on the tower at the spawn, so it is all in the start set.
 export const OC={x:25,z:-26}; // office centre in the city
 const FX=14,FZ=9,WALL=3.2;
 export const ROOMMAP={};
-const PACK=(typeof window!=='undefined'&&window.__PACK)||{};
-const mgr=new THREE.LoadingManager(); mgr.setURLModifier(u=>{const k=u.replace(/^\.?\//,'').replace(/^.*?(?=assets\/)/,''); return PACK[k]||PACK[decodeURI(k)]||u;});
+import {manager as mgr} from './stream.js';
 const mkr=s=>()=>(s=(s*16807)%2147483647)/2147483647; const rnd=mkr(42);
 
 export async function buildOffice(scene,mobile){
