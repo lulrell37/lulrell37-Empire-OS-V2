@@ -40,6 +40,13 @@ const profileFor = new Function(`${fn[0]}; return profileFor;`)();
 for (const id of ['talon', 'atlas', 'haven', 'ara', 'jarvis', 'rogue']) assert.strictEqual(profileFor(prof, id), P.linesFor(prof, id), `app copy drifted for ${id}`);
 assert.deepStrictEqual([...P.SEES_ALL].sort(), ['ara', 'jarvis'], 'SEES_ALL changed: update profileFor in the app too');
 
+{ // 2026-12-13: the Dec 12 "Do not give it to your worker. You." rule is taken back: dropped on save and on read.
+  const line = '- [jarvis] When something is blocked by missing access (a key, login, token), get the access yourself and keep going in that same turn instead of reporting back "not diagnosed" and stopping to explain what\'s needed — he said "Go in and look at it or tell me what you need," then "You\'re wasting my time... Do not give it to your worker. You." (2026-12-12)';
+  const OP = require('../ownerProfile');
+  assert.ok(!OP.normalize('- [all] keep this one', line).includes('Do not give it to your worker'), 'dropped on save');
+  assert.ok(!OP.linesFor(line + '\n- [jarvis] keep me', 'jarvis').includes('Do not give it to your worker'), 'dropped on read');
+  assert.ok(OP.linesFor(line + '\n- [jarvis] keep me', 'jarvis').includes('keep me'));
+}
 console.log('owner profile: all checks passed');
 
 // [SET_RULE: who | rule] — saved at once, his own message only.

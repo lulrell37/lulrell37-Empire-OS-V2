@@ -99,6 +99,13 @@ const RETIRED = [
   '- [all] New venture, fixed order (2026-11-23): whenever he says he wants to start anything (business, channel, product, project, idea), to any persona, S.A.G.E. researches it first, then A.T.L.A.S. adds it as a business with monthly and weekly targets if it makes money, then every persona whose lane it touches does its part (copy, brand, legal, leads…), and the result comes back to whoever he told, who reports it; sending, posting, buying, deleting and trading still need his OK',
   '- [all] When he asks for ONE persona\'s work ("have Sage research…", "tell her…"), do exactly that and pass nothing on to any persona he did not name: no extra hand-offs to W.O.K.E., A.T.L.A.S. or anyone else unless he asks or the task cannot be done without them (then say so first). He said so himself: "I didn\'t tell you to send anything to Woke… that\'s all I asked. Don\'t let that happen again." This overrides the unprompted lane hand-offs for that case (2026-12-08)',
 ];
+// Rules he has since taken back, matched by their wording (the stored copy can differ in punctuation from the Drive note).
+// 2026-12-13: he removed the Dec 12 "Do not give it to your worker. You." rule; J.A.R.V.I.S.'s desk mode (hand a long
+// turn to a background job) stays as it is.
+const RETIRED_LIKE = [
+  /do not give it to your worker\.?\s*you\b/i,
+];
+const retiredLike = (l) => RETIRED_LIKE.some((re) => re.test(l));
 // A line's text without its "- [who]" prefix, for matching.
 const body = (l) => String(l).replace(/^-\s+(\[[^\]]*\]\s*)?/, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -123,7 +130,7 @@ function normalize(raw, prev = '') {
   const removed = new Set(lines.filter((l) => RM.test(l)).map((l) => body(l.replace(RM, ''))));
   RETIRED.forEach((l) => removed.add(body(l)));
   const out = []; const seen = new Set();
-  const add = (l) => { if (RM.test(l)) return; const c = cleanLine(l); const b = c && body(c); if (b && !seen.has(b) && !removed.has(b)) { seen.add(b); out.push(c); } };
+  const add = (l) => { if (RM.test(l) || retiredLike(l)) return; const c = cleanLine(l); const b = c && body(c); if (b && !seen.has(b) && !removed.has(b)) { seen.add(b); out.push(c); } };
   PINNED.forEach((l) => { const b = body(l); if (!seen.has(b)) { seen.add(b); out.push(l); } });
   lines.filter((l) => /^-\s+\S/.test(l)).forEach(add);
   String(prev || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l)).forEach(add);
@@ -133,7 +140,7 @@ function normalize(raw, prev = '') {
 // The lines persona `id` gets: the [all] ones and its own (every line for SEES_ALL).
 function linesFor(profile, id) {
   const retired = new Set(RETIRED.map(body));
-  const all = String(profile || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l) && !retired.has(body(l)));
+  const all = String(profile || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l) && !retired.has(body(l)) && !retiredLike(l));
   if (!id || SEES_ALL.has(id)) return all.join('\n');
   return all.filter((l) => {
     const m = /^-\s+\[([^\]]*)\]/.exec(l);
@@ -209,4 +216,4 @@ async function profileBlock(id) {
   return p ? `[HOW MR. BURRUS WORKS — learned from his conversations with the whole team; follow it without being told again. If he contradicts a line, he wins and the profile updates:\n${p}\n]` : '';
 }
 
-module.exports = { RETIRED, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
+module.exports = { RETIRED, RETIRED_LIKE, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
