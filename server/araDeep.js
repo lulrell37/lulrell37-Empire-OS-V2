@@ -11,6 +11,8 @@
 // Failures log "ara router failed: why" and the turn falls back to her Grok call. Switches: ara_deep, ara_assistant_claude.
 // Switch: spoken "deep mode" (switches.js key ara_deep) and app_settings.ara_deep_mode ('off' to stop;
 // anything else on). Env ARA_DEEP=off for the deployment. node server/scripts/test-ara-deep.js
+// Model (owner, 2026-12-11): on Claude she picks Sonnet or Opus per message by difficulty (server/modelPick.js; deep mode
+// counts +2, so a deep question with any other sign of difficulty gets Opus). Casual stays on Grok.
 const { getSetting, setSetting } = require('./syncStore');
 
 const MODEL = () => process.env.ARA_DEEP_MODEL || 'claude-opus-5-5';
@@ -126,8 +128,9 @@ const DEEP_BLOCK = `[DEEP MODE — for this answer only. Mr. Burrus asked someth
 const deepSystem = (sys) => `${sys}\n\n${DEEP_BLOCK}`;
 
 // One deep call. Throws on any failure (the caller falls back to her Grok turn and logs).
-async function answer(sys, msgs) {
-  const out = await d().claudeText(deepSystem(sys), msgs, { maxTokens: MAX_TOKENS(), model: MODEL(), thinking: THINKING_TOKENS(), timeoutMs: DEEP_MS, source: 'ara: deep', noGrok: true });
+// `model`: Sonnet or Opus by how hard the message is (server/modelPick.js, owner 2026-12-11); ARA_DEEP_MODEL, when set, pins it.
+async function answer(sys, msgs, { model } = {}) {
+  const out = await d().claudeText(deepSystem(sys), msgs, { maxTokens: MAX_TOKENS(), model: process.env.ARA_DEEP_MODEL || model || MODEL(), thinking: THINKING_TOKENS(), timeoutMs: DEEP_MS, source: 'ara: deep', noGrok: true });
   if (!String(out || '').trim()) throw new Error('empty reply');
   return out;
 }
@@ -137,9 +140,10 @@ const assistantSystem = (sys) => `${sys}\n\n${ASSISTANT_BLOCK}`;
 
 // One assistant call on the claudeText chain (Claude subscription, then the Anthropic key, Grok last). No thinking budget.
 // Throws on failure (the caller falls back to her Grok turn and logs).
-async function answerAssistant(sys, msgs) {
+// `model`: Sonnet or Opus by how hard the message is (server/modelPick.js); ARA_ASSISTANT_MODEL, when set, pins it.
+async function answerAssistant(sys, msgs, { model } = {}) {
   const o = { maxTokens: 4000, timeoutMs: ASSISTANT_MS, source: 'ara: assistant' };
-  if (ASSISTANT_MODEL()) o.model = ASSISTANT_MODEL();
+  if (ASSISTANT_MODEL() || model) o.model = ASSISTANT_MODEL() || model;
   const out = await d().claudeText(assistantSystem(sys), msgs, o);
   if (!String(out || '').trim()) throw new Error('empty reply');
   return out;

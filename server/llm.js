@@ -241,7 +241,9 @@ async function geminiText(model, system, messages, maxTokens) {
 // a string or a [{role,content}] array (no system entry — this adds it).
 // `fallback: false` = this provider or nothing (A.R.A. is Grok only — never
 // Claude); the provider's error is thrown instead.
-async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true, sub = false, job = 'other' } = {}) {
+// `claudeModel`: the Claude model for this call when it runs on Claude (server/modelPick.js picks Sonnet or Opus per message);
+// unset = claudeText's default, exactly as before.
+async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true, sub = false, job = 'other', claudeModel } = {}) {
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   if (!fallback && api && api !== 'anthropic') {
     if (api === 'google') return geminiText(model, system, msgs, maxTokens);
@@ -261,7 +263,7 @@ async function chatAs(api, model, system, messages, { maxTokens = 900, fallback 
       console.error(`llm: ${api} failed (${e.message}) — falling back to claude`);
     }
   }
-  return claudeText(system, msgs, { maxTokens });
+  return claudeText(system, msgs, claudeModel ? { maxTokens, model: claudeModel } : { maxTokens });
 }
 
 // Live web research — Claude + the web_search tool (Grok search if Anthropic is out of credits).

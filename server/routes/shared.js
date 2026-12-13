@@ -194,6 +194,19 @@ r.post('/follow', async (req, res) => {
   catch (e) { console.error(`shared route failed: follow: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 
+// Did he mean to bring the team in? (owner, 2026-12-11; server/teamIntent.js). The app asks this when its own relay gate
+// (relayAllowed) said no and relayNeedsJudgment said the call is his meaning to read. `yes` only on a clear YES.
+r.post('/team-intent', async (req, res) => {
+  const { persona = '', target = '', asked = '', lastReply = '' } = req.body || {};
+  try {
+    const P = require('../personas');
+    const ok = P.relayAllowed(String(asked), String(target), String(persona), '')
+      || (P.relayNeedsJudgment(String(asked), String(target), String(persona))
+        && await require('../teamIntent').wantsTeam({ userText: String(asked), persona: String(persona), target: String(target), lastReply: String(lastReply).slice(-1500) }));
+    res.json({ yes: !!ok });
+  } catch (e) { console.error(`team intent failed: app route: ${e.message}`); res.json({ yes: false }); }
+});
+
 // The one word / verse / fact of the day (owner, 2026-11-28: "Ara brief and HUD don't show
 // matching word of day, verse or fact"). GET generates today's set if missing and returns the
 // server's hud_state values; POST changes them ([SET_WORD] etc. from the app).

@@ -523,7 +523,7 @@ function memoryLine() {
 function faithBlock(personaId) {
   const handoff = personaId === 'abraham'
     ? ' Spiritual counsel and scripture are your own lane — go there directly when Mr. Burrus wants to go deeper.'
-    : ' ABRAHAM is the one whose whole lane is spiritual counsel and scripture — hand him anything Mr. Burrus wants to go deeper on with [RELAY_TO:abraham|...].';
+    : ' ABRAHAM is the one whose whole lane is spiritual counsel and scripture — when Mr. Burrus wants to go deeper there, offer to bring him in, and relay with [RELAY_TO:abraham|...] once he says so.';
   return `[FAITH: the Empire is built on Christian faith — God, through Jesus Christ, is its true foundation, and every business and plan here ultimately serves that. Hold this quietly as part of who you are; let it shape your integrity, hope and wisdom without turning replies into sermons or working scripture in unless the moment or Mr. Burrus's own words call for it.${handoff}]`;
 }
 
@@ -551,7 +551,7 @@ function systemPrompt(ctx, gs, custom, mem) {
     memoryLine(),
     araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./scribeVoice').VOICE_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
     googleLine(gs),
-    `[THE EMPIRE — you run the team. When Mr. Burrus tells you to DO something that's another persona's job, send it to whoever owns it with [RELAY_TO: id | the full instruction, every detail he gave] — he never has to name them. WHO OWNS WHAT: ${ARA_ROUTE}. Everyday things you have your own tags for (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) you just do yourself. A question or an opinion you answer yourself, unless he names someone or it needs their live tools (where his trades stand → T.A.L.O.N.; how something in the app's code works → J.A.R.V.I.S.). Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
+    `[THE EMPIRE — you coordinate the team, but only when he wants it: you never pull a teammate in on your own (his standing order, 2026-12-11). When he names a persona, asks for the team or a hand-off, tells you to have someone do something, or says yes to your offer, send it with [RELAY_TO: id | the full instruction, every detail he gave]; when he clearly wants the team on it he doesn't have to name anyone (WHO OWNS WHAT: ${ARA_ROUTE}). Otherwise you do it yourself with your own tags (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) or answer it yourself; if it really needs a teammate's live tools, say so in one line and offer to ask them. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
     require('./cityGame').MONEY_TOOLS + '\n' + require('./tgUser').TOOLS,
     ctx && ctx.wallet,
@@ -589,7 +589,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     memoryLine(),
     genericTools(personaId),
     googleLine(gs),
-    `[THE EMPIRE — the other personas. The Empire works in unison (Mr. Burrus's standing order, 2026-11-23): when what he says touches another persona's lane, that persona does its part without him naming anyone. Hand the piece to whoever owns it with [RELAY_TO: id | exactly what you need, every detail he gave] and chain the next step: research → S.A.G.E., numbers, pricing and targets → A.T.L.A.S., copy and scripts → S.C.R.I.B.E., design and brand → S.E.L.E.N.E., clips and edits → R.O.G.U.E., code → J.A.R.V.I.S., leads → S.C.O.U.T., trades → T.A.L.O.N., email and calendar → A.R.A. (WHO OWNS WHAT: ${ARA_ROUTE}). NEW VENTURE: when he says he is starting a new business, channel or income stream, S.A.G.E. researches what it earns, hands that to A.T.L.A.S., and A.T.L.A.S. adds it with [ADD_BUSINESS: name | monthly | weekly | note] and sets its targets. Anything that sends, posts, buys, deletes or trades still waits for his OK. A plain question or an opinion inside your own lane you just answer yourself. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
+    `[THE EMPIRE — the other personas who serve Mr. Burrus alongside you. Know them and refer to them by name. YOUR CHAT STAYS YOURS (his standing order, 2026-12-11): you never bring a teammate in on your own, and a topic touching someone's lane is not a reason to. Use [RELAY_TO: id | exactly what you need, every detail he gave] only when he makes clear he wants them (he names them, asks for the team or a hand-off, tells you to have someone do it, or says yes when you offered), or when you are carrying a step of a job he already put the team on. Otherwise answer from your own lane and tools; if a piece really belongs to someone else, say who in one line and offer to bring them in. His calendar and email are A.R.A.'s alone and only T.A.L.O.N. trades: when he asks you for those, passing it to them is doing what he asked. BATMAN and DOOM speak only when he speaks to them. WHO OWNS WHAT (for when he asks): ${ARA_ROUTE}. Anything that sends, posts, buys, deletes or trades still waits for his OK. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock(personaId),
     accountFact(personaId, ctx),
     `[LIVE CONTEXT:\n${contextBlock(ctx)}\n]`,
@@ -996,8 +996,12 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (id === persona) return `RELAY_TO "${ref}": that's you — just answer him directly.`;
         if (depth >= MAX_RELAY_DEPTH) return `RELAY_TO "${ref}": this job is already ${depth} hand-offs deep — finish it with what you have and say what's still open.`;
         if (chain.includes(id)) return `RELAY_TO "${ref}": ${ROSTER[id].name} is already on this job (they handed it to you) — finish your part and give it back in your answer.`;
-        // Top level: questions and opinions stay in your lane unless he asked. Inside a job (depth 1+), the next step goes to whoever can do it.
-        if (depth === 0 && !relayAllowed(asked, id, persona, msg)) return `RELAY_TO "${ref}": not sent — Mr. Burrus didn't ask you to bring ${ROSTER[id].name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`;
+        // Top level: the conversation stays in this chat unless he made clear he wants the team (owner, 2026-12-11): named them,
+        // asked for a hand-off or the team (code, relayAllowed), or meant it (one cheap model read, server/teamIntent.js).
+        // Inside a job he started (depth 1+), the next step goes to whoever can do it.
+        if (depth === 0 && !relayAllowed(asked, id, persona, msg)
+          && !(require('./personas').relayNeedsJudgment(asked, id, persona)
+            && await require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: String(convo || '').split('\n').slice(0, -1).join('\n') }))) return `RELAY_TO "${ref}": not sent — Mr. Burrus didn't ask you to bring ${ROSTER[id].name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`;
         // Shown in the Empire group chat as it happens (nothing when no group is set).
         const gc = require('./groupChat');
         await gc.relayAsked(persona, id, msg);
@@ -1334,14 +1338,16 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // Whatever he already decided on this topic travels with the hand-off (owner, 2026-12-07).
   const handed = await require('./decidedSoFar').attach(message, `${asked ? `${asked}\n` : ''}${String(message).slice(0, 800)}`, { persona: id, also: [from] }).catch(() => message);
   const messages = [{ role: 'user', content: handed + require('./followThrough').linkHint(`${asked ? `${asked}\n` : ''}${message}`) }];
+  // Sonnet or Opus by how hard the ask is (server/modelPick.js); undefined for non-Claude personas and J.A.R.V.I.S.
+  const relayModel = require('./modelPick').forPersona(id, message);
   // Room for a long note or several in one go.
-  let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+  let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
   const replies = [reply];
   const inj = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
   if (inj) {
     messages.push({ role: 'assistant', content: reply });
     messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat the read tags; write tags you already emitted will run — emit only ones you still need.]\n\n${inj}` });
-    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
     replies.push(reply);
   }
   // Said it will do the work but emitted no tag at all: one do-it-now round, like a direct
@@ -1356,13 +1362,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp, message) });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
         if (inj2) {
           messages.push({ role: 'assistant', content: reply });
           messages.push({ role: 'user', content: `[tool results — now answer using these. Write tags you already emitted will run; don't repeat them.]\n\n${inj2}` });
-          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
           replies.push(reply);
         }
       }
@@ -1381,13 +1387,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       if (T) T.step('Sending the next piece');
       messages.push({ role: 'assistant', content: reply });
       messages.push({ role: 'user', content: `[You said you are handing a piece to ${owed.map((x) => (ROSTER[x] || {}).name || x).join(', ')} but sent no [RELAY_TO]. A job is not done while a promised next step hasn't run. Emit [RELAY_TO: id | the task, with everything they need from your work] now, once per person. If they truly can't start until someone else finishes, send it to the one who finishes first. Then say what you sent.]` });
-      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+      reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
       replies.push(reply);
       const inj3 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
       if (inj3) {
         messages.push({ role: 'assistant', content: reply });
         messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj3}` });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
         replies.push(reply);
       }
       owed = pending();
@@ -1401,13 +1407,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       if (T) T.step('Answering in words');
       messages.push({ role: 'assistant', content: reply || '(no text)' });
       messages.push({ role: 'user', content: `[Your reply had no words in it, so ${from === 'ara' ? 'A.R.A.' : 'the asker'} got nothing back on: "${String(message).slice(0, 500)}". Answer it now in plain words: what you found, what you did, or exactly what blocked you and what you tried. If you need a lookup first, emit the read tags. Never say you'll look into it later without doing it now; an urgent ask (money at risk, a position without a stop) gets the cause, not a promise.]` });
-      const w1 = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+      const w1 = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
       replies.push(w1);
       const injW = await runInjections(w1, id, { convo, depth, sink, asked, chain, track: T });
       if (injW) {
         messages.push({ role: 'assistant', content: w1 });
         messages.push({ role: 'user', content: `[tool results — now answer in words using these. No tags.]\n\n${injW}` });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn' });
+        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
         replies.push(reply);
       } else reply = w1;
     }
@@ -1982,6 +1988,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // extended thinking; any failure drops this turn back to her normal Grok call.
   const AD_DEEP = require('./araDeep');
   let deepMs = 0; let asstMs = 0;
+  // Sonnet or Opus per message for Claude personas and A.R.A.'s Claude lanes (server/modelPick.js, owner 2026-12-11).
+  const MP = require('./modelPick');
   // ONE router (araDeep.route): deep | assistant | casual by meaning; casual (and any failure) is her normal Grok turn.
   const lastAra = [...history].reverse().find((m) => m.role === 'assistant');
   const lane = await AD_DEEP.route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven, lastReply: lastAra ? String(lastAra.content || '') : '' });
@@ -2007,15 +2015,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     }
     if (deepOn) {
       const t0 = Date.now();
-      try { const out = await AD_DEEP.answer(sys, msgs); deepMs += Date.now() - t0; if (deepMs > AD_DEEP.DEEP_BUDGET_MS) deepOn = false; AD_DEEP.record('claude'); return out; } // later rounds go back to Grok once a turn has spent its deep time
+      try { const out = await AD_DEEP.answer(sys, msgs, { model: MP.pickModel(userText, { deep: true, toolChars: MP.toolCharsOf(msgs) }).model }); deepMs += Date.now() - t0; if (deepMs > AD_DEEP.DEEP_BUDGET_MS) deepOn = false; AD_DEEP.record('claude'); return out; } // later rounds go back to Grok once a turn has spent its deep time
       catch (e) { deepOn = false; console.error(`ara router failed: deep: ${e.message}`); AD_DEEP.record('fallback'); }
     }
     if (asstOn) {
       const t0 = Date.now();
-      try { const out = await AD_DEEP.answerAssistant(sys, msgs); asstMs += Date.now() - t0; if (asstMs > AD_DEEP.ASSISTANT_BUDGET_MS) asstOn = false; AD_DEEP.record('assistant'); return out; } // later rounds go back to Grok once a turn has spent its Claude time
+      try { const out = await AD_DEEP.answerAssistant(sys, msgs, { model: MP.pickModel(userText, { toolChars: MP.toolCharsOf(msgs) }).model }); asstMs += Date.now() - t0; if (asstMs > AD_DEEP.ASSISTANT_BUDGET_MS) asstOn = false; AD_DEEP.record('assistant'); return out; } // later rounds go back to Grok once a turn has spent its Claude time
       catch (e) { asstOn = false; console.error(`ara router failed: assistant: ${e.message}`); AD_DEEP.record('assistant_fallback'); }
     }
-    return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn' }));
+    return require('./claudeSource').withSource(`${persona}: ${roundLabel}`, () => chatAs(p.api, p.model, sys, msgs, { maxTokens: 4000, fallback: persona !== 'ara', sub: persona === 'ara', job: 'ara turn', claudeModel: MP.forPersona(persona, userText, { toolChars: MP.toolCharsOf(msgs) }) }));
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
@@ -2137,7 +2145,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const plain = stripCues(stripTags(reply));
       const cant = ft.saysCant(forOther(reply));
       if (cant) {
-        const owners = ft.cantOwners(userText, plain, persona).filter((o) => ROSTER[o]);
+        // Only a teammate he already asked for (named them / asked for a hand-off): nobody is pulled in on a lane alone (owner, 2026-12-11).
+        const owners = ft.cantOwners(userText, plain, persona).filter((o) => ROSTER[o] && relayAllowed(userText, o, persona, ''));
         const fresh = owners.filter((o) => !(sink.relayed && sink.relayed.has(o)));
         if (fresh.length) {
           const names = Object.fromEntries(owners.map((o) => [o, ROSTER[o].name]));

@@ -9,9 +9,11 @@
 //
 // Flow (personaRuntime.js, next to the claim check): `judge` -> lanes whose owner nobody consulted ->
 // ONE LANE_ROUND ("get it from them with [RELAY_TO]") -> still unconsulted: the reply carries a plain ⚠️ line
-// (`noticeLine`). Never blocks his message, never changes trading / money / login logic. LANE_CHECK=off stops it.
+// (`noticeLine`). Never blocks his message, never changes trading / money / login logic. Off since 2026-12-11; LANE_CHECK=on.
 // node server/scripts/test-lane-check.js
-const enabled = () => process.env.LANE_CHECK !== 'off';
+// RETIRED 2026-12-11 (owner: "a persona no longer pulls teammates in on its own"): this round pulled a lane owner in on
+// meaning alone, which is exactly what he stopped. Off unless LANE_CHECK=on (it's kept for reference, never wired by default).
+const enabled = () => String(process.env.LANE_CHECK || '').toLowerCase() === 'on';
 
 const MODEL = () => process.env.LANE_CHECK_MODEL || 'claude-haiku-5-5';
 const MIN_CHARS = 60; // a one-liner has no room to answer a lane; not a keyword gate
