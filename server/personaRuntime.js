@@ -1949,6 +1949,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
     { const hb = await require('./holds').block(persona).catch(() => ''); if (hb) sys = `${sys}\n\n${hb}`; }
   }
+  // His answer to tonight's 9 PM report (keep / push off): acted on in code, then J.A.R.V.I.S. tells him (server/jarvisNightly.js).
+  if (persona === 'jarvis' && !replay && !group && !queue && !/^\[(SENT ON YOUR OWN|The server restarted|He tapped)/.test(String(userText))) {
+    const nb = await require('./jarvisNightly').answer(userText).catch((e) => { console.error(`jarvis nightly failed: answer: ${e.message}`); return ''; });
+    if (nb) sys = `${sys}\n\n${nb}`;
+  }
   if (persona === 'haven') {
     const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
     if (ck) sys = `${sys}\n\n${ck}`;

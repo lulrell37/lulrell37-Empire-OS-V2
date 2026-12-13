@@ -213,6 +213,20 @@ async function runResearch(w, signal) {
   return { status: 'done', result: String(brief || ''), note: { title, link: link || '' } };
 }
 
+// The 9 PM report (server/jarvisNightly.js): a job waiting in line that he pushes off waits until `at` (the morning);
+// one he keeps is let go at once. A hold never drops the job, it only keeps it from starting before then.
+function armHold(w) {
+  const ms = Math.max(0, (w.holdUntil || 0) - Date.now());
+  const t = setTimeout(() => pump(), Math.min(ms, 2 ** 31 - 1) + 50); if (t.unref) t.unref();
+}
+async function holdJob(id, at) {
+  await load();
+  const w = list[String(id)];
+  if (!w || w.status !== 'queued') return false;
+  update(w, { holdUntil: at || null });
+  if (at) armHold(w); else pump();
+  return true;
+}
 // Next in line that may start: total under HARD_CAP (8), and browse only while no other browse runs.
 function pump() {
   if (!list) return;
@@ -220,7 +234,7 @@ function pump() {
     const run = running();
     if (run.length >= MAX()) return;
     const browsing = run.filter((w) => w.kind === 'browse').length;
-    const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+    const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
@@ -1036,6 +1050,7 @@ async function recover() {
   }
   await adoptLimited().catch((e) => console.error(`workers failed: auto rerun: adopting limit failures: ${e.message}`));
   for (const w of Object.values(list)) if (w.status === 'queued' && w.rerunAt) armRerun(w); // a waiting rerun survives the restart
+  for (const w of Object.values(list)) if (w.status === 'queued' && w.holdUntil) armHold(w); // a job he pushed off to the morning too
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
@@ -2056,3 +2071,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 async function kick() { await load(); boardKick(); }
 
 module.exports = { previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports.holdJob = holdJob;
