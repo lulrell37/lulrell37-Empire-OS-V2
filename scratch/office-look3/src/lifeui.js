@@ -46,7 +46,7 @@ const CSS = `
 `;
 
 const APPS = [
-  ['msgs', 'Messages', '💬', '#2f9e44'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
+  ['msgs', 'Messages', '💬', '#2f9e44'], ['contacts', 'Contacts', '👥', '#0b7285'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
   ['tasks', 'Tasks', '✅', '#1971c2'], ['money', 'Money', '💵', '#2b8a3e'], ['people', 'People', '❤️', '#c2255c'], ['web', 'Browser', '🌐', '#5f3dc4'],
   ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
 ];
@@ -121,9 +121,9 @@ export class LifeUI {
   }
   banner(it) {
     const b = document.createElement('div'); b.className = 'ban';
-    const icon = it.source === 'telegram' ? '✈️' : it.source === 'phone' ? '📱' : it.source === 'sentinel' ? '⚠️' : '🔔';
+    const icon = it.source === 'telegram' ? '✈️' : it.source === 'phone' ? '📱' : it.source === 'sentinel' ? '⚠️' : it.source === 'npc' ? '💬' : '🔔';
     b.innerHTML = `<b>${icon} ${esc(it.title || it.from || it.persona || 'Empire')}</b>${esc(String(it.text || '').slice(0, 160))}`;
-    b.onclick = () => { b.remove(); this.openPhone(it.source === 'telegram' ? 'tg' : 'alerts'); };
+    b.onclick = () => { b.remove(); if (it.npc) { this.openPhone('msgs'); this.npcChat(it.npc); return; } this.openPhone(it.source === 'telegram' ? 'tg' : 'alerts'); };
     this.$ban.prepend(b); while (this.$ban.children.length > 3) this.$ban.lastChild.remove();
     setTimeout(() => b.remove(), 7000);
   }
@@ -189,10 +189,93 @@ export class LifeUI {
     const fn = this['app_' + app]; if (fn) fn.call(this, scr);
   }
 
-  // Messages: the personas, the same conversation as Telegram and the app
+  // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,
+  // the same conversation as Telegram and the app). Telegram stays its own app.
   app_msgs(scr) {
-    scr.innerHTML = this.head('Messages') + CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li" data-p="${id}"><span style="color:${p ? p.color : '#9fc3e6'}">●</span> ${esc(nm)}<small>${p ? esc(p.role) : ''}</small></div>`; }).join('');
+    const met = this.metPeople().sort((a, b) => (b.last || 0) - (a.last || 0) || ((b.met || {}).at || 0) - ((a.met || {}).at || 0));
+    scr.innerHTML = this.head('Messages') +
+      (met.length ? '<div class="note">People you met</div>' + met.map((c) => `<div class="li" data-n="${esc(c.id)}">👤 ${esc(c.name)}<small>${esc(this.aboutLine(c))}${c.last ? ' · texted ' + ago(c.last) : ''}</small></div>`).join('') + '<div class="note">The Empire</div>' : '') +
+      CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li" data-p="${id}"><span style="color:${p ? p.color : '#9fc3e6'}">●</span> ${esc(nm)}<small>${p ? esc(p.role) : ''}</small></div>`; }).join('');
     this.wire(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
+    scr.querySelectorAll('[data-n]').forEach((d) => d.onclick = () => this.npcChat(d.dataset.n, 'msgs'));
+  }
+
+  // ---- Contacts (owner, 2026-12-13): only people from the game. Someone he talks to in the city is added on the spot
+  // (main.js meetPerson); the Empire personas in the office are always here, and the ones he meets out in the world too.
+  metPeople() { return Object.values(this.life.contacts()).filter((c) => c && c.id && !c.persona && c.gender); }
+  personaContacts() {
+    const ids = [...(this.ORDER || []).filter((id) => this.PERSONAS[id]), ...Object.values(this.life.contacts()).filter((c) => c && c.persona).map((c) => c.persona)];
+    return [...new Set(ids)].filter((id) => CHAT_PERSONAS.includes(id) || this.PERSONAS[id]).map((id) => {
+      const p = this.PERSONAS[id], met = this.life.contacts()['persona:' + id];
+      return { id: 'persona:' + id, persona: id, name: p ? p.name : NAMES[id] || (met && met.name) || id, role: p ? p.role : (met && met.role) || '', color: p ? p.color : '#9fc3e6', met: met && met.met };
+    });
+  }
+  aboutLine(c) { return [c.gender === 'female' ? 'Woman' : c.gender === 'male' ? 'Man' : '', c.age ? c.age : '', c.job].filter(Boolean).join(', ') + (c.met && c.met.where ? ' · met in ' + c.met.where : ''); }
+  app_contacts(scr) {
+    const all = [...this.metPeople(), ...this.personaContacts()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    scr.innerHTML = this.head('Contacts — ' + this.life.who.name) + (all.length ? all.map((c) => `<div class="li" data-c="${esc(c.id)}">${c.persona ? `<span style="color:${c.color}">●</span>` : '👤'} ${esc(c.name)}<small>${esc(c.persona ? c.role : this.aboutLine(c))}</small></div>`).join('') : '') +
+      (this.metPeople().length ? '' : '<div class="note">Talk to someone in the city and they go in your contacts.</div>');
+    this.wire(scr); scr.querySelectorAll('[data-c]').forEach((d) => d.onclick = () => this.contactCard(d.dataset.c));
+  }
+  contactCard(id) {
+    const scr = this.$phone.querySelector('.scr'); this.app = 'contact:' + id;
+    const c = id.startsWith('persona:') ? this.personaContacts().find((x) => x.id === id) : this.life.contacts()[id];
+    if (!c) return this.show('contacts');
+    const when = c.met && c.met.at ? new Date(c.met.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+    // Calls only for people who have a voice: the personas (their talk window; inside the app, their voice). NPCs are text only for now.
+    const call = c.persona ? '<button id="cCall">📞 Call</button>' : '<button id="cCall" disabled title="No voice yet" style="opacity:.45">📞 No voice yet</button>';
+    scr.innerHTML = this.head(c.name, 'contacts') + `<div style="text-align:center;font-size:44px;margin:6px 0">${c.persona ? `<span style="color:${c.color}">●</span>` : '👤'}</div>` +
+      `<div class="note" style="text-align:center">${esc(c.persona ? c.role : this.aboutLine(c))}</div>` + (!c.persona && c.role ? `<div class="note">${esc(c.role)}</div>` : '') + (!c.persona && c.look ? `<div class="note">Looks: ${esc(c.look)}</div>` : '') +
+      (when || (c.met && c.met.where) ? `<div class="note">Met ${c.met && c.met.where ? 'in ' + esc(c.met.where) + ' ' : ''}${when ? 'on ' + esc(when) : ''}</div>` : '') +
+      `<div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button id="cText">💬 Text</button>${call}</div>`;
+    this.wire(scr);
+    scr.querySelector('#cText').onclick = () => (c.persona ? this.chat(c.persona) : this.npcChat(c.id, 'contacts'));
+    if (c.persona) scr.querySelector('#cCall').onclick = () => { if (this.onTalk) { this.closePhone(); this.onTalk(c.persona); } else this.chat(c.persona); };
+  }
+  // A thread with someone he met: their replies are one Grok call each, only when he sends a text.
+  async npcChat(id, back = 'msgs') {
+    const c = this.life.contacts()[id]; if (!c) return this.show(back);
+    const scr = this.$phone.querySelector('.scr'); this.app = 'npc:' + id;
+    if (!this.api.linked) return this.needLink(scr, c.name);
+    scr.innerHTML = this.head(c.name, back) + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr);
+    const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input maxlength="1000" placeholder="Text ' + esc(c.name) + '…"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
+    const inp = comp.querySelector('input'), send = async () => { const t = inp.value.trim(); if (!t || this.chatPending[id]) return; inp.value = ''; await this.sendNpc(id, t); };
+    comp.querySelector('button').onclick = send; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    await this.loadNpc(id);
+  }
+  async loadNpc(id) {
+    try {
+      const j = await this.api.get(`/game/npc/${encodeURIComponent(id)}?player=${encodeURIComponent(this.life.s.player)}`);
+      if (this.app !== 'npc:' + id) return j;
+      const msgs = j.messages || [];
+      this.drawThread(id, msgs);
+      if (!msgs.length && !this.chatPending[id]) { const b = this.$phone.querySelector('.msgs'); if (b) b.innerHTML = `<div class="note">You met ${esc(this.life.contacts()[id].name)} in the city. Say hi.</div>`; }
+      return j;
+    } catch (e) { const m = this.$phone.querySelector('.msgs'); if (m && this.app === 'npc:' + id) m.innerHTML = `<div class="err">${esc(e.message)}</div>`; return null; }
+  }
+  async sendNpc(id, text) {
+    const c = this.life.contacts()[id]; if (!c) return;
+    this.chatPending[id] = text; const box = this.$phone.querySelector('.msgs');
+    if (box && this.app === 'npc:' + id) { if (box.querySelector('.note')) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); const s = this.$phone.querySelector('.scr'); s.scrollTop = s.scrollHeight; }
+    this.life.fill({ social: 5 }, 'talked'); this.life.textedNow(id); this.life.save();
+    const player = this.life.s.player;
+    try {
+      let j = await this.api.post(`/game/npc/${encodeURIComponent(id)}`, { player, contact: c, text }, 90000);
+      // a slow reply still lands in the thread: look again for a while
+      for (let i = 0; j && j.pending && i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 4000));
+        const t = await this.api.get(`/game/npc/${encodeURIComponent(id)}?player=${encodeURIComponent(player)}`);
+        const ms = t.messages || [], last = ms[ms.length - 1];
+        if (last && last.role !== 'user') j = { reply: last.content };
+      }
+      delete this.chatPending[id];
+      if (this.app === 'npc:' + id) await this.loadNpc(id);
+      else if (j && j.reply) this.banner({ title: c.name, text: j.reply, source: 'npc', npc: id });
+      if (j && j.pending) this.toast(c.name + " hasn't answered yet.", 4000);
+    } catch (e) {
+      delete this.chatPending[id]; this.toast(`${c.name} didn't answer: ${e.message}`, 5000);
+      if (this.app === 'npc:' + id) { await this.loadNpc(id); const b = this.$phone.querySelector('.msgs'); if (b) b.insertAdjacentHTML('beforeend', `<div class="err">No reply (${esc(e.message)}). Send again to try once more.</div>`); }
+    }
   }
   async chat(persona) {
     if (this.onTalk) { this.closePhone(); return this.onTalk(persona); }   // the game's chat box (talkbox.js): voice, the same thread
