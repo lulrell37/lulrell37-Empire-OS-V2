@@ -56,3 +56,20 @@ Owner: "I hate the block and cylinder concept, need more realism ... look up a b
 - Furniture is Poly Haven (CC0) glTF, listed in `src/estateCatalog.js`, loaded by `src/estateProps.js` (cutaway applied). `node fetch-city-assets.mjs` fetches it with the materials; `pack-city.mjs` inlines it (textures 512 px).
 - The bathroom and kitchen rooms inside the estates (`amenities.js`) now use dark oak walls in Wayne Manor and stone in the keep.
 - Stills: `node estate-views.mjs <prefix> [view]`. Views: `wayne`, `doom`, the `in_*` interiors, and `wayne_play` / `doom_play` (the game's own camera with him inside).
+
+## Taps, the browser, bathrooms, the task list, people (2026-12-13)
+
+Owner: "I click the top of the bed, it doesn't work… the bathrooms don't work… the tasks stay open at the top… the residents that
+walk by, I can't click on them", and the computer should open his browser, not the site.
+
+- **Hit areas** (`src/pick.js`): every interactable has a box around the whole thing (`box`: the bed, the computer, the door,
+  every fixture, TV, couch, kiosks; a generous one from its radius otherwise) and a tap's ray is tested against them, so any
+  face counts. The bed's point used to sit past its foot corner, so a tap on the top of the bed missed.
+- **People**: residents, the street crowd, the laptop walkers and the other playable character are picked by a body box where
+  each one really is (`pickWalker`); whoever is in front along the ray wins. The photo residents were never looked for at all.
+- **Computer / phone Browser**: `openBrowser` (lifeui.js), a full-screen start page with an address bar on every page.
+- **Bathrooms**: a tap opens a menu (Use the toilet / Take a shower / Wash up); he walks in, sits or showers (`P.act`) and the
+  need fills. The homes' 1 m grid sealed the bathroom door (doorways are opened in the grid now) and the estates' 2 m grid seals
+  whole rooms, so the walk goes to the nearest reachable point and then through the room's doorway (`routeTo`, `via`).
+- **Tasks widget**: tap the header to fold or open it; kept in this browser.
+- Tests: `node test-pick.mjs` (no browser), `node test-interact.mjs` (q=low, 640x360, memory watchdog).

@@ -27,4 +27,6 @@ export function buildHome(scene,o={}){const HX=o.ox??2000,HZ=o.oz??2000,c0=o.col
   const L=new THREE.PointLight(0xffe2b0,40,22,1.5);L.position.set(HX,2.6,HZ-1);scene.add(L);
   const L2=new THREE.PointLight(0xfff0d8,18,16,1.5);L2.position.set(HX-4,2.4,HZ+2);scene.add(L2);
   const sign=labelSprite(o.sign||'HOME','#e0b02a','',.9);sign.position.set(HX,3.3,HZ-4.8);scene.add(sign);
-  return{ox:HX,oz:HZ,nav,meshes:[m1,m2,sign,L,L2],door:{x:HX,z:HZ+4.3},pc:{x:HX+6.1,z:HZ+2.5,go:[HX+4.7,HZ+2.5]},bed:{x:HX-3.6,z:HZ-1},spawn:{x:HX,z:HZ+3.2},lights:[L,L2]};}
+  return{ox:HX,oz:HZ,nav,meshes:[m1,m2,sign,L,L2],door:{x:HX,z:HZ+4.3,box:[HX-1.4,0,HZ+4.9,HX+1.4,.5,HZ+5.5]},pc:{x:HX+6.1,z:HZ+2.5,go:[HX+4.7,HZ+2.5],box:[HX+5.4,0,HZ+1.9,HX+6.9,1.5,HZ+3.1]},
+  // the bed's point is its middle and its box is the whole bed (it used to be a point past its foot corner, so a tap on the top of the bed missed)
+  bed:{x:HX-5.6,z:HZ-3.2,go:[HX-3.7,HZ-2.4],box:[HX-6.8,0,HZ-4.8,HX-4.4,1,HZ-1.6]},spawn:{x:HX,z:HZ+3.2},lights:[L,L2]};}
