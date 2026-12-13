@@ -31,7 +31,7 @@ function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get(
 addEventListener('resize',resize);resize();
 
 const sky=new Sky(scene,renderer,mobile);if(q.get('t')){sky.real=false;sky.set(+q.get('t'),true);}if(q.get('still'))sky.auto=false;if(q.get('wx'))sky.forceWeather(q.get('wx'));
-const world=buildWorld(scene,mobile,mobile?.7:1);
+const _n0=scene.children.length;const world=buildWorld(scene,mobile,mobile?.7:1);const WORLD_ROOTS=scene.children.slice(_n0);
 const office=await buildOffice(scene,mobile);
 // one interior per household: his place and Dion's house (owner 2026-12-12: Dion playable)
 const homes={tarell:buildHome(scene),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;
@@ -39,10 +39,11 @@ const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 // bathrooms everywhere, kitchens where real life has them, city restrooms + food (amenities.js)
 const amen=buildAmenities(scene,{world,office,homes,places,OC,OFFY,LY});
 // the real trees every place above planted (trees.js): one instanced card set per species
-const trees=buildTrees(scene,{shadows:!mobile});
+const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:!mobile});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
-const cars=new Cars(scene,mobile?28:44,mobile);
-const walkers=new Walkers(scene,world.nav,makeFigure);   // S.C.O.U.T. and P.U.L.S.E. on the streets with laptops
+const cars=new Cars(scene,mobile?28:44,mobile);const STREET_ROOTS=scene.children.slice(_n1);
+// S.C.O.U.T. and P.U.L.S.E. with laptops, walking the office floor (owner, 2026-12-13: "put Scout and Pulse back in the office")
+const walkers=new Walkers(scene,office.nav,makeFigure,{y:OFFY,mode:'office',spots:[[14,-20],[20,-24],[26,-20],[32,-24],[36,-20],[14,-31],[22,-28],[30,-31],[36,-28],[25,-26]]});
 const jobs=new JobSim();
 // ---- photo-built Sims-style people (rigged, animated, level of detail); anything that fails to load keeps the simple figure
 const anims=await loadAnims().catch(e=>{console.warn('animations failed',e&&e.message);return null;});
@@ -51,7 +52,12 @@ if(anims)for(const id of RIGGED){try{await upgradeFigure(office.figs[id],id,anim
 // her mansion and lab copies get the same photo-built body as the office one (owner 2026-12-13: "why does stephanie not have her updated body type?")
 const PLACE_RIGGED=[['stephanie_home','stephanie'],['stephanie_lab','stephanie']].map(([aid,id])=>[places.byId(aid),id]).filter(([a])=>a);
 if(anims)for(const [a,id] of PLACE_RIGGED){try{await upgradeFigure(a.fig,id,anims);}catch(e){console.warn('body failed',a.id,e&&e.message);}}
-const residents=anims?await new Residents(scene,world.nav,anims,labelSprite,crowd.list.slice(0,5).map(c=>[c.x,c.z])).init().catch(e=>{console.warn('residents failed',e&&e.message);return null;}):null;
+const _n2=scene.children.length;const residents=anims?await new Residents(scene,world.nav,anims,labelSprite,crowd.list.slice(0,5).map(c=>[c.x,c.z])).init().catch(e=>{console.warn('residents failed',e&&e.message);return null;}):null;
+// Inside a building the city isn't drawn or animated (owner, 2026-12-13: "when in building have everything unload, would that help?"):
+// in the office the street life, trees and the estates go (the downtown blocks stay, they're the view out of the glass);
+// at home, in the Batcave and the lab, all of it. Nothing is thrown away, so walking back out is instant.
+const LIFE_ROOTS=[...STREET_ROOTS,...scene.children.slice(_n2),places.gCity];
+function cityShown(m){const all=m==='city',view=all||m==='office';for(const o of LIFE_ROOTS)o.visible=all;for(const o of WORLD_ROOTS)o.visible=view;}
 const lodFigures=()=>{for(const id of RIGGED){const b=office.figs[id].userData.rigged;if(b)b.lod(camera.position.distanceTo(office.figs[id].position));}
   for(const [a] of PLACE_RIGGED){const b=a.fig.userData.rigged;if(b&&a.group.visible)b.lod(camera.position.distanceTo(a.fig.getWorldPosition(_lodV)));}};const _lodV=new THREE.Vector3();
 // ---- player: Mr. Burrus
@@ -166,7 +172,7 @@ let boardFocus=0;
 function handleTap(px,py){if(busy)return;closeDialogue(false);
   const pid=pickPersona(px,py);if(pid){selectPersona(pid);return;}
   const act0=pickActor(px,py);if(act0){talkToActor(act0);return;}
-  if(P.mode==='city'){const hw=planeHit(px,py,.95),w=hw&&walkers.pick(hw);if(w){walkers.hold(w,40);talkToActor(w);return;}}
+  if(P.mode===walkers.mode){const hw=planeHit(px,py,floorY()+.95),w=hw&&walkers.pick(hw);if(w){walkers.hold(w,40);talkToActor(w);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
@@ -216,7 +222,7 @@ function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} 
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
 function setMode(m){closeDialogue();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
-  places.setMode(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
+  places.setMode(m);cityShown(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
 function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
   const t0=t;cam.rise={t0,from:{ty:cam.ty,dist:cam.dist,pitch:cam.pitch},dur:3.4};
@@ -307,7 +313,7 @@ let boardT=0,lastFrame=performance.now(),slow=0,streamT=0;
 function step(dt){t+=dt;
   // streaming (stream.js): what's near him or the camera loads, four times a second
   streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);lodFigures();cars.update(dt);jobs.tick(dt);
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?heightAt(cam.px,cam.pz):baseY())+1;}   // he moved the camera: it stays put
   else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
@@ -320,7 +326,7 @@ function step(dt){t+=dt;
   boardT-=dt;if(boardT<=0){boardT=P.mode==='office'?.5:2;drawBoard(office.board,jobs.jobs);}
   if(selected&&Math.floor(t*4)!==Math.floor((t-dt)*4))renderPanel();
   // day/night
-  sky.update(dt,{x:cam.sx,y:cam.sy,z:cam.sz},camera);places.update(dt,P.mode,P);walkers.update(dt,P,P.mode==='city');places.light(sky,P.mode,P);if(world.shopMat)world.shopMat.emissiveIntensity=sky.s.night*.55;
+  sky.update(dt,{x:cam.sx,y:cam.sy,z:cam.sz},camera);places.update(dt,P.mode,P);walkers.update(dt,P,P.mode===walkers.mode);places.light(sky,P.mode,P);if(world.shopMat)world.shopMat.emissiveIntensity=sky.s.night*.55;
   const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;
   const lit=Math.min(1,.15+sky.s.night)*(P.mode==='office'?1:0);office.lights.forEach(l=>l.intensity=lit*(mobile?130:90));
   for(const m of office.holoMeshes)m.rotation.y+=dt*.8;

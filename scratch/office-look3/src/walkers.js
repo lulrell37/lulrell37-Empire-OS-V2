@@ -1,4 +1,5 @@
-// Personas out on the streets (owner, 2026-12-13): S.C.O.U.T. and P.U.L.S.E. walk downtown with laptops, working the leads and
+// S.C.O.U.T. and P.U.L.S.E. with laptops (owner, 2026-12-13: first "out on the streets", then "put Scout and Pulse back in the
+// office"): they walk the office floor now (main.js passes the office's nav, floor height and spots). Before that they walked downtown, working the leads and
 // the numbers; tapping one opens that part of the app (Leads, Analytics). They wander between spots near the tower and the
 // Studio on the city's own nav, stop now and then to type, and turn to face him when he comes close.
 import * as THREE from 'three';
@@ -32,13 +33,13 @@ const WHO = {
 const SPOTS = [[-8, -3], [8, -3], [25, -6], [40, -1], [-25, -6], [-40, -2], [0, -20], [0, 10], [-25, 3], [25, 4], [50, -20], [-50, -20]];
 
 export class Walkers {
-  constructor(scene, nav, makeFigure) {
-    this.nav = nav; this.list = [];
+  constructor(scene, nav, makeFigure, { y = 0, mode = 'city', spots = SPOTS } = {}) {
+    this.nav = nav; this.list = []; this.y = y; this.mode = mode; this.spots = spots;
     for (const [id, w] of Object.entries(WHO)) {
       const fig = makeFigure({ shirt: w.shirt, pants: w.pants, skin: w.skin, hair: w.hair, label: w.name, labelColor: w.color, sub: w.role, big: true });
       const P = fig.userData.P; P.hips.add(laptop(w.color)); scene.add(fig);
-      const st = nav.nearest(w.at[0], w.at[1], 20) || w.at;
-      this.list.push({ id, persona: id, name: w.name, role: w.role, app: w.app, lines: w.lines, fig, x: st[0], z: st[1], yaw: 0, path: null, wait: 2 + Math.random() * 6, mode: 'city', group: fig, speed: 1.5 });
+      const at = spots === SPOTS ? w.at : spots[id === 'scout' ? 0 : spots.length - 1], st = nav.nearest(at[0], at[1], 20) || at;
+      this.list.push({ id, persona: id, name: w.name, role: w.role, app: w.app, lines: w.lines, fig, x: st[0], z: st[1], yaw: 0, path: null, wait: 2 + Math.random() * 6, mode: this.mode, y: this.y, group: fig, speed: 1.5 });
     }
   }
   // the walker near a tap on the ground (h = {x, z}), or null
@@ -53,10 +54,10 @@ export class Walkers {
         if (d < .25) { w.path.shift(); if (!w.path.length) { w.path = null; w.wait = 6 + Math.random() * 12; } }
         else { const s = Math.min(w.speed * dt, d); w.x += dx / d * s; w.z += dz / d * s; w.yaw = Math.atan2(dx, dz); moving = true; } }
       else { w.wait -= dt;
-        const near = P.mode === 'city' && Math.hypot(P.x - w.x, P.z - w.z) < 6; if (near) { w.yaw = Math.atan2(P.x - w.x, P.z - w.z); w.wait = Math.max(w.wait, 2); }
-        if (w.wait <= 0) { for (let k = 0; k < 6 && !w.path; k++) { const s = SPOTS[Math.floor(Math.random() * SPOTS.length)], n = this.nav.nearest(s[0] + (Math.random() - .5) * 6, s[1] + (Math.random() - .5) * 4, 12);
+        const near = P.mode === this.mode && Math.hypot(P.x - w.x, P.z - w.z) < 6; if (near) { w.yaw = Math.atan2(P.x - w.x, P.z - w.z); w.wait = Math.max(w.wait, 2); }
+        if (w.wait <= 0) { for (let k = 0; k < 6 && !w.path; k++) { const s = this.spots[Math.floor(Math.random() * this.spots.length)], n = this.nav.nearest(s[0] + (Math.random() - .5) * 6, s[1] + (Math.random() - .5) * 4, 12);
             if (n) { const pa = this.nav.path(w.x, w.z, n[0], n[1]); if (pa && pa.length && pa.length < 90) w.path = pa; } } if (!w.path) w.wait = 3; } }
-      w.fig.position.set(w.x, 0, w.z); let df = ((w.yaw - w.fig.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; w.fig.rotation.y += df * Math.min(1, dt * 8);
+      w.fig.position.set(w.x, this.y, w.z); let df = ((w.yaw - w.fig.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; w.fig.rotation.y += df * Math.min(1, dt * 8);
       w.fig.userData.setPose({ moving, speed: w.speed * 1.4, typing: !moving }, dt);
       // arms forward, holding the laptop (typing when standing still)
       const A = w.fig.userData.P, ty = moving ? 0 : Math.sin(performance.now() * .018 + w.x) * .07;
