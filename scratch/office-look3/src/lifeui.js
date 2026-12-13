@@ -14,12 +14,12 @@ const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v 
 const CSS = `
 #webfull{position:fixed;inset:0;z-index:90;background:#05070b;display:none;flex-direction:column}#webfull .wb{display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0d1420;border-bottom:1px solid #1f2b3c}
 #webfull .wb b{flex:1;font-size:13px;color:#cfe0f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#webfull .wb button{background:#1b2a3e;color:#e8f1ff;border:0;border-radius:8px;padding:7px 11px;font-size:13px}
-#webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
+#webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wb input{flex:1;min-width:0;font:inherit;font-size:14px;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:10px;padding:7px 10px;-webkit-user-select:text;user-select:text}#webfull .sp{flex:1;overflow:auto;padding:28px 18px;color:#cfe0f5;text-align:center}#webfull .sp h2{margin:8px 0 6px;font-size:22px}#webfull .sp .note{font-size:13px;color:#8aa4c0}#webfull .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:22px}#webfull .tiles button{width:96px;background:#0f1722;border:1px solid #2c3a4e;color:#cfe0f5;border-radius:14px;padding:12px 6px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}#webfull .tiles span{width:44px;height:44px;border-radius:12px;background:#1f6feb;color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
 #lifePill{cursor:pointer;display:flex;gap:8px;align-items:center}#lifePill .mood{font-size:20px}#lifePill .nm{font-weight:700;font-size:13px}#lifePill .mn{font-size:11px;color:#9fc3e6}
 #needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
 .nrow{display:flex;align-items:center;gap:6px;margin:3px 0}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
 .mlet{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:#1c2a3c;font-size:11px}
-#tasksW{left:8px;top:64px;width:230px;pointer-events:auto;font-size:12px;display:none}#tasksW .t{display:flex;gap:6px;align-items:flex-start;margin:4px 0;cursor:pointer}
+#tasksW{left:8px;top:64px;width:230px;pointer-events:auto;font-size:12px;display:none}#tasksW .t{display:flex;gap:6px;align-items:flex-start;margin:4px 0;cursor:pointer}#tasksW .th{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none;min-height:22px}#tasksW .tv{font-size:14px;color:#9fc3e6;padding:0 2px}#tasksW.shut{width:auto}
 #banners{left:50%;transform:translateX(-50%);top:max(60px,env(safe-area-inset-top));width:min(380px,calc(100vw - 16px));display:flex;flex-direction:column;gap:6px;z-index:25}
 .ban{background:rgba(10,16,28,.94);border:1px solid rgba(143,180,216,.45);border-radius:14px;padding:8px 12px;pointer-events:auto;cursor:pointer;animation:bin .25s ease-out;font-size:13px}
 .ban b{display:block;font-size:12px;color:#ffd24a}@keyframes bin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
@@ -92,11 +92,17 @@ export class LifeUI {
     try { const rows = await this.api.rows('tasks'); this.tasks = rows.filter((r) => !Number(r.completed)).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9'))); this.renderTasks(); if (this.app === 'tasks') this.show('tasks'); }
     catch (e) { console.warn('tasks failed', e.message); }
   }
+  toggleTasks(v = !this.opts.tasksCollapsed) { this.opts.tasksCollapsed = !!v; LS.set('empire-ui', this.opts); this.renderTasks(); }
   renderTasks() {
     if (!this.opts.tasksWidget || !this.api.linked || this.$needs.style.display === 'block') { this.$tasks.style.display = 'none'; return; }
     const top = this.tasks.slice(0, 4);
     this.$tasks.style.display = 'block';
-    this.$tasks.innerHTML = `<b style="font-size:12px">✅ TASKS · ${this.tasks.length} open</b>` + (top.length ? top.map((t) => `<div class="t" data-id="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') : '<div class="note">All clear.</div>');
+    // a tap on the header folds the list away or opens it again (owner, 2026-12-13: "the tasks stay open at the top. That needs
+    // to be collapsible"); how he left it is kept in this browser (opts.tasksCollapsed) across reloads
+    const shut = !!this.opts.tasksCollapsed;
+    this.$tasks.classList.toggle('shut', shut);
+    this.$tasks.innerHTML = `<div class="th" role="button" aria-expanded="${!shut}" title="${shut ? 'Show tasks' : 'Hide tasks'}"><b style="font-size:12px">✅ TASKS · ${this.tasks.length} open</b><span class="tv">${shut ? '▸' : '▾'}</span></div>` + (shut ? '' : (top.length ? top.map((t) => `<div class="t" data-id="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') : '<div class="note">All clear.</div>'));
+    this.$tasks.querySelector('.th').onclick = (e) => { e.stopPropagation(); this.toggleTasks(); };
     this.$tasks.querySelectorAll('.t').forEach((d) => d.onclick = () => this.completeTask(d.dataset.id));
   }
   async completeTask(id) {
@@ -306,36 +312,58 @@ export class LifeUI {
   }
 
   // Browser: real internet. Sites that refuse to load inside another page open in the real browser (or the app's).
-  // Browser (owner, 2026-12-13: "when i use the internet or open the website on phone or computer it goes full screen"):
-  // the phone is the address bar and bookmarks; every page opens full screen over the game.
-  app_web(scr) {
+  // Browser (owner, 2026-12-13: "when i use the internet or open the website on phone or computer it goes full screen"; then
+  // "when I get on the computer, it should open up my browser full screen, not take me to the Empire site"): the phone's Browser
+  // and the computer at home both open the same full-screen browser: a start page (bookmarks) and an address bar that stays at
+  // the top on every page. tarellbempire.com is one of the bookmarks (and its own app on the phone).
+  marks() {
     const marks = LS.get('empire-marks', [['Tarell B. Empire', SITE], ['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Google', 'https://www.google.com'], ['Weather', 'https://forecast.weather.gov']]);
     if (!marks.some(([, u]) => u === SITE)) marks.unshift(['Tarell B. Empire', SITE]);
-    scr.innerHTML = this.head('Browser') + `<div style="display:flex;gap:6px"><input id="wU" placeholder="Search or type a web address"><button id="wG">Go</button></div>
-      <div id="wM" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${marks.map(([n, u]) => `<button data-u="${esc(u)}">${esc(n)}</button>`).join('')}</div>`;
-    this.wire(scr);
-    const go = (raw) => { let u = String(raw || '').trim(); if (!u) return;
-      if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u);
-      this.openWeb(u, 'Browser', marks); };
-    scr.querySelector('#wG').onclick = () => go(scr.querySelector('#wU').value); scr.querySelector('#wU').onkeydown = (e) => { if (e.key === 'Enter') go(e.target.value); };
-    scr.querySelectorAll('[data-u]').forEach((b) => b.onclick = () => go(b.dataset.u));
+    return marks;
+  }
+  // what's typed in the address bar -> a web address (a search when it isn't one)
+  static toUrl(raw) { let u = String(raw || '').trim(); if (!u) return '';
+    if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u);
+    return u; }
+  app_web() { this.openBrowser('Browser'); }
+  // the full-screen browser's start page
+  openBrowser(title = 'Browser') {
+    this.closePhone(); const marks = this.marks(); this._browser = title;
+    const w = this.$web; w.style.display = 'flex'; w.dataset.page = 'start';
+    w.innerHTML = this.webBar(title, '', marks) + `<div class="sp"><h2>${esc(title === 'Computer' ? '🖥 Computer' : '🌐 Browser')}</h2><div class="note">Type a web address or a search in the bar above, or pick one:</div>
+      <div class="tiles">${marks.map(([n, u]) => `<button data-u="${esc(u)}"><span>${esc(n.slice(0, 1).toUpperCase())}</span>${esc(n)}</button>`).join('')}</div></div>`;
+    this.wireBar(marks); w.querySelectorAll('.sp [data-u]').forEach((b) => b.onclick = () => this.openWeb(b.dataset.u, title, marks));
+    const a = w.querySelector('#wA'); if (a && !matchMedia('(pointer: coarse)').matches) a.focus();
+  }
+  // the top bar: close, home (start page), the address bar, bookmark, open outside
+  webBar(title, u, marks) {
+    return `<div class="wb"><button id="wX" title="Close">✕</button>` + (marks ? `<button id="wH" title="Start page">⌂</button><input id="wA" placeholder="Search or type a web address" value="${esc(u)}" enterkeyhint="go"><button id="wG">Go</button>${u ? '<button id="wB" title="Bookmark">☆</button>' : ''}`
+      : `<b>${esc(title)} · ${esc(u.replace(/^https?:\/\//, ''))}</b>`) + (u ? '<button id="wO" title="Open outside">↗</button>' : '') + '</div>';
+  }
+  wireBar(marks, u) {
+    const w = this.$web, title = this._browser || 'Browser';
+    w.querySelector('#wX').onclick = () => this.closeWeb();
+    const go = () => { const v = LifeUI.toUrl(w.querySelector('#wA').value); if (v) this.openWeb(v, title, marks); };
+    const h = w.querySelector('#wH'); if (h) h.onclick = () => this.openBrowser(title);
+    const a = w.querySelector('#wA'); if (a) { a.onkeydown = (e) => { if (e.key === 'Enter') go(); }; a.onfocus = () => a.select(); }
+    const g = w.querySelector('#wG'); if (g) g.onclick = go;
+    const o = w.querySelector('#wO'); if (o) o.onclick = () => this.openOutside(u);
+    const bm = w.querySelector('#wB'); if (bm) bm.onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
   }
   // tarellbempire.com is its own app on his phone
   app_site() { this.openWeb(SITE, 'Tarell B. Empire'); }
-  // A page full screen over the game (phone Browser, the website app, the computer at home). Sites that refuse to be shown
-  // inside another page (Google, Instagram, banks…) open in the app's own full-screen browser instead.
+  // A page full screen over the game (the browser, the website app). With `marks` it's the browser: the address bar stays on
+  // top. Sites that refuse to be shown inside another page (Google, Instagram, banks…) open in the app's own browser instead.
   openWeb(u, title = 'Browser', marks = null) {
-    this.closePhone();
+    this.closePhone(); if (marks) this._browser = title;
     const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/); const frameUrl = yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1` : u;
     const blocked = /google\.|instagram\.com|facebook\.com|x\.com|twitter\.com|linkedin\.com|chase\.com|bankofamerica|paypal\.com|tiktok\.com|^https:\/\/(www\.)?youtube\.com\/?$/i.test(u) && !yt;
     if (blocked && inApp()) { openUrl(u); return; }
-    const w = this.$web; w.style.display = 'flex';
-    w.innerHTML = `<div class="wb"><button id="wX">✕</button><b>${esc(title)} · ${esc(u.replace(/^https?:\/\//, ''))}</b>${marks ? '<button id="wB">☆</button>' : ''}<button id="wO">↗</button></div>` +
+    const w = this.$web; w.style.display = 'flex'; w.dataset.page = u;
+    w.innerHTML = this.webBar(title, u, marks) +
       (blocked ? `<div class="wn">This site doesn't allow being shown inside another page.<br><br><button id="wO2">Open it</button></div>` : `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe>`);
     const f = w.querySelector('iframe'); if (f) f.src = frameUrl;
-    w.querySelector('#wX').onclick = () => this.closeWeb();
-    w.querySelector('#wO').onclick = () => this.openOutside(u); const o2 = w.querySelector('#wO2'); if (o2) o2.onclick = () => this.openOutside(u);
-    const bm = w.querySelector('#wB'); if (bm) bm.onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
+    this.wireBar(marks, u); const o2 = w.querySelector('#wO2'); if (o2) o2.onclick = () => this.openOutside(u);
   }
   closeWeb() { this.$web.style.display = 'none'; this.$web.innerHTML = ''; }
   openOutside(u) { openUrl(u); }

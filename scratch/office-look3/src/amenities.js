@@ -19,18 +19,20 @@ const MAT = {
   glow: () => new THREE.MeshBasicMaterial({ color: 0xff6a2a, toneMapped: false }),
   stone: () => new THREE.MeshStandardMaterial({ color: 0x8d8f90, roughness: .9 }),
 };
-// What each fixture does (life.js needs + moodlets; mins = game minutes it takes)
+// What each fixture does (life.js needs + moodlets; mins = game minutes it takes; menu = its choice in the tap menu; play = what
+// his character does while using it: sit on it, stand at / in it doing something, or step inside out of sight; on = how far
+// onto the fixture he moves from where he stood, 0 = its middle; secs = real seconds it plays)
 export const USES = {
-  toilet: { name: 'Toilet', verb: 'Using the bathroom', fx: { bladder: 100, hygiene: -4 }, mins: 6 },
-  sink: { name: 'Sink', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3 },
-  shower: { name: 'Shower', verb: 'Taking a shower', fx: { hygiene: 100, energy: 5 }, moodlet: 'fresh', mins: 20 },
-  restroom: { name: 'Restroom', verb: 'Using the restroom', fx: { bladder: 100, hygiene: 8 }, mins: 6 },
-  fridge: { name: 'Fridge', verb: 'Grabbing a snack', fx: { hunger: 22 }, mins: 5 },
-  stove: { name: 'Stove', verb: 'Cooking and eating', fx: { hunger: 70, fun: 5 }, moodlet: 'fed', mins: 45 },
-  coffee: { name: 'Coffee machine', verb: 'Making a coffee', fx: { energy: 22, bladder: -8 }, moodlet: 'coffee', mins: 5 },
-  food: { name: 'Food stand', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15 },
-  tv: { name: 'TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60 },
-  nap: { name: 'Couch', verb: 'Taking a nap', fx: { energy: 35 }, mins: 60 },
+  toilet: { name: 'Toilet', menu: '🚽 Use the toilet', verb: 'Using the bathroom', fx: { bladder: 100, hygiene: -4 }, mins: 6, play: { sit: true, on: .1 }, secs: 3 },
+  sink: { name: 'Sink', menu: '🧼 Wash up', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { emote: 'interact' }, secs: 2.4 },
+  shower: { name: 'Shower', menu: '🚿 Take a shower', verb: 'Taking a shower', fx: { hygiene: 100, energy: 5 }, moodlet: 'fresh', mins: 20, play: { emote: 'interact', on: 0 }, secs: 5 },
+  restroom: { name: 'Restroom', menu: '🚻 Use the restroom', verb: 'Using the restroom', fx: { bladder: 100, hygiene: 8 }, mins: 6, play: { hide: true }, secs: 3 },
+  fridge: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, mins: 5, play: { emote: 'interact' } },
+  stove: { name: 'Stove', menu: '🍳 Cook and eat', verb: 'Cooking and eating', fx: { hunger: 70, fun: 5 }, moodlet: 'fed', mins: 45, play: { emote: 'interact' }, secs: 3.5 },
+  coffee: { name: 'Coffee machine', menu: '☕ Make a coffee', verb: 'Making a coffee', fx: { energy: 22, bladder: -8 }, moodlet: 'coffee', mins: 5, play: { emote: 'interact' } },
+  food: { name: 'Food stand', menu: '🌭 Get food', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15, play: { emote: 'interact' } },
+  tv: { name: 'TV', menu: '📺 Watch TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60, secs: 3 },
+  nap: { name: 'Couch', menu: '🛋 Take a nap', verb: 'Taking a nap', fx: { energy: 35 }, mins: 60, play: { sit: true }, secs: 3 },
 };
 
 class Parts {
@@ -49,15 +51,33 @@ class Parts {
   }
 }
 
+// Which fixtures one tap offers (owner, 2026-12-13: "walk up, pick Use toilet or Shower", Sims-style): the one tapped first,
+// then the others of the same room kind within reach in the same area (a toilet offers the shower and the sink beside it).
+const ROOM = { toilet: 'bath', sink: 'bath', shower: 'bath', fridge: 'kitchen', stove: 'kitchen' };
+export function menuFor(it, spots, reach = 4.5) {
+  const out = [it], k = ROOM[it.use]; if (!k) return out;
+  for (const s of spots) { if (s === it || s.area !== it.area || ROOM[s.use] !== k || Math.hypot(s.x - it.x, s.z - it.z) > reach || s.via !== it.via) continue; // same room only (a bathroom's fixtures share its doorway)
+    if (!out.some((o) => o.use === s.use)) out.push(s); }
+  return out;
+}
+
 // One builder per area. `nav` blocks fixtures and walls; returns the usable spots.
 function kit(P, nav, out, area, M) { // M = { inst, group, y }: real models when the office catalog has them
   const block = (x0, z0, x1, z1) => nav && nav.block(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), 0);
-  const spot = (use, x, z, gx, gz, label) => out.push({ k: 'use', use, name: label || USES[use].name, x, z, r: 1.4, go: [gx, gz], area });
+  // box = [x0, y0, z0, x1, y1, z1] around the whole fixture (y from this area's floor): a tap anywhere on it uses it (pick.js)
+  // via = the bathroom's doorway (outside, inside) when the fixture is in one (pick.js routeTo walks through it)
+  let room = null;
+  const spot = (use, x, z, gx, gz, label, box) => out.push({ k: 'use', use, name: label || USES[use].name, x, z, r: 1.4, go: [gx, gz], area, box: box || [x - .45, 0, z - .45, x + .45, 1.3, z + .45],
+    via: room && x >= room.x0 && x <= room.x1 && z >= room.z0 && z <= room.z1 ? room.via : undefined });
   const YAW = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
   // a real model at (x,z) facing the side you stand on; false if the catalog doesn't have it
   const model = (key, x, z, face, yOff = 0) => { const o = M && M.inst && M.inst(key); if (!o) return false; o.position.set(x, M.y + yOff, z); o.rotation.y = YAW[face] || 0; M.group.add(o); return true; };
   return {
     block, model,
+    // the room the next fixtures stand in (bathroom() sets it): its rectangle and doorway, 0.7 m out and 0.7 m in
+    room(r) { const { x0, z0, x1, z1, door } = r, o = .7, n = door.side;
+      const p = n === 'n' || n === 's' ? [door.at, n === 'n' ? z0 : z1] : [n === 'w' ? x0 : x1, door.at], out = n === 'n' ? [0, -1] : n === 's' ? [0, 1] : n === 'w' ? [-1, 0] : [1, 0];
+      room = { x0, z0, x1, z1, via: [[p[0] + out[0] * o, p[1] + out[1] * o], [p[0] - out[0] * o, p[1] - out[1] * o]] }; },
     // a partition wall from (x0,z0) to (x1,z1) (axis aligned), optional doorway [from,to] along it
     wall(x0, z0, x1, z1, h = 2.7, door) {
       const t = .12, along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
@@ -67,24 +87,28 @@ function kit(P, nav, out, area, M) { // M = { inst, group, y }: real models when
         if (along) { P.box('wall', s, 0, z0 - t / 2, e, h, z0 + t / 2); block(s, z0 - .25, e, z0 + .25); }
         else { P.box('wall', x0 - t / 2, 0, s, x0 + t / 2, h, e); block(x0 - .25, s, x0 + .25, e); } }
       if (door) { if (along) P.box('wall', door[0], h - .4, z0 - t / 2, door[1], h, z0 + t / 2); else P.box('wall', x0 - t / 2, h - .4, door[0], x0 + t / 2, h, door[1]); }
+      // keep the doorway walkable (owner, 2026-12-13: "the bathrooms don't work. I can't use the bathroom. I can't shower"): on a
+      // nav grid of 1 m cells (the homes) the wall's padding either side of a 1.1 m doorway covered every cell it touched, so the
+      // bathroom was sealed, the walk to the toilet found no path and the tap did nothing. The doorway's cells are opened again.
+      if (door && nav) { const m = .05; if (along) nav.block(door[0] + m, z0 - .3, door[1] - m, z0 + .3, 1); else nav.block(x0 - .3, door[0] + m, x0 + .3, door[1] - m, 1); }
     },
     floor(x0, z0, x1, z1) { P.box('tile', x0, 0, z0, x1, .035, z1); },
     // fixtures: (x,z) is the fixture, face = direction you stand to use it ('n','s','e','w' = -z,+z,+x,-x)
     toilet(x, z, face) { const [dx, dz] = dir(face); const bx = x - dx * .25, bz = z - dz * .25;
       if (!model('toilet', x, z, face)) P.box('porcelain', x - .2, 0, z - .2, x + .2, .42, z + .2); P.box('porcelain', bx - (dz ? .22 : .09), .42, bz - (dx ? .22 : .09), bx + (dz ? .22 : .09), .85, bz + (dx ? .22 : .09));
-      block(x - .35, z - .35, x + .35, z + .35); spot('toilet', x, z, x + dx * .8, z + dz * .8); },
+      block(x - .35, z - .35, x + .35, z + .35); spot('toilet', x, z, x + dx * .8, z + dz * .8, null, [x - .4, 0, z - .4, x + .4, 1.1, z + .4]); },
     sink(x, z, face) { if (model('bathSink', x, z, face)) { model('mirror', x - dir(face)[0] * .32, z - dir(face)[1] * .32, face, 1.25); } else P.box('wood', x - .35, 0, z - .25, x + .35, .8, z + .25); P.box('porcelain', x - .3, .8, z - .22, x + .3, .88, z + .22);
       const [dx, dz] = dir(face); if (!M || !M.inst || !M.inst('bathSink')) P.box('steel', x - dx * .18 - .03, .88, z - dz * .18 - .03, x - dx * .18 + .03, 1.08, z - dz * .18 + .03);
-      block(x - .4, z - .3, x + .4, z + .3); spot('sink', x, z, x + dx * .8, z + dz * .8); },
+      block(x - .4, z - .3, x + .4, z + .3); spot('sink', x, z, x + dx * .8, z + dz * .8, null, [x - .4, 0, z - .35, x + .4, 1.9, z + .35]); },
     shower(x0, z0, x1, z1, face) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, [dx, dz] = dir(face);
       if (!model('shower', cx, cz, face)) { P.box('tile', x0, 0, z0, x1, .08, z1); P.box('glass', x0, .08, z0, x1, 2.1, z1); } else P.box('tile', x0, 0, z0, x1, .01, z1);
       if (!M || !M.inst) P.cyl('steel', cx - dx * .4, cz - dz * .4, .1, 1.95, 2.0);
-      block(x0, z0, x1, z1); spot('shower', cx, cz, cx + dx * ((Math.abs(x1 - x0)) / 2 + .6), cz + dz * ((Math.abs(z1 - z0)) / 2 + .6)); },
+      block(x0, z0, x1, z1); spot('shower', cx, cz, cx + dx * ((Math.abs(x1 - x0)) / 2 + .6), cz + dz * ((Math.abs(z1 - z0)) / 2 + .6), null, [x0, 0, z0, x1, 2.2, z1]); },
     fridge(x, z, face) { const hasM = model('fridgeBig', x, z, face); if (!hasM) P.box('steel', x - .45, 0, z - .4, x + .45, 1.9, z + .4); const [dx, dz] = dir(face); if (!hasM) P.box('dark', x + dx * .41 - (dz ? .3 : .01), 1.1, z + dz * .41 - (dx ? .3 : .01), x + dx * .41 + (dz ? .3 : .01), 1.12, z + dz * .41 + (dx ? .3 : .01));
-      block(x - .5, z - .45, x + .5, z + .45); spot('fridge', x, z, x + dx * 1.1, z + dz * 1.1); },
+      block(x - .5, z - .45, x + .5, z + .45); spot('fridge', x, z, x + dx * 1.1, z + dz * 1.1, null, [x - .5, 0, z - .45, x + .5, 2, z + .45]); },
     stove(x, z, face) { if (!model('stove', x, z, face)) { P.box('steel', x - .4, 0, z - .35, x + .4, .9, z + .35); P.box('dark', x - .38, .9, z - .33, x + .38, .93, z + .33);
       for (const [a, b] of [[-.18, -.15], [.18, -.15], [-.18, .15], [.18, .15]]) P.cyl('glow', x + a, z + b, .08, .93, .945, 10); }
-      const [dx, dz] = dir(face); block(x - .45, z - .4, x + .45, z + .4); spot('stove', x, z, x + dx * 1, z + dz * 1); },
+      const [dx, dz] = dir(face); block(x - .45, z - .4, x + .45, z + .4); spot('stove', x, z, x + dx * 1, z + dz * 1, null, [x - .45, 0, z - .4, x + .45, 1.1, z + .4]); },
     counter(x0, z0, x1, z1, face = 's') {
       const along = Math.abs(x1 - x0) >= Math.abs(z1 - z0), len = along ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len));
       let ok = M && M.inst && M.inst('cab');
@@ -99,7 +123,7 @@ const dir = (f) => f === 'n' ? [0, -1] : f === 's' ? [0, 1] : f === 'e' ? [1, 0]
 
 // A full bathroom: walls with a doorway, tiled floor, toilet + sink (+ shower in homes).
 function bathroom(k, r, withShower) {
-  const { x0, z0, x1, z1, door } = r; k.floor(x0, z0, x1, z1);
+  const { x0, z0, x1, z1, door } = r; k.floor(x0, z0, x1, z1); k.room(r);
   // door = {side:'n'|'s'|'e'|'w', at: centre along that side}
   for (const side of ['n', 's', 'e', 'w']) {
     if (r.open && r.open.includes(side)) continue; // that side is an outer wall already
@@ -126,7 +150,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
       bathroom(k, { x0: X - 7, z0: Z + 1.2, x1: X - 3.4, z1: Z + 5, door: { side: 'e', at: Z + 3.2 }, open: ['w', 's'] }, true);
       k.shower(X - 6.95, Z + 1.3, X - 5.6, Z + 2.6, 'e'); k.toilet(X - 6.5, Z + 4.4, 'e'); k.sink(X - 4.6, Z + 4.6, 'n');
       k.fridge(X + 3.3, Z - 4.45, 's'); k.stove(X + 5.4, Z - 4.45, 's');
-      k.spot('tv', X + .8, Z - 4.6, X + .8, Z - .2 + 1.1, 'TV'); k.spot('nap', X + .8, Z - .9, X + .8, Z + .5, 'Couch');
+      k.spot('tv', X + .8, Z - 4.6, X + .8, Z - .2 + 1.1, 'TV', [X - 1, 0, Z - 4.95, X + 2.6, 2.25, Z - 4.15]); k.spot('nap', X + .8, Z - .9, X + .8, Z + .5, 'Couch', [X - 1, 0, Z - 1.5, X + 2.6, 1.15, Z - .4]);
     });
   }
   // ---- the office (local frame centred on OC, floor at OFFY): restroom in the south-west corner; the coffee bar is the kitchen
@@ -134,7 +158,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     const X = OC.x, Z = OC.z;
     bathroom(k, { x0: X - 13.9, z0: Z + 4.6, x1: X - 10, z1: Z + 8.9, door: { side: 'e', at: Z + 5.6 }, open: ['w', 's'] });
     k.toilet(X - 13.3, Z + 8.2, 'e'); k.toilet(X - 11.2, Z + 8.2, 'w'); k.sink(X - 13.4, Z + 5.4, 'e');
-    k.fridge(X + 8.6, Z + 3.1, 'w'); k.spot('coffee', X + 4.8, Z + 3.2, X + 4.8, Z + 4.4, 'Coffee machine');
+    k.fridge(X + 8.6, Z + 3.1, 'w'); k.spot('coffee', X + 4.8, Z + 3.2, X + 4.8, Z + 4.4, 'Coffee machine', [X + 4.3, 0, Z + 2.7, X + 5.3, 1.6, Z + 3.7]);
   });
   // ---- Wayne Manor: kitchen in the south-west corner, bathroom in the south-east
   area('wayne', world.nav, groups.city, 0, (k) => {
@@ -177,7 +201,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
       const P2 = new Parts(); const k2 = kit(P2, null, [], 'city');
       P2.box(color, x0, 0, z0, x1, 2.6, z1); P2.box('dark', x0 - .2, 2.6, z0 - .2, x1 + .2, 2.8, z1 + .2); P2.flush(groups.city);
       k.block(x0 - .2, z0 - .2, x1 + .2, z1 + .2);
-      const cx = (x0 + x1) / 2; k.spot(use, cx, z1, cx, z1 + 1.2, label);
+      const cx = (x0 + x1) / 2; k.spot(use, cx, z1, cx, z1 + 1.2, label, [x0 - .2, 0, z0 - .2, x1 + .2, 2.8, z1 + .2]);
     };
     kiosk(7.4, -15.6, 10.6, -13, 'restroom', 'Public restroom', 'wall');
     kiosk(39.6, -15.4, 43, -13.2, 'food', 'Food cart', 'red');
