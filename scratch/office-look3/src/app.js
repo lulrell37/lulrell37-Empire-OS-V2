@@ -17,3 +17,17 @@ export const ROUTES = {
   settings: { route: 'Settings', name: 'Settings', what: 'Empire OS settings' },
 };
 export const SITE = 'https://tarellbempire.com';
+// The app answers some asks back (GameScreen injects window.__fromApp({id, …})): the mic and the personas' voices (talkbox.js).
+const waiting = {}; let seq = 0;
+if (typeof window !== 'undefined') window.__fromApp = (m) => { const w = m && waiting[m.id]; if (!w) return; delete waiting[m.id]; clearTimeout(w.t); w.res(m); };
+function ask(type, extra, ms) { return new Promise((res) => { const id = ++seq; waiting[id] = { res, t: setTimeout(() => { delete waiting[id]; res({ error: 'The app did not answer (update Empire OS).' }); }, ms) }; post({ type, id, ...extra }); }); }
+// record until he goes quiet; resolves {text} or {error}
+export function listen() { return inApp() ? ask('listen', {}, 150e3) : Promise.resolve({ error: 'The mic works inside the Empire OS app.' }); }
+export function stopListening(discard = false) { if (inApp()) post({ type: 'listenStop', discard }); }
+// a reply out loud in that persona's own voice (userText = what he said, for A.R.A.'s script pass)
+export function say(persona, text, userText = '') { if (inApp()) post({ type: 'speak', persona, text, userText }); }
+export function hush() { if (inApp()) post({ type: 'hush' }); }
+// Speak: the app's own chat screen with that persona in a window beside them (GameScreen); it answers with
+// window.__appEvent({type:'chatOpened', frac}) / ({type:'chatClosed'}).
+export function openChat(persona) { if (inApp()) post({ type: 'chat', persona }); }
+export function closeChat() { if (inApp()) post({ type: 'chatClose' }); }

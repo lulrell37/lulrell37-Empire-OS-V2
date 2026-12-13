@@ -1,6 +1,6 @@
 // The social menu (the Sims "pie menu"): tap anyone, pick how to interact. Outcomes move friendship / romance and your
-// mood, and depend on how well you know them, your mood and a little luck. Personas also get "Message for real", which
-// opens their real chat on the phone (the same conversation as Telegram and the app).
+// mood, and depend on how well you know them, your mood and a little luck. Personas also get "Speak", which opens their real
+// chat (the same conversation as Telegram and the app) in a window beside them.
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const LINES = {
   chat: { ok: ['{n} catches you up on the day.', 'Easy conversation. {n} seems glad you stopped by.', '{n} laughs about something from earlier.'], no: ['{n} is distracted and the chat goes nowhere.'] },
@@ -40,7 +40,7 @@ export function relBars(life, id, name) {
 export function socialOptions(life, target) {
   const r = life.rel(target.id);
   const opts = ACTS.filter((a) => a[2](r, life)).map((a) => ({ label: a[1], social: a[0] }));
-  if (target.real) opts.push({ label: '📱 Message for real', real: true });
+  if (target.real) opts.push({ label: '🗣 Speak', real: true });   // their real chat, voice and all (the app's chat window)
   opts.push({ label: 'Back', back: true });
   return opts;
 }

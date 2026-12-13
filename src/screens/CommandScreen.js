@@ -106,7 +106,12 @@ async function ensureWatchSecret(){
 const INTERIM_CONTINUE_MAX=4;         // consecutive stalls before giving the mic back to Mr. Burrus anyway
 const INTERIM_CONTINUE_PROMPT='[Keep going — give the real answer now, out loud. Do not just say you need more time again.]';
 
-export default function CommandScreen({navigation,route}){
+// embed (GameScreen, owner 2026-12-13: "chat should be on the side in a window beside the persona if I click speak… all chat
+// functionality and features should still work, speak, voice, pause, mute, auto"): this same screen in a side window over the
+// game, {persona, open, onClose}. It opens straight on the text chat with that persona (history, mic, voice, pause, mute, hands-free
+// auto, GO LIVE, attachments, activity tab: all of it); the 3D office view is left out (the game is the 3D); back / ✕ closes the
+// window. It stays mounted while hidden, so a reply still coming lands in the chat.
+export default function CommandScreen({navigation,route,embed}){
   const[activePersona,setActivePersona]=useState('jarvis');
   const[mode,setMode]=useState('direct');
   const[input,setInput]=useState('');
@@ -131,7 +136,7 @@ export default function CommandScreen({navigation,route}){
   const[showCamera,setShowCamera]=useState(false);
   const[cameraRef,setCameraRef]=useState(null);
   const[clipUp,setClipUp]=useState(null); // 0..1 while uploading a clip for R.O.G.U.E., else null
-  const[view,setView]=useState('viz'); // viz | text
+  const[view,setView]=useState(embed?'text':'viz'); // viz | text
   const[orbLevel,setOrbLevel]=useState('office'); // lifted so it survives the viz/text toggle — 'office' (all desks) | 'desk' (face-to-face)
   const officeRef=useRef(null);
   const[tradeBusy,setTradeBusy]=useState(false); // guards against two proposals landing at once
@@ -255,7 +260,8 @@ export default function CommandScreen({navigation,route}){
   const interimStreakRef=useRef(0);      // consecutive stalls this turn — capped by INTERIM_CONTINUE_MAX
   const lastSpokenRef=useRef('');        // the last thing a persona said out loud — used to reject the mic hearing itself
   const{flagFirmIssue,clearFirmIssue,setActivity}=useEmpireStore();
-  const isFocused=useIsFocused();
+  const screenFocused=useIsFocused();
+  const isFocused=screenFocused&&(!embed||!!embed.open);   // a hidden side window counts as not focused
 
   useEffect(()=>{contRef.current=continuous;},[continuous]);
   useEffect(()=>{handsFreeRef.current=handsFree;},[handsFree]);
@@ -397,12 +403,14 @@ export default function CommandScreen({navigation,route}){
   // to open straight into. Clear the param after so refocusing this screen
   // later doesn't keep bouncing back to it.
   useEffect(()=>{
-    const pid=route?.params?.persona;
+    const pid=embed?(embed.open&&embed.persona):route?.params?.persona;
     if(pid&&PERSONA_LIST.some(p=>p.id===pid)){
       setActivePersona(pid);setMode('direct');setView('text');setOrbLevel('orb');
-      navigation.setParams({persona:undefined});
+      if(!embed)navigation.setParams({persona:undefined});
     }
-  },[route?.params?.persona]);// eslint-disable-line react-hooks/exhaustive-deps
+  },[route?.params?.persona,embed?.persona,embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
+  // the side window closing (✕, back, or the game: he walked away) ends the mic, hands-free and any voice
+  useEffect(()=>{if(embed&&!embed.open){setHandsFree(false);handsFreeRef.current=false;clearSilenceTimer();if(recordingRef.current)stopRecording();stopAudio();}},[embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
   // THE FIRM: hydrate the active client project (persisted in app_settings) so it
   // survives an app restart and A.R.A. picks up where she left off.
   useEffect(()=>{
@@ -1564,6 +1572,7 @@ export default function CommandScreen({navigation,route}){
   // Back to the Empire city — the only way out of the Command screen now that
   // the bottom nav is gone. Tear down any live voice/recording first.
   function goToCity(){
+    if(embed){embed.onClose&&embed.onClose();return;}
     setHandsFree(false);handsFreeRef.current=false;clearSilenceTimer();
     if(recordingRef.current)stopRecording();
     stopAudio();
@@ -1583,6 +1592,7 @@ export default function CommandScreen({navigation,route}){
   // so back from there leaves for the city map — Command is reached FROM a
   // landmark now, it isn't home anymore.
   function handleBack(){
+    if(embed){if(!embed.open)return false;embed.onClose&&embed.onClose();return true;}
     if(view==='viz'&&artifact){
       if(canvasRef.current&&canvasRef.current.back&&canvasRef.current.back())return true;
       setArtifact(null);return true;
@@ -2753,11 +2763,11 @@ export default function CommandScreen({navigation,route}){
   const composerVisible=view==='text'||(view==='viz'&&orbLevel==='desk');
 
   return(
-    <SafeAreaView style={s.container} edges={['top','bottom']}>
+    <SafeAreaView style={s.container} edges={embed?[]:['top','bottom']}>
       <View style={s.header}>
         {chromeVisible?(
           <TouchableOpacity onPress={handleBack} hitSlop={{top:10,bottom:10,left:10,right:10}}>
-            <Text style={s.empireOS}>‹ BACK</Text>
+            <Text style={s.empireOS}>{embed?'✕ CLOSE':'‹ BACK'}</Text>
           </TouchableOpacity>
         ):(
           // The office overview has no back arrow of its own — the brand mark
@@ -2769,7 +2779,7 @@ export default function CommandScreen({navigation,route}){
         <View style={s.headerRight}>
           {chromeVisible&&(
             <View style={s.viewToggle}>
-              {[['viz','◉'],['text','≣'],...(mode==='direct'?[['activity','◈']]:[])].map(([v,ic])=>(
+              {[...(embed?[]:[['viz','◉']]),['text','≣'],...(mode==='direct'?[['activity','◈']]:[])].map(([v,ic])=>(
                 <TouchableOpacity key={v} style={[s.viewTab,view===v&&{backgroundColor:cp.color+'22',borderColor:cp.color}]} onPress={()=>setView(v)}>
                   <Text style={[s.viewTabT,view===v&&{color:cp.color}]}>{ic}</Text>
                 </TouchableOpacity>
@@ -2787,7 +2797,7 @@ export default function CommandScreen({navigation,route}){
         </View>
       </View>
 
-      <NudgeBar active={isFocused}/>
+      {!embed&&<NudgeBar active={isFocused}/>}
 
       {canvasChip&&view==='text'&&artifact&&(
         <TouchableOpacity style={s.canvasChip} activeOpacity={0.8}
@@ -2800,7 +2810,7 @@ export default function CommandScreen({navigation,route}){
         </TouchableOpacity>
       )}
 
-      {view==='text'&&<View style={s.teamPanel}>
+      {view==='text'&&!embed&&<View style={s.teamPanel}>
         <Image source={TEAM_PHOTO} style={s.teamPhoto} resizeMode="cover"/>
       </View>}
 
@@ -2841,7 +2851,8 @@ export default function CommandScreen({navigation,route}){
 
       {view==='viz'?(
         <View style={{flex:1}}>
-        <OfficeScene
+        {/* in the game's side window the canvas shows on its own: the game is the 3D */}
+        {!embed&&<OfficeScene
           ref={officeRef}
           personaId={activePersona}
           color={cp.color}
@@ -2855,7 +2866,7 @@ export default function CommandScreen({navigation,route}){
           relayBusy={relayBusy}
           onPickPersona={pickPersonaFromOrb}
           onLaunchGroup={launchGroupFromOrb}
-        />
+        />}
         {artifact&&<Canvas ref={canvasRef} artifact={artifact} accent={cp.color} onClose={()=>setArtifact(null)}/>}
         </View>
       ):view==='activity'?(

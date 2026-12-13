@@ -4,6 +4,7 @@
 // People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
 import {NEEDS, PLAYABLE} from './life.js';
 import {inApp, openRoute, openUrl, SITE} from './app.js';
+import {ROSTER} from './talkbox.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -50,8 +51,8 @@ const APPS = [
   ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
 ];
 // personas he can message for real (the server's roster); colours from the office where we have them
-const CHAT_PERSONAS = ['ara', 'jarvis', 'atlas', 'talon', 'aisha', 'haven', 'rogue', 'stephanie', 'selene', 'sage', 'scribe', 'scout', 'wire', 'woke', 'nova', 'pulse', 'hook', 'batman', 'abraham'];
-const NAMES = { sage: 'S.A.G.E.', scribe: 'S.C.R.I.B.E.', scout: 'S.C.O.U.T.', wire: 'W.I.R.E.', woke: 'W.O.K.E.', nova: 'N.O.V.A.', pulse: 'P.U.L.S.E.', hook: 'H.O.O.K.', batman: 'Batman', abraham: 'Abraham' };
+const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
+const NAMES = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
 
 export class LifeUI {
   constructor(o) {
@@ -194,6 +195,7 @@ export class LifeUI {
     this.wire(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
   }
   async chat(persona) {
+    if (this.onTalk) { this.closePhone(); return this.onTalk(persona); }   // the game's chat box (talkbox.js): voice, the same thread
     const scr = this.$phone.querySelector('.scr'); this.app = 'chat:' + persona; const p = this.PERSONAS[persona]; const nm = p ? p.name : NAMES[persona] || persona;
     if (!this.api.linked) return this.needLink(scr, nm);
     scr.innerHTML = this.head(nm, 'msgs') + '<div class="msgs"><div class="note">Loading your conversation…</div></div>'; this.wire(scr);
@@ -338,7 +340,8 @@ export class LifeUI {
   closeWeb() { this.$web.style.display = 'none'; this.$web.innerHTML = ''; }
   openOutside(u) { openUrl(u); }
 
-  app_hud(scr) { this.closePhone(); this.$hud.style.display = 'block'; this.loadHud(); }
+  // inside the app: the full HUD screen (owner, 2026-12-13: "the phone should open the full hud"); in a browser, the in-game panel
+  app_hud(scr) { this.closePhone(); if (openRoute('HUD')) return; this.$hud.style.display = 'block'; this.loadHud(); }
 
   app_settings(scr) {
     scr.innerHTML = this.head('Settings') + `<div class="note">Your Empire server. The token stays in this browser only; it's never in the game file.</div>
