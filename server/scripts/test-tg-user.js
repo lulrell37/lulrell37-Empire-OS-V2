@@ -1,0 +1,111 @@
+// node server/scripts/test-tg-user.js — his personal Telegram in Empire City (server/tgUser.js), fake GramJS.
+const assert = require('assert');
+const t = require('../tgUser');
+
+const db = { session: null, msgs: [] };
+const settings = {};
+const told = [];
+let handler = null;
+let authorized = true;
+let invoked = [];
+
+class FakeClient {
+  constructor(session, id, hash) { this.session = { save: () => 'SESSION-SECRET', value: session.value }; this.creds = [id, hash]; this.connected = false; }
+  setLogLevel() {}
+  async connect() { this.connected = true; }
+  async disconnect() { this.connected = false; }
+  async checkAuthorization() { return authorized; }
+  async sendCode(api, phone) { assert.deepStrictEqual([api.apiId, api.apiHash], [12345, 'a'.repeat(32)]); this.phone = phone; return { phoneCodeHash: 'H', isCodeViaApp: true }; }
+  async invoke(req) {
+    invoked.push(req.kind);
+    if (req.kind === 'SignIn') { if (req.phoneCode === '11111') throw Object.assign(new Error('x'), { errorMessage: 'PHONE_CODE_INVALID' }); throw Object.assign(new Error('x'), { errorMessage: 'SESSION_PASSWORD_NEEDED' }); }
+    if (req.kind === 'GetPassword') return { srp: 1 };
+    if (req.kind === 'CheckPassword') { if (req.password !== 'hashed:right') throw Object.assign(new Error('x'), { errorMessage: 'PASSWORD_HASH_INVALID' }); return {}; }
+    return {};
+  }
+  addEventHandler(fn) { handler = fn; }
+  async getMe() { return { firstName: 'Tarell', lastName: 'Burrus', username: 'tb' }; }
+  async getDialogs() {
+    return [
+      { id: 55, title: 'Mom', unreadCount: 2, dialog: { notifySettings: {} }, message: { message: 'Call me', date: 1700000000 } },
+      { id: -100777, title: 'Family', isGroup: true, unreadCount: 0, dialog: { notifySettings: { muteUntil: 2147483647 } }, message: { out: true, media: { className: 'MessageMediaPhoto' }, date: 1700000100 } },
+    ];
+  }
+  async getMessages(peer, { limit }) { this.peer = String(peer); return [{ id: 2, out: true, message: 'ok', date: 1700000200 }, { id: 1, out: false, message: 'hey', date: 1700000100, getSender: async () => ({ firstName: 'Mom' }) }].slice(0, limit); }
+  async sendMessage(peer, { message }) { this.sentTo = [String(peer), message]; return { id: 3 }; }
+  async markAsRead(peer) { this.read = String(peer); }
+}
+const Api = { auth: { SignIn: function (o) { Object.assign(this, o, { kind: 'SignIn' }); }, CheckPassword: function (o) { Object.assign(this, o, { kind: 'CheckPassword' }); }, LogOut: function () { this.kind = 'LogOut'; } }, account: { GetPassword: function () { this.kind = 'GetPassword'; } } };
+
+t._setDeps({
+  query: async (sql, p) => {
+    if (/SELECT session/.test(sql)) return { rows: db.session ? [{ session: db.session }] : [] };
+    if (/INSERT INTO tg_user_session/.test(sql)) { db.session = p[0]; db.hint = p[1]; return { rows: [] }; }
+    if (/DELETE FROM tg_user_session/.test(sql)) { db.session = null; return { rows: [] }; }
+    if (/INSERT INTO tg_user_msgs/.test(sql)) { if (!db.msgs.some((m) => m.msg_key === p[0])) db.msgs.push({ id: db.msgs.length + 1, msg_key: p[0], peer_id: p[1], chat_title: p[2], sender: p[3], body: p[4], is_group: p[5], muted: p[6], ts: p[7] }); return { rows: [] }; }
+    if (/FROM tg_user_msgs/.test(sql)) return { rows: db.msgs.filter((m) => m.ts > p[0]) };
+    throw new Error(sql);
+  },
+  getSetting: async (k) => settings[k],
+  setSetting: async (k, v) => { settings[k] = v; },
+  isOn: async () => true,
+  tellAra: (k, text) => told.push(text),
+  lib: () => ({ TelegramClient: FakeClient, Api, StringSession: function (v) { this.value = v; }, NewMessage: function () {}, computeCheck: async (pwd, p) => `hashed:${p}`, getPeerId: (p) => p }),
+});
+
+(async () => {
+  // Nothing set up yet.
+  assert.strictEqual((await t.connect()).status, 'needs_api');
+  await assert.rejects(t.login('+12405551234'), /my\.telegram\.org/);
+  await assert.rejects(t.dialogs(), /API|connected/);
+
+  // The tag: only J.A.R.V.I.S. / A.R.A., his own words, hash never echoed.
+  assert(/J\.A\.R\.V\.I\.S/.test(await t.tag('TG_USER_API', `12345 | ${'a'.repeat(32)}`, { asked: 'x', persona: 'talon' })));
+  assert(/refused/.test(await t.tag('TG_USER_API', `12345 | ${'a'.repeat(32)}`, { asked: '', persona: 'jarvis' })));
+  assert(/needs the numeric/.test(await t.tag('TG_USER_API', '12345 | short', { asked: 'x', persona: 'jarvis' })));
+  const r = await t.tag('TG_USER_API', `12345 | ${'a'.repeat(32)}`, { asked: 'here are my telegram api keys', persona: 'jarvis' });
+  assert(/✓ Saved/.test(r) && !r.includes('a'.repeat(32)), 'receipt never shows the hash');
+  assert.strictEqual((await t.connect()).status, 'needs_login');
+
+  // Login from the game: code, then the two-step password.
+  await assert.rejects(t.login('call me'), /country code/);
+  assert.deepStrictEqual(await t.login('+1 (240) 555-1234'), { sent: true, via: 'Telegram app' });
+  await assert.rejects(t.code('11111'), /code is wrong/);
+  assert.deepStrictEqual(await t.code('22222'), { needsPassword: true });
+  await assert.rejects(t.code('', 'wrong'), /two-step password is wrong/);
+  const ok = await t.code('', 'right');
+  assert(ok.ok && ok.me.name === 'Tarell Burrus');
+  assert.strictEqual(db.session, 'SESSION-SECRET', 'session saved in its own table');
+  assert.strictEqual(db.hint, '…34', 'only the last two digits of the number are kept');
+  assert.strictEqual(t.status().status, 'connected');
+
+  // Incoming messages land in the feed table; his own and empty ones don't.
+  const now = Math.floor(Date.now() / 1000);
+  await handler({ message: { id: 7, out: false, peerId: '55', message: 'Dinner at 6?', date: now, getSender: async () => ({ firstName: 'Mom' }), getChat: async () => null } });
+  await handler({ message: { id: 8, out: false, peerId: '-100777', isGroup: true, media: { className: 'MessageMediaPhoto' }, date: now, getSender: async () => ({ firstName: 'Dion' }), getChat: async () => ({ title: 'Family' }) } });
+  await handler({ message: { id: 9, out: true, peerId: '55', message: 'yes', date: now } });
+  await handler({ message: { id: 7, out: false, peerId: '55', message: 'Dinner at 6?', date: now, getSender: async () => ({ firstName: 'Mom' }), getChat: async () => null } });
+  assert.strictEqual(db.msgs.length, 2, 'his own messages and repeats are left out');
+  assert.deepStrictEqual([db.msgs[1].body, db.msgs[1].chat_title, db.msgs[1].sender, db.msgs[1].muted], ['[photo]', 'Family', 'Dion', true]);
+  const feed = await t.feed(0);
+  assert.strictEqual(feed.length, 2);
+
+  // His taps: chats, a thread, send, read.
+  const ds = await t.dialogs();
+  assert.deepStrictEqual(ds.map((x) => [x.title, x.unread, x.muted, x.isGroup]), [['Mom', 2, false, false], ['Family', 0, true, true]]);
+  assert.strictEqual(ds[1].last.text, '[photo]');
+  const ms = await t.messages('55');
+  assert.deepStrictEqual(ms.map((m) => [m.from, m.text]), [['Mom', 'hey'], ['You', 'ok']], 'oldest first');
+  await assert.rejects(t.messages('drop table'), /bad chat id/);
+  assert.deepStrictEqual(await t.send('55', 'On my way'), { ok: true, id: 3 });
+  await assert.rejects(t.send('55', '  '), /empty/);
+  assert.deepStrictEqual(await t.read('55'), { ok: true });
+
+  // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.
+  t._reset();
+  authorized = false;
+  assert.strictEqual((await t.connect()).status, 'needs_login');
+  assert.strictEqual(db.session, null);
+  assert(told.some((x) => /Sign in again/.test(x)));
+  console.log('tg user ok');
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -146,7 +146,8 @@ async function gatherContext() {
   const reminders = await require('./reminders').upcoming(8).catch(() => []);
   const trading = await require('./talonAutoTrade').status().catch(() => null);
   const talonAccount = await require('./tradeLocker').tlAccountLine().catch(() => null);
-  return { talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
+  const wallet = await require('./cityGame').walletLine().catch(() => ''); // his pocket + bank (Empire City)
+  return { wallet, talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
 }
 
 function upcomingDates(dates, days = 21) {
@@ -552,6 +553,8 @@ function systemPrompt(ctx, gs, custom, mem) {
     googleLine(gs),
     `[THE EMPIRE — you run the team. When Mr. Burrus tells you to DO something that's another persona's job, send it to whoever owns it with [RELAY_TO: id | the full instruction, every detail he gave] — he never has to name them. WHO OWNS WHAT: ${ARA_ROUTE}. Everyday things you have your own tags for (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) you just do yourself. A question or an opinion you answer yourself, unless he names someone or it needs their live tools (where his trades stand → T.A.L.O.N.; how something in the app's code works → J.A.R.V.I.S.). Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
+    require('./cityGame').MONEY_TOOLS + '\n' + require('./tgUser').TOOLS,
+    ctx && ctx.wallet,
     `[LIVE CONTEXT:\n${contextBlock(ctx, { trading: true })}\n]`,
     `[THE CURRENT MOMENT — right now it is ${momentET()} (America/New_York); Mr. Burrus is in Waldorf, MD. This is authoritative; the chat history and memory may be hours or days old, so don't assume it's still the same day.]`,
     require('./holidays').holidayLine(),
@@ -575,6 +578,8 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     require('./away').AWAY_TOOLS,
     require('./holds').HOLD_TOOLS,
     require('./pinTags').PIN_TOOLS,
+    personaId === 'jarvis' ? require('./tgUser').TOOLS : '',
+    personaId === 'atlas' ? `${require('./cityGame').MONEY_TOOLS}\n${(ctx && ctx.wallet) || ''}` : '',
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     personaId === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
@@ -664,7 +669,7 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF', 'MONEY_STATUS']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
@@ -844,6 +849,14 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./holds').NAMES.has(name)) {
         try { return await require('./holds').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
         catch (e) { console.error(`holds failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./tgUser').NAMES.has(name)) {
+        try { return await require('./tgUser').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`tg user failed: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (require('./cityGame').NAMES.has(name)) {
+        try { return await require('./cityGame').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        catch (e) { console.error(`city game failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (require('./pinTags').NAMES.has(name)) {
         try { return await require('./pinTags').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
@@ -1294,6 +1307,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     require('./away').AWAY_TOOLS,
     require('./holds').HOLD_TOOLS,
     require('./pinTags').PIN_TOOLS,
+    ['ara', 'atlas'].includes(id) ? `${require('./cityGame').MONEY_TOOLS}\n${(ctx && ctx.wallet) || ''}` : '',
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',

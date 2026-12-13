@@ -6,6 +6,7 @@ import*as Clipboard from 'expo-clipboard';
 import{saveKeys,loadKeys,saveGoogleToken,loadGoogleToken,clearGoogleToken,saveTradeCreds,loadTradeCreds,clearTradeCreds,saveGitHubToken,loadGitHubToken,clearGitHubToken,saveBackend,loadBackend,clearBackend}from '../services/keyStore';
 import{runSync,pingBackend,initSyncStatus}from '../services/sync';
 import{getHealthStatus,connectHealth,syncHealth,disconnectHealth,openBackgroundPermission,openBatterySettings,TYPE_LABELS}from '../services/healthConnect';
+import{notifyStatus,notifyOn,notifyOff,openNotifyAccess}from '../services/notifyForward';
 import{registerPushToken,unregisterPushToken,sendTestPush}from '../services/push';
 import{tlConnect,tlReset,syncTradeCredsToBackend,clearTradeCredsOnBackend}from '../services/tradeLocker';
 import{refreshAutoTrader,startAutoTrader,stopAutoTrader}from '../services/autoTrader';
@@ -28,6 +29,9 @@ export default function SettingsScreen({navigation}){
   const[liveAudio,setLiveAudio]=useState('call_natural');
   const[tab,setTab]=useState('KEYS');
   const[hc,setHc]=useState(null);const[hcBusy,setHcBusy]=useState(false);
+  const[nf,setNf]=useState(null);
+  async function refreshNotify(){try{setNf(await notifyStatus());}catch(e){setNf({state:'off',text:e.message});}}
+  useEffect(()=>{if(tab!=='BACKEND')return;refreshNotify();const sub=AppState.addEventListener('change',st=>{if(st==='active')refreshNotify();});return()=>sub.remove();},[tab]);
   async function refreshHealth(){try{setHc(await getHealthStatus());}catch(e){setHc({availability:'unavailable',message:e.message,granted:[],missing:[],connected:false});}}
   useEffect(()=>{if(tab!=='HEALTH')return;refreshHealth();const sub=AppState.addEventListener('change',st=>{if(st==='active')refreshHealth();});return()=>sub.remove();},[tab]);
   async function healthConnect(){setHcBusy(true);try{const r=await connectHealth();Alert.alert(r.ok?'Health connected':'Health',r.message);}finally{setHcBusy(false);refreshHealth();}}
@@ -624,6 +628,18 @@ export default function SettingsScreen({navigation}){
             </TouchableOpacity>}
             {beConfigured&&<TouchableOpacity style={[s.saveBtn,{backgroundColor:'#111',borderWidth:1,borderColor:'#333',marginTop:10}]} onPress={disconnectBackend}>
               <Text style={[s.saveBtnT,{color:'#E05555'}]}>DISCONNECT</Text>
+            </TouchableOpacity>}
+            <Text style={[s.secTitle,{marginTop:24}]}>PHONE NOTIFICATIONS → EMPIRE CITY</Text>
+            <Text style={s.secSub}>Every notification this phone shows (texts, Cash App, Instagram, anything) goes to your own Empire server so it pops up in Empire City too. Empire OS's own notifications and ongoing ones (music, calls, downloads) are left out. Nothing goes anywhere but your server.</Text>
+            {nf?<View style={[s.tlAcctCard,{marginTop:0,marginBottom:12,borderColor:nf.state==='on'?'#2c4a38':'#4a2c2c'}]}>
+              <Text style={[s.tlAcctLine,{color:nf.state==='on'?'#5FA779':'#C7614B'}]}>{nf.state==='on'?'ON':nf.state==='needsAccess'?'NEEDS NOTIFICATION ACCESS':'OFF'}</Text>
+              <Text style={s.beMeta}>{nf.text}</Text>
+              {nf.sent?<Text style={s.beMeta}>{nf.sent+' sent'+(nf.lastSent?', last '+new Date(nf.lastSent).toLocaleString():'')}</Text>:null}
+              {nf.lastError?<Text style={s.beMeta}>{'Last problem: '+nf.lastError}</Text>:null}
+            </View>:null}
+            {nf&&nf.state==='needsAccess'&&<TouchableOpacity style={[s.saveBtn,{marginBottom:10}]} onPress={async()=>{await openNotifyAccess();}}><Text style={s.saveBtnT}>ALLOW NOTIFICATION ACCESS</Text></TouchableOpacity>}
+            {nf&&nf.state!=='noModule'&&<TouchableOpacity style={[s.saveBtn,nf.state==='on'||nf.state==='needsAccess'?{backgroundColor:'#111',borderWidth:1,borderColor:'#333'}:null]} onPress={async()=>{if(nf.state==='on'||nf.state==='needsAccess'){await notifyOff();}else{const r=await notifyOn();if(r.message)Alert.alert('Empire City',r.message);}refreshNotify();}}>
+              <Text style={[s.saveBtnT,nf.state==='on'||nf.state==='needsAccess'?{color:'#E05555'}:null]}>{nf.state==='on'||nf.state==='needsAccess'?'TURN OFF':'TURN ON'}</Text>
             </TouchableOpacity>}
             <Text style={[s.secSub,{marginTop:20,marginBottom:0}]}>The token must match the server's SYNC_TOKEN secret exactly. Every device you connect with the same URL and token shares one dataset, last write wins. Nudges (morning briefing, routine and streak reminders, build-pipeline alerts) are sent by the server on a schedule.</Text>
           </View>}

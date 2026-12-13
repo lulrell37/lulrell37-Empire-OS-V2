@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
+// The same relaxed stand the app uses (arm joints fitted to each body; straight legs and arms at the sides on the standing clips).
+import {makeRelaxedStand,seatedAmount} from '../../../src/screens/command/relaxedStand.js';
 
 export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
 export const ANIM_PATH='../../assets/models/officeWorker.glb';
@@ -34,7 +36,16 @@ export class RiggedBody{
   async init(){const lod=await loadGLB(charPath(this.id,true));this.models.lod=this._make(lod);this._show('lod');this.ready=true;return this;}
   _make(gltf){const root=cloneSkel(gltf.scene);root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
       const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=4;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;}});}});
-    const mixer=new THREE.AnimationMixer(root);return{root,mixer,actions:{},cur:null};}
+    let relax=null;try{relax=makeRelaxedStand(root);}catch(e){console.warn('relaxed stand failed',this.id,e&&e.message);}   // bind pose: before any clip
+    const mixer=new THREE.AnimationMixer(root);return{root,mixer,actions:{},cur:null,relax};}
+  // Advance one model: rest the bones the stand touches, run the clips, then lay the stand over them by how much a standing clip shows.
+  _tick(m,dt){if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;
+    const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
+    const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
+    m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)));   // arms hang and swing against the legs
+    const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
+    const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
+    m.relax.sit(seated);m.relax.lift(1-seated);}   // knees together and feet flat when seated; heels off the floor unless seated
   _show(k){if(this.active===this.models[k])return;const prev=this.active;if(prev){this.group.remove(prev.root);}
     this.active=this.models[k];this.group.add(this.active.root);this.activeKey=k;
     if(prev&&prev.cur&&this.active){const n=prev.curName,t=prev.cur.time;this._play(this.active,n,{time:t,fade:0,loop:prev.curLoop,scale:prev.curScale});}}
@@ -49,14 +60,14 @@ export class RiggedBody{
   setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;const want=!!p.sit;
     if(want&&s.phase==='stand'){s.phase='sitIn';this._play(m,CLIP.sitIn,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitIn)||{duration:1}).duration;}
     else if(!want&&(s.phase==='sit'||s.phase==='sitIn')){s.phase='sitOut';this._play(m,CLIP.sitOut,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitOut)||{duration:1}).duration;}
-    if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);m.mixer.update(dt);return;}}
+    if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);this._tick(m,dt);return;}}
     if(s.phase==='sit'){this._play(m,p.typing?CLIP.sitTalk:CLIP.sitIdle,{fade:.35});}
     else if(p.moving){const sp=p.speed||2.4;this._play(m,sp>5?CLIP.jog:(this.casual?CLIP.walkCasual:CLIP.walk),{fade:.25,scale:Math.max(.6,Math.min(1.6,sp/WALK_SPEED))});}
     else if(p.talk)this._play(m,CLIP.talk,{fade:.3});
     else if(p.emote==='interact')this._play(m,CLIP.interact,{fade:.3});
     else if(p.emote==='dance')this._play(m,CLIP.dance,{fade:.3});
     else this._play(m,CLIP.idle,{fade:.35});
-    m.mixer.update(dt);}
+    this._tick(m,dt);}
 }
 
 // Replace a procedural figure from people.js with the photo-built body (the label and everything else on the group stays).

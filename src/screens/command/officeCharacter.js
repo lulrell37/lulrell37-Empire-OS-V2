@@ -15,6 +15,7 @@ import{Asset}from 'expo-asset';
 import*as FileSystem from 'expo-file-system';
 import{TextureLoader}from 'expo-three';
 import{b64ToArrayBuffer}from './holoMaterial';
+import{makeRelaxedStand,seatedAmount}from './relaxedStand';
 
 const MODEL=require('../../../assets/models/officeWorker.glb');
 
@@ -103,8 +104,8 @@ export function worldForward(rotationY,offset=MODEL_FORWARD_OFFSET){
 // rotation.y to actually assign so the model faces that way.
 export function yawToRotation(yaw,offset=MODEL_FORWARD_OFFSET){return yaw+offset;}
 
-// One shared mesh/skeleton — body type is a non-uniform scale on the hip/spine
-// (torso) and limb bones rather than a separate model, so all three "builds"
+// One shared mesh/skeleton — body type is a uniform scale on the spine
+// (torso) and limb bones (never non-uniform: that shears the bone's children) rather than a separate model, so all three "builds"
 // reuse the exact same animation clips with no retargeting.
 const BODY_SCALE={
   slim:{torso:0.88,limbX:0.9,limbZ:0.9},
@@ -212,6 +213,10 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   const sourceScene=isMannequin?baseGLTF.scene:altBodyScenes[bodyModel];
   if(!sourceScene)throw new Error(`preloadBodyModel(${JSON.stringify(bodyModel)}) must resolve before createOfficeCharacter()`);
   const root=cloneSkeleton(sourceScene);
+  // Photo-built bodies: fit the arm joints to this body's own arm mesh and get the relaxed stand that replaces the
+  // library's fighter-ready idle (see relaxedStand.js). Must run in the bind pose, before any body-type scale or clip.
+  let relax=null;
+  if(isCharBody(bodyModel)){try{relax=makeRelaxedStand(root);}catch(e){console.warn('office character failed: relaxed stand',bodyModel,e&&e.message);relax=null;}}
 
   const tint=new THREE.Color(persona.color||'#E8C98A');
   if(isMannequin){
@@ -238,7 +243,10 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   // build difference on the one shared skeleton.
   const bs=BODY_SCALE[bodyType]||BODY_SCALE.average;
   TORSO_BONES.forEach(n=>{const b=root.getObjectByName(n);if(b)b.scale.setScalar(bs.torso);});
-  LIMB_BONES.forEach(n=>{const b=root.getObjectByName(n);if(b)b.scale.set(bs.limbX,1,bs.limbZ);});
+  // UNIFORM scale only. The old set(limbX,1,limbZ) was a NON-uniform scale on a bone with rotated children (forearm, hand, shin, foot):
+  // that shears them, which is what bent and twisted the arms and hands. A uniform scale keeps every child's shape (it also shortens the
+  // limb a little, which is fine for a build difference). Photo-built char_* bodies carry their own build, so they get no limb scale.
+  if(!isCharBody(bodyModel)){const us=(bs.limbX+bs.limbZ)/2;LIMB_BONES.forEach(n=>{const b=root.getObjectByName(n);if(b)b.scale.setScalar(us);});}
 
   // Anything parented to a bone lives in this rig's bone-local space, which
   // on the mannequin is exactly 100x smaller than the world-scale everything
@@ -364,8 +372,20 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
   }
   function isTransitioning(){return!!(state.walk||state.oneShotActive);}
 
+  // How much each standing clip is showing right now (cross-fades included): the relaxed stand follows it in and out.
+  const standW=(a)=>a&&a.isRunning()?a.getEffectiveWeight():0;
   function update(dt){
+    if(relax)relax.reset();
     mixer.update(dt);
+    if(relax){
+      const idle=standW(actions.STAND_IDLE),talk=standW(actions.STAND_TALK);
+      // legs always settle; while talking the arms keep some of the clip's gestures
+      relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*0.4));
+      relax.walk(standW(actions.WALK));                     // arms hang and swing against the legs
+      const seated=seatedAmount({sitIdle:actions.SIT_IDLE,sitTalk:actions.SIT_TALK,sitIn:actions.SIT_ENTER,sitOut:actions.SIT_EXIT});
+      relax.sit(seated);                                    // knees together, shins down, feet flat
+      relax.lift(1-seated);                                 // heels / soles off the floor unless seated
+    }
     if(state.walk){
       const{target,onDone}=state.walk;
       const to=new THREE.Vector3(target.x,root.position.y,target.z);

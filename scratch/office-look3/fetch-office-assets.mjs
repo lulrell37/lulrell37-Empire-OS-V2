@@ -13,4 +13,6 @@ for(const n of MODELS){if(fs.existsSync(`${A}/ph/${n}/${n}.gltf`))continue;const
   await save(g.url,`${A}/ph/${n}/${n}.gltf`);for(const[rel,v]of Object.entries(g.include||{}))await save(v.url,`${A}/ph/${n}/${rel}`);}
 for(const n of['wood_floor_deck','plaster_grey_04','concrete_floor_02']){if(fs.existsSync(`${A}/ph/tex/${n}_Diffuse.jpg`))continue;const f=await(await get(`https://api.polyhaven.com/files/${n}`)).json();
   for(const k of['Diffuse','nor_gl','Rough'])await save(f[k]['1k'].jpg.url,`${A}/ph/tex/${n}_${k}.jpg`);}
+// the two photo skies look test 2 lit the office with (sky.js uses them inside the office)
+for(const[k,n]of[['day','kloofendal_48d_partly_cloudy_puresky'],['night','dikhololo_night']]){if(fs.existsSync(`${A}/ph/hdri/${k}.hdr`))continue;const f=await(await get(`https://api.polyhaven.com/files/${n}`)).json();await save(f.hdri['1k'].hdr.url,`${A}/ph/hdri/${k}.hdr`);}
 console.log('assets ready');
