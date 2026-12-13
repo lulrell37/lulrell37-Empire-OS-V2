@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'server/**'
+      - 'scratch/**'   # the game (Empire City) ships through server/scripts/publish-city.sh, not the APK
       - 'site/**'
       - 'scripts/canva-site/**'
       - 'docs/**'
