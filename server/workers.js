@@ -43,7 +43,7 @@ const MAX_LEGS = () => Math.max(1, Math.min(12, Number(process.env.WORKER_MAX_RU
 // Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
 const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
-const SHOW_DONE_MS = 15 * 60e3; // and on his strip for 15 minutes
+const SHOW_DONE_MS = 15 * 60e3; // and on the Telegram board until it closes (the app strip drops them at once)
 const enabled = () => String(process.env.WORKERS || '').toLowerCase() !== 'off';
 
 let list = null; // id -> worker
@@ -1336,8 +1336,9 @@ async function history(q, limit = 6) {
 async function forApp() {
   await load();
   const now = Date.now();
+  // Strip / GET /workers: only jobs still in progress; done, failed, stopped and needs-you leave at once (owner, 2026-12-13).
   return Object.values(list)
-    .filter((w) => !isAra(w) && (['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
+    .filter((w) => !isAra(w) && ['running', 'queued'].includes(w.status))
     .sort((a, b) => a.createdAt - b.createdAt)
     .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null }));
 }
