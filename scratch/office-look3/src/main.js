@@ -77,7 +77,9 @@ const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:7,max:150,sx:25,sy:1,sz:
 const PLACE_LOTS=[{x0:255,x1:277,z0:15,z1:45,h:12.1},{x0:331,x1:381,z0:-89,z1:-59,h:15.4},{x0:401,x1:453,z0:19,z1:55,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
 function heightAt(x,z){let h=0;for(const l of [...world.lots,...PLACE_LOTS]){if(x>l.x0-1&&x<l.x1+1&&z>l.z0-1&&z<l.z1+1&&l.h>h)h=l.h;}return h;}
 function placeCamera(dt,snap){const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
-  let pitch=cam.pitch,dist=cam.dist;let cx,cy,cz;
+  // zoom eases to cam.dist instead of jumping a step per wheel notch (owner, 2026-12-13: "zoom… kind of buggy going in and out")
+  cam.zd=snap||cam.zd==null?cam.dist:cam.zd+(cam.dist-cam.zd)*(1-Math.exp(-12*dt));
+  let pitch=cam.pitch,dist=cam.zd;let cx,cy,cz;
   const calc=()=>{cx=cam.sx+Math.sin(cam.yaw)*Math.cos(pitch)*dist;cy=cam.sy+Math.sin(pitch)*dist;cz=cam.sz+Math.cos(cam.yaw)*Math.cos(pitch)*dist;};calc();
   // Out in the city buildings stay solid (owner, 2026-12-12: "when I go behind stuff whatever is supposed to cover me turns
   // see-through, I don't like that"): the camera comes in front of whatever is between it and him instead. Inside a walk-in
@@ -239,7 +241,7 @@ function panBy(dx,dy){if(!cam.loose){cam.loose=true;cam.px=cam.tx;cam.pz=cam.tz;
 function follow0(){cam.loose=false;}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
-  if(ptrs.size===1){const pid=e.button===2?null:pickPersona(e.clientX,e.clientY);drag={pid,turn:e.button===2};}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);twist0=Math.atan2(b.y-a.y,b.x-a.x);mid0=(a.y+b.y)/2;}});
+  if(ptrs.size===1){const turn=e.pointerType==='mouse'&&(e.button===1||e.button===2||e.shiftKey);const pid=turn?null:pickPersona(e.clientX,e.clientY);drag={pid,turn};if(e.button===1)e.preventDefault();}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);twist0=Math.atan2(b.y-a.y,b.x-a.x);mid0=(a.y+b.y)/2;}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;
@@ -254,7 +256,8 @@ const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId)
   if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;toast(PERSONAS[a.id].name+' dropped. They will head back soon.');}
   else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0){drag=null;pinch0=0;}if(ptrs.size<2){twist0=null;mid0=null;}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-canvas.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(e.deltaY*.0012),cam.min,cam.max);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);if(e.ctrlKey)d*=3;
+  d=clamp(d,-120,120);cam.dist=clamp(cam.dist*Math.exp(d*.0012),cam.min,cam.max);},{passive:false});
 $('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();toast('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
 $('bTime').onclick=()=>{if(sky.real){const w=sky.wx;toast(fmtClock()+' Eastern'+(w.temp!=null?' · '+w.temp+'°F':'')+(w.label?' · '+w.label:'')+' in Waldorf, MD',3600);return;}const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);toast('Time: '+fmtClock());};
 $('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'){walkTo(25,-10.6,()=>act('tower'));toast('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else toast('Leave the house first.');};
