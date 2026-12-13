@@ -4,7 +4,7 @@ import {col,cv,CT,Nav,rng,cyl} from './util.js';
 import {box,tbox,floorQ,cone,roofX,roofZ,tower,wallLine,shell,pane,tree,cypress,deco,makeRobot} from './kit.js';
 import {wayneExterior,wayneInterior} from './estates.js';
 import {chapelExterior,chapelInterior} from './estates2.js';
-import {place} from './estateProps.js';
+import {place,tint} from './estateProps.js';
 
 export const LY=-60;
 export const CHAPEL={X0:255,X1:277,Z0:15,Z1:45,door:266};
@@ -59,11 +59,12 @@ export function buildCave(c){const {K,sprite,person,actor,mkNav}=c;const nav=mkN
   // the Batcomputer's work stations (owner, 2026-12-13: no more box consoles): steel desks on the platform, two monitors, a keyboard and a
   // desk chair each, facing the big screen; real models (estateCatalog.js), streamed like the estates' furniture
   for(const x of[344,352,360,368]){const G=c.gCave,y=.5;place(G,'desk',x,y,-99.4,0,{w:2.0});
-    for(const dx of[-.45,.45])place(G,'monitor',x+dx,y+.79,-99.7,0,{h:.5});place(G,'kbd',x,y+.79,-99.15,0);place(G,'deskChair',x,y,-98.2,0);}
+    for(const dx of[-.45,.45])place(G,'monitor',x+dx,y+.79,-99.7,0,{h:.5});place(G,'kbd',x,y+.79,-99.15,0);tint(place(G,'deskChair',x,y,-98.2,0),{carpet:'#1c1d22'});}
   // a workshop by the Batmobile: a workbench with electronics, a tool chest, a tool cart, shelving and a storage cart
-  { const G=c.gCave;place(G,'desk',350,0,-63,0,{w:2.0});place(G,'pcb',349.6,.79,-63.1,.2);place(G,'meter',350.5,.79,-63.2,0);place(G,'dlamp',349,.79,-63.3,0);
-    place(G,'toolchest',353.6,0,-62.8,0);place(G,'tcart',356.6,0,-63.4,0);place(G,'shelves3',359.8,0,-62.6,0);place(G,'scart',346.2,0,-63.2,0);
-    nav.block(344.8,-64.2,361,-61.8,0);}
+  // (east of the restroom, amenities.js 344..352 x -67..-60, and west of the Batmobile's turntable)
+  { const G=c.gCave,z=-61;place(G,'scart',354.4,0,z,0);place(G,'desk',357.2,0,z,0,{w:2.0});place(G,'pcb',356.8,.79,z-.1,.2);place(G,'meter',357.7,.79,z-.2,0);
+    place(G,'dlamp',356.2,.79,z-.3,0);place(G,'toolchest',360.2,0,z+.2,0);place(G,'tcart',362.6,0,z-.2,0);place(G,'shelves3',365.2,0,z+.4,0);
+    nav.block(353.4,z-.9,366,z+.9,0);}   // the cave nav is a 2 m grid: this is one row of cells
   nav.block(341,-101,371.6,-96.8,0);
   // the Batmobile on a turntable
   { const bx=372,bz=-72;floorQ(E,bx-5,bz-5,bx+5,bz+5,.05,'#12384a',100);

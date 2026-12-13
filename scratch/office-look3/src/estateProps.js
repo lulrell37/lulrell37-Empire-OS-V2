@@ -21,5 +21,10 @@ export function place(group,key,x,y,z,yaw=0,fit){return new Promise(res=>whenNea
 function put(group,key,x,y,z,yaw,fit){return template(key).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
-    const o=new THREE.Group();o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);return o;})
+    const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);return o;})
   .catch(e=>{console.warn('estate prop',key,e&&e.message);});}
+// tint(place(...), {materialName: colour}): recolour some of a copy's materials (Kenney's 'carpet' fabric, say) on a copy of each material,
+// so other copies of the same model keep their colours. Resolves with the copy.
+export function tint(pr,map){return Promise.resolve(pr).then(ob=>{if(!ob)return ob;ob.traverse(m=>{if(!m.isMesh)return;
+  const ms=[].concat(m.material).map(mt=>{const c=mt&&map[mt.name];if(!c)return mt;const n=cutaway(mt.clone());n.color=new THREE.Color(c);return n;});
+  m.material=Array.isArray(m.material)?ms:ms[0];});return ob;});}

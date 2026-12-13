@@ -241,7 +241,8 @@ export function doomInterior(c,KP){const {K,nav}=c,G=c.gCity;const S=K.b('castle
   for(const z of[Z0+8,Z0+20])for(const [x,yaw,sg] of[[x0+.08,PI/2,1],[x1-.08,-PI/2,-1]]){place(G,'shield',x+sg*.05,2.2,z,yaw);
     for(const dz of[-.7,.7])place(G,'estoc',x+sg*.05,2.0,z+dz,yaw);}
   for(const x of[537.2,542.8])place(G,'lion',x,6.4,z0+.05,0);
-  for(const [x,yaw] of[[523.6,PI/2],[556.4,-PI/2]]){place(G,'chest',x,0,-129.5,yaw);nav.block(x-.7,-130.3,x+.7,-128.7,0);}
+  for(const [x,yaw] of[[523.6,PI/2],[556.4,-PI/2]]){place(G,'chest',x,0,-131.2,yaw);nav.block(x-.7,-132,x+.7,-130.4,0);}   // south of the keep's bathroom / kitchen (amenities.js, from -128.5)
   for(const x of[530,550]){place(G,'lchand',x,9.2,-134,0);block(L,x-.03,-134.03,x+.03,-133.97,10.4,18,1,IRON);}
-  for(const [x,yaw] of[[x0+.4,PI/2],[x1-.4,-PI/2]]){place(G,'gcab',x,0,-124.6,yaw);nav.block(Math.min(x,x0+1.4,x1-1.4)-(x<540?0:0),-125.8,Math.max(x,x0+1.4,x1-1.4),-123.4,0);}
+  // (moved 2026-12-13 from z -124.6, where they stood inside the keep's bathroom and kitchen, amenities.js)
+  for(const [x,yaw] of[[x0+.4,PI/2],[x1-.4,-PI/2]]){place(G,'gcab',x,0,-137,yaw);nav.block(Math.min(x,x0+1.4,x1-1.4),-138.2,Math.max(x,x0+1.4,x1-1.4),-135.8,0);}
 }

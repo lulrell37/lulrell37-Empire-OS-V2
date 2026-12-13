@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {Batch,sideBox,Nav,col} from './util.js';
-import {labelSprite,cutaway} from './textures.js';
+import {labelSprite} from './textures.js';
 import {surface} from './pbr.js';
 import {top,block} from './arch.js';
-import {place} from './estateProps.js';
+import {place,tint} from './estateProps.js';
 export const HX=2000,HZ=2000;
 // One interior per playable household (owner, 2026-12-12: Dion playable): o = {ox, oz, sign, floor, wall, bed, rug}.
 // Furnished with real models (owner, 2026-12-13: "inside the homes is still blocky ... use those packs inside of the homes"): the office's
@@ -34,9 +34,7 @@ export function buildHome(scene,o={}){const HX=o.ox??2000,HZ=o.oz??2000,c0=o.col
   const p=(k,x,y,z,yaw=0,fit)=>place(G,k,X(x),y,Z(z),yaw,fit);
   // a piece on top of another once both have loaded (the base's real height, whatever the model's scale came out at)
   const on=(base,k,x,z,yaw=0,fit,dy=0)=>base.then(b=>{if(!b)return null;const y=new THREE.Box3().setFromObject(b).max.y;return place(G,k,X(x),y+dy,Z(z),yaw,fit);});
-  // Kenney's fabrics in the household's own colours (a copy of the material, so the other house and the estates keep theirs)
-  const tint=(pr,map)=>pr.then(ob=>{if(!ob)return ob;ob.traverse(m=>{if(!m.isMesh)return;const ms=[].concat(m.material).map(mt=>{const c=mt&&map[mt.name];if(!c)return mt;
-    const n=cutaway(mt.clone());n.color=new THREE.Color(c);return n;});m.material=Array.isArray(m.material)?ms:ms[0];});return ob;});
+  // Kenney's fabrics are tinted to the household's own colours (estateProps.tint: a copy of the material, the other copies keep theirs)
   const L_=LAYOUT;
   // ---- bedroom (north-west): a double bed, a nightstand and lamp each side, a picture over it, a rug, a wardrobe on the west wall
   tint(p(o.bedRug||'rugK',L_.bed.x,.015,L_.bed.z+.9,0,{w:2.6}),{carpet:c0.rug||'#7a3a3a',carpetDarker:'#3a2a24'});

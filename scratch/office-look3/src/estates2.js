@@ -10,7 +10,7 @@
 //    Inside: stone flags, a red aisle runner, oak pews with ends and kneelers, a raised chancel with a rail, altar, pulpit, lectern, font.
 // What lifts off while he is inside: the villa's roof and upper storey (_hv), the chapel's roof and gables (_hc) (main.js).
 import {col} from './util.js';
-import {place} from './estateProps.js';
+import {place,tint} from './estateProps.js';
 import {block,top,drum,lathe,spire,gable,merlons,window_,q} from './arch.js';
 
 const PI=Math.PI,W='#ffffff',BR='#2a2b2f';
@@ -68,7 +68,7 @@ export function villaInterior(c,M){const {K,nav}=c,G=c.gCity;
   block(Wt,GX-.03,z0+.6,GX+.03,z1-.6,4.05,5.05,1,'#d6eef4');block(L,GX-.05,z0+.6,GX+.05,z1-.6,5.05,5.11,1,BR);
   place(G,'lounge',404.6,4.05,40,PI/2);place(G,'plant4',403.2,4.05,23.2,0);place(G,'fern',403.2,4.05,52,0);
   // her bedroom on the gallery (owner, 2026-12-13): a double bed against the west wall, nightstands with lamps, a rug, an ottoman
-  place(G,'rugK',404.6,4.06,29.5,PI/2,{w:3.0});place(G,'bedD',403.1,4.05,29.5,-PI/2,{w:1.75});place(G,'pillows',402.3,4.62,29.5,PI/2,{w:.9});
+  tint(place(G,'rugK',404.6,4.06,29.5,PI/2,{w:3.0}),{carpet:'#f2b4c8',carpetDarker:'#c07a96'});tint(place(G,'bedD',403.1,4.05,29.5,-PI/2,{w:1.75}),{carpet:'#e58bb0'});place(G,'pillows',402.3,4.62,29.5,PI/2,{w:.9});
   for(const z of[28.1,30.9]){place(G,'nstand',401.75,4.05,z,PI/2);place(G,'tlamp',401.75,4.05+.58,z,0);}   // nstand's fit is .58 m tall
   place(G,'ottoman',405.3,4.05,29.5,PI/2,{h:.42});
   // kitchen under the gallery: walnut base and wall units with a terrazzo worktop, tall larder units; terrazzo island with stools, pendants
