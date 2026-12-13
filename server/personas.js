@@ -359,12 +359,14 @@ function ventureSentence(s) {
   if (!VENTURE_THING.test(t.slice(m.index)) && !thingFirst) return false;
   return thingFirst ? !VENTURE_HEDGE.test(before.replace(/^(?:this|that|it)(?:'s| is| was)/i, '')) : !VENTURE_HEDGE.test(before);
 }
+// A document sent for review is not an order (owner, 2026-12-10: his bio sent to A.R.A. for a spell check and to Doom for his opinion started a new venture).
+const REVIEW_ASK = /\b(spell ?check|proof ?read|grammar|typos?|edit (this|my|it)|fix (the )?(spelling|grammar|wording)|(what|how) do you think|your (thoughts|opinion|take|feedback)|give me (your )?(feedback|thoughts|opinion)|(look|read) (this|it|over)|look(ing)? at (this|my)|review (this|my|it)|critique|rate (this|my)|see what (he|she|they) think|sound(s)? (good|right|ok)|is (this|it) (good|ok|fine))\b/i;
 // An opinion question about what he wrote ("... what do you think?") is answered, never a launch order (owner, 2026-12-10, DOOM: his bio + "what do you think?" ran S.A.G.E., S.E.L.E.N.E., S.C.R.I.B.E., A.I.S.H.A.).
 const OPINION_ASK = /\b(?:what (?:do|did|would) you (?:think|make of)|what(?:'s| is) your (?:take|opinion|read|view|verdict)|your (?:thoughts|take|opinion|feedback)|thoughts\??|how (?:does|do) (?:that|this|it) (?:sound|read|look)|(?:is|does) (?:that|this|it) (?:good|any good|work|read well)|(?:rate|review|critique|grade) (?:this|that|it|my))\b/i;
 function detectVenture(text, known) {
   const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
-  if (OPINION_ASK.test(t)) return false;
+  if (OPINION_ASK.test(t) || REVIEW_ASK.test(t)) return false;
   if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
   return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
 }
