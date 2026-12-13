@@ -592,11 +592,11 @@ function startSeleneTrendsCron() {
 }
 
 // W.O.K.E.'s conspiracy theory of the day (server/wokeTheory.js): a 10-min tick sends it once a day from
-// 12 PM ET (changeable by [THEORY_TIME]). WOKE_THEORY=off stops it; spoken switch woke_theory; away skips it.
+// 6 PM ET (changeable by [THEORY_TIME]), delivered by S.T.E.P.H.A.N.I.E.'s bot. WOKE_THEORY=off stops it; spoken switch woke_theory; away skips it.
 function startWokeTheoryCron() {
   if (process.env.WOKE_THEORY === 'off') return console.log('W.O.K.E. theory of the day cron disabled (WOKE_THEORY=off)');
   schedule('woke_theory', '*/10 * * * *', () => require('./wokeTheory').tick().then((r) => r && (r.sent || r.failed) && console.log('woke theory:', JSON.stringify(r))).catch((e) => console.error('woke theory failed:', e.message)));
-  console.log('W.O.K.E. theory of the day cron scheduled (12:00 ET by default)');
+  console.log('W.O.K.E. theory of the day cron scheduled (18:00 ET by default, from S.T.E.P.H.A.N.I.E.)');
 }
 
 // W.O.K.E.'s X stories cron is gone (owner, 2026-12-07): X breaking news reaches him through W.I.R.E.'s hourly
