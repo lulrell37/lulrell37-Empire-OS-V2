@@ -58,7 +58,10 @@ const over=await b.ev(`(async()=>{const g=window.__game;window.__stream&&window.
     const pad=.1;for(const s of spots)for(const [px,pz] of(/tv|nap/.test(s.use)?[s.go]:[[s.x,s.z],s.go])){if(px>b.x0+pad&&px<b.x1-pad&&pz>b.z0+pad&&pz<b.z1-pad){out.push(o.userData.prop+' on '+(s.use||s.name)+' at '+px.toFixed(1)+','+pz.toFixed(1));}}}
   return {n:props.length,out:[...new Set(out)]};})()`);
 over.out.length?bad('furniture on a fixture: '+over.out.slice(0,8).join('; ')):good(`no furniture on any bathroom / kitchen fixture (${over.n} pieces loaded)`);
-const colours=await b.ev(`(()=>{const g=window.__game,c={};for(const id of['tarell','dion']){g.homes[id].furniture.traverse(m=>{if(!m.isMesh)return;let o=m;while(o&&!(o.userData&&o.userData.prop))o=o.parent;if(!o||o.userData.prop!=='bedD')return;for(const mt of[].concat(m.material))if(mt.name==='carpet')c[id]=mt.color.getHexString();});}return c;})()`);
+// (job #428's areas: by now he has travelled through the estates and the homes' furniture streamed out; going back in reloads the same
+// tinted pieces, so each house is re-entered first: this also checks a house keeps its colours through an unload and reload)
+const colours=await b.ev(`(async()=>{const g=window.__game,c={};for(const id of['tarell','dion']){g.P.home=id;g.enterHome(id);for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,60));g.step(.1);}
+  {const h=g.homes[id];window.__stream&&window.__stream.near(h.ox,h.oz);${settle}}g.homes[id].furniture.traverse(m=>{if(!m.isMesh)return;let o=m;while(o&&!(o.userData&&o.userData.prop))o=o.parent;if(!o||o.userData.prop!=='bedD')return;for(const mt of[].concat(m.material))if(mt.name==='carpet')c[id]=mt.color.getHexString();});}return c;})()`);
 colours.tarell&&colours.dion&&colours.tarell!==colours.dion?good(`each house keeps its own bed colour (${colours.tarell}, ${colours.dion})`):bad('bed colours: '+JSON.stringify(colours)+' (tinting one house changed the other)');
 const warns=await b.ev(`window.__warns.filter(w=>/estate prop|stream load failed|office models missing/.test(w))`);
 warns.length?bad('models failed to load: '+warns.slice(0,6).join(' | ')):good('every furniture model loaded');
