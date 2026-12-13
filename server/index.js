@@ -53,6 +53,16 @@ app.get('/weather/live', auth, (req, res) => require('./morningBrief').weatherLi
 app.post('/features/request', auth, express.json(), (req, res) => require('./featureRequests').request(String(req.body.persona || 'ara'), String(req.body.need || ''), { asked: String(req.body.asked || ''), from: 'app' }).then((text) => res.json({ text })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/workers/history', auth, (req, res) => require('./workers').history(String(req.query.q || ''), Math.min(20, Number(req.query.limit) || 6)).then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/workers', auth, (req, res) => require('./workers').forApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
+// The app strip's Stop (owner, 2026-12-11): exactly the one tapped, by id.
+app.post('/workers/:id/stop', auth, (req, res) => require('./workers').stopById(String(req.params.id)).then((r) => res.json({ ok: r.ok, text: r.text })).catch((e) => res.status(500).json({ error: e.message })));
+app.post('/jobs/:id/cancel', auth, async (req, res) => {
+  try {
+    const J = require('./jobProgress'); await J.load();
+    const id = String(req.params.id).replace(/^job-/, '');
+    const j = J.cancel(id, 'owner (app)');
+    res.json(j ? { ok: true, text: `Cancelled ${J.personaName(j.persona)}'s job "${j.title}". Nothing else was touched.` } : { ok: false, text: 'That job already ended.' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.get('/jobs', auth, (req, res) => require('./jobProgress').forApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/sentinel', auth, (req, res) => require('./sentinel').status().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 
@@ -218,6 +228,7 @@ db.init()
     startChatBackupCron();
     startChatLogsCron();
     startNightlyReviewCron();
+    startJarvisNightlyCron();
     startGapAuditCron();
     startMemoryMirrorCron();
     startDayNudgeCron();
@@ -318,6 +329,14 @@ function startNightlyReviewCron() {
   const nr = require('./nightlyReview');
   schedule('nightly_review', '0 4 * * *', () => nr.tick().then((r) => r.findings !== undefined && console.log('nightly review:', JSON.stringify(r))).catch((e) => console.error('nightly review failed:', e.message)), { timezone: 'America/New_York' });
   console.log('nightly review cron scheduled (4:00 AM ET)');
+}
+
+// J.A.R.V.I.S.'s 9 PM ET status report: finished today, waiting to ship, running (server/jarvisNightly.js).
+function startJarvisNightlyCron() {
+  const jn = require('./jarvisNightly');
+  if (!jn.enabled()) return console.log('jarvis nightly report disabled (JARVIS_NIGHTLY=off)');
+  schedule('jarvis_nightly', '0 21 * * *', () => jn.tick().catch((e) => console.error('jarvis nightly failed:', e.message)), { timezone: 'America/New_York' });
+  console.log('jarvis nightly report scheduled (9:00 PM ET)');
 }
 
 // Weekly code gap audit: Sundays 12-5 AM ET, four code workers, nothing ships on its own (server/gapAudit.js).

@@ -9,7 +9,7 @@ import{View,Text,StyleSheet,ScrollView,TouchableOpacity,Animated,Easing,Alert}fr
 import{computeNudges}from '../../services/nudges';
 import useEmpireStore from '../../store/useEmpireStore';
 import{getPersona}from '../../personas/personas';
-import{fetchSentinel,fetchWorkers}from '../../services/sentinel';
+import{fetchSentinel,fetchWorkers,stopWorkItem}from '../../services/sentinel';
 
 const TONE={
   error:{border:'#7A2E2E',fg:'#E8938C',x:'#8a4a4a'},
@@ -101,7 +101,13 @@ export default function NudgeBar({active,activityOnly=false}){
     const text=`${who} ${tag}${w.title.slice(0,26)} · ${WSTATE[w.status]??''}${w.status==='running'?`${mins}m · ${now}`:w.status==='queued'?'':`${ended}${mins}m`}`;
     const planText=plan.length?`\n\nPlan${pct!=null?` · ${pct}%`:''}:\n${plan.map((p,i)=>`${p.done?'✓':'○'} ${i+1}. ${p.name}`).join('\n')}`:w.status==='running'?'\n\nPlanning: no plan yet.':'';
     const detail=`${isJob?`${who} job`:`Worker ${w.slot?`${w.slot} of 5`:'(waiting for a free slot)'} (${w.kind})`}\n${w.title}\n\nStatus: ${w.status}${pct!=null?` · ${pct}%`:''}${w.current&&w.status==='running'?`\nNow: ${w.current}`:''}\nLast action: ${w.progress}${planText}${w.branch?`\n\nBranch: ${w.branch}`:''}${w.startedAt?`\nStarted ${new Date(w.startedAt).toLocaleTimeString()}`:''}`;
-    return{key:'worker:'+w.id,persona:isJob?w.persona:'jarvis',text,severity:{done:'info',failed:'error',needs_you:'warn',stopped:'info'}[w.status]||'activity',activity:w.status==='running'||w.status==='queued',issue:!(w.status==='running'||w.status==='queued'),noX:true,worker:true,detail,frac:pct!=null?pct/100:null,onPress:()=>Alert.alert(isJob?`${who} job`:'J.A.R.V.I.S. worker',detail)};
+    return{key:'worker:'+w.id,persona:isJob?w.persona:'jarvis',text,severity:{done:'info',failed:'error',needs_you:'warn',stopped:'info'}[w.status]||'activity',activity:w.status==='running'||w.status==='queued',issue:!(w.status==='running'||w.status==='queued'),noX:true,worker:true,detail,frac:pct!=null?pct/100:null,onPress:()=>{
+      const head=isJob?`${who} job`:'J.A.R.V.I.S. worker';
+      const live=w.status==='running'||(!isJob&&w.status==='queued');
+      if(!live){Alert.alert(head,detail);return;}
+      // Stop exactly this one (owner, 2026-12-11): one confirm, by its id.
+      Alert.alert(head,detail,[{text:'Close',style:'cancel'},{text:'Stop it',style:'destructive',onPress:()=>Alert.alert('Stop it?',`Stop "${w.title}"? Only this one stops; everything else keeps running.`,[{text:'Keep it',style:'cancel'},{text:'Yes, stop it',style:'destructive',onPress:async()=>{const r=await stopWorkItem(w);Alert.alert(r.ok?'Stopped':'Nothing stopped',r.text||'');}}])}]);
+    }};
   });
   const issueChips=Object.entries(firmIssues).map(([key,v])=>({
     key:'firm:'+key,rawKey:key,text:v.text,detail:v.detail,severity:v.severity||'error',issue:true,
