@@ -38,9 +38,10 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   alerts.tradeOpened({ symbol: 'XAUUSD', side: 'buy', qty: 0.02, entry: 3990, stopLoss: 3966, takeProfit: 4044, setup: 'scalp' });
   await new Promise((r) => setTimeout(r, 20));
   assert.deepStrictEqual(asked, ['XAUUSD | 1H']);
-  assert.strictEqual(log[0], 'voice');
-  assert.match(log[1], /^text:/);
-  assert.match(log[2], /^photo:T\.A\.L\.O\.N\.'s XAUUSD 1H chart/);
+  // A trade alert is a short notification: text only, no voice (2026-12-13), then the chart.
+  assert.ok(!log.includes('voice'), 'no voice note on a trade alert');
+  assert.match(log[0], /^text:/);
+  assert.match(log[1], /^photo:T\.A\.L\.O\.N\.'s XAUUSD 1H chart/);
 
   // 2. A slow chart never delays the text: the text is out while the chart is still building.
   log.length = 0;
@@ -48,16 +49,16 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   build = () => new Promise((r) => { release = () => r({ png: Buffer.from('p'), symbol: 'BTCUSD', tf: '15m' }); });
   const p = alerts.araNote('⚡ sudden move', undefined, { chart: { symbol: 'BTCUSD', tf: '15m' } });
   await new Promise((r) => setTimeout(r, 20));
-  assert.deepStrictEqual(log.map((x) => x.split(':')[0]), ['voice', 'text'], 'text already sent');
+  assert.deepStrictEqual(log.map((x) => x.split(':')[0]), ['text'], 'text already sent');
   release();
   await p;
-  assert.match(log[2], /^photo:.*BTCUSD 15m/);
+  assert.match(log[1], /^photo:.*BTCUSD 15m/);
 
   // 3. A failing chart: the text still goes, and it logs `talon chart failed`.
   log.length = 0; errors.length = 0;
   build = async () => { throw new Error('kroki 503: down'); };
   await alerts.araNote('⚠️ going against me', undefined, { chart: { symbol: 'EURUSD', tf: '1H' } });
-  assert.deepStrictEqual(log.map((x) => x.split(':')[0]), ['voice', 'text']);
+  assert.deepStrictEqual(log.map((x) => x.split(':')[0]), ['text']);
   assert.ok(errors.some((e) => /^talon chart failed: EURUSD 1H: kroki 503/.test(e)), errors.join('\n'));
 
   // 4. No chart asked, or TALON_CHARTS=off: nothing built. His hand orders never get one.
