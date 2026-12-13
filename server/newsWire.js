@@ -496,8 +496,9 @@ or NOT_YET (today has an 8:30 release but the numbers aren't published yet), or 
 // looked at price, so a visible move got "no reaction" and no trade. Now (server/econPrice.js): a baseline at 8:29:30
 // ET (`recordEconBaseline`, saved before any order), and on every tick from 8:30:00 each market's move from it is
 // measured against its own volatility. A move that clears the bar is a trade in the move's direction, whatever the
-// surprise score said (price wins when they disagree), entered through a retest watch (server/talonRetest.js, desk
-// mode: closed 15m candle retests a pullback level and holds), NEVER a straight market order. ECON_PRICE=off stops it.
+// surprise score said (price wins when they disagree), entered through a desk watch (server/talonRetest.js, desk
+// mode: a closed 1m candle rejects the pullback level — Build List item 18, not a 15m close), NEVER a straight market
+// order. ECON_PRICE=off stops it.
 const econPrice = require('./econPrice');
 const PRICE_TRIES = 3;                   // arming attempts per market (each can cost a levels call)
 const DESK_WATCH_HOURS = 2;
@@ -534,7 +535,13 @@ async function recordEconBaseline(deps = {}) {
 }
 
 // Real arming of a desk retest watch (injectable pieces for tests). -> { armed: text } | { skipped: why }
-async function armDeskWatch({ symbol, side, base, ext, price, thesis }, d = {}) {
+// The level a desk entry waits for: halfway back from the move's extreme toward the 8:29:30 baseline, never past the
+// live price (a buy rejects support under price, a sell resistance over it). Shared with the backtest.
+function deskLevel({ side, base, ext, price }) {
+  const half = base + (ext - base) * 0.5;
+  return side === 'buy' ? Math.min(half, price) : Math.max(half, price);
+}
+async function armDeskWatch({ symbol, side, base, ext, price, thesis, unit = null }, d = {}) {
   const gate = d.gate || (async () => {
     const sw = require('./talonSwitch');
     const why = await sw.blocked().catch(() => '');
@@ -551,15 +558,11 @@ async function armDeskWatch({ symbol, side, base, ext, price, thesis }, d = {}) 
   const snap = await (d.snapshot || tlSnapshot)(symbol);
   const lv = await (d.levels || newsTradeLevels)({ symbol, side, snapshot: (d.format || tlFormatSnapshot)(snap), thesis });
   if (!lv) return { skipped: "couldn't set levels" };
-  // The pullback edge: halfway back from the move's extreme toward the baseline, never past the live price
-  // (a buy retests support under price, a sell resistance over it).
-  const dir = side === 'buy' ? 1 : -1;
-  const half = base + (ext - base) * 0.5;
-  const level = dir > 0 ? Math.min(half, price) : Math.max(half, price);
+  const level = deskLevel({ side, base, ext, price });
   const g = (d.guard || guardStop)({ symbol, side, entry: level, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit, snap });
   if (g.skip) return { skipped: g.skip };
   const target = await (d.share || sharedTarget)({ symbol, side, entry: level, takeProfit: g.takeProfit });
-  const text = await (d.arm || require('./talonRetest').arm)({ symbol, side, stop: g.stopLoss, target, level, desk: true, hours: DESK_WATCH_HOURS, note: thesis.slice(0, 120) });
+  const text = await (d.arm || require('./talonRetest').arm)({ symbol, side, stop: g.stopLoss, target, level, desk: true, hours: DESK_WATCH_HOURS, note: thesis.slice(0, 120), unit, base });
   return { armed: text, level, stop: g.stopLoss, target };
 }
 
@@ -609,7 +612,7 @@ async function deskPriceTick(st, now, deps = {}) {
   await Promise.all(todo.map(async ({ sym, r, price, base }) => {
     const thesis = `8:30 price move: ${econPrice.describe(sym, base, r)}`.slice(0, 300);
     let a;
-    try { a = await withTimeout((deps.desk?.arm || armDeskWatch)({ symbol: sym, side: r.signal, base: base.price, ext: base.ext, price, thesis }), 60000, `${sym} arming`); }
+    try { a = await withTimeout((deps.desk?.arm || armDeskWatch)({ symbol: sym, side: r.signal, base: base.price, ext: base.ext, price, thesis, unit: base.unit }), 60000, `${sym} arming`); }
     catch (e) { a = { skipped: `arming failed: ${e.message}`.slice(0, 160) }; console.error(`econ desk failed: ${sym} retest watch: ${e.message}`); }
     if (a.armed) { out.armed.push(sym); return; }
     // Not armed: give the market back so the next tick can try again (until PRICE_TRIES).
@@ -618,11 +621,19 @@ async function deskPriceTick(st, now, deps = {}) {
   }));
   if (todo.length) await setSetting('wire_830_state', JSON.stringify(st)).catch(() => {});
   if (dirty) await setSetting('wire_830_baseline', JSON.stringify(bl)).catch(() => {});
-  // active = something left to watch (a market not traded yet) — and not once every market's attempts are used up.
-  out.active = econ.MARKETS.some((m) => !st.placed.includes(m) && bl.prices[m] && (st.tries?.[m] || 0) < PRICE_TRIES);
+  // The desk's own watches are checked on THIS 30-s tick for a quick 1m rejection at their level (not left to the
+  // 5-min tick and a 15m close). A failure here is logged and the next tick tries again.
+  let watching = 0;
+  try {
+    await withTimeout((deps.desk?.watchTick || ((o) => require('./talonRetest').retestTick(o)))({ deskOnly: true, now: now.getTime() }), 20000, 'desk watch check');
+    watching = await (deps.desk?.watching || (() => require('./talonRetest').deskWatching()))();
+  } catch (e) { console.error(`econ desk failed: desk watch check: ${e.message}`); watching = Object.keys(st.armed || {}).length; }
+  out.watching = watching;
+  // active = something left to watch (a market not traded yet, or a desk watch still waiting for its rejection).
+  out.active = watching > 0 || econ.MARKETS.some((m) => !st.placed.includes(m) && bl.prices[m] && (st.tries?.[m] || 0) < PRICE_TRIES);
   if (out.lines.length) await setSetting('wire_830_reaction', JSON.stringify({ day: today, at: now.toISOString(), lines: econ.MARKETS.map((m) => out.reaction[m]).filter(Boolean), armed: st.placed.filter((m) => st.armed?.[m]) })).catch(() => {});
   if (out.armed.length) {
-    (deps.alert || require('./talonAlerts').araNote)(`📈 **W.I.R.E. — 8:30 price move**, Mr. Burrus: price moved on the release, so T.A.L.O.N. is watching for a retest entry (no market order):\n${out.armed.map((m) => `• ${out.reaction[m]} → ${st.armed[m].side.toUpperCase()} retest watch armed (${DESK_WATCH_HOURS} h, stops obey every switch)`).join('\n')}`);
+    (deps.alert || require('./talonAlerts').araNote)(`📈 **W.I.R.E. — 8:30 price move**, Mr. Burrus: price moved on the release, so T.A.L.O.N. is watching for a quick rejection at the level (a closed 1m candle, checked every 30 s; no market order):\n${out.armed.map((m) => `• ${out.reaction[m]} → ${st.armed[m].side.toUpperCase()} watch armed (${DESK_WATCH_HOURS} h, obeys every switch at entry, $40 ceiling)`).join('\n')}`);
   }
   return out;
 }
@@ -823,4 +834,4 @@ async function tick() {
   }
 }
 
-module.exports = { wokeReads, markBreakingSeen, breakingSeen, fingerprint, DAY_START_HOUR, hourET, tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, recordEconBaseline, armDeskWatch, deskPriceTick, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };
+module.exports = { wokeReads, markBreakingSeen, breakingSeen, fingerprint, DAY_START_HOUR, hourET, tick, runScheduled, dueSlots, parseTimes, briefTimes, etParts, setTimesTag, DEFAULT_BRIEF_TIMES, breakingWatch, parseBreaking, everyMin, refreshNewsBrief, runEconDesk, runEconWindow, recordEconBaseline, armDeskWatch, deskLevel, deskPriceTick, resumeEconWindow, prefetchEconForecasts, _econState: econState, newsTradeHandoff, parseBrief, freshHeadline, freshImpact };

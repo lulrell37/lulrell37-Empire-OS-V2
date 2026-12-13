@@ -373,6 +373,20 @@ const loadFeed = (rows) => async (day) => econ.loadForecasts(day, async () => ro
   clock = mkClock(at(8, 30, 0));
   res = await nw.runEconWindow({ ...clock, today: DAY, desk: d, loadForecasts: okFeed, fetchBls: blsFor(hotCpi), handoff });
   assert.strictEqual(armed.length, 6, 'all six markets moved: six watches, one each'); assert.ok(res.tries <= 2, `stopped early (${res.tries})`);
+  // ...but not while a desk watch is still waiting for its rejection: the 30-s loop checks it on every tick to 8:40
+  d = await priceReset(); setPx({ XAUUSD: 2010, EURUSD: 1.0900, GBPUSD: 1.2800, USDJPY: 151, NAS100: 18100, BTCUSD: 41000 });
+  const wt = []; let waiting = 1;
+  clock = mkClock(at(8, 30, 0));
+  res = await nw.runEconWindow({ ...clock, today: DAY, desk: { ...d, watchTick: async (o) => { wt.push(o); }, watching: async () => waiting }, loadForecasts: okFeed, fetchBls: blsFor(hotCpi), handoff });
+  assert.strictEqual(wt.length, 20, `the desk watch is checked every 30 s to 8:40 (${wt.length})`); assert.ok(wt.every((o) => o.deskOnly === true && o.now > 0));
+  d = await priceReset(); setPx({ XAUUSD: 2010, EURUSD: 1.0900, GBPUSD: 1.2800, USDJPY: 151, NAS100: 18100, BTCUSD: 41000 }); wt.length = 0; waiting = 0;
+  clock = mkClock(at(8, 30, 0));
+  res = await nw.runEconWindow({ ...clock, today: DAY, desk: { ...d, watchTick: async (o) => { wt.push(o); }, watching: async () => waiting }, loadForecasts: okFeed, fetchBls: blsFor(hotCpi), handoff });
+  assert.ok(res.tries <= 2, 'entered (nothing waiting): the loop stops early again');
+  // a watch check that throws is logged; the price desk carries on
+  d = await priceReset(); setPx({ XAUUSD: 2006 });
+  r = await nw.runEconDesk({ now: at(8, 30, 2), today: DAY, desk: { ...d, watchTick: async () => { throw new Error('tl down'); } }, loadForecasts: okFeed, fetchBls: blsFor(okCpi), handoff });
+  assert.strictEqual(armed.length, 1); assert.strictEqual(r.priceActive, true);
   // a holiday (no 8:30 release) never trades price
   d = await priceReset(); setPx({ XAUUSD: 2100 });
   r = await nw.runEconDesk({ now: at(8, 30, 2), today: DAY, desk: d, loadForecasts: loadFeed(tenAm), fetchBls: down, handoff });
@@ -387,6 +401,9 @@ const loadFeed = (rows) => async (day) => econ.loadForecasts(day, async () => ro
   const baseD = { gate: async () => '', snapshot: snapOk, format: fmtS, levels: lvl, guard: guardOk, share: async (a) => a.takeProfit, arm: armCap };
   let ar = await nw.armDeskWatch({ symbol: 'XAUUSD', side: 'buy', base: 2000, ext: 2010, price: 2008, thesis: 't' }, baseD);
   assert.strictEqual(got.level, 2005, 'a buy retests halfway back from the high (never above price)'); assert.strictEqual(got.stop, 1990); assert.strictEqual(got.desk, true);
+  ar = await nw.armDeskWatch({ symbol: 'XAUUSD', side: 'buy', base: 2000, ext: 2010, price: 2008, thesis: 't', unit: 0.5 }, baseD);
+  assert.strictEqual(got.unit, 0.5); assert.strictEqual(got.base, 2000, 'the watch knows the pre-release price (a close back through it ends the watch) and the 1m unit');
+  assert.strictEqual(nw.deskLevel({ side: 'sell', base: 2000, ext: 1990, price: 1996 }), 1996);
   ar = await nw.armDeskWatch({ symbol: 'XAUUSD', side: 'buy', base: 2000, ext: 2010, price: 2003, thesis: 't' }, baseD);
   assert.strictEqual(got.level, 2003, 'price already pulled back past halfway: level is price, never above it');
   ar = await nw.armDeskWatch({ symbol: 'XAUUSD', side: 'sell', base: 2000, ext: 1990, price: 1992, thesis: 't' }, { ...baseD, levels: async () => ({ stopLoss: 2010, takeProfit: 1970 }) });
@@ -406,12 +423,44 @@ const loadFeed = (rows) => async (day) => econ.loadForecasts(day, async () => ro
   const rt = require('../talonRetest');
   assert.strictEqual(rt.retestCheck({ watch: { side: 'buy', level: 100, armedAt: Date.now() - 3 * 3600e3, hours: 2 }, bars: [], price: 100 }).end, 'expired', 'desk watches last 2 h, not 8');
   assert.notStrictEqual(rt.retestCheck({ watch: { side: 'buy', level: 100, armedAt: Date.now() - 3 * 3600e3 }, bars: [], price: 100 }).end, 'expired', 'hand watches keep their 8 h');
+  // 10a) Build List item 18: the desk enters on a QUICK REJECTION at the level on the 1m chart, not a 15m close
+  const M1 = 60e3, tq = Math.floor(Date.now() / M1) * M1, armQ = tq - 6 * M1;
+  const pre1 = Array.from({ length: 60 }, (_, i) => ({ t: armQ - (60 - i) * M1, o: 100.5, h: 100.6, l: 100.4, c: 100.5 }));  // unit 0.2
+  const qW = (extra = {}) => ({ id: 'q', symbol: 'XAUUSD', side: 'buy', level: 100, stop: 99.5, target: 103, base: 99, unit: 0.2, armedAt: armQ, status: 'watching', desk: true, hours: 2, ...extra });
+  const after = (rows) => rows.map(([o, h, l, c], k) => ({ t: armQ + k * M1, o, h, l, c }));
+  const rej = [100.3, 100.4, 99.95, 100.32];   // wick into the level, closes back above it in the top half
+  let q = rt.quickCheck({ watch: qW(), bars: [...pre1, ...after([[100.6, 100.7, 100.3, 100.4]])], price: 100.4, now: tq });
+  assert.ok(q.wait && /no 1m candle has rejected/.test(q.wait), 'no touch yet: wait');
+  q = rt.quickCheck({ watch: qW(), bars: [...pre1, ...after([[100.6, 100.7, 100.3, 100.4], rej])], price: 100.35, now: tq });
+  assert.ok(q.enter, `a 1m rejection enters at once: ${JSON.stringify(q)}`); assert.strictEqual(q.enter.stop, 99.5, 'the desk\'s own stop');
+  q = rt.quickCheck({ watch: qW({ unit: null }), bars: [...pre1, ...after([rej])], price: 100.35, now: tq });
+  assert.ok(q.enter, 'unit measured from the 1m bars before arming when the watch has none');
+  q = rt.quickCheck({ watch: qW(), bars: [...pre1, ...after([[100.1, 100.2, 99.98, 100.02]])], price: 100.05, now: tq });
+  assert.ok(q.wait, 'a close in the bottom half of its range is not a rejection');
+  q = rt.quickCheck({ watch: qW(), bars: [...pre1, ...after([rej, [100.3, 100.3, 99.7, 99.8]])], price: 99.85, now: tq });
+  assert.ok(q.wait, 'a later 1m close back through the level cancels the rejection');
+  q = rt.quickCheck({ watch: qW(), bars: [...pre1, ...after([rej])], price: 100.9, now: tq });
+  assert.ok(q.wait && /not chasing/.test(q.wait), 'price ran 3 average minutes past the level: wait, never chase');
+  q = rt.quickCheck({ watch: qW({ target: 100.9 }), bars: [...pre1, ...after([rej])], price: 100.35, now: tq });
+  assert.ok(q.wait && /pays under/.test(q.wait), 'target too close at the real price: wait');
+  q = rt.quickCheck({ watch: qW(), bars: [...pre1, ...after([[100, 100.1, 99.4, 99.45]])], price: 99.45, now: tq });
+  assert.strictEqual(q.end, 'failed', 'a 1m close through the stop ends it');
+  q = rt.quickCheck({ watch: qW({ stop: 98 }), bars: [...pre1, ...after([[100, 100.1, 98.8, 98.9]])], price: 98.9, now: tq });
+  assert.strictEqual(q.end, 'failed', 'a 1m close back past the pre-release price ends it (the move reversed)');
+  assert.strictEqual(rt.quickCheck({ watch: qW({ armedAt: tq - 3 * 3600e3 }), bars: pre1, price: 100.3, now: tq }).end, 'expired', 'desk watches last 2 h');
+  q = rt.quickCheck({ watch: qW({ side: 'sell', level: 100, stop: 100.5, target: 97, base: 101 }), bars: [...pre1, ...after([[99.7, 100.05, 99.6, 99.68]])], price: 99.65, now: tq });
+  assert.ok(q.enter, 'sell: wick up into the level, close back below in the bottom half');
+  q = rt.quickCheck({ watch: qW(), bars: [...pre1.map((b) => ({ ...b, t: b.t })), { t: armQ - M1, o: 100.3, h: 100.4, l: 99.95, c: 100.32 }], price: 100.35, now: tq });
+  assert.ok(q.wait, 'a candle that closed before the watch was armed never counts');
+
+  // 10b) retestTick in desk mode: 1m chart, switches at the moment of entry, never a hand order
   const M15 = 900e3, t0 = Math.floor(Date.now() / M15) * M15;
   const bars15 = Array.from({ length: 60 }, (_, i) => ({ t: t0 - (60 - i) * M15, o: 100.5, h: 101, l: 99.9, c: 100.5, v: 1 }));
+  const bars1q = [...pre1, ...after([rej])];
   const origH = tl.tlHistory, origQ = tl.tlQuote, origP = tl.tlPlaceOrder;
-  tl.tlHistory = async () => bars15; tl.tlQuote = async () => ({ ask: 100.6, bid: 100.5, mid: 100.55 });
+  const tfAsked = []; tl.tlHistory = async (s, tf) => { tfAsked.push(tf); return tf === '1m' ? bars1q : bars15; }; tl.tlQuote = async () => ({ ask: 100.35, bid: 100.33, mid: 100.34 });
   const orders = []; tl.tlPlaceOrder = async (o) => { orders.push(o); return { qty: 0.02, stopLoss: o.stopLoss, takeProfit: o.takeProfit, orderId: 'o1', side: o.side }; };
-  const mkWatch = (extra = {}) => ({ w1: { id: 'w1', symbol: 'XAUUSD', side: 'buy', level: 100, stop: 99.5, target: 103, armedAt: t0 - 3 * M15, status: 'watching', desk: true, hours: 2, note: 'n', ...extra } });
+  const mkWatch = (extra = {}) => ({ w1: { ...qW(), id: 'w1', note: 'n', ...extra } });
   settings.talon_retests = JSON.stringify(mkWatch());
   sw.blocked = async () => 'switched off by him'; sentAlerts.length = 0;
   await rt.retestTick({ marketOpen: true });
@@ -421,12 +470,37 @@ const loadFeed = (rows) => async (day) => econ.loadForecasts(day, async () => ro
   settings.talon_retests = JSON.stringify(mkWatch()); await rt.retestTick({ marketOpen: true });
   assert.strictEqual(JSON.parse(settings.talon_retests).w1.status, 'blocked'); assert.strictEqual(orders.length, 0);
   sw.haltedMarkets = async () => ({});
+  settings.news_wire_trades = '0';
+  settings.talon_retests = JSON.stringify(mkWatch()); await rt.retestTick({ marketOpen: true });
+  assert.strictEqual(JSON.parse(settings.talon_retests).w1.status, 'blocked', 'news trades switched off after arming: no entry'); assert.strictEqual(orders.length, 0);
+  delete settings.news_wire_trades;
+  sw.blocked = async () => { throw new Error('db down'); };
+  settings.talon_retests = JSON.stringify(mkWatch()); await rt.retestTick({ marketOpen: true });
+  assert.strictEqual(JSON.parse(settings.talon_retests).w1.status, 'blocked', 'a switch check that fails blocks, never trades on a guess'); assert.strictEqual(orders.length, 0);
+  sw.blocked = async () => '';
+  tfAsked.length = 0;
   settings.talon_retests = JSON.stringify(mkWatch()); await rt.retestTick({ marketOpen: true });
   assert.strictEqual(orders.length, 1); assert.strictEqual(orders[0].manual, false, 'the desk obeys halts and live arming in tlPlaceOrder: not a hand order');
+  assert.strictEqual(orders[0].qty, undefined, 'no size passed: tlPlaceOrder sizes from its own 0.02 down to the $40 ceiling');
+  assert.ok(tfAsked.includes('1m') && !tfAsked.includes('15m'), 'the desk watch reads the 1m chart, not the 15m');
   assert.strictEqual(JSON.parse(settings.talon_retests).w1.status, 'entered');
+  assert.ok(sentAlerts.some((a) => /1m candle rejected 100 on XAUUSD/.test(a)));
+  // one desk trade per market per day: a second desk watch on the same market (the other side) never enters
+  orders.length = 0;
+  settings.talon_retests = JSON.stringify({ ...mkWatch({ status: 'entered', enteredAt: Date.now() }), w2: { ...qW(), id: 'w2' } });
+  await rt.retestTick({ marketOpen: true });
+  assert.strictEqual(orders.length, 0); assert.strictEqual(JSON.parse(settings.talon_retests).w2.status, 'blocked');
+  // the 30-s loop and the 5-min tick overlapping never enter twice
+  orders.length = 0; settings.talon_retests = JSON.stringify(mkWatch());
+  await Promise.all([rt.retestTick({ marketOpen: true, deskOnly: true }), rt.retestTick({ marketOpen: true })]);
+  assert.strictEqual(orders.length, 1, 'serialized: one order');
+  // deskOnly leaves his own hand watches to the 5-min tick
+  orders.length = 0; settings.talon_retests = JSON.stringify(mkWatch({ desk: undefined, hours: undefined, unit: undefined, base: undefined }));
+  await rt.retestTick({ marketOpen: true, deskOnly: true }); assert.strictEqual(orders.length, 0);
+  assert.strictEqual(await rt.deskWatching(), 0);
   // his own hand watches are untouched: manual order, switched-off market still goes (he was already asked)
   sw.haltedMarkets = async () => ({ XAUUSD: true }); orders.length = 0;
-  settings.talon_retests = JSON.stringify(mkWatch({ desk: undefined, hours: undefined })); await rt.retestTick({ marketOpen: true });
+  settings.talon_retests = JSON.stringify(mkWatch({ desk: undefined, hours: undefined, armedAt: t0 - 3 * M15 })); await rt.retestTick({ marketOpen: true });
   assert.strictEqual(orders.length, 1); assert.strictEqual(orders[0].manual, true);
   // arming a desk watch does not replace one of his own on the same market, and vice versa
   sw.haltedMarkets = async () => ({});
