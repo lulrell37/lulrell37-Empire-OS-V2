@@ -825,9 +825,18 @@ function researchReport(w) {
   return `📋 ${w.noteTitle || `Research — ${w.title}`}\n\n${brief.slice(0, 3600)}${brief.length > 3600 ? '\n\n(The full brief is in the note.)' : ''}${where ? `\n\n${where}` : ''}`;
 }
 function spokenResearch(w) {
-  if (w.status !== 'done') return `The research on ${cleanSpoken(w.title)} didn't finish. Tell me if you want it run again.`;
-  const body = cleanSpoken(String(w.result || '').replace(/\n+\s*(?:#+\s*)?\**sources\**:?[\s\S]*$/i, ''));
-  return fitSpoken(require('./voiceCues').speakNames(`Research done: ${cleanSpoken(w.title).replace(/\.$/, '')}. ${body}${w.noteLink ? ' The full brief is saved in your Drive.' : ''}`));
+  if (w.status !== 'done') return `The research on ${spokenTitle(w.title)} didn't finish. Tell me if you want it run again.`;
+  // Owner, 2026-12-13 ("we wasting credits, you reading the whole thing"): the title and the 2-3 key findings
+  // (the first real one, then the ones with numbers), nothing else. The whole brief is in the text and the note.
+  const brief = String(w.result || '').replace(/\n+\s*(?:#+\s*)?\**sources?\**:?[\s\S]*$/i, '');
+  const sents = sentencesOf(earClean(brief)).filter((x) => x.split(/\s+/).length >= 5 && !NOISE.test(x) && !HEADING_ONLY.test(x));
+  const keep = new Set(sents.slice(0, 1));
+  for (const x of sents) { if (keep.size >= 3) break; if (/\d/.test(x)) keep.add(x); }
+  for (const x of sents) { if (keep.size >= 2) break; keep.add(x); }
+  const findings = sents.filter((x) => keep.has(x)).map((x) => capSentence(x, 300)).join(' ');
+  const tail = w.noteLink ? ' The full brief is saved in your Drive.' : ' The full brief is in the written message.';
+  const lead = `Research done: ${spokenTitle(w.title)}.`;
+  return require('./voiceCues').speakNames(lead + ' ' + fitSpoken(findings, VOICE_MAX - lead.length - tail.length - 1) + tail).replace(/\s+/g, ' ').trim();
 }
 // Files the job put in his Drive (server/jobFiles.js): every report lists them, whatever the job's own report said.
 function uploadLines(w) {
@@ -854,52 +863,107 @@ async function defaultReport(w) {
   if (!plainEnabled()) {
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
     const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : w.noVerdict ? '\n\nIt was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.' : ''}`;
-    return voiceThenText(w, text);
+    return voiceThenText({ ...w, spoken: spokenReport(w) }, text);
   }
   const vd = verdictOf(w.result);
   const body = vd.verdict ? vd.body : String(w.result || '');
   const p = await plainBody(w, body, w.issueUrl || w.noteLink || null);
   const live = liveLine(w);
   const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
-  return voiceThenText(w, text);
+  // The voice reads the same short WRONG / DID / NEEDS (owner, 2026-12-13), never the raw report.
+  return voiceThenText({ ...w, spoken: spokenReport(w, p.parts) }, text);
 }
 
 // ---- the voice note before the text (WORKER_VOICE=off to stop) ----
-// Owner, 2026-12-05: "you spoke maybe a low percentage of what you actually typed." The voice
-// covers the WHOLE report in plain spoken form (status, what was built, tested, what can go
-// wrong, what needs his OK, next step). No 600-character cap: only a sanity ceiling, cut at a
-// sentence end with a pointer to the text. Long audio is voiced in sentence-split pieces joined
-// into one note (ttsChunks in personaVoice.js), never cut mid-thought.
-const VOICE_MAX = 9000;
+// Owner, 2026-12-13 1:49 PM ET (replaces his 2026-12-05 "voice the whole report"): "cut the voice down to only the
+// important stuff. What you did, what was wrong, what was fixed… we wasting credits, you reading the whole thing."
+// The voice note says only: the lead (finished / partly done / couldn't finish / need you + title), what was wrong,
+// what I did, the one thing needed from him (if any) and whether it is live or waiting on his push. It is built from
+// the same short WRONG / DID / NEEDS the written text uses (plainBody), never the raw report, and never speaks test
+// counts, file lists, branches, commits, links, Drive folders or the "what can go wrong" list. About one minute of
+// speech at most (VOICE_MAX), cut at a sentence end; the live / push line always survives the cut.
+const VOICE_MAX = 1000;
 const VOICE_TIMEOUT_MS = 75e3;
 const VOICE_TIMEOUT_PER_CHUNK_MS = 30e3; // each further ~3800-char piece is another ElevenLabs call
 const voiceEnabled = () => !/^(off|0|false|no)$/i.test(String(process.env.WORKER_VOICE || ''));
 const voiceTimeoutMs = (spoken) => VOICE_TIMEOUT_MS + Math.max(0, Math.ceil(String(spoken || '').length / 3800) - 1) * VOICE_TIMEOUT_PER_CHUNK_MS;
 
 const { cleanSpoken } = require('./spokenText');
-// Over the ceiling: stop at a sentence end and say the rest is in the text.
-function fitSpoken(text) {
-  const t = String(text || '');
-  if (t.length <= VOICE_MAX) return t;
-  const head = t.slice(0, VOICE_MAX);
-  const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
-  return (cut > VOICE_MAX / 2 ? head.slice(0, cut + 1) : head.replace(/\s+\S*$/, '.')) + ' The rest is in the written report.';
+const CUT_NOTE = ' The rest is in the written report.';
+// Over the cap: stop at a sentence end and say the rest is in the text. Under it: untouched, no padding.
+function fitSpoken(text, max = VOICE_MAX) {
+  const t = String(text || '').trim();
+  if (t.length <= max) return t;
+  const room = Math.max(40, max - CUT_NOTE.length);
+  const head = t.slice(0, room);
+  const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '), /[.!?]$/.test(head) ? head.length - 1 : -1);
+  return (cut > room / 2 ? head.slice(0, cut + 1) : head.replace(/\s+\S*$/, '').replace(/[,;:\s-]+$/, '') + '.') + CUT_NOTE;
 }
-
-function spokenReport(w) {
+// Sections of a report that are never spoken (the text keeps them): what can go wrong, tests and proof, files,
+// branches and commits, links, Drive files, replay / gaps machine lines, the rounds line.
+const SKIP_HEAD = /^(?:what can go wrong|risks?|tests?(?: run)?|tested|testing|how (?:i )?tested|proof|evidence|verification|verified|checks?(?: run)?|files?(?: changed| touched)?|changed files|changes? to files|commits?|branch(?:es)?|links?|sources?|replay|gaps|rounds? run|full report|files in your drive.*|report|issue|pr|pull request)$/i;
+const SKIP_LINE = /^\W*(?:REPLAY|GAPS|Rounds run|Branch|Commit|Full report|Report|Files in your Drive|Folder|Issue|PR|Pull request|Tests?|Tested|Proof)\b\s*[:(]/i;
+const isHeadLine = (raw) => { const l = raw.replace(/^[\s>#*_`\-]+/, '').replace(/[*_`]+$/, '').trim(); return /^#/.test(raw.trim()) || (/^[A-Z][A-Z0-9 '\/&()-]{2,40}:?$/.test(l) && /[A-Z]{3}/.test(l)) || /^[A-Za-z][A-Za-z '\/&()-]{2,40}:$/.test(l); };
+const headOf = (raw) => raw.replace(/^[\s>#*_`\-]+/, '').replace(/[*_`:]+$/, '').trim();
+function voiceBody(text) {
+  const out = []; let skip = false;
+  for (const raw of String(text || '').split('\n')) {
+    if (isHeadLine(raw)) { skip = SKIP_HEAD.test(headOf(raw)); if (!skip) out.push(raw); continue; }
+    if (skip || SKIP_LINE.test(raw) || /^\s*[•\-*]\s+[^:\n]{1,80}:\s*https?:\/\//.test(raw)) continue;
+    out.push(raw);
+  }
+  return out.join('\n');
+}
+// A sentence about test counts, commits, branches, files or links is noise to the ear.
+const NOISE = /\b\d+\s*(?:\/|of|out of)\s*\d+\b[^.!?]*\b(?:tests?|checks?|assertions?|pass(?:ed|es|ing)?|green)\b|\b(?:tests?|checks?|assertions?)\b[^.!?]*\b\d+\s*(?:\/|of|out of)\s*\d+\b|\b\d+\s+(?:tests?|checks?|assertions?|test files?)\b|\ball (?:the |\d+ )?(?:tests?|checks?) (?:pass|passed|green)|\btests? (?:pass(?:ed)?|green|all pass)\b|\b(?:test suite|test file|test run)\b|\bcommit(?:ted|s)?\b|\bbranch(?:es)?\b|\bpull request\b|\bhttps?:|\blinks?\b|\bDrive folder\b|\bfiles? (?:changed|touched|edited)\b/i;
+const HEADING_ONLY = /^[A-Za-z'&\/-]+(?: [A-Za-z'&\/-]+){0,2}\.$/; // "Key findings.", "What I did.": a heading turned sentence
+const sentencesOf = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map((x) => x.trim()).filter((x) => /[a-z]{2}/i.test(x));
+const capSentence = (x, n) => (x.length <= n ? x : x.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/[,;:\s-]+$/, '') + '.');
+// One section in a few spoken sentences, noise dropped. Everything noise → '' (the section is left out).
+const earClean = (t) => cleanSpoken(voiceBody(t)).replace(/(^|\s)[:(]\s*\d+(?:[:-]\d+)?\)?(?=[\s,.;]|$)/g, '$1').replace(/\s+([,.;])/g, '$1').replace(/\s+/g, ' ').trim();
+function spokenPart(text, n = 2, max = 320) {
+  const s = sentencesOf(earClean(text)).filter((x) => !NOISE.test(x) && !HEADING_ONLY.test(x)).slice(0, n).map((x) => capSentence(x, max));
+  return s.join(' ');
+}
+const spokenTitle = (t) => capSentence(cleanSpoken(String(t || '')).replace(/[.!?]+$/, ''), 90).replace(/[.!?]+$/, '') || 'that job';
+// Is it live / what next, worked out in code (the same facts as liveLine), in spoken form.
+function liveSpoken(w) {
+  if (w.noVerdict) return 'It was cut off before it finished, so it is not live. Say go and I\'ll pick it up.';
+  if (w.status === 'failed') return w.kind === 'code' ? 'Nothing from it went live. Tell me if you want me to try again.' : 'Tell me if you want me to try again.';
+  if (w.status === 'needs_you') return 'I am waiting on you.';
+  if (w.status === 'stopped') return '';
+  if (w.kind !== 'code') return '';
+  if (w.shipped) return 'It is live.';
+  if ((w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed)) return 'It is not live yet. Say push to ship it.';
+  if (w.status === 'done' || w.partial) return 'Nothing in the code changed, so there is nothing to ship.';
+  return '';
+}
+// parts = the WRONG / DID / NEEDS plainBody made for the text ({ wrong, did, needs }), or nothing: then a short report
+// is read as it is (noise dropped) and a long one through its own sections (extractPlain), with no model call.
+function spokenReport(w, parts) {
   if (w.kind === 'research') return spokenResearch(w);
-  const clean = cleanSpoken;
   const vd = verdictOf(w.result);
-  const body = clean(vd.verdict ? vd.body : String(w.result || ''));
-  const partly = (w.status === 'done' || w.partial) && vd.verdict === 'PARTLY DONE';
-  const ask = w.status === 'failed' ? 'Tell me if you want me to try again.'
-    : w.status === 'needs_you' ? 'I am waiting on you.'
-    : w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? 'Say push to ship it.' : w.noVerdict ? 'It was cut off before it finished; say go and I\'ll pick it up.' : '';
-  const t = clean(w.title).replace(/\.$/, '');
+  const raw = vd.verdict ? vd.body : String(w.result || '');
+  const partly = (w.status === 'done' || w.partial) && (vd.verdict === 'PARTLY DONE' || w.partial);
+  const t = spokenTitle(w.title);
   const head = ({ done: `I've finished ${t}.`, failed: `I couldn't finish ${t}.`, needs_you: `I need you on ${t}.`, stopped: `I stopped ${t}.` }[w.status] || `${t}: ${w.status}.`);
-  const lead = partly ? `I'm partly done with ${t}.` : head;
-  const out = [lead, body, ask].filter(Boolean).join(' ');
-  return fitSpoken(require('./voiceCues').speakNames(out));
+  const lead = w.noVerdict ? `${t} stopped part-way.` : partly ? `I'm partly done with ${t}.` : head;
+  const body = voiceBody(raw);
+  let p = parts && (parts.did || parts.wrong) ? parts : null;
+  let core;
+  if (!p && body.trim().length > PLAIN_SHORT) p = extractPlain(body);
+  if (p) {
+    const needs = p.needs && !/^\s*(?:nothing|none|n\/a|no)\b\.?/i.test(p.needs) ? spokenPart(p.needs, 1, 220) : '';
+    const wrong = spokenPart(p.wrong, 2, 260);
+    // "What I did" is never dropped whole: a DID that is all noise ("committed it on the branch") is read without the filter
+    // (the names themselves are already gone).
+    const did = spokenPart(p.did, 2, 300) || sentencesOf(earClean(p.did || '')).slice(0, 1).map((x) => capSentence(x, 300)).join(' ');
+    core = [wrong && `What was wrong: ${wrong}`, did && `What I did: ${did}`, needs && `What I need from you: ${needs}`].filter(Boolean).join(' ');
+  } else core = spokenPart(body, 4, 300);
+  const tail = liveSpoken(w);
+  const fixed = lead.length + (tail ? tail.length + 1 : 0) + 1;
+  const out = [lead, fitSpoken(core, VOICE_MAX - fixed), tail].filter(Boolean).join(' ');
+  return require('./voiceCues').speakNames(out).replace(/\s+/g, ' ').trim();
 }
 
 // Voice first, then the text exactly as before. The voice can't hold the text back past its
@@ -929,7 +993,7 @@ async function voiceThenText(w, text) {
 // one cheap model call (WORKER_PLAIN_MODEL, default Haiku), or by reading its own sections when that fails. The
 // full report stays one tap away: the GitHub issue, the browse job's Drive note, else it is saved to Drive as
 // "Report — <title>" (and if even that fails, it is sent in full: nothing is ever hidden). WORKER_PLAIN=off: the
-// old full text. The voice note is unchanged (it reads the whole report, his 2026-12-05 order).
+// old full text. The voice note reads the same WRONG / DID / NEEDS, never the whole report (his 2026-12-13 order).
 const PLAIN_SHORT = 600;
 const plainEnabled = () => !/^(off|0|false|no)$/i.test(String(process.env.WORKER_PLAIN || ''));
 const PLAIN_SYSTEM = `You rewrite a finished job's report for Mr. Burrus so a 10-year-old would understand it. Reply with exactly three lines and nothing else:
@@ -1003,9 +1067,9 @@ async function plainBody(w, body, link) {
     const saved = await Promise.resolve().then(() => d().saveNote(`Report — ${w.title}`.slice(0, 90), `# Report — ${w.title}\n_${ownerOf(w) === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'}, job #${w.id}, ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })} ET._\n\n${body}`))
       .catch((e) => { console.error(`workers failed: saving the full report of #${w.id}: ${e.message}`); return null; });
     link = saved && saved.link;
-    if (!link) return { text: `${lines.join('\n')}\n\nThe full report (I couldn't save it to Drive):\n${require('./fixVerify').keepSection(body, 3000)}`, link: null };
+    if (!link) return { text: `${lines.join('\n')}\n\nThe full report (I couldn't save it to Drive):\n${require('./fixVerify').keepSection(body, 3000)}`, link: null, parts: p };
   }
-  return { text: lines.join('\n'), link };
+  return { text: lines.join('\n'), link, parts: p };
 }
 
 async function get(id) { await load(); return list[String(id).replace(/^#/, '')] || null; }
@@ -1558,7 +1622,7 @@ async function startRebase(pick, conflicts, ctx) {
 }
 
 // The plain spoken version of a ship / conflict / integration message for the voice note (no AI):
-// the whole message, emoji dropped, never URLs, branches or ids. The "Batch / Clashed / Report"
+// emoji dropped, never URLs, branches or ids, capped like a report (VOICE_MAX, about a minute; owner 2026-12-13). The "Batch / Clashed / Report"
 // reference lines are only branch and link lists, so they stay in the text.
 function spokenNote(text) {
   const noEmoji = (t) => String(t || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ');
@@ -2080,5 +2144,5 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;
