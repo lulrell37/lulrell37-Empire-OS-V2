@@ -160,7 +160,8 @@ require('./workerApi').mount(app);
 app.use('/etsy', require('./routes/etsy'));
 app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
-// Empire City, the game (routes/city.js): public page, served gzipped from the `empire-city` release; its data calls need the key.
+// Empire City, the game and the app's home screen (routes/city.js): public page + its streamed files, from the `empire-city`
+// release; its data calls need the key.
 app.use('/city', require('./routes/city').router);
 setTimeout(() => require('./routes/city').prewarm(), 4 * 60e3).unref();
 setTimeout(() => require('./routes/empireSite').prewarm(), 3 * 60e3).unref();

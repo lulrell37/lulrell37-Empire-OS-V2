@@ -9,9 +9,11 @@ export function packCity(){const files=[];
   for(const f of FACADES)for(const k of['color','normal','rough','metal','emission'])files.push(`assets/city/facade/${f}/${k}.jpg`);
   for(const s of SURFACES)for(const k of['color','normal','rough'])files.push(`assets/city/surf/${s}/${k}.jpg`);
   // the estates' furniture: glTF + .bin as they are, textures 512 px
-  const MIME={'.gltf':'model/gltf+json','.bin':'application/octet-stream','.jpg':'image/jpeg','.png':'image/png'};const models=[];
+  const MIME={'.webp':'image/webp','.json':'application/json','.gltf':'model/gltf+json','.bin':'application/octet-stream','.jpg':'image/jpeg','.png':'image/png'};const models=[];
   for(const n of INTERIOR){const g=`assets/city/ph/${n}/${n}.gltf`;if(!fs.existsSync(g))throw new Error('missing asset '+g+' (run node fetch-city-assets.mjs)');models.push(g);
     const j=JSON.parse(fs.readFileSync(g,'utf8'));for(const x of[...(j.buffers||[]),...(j.images||[])])if(x.uri&&!x.uri.startsWith('data:'))models.push(path.join(path.dirname(g),decodeURI(x.uri)));}
+  // the baked trees (bake-trees.mjs): atlas + its numbers, as they are. None baked = the game draws its cone trees.
+  const IMP='assets/city/impostor';if(fs.existsSync(IMP))for(const f of fs.readdirSync(IMP))if(/\.(webp|json)$/.test(f))models.push(IMP+'/'+f);
   const tmp=fs.mkdtempSync('/tmp/pack-city-');const pack={};let bytes=0,n=0;
   for(const f of files){if(!fs.existsSync(f)){if(/metal/.test(f))continue;throw new Error('missing asset '+f+' (run node fetch-city-assets.mjs)');}
     const px=process.env.LEAN||!/color/.test(f)?512:1024,p=path.join(tmp,f.replace(/[\/]/g,'_'));execFileSync('magick',[f,'-resize',`${px}x${px}>`,'-quality','84',p]);

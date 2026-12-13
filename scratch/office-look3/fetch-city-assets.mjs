@@ -28,7 +28,7 @@ export const SURFACES={asphalt:'Asphalt025C',paving:'PavingStones128',grass:'Gra
 for(const[k,id]of Object.entries(SURFACES)){await acg(id,['Color','NormalGL','Roughness'],`${A}/surf/${k}`);console.log('surface',k,id);}
 // street props + plants (Poly Haven 1k glTF)
 export const PROPS=['street_lamp_01','street_lamp_02','fire_hydrant','metal_trash_can','painted_wooden_bench','exterior_aircon_unit','concrete_road_barrier',
-  'jacaranda_tree','tree_small_02','fir_tree_01','pine_tree_01','island_tree_02','shrub_01','shrub_02','shrub_04'];
+  'jacaranda_tree','tree_small_02','fir_tree_01','island_tree_02','shrub_01','shrub_02','shrub_04'];
 // the estates' furniture (Poly Haven 1k glTF, CC0): list in src/estateCatalog.js
 PROPS.push(...INTERIOR);
 for(const n of PROPS){if(fs.existsSync(`${A}/ph/${n}/${n}.gltf`))continue;const f=await(await get(`https://api.polyhaven.com/files/${n}`)).json();const g=f.gltf['1k'].gltf;

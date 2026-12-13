@@ -3,14 +3,17 @@
 // Messages (the personas, same chat as Telegram and the app), Telegram (his own account), Alerts, Notes, Tasks, Money,
 // People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
 import {NEEDS, PLAYABLE} from './life.js';
+import {inApp, openRoute, openUrl, SITE} from './app.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'; };
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const inApp = () => !!(window.ReactNativeWebView && window.ReactNativeWebView.postMessage);
 
 const CSS = `
+#webfull{position:fixed;inset:0;z-index:90;background:#05070b;display:none;flex-direction:column}#webfull .wb{display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0d1420;border-bottom:1px solid #1f2b3c}
+#webfull .wb b{flex:1;font-size:13px;color:#cfe0f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#webfull .wb button{background:#1b2a3e;color:#e8f1ff;border:0;border-radius:8px;padding:7px 11px;font-size:13px}
+#webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
 #lifePill{cursor:pointer;display:flex;gap:8px;align-items:center}#lifePill .mood{font-size:20px}#lifePill .nm{font-weight:700;font-size:13px}#lifePill .mn{font-size:11px;color:#9fc3e6}
 #needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
 .nrow{display:flex;align-items:center;gap:6px;margin:3px 0}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
@@ -44,7 +47,7 @@ const CSS = `
 const APPS = [
   ['msgs', 'Messages', '💬', '#2f9e44'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
   ['tasks', 'Tasks', '✅', '#1971c2'], ['money', 'Money', '💵', '#2b8a3e'], ['people', 'People', '❤️', '#c2255c'], ['web', 'Browser', '🌐', '#5f3dc4'],
-  ['hud', 'Empire', '📊', '#7a5c10'], ['settings', 'Settings', '⚙️', '#495057'],
+  ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
 ];
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = ['ara', 'jarvis', 'atlas', 'talon', 'aisha', 'haven', 'rogue', 'stephanie', 'selene', 'sage', 'scribe', 'scout', 'wire', 'woke', 'nova', 'pulse', 'hook', 'batman', 'abraham'];
@@ -57,7 +60,7 @@ export class LifeUI {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.innerHTML = html; this.mount.appendChild(e); return e; };
     this.$needs = el('needs', 'hud pill'); this.$tasks = el('tasksW', 'hud pill'); this.$ban = el('banners', 'hud'); this.$hud = el('hudP', 'hud pill');
-    this.$phone = el('phone', ''); this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar"><i></i></div>';
+    this.$web = el('webfull', ''); this.$phone = el('phone', ''); this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar"><i></i></div>';
     this.$phone.querySelector('.homebar').onclick = () => this.show('home');
     // top bar: status pill + phone, Empire HUD, switch character
     const top = document.getElementById('top');
@@ -301,26 +304,39 @@ export class LifeUI {
   }
 
   // Browser: real internet. Sites that refuse to load inside another page open in the real browser (or the app's).
+  // Browser (owner, 2026-12-13: "when i use the internet or open the website on phone or computer it goes full screen"):
+  // the phone is the address bar and bookmarks; every page opens full screen over the game.
   app_web(scr) {
-    const marks = LS.get('empire-marks', [['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Google', 'https://www.google.com'], ['Weather', 'https://forecast.weather.gov']]);
+    const marks = LS.get('empire-marks', [['Tarell B. Empire', SITE], ['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Google', 'https://www.google.com'], ['Weather', 'https://forecast.weather.gov']]);
+    if (!marks.some(([, u]) => u === SITE)) marks.unshift(['Tarell B. Empire', SITE]);
     scr.innerHTML = this.head('Browser') + `<div style="display:flex;gap:6px"><input id="wU" placeholder="Search or type a web address"><button id="wG">Go</button></div>
-      <div id="wM" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${marks.map(([n, u]) => `<button data-u="${esc(u)}">${esc(n)}</button>`).join('')}</div><div id="wV"></div>`;
-    this.wire(scr); scr.style.display = 'flex'; scr.style.flexDirection = 'column';
+      <div id="wM" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${marks.map(([n, u]) => `<button data-u="${esc(u)}">${esc(n)}</button>`).join('')}</div>`;
+    this.wire(scr);
     const go = (raw) => { let u = String(raw || '').trim(); if (!u) return;
       if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u);
-      const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/); const frameUrl = yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1` : u;
-      const blocked = /google\.|instagram\.com|facebook\.com|x\.com|twitter\.com|linkedin\.com|chase\.com|bankofamerica|paypal\.com|tiktok\.com|^https:\/\/(www\.)?youtube\.com\/?$/i.test(u) && !yt;
-      const v = scr.querySelector('#wV'); v.style.display = 'flex'; v.style.flexDirection = 'column'; v.style.flex = '1';
-      v.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><small style="flex:1;color:#8aa4c0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u)}</small><button id="wO">Open outside ↗</button><button id="wB">☆</button></div>` +
-        (blocked ? `<div class="note">This site doesn't allow being shown inside another page. Tap "Open outside" and it opens in your ${inApp() ? 'in-app' : 'real'} browser.</div>` : `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe><div class="note">Blank? The site blocks embedding: use "Open outside".</div>`);
-      const f = v.querySelector('iframe'); if (f) f.src = frameUrl;
-      v.querySelector('#wO').onclick = () => this.openOutside(u);
-      v.querySelector('#wB').onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
-    };
+      this.openWeb(u, 'Browser', marks); };
     scr.querySelector('#wG').onclick = () => go(scr.querySelector('#wU').value); scr.querySelector('#wU').onkeydown = (e) => { if (e.key === 'Enter') go(e.target.value); };
     scr.querySelectorAll('[data-u]').forEach((b) => b.onclick = () => go(b.dataset.u));
   }
-  openOutside(u) { if (inApp()) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'openUrl', url: u })); else window.open(u, '_blank', 'noopener'); }
+  // tarellbempire.com is its own app on his phone
+  app_site() { this.openWeb(SITE, 'Tarell B. Empire'); }
+  // A page full screen over the game (phone Browser, the website app, the computer at home). Sites that refuse to be shown
+  // inside another page (Google, Instagram, banks…) open in the app's own full-screen browser instead.
+  openWeb(u, title = 'Browser', marks = null) {
+    this.closePhone();
+    const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/); const frameUrl = yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1` : u;
+    const blocked = /google\.|instagram\.com|facebook\.com|x\.com|twitter\.com|linkedin\.com|chase\.com|bankofamerica|paypal\.com|tiktok\.com|^https:\/\/(www\.)?youtube\.com\/?$/i.test(u) && !yt;
+    if (blocked && inApp()) { openUrl(u); return; }
+    const w = this.$web; w.style.display = 'flex';
+    w.innerHTML = `<div class="wb"><button id="wX">✕</button><b>${esc(title)} · ${esc(u.replace(/^https?:\/\//, ''))}</b>${marks ? '<button id="wB">☆</button>' : ''}<button id="wO">↗</button></div>` +
+      (blocked ? `<div class="wn">This site doesn't allow being shown inside another page.<br><br><button id="wO2">Open it</button></div>` : `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe>`);
+    const f = w.querySelector('iframe'); if (f) f.src = frameUrl;
+    w.querySelector('#wX').onclick = () => this.closeWeb();
+    w.querySelector('#wO').onclick = () => this.openOutside(u); const o2 = w.querySelector('#wO2'); if (o2) o2.onclick = () => this.openOutside(u);
+    const bm = w.querySelector('#wB'); if (bm) bm.onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
+  }
+  closeWeb() { this.$web.style.display = 'none'; this.$web.innerHTML = ''; }
+  openOutside(u) { openUrl(u); }
 
   app_hud(scr) { this.closePhone(); this.$hud.style.display = 'block'; this.loadHud(); }
 
@@ -330,7 +346,9 @@ export class LifeUI {
       <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>
       <h4 style="margin:16px 0 6px;font-size:13px">Playing as</h4><button id="sW">🔄 Switch to ${esc(PLAYABLE[this.life.s.player === 'tarell' ? 'dion' : 'tarell'].name)}</button>
       <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div>`;
+    if (inApp()) { const b = document.createElement('div'); b.innerHTML = '<button id="sApp" style="width:100%;margin:0 0 12px;padding:10px">⚙️ Empire OS settings</button>'; scr.querySelector('.hd').after(b); }
     this.wire(scr);
+    const ap = scr.querySelector('#sApp'); if (ap) ap.onclick = () => { this.closePhone(); openRoute('Settings'); };
     scr.querySelector('#sW').onclick = () => { this.closePhone(); this.onSwitch(); };
     scr.querySelector('#sC').onclick = async () => { const r = scr.querySelector('#sR'); this.api.setLink(scr.querySelector('#sS').value, scr.querySelector('#sT').value); r.textContent = 'Checking…';
       try { await this.api.get('/sync/pull?since=' + (Date.now() - 1000) + '&tables=tasks', 15000); r.textContent = '🟢 Connected.'; await this.life.load(); this.loadTasks(); this.poll(); } catch (e) { r.textContent = '🔴 ' + e.message; } };

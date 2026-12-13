@@ -17,6 +17,9 @@ export function buildHome(scene,o={}){const HX=o.ox??2000,HZ=o.oz??2000,c0=o.col
   box(4,0,-4.9,6.9,1,-4,'#cfcfc8');box(4,1,-4.9,6.9,1.08,-4,'#2a2a2f');nav.block(HX+3.9,HZ-5,HX+7,HZ-3.9,0);
   box(4.5,0,0,6.5,.8,1.6,'#8a5a35');nav.block(HX+4.4,HZ-.1,HX+6.6,HZ+1.7,0);
   box(5.7,0,3.4,6.5,1.4,4.2,'#3f8a45');nav.block(HX+5.6,HZ+3.3,HX+6.6,HZ+4.3,0); // plant (the front-left corner is the bathroom now)
+  // the computer (owner, 2026-12-13): a desk on the right wall; tapping it opens the web full screen (tarellbempire.com first)
+  box(5.4,0,1.9,6.9,.78,3.1,'#4a3424');box(6.55,.78,2.05,6.7,1.45,2.95,'#141418');box(6.5,.86,2.12,6.55,1.39,2.88,'#3d7ad9',E);box(5.9,.78,2.2,6.2,.8,2.8,'#222');
+  nav.block(HX+5.3,HZ+1.8,HX+7,HZ+3.2,0);
   box(-4.2,2,-4.95,-2.4,3,-4.9,'#d4a017');// frame
   const lamp=box(-3.2,0,-3.2,-3.0,1.5,-3,'#444');box(-3.4,1.4,-3.4,-2.8,1.7,-2.8,'#ffe3a0',E);
   const mk=(b,m)=>{const me=new THREE.Mesh(b.geo(),m);me.receiveShadow=true;me.castShadow=true;scene.add(me);return me;};
@@ -24,4 +27,4 @@ export function buildHome(scene,o={}){const HX=o.ox??2000,HZ=o.oz??2000,c0=o.col
   const L=new THREE.PointLight(0xffe2b0,40,22,1.5);L.position.set(HX,2.6,HZ-1);scene.add(L);
   const L2=new THREE.PointLight(0xfff0d8,18,16,1.5);L2.position.set(HX-4,2.4,HZ+2);scene.add(L2);
   const sign=labelSprite(o.sign||'HOME','#e0b02a','',.9);sign.position.set(HX,3.3,HZ-4.8);scene.add(sign);
-  return{ox:HX,oz:HZ,nav,meshes:[m1,m2,sign,L,L2],door:{x:HX,z:HZ+4.3},bed:{x:HX-3.6,z:HZ-1},spawn:{x:HX,z:HZ+3.2},lights:[L,L2]};}
+  return{ox:HX,oz:HZ,nav,meshes:[m1,m2,sign,L,L2],door:{x:HX,z:HZ+4.3},pc:{x:HX+6.1,z:HZ+2.5,go:[HX+4.7,HZ+2.5]},bed:{x:HX-3.6,z:HZ-1},spawn:{x:HX,z:HZ+3.2},lights:[L,L2]};}

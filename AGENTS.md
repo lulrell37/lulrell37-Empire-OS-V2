@@ -32,6 +32,7 @@ Key pinned native-module versions for SDK 51:
 | expo-device | ~6.0.2 |
 | expo-image-manipulator | ~12.0.5 |
 | react-native-live-audio-stream | 1.1.1 |
+| react-native-webview | 13.8.6 |
 | react-native-health-connect | 3.3.3 (exact; not an Expo-managed module) |
 | expo-build-properties | ~0.12.5 |
 
@@ -40,6 +41,36 @@ Expo module — no `expo-modules-core` dependency), added for A.R.A. LIVE below.
 It needs no config plugin: it declares no permissions beyond `RECORD_AUDIO`,
 already present via `expo-av`. Any change here needs a fresh native build (see
 Builds below) — it will not ship OTA.
+
+## The game is the app: Empire City is Empire OS (owner, 2026-12-13)
+
+"The realistic city replaces the old city. The realistic city is Empire OS now… the game is the whole app." The app's home
+route `Map` is `src/screens/GameScreen.js`: a full-screen `react-native-webview` (13.8.6, native: ships only in a fresh APK) on
+his server's `/city/`, with the server key in the link's `#token=…&server=…` (never sent to a server; the page keeps it). The
+old holographic Roman city (`EmpireCityScreen.js`) is gone. Every screen's back button already goes to `Map`, which stays
+loaded underneath, so leaving a screen drops him back in the game where he was. Android back in the game does nothing.
+
+**Places that are parts of the app** post `{type:'open', route}` (`scratch/office-look3/src/app.js` `openRoute`; GameScreen
+allows HUD, Content, Laboratory, Leads, Analytics, Settings, Command): **The Studio** (its own building across from Empire
+Tower, pink marquee, `world.js` block -44,-44) → Content; **Stephanie's lab** (under the mansion) → Laboratory, from her
+dialogue; **S.C.O.U.T. and P.U.L.S.E.** walk downtown with laptops (`walkers.js`) → Leads / Analytics from theirs; the
+phone's **Settings** has an Empire OS settings button. **The office** is Empire Tower as before. **A.R.A.** sometimes does
+rounds of the office floor with a clipboard instead of a break (`sendRounds`, `main.js`). No Ledger or Almanac buildings.
+The **HUD** is the phone's Empire app. **tarellbempire.com** is its own app on the phone (`app_site`), and the phone's
+Browser and the computer in his house (`home.js` `pc`) open every page **full screen** over the game (`openWeb`); a site that
+refuses to be framed opens in the app's own browser (`{type:'openUrl'}` → `WebBrowser`). In a plain browser (no app) a
+place says it opens inside the app.
+
+**Best quality on every device, always** ("I need best of the best at all times, we'll see how it runs"): `mobile` is only
+`?q=low` now, so phones and tablets get the computer's shadows, crowd, antialiasing and textures, pixel ratio up to 3, and
+the automatic resolution step-down runs only on `?q=low`.
+
+**Serving:** `/city/` is the streamed build (`node build.mjs` → `dist/city`: page + `a/<hash>` files), published as
+`empire-city.tar.gz` in the `empire-city` release by `server/scripts/publish-city.sh` (fetches the free model packs, builds,
+uploads); the server unpacks it into `~/.empire-bin/city/<version>`, serves the page `no-cache` and `a/*` immutable,
+gzipping text, and swaps in a newer upload in the background (`node server/scripts/test-city-route.js`). The streamed
+photo textures are reference-counted (`pbr.js` `acquire`/`release`, as `stream.js` expects); before 2026-12-13 they weren't
+and the streamed city never loaded.
 
 ## "Aura" is always A.R.A.
 

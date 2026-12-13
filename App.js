@@ -13,7 +13,7 @@ import{GestureHandlerRootView}from 'react-native-gesture-handler';
 import{SafeAreaProvider}from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SplashScreenComponent from './src/screens/SplashScreen';
-import EmpireCityScreen from './src/screens/EmpireCityScreen';
+import GameScreen from './src/screens/GameScreen';   // the game is the app (2026-12-13); it replaced the hologram city
 import CommandScreen from './src/screens/CommandScreen';
 import LeadOrbitScreen from './src/screens/LeadOrbitScreen';
 import ContentQueueScreen from './src/screens/ContentQueueScreen';
@@ -136,7 +136,7 @@ export default function App(){
           <StatusBar style="light" backgroundColor="#000"/>
           <Stack.Navigator initialRouteName={hasKeys?'Map':'Splash'} screenOptions={{headerShown:false,animation:'fade',animationDuration:320,contentStyle:{backgroundColor:'#000'}}}>
             <Stack.Screen name="Splash" component={SplashScreenComponent}/>
-            <Stack.Screen name="Map" component={EmpireCityScreen}/>
+            <Stack.Screen name="Map" component={GameScreen}/>
             <Stack.Screen name="Command" component={CommandScreen}/>
             <Stack.Screen name="Leads" component={LeadOrbitScreen}/>
             <Stack.Screen name="Content" component={ContentQueueScreen}/>

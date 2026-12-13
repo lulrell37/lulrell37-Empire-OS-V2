@@ -5,6 +5,7 @@ import {towerFacade} from './tower.js';
 import {facade,surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
+import {plantOne,hash,LEAFY,CONIFER,SHRUBS} from './trees.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -30,6 +31,14 @@ function cone(b,cx,cz,r,y0,y1,seg,color){for(let k=0;k<seg;k++){const a0=k/seg*M
 function tree(b,x,z,s,leaf,r){const tr=col('#5b4030');const h=2.2*s;cyl(b,x,z,.22*s,0,h,5,tr,1,1,1);
   cone(b,x,z,1.9*s,h*.55,h+2.2*s,7,leaf);cone(b,x,z,1.4*s,h+1.2*s,h+4*s,7,leaf.clone().multiplyScalar(1.12));}
 function roundTree(b,x,z,s,leaf){cyl(b,x,z,.25*s,0,2.4*s,5,col('#5b4030'),1,1,1);for(const [dx,dy,dz,rr] of [[0,3.6,0,1.9],[.9,3.2,.4,1.4],[-.8,3.3,-.5,1.5]])cone(b,x+dx*s,z+dz*s,rr*s,dy*s-1.1*s,dy*s+1.5*s,7,leaf);}
+
+// the real trees (trees.js) where the bake is in the build, the old cone trees where it isn't. Street trees leave out the wide,
+// low island tree (it would cover the road); parks and lawns get every species and a shrub at the foot of some.
+const STREET=['tree_small_02','jacaranda_tree'];
+const street=(b,x,z,s,leaf)=>plantOne(STREET,x,z,7.5*s)||roundTree(b,x,z,s,leaf);
+const shrubAt=(x,z)=>{if(hash(x,z,5)<.45)plantOne(SHRUBS,x+1.4+hash(x,z,6),z+.6,1.6+hash(x,z,7));};
+const leafy=(b,x,z,s,leaf)=>{if(plantOne(LEAFY,x,z,7.5*s))shrubAt(x,z);else roundTree(b,x,z,s,leaf);};
+const conifer=(b,x,z,s,leaf)=>{if(plantOne(CONIFER,x,z,9.5*s))shrubAt(x,z);else tree(b,x,z,s,leaf);};
 
 export function buildWorld(scene,mobile,quality=1){
   const R=rng(2026),mats=wallMaterials(),B={glass:new Batch(),brick:new Batch(),concrete:new Batch(),roof:new Batch()};
@@ -120,8 +129,21 @@ export function buildWorld(scene,mobile,quality=1){
       box(B.roof,16,4.2,T.z1,34,4.8,T.z1+3,col('#d4a017'));
       nav.block(T.x0-.3,T.z0-.3,T.x1+.3,T.z1+.3,0);out.lots.push({x0:T.x0,z0:T.z0,x1:T.x1,z1:T.z1,h:H});
       // plaza trees and benches
-      for(const x of [10,16,34,40])roundTree(B.roof,x,-9,1,col('#4f8a42'));
+      for(const x of [10,16,34,40])street(B.roof,x,-9,1,col('#4f8a42'));
       out.doors.tower={x:25,z:T.z1+1.8,face:[25,T.z1+3.6]};
+      continue;}
+    if(k.x0===-44&&k.z0===-44){// THE STUDIO (owner, 2026-12-13: "the studio is its own building"): content's home, opens the app's
+      // Content screen. A glass podium tower like its neighbours, with a pink marquee over a wide glass entrance facing the tower plaza.
+      building(-40,-38,-10,-12,46.8,'glass','podium',true);
+      const pink=col('#ff4fa3'),dark=col('#1b1420'),gold=col('#d4a017');
+      box(B.roof,-34,0,-12.05,-16,4.6,-11.4,dark);                       // entrance frame
+      box(B.roof,-32.5,0,-11.45,-17.5,3.9,-11.35,col('#5a6a7a'));          // glass doors
+      box(B.roof,-36,4.6,-12,-14,6.4,-8.6,pink);                           // marquee
+      box(B.roof,-35.6,6.4,-11.8,-14.4,6.7,-8.8,gold);
+      box(B.roof,-33,0,-8.6,-17,.12,-4.4,col('#2a2230'));                  // red-carpet walk to the sidewalk
+      for(const x of [-35,-15])box(B.roof,x-.35,0,-8.9,x+.35,4.6,-8.2,gold);
+      for(const x of [-38,-28,-22,-12])street(B.roof,x,-9,1,col('#4f8a42'));
+      out.doors.studio={x:-25,z:-10.6,face:[-25,-7.4]};
       continue;}
     const cx=(k.x0+k.x1)/2,cz=(k.z0+k.z1)/2;const dd=dc(cx,cz);let hbase=14+78*Math.exp(-((dd/105)**2));
     const sup=supers.some(s=>Math.hypot(s[0]-cx,s[1]-cz)<30);
@@ -136,7 +158,7 @@ export function buildWorld(scene,mobile,quality=1){
     else if(pat<.8){const m=Math.round((ay+by)/2/3)*3;mk(ax,ay,bx,m-1.5,1.1);mk(ax,m+1.5,bx,by,.7);}
     else{const mx=Math.round((ax+bx)/2/3)*3,mz=Math.round((ay+by)/2/3)*3;mk(ax,ay,mx-1.5,mz-1.5,1.2);mk(mx+1.5,ay,bx,mz-1.5,.7);mk(ax,mz+1.5,mx-1.5,by,.85);mk(mx+1.5,mz+1.5,bx,by,1.05);}
     // sidewalk trees
-    for(let x=k.x0+6;x<k.x1-4;x+=12)roundTree(B.roof,x,k.z0+1,.8,col(pick(['#4f8a42','#5b9b4a','#3f7a3a'])));
+    for(let x=k.x0+6;x<k.x1-4;x+=12)street(B.roof,x,k.z0+1,.8,col(pick(['#4f8a42','#5b9b4a','#3f7a3a'])));
   }
   // ---------- street lamps ----------
   const lamp=(x,z,dir)=>{box(lamps,x-.1,0,z-.1,x+.1,6,z+.1,col('#3a3d42'));box(lamps,x-.1+dir[0]*.0,6,z-.1,x+.1+dir[0]*1.2,6.15,z+.1+dir[1]*1.2,col('#3a3d42'));box(lampHeads,x+dir[0]*1.1-.35,5.8,z+dir[1]*1.1-.35,x+dir[0]*1.1+.35,6,z+dir[1]*1.1+.35,col('#ffe6a8'));};
@@ -167,7 +189,7 @@ export function buildWorld(scene,mobile,quality=1){
   // ---------- park + playground (west of main road, south bank) ----------
   const P={x0:-92,x1:-14,z0:104,z1:146};flat.quad([P.x0,.03,P.z1],[P.x1,.03,P.z1],[P.x1,.03,P.z0],[P.x0,.03,P.z0],0,1,0,0,0,1,1,col('#88b866'));
   const path=col('#d9cdb0');flat.quad([-60,.05,P.z1],[-54,.05,P.z1],[-54,.05,P.z0-6],[-60,.05,P.z0-6],0,1,0,0,0,1,1,path);flat.quad([P.x0,.05,125],[P.x1,.05,125],[P.x1,.05,121],[P.x0,.05,121],0,1,0,0,0,1,1,path);
-  for(let i=0;i<34;i++){const x=P.x0+3+R()*(P.x1-P.x0-6),z=P.z0+3+R()*(P.z1-P.z0-6);if(Math.abs(x+57)<5||Math.abs(z-123)<4||(x>-50&&x<-24&&z>108&&z<138))continue;if(Math.hypot(x+75.3,z-109.6)<6||Math.hypot(x+66.3,z-127.6)<5)continue;/* park restroom + food truck (amenities.js) */(R()<.5?roundTree:tree)(B.roof,x,z,.9+R()*.5,col(pick(['#4f8a42','#5b9b4a','#3f7a3a','#6aa650'])));nav.block(x-.5,z-.5,x+.5,z+.5,0);}
+  for(let i=0;i<34;i++){const x=P.x0+3+R()*(P.x1-P.x0-6),z=P.z0+3+R()*(P.z1-P.z0-6);if(Math.abs(x+57)<5||Math.abs(z-123)<4||(x>-50&&x<-24&&z>108&&z<138))continue;if(Math.hypot(x+75.3,z-109.6)<6||Math.hypot(x+66.3,z-127.6)<5)continue;/* park restroom + food truck (amenities.js) */(R()<.5?leafy:conifer)(B.roof,x,z,.9+R()*.5,col(pick(['#4f8a42','#5b9b4a','#3f7a3a','#6aa650'])));nav.block(x-.5,z-.5,x+.5,z+.5,0);}
   // playground at (-37,123)
   const PX=-37,PZ=123;flat.quad([PX-13,.06,PZ+13],[PX+13,.06,PZ+13],[PX+13,.06,PZ-13],[PX-13,.06,PZ-13],0,1,0,0,0,1,1,col('#c9a25a'));
   const red=col('#d9473a'),blue=col('#3a7bd9'),yel=col('#f2c230'),grn=col('#3aa655'),pg=B.roof;
@@ -199,7 +221,7 @@ export function buildWorld(scene,mobile,quality=1){
     let gar=0;if(R()<.55){gar=3.4;const gx=x1,gw=3.4;block(S.siding,gx,z0+1,gx+gw,z1-.5,0,2.6,2.4,wc.clone().lerp(col('#ffffff'),.35),{noTop:true,shade:.85});topQ(S.gravel,gx,z0+1,gx+gw,z1-.5,2.6,4,'#8a8a8a');box(B.roof,gx+.4,0,facingSouth?z1-.55:z0+.95,gx+gw-.4,2.1,(facingSouth?z1-.5:z0+1.0)+(facingSouth?.06:.06),col('#d8d8d4'));}
     // fence + lawn trees
     const fz=facingSouth?z1+5.5:z0-5.5;for(let fx=x0-3;fx<x1+3.5;fx+=1.2)box(B.roof,fx,0,fz-.04,fx+.1,.9,fz+.04,col('#f3f3ee'));
-    if(R()<.7)(R()<.5?roundTree:tree)(B.roof,x+(R()<.5?-1:1)*(w/2+2.2),facingSouth?z1+3:z0-3,.8,col(pick(['#4f8a42','#5b9b4a'])));
+    if(R()<.7)(R()<.5?leafy:conifer)(B.roof,x+(R()<.5?-1:1)*(w/2+2.2),facingSouth?z1+3:z0-3,.8,col(pick(['#4f8a42','#5b9b4a'])));
     nav.block(x0-.3,z0-.3,x1+gar,z1+.3,0);if(facingSouth&&doorHere){nav.block(x-1.5,z1,x+1.5,z1+2.5,1);}
     return{x,z,w,d};}
   for(const [rz,south] of [[140,true],[160,false],[210,true],[230,false],[270,true],[298,false]]){}

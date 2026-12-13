@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# Upload the built Empire City game to the GitHub release the server serves /city from
-# (server/routes/city.js). Run from the repo root after building the preview:
-#   (cd scratch/office-look3 && node build.mjs)   # writes dist/empire-look3.html
-#   server/scripts/publish-city.sh [path/to/built.html]
+# Build Empire City (the game, and the app's home since 2026-12-13) and upload it to the GitHub release the server serves /city
+# from (server/routes/city.js). Run from the repo root:
+#   server/scripts/publish-city.sh            # fetches the free model packs if missing, builds dist/city, uploads it
+#   server/scripts/publish-city.sh --no-build # uploads the dist/city already built
 # The server notices the new upload within 10 minutes; no redeploy needed.
 set -euo pipefail
-SRC=${1:-scratch/office-look3/dist/empire-look3.html}
+GAME=scratch/office-look3
 TAG=empire-city
-[ -f "$SRC" ] || { echo "no build at $SRC" >&2; exit 1; }
+if [ "${1:-}" != "--no-build" ]; then
+  (cd "$GAME" && { [ -d node_modules ] || npm install --no-audit --no-fund; } \
+    && { [ -d assets/city ] || { node fetch-office-assets.mjs && node fetch-city-assets.mjs; }; } \
+    && { [ -d assets/city/impostor ] || node bake-trees.mjs; } \
+    && node build.mjs)
+fi
+DIR="$GAME/dist/city"
+[ -f "$DIR/index.html" ] || { echo "no build at $DIR (run node build.mjs in $GAME)" >&2; exit 1; }
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-cp "$SRC" "$TMP/empire-city.html"
-gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Empire City (game build)" --notes "The built game the server serves at /city. Replaced on each publish." --prerelease
-gh release upload "$TAG" "$TMP/empire-city.html" --clobber
-echo "uploaded $(du -h "$SRC" | cut -f1) to release $TAG"
+tar -czf "$TMP/empire-city.tar.gz" -C "$DIR" .
+gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Empire City (game build)" --notes "The built game the server serves at /city (the Empire OS app opens it). Replaced on each publish." --prerelease
+gh release upload "$TAG" "$TMP/empire-city.tar.gz" --clobber
+echo "uploaded $(du -h "$TMP/empire-city.tar.gz" | cut -f1) to release $TAG"
