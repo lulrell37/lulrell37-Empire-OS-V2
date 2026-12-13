@@ -3,7 +3,8 @@
 // Messages (the personas, same chat as Telegram and the app), Telegram (his own account), Alerts, Notes, Tasks, Money,
 // People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
 import {NEEDS, PLAYABLE} from './life.js';
-import {inApp, openRoute, openUrl, SITE} from './app.js';
+import {inApp, openRoute, openUrl, SITE, listen} from './app.js';
+import {Avatars, VoicePlayer, holdToRecord, voiceHtml, CSS as TG_CSS} from './tgmedia.js';
 import {ROSTER} from './talkbox.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,12 +15,12 @@ const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v 
 const CSS = `
 #webfull{position:fixed;inset:0;z-index:90;background:#05070b;display:none;flex-direction:column}#webfull .wb{display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0d1420;border-bottom:1px solid #1f2b3c}
 #webfull .wb b{flex:1;font-size:13px;color:#cfe0f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#webfull .wb button{background:#1b2a3e;color:#e8f1ff;border:0;border-radius:8px;padding:7px 11px;font-size:13px}
-#webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
+#webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wb input{flex:1;min-width:0;font:inherit;font-size:14px;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:10px;padding:7px 10px;-webkit-user-select:text;user-select:text}#webfull .sp{flex:1;overflow:auto;padding:28px 18px;color:#cfe0f5;text-align:center}#webfull .sp h2{margin:8px 0 6px;font-size:22px}#webfull .sp .note{font-size:13px;color:#8aa4c0}#webfull .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:22px}#webfull .tiles button{width:96px;background:#0f1722;border:1px solid #2c3a4e;color:#cfe0f5;border-radius:14px;padding:12px 6px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}#webfull .tiles span{width:44px;height:44px;border-radius:12px;background:#1f6feb;color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
 #lifePill{cursor:pointer;display:flex;gap:8px;align-items:center}#lifePill .mood{font-size:20px}#lifePill .nm{font-weight:700;font-size:13px}#lifePill .mn{font-size:11px;color:#9fc3e6}
 #needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
 .nrow{display:flex;align-items:center;gap:6px;margin:3px 0}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
 .mlet{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:#1c2a3c;font-size:11px}
-#tasksW{left:8px;top:64px;width:230px;pointer-events:auto;font-size:12px;display:none}#tasksW .t{display:flex;gap:6px;align-items:flex-start;margin:4px 0;cursor:pointer}
+#tasksW{left:8px;top:64px;width:230px;pointer-events:auto;font-size:12px;display:none}#tasksW .t{display:flex;gap:6px;align-items:flex-start;margin:4px 0;cursor:pointer}#tasksW .th{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none;min-height:22px}#tasksW .tv{font-size:14px;color:#9fc3e6;padding:0 2px}#tasksW.shut{width:auto}
 #banners{left:50%;transform:translateX(-50%);top:max(60px,env(safe-area-inset-top));width:min(380px,calc(100vw - 16px));display:flex;flex-direction:column;gap:6px;z-index:25}
 .ban{background:rgba(10,16,28,.94);border:1px solid rgba(143,180,216,.45);border-radius:14px;padding:8px 12px;pointer-events:auto;cursor:pointer;animation:bin .25s ease-out;font-size:13px}
 .ban b{display:block;font-size:12px;color:#ffd24a}@keyframes bin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
@@ -46,10 +47,11 @@ const CSS = `
 `;
 
 const APPS = [
-  ['msgs', 'Messages', '💬', '#2f9e44'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
+  ['msgs', 'Messages', '💬', '#2f9e44'], ['contacts', 'Contacts', '👥', '#0b7285'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
   ['tasks', 'Tasks', '✅', '#1971c2'], ['money', 'Money', '💵', '#2b8a3e'], ['people', 'People', '❤️', '#c2255c'], ['web', 'Browser', '🌐', '#5f3dc4'],
   ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
 ];
+APPS.push(['map', 'Map', '🗺️', '#0b7285']);   // travel between the areas (main.js draws it: onMap)
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
 const NAMES = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
@@ -58,7 +60,8 @@ export class LifeUI {
   constructor(o) {
     Object.assign(this, o); this.app = null; this.badge = { alerts: 0, tg: 0 }; this.feed = LS.get('empire-feed', []); this.feedSince = LS.get('empire-feed-since', Date.now() - 6 * 3600e3);
     this.tasks = []; this.hud = null; this.timers = {}; this.chatPending = {}; this.opts = LS.get('empire-ui', { tasksWidget: true });
-    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    this.avatars = new Avatars(this.api); this.player = new VoicePlayer(this.api, (m, ms) => this.toast(m, ms));
+    const st = document.createElement('style'); st.textContent = CSS + TG_CSS; document.head.appendChild(st);
     const el = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.innerHTML = html; this.mount.appendChild(e); return e; };
     this.$needs = el('needs', 'hud pill'); this.$tasks = el('tasksW', 'hud pill'); this.$ban = el('banners', 'hud'); this.$hud = el('hudP', 'hud pill');
     this.$web = el('webfull', ''); this.$phone = el('phone', ''); this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar"><i></i></div>';
@@ -92,11 +95,17 @@ export class LifeUI {
     try { const rows = await this.api.rows('tasks'); this.tasks = rows.filter((r) => !Number(r.completed)).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9'))); this.renderTasks(); if (this.app === 'tasks') this.show('tasks'); }
     catch (e) { console.warn('tasks failed', e.message); }
   }
+  toggleTasks(v = !this.opts.tasksCollapsed) { this.opts.tasksCollapsed = !!v; LS.set('empire-ui', this.opts); this.renderTasks(); }
   renderTasks() {
     if (!this.opts.tasksWidget || !this.api.linked || this.$needs.style.display === 'block') { this.$tasks.style.display = 'none'; return; }
     const top = this.tasks.slice(0, 4);
     this.$tasks.style.display = 'block';
-    this.$tasks.innerHTML = `<b style="font-size:12px">✅ TASKS · ${this.tasks.length} open</b>` + (top.length ? top.map((t) => `<div class="t" data-id="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') : '<div class="note">All clear.</div>');
+    // a tap on the header folds the list away or opens it again (owner, 2026-12-13: "the tasks stay open at the top. That needs
+    // to be collapsible"); how he left it is kept in this browser (opts.tasksCollapsed) across reloads
+    const shut = !!this.opts.tasksCollapsed;
+    this.$tasks.classList.toggle('shut', shut);
+    this.$tasks.innerHTML = `<div class="th" role="button" aria-expanded="${!shut}" title="${shut ? 'Show tasks' : 'Hide tasks'}"><b style="font-size:12px">✅ TASKS · ${this.tasks.length} open</b><span class="tv">${shut ? '▸' : '▾'}</span></div>` + (shut ? '' : (top.length ? top.map((t) => `<div class="t" data-id="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') : '<div class="note">All clear.</div>'));
+    this.$tasks.querySelector('.th').onclick = (e) => { e.stopPropagation(); this.toggleTasks(); };
     this.$tasks.querySelectorAll('.t').forEach((d) => d.onclick = () => this.completeTask(d.dataset.id));
   }
   async completeTask(id) {
@@ -121,9 +130,9 @@ export class LifeUI {
   }
   banner(it) {
     const b = document.createElement('div'); b.className = 'ban';
-    const icon = it.source === 'telegram' ? '✈️' : it.source === 'phone' ? '📱' : it.source === 'sentinel' ? '⚠️' : '🔔';
+    const icon = it.source === 'telegram' ? '✈️' : it.source === 'phone' ? '📱' : it.source === 'sentinel' ? '⚠️' : it.source === 'npc' ? '💬' : '🔔';
     b.innerHTML = `<b>${icon} ${esc(it.title || it.from || it.persona || 'Empire')}</b>${esc(String(it.text || '').slice(0, 160))}`;
-    b.onclick = () => { b.remove(); this.openPhone(it.source === 'telegram' ? 'tg' : 'alerts'); };
+    b.onclick = () => { b.remove(); if (it.npc) { this.openPhone('msgs'); this.npcChat(it.npc); return; } this.openPhone(it.source === 'telegram' ? 'tg' : 'alerts'); };
     this.$ban.prepend(b); while (this.$ban.children.length > 3) this.$ban.lastChild.remove();
     setTimeout(() => b.remove(), 7000);
   }
@@ -173,13 +182,14 @@ export class LifeUI {
   // ---- the phone
   togglePhone() { this.$phone.style.display === 'flex' ? this.closePhone() : this.openPhone('home'); }
   openPhone(app = 'home') { this.$phone.style.display = 'flex'; this.show(app); }
-  closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); }
+  closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); this.leaveTg(); }
+  leaveTg() { if (this.rec) { this.rec.cancel(); this.rec = null; } if (this.player) this.player.stop(); }
   openChat(persona) { this.openPhone('msgs'); this.chat(persona); }
   head(title, back = 'home') { return `<div class="hd"><button data-back="${back}">‹</button><b>${esc(title)}</b></div>`; }
   wire(scr) { scr.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => this.show(b.dataset.back)); }
   needLink(scr, what) { scr.innerHTML = this.head(what) + `<div class="note">Connect your Empire server first: Phone › Settings (server address + your token). It stays in this browser only.</div>`; this.wire(scr); }
   show(app) {
-    clearInterval(this.timers.chat); this.app = app; const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    clearInterval(this.timers.chat); this.leaveTg(); this.app = app; const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const comp = this.$phone.querySelector('.comp'); if (comp) comp.remove();
     if (app === 'home') {
       scr.innerHTML = `<div class="home">${APPS.map(([k, n, ic, c]) => `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${this.badge[k] ? `<span class="bd">${this.badge[k]}</span>` : ''}</div>`).join('')}</div>` +
@@ -189,10 +199,96 @@ export class LifeUI {
     const fn = this['app_' + app]; if (fn) fn.call(this, scr);
   }
 
-  // Messages: the personas, the same conversation as Telegram and the app
+  // Map: every area and place; the game draws it and travels (main.js onMap, areas.js)
+  app_map(scr) { if (this.onMap) this.onMap(scr); }
+
+  // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,
+  // the same conversation as Telegram and the app). Telegram stays its own app.
   app_msgs(scr) {
-    scr.innerHTML = this.head('Messages') + CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li" data-p="${id}"><span style="color:${p ? p.color : '#9fc3e6'}">●</span> ${esc(nm)}<small>${p ? esc(p.role) : ''}</small></div>`; }).join('');
-    this.wire(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
+    const met = this.metPeople().sort((a, b) => (b.last || 0) - (a.last || 0) || ((b.met || {}).at || 0) - ((a.met || {}).at || 0));
+    scr.innerHTML = this.head('Messages') +
+      (met.length ? '<div class="note">People you met</div>' + met.map((c) => `<div class="li" data-n="${esc(c.id)}">👤 ${esc(c.name)}<small>${esc(this.aboutLine(c))}${c.last ? ' · texted ' + ago(c.last) : ''}</small></div>`).join('') + '<div class="note">The Empire</div>' : '') +
+      CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li tgl" data-p="${id}">${this.avatars.html('p:' + id, nm, p ? p.color : (ROSTER[id] || {}).color)}<div class="tx">${esc(nm)}<small>${p ? esc(p.role) : esc((ROSTER[id] || {}).role || '')}</small></div></div>`; }).join('');
+    this.wire(scr); this.avatars.fill(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
+    scr.querySelectorAll('[data-n]').forEach((d) => d.onclick = () => this.npcChat(d.dataset.n, 'msgs'));
+  }
+
+  // ---- Contacts (owner, 2026-12-13): only people from the game. Someone he talks to in the city is added on the spot
+  // (main.js meetPerson); the Empire personas in the office are always here, and the ones he meets out in the world too.
+  metPeople() { return Object.values(this.life.contacts()).filter((c) => c && c.id && !c.persona && c.gender); }
+  personaContacts() {
+    const ids = [...(this.ORDER || []).filter((id) => this.PERSONAS[id]), ...Object.values(this.life.contacts()).filter((c) => c && c.persona).map((c) => c.persona)];
+    return [...new Set(ids)].filter((id) => CHAT_PERSONAS.includes(id) || this.PERSONAS[id]).map((id) => {
+      const p = this.PERSONAS[id], met = this.life.contacts()['persona:' + id];
+      return { id: 'persona:' + id, persona: id, name: p ? p.name : NAMES[id] || (met && met.name) || id, role: p ? p.role : (met && met.role) || '', color: p ? p.color : '#9fc3e6', met: met && met.met };
+    });
+  }
+  aboutLine(c) { return [c.gender === 'female' ? 'Woman' : c.gender === 'male' ? 'Man' : '', c.age ? c.age : '', c.job].filter(Boolean).join(', ') + (c.met && c.met.where ? ' · met in ' + c.met.where : ''); }
+  app_contacts(scr) {
+    const all = [...this.metPeople(), ...this.personaContacts()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    scr.innerHTML = this.head('Contacts — ' + this.life.who.name) + (all.length ? all.map((c) => `<div class="li" data-c="${esc(c.id)}">${c.persona ? `<span style="color:${c.color}">●</span>` : '👤'} ${esc(c.name)}<small>${esc(c.persona ? c.role : this.aboutLine(c))}</small></div>`).join('') : '') +
+      (this.metPeople().length ? '' : '<div class="note">Talk to someone in the city and they go in your contacts.</div>');
+    this.wire(scr); scr.querySelectorAll('[data-c]').forEach((d) => d.onclick = () => this.contactCard(d.dataset.c));
+  }
+  contactCard(id) {
+    const scr = this.$phone.querySelector('.scr'); this.app = 'contact:' + id;
+    const c = id.startsWith('persona:') ? this.personaContacts().find((x) => x.id === id) : this.life.contacts()[id];
+    if (!c) return this.show('contacts');
+    const when = c.met && c.met.at ? new Date(c.met.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+    // Calls only for people who have a voice: the personas (their talk window; inside the app, their voice). NPCs are text only for now.
+    const call = c.persona ? '<button id="cCall">📞 Call</button>' : '<button id="cCall" disabled title="No voice yet" style="opacity:.45">📞 No voice yet</button>';
+    scr.innerHTML = this.head(c.name, 'contacts') + `<div style="text-align:center;font-size:44px;margin:6px 0">${c.persona ? `<span style="color:${c.color}">●</span>` : '👤'}</div>` +
+      `<div class="note" style="text-align:center">${esc(c.persona ? c.role : this.aboutLine(c))}</div>` + (!c.persona && c.role ? `<div class="note">${esc(c.role)}</div>` : '') + (!c.persona && c.look ? `<div class="note">Looks: ${esc(c.look)}</div>` : '') +
+      (when || (c.met && c.met.where) ? `<div class="note">Met ${c.met && c.met.where ? 'in ' + esc(c.met.where) + ' ' : ''}${when ? 'on ' + esc(when) : ''}</div>` : '') +
+      `<div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button id="cText">💬 Text</button>${call}</div>`;
+    this.wire(scr);
+    scr.querySelector('#cText').onclick = () => (c.persona ? this.chat(c.persona) : this.npcChat(c.id, 'contacts'));
+    if (c.persona) scr.querySelector('#cCall').onclick = () => { if (this.onTalk) { this.closePhone(); this.onTalk(c.persona); } else this.chat(c.persona); };
+  }
+  // A thread with someone he met: their replies are one Grok call each, only when he sends a text.
+  async npcChat(id, back = 'msgs') {
+    const c = this.life.contacts()[id]; if (!c) return this.show(back);
+    const scr = this.$phone.querySelector('.scr'); this.app = 'npc:' + id;
+    if (!this.api.linked) return this.needLink(scr, c.name);
+    scr.innerHTML = this.head(c.name, back) + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr);
+    const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input maxlength="1000" placeholder="Text ' + esc(c.name) + '…"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
+    const inp = comp.querySelector('input'), send = async () => { const t = inp.value.trim(); if (!t || this.chatPending[id]) return; inp.value = ''; await this.sendNpc(id, t); };
+    comp.querySelector('button').onclick = send; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    await this.loadNpc(id);
+  }
+  async loadNpc(id) {
+    try {
+      const j = await this.api.get(`/game/npc/${encodeURIComponent(id)}?player=${encodeURIComponent(this.life.s.player)}`);
+      if (this.app !== 'npc:' + id) return j;
+      const msgs = j.messages || [];
+      this.drawThread(id, msgs);
+      if (!msgs.length && !this.chatPending[id]) { const b = this.$phone.querySelector('.msgs'); if (b) b.innerHTML = `<div class="note">You met ${esc(this.life.contacts()[id].name)} in the city. Say hi.</div>`; }
+      return j;
+    } catch (e) { const m = this.$phone.querySelector('.msgs'); if (m && this.app === 'npc:' + id) m.innerHTML = `<div class="err">${esc(e.message)}</div>`; return null; }
+  }
+  async sendNpc(id, text) {
+    const c = this.life.contacts()[id]; if (!c) return;
+    this.chatPending[id] = text; const box = this.$phone.querySelector('.msgs');
+    if (box && this.app === 'npc:' + id) { if (box.querySelector('.note')) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); const s = this.$phone.querySelector('.scr'); s.scrollTop = s.scrollHeight; }
+    this.life.fill({ social: 5 }, 'talked'); this.life.textedNow(id); this.life.save();
+    const player = this.life.s.player;
+    try {
+      let j = await this.api.post(`/game/npc/${encodeURIComponent(id)}`, { player, contact: c, text }, 90000);
+      // a slow reply still lands in the thread: look again for a while
+      for (let i = 0; j && j.pending && i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 4000));
+        const t = await this.api.get(`/game/npc/${encodeURIComponent(id)}?player=${encodeURIComponent(player)}`);
+        const ms = t.messages || [], last = ms[ms.length - 1];
+        if (last && last.role !== 'user') j = { reply: last.content };
+      }
+      delete this.chatPending[id];
+      if (this.app === 'npc:' + id) await this.loadNpc(id);
+      else if (j && j.reply) this.banner({ title: c.name, text: j.reply, source: 'npc', npc: id });
+      if (j && j.pending) this.toast(c.name + " hasn't answered yet.", 4000);
+    } catch (e) {
+      delete this.chatPending[id]; this.toast(`${c.name} didn't answer: ${e.message}`, 5000);
+      if (this.app === 'npc:' + id) { await this.loadNpc(id); const b = this.$phone.querySelector('.msgs'); if (b) b.insertAdjacentHTML('beforeend', `<div class="err">No reply (${esc(e.message)}). Send again to try once more.</div>`); }
+    }
   }
   async chat(persona) {
     if (this.onTalk) { this.closePhone(); return this.onTalk(persona); }   // the game's chat box (talkbox.js): voice, the same thread
@@ -231,8 +327,9 @@ export class LifeUI {
     if (st.status !== 'connected') return this.tgLogin(scr, st);
     try {
       const j = await this.api.get('/game/tg/dialogs'); const ds = j.dialogs || [];
-      scr.innerHTML = this.head('Telegram') + ds.map((d) => `<div class="li" data-id="${esc(d.peerId)}" data-t="${esc(d.title)}">${d.unread ? `<span class="bd" style="position:static;display:inline-flex;margin-right:6px">${d.unread}</span>` : ''}${esc(d.title)}<small>${esc(d.last ? (d.last.out ? 'You: ' : '') + d.last.text : '')}</small></div>`).join('');
-      this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.tgChat(d.dataset.id, d.dataset.t));
+      this.tgDialogs = Object.fromEntries(ds.map((d) => [d.peerId, d]));
+      scr.innerHTML = this.head('Telegram') + ds.map((d) => `<div class="li tgl" data-id="${esc(d.peerId)}" data-t="${esc(d.title)}">${this.tgAvatar(d)}<div class="tx">${esc(d.title)}${d.unread ? `<span class="bd" style="position:static;display:inline-flex;margin-left:6px">${d.unread}</span>` : ''}<small>${esc(d.last ? (d.last.out ? 'You: ' : '') + d.last.text : '')}</small></div></div>`).join('');
+      this.wire(scr); this.avatars.fill(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.tgChat(d.dataset.id, d.dataset.t));
     } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div>`; this.wire(scr); }
   }
   tgLogin(scr, st) {
@@ -243,13 +340,60 @@ export class LifeUI {
     scr.querySelector('#tgSend').onclick = async () => { err(''); try { await this.api.post('/game/tg/login', { phone: scr.querySelector('#tgPh').value.trim() }); err('Code sent. Check Telegram.'); } catch (e) { err(e.message); } };
     scr.querySelector('#tgIn').onclick = async () => { err(''); try { await this.api.post('/game/tg/code', { code: scr.querySelector('#tgCode').value.trim(), password: scr.querySelector('#tgPw').value || undefined }); this.show('tg'); } catch (e) { err(e.message); } };
   }
+  // a chat's avatar: its real Telegram photo; a persona bot with none shows that persona's badge (colour + initials)
+  tgAvatar(d, cls = '') {
+    const p = d && d.persona ? (this.PERSONAS[d.persona] || ROSTER[d.persona]) : null;
+    return this.avatars.html('tg:' + d.peerId, p ? p.name : d.title, p ? p.color : null, cls, d.photo === false);
+  }
+  // Telegram, one chat: like the real app. Type and send, or hold 🎤 to record a voice message (slide left to cancel);
+  // voice messages play in their bubbles (▶), and a persona bot's spoken reply comes back the same way.
   async tgChat(id, title) {
-    const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat'; scr.innerHTML = this.head(title, 'tg') + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr);
-    const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input placeholder="Message"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
-    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (this.app !== 'tgchat') return; const box = scr.querySelector('.msgs'); box.innerHTML = (j.messages || []).map((m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`).join(''); scr.scrollTop = scr.scrollHeight; } catch (e) { scr.querySelector('.msgs').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
-    const inp = comp.querySelector('input'), send = async () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); load(); } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
-    comp.querySelector('button').onclick = send; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
-    await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); this.timers.chat = setInterval(load, 10000);
+    const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat:' + id; const me = this.app;
+    const dlg = (this.tgDialogs || {})[id] || { peerId: id, title };
+    scr.innerHTML = `<div class="hd"><button data-back="tg">‹</button>${this.tgAvatar(dlg, 'sm')}<b>${esc(title)}</b></div>` + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr); this.avatars.fill(scr);
+    const comp = document.createElement('div'); comp.className = 'comp';
+    comp.innerHTML = '<div class="recbar"><i></i><b>0:00</b><span></span></div><input placeholder="Message"><button class="snd" style="display:none">Send</button><button class="mic" title="Hold to record a voice message">🎤</button>';
+    this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
+    let sig = '', fastUntil = 0, sending = [];
+    const bubble = (m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${m.audio ? voiceHtml(id, m) + (m.text ? `<div style="margin-top:4px">${esc(m.text)}</div>` : '') : esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`;
+    const draw = (msgs) => {
+      const box = scr.querySelector('.msgs'); if (!box) return;
+      const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio])) + sending.length;
+      if (s2 === sig) return; sig = s2;
+      const atEnd = scr.scrollHeight - scr.scrollTop - scr.clientHeight < 60;
+      box.innerHTML = msgs.map(bubble).join('') + sending.map((x) => `<div class="mg me">🎤 Sending voice message (${x})…</div>`).join('');
+      this.player.wire(box); if (atEnd || this._tgFirst) scr.scrollTop = scr.scrollHeight; this._tgFirst = false;
+    };
+    let last = [];
+    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (this.app !== me) return; last = j.messages || []; draw(last); } catch (e) { if (this.app !== me) return; const box = scr.querySelector('.msgs'); if (box && !last.length) box.innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    // after he sends, look every 3 s for a while: a persona's reply (text and its voice note) lands in seconds to a minute
+    const poll = () => { clearInterval(this.timers.chat); this.timers.chat = setInterval(() => { load(); if (fastUntil && Date.now() > fastUntil) { fastUntil = 0; poll(); } }, fastUntil ? 3000 : 10000); };
+    const quick = () => { fastUntil = Date.now() + 2 * 60e3; poll(); };
+    const inp = comp.querySelector('input'), snd = comp.querySelector('.snd'), mic = comp.querySelector('.mic');
+    const swap = () => { const has = !!inp.value.trim(); snd.style.display = has ? '' : 'none'; mic.style.display = has ? 'none' : ''; };
+    const sendText = async (t) => { try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); await load(); quick(); } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
+    const send = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; swap(); sendText(t); };
+    snd.onclick = send; inp.oninput = swap; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    this.rec = holdToRecord(comp, {
+      toast: (m, ms) => this.toast(m, ms),
+      onDone: async (blob, secs) => {
+        const tag = Math.round(secs) + 's'; sending.push(tag); draw(last);
+        try { await this.api.raw('POST', `/game/tg/voice/${encodeURIComponent(id)}?seconds=${encodeURIComponent(secs.toFixed(1))}`, blob, 90000); this.life.fill({ social: 6 }); }
+        catch (e) { this.toast('Voice message not sent: ' + e.message, 5000); }
+        sending.splice(sending.indexOf(tag), 1); sig = ''; if (this.app === me) { await load(); quick(); }
+      },
+      // this page can't open the mic (an older Empire OS app, or the browser said no): inside the app, its own mic
+      // still works, and what he said goes as a text message
+      onFallback: async (err) => {
+        if (!inApp()) return this.toast('Microphone blocked' + (err && err.message ? ': ' + err.message : '') + '. Allow it for this site, or type.', 5000);
+        if (this._listening) return;
+        this._listening = true; this.toast('🎤 Listening… (this app version sends what you say as text; the next app update sends real voice messages)', 6000);
+        try { const r = await listen(); if (r && r.text && r.text.trim()) await sendText(r.text.trim()); else if (r && r.error) this.toast(r.error, 4000); }
+        catch (e) { this.toast("The mic didn't work" + (e && e.message ? ': ' + e.message : '') + '. You can still type.', 5000); }
+        finally { this._listening = false; }
+      },
+    });
+    this._tgFirst = true; await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); poll();
   }
 
   app_alerts(scr) {
@@ -306,36 +450,58 @@ export class LifeUI {
   }
 
   // Browser: real internet. Sites that refuse to load inside another page open in the real browser (or the app's).
-  // Browser (owner, 2026-12-13: "when i use the internet or open the website on phone or computer it goes full screen"):
-  // the phone is the address bar and bookmarks; every page opens full screen over the game.
-  app_web(scr) {
+  // Browser (owner, 2026-12-13: "when i use the internet or open the website on phone or computer it goes full screen"; then
+  // "when I get on the computer, it should open up my browser full screen, not take me to the Empire site"): the phone's Browser
+  // and the computer at home both open the same full-screen browser: a start page (bookmarks) and an address bar that stays at
+  // the top on every page. tarellbempire.com is one of the bookmarks (and its own app on the phone).
+  marks() {
     const marks = LS.get('empire-marks', [['Tarell B. Empire', SITE], ['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Google', 'https://www.google.com'], ['Weather', 'https://forecast.weather.gov']]);
     if (!marks.some(([, u]) => u === SITE)) marks.unshift(['Tarell B. Empire', SITE]);
-    scr.innerHTML = this.head('Browser') + `<div style="display:flex;gap:6px"><input id="wU" placeholder="Search or type a web address"><button id="wG">Go</button></div>
-      <div id="wM" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${marks.map(([n, u]) => `<button data-u="${esc(u)}">${esc(n)}</button>`).join('')}</div>`;
-    this.wire(scr);
-    const go = (raw) => { let u = String(raw || '').trim(); if (!u) return;
-      if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u);
-      this.openWeb(u, 'Browser', marks); };
-    scr.querySelector('#wG').onclick = () => go(scr.querySelector('#wU').value); scr.querySelector('#wU').onkeydown = (e) => { if (e.key === 'Enter') go(e.target.value); };
-    scr.querySelectorAll('[data-u]').forEach((b) => b.onclick = () => go(b.dataset.u));
+    return marks;
+  }
+  // what's typed in the address bar -> a web address (a search when it isn't one)
+  static toUrl(raw) { let u = String(raw || '').trim(); if (!u) return '';
+    if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u);
+    return u; }
+  app_web() { this.openBrowser('Browser'); }
+  // the full-screen browser's start page
+  openBrowser(title = 'Browser') {
+    this.closePhone(); const marks = this.marks(); this._browser = title;
+    const w = this.$web; w.style.display = 'flex'; w.dataset.page = 'start';
+    w.innerHTML = this.webBar(title, '', marks) + `<div class="sp"><h2>${esc(title === 'Computer' ? '🖥 Computer' : '🌐 Browser')}</h2><div class="note">Type a web address or a search in the bar above, or pick one:</div>
+      <div class="tiles">${marks.map(([n, u]) => `<button data-u="${esc(u)}"><span>${esc(n.slice(0, 1).toUpperCase())}</span>${esc(n)}</button>`).join('')}</div></div>`;
+    this.wireBar(marks); w.querySelectorAll('.sp [data-u]').forEach((b) => b.onclick = () => this.openWeb(b.dataset.u, title, marks));
+    const a = w.querySelector('#wA'); if (a && !matchMedia('(pointer: coarse)').matches) a.focus();
+  }
+  // the top bar: close, home (start page), the address bar, bookmark, open outside
+  webBar(title, u, marks) {
+    return `<div class="wb"><button id="wX" title="Close">✕</button>` + (marks ? `<button id="wH" title="Start page">⌂</button><input id="wA" placeholder="Search or type a web address" value="${esc(u)}" enterkeyhint="go"><button id="wG">Go</button>${u ? '<button id="wB" title="Bookmark">☆</button>' : ''}`
+      : `<b>${esc(title)} · ${esc(u.replace(/^https?:\/\//, ''))}</b>`) + (u ? '<button id="wO" title="Open outside">↗</button>' : '') + '</div>';
+  }
+  wireBar(marks, u) {
+    const w = this.$web, title = this._browser || 'Browser';
+    w.querySelector('#wX').onclick = () => this.closeWeb();
+    const go = () => { const v = LifeUI.toUrl(w.querySelector('#wA').value); if (v) this.openWeb(v, title, marks); };
+    const h = w.querySelector('#wH'); if (h) h.onclick = () => this.openBrowser(title);
+    const a = w.querySelector('#wA'); if (a) { a.onkeydown = (e) => { if (e.key === 'Enter') go(); }; a.onfocus = () => a.select(); }
+    const g = w.querySelector('#wG'); if (g) g.onclick = go;
+    const o = w.querySelector('#wO'); if (o) o.onclick = () => this.openOutside(u);
+    const bm = w.querySelector('#wB'); if (bm) bm.onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
   }
   // tarellbempire.com is its own app on his phone
   app_site() { this.openWeb(SITE, 'Tarell B. Empire'); }
-  // A page full screen over the game (phone Browser, the website app, the computer at home). Sites that refuse to be shown
-  // inside another page (Google, Instagram, banks…) open in the app's own full-screen browser instead.
+  // A page full screen over the game (the browser, the website app). With `marks` it's the browser: the address bar stays on
+  // top. Sites that refuse to be shown inside another page (Google, Instagram, banks…) open in the app's own browser instead.
   openWeb(u, title = 'Browser', marks = null) {
-    this.closePhone();
+    this.closePhone(); if (marks) this._browser = title;
     const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/); const frameUrl = yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1` : u;
     const blocked = /google\.|instagram\.com|facebook\.com|x\.com|twitter\.com|linkedin\.com|chase\.com|bankofamerica|paypal\.com|tiktok\.com|^https:\/\/(www\.)?youtube\.com\/?$/i.test(u) && !yt;
     if (blocked && inApp()) { openUrl(u); return; }
-    const w = this.$web; w.style.display = 'flex';
-    w.innerHTML = `<div class="wb"><button id="wX">✕</button><b>${esc(title)} · ${esc(u.replace(/^https?:\/\//, ''))}</b>${marks ? '<button id="wB">☆</button>' : ''}<button id="wO">↗</button></div>` +
+    const w = this.$web; w.style.display = 'flex'; w.dataset.page = u;
+    w.innerHTML = this.webBar(title, u, marks) +
       (blocked ? `<div class="wn">This site doesn't allow being shown inside another page.<br><br><button id="wO2">Open it</button></div>` : `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe>`);
     const f = w.querySelector('iframe'); if (f) f.src = frameUrl;
-    w.querySelector('#wX').onclick = () => this.closeWeb();
-    w.querySelector('#wO').onclick = () => this.openOutside(u); const o2 = w.querySelector('#wO2'); if (o2) o2.onclick = () => this.openOutside(u);
-    const bm = w.querySelector('#wB'); if (bm) bm.onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
+    this.wireBar(marks, u); const o2 = w.querySelector('#wO2'); if (o2) o2.onclick = () => this.openOutside(u);
   }
   closeWeb() { this.$web.style.display = 'none'; this.$web.innerHTML = ''; }
   openOutside(u) { openUrl(u); }

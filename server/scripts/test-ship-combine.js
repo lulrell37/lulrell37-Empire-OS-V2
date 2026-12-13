@@ -118,7 +118,9 @@ const patches = () => calls.filter((c) => /heads\/main$/.test(c.p) && c.o.method
   const sp2 = W._spokenNote('✅ Integration check passed — live now.\n\nChecked 3 branches. One clash found and fixed. Redeploying now; the app needs a new build.\n\nBatch: worker/1-a, worker/2-b\nReport: https://github.com/o/r/issues/7');
   assert.ok(/Integration check passed/.test(sp2) && /One clash found and fixed/.test(sp2) && /new build/.test(sp2) && !/Batch|worker\/|https|✅/.test(sp2), sp2);
   const long = W._spokenNote('🔧 Ship stopped.\n\n' + 'Another full sentence here. '.repeat(100));
-  assert.ok(long.length > 600 && /Another full sentence here\.$/.test(long), 'long note not cut at 600');
+  assert.ok(long.length <= W.VOICE_MAX && /Another full sentence here\. The rest is in the written report\.$/.test(long), 'long note capped at about a minute, at a sentence end (owner 2026-12-13): ' + long.length);
+  const short = W._spokenNote('🔧 Conflict fixed and shipped.');
+  assert.ok(!/The rest is in/.test(short), 'no padding when nothing was cut');
   console.log('ship combine: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

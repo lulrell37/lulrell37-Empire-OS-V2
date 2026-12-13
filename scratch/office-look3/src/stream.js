@@ -62,20 +62,27 @@ export async function ready(){let n;do{n=pending.length;await Promise.all(pendin
 export const R_IN=STREAM_R,R_OUT=380,UNLOAD_S=3;
 const zones=[];
 export function whenNear(x0,z0,x1,z1,load,unload=null,rIn=R_IN,rOut=R_OUT){const z={x0:Math.min(x0,x1),z0:Math.min(z0,z1),x1:Math.max(x0,x1),z1:Math.max(z0,z1),rIn,rOut,load,unload,
-    state:'out',loaded:false,outT:0,p:null};
+    state:'out',loaded:false,outT:0,p:null};z.area=areaOfZone(z);
   if(EAGER)fire(z);else zones.push(z);return z;}
+// ---- areas (areas.js, owner 2026-12-13): a zone inside one area loads only while he is in that area, and unloads (photos released,
+// furniture out of the scene) once he has left it, however close the other area is. Zones spanning areas (or none) keep the distance rule.
+let areaOf=null,curArea=null;
+function areaOfZone(z){if(!areaOf)return undefined;const a=areaOf(z.x0,z.z0);return a&&areaOf(z.x1-1e-3,z.z1-1e-3)===a&&areaOf(z.x0,z.z1-1e-3)===a&&areaOf(z.x1-1e-3,z.z0)===a?a:null;}
+export function setAreas(fn){areaOf=fn;for(const z of zones)z.area=areaOfZone(z);}
+export function setArea(a){curArea=a;}
+const away=z=>{if(z.area===undefined&&areaOf)z.area=areaOfZone(z);return !!(curArea&&z.area&&z.area!==curArea);};
 function fire(z){z.state='in';z.outT=0;if(z.loaded)return;z.loaded=true;z.p=track(Promise.resolve().then(z.load).catch(e=>console.warn('stream load failed',e&&e.message)));}
 function drop(z){z.state='out';if(!z.unload)return;const p=z.p;Promise.resolve(p).then(()=>{if(z.state==='out'&&z.loaded){z.loaded=false;stats.unloads++;
   try{z.unload();}catch(e){console.warn('stream unload failed',e&&e.message);}}});}
 const d2=(s,x,z)=>{const dx=Math.max(s.x0-x,0,x-s.x1),dz=Math.max(s.z0-z,0,z-s.z1);return dx*dx+dz*dz;};
 export const stats={unloads:0};
 // pts = [[x,z], …] (the player and the camera), dt = seconds since the last call
-export function update(pts,dt){for(const s of zones){let m=Infinity;for(const [x,z] of pts)m=Math.min(m,d2(s,x,z));
+export function update(pts,dt){for(const s of zones){let m=Infinity;if(!away(s))for(const [x,z] of pts)m=Math.min(m,d2(s,x,z));
     if(m<s.rIn*s.rIn){if(s.state!=='in')fire(s);else s.outT=0;}
     else if(s.state==='in'&&m>s.rOut*s.rOut&&s.unload){s.outT+=dt;if(s.outT>=UNLOAD_S)drop(s);}
     else s.outT=0;}}
 // load what's within rIn of a point now (stills, tests); never unloads
-export function near(x,z){for(const s of zones)if(s.state!=='in'&&d2(s,x,z)<s.rIn*s.rIn)fire(s);}
+export function near(x,z){for(const s of zones)if(s.state!=='in'&&!away(s)&&d2(s,x,z)<s.rIn*s.rIn)fire(s);}
 // every zone now (?stream=all, or a test)
 export function all(){for(const s of zones)fire(s);}
 export const loadedZones=()=>zones.filter(s=>s.loaded).length;
@@ -105,4 +112,5 @@ export function later(fn){if(started)track(Promise.resolve().then(fn));else afte
 // the start set is everything asked for so far; wait for it (cap: the city shows anyway after maxMs, the rest keeps streaming)
 export async function finishStart(maxMs=45000){await Promise.race([ready(),new Promise(r=>setTimeout(r,maxMs))]);prog.on=false;started=true;if(bar)clearInterval(bar);
   for(const f of afterStart.splice(0))track(Promise.resolve().then(f));loadOrphans();}
-if(typeof window!=='undefined')window.__stream={near,all,update,ready,percent,stats,get zones(){return zones.length;},get loaded(){return loadedZones();},STREAMED,EAGER};
+export const areaZones=a=>zones.filter(z=>z.area===a);
+if(typeof window!=='undefined')window.__stream={near,all,update,ready,percent,stats,areaZones,get area(){return curArea;},get zones(){return zones.length;},get loaded(){return loadedZones();},STREAMED,EAGER};

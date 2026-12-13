@@ -20,12 +20,12 @@ for(const id of ['spock','alien','clone_blue','clone_green'])ok(at(id)&&at(id).p
 const src=fs.readFileSync('../../src/personas/personas.js','utf8');for(const [id,aid] of [['abraham','abraham'],['batman','batman'],['doom','doom']]){const m=src.match(new RegExp(`${id}:\\{id:'${id}'[^]*?color:'(#[0-9A-Fa-f]{6})'`));ok(m&&m[1].toLowerCase()===at(aid).color.toLowerCase(),`${id} colour ${at(aid).color} = app ${m&&m[1]}`);}
 // ---- 2 every ground-level place can be walked to from the plaza, and its person reached
 for(const [pid,actor] of [['chapel','abraham'],['wayne','batman'],['mansion','stephanie_home'],['latveria','doom']]){
-  const r=await J(`const p=g.places.places['${pid}'],a=g.places.byId('${actor}'),n=g.world.nav;const d=p.doorstep;return {doorOpen:n.at(d.x,d.z),toDoor:!!n.path(25,-3,d.x,d.z),inOpen:n.at(p.inside.x,p.inside.z),toInside:!!n.path(d.x,d.z,p.inside.x,p.inside.z),actorOpen:n.at(a.x,a.z),toActor:!!n.path(d.x,d.z,a.x,a.z)}`);
-  ok(r.doorOpen&&r.toDoor,`${pid}: doorstep is open ground and there is a walking route from the plaza`);ok(r.inOpen&&r.toInside,`${pid}: you can walk in through the door to the inside`);ok(r.actorOpen&&r.toActor,`${pid}: ${actor} stands on open floor you can walk up to`);}
+  const r=await J(`const p=g.places.places['${pid}'],a=g.places.byId('${actor}'),n=g.world.nav;const d=p.doorstep,en=g.AREAS[g.areaAt(d.x,d.z)].entry;return {doorOpen:n.at(d.x,d.z),toDoor:!!n.path(en.x,en.z,d.x,d.z),inOpen:n.at(p.inside.x,p.inside.z),toInside:!!n.path(d.x,d.z,p.inside.x,p.inside.z),actorOpen:n.at(a.x,a.z),toActor:!!n.path(d.x,d.z,a.x,a.z)}`);
+  ok(r.doorOpen&&r.toDoor,`${pid}: doorstep is open ground and there is a walking route from its area's entrance`);ok(r.inOpen&&r.toInside,`${pid}: you can walk in through the door to the inside`);ok(r.actorOpen&&r.toActor,`${pid}: ${actor} stands on open floor you can walk up to`);}
 // real walk: from the plaza to Wayne Manor's door, with the game stepping, takes a sensible time
-await J(`g.P.x=25;g.P.z=-3;g.P.path=null;g.snapCam();return 1`);
+await J(`g.P.x=391;g.P.z=-1;g.P.path=null;g.snapCam();return 1`);
 const walked=await J(`const d=g.places.places.wayne.doorstep;g.walkTo(d.x,d.z);let t=0;for(let i=0;i<3000&&g.P.path;i++){g.step(.1);t+=.1}return {t,x:g.P.x,z:g.P.z,left:!!g.P.path}`);
-ok(!walked.left&&Math.hypot(walked.x-356,walked.z+52)<2,`actually walks to Wayne Manor's front door (${walked.t.toFixed(0)} s)`);
+ok(!walked.left&&Math.hypot(walked.x-356,walked.z+52)<2,`actually walks from the Empire Wood entrance to Wayne Manor's front door (${walked.t.toFixed(0)} s)`);
 // ---- 3 Latveria is set apart from the city, and is a real town + castle
 const lat=await J(`let md=1e9;for(const l of g.world.lots){md=Math.min(md,Math.hypot(Math.max(l.x0-540,0,540-l.x1),0)+0)};const cityEdge=172;return {far:540-cityEdge,houses:g.places.gCity.children.length>3}`);
 ok(lat.far>300,`Latveria is ${lat.far} m beyond the city edge (set apart)`);

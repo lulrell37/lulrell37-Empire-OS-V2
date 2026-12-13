@@ -200,3 +200,18 @@ CREATE TABLE IF NOT EXISTS phone_notifs (
   ts      bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS phone_notifs_ts_idx ON phone_notifs (ts DESC);
+-- Empire City's phone: the people he meets in the game (identity pinned on first text) and his texts with them
+-- (server/cityTexts.js). Personas never come here; they keep their real turn.
+CREATE TABLE IF NOT EXISTS city_npc_people (
+  id         text PRIMARY KEY,
+  data       jsonb  NOT NULL,
+  created_at bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS city_npc_msgs (
+  id      bigserial PRIMARY KEY,
+  thread  text   NOT NULL,
+  role    text   NOT NULL,
+  content text   NOT NULL,
+  ts      bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS city_npc_msgs_thread_idx ON city_npc_msgs (thread, ts DESC);

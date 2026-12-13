@@ -106,7 +106,11 @@ async function send(text, confirm) {
   const bot = tg.botFor(id);
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return require('./loud').tellAra(`autofix:${String(text).slice(0, 40)}`, String(text).slice(0, 1500));
   const prefix = id === 'jarvis' ? '' : 'J.A.R.V.I.S.:\n';
-  await bot.sendMessage(tg.OWNER_ID, `${prefix}${text}`).catch((e) => {
+  // The voice reads only the essentials of a long rundown (owner, 2026-12-13: "we wasting credits, you reading the
+  // whole thing"); the text is sent whole.
+  let spoken = null;
+  try { if (String(text).length > require('./workers').VOICE_MAX) spoken = require('./workers').spokenRundown(text); } catch (e) { console.error(`auto-fix failed: spoken rundown: ${e.message}`); }
+  await bot.sendMessage(tg.OWNER_ID, `${prefix}${text}`, spoken ? { spoken } : {}).catch((e) => {
     console.error('auto-fix failed: send:', e.message);
     return require('./loud').tellAra(`autofix:${String(text).slice(0, 40)}`, `J.A.R.V.I.S. couldn't send you this (${e.message.slice(0, 80)}):\n${String(text).slice(0, 1500)}`);
   });

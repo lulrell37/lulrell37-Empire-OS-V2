@@ -12,13 +12,24 @@
 // (a plain table, NOT sync_rows: never synced to the phone, never logged, never in a prompt).
 // No persona reads or sends through this account; only his own taps in the game do.
 //
-// One client for the whole server, no media downloads (a photo is "[photo]"). Incoming
+// One client for the whole server. Media: voice / audio messages can be played in the game (`media`,
+// converted to MP3 so every WebView plays them), and profile photos are shown (`photo`, small size,
+// cached); photos, videos and files are still just "[photo]" etc. He can send voice messages from the
+// game (`sendVoice`: recorded in the page, made into an OGG/Opus voice note, sent from HIS account, so a
+// persona bot gets it exactly like a voice note from his phone: Whisper, the turn, its voice reply). Incoming
 // messages (private chats and groups) go to `tg_user_msgs` for the game's notifications,
 // muted chats flagged. It reconnects on its own; a dead connection is retried every 5 min,
 // failures log `tg user failed: …`, a session he ended from Telegram's Devices screen is
 // dropped and A.R.A. tells him. Off: TG_USER=off, or the spoken switch `tg_user`.
 // node server/scripts/test-tg-user.js
 const TICK_MS = 5 * 60e3;
+const VOICE_MAX_BYTES = 15 * 1024 * 1024;   // what the game may upload for one voice message
+const VOICE_MAX_S = 15 * 60;                // Telegram allows longer; a game voice message never needs it
+const MEDIA_MAX_BYTES = 15 * 1024 * 1024;   // a voice / audio message the game may play
+const MEDIA_CACHE_BYTES = 30 * 1024 * 1024; // converted audio kept in memory (the VM has 2 GB): oldest dropped first
+const MEDIA_CACHE_ONE = 3 * 1024 * 1024;    // anything bigger is converted each time, never kept
+const PHOTO_TTL_MS = 6 * 3600e3;
+const CACHE_MAX = 200;
 const DIALOG_REFRESH_MS = 10 * 60e3;
 
 let deps = null;
@@ -35,8 +46,46 @@ const d = () => deps || {
     NewMessage: require('telegram/events').NewMessage,
     computeCheck: require('telegram/Password').computeCheck,
     getPeerId: require('telegram/Utils').getPeerId,
+    CustomFile: require('telegram/client/uploads').CustomFile,
   }),
+  ffmpeg: (args, input) => ffmpegRun(args, input),
 };
+
+// ffmpeg-static on a Buffer. The input goes through a temp file, not a pipe: a phone's MP4/AAC recording keeps its
+// index at the end, which ffmpeg can't read from a pipe. Rejects with ffmpeg's own words; the temp file is always removed.
+function ffmpegRun(args, input) {
+  const { spawn } = require('child_process');
+  const fs = require('fs'), path = require('path'), os = require('os');
+  const file = path.join(os.tmpdir(), `tg-audio-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  fs.writeFileSync(file, input);
+  const done = () => fs.unlink(file, () => {});
+  return new Promise((resolve, reject) => {
+    const ff = spawn(require('ffmpeg-static'), ['-hide_banner', '-loglevel', 'info', '-nostdin', '-i', file, ...args, 'pipe:1']);
+    const out = []; let err = '';
+    const kill = setTimeout(() => { ff.kill('SIGKILL'); }, 90e3);
+    ff.stdout.on('data', (d) => out.push(d));
+    ff.stderr.on('data', (d) => { err += d.toString(); if (err.length > 20000) err = err.slice(-10000); });
+    ff.on('error', (e) => { clearTimeout(kill); done(); reject(e); });
+    ff.on('close', (code) => { clearTimeout(kill); done(); code === 0 ? resolve({ out: Buffer.concat(out), log: err }) : reject(new Error(`ffmpeg ${code}: ${err.trim().split('\n').slice(-2).join(' ').slice(0, 200)}`)); });
+  });
+}
+// the last "time=00:00:03.45" ffmpeg printed = how long the output is
+const durationOf = (log) => { const all = [...String(log || '').matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)]; const m = all[all.length - 1]; return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0; };
+
+// small LRU caches (photos and converted voice messages), never more than CACHE_MAX entries
+// sizeOf / budget: a byte limit on top of the entry limit (converted audio)
+function lru(budget = Infinity, sizeOf = () => 0) {
+  const m = new Map(); let bytes = 0;
+  const drop = (k) => { const v = m.get(k); if (v) { bytes -= v.size; m.delete(k); } };
+  return {
+    get(k) { const v = m.get(k); if (!v) return undefined; if (v.exp && v.exp < Date.now()) { drop(k); return undefined; } m.delete(k); m.set(k, v); return v.val; },
+    set(k, val, ttl) { drop(k); const size = sizeOf(val) || 0; if (size > budget) return; m.set(k, { val, size, exp: ttl ? Date.now() + ttl : 0 }); bytes += size; while (m.size > CACHE_MAX || bytes > budget) drop(m.keys().next().value); },
+    clear() { m.clear(); bytes = 0; },
+    get bytes() { return bytes; }, get size() { return m.size; },
+  };
+}
+const photoCache = lru();
+const mediaCache = lru(MEDIA_CACHE_BYTES, (r) => (r && r.buf ? r.buf.length : 0));
 
 let client = null;       // the signed-in client
 let pending = null;      // { client, phone, phoneCodeHash, at } between login and code
@@ -97,6 +146,15 @@ function bodyOf(m) {
   if (/Contact/.test(media)) return '[contact]';
   if (/Poll/.test(media)) return '[poll]';
   return media ? '[message]' : '';
+}
+
+// a voice or audio message's playable details, else null
+function audioOf(m) {
+  const doc = m && m.media && m.media.document;
+  if (!doc || !/Document/.test((m.media && m.media.className) || '')) return null;
+  const a = (doc.attributes || []).find((x) => x.className === 'DocumentAttributeAudio');
+  if (!a) return null;
+  return { voice: !!a.voice, duration: Math.max(0, Number(a.duration) || 0), size: Number(doc.size) || 0 };
 }
 
 async function refreshMuted(force = false) {
@@ -236,8 +294,12 @@ function need() {
 async function dialogs(limit = 30) {
   const now = Math.floor(Date.now() / 1000);
   const list = await need().getDialogs({ limit: Math.min(100, limit) });
+  const bots = personaBotIds();
   return list.map((g) => ({
     peerId: String(g.id), title: g.title || name(g.entity), unread: g.unreadCount || 0,
+    // true / false when Telegram says; null when the chat's details aren't loaded (the game asks anyway)
+    photo: g.entity ? !!(g.entity.photo && !/Empty/.test(g.entity.photo.className || '')) : null,
+    persona: bots[String(g.id)] || null, bot: !!(g.entity && g.entity.bot),
     isGroup: !!(g.isGroup || g.isChannel), muted: !!(g.dialog && g.dialog.notifySettings && Number(g.dialog.notifySettings.muteUntil) > now),
     last: g.message ? { text: bodyOf(g.message), out: !!g.message.out, t: (Number(g.message.date) || 0) * 1000 } : null,
   }));
@@ -248,7 +310,9 @@ async function messages(peerId, limit = 40) {
   const out = [];
   for (const m of list) {
     const sender = m.out ? null : await m.getSender().catch(() => null);
-    out.push({ id: m.id, out: !!m.out, from: m.out ? 'You' : name(sender), text: bodyOf(m), t: (Number(m.date) || 0) * 1000 });
+    const audio = audioOf(m);
+    const text = String((m && m.message) || '').trim();
+    out.push({ id: m.id, out: !!m.out, from: m.out ? 'You' : name(sender), text: audio ? text : bodyOf(m), t: (Number(m.date) || 0) * 1000, ...(audio ? { audio } : {}) });
   }
   return out.reverse(); // oldest first
 }
@@ -261,6 +325,81 @@ async function send(peerId, text) {
   const m = await need().sendMessage(peerKey(peerId), { message: t.slice(0, 4096) });
   return { ok: true, id: m && m.id };
 }
+// Bot user id (the number before ':' in its token) -> persona id, so the game knows which chats are persona bots
+// (their in-game badge when the bot has no photo). The tokens never leave the server.
+function personaBotIds() {
+  const out = {};
+  try {
+    const bots = (deps && deps.bots) ? deps.bots() : require('./telegram').bots;
+    for (const [id, b] of Object.entries(bots || {})) { const n = String((b && b.token) || '').split(':')[0]; if (/^\d+$/.test(n)) out[n] = id; }
+  } catch { /* no bots */ }
+  return out;
+}
+
+// A voice message recorded in the game, sent from HIS account (so a persona bot handles it like one from his phone).
+// buf: whatever MediaRecorder made (webm/opus, ogg, mp4/aac); converted to OGG/Opus, the format Telegram plays as voice.
+async function sendVoice(peerId, buf, hintSeconds) {
+  const cl = need();
+  const peer = peerKey(peerId);
+  if (!Buffer.isBuffer(buf) || buf.length < 200) throw new Error('empty voice message');
+  if (buf.length > VOICE_MAX_BYTES) throw new Error('voice message too long');
+  let conv;
+  try { conv = await d().ffmpeg(['-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg'], buf); }
+  catch (e) { throw new Error(`couldn't read that recording (${e.message})`); }
+  const ogg = conv.out;
+  if (!ogg || ogg.length < 100) throw new Error('empty voice message');
+  const secs = durationOf(conv.log) || Math.max(0, Number(hintSeconds) || 0);
+  if (secs > VOICE_MAX_S) throw new Error('voice message too long');
+  if (secs && secs < 0.3) throw new Error('empty voice message');
+  const L = d().lib();
+  const file = new L.CustomFile('voice.ogg', ogg.length, '', ogg);
+  const m = await cl.sendFile(peer, {
+    file, voiceNote: true,
+    attributes: [new L.Api.DocumentAttributeAudio({ voice: true, duration: Math.max(1, Math.round(secs || 1)) })],
+  });
+  return { ok: true, id: m && m.id, duration: Math.round(secs) };
+}
+
+// A voice / audio message, as MP3 (every WebView plays MP3; iPhones don't all play OGG/Opus). Cached.
+async function media(peerId, msgId) {
+  const cl = need();
+  const id = Number(msgId);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('bad message id');
+  const key = `${peerKey(peerId)}:${id}`;
+  const hit = mediaCache.get(key);
+  if (hit) return hit;
+  const list = await cl.getMessages(peerKey(peerId), { ids: [id] });
+  const m = list && list[0];
+  const audio = audioOf(m);
+  if (!audio) throw new Error('no voice message there');
+  if (audio.size > MEDIA_MAX_BYTES) throw new Error('that audio is too big to play here');
+  const raw = await cl.downloadMedia(m, {});
+  if (!raw || !raw.length) throw new Error('no voice message there');
+  let out;
+  try { out = (await d().ffmpeg(['-vn', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3'], raw)).out; }
+  catch (e) { throw new Error(`couldn't convert that voice message (${e.message})`); }
+  const r = { buf: out, mime: 'audio/mpeg' };
+  if (out.length <= MEDIA_CACHE_ONE) mediaCache.set(key, r, 0);
+  return r;
+}
+
+// A chat's profile photo (small), or null when it has none. Cached 6 h, "none" too.
+async function photo(peerId) {
+  const cl = need();
+  const key = String(peerKey(peerId));
+  const hit = photoCache.get(key);
+  if (hit !== undefined) return hit;
+  let buf = null;
+  try {
+    const b = await cl.downloadProfilePhoto(peerKey(peerId), { isBig: false });
+    buf = Buffer.isBuffer(b) && b.length ? b : null;
+  } catch (e) {
+    if (!/Could not get photo|Could not find the input entity|PEER_ID_INVALID/.test(String(e.errorMessage || e.message))) throw e;
+  }
+  photoCache.set(key, buf, PHOTO_TTL_MS);
+  return buf;
+}
+
 async function read(peerId) { await need().markAsRead(peerKey(peerId)); return { ok: true }; }
 
 function status() { return { ...state, signingIn: !!pending }; }
@@ -287,4 +426,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   return `✓ Saved his Telegram API id ${id} (hash saved, not shown). Next: in Empire City, open the phone › Telegram › Sign in with his number; Telegram sends him a code.`;
 }
 
-module.exports = { start, stop, connect, login, code, logout, dialogs, messages, send, read, status, feed, bodyOf, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
+module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, start, stop, connect, login, code, logout, dialogs, messages, send, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };

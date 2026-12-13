@@ -64,8 +64,10 @@ export function buildWorld(scene,mobile,quality=1){
     roadB.i.push(base,base+1,base+2,base,base+2,base+3);};
   for(const z of ZR)roadQuad(-172,z-RW/2,172,z+RW/2,true,.03);
   for(const x of XR)roadQuad(x-RW/2,-172,x+RW/2,50,false,.04);
-  roadQuad(-RW/2,50,RW/2,300,false,.045);
-  roadQuad(172,-RW/2,640,RW/2,true,.03);
+  // the main road south and the road east to the estates are cut where one area ends and the next begins (areas.js): each piece is
+  // drawn only with its own area, so the road never runs on into a hidden place
+  roadQuad(-RW/2,50,RW/2,100,false,.045);roadQuad(-RW/2,100,RW/2,300,false,.045);
+  for(const [a,b] of [[172,200],[200,300],[300,475],[475,640]])roadQuad(a,-RW/2,b,RW/2,true,.03);
   for(const z of [150,220,285])roadQuad(-172,z-RW/2,172,z+RW/2,true,.035);
   // suburb side streets
   for(const x of [-100,100])roadQuad(x-5,100,x+5,300,false,.04);
@@ -273,4 +275,33 @@ export function buildWorld(scene,mobile,quality=1){
   mk(lamps,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}));
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
   out.winMats=[mats.glass,mats.brick,mats.concrete,...FAC.map(id=>facade(id)),winGlass];
+  out.edges=buildEdges(scene);
   return out;}
+
+// ---------- the edges of each area (areas.js) ----------
+// Wooded hills where an area ends, so he never looks out at the empty plain where a hidden area stands: the river's far bank seen from
+// downtown, the city's bank seen from the suburbs, the gaps between the estates. Each set belongs to one area (userData.areaFixed) and
+// is drawn only there; where it physically stands doesn't matter, nobody can walk to it.
+export const EDGES={
+  city:[[-260,104,260,175,'x'],[206,-230,262,100,'z']],
+  suburbs:[[-260,26,260,76,'x'],[206,100,262,340,'z']],
+  chapel:[[146,-240,194,330,'z'],[306,-240,352,330,'z'],[150,-250,350,-170,'x']],
+  empirewood:[[246,-240,294,330,'z'],[481,-240,528,330,'z'],[250,-260,525,-185,'x']],
+  latveria:[[421,-260,469,330,'z'],[640,-260,700,330,'z'],[425,-280,700,-215,'x']],
+};
+function buildEdges(scene){const out={},mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
+  const lo=col('#5d7a3e'),mid=col('#3f6a34'),hi=col('#2c5229'),tmp=new THREE.Color();
+  for(const [area,list] of Object.entries(EDGES)){const geos=[];let seed=area.length*7.3;
+    for(const [x0,z0,x1,z1,along] of list){const nx=Math.max(2,Math.ceil((x1-x0)/6)),nz=Math.max(2,Math.ceil((z1-z0)/6));
+      const g=new THREE.PlaneGeometry(x1-x0,z1-z0,nx,nz).rotateX(-Math.PI/2).translate((x0+x1)/2,0,(z0+z1)/2);
+      const p=g.attributes.position,cols=new Float32Array(p.count*3);
+      for(let k=0;k<p.count;k++){const u=(p.getX(k)-x0)/(x1-x0),v=(p.getZ(k)-z0)/(z1-z0),a=along==='x'?u:v,c=along==='x'?v:u;   // a along the ridge, c across it
+        const prof=Math.pow(Math.max(0,Math.sin(Math.PI*c)),.8),wav=.62+.22*Math.sin(a*19+seed)+.16*Math.sin(a*47+seed*2.1),y=Math.max(-.2,prof*wav*34-.2);
+        p.setY(k,y);tmp.copy(lo).lerp(y>14?hi:mid,Math.min(1,Math.max(0,y)/20));cols.set([tmp.r,tmp.g,tmp.b],k*3);}
+      g.setAttribute('color',new THREE.BufferAttribute(cols,3));g.computeVertexNormals();geos.push(g);seed+=3.1;}
+    const m=new THREE.Mesh(merge(geos),mat);m.name='edge-'+area;m.receiveShadow=true;m.userData.areaFixed=area;scene.add(m);out[area]=m;}
+  return out;}
+// several indexed geometries with the same attributes -> one
+function merge(gs){const names=['position','normal','uv','color'],out=new THREE.BufferGeometry(),idx=[];let off=0;const arrs={};for(const n of names)arrs[n]=[];
+  for(const g of gs){for(const n of names)arrs[n].push(...g.attributes[n].array);for(const i of g.index.array)idx.push(i+off);off+=g.attributes.position.count;}
+  for(const n of names)out.setAttribute(n,new THREE.Float32BufferAttribute(arrs[n],n==='uv'?2:3));out.setIndex(idx);out.computeBoundingSphere();return out;}

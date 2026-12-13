@@ -1,0 +1,95 @@
+// node test-areas.mjs : the world is separate areas, Sims style (owner, 2026-12-13). Each area loads and is drawn alone (nothing of another
+// area drawn, its streamed zones not loaded), nothing can be walked between areas, and travel is a loading screen that puts him at the
+// destination's entrance and round-trips back. Light check only (AGENTS.md rule 5): ?q=low, a small window, state through window.__game,
+// and a memory watchdog that kills the browser if it ever grows past WATCH_MB. SHOTS=1 also saves a small screenshot of each area.
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {execSync} from 'child_process';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const WATCH_MB=+process.env.WATCH_MB||3500; // PSS of the test's Chrome processes: ~2.2 GB peak, flat across repeat trips (visiting the five places alone: ~1.55 GB here vs ~1.69 GB on main's build)
+const reap=()=>{try{execSync("pkill -f '[u]ser-data-dir=/tmp/chr-look3-9473' || true");}catch{}};reap();process.on('exit',reap); // Chrome's helpers outlive b.close() and would add to the next run's memory
+const b=await launch({w:640,h:360,port:9473});
+let peakMB=0;globalThis.memMB=()=>{try{return (execSync("for p in $(pgrep -f [u]ser-data-dir=/tmp/chr-look3-9473); do awk '/^Pss:/{print $2}' /proc/$p/smaps_rollup 2>/dev/null; done | awk '{s+=$1} END {print s+0}'").toString().trim()|0)/1024|0}catch{return 0}};
+const dog=setInterval(()=>{try{const kb=execSync("for p in $(pgrep -f [u]ser-data-dir=/tmp/chr-look3-9473); do awk '/^Pss:/{print $2}' /proc/$p/smaps_rollup 2>/dev/null; done | awk '{s+=$1} END {print s+0}'").toString().trim()|0;
+  peakMB=Math.max(peakMB,kb/1024|0);if(kb/1024>WATCH_MB){console.log(`FAIL memory watchdog: the browser used ${kb/1024|0} MB, stopping`);fails++;b.close();process.exit(1);}}catch{}},1000);
+const E=b.ev,J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game;${js}})())`)),JA=async js=>JSON.parse(await E(`(async()=>{const g=window.__game;return JSON.stringify(await (async()=>{${js}})());})()`));
+const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});})()`);
+ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
+await E('window.__game.pause(true);1');
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,suburbs,empirewood,chapel,latveria','five areas: '+IDS.join(', '));
+// ---- 1 the start: only the city is drawn
+const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
+let s=await shown();ok(s.area==='city'&&s.v.city&&!s.v.suburbs&&!s.v.empirewood&&!s.v.chapel&&!s.v.latveria,'starts in the city with only the city drawn '+JSON.stringify(s.v));
+const counts=await J(`const c={};for(const a of Object.keys(g.AREAS))c[a]=g.split.count(a);return c`);
+for(const a of IDS)ok(counts[a]>5,`${a} has its own meshes (${counts[a]})`);
+// nothing visible on screen belongs to another area: every visible mesh in the scene is in the current area or shared
+const leak=a=>J(`const bad=[];const box=new g.scene.children[0].constructor();g.scene.updateMatrixWorld(true);g.scene.traverseVisible(o=>{if(!o.isMesh||o.userData.areaShared)return;let p=o,ar=null;while(p){if(p.userData&&p.userData.isAreaSub){ar=p.userData.area;break;}p=p.parent;}if(ar&&ar!=='${a}')bad.push(o.name||o.type);});return bad.slice(0,5)`);
+ok((await leak('city')).length===0,'no mesh of another area is drawn in the city');
+// the shared world (ground, river, far skyline) is not in any area; the city's own buildings are
+// ---- 2 nothing can be walked between areas
+const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[266,11],[391,-1],[540,-88]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
+ok(walks.every(x=>!x),'no walking route between any two areas (nav walls on every border)');
+const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([k,a])=>[k,n.at(a.entry.x,a.entry.z)||!!n.nearest(a.entry.x,a.entry.z,3)])`);
+for(const [k,v] of entries)ok(v,`${k}: its entrance is on open ground`);
+const exits=await J(`const n=g.world.nav;return g.TRAVEL&&window.__game.interactables?null:null`);
+// ---- 3 travel to every area alone, and round trip
+const go=async id=>{await JA(`const p=g.travel('${id}');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);};
+const at=()=>J(`return {area:g.area,mode:g.P.mode,x:g.P.x,z:g.P.z,busy:g.busy,where:document.getElementById('where').textContent,overlay:getComputedStyle(document.getElementById('areaLoad')).display}`);
+const visArea=()=>J(`const v=[];for(const gr of g.split.groups())if(gr.visible&&!v.includes(gr.userData.area))v.push(gr.userData.area);return v`);
+const zonesLoaded=a=>E(`window.__stream.areaZones('${a}').filter(z=>z.loaded).length`);
+// the loading screen shows the destination's name while it loads
+await E(`document.getElementById('areaLoad').style.transition='none';if(${!!process.env.SHOTS})window.__areaWait=()=>new Promise(r=>window.__areaGo=r);1`);await E(`(()=>{window.__game.travel('suburbs');window.__game.step(.1);return 1})()`);
+const mid=await J(`const e=document.getElementById('areaLoad');return {shown:getComputedStyle(e).display!=='none',name:e.querySelector('.an').textContent}`);
+ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
+if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
+for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
+const SPOTS={suburbs:[64,142.6],empirewood:[391,-1],chapel:[266,11],latveria:[540,-88],city:[25,-3]};
+for(const id of ['suburbs','empirewood','chapel','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
+  ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
+  ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);
+  ok(v.length===1&&v[0]===id,`${id}: only ${id} is drawn (${v.join(',')})`);
+  ok((await leak(id)).length===0,`${id}: no mesh of another area drawn`);
+  for(const o of IDS)if(o!==id){const n=await zonesLoaded(o);if(n)console.log(`  note: ${o} zones still loaded in ${id}: ${n} (unload after the 3 s grace)`);}
+  if(process.env.SHOTS){await E('window.__game.render(.016,true);1');await b.shot(`out/area-${id}.png`);
+    await E('(()=>{const g=window.__game;g.cam.dist=150;g.cam.pitch=.32;g.step(.016);g.render(.016,true);return 1})()');await b.shot(`out/area-${id}-wide.png`);await E('(()=>{const g=window.__game;g.cam.dist=34;g.cam.pitch=.95;return 1})()');}}
+// streamed zones of an area left behind are released after the grace period (photos back to swatches, furniture out)
+await go('latveria');await JA(`for(let i=0;i<30;i++){g.step(.25);}return 1`);
+const left=await zonesLoaded('city'),here=await E(`window.__stream.areaZones('latveria').length`);
+ok(left===0,`after leaving the city its streamed zones are released (${left} still loaded)`);
+// home from anywhere = loading screen to his front door; the office's Home goes straight there too
+await go('tower');await J(`g.rideUp();return 1`);await JA(`for(let i=0;i<60&&g.P.mode!=='office';i++)g.step(.1);for(let i=0;i<20;i++)g.step(.1);return 1`);
+ok((await at()).mode==='office','rode up to the office');
+await E(`document.getElementById('bHome').click();1`);for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
+const h=await at();ok(h.area==='suburbs'&&h.mode==='city'&&Math.hypot(h.x-64,h.z-142.6)<4,`Home from the office: loading screen, then at his front door (${h.where})`);
+// the other playable character is only drawn in his own area
+const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in the suburbs');
+await go('city');ok(!(await J(`return g.figs.dion.visible`)),'Dion is not drawn in the city');
+// edge signs take him on to the next area
+const ex=await J(`return g.interactables().filter(i=>i.k==='exit').map(i=>({to:i.to,open:g.world.nav.at(i.go[0],i.go[1])}))`);
+ok(ex.length>=2&&ex.every(e=>e.open),'the city has edge signs on open ground: '+ex.map(e=>e.to).join(', '));
+const other=await J(`return g.interactables().filter(i=>g.areaAt(i.x,i.z)!==g.area).length`);ok(other===0,'only this area\'s doors and signs can be tapped');
+await J(`const e=g.interactables().find(i=>i.k==='exit'&&i.to==='suburbs');g.walkTo(e.go[0],e.go[1],()=>g.act('exit',e));return 1`);
+await JA(`for(let i=0;i<800&&g.area==='city';i++){g.step(.1);if(g.busy)await new Promise(r=>setTimeout(r,30));}for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+ok((await at()).area==='suburbs','walking onto the bridge sign travels to the suburbs');
+// back home and in: the Batcave is under Empire Wood, the lab too
+await go('cave');let c=await at();ok(c.mode==='cave'&&c.area==='empirewood','the Batcave is in Empire Wood (loading screen from elsewhere)');
+await go('wayne');c=await at();ok(c.mode==='city'&&c.area==='empirewood','up to Wayne Manor without a loading screen (same area)');
+// the phone's Map lists every area and travels from it
+const mp=await J(`g.ui.openPhone('map');const L=[...document.querySelectorAll('#phone [data-go]')].map(d=>d.dataset.go);return L`);
+ok(['tower','home','wayne','chapel','latveria'].every(k=>mp.includes(k)),'the phone has a Map with every area: '+mp.join(','));
+await E(`document.querySelector('#phone [data-go="latveria"]').click();1`);for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
+ok((await at()).area==='latveria','tapping Latveria on the phone\'s Map travels there');
+// a stranger stranded on a border wall is moved off it (else they'd stand there for good)
+ok(await J(`return g.crowd.list.every(p=>g.world.nav.at(p.x,p.z)||!!g.world.nav.nearest(p.x,p.z,2))`),'no one in the street crowd starts on a border wall');
+// travel can't start twice at once, and a failure never leaves the game locked
+const twice=await JA(`const a=g.travel('chapel'),b2=g.travel('suburbs');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return {area:g.area,b2}`);
+ok(twice.area==='chapel'&&twice.b2===false,'a second travel while one is loading is ignored');
+const bad=await JA(`window.__areaWait=()=>{throw new Error('test: area load failed')};let r;try{r=g.travel('cave');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}r=await r;}catch(e){r='threw';}finally{window.__areaWait=null;}return {busy:g.busy,r:String(r),load:getComputedStyle(document.getElementById('areaLoad')).opacity}`);
+ok(!bad.busy&&bad.r==='false'&&bad.load==='0','a travel that fails part-way never leaves the game stuck behind the loading screen ('+bad.r+')');
+// going back and forth doesn't keep adding memory (the area left is freed)
+const heap=()=>E('(performance.memory&&performance.memory.usedJSHeapSize/1048576|0)||0');
+await go('city');await go('latveria');await go('city');await adv(20);const m0=memMB(),h0=await heap();
+for(let r=0;r<3;r++){await go('latveria');await adv(5);await go('suburbs');await adv(5);await go('city');await adv(5);}
+await adv(20);const m1=memMB(),h1=await heap();
+console.log(`  memory: browser ${m0} -> ${m1} MB, page heap ${h0} -> ${h1} MB after 3 more round trips; peak so far ${peakMB} MB`);
+ok(m1-m0<600&&h1-h0<150,'3 more round trips across the map add no lasting memory');
+console.log(b.errors.length?'errors: '+b.errors.slice(0,3).join(' | '):'no page errors');ok(b.errors.length===0,'no page errors');
+clearInterval(dog);b.close();console.log(fails?`${fails} FAILED`:'ALL PASS');process.exit(fails?1:0);

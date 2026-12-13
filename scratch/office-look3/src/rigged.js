@@ -81,20 +81,28 @@ export async function upgradeFigure(fig,id,anims,opts){const b=new RiggedBody(id
   const proc=fig.userData.setPose;fig.userData.rigged=b;fig.userData.setPoseProcedural=proc;fig.userData.setPose=(p,dt)=>b.setPose(p,dt);return b;}
 
 const RES_DEF={muse1:{name:'Jackie',color:'#c9a0ff'},resident1:{name:'Resident 1',color:'#8fd4ff'},resident2:{name:'Resident 2',color:'#ffd9a8'},resident3:{name:'Resident 3',color:'#ff7fb8'},resident4:{name:'Resident 4',color:'#ffb3c9'}};
+// what a resident says when he walks up (the 💬 Social menu is the same as everyone else's)
+const resLines=n=>({hi:`Oh, hey! ${n==='Jackie'?"It's Jackie.":'Nice to see you out here.'} Beautiful day in the city.`,a:'Just out for a walk. The plaza by the tower is the place to be.',b:"Not today, but thanks for asking. Say hi next time you're passing."});
 // City residents built from his unnamed photos: they live out in the world and wander on the same nav grid as the crowd.
 export class Residents{
   constructor(scene,nav,anims,labelSprite,starts){this.nav=nav;this.list=[];this.scene=scene;this.labelSprite=labelSprite;this.anims=anims;this.R=Math.random;
-    Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name});});}
+    Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name,resident:true,mode:'city',role:'Lives in Empire City',lines:resLines(RES_DEF[id].name)});});}
   // Their light bodies load when the camera first comes within RES_LOAD (they walk and wear their label meanwhile, as before);
   // the one-file build (and eager stills) load them all here, as it always did.
   async init(){for(const p of this.list){const g=new THREE.Group();const s=this.labelSprite(p.name,RES_DEF[p.id].color,'',.5);s.position.y=2.1;g.add(s);this.scene.add(g);p.fig=g;
       if(!STREAMED||EAGER)await this._body(p);}return this;}
   _body(p){return p.loading||(p.loading=track((async()=>{const b=new RiggedBody(p.id,this.anims,{casual:true});await b.init();p.fig.add(b.group);p.body=b;})().catch(e=>console.warn('resident failed',p.id,e&&e.message))));}
+  // Tapping one (owner, 2026-12-13: "the residents that walk by, I can't click on them"): nothing ever looked for them, the tap
+  // code knew the office, the place actors, the laptop walkers and the crowd. Their bodies are skinned meshes (bounds = the bind
+  // pose at the origin, so a mesh raycast misses them too); main.js pickWalker tests a body box where each one really is (p.y).
+  // stand still (and face him) while he talks to one
+  hold(p,s=40,face){p.path=null;p.wait=s;if(face)p.yaw=Math.atan2(face.x-p.x,face.z-p.z);}
   pickDest(p){for(let t=0;t<12;t++){const a=this.R()*6.28,r=10+this.R()*45;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}p.wait=3;}
   update(dt,camera,groundY){for(const p of this.list){if(!p.fig)continue;
       if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.35)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);}}
       else{p.wait-=dt;if(p.wait<=0){p.wait=2+this.R()*5;this.pickDest(p);}}
-      const moving=!!(p.path&&p.path.length);p.fig.position.set(p.x,groundY(p.x,p.z),p.z);p.fig.rotation.y=p.yaw;
+      const moving=!!(p.path&&p.path.length);p.y=groundY(p.x,p.z);p.fig.position.set(p.x,p.y,p.z);p.fig.rotation.y=p.yaw;
+      /* areas.js: a resident of another area keeps walking but isn't drawn, and its body doesn't load */ p.fig.visible=!this.areaOf||this.areaOf(p.x,p.z)===this.area;if(!p.fig.visible)continue;
       const d=camera.position.distanceTo(p.fig.position);if(!p.body){if(d<RES_LOAD)this._body(p);continue;}
       p.body.lod(d);p.body.setPose({moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null},dt);}}
 }

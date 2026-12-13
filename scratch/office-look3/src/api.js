@@ -35,6 +35,17 @@ export class Api {
     } catch (e) { throw e.name === 'AbortError' ? new Error('The server took too long.') : e; }
     finally { clearTimeout(tm); }
   }
+  // binary: a Blob back (photos, voice messages), or a Blob up (a recorded voice message). Same server key.
+  async raw(method, path, blob, ms = 30000) {
+    if (!this.linked) throw new Error('Not connected to your server (Phone › Settings).');
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    try {
+      const r = await fetch(this.base + path, { method, signal: ac.signal, headers: { Authorization: 'Bearer ' + this.token, ...(blob ? { 'Content-Type': blob.type || 'application/octet-stream' } : {}) }, body: blob || undefined });
+      if (!r.ok) { const txt = await r.text().catch(() => ''); let j = null; try { j = JSON.parse(txt); } catch (e) {} const err = new Error((j && j.error) || `${r.status} ${r.statusText}`); err.status = r.status; throw err; }
+      return method === 'GET' ? await r.blob() : await r.json().catch(() => ({}));
+    } catch (e) { throw e.name === 'AbortError' ? new Error('The server took too long.') : e; }
+    finally { clearTimeout(tm); }
+  }
   get(p, ms) { return this.req('GET', p, null, ms); }
   post(p, b, ms) { return this.req('POST', p, b || {}, ms); }
   put(p, b, ms) { return this.req('PUT', p, b || {}, ms); }
