@@ -62,16 +62,16 @@ function fakeGitHub() {
 
   // ── 1 + 2: shared cap, owners, reports from her bot ──
   const r1 = await W.tag('ARA_JOB_START', 'code | group chat fix | fix the group chat thing, @claude');
-  assert.match(r1, /^ARA_JOB_START: ✓ started — slot 1 of 5/); noWorker(r1, 'start receipt');
-  for (let i = 1; i <= 3; i++) await W.tag('WORKER_START', `code | his job ${i} | do ${i}`);
+  assert.match(r1, /^ARA_JOB_START: ✓ started — slot 1 of 8/); noWorker(r1, 'start receipt');
+  for (let i = 1; i <= 6; i++) await W.tag('WORKER_START', `code | his job ${i} | do ${i}`);
   await W.tag('ARA_JOB_START', 'code | hers two | two');
-  await W.tag('ARA_JOB_START', 'code | hers three | three'); // sixth in all: waits
+  await W.tag('ARA_JOB_START', 'code | hers three | three'); // ninth in all: waits
   await sleep(60);
   const all = Object.values(W._list());
-  assert.strictEqual(all.filter((w) => w.status === 'running').length, 5, 'one hard cap of 5 shared by both');
-  assert.strictEqual(all.filter((w) => w.status === 'queued').length, 1, 'the sixth waits in the one shared line');
+  assert.strictEqual(all.filter((w) => w.status === 'running').length, 8, 'one hard cap of 8 shared by both');
+  assert.strictEqual(all.filter((w) => w.status === 'queued').length, 1, 'the ninth waits in the one shared line');
   assert.strictEqual(all.filter((w) => w.owner === 'ara').length, 3);
-  assert.strictEqual(all.filter((w) => w.owner !== 'ara').length, 3);
+  assert.strictEqual(all.filter((w) => w.owner !== 'ara').length, 6);
   const aStatus = await W.tag('ARA_JOB_STATUS', '');
   assert.match(aStatus, /group chat fix/); assert.doesNotMatch(aStatus, /his job/); noWorker(aStatus, 'her status');
   assert.match(aStatus, /shared with J\.A\.R\.V\.I\.S\./);
@@ -259,7 +259,7 @@ function fakeGitHub() {
   assert.deepStrictEqual(bad, [], `the canned phrase must not be a fixed string anywhere: ${bad}`);
   // and the confirmation lines vary
   const lines = new Set();
-  for (let i = 0; i < 40; i++) { const v = await AD.handToJob('go research x', ''); lines.add(v.replace(/slot \d of 5/, 'slot')); }
+  for (let i = 0; i < 40; i++) { const v = await AD.handToJob('go research x', ''); lines.add(v.replace(/slot \d of 8/, 'slot')); }
   assert.ok(lines.size >= 2, 'her hand-off line is varied');
   await sleep(150);
   for (const x of told) noWorker(x.t, 'every report sent in this run');

@@ -1,4 +1,4 @@
-// node server/scripts/test-workers.js — J.A.R.V.I.S.'s workers: a hard cap of 5
+// node server/scripts/test-workers.js — J.A.R.V.I.S.'s workers: a hard cap of 8
 // running (whatever WORKERS_MAX says), code workers on GitHub runners (issue +
 // dispatch + report comment), one browse at a time on the server, every result
 // straight to Mr. Burrus, ids that only count up, restarts pick code workers back
@@ -71,15 +71,15 @@ function fakeGitHub() {
     onDone: () => null,
   });
 
-  for (let i = 1; i <= 6; i++) await W.tag('WORKER_START', `code | job ${i} | do job ${i}, @claude please`);
+  for (let i = 1; i <= 9; i++) await W.tag('WORKER_START', `code | job ${i} | do job ${i}, @claude please`);
   await W.tag('WORKER_START', 'browse | Canva 1-8 | read pages | Canva pages 1-8');
   await W.tag('WORKER_START', 'browse | Canva 9-16 | read pages | Canva pages 9-16');
   await sleep(60);
   let app = await W.forApp();
-  assert.strictEqual(app.filter((x) => x.status === 'running').length, 5, 'hard cap of 5, even with WORKERS_MAX=11');
-  assert.strictEqual(gh.dispatched.length, 5, 'five runs started on GitHub');
+  assert.strictEqual(app.filter((x) => x.status === 'running').length, 8, 'hard cap of 8, even with WORKERS_MAX=11');
+  assert.strictEqual(gh.dispatched.length, 8, 'eight runs started on GitHub');
   const slots = app.filter((x) => x.status === 'running').map((x) => x.slot).sort();
-  assert.deepStrictEqual(slots, [1, 2, 3, 4, 5], 'he sees slots 1-5, never a running count');
+  assert.deepStrictEqual(slots, [1, 2, 3, 4, 5, 6, 7, 8], 'he sees slots 1-8, never a running count');
   assert.ok(app.find((x) => x.id === '1').url, 'GitHub link on the strip');
   assert.match(app.find((x) => x.id === '1').progress, /GitHub/);
 
@@ -90,14 +90,14 @@ function fakeGitHub() {
   assert.match(told[0], /Built it, tests pass/);
   assert.match(told[0], /Full report: https:\/\/github.com\/x\/y\/issues\/101/);
   app = await W.forApp();
-  assert.strictEqual(app.filter((x) => x.status === 'running').length, 5, 'next in line starts');
+  assert.strictEqual(app.filter((x) => x.status === 'running').length, 8, 'next in line starts');
 
   gh.finish(2, 'failed', 'FAILED\nThe tests would not run.');
   gh.finish(3);
   await sleep(80);
   app = await W.forApp();
   const run = app.filter((x) => x.status === 'running');
-  assert.ok(run.length <= 5);
+  assert.ok(run.length <= 8);
   assert.ok(told.some((t) => /❌ I couldn't finish — /.test(t)));
   // two browse workers queued: only one runs at a time
   await sleep(40);
@@ -108,11 +108,11 @@ function fakeGitHub() {
     await sleep(40);
   }
   assert.strictEqual(maxBrowsing, 1);
-  assert.strictEqual(told.length, 8, 'every worker reported');
+  assert.strictEqual(told.length, 11, 'every worker reported');
   const NOREF = (t) => t.replace(/worker\/[\w.\/-]+/g, ''); // a branch name is a git ref, not wording
   assert.ok(told.every((t) => /^(✅|❌|✋|•)/.test(t) && !/worker/i.test(NOREF(t))), 'every report is first person and never says worker');
   assert.deepStrictEqual(notes.map((n) => n.title).sort(), ['Canva pages 1-8', 'Canva pages 9-16'], 'browse results saved to Drive');
-  assert.match(await W.statusText(), /0 of 5 running, 0 waiting/);
+  assert.match(await W.statusText(), /0 of 8 running, 0 waiting/);
 
   // ids only count up, even after the day's list is pruned
   const saved = JSON.parse(settings.workers);
@@ -120,8 +120,8 @@ function fakeGitHub() {
   W._setDeps({ gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, browse: null, tell: async (t) => told.push(t), saveNote: async () => {}, onDone: () => null });
   await W.tag('WORKER_START', 'code | later | another job');
   await sleep(30);
-  assert.ok(Object.keys(W._list()).includes('9'), 'the next id is 9, not 1');
-  gh.finish(9);
+  assert.ok(Object.keys(W._list()).includes('12'), 'the next id is 12, not 1');
+  gh.finish(12);
   await sleep(60);
 
   // A restart: a code worker still running on GitHub is watched again, not re-run.
@@ -301,7 +301,7 @@ function fakeGitHub() {
   await sleep(GAP * 2);
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 1, 'one board message');
   assert.match(tgCalls[tgCalls.length - 1].text, /1 running/);
-  assert.match(tgCalls[tgCalls.length - 1].text, /🔧 1 of 5 · plan job · \d+ min\n\s+planning\n\s+Working on/, 'slot, title, minutes, planning, action — no running id');
+  assert.match(tgCalls[tgCalls.length - 1].text, /🔧 1 of 8 · plan job · \d+ min\n\s+planning\n\s+Working on/, 'slot, title, minutes, planning, action — no running id');
   assert.doesNotMatch(tgCalls[tgCalls.length - 1].text, /#\d/, 'the board names slots, not ids');
   assert.strictEqual(boardSaved().messageId, 501, 'board id saved for restarts');
   assert.strictEqual(boardLogs.length, 1); assert.ok(boardLogs[0].length < 200, 'first send logged once, as one short line');
@@ -322,7 +322,7 @@ function fakeGitHub() {
   await sleep(GAP * 3);
   const last = tgCalls[tgCalls.length - 1];
   assert.strictEqual(last.op, 'edit'); assert.strictEqual(last.id, 501, 'edited in place');
-  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /✅ 1 of 5 · plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed');
+  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /✅ 1 of 8 · plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed');
   assert.strictEqual(boardSaved(), null, 'board closed once nothing is left');
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 1, 'still the same one message');
   for (let i = 1; i < tgCalls.length; i++) {
@@ -342,14 +342,14 @@ function fakeGitHub() {
   x = await me(f.id);
   assert.strictEqual(x.status, 'failed'); assert.strictEqual(x.percent, 25, 'a failed worker keeps its last percent');
   await sleep(GAP * 2);
-  assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 5 · fail job · failed at 25%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 8 · fail job · failed at 25%/);
   const st = await W.start({ kind: 'code', title: 'stop job', task: 'do it' }); await sleep(40);
   setPlan(gh, st.id, '1. [x] Read\n2. [x] Change\n3. [ ] Test\n'); await sleep(40);
   assert.match(await W.stop(String((await me(st.id)).slot)), /stopping/); await sleep(60);
   x = await me(st.id);
   assert.strictEqual(x.status, 'stopped'); assert.strictEqual(x.percent, 67, 'a stopped worker keeps its last percent');
   await sleep(GAP * 2);
-  assert.match(tgCalls[tgCalls.length - 1].text, /⏹ \d of 5 · stop job · stopped at 67%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /⏹ \d of 8 · stop job · stopped at 67%/);
 
   // Browse: the brain's plan and the plan step it's on.
   let bGo;
@@ -375,7 +375,7 @@ function fakeGitHub() {
   await W.recover(); await sleep(GAP * 4);
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 0, 'a restart keeps the same board');
   assert.ok(tgCalls.length && tgCalls.every((c) => c.id === 77), 'and edits message 77');
-  assert.match(tgCalls[tgCalls.length - 1].text, /all done/); assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 5 · cut off · failed at 40%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /all done/); assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 8 · cut off · failed at 40%/);
   assert.strictEqual(boardSaved(), null);
 
   // The next worker opens a new board; a failed edit is logged for the sentinel.

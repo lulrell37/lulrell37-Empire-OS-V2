@@ -19,7 +19,7 @@ const FILE_SOURCES = {
   'ownerProfile.js': 'owner profile', 'openThreads.js': 'open threads', 'nightlyReview.js': 'nightly review',
   'memoryStore.js': 'memory extraction', 'newsWire.js': 'news wire / breaking watch', 'atlasInvest.js': 'stock desk',
   'moneyWatch.js': 'money watch', 'morningBrief.js': 'morning brief', 'dayNudge.js': 'day nudge',
-  'siteDesk.js': 'website desk', 'councilMeeting.js': 'council', 'wokeRead.js': 'woke read', 'havenHealth.js': 'haven health',
+  'siteDesk.js': 'website desk', 'councilMeeting.js': 'council', 'wokeRead.js': 'woke read', 'wokeTheory.js': 'woke theory', 'havenHealth.js': 'haven health',
   'aishaPolitics.js': 'aisha politics', 'talonBrain.js': 'talon brain', 'talonUpdate.js': 'talon update', 'talonQuick.js': 'talon quick scalp',
   'araEscalate.js': 'ara escalation', 'araFinds.js': 'ara finds', 'scribeVoice.js': 'scribe voice', 'stephanieCourse.js': 'stephanie course',
   'clipScan.js': 'clip scan', 'rawEdit.js': 'raw edit', 'browserAgent.js': 'browser agent', 'siteLogins.js': 'site logins',

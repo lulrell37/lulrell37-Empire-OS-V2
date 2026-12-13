@@ -23,7 +23,10 @@ const W = require('../workers');
     }
     return { rows: [] };
   };
-  const deps = (extra = {}) => ({ query, judge: async () => 'NO', getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); }, ...extra });
+  // Since the merge with the by-meaning go gate (Build Scope item 7) the model judges his words; faked here per message.
+  const VERDICT = { 'go ahead': 'YES', 'yes do it': 'YES', yes: 'ANSWERED' };
+  const judge = async (sys, user) => VERDICT[((String(user).match(/Mr\. Burrus's message:\n([\s\S]*?)\n\nOne word/) || [])[1] || '').trim()] || 'NO';
+  const deps = (extra = {}) => ({ query, judge, getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); }, ...extra });
   const log = console.log; console.log = () => {};
   W._setDeps(deps());
   const PLAN = 'code | Fix the group chat double posts | In server/groupChat.js every hand-off is posted twice: remove the second post() call in remember and add a test that one relay posts once.';
