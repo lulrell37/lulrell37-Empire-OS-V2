@@ -49,19 +49,22 @@ const d = () => deps || {
   ffmpeg: (args, input) => ffmpegRun(args, input),
 };
 
-// ffmpeg-static on a Buffer: stdin in, stdout out. Rejects with ffmpeg's own words.
+// ffmpeg-static on a Buffer. The input goes through a temp file, not a pipe: a phone's MP4/AAC recording keeps its
+// index at the end, which ffmpeg can't read from a pipe. Rejects with ffmpeg's own words; the temp file is always removed.
 function ffmpegRun(args, input) {
   const { spawn } = require('child_process');
+  const fs = require('fs'), path = require('path'), os = require('os');
+  const file = path.join(os.tmpdir(), `tg-audio-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  fs.writeFileSync(file, input);
+  const done = () => fs.unlink(file, () => {});
   return new Promise((resolve, reject) => {
-    const ff = spawn(require('ffmpeg-static'), ['-hide_banner', '-loglevel', 'info', '-i', 'pipe:0', ...args, 'pipe:1']);
+    const ff = spawn(require('ffmpeg-static'), ['-hide_banner', '-loglevel', 'info', '-nostdin', '-i', file, ...args, 'pipe:1']);
     const out = []; let err = '';
     const kill = setTimeout(() => { ff.kill('SIGKILL'); }, 90e3);
     ff.stdout.on('data', (d) => out.push(d));
     ff.stderr.on('data', (d) => { err += d.toString(); if (err.length > 20000) err = err.slice(-10000); });
-    ff.on('error', (e) => { clearTimeout(kill); reject(e); });
-    ff.on('close', (code) => { clearTimeout(kill); code === 0 ? resolve({ out: Buffer.concat(out), log: err }) : reject(new Error(`ffmpeg ${code}: ${err.trim().split('\n').slice(-2).join(' ').slice(0, 200)}`)); });
-    ff.stdin.on('error', () => {});
-    ff.stdin.end(input);
+    ff.on('error', (e) => { clearTimeout(kill); done(); reject(e); });
+    ff.on('close', (code) => { clearTimeout(kill); done(); code === 0 ? resolve({ out: Buffer.concat(out), log: err }) : reject(new Error(`ffmpeg ${code}: ${err.trim().split('\n').slice(-2).join(' ').slice(0, 200)}`)); });
   });
 }
 // the last "time=00:00:03.45" ffmpeg printed = how long the output is
@@ -417,4 +420,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   return `✓ Saved his Telegram API id ${id} (hash saved, not shown). Next: in Empire City, open the phone › Telegram › Sign in with his number; Telegram sends him a code.`;
 }
 
-module.exports = { start, stop, connect, login, code, logout, dialogs, messages, send, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
+module.exports = { ffmpegRun, start, stop, connect, login, code, logout, dialogs, messages, send, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };

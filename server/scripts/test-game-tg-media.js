@@ -174,5 +174,26 @@ const base = `http://127.0.0.1:${srv.address().port}/game`;
   assert.strictEqual(r.status, 400);
   console.error = origErr;
   srv.close();
+
+  // The real converter on real recordings (a phone's MP4/AAC and Chrome's WebM/Opus), when an ffmpeg is on this machine.
+  const fs = require('fs'), { spawnSync } = require('child_process');
+  let ff = null; try { ff = require('ffmpeg-static'); } catch { /* not installed */ }
+  if (!ff || !fs.existsSync(ff)) ff = ['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find((x) => fs.existsSync(x)) || null;
+  if (ff) {
+    const Module = require('module'); const load = Module._load;
+    Module._load = function (req, ...a) { return req === 'ffmpeg-static' ? ff : load.call(this, req, ...a); };
+    for (const [codec, fmt] of [['aac', 'mp4'], ['libopus', 'webm']]) {
+      const f = `${require('os').tmpdir()}/rec-test.${fmt}`;
+      assert.strictEqual(spawnSync(ff, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:sample_rate=48000', '-t', '2.5', '-c:a', codec, '-f', fmt, f]).status, 0);
+      const ogg = await t.ffmpegRun(['-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg'], fs.readFileSync(f));
+      assert(ogg.out.slice(0, 4).toString() === 'OggS', `${fmt} -> ogg`);
+      assert(Math.abs(t.durationOf(ogg.log) - 2.5) < 0.2, `${fmt} length read from ffmpeg`);
+      const mp3 = await t.ffmpegRun(['-vn', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3'], ogg.out);
+      assert(mp3.out.length > 1000, 'ogg -> mp3');
+      fs.unlinkSync(f);
+    }
+    await assert.rejects(t.ffmpegRun(['-f', 'ogg'], Buffer.from('not audio at all')), /ffmpeg/);
+    Module._load = load;
+  } else console.log('(no ffmpeg here: real conversion skipped)');
   console.log('game tg media ok');
 })().catch((e) => { console.error = origErr; console.error(e); srv.close(); process.exit(1); });
