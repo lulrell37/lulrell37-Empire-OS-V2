@@ -11,7 +11,14 @@
 //   GET  /game/hud                   -> the in-game HUD in one call; a failing section is { error } alone
 //   POST /game/phone-notify { app, title, text, t, key } -> { ok, dup }  his phone's notifications (modules/notify-forward)
 //   /game/tg/…                       his personal Telegram (server/tgUser.js): status, login, code, logout,
-//                                    dialogs, messages/:peerId, send, read
+//                                    dialogs, messages/:peerId, send, read, and (owner, 2026-12-13: "work like the
+//                                    actual telegram… type and speak… see the profile pictures"):
+//   POST /game/tg/voice/:peerId?seconds=  (raw audio body, MediaRecorder's webm/ogg/mp4) -> { ok, id, duration }
+//                                    a voice message from HIS account (a persona bot handles it like one from his phone)
+//   GET  /game/tg/media/:peerId/:msgId -> audio/mpeg   a voice / audio message, to play in the game
+//   GET  /game/tg/photo/:peerId      -> image/jpeg | 404 { error: 'no photo' }   a chat's profile photo (small)
+//   GET  /game/persona-photo/:persona -> image/jpeg | 404   that persona bot's Telegram photo (Bot API; the token
+//                                    never leaves the server); 404 = the game shows the persona's own badge
 // node server/scripts/test-game-route.js
 const express = require('express');
 const crypto = require('crypto');
@@ -36,6 +43,7 @@ const d = () => deps || {
   jobs: () => require('../jobProgress').forApp(),
   calendar: () => require('../google').calendarList({ startISO: todayET(), days: 1 }),
   weather: () => require('../morningBrief').weatherLive(),
+  fetch: (...a) => fetch(...a),
 };
 
 const TZ = 'America/New_York';
@@ -177,6 +185,48 @@ async function phoneNotify(b) {
   return { ok: true, dup: !r.rows.length };
 }
 
+// --- persona bots' own Telegram photos ---------------------------------------
+// getMe -> getUserProfilePhotos(its own id) -> getFile -> download, all on the server with the bot's token.
+// Falls back to the bot as his personal Telegram sees it; none = 404 and the game draws the persona's badge.
+const PHOTO_TTL_MS = 6 * 3600e3;
+const botPhotos = new Map(); // persona -> { buf|null, exp }
+async function personaPhoto(persona) {
+  const hit = botPhotos.get(persona);
+  if (hit && hit.exp > Date.now()) return hit.buf;
+  let buf = null;
+  const tg = d().tg();
+  const bot = tg.botFor(persona);
+  if (bot && bot.token) {
+    try {
+      const me = await bot.getMe();
+      const ph = await bot.tg('getUserProfilePhotos', { user_id: me.id, limit: 1 });
+      const sizes = (ph && ph.photos && ph.photos[0]) || [];
+      const pick = sizes.filter((x) => Number(x.width) >= 150).sort((a, b) => a.width - b.width)[0] || sizes[sizes.length - 1];
+      if (pick && pick.file_id) buf = await bot.downloadFile(pick.file_id);
+    } catch (e) { console.error(`game failed: bot photo ${persona}: ${String(e.message).replace(/bot\d+:[\w-]+/g, 'bot…')}`); }
+    if (!buf) {
+      try {
+        const u = d().tgUser();
+        const st = u.status();
+        const botId = String(bot.token).split(':')[0];
+        if (st && st.status === 'connected' && /^\d+$/.test(botId)) buf = await u.photo(botId);
+      } catch { /* his account can't see it either */ }
+    }
+  }
+  if (botPhotos.size > 100) botPhotos.clear();
+  botPhotos.set(persona, { buf: buf && buf.length ? buf : null, exp: Date.now() + (buf ? PHOTO_TTL_MS : 30 * 60e3) });
+  return buf && buf.length ? buf : null;
+}
+
+// a JPEG is "ff d8", PNG "89 50", WebP "RIFF…WEBP": anything else isn't sent as an image
+const imageType = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : null);
+function sendImage(res, buf) {
+  const type = buf && buf.length ? imageType(buf) : null;
+  if (!type) return res.status(404).json({ error: 'no photo' });
+  res.set({ 'Content-Type': type, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+  res.end(buf);
+}
+
 // --- routes ----------------------------------------------------------------
 const router = express.Router();
 const fail = (res, e, what, code = 500) => { if (code >= 500) console.error(`game failed: ${what}: ${e.message}`); res.status(code).json({ error: e.message }); };
@@ -224,6 +274,11 @@ router.get('/feed', async (req, res) => {
   catch (e) { fail(res, e, 'feed'); }
 });
 router.get('/hud', async (req, res) => { try { res.json(await hud()); } catch (e) { fail(res, e, 'hud'); } });
+router.get('/persona-photo/:persona', async (req, res) => {
+  const persona = String(req.params.persona || '');
+  if (!Object.prototype.hasOwnProperty.call(d().roster(), persona)) return res.status(404).json({ error: 'unknown persona' });
+  try { sendImage(res, await personaPhoto(persona)); } catch (e) { fail(res, e, `persona photo ${persona}`); }
+});
 router.post('/phone-notify', async (req, res) => {
   try { res.json(await phoneNotify(req.body || {})); }
   catch (e) { fail(res, e, 'phone notify', /empty/.test(e.message) ? 400 : 500); }
@@ -231,10 +286,9 @@ router.post('/phone-notify', async (req, res) => {
 
 // His personal Telegram: his own taps in the game only.
 const tgr = express.Router();
-const tgCall = (fn) => async (req, res) => {
-  try { res.json(await fn(req)); }
-  catch (e) { const user = /not signed in|isn't connected|no Telegram API|phone number|no login waiting|code|password|bad chat|empty/.test(e.message); if (!user) console.error(`tg user failed: ${e.message}`); res.status(user ? 400 : 502).json({ error: e.message }); }
-};
+const USER_ERR = /not signed in|isn't connected|no Telegram API|phone number|no login waiting|code|password|bad chat|bad message id|empty|too long|too big|couldn't read that recording|no voice message there/;
+const tgFail = (res, e) => { const user = USER_ERR.test(e.message); if (!user) console.error(`tg user failed: ${e.message}`); res.status(user ? 400 : 502).json({ error: e.message }); };
+const tgCall = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { tgFail(res, e); } };
 tgr.get('/status', tgCall(async () => d().tgUser().status()));
 tgr.post('/login', tgCall((req) => d().tgUser().login((req.body || {}).phone)));
 tgr.post('/code', tgCall((req) => d().tgUser().code((req.body || {}).code, (req.body || {}).password)));
@@ -243,10 +297,27 @@ tgr.get('/dialogs', tgCall(async (req) => ({ dialogs: await d().tgUser().dialogs
 tgr.get('/messages/:peerId', tgCall(async (req) => ({ messages: await d().tgUser().messages(req.params.peerId, Number(req.query.limit) || 40) })));
 tgr.post('/send', tgCall((req) => d().tgUser().send((req.body || {}).peerId, (req.body || {}).text)));
 tgr.post('/read', tgCall((req) => d().tgUser().read((req.body || {}).peerId)));
+// raw audio from the page's MediaRecorder (index.js's JSON parser leaves non-JSON bodies alone)
+const rawAudio = express.raw({ type: () => true, limit: '16mb' });
+tgr.post('/voice/:peerId', (req, res, next) => rawAudio(req, res, (e) => (e ? res.status(e.status || 400).json({ error: e.type === 'entity.too.large' ? 'voice message too long' : 'bad voice upload' }) : next())), tgCall((req) => {
+  if (/json/.test(String(req.headers['content-type'] || ''))) throw new Error('empty voice message');
+  return d().tgUser().sendVoice(req.params.peerId, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), Number(req.query.seconds) || 0);
+}));
+tgr.get('/media/:peerId/:msgId', async (req, res) => {
+  try {
+    const r = await d().tgUser().media(req.params.peerId, req.params.msgId);
+    res.set({ 'Content-Type': r.mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.end(r.buf);
+  } catch (e) { tgFail(res, e); }
+});
+tgr.get('/photo/:peerId', async (req, res) => {
+  try { sendImage(res, await d().tgUser().photo(req.params.peerId)); } catch (e) { tgFail(res, e); }
+});
 router.use('/tg', tgr);
 
 module.exports = router;
 module.exports.feed = feed;
 module.exports.hud = hud;
 module.exports.phoneNotify = phoneNotify;
+module.exports.personaPhoto = personaPhoto;
+module.exports._clearPhotos = () => botPhotos.clear();
 module.exports._setDeps = (x) => { deps = x; };
