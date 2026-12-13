@@ -399,7 +399,7 @@ export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
-  if(hypotheticalAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
+  if(hypotheticalAsk(userText)||storyAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
   if(from==='ara')return !araExtraRelay(said,id); // he named who does it: no unrequested extra hand-off (mirrors server/personas.js)
   if(araExtraRelay(said,id)&&!HANDOFF_ASK.test(said))return false; // same guard for every persona (mirrors server/personas.js)
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
@@ -434,6 +434,11 @@ function araExtraRelay(said,id){
 // automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
 // also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
 const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+const STORY_ASK = /\b(?:tell me (?:about|more about) (?:yourself|you)|about yourself|your (?:back ?story|origin(?: story)?|life story|story|background)|who are you|tell me (?:your|the) (?:story|origin))\b/i;
+export function storyAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return STORY_ASK.test(t) && !/\b(?:do it|build|make|create|set up|write|send|schedule|post)\b/i.test(t);
+}
 export function hypotheticalAsk(userText) {
   const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
   return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
