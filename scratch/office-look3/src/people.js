@@ -12,17 +12,18 @@ const bx=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
 export function makeFigure(o){const g=new THREE.Group();const skin=M(o.skin||'#c58c5f'),shirt=M(o.shirt,{roughness:.55,...(o.glow?{emissive:o.shirt,emissiveIntensity:.18}:{})}),pants=M(o.pants||'#26262e'),hair=M(o.hair||'#1b1410'),shoe=M('#15151a');
   const root=new THREE.Group();g.add(root);const P={};
   const hips=new THREE.Group();hips.position.y=.93;root.add(hips);P.hips=hips;
-  const torso=cap(.2,.36,shirt);torso.position.y=.38;torso.scale.set(1.12,1,.78);hips.add(torso);P.torso=torso;
+  const torso=cap(.2,.36,shirt);torso.position.y=.38;torso.scale.set(o.heavy?1.5:1.12,1,o.heavy?1.12:.78);hips.add(torso);P.torso=torso;
   if(o.tie){const t=bx(.07,.34,.03,M(o.tie));t.position.set(0,.4,.16);hips.add(t);}
   if(o.collar){const c=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,6,14),M(o.collar,{emissive:o.collar,emissiveIntensity:.5}));c.rotation.x=Math.PI/2;c.position.y=.67;hips.add(c);}
   const head=new THREE.Group();head.position.y=.84;hips.add(head);P.head=head;
   const sk=new THREE.Mesh(new THREE.SphereGeometry(.16,14,12),skin);sk.scale.set(1,1.08,1);head.add(sk);
   const hr=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10,0,Math.PI*2,0,Math.PI*.52),hair);hr.position.y=.03;hr.rotation.x=-.25;head.add(hr);
   if(o.hairLong){const b=bx(.3,.34,.1,hair);b.position.set(0,-.1,-.1);head.add(b);}
+  if(o.bun){const b=new THREE.Mesh(new THREE.SphereGeometry(.1,12,10),hair);b.position.set(0,.13,-.13);b.scale.set(1,.85,1);head.add(b);} // long hair up in a bun
   for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.022,6,6),M('#111'));e.position.set(s*.06,.02,.145);head.add(e);}
-  const limb=(side,leg)=>{const top=new THREE.Group();top.position.set(side*(leg?.1:.25),leg?0:.6,0);(leg?hips:hips).add(top);
-    const up=cap(leg?.085:.06,leg?.3:.22,leg?pants:shirt);up.position.y=leg?-.22:-.17;top.add(up);
-    const knee=new THREE.Group();knee.position.y=leg?-.46:-.34;top.add(knee);const lo=cap(leg?.075:.052,leg?.3:.2,leg?pants:skin);lo.position.y=leg?-.2:-.15;knee.add(lo);
+  const hv=o.heavy?1.35:1;const limb=(side,leg)=>{const top=new THREE.Group();top.position.set(side*(leg?.1*hv:.25*(o.heavy?1.3:1)),leg?0:.6,0);(leg?hips:hips).add(top);
+    const up=cap((leg?.085:.06)*hv,leg?.3:.22,leg?pants:shirt);up.position.y=leg?-.22:-.17;top.add(up);
+    const knee=new THREE.Group();knee.position.y=leg?-.46:-.34;top.add(knee);const lo=cap((leg?.075:.052)*hv,leg?.3:.2,leg?pants:skin);lo.position.y=leg?-.2:-.15;knee.add(lo);
     if(leg){const f=bx(.12,.07,.22,shoe);f.position.set(0,-.42,.05);knee.add(f);}return{top,knee};};
   P.legL=limb(-1,true);P.legR=limb(1,true);P.armL=limb(-1,false);P.armR=limb(1,false);
   hips.children.forEach(c=>{});P.root=root;g.userData.P=P;g.userData.pose={walk:0,sit:0,phase:0,wave:0};

@@ -17,4 +17,8 @@ export const CAT={
  cabUp:ken('kitchenCabinetUpper',{w:1.0}), coffeeMachine:ken('kitchenCoffeeMachine',{h:.42}), fridge:ken('kitchenFridgeSmall',{h:1.0}),
  trash:ken('trashcan',{h:.5}), coatrack:ken('coatRackStanding',{h:1.7}), box:ken('cardboardBoxClosed',{w:.5}), radio:ken('radio',{w:.3}),
  tv:ken('televisionModern',{w:1.0}), kmicro:ken('kitchenMicrowave',{w:.5}), blender:ken('kitchenBlender',{h:.35}), cactus:kay('cactus_medium_A',{h:.5}),
- pillow:ken('pillow',{w:.4}), sideTable:ken('sideTable',{w:.55})};
+ pillow:ken('pillow',{w:.4}), sideTable:ken('sideTable',{w:.55}),
+ // bathrooms + kitchens everywhere (amenities.js, owner 2026-12-12)
+ toilet:ken('toilet',{h:.8}), bathSink:ken('bathroomSink',{h:.92}), shower:ken('shower',{h:2.1}), bathtub:ken('bathtub',{w:1.7}),
+ mirror:ken('bathroomMirror',{h:.8}), bathCab:ken('bathroomCabinet',{h:.85}), fridgeBig:ken('kitchenFridge',{h:1.9}),
+ stove:ken('kitchenStove',{h:.92}), kSink:ken('kitchenSink',{h:.92}), washer:ken('washer',{h:.9})};

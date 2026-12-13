@@ -43,3 +43,15 @@ legs straight and arms at the sides on the standing clips, arm joints fitted to 
 the bare body on the floor, so heels and soles sank 16-22 cm through it (A.R.A., S.T.E.P.H.A.N.I.E., A.I.S.H.A., Jackie);
 the body is raised by that much while standing / walking and not while seated. Renders: `node char-views.mjs` (standing),
 `node seat-views.mjs` (at their desks).
+
+## The estates, rebuilt for realism (2026-12-12)
+
+Owner: "I hate the block and cylinder concept, need more realism ... look up a better version of Castle Doom and Wayne Manor", then "I need interiors done too". The office and the tower are untouched.
+
+- **Wayne Manor** (`src/estates.js` `wayneExterior`): an original Elizabethan prodigy house in the style of the real stand-ins (Wollaton Hall, Mentmore Towers). Honey limestone (ambientCG Bricks084), grids of mullioned windows that light up at night, four corner pavilions with ogee-capped turrets, a raised central hall with turrets, balustraded lead roofs, clustered chimneys, a columned frontispiece, gravel forecourt with a fountain and yew hedges. Everything above the main cornice is in `*_hi` batches, which `main.js` hides while he is inside so the game camera sees the hall.
+- **Wayne Manor's hall** (`wayneInterior`): chequered marble and parquet, oak panelling, a solid staircase with a red runner and oak balusters, a stone fireplace with a gilt mirror, a sitting area, a dining table for eight under a chandelier, the gothic bookcase wall with a reading corner, statues, busts, paintings, the grandfather clock (still the way down to the cave).
+- **Castle Doom** (`doomExterior`): a 16th-century Central-European fortress. Grey ashlar curtain wall on a sloped plinth with a machicolated wall-walk, round towers with tall copper-patina spires, a twin-tower gatehouse, the keep with buttresses and lancets, a 50 m square donjon behind it, a rocky crag.
+- **Doom's throne hall** (`doomInterior`): flagstones, a black marble aisle with a green runner, a stepped dais and a tall iron-and-gold throne, stone columns, lancet windows on the inner walls, green banners, braziers, iron chandeliers, gothic statues.
+- Furniture is Poly Haven (CC0) glTF, listed in `src/estateCatalog.js`, loaded by `src/estateProps.js` (cutaway applied). `node fetch-city-assets.mjs` fetches it with the materials; `pack-city.mjs` inlines it (textures 512 px).
+- The bathroom and kitchen rooms inside the estates (`amenities.js`) now use dark oak walls in Wayne Manor and stone in the keep.
+- Stills: `node estate-views.mjs <prefix> [view]`. Views: `wayne`, `doom`, the `in_*` interiors, and `wayne_play` / `doom_play` (the game's own camera with him inside).

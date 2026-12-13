@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {Batch,sideBox,cyl,Nav,rng,col,cv,CT,clamp} from './util.js';
 import {cutaway} from './textures.js';
+import {surface} from './pbr.js';
 
 // ---------- textures (small, generated once) ----------
 function tex(draw,s=256,rep=true){const [c,g]=cv(s,s);draw(g,s);const t=CT(c,8);if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
@@ -22,7 +23,32 @@ export function materials(winMats){const t=textures(),m={};
   m.stone=mk(t.stone,.95);m.plaster=mk(t.plaster);m.wood=mk(t.wood,.6);m.marble=mk(t.marble,.35);m.cobble=mk(t.cobble,.95);m.tile=mk(t.tile,.4);m.rock=mk(t.rock,1);m.dark=mk(t.dark,.5);
   m.emit=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   m.glass=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.34,roughness:.08,metalness:.3,depthWrite:false});
-  m.wglass=winMats[0];m.wbrick=winMats[1];m.wconc=winMats[2];return m;}
+  m.wglass=winMats[0];m.wbrick=winMats[1];m.wconc=winMats[2];
+  // the estates' photo materials (2026-12-12): Wayne Manor's limestone, Castle Doom's grey ashlar, copper-patina scale tiles, crag rock,
+  // courtyard setts, clipped yew hedges, gravel; and a window glass that lights up at night (main.js drives everything in winMats)
+  m.ashlar=surface('ashlar');m.castle=surface('castle');m.patina=surface('scales',{metalness:.3,roughness:.75});m.patina.map=null;m.patina.color.set(0x6fae92);   // copper patina: the tiles' relief + roughness, a verdigris colour
+  m.crag=surface('rock');m.setts=surface('setts');
+  m.checker=surface('checker',{roughness:.25});m.parquet=surface('parquet');m.panel=surface('panel',{color:0x8a5a3a});m.velvet=surface('velvet');
+  m.flags=surface('flags',{color:0xb4b0a6,envMapIntensity:.3});m.blackmarble=surface('blackmarble',{roughness:.2});m.cloth=surface('cloth',{color:0x8fd6a6});
+  m.hedge=surface('lawn',{color:0x9ab08a});m.gravel=surface('gravel');m.slate=surface('slate');
+  m.winglass=new THREE.MeshStandardMaterial({color:0x2c3440,roughness:.06,metalness:.65,emissive:0xffc070,emissiveIntensity:0,envMapIntensity:1.4,vertexColors:true});
+  // Stephanie's villa: white render, walnut cladding, travertine, terrazzo; the lab: white wall panels, epoxy floor, steel plate; the chapel's dark oak
+  m.render=surface('render',{color:0xf4f1ec});m.walnut=surface('walnut');m.travertine=surface('travertine',{roughness:.8,envMapIntensity:.35});m.terrazzo=surface('terrazzo',{roughness:.3});
+  m.labwall=surface('labwall',{roughness:.35});m.epoxy=surface('epoxy',{color:0xd8dde2,roughness:.22});m.steelplate=surface('steelplate',{metalness:.6,roughness:.45});m.darkoak=surface('darkoak');
+  // the parts that lift off while he is inside (main.js): Wayne's upper storeys (_hi), the villa's (_hv), the chapel's roof (_hc)
+  for(const k of['ashlar','winglass','render','walnut','castle','slate'])for(const s of['_hi','_hv','_hc'])m[k+s]=m[k];
+  for(const s of['_hi','_hv','_hc'])m['solid'+s]=m.solid;
+  // leaded stained glass (the chapel): jewel-coloured quarries in a lead lattice round a gilt medallion; lit from behind, both faces drawn
+  m.stained=new THREE.MeshBasicMaterial({map:stainedTex(),vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
+  if(!winMats.includes(m.winglass))winMats.push(m.winglass);return m;}
+function stainedTex(){const W=128,H=256,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');let sd=7;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  const P=['#a8202c','#1f4fa8','#c8901c','#2a7a44','#6a2c96','#b8402a','#2a68b8','#d8b048'];g.fillStyle='#1a1816';g.fillRect(0,0,W,H);
+  const dw=26,dh=34;for(let j=-1;j<H/dh*2+2;j++)for(let i=-1;i<W/dw+2;i++){const x=i*dw+(j%2?dw/2:0),y=j*dh/2;
+    g.beginPath();g.moveTo(x,y-dh/2+2);g.lineTo(x+dw/2-2,y);g.lineTo(x,y+dh/2-2);g.lineTo(x-dw/2+2,y);g.closePath();
+    const c=P[Math.floor(r()*P.length)],gr=g.createLinearGradient(x,y-dh/2,x,y+dh/2);gr.addColorStop(0,c);gr.addColorStop(1,'#'+c.slice(1).replace(/../g,h=>Math.round(parseInt(h,16)*.72).toString(16).padStart(2,'0')));g.fillStyle=gr;g.fill();}
+  g.lineWidth=3;g.strokeStyle='#1a1816';g.beginPath();g.arc(W/2,H*.45,34,0,Math.PI*2);g.fillStyle='#e0b850';g.fill();g.stroke();
+  g.fillStyle='#f6ead0';g.fillRect(W/2-4,H*.45-24,8,48);g.fillRect(W/2-16,H*.45-12,32,8);
+  g.lineWidth=7;g.strokeRect(3,3,W-6,H-6);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
 export class Kit{
   constructor(M){this.M=M;this.B={};this.meshes={};}
   b(name){return this.B[name]||(this.B[name]=new Batch());}
