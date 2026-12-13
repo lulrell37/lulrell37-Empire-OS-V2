@@ -6,6 +6,10 @@ const Module = require('module');
 const assert = require('assert');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x:x@localhost/x';
 process.env.CLAIM_FIX_PER_DAY = '3';
+// A claim fix starts a code job on GitHub, so file() needs the server's GitHub token (claimCheck.js); GitHub runners
+// always have one, which is why this test passed there and failed anywhere else. Set it here; section 8 checks the no-token case.
+const HAD_TOKEN = process.env.GITHUB_TOKEN;
+process.env.GITHUB_TOKEN = 'test-token';
 const S = { engine: [], plain: [], plainPrompts: [], filed: [], engineScript: [], plainScript: [], jobs: [], gate: { run: true }, tagOut: 'WORKER_START: started #7 (slot 1).' };
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
@@ -146,6 +150,12 @@ const START5 = Array.from({ length: 5 }, (_, i) => `[WORKER_START: code | job ${
   const src = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8');
   assert.ok(!/cc\.enabled\(\) && !engineUsed/.test(src));
   assert.ok(/plainOnly/.test(src));
+  // 8. No GitHub token on the server: nothing is filed (a code job could not start).
+  delete process.env.GITHUB_TOKEN;
+  S.filed = [];
+  assert.strictEqual(await C.file({ persona: 'jarvis', name: 'J.A.R.V.I.S.', kind: 'job', said: 'Started the token-less job now.', asked: 'start the token-less job', at: Date.now() }), '');
+  assert.strictEqual(S.filed.length, 0, 'no token: no claim-fix job');
+  if (HAD_TOKEN !== undefined) process.env.GITHUB_TOKEN = HAD_TOKEN;
   console.log('engine claim check tests ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

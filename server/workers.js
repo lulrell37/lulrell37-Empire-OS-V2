@@ -576,10 +576,20 @@ async function previewGrant(arg) {
   const ids = links.length || named.some((x) => x.includes('Drive id'));
   return `files token WOULD be ${ids ? 'granted' : 'omitted (no Drive files resolved)'} at dispatch. Linked ids: ${links.join(', ') || 'none'}. Named files: ${named.join('; ') || 'none'}.`;
 }
+// The task as he (or the persona) wrote it: the server's own instruction blocks appended to every code job (WHAT CAN GO
+// WRONG, the files-for-his-eyes upload how-to, the photo how-to) hold quoted phrases that are not Drive file names
+// (2026-12-13: each was looked up in Drive on every dispatch, and logged "workers failed: drive name …" when Google erred).
+function ownTask(task) {
+  let t = String(task || '');
+  try { const W = require('./fixVerify').WHAT_CAN_GO_WRONG; if (W) t = t.split(`\n\n${W}`).join('').split(W).join(''); } catch {}
+  t = t.split(JOB_FILES_HOW).join('');
+  return t.replace(/\n\n\[HIS PHOTOS: [\s\S]*$/, '');
+}
 async function grantFiles(w) {
-  let ids = driveIdsIn(w.task);
-  try { ids = [...new Set([...ids, ...await namedDriveIds(w.task, (n) => (d().driveFindExact || require('./google').driveFindExact)(n))])]; } catch (e) { console.error(`workers failed: #${w.id} drive names: ${e.message}`); }
-  try { ids = [...new Set([...ids, ...require('./localMedia').pathsIn(w.task).map((x) => x.id)])]; } catch (e) { console.error(`workers failed: #${w.id} local media: ${e.message}`); }
+  const task = ownTask(w.task);
+  let ids = driveIdsIn(task);
+  try { ids = [...new Set([...ids, ...await namedDriveIds(task, (n) => (d().driveFindExact || require('./google').driveFindExact)(n))])]; } catch (e) { console.error(`workers failed: #${w.id} drive names: ${e.message}`); }
+  try { ids = [...new Set([...ids, ...require('./localMedia').pathsIn(task).map((x) => x.id)])]; } catch (e) { console.error(`workers failed: #${w.id} local media: ${e.message}`); }
   if (!ids.length) return '';
   const token = require('crypto').randomBytes(24).toString('hex');
   const { getSetting, setSetting } = require('./syncStore');
@@ -2055,4 +2065,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
