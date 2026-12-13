@@ -10,12 +10,24 @@
 // the morning brief, pass-offs, worker reports, trade alerts…) or whose voice just failed doesn't
 // voice the text that follows. Never holds the text up: the voice has a timeout and a failure
 // sends the text with a one-line note why and logs `persona voice failed: …` for the sentinel.
-// Alerts (`voiceAfter: true`: loud.tellAra, the sentinel) send the text FIRST and the voice after,
-// so an alert still lands when ElevenLabs is what broke; with the sentinel already reporting
-// ElevenLabs out, no voice is tried at all.
+// Alerts (`voiceAfter: true`: loud.tellAra, the sentinel) are short notifications and go as text
+// only (below). The text-first / voice-after path stays for a `voiceAfter` send that is also
+// `asked` or a `report`; with the sentinel already reporting ElevenLabs out, no voice is tried.
 // Silent by design: boards (edited in place, `tg('sendMessage')` direct), Confirm cards
 // (`reply_markup`, read out by their own card path), media, and any call with `voice: false`.
 // Off: env PERSONA_VOICE_ALL=off or the spoken switch `voice_all`.
+//
+// Short notifications are text only (owner's build list, agreed 2026-12-11/12: "short notifications
+// go back to text with no voice"; this overrides the 2026-12-07 rule for them). `shortNotification`
+// is the one place that decides, used here and by A.R.A.'s pass-offs (sendFromAra in talonAlerts.js):
+//   never short (keeps its voice): anything he asked for (`asked`), a report (`report`: the 9 PM
+//     recap, book reports, briefs), and a turn's own messages (`log: false`);
+//   always short (text only, any length): alerts (`alert`: trade opened / closed / add-on / limit
+//     placed or ended / rejected / lost, watch pings, stop fixes, re-entry and retest watches,
+//     day nudges) and `voiceAfter` alerts (loud.tellAra, the sentinel);
+//   otherwise: a message A.R.A.'s bot sends on her own (her bot is the desk-alert channel) is short
+//     when its written text is under SHORT_NOTIFY_CHARS (400); other personas' own messages
+//     (check-ins, drill sets, questions to him) are conversation, not notifications, and keep voice.
 const { cleanSpoken } = require('./spokenText');
 
 const PAIR_MS = 60e3;            // a voice note this recent to the same chat already covers the text
@@ -31,6 +43,7 @@ const WORST_CHUNK_MS = ELEVEN_FETCH_MS * ELEVEN_ATTEMPTS;
 const MARGIN_MS = 10e3;          // encode + upload slack on top of the worst case
 const MAX_CHARS = 3500;          // a very long message is voiced to here, then "the rest is in the text"
 const ELEVEN_CACHE_MS = 60e3;
+const SHORT_NOTIFY_CHARS = 400;  // A.R.A.'s own messages under this many written characters are text only
 
 const voiced = new Map();        // `${persona}|${chat}` -> last voice note sent
 const failed = new Map();        // persona -> last failure
@@ -84,16 +97,29 @@ const limitFor = (spoken, persona) => {
   return chunks * WORST_CHUNK_MS + MARGIN_MS + (persona === 'ara' ? 20e3 : 0);
 };
 
+// Short notification -> text only. See the rule at the top of this file.
+const writtenLength = (text) => String(text || '').replace(/\*\*|__/g, '').replace(/\s+/g, ' ').trim().length;
+function shortNotification(persona, text, o = {}) {
+  if (o.voice === true || o.asked || o.report || o.log === false) return false;
+  if (o.alert || o.voiceAfter) return true;
+  if (persona !== 'ara') return false;
+  return writtenLength(text) < SHORT_NOTIFY_CHARS;
+}
+
 // Decide whether this send gets a voice. null = stays as it is (text only).
 async function plan(persona, chat, text, o = {}) {
   if (o.voice === false || o.reply_markup || o.noVoice) return null;
   const raw = String(text || '');
   if (!raw.trim() || /^\s*🎙/.test(raw) || raw.includes("🔇 voice note didn't go through")) return null;
+  if (shortNotification(persona, raw, o)) return null;              // short notifications are text only
   if (recentlyVoiced(persona, chat) || recentlyFailed(persona)) return null;
   markVoiced(persona, chat);                                       // claim it now: two sends at once don't both speak
   const give = () => { voiced.delete(key(persona, chat)); return null; };
   if (!(await switchOn())) return give();
-  const spoken = o.spoken != null ? spokenText(o.spoken) : spokenText(raw);
+  // fullVoice: read the whole text, never "the rest is in the written message" (S.T.E.P.H.A.N.I.E.'s
+  // book report, owner 2026-12-11/12); personaVoice's ttsChunks voices it in pieces joined into one note.
+  const max = o.fullVoice ? Infinity : MAX_CHARS;
+  const spoken = o.spoken != null ? spokenText(o.spoken, max) : spokenText(raw, max);
   if (spoken.replace(/[^a-z0-9]/gi, '').length < 4) return give();  // nothing a voice could say
   if (await elevenOut()) return give();                            // the sentinel already told him
   const named = /→\s*A\.R\.A\.|^\W*(?:[A-Z]\.){3,}[A-Z.]*\s*(?:→|—|-|:)/.test(raw);
@@ -135,4 +161,4 @@ function later(persona, chat, p, sendVoice) {
 }
 const idle = () => Promise.all([...pending]);
 
-module.exports = { plan, speak, later, idle, markVoiced, markFailed, spokenText, recentlyVoiced, switchOn, reset, PAIR_MS, limitFor, WORST_CHUNK_MS, ELEVEN_FETCH_MS, ELEVEN_ATTEMPTS };
+module.exports = { shortNotification, SHORT_NOTIFY_CHARS, plan, speak, later, idle, markVoiced, markFailed, spokenText, recentlyVoiced, switchOn, reset, PAIR_MS, limitFor, WORST_CHUNK_MS, ELEVEN_FETCH_MS, ELEVEN_ATTEMPTS };

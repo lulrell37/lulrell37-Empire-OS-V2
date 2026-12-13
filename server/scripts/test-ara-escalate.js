@@ -29,7 +29,7 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   assert.strictEqual(sent.length, 0);
   assert.deepStrictEqual(await hc.tick({ now: d('2026-12-07T15:02:00Z') }), { escalated: 'morning' });
   assert.strictEqual(sent.length, 1);
-  assert.deepStrictEqual(sent[0].opts, { from: 'haven', ownVoice: true });
+  assert.deepStrictEqual(sent[0].opts, { from: 'haven', ownVoice: true, voice: true });
   assert(/A\.R\.A\. — H\.A\.V\.E\.N\. came to me/.test(sent[0].text));
   assert.deepStrictEqual(bumps, [{ m: 'furious', l: 9, w: bumps[0].w }]);
   assert(/H\.A\.V\.E\.N\./.test(bumps[0].w));

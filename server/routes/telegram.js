@@ -404,7 +404,7 @@ async function handleConfirmTap(personaId, bot, cb) {
     text: `${card.text || ''}\n\n${outcome}`.slice(0, 4000),
   }).catch(async () => { edited = false; await bot.sendMessage(card.chat.id, outcome).catch(() => {}); });
   // Editing a card makes no sound: after a tap he has to be told (owner, 2026-11-29: "come back and tell me that, I can't be waiting in silence").
-  if (m[1] === 'ok' && edited) await bot.sendMessage(card.chat.id, outcome.slice(0, 1500)).catch((e) => console.error(`confirm result failed: ${e.message}`));
+  if (m[1] === 'ok' && edited) await bot.sendMessage(card.chat.id, outcome.slice(0, 1500), { asked: true }).catch((e) => console.error(`confirm result failed: ${e.message}`));
 }
 
 r.post('/set-webhook', auth, express.json(), async (req, res) => {

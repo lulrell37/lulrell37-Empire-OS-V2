@@ -125,7 +125,7 @@ async function reentryTick({ marketOpen, openPairs, maxPairs }) {
     state[key] = watch;
     changed = true;
     const side = watch.side.toUpperCase();
-    alerts.araNote(`👀 T.A.L.O.N. → A.R.A.: my ${side} ${watch.symbol} stopped out at ${watch.stop}. If that was a stop hunt, I'll get back in once: price has to stay within one 1H ATR past ${watch.stop} and a 15m candle has to close back ${watch.side === 'buy' ? 'above' : 'below'} it in the next 4 hours, with the 4H still behind the trade. Otherwise I stay out.`);
+    alerts.araNote(`👀 T.A.L.O.N. → A.R.A.: my ${side} ${watch.symbol} stopped out at ${watch.stop}. If that was a stop hunt, I'll get back in once: price has to stay within one 1H ATR past ${watch.stop} and a 15m candle has to close back ${watch.side === 'buy' ? 'above' : 'below'} it in the next 4 hours, with the 4H still behind the trade. Otherwise I stay out.`, undefined, { alert: true });
   }
   for (const [key, w] of Object.entries(state)) {
     if (w.status !== 'watching') continue;
@@ -142,7 +142,7 @@ async function reentryTick({ marketOpen, openPairs, maxPairs }) {
     if (d.end) {
       w.status = d.end; w.why = d.why; changed = true;
       console.log(`talon-reentry: ${w.symbol} ${w.side} watch ended (${d.end}) — ${d.why}`);
-      if (d.end !== 'expired') alerts.araNote(`T.A.L.O.N. → A.R.A.: no re-entry on ${w.symbol} — ${d.why}.`);
+      if (d.end !== 'expired') alerts.araNote(`T.A.L.O.N. → A.R.A.: no re-entry on ${w.symbol} — ${d.why}.`, undefined, { alert: true });
       continue;
     }
     const e = d.enter;
@@ -176,7 +176,7 @@ async function reentryTick({ marketOpen, openPairs, maxPairs }) {
     console.log(`talon-reentry: RE-ENTERED ${s.side.toUpperCase()} ${w.symbol} @ ~${price} · SL ${e.stopLoss} (sweep ${e.sweep}) TP ${e.takeProfit}${swing != null ? ` + swing ${swing}` : ''}`);
     alerts.tradeOpened({ symbol: w.symbol, side: s.side, qty: s.qty, entry: price, stopLoss: e.stopLoss, takeProfit: e.takeProfit,
       swingTarget: swing, rationale: why, setup: 'scalp', copies: 1 });
-    alerts.araNote(`🔁 T.A.L.O.N. → A.R.A.: that stop-out on ${w.symbol} was a sweep. Price only got to ${e.sweep} (old stop ${w.stop}) and a 15m candle closed back ${w.side === 'buy' ? 'above' : 'below'} it, so I'm back in ${w.side.toUpperCase()} at ~${price} (first entry was ${w.entry}). Stop ${e.stopLoss}, past the sweep. This is my one re-entry on it: if it stops again, I'm done with this setup.`);
+    alerts.araNote(`🔁 T.A.L.O.N. → A.R.A.: that stop-out on ${w.symbol} was a sweep. Price only got to ${e.sweep} (old stop ${w.stop}) and a 15m candle closed back ${w.side === 'buy' ? 'above' : 'below'} it, so I'm back in ${w.side.toUpperCase()} at ~${price} (first entry was ${w.entry}). Stop ${e.stopLoss}, past the sweep. This is my one re-entry on it: if it stops again, I'm done with this setup.`, undefined, { alert: true });
     await saveMemory(TRADER_ID, `[auto-trade] re-entered ${w.side} ${w.symbol} @ ~${price} after a stop sweep to ${e.sweep} (old stop ${w.stop})`).catch(() => {});
     changed = true;
   }

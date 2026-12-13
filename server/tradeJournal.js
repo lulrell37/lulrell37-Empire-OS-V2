@@ -137,15 +137,15 @@ async function ensureStop(t, p) {
     const price = num(t.side === 'buy' ? (q.bid ?? q.mid) : (q.ask ?? q.mid));
     if (price != null && (t.side === 'buy' ? price <= stop : price >= stop)) {
       await tlClosePosition(p.id);
-      alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) was open with NO stop**, and price (${price}) is already past where it should have been (${stop}). I closed it — that's what the stop would have done.`);
+      alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) was open with NO stop**, and price (${price}) is already past where it should have been (${stop}). I closed it — that's what the stop would have done.`, undefined, { alert: true });
     } else {
       await tlModifyPosition(p.id, { stopLoss: stop, symbol: t.symbol });
-      alerts.araNote(`🛡️ **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) was open with NO stop.** I put it back at ${stop}.`);
+      alerts.araNote(`🛡️ **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) was open with NO stop.** I put it back at ${stop}.`, undefined, { alert: true });
     }
     stopFixTries.delete(id);
   } catch (e) {
     console.error(`trade-journal: stop fix #${p.id} failed —`, e.message);
-    if (tries === 2) alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) has NO stop and I can't attach one** (${String(e.message).slice(0, 160)}). Put a stop at ${stop} in TradeLocker, or close it. I'll keep trying every 5 minutes.`);
+    if (tries === 2) alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) has NO stop and I can't attach one** (${String(e.message).slice(0, 160)}). Put a stop at ${stop} in TradeLocker, or close it. I'll keep trying every 5 minutes.`, undefined, { alert: true });
   }
 }
 
@@ -284,7 +284,7 @@ async function reconcileOpenTrades() {
       if (swing && swing.position_id && posById[String(swing.position_id)] && be != null) {
         try {
           await tlModifyPosition(swing.position_id, { stopLoss: be, symbol: swing.symbol });
-          alerts.araNote(`🔒 Scalp paid — T.A.L.O.N.'s swing ${String(swing.side).toUpperCase()} on ${swing.symbol} now has its stop at break-even (${be}). It can't lose from here; it's riding to ${swing.take_profit}.`);
+          alerts.araNote(`🔒 Scalp paid — T.A.L.O.N.'s swing ${String(swing.side).toUpperCase()} on ${swing.symbol} now has its stop at break-even (${be}). It can't lose from here; it's riding to ${swing.take_profit}.`, undefined, { alert: true });
         } catch (e) { console.error(`trade-journal: swing break-even #${swing.position_id} failed —`, e.message); }
       }
     }

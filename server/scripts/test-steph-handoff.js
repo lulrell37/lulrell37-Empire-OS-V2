@@ -20,7 +20,7 @@ const at = Date.parse('2026-11-27T15:30:00Z');
   assert.deepStrictEqual(await q.tick({ now: new Date('2026-11-27T17:00:00Z') }), { escalated: true });
   assert.strictEqual(sent.length, 1, 'one pass-off');
   assert(/A\.R\.A\. — S\.T\.E\.P\.H\.A\.N\.I\.E\. came to me/.test(sent[0].text) && /Answer Stephanie now/.test(sent[0].text));
-  assert.deepStrictEqual(sent[0].opts, { from: 'stephanie', ownVoice: true }, "Stephanie's history and memory; A.R.A.'s own voice");
+  assert.deepStrictEqual(sent[0].opts, { from: 'stephanie', ownVoice: true, voice: true }, "Stephanie's history and memory; A.R.A.'s own voice");
   assert(!told.length);
   // Same heated version as H.A.V.E.N.'s: all out, profanity allowed, no "not cruel", aimed at him only.
   assert(/FURIOUS/.test(lastSys) && /profanity allowed/.test(lastSys) && /never at the teammate/.test(lastSys));

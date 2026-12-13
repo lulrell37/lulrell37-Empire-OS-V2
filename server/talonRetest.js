@@ -169,14 +169,14 @@ async function retestTick({ marketOpen = true } = {}) {
     if (d.wait) { if (w.lastWait !== d.wait) { w.lastWait = d.wait; changed = true; } continue; }
     if (d.end) {
       w.status = d.end; w.why = d.why; w.endedAt = Date.now(); changed = true;
-      alerts.araNote(`T.A.L.O.N. → A.R.A.: the ${w.side} ${w.symbol} retest watch ended without a trade — ${d.why}.`);
+      alerts.araNote(`T.A.L.O.N. → A.R.A.: the ${w.side} ${w.symbol} retest watch ended without a trade — ${d.why}.`, undefined, { alert: true });
       continue;
     }
     if (w.desk) {
       // The 8:30 desk's watch obeys every switch at the moment of entry, not only when it was armed.
       const sw = require('./talonSwitch');
       const why = await sw.blocked().catch(() => '') || ((await sw.haltedMarkets().catch(() => ({})))[w.symbol] ? 'that market is switched off' : '');
-      if (why) { w.status = 'blocked'; w.why = why; w.endedAt = Date.now(); changed = true; alerts.araNote(`T.A.L.O.N. → A.R.A.: the 8:30 ${w.side} ${w.symbol} retest watch ended without a trade — ${why}.`); continue; }
+      if (why) { w.status = 'blocked'; w.why = why; w.endedAt = Date.now(); changed = true; alerts.araNote(`T.A.L.O.N. → A.R.A.: the 8:30 ${w.side} ${w.symbol} retest watch ended without a trade — ${why}.`, undefined, { alert: true }); continue; }
     }
     w.status = 'entering'; await save(state); // one try, recorded before the order
     try {
@@ -186,7 +186,7 @@ async function retestTick({ marketOpen = true } = {}) {
       await recordTradeOpen({ symbol: w.symbol, side: w.side, qty: r.qty, entry, stopLoss: r.stopLoss, takeProfit: r.takeProfit,
         rationale: w.desk ? `8:30 data move, retest: ${w.note || ''} 15m candle retested ${w.level} and held`.slice(0, 180) : `his retest order: 15m candle retested ${w.level} and held`, orderId: r.orderId, setup: w.desk ? 'news' : 'manual', auto: w.desk ? 1 : 0, alert: false }).catch(journalFailed);
       w.status = 'entered'; w.enteredAt = Date.now(); w.endedAt = Date.now();
-      alerts.araNote(`🎯 T.A.L.O.N. → A.R.A.: ${w.desk ? 'the 8:30 data-move retest filled' : 'your retest order filled'}. A 15m candle retested ${w.level} on ${w.symbol} and held, so I went ${w.side.toUpperCase()} ${r.qty} at about ${entry}, stop ${r.stopLoss}${r.takeProfit != null ? `, target ${r.takeProfit}` : ''}.`);
+      alerts.araNote(`🎯 T.A.L.O.N. → A.R.A.: ${w.desk ? 'the 8:30 data-move retest filled' : 'your retest order filled'}. A 15m candle retested ${w.level} on ${w.symbol} and held, so I went ${w.side.toUpperCase()} ${r.qty} at about ${entry}, stop ${r.stopLoss}${r.takeProfit != null ? `, target ${r.takeProfit}` : ''}.`, undefined, { alert: true });
     } catch (e) {
       w.status = 'failed'; w.why = e.message; w.endedAt = Date.now();
       console.error(`talon-retest failed: ${w.symbol} order — ${e.message}`);

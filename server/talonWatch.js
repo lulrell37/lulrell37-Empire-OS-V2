@@ -37,7 +37,7 @@ function once(key) {
 }
 
 function relay(text, memory = true) {
-  araNote(text);
+  araNote(text, undefined, { alert: true }); // a watch ping: short notification, text only
   if (memory) saveMemory('ara', `[T.A.L.O.N.'s heads-up to you — his words, his "I" is T.A.L.O.N.] ${text.replace(/\*\*/g, '')}`.slice(0, 1500)).catch(() => {});
 }
 

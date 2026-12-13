@@ -61,12 +61,15 @@ function keyOf(title) {
 }
 const ownWords = (asked) => { const t = String(asked || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/, '').trim(); return !!t && !/^\[(SENT ON YOUR OWN|The server restarted)/.test(t); };
 
+const BOOK_VOICE = { report: true, fullVoice: true };
 let deps = null;
 const D = () => deps || {
   send: async (text) => {
     const bot = require('./telegram').botFor('stephanie');
     if (!bot || !bot.isConfigured()) throw new Error("S.T.E.P.H.A.N.I.E.'s Telegram bot isn't set up (TELEGRAM_BOT_TOKEN_STEPHANIE)");
-    await bot.sendMessage(require('./telegram').OWNER_ID, text);
+    // The whole report is read aloud (owner's build list, 2026-12-11/12): fullVoice lifts voiceAll's
+    // 3,500-character spoken cap; personaVoice's ttsChunks voices it in pieces joined into one note.
+    await bot.sendMessage(require('./telegram').OWNER_ID, text, BOOK_VOICE);
   },
   generate: (system, prompt) => require('./llm').claudeText(system, prompt, { maxTokens: 12000, source: 'stephanie: book report', tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 10 }] }),
   save: (title, content) => require('./google').saveDriveNote(title, content),
@@ -279,4 +282,4 @@ const BOOK_TOOLS = ` YOUR DAILY BOOK REPORT — runs itself on your own bot at 7
  - [BOOK_REPORT_TIME: 8 PM] — change the daily time, only when he asks.`;
 const ARA_LINE = ' - [BOOKS] — S.T.E.P.H.A.N.I.E.\'s daily book-report list (done, skipped, up next). [BOOK_REPORT_TIME: 8 PM] changes the time, only when he asks.';
 
-module.exports = { SEED, keyOf, upcoming, unsourcedQuotes, stripUnsourcedQuotes, problem, SYSTEM, runReport, tick, tag, BOOK_TAGS, ARA_CAN, BOOK_TOOLS, ARA_LINE, enabled, DEFAULT_TIME, _setDeps: (x) => { deps = x; } };
+module.exports = { BOOK_VOICE, SEED, keyOf, upcoming, unsourcedQuotes, stripUnsourcedQuotes, problem, SYSTEM, runReport, tick, tag, BOOK_TAGS, ARA_CAN, BOOK_TOOLS, ARA_LINE, enabled, DEFAULT_TIME, _setDeps: (x) => { deps = x; } };

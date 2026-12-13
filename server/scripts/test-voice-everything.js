@@ -54,9 +54,7 @@ const send = (bot, text, o = {}) => telegram.botFor(bot).sendMessage('42', text,
   for (const [bot, text] of [
     ['haven', 'Good morning. How many hours did you sleep, and what is your energy 1-10?'],
     ['stephanie', 'Quick set: 1) 8 x 47 2) 23 x 12 3) 9 x 36 4) 7 x 54 5) 12 x 18'],
-    ['ara', '🎬 **R.O.G.U.E. → A.R.A.**\nClip scan done: 3 clips, best is 0:42-1:10.'],
-    ['ara', '🛒 New Printify order from Jane. Total $27.00.'],
-    ['ara', '🛍 Shopify order #1042 paid, $54.'],
+    ['ara', '🎬 **R.O.G.U.E. → A.R.A.**\nClip scan done: 3 clips, best is 0:42-1:10.\n' + 'Clip one is the best laugh of the stream and lands in the first second. '.repeat(6)],
     ['selene', 'The cover is ready for the Monday reel.'],
   ]) {
     reset(); await send(bot, text);
@@ -64,15 +62,21 @@ const send = (bot, text, o = {}) => telegram.botFor(bot).sendMessage('42', text,
     assert.strictEqual(calls[0].bot, bot, `${bot}'s own bot sends the voice`);
     assert.strictEqual(voiceReq[0].persona, bot, 'voiced as that persona');
   }
+  // 1b. Short notifications from A.R.A.'s bot are text only again (build list, 2026-12-11/12).
+  for (const text of ['🛒 New Printify order from Jane. Total $27.00.', '🛍 Shopify order #1042 paid, $54.']) {
+    reset(); await send('ara', text, { log: undefined });
+    assert.deepStrictEqual(kinds(), ['T'], `short notification is text only: ${text}`);
+    assert.strictEqual(voiceReq.length, 0);
+  }
 
   // 2. Spoken form is clean: no URL, path, command tag, emoji; names spoken; relays flagged for A.R.A.
   reset();
-  await send('ara', '📝 **R.O.G.U.E. → A.R.A.** Saved https://docs.google.com/x/abc [SAVE_NOTE: a | b] to server/index.js, see J.A.R.V.I.S. #123');
+  await send('ara', '📝 **R.O.G.U.E. → A.R.A.** Saved https://docs.google.com/x/abc [SAVE_NOTE: a | b] to server/index.js, see J.A.R.V.I.S. #123', { report: true });
   const said = voiceReq[0].text;
   assert.ok(!/https?:|\[SAVE_NOTE|server\/|📝|#123|\*\*/.test(said), said);
   assert.ok(/Jarvis/.test(said) && /Rogue to Ar-rah/.test(said), said);
   assert.strictEqual(voiceReq[0].opts.relay, true, "A.R.A. catches him up on a teammate's message");
-  reset(); await send('ara', 'Your 3 PM meeting moved to 4.');
+  reset(); await send('ara', 'Your 3 PM meeting moved to 4.', { asked: true });
   assert.strictEqual(voiceReq[0].opts.relay, false, 'her own words are not a relay');
   // long text is capped, with a pointer, never cut mid-word
   reset(); await send('haven', 'Sentence number one is here. '.repeat(400));
@@ -91,7 +95,7 @@ const send = (bot, text, o = {}) => telegram.botFor(bot).sendMessage('42', text,
   reset(); await telegram.botFor('ara').sendVoice('42', Buffer.from('o')); await send('ara', 'Reply text that was already voiced.');
   assert.deepStrictEqual(kinds(), ['V', 'T'], 'text after a voice note is not voiced again');
   assert.strictEqual(voiceReq.length, 0);
-  reset(); await send('ara', 'First message.'); await send('ara', 'Second message right after.');
+  reset(); await send('haven', 'First message.'); await send('haven', 'Second message right after.');
   assert.deepStrictEqual(kinds(), ['V', 'T', 'T'], 'one voice covers the pair; a follow-up text within a minute is not voiced');
   // a failed voice's own note and the turn's 🔇 line never retry
   reset(); await send('ara', `Reply\n\n🔇 voice note didn't go through — boom`);
@@ -122,20 +126,22 @@ const send = (bot, text, o = {}) => telegram.botFor(bot).sendMessage('42', text,
   assert.deepStrictEqual(kinds(), ['T']); assert.match(calls[0].text, /timed out/);
   console.error = ce;
 
-  // 6. Alerts: text FIRST, then the voice; ElevenLabs out → no voice at all.
+  // 6. Alerts are short notifications: text only, never a voice (build list, 2026-12-11/12).
   reset(); await loud.tellAra('k1', 'worker #3 finished but its report could not be sent'); await VA.idle();
-  assert.deepStrictEqual(kinds(), ['T', 'V'], 'loud.tellAra: text then voice');
+  assert.deepStrictEqual(kinds(), ['T'], 'loud.tellAra: text only');
   assert.match(calls[0].text, /^⚠️ worker #3/);
-  reset(); voiceMode = 'fail'; await loud.tellAra('k2', 'Telegram webhook broke'); await VA.idle();
-  assert.deepStrictEqual(kinds(), ['T'], 'voice engine broken: the alert still landed as text');
-  assert.ok(!/🔇/.test(calls[0].text), 'no noise appended to an alert');
-  reset(); elevenOut = true; await loud.tellAra('k3', 'something else stopped'); await VA.idle();
-  assert.deepStrictEqual(kinds(), ['T'], 'sentinel already reports ElevenLabs out: no voice tried');
   assert.strictEqual(voiceReq.length, 0);
   reset(); await telegram.notifyOwner('Sentinel: Google is failing', { voiceAfter: true }); await VA.idle();
-  assert.deepStrictEqual(kinds(), ['T', 'V'], 'notifyOwner alert order');
-  reset(); await telegram.notifyOwner('⏰ Reminder, Mr. Burrus: call mom'); // reminders: voice first
-  assert.deepStrictEqual(kinds(), ['V', 'T']);
+  assert.deepStrictEqual(kinds(), ['T'], 'sentinel alert: text only');
+  reset(); await telegram.notifyOwner('⏰ Reminder, Mr. Burrus: call mom'); await VA.idle();
+  assert.deepStrictEqual(kinds(), ['T'], 'a short reminder: text only');
+  reset(); await telegram.notifyOwner('📈 T.A.L.O.N. just opened a trade. ' + 'Why: the 4H trend and the 1H retest agree. '.repeat(12), { alert: true });
+  assert.deepStrictEqual(kinds(), ['T'], 'an alert is text only at any length');
+  // Longer or asked-for messages from A.R.A. keep their voice.
+  reset(); await send('ara', '📰 W.I.R.E. — news brief, Mr. Burrus. ' + 'A long story with every detail worth hearing about today. '.repeat(10), { log: undefined });
+  assert.deepStrictEqual(kinds(), ['V', 'T'], 'a long brief keeps its voice');
+  reset(); await send('ara', 'Done, it is on the calendar.', { asked: true, log: undefined });
+  assert.deepStrictEqual(kinds(), ['V', 'T'], 'something he asked for keeps its voice');
 
   // 7. Off switches restore text only.
   reset(); switchVal = 'off'; await send('haven', 'Check-in: how did you sleep last night?');

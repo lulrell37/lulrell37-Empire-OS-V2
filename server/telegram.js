@@ -198,11 +198,11 @@ function makeBot(personaId, token) {
   }
 
   async function sendMessage(chatId, text, opts = {}) {
-    const { plain, log, remember, voice, spoken, voiceAfter, noVoice, ...rest } = opts;
+    const { plain, log, remember, voice, spoken, voiceAfter, noVoice, alert, report, asked, fullVoice, ...rest } = opts;
     // Voice by default (server/voiceAll.js): the voice note first, then the text; alerts text first.
     const VA = require('./voiceAll');
     let vp = null;
-    try { vp = await VA.plan(personaId, chatId, text, { voice, spoken, voiceAfter, noVoice, reply_markup: rest.reply_markup }); } catch (e) { console.error(`persona voice failed: ${personaId}: ${e.message}`); }
+    try { vp = await VA.plan(personaId, chatId, text, { voice, spoken, voiceAfter, noVoice, alert, report, asked, fullVoice, log, reply_markup: rest.reply_markup }); } catch (e) { console.error(`persona voice failed: ${personaId}: ${e.message}`); }
     if (vp && !vp.after) {
       const r = await VA.speak(personaId, vp);
       if (r.ogg) { try { await sendVoice(chatId, r.ogg); } catch (e) { VA.markFailed(personaId); console.error(`persona voice failed: ${personaId}: send ${e.message}`); text = `${text}\n\n🔇 voice note didn't go through — ${e.message.slice(0, 160)}`; } }

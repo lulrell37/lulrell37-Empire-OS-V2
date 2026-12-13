@@ -1,8 +1,8 @@
 // Nothing dies in silence (owner's standing rule, "How Mr. Burrus Works",
 // 2026-11-22: "if anything dies, A.R.A. tells me"). The last resort for code whose
-// own message to him failed: A.R.A.'s bot as text FIRST (the voice is often
-// what broke, so it never waits on it), then a voice note after it when ElevenLabs works
-// (server/voiceAll.js), and if Telegram itself is down, a phone push. Never throws.
+// own message to him failed: A.R.A.'s bot as text only (a short notification,
+// server/voiceAll.js shortNotification; the voice is often what broke anyway), and if
+// Telegram itself is down, a phone push. Never throws.
 // Repeats of the same `key` within 30 min are dropped, so a stuck loop can't spam.
 const recent = new Map();
 

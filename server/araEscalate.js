@@ -42,7 +42,7 @@ async function escalate({ persona, brief, plain, why, heading, failName, tellKey
   let words = '';
   try { words = await araScold(brief); } catch (e) { console.error(`${failName} failed: A.R.A.'s words: ${e.message}`); }
   const sent = words
-    ? await require('./talonAlerts').sendFromAra(`${heading}\n\n${words}`, words, { from: persona, ownVoice: true })
+    ? await require('./talonAlerts').sendFromAra(`${heading}\n\n${words}`, words, { from: persona, ownVoice: true, voice: true }) // her telling-off keeps its voice, however short
       .catch((e) => { console.error(`${failName} failed: A.R.A. send: ${e.message}`); return false; })
     : false;
   if (!sent) await require('./loud').tellAra(tellKey, `😤 ${plain}`);
