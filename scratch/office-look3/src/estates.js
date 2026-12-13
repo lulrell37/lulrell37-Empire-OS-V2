@@ -188,7 +188,17 @@ export function wayneInterior(c,W){const {K,nav}=c,G=c.gWayne;const A=K.b('ashla
   place(G,'horse',door-8,.85,z1-.45,PI);place(G,'vase',door+8,.85,z1-.45,PI);
   for(const x of[349,356,363])place(G,'frame',x,5.4,z0+.05,0,{h:2.2});
   for(const z of[-84,-64])place(G,'frame',x0+.05,4.1,z,PI/2,{h:1.6});for(const z of[-83.6,-75.6])place(G,'frame',x1-.05,4.3,z,-PI/2,{h:1.5});
-  place(G,'chand3',356,8.2,-71);block(L,355.97,-71.03,356.03,-70.97,10.5,12.6,1,'#2a2418');}
+  place(G,'chand3',356,8.2,-71);block(L,355.97,-71.03,356.03,-70.97,10.5,12.6,1,'#2a2418');
+  // the study (owner, 2026-12-13: "the manor's study"), west of the stairs: an oak writing desk with his chair behind it, a lamp, books,
+  // a chess game on a side table between two armchairs, a gothic cabinet on the wall, a rug under it all
+  { top(K.b('velvet'),332.4,-86.2,343.4,-79.8,.06,1.6,'#8a6a5a');
+    place(G,'wtable',337.6,.06,-84.2,0,{w:1.7});place(G,'wchair',337.6,.06,-85.3,0);
+    place(G,'lantern',336.9,.86,-84.3,0,{h:.4});place(G,'booksK',338.3,.86,-84.3,.4,{w:.3});place(G,'pframe',338.0,.86,-84.55,0);
+    nav.block(336.5,-86.2,338.7,-83.6,0);
+    place(G,'gcab',x0+.35,0,-83.4,PI/2);nav.block(x0,-84.8,x0+1,-82,0);
+    place(G,'gtable',340.4,.06,-81.4,0,{w:.9});place(G,'chess',340.4,.56,-81.4,.3,{w:.42});
+    place(G,'armchair',339.1,.06,-81.4,PI/2);place(G,'armchair',341.7,.06,-81.4,-PI/2);nav.block(338.5,-82.1,342.3,-80.7,0);
+    place(G,'teaset',337.6,.86,-83.75,0,{w:.4});}}
 
 // Doom's throne hall: flagstones, a black marble aisle with a green runner, a stepped dais and a high gothic throne, stone columns,
 // lancet windows glowing on the inside walls, green banners, iron chandeliers, braziers, gothic statues.
@@ -226,5 +236,13 @@ export function doomInterior(c,KP){const {K,nav}=c,G=c.gCity;const S=K.b('castle
   // iron chandeliers on chains, statues by the dais, cabinets by the door
   for(const z of[-138.5,-128.5]){place(G,'chand2',540,9.5,z,0,{h:2.4});block(L,539.97,z-.03,540.03,z+.03,11.8,18,1,IRON);}
   for(const x of[530.6,549.4]){block(S,x-1,z0+1,x+1,z0+3,0,1.1,3.2,GR2);place(G,'statue',x,1.1,z0+2,0,{h:2.8});nav.block(x-1.1,z0+.9,x+1.1,z0+3.1,0);}
-  for(const [x,yaw] of[[x0+.4,PI/2],[x1-.4,-PI/2]]){place(G,'gcab',x,0,-124.6,yaw);nav.block(Math.min(x,x0+1.4,x1-1.4)-(x<540?0:0),-125.8,Math.max(x,x0+1.4,x1-1.4),-123.4,0);}
+  // arms on the side walls under the banners (a kite shield between two swords), lion heads either side of the throne, treasure chests
+  // by the door, lantern chandeliers over the side aisles (owner, 2026-12-13: "a throne room for Latveria")
+  for(const z of[Z0+8,Z0+20])for(const [x,yaw,sg] of[[x0+.08,PI/2,1],[x1-.08,-PI/2,-1]]){place(G,'shield',x+sg*.05,2.2,z,yaw);
+    for(const dz of[-.7,.7])place(G,'estoc',x+sg*.05,2.0,z+dz,yaw);}
+  for(const x of[537.2,542.8])place(G,'lion',x,6.4,z0+.05,0);
+  for(const [x,yaw] of[[523.6,PI/2],[556.4,-PI/2]]){place(G,'chest',x,0,-131.2,yaw);nav.block(x-.7,-132,x+.7,-130.4,0);}   // south of the keep's bathroom / kitchen (amenities.js, from -128.5)
+  for(const x of[530,550]){place(G,'lchand',x,9.2,-134,0);block(L,x-.03,-134.03,x+.03,-133.97,10.4,18,1,IRON);}
+  // (moved 2026-12-13 from z -124.6, where they stood inside the keep's bathroom and kitchen, amenities.js)
+  for(const [x,yaw] of[[x0+.4,PI/2],[x1-.4,-PI/2]]){place(G,'gcab',x,0,-137,yaw);nav.block(Math.min(x,x0+1.4,x1-1.4),-138.2,Math.max(x,x0+1.4,x1-1.4),-135.8,0);}
 }

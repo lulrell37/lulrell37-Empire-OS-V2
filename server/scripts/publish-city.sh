@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build Empire City (the game, and the app's home since 2026-12-13) and upload it to the GitHub release the server serves /city
 # from (server/routes/city.js). Run from the repo root:
-#   server/scripts/publish-city.sh            # fetches the free model packs if missing, builds dist/city, uploads it
+#   server/scripts/publish-city.sh            # fetches any free model pack file not yet on disk (both fetchers skip what is
+#                                             # there, so models added since the last publish come too), builds dist/city, uploads it
 #   server/scripts/publish-city.sh --no-build # uploads the dist/city already built
 # The server notices the new upload within 10 minutes; no redeploy needed.
 set -euo pipefail
@@ -9,7 +10,7 @@ GAME=scratch/office-look3
 TAG=empire-city
 if [ "${1:-}" != "--no-build" ]; then
   (cd "$GAME" && { [ -d node_modules ] || npm install --no-audit --no-fund; } \
-    && { [ -d assets/city ] || { node fetch-office-assets.mjs && node fetch-city-assets.mjs; }; } \
+    && node fetch-office-assets.mjs && node fetch-city-assets.mjs \
     && { [ -d assets/city/impostor ] || node bake-trees.mjs; } \
     && node build.mjs)
 fi

@@ -16,9 +16,9 @@ const goHome=`g.P.home='tarell';g.setMode('home');const h=g.home;g.P.x=h.spawn.x
 const dlg=`const d=document.getElementById('dlg');const dl=d.style.display==='block'?[...d.querySelectorAll('.opts button')].map(b=>b.textContent):null;`;
 
 // ---- 1 the bed: the top of it, its far side, its foot all count (the bed's point used to sit past its foot corner)
-for(const [name,fx,fy,fz] of [['top middle',0,1,0],['head end, on top',0,.95,-1.2],['far side',-1.1,.6,0],['foot',0,.5,1.55]]){
-  const r=await J(`${proj}${goHome}const bx=g.home.ox-5.6,bz=g.home.oz-3.2;const p=sp(bx+(${fx}),${fy},bz+(${fz}));g.tap(p[0],p[1]);const pa=g.P.path||[];const end=pa[pa.length-1];return {p,going:!!g.P.onArrive,end}`);
-  ok(r.going&&r.end&&Math.hypot(r.end[0]-(2000-3.7),r.end[1]-(2000-2.4))<1.6,`bed: a tap on its ${name} walks to the bed (screen ${r.p.map(n=>n.toFixed(0)).join(',')})`);}
+for(const [name,fx,fy,fz] of [['top middle',0,1,0],['head end, on top',0,.95,-1.0],['far side',-.95,.6,0],['foot',0,.5,1.2]]){
+  const r=await J(`${proj}${goHome}const B=g.home.bed.box,bx=(B[0]+B[3])/2,bz=(B[2]+B[5])/2;const bg=g.home.bed.go;const p=sp(bx+(${fx}),${fy},bz+(${fz}));g.tap(p[0],p[1]);const pa=g.P.path||[];const end=pa[pa.length-1];return {p,going:!!g.P.onArrive,end,bg}`);
+  ok(r.going&&r.end&&Math.hypot(r.end[0]-r.bg[0],r.end[1]-r.bg[1])<1.6,`bed: a tap on its ${name} walks to the bed (screen ${r.p.map(n=>n.toFixed(0)).join(',')})`);}
 {const r=await J(`${goHome}g.life.me.needs.energy=10;const bx=g.home.ox-5.6,bz=g.home.oz-3.2;g.hitThing(g.interactables().find(i=>i.k==='bed'));for(let i=0;i<300;i++)g.step(.1);return {e:g.life.me.needs.energy}`);
   ok(r.e>=90,'bed: walking there and sleeping fills energy ('+Math.round(r.e)+')');}
 // a tap on the empty floor still just walks, not into the bed

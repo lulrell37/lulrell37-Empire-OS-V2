@@ -3,12 +3,17 @@
 // cabinet between the camera and the player fades like the walls do. Loads are tracked, so stills wait for them (pbr.js ready()).
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {ECAT} from './estateCatalog.js';
 import {cutaway} from './textures.js';
 import {manager as mgr,whenNear} from './stream.js';
 const cache={};
 function template(key){if(cache[key])return cache[key];const d=ECAT[key];
-  return cache[key]=new GLTFLoader(mgr).loadAsync(d.url).then(g=>{const s=g.scene;
+  // Kenney's pieces are OBJ + MTL (plain colours); everything else glTF
+  const load=d.type==='obj'?new MTLLoader(mgr).setPath(d.url.replace(/[^/]+$/,'')).loadAsync(d.url.split('/').pop().replace(/\.obj$/,'.mtl'))
+      .then(m=>{m.preload();return new OBJLoader(mgr).setMaterials(m).loadAsync(d.url);}).then(s=>({scene:s}))
+    :new GLTFLoader(mgr).loadAsync(d.url);
+  return cache[key]=load.then(g=>{const s=g.scene;
     s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m);}});
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
 // place(group, key, x, y, z, yaw, {h|w|d}): bottom-centre at (x, y, z), front (+z in the model) turned by yaw
@@ -16,5 +21,10 @@ export function place(group,key,x,y,z,yaw=0,fit){return new Promise(res=>whenNea
 function put(group,key,x,y,z,yaw,fit){return template(key).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
-    const o=new THREE.Group();o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);return o;})
+    const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);return o;})
   .catch(e=>{console.warn('estate prop',key,e&&e.message);});}
+// tint(place(...), {materialName: colour}): recolour some of a copy's materials (Kenney's 'carpet' fabric, say) on a copy of each material,
+// so other copies of the same model keep their colours. Resolves with the copy.
+export function tint(pr,map){return Promise.resolve(pr).then(ob=>{if(!ob)return ob;ob.traverse(m=>{if(!m.isMesh)return;
+  const ms=[].concat(m.material).map(mt=>{const c=mt&&map[mt.name];if(!c)return mt;const n=cutaway(mt.clone());n.color=new THREE.Color(c);return n;});
+  m.material=Array.isArray(m.material)?ms:ms[0];});return ob;});}

@@ -10,7 +10,7 @@
 //    Inside: stone flags, a red aisle runner, oak pews with ends and kneelers, a raised chancel with a rail, altar, pulpit, lectern, font.
 // What lifts off while he is inside: the villa's roof and upper storey (_hv), the chapel's roof and gables (_hc) (main.js).
 import {col} from './util.js';
-import {place} from './estateProps.js';
+import {place,tint} from './estateProps.js';
 import {block,top,drum,lathe,spire,gable,merlons,window_,q} from './arch.js';
 
 const PI=Math.PI,W='#ffffff',BR='#2a2b2f';
@@ -67,6 +67,10 @@ export function villaInterior(c,M){const {K,nav}=c,G=c.gCity;
   slab(Wn,x0,z0+.6,GX,z1-.6,3.75,4.05,2.4,W);
   block(Wt,GX-.03,z0+.6,GX+.03,z1-.6,4.05,5.05,1,'#d6eef4');block(L,GX-.05,z0+.6,GX+.05,z1-.6,5.05,5.11,1,BR);
   place(G,'lounge',404.6,4.05,40,PI/2);place(G,'plant4',403.2,4.05,23.2,0);place(G,'fern',403.2,4.05,52,0);
+  // her bedroom on the gallery (owner, 2026-12-13): a double bed against the west wall, nightstands with lamps, a rug, an ottoman
+  tint(place(G,'rugK',404.6,4.06,29.5,PI/2,{w:3.0}),{carpet:'#f2b4c8',carpetDarker:'#c07a96'});tint(place(G,'bedD',403.1,4.05,29.5,-PI/2,{w:1.75}),{carpet:'#e58bb0'});place(G,'pillows',402.3,4.62,29.5,PI/2,{w:.9});
+  for(const z of[28.1,30.9]){place(G,'nstand',401.75,4.05,z,PI/2);place(G,'tlamp',401.75,4.05+.58,z,0);}   // nstand's fit is .58 m tall
+  place(G,'ottoman',405.3,4.05,29.5,PI/2,{h:.42});
   // kitchen under the gallery: walnut base and wall units with a terrazzo worktop, tall larder units; terrazzo island with stools, pendants
   slab(Wn,x0,36,x0+.75,z1-.2,0,.88,1.2,W);slab(Tz,x0,35.9,x0+.8,z1-.1,.88,.93,1.2,W);block(Wn,x0,36,x0+.42,z1-.2,2.0,3.5,1.2,W);
   block(L,x0,36,x0+.02,z1-.2,.93,2.0,1,'#e9e6e0');block(Wn,x0,29,x0+.75,35.8,0,3.6,1.2,W);
@@ -119,10 +123,16 @@ export function labDress(c){const {K,nav}=c,G=c.gLab;const L=K.b('solid');
     let k=0;for(let x=x0+.5;x<x1-.3;x+=.42){const h=.14+(k%3)*.06,cc=LIQ[k++%4];drum(Wt,x,zm,.06,1.53,1.53+h,1,'#e8f6ff',8);drum(E,x,zm,.05,1.53,1.53+h*.55,1,cc,8);}
     for(let x=x0+1.2;x<x1-.6;x+=3){place(G,'scope',x,.92,z0+.3,PI);place(G,'mstool',x,0,z0-.55,0);place(G,'mstool',x+1.3,0,z1+.55,0);place(G,'scope',x+1.3,.92,z1-.3,0);}
     for(let x=x0+2;x<x1-1;x+=4){place(G,'hlamp',x,3.3,zm,0);cord(L,x,zm,3.8,8.8);}
+    place(G,'chem',x0+2.75,.92,z0+.3,0,{w:.85});place(G,'bunsen',x0+3.7,.92,z1-.28,0);place(G,'vscope',x0+4.6,.92,z1-.3,PI);
+    if(x1-x0>8.5){place(G,'meter',x0+6.6,.92,z0+.3,0);place(G,'bunsen',x0+7.6,.92,z1-.28,0);}
     nav.block(x0-.1,z0-.9,x1+.1,z1+.9,0);};
   bench(412,32.4,421,33.8);bench(412,46.4,421,47.8);bench(439,32.4,448,33.8);bench(439,39.8,448,41.2);
   bench(411.5,12.2,421.5,13.6);bench(438.5,12.2,448.5,13.6);bench(412,63.4,422,64.8);bench(399,38.6,407,40);
   for(const x of[453.5,456])place(G,'shelves3',x,0,6.2,0);nav.block(452.4,5.3,457.2,7,0);
+  // electronics on the atrium's robotics desks; tool and storage carts in the robotics bay
+  for(const z of[24.6,27.4]){place(G,'pcb',446.1,.76,z,-PI/2);place(G,'meter',445.8,.76,z+.55,-PI/2);}
+  for(const z of[23,39,57]){place(G,'tcart',391.4,0,z,PI/2);nav.block(390.6,z-.7,392.2,z+.7,0);}
+  for(const x of[398,406])place(G,'scart',x,0,72.6,0);nav.block(397,71.9,407,73.3,0);
 }
 
 // ---------------- Abraham's chapel ----------------
@@ -196,6 +206,8 @@ export function chapelInterior(c,CH){const {K,nav}=c,G=c.gCity;
   block(E,265.94,43.0,266.06,43.1,1.44,2.4,1,GOLD);block(E,265.62,43.0,266.38,43.1,2.0,2.1,1,GOLD);
   place(G,'candles',263.4,1.44,42.95,PI);place(G,'candles',268.6,1.44,42.95,PI);
   for(const x of[261.4,270.6])place(G,'candlestick',x,.4,42.8,0);
+  place(G,'goblets',266,1.44,42.75,PI,{w:.32});place(G,'pframe',264.6,1.44,42.95,PI,{h:.22});
+  for(const z of[24.5,33.5]){place(G,'lchand',266,5.0,z,0,{h:1.1});block(L,265.97,z-.03,266.03,z+.03,6.05,9.5,1,'#26282a');}
   nav.block(257.5,40.4,274.5,z1,0);
   // pulpit (six-sided, on a stem, with steps) and an oak lectern with a Bible
   { const px=260.4,pz=37.6;drum(Ok,px,pz,.28,0,1.1,1,W,6);drum(Ok,px,pz,.85,1.1,2.25,1.2,W,6);drum(Ok,px,pz,.95,2.25,2.33,1.2,W,6);
