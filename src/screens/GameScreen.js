@@ -9,9 +9,6 @@
 // voice (services/gameVoice.js): {type:'listen', id} records until he goes quiet and answers {id, text} through window.__fromApp;
 // {type:'chat', persona} (Speak) opens the app's own chat screen with that persona in a floating window beside them (every chat
 // feature: history, mic, voice, pause, mute, hands-free auto, GO LIVE); {type:'chatClose'} closes it (he walked away).
-// The phone's Telegram in the game records voice messages in the page (getUserMedia): Android's WebView already asks
-// for the app's RECORD_AUDIO; mediaCapturePermissionGrantType="grant" lets iOS give the page the mic too (this page is
-// only ever his own server's /city). Without it the game falls back to {type:'listen'} and sends the words as text.
 // {type:'listenStop'} ends it early; {type:'speak', persona, text} says a reply in that persona's voice; {type:'hush'} stops it.
 import React,{useCallback,useEffect,useRef,useState}from 'react';
 import{View,Text,StyleSheet,TouchableOpacity,ActivityIndicator,StatusBar,BackHandler,useWindowDimensions}from 'react-native';
@@ -72,7 +69,7 @@ export default function GameScreen({navigation}){
     <View style={s.full}><StatusBar hidden/>
       <WebView key={key} ref={web} source={{uri:gameUrl(backend)}} style={s.full} originWhitelist={['*']}
         javaScriptEnabled domStorageEnabled cacheEnabled cacheMode="LOAD_DEFAULT" androidLayerType="hardware"
-        allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} allowsFullscreenVideo mediaCapturePermissionGrantType="grant" setSupportMultipleWindows={false}
+        allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} allowsFullscreenVideo setSupportMultipleWindows={false}
         overScrollMode="never" bounces={false} scrollEnabled={false} textZoom={100}
         onMessage={onMessage}
         onLoadStart={()=>{setFailed(null);}} onLoadEnd={()=>setLoading(false)}
