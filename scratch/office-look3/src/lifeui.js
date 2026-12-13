@@ -3,7 +3,8 @@
 // Messages (the personas, same chat as Telegram and the app), Telegram (his own account), Alerts, Notes, Tasks, Money,
 // People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
 import {NEEDS, PLAYABLE} from './life.js';
-import {inApp, openRoute, openUrl, SITE} from './app.js';
+import {inApp, openRoute, openUrl, SITE, listen} from './app.js';
+import {Avatars, VoicePlayer, holdToRecord, voiceHtml, CSS as TG_CSS} from './tgmedia.js';
 import {ROSTER} from './talkbox.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,7 +59,8 @@ export class LifeUI {
   constructor(o) {
     Object.assign(this, o); this.app = null; this.badge = { alerts: 0, tg: 0 }; this.feed = LS.get('empire-feed', []); this.feedSince = LS.get('empire-feed-since', Date.now() - 6 * 3600e3);
     this.tasks = []; this.hud = null; this.timers = {}; this.chatPending = {}; this.opts = LS.get('empire-ui', { tasksWidget: true });
-    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    this.avatars = new Avatars(this.api); this.player = new VoicePlayer(this.api, (m, ms) => this.toast(m, ms));
+    const st = document.createElement('style'); st.textContent = CSS + TG_CSS; document.head.appendChild(st);
     const el = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.innerHTML = html; this.mount.appendChild(e); return e; };
     this.$needs = el('needs', 'hud pill'); this.$tasks = el('tasksW', 'hud pill'); this.$ban = el('banners', 'hud'); this.$hud = el('hudP', 'hud pill');
     this.$web = el('webfull', ''); this.$phone = el('phone', ''); this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar"><i></i></div>';
@@ -179,13 +181,14 @@ export class LifeUI {
   // ---- the phone
   togglePhone() { this.$phone.style.display === 'flex' ? this.closePhone() : this.openPhone('home'); }
   openPhone(app = 'home') { this.$phone.style.display = 'flex'; this.show(app); }
-  closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); }
+  closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); this.leaveTg(); }
+  leaveTg() { if (this.rec) { this.rec.cancel(); this.rec = null; } if (this.player) this.player.stop(); }
   openChat(persona) { this.openPhone('msgs'); this.chat(persona); }
   head(title, back = 'home') { return `<div class="hd"><button data-back="${back}">‹</button><b>${esc(title)}</b></div>`; }
   wire(scr) { scr.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => this.show(b.dataset.back)); }
   needLink(scr, what) { scr.innerHTML = this.head(what) + `<div class="note">Connect your Empire server first: Phone › Settings (server address + your token). It stays in this browser only.</div>`; this.wire(scr); }
   show(app) {
-    clearInterval(this.timers.chat); this.app = app; const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    clearInterval(this.timers.chat); this.leaveTg(); this.app = app; const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const comp = this.$phone.querySelector('.comp'); if (comp) comp.remove();
     if (app === 'home') {
       scr.innerHTML = `<div class="home">${APPS.map(([k, n, ic, c]) => `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${this.badge[k] ? `<span class="bd">${this.badge[k]}</span>` : ''}</div>`).join('')}</div>` +
@@ -197,8 +200,8 @@ export class LifeUI {
 
   // Messages: the personas, the same conversation as Telegram and the app
   app_msgs(scr) {
-    scr.innerHTML = this.head('Messages') + CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li" data-p="${id}"><span style="color:${p ? p.color : '#9fc3e6'}">●</span> ${esc(nm)}<small>${p ? esc(p.role) : ''}</small></div>`; }).join('');
-    this.wire(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
+    scr.innerHTML = this.head('Messages') + CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li tgl" data-p="${id}">${this.avatars.html('p:' + id, nm, p ? p.color : (ROSTER[id] || {}).color)}<div class="tx">${esc(nm)}<small>${p ? esc(p.role) : esc((ROSTER[id] || {}).role || '')}</small></div></div>`; }).join('');
+    this.wire(scr); this.avatars.fill(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
   }
   async chat(persona) {
     if (this.onTalk) { this.closePhone(); return this.onTalk(persona); }   // the game's chat box (talkbox.js): voice, the same thread
@@ -237,8 +240,9 @@ export class LifeUI {
     if (st.status !== 'connected') return this.tgLogin(scr, st);
     try {
       const j = await this.api.get('/game/tg/dialogs'); const ds = j.dialogs || [];
-      scr.innerHTML = this.head('Telegram') + ds.map((d) => `<div class="li" data-id="${esc(d.peerId)}" data-t="${esc(d.title)}">${d.unread ? `<span class="bd" style="position:static;display:inline-flex;margin-right:6px">${d.unread}</span>` : ''}${esc(d.title)}<small>${esc(d.last ? (d.last.out ? 'You: ' : '') + d.last.text : '')}</small></div>`).join('');
-      this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.tgChat(d.dataset.id, d.dataset.t));
+      this.tgDialogs = Object.fromEntries(ds.map((d) => [d.peerId, d]));
+      scr.innerHTML = this.head('Telegram') + ds.map((d) => `<div class="li tgl" data-id="${esc(d.peerId)}" data-t="${esc(d.title)}">${this.tgAvatar(d)}<div class="tx">${esc(d.title)}${d.unread ? `<span class="bd" style="position:static;display:inline-flex;margin-left:6px">${d.unread}</span>` : ''}<small>${esc(d.last ? (d.last.out ? 'You: ' : '') + d.last.text : '')}</small></div></div>`).join('');
+      this.wire(scr); this.avatars.fill(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.tgChat(d.dataset.id, d.dataset.t));
     } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div>`; this.wire(scr); }
   }
   tgLogin(scr, st) {
@@ -249,13 +253,60 @@ export class LifeUI {
     scr.querySelector('#tgSend').onclick = async () => { err(''); try { await this.api.post('/game/tg/login', { phone: scr.querySelector('#tgPh').value.trim() }); err('Code sent. Check Telegram.'); } catch (e) { err(e.message); } };
     scr.querySelector('#tgIn').onclick = async () => { err(''); try { await this.api.post('/game/tg/code', { code: scr.querySelector('#tgCode').value.trim(), password: scr.querySelector('#tgPw').value || undefined }); this.show('tg'); } catch (e) { err(e.message); } };
   }
+  // a chat's avatar: its real Telegram photo; a persona bot with none shows that persona's badge (colour + initials)
+  tgAvatar(d, cls = '') {
+    const p = d && d.persona ? (this.PERSONAS[d.persona] || ROSTER[d.persona]) : null;
+    return this.avatars.html('tg:' + d.peerId, p ? p.name : d.title, p ? p.color : null, cls, d.photo === false);
+  }
+  // Telegram, one chat: like the real app. Type and send, or hold 🎤 to record a voice message (slide left to cancel);
+  // voice messages play in their bubbles (▶), and a persona bot's spoken reply comes back the same way.
   async tgChat(id, title) {
-    const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat'; scr.innerHTML = this.head(title, 'tg') + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr);
-    const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input placeholder="Message"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
-    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (this.app !== 'tgchat') return; const box = scr.querySelector('.msgs'); box.innerHTML = (j.messages || []).map((m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`).join(''); scr.scrollTop = scr.scrollHeight; } catch (e) { scr.querySelector('.msgs').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
-    const inp = comp.querySelector('input'), send = async () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); load(); } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
-    comp.querySelector('button').onclick = send; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
-    await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); this.timers.chat = setInterval(load, 10000);
+    const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat:' + id; const me = this.app;
+    const dlg = (this.tgDialogs || {})[id] || { peerId: id, title };
+    scr.innerHTML = `<div class="hd"><button data-back="tg">‹</button>${this.tgAvatar(dlg, 'sm')}<b>${esc(title)}</b></div>` + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr); this.avatars.fill(scr);
+    const comp = document.createElement('div'); comp.className = 'comp';
+    comp.innerHTML = '<div class="recbar"><i></i><b>0:00</b><span></span></div><input placeholder="Message"><button class="snd" style="display:none">Send</button><button class="mic" title="Hold to record a voice message">🎤</button>';
+    this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
+    let sig = '', fastUntil = 0, sending = [];
+    const bubble = (m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${m.audio ? voiceHtml(id, m) + (m.text ? `<div style="margin-top:4px">${esc(m.text)}</div>` : '') : esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`;
+    const draw = (msgs) => {
+      const box = scr.querySelector('.msgs'); if (!box) return;
+      const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio])) + sending.length;
+      if (s2 === sig) return; sig = s2;
+      const atEnd = scr.scrollHeight - scr.scrollTop - scr.clientHeight < 60;
+      box.innerHTML = msgs.map(bubble).join('') + sending.map((x) => `<div class="mg me">🎤 Sending voice message (${x})…</div>`).join('');
+      this.player.wire(box); if (atEnd || this._tgFirst) scr.scrollTop = scr.scrollHeight; this._tgFirst = false;
+    };
+    let last = [];
+    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (this.app !== me) return; last = j.messages || []; draw(last); } catch (e) { if (this.app !== me) return; const box = scr.querySelector('.msgs'); if (box && !last.length) box.innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    // after he sends, look every 3 s for a while: a persona's reply (text and its voice note) lands in seconds to a minute
+    const poll = () => { clearInterval(this.timers.chat); this.timers.chat = setInterval(() => { load(); if (fastUntil && Date.now() > fastUntil) { fastUntil = 0; poll(); } }, fastUntil ? 3000 : 10000); };
+    const quick = () => { fastUntil = Date.now() + 2 * 60e3; poll(); };
+    const inp = comp.querySelector('input'), snd = comp.querySelector('.snd'), mic = comp.querySelector('.mic');
+    const swap = () => { const has = !!inp.value.trim(); snd.style.display = has ? '' : 'none'; mic.style.display = has ? 'none' : ''; };
+    const sendText = async (t) => { try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); await load(); quick(); } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
+    const send = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; swap(); sendText(t); };
+    snd.onclick = send; inp.oninput = swap; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    this.rec = holdToRecord(comp, {
+      toast: (m, ms) => this.toast(m, ms),
+      onDone: async (blob, secs) => {
+        const tag = Math.round(secs) + 's'; sending.push(tag); draw(last);
+        try { await this.api.raw('POST', `/game/tg/voice/${encodeURIComponent(id)}?seconds=${encodeURIComponent(secs.toFixed(1))}`, blob, 90000); this.life.fill({ social: 6 }); }
+        catch (e) { this.toast('Voice message not sent: ' + e.message, 5000); }
+        sending.splice(sending.indexOf(tag), 1); sig = ''; if (this.app === me) { await load(); quick(); }
+      },
+      // this page can't open the mic (an older Empire OS app, or the browser said no): inside the app, its own mic
+      // still works, and what he said goes as a text message
+      onFallback: async (err) => {
+        if (!inApp()) return this.toast('Microphone blocked' + (err && err.message ? ': ' + err.message : '') + '. Allow it for this site, or type.', 5000);
+        if (this._listening) return;
+        this._listening = true; this.toast('🎤 Listening… (this app version sends what you say as text; the next app update sends real voice messages)', 6000);
+        try { const r = await listen(); if (r && r.text && r.text.trim()) await sendText(r.text.trim()); else if (r && r.error) this.toast(r.error, 4000); }
+        catch (e) { this.toast("The mic didn't work" + (e && e.message ? ': ' + e.message : '') + '. You can still type.', 5000); }
+        finally { this._listening = false; }
+      },
+    });
+    this._tgFirst = true; await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); poll();
   }
 
   app_alerts(scr) {
