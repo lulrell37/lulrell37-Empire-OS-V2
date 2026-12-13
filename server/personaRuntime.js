@@ -962,8 +962,9 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Grok's live X + web search, only because he asked (server/newsWire.js).
         const r = await require('./newsWire').breakingWatch({ onDemand: true }).catch((e) => ({ error: e.message }));
         if (r.error) return `BREAKING_NOW failed: ${r.error}. Answer from W.I.R.E.'s latest brief and say how old it is.`;
+        if (r.sent && r.update) return `BREAKING_NOW (${r.via}): UPDATE on a story he already knows — ${r.headline}. ${r.detail} (${r.source}). The update already went to him; only the new part, a line or two.`;
         if (r.sent) return `BREAKING_NOW (${r.via}): NEW — ${r.headline}. ${r.detail} (${r.source}). The 🚨 alert already went to him; a full brief follows. Answer him in a few lines.`;
-        if (r.headline) return `BREAKING_NOW (${r.via}): the latest is ${r.headline}. ${r.detail} (${r.source}) — already alerted earlier.`;
+        if (r.headline) return `BREAKING_NOW (${r.via}): the latest is ${r.headline}${r.detail ? `. ${r.detail}` : ''}${r.source ? ` (${r.source})` : ''} — the same story he was already told about, nothing new.`;
         return `BREAKING_NOW (${r.via}): nothing confirmed has broken in the last hour (checked X and the web). Say so plainly.`;
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
