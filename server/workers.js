@@ -84,13 +84,13 @@ function d() {
     browse: (persona, name, task, opts) => require('./browserAgent').browseRun(persona, name, task, opts),
     find: (q, o) => require('./araFinds').findForJob(q, o),
     research: (topic, persona) => require('./personaRuntime').deepResearchNow(topic, persona),
-    tell: async (text, owner = 'jarvis') => {
+    tell: async (text, owner = 'jarvis', opts) => {
       const tg = require('./telegram');
       // A.R.A.'s own jobs report from HER bot; everything else from J.A.R.V.I.S.'s (hers if he has none).
       const id = owner === 'ara' && tg.botFor('ara') && tg.botFor('ara').isConfigured() ? 'ara' : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? 'jarvis' : 'ara';
       const bot = tg.botFor(id);
       if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send it on');
-      await bot.sendMessage(tg.OWNER_ID, id === 'jarvis' || owner === 'ara' ? text : `J.A.R.V.I.S.:\n${text}`);
+      await bot.sendMessage(tg.OWNER_ID, id === 'jarvis' || owner === 'ara' ? text : `J.A.R.V.I.S.:\n${text}`, opts && opts.spoken ? { spoken: opts.spoken } : {});
     },
     voice: async (spoken, owner = 'jarvis') => {
       const tg = require('./telegram');
@@ -829,7 +829,7 @@ function spokenResearch(w) {
   // Owner, 2026-12-13 ("we wasting credits, you reading the whole thing"): the title and the 2-3 key findings
   // (the first real one, then the ones with numbers), nothing else. The whole brief is in the text and the note.
   const brief = String(w.result || '').replace(/\n+\s*(?:#+\s*)?\**sources?\**:?[\s\S]*$/i, '');
-  const sents = sentencesOf(earClean(brief)).filter((x) => x.split(/\s+/).length >= 5 && !NOISE.test(x) && !HEADING_ONLY.test(x));
+  const sents = sentencesOf(earClean(brief)).map(scrub).filter((x) => x && x.split(/\s+/).length >= 5 && !HEADING_ONLY.test(x));
   const keep = new Set(sents.slice(0, 1));
   for (const x of sents) { if (keep.size >= 3) break; if (/\d/.test(x)) keep.add(x); }
   for (const x of sents) { if (keep.size >= 2) break; keep.add(x); }
@@ -917,14 +917,25 @@ function voiceBody(text) {
 // A sentence about test counts, commits, branches, files or links is noise to the ear.
 const NOISE = /\b\d+\s*(?:\/|of|out of)\s*\d+\b[^.!?]*\b(?:tests?|checks?|assertions?|pass(?:ed|es|ing)?|green)\b|\b(?:tests?|checks?|assertions?)\b[^.!?]*\b\d+\s*(?:\/|of|out of)\s*\d+\b|\b\d+\s+(?:tests?|checks?|assertions?|test files?)\b|\ball (?:the |\d+ )?(?:tests?|checks?) (?:pass|passed|green)|\btests? (?:pass(?:ed)?|green|all pass)\b|\b(?:test suite|test file|test run)\b|\bcommit(?:ted|s)?\b|\bbranch(?:es)?\b|\bpull request\b|\bhttps?:|\blinks?\b|\bDrive folder\b|\bfiles? (?:changed|touched|edited)\b/i;
 const HEADING_ONLY = /^[A-Za-z'&\/-]+(?: [A-Za-z'&\/-]+){0,2}\.$/; // "Key findings.", "What I did.": a heading turned sentence
-const sentencesOf = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map((x) => x.trim()).filter((x) => /[a-z]{2}/i.test(x));
+const sentencesOf = (t) => String(t || '').split(/(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map((x) => x.trim()).filter((x) => /[a-z]{2}/i.test(x));
 const capSentence = (x, n) => (x.length <= n ? x : x.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/[,;:\s-]+$/, '') + '.');
 // One section in a few spoken sentences, noise dropped. Everything noise → '' (the section is left out).
-const earClean = (t) => cleanSpoken(voiceBody(t)).replace(/(^|\s)[:(]\s*\d+(?:[:-]\d+)?\)?(?=[\s,.;]|$)/g, '$1').replace(/\s+([,.;])/g, '$1').replace(/\s+/g, ' ').trim();
-function spokenPart(text, n = 2, max = 320) {
-  const s = sentencesOf(earClean(text)).filter((x) => !NOISE.test(x) && !HEADING_ONLY.test(x)).slice(0, n).map((x) => capSentence(x, max));
+const earClean = (t) => cleanSpoken(voiceBody(t)).replace(/(^|\s)[:(]\s*\d+(?:[:-]\d+)?\)?(?=[\s,.;]|$)/g, '$1').replace(/\s*\((?:lines?|L)\s*\d+(?:\s*[-–]\s*\d+)?\)/gi, '').replace(/\s*\(\s*(?:[:#]?\s*\d+(?:[:-]\d+)?)?\s*[,;:]?\s*\)/g, '').replace(/\s*\(\s*(?=[.,;!?]|$)/g, '').replace(/\s+([,.;])/g, '$1').replace(/\s+/g, ' ').trim();
+// A sentence with a noisy clause ("…twice, see commit ."): only that clause goes; nothing real left = the sentence goes.
+function scrub(x) {
+  if (!NOISE.test(x)) return x;
+  const end = /[.!?]$/.test(x) ? x.slice(-1) : '.';
+  const kept = x.replace(/[.!?]$/, '').split(/(?<=[,;])\s+|\s+[—–-]\s+/).filter((c) => !NOISE.test(c));
+  const out = kept.join(' ').replace(/[,;:\s]+$/, '').trim();
+  return out.split(/\s+/).length >= 4 && kept.length ? out + end : '';
+}
+function spokenPart(text, n = 2, max = 320, model = false) {
+  // a model's own short line ("It broke.") is content; in a raw report a 1-3 word line is a heading turned sentence
+  const s = sentencesOf(earClean(text)).map(scrub).filter((x) => x && (model || !HEADING_ONLY.test(x))).slice(0, n).map((x) => capSentence(x, max));
   return s.join(' ');
 }
+// extractPlain falls back to the whole report for DID when there is no such section: never say the same thing twice.
+const sameLine = (a, b) => { const n = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return !!n(a) && !!n(b) && (n(a).includes(n(b)) || n(b).includes(n(a))); };
 const spokenTitle = (t) => capSentence(cleanSpoken(String(t || '')).replace(/[.!?]+$/, ''), 90).replace(/[.!?]+$/, '') || 'that job';
 // Is it live / what next, worked out in code (the same facts as liveLine), in spoken form.
 function liveSpoken(w) {
@@ -951,14 +962,15 @@ function spokenReport(w, parts) {
   const body = voiceBody(raw);
   let p = parts && (parts.did || parts.wrong) ? parts : null;
   let core;
-  if (!p && body.trim().length > PLAIN_SHORT) p = extractPlain(body);
+  if (!p && raw.trim().length > PLAIN_SHORT) p = extractPlain(body); // same length rule as the text (plainBody)
   if (p) {
-    const needs = p.needs && !/^\s*(?:nothing|none|n\/a|no)\b\.?/i.test(p.needs) ? spokenPart(p.needs, 1, 220) : '';
-    const wrong = spokenPart(p.wrong, 2, 260);
+    const m = p === parts;
+    const needs = p.needs && !/^\s*(?:nothing|none|n\/a|no(?:thing)?(?: action)?(?: (?:is )?(?:needed|required))?)(?: from (?:you|him))?\s*\.?\s*$/i.test(p.needs) ? spokenPart(p.needs, 1, 220, m) : '';
+    const wrong = spokenPart(p.wrong, 2, 260, m);
     // "What I did" is never dropped whole: a DID that is all noise ("committed it on the branch") is read without the filter
     // (the names themselves are already gone).
-    const did = spokenPart(p.did, 2, 300) || sentencesOf(earClean(p.did || '')).slice(0, 1).map((x) => capSentence(x, 300)).join(' ');
-    core = [wrong && `What was wrong: ${wrong}`, did && `What I did: ${did}`, needs && `What I need from you: ${needs}`].filter(Boolean).join(' ');
+    const did = spokenPart(p.did, 2, 300, m) || sentencesOf(earClean(p.did || '')).slice(0, 1).map((x) => capSentence(x, 300)).join(' ');
+    core = [wrong && `What was wrong: ${wrong}`, did && !sameLine(did, wrong) && `What I did: ${did}`, needs && !sameLine(needs, did) && `What I need from you: ${needs}`].filter(Boolean).join(' ');
   } else core = spokenPart(body, 4, 300);
   const tail = liveSpoken(w);
   const fixed = lead.length + (tail ? tail.length + 1 : 0) + 1;
@@ -966,14 +978,33 @@ function spokenReport(w, parts) {
   return require('./voiceCues').speakNames(out).replace(/\s+/g, ' ').trim();
 }
 
+// The spoken essentials of a free-form job rundown (auto-fix, nightly / live / gap reviews, claim fixes, fix
+// verification: autoFix.send). Same rule as a report (owner, 2026-12-13): the headline, what was wrong, what was done,
+// what's needed, push or not; capped like a report. No AI.
+function spokenRundown(text) {
+  const raw = String(text || '').replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu, ' ');
+  const nl = raw.indexOf('\n');
+  const first = (nl < 0 ? raw : raw.slice(0, nl)).trim();
+  const rest = nl < 0 ? '' : raw.slice(nl + 1);
+  const lead = capSentence(earClean(first), 220);
+  const p = extractPlain(voiceBody(rest));
+  const needs = p.needs && !/^\s*(?:nothing|none|n\/a)\b\.?\s*$/i.test(p.needs) ? spokenPart(p.needs, 1, 220, true) : '';
+  const wrong = spokenPart(p.wrong, 2, 260, true), did = spokenPart(p.did, 2, 300, true);
+  const core = wrong || needs ? [wrong && `What was wrong: ${wrong}`, did && !sameLine(did, wrong) && `What I did: ${did}`, needs && `What I need from you: ${needs}`].filter(Boolean).join(' ') : spokenPart(rest, 3, 300);
+  const tail = /\bsay\s+["“]?push["”]?|waiting on (?:your|his) push/i.test(raw) && !/\bsay\s+["“]?push/i.test(lead) ? 'Say push to ship it.' : '';
+  const fixed = lead.length + (tail ? tail.length + 1 : 0) + 1;
+  return require('./voiceCues').speakNames([lead, fitSpoken(core, VOICE_MAX - fixed), tail].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
+}
+
 // Voice first, then the text exactly as before. The voice can't hold the text back past its
 // own timeout, and its failures are logged for the sentinel.
 async function voiceThenText(w, text) {
   const send = d().voice;
-  if (send && voiceEnabled()) {
+  let spoken = '';
+  try { spoken = w.spoken || spokenReport(w); } catch (e) { console.error(`workers failed: voice for #${w.id}: ${e.message}`); }
+  if (send && voiceEnabled() && spoken) {
     let timer, late = false;
     try {
-      const spoken = w.spoken || spokenReport(w);
       const limit = voiceTimeoutMs(spoken);
       const job = Promise.resolve().then(() => send(spoken, ownerOf(w)));
       job.catch(() => {});
@@ -982,7 +1013,9 @@ async function voiceThenText(w, text) {
       console.error(`workers failed: voice for #${w.id}: ${e.message}`);
     } finally { clearTimeout(timer); }
   }
-  return d().tell(text, ownerOf(w));
+  // The spoken essentials ride along: if the bot's own voice layer voices this text (no bot for the persona, a
+  // voice that failed before it started), it reads them, never the whole report.
+  return d().tell(text, ownerOf(w), spoken ? { spoken } : undefined);
 }
 
 // ---- plain written reports (owner, 2026-12-11, his "Empire OS — Build List" item 6) ----
@@ -1005,7 +1038,7 @@ const SAYS_LIVE = /\b(?:is|it's|now|went|gone|already) (?:live|shipped|merged|de
 const NEGATED = /\b(?:not|n't|never|no)\b/i;
 function plainSentences(text, n = 2) {
   const t = cleanSpoken(text);
-  const s = t.split(/(?<=[.!?])\s+/).filter((x) => /[a-z]{3}/i.test(x)).slice(0, n).join(' ');
+  const s = t.split(/(?<!\b[A-Z]\.)(?<=[.!?])\s+/).filter((x) => /[a-z]{3}/i.test(x)).slice(0, n).join(' '); // never split after an initial (A.R.A.)
   return s.length > 320 ? s.slice(0, 317).replace(/\s+\S*$/, '') + '…' : s;
 }
 // The report's own sections ("ROOT CAUSE", "What I did", "Needs your OK"…): the extraction when no model answers.
@@ -2144,5 +2177,5 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

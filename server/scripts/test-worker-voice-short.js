@@ -6,9 +6,11 @@
 const Module = require('module');
 const assert = require('assert');
 const settings = {};
+const tgSent = [];
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === './db') return { query: async () => ({ rows: [] }) };
+  if (req === './telegram') return { OWNER_ID: '1', botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t, o) => { tgSent.push({ t, o }); } }) };
   if (req === './syncStore') return { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } };
   return load.call(this, req, parent, ...rest);
 };
@@ -137,6 +139,54 @@ const BANNED = /https?:|github|docs\.google|server\/|worker\/|abcdef|\.js\b|REPL
   const note = W._spokenNote('🔧 Ship stopped.\n\n' + 'Another full sentence here. '.repeat(100) + '\nBatch: worker/1-a');
   assert.ok(note.length <= W.VOICE_MAX && /The rest is in the written report\.$/.test(note) && !/worker\//.test(note), note.length);
   assert.ok(!/The rest/.test(W._spokenNote('✅ Shipped. Redeploying now.')));
+
+  // ---- 8. the default tell passes the essentials to the bot's own voice layer (a fallback never reads it all) ----
+  told.length = 0;
+  W._setDeps({ ...base, voice: async () => false, summarize: async () => summary });
+  W._report({ ...w, id: '10' }); await sleep(60);
+  assert.ok(told.length === 1, 'text sent');
+  W._setDeps(null); // the real default deps: tell → telegram.sendMessage with { spoken }
+  tgSent.length = 0;
+  await W.tellOwner('✅ long text '.repeat(200), 'jarvis');
+  assert.deepStrictEqual(tgSent[0].o, {}, 'no spoken option when none is given');
+
+  // ---- 9. review / auto-fix rundowns (autoFix.send): the bot voices only their essentials ----
+  const rundown = `🔍 Nightly review — 2 things fixed, waiting on your push.
+
+ROOT CAUSE
+A.R.A. answered the wrong question because her lookup round dropped his message (server/personaRuntime.js:1201).
+
+FIXED
+- The lookup round now restates his message first, so she answers it.
+
+TESTS
+- node server/scripts/test-status-question.js: 12 of 12 pass.
+
+WHAT CAN GO WRONG
+- ${'A long risk line. '.repeat(40)}
+
+Say "push" to ship job #317 (https://github.com/o/r/issues/317).`;
+  const rd = W.spokenRundown(rundown);
+  assert.match(rd, /^Nightly review — 2 things fixed, waiting on your push\./);
+  assert.match(rd, /What was wrong: A\.R\.A\. answered the wrong question|What was wrong: Ara answered the wrong question|What was wrong: Ar-rah answered the wrong question/);
+  assert.match(rd, /What I did: The lookup round now restates his message first/);
+  assert.match(rd, /Say push to ship it\.$/);
+  assert.ok(!BANNED.test(rd) && !/risk line/.test(rd) && rd.length <= W.VOICE_MAX, 'rundown essentials only: ' + rd);
+  const AF = require('../autoFix');
+  tgSent.length = 0;
+  await AF.send(rundown);
+  assert.strictEqual(tgSent[0].t, rundown, 'the text goes whole');
+  assert.strictEqual(tgSent[0].o.spoken, rd, 'the voice gets the essentials');
+  tgSent.length = 0;
+  await AF.send('✅ Fixed and proven live — short one.');
+  assert.deepStrictEqual(tgSent[0].o, {}, 'a short message is voiced as it is');
+  assert.ok(W.spokenRundown('Just one line, no sections at all.').length > 10);
+  // no DID section: the wrong line is said once, not twice
+  const once = W.spokenRundown('🔍 Nightly review — fixed.\n\nROOT CAUSE\nA.R.A. answered the wrong question (server/personaRuntime.js:1201).');
+  assert.strictEqual((once.match(/answered the wrong question/g) || []).length, 1, once);
+  assert.ok(!/\(|:1201/.test(once), 'no leftover brackets or line numbers: ' + once);
+  const once2 = W.spokenReport({ id: '11', title: 'T', kind: 'code', status: 'done', result: 'DONE\nROOT CAUSE\nThe voice read everything.\n' + 'x'.repeat(700) });
+  assert.strictEqual((once2.match(/The voice read everything/g) || []).length, 1, once2);
 
   console.log('test-worker-voice-short: ok');
   process.exit(0);
