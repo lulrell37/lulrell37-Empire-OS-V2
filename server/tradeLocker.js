@@ -486,10 +486,10 @@ async function tlOrdersHistory() {
 // broker drops while the market order fills; ensureStop then re-sent the same bad
 // price every 5 minutes. Now, with no precision from the broker, a price keeps the
 // decimals its size needs (roundPrice: 2 from 100 up, 3 from 10, 5 below), the same
-// as before for gold, Bitcoin, the Nasdaq and USD/JPY. `legacy` (his own hand orders,
-// owner's rule 2026-12-11: nothing about his manual orders changes) keeps the old 2.
-const roundPx = (m, v, legacy = false) => (Number.isInteger(m?.pricePrecision) ? +Number(v).toFixed(m.pricePrecision)
-  : legacy ? +Number(v).toFixed(2) : roundPrice(v));
+// as before for gold, Bitcoin, the Nasdaq and USD/JPY. His own hand orders get the same fix since the owner
+// OK'd it (2026-12-13); `legacy` is still accepted from the callers but changes nothing.
+const roundPx = (m, v, legacy = false) => (void legacy, Number.isInteger(m?.pricePrecision) ? +Number(v).toFixed(m.pricePrecision)
+  : roundPrice(v));
 
 // `limitPrice`: a resting limit order at that price (GTC) instead of a market
 // order — quick scalps wait back at the pullback zone rather than buying the

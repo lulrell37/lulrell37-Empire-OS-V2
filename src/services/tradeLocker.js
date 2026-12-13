@@ -10,7 +10,7 @@
 // column order is fixed by /trade/config (hardcoded below from the docs).
 import{loadTradeCreds,loadBackend}from './keyStore';
 import{getSetting}from './database';
-import{closedBars,analyzeStructure,keyLevels,chartModel,formatMarketRead,zoneStop}from './marketStructure';
+import{closedBars,analyzeStructure,keyLevels,chartModel,formatMarketRead,zoneStop,roundPrice}from './marketStructure';
 
 // Hand the TradeLocker login to the backend once, so the server-side T.A.L.O.N.
 // auto-trade loop and W.I.R.E.'s news-trade hand-off can reach the account
@@ -243,7 +243,9 @@ export async function tlInstrument(symbol='XAUUSD'){
     id:inst.tradableInstrumentId,name:inst.name,
     tradeRouteId:trade?.id,infoRouteId:info?.id,
     precision:inst.quantityPrecision??inst.pricePrecision??2,
-    pricePrecision:Number.isInteger(inst.pricePrecision)?inst.pricePrecision:2,
+    // null when the broker doesn't say: orders then round by the price's size (roundPrice). The old fallback of 2
+    // sent EUR/USD stops as 1.08 / 1.09, which the broker drops (owner OK'd the fix for his own orders, 2026-12-13).
+    pricePrecision:Number.isInteger(inst.pricePrecision)?inst.pricePrecision:null,
   };
   session.instruments[symbol]=meta;
   return meta;
@@ -366,7 +368,7 @@ export async function tlPlaceOrder({symbol='XAUUSD',side,qty=MAX_QTY,stopLoss,ta
     if(loss>GOLD_MAX_LOSS+1e-6)throw new Error(`the ${mk} stop is ${Math.abs(entry-Number(stopLoss)).toFixed(2)} from entry: that's $${loss.toFixed(2)} at ${q} lot, over the $${GOLD_MAX_LOSS} limit, so no order was placed`);
   }
   // On the instrument's own price precision, so the broker doesn't drop an off-tick stop.
-  const px=v=>+Number(v).toFixed(m.pricePrecision??2);
+  const px=v=>Number.isInteger(m.pricePrecision)?+Number(v).toFixed(m.pricePrecision):roundPrice(v);
   const body={
     tradableInstrumentId:m.id,routeId:m.tradeRouteId,
     side,qty:q,type:'market',validity:'IOC',price:0,

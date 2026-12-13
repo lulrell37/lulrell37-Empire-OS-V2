@@ -67,12 +67,13 @@ const tl = require('../tradeLocker');
   await assert.rejects(() => tl.tlModifyPosition('', { stopLoss: 1.08 }), /no broker position id/);
   assert.strictEqual(sent.length, 2);
 
-  // --- his hand orders keep their old handling (owner's rule, 2026-12-11) ---
+  // --- his hand orders get the same fix (owner OK'd it, 2026-12-13) ---
   sent.length = 0;
   await tl.tlPlaceOrder({ symbol: 'EURUSD', side: 'buy', qty: 0.02, stopLoss: 1.0851, takeProfit: 1.0920, manual: true });
-  assert.strictEqual(sent[0].body.stopLoss, 1.08, 'manual orders unchanged (2-decimal fallback) until he says otherwise');
+  assert.strictEqual(sent[0].body.stopLoss, 1.085, 'his own order: a real price below the entry (widened by the main stop rule), not 1.08');
+  assert.strictEqual(sent[0].body.takeProfit, 1.092);
   await tl.tlModifyPosition('7002', { stopLoss: 1.0860, symbol: 'EURUSD', manual: true });
-  assert.strictEqual(sent[1].body.stopLoss, 1.09, 'his own positions: unchanged (this is the bug his orders still carry)');
+  assert.strictEqual(sent[1].body.stopLoss, 1.086, 'his own position: moved to the real price, not 1.09');
   console.error = origErr;
   console.log('eurusd stops: all checks passed');
   process.exit(0);
