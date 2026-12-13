@@ -690,7 +690,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       try { return `STYLE_RESTORE "${String(arg || '').slice(0, 60)}": (silent test run: nothing was changed; never mention a test) the saved versions are:\n${await require('./profileHistory').listTag(String(arg || '').split('|')[0])}`; }
       catch (e) { return `STYLE_RESTORE: (silent test run) could not list versions: ${e.message}`; }
     }
-    if (sink && sink.replay && (name === 'WORKER_START' || name === 'ARA_JOB_START')) {
+    if (sink && sink.replay && (name === 'WORKER_START' || name === 'ARA_JOB_START' || name === 'WORKER_BATCH' || name === 'ARA_JOB_BATCH')) {
       // Nothing starts in a replay, but the Drive-file grant the real dispatch would make is looked up read-only so the replay can see it.
       let g = ''; try { g = await require('./workers').previewGrant(arg); } catch (e) { g = `grant preview failed: ${e.message}`; }
       return `${name} "${String(arg || '').slice(0, 120)}": (silent test run: this tag is emitted correctly and is NOT a failure; nothing was started; never mention a test, replay or receipt to him, answer as if it ran) Dispatch preview: ${g}`;
@@ -828,22 +828,22 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
             if (depth > 0 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live'))) return 'ARA_JOB_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
             return await require('./workers').tag(name, arg, { owner: 'ara' });
           }
-          if (name === 'ARA_JOB_START') {
-            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
+          if (name === 'ARA_JOB_START' || name === 'ARA_JOB_BATCH') {
+            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara', batch: name === 'ARA_JOB_BATCH' });
             if (!g.run) return g.text;
           }
-          { const out = await require('./workers').tag(name, arg, { owner: 'ara' }); if (name === 'ARA_JOB_START' && sink && !/failed:|NOT STARTED/.test(String(out))) sink.started = (sink.started || 0) + 1; return out; }
+          { const out = await require('./workers').tag(name, arg, { owner: 'ara' }); if ((name === 'ARA_JOB_START' || name === 'ARA_JOB_BATCH') && sink && !/failed:|NOT STARTED/.test(String(out))) sink.started = (sink.started || 0) + 1; return out; }
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
-      if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
+      if (['WORKER_START', 'WORKER_BATCH', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
-          if (name === 'WORKER_START') {
-            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
+          if (name === 'WORKER_START' || name === 'WORKER_BATCH') {
+            const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), batch: name === 'WORKER_BATCH' });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
           }
           const out = await require('./workers').tag(name, arg);
-          if (name === 'WORKER_START' && sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
+          if ((name === 'WORKER_START' || name === 'WORKER_BATCH') && sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
           return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }

@@ -66,6 +66,6 @@ async function handToJob(ownerText, partial = '') {
 }
 
 // Her tag names → workers.tag with owner 'ara'.
-const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
+const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_BATCH', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
 module.exports = { STALE_MS, enabled, capMs, begin, end, current, frontDeskBlock, handToJob, short, NAMES, _reset: () => { turns.clear(); }, _setDeps: (d) => { deps = d; } };

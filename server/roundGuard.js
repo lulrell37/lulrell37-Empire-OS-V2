@@ -12,7 +12,7 @@
 // node server/scripts/test-round-guard.js
 const { stripQuoted } = require('./followThrough');
 
-const JOB_TAG = /^(?:WORKER_START|WORKER_SHIP|WORKER_MESSAGE|ARA_JOB_START|ARA_JOB_SHIP|ARA_JOB_MESSAGE)$/;
+const JOB_TAG = /^(?:WORKER_START|WORKER_BATCH|WORKER_SHIP|WORKER_MESSAGE|ARA_JOB_START|ARA_JOB_BATCH|ARA_JOB_SHIP|ARA_JOB_MESSAGE)$/;
 const WINDOW_MS = 30 * 60 * 1000;
 
 // Did this turn start / queue / pass a note to a job? `tags` = every tag emitted in any round, `looked` = the lookup receipts.
