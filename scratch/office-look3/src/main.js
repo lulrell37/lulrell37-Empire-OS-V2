@@ -230,7 +230,7 @@ function leaveHome(){if(busy)return;busy=true;fadeTo(1,500);later(()=>{setMode('
 function snapCam(){cam.loose=false;const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
 
 // ---- input
-const ptrs=new Map();let drag=null,pinch0=0,twist0=null,mid0=null,downAt=0;
+const ptrs=new Map();let drag=null,pinch0=0,twist0=null,mid0=null,downAt=0,prevDown=null;
 // Free camera (owner, 2026-12-13: "I don't like how the camera is locked on me, I should be able to go wherever with the
 // camera"): one finger drags the view around (the camera stops following him until ◎ or a new place), two fingers pinch to
 // zoom, twist to turn and slide up/down to tilt; with a mouse, left-drag moves, right-drag turns. cam.px/pz = where it looks.
@@ -241,7 +241,9 @@ function panBy(dx,dy){if(!cam.loose){cam.loose=true;cam.px=cam.tx;cam.pz=cam.tz;
 function follow0(){cam.loose=false;}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
-  if(ptrs.size===1){const turn=e.pointerType==='mouse'&&(e.button===1||e.button===2||e.shiftKey);const pid=turn?null:pickPersona(e.clientX,e.clientY);drag={pid,turn};if(e.button===1)e.preventDefault();}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);twist0=Math.atan2(b.y-a.y,b.x-a.x);mid0=(a.y+b.y)/2;}});
+  if(ptrs.size===1){// owner, 2026-12-13: "1 click hold to drag, double click hold to rotate camera" (mouse or finger); right / middle / shift-drag turn too
+  const now=performance.now(),dbl=prevDown&&now-prevDown.t<380&&Math.hypot(e.clientX-prevDown.x,e.clientY-prevDown.y)<36;prevDown=dbl?null:{t:now,x:e.clientX,y:e.clientY};
+  const turn=dbl||(e.pointerType==='mouse'&&(e.button===1||e.button===2||e.shiftKey));const pid=turn?null:pickPersona(e.clientX,e.clientY);drag={pid,turn};if(e.button===1)e.preventDefault();}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);twist0=Math.atan2(b.y-a.y,b.x-a.x);mid0=(a.y+b.y)/2;}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;
