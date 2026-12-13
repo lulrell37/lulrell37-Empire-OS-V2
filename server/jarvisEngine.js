@@ -352,7 +352,7 @@ const failKind = (msg) => /weekly limit|usage limit|hit your .{0,20}limit|limit 
 
 // dir/brief/ownSession: a worker (server/workers.js) runs in its own worktree with
 // its own brief and never touches his resumed session.
-function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, brief = null, ownSession = true, timeoutMs = null, via = '', model = null }) {
+function spawnTurn({ prompt, persona, resume, onProgress, onTool, signal, dir = null, brief = null, ownSession = true, timeoutMs = null, via = '', model = null }) {
   return new Promise(async (resolve, reject) => {
     const useModel = model || (dir ? CODE_MODEL() : MODEL());
     const blocked = limitError(useModel);
@@ -398,7 +398,7 @@ function spawnTurn({ prompt, persona, resume, onProgress, signal, dir = null, br
       }
       if (ev.type === 'assistant' && !ev.parent_tool_use_id && ev.message && Array.isArray(ev.message.content)) {
         for (const b of ev.message.content) {
-          if (b.type === 'tool_use' && onProgress) onProgress(describeTool(b));
+          if (b.type === 'tool_use') { if (onTool) { try { onTool(b); } catch {} } if (onProgress) onProgress(describeTool(b)); }
           if (b.type === 'text' && b.text && b.text.trim()) lastText = b.text.trim();
         }
       } else if (ev.type === 'rate_limit_event') {
@@ -453,7 +453,7 @@ let busy = 0;
 // instead of queueing them.
 let running = null;
 const current = () => (running ? { ...running } : null);
-async function turn(prompt, { persona = '', onProgress: progress, signal, source = 'telegram', ownerText, resumes = 0, recent = '' } = {}) {
+async function turn(prompt, { persona = '', onProgress: progress, onTool, signal, source = 'telegram', ownerText, resumes = 0, recent = '' } = {}) {
   const id = crypto.randomUUID();
   const onProgress = (p) => { if (running && running.id === id) { running.step = p; } if (progress) progress(p); };
   const go = async () => {
@@ -481,11 +481,11 @@ async function turn(prompt, { persona = '', onProgress: progress, signal, source
       // Sonnet first; if it fails or refuses, the same turn once more on Opus (a gone session, a cancel and the desk cap are not model problems).
       const attempt = async (pr, rs) => {
         const model = FRONT_MODEL();
-        try { return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, signal, via: source, model }); }
+        try { return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, onTool, signal, via: source, model }); }
         catch (e) {
           if (!isSonnet(model) || e.resumeFailed || e.deskTimeout || e.name === 'AbortError' || limitError(OPUS)) throw e; // a limit on Sonnet alone can still be answered by Opus; both limited = noted per model, no spawn
           console.error(`jarvis engine failed: sonnet: ${String(e.message).slice(0, 300)}`);
-          return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, signal, via: `${source} (opus retry)`, model: CODE_MODEL() });
+          return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, onTool, signal, via: `${source} (opus retry)`, model: CODE_MODEL() });
         }
       };
       let out;
