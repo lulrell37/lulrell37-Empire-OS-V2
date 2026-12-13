@@ -14,7 +14,7 @@ const br = require('../bookReports');
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const sent = [], claims = new Set(), told = [], gens = [];
 let stash = null, stashFails = false, sendFails = false, awayNow = false, genImpl, claimFails = false;
-let ideaN = 0;
+let ideaN = 0, voiceBusyNow = false;
 const IDEAS = ['Win before the battle by choosing fights already decided in your favor through preparation and position.',
   'Small habits compound: one percent better each day adds up to a different person within a year.',
   'Never outshine the master: make the people above you feel comfortable and safe in their position.',
@@ -34,6 +34,7 @@ ic._setDeps({
   businesses: async () => ['Empire Digital', 'Blessed Visionary Clothing'],
   profile: async () => '',
   away: async () => awayNow,
+  voiceBusy: async () => voiceBusyNow,
   claim: async (name) => { if (claimFails) return false; if (claims.has(name)) return false; claims.add(name); return true; },
   tell: async (k, t) => { told.push([k, t]); },
   random: rnd,
@@ -41,7 +42,11 @@ ic._setDeps({
 });
 // Dec = EST (UTC-5): local HH:MM on 2026-12-13 → Date
 const et = (h, m = 0, d = 13) => new Date(Date.UTC(2026, 11, d, h + 5, m));
+// a tick at minute-of-day m (ticks on :00 / :30 are left to the drill, so those move a minute later)
+const atM = (m, d = 13) => { if (m % 30 === 0) m += 1; return et(Math.floor(m / 60), m % 60, d); };
 const st = () => JSON.parse(store.idea_cards);
+// when slot k really opens: its time, but never sooner than an hour after the last card that went out
+const openOf = (k, day = '2026-12-13') => { const sl = st().days[day].slots; const sentM = sl.filter((x) => x.sent).map((x) => x.sentM ?? x.t); return Math.max(sl[k].t, sentM.length ? Math.max(...sentM) + 60 : -Infinity); };
 const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
 
 (async () => {
@@ -68,7 +73,7 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
 
   // ---- slot 1 due: a card goes out, from a reported book (her report is the source), and is stashed
   store.book_reports = JSON.stringify({ list: br.SEED, done: [{ title: 'The Art of War', author: 'Sun Tzu', day: '2026-12-10' }], skipped: [{ title: 'Atomic Habits' }] });
-  const at0 = et(Math.floor(t0 / 60), t0 % 60);
+  const at0 = atM(t0);
   let r = await ic.tick({ now: at0 });
   assert(r.sent, JSON.stringify(r));
   assert(/^💡 Key idea — .+ \(.+\)\n\n.+\n\nFor you: .+/s.test(sent[0]), sent[0]);
@@ -88,7 +93,7 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
 
   // ---- the next slot waits a full hour after the last card actually went out
   const t1 = st().days['2026-12-13'].slots[1].t;
-  r = await ic.tick({ now: et(Math.floor(t1 / 60), t1 % 60) });
+  r = await ic.tick({ now: atM(openOf(1)) });
   assert(r.sent, JSON.stringify(r));
   assert.strictEqual(sent.length, 2);
 
@@ -96,7 +101,7 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   ideaN = 0;   // the generator offers idea #0 again (already used) → retried, idea #1 is new? #1 was used too, so a 3rd book is tried
   const used = st().used.length;
   const t2 = st().days['2026-12-13'].slots[2].t;
-  r = await ic.tick({ now: et(Math.floor(t2 / 60), t2 % 60) });
+  r = await ic.tick({ now: atM(openOf(2)) });
   assert(r.sent, JSON.stringify(r));
   const u = st().used; assert.strictEqual(u.length, used + 1);
   const pairs = new Set(u.map((x) => `${x.book}|${x.idea}`)); assert.strictEqual(pairs.size, u.length, 'no idea given twice');
@@ -119,11 +124,11 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   awayNow = true;
   const t3 = st().days['2026-12-13'].slots[3].t;
   const usedBefore = st().used.length, gensBefore = gens.length;
-  r = await ic.tick({ now: et(Math.floor(t3 / 60), t3 % 60) });
+  r = await ic.tick({ now: atM(openOf(3)) });
   assert.strictEqual(r.skipped, 'away');
   assert.strictEqual(st().used.length, usedBefore); assert.strictEqual(gens.length, gensBefore, 'no AI call while away');
   // still away past the late window → the slot lapses as "he was away"
-  r = await ic.tick({ now: et(Math.floor((t3 + 50) / 60), (t3 + 50) % 60) });
+  r = await ic.tick({ now: atM(openOf(3) + 50) });
   assert.strictEqual(st().days['2026-12-13'].slots[3].missed, 'he was away');
   assert.strictEqual(st().used.length, usedBefore);
   awayNow = false;
@@ -133,21 +138,21 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   sendFails = true;
   const t4 = st().days['2026-12-13'].slots[4].t;
   const errs = []; const ce = console.error; console.error = (m) => errs.push(String(m));
-  r = await ic.tick({ now: et(Math.floor(t4 / 60), t4 % 60) });
+  r = await ic.tick({ now: atM(openOf(4)) });
   assert(r.failed && /telegram down/.test(r.failed));
   assert(errs.some((e) => /^idea cards failed: telegram down/.test(e)), 'logs "idea cards failed:" for the sentinel');
   const pend = st().pending; assert(pend && pend.card, 'the written card is kept');
   assert.strictEqual(st().used.length, usedBefore, 'a card that never went out uses no idea');
   const gn = gens.length;
   sendFails = false;
-  r = await ic.tick({ now: et(Math.floor((t4 + 5) / 60), (t4 + 5) % 60) });
+  r = await ic.tick({ now: atM(openOf(4) + 5) });
   console.error = ce;
   assert(r.sent); assert.strictEqual(gens.length, gn, 'the kept card is sent, not rewritten');
   assert(sent[sent.length - 1].includes(pend.card.idea));
   // giving up after 3 tries
   const sx = st(); sx.days['2026-12-14'] = { planned: true, slots: [{ i: 0, t: 600, tries: 0 }] }; store.idea_cards = JSON.stringify(sx);
   sendFails = true; console.error = () => {};
-  for (const m of [0, 5, 10]) await ic.tick({ now: et(10, m, 14) });
+  for (const m of [5, 10, 15]) await ic.tick({ now: et(10, m, 14) });
   console.error = ce; sendFails = false;
   assert.strictEqual(st().days['2026-12-14'].slots[0].missed, 'failed');
   assert(told.some(([k, t]) => k === 'idea-cards-failed' && /gave up after 3 tries/.test(t)), 'A.R.A. is told when a card gives up');
@@ -155,13 +160,15 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   // ---- the Drive append: a failure queues it, the next tick adds it; nothing is lost or doubled
   stashFails = true; console.error = () => {};
   const sy = st(); sy.days['2026-12-15'] = { planned: true, slots: [{ i: 0, t: 600, tries: 0 }] }; store.idea_cards = JSON.stringify(sy);
-  r = await ic.tick({ now: et(10, 0, 15) });
+  r = await ic.tick({ now: et(10, 5, 15) });
   console.error = ce;
   assert(r.sent && r.stash === false);
   assert.strictEqual(st().stashQueue.length, 1, 'waiting for Drive');
   stashFails = false;
-  await ic.tick({ now: et(10, 5, 15) });
-  assert.strictEqual(st().stashQueue.length, 0);
+  await ic.tick({ now: et(10, 10, 15) });
+  assert.strictEqual(st().stashQueue.length, 1, 'a failing Drive is not hammered every 5 minutes');
+  await ic.tick({ now: et(10, 40, 15) });
+  assert.strictEqual(st().stashQueue.length, 0, 'retried after 30 minutes');
   const last = st().used[st().used.length - 1];
   assert.strictEqual(stash.split(last.idea).length - 1, 1, 'appended exactly once');
   // creating the note when it doesn't exist yet
@@ -171,7 +178,7 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   // ---- quotes: paraphrase only (an unsourced quote loses its marks; a sourced one stays)
   genImpl = async () => JSON.stringify({ idea: 'He says "all warfare is based on deception and misdirection always" so plan for it.', apply: 'Keep your launch dates quiet until Blessed Visionary drops.' });
   const sq = st(); sq.days['2026-12-16'] = { planned: true, slots: [{ i: 0, t: 600, tries: 0 }] }; store.idea_cards = JSON.stringify(sq);
-  r = await ic.tick({ now: et(10, 0, 16) });
+  r = await ic.tick({ now: et(10, 5, 16) });
   assert(r.sent); assert(!/"all warfare/.test(sent[sent.length - 1]) && /all warfare is based/.test(sent[sent.length - 1]));
   // command tags never ride out of a card
   assert.strictEqual(ic.parseCard('{"idea":"An idea long enough to be a card [SAVE_NOTE: x | y] here ok.","apply":"Apply it to Empire Digital today."}').idea.includes('['), false);
@@ -203,6 +210,39 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   assert(/Idea cards: ON — 4 a day/.test(await ic.tag('IDEA_CARDS', '', {})));
   assert.strictEqual(await ic.tag('BOOKS', '', { asked: HIS }), '', 'not its tag');
 
+  // ---- a settings change made while a card is being written is never overwritten by the tick
+  const sr = st(); sr.days['2026-12-19'] = { planned: true, slots: [{ i: 0, t: 600, tries: 0 }] }; store.idea_cards = JSON.stringify(sr);
+  const gi2 = genImpl; genImpl = async (sys, p) => { await ic.tag('IDEA_CARDS_SET', 'count=2; from=10am; to=7pm', { asked: HIS, now: et(10, 5, 19) }); return gi2(sys, p); };
+  r = await ic.tick({ now: et(10, 5, 19) }); genImpl = gi2;
+  assert(r.sent, JSON.stringify(r));
+  assert.deepStrictEqual(st().settings, { count: 2, from: '10:00', to: '19:00' }, 'his change survived the card');
+  assert(st().days['2026-12-19'].slots.some((x) => x.sent), 'and the card is recorded');
+
+  // ---- the server stops mid-send: the card counts as sent and is never sent again
+  const sk = st(); const ck = { title: 'The Prince', author: 'Niccolò Machiavelli', idea: 'It is safer to be feared than loved when you cannot be both, so build respect you can enforce.', apply: 'Set firm payment terms for Empire Digital clients.' };
+  sk.days['2026-12-20'] = { planned: true, slots: [{ i: 0, t: 600, tries: 1, sending: true }, { i: 1, t: 700, tries: 0 }] }; sk.pending = { day: '2026-12-20', card: ck }; sk.running = null;
+  store.idea_cards = JSON.stringify(sk);
+  const n0 = sent.length; console.error = () => {};
+  r = await ic.tick({ now: et(10, 20, 20) }); console.error = ce;
+  assert.strictEqual(sent.length, n0, 'not re-sent');
+  const s20 = st(); assert(s20.days['2026-12-20'].slots[0].sent && s20.days['2026-12-20'].slots[0].uncertain);
+  assert(s20.used.some((x) => x.idea === ck.idea), 'its idea is used up'); assert.strictEqual(s20.pending, null);
+  assert(stash.includes(ck.idea), 'and it is in the stash');
+  // the same after midnight: yesterday's cut-off send is still counted, not lost
+  const sk2 = st(); const ck2 = { ...ck, title: 'Mastery', author: 'Robert Greene', idea: 'Spend years in apprenticeship absorbing skills before you try to stand out on your own terms.' };
+  sk2.days['2026-12-20'].slots[1] = { i: 1, t: 1250, tries: 1, sending: true }; sk2.pending = { day: '2026-12-20', card: ck2 }; store.idea_cards = JSON.stringify(sk2);
+  console.error = () => {}; await ic.tick({ now: et(0, 10, 21) }); console.error = ce;
+  assert(st().used.some((x) => x.idea === ck2.idea && x.day === '2026-12-20') && st().days['2026-12-20'].slots[1].sent);
+
+  // ---- never on top of another of her voice notes: :00 / :30 ticks and a voice note in the last minute wait
+  const sv = st(); sv.days['2026-12-21'] = { planned: true, slots: [{ i: 0, t: 600, tries: 0 }] }; store.idea_cards = JSON.stringify(sv);
+  assert.strictEqual((await ic.tick({ now: et(10, 0, 21) })).skipped, 'waiting for a quiet minute');
+  voiceBusyNow = true;
+  assert.strictEqual((await ic.tick({ now: et(10, 5, 21) })).skipped, 'waiting for a quiet minute');
+  voiceBusyNow = false;
+  assert((await ic.tick({ now: et(10, 10, 21) })).sent, 'goes on the next quiet tick');
+  assert.strictEqual(st().days['2026-12-21'].slots[0].tries, 1, 'waiting used no try');
+
   // ---- switches and env
   assert.deepStrictEqual(sw.match('idea cards'), ['idea_cards']);
   assert.deepStrictEqual(sw.match('the daily book report'), ['book_reports'], 'book reports still match on their own');
@@ -213,7 +253,7 @@ const HIS = 'Stephanie, only send me 3 cards a day, from 10am to 8pm';
   claimFails = true;
   const sc = st(); sc.days['2026-12-18'] = { planned: true, slots: [{ i: 0, t: 600, tries: 0 }] }; store.idea_cards = JSON.stringify(sc);
   const before = sent.length;
-  assert.strictEqual((await ic.tick({ now: et(10, 0, 18) })).skipped, 'claimed elsewhere'); assert.strictEqual(sent.length, before);
+  assert.strictEqual((await ic.tick({ now: et(10, 5, 18) })).skipped, 'claimed elsewhere'); assert.strictEqual(sent.length, before);
   claimFails = false;
 
   // ---- the prompt carries the tags; her other desks untouched

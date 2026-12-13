@@ -57,6 +57,7 @@ const D = () => deps || {
   profile: () => require('./ownerProfile').profileBlock('stephanie').catch(() => ''),
   away: () => require('./away').isAway('stephanie'),          // AWAY and condition HOLDs both
   claim: (name, at) => require('./cronClaims').claimSlot(name, at),
+  voiceBusy: async () => { const va = require('./voiceAll'); return va.recentlyVoiced('stephanie', require('./telegram').OWNER_ID); },
   tell: (k, t) => require('./loud').tellAra(k, t),
   random: Math.random,
   now: () => new Date(),
@@ -95,13 +96,14 @@ function planTimes(count, from, to, rnd = Math.random) {
 function planDay(s, day, nowM, rnd) {
   const rec = s.days[day] || (s.days[day] = { slots: [] });
   rec.slots = Array.isArray(rec.slots) ? rec.slots : [];
-  const sent = rec.slots.filter((x) => x.sent);
-  const lastSent = sent.length ? Math.max(...sent.map((x) => x.sentM ?? x.t)) : -Infinity;
-  const from = Math.max(toMin(s.settings.from), nowM + 1, lastSent + GAP);
-  const left = Math.max(0, s.settings.count - sent.length);
+  // Kept: history (sent / missed) and any slot already being tried (a card may be on its way right now).
+  const inFlight = (x) => !x.sent && !x.missed && ((x.tries || 0) > 0 || x.sending);
+  const kept = rec.slots.filter((x) => x.sent || x.missed || inFlight(x));
+  const busyM = kept.filter((x) => x.sent || inFlight(x)).map((x) => (x.sent ? (x.sentM ?? x.t) : Math.max(x.t, nowM)));
+  const from = Math.max(toMin(s.settings.from), nowM + 1, busyM.length ? Math.max(...busyM) + GAP : -Infinity);
+  const left = Math.max(0, s.settings.count - kept.filter((x) => x.sent || inFlight(x)).length);
   const times = planTimes(left, from, toMin(s.settings.to), rnd);
-  const kept = rec.slots.filter((x) => x.sent || x.missed);   // history stays; open slots are replaced
-  const base = rec.slots.reduce((m, x) => Math.max(m, x.i + 1), 0);
+  const base = rec.slots.reduce((m, x) => Math.max(m, x.i + 1), 0);   // new slots get new ids (new claim keys)
   rec.slots = [...kept, ...times.map((t, k) => ({ i: base + k, t, tries: 0 }))];
   rec.planned = true;
   return rec;
@@ -179,68 +181,112 @@ async function makeCard(s, rnd) {
 const cardText = (c) => `💡 Key idea — ${c.title} (${c.author})\n\n${c.idea}\n\nFor you: ${c.apply}`;
 const stashEntry = (c, day) => `${day} — ${c.title} (${c.author})\n${c.idea}\nFor you: ${c.apply}`;
 
-// Append the card to the Drive note; on failure it waits in stashQueue and goes on the next tick (never lost).
-async function flushStash(s) {
-  if (!s.stashQueue.length) return { ok: true };
+// Every state change re-reads the saved state first and changes only its own part, so a settings change
+// ([IDEA_CARDS_SET]) made while a card is being written is never overwritten by the tick's older copy.
+async function update(fn) { const s = await load(); const r = fn(s); await save(s); return r; }
+const slotOf = (s, day, i) => ((s.days[day] || {}).slots || []).find((x) => x.i === i);
+
+// Append queued cards to the Drive note; on failure they wait in stashQueue (never lost, never doubled: only the
+// entries that were written are taken off). A failing Drive is retried every STASH_RETRY_MS, or with a new card.
+const STASH_RETRY_MS = 30 * 60000;
+const MAX_QUEUE = 300;
+async function flushStash(s0, { force = false, now = Date.now() } = {}) {
+  const s = s0 || await load();
+  const batch = s.stashQueue.slice();
+  if (!batch.length) return { ok: true };
+  if (!force && s.stashFailAt && now - s.stashFailAt < STASH_RETRY_MS) return { ok: false, error: 'waiting to retry' };
   try {
-    const add = s.stashQueue.join('\n\n');
+    const add = batch.join('\n\n');
     const file = await D().stashFind();
     if (file) { const cur = String(await D().stashRead(file) || '').replace(/\s+$/, ''); await D().stashWrite(file, cur ? `${cur}\n\n${add}` : add); }
     else await D().stashCreate(`${STASH}\nKey-idea cards S.T.E.P.H.A.N.I.E. sent, newest at the bottom.\n\n${add}`);
-    s.stashQueue = [];
+    const drop = (q) => { const left = q.slice(); for (const e of batch) { const k = left.indexOf(e); if (k >= 0) left.splice(k, 1); } return left; };
+    s.stashQueue = drop(s.stashQueue); s.stashFailAt = 0;
+    if (!s0) await update((f) => { f.stashQueue = drop(f.stashQueue); f.stashFailAt = 0; });
     return { ok: true };
-  } catch (e) { console.error(`idea cards failed: drive stash: ${e.message}`); return { ok: false, error: e.message }; }
+  } catch (e) {
+    console.error(`idea cards failed: drive stash: ${e.message}`);
+    s.stashFailAt = now;
+    if (!s0) await update((f) => { f.stashFailAt = now; });
+    return { ok: false, error: e.message };
+  }
 }
 
 // ---- the tick ----------------------------------------------------------------------------------
+// Ticks at :00 and :30 are left to the drill (and the book report / theory of the day), so a card never lands
+// on top of another of her voice notes; a card is never sent within a minute of her last voice note either.
+const crowded = (nowM) => nowM % 30 === 0;
 let busy = false;
 async function tick({ now = D().now() } = {}) {
   if (!enabled()) return { skipped: 'off' };
   if (busy) return { skipped: 'busy' };
   busy = true;
   try {
-    const day = dayET(now), nowM = minutesET(now), rnd = D().random;
-    const s = await load();
-    if (s.stashQueue.length) { await flushStash(s); await save(s); }
-    let rec = s.days[day];
-    if (!rec || !rec.planned) { rec = planDay(s, day, nowM, rnd); await save(s); }
-    if (s.running && now.getTime() - s.running < RUN_STALE_MS) return { skipped: 'busy' };
+    const day = dayET(now), nowM = minutesET(now), t = now.getTime(), rnd = D().random;
+    let s = await load();
+    if (s.stashQueue.length) { await flushStash(null, { now: t }); s = await load(); }
+    if (!s.days[day] || !s.days[day].planned) s = await update((f) => { if (!f.days[day] || !f.days[day].planned) planDay(f, day, nowM, rnd); return f; });
+    const fresh = s.running && t - s.running < RUN_STALE_MS;
+    if (fresh) return { skipped: 'busy' };
+    // A card whose send started but never finished (the server stopped mid-send) may well have reached him:
+    // it is counted as sent, never sent again (an idea is never repeated).
+    const cutDay = Object.keys(s.days).find((d) => (s.days[d].slots || []).some((x) => x.sending && !x.sent));
+    const cut = cutDay && s.days[cutDay].slots.find((x) => x.sending && !x.sent);
+    if (cut) {
+      await update((f) => {
+        const x = slotOf(f, cutDay, cut.i); if (!x || x.sent) return;
+        const card = f.pending && f.pending.card;
+        x.sent = true; x.sentM = x.sentM ?? x.t; x.sending = false; x.uncertain = true; x.book = card ? card.title : x.book;
+        if (card && !isRepeat(f.used, card)) { f.used.push({ book: br().keyOf(card.title), title: card.title, idea: card.idea, day: cutDay }); f.stashQueue.push(stashEntry(card, cutDay)); }
+        f.pending = null; f.running = null;
+      });
+      console.error(`idea cards failed: a card's send was cut off by a restart; counted as sent so it is never repeated`);
+      await flushStash(null, { now: t });
+      s = await load();
+    }
+    const rec = s.days[day];
     const sent = rec.slots.filter((x) => x.sent);
     const lastSent = sent.length ? Math.max(...sent.map((x) => x.sentM ?? x.t)) : -Infinity;
-    let due = null, changed = false;
+    let due = null; const lapse = [];
     for (const x of rec.slots) {
       if (x.sent || x.missed) continue;
       const open = Math.max(x.t, lastSent + GAP);
-      if (nowM >= open + LATE || (x.tries || 0) >= MAX_TRIES) { x.missed = x.tries >= MAX_TRIES ? 'failed' : x.away ? 'he was away' : 'late'; changed = true; continue; }
+      if (nowM >= open + LATE || (x.tries || 0) >= MAX_TRIES) { lapse.push(x.i); continue; }
       if (nowM >= open && !due) due = x;
     }
-    if (changed) await save(s);
+    if (lapse.length) await update((f) => { for (const i of lapse) { const x = slotOf(f, day, i); if (x && !x.sent && !x.missed) x.missed = (x.tries || 0) >= MAX_TRIES ? 'failed' : x.away ? 'he was away' : 'late'; } });
     if (!due) return { skipped: 'not due' };
     if (await D().away().catch(() => false)) {                                    // the slot waits (or lapses); no idea used
-      if (!due.away) { due.away = true; await save(s); }
+      if (!due.away) await update((f) => { const x = slotOf(f, day, due.i); if (x) x.away = true; });
       return { skipped: 'away' };
     }
-    due.tries = (due.tries || 0) + 1; await save(s);
-    // One run per slot try, across processes and restarts (the try number makes a retry a new claim).
-    const at = Date.parse(`${day}T12:00:00Z`);                                  // the claim's key already names day/slot/try
-    if (!(await D().claim(`${KEY}|${day}|${due.i}|${due.tries}`, at))) return { skipped: 'claimed elsewhere' };
-    s.running = now.getTime(); await save(s);
-    let card = s.pending && s.pending.day === day ? s.pending.card : null;   // written but not sent: send it, don't rewrite
-    try {
-      if (!card) { card = await makeCard(s, rnd); s.pending = { day, card }; await save(s); }
-      await D().send(cardText(card));
-    } catch (e) {
-      s.running = null; await save(s);
+    if (crowded(nowM) || (await D().voiceBusy().catch(() => false))) return { skipped: 'waiting for a quiet minute' };
+    // Claim this try of the slot (a retry is a new claim), across processes and restarts.
+    const tries = await update((f) => { const x = slotOf(f, day, due.i); if (!x || x.sent || x.missed) return 0; x.tries = (x.tries || 0) + 1; return x.tries; });
+    if (!tries) return { skipped: 'not due' };
+    if (!(await D().claim(`${KEY}|${day}|${due.i}|${tries}`, Date.parse(`${day}T12:00:00Z`)))) return { skipped: 'claimed elsewhere' };
+    await update((f) => { f.running = t; });
+    const fail = async (e) => {
       console.error(`idea cards failed: ${e.message}`);
-      if (due.tries >= MAX_TRIES) { due.missed = 'failed'; await save(s); D().tell('idea-cards-failed', `idea cards failed: S.T.E.P.H.A.N.I.E.'s ${clock(due.t)} card gave up after ${MAX_TRIES} tries — ${e.message}`).catch(() => {}); }
+      const gaveUp = await update((f) => { f.running = null; const x = slotOf(f, day, due.i); if (!x) return false; x.sending = false; if (tries >= MAX_TRIES) { x.missed = 'failed'; return true; } return false; });
+      if (gaveUp) D().tell('idea-cards-failed', `idea cards failed: S.T.E.P.H.A.N.I.E.'s ${clock(due.t)} card gave up after ${MAX_TRIES} tries — ${e.message}`).catch(() => {});
       return { failed: e.message };
+    };
+    let card = s.pending && s.pending.day === day ? s.pending.card : null;   // written but not sent: send it, don't rewrite
+    if (!card) {
+      try { card = await makeCard(await load(), rnd); } catch (e) { return fail(e); }
+      await update((f) => { f.pending = { day, card }; });
     }
-    s.used.push({ book: br().keyOf(card.title), title: card.title, idea: card.idea, day });
-    due.sent = true; due.sentM = nowM; due.book = card.title;
-    s.pending = null; s.running = null;
-    s.stashQueue.push(stashEntry(card, day));
-    await save(s);
-    const st = await flushStash(s); await save(s);
+    await update((f) => { const x = slotOf(f, day, due.i); if (x) x.sending = true; });
+    try { await D().send(cardText(card)); } catch (e) { return fail(e); }
+    await update((f) => {
+      const x = slotOf(f, day, due.i); if (x) { x.sent = true; x.sentM = nowM; x.book = card.title; x.sending = false; }
+      f.used.push({ book: br().keyOf(card.title), title: card.title, idea: card.idea, day });
+      f.pending = null; f.running = null;
+      f.stashQueue.push(stashEntry(card, day));
+      if (f.stashQueue.length > MAX_QUEUE) { console.error(`idea cards failed: drive stash: ${f.stashQueue.length - MAX_QUEUE} oldest cards dropped from the Drive queue (Drive has been failing)`); f.stashQueue = f.stashQueue.slice(-MAX_QUEUE); }
+    });
+    const st = await flushStash(null, { force: true, now: t });
     return { sent: card.title, stash: st.ok };
   } finally { busy = false; }
 }
