@@ -294,7 +294,7 @@ async function tag(name, arg = '', { asked = '', depth = 0 } = {}) {
   await load();
   if (/^(all|everything)$/i.test(a)) {
     // "cancel all" only in his own top-level words (a relay never mass-cancels; a quoted bot line or "don't cancel all" isn't him).
-    if (depth > 0 || !require('./ownerWords').says(asked, /\bcancel\s+(all|everything)\b/i)) {
+    if (depth > 0 || !(await require('./intentJudge').orders('cancel all jobs', asked, 'cancel ALL of the running jobs at once (every one of them, not just one)', { fallback: (t) => require('./ownerWords').says(t, /\bcancel\s+(all|everything)\b/i) }))) {
       return `JOB_CANCEL: all refused. It only runs when his own message literally says "cancel all" or "cancel everything". Nothing cancelled. Ask him which job, or whether he means all.\n${await listText()}`;
     }
     const l = live();

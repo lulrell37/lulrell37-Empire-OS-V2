@@ -308,6 +308,7 @@ function gradedLines(results) {
 // "Pause the drills" in his words, done in code (owner, 2026-12-07: he asked her to pause the drills, she said done and
 // asked about the lesson again, nothing had run: pausing depended on the model writing [QUIZ_OFF]). His own message only;
 // voice-to-text "drools" / "drills" / "quizzes" count; questions, negations, conditionals and quotes never switch anything.
+// Since 2026-12-11 the decision is `drillJudged` (by meaning); these word lists are only its fallback for a stop when the model is out.
 const DRILL = /\b(?:drills?|drools?|dr[iu]ll?s|quiz(?:zes)?|multiplication(?: (?:drills?|questions|sets?|problems))?|math (?:questions|problems|drills?))\b/i;
 const PAUSE_VERBS = /\b(?:pause|stop|hold off|hold|cut off|turn(?:ed|ing)? (?:\w+ ){0,3}off|switch(?:ed|ing)? (?:\w+ ){0,3}off|no more|quit|cancel|skip|silence|mute|disable)\b/i;
 const RESUME_VERBS = /\b(?:resume|restart|start (?:\w+ ){0,3}again|turn(?:ed|ing)? (?:\w+ ){0,3}on|switch(?:ed|ing)? (?:\w+ ){0,3}on|back on|unpause|un-pause|bring (?:\w+ )?back|enable)\b/i;
@@ -356,15 +357,40 @@ function inventedSet(reply, q) {
   return inKey < 3;
 }
 const OWN_SET_ROUND = `[You just wrote a multiplication set yourself, but the code did not make it, so it has no answer key and his answers would be graded against an older set. Do it again the right way: emit [QUIZ_NOW] so the code sends a real set, and in your reply do NOT list any questions (the set is already in the chat). Do not mention this note.]`;
+// Judged by MEANING (Build Scope, agreed 2026-12-11: no phrase lists for his intent): one cheap model call reads his message
+// in S.T.E.P.H.A.N.I.E.'s chat and answers PAUSE_DAY (pause, and nothing else from her today), PAUSE, RESUME or NONE. Code keeps
+// out what can't be an order: empty text, bot-sent turns, pasted documents, and a message that is only numbers (his answers
+// to a set). Model out = the old word check, and only its "pause" side (a clear stop still stops; the drill never comes back
+// on without the judgment).
+const DRILL_SYSTEM = () => `You read ONE message Mr. Burrus sent S.T.E.P.H.A.N.I.E., his tutor. Every 30 minutes she sends him a multiplication drill (and spelling words). Decide what he is telling her about the drills and her messages. ${require('./intentJudge').COMMON}
+Answer exactly one word:
+PAUSE_DAY — he wants the drills (or all her messages) stopped for the rest of today ("don't send me nothing else for the rest of the day", "leave me alone today").
+PAUSE — he wants the drills paused / stopped / no more sets, with no time limit, or "stop sending me stuff".
+RESUME — he wants the drills started again / turned back on.
+NONE — anything else: answers to a set, lesson talk, a question about the drills, a "don't pause it", a conditional.`;
+async function drillJudged(asked) {
+  const J = require('./intentJudge');
+  const t = J.his(asked);
+  if (!t || t.length > 600 || /^\[/.test(t)) return null;
+  if (/^[\d\s.,;:!?#()×xX*=+\-/]+$/.test(t)) return null; // only numbers: his answers, never an order
+  const v = await J.choose('stephanie drill', DRILL_SYSTEM(), `His message:\n"""${t}"""\n\nOne word: PAUSE_DAY, PAUSE, RESUME or NONE.`, ['PAUSE_DAY', 'PAUSE', 'RESUME', 'NONE']);
+  if (v === 'PAUSE_DAY') return { want: 'off', until: 'day' };
+  if (v === 'PAUSE') return { want: 'off', until: 'ask' };
+  if (v === 'RESUME') return { want: 'on' };
+  if (v === 'NONE') return null;
+  // Model unavailable: only a clear stop in the old word check still stops.
+  if (drillIntent(t) === 'off') { const qi = quietIntent(t); return { want: 'off', until: qi ? qi.until : 'ask' }; }
+  return null;
+}
 async function applyDrillIntent(asked) {
-  const want = drillIntent(asked);
-  if (!want) return '';
+  const j = await drillJudged(asked);
+  if (!j) return '';
+  const want = j.want;
   const now = await isOn();
   if (want === 'off') {
     if (!now) return '[DRILL: he asked you to pause the drills and they are ALREADY paused for the rest of today (the code checked). Say so in a few words; nothing to do.]';
     await pauseForToday();
-    const qi = quietIntent(asked);
-    if (qi && qi.until === 'day') return '[DRILL PAUSED BY THE CODE just now because he asked you not to send him anything for the rest of the day: no sets, reminders or telling-off from A.R.A. today; the drill comes back by itself tomorrow (after the morning lesson, or when he says to start it). This is done (no tag needed); tell him that in a few words.]';
+    if (j.until === 'day') return '[DRILL PAUSED BY THE CODE just now because he asked you not to send him anything for the rest of the day: no sets, reminders or telling-off from A.R.A. today; the drill comes back by itself tomorrow (after the morning lesson, or when he says to start it). This is done (no tag needed); tell him that in a few words.]';
     return '[DRILL PAUSED BY THE CODE just now because he asked: no more sets for the rest of today. A pause always ends tonight: tomorrow the drill waits for the morning lesson (or an hour of quiet in it) and then starts again by itself. This is done (no tag needed); tell him in a few words and go on with the lesson.]';
   }
   if (now) return '';
@@ -435,4 +461,4 @@ async function quizTag(name, arg, asked = '') {
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
 const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. A pause lasts the rest of that day only; each morning the code holds the sets while that day's lesson is in progress (until it's checked off, or he's been quiet in your chat for an hour), then they start. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
 
-module.exports = { lessonHold, pauseForToday, LESSON_QUIET_MS, inventedSet, OWN_SET_ROUND, NO_OWN_SET, araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { lessonHold, pauseForToday, LESSON_QUIET_MS, inventedSet, OWN_SET_ROUND, NO_OWN_SET, araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled, drillJudged };

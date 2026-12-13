@@ -8,6 +8,9 @@
 //     frame) and pasted documents counted as his words.
 // `own()` returns only his words ('' for anything that isn't his); `says()` is a sentence-level verb check
 // that skips questions, negations and conditionals. Pure code, no AI. node server/scripts/test-owner-words.js
+// Since 2026-12-11 (Build Scope: no phrase-matching for his intent) the gates ask `intentJudge.orders()` instead, by meaning;
+// `says()` is only the fallback for a STOP / CANCEL when the model can't be reached (a clear stop still stops). `own()` is
+// still what decides whose words a message is.
 const BOT = /^\s*\[(SENT ON YOUR OWN|The server restarted|A HAND-OFF|IN THE EMPIRE GROUP CHAT|ONE OF YOUR OWN WORKERS|YOU SENT THIS TO|REDEPLOY|WAKE|OUT OF BAND|A\.R\.A\. FOUND)/i;
 const REPLY = /^\s*\[HE IS REPLYING TO [\s\S]*?not whatever came in after it\.\]\s*/;
 const LOOKUP = /\n*\[NOT Mr\. Burrus's words[\s\S]*$/;

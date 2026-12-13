@@ -113,14 +113,24 @@ function match(phrase) {
   return bestScore >= 0.5 ? best : [];
 }
 
-// Did his OWN words say "all"? (owner, 2026-12-04: a bare "stop" had switched everything off.)
-// Only a literal all / everything / every single thing / the whole team counts.
+// Did HIS own words mean "all"? (owner, 2026-12-04: a bare "stop" had switched everything off.) Judged by meaning
+// (2026-12-11, no phrase lists): one cheap model call says whether he meant every switch / everyone / the whole team rather
+// than one thing. Used by SWITCH_OFF: all, AWAY: all and HOLD: all. Model out = the old literal check (an all-word that isn't
+// negated), so "turn everything off" still stops everything and a bare "stop" still stops one thing.
 const ALL_WORDS = /\b(?:all|everything|every ?thing|every single thing|every one|everyone|everybody|the whole (?:team|empire)|the entire (?:team|empire))\b/i;
 const NEGATED_ALL = /\b(?:not|don'?t|do not|never|except|but not)\s+(?:(?:turn|switch|stop|shut|turning|switching|stopping)\s+)?(?:off\s+|on\s+)?(?:all|everything|every ?thing)\b/i;
-const saysAll = (asked) => {
+const saysAllLiteral = (asked) => {
   const t = String(asked || '').replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
   return ALL_WORDS.test(t) && !NEGATED_ALL.test(t);
 };
+const ALL_SYSTEM = () => `You read ONE message Mr. Burrus sent his AI team. Decide whether what he is telling them to do (stop, switch off, pause, hold, go quiet, or turn on) is meant for EVERYTHING / EVERYONE: every switch, loop and desk, or the whole team. A bare "stop", "stop that", "stop it", or a stop aimed at one thing, one persona or whatever just spoke is NOT everything. ${require('./intentJudge').COMMON}\nAnswer exactly one word: YES (he means everything / everyone) or NO.`;
+async function saysAll(asked) {
+  const J = require('./intentJudge');
+  const t = J.his(asked);
+  if (!t) return false;
+  const v = await J.choose('all or one', ALL_SYSTEM(), `His message:\n"""${t.slice(0, 1500)}"""\n\nDoes he mean everything / everyone? YES or NO.`, ['YES', 'NO']);
+  return v ? v === 'YES' : saysAllLiteral(t);
+}
 const isAllPhrase = (arg) => /^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(String(arg || '').toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim());
 
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
@@ -155,7 +165,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (!keys.length) return `${name}: no switch called "${arg}". ${list()}`;
   const allPhrase = isAllPhrase(arg);
   // A bare "stop" never means everything: "all" / a multi-switch OFF needs his own literal all-words.
-  if (!on && (allPhrase || keys.length > 3) && !saysAll(asked)) return `SWITCH_OFF refused: his words didn't say "all" / "everything", so ONE thing stops, not the whole Empire. Nothing changed. Stop only what he meant: the job running ([JOB_CANCEL: its id]), the desk or loop that sent the last message, or the one switch he named. If you can't tell which, ask him which one.`;
+  if (!on && (allPhrase || keys.length > 3) && !(await saysAll(asked))) return `SWITCH_OFF refused: his words didn't say "all" / "everything", so ONE thing stops, not the whole Empire. Nothing changed. Stop only what he meant: the job running ([JOB_CANCEL: its id]), the desk or loop that sent the last message, or the one switch he named. If you can't tell which, ask him which one.`;
   if (keys.length > 3 && !allPhrase) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
   const gated = (k) => k === 'trading' || MARKET_KEYS[k];
   let skipped = [];
@@ -164,7 +174,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (on && keys.some(gated)) {
     const t = require('./talonSwitch');
     // "Turn everything back on" (owner, 2026-12-05) covers trading and every market too.
-    if (allPhrase && t.ownerEverythingOn(asked)) {
+    if (allPhrase && await t.ownerEverythingOn(asked)) {
       everything = true;
       todo = keys.filter((k) => !gated(k));
     } else if ((await t.ownerIntent(asked, 'on')) !== 'yes') {
@@ -199,4 +209,4 @@ const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;
 
-module.exports = { saysAll, isAllPhrase, SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };
+module.exports = { saysAll, saysAllLiteral, isAllPhrase, SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };

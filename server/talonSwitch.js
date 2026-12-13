@@ -55,49 +55,36 @@ async function isHalted() {
 
 // His own words turning trading back on or off (owner, 2026-12-03: "Turn T.A.L.O.N. on",
 // "Open trading backup", "Turn TALON on" were refused; "I need smart A.I."). Decided by
-// meaning: a broad regex fast path for the plain case, then one cheap Claude yes/no for
-// everything else (split sentences, a trailing question or insult, voice-to-text errors).
-// Anything not sure is never refused silently: the persona asks him one short question and
-// his plain "yes" switches it (talon_switch_pending, 10 min).
-const NAME = '(?:t\\.?\\s*a\\.?\\s*l\\.?\\s*o\\.?\\s*n\\b\\.?|tal+[aeio]n|talin|tallon|talent)';
-const SUBJECT = new RegExp(`${NAME}|\\b(?:auto[- ]?trad\\w*|trading|trades?|him|it|the bot|bot)\\b`, 'i');
-const ON_WORDS = /\b(start|resume|restart|re-?start|turn(ed|ing)?\s+([\w.]+\s+){0,2}on|switch(ed|ing)?\s+([\w.]+\s+){0,2}on|power(ed)?\s+([\w.]+\s+){0,2}up|fire\s+([\w.]+\s+){0,2}up|open|re-?open|enable|activate|unpause|un-?pause|unhalt|un-?halt|back\s+(on|up|online|in)|on\s+again|let\s+(him|talon|t\.?a\.?l\.?o\.?n\.?)\s+(trade|go|run|back)|go\s+back\s+to\s+trading|bring\s+(him|talon)\s+back|wake)\b/i;
-const OFF_WORDS = /\b(stop|pause|halt|shut|kill|disable|deactivate|cut|turn(ed|ing)?\s+([\w.]+\s+){0,2}off|switch(ed|ing)?\s+([\w.]+\s+){0,2}off|power(ed)?\s+([\w.]+\s+){0,2}down|close\s+trading|no more trad\w*|back\s+off|off)\b/i;
-// A question, a negation, a conditional or a quote is never a plain "yes" on its own.
-const HEDGE = /\b(don'?t|do not|dont|never|not yet|no\s+(start|resume|turn|switch|trad)|hold off|wait|until|unless|if|when|whether|should|would|could|can|is|are|was|why|what|how|did|does|do)\b|\?|["“”]|\b(told|said|says|asked)\b/i;
-const YES = /^\s*(?:(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go ahead|do it|go for it|affirmative|correct|right)\b[\s,.!]*(?:please|do it|go ahead|turn (?:him|it|talon) on|switch (?:him|it) on)?[\s.!]*)$/i;
+// MEANING only (Build Scope, agreed 2026-12-11: "remove phrase-matching … including
+// T.A.L.O.N.'s on/off switch"): there is no keyword fast path any more; every request goes to
+// one cheap model call (`intentAI`). Code only keeps out what is never his order: empty
+// text, bot-sent turns and pasted documents. Unsure, or the check failing, never switches
+// him on and never refuses silently: the persona asks him one short question, and his answer
+// to it is judged the same way (talon_switch_pending, 10 min).
 const strip = (t) => String(t || '').replace(/^\[HE IS REPLYING TO[^\]]*\]\s*/i, '').trim();
 const isBotTurn = (t) => /^\[(SENT ON YOUR OWN|The server restarted)/.test(String(t || ''));
-// Sync fast path, kept as the exported ownerStarts: plain, unhedged, aimed at him or trading.
-const ownerStarts = (t) => { const x = strip(t); return !!x && x.length <= 1500 && !isBotTurn(x) && ON_WORDS.test(x) && SUBJECT.test(x) && !HEDGE.test(x) && !OFF_WORDS.test(x.replace(/\b(turn|switch)\s+\w*\s*on\b/i, '')); };
-const ownerStops = (t) => { const x = strip(t); return !!x && x.length <= 1500 && !isBotTurn(x) && OFF_WORDS.test(x) && SUBJECT.test(x) && !HEDGE.test(x) && !ON_WORDS.test(x); };
 
-const INTENT_SYSTEM = `You read ONE message Mr. Burrus typed or said to his AI team (voice-to-text, so words may be misheard: "Talon" may appear as Talin, Tallon, T.A.L.O.N., "talent"). T.A.L.O.N. is his trading persona; trading can be switched on or off, for everything or for one market. Decide whether the message is HIM asking to switch T.A.L.O.N. / trading (or a named market) ON, OFF, or neither.
-- "on": he is telling or asking them to turn trading back on / start / resume / open / enable it, even if the sentence is split up, has a question or an insult at the end ("turn Talon on, what's wrong with you?").
+const INTENT_SYSTEM = `You read ONE message Mr. Burrus typed or said to his AI team (voice-to-text, so words may be misheard: "Talon" may appear as Talin, Tallon, T.A.L.O.N., "talent"). T.A.L.O.N. is his trading persona; trading can be switched on or off, for everything or for one market. Decide whether the message is HIM asking to switch T.A.L.O.N. / trading (or a named market) ON, OFF, or neither. Judge by MEANING, never by keywords.
+- "on": he is telling or asking them to turn trading back on / start / resume / open / enable it, even if the sentence is split up, has a question or an insult at the end ("turn Talon on, what's wrong with you?"). If the team just asked him a yes/no question about switching it on (shown below as THE QUESTION HE IS ANSWERING), a plain yes to it is "on".
 - "off": he is telling or asking them to stop / pause / shut it off.
-- "other": a question about whether it is on ("is Talon on?"), a conditional ("if he loses again, turn him on"), a quote or report of someone else's words, a negation ("don't turn Talon on yet"), a request about something else, or a mention with no instruction.
+- "other": a question about whether it is on ("is Talon on?"), a conditional ("if he loses again, turn him on"), a quote or report of someone else's words, a negation ("don't turn Talon on yet"), a "no" to the question, a request about something else, or a mention with no instruction.
 Answer with only JSON: {"intent":"on"|"off"|"other","sure":true|false}. sure=false when you genuinely can't tell.`;
-async function intentAI(text) {
-  const out = await require('./llm').claudeText(INTENT_SYSTEM, [{ role: 'user', content: String(text).slice(0, 800) }], { maxTokens: 60, timeoutMs: 20000 });
+async function intentAI(text, { question = '' } = {}) {
+  const user = `${question ? `THE QUESTION HE IS ANSWERING (asked by the team just before): "${question}"\n\n` : ''}His message:\n${String(text).slice(0, 800)}`;
+  const out = await require('./intentJudge').ask(INTENT_SYSTEM, user, { spot: 'talon switch', maxTokens: 60 });
   const m = String(out || '').match(/\{[\s\S]*?\}/);
   if (!m) throw new Error('no JSON in the intent reply');
   const j = JSON.parse(m[0]);
   if (!['on', 'off', 'other'].includes(j.intent)) throw new Error(`bad intent "${j.intent}"`);
   return { intent: j.intent, sure: j.sure !== false };
 }
-// 'yes' | 'no' | 'unsure' for `want` = 'on' | 'off'. His own message only.
-async function ownerIntent(text, want = 'on') {
+// 'yes' | 'no' | 'unsure' for `want` = 'on' | 'off'. His own message only. `question` = the one we asked him, if any.
+async function ownerIntent(text, want = 'on', { question = '' } = {}) {
   const x = strip(text);
   if (!x || isBotTurn(x)) return 'no';
-  const words = want === 'on' ? ON_WORDS : OFF_WORDS;
-  if (want === 'on' ? ownerStarts(x) : ownerStops(x)) return 'yes';
-  // Nothing about switching or about him / trading: not a request, no AI call.
-  if (!words.test(x) && !SUBJECT.test(x)) return 'no';
-  if (!SUBJECT.test(x) && !MARKET_ANY(x)) return 'no';
-  if (!words.test(x) && !/\b(on|off|trade|trading|running|live|active)\b/i.test(x)) return 'no';
   if (x.length > 1500) return 'no'; // a pasted document is not an order
   try {
-    const r = await (d().intent || intentAI)(x);
+    const r = await (d().intent || intentAI)(x, { question });
     if (r.intent !== want) return 'no';
     return r.sure ? 'yes' : 'unsure';
   } catch (e) {
@@ -105,15 +92,13 @@ async function ownerIntent(text, want = 'on') {
     return 'unsure';
   }
 }
-const MARKET_ANY = (x) => Object.keys(MARKETS).some((k) => MARKETS[k][1].test(x)) || FOREX.test(x);
 
 const PENDING_MS = 10 * 60 * 1000;
 async function setPending(kind, arg, asked) { await d().setSetting('talon_switch_pending', JSON.stringify({ at: Date.now(), kind, arg: String(arg || ''), asked: String(asked || '').slice(0, 300) })).catch(() => {}); }
-async function takePending(kind) {
+async function peekPending(kind) {
   let p = null;
   try { p = JSON.parse(await d().getSetting('talon_switch_pending', 'null')); } catch { p = null; }
   if (!p || p.kind !== kind || Date.now() - Number(p.at) > PENDING_MS) return null;
-  await d().setSetting('talon_switch_pending', 'null').catch(() => {});
   return p;
 }
 async function clearPending() { await d().setSetting('talon_switch_pending', 'null').catch(() => {}); }
@@ -254,20 +239,16 @@ async function tag(name, persona, { asked = '', arg = '' } = {}) {
   if (name === 'TRADING_ON') {
     let verdict = 'no';
     const x = strip(asked);
-    if (x && !isBotTurn(x)) {
-      // His plain "yes" to the one question we asked (A.R.A. or whoever he is talking to).
-      if (YES.test(x)) {
-        const p = await takePending('on');
-        if (p) { verdict = 'yes'; if (!named.length) named = marketsIn(p.arg); }
-      }
-      if (verdict !== 'yes') verdict = await ownerIntent(x, 'on');
-    }
+    // The one question we asked him, if it's still open: his answer to it is judged by meaning too (no "yes" word list).
+    const p = x && !isBotTurn(x) ? await peekPending('on') : null;
+    if (x && !isBotTurn(x)) verdict = await ownerIntent(x, 'on', { question: p ? ASK_Q(name, marketsIn(p.arg), 'on') : '' });
+    if (verdict === 'yes' && p && !named.length) named = marketsIn(p.arg);
     if (verdict === 'unsure') {
       await setPending('on', named.map((k) => marketName(k)).join(' ') || arg, asked);
       return `TRADING_ON refused for now: I couldn't tell for sure that Mr. Burrus means switch ${named.length ? named.map(marketName).join(' and ') : 'T.A.L.O.N.'} back on. Nothing changed. Ask him ONE short question — "${ASK_Q(name, named, 'on')}" — and when he says yes, emit [TRADING_ON${named.length ? `: ${named.map(marketName).join(', ')}` : ''}] again.`;
     }
     if (verdict !== 'yes') {
-      if (x && /\b(trad|talon|t\.?a\.?l\.?o\.?n|turn|switch|start|resume)/i.test(x) && ON_WORDS.test(x)) await clearPending();
+      if (p) await clearPending(); // he answered the question with something that isn't a yes
       return 'TRADING_ON refused: T.A.L.O.N. stays OFF — his message was not a request to switch him on (a question, a conditional, a "don\'t", or nothing about trading). Only Mr. Burrus\'s own clear request to switch him on does that. Nothing changed.';
     }
     await clearPending();
@@ -286,19 +267,16 @@ async function startAll() {
   return `${await on()}${was.length ? ` ${was.join(' and ')} ${was.length === 1 ? 'is' : 'are'} back on too.` : ''}${await clearDayStop()}`;
 }
 
-// "Turn everything back on" (owner, 2026-12-05): his own plain, unhedged sentence that turns ALL on.
-// Judged per sentence so a later "when I said stop, I didn't mean..." doesn't spoil it; a question,
-// negation, conditional, quote or report of someone's words in that sentence never counts.
-function ownerEverythingOn(text) {
+// "Turn everything back on" (owner, 2026-12-05): his own message turning ALL of it back on, trading included.
+// Judged by meaning (2026-12-11, no phrase lists): one cheap model call. A later "when I said stop, I didn't mean..." doesn't
+// spoil a clear order; a question, negation, conditional, quote or report of someone's words never counts. Model out = false
+// (trading stays off and the receipt says so: the safe side).
+const EVERYTHING_SYSTEM = `You read ONE message Mr. Burrus sent his AI team. Decide whether he is, himself, telling them to turn EVERYTHING back on (all of it, every switch / loop / desk, which includes T.A.L.O.N.'s trading), as opposed to one named thing, or nothing. ${require('./intentJudge').COMMON}\nAnswer exactly one word: YES or NO.`;
+async function ownerEverythingOn(text) {
   const x = strip(text);
   if (!x || x.length > 1500 || isBotTurn(x)) return false;
-  const clean = x.replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
-  const all = /\b(?:all|everything|every ?thing|every single thing)\b/i;
-  const neg = /\b(?:not|don'?t|do not|never|except)\s+(?:(?:turn|switch)\s+)?(?:on\s+)?(?:all|everything|every ?thing)\b/i;
-  return (clean.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => {
-    if (/\?\s*$/.test(s) || !all.test(s) || neg.test(s) || !ON_WORDS.test(s) || HEDGE.test(s)) return false;
-    return !OFF_WORDS.test(s.replace(/\b(turn|switch)\s+[\w.\s]{0,12}?on\b/i, ''));
-  });
+  const v = await require('./intentJudge').choose('talon switch everything on', EVERYTHING_SYSTEM, `His message:\n"""${x}"""\n\nIs he telling them to turn everything back on? YES or NO.`, ['YES', 'NO'], { fallback: 'NO' });
+  return v === 'YES';
 }
 
 async function statusText() {
@@ -321,4 +299,4 @@ const SWITCH_TOOLS = ` - [TRADING_OFF] — switch T.A.L.O.N. OFF the moment Mr. 
  - [TRADING_ON] / [TRADING_ON: bitcoin] — switch him (or that market) back on, only when Mr. Burrus himself says start / resume / open / enable / turn it back on (T.A.L.O.N. or Talon, any spelling; code reads his meaning, so a split sentence or a trailing question still counts). If the receipt says it wasn't sure, ask him that ONE short question and re-emit on his yes; never argue or repeat the refusal. A plain "start trading" turns every market back on and lifts today's two-losses stop.
  - [TRADING_STATUS] — whether T.A.L.O.N. is on, which markets are off, and today's losses (two losing trades in a day and he's done until tomorrow, by code).`;
 
-module.exports = { startAll, ownerEverythingOn, isHalted, off, on, tag, ownerStarts, ownerStops, ownerIntent, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };
+module.exports = { startAll, ownerEverythingOn, isHalted, off, on, tag, ownerIntent, INTENT_SYSTEM, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };

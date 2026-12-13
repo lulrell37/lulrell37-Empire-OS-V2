@@ -76,6 +76,8 @@ const E = require('../jarvisEngine');
   let started = null;
   const realStart = W.start;
   require.cache[require.resolve('../workers')].exports.start = async (o) => { started = o; return { id: '12', slot: 2, status: 'running' }; };
+  // Whether it's his go is judged by meaning (server/intentJudge.js, 2026-12-11); the model is faked.
+  require('./fake-intent').install({ 'go gate': { 'fix the weather card on the app': 'YES' } });
   const reply = await E.handToWorker('[Mon 3:00 PM] fix the weather card on the app', 'Looked at weatherBlock…');
   assert.match(reply, /taken it on in the background \(slot 2/);
   assert.strictEqual(started.kind, 'code');
@@ -85,7 +87,7 @@ const E = require('../jarvisEngine');
 
   // The gate on [WORKER_SHIP] and the no-tap [REDEPLOY] live in personaRuntime: check the source rules.
   const src = require('fs').readFileSync(require.resolve('../personaRuntime'), 'utf8');
-  assert.match(src, /name === 'WORKER_SHIP' && persona === 'jarvis'[\s\S]{0,200}push\|ship\|merge/);
+  assert.match(src, /name === 'WORKER_SHIP' && persona === 'jarvis'[\s\S]{0,250}intentJudge'\)\.orders\('push', asked/);
   assert.match(src, /name === 'REDEPLOY' && persona === 'jarvis'/);
   console.log('desk mode: all checks passed');
   process.exit(0);

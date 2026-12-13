@@ -6,16 +6,16 @@ const W = require('../workers');
 const C = require('../claimCheck');
 const NAMES = ['ara', 'selene', 'A.R.A.', 'S.E.L.E.N.E.'];
 (async () => {
-  // issue 8
-  for (const t of ['That worker that was working on the A.R.A. backup, continue that one.', 'Continue the job', 'carry on', 'keep going', 'continue'])
-    assert(W.ownerGo(t), `go: ${t}`);
-  for (const t of ['Why did it continue to fail?', 'The server will continue to run', 'what is the continuous build?'])
-    assert(!W.ownerGo(t), `not a go: ${t}`);
-  // issue 11
-  for (const t of ['Um, can we use that blender one in the app instead of the meshy thing?', 'was it possible? can it replace M.E.S.H.I.?', 'Is it possible to use Blender instead of Meshy?'])
-    assert(W.possibilityQuestion(t), `possible: ${t}`);
-  for (const t of ['Can you build the blender thing?', 'could you fix it?', 'go ahead and build it', 'Can we do it? yes do it', 'Why is it broken?'])
-    assert(!W.possibilityQuestion(t), `not possible-q: ${t}`);
+  // issues 8 and 11: "continue" is a go, a possibility question starts nothing. Judged by meaning since 2026-12-11 (faked model).
+  const GO = ['That worker that was working on the A.R.A. backup, continue that one.', 'Continue the job', 'carry on', 'keep going', 'continue'];
+  const POSS = ['Um, can we use that blender one in the app instead of the meshy thing?', 'was it possible? can it replace M.E.S.H.I.?', 'Is it possible to use Blender instead of Meshy?', 'can it replace Meshy?'];
+  W._setDeps({ query: async () => ({ rows: [] }), judge: async (sys, user) => {
+    const m = (user.match(/Mr\. Burrus's message:\n([\s\S]*?)\n\nOne word/) || [])[1];
+    return GO.includes(m) ? 'YES' : POSS.includes(m) ? 'POSSIBLE' : 'NO';
+  } });
+  for (const t of GO) assert(await W.ownerGo(t), `go: ${t}`);
+  for (const t of ['Why did it continue to fail?', 'The server will continue to run', 'what is the continuous build?']) assert(!(await W.ownerGo(t)), `not a go: ${t}`);
+  assert(/"continue the job"/.test(W.INTENT_SYSTEM) && /POSSIBLE/.test(W.INTENT_SYSTEM));
   const g = await W.startGate('code | t | task', { asked: 'can it replace Meshy?' });
   assert(g.run === false && !g.confirm && /only asked/.test(g.text));
   // issues 2, 4, 6

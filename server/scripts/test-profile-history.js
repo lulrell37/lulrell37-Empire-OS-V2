@@ -7,6 +7,8 @@ const store = {}; let failKey = null;
 inject('syncStore', { getSetting: async (k, d) => (k in store ? store[k] : d), setSetting: async (k, v) => { if (k === failKey) throw new Error('db down'); store[k] = String(v); } });
 const H = require('../profileHistory');
 const ASK = 'restore my old editing style';
+// Whether it's an order to restore is judged by meaning (server/intentJudge.js, 2026-12-11); the model is faked.
+require('./fake-intent').install({ 'style restore': { [ASK]: 'YES', '*': 'NO' } });
 (async () => {
   // first write: nothing to keep
   await H.replace('rogue_style', JSON.stringify({ summary: 'his fast captions', notes: ['no zooms'] }), 'test 1');

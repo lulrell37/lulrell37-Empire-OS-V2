@@ -4,6 +4,13 @@ const assert = require('assert');
 const o = require('../ownerWords');
 const SHIP = /\b(push|ship|merge)\b/i;
 const REPLY = (q) => `[HE IS REPLYING TO YOUR MESSAGE from 7:51 AM ET (telegram message 9): "${q}". What he says next is about THAT message, not whatever came in after it.]\n`;
+// Since 2026-12-11 the gates judge his words by MEANING (server/intentJudge.js orders()); says() is only the fallback for a
+// stop when the model is out (checked directly below). The model is faked with the answers it should give.
+require('./fake-intent').install({
+  'job cancel': { 'stop the clip scan': 'YES', 'cancel it': 'YES', '*': 'NO' },
+  'cancel all jobs': { 'cancel all': 'YES', '*': 'NO' },
+  push: { 'push it': 'YES', '*': 'NO' },
+});
 (async () => {
   // his real orders still work
   for (const t of ['push it', 'Looks good. Push it.', 'ok ship #5 and #6', 'can you push it?', 'please merge them all', 'Push!']) assert.ok(o.says(t, SHIP), t);

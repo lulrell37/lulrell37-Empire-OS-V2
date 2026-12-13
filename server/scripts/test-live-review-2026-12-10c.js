@@ -21,23 +21,18 @@ const CC = require('../claimCheck');
   assert(/only his own message/.test(r2));
   const r3 = await OP.setRule('all | rule here ok fine', { asked: wrap('[SENT ON YOUR OWN, x]'), persona: 'jarvis' });
   assert(/only his own message/.test(r3));
-  // fix them
-  const t = "I didn't build this to have gaps. So if there are gaps, you need to find out where they are and fix them.";
-  assert.strictEqual(W.ownerGo(t), false);
-  assert.strictEqual(W.ownerGo('Fix it.'), true);
-  assert.strictEqual(W.ownerGo('Jarvis, fix that now.'), true);
-  assert.strictEqual(W.ownerGo('Please build it.'), true);
-  assert.strictEqual(W.ownerGo('Why would we build it that way?'), false);
+  // fix them: since 2026-12-11 the go is judged by meaning; the judgment is told a requirement inside an explanation is not a go.
+  assert(/a requirement described inside a longer explanation/.test(W.INTENT_SYSTEM));
   // no-build-today hold: removed 2026-12-12
   const day = Date.now();
   const mk = (msgs) => ({ query: async (sql) => (/role = 'user'/.test(sql) ? { rows: msgs.map((c) => ({ content: c, ts: day })) } : { rows: [] }) });
-  W._setDeps({ query: mk(["Do not file anything through cloud code. We're not building."].map((x) => x)).query });
+  W._setDeps({ query: mk(["Do not file anything through cloud code. We're not building."].map((x) => x)).query, judge: async () => 'YES' });
   // owner, 2026-12-12: the hold is gone; his go always starts the job, even on a day he said "not building"
   let g = await W.startGate('code | x | y', { asked: 'Ok, go fix the lane check and make it work.' });
   assert.strictEqual(g.run, true, 'his go goes through');
   g = await W.startGate('code | x | y', { asked: 'Go ahead and build it.' });
   assert.strictEqual(g.run, true);
-  W._setDeps({ query: mk(['Looks good, thanks']).query });
+  W._setDeps({ query: mk(['Looks good, thanks']).query, judge: async () => 'YES' });
   g = await W.startGate('code | x | y', { asked: 'Fix it.' });
   assert.strictEqual(g.run, true);
   W._setDeps(null);

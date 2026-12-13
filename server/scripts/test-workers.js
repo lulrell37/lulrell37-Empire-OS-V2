@@ -256,6 +256,7 @@ function fakeGitHub() {
   W._setDeps({ gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, tell: async () => {}, saveNote: async () => {}, onDone: () => null,
     browse: async (persona, name, task) => { started.push(task); return new Promise(() => {}); } });
   const rt = require('../personaRuntime');
+  require('./fake-intent').install({ 'go gate': { 'do all three': 'YES', '*': 'NO' } }); // his go, judged by meaning (faked model)
   const receipts = await rt.runInjections('[WORKER_START: browse | one | task alpha] [WORKER_START: browse | two | task beta] [WORKER_START: browse | three | task gamma]', 'jarvis', { asked: 'do all three' });
   const titles = Object.values(W._list()).map((x) => x.title).sort();
   assert.deepStrictEqual(titles, ['one', 'three', 'two'], 'every tag started its own worker');

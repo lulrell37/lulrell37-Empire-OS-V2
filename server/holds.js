@@ -88,7 +88,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   let targets = who(parts[0], persona);
   if (Array.isArray(targets) && !targets.length) return `HOLD: no persona called "${parts[0]}". Nothing changed.`;
   if (targets === 'all' && !boss) return `HOLD: only A.R.A. or J.A.R.V.I.S. hold the whole team. Pass it on: [RELAY_TO: ara | Mr. Burrus says: ${String(asked).slice(0, 200)}]. Nothing changed.`;
-  if (targets === 'all' && !require('./switches').saysAll(asked)) return `HOLD refused: his words didn't say everyone / all / the whole team. Hold just the one he meant. Nothing changed.`;
+  if (targets === 'all' && !(await require('./switches').saysAll(asked))) return `HOLD refused: his words didn't say everyone / all / the whole team. Hold just the one he meant. Nothing changed.`;
   if (Array.isArray(targets) && !boss) targets = [persona];
   const what = parts[1] || '';
   const until = parts[2] || '';
