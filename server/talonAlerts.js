@@ -76,12 +76,38 @@ function rememberPassed(owner, text, opts = {}) {
 // Flags every alert on a live account, so a real-money trade never reads like a demo one.
 const acct = () => (require('./tradeLocker').tlStatus().env === 'live' ? ' · 🔴 LIVE' : '');
 
-function notify(text, spoken, opts) {
-  sendFromAra(text, spoken || text, opts).catch((e) => console.error('trade alert failed:', e.message));
+// The marked-up chart (server/talonChart.js, the [TRADE_CHART] PNG) after the text
+// (owner, 2026-12-11): every trade-opened message and every heads-up carries one.
+// It's built while the voice note and text go out and sent only after the text; a
+// chart that fails (Kroki down, no candles) never blocks or delays the text, it logs
+// `talon chart failed: why`. TALON_CHARTS=off stops them.
+const chartsOn = () => String(process.env.TALON_CHARTS || '').toLowerCase() !== 'off';
+async function sendChart(chartP, chart) {
+  try {
+    const c = await chartP;
+    const telegram = require('./telegram');
+    const ara = telegram.botFor('ara');
+    if (!ara || !ara.isConfigured()) return;
+    await ara.sendFile(telegram.OWNER_ID, 'photo', c.png, { caption: `T.A.L.O.N.'s ${c.symbol || chart.symbol} ${c.tf || chart.tf} chart`, filename: `${c.symbol || chart.symbol}-${c.tf || chart.tf}.png` });
+  } catch (e) { console.error(`talon chart failed: ${chart.symbol} ${chart.tf}: ${String(e && e.message || e).slice(0, 200)}`); }
+}
+
+function notify(text, spoken, opts = {}) {
+  const { chart, ...rest } = opts || {};
+  let chartP = null;
+  if (chart && chart.symbol && chartsOn()) {
+    chartP = Promise.resolve().then(() => require('./talonChart').buildChart(`${chart.symbol} | ${chart.tf || '1H'}`));
+    chartP.catch(() => {}); // reported in sendChart; never an unhandled rejection
+  }
+  return sendFromAra(text, spoken || text, rest)
+    .then((sent) => (chartP && sent ? sendChart(chartP, { symbol: chart.symbol, tf: chart.tf || '1H' }) : null))
+    .catch((e) => console.error('trade alert failed:', e.message));
 }
 
 function tradeOpened({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, setup, swingTarget, copies = 1, limitFilled = false }) {
   const news = setup === 'news', quick = setup === 'quick';
+  // His own hand orders never come through here, and never get the chart (owner's rule, 2026-12-11).
+  const chart = setup === 'manual' ? null : { symbol, tf: quick ? '15m' : '1H' };
   const pair = swingTarget != null;
   const n = (pair ? 2 : 1) * copies;
   notify(`📈 **T.A.L.O.N. ${limitFilled ? 'got filled on his limit — ' : 'just opened '}${pair ? 'a scalp + swing' : quick ? 'a quick 5m scalp' : 'a trade'}**${news ? ' (news-driven)' : ''}${acct()}, Mr. Burrus.\n`
@@ -89,15 +115,17 @@ function tradeOpened({ symbol, side, qty, entry, stopLoss, takeProfit, rationale
     + (pair ? `Stop ${px(stopLoss)} · Scalp target ${px(takeProfit)} · Swing target ${px(swingTarget)} (stop to break-even when the scalp pays)`
       : `Stop ${px(stopLoss)} · Target ${px(takeProfit)}`)
     + `${quick ? ' (stop to break-even at +1R)' : ''}`
-    + `${rationale ? `\nWhy: ${String(rationale).replace(/^(news|quick 5m) — /, '')}` : ''}`);
+    + `${rationale ? `\nWhy: ${String(rationale).replace(/^(news|quick 5m) — /, '')}` : ''}`, undefined, { chart });
 }
 
 // A pending (limit) order he's put in — not a position yet. It's journaled and
 // alerted again (tradeOpened, limitFilled) only if it fills.
-function limitPlaced({ symbol, side, qty, limit, marketPrice, stopLoss, takeProfit, rationale, minutes }) {
-  notify(`⏳ **T.A.L.O.N. put in a pending order — a quick 5m scalp**${acct()}, Mr. Burrus.\n`
-    + `**${String(side).toUpperCase()} LIMIT ${nameOf(symbol)}** · ${qty} lot @ ${px(limit)} (price is ${px(marketPrice)} now)\n`
-    + `Stop ${px(stopLoss)} · Target ${px(takeProfit)} · cancelled if it isn't filled in ${minutes} minutes, or if price hits the target or stop first`
+// `kind: 'setup'`: a playbook setup resting at the edge of its zone (talonZoneEntry.js).
+function limitPlaced({ symbol, side, qty, limit, marketPrice, stopLoss, takeProfit, swingTarget, rationale, minutes, kind = 'quick', zone }) {
+  const setup = kind === 'setup';
+  notify(`⏳ **T.A.L.O.N. put in a pending order — ${setup ? `a ${swingTarget != null ? 'scalp + swing' : 'setup'} at the ${side === 'buy' ? 'bottom' : 'top'} of ${zone || 'its zone'}` : 'a quick 5m scalp'}**${acct()}, Mr. Burrus.\n`
+    + `**${String(side).toUpperCase()} LIMIT ${nameOf(symbol)}** · ${qty} lot${swingTarget != null ? ' ×2' : ''} @ ${px(limit)} (price is ${px(marketPrice)} now)\n`
+    + `Stop ${px(stopLoss)} · ${swingTarget != null ? `Scalp target ${px(takeProfit)} · Swing target ${px(swingTarget)}` : `Target ${px(takeProfit)}`} · cancelled if it isn't filled in ${minutes} minutes, or if price hits the target or stop first`
     + `${rationale ? `\nWhy: ${String(rationale).replace(/^quick 5m — /, '')}` : ''}`);
 }
 

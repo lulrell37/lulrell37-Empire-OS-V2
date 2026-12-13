@@ -64,6 +64,11 @@ async function pick(ref) {
   if (/^all$/i.test(r)) return list;
   const byId = list.filter((p) => p.id === r);
   if (byId.length) return byId;
+  // An id that isn't a position's: the order id of one of T.A.L.O.N.'s journaled trades
+  // (what the broker shows for the order that opened it) means that trade's real
+  // position, never "no position" or a guess (2026-12-11, the wrong-position fix).
+  const byOrder = list.filter((p) => p.j && p.j.order_id != null && String(p.j.order_id) === r);
+  if (byOrder.length) return byOrder;
   const sym = symOf(r.split(/\s+/)[0]);
   if (sym) {
     const side = /\b(buy|long)s?\b/i.test(r) ? 'buy' : /\b(sell|short)s?\b/i.test(r) ? 'sell' : null;
@@ -116,7 +121,8 @@ async function modify({ ids, stop, target, breakeven }) {
       const change = {};
       if (sl != null) change.stopLoss = sl;
       if (target != null) change.takeProfit = target;
-      await tl.tlModifyPosition(p.id, { ...change, symbol: p.symbol });
+      // His own hand positions (no T.A.L.O.N. journal row, or a 'manual' one) keep their old handling.
+      await tl.tlModifyPosition(p.id, { ...change, symbol: p.symbol !== '?' ? p.symbol : undefined, manual: !p.j || p.j.setup === 'manual' || !p.j.auto });
       await journalUpdate(p, { ...(sl != null ? { stop_loss: sl } : {}), ...(target != null ? { take_profit: target } : {}) });
       out.push(`#${p.id} ${p.symbol}${sl != null ? ` stop → ${sl}${breakeven ? ' (break-even)' : ''}` : ''}${target != null ? ` target → ${target}` : ''}`);
     } catch (e) { out.push(`#${p.id} not changed: ${e.message}`); }

@@ -42,6 +42,8 @@ const base = () => ({
       try { await require('./tradeLocker').tlCancelOrder(p.orderId); n++; } catch (e) { console.error(`talon switch failed: cancelling limit ${p.orderId}: ${e.message}`); }
     }
     if (hit.length) await setSetting('talon_quick_pending', JSON.stringify(list.filter((p) => !hit.includes(p))));
+    // The playbook's resting setup limits at a zone edge too (server/talonZoneEntry.js).
+    n += await require('./talonZoneEntry').cancelResting(only).catch((e) => { console.error(`talon switch failed: setup limits: ${e.message}`); return 0; });
     return n;
   },
 });

@@ -100,7 +100,11 @@ function journalFailed(e) {
   try { require('./loud').tellAra('trade-journal', `⚠️ A trade order went in on the broker but its journal entry failed to save (${msg}). It has its broker stop and target, but T.A.L.O.N.'s stop check, break-even move and close alert won't see it until it is added by hand.`).catch(() => {}); } catch {}
 }
 
-async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, orderId, setup, auto, pairId, setupId, addLevel, trend, alert = true }) {
+// `zone` ({ edge, height, name }): the zone a playbook setup was entered at and the edge
+// it meant to fill on (server/talonZoneEntry.js), so the fill can be checked once it's
+// known (checkFill). `placedAt`: when a resting limit went in (before the fill), so the
+// position can be matched to it.
+async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, orderId, setup, auto, pairId, setupId, addLevel, trend, zone, placedAt, alert = true }) {
   const now = Date.now();
   const syncId = newId();
   await upsertSyncRow('trades', syncId, {
@@ -111,6 +115,8 @@ async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit,
     auto: auto ? 1 : 0, pair_id: pairId || null, setup_id: setupId || null, add_level: addLevel || null, updated_at: now,
     // The 1D / 4H trend when it went in ({ d1, h4 }), so [TRADE_STATS] can split with vs against.
     trend_at_entry: trend && (trend.d1 || trend.h4) ? { d1: trend.d1 || null, h4: trend.h4 || null } : null,
+    ...(zone && isFinite(Number(zone.edge)) ? { zone_edge: Number(zone.edge), zone_height: num(zone.height), zone_name: zone.name || null } : {}),
+    ...(placedAt ? { placed_at: Number(placedAt) } : {}),
   });
   if (alert) alerts.tradeOpened({ symbol: String(symbol || '').toUpperCase(), side, qty, entry, stopLoss, takeProfit, rationale, setup });
   return syncId;
@@ -123,6 +129,8 @@ async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit,
 // If price is already through that stop, the stop would have taken it out —
 // so it's closed instead. Retried every 5-min tick until it sticks; A.R.A.
 // hears once per position when it's fixed and once if it keeps failing.
+// His hand orders ([TRADE_ENTER], setup 'manual', or anything not auto) keep their old handling.
+const isManual = (t) => t.setup === 'manual' || !t.auto;
 const hasStop = (p) => p.stopLossId != null && p.stopLossId !== '' && String(p.stopLossId) !== '0';
 const stopFixTries = new Map(); // position id -> attempts
 async function ensureStop(t, p) {
@@ -139,7 +147,7 @@ async function ensureStop(t, p) {
       await tlClosePosition(p.id);
       alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) was open with NO stop**, and price (${price}) is already past where it should have been (${stop}). I closed it — that's what the stop would have done.`);
     } else {
-      await tlModifyPosition(p.id, { stopLoss: stop, symbol: t.symbol });
+      await tlModifyPosition(p.id, { stopLoss: stop, symbol: t.symbol, manual: isManual(t) });
       alerts.araNote(`🛡️ **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) was open with NO stop.** I put it back at ${stop}.`);
     }
     stopFixTries.delete(id);
@@ -147,6 +155,62 @@ async function ensureStop(t, p) {
     console.error(`trade-journal: stop fix #${p.id} failed —`, e.message);
     if (tries === 2) alerts.araNote(`🚨 **T.A.L.O.N. → A.R.A.: my ${side} ${t.symbol} (#${p.id}) has NO stop and I can't attach one** (${String(e.message).slice(0, 160)}). Put a stop at ${stop} in TradeLocker, or close it. I'll keep trying every 5 minutes.`);
   }
+}
+
+// The fallback match for a trade whose own order row isn't in the history (see 1. below).
+async function fuzzyPosition(t, positions, idToSym, boundIds, hist) {
+  const placed = Number(t.placed_at) || Number(t.opened_at) || 0;
+  // A position whose opening order is in the history under another id isn't this trade's.
+  const openedByOther = (p) => hist.some((r) => String(r.position ?? r.positionId ?? r.positionID ?? '') === String(p.id) && String(r.id) !== String(t.order_id || ''));
+  let list = positions.filter((p) => {
+    if (boundIds.has(String(p.id))) return false;
+    const sym = String(idToSym[String(p.tradableInstrumentId)] || '').toUpperCase();
+    if (sym && t.symbol && sym !== t.symbol) return false;
+    if (p.side && t.side && p.side !== t.side) return false;
+    if (t.qty != null && !near(num(p.qty), t.qty, Math.max(t.qty * 0.5, 0.001))) return false;
+    const opened = Number(p.openDate) || Date.parse(p.openDate || p.openTime || '') || 0;
+    // Opened before this order went in (a minute of clock slack) = not this order's.
+    if (opened && placed && (opened < placed - 60e3 || opened - Number(t.opened_at || placed) > 15 * 60e3)) return false;
+    return !openedByOther(p);
+  });
+  if (list.length > 1 && num(t.take_profit) != null) {
+    // The halves of a pair are the same size at the same price: their targets tell them apart.
+    let resting = [];
+    try { resting = await require('./tradeLocker').tlOrders(); } catch {}
+    const tpOf = (p) => { const o = resting.find((r) => String(r.id) === String(p.takeProfitId)); return o ? num(o.price) || num(o.stopPrice) : null; };
+    const tol = Math.abs(num(t.take_profit)) * 2e-4;
+    const byTp = list.filter((p) => near(tpOf(p), num(t.take_profit), tol));
+    if (byTp.length) list = byTp;
+  }
+  if (list.length === 1) return list[0];
+  if (list.length > 1) console.log(`trade-journal: ${t.symbol} ${t.side} (${t.sync_id}) — ${list.length} positions could be it, waiting for its order to show in the history rather than guess`);
+  return null;
+}
+
+// Fill check (owner, 2026-12-11): a setup entered at a zone edge (talonZoneEntry.js)
+// whose fill landed mid-zone, more than MID_ZONE (25%) of the zone's height on the wrong
+// side of the edge it meant to get, is reported to him through A.R.A. Once per setup.
+const MID_ZONE = 0.25;
+const fillWarned = new Set();
+function midZone(t, fill = num(t.entry_fill)) {
+  const edge = num(t.zone_edge), h = num(t.zone_height);
+  if (edge == null || !(h > 0) || fill == null) return null;
+  const dir = t.side === 'buy' ? 1 : -1;
+  const worse = (fill - edge) * dir; // a buy paid above the bottom / a sell got below the top
+  return worse > MID_ZONE * h ? { worse, share: worse / h } : null;
+}
+function checkFill(t) {
+  if (t.fill_checked || num(t.zone_edge) == null || num(t.entry_fill) == null || isManual(t)) return {};
+  const m = midZone(t);
+  const key = t.setup_id || t.pair_id || t.sync_id;
+  if (m && !fillWarned.has(key)) {
+    fillWarned.add(key);
+    const { roundPrice } = require('./marketStructure');
+    const where = t.side === 'buy' ? 'bottom' : 'top';
+    alerts.araNote(`📍 **T.A.L.O.N. → A.R.A.: my ${String(t.side).toUpperCase()} ${t.symbol} filled mid-zone.** I meant to get in at the ${where} of the ${t.zone_name || 'zone'} (${roundPrice(t.zone_edge)}) and got ${roundPrice(t.entry_fill)}, ${Math.round(m.share * 100)}% of the zone ${t.side === 'buy' ? 'above' : 'below'} that edge. Stop ${t.stop_loss} and target ${t.take_profit} are unchanged, so this one risks a little more than planned.`,
+      undefined, { chart: { symbol: t.symbol, tf: '1H' } });
+  }
+  return { fill_checked: 1, ...(m ? { mid_zone_fill: +m.share.toFixed(2) } : {}) };
 }
 
 async function reconcileOpenTrades() {
@@ -172,26 +236,38 @@ async function reconcileOpenTrades() {
   let closed = 0;
   for (const t of open) {
     const now = Date.now();
-    // 1. bind a freshly-opened trade to its live position — by its own order
-    // first (a scalp + swing pair are otherwise identical positions), then by
-    // symbol/side/size/time.
+    // 1. bind a freshly-opened trade to its live position. Its own order's history
+    // row names the position: that one and no other (2026-12-11, the wrong-position fix:
+    // a fuzzy match by symbol / side / size / time used to run whenever that row wasn't
+    // there, and could take one of his own hand positions or the other half of a scalp +
+    // swing pair; every stop fix, break-even move and close alert then hit the wrong
+    // position). The fuzzy match is now only a fallback when the order's row is
+    // missing, never takes a position another order is known to have opened or one
+    // opened before this order went in, tells a pair's halves apart by their targets,
+    // and waits rather than guess when more than one could be it.
     if (!t.position_id) {
-      const own = t.order_id ? (await loadHistory()).find((r) => String(r.id) === String(t.order_id)) : null;
-      const ownPid = own && String(own.position ?? own.positionId ?? '');
-      const cand = (ownPid && posById[ownPid] && !boundIds.has(ownPid)) ? posById[ownPid] : positions.find((p) => {
-        if (boundIds.has(String(p.id))) return false;
-        const sym = String(idToSym[String(p.tradableInstrumentId)] || '').toUpperCase();
-        if (sym && t.symbol && sym !== t.symbol) return false;
-        if (p.side && t.side && p.side !== t.side) return false;
-        if (t.qty != null && !near(num(p.qty), t.qty, Math.max(t.qty * 0.5, 0.001))) return false;
-        const opened = Number(p.openDate) || Date.parse(p.openDate || p.openTime || '') || 0;
-        if (opened && Math.abs(opened - t.opened_at) > 15 * 60e3) return false;
-        return true;
-      });
+      const hist = await loadHistory();
+      const own = t.order_id ? hist.find((r) => String(r.id) === String(t.order_id)) : null;
+      const ownPid = own ? String(own.position ?? own.positionId ?? own.positionID ?? '') : '';
+      let cand = null;
+      if (ownPid && !boundIds.has(ownPid)) {
+        cand = posById[ownPid] || null;
+        if (!cand) {
+          // Its position isn't listed (not yet, or it opened and closed between checks):
+          // bind the id anyway; the next pass updates it or scores the close from history.
+          boundIds.add(ownPid);
+          await upsertSyncRow('trades', t.sync_id, { ...t, position_id: ownPid, misses: 0, updated_at: now });
+          continue;
+        }
+      } else if (!ownPid) {
+        cand = await fuzzyPosition(t, positions, idToSym, boundIds, hist);
+      }
       if (cand) {
         boundIds.add(String(cand.id));
-        await upsertSyncRow('trades', t.sync_id, { ...t, position_id: String(cand.id), entry_fill: num(cand.avgPrice), last_unrealized: num(cand.unrealizedPl), misses: 0, updated_at: now });
-        await ensureStop(t, cand);
+        const bound = { ...t, position_id: String(cand.id), entry_fill: num(cand.avgPrice), last_unrealized: num(cand.unrealizedPl), misses: 0, updated_at: now };
+        Object.assign(bound, checkFill(bound));
+        await upsertSyncRow('trades', t.sync_id, bound);
+        await ensureStop(bound, cand);
         continue;
       }
       const misses = (t.misses || 0) + 1;
@@ -208,8 +284,10 @@ async function reconcileOpenTrades() {
     // 2. still open — keep unrealized fresh
     const live = posById[String(t.position_id)];
     if (live) {
-      await upsertSyncRow('trades', t.sync_id, { ...t, last_unrealized: num(live.unrealizedPl), entry_fill: t.entry_fill ?? num(live.avgPrice), misses: 0, updated_at: now });
-      await ensureStop(t, live);
+      const upd = { ...t, last_unrealized: num(live.unrealizedPl), entry_fill: t.entry_fill ?? num(live.avgPrice), misses: 0, updated_at: now };
+      Object.assign(upd, checkFill(upd));
+      await upsertSyncRow('trades', t.sync_id, upd);
+      await ensureStop(upd, live);
       continue;
     }
 
@@ -283,7 +361,7 @@ async function reconcileOpenTrades() {
       const be = swing && num(swing.entry_fill) != null ? num(swing.entry_fill) : entry;
       if (swing && swing.position_id && posById[String(swing.position_id)] && be != null) {
         try {
-          await tlModifyPosition(swing.position_id, { stopLoss: be, symbol: swing.symbol });
+          await tlModifyPosition(swing.position_id, { stopLoss: be, symbol: swing.symbol, manual: isManual(swing) });
           alerts.araNote(`🔒 Scalp paid — T.A.L.O.N.'s swing ${String(swing.side).toUpperCase()} on ${swing.symbol} now has its stop at break-even (${be}). It can't lose from here; it's riding to ${swing.take_profit}.`);
         } catch (e) { console.error(`trade-journal: swing break-even #${swing.position_id} failed —`, e.message); }
       }
@@ -544,4 +622,4 @@ async function fixBadFills() {
   return { fixed };
 }
 
-module.exports = { journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };
+module.exports = { midZone, checkFill, fuzzyPosition, isManual, journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };

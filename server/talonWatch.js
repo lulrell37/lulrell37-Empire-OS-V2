@@ -36,8 +36,10 @@ function once(key) {
   return true;
 }
 
-function relay(text, memory = true) {
-  araNote(text);
+// `chart` ({ symbol, tf }): the marked-up chart goes after the text (talonAlerts' notify;
+// a chart failure never holds the text back).
+function relay(text, memory = true, chart = null) {
+  araNote(text, undefined, chart ? { chart } : {});
   if (memory) saveMemory('ara', `[T.A.L.O.N.'s heads-up to you — his words, his "I" is T.A.L.O.N.] ${text.replace(/\*\*/g, '')}`.slice(0, 1500)).catch(() => {});
 }
 
@@ -69,7 +71,7 @@ async function nearStops(open, live) {
     const pl = g.reduce((s, x) => s + (Number(x.t.last_unrealized) || 0), 0);
     const kinds = g.map((x) => x.t.setup || 'trade').join(' + ');
     relay(`⚠️ **T.A.L.O.N. → A.R.A.: ${nameOf(t.symbol)} is going against me.** My ${String(t.side).toUpperCase()} (${kinds}) from ${fmt(entry)} is ${Math.round(against * 100)}% of the way to its stop — price ${fmt(price)}, stop ${fmt(stop)}, open P/L about ${pl < 0 ? '-' : ''}$${Math.abs(pl).toFixed(2)}.\n`
-      + `I'm holding it to the stop like the playbook says; the stop is where the idea is wrong. Telling you now so it's no surprise.`);
+      + `I'm holding it to the stop like the playbook says; the stop is where the idea is wrong. Telling you now so it's no surprise.`, true, { symbol: t.symbol, tf: '1H' });
   }
 }
 
@@ -99,7 +101,7 @@ async function spikes(syms, open) {
         : (mine[0].side === 'buy') === up ? `It's moving in favor of our ${String(mine[0].side).toUpperCase()}.`
         : `It's moving against our ${String(mine[0].side).toUpperCase()} — stops are in place.`;
       relay(`⚡ **T.A.L.O.N. → A.R.A.: sudden move in ${nameOf(sym)}.** A 15m candle just ran ${up ? 'UP' : 'DOWN'} ${fmt(range)} (${(range / atr).toFixed(1)}× its normal ${fmt(atr)} range), ${fmt(b.o)} → ${fmt(b.c)}. ${effect}\n`
-        + `Usually news or a liquidity grab — I won't chase it; I'll wait for the dust to settle before any new entry.`);
+        + `Usually news or a liquidity grab — I won't chase it; I'll wait for the dust to settle before any new entry.`, true, { symbol: sym, tf: '15m' });
       break;
     }
   }
@@ -119,7 +121,7 @@ async function brokenPredictions(syms) {
     const broken = lv.bias === 'up' ? price < inv : price > inv;
     if (!broken || !once(`pred:${saved.at}:${sym}`)) continue;
     relay(`🔄 **T.A.L.O.N. → A.R.A.: my ${nameOf(sym)} call was wrong.** In my last update I expected ${lv.bias === 'up' ? 'higher' : 'lower'} prices${isFinite(Number(lv.target)) ? ` toward ${fmt(lv.target)}` : ''} and said ${fmt(inv)} would prove me wrong — it's at ${fmt(price)} now.\n`
-      + `I'm dropping that read. No new ${lv.bias === 'up' ? 'buys' : 'sells'} there until the charts line up again.`);
+      + `I'm dropping that read. No new ${lv.bias === 'up' ? 'buys' : 'sells'} there until the charts line up again.`, true, { symbol: sym, tf: '1H' });
   }
 }
 
