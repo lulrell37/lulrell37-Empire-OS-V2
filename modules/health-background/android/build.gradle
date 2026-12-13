@@ -1,0 +1,27 @@
+apply plugin: 'com.android.library'
+
+group = 'expo.modules.healthbackground'
+version = '0.1.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useDefaultAndroidSdkVersions()
+useExpoPublishing()
+
+android {
+  namespace "expo.modules.healthbackground"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // alpha11 knows READ_HEALTH_DATA_IN_BACKGROUND; react-native-health-connect 3.3.3 asks for
+  // alpha06 and Gradle takes the higher of the two (its own newer releases ship alpha11 too).
+  implementation "androidx.health.connect:connect-client:1.1.0-alpha11"
+  implementation "androidx.work:work-runtime-ktx:2.9.0"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+}

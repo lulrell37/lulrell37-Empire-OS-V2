@@ -44,6 +44,28 @@ function splitPageArg(raw) {
   return m ? { ref: m[1].trim(), page: m[2].toLowerCase() } : { ref: s, page: 1 };
 }
 
+
+// --- business list changes (owner, 2026-11-29: the list isn't set in stone) ---
+const isRetired = (b) => b && (b.active === false || b.active === 0 || b.active === '0' || b.active === 'false');
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// Every change is logged so every persona's context can say what changed and when.
+async function logBusinessChange(text) {
+  const cur = asObject(await getSetting('business_changes'), []);
+  const list = (Array.isArray(cur) ? cur : []).concat({ at: Date.now(), date: todayET(), text }).slice(-30);
+  await setSetting('business_changes', JSON.stringify(list));
+}
+async function findBusiness(name) {
+  const rows = await syncedRows('business_targets');
+  return rows.find((x) => sameName(x.business, name)) || null;
+}
+async function revenueRows(name) {
+  return (await syncedRows('revenue')).filter((r) => sameName(r.business, name));
+}
+const monthIncome = (rows) => {
+  const mp = todayET().slice(0, 7);
+  return rows.filter((r) => (r.type || 'income') === 'income' && String(r.date || '').startsWith(mp)).reduce((t, r) => t + (Number(r.amount) || 0), 0);
+};
+
 async function deleteSyncRow(table, syncId) {
   await query(
     `UPDATE sync_rows SET deleted = true, data = '{}'::jsonb, updated_at = $3, server_seq = nextval('sync_seq')
@@ -122,6 +144,18 @@ async function readTag({ name, arg }, persona) {
     }
     case 'READ_EMAIL_ID':
       return g.gmailRead(arg);
+    case 'READ_BUSINESS': {
+      const rows = await syncedRows('business_targets');
+      const q = String(arg || '').trim();
+      const pick = q ? rows.filter((x) => String(x.business || '').toLowerCase().includes(q.toLowerCase())) : rows;
+      if (!pick.length) return q ? `no business matches "${q}"` : 'no businesses on the list';
+      const revenue = await syncedRows('revenue');
+      return pick.map((b) => {
+        const mine = revenue.filter((r) => sameName(r.business, b.business));
+        const total = mine.filter((r) => (r.type || 'income') === 'income').reduce((t, r) => t + (Number(r.amount) || 0), 0);
+        return `${b.business} [${isRetired(b) ? `RETIRED ${b.retired_at || ''}${b.retired_reason ? `: ${b.retired_reason}` : ''}` : 'active'}] target ${money(b.target)}/mo, ${money(b.week_goal)}/wk; month-to-date ${money(monthIncome(mine))}; all-time income ${money(total)} (${mine.length} entries)${b.notes ? `\n  note: ${b.notes}` : ''}`;
+      }).join('\n');
+    }
     case 'READ_CALENDAR': {
       if (!arg) return g.calendarList();
       const p = parts(arg);
@@ -253,6 +287,11 @@ async function findNote(ref) {
   return row ? { kind: 'app', row } : null;
 }
 
+// Docs Editors files other than a Google Doc (Sheets, Slides, Drawings, shortcuts…) can be READ
+// as text now, but writing text over them would corrupt them: never write those.
+const notWritable = (file) => /^application\/vnd\.google-apps\./.test((file && file.mimeType) || '') && file.mimeType !== 'application/vnd.google-apps.document';
+const notWritableWarn = (file) => ({ warn: `"${file.name || file.id}" is a ${String(file.mimeType).replace('application/vnd.google-apps.', 'Google ')} file; I can read it but not write text into it (a shortcut: edit the original)` });
+
 // Replace a note's whole content. Unknown title -> created, so an "edit" of a
 // note that doesn't exist yet still lands somewhere instead of vanishing.
 async function editNote(ref, content, persona) {
@@ -263,6 +302,7 @@ async function editNote(ref, content, persona) {
     return r.ok ? { ok: `${r.ok} (there was no note named "${ref}", so it's new)` } : r;
   }
   if (hit.kind === 'drive') {
+    if (notWritable(hit.file)) return notWritableWarn(hit.file);
     await g.driveUpdate({ fileId: hit.file.id, content: content || '' });
     return { ok: `Drive note updated: ${hit.file.name || hit.file.id}` };
   }
@@ -282,6 +322,7 @@ async function appendNote(ref, text, persona) {
   }
   if (hit.kind === 'drive') {
     const { file } = hit;
+    if (notWritable(file)) return notWritableWarn(file);
     const cur = (await g.driveRawText(file)).replace(/\s+$/, '');
     await g.driveUpdate({ fileId: file.id, content: cur ? `${cur}\n\n${add}` : add });
     return { ok: `added to Drive note: ${file.name || file.id}` };
@@ -430,6 +471,67 @@ async function writeTag({ name, arg }, persona) {
       const order = rows.reduce((m, x) => Math.max(m, Number(x.sort_order) || 0), -1) + 1;
       await upsertSyncRow('business_targets', name, { business: name, target: isNaN(monthly) ? 0 : monthly, week_goal: isNaN(weekly) ? 0 : weekly, sort_order: order, notes: note || '', updated_at: now });
       return { ok: `business added: ${name}, target ${money(isNaN(monthly) ? 0 : monthly)}/mo` };
+    }
+    case 'BUSINESS_RENAME': {
+      const oldN = String(p[0] || '').trim();
+      const newN = String(p[1] || '').trim();
+      if (!oldN || !newN) return { warn: 'BUSINESS_RENAME needs old name | new name' };
+      const b = await findBusiness(oldN);
+      if (!b) return { warn: `no business named "${oldN}" on the list` };
+      if (!sameName(oldN, newN) && await findBusiness(newN)) return { warn: `"${newN}" is already on the list — use BUSINESS_MERGE to combine them` };
+      const { sync_id: sid, ...data } = b;
+      const rev = await revenueRows(b.business);
+      // New row first, then relink, then drop the old key: a failure part-way leaves the old row intact.
+      await upsertSyncRow('business_targets', newN, { ...data, business: newN, updated_at: now });
+      for (const r of rev) { const { sync_id: rid, ...rd } = r; await upsertSyncRow('revenue', rid, { ...rd, business: newN, updated_at: now }); }
+      if (sid !== newN) await deleteSyncRow('business_targets', sid);
+      await logBusinessChange(`'${b.business}' was renamed '${newN}' — same business, same targets and revenue`);
+      return { ok: `Renamed '${b.business}' to '${newN}' — ${rev.length} revenue entries relinked.` };
+    }
+    case 'BUSINESS_MERGE': {
+      const absorbed = String(p[0] || '').trim();
+      const into = String(p[1] || '').trim();
+      if (!absorbed || !into) return { warn: 'BUSINESS_MERGE needs name being absorbed | into this name' };
+      if (sameName(absorbed, into)) return { warn: 'BUSINESS_MERGE needs two different businesses' };
+      const a = await findBusiness(absorbed);
+      const k = await findBusiness(into);
+      if (!a) return { warn: `no business named "${absorbed}" on the list` };
+      if (!k) return { warn: `no business named "${into}" on the list` };
+      const aRev = await revenueRows(a.business);
+      const moved = monthIncome(aRev);
+      const before = monthIncome(await revenueRows(k.business));
+      for (const r of aRev) { const { sync_id: rid, ...rd } = r; await upsertSyncRow('revenue', rid, { ...rd, business: k.business, updated_at: now }); }
+      const { sync_id: ksid, ...kd } = k;
+      await upsertSyncRow('business_targets', ksid, { ...kd, notes: [k.notes, `(absorbed ${a.business} on ${todayET()})`].filter(Boolean).join('\n'), updated_at: now });
+      await deleteSyncRow('business_targets', a.sync_id);
+      await logBusinessChange(`'${a.business}' was merged into '${k.business}'`);
+      return { ok: `Merged '${a.business}' into '${k.business}' — ${money(moved)} month-to-date moved (${aRev.length} entries); '${k.business}' is now ${money(before + moved)} this month (was ${money(before)}); its targets are unchanged.` };
+    }
+    case 'BUSINESS_RETIRE': {
+      // Never deleted: flagged inactive with the reason and date; revenue history stays.
+      const b = await findBusiness(p[0]);
+      if (!b) return { warn: `no business named "${p[0]}" on the list` };
+      const { sync_id: sid, ...data } = b;
+      const reason = rest(arg, 1);
+      await upsertSyncRow('business_targets', sid, { ...data, active: false, retired_reason: reason, retired_at: todayET(), updated_at: now });
+      await logBusinessChange(`'${b.business}' was retired${reason ? ` (${reason})` : ''}`);
+      return { ok: `Retired '${b.business}'${reason ? ` — ${reason}` : ''}. Its revenue history is kept; [BUSINESS_RESTORE: ${b.business}] brings it back.` };
+    }
+    case 'BUSINESS_RESTORE': {
+      const b = await findBusiness(p[0]);
+      if (!b) return { warn: `no business named "${p[0]}" on the list` };
+      const { sync_id: sid, retired_reason, retired_at, ...data } = b;
+      await upsertSyncRow('business_targets', sid, { ...data, active: true, updated_at: now });
+      await logBusinessChange(`'${b.business}' is active again`);
+      return { ok: `'${b.business}' is back on the active list.` };
+    }
+    case 'BUSINESS_NOTE': {
+      // [BUSINESS_NOTE: name | text] replaces the note.
+      const b = await findBusiness(p[0]);
+      if (!b) return { warn: `no business named "${p[0]}" on the list` };
+      const { sync_id: sid, ...data } = b;
+      await upsertSyncRow('business_targets', sid, { ...data, notes: rest(arg, 1), updated_at: now });
+      return { ok: `note updated: ${b.business}` };
     }
     case 'SET_TARGET': {
       const q = String(p[0] || '').toLowerCase();
@@ -597,7 +699,12 @@ async function writeTag({ name, arg }, persona) {
     }
     case 'BUILD_CANCEL': {
       const n = parseInt(String(arg).replace(/\D/g, ''), 10);
-      if (!n) return { warn: 'BUILD_CANCEL needs an issue number' };
+      if (!n) {
+        // No number: say what is really open instead of a bare error next to a reply that claims a cancel (2026-12-10).
+        const open = (await syncedRows('build_jobs').catch(() => [])).filter((j) => j.state && !['pushed', 'failed', 'cancelled'].includes(j.state));
+        if (!open.length) return { warn: 'BUILD_CANCEL: nothing was cancelled because no build is open (nothing was filed, so there is nothing to drop)' };
+        return { warn: `BUILD_CANCEL needs an issue number — nothing was cancelled. Open builds: ${open.map((j) => `#${j.issue_number || '?'} ${String(j.title || j.spec || '').slice(0, 50)}`).join('; ')}` };
+      }
       if (!builds.configured()) return { warn: 'cancelling needs GITHUB_TOKEN on the server — cancel it from the app' };
       return { ok: await builds.cancelBuild(n) };
     }
@@ -642,12 +749,27 @@ async function runPending(id) {
     } else if (row.kind === 'build_merge') {
       text = await builds.mergeBuild(pl.n);
     } else if (row.kind === 'autofix_merge') {
-      text = await require('./autoFix').mergeFix(pl.pr);
+      text = await require('./autoFix').mergeFix(pl.pr, pl.worker);
     } else if (row.kind === 'redeploy') {
       text = await require('./redeploy').requestRedeploy(row.persona);
+    } else if (row.kind === 'etsy_listing') {
+      // A listing change S.E.L.E.N.E. / S.C.R.I.B.E. / others proposed (server/etsy.js); he tapped Confirm.
+      text = await require('./etsy').applyUpdate(pl);
+    } else if (row.kind === 'etsy_edit') {
+      // A planned set of Etsy changes (server/etsyEdit.js); he tapped Confirm.
+      text = await require('./etsyEdit').run(pl.plan);
     } else if (row.kind === 'worker_start') {
       // A worker J.A.R.V.I.S. proposed; he tapped Start (server/workers.js startGate).
       text = await require('./workers').tag('WORKER_START', pl.arg);
+    } else if (row.kind === 'shopify_edit') {
+      // A Shopify product change he has tapped Confirm on (server/shopify.js proposeEdit / proposePublish).
+      text = await require('./shopify').run(pl);
+    } else if (row.kind === 'eleven_create') {
+      // An ElevenLabs video / ad / MCP generation he has tapped Confirm on (server/elevenCreative.js propose).
+      text = await require('./elevenCreative').runConfirmed(pl);
+    } else if (row.kind === 'printify_publish') {
+      // A draft he has tapped Confirm on (server/printify.js proposePublish).
+      text = await require('./printify').runPublish(pl);
     } else if (row.kind === 'worker_tag') {
       // A code worker's tag (server/workerTools.js) he has now tapped Confirm on.
       text = await require('./workerTools').runConfirmed(pl);
@@ -668,10 +790,12 @@ async function runPending(id) {
 async function cancelPending(id) {
   const row = await takePending(id);
   if (row) await resolvePending(id, 'cancelled');
+  // A card with several buttons (T.A.L.O.N.'s "switched off" choice): cancel closes the others too.
+  if (row && row.payload && row.payload.group) await query("UPDATE tg_pending SET resolved = 'cancelled' WHERE resolved IS NULL AND payload->>'group' = $1", [row.payload.group]).catch(() => {});
   return row;
 }
 
 // Tags readTag / writeTag own, for the caller's routing.
-const READ_TAGS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR', 'LIST_NOTES', 'SEARCH_DRIVE', 'READ_FILE_ID', 'READ_NOTE', 'READ_TASKS', 'LEADS', 'LEAD_LIST', 'EXPENSE_SUMMARY']);
+const READ_TAGS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR', 'LIST_NOTES', 'SEARCH_DRIVE', 'READ_FILE_ID', 'READ_NOTE', 'READ_TASKS', 'LEADS', 'LEAD_LIST', 'EXPENSE_SUMMARY', 'READ_BUSINESS']);
 
-module.exports = { readTag, writeTag, saveNote, editNote, appendNote, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };
+module.exports = { propose, readTag, writeTag, saveNote, editNote, appendNote, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };

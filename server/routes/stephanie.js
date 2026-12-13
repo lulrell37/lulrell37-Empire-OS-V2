@@ -11,7 +11,7 @@ const course = require('../stephanieCourse');
 const r = express.Router();
 
 r.get('/course', async (req, res) => {
-  try { res.json({ status: await course.statusText(), tools: course.COURSE_TOOLS, tags: [...course.COURSE_TAGS] }); }
+  try { res.json({ status: `${await course.statusText()}${await course.lessonBlock().then((b) => (b ? `\n${b}` : '')).catch(() => '')}`, tools: course.COURSE_TOOLS, tags: [...course.COURSE_TAGS] }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 

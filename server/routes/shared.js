@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
+const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -53,13 +53,20 @@ async function context(persona, asked = '') {
   else parts.push(sw.SWITCH_ASK);
   if (persona === 'ara') {
     parts.push(await require('../araMood').moodLine().catch(() => ''));
+    parts.push(require('../briefIntent').TOOL);
     parts.push(' - [NEWS_NOW] — have W.I.R.E. pull a fresh news brief right now (it goes to him in full on Telegram; answer his question from it in a few lines).\n - [BREAKING_NOW] — only when he asks about breaking news: W.I.R.E. checks X and the web live for the last hour.');
     parts.push(await d().runtime.newsBlock().catch((e) => `[W.I.R.E.'s latest brief couldn't be read: ${e.message}. For news questions emit [NEWS_NOW].]`));
   }
+  // A.R.A.'s own background jobs (server/araDesk.js): same machinery and cap as J.A.R.V.I.S.'s, reports from her bot.
+  if (persona === 'ara') parts.push(require('../workers').ARA_JOB_TOOLS + '\n - If a job tag in the app gets no receipt back, it did NOT start: say so plainly and offer to start it from Telegram.');
+  if (persona === 'ara') parts.push(await Promise.resolve().then(() => d().runtime.etsyBlock()).catch((e) => `[HIS ETSY SHOP couldn't be read: ${e.message}. Emit [ETSY_LISTINGS] before answering shop questions.]`));
   if (persona === 'stephanie') {
     const q = require('../stephanieQuiz');
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
+  { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
+  if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
+  parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');
 }
@@ -73,13 +80,56 @@ async function tags(persona, text, asked) {
   return out ? [out] : [];
 }
 
-function follow(persona, reply, asked, final = false) {
+function follow(persona, reply, asked, final = false, tags = null) {
   const ft = d().ft;
   if (!ft.enabled()) return { check: '', ask: '', scheduled: false };
-  const said = ft.promisedCheck(reply);
+  const chk = ft.checkFor(reply, asked);
+  const said = chk.said; // a promise about something he never raised is neither forced nor followed up
   if (final) return { check: '', ask: '', scheduled: said ? ft.scheduleFollowUp(persona, said, asked) : false };
   const asks = ft.asksOwner(reply);
-  return { check: said ? ft.CHECK_ROUND(said) : '', ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
+  // A reply that gives up on information ("not in memory", "no record of…") gets the search round (Drive and the web too, naming
+  // what the app's reply already tried). The app runs `check` as one more round, so it rides there when no promise is pending.
+  const gave = ft.deadEnd(reply) || ft.givesUpOnInfo(reply);
+  const left = Array.isArray(tags) ? ft.untriedSources(tags.map(String)) : null;
+  const search = gave && (!left || left.length) ? (left ? ft.REMAINING_ROUND(gave, left, asked) : ft.SEARCH_ROUND(gave, asked)) : '';
+  const out = { check: said ? ft.CHECK_ROUND(said) : search, ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
+  if (search) out.search = search;
+  return out;
+}
+
+// Empty claims for the app (server/claimCheck.js). `tags`: the tag names the app's reply carried (its receipts).
+// Not final -> `claim` is the CLAIM_ROUND to run; final -> `notice` says plainly it did not happen, and a
+// repair worker is filed (his own words only). Old APKs send no tags and skip it.
+// The lane check for the app's reply (server/laneCheck.js): the reply answers another persona's lane and nobody from
+// it was consulted. The app sends tag NAMES only, so a reply that carries any RELAY_TO is trusted (we can't tell whom
+// it went to, and a false flag is worse than a miss). Reuses the claim fields the app already acts on.
+async function followLane(out, persona, reply, asked, final, tags) {
+  try {
+    const lc = require('../laneCheck');
+    const text = String(reply || '');
+    if (!lc.eligible({ persona, userText: String(asked || ''), reply: text }) || tags.map(String).includes('RELAY_TO')) return;
+    const lanes = await lc.judge({ persona, userText: String(asked || ''), reply: text, consulted: [] });
+    if (!lanes.length) return;
+    const names = Object.fromEntries(Object.entries(require('../personas').ROSTER).map(([k, v]) => [k, v.name]));
+    if (!final) out.claim = lc.LANE_ROUND(lanes, names); else out.notice = lc.noticeLine(lanes, names);
+  } catch (e) { console.error(`lane check failed: app follow: ${e.message}`); }
+}
+
+async function followClaims(persona, reply, asked, final, tags) {
+  const out = { claim: '', notice: '' };
+  const cc = require('../claimCheck');
+  if (!cc.enabled() || !Array.isArray(tags) || !d().ft.enabled()) return out;
+  try {
+    const jobsToo = persona === 'jarvis' || persona === 'ara';
+    const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String), workerRecent: jobsToo ? await Promise.resolve().then(() => d().runtime.recentWorker()).catch(() => false) : false }), { jobs: jobsToo });
+    if (!aud.empty.length) { await followLane(out, persona, reply, asked, final, tags); return out; }
+    if (!final) { out.claim = cc.CLAIM_ROUND(aud.empty[0].said); return out; }
+    const dx = cc.diagnose({ emitted: tags.map(String), finalReply: String(reply || '') });
+    const name = (require('../personas').ROSTER[persona] || {}).name || persona;
+    const filed = await cc.file({ persona, name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked, reply, at: Date.now(), tags: tags.map(String), relayed: '', notes: '', warnings: '' });
+    out.notice = cc.noticeLine(aud.empty, dx.cause, filed);
+  } catch (e) { console.error(`claim check failed: app follow: ${e.message}`); }
+  return out;
 }
 
 // GO LIVE's run_command (owner, 2026-11-27: "all functionalities and capabilities?"):
@@ -94,18 +144,27 @@ async function runLive(persona, command, asked) {
   const deliver = async (t, o) => { if (bot && bot.isConfigured()) await bot.sendMessage(tg.OWNER_ID, t, o).catch(() => {}); };
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver };
   const text = String(command || '').slice(0, 20000);
-  if (!rt.findTags(text).length) return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
+  // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one question runs what was waiting.
+  const AC = require('../araConfirm');
+  const acx = { persona, userText: String(asked || '') };
+  const yes = await AC.takeYes(acx.userText, acx).catch(() => ({ notes: [], warnings: [], ran: [] }));
+  const yesLines = [...yes.notes.map((n) => `✓ ${n}`), ...yes.warnings.map((w) => `⚠️ ${w}`)];
+  if (!rt.findTags(text).length) {
+    if (yes.ran.length) return `WHAT RAN (authoritative):\n${yesLines.join('\n')}`;
+    return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
+  }
   const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink }).catch((e) => `lookups failed: ${e.message}`);
   const fx = await rt.applyEffects(text, deliver, persona, { ownerText: String(asked || '') })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
-  const confirms = [...(fx.confirms || []), ...sink.confirms];
+  const st = await AC.settle([...(fx.confirms || []), ...sink.confirms], acx).catch((e) => ({ notes: [], warnings: [`couldn't settle her actions: ${e.message}`], confirms: [...(fx.confirms || []), ...sink.confirms], ask: '' }));
+  const confirms = st.confirms;
   for (const c of confirms) {
     if (!bot || !bot.isConfigured()) break;
-    await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, { log: false, reply_markup: { inline_keyboard: [[{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }]] } }).catch(() => {});
+    await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, { log: false, reply_markup: { inline_keyboard: [(c.buttons && c.buttons.length ? c.buttons.map((b) => [{ text: b.text, callback_data: b.data }]).flat() : [{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }])] } }).catch(() => {});
   }
   const media = [...require('../telegramMedia').mediaFromTags(rt.findTags(text)), ...sink.media];
   if (media.length && bot && bot.isConfigured()) await require('../telegramMedia').sendMedia(bot, tg.OWNER_ID, media).catch(() => {});
-  const receipts = [...fx.notes.map((n) => `✓ ${n}`), ...sink.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...sink.warnings.map((w) => `⚠️ ${w}`),
+  const receipts = [...yesLines, ...st.notes.map((n) => `✓ ${n}`), ...st.warnings.map((w) => `⚠️ ${w}`), ...(st.ask ? [`NOT RUN — ask him this, in your own words, and run nothing until he says yes: ${st.ask}`] : []), ...fx.notes.map((n) => `✓ ${n}`), ...sink.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`), ...sink.warnings.map((w) => `⚠️ ${w}`),
     ...confirms.map((c) => `⏳ waiting on his Confirm tap on Telegram: ${c.label}`), ...media.map((m) => `✓ ${String(m.name || 'media').toLowerCase().replace(/_/g, ' ')} sent to him on Telegram`)];
   return [lookups ? `RESULTS:\n${String(lookups).slice(0, 12000)}` : '', receipts.length ? `WHAT RAN (authoritative):\n${receipts.join('\n')}` : (lookups ? '' : 'Nothing ran.')].filter(Boolean).join('\n\n');
 }
@@ -128,16 +187,29 @@ r.post('/tags', async (req, res) => {
   try { res.json({ results: await tags(String(persona), String(text), String(asked)) }); }
   catch (e) { console.error(`shared route failed: tags: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
-r.post('/follow', (req, res) => {
-  const { persona = '', reply = '', asked = '', final = false } = req.body || {};
-  try { res.json(follow(String(persona), String(reply), String(asked), !!final)); }
+r.post('/follow', async (req, res) => {
+  const { persona = '', reply = '', asked = '', final = false, tags } = req.body || {};
+  try { res.json({ ...follow(String(persona), String(reply), String(asked), !!final, Array.isArray(tags) ? tags : null), ...(await followClaims(String(persona), String(reply), String(asked), !!final, tags)) }); }
   catch (e) { console.error(`shared route failed: follow: ${e.message}`); res.status(500).json({ error: e.message }); }
+});
+
+// The one word / verse / fact of the day (owner, 2026-11-28: "Ara brief and HUD don't show
+// matching word of day, verse or fact"). GET generates today's set if missing and returns the
+// server's hud_state values; POST changes them ([SET_WORD] etc. from the app).
+r.get('/daily', async (req, res) => {
+  try { res.json(await require('../dailyBriefing').readDaily()); }
+  catch (e) { console.error(`shared route failed: daily: ${e.message}`); res.status(500).json({ error: e.message }); }
+});
+r.post('/daily', async (req, res) => {
+  try { res.json(await require('../dailyBriefing').setDaily(req.body || {})); }
+  catch (e) { console.error(`shared route failed: daily set: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 
 module.exports = r;
 module.exports.context = context;
 module.exports.tags = tags;
 module.exports.follow = follow;
+module.exports.followClaims = followClaims;
 module.exports.runLive = runLive;
 module.exports.SHARED = SHARED;
 module.exports._setDeps = (x) => { deps = x; };

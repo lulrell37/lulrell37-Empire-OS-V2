@@ -90,6 +90,16 @@ function dollarsPerPoint(symbol, price) {
   } catch { return null; }
 }
 
+// A fill that never got journaled has no ensureStop, no break-even move and no close
+// alert, so a failed journal write must never pass in silence: log it (the sentinel reads
+// "<name> failed") and tell him once per 30 min. Used as .catch(journalFailed) after
+// recordTradeOpen at every order site.
+function journalFailed(e) {
+  const msg = (e && e.message) || String(e);
+  console.error(`trade journal failed: an order went in but its journal row was not saved (${msg}); the 5-min stop check cannot see it`);
+  try { require('./loud').tellAra('trade-journal', `⚠️ A trade order went in on the broker but its journal entry failed to save (${msg}). It has its broker stop and target, but T.A.L.O.N.'s stop check, break-even move and close alert won't see it until it is added by hand.`).catch(() => {}); } catch {}
+}
+
 async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, orderId, setup, auto, pairId, setupId, addLevel, trend, alert = true }) {
   const now = Date.now();
   const syncId = newId();
@@ -376,6 +386,15 @@ function exitOf(t) {
   if (sl != null && e != null && (t.side === 'buy' ? x < sl : x > sl)) return 'stop (slipped past it)';
   return 'other (moved stop / closed between)';
 }
+// A closed trade that came out at break-even: its exit is classified 'break-even' by
+// exitOf (stop at / within a tick of entry), or its own P/L is within the tolerance
+// of zero (TALON_BE_TOLERANCE, default $2). Shared with the day-stop loss count.
+const beTolerance = () => { const v = Number(process.env.TALON_BE_TOLERANCE); return Number.isFinite(v) && process.env.TALON_BE_TOLERANCE !== '' && process.env.TALON_BE_TOLERANCE != null ? Math.max(0, v) : 2; };
+function isBreakEven(t, tol = beTolerance()) {
+  if (exitOf(t) === 'break-even') return true;
+  const pl = num(t.realized_pl);
+  return pl != null && Math.abs(pl) <= tol;
+}
 function dailyOf(t) {
   const d1 = t.trend_at_entry && t.trend_at_entry.d1;
   if (!d1 || d1 === 'flat' || d1 === 'range') return d1 ? 'daily flat' : 'not recorded (older trades)';
@@ -525,4 +544,4 @@ async function fixBadFills() {
   return { fixed };
 }
 
-module.exports = { fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };
+module.exports = { journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };

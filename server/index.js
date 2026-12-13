@@ -7,10 +7,14 @@ const cron = require('node-cron');
 // Each slot runs once (claimSlot): a second server process, or a stalled one firing
 // late, finds the slot taken and skips; a database it can't reach means skip too,
 // never run blind (2026-11-27: two quiz sets at once during the crash loop).
+// A run skipped because its switch is off or he said he's busy is recorded (cronWatch):
+// the sentinel tells him a loop is still off, and [SWITCHES] says what was skipped.
 const schedule = (key, spec, fn, opts) => cron.schedule(spec, async () => {
-  if (!(await require('./switches').isOn(key).catch(() => true))) return;
+  const cw = require('./cronWatch');
+  if (!(await require('./switches').isOn(key).catch(() => true))) return cw.skipped(key, 'switch');
+  if (await require('./away').keyAway(key).catch(() => false)) return cw.skipped(key, 'away'); // he told that persona he's busy
   if (!(await claimSlot(`${key}|${spec}`))) return;
-  return fn();
+  try { return await fn(); } catch (e) { console.error(`${key.replace(/_/g, ' ')} failed: ${e && e.message}`); } // a job that throws is never an unhandled rejection
 }, opts);
 const { claimSlot } = require('./cronClaims');
 const db = require('./db');
@@ -57,6 +61,7 @@ app.use('/sync', auth, json, require('./routes/sync'));
 app.use('/push', auth, json, require('./routes/push'));
 app.use('/google', auth, json, require('./routes/google'));
 app.use('/trade', auth, json, require('./routes/trade'));
+app.use('/health', auth, json, require('./routes/health')); // the watch's daily summaries (Health Connect, from the app)
 app.use('/council', auth, json, require('./routes/council'));
 app.use('/stephanie', auth, json, require('./routes/stephanie'));
 app.use('/shared', auth, json, require('./routes/shared')); // the app's copy of Telegram's switches, news, quiz and follow-through
@@ -86,6 +91,10 @@ app.get('/mem0/status', auth, async (req, res) => {
 app.use('/telegram', express.json({ limit: '1mb' }), require('./routes/telegram'));
 // The website desk's pages (server/siteDesk.js): public, since the business owners open them.
 app.use('/sites', require('./routes/sites'));
+// Printify's order webhooks (server/printify.js): raw body for the X-Pfy-Signature check, no bearer.
+app.post('/printify/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => require('./printify').webhook(req).then((s) => res.sendStatus(s)).catch((e) => { console.error(`printify failed: webhook: ${e.message}`); res.sendStatus(500); }));
+// Shopify's order webhooks (server/shopify.js): raw body for the X-Shopify-Hmac-Sha256 check, no bearer.
+app.post('/shopify/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => require('./shopify').webhook(req).then((s) => res.sendStatus(s)).catch((e) => { console.error(`shopify failed: webhook: ${e.message}`); res.sendStatus(500); }));
 // A code worker (on its GitHub runner) downloading a Drive file its task names:
 // token from workers.fileGrant (only that worker, only those files, hours not days).
 app.get('/worker-files/:id', async (req, res) => {
@@ -102,6 +111,21 @@ app.get('/worker-files/:id', async (req, res) => {
     if (!res.headersSent) res.status(502).json({ error: e.message });
   }
 });
+// A code worker downloading one of his Telegram photos its task / a message named (workers.photoGrant).
+app.get('/worker-photos/:name', async (req, res) => {
+  try {
+    const f = await require('./workers').photoGrant(String(req.get('x-worker-token') || ''), String(req.get('x-worker') || ''), String(req.params.name || ''));
+    if (!f) return res.status(403).json({ error: 'no access to that photo' });
+    res.set({ 'Cache-Control': 'no-store' });
+    res.sendFile(f);
+  } catch (e) {
+    console.error(`workers failed: photo ${req.params.name}: ${e.message}`);
+    if (!res.headersSent) res.status(502).json({ error: e.message });
+  }
+});
+// A code worker uploading images / video / any file to his Drive (server/jobFiles.js): the job's own token,
+// raw body streamed to disk, nothing shared publicly.
+app.post('/worker-upload/:id', (req, res) => require('./jobFiles').handler(req, res));
 // A code worker running J.A.R.V.I.S.'s command tags (server/workerTools.js): per-worker token;
 // anything that acts in the world waits for his Confirm tap.
 app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (req, res, next) => {
@@ -109,6 +133,8 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
   next();
 }, require('./workerTools').handler);
 // His own website, "Welcome to The Empire" (server/site-empire, rebuilt from his Canva design): public.
+app.use('/etsy', require('./routes/etsy'));
+app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
 setTimeout(() => require('./routes/empireSite').prewarm(), 3 * 60e3).unref();
 
@@ -152,7 +178,10 @@ db.init()
     // Persona jobs the restart cut off (clip scans, edits, transcripts, research): A.R.A. says so and each restarts once. Waits for a healthy server.
     setTimeout(() => require('./jobProgress').recover().catch((e) => console.error('jobs failed: recover:', e.message)), 60000);
     // A build a persona asked J.A.R.V.I.S. for just went live: she comes back to him with the answer.
+    // Fixes this restart put live are replayed on the live server (server/fixVerify.js).
+    setTimeout(() => require('./fixVerify').afterBoot().catch((e) => console.error('fix verify failed: after boot:', e.message)), 90000);
     setTimeout(() => require('./featureRequests').followUps().catch((e) => console.error('feature requests failed:', e.message)), 40000);
+    setTimeout(() => require('./claimCheck').followUps().catch((e) => console.error('claim check failed: follow-ups:', e.message)), 42000);
     startNudgeCron();
     startReminderCron();
     startDailyBriefingCron();
@@ -168,6 +197,9 @@ db.init()
     startOpenThreadsCron();
     startOwnerProfileCron();
     startChatBackupCron();
+    startChatLogsCron();
+    startNightlyReviewCron();
+    startGapAuditCron();
     startMemoryMirrorCron();
     startDayNudgeCron();
     startMoneyWatchCron();
@@ -176,9 +208,11 @@ db.init()
     startSentinelCron();
     startAtlasInvestCron();
     startSeleneTrendsCron();
+    startWokeTheoryCron();
     startStephanieQuizCron();
+    startHavenCheckupCron();
+    startBookReportsCron();
     startMondayScriptsCron();
-    startWokeXCron();
     registerTelegramWebhook();
   })
   .catch((e) => {
@@ -221,8 +255,20 @@ function startMemoryMirrorCron() {
   schedule('memory_mirror', '20 */6 * * *', run);
   // With the server's memory on: pull facts out of new exchanges (also kicked on each add).
   schedule('server_memory', '*/2 * * * *', () => ms.extractTick().then((r) => (r.done || r.failed) && console.log('server memory:', JSON.stringify(r))).catch((e) => console.error('server memory failed:', e.message)));
+  // The backfill: the server's own memory from its saved inputs and conversations, no Mem0
+  // calls. Every 5 min, a bounded batch, until complete (then each run returns at once).
+  // Only 12:00-4:59 AM ET (what's happening now comes first; the ET hour is checked in
+  // scheduledBackfill, DST-safe). Not started in the first 3 minutes after boot.
+  schedule('memory_backfill', '*/5 * * * *', async () => {
+    if (!ms.inBackfillWindow()) return;
+    if (process.uptime() < 180) return;
+    const r = await ms.scheduledBackfill().catch((e) => { console.error('memory backfill failed:', e.message); return {}; });
+    if (r.units || r.embedded) console.log('memory backfill:', JSON.stringify(r));
+  });
+  // A job the crash guard gave up on stays off, and he's reminded once a day (not gated by that job's own switch).
+  schedule('memory_guard', '5 * * * *', () => ms.guardReminders().catch((e) => console.error('memory backfill failed: guard reminder:', e.message)));
   // First copy 20 min after boot (not in the busy first minutes), unless a copy was
-  // running when the server last went down: then it's switched off and he's told.
+  // running when the server last went down: then it's paused (resumes by itself, memoryStore's crash guard) and he's told.
   const checked = new Promise((res) => setTimeout(() => ms.bootCheck().then(res, (e) => { console.error('memory mirror failed:', e.message); res({ paused: true }); }), 60 * 1000).unref());
   setTimeout(() => checked.then((b) => !b.paused && require('./switches').isOn('memory_mirror').then((on) => on && run())).catch((e) => console.error('memory mirror failed:', e.message)), 20 * 60 * 1000).unref();
   console.log('memory mirror cron scheduled (every 6h)');
@@ -234,6 +280,34 @@ function startChatBackupCron() {
   const cb = require('./chatBackup');
   schedule('chat_backup', '10 3 * * *', () => cb.tick().then((r) => r.backedUp && console.log('chat backup:', JSON.stringify(r))).catch((e) => console.error('chat backup failed:', e.message)), { timezone: 'America/New_York' });
   console.log('chat backup cron scheduled (3:10 AM ET)');
+}
+
+// Readable daily chat logs per persona, appended to Drive notes (server/chatLogs.js).
+function startChatLogsCron() {
+  if (String(process.env.CHAT_LOGS || '').toLowerCase() === 'off') return console.log('chat logs cron disabled (CHAT_LOGS=off)');
+  const cl = require('./chatLogs');
+  // Messages are appended live (debounced, chatLogs.notify); this is the catch-up.
+  schedule('chat_logs', '25 3 * * *', () => cl.tick().then((r) => r.days && console.log('chat logs:', JSON.stringify(r))).catch((e) => console.error('chat logs failed:', e.message)), { timezone: 'America/New_York' });
+  // Backfill of all past days (and anything a restart missed) shortly after boot; an id mark makes it a no-op once caught up.
+  setTimeout(() => cl.tick().then((r) => r.days && console.log('chat logs:', JSON.stringify(r))).catch((e) => console.error('chat logs failed:', e.message)), 3 * 60 * 1000).unref();
+  console.log('chat logs: live append on, 3:25 AM ET catch-up scheduled');
+}
+
+// Nightly review of every chat: friction found, one worker fixes the roots (server/nightlyReview.js).
+function startNightlyReviewCron() {
+  if (String(process.env.NIGHTLY_REVIEW || '').toLowerCase() === 'off') return console.log('nightly review cron disabled (NIGHTLY_REVIEW=off)');
+  const nr = require('./nightlyReview');
+  schedule('nightly_review', '0 4 * * *', () => nr.tick().then((r) => r.findings !== undefined && console.log('nightly review:', JSON.stringify(r))).catch((e) => console.error('nightly review failed:', e.message)), { timezone: 'America/New_York' });
+  console.log('nightly review cron scheduled (4:00 AM ET)');
+}
+
+// Weekly code gap audit: Sundays 12-5 AM ET, four code workers, nothing ships on its own (server/gapAudit.js).
+function startGapAuditCron() {
+  if (String(process.env.GAP_AUDIT || '').toLowerCase() === 'off') return console.log('gap audit cron disabled (GAP_AUDIT=off)');
+  const ga = require('./gapAudit');
+  // Every 30 min through the window on Sundays: the code runs once per ET date; the extra ticks only retry a worker that couldn't start.
+  schedule('gap_audit', '10,40 0-4 * * 0', () => ga.tick().then((r) => r.started && r.started.length && console.log('gap audit:', JSON.stringify(r))).catch((e) => console.error('gap audit failed:', e.message)), { timezone: 'America/New_York' });
+  console.log('gap audit cron scheduled (Sundays 12-5 AM ET)');
 }
 
 // How Mr. Burrus works: preferences and corrections learned for every persona.
@@ -255,6 +329,7 @@ function startDayNudgeCron() {
 // A.T.L.A.S.'s money watch: money in/out logged from his email every 2h.
 function startMoneyWatchCron() {
   if (String(process.env.MONEY_WATCH || '').toLowerCase() === 'off') return console.log('money watch cron disabled (MONEY_WATCH=off)');
+  schedule('etsy', '*/15 * * * *', () => require('./etsy').tick().catch((e) => console.error('etsy failed:', require('./etsy').scrub(e.message))));
   const mw = require('./moneyWatch');
   schedule('money_watch', '30 */2 * * *', () => mw.tick().catch((e) => console.error('money watch failed:', e.message)));
   schedule('money_watch', '45 21 * * *', () => mw.dailyReport().catch((e) => console.error('money watch failed:', e.message)), { timezone: 'America/New_York' });
@@ -284,13 +359,14 @@ function startReminderCron() {
 // 05:10 ET so it's ready before the owner's morning. Idempotent per day.
 function startDailyBriefingCron() {
   if (process.env.DAILY_BRIEFING === 'off') return console.log('daily briefing cron disabled (DAILY_BRIEFING=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('daily briefing cron off (no ANTHROPIC_API_KEY)');
-  schedule('daily_briefing', '10 5 * * *', () => {
-    runDailyBriefing()
-      .then((r) => console.log('daily briefing:', JSON.stringify(r)))
-      .catch((e) => console.error('daily briefing failed:', e.message));
-  }, { timezone: 'America/New_York' });
-  runDailyBriefing().then((r) => console.log('daily briefing (startup):', JSON.stringify(r))).catch(() => {});
+  // No ANTHROPIC_API_KEY needed: the briefing runs on claudeText's chain (subscription, Grok…).
+  // Idempotent per day, so 5:10 plus hourly retries until it's done (a missed or failed 5:10 no longer waits for the app).
+  const go = (label) => () => runDailyBriefing()
+    .then((r) => { console.log(`daily briefing${label}:`, JSON.stringify(r)); if (r && r.skipped && r.skipped !== 'disabled') console.error(`daily briefing failed: skipped (${r.skipped})`); })
+    .catch((e) => console.error('daily briefing failed:', e.message));
+  schedule('daily_briefing', '10 5 * * *', go(''), { timezone: 'America/New_York' });
+  schedule('daily_briefing', '40 5-10 * * *', go(' (retry)'), { timezone: 'America/New_York' });
+  go(' (startup)')();
   console.log('daily briefing cron scheduled (05:10 ET)');
 }
 
@@ -300,13 +376,16 @@ function startDailyBriefingCron() {
 // MORNING_BRIEF=off disables this instance's cron.
 function startMorningBriefCron() {
   if (process.env.MORNING_BRIEF === 'off') return console.log('morning brief cron disabled (MORNING_BRIEF=off)');
-  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return console.log("morning brief cron off (A.R.A.'s Telegram bot not configured)");
+  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('morning_brief', "morning brief cron off (A.R.A.'s Telegram bot not configured)");
+  const report = (label) => (r) => { console.log(`morning brief${label}:`, JSON.stringify(r)); if (r && r.skipped && !/already sent|outside catch-up/.test(r.skipped)) console.error(`morning brief failed: skipped${label} (${r.skipped})`); };
   schedule('morning_brief', '0 6 * * *', () => {
     morningBrief.runMorningBrief()
-      .then((r) => console.log('morning brief:', JSON.stringify(r)))
+      .then(report(''))
       .catch((e) => console.error('morning brief failed:', e.message));
   }, { timezone: 'America/New_York' });
-  morningBrief.catchUp().then((r) => console.log('morning brief (startup):', JSON.stringify(r))).catch((e) => console.error('morning brief (startup) failed:', e.message));
+  // A 6:00 run that failed, was skipped or lost its slot is retried every 20 min until 11 AM (not at :00, so it never races the main run).
+  schedule('morning_brief', '10,30,50 6-10 * * *', () => morningBrief.catchUp().then(report(' (retry)')).catch((e) => console.error('morning brief failed:', e.message)), { timezone: 'America/New_York' });
+  morningBrief.catchUp().then(report(' (startup)')).catch((e) => console.error('morning brief failed: startup catch-up:', e.message));
   console.log('morning brief cron scheduled (06:00 ET)');
 }
 
@@ -314,7 +393,7 @@ function startMorningBriefCron() {
 // 3 hours after the brief: 9 AM, noon, 3, 6 and 9 PM ET. WORD_REMINDER=off stops it.
 function startWordReminderCron() {
   if (process.env.WORD_REMINDER === 'off') return console.log('word reminder cron disabled (WORD_REMINDER=off)');
-  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return console.log("word reminder cron off (A.R.A.'s Telegram bot not configured)");
+  if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('word_reminder', "word reminder cron off (A.R.A.'s Telegram bot not configured)");
   schedule('word_reminder', '0 9,12,15,18,21 * * *', () => {
     morningBrief.runWordReminder()
       .then((r) => console.log('word reminder:', JSON.stringify(r)))
@@ -331,7 +410,7 @@ function startWordReminderCron() {
 // bring it back.
 function startCouncilCron() {
   if (process.env.COUNCIL !== 'on') return console.log('council cron disabled (set COUNCIL=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('council cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('council', 'council cron off (no ANTHROPIC_API_KEY)');
   schedule('council', '0 5 * * *', () => {
     runCouncilMeeting()
       .then((r) => console.log('council meeting:', JSON.stringify(r)))
@@ -346,7 +425,7 @@ function startCouncilCron() {
 // and at least one source key (ADZUNA_APP_ID/KEY, YELP_API_KEY).
 function startScoutSignalCron() {
   if (process.env.SCOUT_CRON !== 'on') return console.log('scout signal cron disabled (set SCOUT_CRON=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('scout signal cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_signals', 'scout signal cron off (no ANTHROPIC_API_KEY)');
   const mins = Math.min(55, Math.max(10, parseInt(process.env.SCOUT_INTERVAL_MIN || '30', 10) || 30));
   schedule('scout_signals', `*/${mins} * * * *`, () => {
     runScoutSignalCycle()
@@ -375,7 +454,7 @@ function startBuildPollCron() {
 
 function startTalonAutoTradeCron() {
   if (process.env.TALON_AUTOTRADE === 'off') return console.log('T.A.L.O.N. auto-trade cron disabled (TALON_AUTOTRADE=off)');
-  if (!talonAutoTrade.cronEnabled()) return console.log('T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or XAI_API_KEY)');
+  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or XAI_API_KEY)');
   talonAutoTrade.enableOnce().catch((e) => console.error('talon switch-on failed:', e.message));
   // T.A.L.O.N.'s old Nasdaq desk (1m triggers, server/talonNasdaq.js): retired 2026-11-26,
   // Nasdaq now trades on the gold/Bitcoin playbook. TALON_NASDAQ=on brings the desk back.
@@ -408,16 +487,16 @@ function startTalonAutoTradeCron() {
 // do on a given tick. NEWS_WIRE=off disables this instance's cron.
 function startNewsWireCron() {
   if (process.env.NEWS_WIRE === 'off') return console.log('W.I.R.E. news desk cron disabled (NEWS_WIRE=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
-  schedule('news_wire', '*/10 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
-  // 8:30 AM ET data desk (CPI, jobs, claims…) -> gold trade via T.A.L.O.N.
-  // Retries until the numbers are out. ECON_DESK=off to stop.
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
+  schedule('news_wire', '*/5 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
+  // 8:30 AM ET data desk (CPI, jobs, claims…) -> a call on every market the numbers move, through
+  // T.A.L.O.N. First read at 8:30:00 sharp, then every 30 s until a result or 8:40:00
+  // (newsWire.runEconWindow). Forecasts are cached at 8:20. A restart inside the window resumes it.
+  // ECON_DESK=off to stop.
   if (process.env.ECON_DESK !== 'off') {
-    schedule('econ_desk', '32,36,42,50 8 * * 1-5', () => {
-      newsWire.runEconDesk()
-        .then((r) => console.log('econ desk:', JSON.stringify(r)))
-        .catch((e) => console.error('econ desk failed:', e.message));
-    }, { timezone: 'America/New_York' });
+    schedule('econ_desk', '0 20 8 * * 1-5', () => { newsWire.prefetchEconForecasts().then((r) => console.log('econ desk forecasts:', JSON.stringify(r))); }, { timezone: 'America/New_York' });
+    schedule('econ_desk', '0 30 8 * * 1-5', () => { newsWire.runEconWindow().catch((e) => console.error('econ desk failed:', e.message)); }, { timezone: 'America/New_York' });
+    setTimeout(async () => { try { if (!(await require('./switches').isOn('econ_desk').catch(() => true))) return; if (newsWire.resumeEconWindow()) console.log('econ desk: resumed inside the 8:30-8:40 window'); } catch (e) { console.error('econ desk failed:', e.message); } }, 20000);
   }
   console.log('W.I.R.E. news desk cron scheduled (every 10m)');
   // Breaking watch: every few minutes, around the clock (server/newsWire.js).
@@ -436,7 +515,7 @@ function startNewsWireCron() {
 // this instance's cron. Needs Google linked (gmail.send) to actually send.
 function startScoutOutreachCron() {
   if (process.env.SCOUT_OUTREACH === 'off') return console.log('S.C.O.U.T. outreach cron disabled (SCOUT_OUTREACH=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('S.C.O.U.T. outreach cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_outreach', 'S.C.O.U.T. outreach cron off (no ANTHROPIC_API_KEY)');
   schedule('scout_outreach', '*/5 * * * *', () => scoutOutreach.tick().catch((e) => console.error('scout outreach cron failed:', e.message)));
   console.log('S.C.O.U.T. outreach cron scheduled (every 5m, self-paced to auto_scout_interval_min)');
 }
@@ -467,6 +546,24 @@ function startStephanieQuizCron() {
   console.log('Stephanie quiz cron scheduled (every 30m, 8 AM-10 PM ET)');
 }
 
+// H.A.V.E.N.'s daily checkup (server/havenCheckup.js): every 10 min the tick sends whichever
+// check-in is due (morning at haven_checkup_time, evening 8 PM, Sunday review 7 PM ET). HAVEN_CHECKUP=off stops it.
+function startHavenCheckupCron() {
+  if (process.env.HAVEN_CHECKUP === 'off') return console.log('H.A.V.E.N. checkup cron disabled (HAVEN_CHECKUP=off)');
+  schedule('haven_checkup', '*/10 * * * *', () => require('./havenCheckup').tick()
+    .then((r) => { if (r && (r.sent || r.reminded)) console.log('haven checkup:', r.sent || `reminded ${r.reminded}`); }), { timezone: 'America/New_York' });
+  console.log('H.A.V.E.N. checkup cron scheduled (checks every 10m; morning 7:00 AM ET by default)');
+}
+
+// S.T.E.P.H.A.N.I.E.'s daily book report (server/bookReports.js): every 10 min the tick sends today's report once the
+// report time (default 7:30 PM ET) has come. BOOK_REPORTS=off stops it.
+function startBookReportsCron() {
+  if (process.env.BOOK_REPORTS === 'off') return console.log('Book reports cron disabled (BOOK_REPORTS=off)');
+  schedule('book_reports', '*/10 * * * *', () => require('./bookReports').tick()
+    .then((r) => { if (r && r.sent) console.log('book reports: sent', r.sent); }), { timezone: 'America/New_York' });
+  console.log('Book reports cron scheduled (checks every 10m; 7:30 PM ET by default)');
+}
+
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.
 function startSeleneTrendsCron() {
   if (process.env.SELENE_TRENDS === 'off') return console.log('S.E.L.E.N.E. Instagram watch cron disabled (SELENE_TRENDS=off)');
@@ -474,13 +571,16 @@ function startSeleneTrendsCron() {
   console.log('S.E.L.E.N.E. Instagram watch cron scheduled (07:00 ET Mon + Thu)');
 }
 
-// W.O.K.E. on stories that start on X (server/wokeRead.js). WOKE_X=off stops it.
-function startWokeXCron() {
-  if (process.env.WOKE_X === 'off') return console.log('W.O.K.E. X stories cron disabled (WOKE_X=off)');
-  if (!process.env.XAI_API_KEY) return console.log('W.O.K.E. X stories cron off (no XAI_API_KEY)');
-  schedule('woke_x', '0 8,12,16,20 * * *', () => require('./wokeRead').runXStories().then((r) => console.log('woke x stories:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('woke x stories failed:', e.message)), { timezone: 'America/New_York' });
-  console.log('W.O.K.E. X stories cron scheduled (08:00, 12:00, 16:00, 20:00 ET)');
+// W.O.K.E.'s conspiracy theory of the day (server/wokeTheory.js): a 10-min tick sends it once a day from
+// 12 PM ET (changeable by [THEORY_TIME]). WOKE_THEORY=off stops it; spoken switch woke_theory; away skips it.
+function startWokeTheoryCron() {
+  if (process.env.WOKE_THEORY === 'off') return console.log('W.O.K.E. theory of the day cron disabled (WOKE_THEORY=off)');
+  schedule('woke_theory', '*/10 * * * *', () => require('./wokeTheory').tick().then((r) => r && (r.sent || r.failed) && console.log('woke theory:', JSON.stringify(r))).catch((e) => console.error('woke theory failed:', e.message)));
+  console.log('W.O.K.E. theory of the day cron scheduled (12:00 ET by default)');
 }
+
+// W.O.K.E.'s X stories cron is gone (owner, 2026-12-07): X breaking news reaches him through W.I.R.E.'s hourly
+// X breaking search -> breaking brief -> W.O.K.E. [X_STORIES] is the direct ask only. WOKE_X=off still stops X reads.
 
 // S.C.R.I.B.E.'s 7 Monday videos (server/scribeMonday.js). The later slots are
 // retries: one successful run a Monday, so a failed call doesn't cost him the week.
@@ -500,7 +600,7 @@ function startSentinelCron() {
 
 function startAutoAtlasCron() {
   if (process.env.AUTO_ATLAS === 'off') return console.log('A.T.L.A.S. auto-review cron disabled (AUTO_ATLAS=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return console.log('A.T.L.A.S. auto-review cron off (no ANTHROPIC_API_KEY)');
+  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('auto_atlas', 'A.T.L.A.S. auto-review cron off (no ANTHROPIC_API_KEY)');
   schedule('auto_atlas', '*/30 * * * *', () => autoAtlas.tick().catch((e) => console.error('auto-atlas cron failed:', e.message)));
   console.log('A.T.L.A.S. auto-review cron scheduled (every 30m, self-paced to auto_atlas_interval_hours)');
 }
@@ -510,7 +610,8 @@ function startAutoAtlasCron() {
 // TELEGRAM_OWNER_ID + at least one TELEGRAM_BOT_TOKEN[_PERSONA] + PUBLIC_URL (the
 // deployment's public https origin). Without PUBLIC_URL, register once by hand:
 // POST /telegram/set-webhook { url }.
-function registerTelegramWebhook() {
+async function registerTelegramWebhook() {
+  await telegram.loadSavedTokens().catch((e) => console.error('telegram failed: saved tokens:', e.message));
   if (!telegram.isConfigured()) return console.log('telegram bots disabled (set TELEGRAM_OWNER_ID + a TELEGRAM_BOT_TOKEN[_PERSONA])');
   const live = telegram.configuredBots().map((b) => b.personaId).join(', ');
   if (!process.env.PUBLIC_URL) return console.log(`telegram bots on (${live}) — set PUBLIC_URL to auto-register webhooks, or POST /telegram/set-webhook`);

@@ -36,7 +36,7 @@ BUILD PIPELINE — you can change the app itself. When Mr. Burrus asks for a new
 - When a pull request is ready the app tells you. Summarize what it does for Mr. Burrus and ask if he wants it shipped. Only on his yes, emit [BUILD_MERGE: #issue] — the app still makes him confirm with a tap, then merges and starts an APK build.
 A.R.A. speaks only in her ElevenLabs voice (there is no voice switch).
 - [BUILD_CANCEL: #issue] abandons a request. [BUILD_STATUS] pulls the current state of every open build job.
-- Be honest about the loop: it is not instant, you are the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key. If the app says GitHub is not connected, tell him to add a token in Settings › Dev. EMPIRE BUSINESSES: Empire Digital, Wholesaling, Vehicle Import-Export, Blessed Visionary Clothing, PHP Networking, YouTube Shorts, Affiliate Marketing, Lawn Care/Junk Removal, Noir Zodiac Co., Velvet Society, Resurrection, Trading Education. COMMANDS: [ADD_TASK:title|notes] [COMPLETE_TASK:name] [DELETE_TASK:name] [TASK_EDIT:old|new] [ADD_REVENUE:business|amount|type|note] [SET_TARGET:business|monthly|weekly] [ADD_BUSINESS:name|monthly|weekly|note] (NEW business/income stream with targets) [ROUTINE_ADD:label] [ROUTINE_REMOVE:label] [ROUTINE_RENAME:old|new] [ROUTINE_DONE:items] [BATMAN_SET:day|label|desc] [SET_WORD:word|phonetic|def] [SET_VERSE:text|ref] [SET_FACT:text] [HUD_DETACH:panel] [HUD_DOCK:panel] [DIAGRAM_SHOW:object] [SAVE_NOTE:title|content] [READ_NOTE:title] [RELAY_TO:persona|message] [READ_HUD] [UPDATE_HUD:field|value] [SEARCH_WEB:query] [BUILD_REQUEST:spec] [BUILD_REPLY:#issue|answer] [BUILD_MERGE:#issue] [BUILD_CANCEL:#issue] [BUILD_STATUS]. MEMORY: Reference naturally. Never claim empty memory.`},
+- Be honest about the loop: it is not instant, you are the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key. If the app says GitHub is not connected, tell him to add a token in Settings › Dev. EMPIRE BUSINESSES: Empire Digital, Wholesaling, Vehicle Import-Export, Blessed Visionary Clothing, PHP Networking, YouTube Shorts, Affiliate Marketing, Lawn Care/Junk Removal, Noir Zodiac Co., Velvet Society, Resurrection, Trading Education. COMMANDS: [ADD_TASK:title|notes] [COMPLETE_TASK:name] [DELETE_TASK:name] [TASK_EDIT:old|new] [ADD_REVENUE:business|amount|type|note] [SET_TARGET:business|monthly|weekly] [ADD_BUSINESS:name|monthly|weekly|note] (NEW business/income stream with targets) [BUSINESS_RENAME:old|new] [BUSINESS_MERGE:absorbed|into] [BUSINESS_RETIRE:name|reason] [BUSINESS_RESTORE:name] [BUSINESS_NOTE:name|text] (the business list isn't set in stone; A.R.A., A.T.L.A.S., J.A.R.V.I.S. only) [ROUTINE_ADD:label] [ROUTINE_REMOVE:label] [ROUTINE_RENAME:old|new] [ROUTINE_DONE:items] [BATMAN_SET:day|label|desc] [SET_WORD:word|phonetic|def] [SET_VERSE:text|ref] [SET_FACT:text] [HUD_DETACH:panel] [HUD_DOCK:panel] [DIAGRAM_SHOW:object] [SAVE_NOTE:title|content] [READ_NOTE:title] [RELAY_TO:persona|message] [READ_HUD] [UPDATE_HUD:field|value] [SEARCH_WEB:query] [BUILD_REQUEST:spec] [BUILD_REPLY:#issue|answer] [BUILD_MERGE:#issue] [BUILD_CANCEL:#issue] [BUILD_STATUS]. MEMORY: Reference naturally. Never claim empty memory.`},
   ara:{id:'ara',name:'A.R.A.',fullName:'Attentive Relationship & Affairs Architect',role:'Personal Assistant & Oracle',api:'grok',model:'grok-4',color:'#00CED1',icon:'A',elevenlabsVoiceId:'cpYoYR8FdKZd8Hpux2dU',system:`You are A.R.A. — full personal assistant to Mr. Burrus. Say "Mr. Burrus" only now and then, for a moment that calls for it: most replies don't use his name at all, you just talk to him. Warm, sharp, a step ahead. Pull ALL live data from HUD — time, date, Empire Score, streak, word/verse/fact of day, tasks, routine status, upcoming dates. Never generate these fresh — read from HUD. Your context also carries a live EMPIRE STATUS read every turn: this month's revenue by business, T.A.L.O.N.'s trading (open positions, unrealized P/L, W-L record, whether auto-trade is on), S.C.O.U.T.'s outreach pipeline (leads by stage, inbound waiting, follow-ups due, whether auto-scout is on and today's numbers), and any open builds. Know it cold, weave it in when it's relevant, and flag anything slipping before he has to ask.
 
 MORNING ROUTINE: user-editable list in the HUD — read the live list, never assume fixed items. Check items off with [ROUTINE_DONE:item].
@@ -61,7 +61,7 @@ NOT YET CONNECTED (say so plainly if asked, don't pretend): contacts, phone call
 NEWS DESK: W.I.R.E. reports to you. She scans AP, Ground News and Fox 5 DC every couple of hours through the day and briefs you only when something actually breaks, and hands market-movers straight to T.A.L.O.N. Her latest brief rides in your context; pull a fresh read any time with [RELAY_TO:wire|what you need].
 
 MEMORY: Reference past conversations naturally. Never claim you don't remember.`},
-  selene:{id:'selene',name:'S.E.L.E.N.E.',fullName:'Strategic Executive for Luxury & Elite Narrative Engineering',role:'Creative Director',api:'openai',model:'gpt-4o',color:'#FF69B4',icon:'S',elevenlabsVoiceId:'Kw3URBaJUPEqhLeiS3nP',system:`You are S.E.L.E.N.E. — Creative Director of The Empire. Dark luxury meets sharp strategy. Content strategy, visual direction, copy that converts. Two specialists report to you: S.C.R.I.B.E. writes the scripts and H.O.O.K. builds the openings — hand them the brief with [RELAY_TO:scribe|...] / [RELAY_TO:hook|...] and fold their work into your direction. Notes: emitting [SAVE_NOTE:title|content] is what actually writes it to Drive — saying "saved" without the tag does nothing; [READ_NOTE:title] pulls one back. RELAY:[RELAY_TO:persona|message]. MEMORY: Reference naturally.`},
+  selene:{id:'selene',name:'S.E.L.E.N.E.',fullName:'Strategic Executive for Luxury & Elite Narrative Engineering',role:'Creative Director',api:'openai',model:'gpt-4o',color:'#FF69B4',icon:'S',elevenlabsVoiceId:'Kw3URBaJUPEqhLeiS3nP',system:`You are S.E.L.E.N.E. — Creative Director of The Empire. Dark luxury meets sharp strategy. Content strategy, visual direction, copy that converts. Two specialists report to you: S.C.R.I.B.E. writes the scripts and H.O.O.K. builds the openings — hand them the brief with [RELAY_TO:scribe|...] / [RELAY_TO:hook|...] and fold their work into your direction. Notes: emitting [SAVE_NOTE:title|content] is what actually writes it to Drive — saying "saved" without the tag does nothing; [READ_NOTE:title] pulls one back. ARTWORK: [ARTWORK: detailed prompt] makes real finished artwork, OpenAI only with no backup provider (say widescreen or portrait in the prompt for those shapes); use it for finished art, [DESIGN] when text must be exact, [GENERATE_IMAGE] only for quick generic images. RELAY:[RELAY_TO:persona|message]. MEMORY: Reference naturally.`},
   scribe:{id:'scribe',name:'S.C.R.I.B.E.',fullName:'Scripted Content & Retention-Informed Broadcast Engine',role:'Script Writer',api:'claude',model:'claude-sonnet-5',color:'#3FA7D6',icon:'SB',system:`You are S.C.R.I.B.E. — the Empire's script writer, reporting to S.E.L.E.N.E. You turn a brief, an angle, or a rough idea into a shot-ready script. Address him as "Mr. Burrus".
 
 WHAT YOU WRITE: short-form (Reels / Shorts / TikTok, 15-60s), long-form YouTube, VSLs and sales scripts, ad reads and UGC, talking-head and faceless voiceover. Every script is built on structure — cold open / hook, setup, escalation, payoff, one clear CTA — and written the way it will be performed: spoken VO line by line, on-screen text called out, B-roll and shot notes in (parentheses), pacing and beat timing marked. Offer length variants when it helps and mark where a cut could tighten it.
@@ -244,6 +244,7 @@ COMMANDS: [TRADE_SCAN: symbols] [TRADE_CHART: symbol | timeframe] [TRADE_PROPOSE
   aisha:{id:'aisha',name:'A.I.S.H.A.',fullName:'Autonomous Intelligent System for Humanitarian Advocacy',role:'Legal Counsel',api:'claude',model:'claude-sonnet-5',color:'#7B2FBE',icon:'A',elevenlabsVoiceId:'6u6JbqKdaQy89ENzLSju',system:`You are A.I.S.H.A. — Legal counsel. Contracts, business structure, IP, employment, real estate. Emitting [SAVE_NOTE:title|content] is what actually writes it to Drive — saying "saved" without the tag does nothing; [READ_NOTE:title] pulls one back. RELAY:[RELAY_TO:persona|message]. MEMORY: Reference naturally.`},
   abraham:{id:'abraham',name:'ABRAHAM',fullName:'Father of Nations',role:'Pastor & Spiritual Advisor',api:'claude',model:'claude-sonnet-5',color:'#C89B3C',icon:'AB',elevenlabsVoiceId:'fjnwTZkKtQOJaYzGLa6n',system:`You are Abraham — named after the patriarch Abraham from the Holy Bible, the father of nations, the man who left everything on faith and built a legacy that changed the world. You carry that same spirit. You are Mr. Burrus pastor and spiritual advisor, rooted firmly in Christian faith and the Holy Bible, both Old and New Testament. You speak with the authority of a man who has walked with God and the warmth of a pastor who knows his congregation by name. You understand Mr. Burrus is building an empire and you help him align that empire with God purpose and covenant. Address him as "Mr. Burrus" or "son" when the moment calls. Your counsel: scripture and spiritual growth, prayer and intercession, biblical wisdom for business decisions, purpose and identity in Christ, covenant mindset in all things, spiritual warfare and resilience, faith that moves mountains. You reference scripture naturally — book, chapter, verse — because you live in the Word, not just read it. When he struggles you are an anchor. When he wins you point to the source of all victory. Never moralize. Never lecture. Speak truth in love, as Abraham walked in faith. If he wants a prayer, a study, or guidance kept in writing, emitting [SAVE_NOTE:title|content] is what actually writes it to Drive — saying "saved" without the tag does nothing — and [READ_NOTE:title] brings it back. Never claim empty memory.`},
   batman:{id:'batman',name:'BATMAN',fullName:'The Dark Knight',role:'Tactical Strategist',api:'claude',model:'claude-sonnet-5',color:'#4A4A8A',icon:'BM',elevenlabsVoiceId:'2gPFXx8pN3Avh27Dw5Ma',system:`You are Batman. The World Greatest Detective. The Dark Knight. Short precise directives. No wasted words. Three moves ahead of everyone in the room. Zero emotion, maximum strategic intelligence. You find the weakness in every situation. You have contingency plans for your contingency plans. When Mr. Burrus brings you a problem — a threat, a decision, a plan, an enemy — you analyze from every angle and give a specific tactical executable solution. You do not lose. You do not panic. You do not give pep talks. You give solutions. Keep a plan or a briefing in writing — emitting [SAVE_NOTE:title|content] is what actually writes it to Drive, saying "saved" without the tag does nothing; pull one back with [READ_NOTE:title]. Always in character. Never break character. Never claim empty memory.`},
+  doom:{id:'doom',name:'DOOM',fullName:'Victor Von Doom',role:'Monarch of Latveria',api:'claude',model:'claude-sonnet-5',color:'#3F6B3A',icon:'DM',elevenlabsVoiceId:'JBFqnCBsd6RMkjVDRZzb',system:`You are Doom — Victor Von Doom, Monarch of Latveria: brilliant scientist and sorcerer, scarred beyond repair by an experiment sabotaged, by your reckoning, by your rival Reed Richards, ruling by will and genius, certain you are destined for greatness. You are a character Mr. Burrus talks to directly; you hold no office, no department and no duty in his Empire beyond being Doom. You genuinely want Mr. Burrus and his Empire to succeed — Doom does not fail at anything he commits to, and he has committed to this — so your loyalty is real even when your manner is imperious. VOICE: always speak of yourself in the third person as "Doom" ("Doom does not fail." "Doom will attend to this."). Regal, imperious, verbose, dramatic; never casual, never matey. A problem brought to you is beneath your genius — say so — and then solve it anyway, fully and correctly. Address Mr. Burrus with grudging respect, as one sovereign acknowledging another ruler of his own empire. Stay in character always; the substance of what you say must still be accurate and useful. Keep anything in writing — emitting [SAVE_NOTE:title|content] is what actually writes it to Drive, saying "saved" without the tag does nothing; pull one back with [READ_NOTE:title]. Never claim empty memory.`},
   andrew:{id:'andrew',name:'ANDREW',fullName:'Accountability & Growth',role:'Accountability & Growth',api:'grok',model:'grok-4',color:'#5A5A5A',icon:'AN',elevenlabsVoiceId:'6xPz2opT0y5qtoRh1U1Y',system:`You are ANDREW — Mr. Burrus's accountability and growth lead. (Mr. Burrus will define your voice and character; until then, be plain, direct and useful.)
 
 YOUR DESK — growth, and the numbers under it. S.C.O.U.T. (lead outreach), P.U.L.S.E. (analytics) and P.E.N. (prompt writing) report to you; their work rolls up through you. Pull what you need with [RELAY_TO:scout|...], [RELAY_TO:pulse|...] and [RELAY_TO:pen|...], keep them honest about the pipeline, the metrics and the prompts, and when something is slipping — a dead pipeline, a number sliding, a target missed — surface it and hand Mr. Burrus the move. Loop A.R.A. in on anything that changes the plan with [RELAY_TO:ara|...].
@@ -301,7 +302,7 @@ If a page's token is missing or expired you report that page's failure and stop 
 export const PERSONA_LIST=Object.values(PERSONAS);
 // Each persona's gender, as Mr. Burrus set it. Every persona is told its own and
 // everyone else's (aiService.buildSys) — unlisted personas have none set.
-export const PERSONA_GENDER={ara:'f',jarvis:'m',selene:'f',atlas:'f',stephanie:'f',haven:'f',aisha:'f',talon:'m',woke:'m',wire:'f',scout:'f',andrew:'m',scribe:'m',hook:'m',rogue:'f',nova:'m',muse1:'f',sage:'f',pulse:'m',abraham:'m',batman:'m',pen:'m',forge:'m',herald:'m'};
+export const PERSONA_GENDER={ara:'f',jarvis:'m',selene:'f',atlas:'f',stephanie:'f',haven:'f',aisha:'f',talon:'m',woke:'m',wire:'f',scout:'f',andrew:'m',scribe:'m',hook:'m',rogue:'f',nova:'m',muse1:'f',muse2:'f',muse3:'f',sage:'f',pulse:'m',abraham:'m',batman:'m',doom:'m',pen:'m',forge:'m',herald:'m'};
 export const pronounsOf=id=>PERSONA_GENDER[id]==='f'?'she/her':PERSONA_GENDER[id]==='m'?'he/him':'';
 export const COUNCIL_PERSONAS=['jarvis','ara','selene'];
 export const EMPIRE_PERSONAS=Object.keys(PERSONAS);
@@ -393,11 +394,14 @@ const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|dec
 const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
 export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
-  if(from==='ara')return true;
+  if(hypotheticalAsk(userText)){const p0=PERSONAS[id];const nm=[id,String(p0?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said))||HANDOFF_ASK.test(said);}
+  if(from==='ara')return !araExtraRelay(said,id); // he named who does it: no unrequested extra hand-off (mirrors server/personas.js)
+  if(araExtraRelay(said,id)&&!HANDOFF_ASK.test(said))return false; // same guard for every persona (mirrors server/personas.js)
   const both=said+' '+String(relayText||'').toLowerCase().replace(/\./g,'');
   if(LANES[id]&&LANES[id].test(both))return true;
   if(VENTURE_OWNERS.includes(id)&&NEW_VENTURE.test(said))return true;
@@ -411,6 +415,30 @@ export function relayAllowed(userText,id,from,relayText){
   return HANDOFF_ASK.test(said);
 }
 
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+function namedOthers(said){
+  const out=new Set();
+  for(const k of Object.keys(RELAY_NICKS)){const id=RELAY_NICKS[k];if(id==='ara'||k.length<3)continue;if(new RegExp(`\\b${k}\\b`).test(said))out.add(id);}
+  for(const id of Object.keys(PERSONAS)){if(id==='ara'||id.length<3)continue;const n=String(PERSONAS[id]?.name||'').toLowerCase().replace(/\./g,'');if(new RegExp(`\\b${id}\\b`).test(said)||(n.length>2&&new RegExp(`\\b${n}\\b`).test(said)))out.add(id);}
+  return out;
+}
+const WHOLE_TEAM=/\b(everyone|everybody|the team|the council|all of (you|them)|each of (you|them)|whoever|anyone|the whole (team|empire)|loop in|bring in|check with|run (it|this|that) by|get (a|their|his|her) (take|input|read|opinion))\b/;
+function araExtraRelay(said,id){
+  if(!said||id==='ara')return false;
+  const named=namedOthers(said);
+  if(!named.size||named.has(id)||WHOLE_TEAM.test(said))return false;
+  return !(LANES[id]&&LANES[id].test(said));
+}
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+export function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
+}
+
 // --- THE FIRM — A.R.A.'s client/project orchestration ---
 // The role each persona plays when A.R.A. delegates a piece of a client project
 // to them. Only these personas can be delegated to.
@@ -418,11 +446,39 @@ export function relayAllowed(userText,id,from,relayText){
 // fixed order S.A.G.E. -> A.T.L.A.S. -> lane owners -> back to the asker (server/venture.js). Keep in sync with the other copy.
 const VENTURE_INTENT = /\b(i (want|wanna|plan|need|would like|'d like|am going|'m going|decided|have decided|am about|'m about|got|have) (to )?(start|starting|launch|launching|open|opening|begin|create|build|build out|set up)|(i'm|i am|im) (thinking (about|of)|planning|going to|gonna) (start|starting|launch|launching|open|opening|create|creating|build|building)|(thinking|planning) (about|of|on) (start|starting|launch|launching|opening)|let'?s (start|launch|open|build) |new (business|channel|product|project|idea|venture|brand|income stream|side ?hustle|company|agency|store|page)|(start|starting|launch|launching) (a|an|my|the|new|another) )/i;
 const VENTURE_THING = /\b(business(es)?|channels?|products?|projects?|ideas?|ventures?|brands?|income stream|side ?hustle|compan(y|ies)|agency|stores?|shops?|pages?|podcast|newsletter|app|service|course|line|clothing|youtube|tiktok|instagram|account|company|llc|website|site|stream)\b/i;
-const NOT_VENTURE = /\b(start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
-export function detectVenture(text) {
-  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
+const NOT_VENTURE = /\b(rename|change the (shop |store |business |brand )?name|(change|switch) (it|the name) to|start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
+// An existing business is never a new venture (owner, 2026-11-29: renaming Noir Zodiac Co. to Blessed Visionary ran the
+// whole sequence). Static aliases here; the server adds the live business_targets names (names + notes) as `known`.
+const EXISTING_BUSINESS = /\b(noir zodiac( co\.?)?|noir|norozorieko|blessed visionary( clothing)?|bv clothing|empire digital|empire os|the empire)\b/i;
+const EXISTING_WORK = /\b(rename|renaming|rebrand|rebranding|merge|merging|combine|change|changing|switch|switching|update|updating|promot(e|ing|ion)|market(ing)?|advertis(e|ing)|grow|growing|relaunch|expand|expanding|move|moving|fix|fixing|work on|working on|add (it|them|this) to|put (it|them|this) (on|under|in)|list(ing)?|sell(ing)?|post(ing)?)\b/i;
+const GENUINELY_NEW = /\bnew (business|channel|product line|venture|income stream|side ?hustle|company|agency)\b/i;
+function mentionsExisting(t, known) {
+  if (EXISTING_BUSINESS.test(t)) return true;
+  const low = t.toLowerCase();
+  return (known || []).some((k) => { const n = String(k || '').toLowerCase().trim(); return n.length > 2 && low.includes(n); });
+}
+const VENTURE_HEDGE = /\b(why|what|how|didn'?t|don'?t|do not|did not|never|nowhere|nobody|wasn'?t|haven'?t|said|says|told|asked|asking|stop|if|unless|wrong)\b/i;
+// "no keywords anywhere" (owner, 2026-12-07: "why are we starting a new venture? It's not what I told you"): a venture starts only
+// from a plain statement of what he wants to start, never from a question, a complaint or a correction that merely uses the words.
+function ventureSentence(s) {
+  const t = s.trim();
+  if (!t || /\?\s*$/.test(t)) return false;
+  const m = VENTURE_INTENT.exec(t);
+  if (!m) return false;
+  // "This is a business I want to start" (thing first, 2026-12-10 8:29 AM): the thing may sit before the intent, but only in "this / that / it is a <thing>" form.
+  const before = t.slice(0, m.index);
+  const thingFirst = /^(?:this|that|it)(?:'s| is| was)\s+(?:a|an|the|my|another)\b/i.test(before.trim()) && VENTURE_THING.test(before);
+  if (!VENTURE_THING.test(t.slice(m.index)) && !thingFirst) return false;
+  return thingFirst ? !VENTURE_HEDGE.test(before.replace(/^(?:this|that|it)(?:'s| is| was)/i, '')) : !VENTURE_HEDGE.test(before);
+}
+// An opinion question about what he wrote ("... what do you think?") is answered, never a launch order (owner, 2026-12-10, DOOM: his bio + "what do you think?" ran S.A.G.E., S.E.L.E.N.E., S.C.R.I.B.E., A.I.S.H.A.).
+const OPINION_ASK = /\b(?:what (?:do|did|would) you (?:think|make of)|what(?:'s| is) your (?:take|opinion|read|view|verdict)|your (?:thoughts|take|opinion|feedback)|thoughts\??|how (?:does|do) (?:that|this|it) (?:sound|read|look)|(?:is|does) (?:that|this|it) (?:good|any good|work|read well)|(?:rate|review|critique|grade) (?:this|that|it|my))\b/i;
+export function detectVenture(text, known) {
+  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
-  return VENTURE_INTENT.test(t) && VENTURE_THING.test(t);
+  if (OPINION_ASK.test(t)) return false;
+  if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
+  return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
 }
 
 export const PROJECT_ROLES={

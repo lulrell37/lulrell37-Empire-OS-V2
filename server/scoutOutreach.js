@@ -208,14 +208,15 @@ async function tick() {
       return;
     }
 
-    await inboundPass(stats, dailyLeads).catch(() => {});
-    await prospectPass(stats, dailyLeads).catch(() => {});
-    await outreachPass(stats, dailyEmails).catch(() => {});
-    await followupPass(stats, dailyEmails).catch(() => {});
+    const pass = (name, p) => p.catch((e) => console.error(`scout outreach failed: ${name} pass: ${e && e.message}`));
+    await pass('inbound', inboundPass(stats, dailyLeads));
+    await pass('prospect', prospectPass(stats, dailyLeads));
+    await pass('outreach', outreachPass(stats, dailyEmails));
+    await pass('follow-up', followupPass(stats, dailyEmails));
 
     await saveStats(stats);
   } catch (e) {
-    console.error('scout-outreach: tick crashed', e.message);
+    console.error('scout outreach failed: tick crashed:', e.message);
   } finally {
     busy = false;
   }

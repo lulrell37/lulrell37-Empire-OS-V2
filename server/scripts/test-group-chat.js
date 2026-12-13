@@ -94,3 +94,10 @@ const G = require('../groupChat');
   }
   console.log('group chat: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+// worker #273: A.R.A. answers a teammate by name in the group; the history reader can show group rows.
+{
+  const a = require('assert');
+  a(/answer THEM by name/.test(require('../groupChat').GROUP_FRAME));
+  a(/CHAT_HISTORY: persona \| day \| from \| to \| group/.test(require('../chatHistory').CHAT_HISTORY_TOOLS));
+  console.log('group frame names the teammate ok');
+}

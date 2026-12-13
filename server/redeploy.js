@@ -156,8 +156,8 @@ async function onBoot() {
     const what = await headline(info.sha);
     const running = `${info.source === 'github' ? 'main' : 'the bundled deploy'} @ ${info.sha || '?'}${what ? ` — "${what}"` : ''}`;
     const fixing = require('./autoFix').willTry();
-    require('./talonAlerts').araNote(`⚠️ **The server ${gone.split(' — ')[0]}, Mr. Burrus — it's back up now.**\nRunning: ${running}\n\n${gone.split(' — ').slice(1).join(' — ')}\n\n${fixing ? 'J.A.R.V.I.S. has a worker looking into why; you\'ll get its fix to approve.' : 'J.A.R.V.I.S. can dig in with [SERVER_LOGS].'}`,
-      `Mr. Burrus, the server went down for about ${Math.round((Date.now() - prevBeat.at) / 60000)} minutes, and it's back up now.${fixing ? ' Jarvis has a worker on it.' : ''}`, { remember: true });
+    require('./talonAlerts').araNote(`⚠️ **The server ${gone.split(' — ')[0]}, Mr. Burrus — it's back up now.**\nRunning: ${running}\n\n${gone.split(' — ').slice(1).join(' — ')}\n\n${fixing ? 'J.A.R.V.I.S. is looking into why; you\'ll get the fix to approve.' : 'J.A.R.V.I.S. can dig in with [SERVER_LOGS].'}`,
+      `Mr. Burrus, the server went down for about ${Math.round((Date.now() - prevBeat.at) / 60000)} minutes, and it's back up now.${fixing ? ' Jarvis is looking into it.' : ''}`, { remember: true });
     if (fixing) require('./autoFix').afterRestart('went down', `went down — ${gone}`).catch((e) => console.error('auto-fix failed:', e.message));
     return;
   }

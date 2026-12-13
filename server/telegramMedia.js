@@ -10,15 +10,17 @@
 //   [SEND_PHOTO: url | caption]        an image from the web
 //   [SEND_FILE: url | caption]         any file (PDF, CSV, zip…) as a document
 //   [SEND_VIDEO: url | caption] / [SEND_AUDIO: url | caption]
-//   [GENERATE_IMAGE: prompt]           AI image (Pollinations — free, no key; xAI / OpenAI as backups)
+//   [GENERATE_IMAGE: prompt]           AI image (OpenAI only, no backup provider)
 //   [DIAGRAM: mermaid source]          flowchart / sequence / mind map… as a PNG
 //   [CHART: Chart.js config JSON]      bar / line / pie… as a PNG (QuickChart)
+//   [ARTWORK: prompt]                  finished artwork, OpenAI image model ONLY (picked at runtime, server/openaiImage.js) (no backup providers, by design)
+//   [DESIGN: kind | headline | subtext | brand | notes]  a finished design, exact text (server/designRender.js)
 //   [SEND_LOCATION: lat | lon]         a map pin
 //   [TRADE_CHART: SYMBOL | timeframe]  a marked-up candlestick chart (server/talonChart.js)
 // A markdown image in the reply — ![alt](url) — is sent as a photo too.
 
 const MEDIA_TAGS = new Set(['SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO',
-  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART']);
+  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'SEND_LOCATION', 'TRADE_CHART', 'DESIGN', 'ARTWORK']);
 
 // --- text -------------------------------------------------------------------
 
@@ -91,7 +93,7 @@ function mediaFromTags(tags) {
     const key = `${name}:${arg}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (name === 'GENERATE_IMAGE' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
+    if (name === 'GENERATE_IMAGE' || name === 'ARTWORK' || name === 'DESIGN' || name === 'DIAGRAM' || name === 'CHART' || name === 'TRADE_CHART') out.push({ name, arg });
     else {
       const [url, caption] = splitArg(arg);
       out.push({ name, url, caption });
@@ -100,72 +102,70 @@ function mediaFromTags(tags) {
   return out;
 }
 
-// Pollinations is free and keyless, so it goes first; the paid providers only
-// run if it's down and their keys are set. Keyless use is capped at one image
-// per ~45s per IP — a 402 FREE_LIMIT says how long to wait, so wait it out
-// (several images in one reply go out one after another). POLLINATIONS_KEY
-// (optional) lifts the cap.
-async function pollinationsImage(prompt) {
-  const key = process.env.POLLINATIONS_KEY;
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(String(prompt).slice(0, 1500))}`
-    + `?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
-  const headers = key ? { authorization: `Bearer ${key}` } : {};
-  let last;
-  for (let i = 0; i < 3; i++) {
-    let wait = 3000;
+// One OpenAI images call with the model picked at runtime (server/openaiImage.js). A "model
+// does not exist / not found" answer refreshes the model list once and retries with the newest.
+async function openaiImages(params, opts = {}) {
+  const oi = require('./openaiImage');
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new Error('openai: OPENAI_API_KEY is not set (images use OpenAI only, no backup provider)');
+  const doFetch = opts.fetch || fetch;
+  const call = async (model) => {
+    let res;
     try {
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(120000) });
-      if (res.ok && /^image\//.test(res.headers.get('content-type') || '')) {
-        const buf = Buffer.from(await res.arrayBuffer());
-        if (buf.length > 1000) return buf;
-        throw new Error('pollinations: empty image');
-      }
-      const body = await res.text().catch(() => '');
-      const after = body.match(/retry after (\d+)s/i);
-      if (after) wait = (Math.min(60, +after[1]) + 2) * 1000;
-      throw new Error(`pollinations ${res.status}: ${body.slice(0, 140)}`);
-    } catch (e) {
-      last = e.name === 'TimeoutError' ? new Error('pollinations: timed out') : e;
-    }
-    if (i < 2) await new Promise((r) => setTimeout(r, wait));
+      res = await doFetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, n: 1, ...params }),
+        signal: AbortSignal.timeout(opts.timeoutMs || 240000),
+      });
+    } catch (e) { throw new Error(`openai: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`); }
+    if (res.ok) return { d: await res.json() };
+    let msg = '';
+    try { const j = await res.json(); msg = (j.error && j.error.message) || JSON.stringify(j); } catch { msg = ''; }
+    return { status: res.status, msg: String(msg) };
+  };
+  let model = await oi.imageModel(opts);
+  let r = await call(model);
+  if (!r.d && oi.modelMissing(r.status, r.msg)) {
+    const fresh = await oi.imageModel({ ...opts, refresh: true });
+    console.warn(`artwork: model ${model} not found, retrying with ${fresh}`);
+    model = fresh;
+    r = await call(model);
   }
-  throw last;
+  if (!r.d) throw new Error(`openai ${r.status}: ${r.msg.slice(0, 300)}`);
+  return r.d;
 }
 
+// OpenAI image model ONLY (owner, 2026-11-28: "why are you giving me photos from Pollinations"):
+// no Pollinations, no xAI. If OpenAI fails, the error says what OpenAI said.
 async function generateImage(prompt) {
-  const errs = [];
-  try { return await pollinationsImage(prompt); } catch (e) { errs.push(e.message); }
-  if (process.env.XAI_API_KEY) {
-    try {
-      const res = await fetch('https://api.x.ai/v1/images/generations', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.XAI_API_KEY}` },
-        body: JSON.stringify({ model: 'grok-2-image', prompt, n: 1, response_format: 'b64_json' }),
-      });
-      if (!res.ok) throw new Error(`xai ${res.status}: ${(await res.text()).slice(0, 160)}`);
-      const d = await res.json();
-      const img = (d.data || [])[0] || {};
-      if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
-      if (img.url) return img.url;
-      throw new Error('xai: no image returned');
-    } catch (e) { errs.push(e.message); }
-  }
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      const res = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-        body: JSON.stringify({ model: 'gpt-image-1', prompt, size: '1024x1024', n: 1 }),
-      });
-      if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 160)}`);
-      const d = await res.json();
-      const img = (d.data || [])[0] || {};
-      if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
-      if (img.url) return img.url;
-      throw new Error('openai: no image returned');
-    } catch (e) { errs.push(e.message); }
-  }
-  throw new Error(errs.join(' | '));
+  if (!process.env.OPENAI_API_KEY) throw new Error('no OPENAI_API_KEY on the server (image generation is OpenAI only)');
+  const d = await openaiImages({ prompt, size: '1024x1024', quality: 'medium' }, {});
+  const img = (d.data || [])[0] || {};
+  if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
+  if (img.url) return img.url;
+  throw new Error('openai: no image returned');
+}
+
+// Real finished artwork (S.E.L.E.N.E.). OpenAI image model ONLY (picked at runtime, server/openaiImage.js): no Pollinations, no xAI,
+// no fallback of any kind (Mr. Burrus, 2026-11-28: "no backups"). A failure is reported
+// as what OpenAI said. Size follows the prompt: widescreen / banner / landscape is
+// 1536x1024, portrait / vertical / story is 1024x1536, else 1024x1024.
+function artworkSize(prompt) {
+  const t = String(prompt);
+  if (/\b(wide ?screen|banner|landscape|cover|horizontal)\b/i.test(t)) return '1536x1024';
+  if (/\b(portrait|vertical|story|poster|tall)\b/i.test(t)) return '1024x1536';
+  return '1024x1024';
+}
+
+async function generateArtwork(prompt, opts = {}) {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new Error('openai: OPENAI_API_KEY is not set (artwork uses OpenAI only, no backup provider)');
+  const size = opts.size || artworkSize(prompt);
+  const d = await openaiImages({ prompt: String(prompt).slice(0, 4000), size, quality: 'high' }, opts);
+  const img = (d.data || [])[0] || {};
+  if (img.b64_json) return Buffer.from(img.b64_json, 'base64');
+  throw new Error('openai: no image returned');
 }
 
 // Mermaid -> PNG. Kroki first, mermaid.ink as the fallback.
@@ -209,6 +209,22 @@ async function sendMedia(bot, chatId, items) {
           await bot.sendChatAction(chatId, 'upload_photo');
           await bot.sendFile(chatId, 'photo', await generateImage(it.arg), { log: false, caption: it.arg.slice(0, 1000) });
           break;
+        case 'ARTWORK':
+          await bot.sendChatAction(chatId, 'upload_photo');
+          let art;
+          try { art = await generateArtwork(it.arg); } catch (e) {
+            console.error(`artwork failed: ${e.message}`);
+            require('./loud').tellAra('artwork', `Artwork failed: ${String(e.message).slice(0, 300)}`).catch(() => {});
+            throw e;
+          }
+          await bot.sendFile(chatId, 'photo', art, { log: false, filename: 'artwork.png', caption: it.arg.slice(0, 1000) });
+          break;
+        case 'DESIGN': {
+          await bot.sendChatAction(chatId, 'upload_photo');
+          const d = await require('./designRender').designFromTag(it.arg);
+          await bot.sendFile(chatId, 'photo', d.png, { log: false, filename: `${d.kind}.png`, caption: d.caption });
+          break;
+        }
         case 'DIAGRAM':
           await bot.sendChatAction(chatId, 'upload_photo');
           await bot.sendFile(chatId, 'photo', await renderDiagram(it.arg), { log: false, filename: 'diagram.png' });
@@ -262,4 +278,4 @@ const MEDIA_TOOLS = ` LINKS, PHOTOS, DIAGRAMS, FILES — there's no limit on wha
  - [SEND_LOCATION: latitude | longitude] — drop a map pin.
  Several in one reply is fine; they arrive right after your text. Don't say "I can't send images/links" — you can.`;
 
-module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia };
+module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia, generateArtwork, artworkSize };

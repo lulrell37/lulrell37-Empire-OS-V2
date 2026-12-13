@@ -53,12 +53,13 @@ function creditStatus() {
 // Anthropic API -> Grok. The subscription is skipped while it's parked on a
 // usage limit (claudeSub.js resumes it at the reported reset time); the API
 // and Grok are skipped while their accounts are known to be out of credits.
-async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs } = {}) {
+async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source, thinking = 0, noGrok = false } = {}) {
+  const src = require('./claudeSource').resolve(source, new Error().stack); // measuring only
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   const errs = [];
   if (subscriptionAvailable()) {
     try {
-      const out = await claudeSubRun(system, msgs, { model, search: !!tools, timeoutMs });
+      const out = await claudeSubRun(system, msgs, { model, search: !!tools, timeoutMs, source: src.source, file: src.file, thinking });
       if (out) return out;
       errs.push('subscription: empty reply');
     } catch (e) {
@@ -71,7 +72,7 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
     // second — retry it. Still failing after that, the error stands (no Grok).
     for (let attempt = 0; ; attempt++) {
       try {
-        return await claudeApiText(system, msgs, { maxTokens, tools, model });
+        return await claudeApiText(system, msgs, { maxTokens, tools, model, thinking });
       } catch (e) {
         if (isCreditError('anthropic', e.message)) { markOutOfCredit('anthropic', e.message); errs.push(e.message); break; }
         if (!isTransient(e) || attempt >= 3) throw e;
@@ -81,7 +82,9 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
   }
   // Out of prepaid API credits (a claude.ai subscription doesn't fund the API):
   // answer on Grok instead of failing every persona turn, cron and search.
-  if (creditOk('xai')) {
+  if (noGrok) throw new Error(noCreditMessage(errs)); // a caller that wants Claude or nothing (A.R.A.'s deep mode)
+  const G = require('./grokSub');
+  if (creditOk('xai') || (G.enabled() && await G.loggedIn().catch(() => false))) {
     try {
       return await grokFallback(system, msgs, { maxTokens, search: !!tools });
     } catch (e) {
@@ -103,8 +106,9 @@ function noCreditMessage(errs) {
   return `no Claude provider available${errs.length ? ` — ${errs.join(' | ').slice(0, 240)}` : ' (set ANTHROPIC_API_KEY or CLAUDE_SUBSCRIPTION)'}`;
 }
 
-async function claudeApiText(system, msgs, { maxTokens, tools, model }) {
-  const body = { model, max_tokens: maxTokens, system, messages: msgs };
+async function claudeApiText(system, msgs, { maxTokens, tools, model, thinking = 0 }) {
+  const body = { model, max_tokens: thinking ? Math.max(maxTokens, thinking + 2000) : maxTokens, system, messages: msgs };
+  if (thinking) body.thinking = { type: 'enabled', budget_tokens: thinking }; // extended thinking (A.R.A.'s deep mode)
   if (tools) body.tools = tools;
   const res = await fetch(`${PROVIDER.anthropic.base}/v1/messages`, {
     method: 'POST',
@@ -129,15 +133,32 @@ const flatText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b
 async function grokFallback(system, msgs, { maxTokens, search }) {
   const conv = [{ role: 'system', content: flatText(system) }, ...msgs.map((m) => ({ role: m.role, content: flatText(m.content) }))];
   if (!search) return openaiCompatText('xai', 'grok-4', conv, maxTokens);
-  const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
-    body: JSON.stringify({ model: 'grok-4', max_output_tokens: Math.max(maxTokens, 1500), input: conv, tools: [{ type: 'web_search' }, { type: 'x_search' }] }),
-  });
-  if (!res.ok) throw new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const d = await res.json();
-  return (d.output || []).filter((o) => o.type === 'message')
+  const body = { model: 'grok-4', max_output_tokens: Math.max(maxTokens, 1500), input: conv, tools: [{ type: 'web_search' }, { type: 'x_search' }] };
+  return (await responsesText(body, { job: 'grok fallback search' })).text;
+}
+
+// POST /v1/responses: his Grok subscription first (server/grokSub.js), the metered XAI_API_KEY in the same call when
+// the subscription refuses, fails or isn't logged in. Every call is measured (path, job). Returns the text.
+async function responsesText(body, { job = 'responses', timeoutMs = 180000 } = {}) {
+  const G = require('./grokSub');
+  const textOf = (d) => (d.output || []).filter((o) => o.type === 'message')
     .flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('\n').trim();
+  const viaKey = async () => {
+    if (!keyFor('xai')) throw new Error('no XAI_API_KEY');
+    const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      G.record({ path: 'key', ok: false, status: res.status, model: body.model, job });
+      throw Object.assign(new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status });
+    }
+    const d = await res.json();
+    G.record({ path: 'key', ok: true, status: 200, model: body.model, job, inTok: (d.usage || {}).input_tokens || 0, outTok: (d.usage || {}).output_tokens || 0 });
+    return { text: textOf(d), raw: d };
+  };
+  return G.tryFirst(() => G.responses(body, { job, timeoutMs }).then((r) => (r.text ? r : null)), viaKey, { model: body.model, job });
 }
 
 // Live X (Twitter) search through Grok's x_search tool. Read only: nothing here can
@@ -145,48 +166,56 @@ async function grokFallback(system, msgs, { maxTokens, search }) {
 // caps the search rounds. X_SEARCH_MODEL overrides the model; grok-4 is the backup
 // because the id is the same one the rest of this file calls.
 // `web` adds live web search; `x: false` drops X, for when that's switched off.
-async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000 } = {}) {
-  if (!keyFor('xai')) throw new Error('no XAI_API_KEY');
+async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000, job = 'x search' } = {}) {
+  const G = require('./grokSub');
+  if (!keyFor('xai') && !(G.enabled() && await G.loggedIn())) throw new Error('no XAI_API_KEY');
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);
   const models = [process.env.X_SEARCH_MODEL || 'grok-4.7', 'grok-4'];
   let last;
   for (const model of [...new Set(models)]) {
-    const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
-      body: JSON.stringify({
-        model, max_output_tokens: maxTokens, max_turns: maxTurns,
-        input: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
-        tools: [...(x ? [{ type: 'x_search', from_date: from }] : []), ...(web ? [{ type: 'web_search' }] : [])],
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) {
-      last = new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      if (res.status === 400 || res.status === 404) continue; // model id gone: try the backup
-      throw last;
+    const body = {
+      model, max_output_tokens: maxTokens, max_turns: maxTurns,
+      input: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+      tools: [...(x ? [{ type: 'x_search', from_date: from }] : []), ...(web ? [{ type: 'web_search' }] : [])],
+    };
+    try {
+      const r = await responsesText(body, { job, timeoutMs });
+      const u = r.raw.usage?.server_side_tool_usage_details || {};
+      console.log(`x-search: ${model}, ${u.x_posts_fetched ?? '?'} posts, ${u.x_users_fetched ?? 0} profiles`);
+      return r.text;
+    } catch (e) {
+      last = e;
+      if (e.status === 400 || e.status === 404) continue; // model id gone: try the backup
+      throw e;
     }
-    const d = await res.json();
-    const u = d.usage?.server_side_tool_usage_details || {};
-    console.log(`x-search: ${model}, ${u.x_posts_fetched ?? '?'} posts, ${u.x_users_fetched ?? 0} profiles`);
-    return (d.output || []).filter((o) => o.type === 'message')
-      .flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('\n').trim();
   }
   throw last;
 }
 
 // OpenAI-compatible chat endpoint (xAI + OpenAI). `messages` is the full array
 // (system message included by the caller).
-async function openaiCompatText(provider, model, messages, maxTokens) {
-  const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
-  const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-    body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
-  });
-  if (!res.ok) throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const d = await res.json();
-  return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
+// xai calls (every persona, `sub` or not): his Grok subscription first (server/grokSub.js), the metered
+// XAI_API_KEY in the same call when it refuses or isn't logged in. Every xAI call is measured (path, tokens).
+async function openaiCompatText(provider, model, messages, maxTokens, { sub = false, job = 'other' } = {}) {
+  const viaKey = async () => {
+    const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
+    if (!keyFor(provider)) throw new Error(`${provider}: no API key on the server`);
+    const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+      body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
+    });
+    if (!res.ok) {
+      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job });
+      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    }
+    const d = await res.json();
+    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
+    return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
+  };
+  // Every xAI call tries his subscription first (owner, 2026-12-05); `sub` is kept for old callers and changes nothing.
+  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job });
+  return viaKey();
 }
 
 async function geminiText(model, system, messages, maxTokens) {
@@ -212,19 +241,19 @@ async function geminiText(model, system, messages, maxTokens) {
 // a string or a [{role,content}] array (no system entry — this adds it).
 // `fallback: false` = this provider or nothing (A.R.A. is Grok only — never
 // Claude); the provider's error is thrown instead.
-async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true } = {}) {
+async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true, sub = false, job = 'other' } = {}) {
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   if (!fallback && api && api !== 'anthropic') {
     if (api === 'google') return geminiText(model, system, msgs, maxTokens);
-    return openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens);
+    return openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens, { sub, job });
   }
-  if (api && api !== 'anthropic' && creditOk(api)) {
+  if (api && api !== 'anthropic' && (creditOk(api) || api === 'xai')) {
     try {
       if (api === 'google') {
         const out = await geminiText(model, system, msgs, maxTokens);
         if (out) return out;
       } else {
-        const out = await openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens);
+        const out = await openaiCompatText(api, model, [{ role: 'system', content: system }, ...msgs], maxTokens, { sub, job });
         if (out) return out;
       }
     } catch (e) {
@@ -244,81 +273,53 @@ async function webResearch(prompt) {
   );
 }
 
-// --- speech-to-text: Groq first, OpenAI behind it -----------------------------------------------------
+// --- speech-to-text: OpenAI whisper-1 ONLY ------------------------------------------------------------
 //
-// Every Whisper call goes to Groq (whisper-large-v3-turbo, OpenAI-compatible, far cheaper) first and falls
-// back to OpenAI (whisper-1) on a missing key, a file over Groq's 25 MB limit, 429 / 5xx / any other refusal,
-// a timeout, or a response with no word timestamps when words were asked for. Both take the same request
-// shape: response_format=verbose_json + timestamp_granularities[]=word|segment (Groq's docs say the granularities
-// need verbose_json; asking for it always is valid on both, and it also returns `duration` for the usage log).
-// Every call is logged (server/transcribeUsage.js). Key: GROQ_API_KEY, else app_settings.groq_api_key.
-const GROQ_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
-const GROQ_MODEL = 'whisper-large-v3-turbo';
-const GROQ_MAX_BYTES = 25 * 1024 * 1024;
-const GROQ_TIMEOUT_MS = 120000;
-let groqPausedUntil = 0;  // after a 429 Groq is skipped until its Retry-After (rate limits are per minute / hour / day)
+// Owner, 2026-11-28: "wire whisper back, I'll just pay" and "no backups". Every transcription (voice notes,
+// clip scan segments, caption words, the app's mic) goes to OpenAI whisper-1 with OPENAI_API_KEY and nowhere
+// else: no Groq, no ElevenLabs Scribe. response_format=verbose_json always (it carries `duration` for the usage
+// log), plus timestamp_granularities[]=word|segment where callers ask. Every success is logged
+// (server/transcribeUsage.js); every failure logs "transcribe failed: openai <status> <full message>" and throws
+// the same text so the chat can say why.
+const OPENAI_STT_URL = 'https://api.openai.com/v1/audio/transcriptions';
+const OPENAI_STT_MODEL = 'whisper-1';
+const OPENAI_STT_TIMEOUT_MS = 180000;
 
-// A Groq key handed over by a worker or J.A.R.V.I.S. ([GROQ_KEY: gsk_…]): checked against
-// Groq's /models, saved to app_settings.groq_api_key, never echoed back in full.
+// [GROQ_KEY: …] stays a harmless tag: nothing transcribes through Groq any more, so the key is not checked or saved.
 const GROQ_KEY_RE = /\bgsk_[A-Za-z0-9]{20,}\b/;
 async function saveGroqKey(text) {
   const m = GROQ_KEY_RE.exec(String(text || ''));
   if (!m) return { ok: false, text: 'GROQ_KEY: no Groq key (gsk_…) in that' };
-  const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { authorization: `Bearer ${m[0]}` }, signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.message }));
-  if (!r.ok) return { ok: false, text: `GROQ_KEY: Groq refused that key (${r.status}) — not saved` };
-  await require('./syncStore').setSetting('groq_api_key', m[0]);
-  groqPausedUntil = 0;
-  return { ok: true, key: m[0], text: `GROQ_KEY: ✓ saved (${m[0].slice(0, 8)}…) — transcription (Telegram voice notes, the app's mic, clips) now goes to Groq first, OpenAI only as the backup` };
-}
-async function groqKey() {
-  if (process.env.GROQ_API_KEY) return process.env.GROQ_API_KEY;
-  try { return String(await require('./syncStore').getSetting('groq_api_key', '') || '').trim(); } catch { return ''; }
+  return { ok: true, key: m[0], text: 'GROQ_KEY: not saved — transcription is OpenAI whisper-1 only now (owner, 2026-11-28), Groq is not used for anything' };
 }
 
-// fields: [[name, value]...] (model is added per provider). Returns { data, provider }. Throws only when OpenAI
-// (the last resort) fails too, or when there is no OpenAI key to fall back to.
-async function stt(buffer, filename, fields, { job = 'other', words = false } = {}) {
+// fields: [[name, value]...] (the model is added here). Returns { data, provider: 'openai' }. Throws
+// "transcribe failed: openai <status> <message>" on any failure.
+async function stt(buffer, filename, fields, { job = 'other' } = {}) {
   const usage = require('./transcribeUsage');
-  const form = (model) => {
-    const f = new FormData();
-    f.append('file', new Blob([buffer]), filename);
-    f.append('model', model);
-    f.append('response_format', 'verbose_json');
-    for (const [k, v] of fields) f.append(k, v);
-    return f;
-  };
-  const log = (provider, data, fallback, why) => usage.record({
-    provider, fallback, why, job, bytes: buffer.length,
+  const key = process.env.OPENAI_API_KEY;
+  const fail = (why) => { const msg = `transcribe failed: openai ${why}`; console.warn(msg); return new Error(msg); };
+  if (!key) throw fail('no OPENAI_API_KEY on the server');
+  const f = new FormData();
+  f.append('file', new Blob([buffer]), filename);
+  f.append('model', OPENAI_STT_MODEL);
+  f.append('response_format', 'verbose_json');
+  for (const [k, v] of fields) f.append(k, v);
+  let res;
+  try {
+    res = await fetch(OPENAI_STT_URL, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: f, signal: AbortSignal.timeout(OPENAI_STT_TIMEOUT_MS) });
+  } catch (e) { throw fail(/timeout|abort/i.test(`${e.name} ${e.message}`) ? 'timeout' : `network error: ${e.message}`); }
+  if (!res.ok) {
+    let detail = '';
+    try { detail = await res.text(); } catch {}
+    try { const j = JSON.parse(detail); detail = (j.error && j.error.message) || detail; } catch {}
+    throw fail(`${res.status} ${String(detail).replace(/\s+/g, ' ').trim()}`);
+  }
+  const data = await res.json();
+  usage.record({
+    provider: 'openai', fallback: false, why: '', job, bytes: buffer.length,
     sec: Number(data && data.duration) || (data && (data.segments || []).length ? Number(data.segments[data.segments.length - 1].end) || 0 : 0),
   });
-  let why = '';
-  const key = await groqKey();
-  if (!key) why = 'no Groq key';
-  else if (buffer.length > GROQ_MAX_BYTES) why = 'over Groq 25 MB limit';
-  else if (groqPausedUntil > Date.now()) why = 'Groq rate-limited (paused)';
-  else {
-    try {
-      const res = await fetch(GROQ_URL, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form(GROQ_MODEL), signal: AbortSignal.timeout(GROQ_TIMEOUT_MS) });
-      if (res.ok) {
-        const data = await res.json();
-        if (words && !(data.words || []).length && String(data.text || '').trim()) why = 'Groq returned no word timestamps';
-        else { log('groq', data, false, ''); return { data, provider: 'groq' }; }
-      } else {
-        if (res.status === 429) {
-          const wait = Math.min(Math.max(parseFloat(res.headers.get('retry-after')) || 60, 5), 600);
-          groqPausedUntil = Date.now() + wait * 1000;
-        }
-        why = `Groq ${res.status}`;
-      }
-    } catch (e) { why = /timeout|abort/i.test(`${e.name} ${e.message}`) ? 'Groq timeout' : `Groq error: ${String(e.message).slice(0, 60)}`; }
-  }
-  if (!process.env.OPENAI_API_KEY) throw new Error(`transcription needs OPENAI_API_KEY on the server (Groq unavailable: ${why})`);
-  const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST', headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form('whisper-1'),
-  });
-  if (!res.ok) throw new Error(`whisper ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const data = await res.json();
-  log('openai', data, true, why);
   return { data, provider: 'openai' };
 }
 
@@ -327,7 +328,7 @@ async function transcribe(buffer, filename = 'voice.ogg', { job = 'voice note' }
   // The persona names as vocabulary, so "Ara" isn't heard as "Aura".
   const { data } = await stt(buffer, filename, [
     ['language', 'en'],
-    ['prompt', 'A.R.A., Ara, J.A.R.V.I.S., T.A.L.O.N., S.E.L.E.N.E., A.I.S.H.A., H.A.V.E.N. Okay. Here is what I need you to do.'],
+    ['prompt', 'A.R.A., Ara, J.A.R.V.I.S., T.A.L.O.N., S.E.L.E.N.E., A.I.S.H.A., H.A.V.E.N. Also Tello, T-Mobile, Mint Mobile, Verizon, Starlink, Google Voice, Printify, Shopify. Okay. Here is what I need you to do.'],
   ], { job });
   return fixNames(data.text || '');
 }
@@ -368,4 +369,4 @@ async function transcribeWords(buffer, filename = 'clip.mp3', { prompt = '', job
     .filter((w) => w.word && Number.isFinite(w.start) && !bad.some((s) => w.start >= s.start - 0.05 && w.end <= s.end + 0.05));
 }
 
-module.exports = { saveGroqKey, GROQ_KEY_RE, stt, GROQ_URL, GROQ_MODEL, GROQ_MAX_BYTES, _resetGroqPause: () => { groqPausedUntil = 0; }, transcribeWords, CLAUDE_MODEL, keyFor, WEB_SEARCH_TOOL, claudeText, creditStatus, subscriptionStatus, openaiCompatText, geminiText, chatAs, webResearch, xSearch, transcribe, transcribeSegments, fixNames };
+module.exports = { saveGroqKey, GROQ_KEY_RE, stt, OPENAI_STT_URL, OPENAI_STT_MODEL, transcribeWords, CLAUDE_MODEL, keyFor, WEB_SEARCH_TOOL, claudeText, creditStatus, subscriptionStatus, openaiCompatText, geminiText, chatAs, webResearch, xSearch, transcribe, transcribeSegments, fixNames };

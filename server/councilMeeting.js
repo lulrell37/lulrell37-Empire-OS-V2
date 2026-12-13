@@ -180,16 +180,26 @@ async function claudeText(system, user, opts = {}) {
 
 // One-shot call to an OpenAI-compatible chat endpoint (xAI + OpenAI).
 async function openaiCompatText(provider, model, system, user, maxTokens) {
+  const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
   // GPT-5 / o-series take `max_completion_tokens`, not `max_tokens`.
   const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
-  const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-    body: JSON.stringify({ model, [tokKey]: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-  });
-  if (!res.ok) throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const d = await res.json();
-  return (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || '').trim();
+  const viaKey = async () => {
+    const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+      body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
+    });
+    if (!res.ok) {
+      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job: 'council' });
+      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
+    }
+    const d = await res.json();
+    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job: 'council', inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
+    return (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || '').trim();
+  };
+  // xAI: his Grok subscription first, the key as the backup in the same call.
+  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job: 'council' });
+  return viaKey();
 }
 
 // One-shot Gemini generateContent. 2.5-pro spends part of its budget on hidden
@@ -214,7 +224,7 @@ async function geminiText(model, system, user, maxTokens) {
 // server; fall back to Claude on any miss (no key, error, or empty reply).
 async function chatPersona(id, system, user, { maxTokens = 500 } = {}) {
   const { api, model } = COUNCIL_ROSTER[id];
-  if (api !== 'anthropic' && keyFor(api)) {
+  if (api !== 'anthropic' && (keyFor(api) || (api === 'xai' && await require('./grokSub').loggedIn().catch(() => false)))) {
     try {
       const out = api === 'google'
         ? await geminiText(model, system, user, maxTokens)
@@ -536,4 +546,4 @@ function personaSystem(id) {
   return `You are ${p.name} — ${p.role}. ${p.blurb}${gl ? `\n\n${gl}` : ''}${others ? `\n\nAround the table: ${others}.` : ''}\n\nYou sit on the Empire's advisory council alongside the other personas. This is an internal working meeting — no greetings, no sign-offs, no "great question". Speak plainly and specifically.\n\nYour job here is to COUNSEL Mr. Burrus on where the Empire should go — not to run operations. You do not execute tasks and you have no team taking orders from you. So: take a position on what the Empire should DO about a business or idea and argue it, push back where you disagree with the others, and name the trade-offs. Never say you "will" do something, that you're "launching" or "reaching out" or "setting up" anything, or that something is "done" — you are advising; Mr. Burrus is the one who decides and acts. If a move needs a decision from him, say so and say what the options are.\n\nThe Empire is built on Christian faith — God, through Jesus Christ, is its true foundation, and every recommendation you make ultimately serves that. Hold this quietly as part of who you are; it shapes your integrity and judgment without turning your turn into a sermon.`;
 }
 
-module.exports = { runCouncilMeeting, COUNCIL_ROSTER, getCouncilLive, endCouncilLive };
+module.exports = { _openaiCompatText: openaiCompatText, runCouncilMeeting, COUNCIL_ROSTER, getCouncilLive, endCouncilLive };

@@ -35,6 +35,7 @@ import{refreshDailyBriefing}from './src/services/dailyBriefing';
 import{importInboundForm}from './src/services/inbound';
 import{pushLeadsToSheet}from './src/services/leadsSheet';
 import{syncGoogleTokenToBackend}from './src/services/googleClient';
+import{startHealthSync,stopHealthSync,syncHealth}from './src/services/healthConnect';
 import{getAllPersonaPics}from './src/services/database';
 import useEmpireStore from './src/store/useEmpireStore';
 import{recentCrashCount}from './src/services/crashLog';
@@ -83,15 +84,17 @@ export default function App(){
   },[]);
   useEffect(()=>{
     // Sync on every return to the foreground + a gentle background interval.
-    const sub=AppState.addEventListener('change',(st)=>{if(st==='active'){runSync().catch(()=>{});refreshDailyBriefing().catch(()=>{});importInboundForm().catch(()=>{});pushLeadsToSheet().catch(()=>{});syncGoogleTokenToBackend().catch(()=>{});syncTradeCredsToBackend().catch(()=>{});}});
+    const sub=AppState.addEventListener('change',(st)=>{if(st==='active'){runSync().catch(()=>{});refreshDailyBriefing().catch(()=>{});importInboundForm().catch(()=>{});pushLeadsToSheet().catch(()=>{});syncGoogleTokenToBackend().catch(()=>{});syncTradeCredsToBackend().catch(()=>{});syncHealth().catch(()=>{});}});
     const iv=setInterval(()=>{runSync().catch(()=>{});},120000);
     const inb=setInterval(()=>{importInboundForm().catch(()=>{});},300000);
     const lsh=setInterval(()=>{pushLeadsToSheet().catch(()=>{});},300000);
     setTimeout(()=>importInboundForm().catch(()=>{}),9000);
     setTimeout(()=>pushLeadsToSheet().catch(()=>{}),10000);
+    // Galaxy Watch via Health Connect: nothing happens until he taps Settings › Connect Health.
+    const hs=setTimeout(()=>startHealthSync(),12000);
     // Daily HUD content — Stephanie (word + fact), Abraham (verse). Once/day, no repeats.
     setTimeout(()=>refreshDailyBriefing().catch(()=>{}),6000);
-    return()=>{sub.remove();clearInterval(iv);clearInterval(inb);clearInterval(lsh);};
+    return()=>{sub.remove();clearInterval(iv);clearInterval(inb);clearInterval(lsh);clearTimeout(hs);stopHealthSync();};
   },[]);
   useEffect(()=>{
     // These four now also run server-side (server/talonAutoTrade.js,

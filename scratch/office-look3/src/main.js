@@ -1,0 +1,224 @@
+import * as THREE from 'three';
+import {clamp,lerp,smooth,col} from './util.js';
+import {Sky} from './sky.js';
+import {buildWorld,groundY,TOWER,HOUSE} from './world.js';
+import {makeFigure,Crowd,Cars} from './people.js';
+import {loadAnims,upgradeFigure,Residents} from './rigged.js';
+import {buildOffice,PERSONAS,ORDER,OFFY,drawBoard,JobSim} from './office.js';
+import {buildHome,HX,HZ} from './home.js';
+import {labelSprite,CUT} from './textures.js';
+import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
+
+const q=new URLSearchParams(location.search);
+const mobile=q.get('q')==='low'||(q.get('q')!=='high'&&(matchMedia('(pointer:coarse)').matches||innerWidth<700));
+const $=id=>document.getElementById(id);
+const canvas=$('c');
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:q.has('capture')});}catch(e){document.getElementById('load').innerHTML='<div style="padding:24px;text-align:center">This preview needs WebGL, which this browser has turned off. Try Chrome or Safari with hardware acceleration on.</div>';throw e;}
+let pr=Math.min(devicePixelRatio||1,mobile?1.5:2);if(q.get('pr'))pr=+q.get('pr');renderer.setPixelRatio(pr);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
+renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(52,1,.5,4200);
+function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get('h'):innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+const sky=new Sky(scene,renderer,mobile);if(q.get('t'))sky.set(+q.get('t'),true);if(q.get('still'))sky.auto=false;
+const world=buildWorld(scene,mobile,mobile?.7:1);
+const office=await buildOffice(scene,mobile);
+const home=buildHome(scene);
+const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
+const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
+const cars=new Cars(scene,mobile?28:44,mobile);
+const jobs=new JobSim();
+// ---- photo-built Sims-style people (rigged, animated, level of detail); anything that fails to load keeps the simple figure
+const anims=await loadAnims().catch(e=>{console.warn('animations failed',e&&e.message);return null;});
+const RIGGED=['haven','ara','selene','stephanie','aisha'];
+if(anims)for(const id of RIGGED){try{await upgradeFigure(office.figs[id],id,anims);}catch(e){console.warn('body failed',id,e&&e.message);}}
+const residents=anims?await new Residents(scene,world.nav,anims,labelSprite,crowd.list.slice(0,5).map(c=>[c.x,c.z])).init().catch(e=>{console.warn('residents failed',e&&e.message);return null;}):null;
+const lodFigures=()=>{for(const id of RIGGED){const b=office.figs[id].userData.rigged;if(b)b.lod(camera.position.distanceTo(office.figs[id].position));}};
+// ---- player: Mr. Burrus
+const player=makeFigure({shirt:'#1c2233',pants:'#1c2233',tie:'#d4a017',skin:'#8a5a3a',hair:'#0e0b09',label:'MR. BURRUS',labelColor:'#ffd24a',big:true});scene.add(player);
+const P={x:25,z:-3,y:0,yaw:Math.PI,path:null,moving:false,onArrive:null,speed:4.6,mode:'city'};
+// markers
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.07,8,24),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.renderOrder=15;scene.add(ring);
+const selRing=new THREE.Mesh(new THREE.TorusGeometry(.8,.07,8,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false,fog:false}));selRing.rotation.x=Math.PI/2;selRing.visible=false;selRing.renderOrder=15;scene.add(selRing);
+const tag=(txt,x,y,z,c='#ffd24a',s=1)=>{const l=labelSprite(txt,c,'',s);l.position.set(x,y,z);scene.add(l);return l;};
+tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);
+const homeTags=[];
+
+// ---- camera orbit
+const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:7,max:150,sx:25,sy:1,sz:-3};
+function heightAt(x,z){let h=0;for(const l of world.lots){if(x>l.x0-1&&x<l.x1+1&&z>l.z0-1&&z<l.z1+1&&l.h>h)h=l.h;}return h;}
+function placeCamera(dt,snap){const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
+  let pitch=cam.pitch,dist=cam.dist;let cx,cy,cz;
+  const calc=()=>{cx=cam.sx+Math.sin(cam.yaw)*Math.cos(pitch)*dist;cy=cam.sy+Math.sin(pitch)*dist;cz=cam.sz+Math.cos(cam.yaw)*Math.cos(pitch)*dist;};calc();
+  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=P.mode==='home'?0:1;}
+let selected=null,follow=true;
+function recenter(){const t=selected&&P.mode==='office'?FIG[selected]:null;if(t){cam.tx=t.x;cam.tz=t.z;cam.ty=OFFY+1;}else{cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}}
+
+// ---- UI helpers
+let toastT=0;function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,ms);}
+function hint(){const e=$('hint');e.textContent=P.mode==='city'?'Tap the ground to walk · tap people to chat · gold door = elevator to the office':P.mode==='office'?'Tap a persona for info · drag them around · tap the wall board · tap the elevator to go down':P.mode==='home'?'Tap the bed to sleep · tap the door to leave':P.mode==='cave'?'The Batcave · tap Batman to talk · tap the glowing pad to go back up':'The lab · tap people and robots · tap the pink pad to go back up to the mansion';$('where').textContent=P.mode==='city'?'CITY':P.mode==='office'?'EMPIRE TOWER · OFFICE':P.mode==='home'?'HOME · SUBURBS':P.mode==='cave'?'BATCAVE · BELOW WAYNE MANOR':'LAB · UNDER THE MANSION';}
+function fmtClock(){const h=sky.hour,hh=Math.floor(h),mm=Math.floor((h-hh)*60);const ap=hh>=12?'PM':'AM';return `${((hh+11)%12)+1}:${String(mm).padStart(2,'0')} ${ap}`;}
+const fade=$('fade');if(q.has('capture'))fade.style.transition='none';function fadeTo(a,ms=450){fade.style.transitionDuration=ms+'ms';fade.style.opacity=a;}
+
+// ---- walking
+function walkTo(x,z,onArrive,stopShort=0){const nav=navFor();if(!nav)return false;let pa=nav.path(P.x,P.z,x,z);if(!pa)return false;
+  if(stopShort>0&&pa.length){const l=pa[pa.length-1],pr=pa.length>1?pa[pa.length-2]:[P.x,P.z];const dx=l[0]-pr[0],dz=l[1]-pr[1],d=Math.hypot(dx,dz);if(d>stopShort+.2){pa[pa.length-1]=[l[0]-dx/d*stopShort,l[1]-dz/d*stopShort];}else if(pa.length>1)pa.pop();else pa=[];}
+  P.path=pa;P.onArrive=onArrive||null;P.arrived=false;if(!pa.length&&onArrive){const f=onArrive;P.onArrive=null;f();}return true;}
+function navFor(){return P.mode==='city'?world.nav:P.mode==='office'?office.nav:P.mode==='home'?home.nav:places.navFor(P.mode);}
+const under=()=>P.mode==='cave'||P.mode==='lab';
+const baseY=()=>P.mode==='office'?OFFY:under()?LY:P.mode==='home'?0:groundY(P.x,P.z);
+function showRing(x,z){ring.position.set(x,(P.mode==='office'?OFFY:under()?LY:P.mode==='home'?0:groundY(x,z))+.12,z);ring.material.opacity=1;ring.scale.setScalar(1);}
+function updatePlayer(dt){let moving=false;
+  if(P.path&&P.path.length){const t=P.path[0],dx=t[0]-P.x,dz=t[1]-P.z,d=Math.hypot(dx,dz);const run=P.path.length>2||d>14;const sp=P.speed*(run?1.45:1);
+    if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}
+  P.moving=moving;P.y=baseY();
+  player.position.set(P.x,P.y,P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:false},dt);
+  if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.8);ring.scale.setScalar(1+(1-ring.material.opacity)*.6);}}
+
+// ---- personas
+const FIG=office.figs;const AI={};
+const talkLines={ara:'Everything is routed, sir. Calendar, mail and the desks are all moving.',jarvis:'Builds are green. I keep the machine room humming.',atlas:'Numbers are trending the right way this month.',talon:'Waiting on a clean retest. I do not chase.',aisha:'Plain English first, fine print second.',haven:'Water, protein and sleep. In that order.',rogue:'Give me a long video and I will find the three best clips.',stephanie:'One lesson at a time. Ready when you are.',selene:'The brand should feel like one building. I am keeping it consistent.'};
+function seatOf(id){return office.seats[id];}
+for(const id of ORDER){const s=seatOf(id);AI[id]={id,x:s.x,z:s.z,yaw:s.yaw,state:'work',path:null,wait:3+Math.random()*20,sit:true,act:PERSONAS[id].work[0],actI:0,actT:8+Math.random()*10,spot:null,speed:2.4};}
+function pickBreak(a){const keys=['coffee','lounge','gaze','gaze2','stretch'];const k=keys[Math.floor(Math.random()*keys.length)];return k;}
+function goTo(a,x,z,then){const pa=office.nav.path(a.x,a.z,x,z);a.sit=false;a.path=pa||[[x,z]];a.then=then;a.state='go';}
+function sendBreak(a,k){const sp=office.spots[k];a.spot=k;goTo(a,sp.x,sp.z,()=>{a.state='break';a.yaw=sp.yaw;a.sit=!!sp.sit;a.act=sp.act+' '+sp.emoji;a.wait=12+Math.random()*14;});}
+function sendDesk(a){const s=seatOf(a.id);const wasSeatPoint=[s.x,s.z];goTo(a,s.x,s.z,()=>{a.state='work';a.sit=true;a.yaw=s.yaw;a.act=PERSONAS[a.id].work[a.actI];a.wait=30+Math.random()*50;a.x=s.x;a.z=s.z;});a.act='Heading back to the desk';}
+function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
+    if(a.state==='held'){}
+    else if(a.state==='go'){const t=a.path&&a.path[0];if(!t){a.state='idle';(a.then||(()=>{}))();}else{const dx=t[0]-a.x,dz=t[1]-a.z,d=Math.hypot(dx,dz);if(d<.2){a.path.shift();if(!a.path.length){a.path=null;const th=a.then;a.then=null;if(th)th();else a.state='idle';}}else{const s=Math.min(a.speed*dt,d);a.x+=dx/d*s;a.z+=dz/d*s;a.yaw=Math.atan2(dx,dz);}}}
+    else if(a.state==='work'){a.wait-=dt;a.actT-=dt;if(a.actT<=0){a.actT=14+Math.random()*16;a.actI=(a.actI+1)%PERSONAS[id].work.length;a.act=PERSONAS[id].work[a.actI];}if(a.wait<=0&&P.mode!=='x')sendBreak(a,pickBreak(a));}
+    else if(a.state==='break'){a.wait-=dt;if(a.wait<=0)sendDesk(a);}
+    else if(a.state==='idle'){a.wait-=dt;if(a.wait<=0)sendDesk(a);}
+    const moving=a.state==='go'&&a.path&&a.path.length>0,held=a.state==='held';
+    f.position.set(a.x,OFFY+(held?.45:0),a.z);f.rotation.y=a.yaw+(held?Math.sin(performance.now()*.01)*.2:0);
+    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:id===selected&&a.state!=='go'},dt);}}
+
+// ---- clicks / picking
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function rayAt(px,py){const r=canvas.getBoundingClientRect();ndc.set(((px-r.left)/r.width)*2-1,-((py-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);return ray.ray;}
+function planeHit(px,py,y){const r=rayAt(px,py);if(Math.abs(r.direction.y)<1e-4)return null;const t=(y-r.origin.y)/r.direction.y;if(t<0)return null;return{x:r.origin.x+r.direction.x*t,z:r.origin.z+r.direction.z*t};}
+const floorY=()=>baseY();
+function pickPersona(px,py){if(P.mode!=='office')return null;const h=planeHit(px,py,OFFY+.95);if(!h)return null;let best=null,bd=1.25;for(const id of ORDER){const a=AI[id],d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=id;}}return best;}
+function interactables(){if(P.mode==='cave'||P.mode==='lab')return places.interactables(P.mode);
+  if(P.mode==='city')return[...places.interactables('city'),{k:'tower',x:25,z:-12.6,r:3.8,go:[25,-10.6]},{k:'house',x:HOUSE.door[0],z:HOUSE.door[1],r:3.2,go:[HOUSE.door[0],HOUSE.door[1]+2.2]}];
+  if(P.mode==='office')return[{k:'elev',x:office.elev.x,z:office.elev.z,r:2.4,go:office.elev.go},{k:'board',x:office.boardPos.x,z:office.boardPos.z,r:3.4,go:office.boardPos.go}];
+  return[{k:'hdoor',x:home.door.x,z:home.door.z,r:2.2,go:[home.door.x,home.door.z-.7]},{k:'bed',x:home.bed.x,z:home.bed.z,r:2.6,go:[home.bed.x+1.2,home.bed.z]}];}
+function act(k){
+  if(k==='clock')enterCave();else if(k==='hatch')enterLab();else if(k==='caveup')leaveUnder('wayne');else if(k==='labup')leaveUnder('mansion');
+  else if(k==='tower'){rideUp();}else if(k==='elev'){rideDown();}else if(k==='house'){enterHome();}else if(k==='hdoor'){leaveHome();}
+  else if(k==='bed'){toast('Sleeping… until 7:00 AM');fadeTo(1,500);later(()=>{sky.set(7,true);fadeTo(0,700);toast('Good morning, Mr. Burrus. It is 7:00 AM.');},700);}
+  else if(k==='board'){boardFocus=4.5;toast('Live job board — every desk, how far along');}}
+let boardFocus=0;
+function handleTap(px,py){if(busy)return;closeDialogue(false);
+  const pid=pickPersona(px,py);if(pid){selectPersona(pid);return;}
+  const act0=pickActor(px,py);if(act0){talkToActor(act0);return;}
+  const h=planeHit(px,py,floorY()+.05);if(!h){return;}
+  if(P.mode==='city'){const n=crowd.nearest(h.x,h.z+.0,1.9);if(n){talkToNpc(n);return;}}
+  for(const it of interactables()){if(Math.hypot(h.x-it.x,h.z-it.z)<it.r){walkTo(it.go[0],it.go[1],()=>act(it.k));toast(it.k==='tower'?'Heading to the elevator…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');return;}}
+  if(selected){deselect();}
+  if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
+// people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
+function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible)continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
+function talkToActor(a){closeDialogue();walkTo(a.x,a.z,()=>{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);const L=a.lines;openDialogue({who:`${a.name} — ${a.role}`,text:L.hi,options:[{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]},op=>({text:op.text}));},1.9);toast('Walking over to '+a.name+'…');}
+function swapTo(mode,x,z,msg,yaw=0){if(busy)return;busy=true;closeDialogue();if(selected)deselect();toast(msg,2600);fadeTo(1,500);later(()=>{setMode(mode);const nav=navFor(),nn=nav&&nav.nearest(x,z,30)||[x,z];P.x=nn[0];P.z=nn[1];P.yaw=yaw;P.path=null;snapCam();hint();fadeTo(0,650);busy=false;},650);}
+function enterCave(){const c=places.places.cave;swapTo('cave',c.spawn.x,c.spawn.z,'Behind the grandfather clock… down to the Batcave.');}
+function enterLab(){const l=places.places.lab;swapTo('lab',l.spawn.x,l.spawn.z,'Down the hatch… the lab under the mansion.');}
+function leaveUnder(to){const p=places.places;if(to==='wayne')swapTo('city',p.wayne.clock.x-1.5,p.wayne.clock.z+3.2,'Back up to Wayne Manor.');else swapTo('city',p.mansion.hatch.x,p.mansion.hatch.z-3.2,'Back up to the mansion.');}
+function travel(id){if(id==='cave'){if(P.mode==='cave')return;if(P.mode!=='city'){/* from anywhere */}return swapTo('cave',places.places.cave.spawn.x,places.places.cave.spawn.z,'Straight down to the Batcave.');}
+  if(id==='lab')return swapTo('lab',places.places.lab.spawn.x,places.places.lab.spawn.z,'Straight down to the lab.');
+  const g=places.GOTO[id];if(g)swapTo('city',g.x,g.z,'Off to '+places.places[id].name+'.');}
+// persona select / info
+function selectPersona(id){selected=id;const p=PERSONAS[id];selRing.material.color.set(p.color);selRing.visible=true;cam.dist=Math.min(cam.dist,16);renderPanel();$('panel').style.display='block';}
+function deselect(){selected=null;selRing.visible=false;$('panel').style.display='none';cam.dist=Math.max(cam.dist,24);}
+function renderPanel(){if(!selected)return;const p=PERSONAS[selected],a=AI[selected],js=jobs.forPersona(selected);
+  $('panel').innerHTML=`<h3 style="color:${p.color}">${p.name}</h3><div class="role">${p.role}</div><div class="act">${a.state==='held'?'🤲 Being moved around…':a.state==='go'?'🚶 '+(a.act||'Walking'):'● '+a.act}</div>`+(js.length?js.map(j=>`<div style="font-size:12px">${j.title} · ${Math.round(j.percent)}%</div><div class="bar"><i style="width:${j.percent}%;background:${p.color}"></i></div>`).join(''):'<div style="font-size:12px;color:#9fc3e6">No live job right now.</div>')+
+    `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button id="pTalk">💬 Talk</button><button id="pBreak">☕ Take a break</button><button id="pDesk">💼 Back to work</button><button id="pX">✕</button></div>`;
+  $('pTalk').onclick=()=>talkToPersona(selected);$('pBreak').onclick=()=>{sendBreak(AI[selected],pickBreak());};$('pDesk').onclick=()=>sendDesk(AI[selected]);$('pX').onclick=deselect;}
+// dialogue
+let dlgOpen=false,talkNpc=null;
+function openDialogue(d,onPick){dlgOpen=true;const e=$('dlg');e.style.display='block';const draw=(who,txt,opts)=>{e.innerHTML=`<div class="who">${who}</div><div class="txt">${txt}</div><div class="opts"></div>`;const o=e.querySelector('.opts');
+    opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});};draw(d.who,d.text,d.options);}
+function closeDialogue(){if(talkNpc){talkNpc.talking=Math.min(talkNpc.talking,1.5);talkNpc=null;}dlgOpen=false;$('dlg').style.display='none';}
+function talkToNpc(n){n.talking=40;n.path=null;talkNpc=n;walkTo(n.x,n.z,()=>{n.talking=14;n.yaw=Math.atan2(P.x-n.x,P.z-n.z);P.yaw=Math.atan2(n.x-P.x,n.z-P.z);const d=crowd.dialogue(n);const L=n.kind.lines;
+    openDialogue(d,op=>({text:op.text}));},1.7);toast('Walking over to '+n.name+'…');}
+function talkToPersona(id){const a=AI[id],p=PERSONAS[id];if(a.state!=='held'){a.state='idle';a.path=null;a.then=null;a.wait=45;a.act='Talking with you';}walkTo(a.x,a.z,()=>{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);const d={who:`${p.name} — ${p.role}`,text:`Mr. Burrus. ${a.act}.`,options:[{label:'What are you on?',k:'job'},{label:'How is it going?',k:'how'},{label:'Take a break',k:'break'},{label:'Back to work',k:'desk'},{label:'Goodbye',end:true}]};
+    openDialogue(d,op=>{if(op.k==='job'){const js=jobs.forPersona(id);return{text:js.length?js.map(j=>`${j.title}: ${Math.round(j.percent)}% — ${j.step}`).join('. '):`${a.act}. Nothing queued behind it.`};}
+      if(op.k==='how')return{text:talkLines[id]};if(op.k==='break'){sendBreak(a,pickBreak());return{text:'Understood, sir. Ten minutes.'};}sendDesk(a);return{text:'Right back to it.'};});},id==='ara'?2.2:1.7);}
+
+// ---- transitions
+let t=0,busy=false;
+const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
+function setMode(m){closeDialogue();P.mode=m;hint();const off=m==='office',hm=m==='home';for(const o of home.meshes)o.visible=hm;for(const l of home.lights)l.visible=hm;
+  places.setMode(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
+function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
+  // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
+  const t0=t;cam.rise={t0,from:{ty:cam.ty,dist:cam.dist,pitch:cam.pitch},dur:3.4};
+  later(()=>fadeTo(1,500),1500);
+  later(()=>{setMode('office');P.x=office.elev.go[0]-.2;P.z=office.elev.go[1];P.yaw=Math.atan2(office.elev.go[0]-office.elev.x,office.elev.go[1]-office.elev.z);P.path=null;snapCam();cam.yaw=0;cam.pitch=.9;cam.dist=36;fadeTo(0,700);},2100);
+  later(()=>{cam.rise=null;busy=false;hint();toast('Empire Tower · the office. Tap a persona.',3200);},3600);}
+function rideDown(){if(busy)return;closeDialogue();busy=true;toast('Elevator going down…',3000);later(()=>fadeTo(1,500),900);
+  later(()=>{if(selected)deselect();setMode('city');P.x=25;P.z=-10.6;P.yaw=0;P.path=null;snapCam();cam.dist=30;fadeTo(0,700);},1500);later(()=>{busy=false;hint();},2300);}
+function enterHome(){if(busy)return;busy=true;toast('Welcome home.');fadeTo(1,500);later(()=>{setMode('home');P.x=home.spawn.x;P.z=home.spawn.z;P.yaw=Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
+function leaveHome(){if(busy)return;busy=true;fadeTo(1,500);later(()=>{setMode('city');P.x=HOUSE.door[0];P.z=HOUSE.door[1]+2.4;P.yaw=0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
+function snapCam(){const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
+
+// ---- input
+const ptrs=new Map();let drag=null,pinch0=0,downAt=0;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
+  if(ptrs.size===1){const pid=pickPersona(e.clientX,e.clientY);drag={pid,mode:null};}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);}});
+canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0>0){cam.dist=clamp(cam.dist*pinch0/d,cam.min,cam.max);}pinch0=d;return;}
+  if(!p.moved||!drag)return;
+  if(drag.pid&&P.mode==='office'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){a.x=clamp(h.x,11.6,38.4);a.z=clamp(h.z,-34.4,-17.6);}}
+  else{cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}});
+const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
+  if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;toast(PERSONAS[a.id].name+' dropped. They will head back soon.');}
+  else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0){drag=null;pinch0=0;}};
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(e.deltaY*.0012),cam.min,cam.max);},{passive:false});
+$('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rR').onclick=()=>cam.yaw-=.5;
+$('bTime').onclick=()=>{const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);toast('Time: '+fmtClock());};
+$('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'){walkTo(25,-10.6,()=>act('tower'));toast('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else toast('Leave the house first.');};
+$('bHome').onclick=()=>{if(busy)return;if(P.mode==='city'){toast('Walking home through the city…',4000);walkTo(HOUSE.door[0],HOUSE.door[1]+2.2,()=>act('house'));}else if(P.mode==='office'){toast('Take the elevator down first.');}else walkTo(home.door.x,home.door.z-.7,()=>act('hdoor'));};
+$('bPlaces').onclick=()=>{const e=$('places');e.style.display=e.style.display==='block'?'none':'block';};
+for(const b of document.querySelectorAll('#places button[data-go]'))b.onclick=()=>{$('places').style.display='none';travel(b.dataset.go);};
+$('bHelp').onclick=()=>$('help').style.display='block';$('hClose').onclick=()=>$('help').style.display='none';
+
+const byName=Object.fromEntries(Object.values(PERSONAS).map(p=>[p.name.toLowerCase(),p.id]));
+function mapJobs(j){const a=Array.isArray(j)?j:Array.isArray(j&&j.jobs)?j.jobs:[];return a.filter(x=>x&&typeof x==='object').map(x=>({persona:x.persona&&PERSONAS[x.persona]?x.persona:(byName[String(x.personaName||'').toLowerCase()]||'ara'),title:String(x.title||'Job').slice(0,60),percent:clamp(Number(x.percent)||0,0,100),step:String(x.current||x.step||'').slice(0,80)}));}
+// ---- live jobs (optional external feed: ?jobs=<url> returning [{personaName|persona,title,percent,current}])
+if(q.get('jobs')){const pull=async()=>{try{const r=await fetch(q.get('jobs'));jobs.setExternal(mapJobs(await r.json()));}catch(e){}};pull();setInterval(pull,5000);}
+
+// ---- main loop
+let boardT=0,lastFrame=performance.now(),slow=0;
+function step(dt){t+=dt;for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';updatePlayer(dt);updatePersonas(dt);crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);lodFigures();cars.update(dt);jobs.tick(dt);
+  if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;selRing.position.set(a.x,OFFY+.1,a.z);}
+  if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
+  if(cam.rise){const u=clamp((t-cam.rise.t0)/cam.rise.dur,0,1),e=smooth(0,1,u);if(P.mode==='city'){cam.ty=lerp(cam.rise.from.ty,OFFY+1.5,smooth(0,.5,u));cam.dist=lerp(cam.rise.from.dist,22,smooth(0,.5,u));cam.pitch=lerp(cam.rise.from.pitch,.72,e);cam.tx=25;cam.tz=-18;}}
+  else if(P.mode==='office'&&cam.dist>cam.max)cam.dist=cam.max;
+  // door animation
+  const near=P.mode==='office'?Math.hypot(P.x-office.elev.x,P.z-office.elev.z)<4.5:false;const o=near||busy&&P.mode==='office'?.8:0;{const ax=office.doors.axis||'x';office.doors.l.position[ax]+=((office.doors.lx-o)-office.doors.l.position[ax])*Math.min(1,dt*5);office.doors.r.position[ax]+=((office.doors.rx+o)-office.doors.r.position[ax])*Math.min(1,dt*5);}
+  boardT-=dt;if(boardT<=0){boardT=P.mode==='office'?.5:2;drawBoard(office.board,jobs.jobs);}
+  if(selected&&Math.floor(t*4)!==Math.floor((t-dt)*4))renderPanel();
+  // day/night
+  sky.update(dt,{x:cam.sx,y:cam.sy,z:cam.sz},camera);places.update(dt,P.mode,P);places.light(sky,P.mode,P);if(world.shopMat)world.shopMat.emissiveIntensity=sky.s.night*1.3;
+  const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;
+  const lit=Math.min(1,.15+sky.s.night)*(P.mode==='office'?1:0);office.lights.forEach(l=>l.intensity=lit*(mobile?130:90));
+  for(const m of office.holoMeshes)m.rotation.y+=dt*.8;
+  world.water.offset.x+=dt*.004;world.water.offset.y+=dt*.002;
+  if(P.mode==='city'){const z=places.zone('city',P.x,P.z),w=z==='chapel'?'ABRAHAM\'S CHAPEL':z==='wayne'?'WAYNE MANOR':z==='mansion'?'THE MANSION':z==='keep'?'LATVERIA · THRONE HALL':(P.x>470&&P.z<-12)?'LATVERIA':P.x>200?'THE ESTATES':'CITY';if($('where').textContent!==w)$('where').textContent=w;}
+  $('clock').textContent=fmtClock()+(sky.s.night>.6?' · Night':sky.hour<8.5?' · Morning':sky.hour<17?' · Day':' · Evening');}
+function render(dt=0.016,snap=false){placeCamera(dt,snap);renderer.render(scene,camera);}
+function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(!window.__paused){step(dt);render(dt);
+  slow=slow*.95+dt*.05;if(slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
+setMode('city');hint();snapCam();cam.yaw=0;cam.pitch=.95;cam.dist=34;
+window.__game={residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
+  tap:(px,py)=>handleTap(px,py),walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
+  places,PLACE_PERSONAS,travel,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
+  project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}};
+requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
+setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);

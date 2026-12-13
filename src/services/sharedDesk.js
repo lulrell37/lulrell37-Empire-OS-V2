@@ -10,8 +10,8 @@
 //   SHARED_TAG_RE                    -> for stripCommands
 import{loadBackend}from './keyStore';
 
-export const SHARED_TAG_RE=/\[(MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW)(?::\s*([^\]]*))?\]/gi;
-const HAS_TAG=/\[(MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW)\b/i;
+export const SHARED_TAG_RE=/\[(MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW)(?::\s*([^\]]*))?\]/gi;
+const HAS_TAG=/\[(MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW)\b/i;
 
 async function call(path,{method='GET',body,timeoutMs=45000}={}){
   const be=await loadBackend();
@@ -54,11 +54,20 @@ export async function sharedInjections(text,pid,asked){
   catch(e){return [`SHARED TOOLS failed — ${e.message}. Nothing was switched or fetched; tell him plainly.`];}
 }
 
-export async function followNotes(pid,reply,asked){
-  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||'')},timeoutMs:8000});}
-  catch{return{check:'',ask:''};}
+export async function followNotes(pid,reply,asked,tags){
+  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),...(Array.isArray(tags)?{tags}:{})},timeoutMs:12000});}
+  catch{return{check:'',ask:'',claim:''};}
 }
-export async function followFinal(pid,reply,asked){
-  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true},timeoutMs:8000});}
+export async function followFinal(pid,reply,asked,tags){
+  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true,...(Array.isArray(tags)?{tags}:{})},timeoutMs:15000});}
   catch{return{scheduled:false};}
+}
+
+// The word, verse and fact of the day: the server's hud_state is the only copy when a
+// backend is linked (owner, 2026-11-28). Returns the values, or null with no server.
+export async function fetchDaily(){
+  try{if(!await loadBackend())return null;return await call('/shared/daily',{timeoutMs:90000});}catch{return null;}
+}
+export async function setDailyOnServer(patch){
+  try{if(!await loadBackend())return null;return await call('/shared/daily',{method:'POST',body:patch,timeoutMs:20000});}catch{return null;}
 }

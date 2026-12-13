@@ -67,13 +67,13 @@ const sentinel = require(path.join(__dirname, '..', 'sentinel'));
 
   // a loop failing twice -> alert; once -> nothing
   sent.length = 0;
-  console.error('news wire cron failed: boom');
+  console.error('ticker loop cron failed: boom');
   await sentinel.tick();
   assert.strictEqual(sent.length, 0, 'one failure is a blip');
-  console.error('news wire cron failed: boom again');
+  console.error('ticker loop cron failed: boom again');
   console.error('ara voice failed: elevenlabs 401');
   await sentinel.tick();
-  assert(sent.some((t) => /news wire: failed 2×.*boom again/.test(t)), sent.join('\n'));
+  assert(sent.some((t) => /ticker loop: failed 2×.*boom again/.test(t)), sent.join('\n'));
   assert(!sent.some((t) => /ara voice/.test(t)));
 
   // a job that runs a few times a day: one failure is enough

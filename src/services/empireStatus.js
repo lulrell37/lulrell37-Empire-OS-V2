@@ -24,6 +24,10 @@ export async function empireStatusBlock(personaId){
     const bizNotes=biz.filter(b=>b.notes&&b.notes.trim());
     if(bizNotes.length)L.push('WHERE EACH BUSINESS STANDS (Mr. Burrus\'s own notes):\n'
       +bizNotes.map(b=>`  ${b.name}: ${b.notes.trim().replace(/\s+/g,' ').slice(0,400)}`).join('\n'));
+    // Renames, merges and retirements of the last 45 days, so no persona keeps using an old name.
+    const{getBusinessChanges}=await import('./database');
+    const recent=(await getBusinessChanges()).filter(c=>c.at>=Date.now()-45*86400000);
+    if(recent.length)L.push('BUSINESS LIST CHANGES (use the current names):\n'+recent.map(c=>`  ${c.date}: ${c.text}`).join('\n'));
   }catch{}
 
   try{

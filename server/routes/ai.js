@@ -47,44 +47,13 @@ const PROVIDERS = {
   },
 };
 
-// The app's microphone (transcribeAudio in src/services/aiService.js) posts OpenAI's
-// whisper-1 here. Groq hosts the same Whisper for free, so that one request goes to
-// Groq first (model swapped to whisper-large-v3-turbo inside the multipart body) and
-// only falls through to OpenAI when Groq has no key, refuses or times out — no APK
-// needed (owner, 2026-11-26: "replace whisper with groq so I can talk again").
-const GROQ_STT = 'https://api.groq.com/openai/v1/audio/transcriptions';
-function swapModel(buf) {
-  const s = buf.toString('latin1');
-  const out = s.replace(/(name="model"\r\n(?:[^\r\n]*\r\n)*\r\n)whisper-1(\r\n)/, '$1whisper-large-v3-turbo$2');
-  return out === s ? null : Buffer.from(out, 'latin1');
-}
-async function groqFirst(req, res) {
-  const key = process.env.GROQ_API_KEY || String(await require('../syncStore').getSetting('groq_api_key', '').catch(() => '') || '').trim();
-  const body = await readBody(req);
-  if (key && body.length <= 25 * 1024 * 1024) {
-    const swapped = swapModel(body);
-    if (swapped) {
-      try {
-        const g = await fetch(GROQ_STT, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': req.get('content-type') }, body: swapped, signal: AbortSignal.timeout(60000) });
-        const text = await g.text();
-        if (g.ok) {
-          serverLog.recordAi({ provider: 'groq', method: 'POST', path: 'v1/audio/transcriptions', ok: true, status: 200, bytes: body.length, ms: 0 });
-          try { require('../transcribeUsage').record({ provider: 'groq', fallback: false, why: '', job: 'app voice', bytes: body.length, sec: 0 }); } catch {}
-          return res.status(200).set('content-type', 'application/json').send(text);
-        }
-        console.warn(`ai proxy: groq ${g.status} on app voice, falling back to OpenAI: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
-      } catch (e) { console.warn(`ai proxy: groq failed on app voice, falling back to OpenAI: ${e.message}`); }
-    }
-  }
-  return body; // the caller sends it on to OpenAI
-}
-
+// The app's microphone (transcribeAudio in src/services/aiService.js) posts OpenAI's whisper-1 here and it goes
+// straight to OpenAI (owner, 2026-11-28: "wire whisper back, I'll just pay", "no backups"): no Groq, no ElevenLabs.
+// Success is logged to the transcription usage log below, once the reply is read.
 r.all('/:provider/*', async (req, res) => {
   let sttBody = null;
-  if (req.params.provider === 'openai' && req.method === 'POST' && req.params[0] === 'v1/audio/transcriptions') {
-    sttBody = await groqFirst(req, res);
-    if (res.headersSent) return;
-  }
+  const isStt = req.params.provider === 'openai' && req.method === 'POST' && req.params[0] === 'v1/audio/transcriptions';
+  if (isStt) sttBody = await readBody(req);
   const p = PROVIDERS[req.params.provider];
   if (!p) return res.status(404).json({ error: 'unknown provider: ' + req.params.provider });
   const key = process.env[p.envKey];
@@ -148,7 +117,10 @@ r.all('/:provider/*', async (req, res) => {
 
     let upstream;
     let netErr = null;
-    for (let attempt = 0; ; attempt++) {
+    // The app's xAI chat / responses calls: his Grok subscription first, the metered key below as the backup.
+    if (chatCall && req.params.provider === 'xai') upstream = await xaiViaSubscription(url, req.method, headers, body, upstreamPath, rec);
+    const viaSub = !!upstream;
+    if (!upstream) for (let attempt = 0; ; attempt++) {
       // Only Claude calls get the deadline; it covers waiting for the reply to
       // start, not a stream that's already flowing back to the app.
       const ctrl = claudeCall ? new AbortController() : null;
@@ -175,6 +147,7 @@ r.all('/:provider/*', async (req, res) => {
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
     }
     stopKeepAlive();
+    if (chatCall && req.params.provider === 'xai' && !viaSub) require('../grokSub').record({ path: 'key', ok: upstream.ok, status: upstream.status, model: rec.model || '', job: `app /ai/xai ${upstreamPath.replace(/^v1\//, '')}` });
     if (!upstream.ok) {
       // Keep what the provider said: it's the evidence [AI_ERRORS] shows.
       const raw = await upstream.text().catch(() => '');
@@ -199,6 +172,11 @@ r.all('/:provider/*', async (req, res) => {
       if (rct) res.set('content-type', rct);
       res.set('cache-control', 'no-store');
     }
+    if (isStt) {
+      const txt = await upstream.text();
+      try { const j = JSON.parse(txt); require('../transcribeUsage').record({ provider: 'openai', job: 'app voice', bytes: sttBody.length, sec: Number(j.duration) || 0 }); } catch {}
+      return res.end(txt);
+    }
     if (upstream.body) {
       Readable.fromWeb(upstream.body).pipe(res);
     } else {
@@ -220,6 +198,29 @@ r.all('/:provider/*', async (req, res) => {
     sendJson(res, 502, { type: 'error', error: { type: 'proxy_error', message: 'proxy failed: ' + e.message } });
   }
 });
+
+// One xAI call on the subscription bearer. Returns the OK response, or null (not logged in, refused, failed) so the
+// caller makes the same call on XAI_API_KEY. A refusal is logged `grok sub failed: <status> <message>` and measured.
+async function xaiViaSubscription(url, method, headers, body, upstreamPath, rec) {
+  const G = require('../grokSub');
+  const job = `app /ai/xai ${upstreamPath.replace(/^v1\//, '')}`;
+  try {
+    if (!G.enabled()) return null;
+    let token = await G.accessToken();
+    if (!token) return null;
+    const go = (tk) => fetch(url, { method, headers: { ...headers, authorization: `Bearer ${tk}` }, body, signal: AbortSignal.timeout(180000) });
+    let r = await go(token);
+    if (r.status === 401) { token = await G.accessToken({ force: true }); r = await go(token); }
+    if (r.ok) { G.record({ path: 'subscription', ok: true, status: 200, model: rec.model || '', job }); return r; }
+    const msg = G.scrub(await r.text().catch(() => ''), [token]).replace(/\s+/g, ' ').slice(0, 300);
+    console.error(`grok sub failed: ${r.status} ${msg}`);
+    G.record({ path: 'subscription', ok: false, status: r.status, model: rec.model || '', job, error: msg });
+  } catch (e) {
+    console.error(`grok sub failed: network ${G.scrub(e.message).slice(0, 300)}`);
+    G.record({ path: 'subscription', ok: false, status: 0, model: rec.model || '', job, error: e.message });
+  }
+  return null;
+}
 
 // A non-streaming Claude call sends nothing until the whole reply exists — the
 // subscription CLI alone can take minutes — and Replit's edge drops a silent
@@ -310,6 +311,7 @@ async function trySubscription(raw, req, res) {
   };
   try {
     const text = await claudeSubRun(b.system, b.messages, {
+      source: 'app proxy /ai/claude',
       model,
       search: tools.length > 0,
       timeoutMs: tools.length > 0 ? SUB_BUDGET_MS.search : SUB_BUDGET_MS.plain,
@@ -336,5 +338,4 @@ async function trySubscription(raw, req, res) {
   }
 }
 
-r._swapModel = swapModel;
 module.exports = r;

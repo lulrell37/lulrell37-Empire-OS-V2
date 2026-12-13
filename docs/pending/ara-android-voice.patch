@@ -1,0 +1,275 @@
+diff --git a/src/screens/CommandScreen.js b/src/screens/CommandScreen.js
+index 68f1cb1..0ea4511 100644
+--- a/src/screens/CommandScreen.js
++++ b/src/screens/CommandScreen.js
+@@ -3,6 +3,7 @@ import{View,Text,StyleSheet,TextInput,TouchableOpacity,FlatList,KeyboardAvoiding
+ import{SafeAreaView}from 'react-native-safe-area-context';
+ import{Audio}from 'expo-av';
+ import*as Speech from 'expo-speech';
++import{phoneVoiceOpts,phoneText,warmPhoneVoice}from '../services/phoneVoice';
+ import*as ImagePicker from 'expo-image-picker';
+ import*as DocumentPicker from 'expo-document-picker';
+ import*as VideoThumbnails from 'expo-video-thumbnails';
+@@ -219,6 +220,9 @@ export default function CommandScreen({navigation,route}){
+     try{logCrash('voice','Voice fell back to the device voice — '+reason);}catch{}
+     try{reportIssue('voice','Voice fell back to the phone voice',new Error(reason),{severity:'error',ttlMs:30*60000});}catch{}
+   }
++  // Phone-voice backup text: for A.R.A. cues/whispers stripped and names spoken (never Grok).
++  const phoneSay=(id,t)=>id==='ara'?phoneText(t):t;
++  const phoneSpeakReady=(id)=>id==='ara'?warmPhoneVoice():Promise.resolve();
+   const voiceControlRef=useRef(null); // {pause(),resume()} for whatever is currently speaking — set by speakWithReveal, null when nothing is
+   // --- streamed sentence-chunked TTS (ElevenLabs personas, voice on) ---
+   const streamSpeakActiveRef=useRef(false);
+@@ -809,7 +813,19 @@ export default function CommandScreen({navigation,route}){
+       }
+       const{speakAs}=await import('../services/labVoice');
+       await speakAs(pid,text);
+-    }catch(e){pushSystemMsg?.(`🔇 Couldn't play it: ${e.message}`);}
++    }catch(e){
++      if(pid==='ara'){
++        // ElevenLabs failed: her backup is the phone's female voice (2026-11-30), never Grok.
++        try{
++          warnVoiceFallback();
++          await warmPhoneVoice();
++          await new Promise(res=>{passoffDoneRef.current=res;Speech.speak(phoneText(text).slice(0,3000),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});});
++          passoffDoneRef.current=null;
++          return;
++        }catch{}
++      }
++      pushSystemMsg?.(`🔇 Couldn't play it: ${e.message}`);
++    }
+   }
+   async function stopPassoff(){
+     const done=passoffDoneRef.current;passoffDoneRef.current=null;
+@@ -830,7 +846,11 @@ export default function CommandScreen({navigation,route}){
+         const result=await araGrokVoice(text,araVoiceCtx(text));
+         soundRef.current=result?.sound||null;
+         if(soundRef.current)soundRef.current.setOnPlaybackStatusUpdate(st=>{if(st.didJustFinish){clearSound();maybeAutoListen();}});
+-        else maybeAutoListen();
++        else{
++          warnVoiceFallback();
++          await phoneSpeakReady('ara');
++          Speech.speak(phoneSay('ara',text).substring(0,500),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
++        }
+       }else if(persona.elevenlabsVoiceId){
+         const uri=await textToSpeech(text,persona.elevenlabsVoiceId,persona.name);
+         if(uri){
+@@ -848,9 +868,9 @@ export default function CommandScreen({navigation,route}){
+     }catch(err){
+       try{voiceWarnRef.current=null;}catch{}
+       warnVoiceFallback();
+-      // A.R.A. speaks only in her ElevenLabs voice (2026-11-27): no phone-voice stand-in.
+-      if(persona.id==='ara'){maybeAutoListen();return;}
+-      Speech.speak(text.substring(0,500),{language:'en-US',rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
++      // A.R.A.: ElevenLabs first, the phone's female voice as backup (2026-11-30), never Grok.
++      await phoneSpeakReady(persona.id);
++      Speech.speak(phoneSay(persona.id,text).substring(0,500),{language:'en-US',...phoneVoiceOpts(persona.id),rate:speechRate(0.95),onDone:()=>maybeAutoListen(),onStopped:()=>maybeAutoListen()});
+     }
+   }
+ 
+@@ -956,9 +976,8 @@ export default function CommandScreen({navigation,route}){
+       };
+       const nativeFallback=()=>{
+         warnVoiceFallback();
+-        // A.R.A. speaks only in her ElevenLabs voice (2026-11-27): the reply shows in full, no phone voice.
+-        if(persona?.id==='ara'){done(true);return;}
+-        try{Speech.speak(fullText.slice(0,700),{language:'en-US',rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}catch{done(false);return;}
++        // A.R.A.'s backup is the phone's female voice (2026-11-30), never Grok.
++        try{Speech.speak(phoneSay(persona?.id,fullText).slice(0,700),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}catch{done(false);return;}
+         safety=setTimeout(()=>done(true),Math.min(60000,(fullText.length/11)*1000+4000));
+         nativeRevealTimer();
+         voiceControlRef.current={
+@@ -982,7 +1001,7 @@ export default function CommandScreen({navigation,route}){
+             }
+             const remaining=fullText.slice(lastRevealed,lastRevealed+700);
+             if(!remaining){done(true);return;}
+-            try{Speech.speak(remaining,{language:'en-US',rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}
++            try{Speech.speak(phoneSay(persona?.id,remaining),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:()=>done(true),onStopped:()=>{if(!nativePaused)done(false);}});}
+             catch{done(false);return;}
+             safety=setTimeout(()=>done(true),Math.min(60000,(remaining.length/11)*1000+4000));
+             nativeRevealTimer();
+@@ -1170,7 +1189,7 @@ export default function CommandScreen({navigation,route}){
+     // leave the reply silent, read it once with the native voice.
+     if(ttsPlayedCountRef.current===0&&!ttsCancelRef.current&&!abortRef.current?.signal.aborted){
+       warnVoiceFallback(); // this fallback used to be silent: say why
+-      try{await new Promise(res=>{Speech.speak(display.slice(0,700),{language:'en-US',rate:speechRate(0.95),onDone:res,onStopped:res});setTimeout(res,Math.min(60000,display.length*70+4000));});}catch{}
++      try{await new Promise(res=>{Speech.speak(phoneSay(persona?.id,display).slice(0,700),{language:'en-US',...phoneVoiceOpts(persona?.id),rate:speechRate(0.95),onDone:res,onStopped:res});setTimeout(res,Math.min(60000,display.length*70+4000));});}catch{}
+     }
+     streamSpeakActiveRef.current=false;
+     ttsCancelRef.current=false;
+diff --git a/src/services/labVoice.js b/src/services/labVoice.js
+index aa125ce..35e5daa 100644
+--- a/src/services/labVoice.js
++++ b/src/services/labVoice.js
+@@ -14,6 +14,7 @@ import*as FileSystem from 'expo-file-system';
+ import{transcribeAudio,textToSpeech}from './aiService';
+ import{loadKeys}from './keyStore';
+ import{playOpts,speechRate}from './voiceSpeed';
++import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
+ import{getPersona}from '../personas/personas';
+ import{getSetting}from './database';
+ 
+@@ -165,15 +166,17 @@ export async function speakAs(personaId,text,{signal}={}){
+   const p=getPersona(personaId);
+   let uri=null;
+   try{
+-    // A.R.A.: ElevenLabs only (2026-11-27), never her old Grok voice.
++    // A.R.A.: ElevenLabs first; the phone's female voice is her backup (2026-11-30), never Grok.
+     if(p?.elevenlabsVoiceId)uri=await textToSpeech(clean,p.elevenlabsVoiceId,p.name,{signal});
+   }catch{}
+   if(signal?.aborted)return;
+   if(uri)return playUri(uri,signal);
+-  if(personaId==='ara')return; // her ElevenLabs voice only: no phone-voice stand-in
++  if(personaId==='ara')await warmPhoneVoice();
++  const say=personaId==='ara'?phoneText(clean):clean;
++  if(!say)return;
+   return new Promise((resolve)=>{
+     signal?.addEventListener?.('abort',()=>{try{Speech.stop();}catch{}resolve();});
+-    try{Speech.speak(clean.slice(0,900),{language:'en-US',rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
++    try{Speech.speak(say.slice(0,900),{language:'en-US',...phoneVoiceOpts(personaId),rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
+     catch{resolve();}
+   });
+ }
+diff --git a/src/services/phoneVoice.js b/src/services/phoneVoice.js
+new file mode 100644
+index 0000000..35face1
+--- /dev/null
++++ b/src/services/phoneVoice.js
+@@ -0,0 +1,43 @@
++// A.R.A.'s phone-voice backup (owner, 2026-11-30: "i dont want a grok voice give her a girl
++// android voice"). ElevenLabs stays first everywhere; when it fails she speaks through the
++// phone's own TTS with a FEMALE en-US voice, never Grok. Mirrors the server's OpenAI
++// fallback (server/personaVoice.js, 'shimmer').
++import*as Speech from 'expo-speech';
++import{speakNames,stripCues,noWhisper}from './voiceCues';
++
++// Google TTS female en-US ids: sfg, tpc, iob (also tpf, iog); male: iol, iom, tpd.
++const FEMALE_ID=/en-us-x-(sfg|tpc|iob|tpf|iog)\b/i;
++const MALE_ID=/en-us-x-(iol|iom|tpd|sfh)\b|\b(male)\b/i;
++const FEMALE_NAME=/\b(samantha|ava|allison|susan|zoe|nicky|siri female|female|aria|jenny|emma)\b/i;
++
++// Pure: pick the best voice from Speech.getAvailableVoicesAsync()'s list.
++export function pickFemaleVoice(voices){
++  const us=(voices||[]).filter(v=>v&&/^en[-_]us$/i.test(String(v.language||'').replace('_','-')));
++  const key=v=>`${v.identifier||''} ${v.name||''}`;
++  const isFemale=v=>(FEMALE_ID.test(key(v))||FEMALE_NAME.test(key(v)))&&!/\bmale\b/i.test(String(v.name||'').replace(/female/ig,''))&&!MALE_ID.test(key(v).replace(/female/ig,''));
++  const female=us.filter(isFemale);
++  const local=female.filter(v=>/local/i.test(key(v))||!/network/i.test(key(v)));
++  const best=(local.length?local:female).sort((a,b)=>(b.quality==='Enhanced'?1:0)-(a.quality==='Enhanced'?1:0))[0];
++  return best?best.identifier:null;
++}
++
++let cached; // undefined = not looked up yet, null = looked up, none found
++let warming=null;
++export function warmPhoneVoice(){
++  if(cached!==undefined)return Promise.resolve(cached);
++  if(!warming)warming=Speech.getAvailableVoicesAsync().then(v=>{cached=pickFemaleVoice(v);return cached;}).catch(()=>{cached=null;return null;});
++  return warming;
++}
++warmPhoneVoice();
++
++// Options for Speech.speak. A.R.A. gets the female voice (or the default at pitch 1.1);
++// everyone else is unchanged.
++export function phoneVoiceOpts(personaId){
++  if(personaId!=='ara')return{};
++  return cached?{voice:cached,pitch:1.05}:{pitch:1.1};
++}
++
++// What the phone voice says: names spoken as names, no cue brackets, no whispering.
++export function phoneText(text){
++  return speakNames(noWhisper(stripCues(String(text||'')))).replace(/\[[^\]]*\]/g,'').replace(/[*#`_]/g,'').trim();
++}
+diff --git a/src/services/realtimeVoice.js b/src/services/realtimeVoice.js
+index 7fbde62..243f61d 100644
+--- a/src/services/realtimeVoice.js
++++ b/src/services/realtimeVoice.js
+@@ -28,6 +28,8 @@ import*as FileSystem from 'expo-file-system';
+ import{loadKeys}from './keyStore';
+ import{personaSystemPrompt,queryMemory,fixNames,textToSpeech,getLastTtsFailReason}from './aiService';
+ import{getPersona}from '../personas/personas';
++import*as Speech from 'expo-speech';
++import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
+ import{getSetting}from './database';
+ // Her voice through Android's call audio path, so the phone's echo canceller removes
+ // it from the mic (modules/call-audio). null on iOS / an APK without it: expo-av.
+@@ -212,6 +214,7 @@ function cancelAll(){
+   gen++;
+   for(const q of queue)if(q.soundP)q.soundP.then(unload);
+   if(callAudio){callAudio.stopAll().catch(()=>{});nativePlaying=false;}
++  try{Speech.stop();}catch{}
+   try{ttsAbort?.abort();}catch{}
+   ttsAbort=new AbortController();
+   resetAnswer();
+@@ -224,7 +227,7 @@ function enqueue(text,onStateChange,nextText=''){
+   spokenSoFar+=(spokenSoFar?' ':'')+t;
+   const signal=ttsAbort?.signal;
+   const uriP=textToSpeech(t,getPersona('ara').elevenlabsVoiceId,'A.R.A.',{signal,previousText:prev,nextText,live:true}).catch(()=>null);
+-  queue.push({gen:my,uriP});
++  queue.push({gen:my,uriP,text:t});
+   pump(onStateChange);
+ }
+ // Pieces, not single sentences (one clip per sentence sounded read out, each with its
+@@ -278,6 +281,18 @@ async function playUri(item,onStateChange,my){
+   try{await snd.unloadAsync();}catch{}
+   if(sound===snd)sound=null;
+ }
++async function speakPhone(text,onStateChange,my){
++  const say=phoneText(text);
++  if(!say)return;
++  await warmPhoneVoice();
++  if(my!==gen)return;
++  playedAny=true;
++  onStateChange?.('speaking');
++  await new Promise(res=>{
++    try{Speech.speak(say.slice(0,900),{language:'en-US',...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
++    catch{res();}
++  });
++}
+ async function pump(onStateChange){
+   if(playing)return;
+   playing=true;
+@@ -287,7 +302,13 @@ async function pump(onStateChange){
+       const uri=await item.uriP;
+       if(item.gen!==gen){queue.shift();preload(item).then(unload);continue;}
+       queue.shift();
+-      if(!uri){elevenFailed=true;continue;}
++      if(!uri){
++        // ElevenLabs gave nothing for this piece: her backup is the phone's female voice
++        // (owner, 2026-11-30), never Grok's audio.
++        elevenFailed=true;
++        if(item.text&&item.gen===gen){await speakPhone(item.text,onStateChange,item.gen);}
++        continue;
++      }
+       await playUri(item,onStateChange,item.gen);
+     }
+   }finally{playing=false;}
+@@ -335,6 +356,7 @@ async function playResponseAudio(chunks,onStateChange,onDone){
+ 
+ async function stopPlayback(){
+   if(callAudio){callAudio.stopAll().catch(()=>{});nativePlaying=false;}
++  try{Speech.stop();}catch{}
+   const snd=sound;sound=null;
+   if(!snd)return;
+   try{snd.setOnPlaybackStatusUpdate(null);}catch{}
+diff --git a/src/services/voice.js b/src/services/voice.js
+index 65fe73a..0f50cff 100644
+--- a/src/services/voice.js
++++ b/src/services/voice.js
+@@ -4,6 +4,7 @@
+ // simple fire-and-forget path.
+ import{Audio}from 'expo-av';
+ import{speakNames}from './voiceCues';
++import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
+ import{playOpts,speechRate}from './voiceSpeed';
+ import*as Speech from 'expo-speech';
+ import{textToSpeech}from './aiService';
+@@ -37,5 +38,8 @@ export async function speak(text,voiceId,personaName){
+       return;
+     }catch{}
+   }
+-  try{Speech.speak(clean.slice(0,600),{language:'en-US',rate:speechRate(0.96)});}catch{}
++  // A.R.A.'s backup is the phone's female voice (2026-11-30), cues and whispers stripped.
++  const isAra=/^a\.?r\.?a\.?$/i.test(String(personaName||'').trim());
++  if(isAra)await warmPhoneVoice();
++  try{Speech.speak((isAra?phoneText(clean):clean).slice(0,600),{language:'en-US',...phoneVoiceOpts(isAra?'ara':''),rate:speechRate(0.96)});}catch{}
+ }

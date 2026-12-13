@@ -16,6 +16,8 @@
 //   loop:<name>  any loop / cron / desk logging "... failed" (2+ times in 30 min;
 //                once is enough for the jobs that run a few times a day, SCHEDULED)
 //   profile      the "How Mr. Burrus Works" list past PROFILE_WARN lines
+//   shopify_token  Shopify refusing the saved store login
+//   printify_token the Printify access token expired or within 14 days of it
 //   push         no phone registered for push notifications
 // State is app_settings.sentinel_state, so a restart doesn't repeat alerts.
 const serverLog = require('./serverLog');
@@ -26,7 +28,7 @@ const LOOP_WINDOW_MS = 30 * 60e3;
 // Jobs that run hourly or less often: one failure means the run is lost until the
 // next one hours later, so it is never a blip to wait out (owner, 2026-11-22:
 // nothing we build breaks quietly). Names as their cron logs them in index.js.
-const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'monday scripts', 'haven health', 'aisha politics', 'chat backup', 'memory mirror']);
+const SCHEDULED = new Set(['open threads', 'owner profile', 'day nudge', 'money watch', 'daily briefing', 'morning brief', 'word reminder', 'council meeting', 'trade recap', 'talon market update', 'econ desk', 'stock desk', 'instagram watch', 'woke x stories', 'woke theory', 'monday scripts', 'haven health', 'haven health sync', 'haven checkup', 'book reports', 'aisha politics', 'chat backup', 'chat logs', 'nightly review', 'gap audit', 'annoyance review', 'fix verify', 'memory mirror', 'memory backfill', 'scheduler', 'news wire', 'scout outreach', 'cron watch']);
 const PROFILE_WARN = 150;
 let lastRun = 0;
 
@@ -44,7 +46,7 @@ async function checkElevenLabs() {
     const used = Number(j.character_count) || 0, limit = Number(j.character_limit) || 0;
     if (!limit) return [];
     const left = limit - used;
-    if (left <= limit * 0.01) return [{ key: 'elevenlabs', label: 'ElevenLabs voice', msg: `out of characters (${used.toLocaleString()} of ${limit.toLocaleString()} used): every persona is on the phone voice until it's topped up` }];
+    if (left <= limit * 0.01) return [{ key: 'elevenlabs', label: 'ElevenLabs voice', msg: `out of characters (${used.toLocaleString()} of ${limit.toLocaleString()} used): every persona is on a backup voice and A.R.A. has no voice at all (text only) until it's topped up` }];
     if (left <= limit * 0.1) return [{ key: 'elevenlabs_low', label: 'ElevenLabs credits low', severity: 'warn', msg: `${left.toLocaleString()} of ${limit.toLocaleString()} characters left` }];
     return [];
   } catch (e) { return []; } // network blip: not evidence of anything
@@ -112,13 +114,15 @@ function checkBoot() {
 function checkLoops(now) {
   const by = {};
   for (const l of serverLog.errorLinesSince(now - LOOP_WINDOW_MS)) {
-    const m = /^([\w .'\-/]{3,60}?)\s+(?:cron\s+)?failed\b[:\s-]*(.*)/i.exec(l.text);
+    let m = /^([\w .'\-/]{3,60}?)\s+(?:cron\s+)?failed\b[:\s-]*(.*)/i.exec(l.text);
+    // Older loops log "newswire: tick crashed" / "auto-atlas: cycle crashed": the sentinel was blind to them.
+    if (!m) { const c = /^([\w .'\-/]{3,60}?):\s*((?:\w+ )?crashed\b.*)/i.exec(l.text); if (c) m = [c[0], c[1].replace(/-/g, ' '), c[2]]; }
     if (!m) continue;
     const name = m[1].trim().toLowerCase().replace(/\s+cron$/, '');
     (by[name] = by[name] || []).push(m[2] || l.text);
   }
   return Object.entries(by).filter(([name, v]) => v.length >= 2 || SCHEDULED.has(name)).map(([name, v]) =>
-    ({ key: 'loop:' + name.replace(/\W+/g, '_'), label: name, msg: v.length >= 2 ? `failed ${v.length}× in the last 30 min: ${short(v[v.length - 1], 140)}` : `its last run failed: ${short(v[0], 140)}` }));
+    ({ key: 'loop:' + name.replace(/\W+/g, '_'), label: name.replace(/^workers$/i, 'background jobs'), msg: v.length >= 2 ? `failed ${v.length}× in the last 30 min: ${short(v[v.length - 1], 140)}` : `its last run failed: ${short(v[0], 140)}` }));
 }
 
 // Nothing is ever cut from the profile, so a long one is his call to tidy.
@@ -141,7 +145,7 @@ async function loadState() {
 }
 
 async function tell(text, pushTitle, pushKey) {
-  try { await require('./telegram').notifyOwner(text); } catch {}
+  try { await require('./telegram').notifyOwner(text, { voiceAfter: true }); } catch {}
   try { await require('./pushSender').pushAlert(pushKey, pushTitle, text.replace(/[*_`]/g, '').slice(0, 200), { kind: 'sentinel' }); } catch {}
 }
 
@@ -150,15 +154,15 @@ async function tick() {
   const now = Date.now();
   const since = lastRun || now - 15 * 60e3;
   lastRun = now;
-  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), checkProfile(), checkPush()].map((p) => Promise.resolve(p).catch(() => [])));
+  const groups = await Promise.all([checkElevenLabs(), checkAi(), checkAppAi(since), checkGoogle(), checkTelegram(), checkBoot(), checkLoops(now), require('./cronWatch').findings(now), checkProfile(), checkPush(), require('./printify').checkExpiry(), require('./shopify').checkLogin()].map((p) => Promise.resolve(p).catch(() => [])));
   const found = {};
   for (const i of groups.flat()) if (!found[i.key]) found[i.key] = i;
   const state = await loadState();
   const next = {};
   for (const [key, i] of Object.entries(found)) {
     const prev = state[key];
-    const item = { label: i.label, msg: i.msg, severity: i.severity || 'error', since: prev ? prev.since : now, told: prev ? prev.told : 0 };
-    if (!prev || now - prev.told > REMIND_MS) {
+    const item = { label: i.label, msg: i.msg, severity: i.severity || 'error', since: prev ? prev.since : now, told: prev ? prev.told : 0, ...(i.remindMs ? { remindMs: i.remindMs } : {}) };
+    if (!prev || now - prev.told > (i.remindMs || REMIND_MS)) {
       const again = prev ? ' (still broken)' : '';
       await tell(`⚠️ ${i.label}${again}: ${i.msg}`, `⚠️ ${i.label}`, `sentinel:${key}:${now}`);
       item.told = now;

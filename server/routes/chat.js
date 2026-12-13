@@ -53,6 +53,7 @@ async function add(persona, role, content) {
     [persona, r, text, Date.now() - DUP_MS]);
   if (rows.length) return { ok: true, id: Number(rows[0].id), dup: true };
   const ins = await q('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4) RETURNING id', [persona, r, text, Date.now()]);
+  require('../chatLogs').notify(persona);
   return { ok: true, id: Number(ins.rows[0] && ins.rows[0].id), dup: false };
 }
 
@@ -75,6 +76,7 @@ async function importMessages(persona, messages) {
     added++;
     days.add(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ts)));
   }
+  if (added) require('../chatLogs').notify(persona);
   if (days.size) await require('../chatBackup').redoDays([...days]).catch((e) => console.error('chat failed: backup redo:', e.message));
   return { added, skipped };
 }

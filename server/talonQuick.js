@@ -36,7 +36,7 @@
 // all trend the scalp's way. No add-ons, no doubling, and they
 // don't count toward MAX_PAIRS. TALON_QUICK=off stops it.
 const { tlHistory, tlQuote, tlSnapshot, tlFormatSnapshot, tlPlaceOrder, tlModifyPosition, tlCancelOrder, tlOrderState, summarizeBars, MAX_QTY } = require('./tradeLocker');
-const { allTrades, recordTradeOpen, sharedTarget, TRADER_ID } = require('./tradeJournal');
+const { allTrades, recordTradeOpen, journalFailed, sharedTarget, TRADER_ID } = require('./tradeJournal');
 const { upsertSyncRow, saveMemory, getSetting, setSetting } = require('./syncStore');
 const alerts = require('./talonAlerts');
 const { orderRejected } = alerts;
@@ -202,7 +202,7 @@ async function pendingTick() {
     if (st.state === 'filled') {
       const entry = st.avgPrice ?? p.limit;
       await recordTradeOpen({ symbol: p.sym, side: p.side, qty: p.qty, entry, stopLoss: p.stopLoss, takeProfit: p.takeProfit, rationale: p.rationale,
-        orderId: p.orderId, setup: 'quick', auto: true, setupId: p.setupId, alert: false }).catch(() => {});
+        orderId: p.orderId, setup: 'quick', auto: true, setupId: p.setupId, alert: false }).catch(journalFailed);
       alerts.tradeOpened({ symbol: p.sym, side: p.side, qty: p.qty, entry, stopLoss: p.stopLoss, takeProfit: p.takeProfit, rationale: p.rationale, setup: 'quick', limitFilled: true });
       await saveMemory(TRADER_ID, `[quick scalp] limit filled ${p.side} ${p.sym} @ ${entry} · SL ${p.stopLoss} TP ${p.takeProfit} — ${p.rationale}`).catch(() => {});
       await logQuick(p.sym, p.side, `LIMIT FILLED @ ${entry} · SL ${p.stopLoss} · TP ${p.takeProfit}`);
@@ -353,7 +353,7 @@ async function quickTick({ marketOpen }) {
         continue;
       }
       await recordTradeOpen({ symbol: sym, side: s.side, qty: s.qty, entry, stopLoss, takeProfit: tp, rationale, orderId: s.orderId,
-        setup: 'quick', auto: true, setupId: `${sym}-q-${Date.now()}`, alert: false }).catch(() => {});
+        setup: 'quick', auto: true, setupId: `${sym}-q-${Date.now()}`, alert: false }).catch(journalFailed);
       alerts.tradeOpened({ symbol: sym, side: s.side, qty: s.qty, entry, stopLoss, takeProfit: tp, rationale, setup: 'quick' });
       await saveMemory(TRADER_ID, `[quick scalp] opened ${s.side} ${sym} @ ~${entry} · SL ${stopLoss} TP ${tp} — ${rationale}`).catch(() => {});
       console.log(`talon-quick: ${s.side.toUpperCase()} ${s.qty} ${sym} @ ~${entry} · SL ${stopLoss} TP ${tp} (${((tp - entry) * dir / dist).toFixed(1)}R) — ${dec.rationale || ''}`);

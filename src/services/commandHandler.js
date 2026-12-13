@@ -1,6 +1,7 @@
 import{rememberCued}from './voiceCues';
+import{setDailyOnServer}from './sharedDesk';
 import{voiceToggleAllowed}from '../personas/personas';
-import{addTask,updateTask,completeTask,deleteTask,saveNote,getNote,addRevenue,getTasks,getHudState,updateHudState,setRoutineDone,addRoutineItem,removeRoutineItem,renameRoutineItem,setBatmanDay,getBusinessTargets,setBusinessTarget,addBusiness,setPanelLayout,addExpense,addImportantDate,addLead,updateLead,appendLeadLog,findLead,leadHasContact,pinMemory,unpinMemory,getPinnedMemories,getSetting,setSetting,addContentItem,updateContentItem,deleteContentItem,getContentItems}from './database';
+import{addTask,updateTask,completeTask,deleteTask,saveNote,getNote,addRevenue,getTasks,getHudState,updateHudState,setRoutineDone,addRoutineItem,removeRoutineItem,renameRoutineItem,setBatmanDay,getBusinessTargets,setBusinessTarget,addBusiness,renameBusiness,mergeBusiness,setBusinessActive,setBusinessNote,setPanelLayout,addExpense,addImportantDate,addLead,updateLead,appendLeadLog,findLead,leadHasContact,pinMemory,unpinMemory,getPinnedMemories,getSetting,setSetting,addContentItem,updateContentItem,deleteContentItem,getContentItems}from './database';
 
 // Resolve a content-item reference — full id or an 8-char prefix from a listing.
 async function findContentByRef(ref){
@@ -419,13 +420,13 @@ export async function handleCommands(response,personaId,callbacks={}){
     await setBatmanDay(m[1].trim(),m[2].trim(),m[3]!=null?m[3].trim():null);hudChanged();
   }
   for(const m of allMatches(response,/\[SET_WORD:\s*([^|\]]+)(?:\|([^|\]]*))?(?:\|([^\]]+))?\]/gi)){
-    await updateHudState({word_of_day:m[1].trim(),word_phonetic:m[2]?.trim()||'',word_def:m[3]?.trim()||''});hudChanged();
+    {const u={word_of_day:m[1].trim(),word_phonetic:m[2]?.trim()||'',word_def:m[3]?.trim()||''};await updateHudState(u);await setDailyOnServer(u);}hudChanged();
   }
   for(const m of allMatches(response,/\[SET_VERSE:\s*([^|\]]+)(?:\|([^\]]+))?\]/gi)){
-    await updateHudState({verse_of_day:m[1].trim(),verse_ref:m[2]?.trim()||''});hudChanged();
+    {const u={verse_of_day:m[1].trim(),verse_ref:m[2]?.trim()||''};await updateHudState(u);await setDailyOnServer(u);}hudChanged();
   }
   for(const m of allMatches(response,/\[SET_FACT:\s*([^\]]+)\]/gi)){
-    await updateHudState({fact_of_day:m[1].trim()});hudChanged();
+    {const u={fact_of_day:m[1].trim()};await updateHudState(u);await setDailyOnServer(u);}hudChanged();
   }
   for(const m of allMatches(response,/\[HUD_DETACH:\s*([^\]]+)\]/gi)){
     const p=resolvePanel(m[1]);
@@ -452,6 +453,11 @@ export async function handleCommands(response,personaId,callbacks={}){
     }
     hudChanged();
   }
+  for(const m of allMatches(response,/\[BUSINESS_RENAME:\s*([^|\]]+)\|([^\]]+)\]/gi)){await renameBusiness(m[1].trim(),m[2].trim());hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_MERGE:\s*([^|\]]+)\|([^\]]+)\]/gi)){await mergeBusiness(m[1].trim(),m[2].trim());hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_RETIRE:\s*([^|\]]+)(?:\|([^\]]*))?\]/gi)){await setBusinessActive(m[1].trim(),false,(m[2]||'').trim());hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_RESTORE:\s*([^\]]+)\]/gi)){await setBusinessActive(m[1].trim(),true);hudChanged();}
+  for(const m of allMatches(response,/\[BUSINESS_NOTE:\s*([^|\]]+)\|([^\]]*)\]/gi)){const b=(await getBusinessTargets()).find(x=>x.business.toLowerCase()===m[1].trim().toLowerCase());if(b){await setBusinessNote(b.business,m[2].trim());hudChanged();}}
   for(const m of allMatches(response,/\[SET_TARGET:\s*([^|\]]+)\|([^|\]]+)(?:\|([^\]]+))?\]/gi)){
     const targets=await getBusinessTargets();
     const b=targets.find(x=>x.business.toLowerCase().includes(m[1].trim().toLowerCase()));
@@ -474,13 +480,13 @@ export function stripCommands(text){
     .replace(/\[SAVE_NOTE:[^\]]*\]/gi,'').replace(/\[OPEN_APP:[^\]]*\]/gi,'').replace(/\[OPEN_WEBPAGE:[^\]]*\]/gi,'')
     .replace(/\[READ_NOTE:[^\]]*\]/gi,'').replace(/\[ADD_REVENUE:[^\]]*\]/gi,'')
     .replace(/\[(?:COURSE_STATUS|COURSE_START|LESSON_DONE|LESSON_UNDO|COURSE_DONE|ROADMAP_CHECK|ROADMAP_UNCHECK)(?::[^\]]*)?\]/gi,'')
-    .replace(/\[(?:MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW)(?::[^\]]*)?\]/gi,'')
+    .replace(/\[(?:MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW)(?::[^\]]*)?\]/gi,'')
     .replace(/\[READ_HUD\]/gi,'').replace(/\[UPDATE_HUD:[^\]]*\]/gi,'')
     .replace(/\[UPDATE_SCORE:[^\]]*\]/gi,'').replace(/\[ROUTINE_DONE:[^\]]*\]/gi,'')
     .replace(/\[ROUTINE_ADD:[^\]]*\]/gi,'').replace(/\[ROUTINE_REMOVE:[^\]]*\]/gi,'')
     .replace(/\[ROUTINE_RENAME:[^\]]*\]/gi,'').replace(/\[BATMAN_SET:[^\]]*\]/gi,'')
     .replace(/\[SET_WORD:[^\]]*\]/gi,'').replace(/\[SET_VERSE:[^\]]*\]/gi,'')
-    .replace(/\[SET_FACT:[^\]]*\]/gi,'').replace(/\[SET_TARGET:[^\]]*\]/gi,'').replace(/\[ADD_BUSINESS:[^\]]*\]/gi,'')
+    .replace(/\[SET_FACT:[^\]]*\]/gi,'').replace(/\[SET_TARGET:[^\]]*\]/gi,'').replace(/\[ADD_BUSINESS:[^\]]*\]/gi,'').replace(/\[(?:BUSINESS_RENAME|BUSINESS_MERGE|BUSINESS_RETIRE|BUSINESS_RESTORE|BUSINESS_NOTE|READ_BUSINESS):[^\]]*\]/gi,'')
     .replace(/\[HUD_DETACH:[^\]]*\]/gi,'').replace(/\[HUD_DOCK:[^\]]*\]/gi,'').replace(/\[DIAGRAM_SHOW:[^\]]*\]/gi,'')
     .replace(/\[RELAY_TO:[^\]]*\]/gi,'').replace(/\[SEARCH_WEB:[^\]]*\]/gi,'')
     .replace(/\[COUNCIL_IDEA:[^\]]*\]/gi,'').replace(/\[COUNCIL_IDEAS_CLEAR\]/gi,'')

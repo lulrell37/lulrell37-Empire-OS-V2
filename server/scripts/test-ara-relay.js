@@ -32,7 +32,8 @@ const { ARA_SCRIPT, ARA_VOICE } = require('../araVoice');
   assert.match(ARA_VOICE, /low and husky/);
   // "Mmm" only when she's flirting, never as her opener.
   assert.match(ARA_SCRIPT, /"Mmm" is only for a genuinely flirty moment: never open with it/);
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../../src/services/realtimeVoice.js'), 'utf8'), /soft/i);
+  // code comments about "soft barge-in" are not her voice direction: only string literals count
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../../src/services/realtimeVoice.js'), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'), /soft/i);
 
   // Alert openers that don't say "→ A.R.A." still count, but only for desk messages.
   assert.strictEqual(relayFrom('📈 Talon just opened a trade', true), 'Talon');

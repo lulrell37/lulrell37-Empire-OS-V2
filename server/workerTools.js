@@ -25,13 +25,13 @@ const LOG = 'worker_tool_log';
 // Tags that act in the world and have no confirm of their own: they get the generic card.
 const GATED = new Set([
   'WORKER_SHIP', 'SITE_APPROVE', 'SITE_DROP', 'SITE_REVISE', 'SITE_DESK',
-  'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT',
+  'TRADE_ENTER', 'TRADE_RETEST', 'TRADE_RETEST_CANCEL', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT',
   'SEND_PHOTO', 'SEND_IMAGE', 'SEND_FILE', 'SEND_DOCUMENT', 'SEND_VIDEO', 'SEND_AUDIO', 'SEND_LOCATION',
-  'GENERATE_IMAGE', 'DIAGRAM', 'CHART', 'TRADE_CHART',
+  'GENERATE_IMAGE', 'ARTWORK', 'DESIGN', 'DIAGRAM', 'CHART', 'TRADE_CHART',
   'AUTO_CLIP', 'AUTO_CLIP_OFF', 'AUTO_CLIP_TOPIC',
 ]);
 // Tags whose own code already creates a Confirm card (writeTag's propose); they run as-is.
-const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY']);
+const SELF_CONFIRMED = new Set(['SEND_EMAIL', 'LEAD_EMAIL', 'DELETE_EVENT', 'DELETE_FILE', 'PRINTIFY_PUBLISH', 'SHOPIFY_PRODUCT_EDIT', 'SHOPIFY_PUBLISH', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', ...require('./etsyEdit').NAMES].filter((n) => !/^ETSY_(SHOP|SECTIONS|SHIPPING_PROFILES|RETURN_POLICIES|PROCESSING_LIST|TAXONOMY|LISTING|ORDERS|SCOPES)$/.test(n)));
 
 const tagText = ({ name, arg }) => `[${name}${arg ? `: ${arg}` : ''}]`;
 
@@ -52,7 +52,40 @@ async function toolGrant(token, id) {
   const g = (await readGrants())[token];
   return g && g.exp > Date.now() && String(g.worker) === String(id) ? g : null;
 }
+// Drive files a running job may download beyond the ones its task linked: names resolved at
+// dispatch and files its own [SEARCH_DRIVE] found. Per worker, same expiry, cleared at revoke.
+const EXTRA = 'worker_file_extra';
+const EXTRA_MAX = 60;
+async function readExtra() { try { return JSON.parse(await sync().getSetting(EXTRA, '{}')) || {}; } catch { return {}; } }
+async function addFiles(id, ids) {
+  const clean = [...new Set((ids || []).map(String).filter((x) => /^[\w-]{20,}$/.test(x)))];
+  if (!id || !clean.length) return [];
+  const all = await readExtra();
+  const now = Date.now();
+  for (const [k, g] of Object.entries(all)) if (!g || g.exp < now) delete all[k];
+  const cur = all[String(id)] || { ids: [], exp: now + TTL_MS() };
+  const room = EXTRA_MAX - cur.ids.length;
+  const added = clean.filter((x) => !cur.ids.includes(x)).slice(0, Math.max(0, room));
+  cur.ids = [...cur.ids, ...added];
+  all[String(id)] = cur;
+  await sync().setSetting(EXTRA, JSON.stringify(all));
+  return added;
+}
+async function extraFor(id) {
+  const g = (await readExtra())[String(id)];
+  return g && g.exp > Date.now() ? g.ids : [];
+}
+// Which worker a tools token belongs to (null when unknown / expired).
+async function workerOfToken(token) {
+  if (!token) return null;
+  const g = (await readGrants())[token];
+  return g && g.exp > Date.now() ? String(g.worker) : null;
+}
+const DRIVE_ID_LINES = /\[id:([\w-]{20,})\]/g;
+const idsFromReceipt = (t) => [...String(t || '').matchAll(DRIVE_ID_LINES)].map((m) => m[1]);
+
 async function revoke(id) {
+  try { const all = await readExtra(); if (all[String(id)]) { delete all[String(id)]; await sync().setSetting(EXTRA, JSON.stringify(all)); } } catch { /* expiry clears it */ }
   const grants = await readGrants();
   let n = 0;
   for (const [k, g] of Object.entries(grants)) if (!g || String(g.worker) === String(id) || g.exp < Date.now()) { delete grants[k]; n++; }
@@ -85,8 +118,8 @@ async function sendCard(c) {
 async function propose(workerId, tag) {
   const id = sync().newId().slice(0, 12);
   const persona = /^(TRADE_|MOVE_STOP|MOVE_TP)/.test(tag.name) ? 'talon' : 'jarvis';
-  const label = `Worker #${workerId} wants to run ${tag.name}`;
-  const detail = `${tagText(tag).slice(0, 1500)}\n\nAsked by J.A.R.V.I.S.'s worker #${workerId}. Nothing happens until you tap Confirm.`;
+  const label = `Job #${workerId} wants to run ${tag.name}`;
+  const detail = `${tagText(tag).slice(0, 1500)}\n\nAsked by J.A.R.V.I.S. (job #${workerId}). Nothing happens until you tap Confirm.`;
   await (d().query || require('./db').query)(
     'INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, persona, 'worker_tag', label, detail, JSON.stringify({ name: tag.name, arg: tag.arg, persona, worker: workerId }), Date.now()],
@@ -118,6 +151,19 @@ async function run(id, text) {
       } catch (e) { out.push(`⚠️ ${t.name}: could not create the Confirm card — ${e.message}. Not run.`); }
     } else direct.push(t);
   }
+  // A job's own [SEARCH_DRIVE]: each runs alone so only ITS matches join the job's file grant.
+  const searches = direct.filter((t) => t.name === 'SEARCH_DRIVE');
+  for (const t of searches) {
+    const sk = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
+    const r = await pr.runInjections(tagText(t), 'jarvis', { depth: 1, sink: sk, asked: '', chain: ['jarvis'] }).catch((e) => `lookup failed: ${e.message}`);
+    let note = '';
+    try {
+      const added = await addFiles(id, idsFromReceipt(r));
+      if (added.length) note = `\n(${added.length} of these can be downloaded: curl -fsSL -H "x-worker-token: $WORKER_TOOLS_TOKEN" "$EMPIRE_URL/worker-files/<id>" -o <file>.)`;
+    } catch (e) { console.error(`workers failed: #${id} file grant from search: ${e.message}`); }
+    out.push(`${r || ''}${note}`.trim());
+  }
+  direct.splice(0, direct.length, ...direct.filter((t) => t.name !== 'SEARCH_DRIVE'));
   if (direct.length) {
     const body = direct.map(tagText).join('\n');
     const sink = { notes: [], warnings: [], confirms: [], media: [], deliver: async () => {} };
@@ -132,7 +178,7 @@ async function run(id, text) {
   for (const c of confirms) {
     try { await sendCard(c); } catch (e) {
       console.error(`workers failed: tool confirm card for #${id}: ${e.message}`);
-      require('./loud').tellAra(`worker-tool-card-${id}`, `Worker #${id} asked for something that needs your tap (${c.label}), but I couldn't send the card: ${e.message}`);
+      require('./loud').tellAra(`worker-tool-card-${id}`, `Job #${id} asked for something that needs your tap (${c.label}), but I couldn't send the card: ${e.message}`);
       out.push(`⚠️ the Confirm card for "${c.label}" could not be sent: ${e.message}`);
     }
   }
@@ -151,7 +197,7 @@ async function askJarvis(id, question, { relay = null } = {}) {
   const q = String(question || '').trim();
   if (!q) return 'ASK_JARVIS: give the question, e.g. [ASK_JARVIS: which email should the Groq account use?]';
   const w = (await workerRow(id)) || {};
-  const who = `worker ${w.slot || '?'} of 3 ("${w.title || `#${id}`}")`;
+  const who = `worker ${w.slot || '?'} of 5 ("${w.title || `#${id}`}")`;
   const post = (from, text) => require('./groupChat').post(from, text).catch(() => {});
   post('jarvis', `🔧 ${who} → J.A.R.V.I.S.: ${q.slice(0, 400)}`);
   const msg = `[ONE OF YOUR OWN WORKERS — ${who} — IS ASKING YOU MID-JOB. You and your workers are one J.A.R.V.I.S.; answer it so it can carry on. Its task: ${String(w.task || '').slice(0, 1500)}]\n\nIts question: ${q}\n\nAnswer it directly and specifically. If the answer is in his email, notes or calendar, get it from A.R.A. with [RELAY_TO: ara | …]; if another persona owns it, ask them. Decide ordinary choices yourself (names, settings, defaults) the way he'd want. Only if it truly needs Mr. Burrus (a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete) say exactly NEEDS_HIM: and what — never for anything else.`;
@@ -181,6 +227,13 @@ async function readInbox(id) {
   all[id] = box.slice(-20);
   await sync().setSetting(INBOX, JSON.stringify(all));
   return `WORKER_INBOX — from J.A.R.V.I.S. (follow it; it overrides the original task where they differ):\n${unread.map((m) => `• ${new Date(m.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York' })} ET: ${m.text}`).join('\n')}`;
+}
+// How many of J.A.R.V.I.S.'s messages to this worker it has read / not yet (for [WORKER_STATUS] and the receipt).
+async function inboxState(id) {
+  let all = {};
+  try { all = JSON.parse(await sync().getSetting(INBOX, '{}')) || {}; } catch { all = {}; }
+  const box = all[id] || [];
+  return { unread: box.filter((m) => !m.read).length, read: box.filter((m) => m.read).length };
 }
 async function sendToWorker(id, text) {
   let all = {};
@@ -226,4 +279,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { askJarvis, readInbox, sendToWorker, grantTools, toolGrant, revoke, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
+module.exports = { askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };

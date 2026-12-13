@@ -17,8 +17,22 @@
       }
     },
     "plugins": [
-      ["expo-notifications", { "color": "#E8C98A" }],
-      "./plugins/withAppQueries"
+      [
+        "expo-notifications",
+        {
+          "color": "#E8C98A"
+        }
+      ],
+      "./plugins/withAppQueries",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "./plugins/withHealthConnect"
     ],
     "extra": {
       "eas": {

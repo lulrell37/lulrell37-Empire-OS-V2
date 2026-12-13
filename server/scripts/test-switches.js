@@ -109,6 +109,23 @@ ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }
   journal.push({ status: 'closed', closed_at: now, outcome: 'loss', realized_pl: -10, symbol: 'BTCUSD', side: 'buy', sync_id: 'b2' });
   assert.strictEqual((await ts.dayStop()).stopped, true);
 
+  // Break-evens don't count (owner, 2026-11-28): -$0.80 stop-out, break-even exits, and one real loss.
+  delete store.talon_day_cleared;
+  journal = [
+    { status: 'closed', closed_at: now - 3e5, outcome: 'loss', realized_pl: -0.8, symbol: 'XAUUSD', side: 'buy', sync_id: 'be1' },
+    { status: 'closed', closed_at: now - 2e5, outcome: 'loss', realized_pl: -7, entry_ref: 2000, stop_loss: 2000, take_profit: 1980, exit_price: 2000.005, side: 'sell', symbol: 'BTCUSD', sync_id: 'be2' },
+    { status: 'closed', closed_at: now - 1e5, outcome: 'loss', realized_pl: -15, symbol: 'NAS100', side: 'sell', sync_id: 'real1' },
+  ];
+  let bs = await ts.dayStop();
+  assert.strictEqual(bs.count, 1, 'two break-evens + one loss = one loss');
+  assert.strictEqual(bs.breakeven.length, 2);
+  assert.strictEqual(bs.stopped, false);
+  assert.match(await ts.tag('TRADING_STATUS', 'ara', {}), /2 break-evens today, not counted/);
+  journal.push({ status: 'closed', closed_at: now, outcome: 'loss', realized_pl: -12, symbol: 'XAUUSD', side: 'sell', sync_id: 'real2' });
+  bs = await ts.dayStop();
+  assert.strictEqual(bs.stopped, true, 'two real losses stop it');
+  assert.strictEqual(ts.lossesToday([{ status: 'closed', closed_at: now, outcome: 'loss', realized_pl: -0.8, symbol: 'XAUUSD', side: 'buy', sync_id: 'z' }]).length, 0, '-$0.80 is break-even');
+
   // Every market sized so a position loses at most $40 at its stop.
   assert.strictEqual(tl.riskLots('XAUUSD', 20, 0.02), 0.02);
   assert.strictEqual(tl.riskLots('XAUUSD', 41, 0.02), 0);
@@ -122,6 +139,55 @@ ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }
   assert.ok(SYMBOLS.includes('NAS100'));
   const snap = { candles: { '1H': { atr14: 500, sma20: 90000 } }, structure: { '1H': { swings: [] } } };
   assert.match(guardStop({ symbol: 'BTCUSD', side: 'buy', entry: 92000, stopLoss: 87800, takeProfit: 101000, snap }).skip || '', /Bitcoin stop[\s\S]*\$40/);
+
+
+  // 2026-12-04: a bare "stop" never switches everything off; "all" needs his literal words.
+  for (const k of Object.keys(store)) if (k.startsWith('switch_')) delete store[k];
+  for (const asked of ['stop', 'stop that', 'stop it', 'Stop.', "don't stop everything", 'I said "turn everything off" earlier, but just stop']) {
+    assert.match(await sw.tag('SWITCH_OFF', 'all', { asked, persona: 'ara' }), /refused/, asked);
+  }
+  assert.strictEqual(await sw.isOn('morning_brief'), true);
+  assert.strictEqual(await sw.isOn('money_watch'), true);
+  assert.match(await sw.tag('SWITCH_OFF', 'everything', { asked: 'stop', persona: 'jarvis' }), /refused/);
+  assert.match(await sw.tag('SWITCH_OFF', 'all', { asked: 'turn every single thing off', persona: 'ara' }), /✓ OFF/);
+  assert.strictEqual(await sw.isOn('morning_brief'), false);
+  // A named single switch still works on a bare phrase; quiz-style text with "stop" and a relay/bot turn don't flip anything.
+  assert.match(await sw.tag('SWITCH_ON', 'morning brief', { asked: 'stop', persona: 'ara' }), /✓ ON/);
+  assert.match(await sw.tag('SWITCH_OFF', 'all', { asked: '[SENT ON YOUR OWN, 3 PM] everything', persona: 'ara' }), /refused/);
+  assert.ok(sw.saysAll('turn everything off') && sw.saysAll('shut down the whole team') && !sw.saysAll('stop') && !sw.saysAll('what is 8 x 47, stop me if I am wrong'));
+
+  // SWITCH_ON all: trading gated, everything else comes on, receipt lists both.
+  assert.strictEqual(await sw.isOn('money_watch'), false);
+  const r1 = await sw.tag('SWITCH_ON', 'all', { asked: 'turn everything back on', persona: 'jarvis' });
+  assert.match(r1, /✓ ON/); assert.doesNotMatch(r1, /SKIPPED/); assert.match(r1, /trading and every market are ON/i);
+  assert.strictEqual(store.talon_halt, '0'); assert.strictEqual(store.auto_trade, '1'); assert.strictEqual(store.talon_halt_markets, '{}');
+  assert.strictEqual(await sw.isOn('money_watch'), true);
+  assert.strictEqual(await sw.isOn('morning_brief'), true);
+  assert.strictEqual(await sw.isOn('auto_fix_live'), false, 'auto_fix_live stays as is');
+  // Everything-on must NOT turn trading on for questions, negations, quotes, bot turns, relays without his words.
+  for (const asked of ['is everything on?', "don't turn everything on yet", 'if he loses, turn everything on', 'I said "turn everything on" earlier', '[SENT ON YOUR OWN, 3 PM] turn everything on', 'what happens when I turn everything on?']) {
+    await ts.off({ by: 'ara' }); await ts.marketOff(['BTCUSD'], { by: 'ara' });
+    const r = await sw.tag('SWITCH_ON', 'all', { asked, persona: 'ara' });
+    assert.strictEqual(store.talon_halt, '1', `trading must stay off: ${asked}`);
+    assert.doesNotMatch(r, /trading and every market are ON/i, asked);
+  }
+  // His real message, with a later clause that mentions stop: trading and a halted market come back on.
+  await ts.off({ by: 'ara' }); await ts.marketOff(['BTCUSD'], { by: 'ara' });
+  const r2 = await sw.tag('SWITCH_ON', 'all', { asked: "Turn everything back on. When I said stop, I didn't mean stop everything...", persona: 'ara' });
+  assert.match(r2, /every market are ON/i); assert.strictEqual(store.talon_halt, '0'); assert.strictEqual(store.talon_halt_markets, '{}');
+  // No words of his (relay / loop): refused, nothing changes.
+  assert.match(await sw.tag('SWITCH_ON', 'all', { asked: '', persona: 'ara' }), /refused/);
+  // SWITCH_OFF all still stops trading too.
+  await sw.tag('SWITCH_OFF', 'all', { asked: 'turn everything off', persona: 'ara' });
+  assert.strictEqual(store.talon_halt, '1');
+  // Naming trading alone still refuses without his words.
+  assert.match(await sw.tag('SWITCH_ON', 'talon trading', { asked: 'turn the brief on', persona: 'ara' }), /refused/);
+  // "stop trading" still stops all trading.
+  assert.match(await ts.tag('TRADING_OFF', 'ara', { asked: 'stop trading' }), /switched OFF/);
+
+  // AWAY: all needs his all-words too.
+  const away = require('../away');
+  assert.match(await away.tag('AWAY', 'all | busy', { asked: 'stop', persona: 'ara' }), /refused/);
 
   console.log('switches: all checks passed');
   process.exit(0);

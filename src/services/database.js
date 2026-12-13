@@ -38,6 +38,9 @@ export async function initDatabase(){
   await migrateColumn('persona_memory','pinned_until','INTEGER');
   await migrateColumn('messages','unread','INTEGER DEFAULT 0');
   await migrateColumn('business_targets','notes','TEXT');
+  await migrateColumn('business_targets','active','INTEGER DEFAULT 1');
+  await migrateColumn('business_targets','retired_reason','TEXT');
+  await migrateColumn('business_targets','retired_at','TEXT');
   await migrateColumn('hud_layout','w','REAL DEFAULT 0');
   await migrateColumn('hud_layout','h','REAL DEFAULT 0');
   await migrateColumn('content_items','gen_phase','TEXT');
@@ -249,9 +252,22 @@ export async function ensureHudState(){
     await db.runAsync('INSERT INTO hud_state(id,date,morning_routine,batman_template,updated_at) VALUES(1,?,?,?,?)',[today,JSON.stringify(buildDefaultRoutine()),JSON.stringify(DEFAULT_BATMAN),Date.now()]);
   }else if(ex.date!==today){
     const newStreak=ex.empire_score>=75?(ex.streak+1):0;
-    await db.runAsync(`UPDATE hud_state SET date=?,empire_score=0,batman_protocol='{}',morning_routine_done='{}',streak=?,word_of_day=NULL,word_phonetic=NULL,word_def=NULL,verse_of_day=NULL,verse_ref=NULL,fact_of_day=NULL,updated_at=? WHERE id=1`,[today,newStreak,Date.now()]);
+    // With a server linked the word / verse / fact are its copy: the rollover must not null them.
+    const linked=await backendLinked();
+    await db.runAsync(`UPDATE hud_state SET date=?,empire_score=0,batman_protocol='{}',morning_routine_done='{}',streak=?${linked?'':',word_of_day=NULL,word_phonetic=NULL,word_def=NULL,verse_of_day=NULL,verse_ref=NULL,fact_of_day=NULL'},updated_at=? WHERE id=1`,[today,newStreak,Date.now()]);
   }
   await ensureDailyContent();
+}
+async function backendLinked(){try{const{loadBackend}=require('./keyStore');return !!await loadBackend();}catch{return false;}}
+// Pull the server's word / verse / fact into the local row (the HUD reads it). Written with
+// no updated_at bump; sync never pushes these fields (server keepDaily).
+export async function applyServerDaily(){
+  const{fetchDaily}=require('./sharedDesk');
+  const d=await fetchDaily();
+  if(!d||!d.word_of_day)return false;
+  await db.runAsync('UPDATE hud_state SET word_of_day=?,word_phonetic=?,word_def=?,verse_of_day=?,verse_ref=?,fact_of_day=? WHERE id=1',
+    [d.word_of_day,d.word_phonetic||'',d.word_def||'',d.verse_of_day||'',d.verse_ref||'',d.fact_of_day||'']);
+  return true;
 }
 const HUD_WORDS=[
   {word:'Gudgeon',phon:'/ˈɡʌdʒ.ən/',def:'Someone who is easily deceived or manipulated.'},
@@ -284,6 +300,8 @@ const HUD_FACTS=[
   'The Roman Empire had a road network of over 250,000 miles, much of it still usable today.',
 ];
 async function ensureDailyContent(){
+  // Server linked: its set is the only one. Never fill from the built-in lists.
+  if(await backendLinked()){try{await applyServerDaily();}catch{}return;}
   const hud=await db.getFirstAsync('SELECT * FROM hud_state WHERE id=1');
   if(hud&&hud.word_of_day)return;
   const now=new Date();
@@ -489,8 +507,46 @@ export async function deleteBusiness(name){
   await db.runAsync('DELETE FROM business_targets WHERE business=?',[name]);
   await db.runAsync('DELETE FROM revenue WHERE business=?',[name]);
 }
+// The business list isn't set in stone (owner, 2026-11-29). Mirrors server/personaTools.js:
+// rename (revenue follows), merge (revenue moves, survivor keeps its targets), retire (kept, off the active list).
+const sameBiz=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+const bizActive=(t)=>!(t.active===0||t.active===false||t.active==='0'||t.active==='false');
+async function findBiz(name){return (await getBusinessTargets()).find(x=>sameBiz(x.business,name))||null;}
+async function noteBizChange(text){
+  let list=[];try{list=JSON.parse((await getSetting('business_changes'))||'[]');}catch{}
+  list=(Array.isArray(list)?list:[]).concat({at:Date.now(),date:getTodayStr(),text}).slice(-30);
+  await setSetting('business_changes',JSON.stringify(list));
+}
+export async function renameBusiness(oldName,newName){
+  const b=await findBiz(oldName);const n=String(newName||'').trim();
+  if(!b||!n)return{warn:b?'needs a new name':`no business named "${oldName}" on the list`};
+  if(!sameBiz(oldName,n)&&await findBiz(n))return{warn:`"${n}" is already on the list — merge them instead`};
+  const rev=await db.getFirstAsync('SELECT COUNT(*) as c FROM revenue WHERE lower(business)=lower(?)',[b.business]);
+  await db.runAsync('INSERT INTO business_targets(business,target,week_goal,sort_order,notes,active,retired_reason,retired_at) VALUES(?,?,?,?,?,?,?,?)',[n,b.target||0,b.week_goal||0,b.sort_order||0,b.notes||'',b.active==null?1:b.active,b.retired_reason||null,b.retired_at||null]);
+  await db.runAsync('UPDATE revenue SET business=? WHERE lower(business)=lower(?)',[n,b.business]);
+  await db.runAsync('DELETE FROM business_targets WHERE business=?',[b.business]);
+  await noteBizChange(`'${b.business}' was renamed '${n}' — same business, same targets and revenue`);
+  return{ok:`Renamed '${b.business}' to '${n}' — ${rev?.c||0} revenue entries relinked.`};
+}
+export async function mergeBusiness(absorbed,into){
+  const a=await findBiz(absorbed);const k=await findBiz(into);
+  if(!a||!k||a.business===k.business)return{warn:'merge needs two different businesses on the list'};
+  await db.runAsync('UPDATE revenue SET business=? WHERE lower(business)=lower(?)',[k.business,a.business]);
+  await db.runAsync('UPDATE business_targets SET notes=? WHERE business=?',[[k.notes,`(absorbed ${a.business} on ${getTodayStr()})`].filter(Boolean).join('\n'),k.business]);
+  await db.runAsync('DELETE FROM business_targets WHERE business=?',[a.business]);
+  await noteBizChange(`'${a.business}' was merged into '${k.business}'`);
+  return{ok:`Merged '${a.business}' into '${k.business}' — its targets are unchanged.`};
+}
+export async function setBusinessActive(name,active,reason=''){
+  const b=await findBiz(name);if(!b)return{warn:`no business named "${name}" on the list`};
+  if(active)await db.runAsync('UPDATE business_targets SET active=1,retired_reason=NULL,retired_at=NULL WHERE business=?',[b.business]);
+  else await db.runAsync('UPDATE business_targets SET active=0,retired_reason=?,retired_at=? WHERE business=?',[reason||'',getTodayStr(),b.business]);
+  await noteBizChange(active?`'${b.business}' is active again`:`'${b.business}' was retired${reason?` (${reason})`:''}`);
+  return{ok:active?`'${b.business}' is back on the active list.`:`Retired '${b.business}' — history kept.`};
+}
+export async function getBusinessChanges(){try{return JSON.parse((await getSetting('business_changes'))||'[]');}catch{return [];}}
 export async function getBusinessesWithRevenue(){
-  const targets=await getBusinessTargets();
+  const targets=(await getBusinessTargets()).filter(bizActive);
   const revenue=await getMonthlyRevenueByBusiness();
   const revMap={};revenue.forEach(r=>{revMap[r.business]=r.total;});
   return targets.map(t=>({name:t.business,target:t.target,weekGoal:t.week_goal,notes:t.notes||'',rev:revMap[t.business]||0}));

@@ -22,15 +22,20 @@ const SWITCHES = {
   talon_updates: ['T.A.L.O.N.\'s market updates (9:30, 12:30, 3:30, 6:30)', 'market updates talon updates'],
   trade_recap: ['the 9 PM trading recap', 'recap trade recap nightly recap'],
   news_wire: ['W.I.R.E.\'s news briefs', 'wire news briefs news desk'],
+  breaking_x: ['W.I.R.E.\'s hourly X search', 'x search twitter grok hourly x check'],
   breaking_watch: ['W.I.R.E.\'s breaking-news alerts', 'breaking news alerts breaking watch'],
   econ_desk: ['W.I.R.E.\'s 8:30 economic data desk', 'econ economic data cpi jobs desk'],
   woke_read: ['W.O.K.E.\'s reads of the news', 'woke reads woke read'],
+  woke_theory: ['W.O.K.E.\'s conspiracy theory of the day', 'conspiracy theory of the day daily theory woke theory theories'],
   woke_x: ['W.O.K.E.\'s X stories', 'x stories twitter woke x'],
+  haven_checkup: ['H.A.V.E.N.\'s daily checkup (morning, evening and Sunday review)', 'haven checkup check in checkin daily checkup health checkup'],
   haven_health: ['H.A.V.E.N.\'s health news', 'haven health news health alerts'],
   aisha_politics: ['A.I.S.H.A.\'s politics breakdowns', 'aisha politics political breakdown politics news'],
   stock_desk: ['A.T.L.A.S.\'s stock picks', 'atlas stocks stock picks stock desk'],
   auto_atlas: ['A.T.L.A.S.\'s money review', 'atlas review money review auto atlas'],
+  etsy: ['Etsy shop sync (Noir Zodiac Co. sales and token refresh)', 'etsy shop noir zodiac sales'],
   money_watch: ['A.T.L.A.S.\'s money watch (Gmail money in/out and the daily report)', 'money watch money report spending'],
+  book_reports: ['S.T.E.P.H.A.N.I.E.\'s daily book report', 'book report book reports daily book books reading stephanie book'],
   stephanie_quiz: ['S.T.E.P.H.A.N.I.E.\'s multiplication questions', 'quiz multiplication math questions stephanie'],
   instagram_watch: ['S.E.L.E.N.E.\'s Instagram watch', 'instagram watch selene trends'],
   monday_scripts: ['S.C.R.I.B.E.\'s Monday scripts', 'monday scripts scribe scripts'],
@@ -43,7 +48,25 @@ const SWITCHES = {
   council: ['the morning council meeting', 'council meeting'],
   server_memory: ['the server pulling facts out of conversations for its own memory', 'server memory fact extraction memory extraction'],
   memory_mirror: ['the server\'s copy of every memory (from Mem0)', 'memory copy memory mirror memory backup'],
+  memory_backfill: ['building the server\'s own memory from its saved conversations (no Mem0)', 'memory backfill backfill memory build'],
+  persona_boards: ['the live progress boards in each persona\'s Telegram chat', 'progress boards persona boards progress bars boards'],
   chat_backup: ['the nightly conversation backup to Drive', 'backup conversation backup chat backup'],
+  voice_all: ['voice notes on everything a persona sends (not only replies)', 'voice voices voice notes speech spoken speak audio'],
+  chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
+  auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
+
+  annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
+  ara_deep: ['A.R.A.\'s deep mode (deep questions answered on Claude with extended thinking)', 'deep mode ara deep deep thinking deep answers thinking mode'],
+  ara_assistant_claude: ['A.R.A.\'s assistant work on Claude (calendar, email, tasks, reminders, notes, orders and lookups answered on Claude instead of Grok)', 'assistant on claude ara assistant assistant work claude assistant assistant mode'],
+  fix_verify: ['proving every shipped fix live (a silent replay of what failed)', 'fix verify verification fix verification prove fixes replay'],
+
+  integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],
+  worker_auto_rerun: ['failed code jobs rerunning themselves until they are done', 'auto rerun auto re run rerun failed jobs retry failed jobs automatic rerun worker auto rerun'],
+  worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
+  worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
+  worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],
+  gap_audit: ['the weekly Sunday code gap audit', 'gap audit code audit weekly audit sunday audit code gaps'],
+  nightly_review: ['the nightly review of every chat (fixes what he had to repeat)', 'nightly review chat review nightly fixes'],
   day_nudge: ['A.R.A.\'s day nudges (11, 3, 7)', 'day nudges nudge'],
   nudges: ['the 30-minute nudges', 'nudges reminders nudge cycle'],
   word_reminder: ['the word / verse reminders', 'word of the day verse word reminder'],
@@ -59,17 +82,22 @@ const d = () => deps || { getSetting, setSetting };
 
 // One market of T.A.L.O.N.'s (server/talonSwitch.js talon_halt_markets).
 const MARKET_KEYS = { gold: 'XAUUSD', bitcoin: 'BTCUSD', nasdaq: 'NAS100', eurusd: 'EURUSD', gbpusd: 'GBPUSD', usdjpy: 'USDJPY' };
+// Off until he says so (an opt-in, not a loop that runs by default).
+const DEFAULT_OFF = new Set(['auto_fix_live']);
 async function isOn(key) {
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
   if (MARKET_KEYS[key]) return !(await require('./talonSwitch').marketHalted(MARKET_KEYS[key]));
-  try { return String(await d().getSetting(`switch_${key}`, 'on')) !== 'off'; } catch { return true; } // unreadable → run
+  try {
+    const v = String(await d().getSetting(`switch_${key}`, DEFAULT_OFF.has(key) ? 'off' : 'on'));
+    return DEFAULT_OFF.has(key) ? v === 'on' : v !== 'off';
+  } catch { return !DEFAULT_OFF.has(key); } // unreadable → run (an opt-in stays off)
 }
 
 // The keys a phrase names ("the stock picks", "atlas", "all"). Exact key/name first.
 function match(phrase) {
   const p = String(phrase || '').toLowerCase().replace(/[^\w\s.'-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!p) return [];
-  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders'].includes(k));
+  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders', 'auto_fix_live'].includes(k));
   if (SWITCHES[p.replace(/ /g, '_')]) return [p.replace(/ /g, '_')];
   const words = p.replace(/\b(the|his|her|my|off|on|switch|turn|stop|start|please)\b/g, ' ').split(/\s+/).filter((w) => w.length > 2);
   let best = []; let bestScore = 0;
@@ -83,6 +111,16 @@ function match(phrase) {
   return bestScore >= 0.5 ? best : [];
 }
 
+// Did his OWN words say "all"? (owner, 2026-12-04: a bare "stop" had switched everything off.)
+// Only a literal all / everything / every single thing / the whole team counts.
+const ALL_WORDS = /\b(?:all|everything|every ?thing|every single thing|every one|everyone|everybody|the whole (?:team|empire)|the entire (?:team|empire))\b/i;
+const NEGATED_ALL = /\b(?:not|don'?t|do not|never|except|but not)\s+(?:(?:turn|switch|stop|shut|turning|switching|stopping)\s+)?(?:off\s+|on\s+)?(?:all|everything|every ?thing)\b/i;
+const saysAll = (asked) => {
+  const t = String(asked || '').replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
+  return ALL_WORDS.test(t) && !NEGATED_ALL.test(t);
+};
+const isAllPhrase = (arg) => /^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(String(arg || '').toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim());
+
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
 
 async function set(keys, on, { by = '' } = {}) {
@@ -94,7 +132,11 @@ async function set(keys, on, { by = '' } = {}) {
     } else if (MARKET_KEYS[k]) {
       const t = require('./talonSwitch');
       if (on) await t.marketOn([MARKET_KEYS[k]]); else await t.marketOff([MARKET_KEYS[k]], { by });
-    } else await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
+    } else {
+      await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
+      // Who switched it off: his own words (owner) always win over a guard (server/memoryStore.js).
+      await d().setSetting(`switch_${k}_by`, on ? '' : 'owner').catch(() => {});
+    }
     done.push(SWITCHES[k][0]);
   }
   return done;
@@ -109,21 +151,50 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (!String(asked || '').trim() || SYSTEM_TURN.test(String(asked))) return `${name} refused: only Mr. Burrus's own words switch things ${on ? 'on' : 'off'}. Nothing changed.`;
   const keys = match(arg);
   if (!keys.length) return `${name}: no switch called "${arg}". ${list()}`;
-  if (keys.length > 3 && !/^(all|everything)/i.test(String(arg).trim())) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
-  if (on && keys.some((k) => k === 'trading' || MARKET_KEYS[k]) && !require('./talonSwitch').ownerStarts(asked)) return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own "start trading" / "turn Talon back on" does that. Nothing changed.';
-  const done = await set(keys, on, { by: persona });
-  return `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ')}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  const allPhrase = isAllPhrase(arg);
+  // A bare "stop" never means everything: "all" / a multi-switch OFF needs his own literal all-words.
+  if (!on && (allPhrase || keys.length > 3) && !saysAll(asked)) return `SWITCH_OFF refused: his words didn't say "all" / "everything", so ONE thing stops, not the whole Empire. Nothing changed. Stop only what he meant: the job running ([JOB_CANCEL: its id]), the desk or loop that sent the last message, or the one switch he named. If you can't tell which, ask him which one.`;
+  if (keys.length > 3 && !allPhrase) return `${name}: "${arg}" could be ${keys.map((k) => SWITCHES[k][0]).join('; ')} — ask him which.`;
+  const gated = (k) => k === 'trading' || MARKET_KEYS[k];
+  let skipped = [];
+  let todo = keys;
+  let everything = false;
+  if (on && keys.some(gated)) {
+    const t = require('./talonSwitch');
+    // "Turn everything back on" (owner, 2026-12-05) covers trading and every market too.
+    if (allPhrase && t.ownerEverythingOn(asked)) {
+      everything = true;
+      todo = keys.filter((k) => !gated(k));
+    } else if ((await t.ownerIntent(asked, 'on')) !== 'yes') {
+      if (!allPhrase) return 'SWITCH_ON refused for T.A.L.O.N.\'s trading: only his own clear request to switch trading on does that. Nothing changed.';
+      // "turn everything on": the gated ones are skipped, everything else still comes on.
+      skipped = keys.filter(gated).map((k) => `${SWITCHES[k][0]} (his message wasn't a clear turn-everything-on, so trading stays off; ask him if he wants it on)`);
+      todo = keys.filter((k) => !gated(k));
+    }
+  }
+  const done = await set(todo, on, { by: persona });
+  let tradingNote = '';
+  if (everything) {
+    tradingNote = await require('./talonSwitch').startAll();
+    done.push('T.A.L.O.N. trading and every market');
+  }
+  let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
+  if (skipped.length) out += ` SKIPPED (still off): ${skipped.join('; ')}.`;
+  if (allPhrase && on) out += ' Not touched by "all": the sentinel, reminders and auto fixes going live (name them to change those).';
+  return out;
 }
 
 async function list() {
   const off = [];
   for (const k of Object.keys(SWITCHES)) if (!(await isOn(k))) off.push(SWITCHES[k][0]);
-  return `SWITCHES — OFF now: ${off.length ? off.join('; ') : 'nothing, everything is on'}.\nEvery one he can switch: ${Object.entries(SWITCHES).map(([k, [n]]) => n).join('; ')}.`;
+  const skips = await require('./cronWatch').summary().catch(() => '');
+  return `SWITCHES — OFF now: ${off.length ? off.join('; ') : 'nothing, everything is on'}.${skips ? `\n${skips}` : ''}\nEvery one he can switch: ${Object.entries(SWITCHES).map(([k, [n]]) => n).join('; ')}.`;
 }
 
-const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): when Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
+const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): STOP MEANS ONE THING (his rule, 2026-12-04): a bare "stop" / "stop that" / "stop it" stops only what is running or what just spoke (that job: [JOB_CANCEL: its id]; the desk or loop behind the last message; your own current action), never every switch. [SWITCH_OFF: all] and [AWAY: all] only when his own words say all / everything / every single thing / the whole team. Never say a switch is on or off, or that "everything is back on", without a [SWITCHES] or [SWITCH_ON] receipt in that turn. When Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
  - [SWITCHES] — what's switched off right now, and every switch there is.`;
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;
 
-module.exports = { SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };
+module.exports = { saysAll, isAllPhrase, SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };

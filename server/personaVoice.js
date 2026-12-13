@@ -239,7 +239,7 @@ async function araScript(text, userText, { relay = false } = {}) {
   }
   const write = (api, model) => timed(require('./llm').chatAs(api, model, system,
     [{ role: 'user', content: `${mood ? `${mood}\n\n` : ''}${userText ? `Mr. Burrus just said: "${String(userText).slice(0, 1500)}"\n\n` : ''}${past}${relayHint(text, relay)}${araLongHint(text)}What you want to get across (notes, not a script):\n${text}` }],
-    { maxTokens: long ? 2200 : 1200, fallback: false }), Math.min(long ? 45000 : 25000, left()));
+    { maxTokens: long ? 2200 : 1200, fallback: false, sub: api === 'xai', job: 'ara script' }), Math.min(long ? 45000 : 25000, left()));
   const clean = (out) => String(out || '').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').replace(/[*#`_]/g, '').trim();
   // Her own reply can be voiced as written. A relay can't, so it gets a second writer.
   // The Claude backup gets the same ARA_VOICE system prompt.
@@ -264,7 +264,7 @@ async function araScript(text, userText, { relay = false } = {}) {
     try {
       const fixed = clean(await timed(require('./llm').chatAs('xai', 'grok-4', system,
         [{ role: 'user', content: `This is your spoken script so far:\n${script}\n\nIt left out these facts from the message: ${listFacts(missing)}.\nWork each of them in, in your own words and your own attitude, where they fit. Don't rewrite the rest: keep everything else as it is. Reply with only the full script.` }],
-        { maxTokens: long ? 2400 : 1400, fallback: false }), Math.min(20000, left())));
+        { maxTokens: long ? 2400 : 1400, fallback: false, sub: true, job: 'ara script repair' }), Math.min(20000, left())));
       if (fixed) { script = fixed; missing = missingFrom(script, items); }
     } catch (e) { console.error('ara script repair failed:', e.message); }
     if (missing.length) script = `${script} [husky] oh, and before I forget... ${listFacts(missing)}.`;
@@ -296,11 +296,18 @@ async function voiceNote(personaId, replyText, { userText = '', scripted = false
   // A.R.A. speaks only in her ElevenLabs voice (owner, 2026-11-27: "remove Ara's Grok
   // voice from everything and only use her ElevenLabs voice"): no Grok and no OpenAI
   // stand-in. The text still goes and says why there's no voice note.
-  if (personaId === 'ara') return { ogg: null, error: error || 'ElevenLabs gave no audio' };
+  if (personaId === 'ara') {
+    // Nothing dies in silence (owner, 2026-11-30: A.R.A. went silent with ElevenLabs credits out and nothing told him):
+    // her voice failing tells him at once, in text, once per 30 min, not only when the 10-minute sentinel next looks.
+    require('./loud').tellAra('ara-voice', `A.R.A. has no voice right now: ${String(error || 'ElevenLabs gave no audio').slice(0, 160)}. She has no stand-in voice, so her replies come as text until this is fixed (credits, key or voice id).`).catch(() => {});
+    require('./voiceAll').markFailed('ara'); // the text that follows doesn't retry a voice that just failed
+    return { ogg: null, error: error || 'ElevenLabs gave no audio' };
+  }
   try {
     return { ogg: await openaiOgg(personaId, text), error, fallback: true };
   } catch (e) {
     console.error(`${personaId} fallback voice failed:`, e.message);
+    require('./voiceAll').markFailed(personaId);
     return { ogg: null, error: error || e.message };
   }
 }
