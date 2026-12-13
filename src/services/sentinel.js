@@ -32,3 +32,16 @@ export async function fetchWorkers(){
   const[w,j]=await Promise.all([pullItems(be,'/workers'),pullItems(be,'/jobs')]);
   return[...w,...j];
 }
+
+// Stop one worker or persona job from the strip (owner, 2026-12-11): POST /workers/:id/stop or
+// /jobs/job-N/cancel, exactly that id. Returns { ok, text }.
+export async function stopWorkItem(w){
+  const be=await loadBackend();
+  if(!be)return{ok:false,text:'No server linked.'};
+  const path=w.kind==='job'?`/jobs/${encodeURIComponent(w.id)}/cancel`:`/workers/${encodeURIComponent(w.id)}/stop`;
+  try{
+    const res=await fetch(be.url+path,{method:'POST',headers:{Authorization:'Bearer '+be.token}});
+    const j=await res.json().catch(()=>({}));
+    return{ok:!!j.ok,text:j.text||j.error||`HTTP ${res.status}`};
+  }catch(e){return{ok:false,text:String(e&&e.message||e)};}
+}

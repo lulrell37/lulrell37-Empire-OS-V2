@@ -129,7 +129,10 @@ async function run(kind, reason) {
 async function finish(w, kindLabel = '') {
   const { title, body } = parseReply(w.result);
   const head = kindLabel ? `🛠 **${kindLabel} — ${w.title}** (job #${w.id})` : `🛠 **Auto-fix — the server ${String(w.title).replace(/^Auto-fix: server /, '')}** (job #${w.id})`;
-  const report = `${head}\n\n${require('./fixVerify').keepSection(body, 3000)}${w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : ''}`;
+  // Plain and short (owner, 2026-12-11): what was wrong, what was done; the full report stays behind the link.
+  const W = require('./workers');
+  const pb = W.plainBody ? await W.plainBody(w, body, w.issueUrl || null) : { text: require('./fixVerify').keepSection(body, 3000), link: w.issueUrl || null };
+  const report = `${head}\n\n${pb.text}${pb.link ? `\n\nFull report: ${pb.link}` : ''}`;
   if (w.status !== 'done') { await send(`${report}\n\n⚠️ I didn't finish (${w.status}).`); return true; }
   if (!/pushed/.test(w.pushed || '') || !title) { await send(`${report}\n\nNo code change, so there's nothing to merge.`); return true; }
   let pr;

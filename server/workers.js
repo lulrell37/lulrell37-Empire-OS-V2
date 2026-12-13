@@ -820,17 +820,22 @@ async function noteUpload(id, folder, file) {
   update(w, { uploads: cur });
   return true;
 }
-function defaultReport(w) {
+async function defaultReport(w) {
   if (w.kind === 'research') return voiceThenText({ ...w, spoken: spokenResearch(w) }, researchReport(w));
-  {
-    const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
-    const icon = { done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•';
-    const head = w.noVerdict ? 'It stopped part-way without a final report on' : w.partial ? "I'm partly done with it and need you" : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
-    const who = ownerOf(w) === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.';
+  const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
+  const icon = { done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•';
+  const head = w.noVerdict ? 'It stopped part-way without a final report on' : w.partial ? "I'm partly done with it and need you" : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
+  if (!plainEnabled()) {
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
     const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : w.noVerdict ? '\n\nIt was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.' : ''}`;
     return voiceThenText(w, text);
   }
+  const vd = verdictOf(w.result);
+  const body = vd.verdict ? vd.body : String(w.result || '');
+  const p = await plainBody(w, body, w.issueUrl || w.noteLink || null);
+  const live = liveLine(w);
+  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
+  return voiceThenText(w, text);
 }
 
 // ---- the voice note before the text (WORKER_VOICE=off to stop) ----
@@ -888,6 +893,93 @@ async function voiceThenText(w, text) {
     } finally { clearTimeout(timer); }
   }
   return d().tell(text, ownerOf(w));
+}
+
+// ---- plain written reports (owner, 2026-12-11, his "Empire OS — Build List" item 6) ----
+// "Short and plain: what was wrong, what was fixed, and whether it's live — simple enough for a 10-year-old."
+// The headline (done / partly done / failed / needs you / cut off) and the live line are worked out in CODE from
+// the job's state (verdictOf / codeStatus / noVerdict), never by a model, so a plain summary can never claim done
+// when it isn't. A short report (PLAIN_SHORT) is shown as it is; a long one is cut down to WRONG / DID / NEEDS by
+// one cheap model call (WORKER_PLAIN_MODEL, default Haiku), or by reading its own sections when that fails. The
+// full report stays one tap away: the GitHub issue, the browse job's Drive note, else it is saved to Drive as
+// "Report — <title>" (and if even that fails, it is sent in full: nothing is ever hidden). WORKER_PLAIN=off: the
+// old full text. The voice note is unchanged (it reads the whole report, his 2026-12-05 order).
+const PLAIN_SHORT = 600;
+const plainEnabled = () => !/^(off|0|false|no)$/i.test(String(process.env.WORKER_PLAIN || ''));
+const PLAIN_SYSTEM = `You rewrite a finished job's report for Mr. Burrus so a 10-year-old would understand it. Reply with exactly three lines and nothing else:
+WRONG: what was wrong, or what he asked for, in one or two short everyday sentences.
+DID: what was actually done about it, in one or two short everyday sentences. Only what the report says was done. If the report says something isn't finished, failed, wasn't tested or still needs work, say that plainly.
+NEEDS: what he has to decide or do, in one short sentence, or "nothing".
+No file names, code, branch names, commit ids, test names or links. Never say it is live, shipped, merged or deployed (that is said separately). Never add anything the report doesn't say.`;
+const SAYS_LIVE = /\b(?:is|it's|now|went|gone|already) (?:live|shipped|merged|deployed)\b|\b(?:shipped|merged|deployed|redeployed) (?:it|to main|the)\b/i;
+const NEGATED = /\b(?:not|n't|never|no)\b/i;
+function plainSentences(text, n = 2) {
+  const t = cleanSpoken(text);
+  const s = t.split(/(?<=[.!?])\s+/).filter((x) => /[a-z]{3}/i.test(x)).slice(0, n).join(' ');
+  return s.length > 320 ? s.slice(0, 317).replace(/\s+\S*$/, '') + '…' : s;
+}
+// The report's own sections ("ROOT CAUSE", "What I did", "Needs your OK"…): the extraction when no model answers.
+function extractPlain(body) {
+  const secs = []; let cur = { head: '', lines: [] };
+  for (const raw of String(body || '').split('\n')) {
+    const l = raw.replace(/^[\s>#*_`\-]+/, '').replace(/[*_`]+$/, '').trim();
+    const h = /^([A-Za-z][A-Za-z '\/&-]{2,40}?)\s*:?\s*$/.exec(l);
+    const inline = /^([A-Za-z][A-Za-z '\/&-]{2,30}?):\s+(\S.*)$/.exec(l);
+    if (h && (/^[A-Z0-9 '\/&-]+$/.test(h[1]) || /:\s*$/.test(l) || /^#/.test(raw.trim()))) { secs.push(cur); cur = { head: h[1].toLowerCase(), lines: [] }; continue; }
+    if (inline && /^(root cause|cause|problem|what was wrong|the problem|issue|bug|fix|the fix|what i did|what i built|what changed|changes|needs? (?:you|your ok|from you)|your call|decision)$/i.test(inline[1])) { secs.push(cur); cur = { head: inline[1].toLowerCase(), lines: [inline[2]] }; continue; }
+    cur.lines.push(raw);
+  }
+  secs.push(cur);
+  const pick = (re) => { const s = secs.find((x) => x.head && re.test(x.head)); return s ? plainSentences(s.lines.join('\n')) : ''; };
+  const wrong = pick(/wrong|cause|problem|issue|bug|found|why|diagnos/);
+  const did = pick(/fix|did|built|chang|solution|what i|done|result/) || plainSentences(secs.map((x) => x.lines.join('\n')).join('\n'));
+  const needs = pick(/need|your ok|your call|decision|decide|left|unfinished|todo|open/);
+  return { wrong, did, needs };
+}
+function parsePlain(out) {
+  const get = (k) => ((new RegExp(`^\\s*\\**${k}\\**\\s*:\\s*(.+)$`, 'im').exec(String(out || '')) || [])[1] || '').trim();
+  const r = { wrong: get('WRONG'), did: get('DID'), needs: get('NEEDS') };
+  if (!r.did) return null;
+  // Saying it's live is the code's job (liveLine); a summary that claims it is thrown away.
+  if ([r.wrong, r.did, r.needs].some((x) => SAYS_LIVE.test(x) && !NEGATED.test(x))) return null;
+  return r;
+}
+async function plainLines(w, body) {
+  const status = w.noVerdict ? 'cut off before it finished' : w.partial ? 'partly done' : { done: 'finished', failed: 'failed', needs_you: 'waiting on him' }[w.status] || w.status;
+  const user = `The job: "${w.title}". Its status (already decided, do not change it): ${status}.\n\nThe report:\n${String(body).slice(0, 8000)}`;
+  try {
+    const out = deps ? (deps.summarize ? await deps.summarize(PLAIN_SYSTEM, user) : '') : await require('./llm').claudeText(PLAIN_SYSTEM, [{ role: 'user', content: user }], { maxTokens: 300, timeoutMs: 25000, model: process.env.WORKER_PLAIN_MODEL || 'claude-haiku-5-5' });
+    const r = parsePlain(out);
+    // A job that didn't finish is never summed up as done (the honesty rules): such a summary is dropped.
+    const unfinished = w.status !== 'done' || w.partial || w.noVerdict;
+    if (r && !(unfinished && /\b(?:done|finished|completed?|all set|works now|fixed)\b/i.test(r.did) && !NEGATED.test(r.did))) return r;
+  } catch (e) { console.error(`workers failed: plain report for #${w.id}: ${e.message}`); }
+  return extractPlain(body);
+}
+// Is it live? Worked out in code: a finished worker's branch is never in main until he ships it.
+function liveLine(w) {
+  if (w.kind !== 'code') return '';
+  if (w.noVerdict) return 'Is it live? No. It was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.';
+  if (w.status === 'failed') return 'Is it live? No, nothing from this went live.';
+  if (w.shipped) return 'Is it live? Yes, it is in main.';
+  if ((w.status === 'done' || w.partial) && w.pushed && /pushed/.test(w.pushed)) return 'Is it live? Not yet. Say "push" and I\'ll ship it.';
+  if (w.status === 'done' || w.partial) return 'Is it live? Nothing in the code changed, so there is nothing to ship.';
+  return 'Is it live? No, not yet.';
+}
+// The body of a written report: short ones as they are, long ones as WRONG / DID / NEEDS. `link` = where the full
+// report is (null: none yet, so it is saved to Drive here).
+async function plainBody(w, body, link) {
+  body = String(body || '').trim() || '(no report)';
+  if (!plainEnabled() || body.length <= PLAIN_SHORT) return { text: body, link };
+  const p = await plainLines(w, body);
+  const lines = [p.wrong && `What was wrong: ${p.wrong}`, `What I did: ${p.did || 'see the full report.'}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What I need from you: ${p.needs}`].filter(Boolean);
+  if (!link) {
+    const saved = await Promise.resolve().then(() => d().saveNote(`Report — ${w.title}`.slice(0, 90), `# Report — ${w.title}\n_${ownerOf(w) === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'}, job #${w.id}, ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })} ET._\n\n${body}`))
+      .catch((e) => { console.error(`workers failed: saving the full report of #${w.id}: ${e.message}`); return null; });
+    link = saved && saved.link;
+    if (!link) return { text: `${lines.join('\n')}\n\nThe full report (I couldn't save it to Drive):\n${require('./fixVerify').keepSection(body, 3000)}`, link: null };
+  }
+  return { text: lines.join('\n'), link };
 }
 
 async function get(id) { await load(); return list[String(id).replace(/^#/, '')] || null; }
@@ -975,8 +1067,8 @@ function tgBoardDeps() {
   };
   return {
     ready: () => { try { pick(); return true; } catch { return false; } }, // no bot (dev): no board, no noise
-    send: async (text) => { const { tg, bot } = pick(); const m = await bot.tg('sendMessage', { chat_id: tg.OWNER_ID, text, disable_notification: true }); return m.message_id; },
-    edit: async (id, text) => { const { tg, bot } = pick(); await bot.editMessageText(tg.OWNER_ID, id, text); },
+    send: async (text, markup) => { const { tg, bot } = pick(); const m = await bot.tg('sendMessage', { chat_id: tg.OWNER_ID, text, disable_notification: true, ...(markup ? { reply_markup: markup } : {}) }); return m.message_id; },
+    edit: async (id, text, markup) => { const { tg, bot } = pick(); await bot.editMessageText(tg.OWNER_ID, id, text, markup ? { reply_markup: markup } : {}); },
     pin: async (id) => { const { tg, bot } = pick(); await bot.pinChatMessage(tg.OWNER_ID, id); },
     unpin: async (id) => { const { tg, bot } = pick(); await bot.unpinChatMessage(tg.OWNER_ID, id); },
     log: async (text) => { const { tg, persona } = pick(); await tg.logOwn(persona, tg.OWNER_ID, text); },
@@ -1008,6 +1100,61 @@ function boardText(now = Date.now()) {
   const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
   return `${head}\n\n${lines.join('\n')}\n\n${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
+}
+
+// ── Stop buttons on the board (owner, 2026-12-11, build list item 15) ─────────
+// One button per running or waiting thing on the board, each naming exactly what it stops
+// ("✖ Stop 2: Fix the Groq link"). A tap asks once ("Stop …? Only this one stops") with
+// Yes / Keep buttons; Yes stops THAT one by its id (never by slot, which can be reused), a
+// worker through stopById, a persona job through jobProgress.cancel. Taps arrive as
+// callback_query on the bot (routes/telegram.js handleBoardTap; only his taps get there).
+const BTN_TITLE = 34;
+function boardJobs(now = Date.now()) {
+  const PB = require('./personaBoards'), J = require('./jobProgress');
+  const all = PB.enabled() ? PB.forWorkers(now).mine : J.shown(now);
+  return all.filter((j) => j.status === 'running');
+}
+function boardButtons(now = Date.now()) {
+  const J = require('./jobProgress');
+  const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > BTN_TITLE ? t.slice(0, BTN_TITLE - 1) + '…' : t; };
+  const ws = Object.values(list || {}).filter((w) => !isAra(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
+    .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : 'waiting'}: ${cut(w.title)}`, data: `bx:w:${w.id}` }));
+  const js = boardJobs(now).map((j) => ({ text: `✖ Stop ${J.personaName(j.persona)}: ${cut(j.title)}`, data: `bx:j:${j.id}` }));
+  return [...ws, ...js].slice(0, 20);
+}
+function boardMarkup(now = Date.now()) {
+  return { inline_keyboard: boardButtons(now).map((b) => [{ text: b.text, callback_data: b.data }]) };
+}
+// The one-tap confirm under a board button: silent, no voice (a button prompt, not a message to read out).
+const sendBoardAsk = (bot, chat, ask) => bot.tg('sendMessage', { chat_id: chat, text: ask.text, disable_notification: true, reply_markup: { inline_keyboard: [ask.buttons.map((b) => ({ text: b.text, callback_data: b.data }))] } });
+async function stopById(id) {
+  await load();
+  const w = list[String(id)];
+  if (!w || isAra(w)) return { ok: false, text: 'That one is not on your board any more.' };
+  if (w.status === 'queued') { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); return { ok: true, w, text: `⏹ Took "${w.title}" out of the line. Nothing else was touched.` }; }
+  const c = ctrls.get(w.id);
+  if (w.status === 'running' && c) { c.abort(); return { ok: true, w, text: `⏹ Stopping "${w.title}"${w.slot ? ` (number ${w.slot})` : ''}. Nothing else was touched.` }; }
+  return { ok: false, w, text: `"${w.title}" already ended (${BOARD_STATE[w.status] || w.status}).` };
+}
+// A tap on the board or on its confirm message. Returns what the bot does: { answer, ask?, edit? }.
+async function boardTap(data) {
+  const m = /^b([xyn]):([wj]):([\w-]+)$/.exec(String(data || ''));
+  if (!m) return { answer: 'Unknown button.' };
+  const [, act, kind, id] = m;
+  await load();
+  const J = require('./jobProgress');
+  if (kind === 'j') await J.load();
+  const item = kind === 'w' ? list[id] : J.get(id);
+  const title = item ? item.title : '';
+  const alive = item && (kind === 'w' ? !isAra(item) && ['running', 'queued'].includes(item.status) : item.status === 'running');
+  if (act === 'n') return { answer: 'Kept running', edit: `👍 Kept "${title || 'it'}" running.` };
+  if (!alive) { boardKick(); return { answer: 'Already ended', edit: act === 'y' ? `"${title || 'That one'}" had already ended; nothing was stopped.` : undefined }; }
+  const what = kind === 'w' ? `"${title}"${item.status === 'running' && item.slot ? ` (number ${item.slot})` : ' (waiting in line)'}` : `${J.personaName(item.persona)}'s job "${title}"`;
+  if (act === 'x') return { answer: 'Confirm below', ask: { text: `Stop ${what}? Only this one stops; everything else keeps running.`, buttons: [{ text: '✖ Yes, stop it', data: `by:${kind}:${id}` }, { text: 'Keep it running', data: `bn:${kind}:${id}` }] } };
+  if (kind === 'w') { const r = await stopById(id); boardKick(); return { answer: r.ok ? 'Stopped' : 'Nothing stopped', edit: r.text, stopped: r.ok ? `${what}` : '' }; }
+  const j = J.cancel(id, 'owner (board button)');
+  boardKick();
+  return j ? { answer: 'Cancelled', edit: `⏹ Cancelled ${what}. Nothing else was touched.`, stopped: what } : { answer: 'Already ended', edit: `${what} had already ended; nothing was cancelled.` };
 }
 
 let board; // undefined = not read yet; null = no live board
@@ -1052,24 +1199,26 @@ async function boardTick() {
     const active = running().filter((w) => !isAra(w)).length + queued().filter((w) => !isAra(w)).length + require('./personaBoards').workerLines().live;
     if (!board && !active) return;
     const text = boardText();
-    if (board && text === board.text) return;
+    const markup = boardMarkup();
+    const keys = JSON.stringify(markup.inline_keyboard);
+    if (board && text === board.text && keys === (board.keys || '[]')) return;
     const B = d().board;
     if (!B || (B.ready && !B.ready())) return;
     boardLast = Date.now();
     if (!board) {
-      const messageId = await B.send(text);
-      board = { messageId, text, openedAt: Date.now() };
+      const messageId = await B.send(text, markup);
+      board = { messageId, text, keys, openedAt: Date.now() };
       await boardPin(B);
       await saveBoard();
       const first = [...[...running(), ...queued()].filter((w) => !isAra(w)).map((w) => `${w.slot ? `slot ${w.slot}` : 'a waiting job'} "${w.title}"`), ...require('./jobProgress').live().map((j) => `${j.persona} job "${j.title}"`)].join(', ');
       Promise.resolve(B.log(`[Your live progress board was posted (${first}); it updates in place as you work]`)).catch(() => {});
     } else {
-      try { await B.edit(board.messageId, text); } catch (e) {
+      try { await B.edit(board.messageId, text, markup); } catch (e) {
         // Deleted by him, or too old to edit: start a fresh board next time.
         if (/not found|can't be edited|cannot be edited/i.test(e.message)) { const old = board; board = null; await boardUnpin(B, old); await saveBoard(); boardAgain = true; return; }
         throw e;
       }
-      board.text = text;
+      board.text = text; board.keys = keys;
       if (!active) { await boardUnpin(B, board); board = null; }
       else await boardPin(B); // the all-done edit: this board is finished
       await saveBoard();
@@ -1848,6 +1997,81 @@ function bareYesToHisQuestion(asked, prev) {
   if (!/\?\s*$/.test(last)) return false;
   return ASKS_HIM.test(last) && !OFFERS_WORK.test(last);
 }
+// ── His go is remembered per plan (owner, 2026-12-11, build list item 17) ──────────────────────
+// "No second Start card once I've said go on a plan we agreed." Every go he gives on a plan is kept for
+// WORKER_GO_MEMORY_H (12) hours in app_settings.worker_approved_plans: a tapped Start card (runPending
+// worker_start), and a start that went through on his own go (startGate). His go said in words when no
+// start tag ran that turn is found in the chat itself: a message of his that is a go (ownerGo, and not a
+// bare yes to a question that asked HIM for something) answering a J.A.R.V.I.S. reply (or the message he
+// swiped to reply to) that describes this same plan. A later [WORKER_START] for the same plan (title, or
+// enough of the task, in common) then just runs. A relay is still never his go (depth 0 only), and a bare
+// "yes" to a different question still starts nothing (checked first, unchanged).
+const APPROVED_KEY = 'worker_approved_plans';
+const APPROVED_MS = () => (Number(process.env.WORKER_GO_MEMORY_H) || 12) * 3600e3;
+const APPROVED_KEEP = 40;
+let approvedMem = null; // tests without a settings store
+async function loadApproved() {
+  if (deps && !deps.getSetting) return approvedMem || (approvedMem = []);
+  try { const v = JSON.parse(await (deps && deps.getSetting ? deps.getSetting(APPROVED_KEY, '[]') : getSetting(APPROVED_KEY, '[]'))); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+async function saveApproved(all) {
+  if (deps && !deps.getSetting) { approvedMem = all; return; }
+  await (deps && deps.setSetting ? deps.setSetting(APPROVED_KEY, JSON.stringify(all)) : setSetting(APPROVED_KEY, JSON.stringify(all)));
+}
+async function rememberGo(arg, via, owner = '') {
+  try {
+    const pa = parseStartArg(arg);
+    const now = Date.now();
+    const all = (await loadApproved()).filter((a) => now - a.at < APPROVED_MS());
+    all.push({ at: now, via, owner: owner === 'ara' ? 'ara' : 'jarvis', title: String(pa.title || '').slice(0, 200), task: String(pa.task || '').slice(0, 2000) });
+    await saveApproved(all.slice(-APPROVED_KEEP));
+  } catch (e) { console.error(`workers failed: remembering his go: ${e.message}`); }
+}
+const share = (a, b) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n; };
+// The same plan: most of the shorter title in common, or a good part of the task.
+function samePlan(a, b) {
+  const ta = words(a.title), tb = words(b.title);
+  if (ta.size >= 2 && tb.size >= 2 && share(ta, tb) / Math.min(ta.size, tb.size) >= 0.6) return true;
+  const xa = words(`${a.title} ${String(a.task || '').slice(0, 2000)}`), xb = words(`${b.title} ${String(b.task || '').slice(0, 2000)}`);
+  const n = share(xa, xb);
+  return n >= 6 && n / Math.max(1, Math.min(xa.size, xb.size)) >= 0.5;
+}
+// A plan described in one of his replies' text (J.A.R.V.I.S.'s offer): the tag's title is mostly in it, or much of its task.
+function planIn(text, pa) {
+  const pw = words(text), tw = words(pa.title), kw = words(String(pa.task || '').slice(0, 2000));
+  if (tw.size >= 2 && share(tw, pw) / tw.size >= 0.6) return true;
+  const n = share(kw, pw);
+  return n >= 6 && n / Math.max(1, Math.min(kw.size, pw.size)) >= 0.4;
+}
+async function goInChat(pa, owner) {
+  const q = d().query || require('./db').query;
+  const since = Date.now() - Math.min(APPROVED_MS(), 6 * 3600e3);
+  let rows = [];
+  try { ({ rows } = await q('SELECT role, content, ts FROM tg_messages WHERE persona = $1 AND ts > $2 ORDER BY ts DESC, id DESC LIMIT 60', [owner === 'ara' ? 'ara' : 'jarvis', since])); } catch (e) { console.error(`worker gate failed: his earlier go: ${e.message}`); return null; }
+  rows = (rows || []).slice().reverse();
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.role !== 'user' || !ownerGo(r.content)) continue;
+    let prev = '';
+    for (let k = i - 1; k >= 0; k--) if (rows[k].role === 'assistant' && !/^\[(SENT ON YOUR OWN|He tapped)/.test(rows[k].content || '')) { prev = String(rows[k].content || ''); break; }
+    if (bareYesToHisQuestion(r.content, prev)) continue;
+    const qr = quotedReply(r.content);
+    const plan = qr && !qr.his ? qr.body : prev;
+    if (plan && planIn(plan, pa)) return { at: Number(r.ts) || Date.now(), said: stripReply(r.content).slice(0, 120) };
+  }
+  return null;
+}
+// His earlier go on this plan, or null.
+async function approvedEarlier(arg, owner = '') {
+  const pa = parseStartArg(arg);
+  const who = owner === 'ara' ? 'ara' : 'jarvis';
+  const now = Date.now();
+  const hit = (await loadApproved()).find((a) => now - a.at < APPROVED_MS() && (a.owner || 'jarvis') === who && samePlan(a, pa));
+  if (hit) return { via: hit.via, at: hit.at };
+  const chat = await goInChat(pa, owner);
+  return chat ? { via: 'chat', at: chat.at, said: chat.said } : null;
+}
+
 // The "no builds today" hold (2026-12-10) is gone (owner, 2026-12-12: "when I give the word to lift it or start a build, it must
 // go through"; it blocked his go all night). A "don't build" message still means J.A.R.V.I.S. starts nothing on his own, which
 // every other gate here already enforces; his own go always starts the job.
@@ -1859,11 +2083,23 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
     const prev0 = qr && !qr.his ? qr.body : await lastJarvisReply(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     if (bareYesToHisQuestion(asked, prev0)) return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   }
-  if (depth === 0 && ownerGo(asked)) return { run: true };
+  if (depth === 0 && ownerGo(asked)) { await rememberGo(arg, 'go', owner); return { run: true }; }
+  if (depth === 0) {
+    const ok = await approvedEarlier(arg, owner).catch((e) => { console.error(`worker gate failed: approvals: ${e.message}`); return null; });
+    if (ok) {
+      // Already going? Say so instead of a second copy.
+      await load();
+      const pa0 = parseStartArg(arg);
+      const dup = Object.values(list).find((w) => ['running', 'queued'].includes(w.status) && ownerOf(w) === (ara ? 'ara' : 'jarvis') && samePlan(w, pa0));
+      if (dup) return { run: false, text: `${tagName}: NOT STARTED AGAIN — that plan is already ${dup.status === 'running' ? `running${dup.slot ? ` in slot ${dup.slot}` : ''}` : 'waiting in line'} ("${dup.title}"). Nothing new was started. Tell him it's already under way.` };
+      console.log(`workers: ${tagName} "${String(pa0.title).slice(0, 60)}" runs on his earlier go (${ok.via})`);
+      return { run: true, earlier: ok };
+    }
+  }
   if (depth === 0 && !replay && !possibilityQuestion(asked) && !statusQuestion(stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '')) && stripReply(asked)) {
     const prev = await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis');
     const verdict = await intentVerdict(asked, prev);
-    if (verdict === 'yes') return { run: true };
+    if (verdict === 'yes') { await rememberGo(arg, 'go', owner); return { run: true }; }
     // Unsure what he picked: no silent Start card, J.A.R.V.I.S. asks him one short question.
     if (verdict === 'unsure') return { run: false, text: `${tagName}: NOT STARTED — his short answer might be picking from an offer, but it isn't clear which offer or which options. Nothing is running and no card was made. Ask him ONE short question that names the options you offered ("All four fixes, or only some?") and start the moment he answers. Speak as yourself, in the first person.` };
   }
@@ -1886,7 +2122,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // workers. They're you. You're just able to do multiple things at one time… make it like it's coming from you
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
-const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 5 things running at once, total (shared with A.R.A.'s own jobs); the rest wait in line. Call them by their slot, "number 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing. Only straight answers and seconds-long lookups stay in the conversation.
+const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 5 things running at once, total (shared with A.R.A.'s own jobs); the rest wait in line. Call them by their slot, "number 1, 2 or 3", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reads it between steps. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
  - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
  - ${FIRST_PERSON}`;
 
@@ -1899,4 +2135,4 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };
+module.exports = { sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), bareYesToHisQuestion, statusQuestion, intentGo, intentVerdict, quotedReply, stripReply, recentJarvisReplies, possibilityQuestion, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; approvedMem = null; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap };

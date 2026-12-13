@@ -71,6 +71,7 @@ async function handleUpdate(personaId, bot, update) {
   ).catch(() => ({ rowCount: 1 }));
   if (!ins.rowCount) return;
 
+  if (cb && /^b[xyn]:/.test(String(cb.data || ''))) return handleBoardTap(personaId, bot, cb);
   if (cb) return handleConfirmTap(personaId, bot, cb);
   // An album arrives as one update per photo/video — gather them into one turn.
   if (inGroup) {
@@ -376,6 +377,25 @@ async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, quer
   }
   await (q || require('../db').query)('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', ['ara', 'assistant', said, Date.now()]).catch(() => {});
   return { text: said, spoken: said };
+}
+
+// A Stop button on J.A.R.V.I.S.'s live progress board (server/workers.js boardTap): the first tap asks
+// once in a small message ("Stop …? Only this one stops"), Yes stops exactly that worker or job.
+async function handleBoardTap(personaId, bot, cb) {
+  let r;
+  try { r = await require('../workers').boardTap(String(cb.data || '')); }
+  catch (e) { console.error(`workers failed: board button: ${e.message}`); r = { answer: `That didn't work: ${e.message}`.slice(0, 180) }; }
+  await bot.tg('answerCallbackQuery', { callback_query_id: cb.id, text: String(r.answer || '').slice(0, 190) }).catch(() => {});
+  const chat = cb.message && cb.message.chat && cb.message.chat.id;
+  if (!chat) return;
+  if (r.ask) {
+    await require('../workers').sendBoardAsk(bot, chat, r.ask).catch((e) => console.error(`workers failed: board button confirm: ${e.message}`));
+  }
+  if (r.edit) await bot.editMessageText(chat, cb.message.message_id, r.edit, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  if (r.stopped) {
+    await query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)',
+      [personaId, 'assistant', `[He tapped Stop on the progress board: ${r.stopped} was stopped. Nothing else was touched.]`, Date.now()]).catch(() => {});
+  }
 }
 
 // Confirm / Cancel on an action card (send an email, delete an event or file).
