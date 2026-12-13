@@ -50,6 +50,7 @@ const APPS = [
   ['tasks', 'Tasks', '✅', '#1971c2'], ['money', 'Money', '💵', '#2b8a3e'], ['people', 'People', '❤️', '#c2255c'], ['web', 'Browser', '🌐', '#5f3dc4'],
   ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
 ];
+APPS.push(['map', 'Map', '🗺️', '#0b7285']);   // travel between the areas (main.js draws it: onMap)
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
 const NAMES = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
@@ -188,6 +189,9 @@ export class LifeUI {
     }
     const fn = this['app_' + app]; if (fn) fn.call(this, scr);
   }
+
+  // Map: every area and place; the game draws it and travels (main.js onMap, areas.js)
+  app_map(scr) { if (this.onMap) this.onMap(scr); }
 
   // Messages: the personas, the same conversation as Telegram and the app
   app_msgs(scr) {

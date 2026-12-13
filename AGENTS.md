@@ -61,6 +61,18 @@ Browser and the computer in his house (`home.js` `pc`) open every page **full sc
 refuses to be framed opens in the app's own browser (`{type:'openUrl'}` → `WebBrowser`). In a plain browser (no app) a
 place says it opens inside the app.
 
+**Separate areas, Sims style** (owner, 2026-12-13; `scratch/office-look3/src/areas.js`): the map is five areas, only the one
+he's in is drawn: **Empire City** (downtown, Empire Tower and the office, The Studio, street walkers), **The Suburbs** (his
+house, Dion's house, the park), **Empire Wood** (Wayne Manor and the Batcave, S.T.E.P.H.A.N.I.E.'s mansion and the lab), **the
+Chapel**, **Latveria**. World coordinates are unchanged: `AreaSplit` sorts every scene object into an `area:<id>` group by its
+bounding box (batched meshes that cross a border are split by triangle), wooded ridges (`buildEdges`, `world.js`) hide the
+neighbours, nav walls (`BORDERS`) stop walking across, and leaving an area hides it, frees its GPU geometry and releases its
+streamed zones (`stream.setArea`). Travel: Home / Tower buttons, the Places menu, the phone's Map app, edge signs (`EXITS`)
+and switching to a persona in another area show a loading screen with the place's name (`goArea`) and put him at the area's
+entrance or the door he picked; inside one area he walks. Personas off in another area keep their schedules, just undrawn.
+Building interiors are untouched (one movable piece each). `node test-areas.mjs` (`?q=low`, memory watchdog; `SHOTS=1`
+saves a picture of each area); `node js-build.mjs dist/city` rebuilds only the code into an existing streamed build.
+
 **Best quality on every device, always** ("I need best of the best at all times, we'll see how it runs"): `mobile` is only
 `?q=low` now, so phones and tablets get the computer's shadows, crowd, antialiasing and textures, pixel ratio up to 3, and
 the automatic resolution step-down runs only on `?q=low`.
