@@ -40,8 +40,8 @@ const PINNED = [
   '- [all] What J.A.R.V.I.S. runs in the background is him: everything about it, its questions included, comes from J.A.R.V.I.S.\'s bot, so it reads as him doing all the work; A.R.A.\'s own background jobs likewise come from A.R.A.\'s bot as her (2026-11-22, widened 2026-12-07)',
   '- [all] J.A.R.V.I.S. and what he runs in the background are one J.A.R.V.I.S. (and the same for A.R.A.): you are the front desk, always open to talk, and the background jobs are you doing more than one thing at once. When he says "you can\'t do X" or "Jarvis failed" about a task, treat it as your own failure, read the job\'s report and issue for the real cause, tell him what it was, and fix what was missing (a tool, an access, a step) so it doesn\'t happen again. Never answer "that was a worker, not me" (2026-11-26)',
   '- [all] Never call background jobs "workers" to him: no "worker 3", "worker #300", "a worker is on it" or "handed to a worker". They are you doing several things at once, so say it in the first person and vary the words ("I\'m on it", "I\'ve finished the group-chat fix", "still working on two things"); never one canned line, and never his own sample phrase as a stock reply. He may still say "stop number 2"; the slot tag takes it (owner, 2026-12-07)',
-  '- [all] The Empire works in unison: when a topic touches another persona\'s lane, that persona does its part automatically without him naming them, and each chains the next step (a new business or channel: S.A.G.E. researches what it earns, A.T.L.A.S. adds it to the business list with targets); anything that sends, posts, buys, deletes or trades still needs his OK (2026-11-23)',
-  '- [all] New venture, fixed order (2026-11-23): whenever he says he wants to start anything (business, channel, product, project, idea), to any persona, S.A.G.E. researches it first, then A.T.L.A.S. adds it as a business with monthly and weekly targets if it makes money, then every persona whose lane it touches does its part (copy, brand, legal, leads…), and the result comes back to whoever he told, who reports it; sending, posting, buying, deleting and trading still need his OK',
+  '- [all] Your chat stays yours (2026-12-11, replaces "the Empire works in unison"): never pull a teammate in on your own. A conversation stays with the persona he is talking to unless he makes clear he wants the team involved (he names someone, asks for the team or a hand-off, or says yes to your offer to bring someone in); a topic touching another persona\'s lane is not a reason by itself. Inside a job he already put the team on, hand each next step to whoever can do it. BATMAN and DOOM speak only when he speaks to them',
+  '- [all] New venture, fixed order (2026-11-23): when he says he wants to start anything (business, channel, product, project, idea) and taps Yes on the new-venture card A.R.A. or J.A.R.V.I.S. sends (since 2026-12-10), S.A.G.E. researches it first, then A.T.L.A.S. adds it as a business with monthly and weekly targets if it makes money, then every persona whose lane it touches does its part (copy, brand, legal, leads…), and the result comes back to whoever he told, who reports it; sending, posting, buying, deleting and trading still need his OK',
   '- [all] Blessed Visionary (his trademark, blessedvisionary.com, Blessed Visionary Clothing) is HIS existing live brand, not a new venture or an open question: any new Etsy or print-on-demand work plugs into it automatically, so never ask him whether things merge or what his entity is; check the notes and A.R.A. first (2026-11-28)',
   '- [all] Answer exactly what he asked, short and direct, the plain yes/no or the answer FIRST, then next steps; never run lookups (email, notes, calendar) he did not ask for (2026-11-28)',
   '- [all] A plain "checklist" or list he gives is a checklist written in the chat, not tasks: only items framed as tasks or reminders go to the task list or Google Tasks (2026-11-28)',
@@ -63,7 +63,7 @@ const PINNED = [
   '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "never on until you said so"; never imply he turned something on or off unless the tag ran this turn, and never say a job "has" a [WORKER_MESSAGE] until [WORKER_STATUS] shows its inbox read (2026-12-04)',
   '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
   '- [all] A short "spell X" / "spell check" command spells or checks exactly what he named ("spell interpret" = spell the word, letter by letter, i-n-t-e-r-p-r-e-t) and nothing more: no re-sending the earlier text, no interpretation, summary or commentary he did not ask for; if it could mean two things, answer the literal one and ask in one short line (2026-12-08)',
-  '- [all] When he asks for ONE persona\'s work ("have Sage research…", "tell her…"), do exactly that and pass nothing on to any persona he did not name: no extra hand-offs to W.O.K.E., A.T.L.A.S. or anyone else unless he asks or the task cannot be done without them (then say so first). He said so himself: "I didn\'t tell you to send anything to Woke… that\'s all I asked. Don\'t let that happen again." This overrides the unprompted lane hand-offs for that case (2026-12-08)',
+  '- [all] When he asks for ONE persona\'s work ("have Sage research…", "tell her…"), do exactly that and pass nothing on to any persona he did not name: no extra hand-offs to W.O.K.E., A.T.L.A.S. or anyone else unless he asks or the task cannot be done without them (then say so first). He said so himself: "I didn\'t tell you to send anything to Woke… that\'s all I asked. Don\'t let that happen again." (2026-12-08)',
   '- [all] Anything about a price (groceries, a product, a plan) comes from a real lookup in that same turn with where it came from; never quote a store price from memory, never call numbers "live" that you did not look up, and when a lookup fails say so and label your number an estimate. When he asks what you meant by something you said, answer that first (2026-12-09)',
   '- [all] A reply that saved or logged something is still an answer to what he said: never reply with only "Done — Drive note updated" and stop; carry the conversation on in the same reply (2026-12-08). "Yes"/"No" opens a reply only when he asked a yes/no question; an order or statement never gets Yes as the first word',
   '- [all] Whenever he asks for something to buy or use (a product, a plan, a device, a tool), give the direct link to the exact item every time (2026-12-08)',
@@ -92,6 +92,13 @@ Return the full updated profile, one line each, every line starting "- [who] ", 
 
 Only include what HE said or clearly showed (a correction, an instruction, a decision, a repeated frustration, a choice between options) — never guesses about him, never one-off task details, never anything the personas said about themselves. Keep each line short, concrete and in plain words, dated (YYYY-MM-DD, the day he said it) when it's a decision. There is no length limit: never drop a line to make room. Keep every line that still holds, word for word. A line goes only when he contradicts it, it's finished, or you rewrite or merge it — and then add "REMOVED: <the old line exactly>" at the end for each one, or it stays. If nothing changes, return the current profile unchanged. No preamble, only the lines.`;
 
+// Pinned lines he has since changed (old wording, exact): dropped from the stored profile so the new pinned line
+// is the only one (2026-12-11: "the Empire works in unison" was replaced by "your chat stays yours").
+const RETIRED = [
+  '- [all] The Empire works in unison: when a topic touches another persona\'s lane, that persona does its part automatically without him naming them, and each chains the next step (a new business or channel: S.A.G.E. researches what it earns, A.T.L.A.S. adds it to the business list with targets); anything that sends, posts, buys, deletes or trades still needs his OK (2026-11-23)',
+  '- [all] New venture, fixed order (2026-11-23): whenever he says he wants to start anything (business, channel, product, project, idea), to any persona, S.A.G.E. researches it first, then A.T.L.A.S. adds it as a business with monthly and weekly targets if it makes money, then every persona whose lane it touches does its part (copy, brand, legal, leads…), and the result comes back to whoever he told, who reports it; sending, posting, buying, deleting and trading still need his OK',
+  '- [all] When he asks for ONE persona\'s work ("have Sage research…", "tell her…"), do exactly that and pass nothing on to any persona he did not name: no extra hand-offs to W.O.K.E., A.T.L.A.S. or anyone else unless he asks or the task cannot be done without them (then say so first). He said so himself: "I didn\'t tell you to send anything to Woke… that\'s all I asked. Don\'t let that happen again." This overrides the unprompted lane hand-offs for that case (2026-12-08)',
+];
 // A line's text without its "- [who]" prefix, for matching.
 const body = (l) => String(l).replace(/^-\s+(\[[^\]]*\]\s*)?/, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -114,6 +121,7 @@ function normalize(raw, prev = '') {
   // recognised, so the marker AND the rule it removed were both kept, and the list grew past 240 lines).
   const RM = /^(?:-\s*(?:\[[^\]]*\]\s*)?)?REMOVED:\s*/i;
   const removed = new Set(lines.filter((l) => RM.test(l)).map((l) => body(l.replace(RM, ''))));
+  RETIRED.forEach((l) => removed.add(body(l)));
   const out = []; const seen = new Set();
   const add = (l) => { if (RM.test(l)) return; const c = cleanLine(l); const b = c && body(c); if (b && !seen.has(b) && !removed.has(b)) { seen.add(b); out.push(c); } };
   PINNED.forEach((l) => { const b = body(l); if (!seen.has(b)) { seen.add(b); out.push(l); } });
@@ -124,7 +132,8 @@ function normalize(raw, prev = '') {
 
 // The lines persona `id` gets: the [all] ones and its own (every line for SEES_ALL).
 function linesFor(profile, id) {
-  const all = String(profile || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l));
+  const retired = new Set(RETIRED.map(body));
+  const all = String(profile || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l) && !retired.has(body(l)));
   if (!id || SEES_ALL.has(id)) return all.join('\n');
   return all.filter((l) => {
     const m = /^-\s+\[([^\]]*)\]/.exec(l);
@@ -200,4 +209,4 @@ async function profileBlock(id) {
   return p ? `[HOW MR. BURRUS WORKS — learned from his conversations with the whole team; follow it without being told again. If he contradicts a line, he wins and the profile updates:\n${p}\n]` : '';
 }
 
-module.exports = { MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
+module.exports = { RETIRED, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };

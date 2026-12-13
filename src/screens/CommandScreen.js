@@ -9,7 +9,7 @@ import*as DocumentPicker from 'expo-document-picker';
 import*as VideoThumbnails from 'expo-video-thumbnails';
 import{Camera}from 'expo-camera';
 import*as FileSystem from 'expo-file-system';
-import{PERSONA_LIST,getPersona,resolveSpecialist,relayAllowed,promisedHandoffs,handoffNames}from '../personas/personas';
+import{PERSONA_LIST,getPersona,resolveSpecialist,relayAllowed,relayNeedsJudgment,promisedHandoffs,handoffNames}from '../personas/personas';
 import{callPersona,textToSpeech,transcribeAudio,queryMemory,webSearch,getLastTtsFailReason,araSpokenScript}from '../services/aiService';
 import{startAraLive,stopAraLive}from '../services/realtimeVoice';
 import{reportError}from '../../ErrorBanner';
@@ -23,7 +23,7 @@ import{reportIssue,clearIssueKey,notify}from '../services/report';
 import{logCrash}from '../services/crashLog';
 import{googleReadInjections,googleWriteCommands}from '../services/googleCommands';
 import{courseInjections}from '../services/stephanieCourse';
-import{sharedInjections,followNotes,followFinal}from '../services/sharedDesk';
+import{sharedInjections,followNotes,followFinal,teamIntent}from '../services/sharedDesk';
 import{startClipScan,startTranscribe,runBrowse}from '../services/clipScan';
 import{scanTags}from '../services/noteCommands';
 import{allMatches}from '../matchAllFix';
@@ -1900,7 +1900,8 @@ export default function CommandScreen({navigation,route}){
             const target=getPersona(targetId);
             if(!ask||!target||targetId===pid)continue;
             // Only when Mr. Burrus asked for them — otherwise she answers herself.
-            if(!relayAllowed(text,targetId,pid,ask)){injections.push(`RELAY_TO "${targetId}": not sent — Mr. Burrus didn't ask you to bring ${target.name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`);continue;}
+            // His team only when he made clear he wants it (owner, 2026-12-11): the code cases here, his meaning on the server.
+            if(!relayAllowed(text,targetId,pid,ask)&&!(relayNeedsJudgment(text,targetId,pid)&&await teamIntent(pid,targetId,text,String((hist.filter(m=>m.role==='assistant'&&typeof m.content==='string').slice(-1)[0]||{}).content||'')))){injections.push(`RELAY_TO "${targetId}": not sent — Mr. Burrus didn't ask you to bring ${target.name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`);continue;}
             toolLabel=`◇ asking ${target.name}…`;
             setRelayBusy(s=>{const n=new Set(s);n.add(targetId);return n;});
             try{

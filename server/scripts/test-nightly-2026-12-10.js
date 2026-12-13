@@ -13,8 +13,11 @@ for (const t of ['Automate this, go.', 'If I wanted it done I would have said so
 assert.strictEqual(P.relayAllowed(hq, 'jarvis', 'ara', 'map the automation'), false, 'ara -> jarvis blocked on a hypothetical');
 assert.strictEqual(P.relayAllowed(hq, 'atlas', 'ara', 'costs'), false);
 assert.strictEqual(P.relayAllowed(hq + ' Ask Jarvis too.', 'jarvis', 'ara', 'x'), true, 'named target still allowed');
-assert.strictEqual(P.relayAllowed('Make the listing for the shop', 'selene', 'ara', 'x'), true, 'ordinary tasks unchanged');
-assert.strictEqual(P.relayAllowed('Automate this, go.', 'jarvis', 'ara', 'x'), true);
+// since 2026-12-11 a task alone no longer pulls a teammate in: the code says no and his meaning decides (server/teamIntent.js)
+assert.strictEqual(P.relayAllowed('Make the listing for the shop', 'selene', 'ara', 'x'), false, 'a task alone is not a team ask');
+assert.strictEqual(P.relayNeedsJudgment('Make the listing for the shop', 'selene', 'ara'), true, 'his meaning decides');
+assert.strictEqual(P.relayAllowed('Automate this, go.', 'jarvis', 'ara', 'x'), false);
+assert.strictEqual(P.relayNeedsJudgment(hq, 'jarvis', 'ara'), false, 'a hypothetical is never judged into a hand-off');
 // a hypothetical question is never a Start card
 assert.strictEqual(W.ownerGo(hq), false, 'not a go');
 assert.strictEqual(W.ownerGo('Fix it. Then how would you test it?'), true, 'an order in another sentence is still a go');

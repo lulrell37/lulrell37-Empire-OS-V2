@@ -1,6 +1,10 @@
 // node server/scripts/test-lane-check.js — the lane check (server/laneCheck.js): a reply that answers another persona's lane
 // with nobody from that lane consulted is caught by MEANING (a model judgment, no keywords), gets one round to relay, then a ⚠️ line.
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x:x@127.0.0.1:1/x';
+// Retired 2026-12-11 (personas no longer pull lane owners in on their own): off by default, LANE_CHECK=on runs it.
+delete process.env.LANE_CHECK;
+if (require('../laneCheck').enabled()) { console.error('lane check must be off by default'); process.exit(1); }
+process.env.LANE_CHECK = 'on';
 const assert = require('assert');
 const fs = require('fs');
 const Module = require('module');
@@ -80,7 +84,7 @@ const ctx = (o = {}) => ({ persona: 'jarvis', userText: 'what should I charge pe
   assert.ok(!L.eligible({ persona: 'jarvis', userText: 'hi', reply: 'ok done.' }), 'a one-liner has no room to answer a lane');
   process.env.LANE_CHECK = 'off';
   assert.ok(!L.eligible({ persona: 'jarvis', userText: 'hi', reply: REPLY }), 'LANE_CHECK=off');
-  delete process.env.LANE_CHECK;
+  process.env.LANE_CHECK = 'on';
 
   // ---- the round and the notice ----
   const note = L.LANE_ROUND([{ id: 'atlas', said: '$85 an hour' }], names);

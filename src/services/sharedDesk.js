@@ -43,6 +43,13 @@ export async function araMoodLine(){
   try{const{line}=await call('/shared/mood',{timeoutMs:5000});return line||'';}catch{return '';}
 }
 
+// Did he mean to bring the team in? (owner, 2026-12-11: personas never pull teammates in on their own; server/teamIntent.js).
+// Asked only when the app's own relay gate said no. Unreachable or unsure = no: the conversation stays in this chat.
+export async function teamIntent(pid,target,asked,lastReply=''){
+  try{const{yes}=await call('/shared/team-intent',{method:'POST',body:{persona:pid,target,asked:String(asked||'').slice(0,4000),lastReply:String(lastReply||'').slice(-1500)},timeoutMs:20000});return !!yes;}
+  catch{return false;}
+}
+
 export async function sharedContext(pid,asked=''){
   try{const{block}=await call('/shared/context?persona='+encodeURIComponent(pid)+(asked?'&asked='+encodeURIComponent(String(asked).slice(0,1500)):''),{timeoutMs:15000});return block?`\n\n${block}`:'';}
   catch(e){return `\n\n[The on/off switches and shared desk tools are unavailable right now (${e.message}). If he asks to switch something on or off, tell him it couldn't be reached — never say it's done.]`;}

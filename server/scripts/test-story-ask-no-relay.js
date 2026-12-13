@@ -12,7 +12,7 @@ for (const t of ['Tell me about yourself and then build a landing page', 'Write 
   assert.ok(!P.storyAsk(t) || /meeting/.test(t) , t);
 // mirror
 const m = fs.readFileSync(path.join(__dirname, '../../src/personas/personas.js'), 'utf8');
-assert.ok(m.includes(P.storyAsk.toString().includes('STORY_ASK') ? 'STORY_ASK = /' : 'x') && /storyAsk\(userText\)\)\{/.test(m));
+assert.ok(m.includes(P.storyAsk.toString().includes('STORY_ASK') ? 'STORY_ASK = /' : 'x') && /storyAsk\(userText\)\)/.test(m));
 const rx = (f) => f.match(/const STORY_ASK = (\/.*\/i);/)[1];
 assert.strictEqual(rx(m), rx(fs.readFileSync(path.join(__dirname, '../personas.js'), 'utf8')), 'copies match');
 console.log('test-story-ask-no-relay ok'); process.exit(0);
