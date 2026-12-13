@@ -1,10 +1,12 @@
 import React,{useState,useEffect}from 'react';
-import{View,Text,StyleSheet,TextInput,TouchableOpacity,ScrollView,Alert,KeyboardAvoidingView,Platform,Image,Linking}from 'react-native';
+import{View,Text,StyleSheet,TextInput,TouchableOpacity,ScrollView,Alert,KeyboardAvoidingView,Platform,Image,Linking,AppState}from 'react-native';
 import{SafeAreaView}from 'react-native-safe-area-context';
 import*as ImagePicker from 'expo-image-picker';
 import*as Clipboard from 'expo-clipboard';
 import{saveKeys,loadKeys,saveGoogleToken,loadGoogleToken,clearGoogleToken,saveTradeCreds,loadTradeCreds,clearTradeCreds,saveGitHubToken,loadGitHubToken,clearGitHubToken,saveBackend,loadBackend,clearBackend}from '../services/keyStore';
 import{runSync,pingBackend,initSyncStatus}from '../services/sync';
+import{getHealthStatus,connectHealth,syncHealth,disconnectHealth,openBackgroundPermission,openBatterySettings,TYPE_LABELS}from '../services/healthConnect';
+import{notifyStatus,notifyOn,notifyOff,openNotifyAccess}from '../services/notifyForward';
 import{registerPushToken,unregisterPushToken,sendTestPush}from '../services/push';
 import{tlConnect,tlReset,syncTradeCredsToBackend,clearTradeCredsOnBackend}from '../services/tradeLocker';
 import{refreshAutoTrader,startAutoTrader,stopAutoTrader}from '../services/autoTrader';
@@ -22,10 +24,18 @@ import{PERSONA_LIST,getPersona}from '../personas/personas';
 import{useGoogleAuth,exchangeGoogleCode,revokeGoogle}from '../services/googleAuth';
 import{syncGoogleTokenToBackend,clearGoogleTokenOnBackend,resetNotesFolderCache}from '../services/googleClient';
 import useEmpireStore from '../store/useEmpireStore';
-const TABS=['KEYS','GOOGLE','TRADING','OUTREACH','NEWS','DEV','BACKEND','AI','PROFILES','PROMPTS','USAGE','DIAGNOSTICS'];
+const TABS=['KEYS','GOOGLE','TRADING','OUTREACH','NEWS','DEV','BACKEND','HEALTH','AI','PROFILES','PROMPTS','USAGE','DIAGNOSTICS'];
 export default function SettingsScreen({navigation}){
   const[liveAudio,setLiveAudio]=useState('call_natural');
   const[tab,setTab]=useState('KEYS');
+  const[hc,setHc]=useState(null);const[hcBusy,setHcBusy]=useState(false);
+  const[nf,setNf]=useState(null);
+  async function refreshNotify(){try{setNf(await notifyStatus());}catch(e){setNf({state:'off',text:e.message});}}
+  useEffect(()=>{if(tab!=='BACKEND')return;refreshNotify();const sub=AppState.addEventListener('change',st=>{if(st==='active')refreshNotify();});return()=>sub.remove();},[tab]);
+  async function refreshHealth(){try{setHc(await getHealthStatus());}catch(e){setHc({availability:'unavailable',message:e.message,granted:[],missing:[],connected:false});}}
+  useEffect(()=>{if(tab!=='HEALTH')return;refreshHealth();const sub=AppState.addEventListener('change',st=>{if(st==='active')refreshHealth();});return()=>sub.remove();},[tab]);
+  async function healthConnect(){setHcBusy(true);try{const r=await connectHealth();Alert.alert(r.ok?'Health connected':'Health',r.message);}finally{setHcBusy(false);refreshHealth();}}
+  async function healthSyncNow(){setHcBusy(true);try{const r=await syncHealth({force:true});Alert.alert(r.ok?'Health sync':'Health sync failed',r.message);}finally{setHcBusy(false);refreshHealth();}}
   const[claude,setClaude]=useState('');const[grok,setGrok]=useState('');const[openai,setOpenai]=useState('');const[gemini,setGemini]=useState('');const[elevenlabs,setElevenlabs]=useState('');const[meshy,setMeshy]=useState('');const[mem0,setMem0]=useState('');
   const[backfill,setBackfill]=useState(null); // {done,total} while importing memories into Mem0
   const[hfId,setHfId]=useState('');const[hfSecret,setHfSecret]=useState('');
@@ -619,7 +629,46 @@ export default function SettingsScreen({navigation}){
             {beConfigured&&<TouchableOpacity style={[s.saveBtn,{backgroundColor:'#111',borderWidth:1,borderColor:'#333',marginTop:10}]} onPress={disconnectBackend}>
               <Text style={[s.saveBtnT,{color:'#E05555'}]}>DISCONNECT</Text>
             </TouchableOpacity>}
+            <Text style={[s.secTitle,{marginTop:24}]}>PHONE NOTIFICATIONS → EMPIRE CITY</Text>
+            <Text style={s.secSub}>Every notification this phone shows (texts, Cash App, Instagram, anything) goes to your own Empire server so it pops up in Empire City too. Empire OS's own notifications and ongoing ones (music, calls, downloads) are left out. Nothing goes anywhere but your server.</Text>
+            {nf?<View style={[s.tlAcctCard,{marginTop:0,marginBottom:12,borderColor:nf.state==='on'?'#2c4a38':'#4a2c2c'}]}>
+              <Text style={[s.tlAcctLine,{color:nf.state==='on'?'#5FA779':'#C7614B'}]}>{nf.state==='on'?'ON':nf.state==='needsAccess'?'NEEDS NOTIFICATION ACCESS':'OFF'}</Text>
+              <Text style={s.beMeta}>{nf.text}</Text>
+              {nf.sent?<Text style={s.beMeta}>{nf.sent+' sent'+(nf.lastSent?', last '+new Date(nf.lastSent).toLocaleString():'')}</Text>:null}
+              {nf.lastError?<Text style={s.beMeta}>{'Last problem: '+nf.lastError}</Text>:null}
+            </View>:null}
+            {nf&&nf.state==='needsAccess'&&<TouchableOpacity style={[s.saveBtn,{marginBottom:10}]} onPress={async()=>{await openNotifyAccess();}}><Text style={s.saveBtnT}>ALLOW NOTIFICATION ACCESS</Text></TouchableOpacity>}
+            {nf&&nf.state!=='noModule'&&<TouchableOpacity style={[s.saveBtn,nf.state==='on'||nf.state==='needsAccess'?{backgroundColor:'#111',borderWidth:1,borderColor:'#333'}:null]} onPress={async()=>{if(nf.state==='on'||nf.state==='needsAccess'){await notifyOff();}else{const r=await notifyOn();if(r.message)Alert.alert('Empire City',r.message);}refreshNotify();}}>
+              <Text style={[s.saveBtnT,nf.state==='on'||nf.state==='needsAccess'?{color:'#E05555'}:null]}>{nf.state==='on'||nf.state==='needsAccess'?'TURN OFF':'TURN ON'}</Text>
+            </TouchableOpacity>}
             <Text style={[s.secSub,{marginTop:20,marginBottom:0}]}>The token must match the server's SYNC_TOKEN secret exactly. Every device you connect with the same URL and token shares one dataset, last write wins. Nudges (morning briefing, routine and streak reminders, build-pipeline alerts) are sent by the server on a schedule.</Text>
+          </View>}
+          {tab==='HEALTH'&&<View>
+            <Text style={s.secTitle}>CONNECT HEALTH (SAMSUNG WATCH)</Text>
+            <Text style={s.secSub}>Galaxy Watch Ultra → Samsung Health → Health Connect → this app → your Empire server → H.A.V.E.N. Two setup steps: (1) Samsung Health › Settings › Health Connect › allow Samsung Health to share; (2) tap Connect Health below and allow the data types. Only daily summaries (steps, active calories, sleep, heart rate min/avg/max, resting heart rate, exercise sessions, blood oxygen) are sent to your own server, never minute-by-minute samples, and nothing is shared with anyone else. Syncs when the app opens and every 30 minutes while it is open, and about every 15 minutes in the background with the app closed once you allow "Access data in the background" below.</Text>
+            {hc&&hc.message?<Text style={[s.beMeta,{color:'#C7614B',marginBottom:12}]}>{hc.message}</Text>:null}
+            {hc&&hc.availability==='ready'&&<View style={[s.tlAcctCard,{marginTop:0,marginBottom:16,borderColor:hc.lastError?'#4a2c2c':'#2c4a38'}]}>
+              <Text style={[s.tlAcctLine,{color:hc.connected&&!hc.lastError?'#5FA779':hc.lastError?'#C7614B':'#888'}]}>{hc.connected?(hc.lastError?'SYNC PROBLEM':'CONNECTED'):'NOT CONNECTED'}</Text>
+              <Text style={s.beMeta}>{hc.lastSync?'Last sync '+new Date(hc.lastSync).toLocaleString():'Never synced'}</Text>
+              {hc.lastError?<Text style={s.beMeta}>{hc.lastError}</Text>:hc.lastSummary?<Text style={s.beMeta}>{hc.lastSummary}</Text>:null}
+              <Text style={s.beMeta}>{'Allowed: '+(hc.granted.length?hc.granted.map(t=>TYPE_LABELS[t]||t).join(', '):'nothing yet')}</Text>
+              {hc.connected&&hc.missing.length?<Text style={s.beMeta}>{'Not allowed: '+hc.missing.map(t=>TYPE_LABELS[t]||t).join(', ')}</Text>:null}
+              {hc.background?<View style={{marginTop:8}}>
+                <Text style={[s.tlAcctLine,{color:hc.background.state==='on'?'#5FA779':'#C7614B'}]}>{hc.background.state==='on'?'BACKGROUND SYNC: ON':'BACKGROUND SYNC: OFF'}</Text>
+                <Text style={s.beMeta}>{hc.background.text}</Text>
+                {hc.background.lastOk?<Text style={s.beMeta}>{'Last background sync '+new Date(hc.background.lastOk).toLocaleString()}</Text>:hc.background.state==='on'||hc.background.state==='needsPermission'?<Text style={s.beMeta}>No background sync yet.</Text>:null}
+                {hc.background.lastError&&hc.background.state!=='noModule'?<Text style={s.beMeta}>{'Background note: '+hc.background.lastError}</Text>:null}
+              </View>:null}
+            </View>}
+            {hc&&hc.connected&&hc.background&&hc.background.state==='needsPermission'&&<TouchableOpacity style={[s.saveBtn,{marginBottom:10}]} onPress={async()=>{await openBackgroundPermission();}}><Text style={s.saveBtnT}>ALLOW BACKGROUND</Text></TouchableOpacity>}
+            {hc&&hc.connected&&hc.background&&(hc.background.state==='on'||hc.background.state==='needsPermission')&&<TouchableOpacity style={[s.saveBtn,{marginBottom:10,backgroundColor:'#111',borderWidth:1,borderColor:'#333'}]} onPress={async()=>{await openBatterySettings();}}><Text style={[s.saveBtnT,{color:'#E8C98A'}]}>BATTERY: SET EMPIRE OS TO UNRESTRICTED</Text></TouchableOpacity>}
+            <TouchableOpacity style={s.saveBtn} onPress={healthConnect} disabled={hcBusy}>
+              <Text style={s.saveBtnT}>{hcBusy?'WORKING…':hc&&hc.connected?'RE-CHECK PERMISSIONS':'CONNECT HEALTH (SAMSUNG WATCH)'}</Text>
+            </TouchableOpacity>
+            {hc&&hc.connected&&<View style={{flexDirection:'row',gap:10,marginTop:10}}>
+              <TouchableOpacity style={[s.saveBtn,{flex:1,marginTop:0,backgroundColor:'#111',borderWidth:1,borderColor:'#333'}]} onPress={healthSyncNow} disabled={hcBusy}><Text style={[s.saveBtnT,{color:'#E8C98A'}]}>SYNC NOW</Text></TouchableOpacity>
+              <TouchableOpacity style={[s.saveBtn,{flex:1,marginTop:0,backgroundColor:'#111',borderWidth:1,borderColor:'#333'}]} onPress={async()=>{await disconnectHealth();refreshHealth();}} disabled={hcBusy}><Text style={[s.saveBtnT,{color:'#E05555'}]}>DISCONNECT</Text></TouchableOpacity>
+            </View>}
           </View>}
           {tab==='AI'&&<View>
             <Text style={s.secTitle}>VOICE SPEED</Text>

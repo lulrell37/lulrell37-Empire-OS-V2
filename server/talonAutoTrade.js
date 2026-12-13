@@ -8,11 +8,12 @@ const { getSetting, setSetting, saveMemory } = require('./syncStore');
 const { tlStatus, tlConnect, tlFollowAccount, tlActiveEnv, tlSnapshot, tlFormatSnapshot, tlPlaceOrder, tlModifyPosition, tlPositions, tlInstrumentsById, tlQuote, MAX_QTY, entryCopies } = require('./tradeLocker');
 const strategies = require('./talonStrategies');
 const { autoTradeDecision, guardStop, entryLocation, tradeContext, SYMBOLS, nasHours, fxHours, FOREX } = require('./talonBrain');
-const { reconcileOpenTrades, formatTradeRecord, recordTradeOpen, allTrades, sharedTargets, TRADER_ID } = require('./tradeJournal');
+const { reconcileOpenTrades, formatTradeRecord, recordTradeOpen, journalFailed, allTrades, sharedTargets, TRADER_ID } = require('./tradeJournal');
 const { orderRejected, araNote, tradeOpened, addedOn } = require('./talonAlerts');
 const { pushAlert } = require('./pushSender');
 const { watchTick, systemFault, systemOk } = require('./talonWatch');
 const quick = require('./talonQuick');
+const zone = require('./talonZoneEntry');
 const reentry = require('./talonReentry');
 
 let busy = false;
@@ -59,6 +60,8 @@ async function tick({ force = false } = {}) {
       await tlFollowAccount().catch(() => {});
       if (!tlStatus().connected) await tlConnect().catch(() => {});
       if (tlStatus().connected) {
+        // A setup limit that filled before the switch-off is still journaled and managed.
+        await zone.pendingTick().catch((e) => console.error('talon-zone failed —', e.message));
         const rec = await reconcileOpenTrades().catch((e) => ({ error: e.message }));
         if (rec?.error) systemFault('trade journal check', rec.error === 'positions' ? 'couldn\'t read open positions from TradeLocker' : rec.error);
         else systemOk('trade journal check');
@@ -101,6 +104,9 @@ async function tick({ force = false } = {}) {
     // Every 5-min tick, not just on a decision cycle: closes (stops, targets)
     // reach A.R.A.'s Telegram alerts within minutes, and open setups get their
     // add-ons on the way to target. No AI calls in here.
+    // Resting setup limits at a zone edge: filled → journaled (bound just below), or cancelled at expiry.
+    await zone.pendingTick().then(() => systemOk('setup limit pass'))
+      .catch((e) => { console.error('talon-zone failed —', e.message); systemFault('setup limit pass', e.message); });
     const rec = await reconcileOpenTrades().catch((e) => ({ error: e.message }));
     if (rec?.error) systemFault('trade journal check', rec.error === 'positions' ? 'couldn\'t read open positions from TradeLocker' : rec.error);
     else systemOk('trade journal check');
@@ -115,6 +121,9 @@ async function tick({ force = false } = {}) {
     // A setup stopped out by a sweep gets one re-entry at the better price (server/talonReentry.js).
     await reentry.reentryTick({ marketOpen, openPairs, maxPairs }).then(() => systemOk('re-entry pass'))
       .catch((e) => { console.error('talon-reentry failed —', e.message); systemFault('re-entry pass', e.message); });
+    // His own retest orders ([TRADE_RETEST]): the 15m watch he asked for (server/talonRetest.js).
+    await require('./talonRetest').retestTick({ marketOpen }).then(() => systemOk('retest watch pass'))
+      .catch((e) => { console.error('talon-retest failed —', e.message); systemFault('retest watch pass', e.message); });
     await addOnEntries(marketOpen).then(() => systemOk('add-on pass'))
       .catch((e) => { console.error('talon-autotrade: add-on pass failed —', e.message); systemFault('add-on pass', e.message); });
     // Anything unexpected (trade near its stop, spike, broken call, no stop) -> A.R.A.
@@ -143,6 +152,7 @@ async function tick({ force = false } = {}) {
     const symOf = (p) => String(idToSym[String(p.tradableInstrumentId)] || '').toUpperCase();
     let openCount = positions.length;
     const record = await formatTradeRecord().catch(() => '');
+    const journalNow = await allTrades().catch(() => []);
 
     let entered = 0, closed = 0, scanned = 0, snapFails = 0, decFails = 0, orderFails = 0;
     const errs = [];
@@ -155,7 +165,8 @@ async function tick({ force = false } = {}) {
       try { snap = await tlSnapshot(sym); } catch (e) { snapFails++; errs.push(`${sym} market data: ${e.message}`); continue; }
       scanned++;
       const mine = positions.filter((p) => symOf(p) === sym);
-      const posText = mine.map((p) => `#${p.id} ${p.side} ${p.qty} @ ${p.avgPrice} (uP/L ${p.unrealizedPl})`).join('; ') || 'none';
+      const ownIds = new Set(ownBreakevenIds(mine.map((p) => p.id), journalNow));
+      const posText = mine.map((p) => `#${p.id} ${p.side} ${p.qty} @ ${p.avgPrice} (uP/L ${p.unrealizedPl})${ownIds.has(String(p.id)) ? '' : ' [Mr. Burrus\'s own or not a setup of yours: never in breakevenIds]'}`).join('; ') || 'none';
 
       let dec;
       try { dec = await autoTradeDecision({ symbol: sym, snapshot: tlFormatSnapshot(snap), record, positions: posText }); }
@@ -163,7 +174,9 @@ async function tick({ force = false } = {}) {
       decisions.push(`${sym}: ${dec.action}${dec.side ? ` ${dec.side}` : ''}${dec.rationale ? ` — ${String(dec.rationale).slice(0, 160)}` : ''}`);
 
       if (Array.isArray(dec.breakevenIds) && dec.breakevenIds.length) {
-        for (const id of dec.breakevenIds) {
+        const okIds = ownBreakevenIds(dec.breakevenIds, await allTrades().catch(() => []));
+        for (const id of dec.breakevenIds.map(String).filter((x) => !okIds.includes(x))) console.log(`talon-autotrade: break-even #${id} ignored — not one of his own open setups`);
+        for (const id of okIds) {
           const pos = positions.find((p) => String(p.id) === String(id));
           if (!pos || Number(pos.unrealizedPl) <= 0) continue;
           try { await tlModifyPosition(id, { stopLoss: Number(pos.avgPrice), symbol: sym }); console.log(`talon-autotrade: #${id} ${sym} stop -> break-even`); }
@@ -176,63 +189,9 @@ async function tick({ force = false } = {}) {
       if (dec.action === 'close') { console.log(`talon-autotrade: ${sym} — ignored a close, holding to stop/target${dec.rationale ? ` (${dec.rationale})` : ''}`); continue; }
 
       if (dec.action === 'enter' && (dec.side === 'buy' || dec.side === 'sell')) {
-        const price = snap.quote?.mid ?? (dec.side === 'buy' ? snap.quote?.ask : snap.quote?.bid);
-        // Rule 10, enforced: a setup against the 1D trend is a pullback unless he
-        // called it a reversal — and a pullback gets the scalp only, no swing.
-        // Against the 4H is a counter-trend trade: scalp only as well.
-        const { d1, h4, against1D, against4H, pullback, scalpOnly } = tradeContext({ side: dec.side, daily: dec.daily, snap });
-        if (scalpOnly && dec.swingTakeProfit != null) {
-          console.log(`talon-autotrade: ${sym} ${dec.side} — ${against4H ? `against the 4H ${h4} trend` : `against the 1D ${d1} trend, not called a reversal`}: scalp only`);
-          dec.swingTakeProfit = undefined;
-        }
-        if (against4H) decisions.push(`${sym}: against the 4H ${h4} trend — counter-trend, scalp only`);
-        if (against1D) decisions.push(`${sym}: against the daily ${d1} trend — ${pullback ? 'read as a PULLBACK, scalp only' : 'read as a REVERSAL, full pair'}`);
-        // Rule 2, enforced: the price he'd get has to be at 1H value, not mid-move.
-        const loc = entryLocation({ side: dec.side, entry: price, snap });
-        if (loc.skip) { console.log(`talon-autotrade: refused ${sym} ${dec.side} — ${loc.skip}`); decisions.push(`${sym}: refused — ${loc.skip}`); continue; }
-        const lv = guardStop({ symbol: sym, side: dec.side, entry: price, stopLoss: dec.stopLoss, takeProfit: dec.takeProfit, swingTakeProfit: dec.swingTakeProfit, snap });
-        if (lv.skip) { console.log(`talon-autotrade: skipped ${sym} ${dec.side} — ${lv.skip}`); decisions.push(`${sym}: skipped — ${lv.skip}`); continue; }
-        if (lv.widened) console.log(`talon-autotrade: ${sym} ${lv.note}`);
-        if (lv.swingNote) console.log(`talon-autotrade: ${sym} ${lv.swingNote}`);
-        Object.assign(lv, await sharedTargets({ symbol: sym, side: dec.side, entry: price, takeProfit: lv.takeProfit, swingTakeProfit: lv.swingTakeProfit }));
-        // The setup goes in entryCopies(sym) times — once on every market since 2026-11-22 (fewer if that would top MAX_PAIRS). Each copy is a scalp (to the
-        // 15m target) and, when there's a valid 4H target, a swing (same stop)
-        // linked to it by its own pairId — the journal moves that swing's stop
-        // to break-even once its scalp pays. setupId ties every copy together
-        // for the add-ons.
-        const paired = lv.swingTakeProfit != null;
-        const held = paired ? await openPairs(sym).catch(() => 0) : 0;
-        const cap = maxPairs(sym);
-        const copiesFor = entryCopies(sym);
-        const slots = paired ? Math.min(copiesFor, cap - held) : copiesFor;
-        if (slots <= 0) { console.log(`talon-autotrade: skipped ${sym} ${dec.side} — ${held} scalp/swing pairs already open (cap ${cap})`); decisions.push(`${sym}: skipped — ${held}/${cap} pairs already open`); continue; }
-        const why = dec.rationale || 'auto-trade';
-        const setupId = `${sym}-${Date.now()}`;
-        let r = null, scalps = 0, swings = 0;
-        for (let copy = 0; copy < slots; copy++) {
-          const pairId = lv.swingTakeProfit != null ? `${sym}-${Date.now()}-${copy}` : null;
-          let s;
-          try {
-            s = await tlPlaceOrder({ symbol: sym, side: dec.side, qty: MAX_QTY, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit });
-          } catch (e) { orderFails++; console.error(`talon-autotrade: ${sym} order failed —`, e.message); orderRejected({ symbol: sym, side: dec.side, error: e.message }); continue; }
-          r = r || s; scalps++; openCount++;
-          await recordTradeOpen({ symbol: sym, side: s.side, qty: s.qty, entry: price, stopLoss: s.stopLoss ?? lv.stopLoss, takeProfit: lv.takeProfit,
-            rationale: why, orderId: s.orderId, setup: pairId ? 'scalp' : (dec.setup || 'scalp'), auto: true, pairId, setupId, trend: { d1, h4 }, alert: false }).catch(() => {});
-          console.log(`talon-autotrade: ${s.side.toUpperCase()} ${s.qty} ${sym} @ ~${price ?? 'mkt'} · SL ${lv.stopLoss} TP ${lv.takeProfit}${pairId ? ' (scalp)' : ''}${dec.rationale ? ` — ${dec.rationale}` : ''}`);
-          if (!pairId) continue;
-          try {
-            const s2 = await tlPlaceOrder({ symbol: sym, side: dec.side, qty: MAX_QTY, stopLoss: lv.stopLoss, takeProfit: lv.swingTakeProfit });
-            await recordTradeOpen({ symbol: sym, side: s2.side, qty: s2.qty, entry: price, stopLoss: s2.stopLoss ?? lv.stopLoss, takeProfit: lv.swingTakeProfit,
-              rationale: why, orderId: s2.orderId, setup: 'swing', auto: true, pairId, setupId, trend: { d1, h4 }, alert: false }).catch(() => {});
-            swings++; openCount++;
-            console.log(`talon-autotrade: ${s2.side.toUpperCase()} ${s2.qty} ${sym} · SL ${lv.stopLoss} TP ${lv.swingTakeProfit} (swing)`);
-          } catch (e) { orderFails++; console.error(`talon-autotrade: ${sym} swing order failed —`, e.message); orderRejected({ symbol: sym, side: `${dec.side} (swing half)`, error: e.message }); }
-        }
-        if (!r) continue;
-        entered++;
-        tradeOpened({ symbol: sym, side: r.side, qty: r.qty, entry: price, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit,
-          swingTarget: swings ? lv.swingTakeProfit : null, rationale: why, setup: swings ? 'scalp' : (dec.setup || 'scalp'), copies: scalps });
-        await saveMemory(TRADER_ID, `[auto-trade] opened ${r.side} ${sym} ×${scalps}${swings ? ' scalp + swing' : ''} @ ~${price ?? 'mkt'} — ${why}`).catch(() => {});
+        const res = await enterSetup({ sym, dec, snap, decisions });
+        orderFails += res.orderFails || 0;
+        if (res.entered) { entered++; openCount += res.opened || 0; }
       }
     }
     lastCycle = { at: Date.now(), scanned, of: syms.length, entered, closed, openCount, decisions, errors: errs.slice(0, 4) };
@@ -263,6 +222,90 @@ async function tick({ force = false } = {}) {
   }
 }
 
+// One playbook setup the brain called "enter" (owner, 2026-12-11: zone-edge entries,
+// server/talonZoneEntry.js): the location gate finds the zone, the entry goes at its
+// edge (a buy at the bottom, a sell at the top: market now if price is already there,
+// otherwise a resting limit), the stop just past the swept level, then guardStop and
+// the $40 check as always. -> { entered, opened, limit, orderFails }
+async function enterSetup({ sym, dec, snap, decisions = [] }) {
+  const price = snap.quote?.mid ?? (dec.side === 'buy' ? snap.quote?.ask : snap.quote?.bid);
+  // Rule 10, enforced: a setup against the 1D trend is a pullback unless he
+  // called it a reversal — and a pullback gets the scalp only, no swing.
+  // Against the 4H is a counter-trend trade: scalp only as well.
+  const { d1, h4, against1D, against4H, pullback, scalpOnly } = tradeContext({ side: dec.side, daily: dec.daily, snap });
+  if (scalpOnly && dec.swingTakeProfit != null) {
+    console.log(`talon-autotrade: ${sym} ${dec.side} — ${against4H ? `against the 4H ${h4} trend` : `against the 1D ${d1} trend, not called a reversal`}: scalp only`);
+    dec.swingTakeProfit = undefined;
+  }
+  if (against4H) decisions.push(`${sym}: against the 4H ${h4} trend — counter-trend, scalp only`);
+  if (against1D) decisions.push(`${sym}: against the daily ${d1} trend — ${pullback ? 'read as a PULLBACK, scalp only' : 'read as a REVERSAL, full pair'}`);
+  // Rule 2, enforced: the price he'd get has to be at 1H value, not mid-move — and
+  // the entry goes at the edge of that value zone.
+  const plan = zone.zonePlan({ side: dec.side, price, snap });
+  if (plan.skip) { console.log(`talon-autotrade: refused ${sym} ${dec.side} — ${plan.skip}`); decisions.push(`${sym}: refused — ${plan.skip}`); return {}; }
+  if (await zone.hasPending(sym)) { decisions.push(`${sym}: skipped — a setup limit is already resting there`); return {}; }
+  const entry = plan.entry;
+  const lv = guardStop({ symbol: sym, side: dec.side, entry, stopLoss: plan.stopLoss, takeProfit: dec.takeProfit, swingTakeProfit: dec.swingTakeProfit, snap });
+  if (lv.skip) { console.log(`talon-autotrade: skipped ${sym} ${dec.side} — ${lv.skip}`); decisions.push(`${sym}: skipped — ${lv.skip}`); return {}; }
+  if (lv.widened) console.log(`talon-autotrade: ${sym} ${lv.note}`);
+  if (lv.swingNote) console.log(`talon-autotrade: ${sym} ${lv.swingNote}`);
+  decisions.push(`${sym}: ${plan.limit != null ? `limit at the ${dec.side === 'buy' ? 'bottom' : 'top'} of the ${plan.zone.name} ${plan.limit} (price ${price})` : `at the ${plan.zone.name} edge, in at ${price}`} · stop ${lv.stopLoss}${plan.swept ? ` past the ${plan.swept.tf} sweep to ${plan.swept.wick}` : ''} (brain's was ${dec.stopLoss})`);
+  Object.assign(lv, await sharedTargets({ symbol: sym, side: dec.side, entry, takeProfit: lv.takeProfit, swingTakeProfit: lv.swingTakeProfit }));
+  // The setup goes in entryCopies(sym) times — once on every market since 2026-11-22 (fewer if that would top MAX_PAIRS). Each copy is a scalp (to the
+  // 15m target) and, when there's a valid 4H target, a swing (same stop)
+  // linked to it by its own pairId — the journal moves that swing's stop
+  // to break-even once its scalp pays. setupId ties every copy together
+  // for the add-ons.
+  const paired = lv.swingTakeProfit != null;
+  const held = paired ? await openPairs(sym).catch(() => 0) : 0;
+  const cap = maxPairs(sym);
+  const copiesFor = entryCopies(sym);
+  const slots = paired ? Math.min(copiesFor, cap - held) : copiesFor;
+  if (slots <= 0) { console.log(`talon-autotrade: skipped ${sym} ${dec.side} — ${held} scalp/swing pairs already open (cap ${cap})`); decisions.push(`${sym}: skipped — ${held}/${cap} pairs already open`); return {}; }
+  const why = dec.rationale || 'auto-trade';
+  const setupId = `${sym}-${Date.now()}`;
+  const zoneMeta = { edge: plan.zone.edge, height: plan.zone.height, name: plan.zone.name };
+  if (plan.limit != null) {
+    const r = await zone.placeSetupLimits({ sym, side: dec.side, plan, lv, copies: slots, rationale: why, setupId, trend: { d1, h4 }, marketPrice: price });
+    if (r.error) return { orderFails: 1 };
+    await saveMemory(TRADER_ID, `[auto-trade] resting ${dec.side} limit ${sym} @ ${plan.limit} at the edge of the ${plan.zone.name} — ${why}`).catch(() => {});
+    return { entered: true, limit: true, opened: 0 };
+  }
+  let r = null, scalps = 0, swings = 0, orderFails = 0;
+  for (let copy = 0; copy < slots; copy++) {
+    const pairId = lv.swingTakeProfit != null ? `${sym}-${Date.now()}-${copy}` : null;
+    let s;
+    try {
+      s = await tlPlaceOrder({ symbol: sym, side: dec.side, qty: MAX_QTY, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit });
+    } catch (e) { orderFails++; console.error(`talon-autotrade: ${sym} order failed —`, e.message); orderRejected({ symbol: sym, side: dec.side, error: e.message }); continue; }
+    r = r || s; scalps++;
+    await recordTradeOpen({ symbol: sym, side: s.side, qty: s.qty, entry: price, stopLoss: s.stopLoss ?? lv.stopLoss, takeProfit: lv.takeProfit,
+      rationale: why, orderId: s.orderId, setup: pairId ? 'scalp' : (dec.setup || 'scalp'), auto: true, pairId, setupId, trend: { d1, h4 }, zone: zoneMeta, alert: false }).catch(journalFailed);
+    console.log(`talon-autotrade: ${s.side.toUpperCase()} ${s.qty} ${sym} @ ~${price ?? 'mkt'} · SL ${lv.stopLoss} TP ${lv.takeProfit}${pairId ? ' (scalp)' : ''}${dec.rationale ? ` — ${dec.rationale}` : ''}`);
+    if (!pairId) continue;
+    try {
+      const s2 = await tlPlaceOrder({ symbol: sym, side: dec.side, qty: MAX_QTY, stopLoss: lv.stopLoss, takeProfit: lv.swingTakeProfit });
+      await recordTradeOpen({ symbol: sym, side: s2.side, qty: s2.qty, entry: price, stopLoss: s2.stopLoss ?? lv.stopLoss, takeProfit: lv.swingTakeProfit,
+        rationale: why, orderId: s2.orderId, setup: 'swing', auto: true, pairId, setupId, trend: { d1, h4 }, zone: zoneMeta, alert: false }).catch(journalFailed);
+      swings++;
+      console.log(`talon-autotrade: ${s2.side.toUpperCase()} ${s2.qty} ${sym} · SL ${lv.stopLoss} TP ${lv.swingTakeProfit} (swing)`);
+    } catch (e) { orderFails++; console.error(`talon-autotrade: ${sym} swing order failed —`, e.message); orderRejected({ symbol: sym, side: `${dec.side} (swing half)`, error: e.message }); }
+  }
+  if (!r) return { orderFails };
+  tradeOpened({ symbol: sym, side: r.side, qty: r.qty, entry: price, stopLoss: lv.stopLoss, takeProfit: lv.takeProfit,
+    swingTarget: swings ? lv.swingTakeProfit : null, rationale: why, setup: swings ? 'scalp' : (dec.setup || 'scalp'), copies: scalps });
+  await saveMemory(TRADER_ID, `[auto-trade] opened ${r.side} ${sym} ×${scalps}${swings ? ' scalp + swing' : ''} @ ~${price ?? 'mkt'} — ${why}`).catch(() => {});
+  return { entered: true, opened: scalps + swings, orderFails };
+}
+
+// Break-even ids from his brain: only positions that are T.A.L.O.N.'s own open
+// setups (bound in the journal, automatic, not quick scalps, never his hand orders).
+// A position of his opened by hand or from the app is never moved (owner, 2026-12-11).
+function ownBreakevenIds(ids, trades) {
+  const mine = new Set(trades.filter((t) => t.status === 'open' && t.auto && t.position_id && t.setup !== 'manual' && t.setup !== 'quick').map((t) => String(t.position_id)));
+  return (Array.isArray(ids) ? ids : []).map(String).filter((id) => mine.has(id));
+}
+
 // One trade from a coded strategy (server/talonStrategies.js): the same stop guard as a
 // setup (minimums, the danger zone, the $40 check), a 2R target off the final stop, one
 // position, one open per market from these strategies. tlPlaceOrder does the sizing and
@@ -286,7 +329,7 @@ async function placeStrategyTrade(sym, strategy, sig) {
   try { s = await tlPlaceOrder({ symbol: sym, side: sig.side, qty: MAX_QTY, stopLoss: lv.stopLoss, takeProfit: tp }); }
   catch (e) { if (!e.halted) orderRejected({ symbol: sym, side: sig.side, error: e.message }); return { error: e.message }; }
   await recordTradeOpen({ symbol: sym, side: s.side, qty: s.qty, entry: price, stopLoss: s.stopLoss ?? lv.stopLoss, takeProfit: s.takeProfit ?? tp,
-    rationale: why, orderId: s.orderId, setup: `strat:${strategy}`, auto: true, setupId: `${sym}-${Date.now()}-${strategy}`, alert: false }).catch(() => {});
+    rationale: why, orderId: s.orderId, setup: `strat:${strategy}`, auto: true, setupId: `${sym}-${Date.now()}-${strategy}`, alert: false }).catch(journalFailed);
   tradeOpened({ symbol: sym, side: s.side, qty: s.qty, entry: price, stopLoss: s.stopLoss ?? lv.stopLoss, takeProfit: s.takeProfit ?? tp, rationale: why, setup: 'strategy' });
   await saveMemory(TRADER_ID, `[auto-trade, ${name}] opened ${s.side} ${sym} @ ~${price} — ${sig.why}`).catch(() => {});
   console.log(`talon-autotrade: ${sym} ${name} ${s.side.toUpperCase()} ${s.qty} @ ~${price} · SL ${s.stopLoss ?? lv.stopLoss} TP ${s.takeProfit ?? tp}`);
@@ -308,7 +351,8 @@ async function openPairs(sym) {
     if (!t.auto || t.status !== 'open' || String(t.symbol).toUpperCase() !== sym) continue;
     if (t.setup === 'scalp' && t.pair_id) keys.add(t.pair_id);
   }
-  return keys.size;
+  // Resting setup limits (talonZoneEntry.js) hold their slot too.
+  return keys.size + await zone.pendingPairs(sym).catch(() => 0);
 }
 
 // Adds on the way to the take profit, on pullbacks only. Once one of his
@@ -375,7 +419,7 @@ async function addOnEntries(marketOpen) {
       // Its own stop (one step behind), not the main rule's minimum.
       const s = await tlPlaceOrder({ symbol: sym, side: t0.side, qty: MAX_QTY, stopLoss: addStop, takeProfit: early, minStop: false });
       await recordTradeOpen({ symbol: sym, side: s.side, qty: s.qty, entry: price, stopLoss: addStop, takeProfit: early,
-        rationale: `add-on ${step} — ${t0.rationale || ''}`.slice(0, 400), orderId: s.orderId, setup: 'add', auto: true, setupId: key, addLevel: step, alert: false }).catch(() => {});
+        rationale: `add-on ${step} — ${t0.rationale || ''}`.slice(0, 400), orderId: s.orderId, setup: 'add', auto: true, setupId: key, addLevel: step, alert: false }).catch(journalFailed);
       console.log(`talon-autotrade: ADD ${step} ${s.side.toUpperCase()} ${s.qty} ${sym} @ ~${price} after a pullback from ${peak} to ${trough}, turning back toward TP · SL ${addStop} TP ${early}`);
       addedOn({ symbol: sym, side: s.side, qty: s.qty, copies: 1, step, entry: price, stopLoss: addStop, earlyTarget: early, takeProfit: early });
     } catch (e) {
@@ -432,4 +476,4 @@ function cronEnabled() {
   return !!(process.env.ANTHROPIC_API_KEY || process.env.XAI_API_KEY || require('./claudeSub').subscriptionEnabled());
 }
 
-module.exports = { tick, enableOnce, status, cronEnabled, fxOpen };
+module.exports = { tick, enableOnce, status, cronEnabled, fxOpen, enterSetup, ownBreakevenIds, openPairs };

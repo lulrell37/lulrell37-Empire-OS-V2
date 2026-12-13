@@ -34,6 +34,8 @@ async function loadState() {
 
 // Should this incident get a run? Pure, for the test.
 function shouldRun(state, sig, now = Date.now()) {
+  // Scheduled but never started (the server restarted inside the delay): that run was lost, so it doesn't count.
+  if (state.started === false && state.last_at && now - state.last_at > 2 * DELAY_MS()) return true;
   if (state.last_at && now - state.last_at < GAP_MS()) return false;
   if (state.sig === sig && state.last_at && now - state.last_at < 24 * 3600000) return false;
   return true;
@@ -81,7 +83,7 @@ async function openPR(branch, title, body) {
 }
 
 // Merge the fix and go live. Used by the Confirm card (kind 'autofix_merge') and AUTO_FIX_MERGE=on.
-async function mergeFix(prNumber) {
+async function mergeFix(prNumber, worker = null) {
   const { gh, REPO } = require('./buildAgent');
   const base = `/repos/${REPO.owner}/${REPO.repo}`;
   const r = await gh(`${base}/pulls/${prNumber}/merge`, { method: 'PUT', body: { merge_method: 'squash' } });
@@ -90,8 +92,11 @@ async function mergeFix(prNumber) {
   const serverSide = !files.length || files.some((f) => /^server\//.test(f.filename));
   const app = files.some((f) => !/^server\/|\.md$|^docs\//.test(f.filename));
   let text = `Auto-fix PR #${prNumber} merged into main.${app ? ' It touches the app too, so the APK build starts.' : ''}`;
+  // Prove it live (server/fixVerify.js): the worker's REPLAY is run on the live server once it's up.
+  try { const w = worker && typeof worker === 'object' ? worker : worker ? await require('./workers').get(worker) : null; if (w) await require('./fixVerify').onShipped(w, { server: serverSide }); } catch (e) { console.error(`fix verify failed: record PR #${prNumber}: ${e.message}`); }
   await require('./featureRequests').onTapMerged(prNumber, { willRedeploy: serverSide && process.env.EMPIRE_SUPERVISED === '1' }).catch(() => {});
-  if (serverSide) text += ` ${await require('./redeploy').requestRedeploy('autofix')}`;
+  // The PR is already merged here: a redeploy that can't start must say so, not read as a failed merge.
+  if (serverSide) text += ` ${await require('./redeploy').requestRedeploy('autofix').catch((e) => `It is merged but the redeploy could NOT start (${e.message.slice(0, 160)}), so it isn't live: say redeploy to J.A.R.V.I.S.`)}`;
   return text;
 }
 
@@ -117,15 +122,18 @@ async function run(kind, reason) {
   if (!process.env.GITHUB_TOKEN) return console.log('auto-fix: no GITHUB_TOKEN, so no worker can be started — skipping');
   const sha = process.env.EMPIRE_CODE_SHA || '';
   const w = await require('./workers').start({ kind: 'code', title: `Auto-fix: server ${kind}`, task: prompt(kind, reason, sha), purpose: 'autofix' });
-  console.log(`auto-fix: worker #${w.id} is looking into the restart`);
+  console.log(`auto-fix: job #${w.id} is looking into the restart`);
 }
 
 // The auto-fix worker reported (workers.report → onDone). Returns true: handled here.
 async function finish(w, kindLabel = '') {
   const { title, body } = parseReply(w.result);
-  const head = kindLabel ? `🛠 **${kindLabel} — ${w.title}** (worker #${w.id})` : `🛠 **Auto-fix — the server ${String(w.title).replace(/^Auto-fix: server /, '')}** (worker #${w.id})`;
-  const report = `${head}\n\n${body.slice(0, 3000)}${w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : ''}`;
-  if (w.status !== 'done') { await send(`${report}\n\n⚠️ The worker didn't finish (${w.status}).`); return true; }
+  const head = kindLabel ? `🛠 **${kindLabel} — ${w.title}** (job #${w.id})` : `🛠 **Auto-fix — the server ${String(w.title).replace(/^Auto-fix: server /, '')}** (job #${w.id})`;
+  // Plain and short (owner, 2026-12-11): what was wrong, what was done; the full report stays behind the link.
+  const W = require('./workers');
+  const pb = W.plainBody ? await W.plainBody(w, body, w.issueUrl || null) : { text: require('./fixVerify').keepSection(body, 3000), link: w.issueUrl || null };
+  const report = `${head}\n\n${pb.text}${pb.link ? `\n\nFull report: ${pb.link}` : ''}`;
+  if (w.status !== 'done') { await send(`${report}\n\n⚠️ I didn't finish (${w.status}).`); return true; }
   if (!/pushed/.test(w.pushed || '') || !title) { await send(`${report}\n\nNo code change, so there's nothing to merge.`); return true; }
   let pr;
   try { pr = await openPR(w.branch, title, body); } catch (e) {
@@ -135,7 +143,7 @@ async function finish(w, kindLabel = '') {
   }
   if (process.env.AUTO_FIX_MERGE === 'on') {
     let done;
-    try { done = await mergeFix(pr.number); } catch (e) { done = `⚠️ Merging it failed: ${e.message.slice(0, 200)}`; }
+    try { done = await mergeFix(pr.number, w); } catch (e) { done = `⚠️ Merging it failed: ${e.message.slice(0, 200)}`; }
     await send(`${report}\n\nPR #${pr.number}: ${pr.url}\n${done}`);
     return true;
   }
@@ -144,7 +152,7 @@ async function finish(w, kindLabel = '') {
   const label = `Merge ${kindLabel ? 'build' : 'auto-fix'} PR #${pr.number} and ship it`;
   const detail = `${title}\n${pr.url}\nSquash-merges it into main. Server changes go live on a redeploy (the server restarts, about 2 min); app changes start the APK build.`;
   await query('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [cid, 'jarvis', 'autofix_merge', label, detail, JSON.stringify({ pr: pr.number }), Date.now()]);
+    [cid, 'jarvis', 'autofix_merge', label, detail, JSON.stringify({ pr: pr.number, worker: w.id }), Date.now()]);
   await send(`${report}\n\nPR #${pr.number}: ${pr.url}`, { id: cid, label, detail });
   return true;
 }
@@ -159,9 +167,9 @@ async function afterRestart(kind, reason) {
     // A.R.A.'s restart note said J.A.R.V.I.S. would look; say why he isn't, rather than going quiet.
     return require('./loud').tellAra('autofix:skip', `About that restart: J.A.R.V.I.S. isn't starting another auto-fix, because ${state.sig === sig ? 'he already looked into this same problem today' : `one already ran in the last ${Math.round(GAP_MS() / 3600000)} hours`}. If it keeps happening, tell him and he'll dig in.`);
   }
-  await setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind })).catch(() => {});
+  await setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind, started: false })).catch(() => {});
   setTimeout(() => {
-    run(kind, reason).catch((e) => {
+    run(kind, reason).then(() => setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind, started: true })).catch(() => {})).catch((e) => {
       console.error('auto-fix failed:', e.message);
       require('./loud').tellAra('autofix:start', `The server ${kind}, and J.A.R.V.I.S. couldn't start looking into it: ${e.message.slice(0, 200)}. Ask him to check [SERVER_LOGS].`);
     });

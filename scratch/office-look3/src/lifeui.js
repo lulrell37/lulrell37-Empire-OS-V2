@@ -1,0 +1,338 @@
+// The game's real-life layer on screen (owner, 2026-12-12): a status pill (who you're playing, mood, money), the needs
+// panel, a tasks widget, live notifications from the Empire and his Telegram, the Empire HUD, and the phone with
+// Messages (the personas, same chat as Telegram and the app), Telegram (his own account), Alerts, Notes, Tasks, Money,
+// People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
+import {NEEDS, PLAYABLE} from './life.js';
+
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'; };
+const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const inApp = () => !!(window.ReactNativeWebView && window.ReactNativeWebView.postMessage);
+
+const CSS = `
+#lifePill{cursor:pointer;display:flex;gap:8px;align-items:center}#lifePill .mood{font-size:20px}#lifePill .nm{font-weight:700;font-size:13px}#lifePill .mn{font-size:11px;color:#9fc3e6}
+#needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
+.nrow{display:flex;align-items:center;gap:6px;margin:3px 0}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
+.mlet{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:#1c2a3c;font-size:11px}
+#tasksW{left:8px;top:64px;width:230px;pointer-events:auto;font-size:12px;display:none}#tasksW .t{display:flex;gap:6px;align-items:flex-start;margin:4px 0;cursor:pointer}
+#banners{left:50%;transform:translateX(-50%);top:max(60px,env(safe-area-inset-top));width:min(380px,calc(100vw - 16px));display:flex;flex-direction:column;gap:6px;z-index:25}
+.ban{background:rgba(10,16,28,.94);border:1px solid rgba(143,180,216,.45);border-radius:14px;padding:8px 12px;pointer-events:auto;cursor:pointer;animation:bin .25s ease-out;font-size:13px}
+.ban b{display:block;font-size:12px;color:#ffd24a}@keyframes bin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+#hudP{right:8px;top:60px;bottom:max(8px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 16px));overflow:auto;display:none;pointer-events:auto;font-size:13px;z-index:12}
+#hudP h4{margin:10px 0 4px;color:#ffd24a;font-size:13px;letter-spacing:.04em}#hudP .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(143,180,216,.12)}
+#phone{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));height:min(640px,calc(100vh - 80px));display:none;z-index:28;
+ background:#05080e;border:2px solid #2c3a4e;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden;flex-direction:column}
+#phone .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 6px;font-size:12px;color:#9fc3e6}
+#phone .scr{flex:1;overflow:auto;padding:8px 12px 12px;-webkit-user-select:text;user-select:text;touch-action:pan-y}
+#phone .home{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding-top:10px}
+#phone .app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;cursor:pointer;position:relative}
+#phone .ic{width:54px;height:54px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:26px}
+#phone .bd{position:absolute;top:-4px;right:6px;background:#ff3b30;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+#phone .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}#phone .hd button{padding:4px 9px}#phone .hd b{font-size:15px}
+#phone .li{padding:8px 6px;border-bottom:1px solid #18222f;cursor:pointer;font-size:13px}#phone .li small{color:#8aa4c0;display:block;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phone .msgs{display:flex;flex-direction:column;gap:6px}.mg{max-width:82%;padding:7px 10px;border-radius:14px;font-size:13px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word}
+.mg.me{align-self:flex-end;background:#1f6feb;color:#fff;border-bottom-right-radius:4px}.mg.them{align-self:flex-start;background:#1b2533;border-bottom-left-radius:4px}.mg small{display:block;opacity:.6;font-size:10px;margin-top:3px}
+#phone .comp{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #18222f}#phone input,#phone textarea{flex:1;font:inherit;font-size:14px;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:12px;padding:8px 10px;-webkit-user-select:text;user-select:text}
+#phone textarea{min-height:120px;width:100%;box-sizing:border-box}#phone .fld{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:12px;color:#9fc3e6}
+#phone .note{font-size:12px;color:#8aa4c0;margin:6px 0}#phone .err{color:#ff8a80;font-size:12px;margin:6px 0}#phone iframe{width:100%;flex:1;border:0;background:#fff;border-radius:8px;min-height:380px}
+#phone .homebar{height:22px;display:flex;justify-content:center;align-items:center;cursor:pointer}#phone .homebar i{width:120px;height:5px;border-radius:3px;background:#5a6a80}
+.rel span{display:block;font-size:12px;color:#ffd24a;margin-bottom:3px}.rrow{display:flex;align-items:center;gap:6px;font-size:11px}.rrow b{width:54px;font-weight:500}.rrow em{width:28px;text-align:right;font-style:normal}
+.rbar{flex:1;height:7px;background:#16202e;border-radius:4px;overflow:hidden}.rbar i{display:block;height:100%}
+`;
+
+const APPS = [
+  ['msgs', 'Messages', '💬', '#2f9e44'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
+  ['tasks', 'Tasks', '✅', '#1971c2'], ['money', 'Money', '💵', '#2b8a3e'], ['people', 'People', '❤️', '#c2255c'], ['web', 'Browser', '🌐', '#5f3dc4'],
+  ['hud', 'Empire', '📊', '#7a5c10'], ['settings', 'Settings', '⚙️', '#495057'],
+];
+// personas he can message for real (the server's roster); colours from the office where we have them
+const CHAT_PERSONAS = ['ara', 'jarvis', 'atlas', 'talon', 'aisha', 'haven', 'rogue', 'stephanie', 'selene', 'sage', 'scribe', 'scout', 'wire', 'woke', 'nova', 'pulse', 'hook', 'batman', 'abraham'];
+const NAMES = { sage: 'S.A.G.E.', scribe: 'S.C.R.I.B.E.', scout: 'S.C.O.U.T.', wire: 'W.I.R.E.', woke: 'W.O.K.E.', nova: 'N.O.V.A.', pulse: 'P.U.L.S.E.', hook: 'H.O.O.K.', batman: 'Batman', abraham: 'Abraham' };
+
+export class LifeUI {
+  constructor(o) {
+    Object.assign(this, o); this.app = null; this.badge = { alerts: 0, tg: 0 }; this.feed = LS.get('empire-feed', []); this.feedSince = LS.get('empire-feed-since', Date.now() - 6 * 3600e3);
+    this.tasks = []; this.hud = null; this.timers = {}; this.chatPending = {}; this.opts = LS.get('empire-ui', { tasksWidget: true });
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const el = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.innerHTML = html; this.mount.appendChild(e); return e; };
+    this.$needs = el('needs', 'hud pill'); this.$tasks = el('tasksW', 'hud pill'); this.$ban = el('banners', 'hud'); this.$hud = el('hudP', 'hud pill');
+    this.$phone = el('phone', ''); this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar"><i></i></div>';
+    this.$phone.querySelector('.homebar').onclick = () => this.show('home');
+    // top bar: status pill + phone, Empire HUD, switch character
+    const top = document.getElementById('top');
+    this.$pill = document.createElement('div'); this.$pill.className = 'pill'; this.$pill.id = 'lifePill'; top.insertBefore(this.$pill, top.children[1] || null);
+    this.$pill.onclick = () => { const v = this.$needs.style.display === 'block'; this.$needs.style.display = v ? 'none' : 'block'; this.$tasks.style.display = 'none'; if (v) this.renderTasks(); };
+    const btn = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; top.appendChild(b); return b; };
+    this.$bPhone = btn('📱 Phone', () => this.togglePhone()); btn('📊 Empire', () => this.toggleHud()); this.$bSwap = btn('🔄', () => this.onSwitch());
+    this.life.on(() => this.renderStatus());
+  }
+  start() { this.renderStatus(); this.poll(); setInterval(() => this.poll(), 20000); this.loadTasks(); setInterval(() => this.loadTasks(), 120000); }
+  tick(dt) { this._t = (this._t || 0) - dt; if (this._t <= 0) { this._t = .5; this.renderStatus(); } }
+
+  // ---- status, needs, tasks widget
+  renderStatus() {
+    const L = this.life, m = L.mood(), who = L.who, mon = L.s.money;
+    const html = `<span class="mood">${m.look[2]}</span><div><div class="nm">${esc(who.name)} · <span style="color:${m.look[1]}">${m.look[0]}</span></div><div class="mn">👛 ${money(mon.pocket)} · 🏦 ${money(mon.bank)}</div></div>`;
+    if (html !== this._ps) { this.$pill.innerHTML = html; this._ps = html; }
+    this.$bSwap.textContent = '🔄 Play ' + PLAYABLE[L.s.player === 'tarell' ? 'dion' : 'tarell'].name;
+    if (this.$needs.style.display === 'block') {
+      const n = L.me.needs;
+      this.$needs.innerHTML = `<h4>${esc(who.name)} — ${m.look[2]} ${m.look[0]}</h4>` + NEEDS.map((x) => { const v = Math.round(n[x.k]); const c = v > 60 ? '#7ee0a8' : v > 30 ? '#ffd24a' : '#ff6b6b'; return `<div class="nrow"><b>${x.icon} ${x.label}</b><div class="nbar"><i style="width:${v}%;background:${c}"></i></div></div>`; }).join('') +
+        (m.items.length ? `<div style="margin-top:6px">${m.items.map((i) => `<span class="mlet" style="color:${i.w >= 0 ? '#7ee0a8' : '#ff9a8a'}">${esc(i.label)}</span>`).join('')}</div>` : '') +
+        `<div class="note" style="margin-top:6px;color:#8aa4c0">Bathrooms everywhere · kitchens at home · food stands in the city</div>`;
+    }
+  }
+  async loadTasks() {
+    if (!this.api.linked) { this.$tasks.style.display = 'none'; return; }
+    try { const rows = await this.api.rows('tasks'); this.tasks = rows.filter((r) => !Number(r.completed)).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9'))); this.renderTasks(); if (this.app === 'tasks') this.show('tasks'); }
+    catch (e) { console.warn('tasks failed', e.message); }
+  }
+  renderTasks() {
+    if (!this.opts.tasksWidget || !this.api.linked || this.$needs.style.display === 'block') { this.$tasks.style.display = 'none'; return; }
+    const top = this.tasks.slice(0, 4);
+    this.$tasks.style.display = 'block';
+    this.$tasks.innerHTML = `<b style="font-size:12px">✅ TASKS · ${this.tasks.length} open</b>` + (top.length ? top.map((t) => `<div class="t" data-id="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') : '<div class="note">All clear.</div>');
+    this.$tasks.querySelectorAll('.t').forEach((d) => d.onclick = () => this.completeTask(d.dataset.id));
+  }
+  async completeTask(id) {
+    const t = this.tasks.find((x) => x.sync_id === id); if (!t) return;
+    try { await this.api.putRow('tasks', { ...t, completed: 1 }); this.tasks = this.tasks.filter((x) => x !== t); this.toast('Done: ' + t.title); this.life.fill({ fun: 4 }, 'work'); this.renderTasks(); if (this.app === 'tasks') this.show('tasks'); }
+    catch (e) { this.toast('Could not save: ' + e.message, 4000); }
+  }
+
+  // ---- notifications: Empire desks, his Telegram, his phone, the sentinel
+  async poll() {
+    if (!this.api.linked) return;
+    try {
+      const j = await this.api.get('/game/feed?since=' + this.feedSince, 15000); const items = (j.items || []).filter((i) => !this.feed.some((f) => f.id === i.id));
+      if (j.serverTime) this.feedSince = Math.max(this.feedSince, ...items.map((i) => i.t || 0)); LS.set('empire-feed-since', this.feedSince);
+      if (items.length) {
+        this.feed = [...this.feed, ...items].slice(-150); LS.set('empire-feed', this.feed);
+        for (const it of items.slice(-3)) this.banner(it);
+        this.badge.alerts += items.length; this.badge.tg += items.filter((i) => i.source === 'telegram').length;
+        if (this.app === 'alerts') this.show('alerts'); else if (this.app === 'home') this.show('home');
+      }
+    } catch (e) { if (!/404/.test(e.message)) console.warn('feed failed', e.message); }
+  }
+  banner(it) {
+    const b = document.createElement('div'); b.className = 'ban';
+    const icon = it.source === 'telegram' ? '✈️' : it.source === 'phone' ? '📱' : it.source === 'sentinel' ? '⚠️' : '🔔';
+    b.innerHTML = `<b>${icon} ${esc(it.title || it.from || it.persona || 'Empire')}</b>${esc(String(it.text || '').slice(0, 160))}`;
+    b.onclick = () => { b.remove(); this.openPhone(it.source === 'telegram' ? 'tg' : 'alerts'); };
+    this.$ban.prepend(b); while (this.$ban.children.length > 3) this.$ban.lastChild.remove();
+    setTimeout(() => b.remove(), 7000);
+  }
+
+  // ---- the Empire HUD
+  toggleHud() { const on = this.$hud.style.display !== 'block'; this.$hud.style.display = on ? 'block' : 'none'; if (on) this.loadHud(); }
+  async loadHud() {
+    if (!this.api.linked) { this.$hud.innerHTML = '<h4>EMPIRE HUD</h4><div class="note">Connect your server in Phone › Settings to see your real numbers here.</div>'; return; }
+    this.$hud.innerHTML = '<h4>EMPIRE HUD</h4><div class="note">Loading…</div>';
+    try { this.hud = await this.api.get('/game/hud', 25000); this.renderHud(); } catch (e) { this.$hud.innerHTML = `<h4>EMPIRE HUD</h4><div class="err">${esc(e.message)}</div>`; }
+  }
+  // The server's HUD bundle (GET /game/hud): each section laid out like the app's HUD; anything unknown falls back to renderVal.
+  renderHud() {
+    const h = this.hud || {}; if (!('tasks' in h) || !('score' in h)) return this.renderHudGeneric();
+    const err = (x) => x && x.error ? `<div class="err">${esc(x.error)}</div>` : '';
+    const row = (a, b2 = '') => `<div class="row"><span>${a}</span><span>${b2}</span></div>`;
+    const bar = (v, c) => `<div class="nbar" style="margin:3px 0 6px"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${c}"></i></div>`;
+    let o = '<div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0">EMPIRE HUD</h4><button id="hudR">↻</button></div>';
+    if (!h.score.error) o += `<div style="display:flex;gap:10px;margin:8px 0"><div class="pill" style="flex:1;text-align:center"><b style="font-size:22px;color:#ffd24a">${esc(h.score.score)}</b><br><small>Empire score</small></div><div class="pill" style="flex:1;text-align:center"><b style="font-size:22px">🔥 ${esc(h.score.streak)}</b><br><small>day streak</small></div></div>`;
+    const t = h.tasks; o += `<h4>✅ TASKS</h4>` + (err(t) || row(`${t.open} open`, `${t.doneToday} done today`) + (t.list || []).slice(0, 6).map((x) => row(`${x.overdue ? '<span style="color:#ff6b6b">●</span> ' : ''}${esc(x.title)}`, esc(x.due ? String(x.due).slice(5, 10) : ''))).join(''));
+    const r = h.routine; if (r && !r.error && r.total) o += `<h4>🌅 ROUTINE · ${r.done}/${r.total}</h4>` + bar(r.done / r.total * 100, '#7ee0a8') + r.items.slice(0, 8).map((x) => row(`${x.done ? '✓' : '○'} ${esc(x.label)}`)).join('');
+    const bm = h.batman; if (bm && !bm.error && bm.today) o += `<h4>🦇 BATMAN PROTOCOL</h4>` + row(esc(typeof bm.today === 'string' ? bm.today : bm.today.title || bm.today.label || JSON.stringify(bm.today)), bm.done ? '✓ done' : 'today');
+    const bz = h.businesses; o += `<h4>💼 BUSINESS · THIS MONTH</h4>` + (err(bz) || (bz.length ? bz.map((x) => row(esc(x.name), `${money(x.revenue)} / ${money(x.target)}`) + bar(x.target ? x.revenue / x.target * 100 : 0, '#d4a017')).join('') : '<div class="note">No targets set.</div>'));
+    const tr = h.trading; if (tr) o += `<h4>📈 T.A.L.O.N.${tr.halted ? ' · <span style="color:#ff6b6b">stopped</span>' : ''}</h4>` + (err(tr) || row(`${(tr.open || []).length} open`, `today ${money(tr.plToday)} (${tr.closedToday} closed)`) + (tr.open || []).slice(0, 5).map((x) => row(`${esc(x.symbol)} ${esc(x.side)}`, `@ ${esc(x.entry)} · SL ${esc(x.stop)} · TP ${esc(x.target)}`)).join(''));
+    const wk = [...(Array.isArray(h.workers) ? h.workers : []), ...(Array.isArray(h.jobs) ? h.jobs : [])]; if (wk.length) o += `<h4>🛠 WORKERS & JOBS</h4>` + wk.slice(0, 6).map((x) => row(esc(x.title || ''), x.percent != null ? Math.round(x.percent) + '%' : esc(x.status || '')) + (x.percent != null ? bar(x.percent, '#6fb3ff') : '')).join('');
+    if (h.calendar && h.calendar.text) o += `<h4>📅 CALENDAR</h4><div style="white-space:pre-wrap;font-size:12px">${esc(String(h.calendar.text).slice(0, 700))}</div>`;
+    if (h.weather && h.weather.text) o += `<h4>🌤 WEATHER</h4><div style="white-space:pre-wrap;font-size:12px">${esc(String(h.weather.text).split('\n').slice(0, 4).join('\n'))}</div>`;
+    const d = h.daily; if (d && !d.error && (d.word || d.verse)) o += `<h4>⭐ TODAY</h4>` + (d.word ? `<div><b>${esc(d.word)}</b> <small>${esc(d.phonetic || '')}</small><br><small>${esc(d.def || '')}</small></div>` : '') + (d.verse ? `<div style="margin-top:6px;font-size:12px">“${esc(d.verse)}” <small>${esc(d.verseRef || '')}</small></div>` : '') + (d.fact ? `<div style="margin-top:6px;font-size:12px">💡 ${esc(d.fact)}</div>` : '');
+    const n = h.news; if (n && n.brief) o += `<h4>📰 W.I.R.E.</h4><div style="white-space:pre-wrap;font-size:12px">${esc(String(n.brief).slice(0, 600))}…</div>`;
+    this.$hud.innerHTML = o; const rb = this.$hud.querySelector('#hudR'); if (rb) rb.onclick = () => this.loadHud();
+  }
+  renderHudGeneric() {
+    const h = this.hud || {}; let out = '<div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0">EMPIRE HUD</h4><button id="hudR">↻</button></div>';
+    const title = (k) => ({ tasks: '✅ Tasks', routine: '🌅 Routine', batman: '🦇 Batman Protocol', hud: '⭐ Today', daily: '⭐ Today', business: '💼 Business vs target', revenue: '💼 Business vs target', trading: '📈 T.A.L.O.N.', positions: '📈 T.A.L.O.N.', workers: '🛠 Workers & jobs', jobs: '🛠 Workers & jobs', calendar: '📅 Today\'s calendar', weather: '🌤 Weather', money: '💵 Money' }[k] || k);
+    for (const [k, v] of Object.entries(h)) { if (['ok', 'serverTime', 'generatedAt'].includes(k)) continue; out += `<h4>${esc(title(k))}</h4>` + this.renderVal(v, 0); }
+    this.$hud.innerHTML = out; const r = this.$hud.querySelector('#hudR'); if (r) r.onclick = () => this.loadHud();
+  }
+  // generic, safe rendering of whatever a section holds
+  renderVal(v, depth) {
+    if (v == null) return '<div class="note">—</div>';
+    if (v && v.error) return `<div class="err">${esc(v.error)}</div>`;
+    if (Array.isArray(v)) { if (!v.length) return '<div class="note">Nothing.</div>'; return v.slice(0, 12).map((x) => typeof x === 'object' ? `<div class="row"><span>${esc(x.title || x.name || x.business || x.symbol || x.summary || x.label || x.text || JSON.stringify(x).slice(0, 60))}</span><span>${esc(x.percent != null ? Math.round(x.percent) + '%' : x.amount != null ? money(x.amount) : x.pl != null ? money(x.pl) : x.when || x.time || x.start || x.status || x.side || (x.done != null ? (x.done ? '✓' : '') : ''))}</span></div>` : `<div class="row"><span>${esc(x)}</span></div>`).join(''); }
+    if (typeof v === 'object') { if (depth > 1) return `<div class="note">${esc(JSON.stringify(v).slice(0, 200))}</div>`; return Object.entries(v).map(([k, x]) => typeof x === 'object' && x !== null ? `<div style="margin-left:${depth * 8}px"><small style="color:#9fc3e6">${esc(k)}</small>${this.renderVal(x, depth + 1)}</div>` : `<div class="row"><span>${esc(k)}</span><span>${esc(typeof x === 'number' && /amount|revenue|target|pl|total|mtd/i.test(k) ? money(x) : x)}</span></div>`).join(''); }
+    return `<div class="row"><span>${esc(v)}</span></div>`;
+  }
+
+  // ---- the phone
+  togglePhone() { this.$phone.style.display === 'flex' ? this.closePhone() : this.openPhone('home'); }
+  openPhone(app = 'home') { this.$phone.style.display = 'flex'; this.show(app); }
+  closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); }
+  openChat(persona) { this.openPhone('msgs'); this.chat(persona); }
+  head(title, back = 'home') { return `<div class="hd"><button data-back="${back}">‹</button><b>${esc(title)}</b></div>`; }
+  wire(scr) { scr.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => this.show(b.dataset.back)); }
+  needLink(scr, what) { scr.innerHTML = this.head(what) + `<div class="note">Connect your Empire server first: Phone › Settings (server address + your token). It stays in this browser only.</div>`; this.wire(scr); }
+  show(app) {
+    clearInterval(this.timers.chat); this.app = app; const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const comp = this.$phone.querySelector('.comp'); if (comp) comp.remove();
+    if (app === 'home') {
+      scr.innerHTML = `<div class="home">${APPS.map(([k, n, ic, c]) => `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${this.badge[k] ? `<span class="bd">${this.badge[k]}</span>` : ''}</div>`).join('')}</div>` +
+        `<div class="note" style="margin-top:18px">${this.api.linked ? '🟢 Connected to your Empire' : '⚪ Not connected — open Settings'}</div>`;
+      scr.querySelectorAll('.app').forEach((a) => a.onclick = () => this.show(a.dataset.app)); return;
+    }
+    const fn = this['app_' + app]; if (fn) fn.call(this, scr);
+  }
+
+  // Messages: the personas, the same conversation as Telegram and the app
+  app_msgs(scr) {
+    scr.innerHTML = this.head('Messages') + CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li" data-p="${id}"><span style="color:${p ? p.color : '#9fc3e6'}">●</span> ${esc(nm)}<small>${p ? esc(p.role) : ''}</small></div>`; }).join('');
+    this.wire(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
+  }
+  async chat(persona) {
+    const scr = this.$phone.querySelector('.scr'); this.app = 'chat:' + persona; const p = this.PERSONAS[persona]; const nm = p ? p.name : NAMES[persona] || persona;
+    if (!this.api.linked) return this.needLink(scr, nm);
+    scr.innerHTML = this.head(nm, 'msgs') + '<div class="msgs"><div class="note">Loading your conversation…</div></div>'; this.wire(scr);
+    const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input placeholder="Message ' + esc(nm) + '…"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
+    const inp = comp.querySelector('input'), send = async () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; await this.sendChat(persona, t); };
+    comp.querySelector('button').onclick = send; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    const load = async () => { try { const j = await this.api.get(`/chat/${persona}?limit=40`); if (this.app !== 'chat:' + persona) return; this.drawThread(persona, j.messages || []); } catch (e) { const m = scr.querySelector('.msgs'); if (m) m.innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    await load(); this.timers.chat = setInterval(load, 15000);
+  }
+  drawThread(persona, msgs) {
+    const box = this.$phone.querySelector('.msgs'); if (!box) return;
+    const pend = this.chatPending[persona];
+    box.innerHTML = msgs.map((m) => `<div class="mg ${m.role === 'user' ? 'me' : 'them'}">${esc(m.content)}<small>${m.ts ? ago(m.ts) : ''}</small></div>`).join('') + (pend ? `<div class="mg me">${esc(pend)}</div><div class="mg them">…</div>` : '');
+    const scr = this.$phone.querySelector('.scr'); scr.scrollTop = scr.scrollHeight;
+  }
+  async sendChat(persona, text) {
+    this.chatPending[persona] = text; const box = this.$phone.querySelector('.msgs'); if (box) { box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); const s = this.$phone.querySelector('.scr'); s.scrollTop = s.scrollHeight; }
+    this.life.fill({ social: 8 }, 'talked'); this.life.save();
+    try {
+      let j = await this.api.post(`/game/talk/${persona}`, { text }, 60000);
+      for (let i = 0; j.pending && i < 60; i++) { await new Promise((r) => setTimeout(r, 4000)); j = await this.api.get(`/game/talk/result/${encodeURIComponent(j.pending)}`, 20000); }
+      delete this.chatPending[persona];
+      if (this.app === 'chat:' + persona) { const t = await this.api.get(`/chat/${persona}?limit=40`); this.drawThread(persona, t.messages || []); }
+      else this.banner({ title: (this.PERSONAS[persona] || {}).name || persona, text: j.reply || 'Replied.', source: 'persona' });
+    } catch (e) { delete this.chatPending[persona]; this.toast('Message failed: ' + e.message, 5000); if (this.app === 'chat:' + persona) this.chat(persona); }
+  }
+
+  // Telegram: his own account (signed in once on the server)
+  async app_tg(scr) {
+    this.badge.tg = 0; if (!this.api.linked) return this.needLink(scr, 'Telegram');
+    scr.innerHTML = this.head('Telegram') + '<div class="note">Checking…</div>'; this.wire(scr);
+    let st; try { st = await this.api.get('/game/tg/status'); } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div><div class="note">Your server doesn't have the Telegram link yet (it ships with the next server update).</div>`; this.wire(scr); return; }
+    if (st.status !== 'connected') return this.tgLogin(scr, st);
+    try {
+      const j = await this.api.get('/game/tg/dialogs'); const ds = j.dialogs || [];
+      scr.innerHTML = this.head('Telegram') + ds.map((d) => `<div class="li" data-id="${esc(d.peerId)}" data-t="${esc(d.title)}">${d.unread ? `<span class="bd" style="position:static;display:inline-flex;margin-right:6px">${d.unread}</span>` : ''}${esc(d.title)}<small>${esc(d.last ? (d.last.out ? 'You: ' : '') + d.last.text : '')}</small></div>`).join('');
+      this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.tgChat(d.dataset.id, d.dataset.t));
+    } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div>`; this.wire(scr); }
+  }
+  tgLogin(scr, st) {
+    scr.innerHTML = this.head('Telegram') + `<div class="note">Sign your Telegram into your Empire server once. ${st && st.error ? '<br><span style="color:#ff8a80">' + esc(st.error) + '</span><br>' : ''}${st && st.status === 'needs_api' ? 'First, give J.A.R.V.I.S. your API ID and hash from my.telegram.org (tell him: "TG_USER_API: id | hash").' : ''}</div>
+      <div class="fld">Phone number (with country code)<input id="tgPh" placeholder="+1…"></div><button id="tgSend">Send me the code</button>
+      <div class="fld">Code from Telegram<input id="tgCode" inputmode="numeric"></div><div class="fld">Two-step password (if you have one)<input id="tgPw" type="password"></div><button id="tgIn">Sign in</button><div class="err" id="tgErr"></div>`;
+    this.wire(scr); const err = (m) => scr.querySelector('#tgErr').textContent = m || '';
+    scr.querySelector('#tgSend').onclick = async () => { err(''); try { await this.api.post('/game/tg/login', { phone: scr.querySelector('#tgPh').value.trim() }); err('Code sent. Check Telegram.'); } catch (e) { err(e.message); } };
+    scr.querySelector('#tgIn').onclick = async () => { err(''); try { await this.api.post('/game/tg/code', { code: scr.querySelector('#tgCode').value.trim(), password: scr.querySelector('#tgPw').value || undefined }); this.show('tg'); } catch (e) { err(e.message); } };
+  }
+  async tgChat(id, title) {
+    const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat'; scr.innerHTML = this.head(title, 'tg') + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr);
+    const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input placeholder="Message"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
+    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (this.app !== 'tgchat') return; const box = scr.querySelector('.msgs'); box.innerHTML = (j.messages || []).map((m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`).join(''); scr.scrollTop = scr.scrollHeight; } catch (e) { scr.querySelector('.msgs').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    const inp = comp.querySelector('input'), send = async () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); load(); } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
+    comp.querySelector('button').onclick = send; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); this.timers.chat = setInterval(load, 10000);
+  }
+
+  app_alerts(scr) {
+    this.badge.alerts = 0; const items = [...this.feed].reverse();
+    scr.innerHTML = this.head('Alerts') + (this.api.linked ? '' : '<div class="note">Not connected.</div>') + (items.length ? items.map((i) => `<div class="li">${i.source === 'telegram' ? '✈️' : i.source === 'phone' ? '📱' : i.source === 'sentinel' ? '⚠️' : '🔔'} <b>${esc(i.title || i.from || i.persona || '')}</b> <span style="color:#8aa4c0;font-size:11px">${i.t ? ago(i.t) : ''}</span><small style="white-space:normal">${esc(String(i.text || '').slice(0, 400))}</small></div>`).join('') : '<div class="note">Nothing yet. Everything your desks, Telegram and phone send you will land here.</div>');
+    this.wire(scr);
+  }
+
+  // Notes: the app's synced notes (the same ones the personas read)
+  async app_notes(scr) {
+    if (!this.api.linked) return this.needLink(scr, 'Notes');
+    scr.innerHTML = this.head('Notes') + '<button id="nNew">＋ New note</button><div id="nl"><div class="note">Loading…</div></div>'; this.wire(scr);
+    scr.querySelector('#nNew').onclick = () => this.editNote({});
+    try { const rows = (await this.api.rows('notes')).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)); this.notes = rows;
+      scr.querySelector('#nl').innerHTML = rows.length ? rows.slice(0, 80).map((n) => `<div class="li" data-id="${esc(n.sync_id)}">${esc(n.title || 'Untitled')}<small>${esc(String(n.content || '').slice(0, 90))}</small></div>`).join('') : '<div class="note">No notes yet.</div>';
+      scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.editNote(rows.find((r) => r.sync_id === d.dataset.id)));
+    } catch (e) { scr.querySelector('#nl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  }
+  editNote(n) {
+    const scr = this.$phone.querySelector('.scr'); this.app = 'note';
+    scr.innerHTML = this.head(n.sync_id ? 'Note' : 'New note', 'notes') + `<div class="fld">Title<input id="nT"></div><textarea id="nC" rows="14"></textarea><button id="nS">Save</button>`; this.wire(scr);
+    scr.querySelector('#nT').value = n.title || ''; scr.querySelector('#nC').value = n.content || '';
+    scr.querySelector('#nS').onclick = async () => { const now = Date.now(); try { await this.api.putRow('notes', { ...n, title: scr.querySelector('#nT').value, content: scr.querySelector('#nC').value, created_at: n.created_at || now }); this.toast('Note saved.'); this.show('notes'); } catch (e) { this.toast('Not saved: ' + e.message, 4000); } };
+  }
+
+  async app_tasks(scr) {
+    if (!this.api.linked) return this.needLink(scr, 'Tasks');
+    scr.innerHTML = this.head('Tasks') + `<div style="display:flex;gap:6px"><input id="tN" placeholder="New task"><button id="tA">Add</button></div>` +
+      (this.tasks.length ? this.tasks.map((t) => `<div class="li" data-id="${esc(t.sync_id)}">☐ ${esc(t.title)}<small>${esc([t.due_date, t.priority !== 'normal' ? t.priority : ''].filter(Boolean).join(' · '))}</small></div>`).join('') : '<div class="note">No open tasks.</div>') +
+      `<label class="note" style="display:block;margin-top:10px"><input type="checkbox" id="tW" ${this.opts.tasksWidget ? 'checked' : ''}> Show the tasks widget on screen</label>`;
+    this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.completeTask(d.dataset.id));
+    scr.querySelector('#tW').onchange = (e) => { this.opts.tasksWidget = e.target.checked; LS.set('empire-ui', this.opts); this.renderTasks(); };
+    const add = async () => { const t = scr.querySelector('#tN').value.trim(); if (!t) return; try { await this.api.putRow('tasks', { title: t, notes: '', due_date: null, priority: 'normal', completed: 0, created_at: Date.now() }); this.toast('Task added.'); await this.loadTasks(); this.show('tasks'); } catch (e) { this.toast('Not added: ' + e.message, 4000); } };
+    scr.querySelector('#tA').onclick = add;
+  }
+
+  // Money: a mirror of real life. Only he changes it (here, or by telling A.R.A. / A.T.L.A.S.).
+  app_money(scr) {
+    const m = this.life.s.money;
+    scr.innerHTML = this.head('Money') + `<div class="note">Keep these matching real life. The game never spends them.</div>
+      <div class="fld">👛 Pocket (cash)<input id="mP" inputmode="decimal" value="${esc(m.pocket)}"></div><div class="fld">🏦 Bank<input id="mB" inputmode="decimal" value="${esc(m.bank)}"></div>
+      <div class="fld">Note (optional)<input id="mN" placeholder="e.g. paid rent"></div><button id="mS">Save</button>
+      <h4 style="margin:14px 0 4px;font-size:13px">History</h4>` + ([...(m.history || [])].reverse().slice(0, 30).map((h) => `<div class="li">${h.field === 'bank' ? '🏦' : '👛'} ${money(h.from)} → <b>${money(h.to)}</b><small>${esc(h.note || '')} ${h.by && h.by !== 'game' ? '· by ' + esc(h.by) : ''} · ${ago(h.t)}</small></div>`).join('') || '<div class="note">No changes yet.</div>');
+    this.wire(scr);
+    scr.querySelector('#mS').onclick = () => { const note = scr.querySelector('#mN').value.trim(); const p = parseFloat(String(scr.querySelector('#mP').value).replace(/[$,]/g, '')), b = parseFloat(String(scr.querySelector('#mB').value).replace(/[$,]/g, ''));
+      if (!Number.isFinite(p) || !Number.isFinite(b)) return this.toast('Enter numbers.'); this.life.setMoney('pocket', p, note); this.life.setMoney('bank', b, note); this.toast('Money updated.'); this.show('money'); };
+  }
+
+  app_people(scr) {
+    const L = this.life, pre = L.s.player + ':';
+    const list = Object.entries(L.s.rel).filter(([k]) => k.startsWith(pre)).map(([k, r]) => ({ id: k.slice(pre.length), ...r })).sort((a, b) => b.friend - a.friend);
+    scr.innerHTML = this.head('People — ' + L.who.name) + (list.length ? list.map((r) => `<div class="li" data-id="${esc(r.id)}"><b>${esc(r.name || r.id)}</b><small style="white-space:normal">${esc(L.relLabel(r))} · friendship ${r.friend}${r.family ? '' : ' · romance ' + r.romance}${r.last ? ' · ' + ago(r.last) : ''}</small></div>`).join('') + '<div class="note">Tap someone to mark them as family (no romance) or not.</div>' : '<div class="note">Nobody yet. Tap anyone in the world and pick 💬 Social.</div>');
+    this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => { const r = L.rel(d.dataset.id); r.family = !r.family; if (r.family) r.romance = 0; L.touch(); L.save(); this.show('people'); });
+  }
+
+  // Browser: real internet. Sites that refuse to load inside another page open in the real browser (or the app's).
+  app_web(scr) {
+    const marks = LS.get('empire-marks', [['YouTube', 'https://www.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Google', 'https://www.google.com'], ['Weather', 'https://forecast.weather.gov']]);
+    scr.innerHTML = this.head('Browser') + `<div style="display:flex;gap:6px"><input id="wU" placeholder="Search or type a web address"><button id="wG">Go</button></div>
+      <div id="wM" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${marks.map(([n, u]) => `<button data-u="${esc(u)}">${esc(n)}</button>`).join('')}</div><div id="wV"></div>`;
+    this.wire(scr); scr.style.display = 'flex'; scr.style.flexDirection = 'column';
+    const go = (raw) => { let u = String(raw || '').trim(); if (!u) return;
+      if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u);
+      const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/); const frameUrl = yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1` : u;
+      const blocked = /google\.|instagram\.com|facebook\.com|x\.com|twitter\.com|linkedin\.com|chase\.com|bankofamerica|paypal\.com|tiktok\.com|^https:\/\/(www\.)?youtube\.com\/?$/i.test(u) && !yt;
+      const v = scr.querySelector('#wV'); v.style.display = 'flex'; v.style.flexDirection = 'column'; v.style.flex = '1';
+      v.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><small style="flex:1;color:#8aa4c0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u)}</small><button id="wO">Open outside ↗</button><button id="wB">☆</button></div>` +
+        (blocked ? `<div class="note">This site doesn't allow being shown inside another page. Tap "Open outside" and it opens in your ${inApp() ? 'in-app' : 'real'} browser.</div>` : `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe><div class="note">Blank? The site blocks embedding: use "Open outside".</div>`);
+      const f = v.querySelector('iframe'); if (f) f.src = frameUrl;
+      v.querySelector('#wO').onclick = () => this.openOutside(u);
+      v.querySelector('#wB').onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
+    };
+    scr.querySelector('#wG').onclick = () => go(scr.querySelector('#wU').value); scr.querySelector('#wU').onkeydown = (e) => { if (e.key === 'Enter') go(e.target.value); };
+    scr.querySelectorAll('[data-u]').forEach((b) => b.onclick = () => go(b.dataset.u));
+  }
+  openOutside(u) { if (inApp()) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'openUrl', url: u })); else window.open(u, '_blank', 'noopener'); }
+
+  app_hud(scr) { this.closePhone(); this.$hud.style.display = 'block'; this.loadHud(); }
+
+  app_settings(scr) {
+    scr.innerHTML = this.head('Settings') + `<div class="note">Your Empire server. The token stays in this browser only; it's never in the game file.</div>
+      <div class="fld">Server address<input id="sS" placeholder="https://…replit.app" value="${esc(this.api.base)}"></div>
+      <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>
+      <h4 style="margin:16px 0 6px;font-size:13px">Playing as</h4><button id="sW">🔄 Switch to ${esc(PLAYABLE[this.life.s.player === 'tarell' ? 'dion' : 'tarell'].name)}</button>
+      <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div>`;
+    this.wire(scr);
+    scr.querySelector('#sW').onclick = () => { this.closePhone(); this.onSwitch(); };
+    scr.querySelector('#sC').onclick = async () => { const r = scr.querySelector('#sR'); this.api.setLink(scr.querySelector('#sS').value, scr.querySelector('#sT').value); r.textContent = 'Checking…';
+      try { await this.api.get('/sync/pull?since=' + (Date.now() - 1000) + '&tables=tasks', 15000); r.textContent = '🟢 Connected.'; await this.life.load(); this.loadTasks(); this.poll(); } catch (e) { r.textContent = '🔴 ' + e.message; } };
+  }
+}

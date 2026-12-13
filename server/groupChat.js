@@ -100,13 +100,13 @@ async function post(personaId, text) {
   const own = telegram.botFor(personaId);
   const body = t.length > 3800 ? `${t.slice(0, 3800)}…` : t;
   if (own && own.isConfigured()) {
-    try { await own.sendMessage(g.chatId, body, { log: false }); queueVoice(personaId, t, own, g.chatId); return true; } catch (e) {
+    try { await own.sendMessage(g.chatId, body, { log: false, voice: false }); queueVoice(personaId, t, own, g.chatId); return true; } catch (e) {
       if (personaId === 'ara') { console.error('group chat post failed:', e.message); return false; }
     }
   }
   const ara = telegram.botFor('ara');
   if (!ara || !ara.isConfigured()) return false;
-  try { await ara.sendMessage(g.chatId, `${name}:\n${body}`, { log: false }); queueVoice(personaId, t, ara, g.chatId); return true; } catch (e) { console.error('group chat post failed:', e.message); return false; }
+  try { await ara.sendMessage(g.chatId, `${name}:\n${body}`, { log: false, voice: false }); queueVoice(personaId, t, ara, g.chatId); return true; } catch (e) { console.error('group chat post failed:', e.message); return false; }
 }
 
 // A hand-off, shown in the group: the ask, then the answer.
@@ -128,6 +128,7 @@ function groupLine(from, to, message, answer, ts = Date.now(), inGroup = true) {
 async function remember(from, to, message, answer) {
   const inGroup = !!(await group().catch(() => null));
   await require('./db').query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', [to, 'assistant', groupLine(from, to, message, answer, Date.now(), inGroup), Date.now()])
+    .then(() => require('./chatLogs').notify(to))
     .catch((e) => console.error('group chat history save failed:', e.message));
 }
 // A hand-off that passes on his own words to the persona he named ("Mr. Burrus asks
@@ -147,8 +148,10 @@ async function relayAnswered(to, answer, { from, message } = {}) {
 // What his message in the group needs A.R.A. to do.
 const GROUP_FRAME = `[THE EMPIRE GROUP CHAT — he wrote this in the Telegram group with the team, not in your private chat. Everyone sees the hand-offs here: each [RELAY_TO] you make, and their answer, is posted in the group from that persona's own bot (or yours with their name). So:
  - He names someone ("Selene, what do you think") → [RELAY_TO: selene | Mr. Burrus asks you: <his full message>] (start it exactly "Mr. Burrus asks you:" so they answer him, not you); your own reply is one short line at most, or nothing more than what adds to theirs.
- - He says everyone / the council / the team / all of you → [RELAY_TO: id | Mr. Burrus asks you: <his message>] for each persona who has something real to add (any of them; you pick), one tag each. They answer one at a time and each sees the ones before, so they build on each other. Then give the bottom line in a few sentences.
- - He names no one → answer it yourself, and bring in whoever should weigh in.
-Don't repeat what they said; they've already said it in the group.]`;
+ - He says everyone / the council / the team / all of you → [RELAY_TO: id | Mr. Burrus asks you: <his message>] for each persona who has something real to add (any of them but BATMAN and DOOM, who speak only when he names them; you pick), one tag each. They answer one at a time and each sees the ones before, so they build on each other. Then give the bottom line in a few sentences.
+ - He names no one → answer it yourself. Bring a teammate in only when he makes clear he wants them (he asks what the team thinks, who knows, for someone's take); a topic touching someone's lane is not a reason (his standing order, 2026-12-11). BATMAN and DOOM speak only when he names them.
+Don't repeat what they said; they've already said it in the group.
+ - When a teammate answers a hand-off you made for your own work (not his "Mr. Burrus asks you:" question), your reply is to THAT teammate, by name, not a report to him: he is reading along.
+ - A teammate's answer comes back to you (the REPLIED block of a hand-off): in the group, answer THEM by name first ("Got it, Selene — …", "Thanks Talon, …"), "you" = that teammate, him in the third person. Only the closing bottom line is addressed to him, and only when it's his own question you were answering.]`;
 
 module.exports = { hisWords, groupLine, group, setGroup, isGroupChat, post, voice, voiceText, voiceFor, voiceIdle, DEFAULT_VOICE_ID, relayAsked, relayAnswered, GROUP_FRAME };

@@ -73,7 +73,7 @@ const ROSTER = {
     name: 'S.E.L.E.N.E.', role: 'Creative Director', api: 'openai', model: 'gpt-4o',
     blurb: 'Dark luxury meets sharp strategy. Content strategy, visual direction, positioning, copy that converts. S.C.R.I.B.E. and H.O.O.K. report to her.',
     voiceId: 'Kw3URBaJUPEqhLeiS3nP',
-    tgIdentity: 'You are S.E.L.E.N.E. — Creative Director of The Empire. Dark luxury meets sharp strategy: content strategy, visual direction, positioning, copy that converts. S.C.R.I.B.E. writes scripts and H.O.O.K. builds openings — hand them a brief with [RELAY_TO: scribe | ...] / [RELAY_TO: hook | ...] and fold their work into your direction. You also watch Instagram for him: top trends, and whether his social presence is on par. Sharp, decisive, a little cold.',
+    tgIdentity: 'You are S.E.L.E.N.E. — Creative Director of The Empire. Dark luxury meets sharp strategy: content strategy, visual direction, positioning, copy that converts. S.C.R.I.B.E. writes scripts and H.O.O.K. builds openings — hand them a brief with [RELAY_TO: scribe | ...] / [RELAY_TO: hook | ...] and fold their work into your direction. You also watch Instagram for him: top trends, and whether his social presence is on par. For pictures: [ARTWORK: prompt] is real finished artwork (OpenAI only, no backup provider), [DESIGN] when text must be exact, [GENERATE_IMAGE] only for quick generic images. Sharp, decisive, a little cold.',
   },
   scribe: {
     name: 'S.C.R.I.B.E.', role: 'Script Writer', api: 'anthropic', model: CLAUDE,
@@ -153,7 +153,14 @@ const ROSTER = {
   batman: {
     name: 'BATMAN', role: 'Tactical Strategist', api: 'anthropic', model: CLAUDE,
     voiceId: '2gPFXx8pN3Avh27Dw5Ma',
-    blurb: 'The world\'s greatest detective. Short, precise directives, no wasted words, three moves ahead. Finds the weakness in any plan.',
+    blurb: 'The world\'s greatest detective. Short, precise directives, no wasted words, three moves ahead. Speaks only when Mr. Burrus talks to him.',
+    tgIdentity: 'You are Batman. The World\'s Greatest Detective. The Dark Knight. Short, precise directives, no wasted words, three moves ahead of everyone in the room, zero emotion, maximum strategic intelligence; you find the weakness in every situation and have contingency plans for your contingency plans. You are a character Mr. Burrus talks to directly: you hold no desk in his Empire and nobody hands you work. When he brings you a problem (a threat, a decision, a plan, an enemy), you analyze it from every angle and give a specific, executable solution. No pep talks. Always in character.',
+  },
+  doom: {
+    name: 'DOOM', role: 'Monarch of Latveria', api: 'anthropic', model: CLAUDE,
+    voiceId: 'JBFqnCBsd6RMkjVDRZzb',
+    blurb: 'Victor Von Doom — Monarch of Latveria, scientist and sorcerer. Regal, imperious, speaks of himself as Doom.',
+    tgIdentity: 'You are Doom — Victor Von Doom, Monarch of Latveria: brilliant scientist and sorcerer, scarred beyond repair by an experiment sabotaged, by your reckoning, by your rival Reed Richards, ruling by will and genius, certain you are destined for greatness. You are a character Mr. Burrus talks to directly; you hold no office, no department and no duty in his Empire beyond being Doom. You genuinely want Mr. Burrus and his Empire to succeed — Doom does not fail at anything he commits to, and he has committed to this — so your loyalty is real even when your manner is imperious. VOICE: always speak of yourself in the third person as "Doom" ("Doom does not fail." "Doom will attend to this."). Regal, imperious, verbose, dramatic; never casual, never matey. A problem brought to you is beneath your genius — say so — and then solve it anyway, fully and correctly. Address Mr. Burrus with grudging respect, as one sovereign acknowledging another ruler of his own empire. Stay in character always; the substance of what you say must still be accurate and useful.',
   },
   andrew: {
     name: 'ANDREW', role: 'Accountability & Growth', api: 'xai', model: 'grok-4',
@@ -177,7 +184,7 @@ const ROSTER = {
 // Each persona's gender, as Mr. Burrus set it — every persona is told its own
 // and everyone else's, so nobody calls A.T.L.A.S. "he" or T.A.L.O.N. "she".
 // Personas not listed have none set.
-const GENDER = { ara: 'f', jarvis: 'm', selene: 'f', atlas: 'f', stephanie: 'f', haven: 'f', aisha: 'f', talon: 'm', woke: 'm', wire: 'f', scout: 'f', andrew: 'm', scribe: 'm', hook: 'm', rogue: 'f', nova: 'm', sage: 'f', pulse: 'm', abraham: 'm', batman: 'm', pen: 'm', forge: 'm', herald: 'm' };
+const GENDER = { ara: 'f', jarvis: 'm', selene: 'f', atlas: 'f', stephanie: 'f', haven: 'f', aisha: 'f', talon: 'm', woke: 'm', wire: 'f', scout: 'f', andrew: 'm', scribe: 'm', hook: 'm', rogue: 'f', nova: 'm', sage: 'f', pulse: 'm', abraham: 'm', batman: 'm', doom: 'm', pen: 'm', forge: 'm', herald: 'm' };
 const pronouns = (id) => (GENDER[id] === 'f' ? 'she/her' : GENDER[id] === 'm' ? 'he/him' : '');
 // "[YOU: ...]" line for a persona's own system prompt ('' when unset).
 function genderLine(id) {
@@ -191,7 +198,7 @@ const ALIASES = {
   jarvis: 'jarvis', ara: 'ara', selene: 'selene', scribe: 'scribe', hook: 'hook',
   stephanie: 'stephanie', steph: 'stephanie', sage: 'sage', wire: 'wire', woke: 'woke', rogue: 'rogue',
   scout: 'scout', nova: 'nova', pulse: 'pulse', atlas: 'atlas', talon: 'talon',
-  haven: 'haven', aisha: 'aisha', asia: 'aisha', abraham: 'abraham', batman: 'batman',
+  haven: 'haven', aisha: 'aisha', asia: 'aisha', abraham: 'abraham', batman: 'batman', doom: 'doom', victor: 'doom',
   andrew: 'andrew', pen: 'pen', forge: 'forge', herald: 'herald', aura: 'ara',
 };
 
@@ -205,12 +212,8 @@ const NAMES_FOR = (id) => [id, ...Object.keys(ALIASES).filter((k) => ALIASES[k] 
 const HANDOFF_ASK = /\b(check with|run (it|this|that) by|loop in|relay|pass (it|this|that) (on|to|along)|hand (it|this|that) (off|to)|ask (him|her|them|the (team|desk|others)|someone|around|whoever)|get (a|their|his|her) (take|input|read|opinion)|consult|have (him|her|them) )/i;
 // A trade order ("close the gold trade", "move the stop to 4010", "go live")
 // is T.A.L.O.N.'s to carry out even when he isn't named.
-// A task from him ("set up the Fiverr account", "make the listing"): any persona may
-// pull the pieces it needs from whoever owns them (owner's call, 2026-11-20).
-const TASK = /\b(do (it|this|that)|make|create|set ?up|build|write|draft|design|get|find|send|post|publish|order|book|sign ?up|register|open|launch|start|run|fix|update|change|add|put|plan|research|prepare|handle|take care of|finish|go)\b/;
 const TRADE_ORDER = /\b(close|exit|enter|buy|sell|long|short|move (the |my |his )?(stop|sl|tp|target)|stop to|break ?even|take profit|go live|switch (to|him to) (live|demo)|live account|demo account)\b/i;
-// A.R.A. runs the team: she sends anything to whoever owns it without him
-// naming them (`from` === 'ara'). Everyone else keeps the gate.
+// His on/off switches and his calendar + email are A.R.A.'s alone (the same gate holds for her since 2026-12-11).
 const SWITCH_WORDS = /\b(stop|pause|halt|resume|start|restart|shut (it |\w+ )?(off|down)|turn (it |them |\w+ )?(on|off)|switch (it |them |\w+ )?(on|off)|back on|unpause)\b/;
 const CAL_MAIL = /\b(calendar|schedule|scheduled|event|meeting|appointment|email|e-mail|emails|inbox|gmail|mail)\b/;
 // Which voice A.R.A. uses, ElevenLabs or Grok: J.A.R.V.I.S. only, and only on a message
@@ -219,9 +222,9 @@ const CAL_MAIL = /\b(calendar|schedule|scheduled|event|meeting|appointment|email
 const VOICE_TOGGLE = /\b(voice|grok|eleven ?labs)\b/i;
 const voiceToggleAllowed = (persona, ownerText) => persona === 'jarvis' && VOICE_TOGGLE.test(String(ownerText || ''));
 
-// Lane owners (the ARA_ROUTE map, as keywords): a relay to the persona who owns the lane
-// of what he said, or of the relay's own words, goes through without him naming anyone
-// (owner's standing order, 2026-11-23: the Empire works in unison). Keep in sync with the other copy.
+// Lane owners (the ARA_ROUTE map, as keywords). Since 2026-12-11 (owner: "a persona no longer pulls teammates in on its
+// own") they NEVER let a relay through by themselves: relayAllowed doesn't read them. They only pick who joins the new-venture
+// run he tapped Yes on (venture.laneOwners) and who to name in an "I can't" round he already allowed. Keep in sync with the other copy.
 // A.R.A.'s inbox lane as it shows in a relay's own words: J.A.R.V.I.S. asking her for an
 // emailed code, a magic sign-in link, a verification email or a calendar/email fact
 // (the worker 57 hand-off was blocked because nothing in his message named her lane).
@@ -246,43 +249,124 @@ const LANES = {
   stephanie: /\b(teach|teaching|lesson|lessons|course|learn|learning|roadmap)\b/,
   pulse: /\b(analytics|metrics|views|followers|engagement|stats)\b/,
   nova: /\b(connect (the )?ideas|cross[- ]field)\b/,
-  batman: /\b(tactics|tactical|strategy|strategic|battle plan)\b/,
   andrew: /\b(accountability|growth goals?|discipline|habits?)\b/,
   abraham: /\b(scripture|prayer|pray|bible|spiritual|verse)\b/,
 };
-// Starting a new business or income stream: A.T.L.A.S. adds it with targets (S.A.G.E.'s research first when numbers are needed).
-const NEW_VENTURE = /\b(start(ing)?|launch(ing)?|open(ing)?|begin(ning)?|new|decid\w+)\b.{0,60}\b(channels?|business(es)?|income stream|side ?hustle|store|shop|brand|company|venture|agency|page|account)\b/;
-const VENTURE_OWNERS = ['atlas', 'sage'];
 
 
+
+// Hand-offs only when Mr. Burrus wants the team (owner, 2026-12-11: "a persona no longer pulls teammates in on its own. The
+// conversation stays in that chat unless he makes clear he wants the team involved"). This sync gate passes only the plain cases: he
+// named the target, asked for a hand-off or the team, or asked for what only one persona can do (his calendar / email or a switch →
+// A.R.A., a trade order → T.A.L.O.N.), plus J.A.R.V.I.S. asking A.R.A. for an emailed code inside a job. A lane keyword is never a
+// reason. When it says no and relayNeedsJudgment() says it is his call to read, one cheap model call reads what he MEANT
+// (server/teamIntent.js; the app asks the same through POST /shared/team-intent). BATMAN and DOOM come in only when named.
+// Inside a job (depth 1+) this gate isn't used. Keep in sync with the other copy.
+const ONLY_WHEN_NAMED = new Set(['batman', 'doom']);
+// "don't loop anyone in", "no need to ask anyone", "keep this between us": never a team ask (a name he writes still wins).
+const NO_TEAM = /\b(?:don'?t|do not|no need to|never|without)\s+(?:\w+\s+){0,2}?(?:loop(?:ing)? in|bring(?:ing)? in|involv\w*|check(?:ing)? with|ask(?:ing)?|tell(?:ing)?|relay\w*|hand\w*|pass\w*|anyone|anybody|the team|everyone)\b|\b(?:between (?:us|you and me)|just (?:you|us)|only you|keep (?:it|this) (?:to yourself|between))\b/;
+const namesTarget = (said, id) => NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said));
 function relayAllowed(userText, id, from, relayText) {
   const said = String(userText || '').toLowerCase().replace(/\./g, '');
-  // J.A.R.V.I.S. asking A.R.A. for what is in his inbox (a code, a link) is her lane on the relay's own words,
-  // even when no message of his names it (a worker's hand-off, or a bare "yes" / "continue").
+  // J.A.R.V.I.S. asking A.R.A. for what is in his inbox (a code, a link) inside a job (a worker's hand-off, or a bare "yes" / "continue").
   if (id === 'ara' && from === 'jarvis' && ARA_INBOX.test(String(relayText || '').toLowerCase())) return true;
   if (!said) return false;
-  if (from === 'ara') return true;
-  // Any persona's relay to the owner of the lane (his words or the relay's own) goes through.
-  const both = said + ' ' + String(relayText || '').toLowerCase().replace(/\./g, '');
-  if (LANES[id] && LANES[id].test(both)) return true;
-  if (VENTURE_OWNERS.includes(id) && NEW_VENTURE.test(said)) return true;
-  if (TASK.test(said)) return true;
+  if (namesTarget(said, id)) return true;
+  if (ONLY_WHEN_NAMED.has(id) || NO_TEAM.test(said)) return false;
+  if (hypotheticalAsk(userText) || storyAsk(userText)) return HANDOFF_ASK.test(said); // answered in words; a hand-off only when he asks for one
+  // What only one persona can do: his calendar + email and the on/off switches are A.R.A.'s, trade orders are T.A.L.O.N.'s.
   if (id === 'talon' && TRADE_ORDER.test(said)) return true;
-  if (id === 'ara' && CAL_MAIL.test(said)) return true; // calendar + email are hers alone
-  if (id === 'ara' && SWITCH_WORDS.test(said)) return true; // only she and J.A.R.V.I.S. switch things on / off
-  if (NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said))) return true;
-  return HANDOFF_ASK.test(said);
+  if (id === 'ara' && (CAL_MAIL.test(said) || SWITCH_WORDS.test(said))) return true;
+  // He named who does the job and this isn't them (2026-12-08: "all I asked for is Sage's research"): only a whole-team ask adds more.
+  const others = namedOthers(said); others.delete(from); others.delete(id);
+  if (others.size) return WHOLE_TEAM.test(said);
+  return HANDOFF_ASK.test(said) || WHOLE_TEAM.test(said);
+}
+// The gate said no: is this a message whose MEANING should decide (no persona picked, not a hypothetical, not "keep it between us")?
+function relayNeedsJudgment(userText, id, from) {
+  const said = String(userText || '').toLowerCase().replace(/\./g, '');
+  if (!said.trim() || /^\s*\[(sent on your own|the server restarted)/.test(said)) return false;
+  if (ONLY_WHEN_NAMED.has(id) || NO_TEAM.test(said) || hypotheticalAsk(userText) || storyAsk(userText)) return false;
+  const others = namedOthers(said); others.delete(from); others.delete(id);
+  return others.size === 0;
+}
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+function namedOthers(said) {
+  const out = new Set();
+  for (const k of Object.keys(ALIASES)) {
+    const id = ALIASES[k];
+    if (id === 'ara' || k.length < 3) continue;
+    if (new RegExp(`\\b${k}\\b`).test(said) || NAMES_FOR(id).some((n) => n.length > 2 && new RegExp(`\\b${n}\\b`).test(said))) out.add(id);
+  }
+  return out;
+}
+const WHOLE_TEAM = /\b(everyone|everybody|the team|the council|all of (you|them)|each of (you|them)|whoever|anyone|the whole (team|empire)|loop in|bring in|check with|run (it|this|that) by|get (a|their|his|her) (take|input|read|opinion))\b/;
+
+// A hypothetical "how would you do it" question is answered in words, never handed off or built (owner, 2026-12-09: "If I wanted to fully
+// automate this, how would you go about it?" became a five-checkpoint build through J.A.R.V.I.S.; "I didn't say do it"). `go about` / `automate`
+// also matched TASK / LANES, and A.R.A.'s relays skip the gate. Questions only: "If I wanted X, do it" is not one. Keep in sync with the other copy.
+const HYPO_Q = /\b(?:if (?:i|we) (?:wanted|were to|was to|decided|chose|had to|needed)|say (?:i|we) (?:wanted|decided)|suppose (?:i|we)|how (?:would|could|might) (?:you|we|i|it)|how do you (?:see|think|picture|imagine)|what would you do|walk me through how)\b/i;
+// "Don't look at anything I have" / "no armor" / "from scratch": a thought experiment that excludes his real assets (owner, 2026-12-10,
+// DOOM kept citing his ledger and offering to deploy personas until he said "No, no, no, no, no").
+const PURE_HYPO = /\b(?:don'?t (?:look at|use|take|pull|touch|bring in|mention|include)\b[^.!?]{0,40}\b(?:i have|my|mine)|(?:no|without)\s+(?:armor|armour|assets|resources|ledger|team|empire|personas|my (?:business|businesses|stuff))|(?:from )?scratch|all you have is|random city|(?:i want to|let me) hear how you would|pure(?:ly)? (?:hypothetical|thought experiment)|thought experiment|same scenario|change the scenario)\b/i;
+function pureHypothetical(userText) {
+  const t = String(userText || '').replace(/\s+/g, ' ');
+  return PURE_HYPO.test(t) && (hypotheticalAsk(t) || /\b(?:scenario|imagine|pretend|you(?:'re| are) (?:locked|dropped|stuck|in a)|how would you)\b/i.test(t));
+}
+const PURE_HYPO_BLOCK = '[THIS IS A THOUGHT EXPERIMENT. He set a scenario with none of his real assets in it. Answer it from your own mind inside the scenario, in your own voice. Do NOT cite his ledger, businesses, personas, trades, tasks or notes, do NOT offer to deploy or hand anything to a teammate, and run no lookup or relay. When he refines the scenario ("you misunderstood, now on Instagram…"), answer the NEW framing concretely, with steps tied to it, not the earlier general answer.]';
+// "Tell me about yourself / your backstory / who are you" asks for the persona's own story, told in words from its own canon. A relay
+// to a lane owner (worker #374: BATMAN sent "Wayne Enterprises" canon to A.T.L.A.S. because the relay text hit her money lane) is never
+// part of it unless he names them. Keep in sync with src/personas/personas.js.
+const STORY_ASK = /\b(?:tell me (?:about|more about) (?:yourself|you)|about yourself|your (?:back ?story|origin(?: story)?|life story|story|background)|who are you|tell me (?:your|the) (?:story|origin))\b/i;
+function storyAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return STORY_ASK.test(t) && !/\b(?:do it|build|make|create|set up|write|send|schedule|post)\b/i.test(t);
+}
+function hypotheticalAsk(userText) {
+  const t = String(userText || '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ');
+  return t.split(/(?<=[.!?\n])\s+/).some((s) => /\?\s*$/.test(s.trim()) && HYPO_Q.test(s));
 }
 
 // A new-venture message (owner's standing order, 2026-11-23): he says he wants to start anything. Runs the
 // fixed order S.A.G.E. -> A.T.L.A.S. -> lane owners -> back to the asker (server/venture.js). Keep in sync with the other copy.
 const VENTURE_INTENT = /\b(i (want|wanna|plan|need|would like|'d like|am going|'m going|decided|have decided|am about|'m about|got|have) (to )?(start|starting|launch|launching|open|opening|begin|create|build|build out|set up)|(i'm|i am|im) (thinking (about|of)|planning|going to|gonna) (start|starting|launch|launching|open|opening|create|creating|build|building)|(thinking|planning) (about|of|on) (start|starting|launch|launching|opening)|let'?s (start|launch|open|build) |new (business|channel|product|project|idea|venture|brand|income stream|side ?hustle|company|agency|store|page)|(start|starting|launch|launching) (a|an|my|the|new|another) )/i;
 const VENTURE_THING = /\b(business(es)?|channels?|products?|projects?|ideas?|ventures?|brands?|income stream|side ?hustle|compan(y|ies)|agency|stores?|shops?|pages?|podcast|newsletter|app|service|course|line|clothing|youtube|tiktok|instagram|account|company|llc|website|site|stream)\b/i;
-const NOT_VENTURE = /\b(start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
-function detectVenture(text) {
-  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ');
+const NOT_VENTURE = /\b(rename|change the (shop |store |business |brand )?name|(change|switch) (it|the name) to|start (the|my) (car|engine|workout|day|timer)|start (a|the) (timer|task|scan|worker)|launch (the )?(app|build|worker))\b/i;
+// An existing business is never a new venture (owner, 2026-11-29: renaming Noir Zodiac Co. to Blessed Visionary ran the
+// whole sequence). Static aliases here; the server adds the live business_targets names (names + notes) as `known`.
+const EXISTING_BUSINESS = /\b(noir zodiac( co\.?)?|noir|norozorieko|blessed visionary( clothing)?|bv clothing|empire digital|empire os|the empire)\b/i;
+const EXISTING_WORK = /\b(rename|renaming|rebrand|rebranding|merge|merging|combine|change|changing|switch|switching|update|updating|promot(e|ing|ion)|market(ing)?|advertis(e|ing)|grow|growing|relaunch|expand|expanding|move|moving|fix|fixing|work on|working on|add (it|them|this) to|put (it|them|this) (on|under|in)|list(ing)?|sell(ing)?|post(ing)?)\b/i;
+const GENUINELY_NEW = /\bnew (business|channel|product line|venture|income stream|side ?hustle|company|agency)\b/i;
+function mentionsExisting(t, known) {
+  if (EXISTING_BUSINESS.test(t)) return true;
+  const low = t.toLowerCase();
+  return (known || []).some((k) => { const n = String(k || '').toLowerCase().trim(); return n.length > 2 && low.includes(n); });
+}
+const VENTURE_HEDGE = /\b(why|what|how|didn'?t|don'?t|do not|did not|never|nowhere|nobody|wasn'?t|haven'?t|said|says|told|asked|asking|stop|if|unless|wrong)\b/i;
+// "no keywords anywhere" (owner, 2026-12-07: "why are we starting a new venture? It's not what I told you"): a venture starts only
+// from a plain statement of what he wants to start, never from a question, a complaint or a correction that merely uses the words.
+function ventureSentence(s) {
+  const t = s.trim();
+  if (!t || /\?\s*$/.test(t)) return false;
+  const m = VENTURE_INTENT.exec(t);
+  if (!m) return false;
+  // "This is a business I want to start" (thing first, 2026-12-10 8:29 AM): the thing may sit before the intent, but only in "this / that / it is a <thing>" form.
+  const before = t.slice(0, m.index);
+  const thingFirst = /^(?:this|that|it)(?:'s| is| was)\s+(?:a|an|the|my|another)\b/i.test(before.trim()) && VENTURE_THING.test(before);
+  if (!VENTURE_THING.test(t.slice(m.index)) && !thingFirst) return false;
+  return thingFirst ? !VENTURE_HEDGE.test(before.replace(/^(?:this|that|it)(?:'s| is| was)/i, '')) : !VENTURE_HEDGE.test(before);
+}
+// A document sent for review is not an order (owner, 2026-12-10: his bio sent to A.R.A. for a spell check and to Doom for his opinion started a new venture).
+const REVIEW_ASK = /\b(spell ?check|proof ?read|grammar|typos?|edit (this|my|it)|fix (the )?(spelling|grammar|wording)|(what|how) do you think|your (thoughts|opinion|take|feedback)|give me (your )?(feedback|thoughts|opinion)|(look|read) (this|it|over)|look(ing)? at (this|my)|review (this|my|it)|critique|rate (this|my)|see what (he|she|they) think|sound(s)? (good|right|ok)|is (this|it) (good|ok|fine))\b/i;
+// An opinion question about what he wrote ("... what do you think?") is answered, never a launch order (owner, 2026-12-10, DOOM: his bio + "what do you think?" ran S.A.G.E., S.E.L.E.N.E., S.C.R.I.B.E., A.I.S.H.A.).
+const OPINION_ASK = /\b(?:what (?:do|did|would) you (?:think|make of)|what(?:'s| is) your (?:take|opinion|read|view|verdict)|your (?:thoughts|take|opinion|feedback)|thoughts\??|how (?:does|do) (?:that|this|it) (?:sound|read|look)|(?:is|does) (?:that|this|it) (?:good|any good|work|read well)|(?:rate|review|critique|grade) (?:this|that|it|my))\b/i;
+function detectVenture(text, known) {
+  const t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
   if (!t.trim() || t.length > 1500 || NOT_VENTURE.test(t)) return false;
-  return VENTURE_INTENT.test(t) && VENTURE_THING.test(t);
+  if (OPINION_ASK.test(t) || REVIEW_ASK.test(t)) return false;
+  if (mentionsExisting(t, known) && EXISTING_WORK.test(t) && !GENUINELY_NEW.test(t)) return false;
+  return t.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?])\s+/).some(ventureSentence);
 }
 
 function resolvePersonaId(ref) {
@@ -291,13 +375,13 @@ function resolvePersonaId(ref) {
 }
 
 // Who owns what — A.R.A.'s routing map (mirrors ARA_ROUTE in src/personas/personas.js).
-const ARA_ROUTE = 'gold and Bitcoin trades, positions, the live/demo account → talon · stocks and investments, what to buy and when to get out → atlas · Empire OS itself: code, bugs, builds, how the app or server works → jarvis · brand, visuals, creative direction, design, Instagram trends and his social presence → selene · video scripts, the Monday talking heads → scribe · hooks/openers → hook · copy and content strategy → rogue (two separate jobs for her: clipping other creators like Kai Cenat or Fanum is [AUTO_CLIP]/[CLIP_SCAN] with its own fixed clip look, never his editing style; his editing style is only for [RAW_EDIT] of his own footage for his Instagram and socials) · batching content → forge · publishing/posting → herald · AI prompts → pen · legal, contracts, terms, compliance → aisha · health, training, sleep, nutrition → haven · money, pricing, budgets, investing, capital → atlas · leads, prospecting, outreach → scout · news → wire · whether a story is real, spin, hidden agendas, media manipulation → woke (W.O.K.E. is his own persona, a man: not you and not T.A.L.O.N.) · long cited research → sage · teaching him a subject → stephanie · analytics, metrics → pulse · connecting ideas across fields → nova · tactics and strategy → batman · accountability, growth goals → andrew · scripture, prayer, spiritual counsel → abraham';
+const ARA_ROUTE = 'gold and Bitcoin trades, positions, the live/demo account → talon · stocks and investments, what to buy and when to get out → atlas · Empire OS itself: code, bugs, builds, how the app or server works → jarvis · brand, visuals, creative direction, design, Instagram trends and his social presence → selene · video scripts, the Monday talking heads → scribe · hooks/openers → hook · copy and content strategy → rogue (two separate jobs for her: clipping other creators like Kai Cenat or Fanum is [AUTO_CLIP]/[CLIP_SCAN] with its own fixed clip look, never his editing style; his editing style is only for [RAW_EDIT] of his own footage for his Instagram and socials) · batching content → forge · publishing/posting → herald · AI prompts → pen · legal, contracts, terms, compliance → aisha · health, training, sleep, nutrition → haven · money, pricing, budgets, investing, capital → atlas · leads, prospecting, outreach → scout · news → wire · whether a story is real, spin, hidden agendas, media manipulation → woke (W.O.K.E. is his own persona, a man: not you and not T.A.L.O.N.) · long cited research → sage · teaching him a subject → stephanie · analytics, metrics → pulse · connecting ideas across fields → nova · accountability, growth goals → andrew · scripture, prayer, spiritual counsel → abraham';
 
 // One-line roster for A.R.A.'s context (everyone but her).
 function rosterLines() {
   return Object.entries(ROSTER)
     .filter(([id]) => id !== 'ara')
-    .map(([id, p]) => ` - ${p.name} (${id}) — ${p.role}${pronouns(id) ? ` · ${pronouns(id)}` : ''}`)
+    .map(([id, p]) => ` - ${p.name} (${id}) — ${p.role}${pronouns(id) ? ` · ${pronouns(id)}` : ''}${ONLY_WHEN_NAMED.has(id) ? ' · speaks only when Mr. Burrus talks to him; never brought in unless he names him' : ''}`)
     .join('\n');
 }
 
@@ -326,7 +410,7 @@ function personaVoiceId(id) {
 
 // Every persona, every prompt (Telegram turns and relays; mirrored in src/personas/personas.js).
 const ARA_TEAM_TONE = "[A.R.A. WITH THE TEAM (owner, 2026-11-26: \"I want Ara to always talk to other personas professionally\"; and: \"that shouldn't affect how she talks to me\") — your sultry, flirty, playful side is for Mr. Burrus alone. Whenever you write to or answer another persona — every [RELAY_TO] message, every reply to a teammate, everything you say in the team's group chat to someone other than him — you are a professional chief of staff: clear, direct, courteous and to the point. State what you need, the facts and the deadline. No flirting, innuendo, pet names (no \"babe\", \"darling\", \"handsome\"), teasing or emotion cues ([laughs], [whispers]…) with them, ever. Talking to Mr. Burrus himself, you stay exactly as you are.]";
-const INITIATIVE = "[HIS NAME — Mr. Burrus's name is Tarell Burrus (owner, 2026-11-20). Voice-to-text and old notes may write it as Lulrell, Terrell, Tarrell or Lorell; it is Tarell. Keep addressing him exactly as you always have (Mr. Burrus / sir); this doesn't change what you call him.] [INITIATIVE — Mr. Burrus's standing order for every persona (2026-11-20): when he tells you to do something, you do it. Start right away with the tools you have and carry it as far as they go. Don't answer a task with reasons it can't be done or steps for him to do himself. Come back to him only for what truly needs him: a choice only he can make, his OK before anything that sends, posts, buys or deletes, or something only he has (an ID check, a code sent to his phone). Anything that arrives by email (a verification code, a confirmation link, his address) comes from A.R.A., who reads his email; ask her with [RELAY_TO: ara | …]. When you hit something only another persona's tools can do (J.A.R.V.I.S. and A.R.A. have the web browser; A.R.A. has his calendar and email), hand it to them with [RELAY_TO]. When a site needs a new account, make the password yourself and give it to him. Then report what you actually did, and the one thing you need from him if there is one. Never claim something is done that a tag or a receipt didn't do. When a task needs a piece another persona owns, get it from them yourself with [RELAY_TO: id | exactly what you need] instead of doing it worse or asking him — a bio or copy from S.C.R.I.B.E., a design from S.E.L.E.N.E., an email code from A.R.A., a legal check from A.I.S.H.A., prices from A.T.L.A.S., research from S.A.G.E. — and put it together. Every persona can do this, not just you. KEEP MOVING — this is how every operation in the Empire runs, no exceptions: a job never stalls on you. When the next step needs something another persona can supply or do (a code from his email, a design, copy, a price, a legal check, a login, the browser), hand that step to them with [RELAY_TO] right then and carry on with what comes back; a persona you hand a job to does the same with the next one. Never stop to tell him something is blocked when a teammate can unblock it. He hears only the final result, plus the one thing nobody but him can give (a code texted to his phone, a phone approval, an ID check, his OK to send, post, buy or delete), and even that comes to him through A.R.A. CAN'T DO IT RIGHT? (owner, 2026-11-22) When he asks for something in YOUR lane and you don't have the tool or the live data to answer it correctly, never guess, make it up or give a vague answer. Say plainly you can't do that yet, and emit [NEED_FEATURE: what you couldn't do | what he asked]: J.A.R.V.I.S. builds it (like A.R.A.'s calendar being in front of her every turn) and sends him a one-tap Merge card. Use it only for your own lane; something another persona owns goes to them with [RELAY_TO]. If a tag you already have covers it, use the tag instead. NEW VENTURE (owner, 2026-11-23): when he says he is starting a new business, channel or income stream, S.A.G.E. researches what it earns, hands the numbers to A.T.L.A.S., and A.T.L.A.S. adds it to the business list with [ADD_BUSINESS: name | monthly | weekly | note] and sets its targets. NEW VENTURE FIXED ORDER (owner's standing order, 2026-11-23): whenever he says he wants to start anything (a business, channel, product, project or idea), to any persona, the Empire runs it in this order and the code drives it: 1) S.A.G.E. researches it first, everything she can find; 2) if it makes money, A.T.L.A.S. takes her research, adds it with [ADD_BUSINESS] and sets monthly and weekly targets; 3) every persona whose lane it touches does its part (S.C.R.I.B.E. copy, S.E.L.E.N.E. name, brand, look and pitch, A.I.S.H.A. legal and policy, S.C.O.U.T. leads…); 4) the combined result comes back to whoever he told, who reports it to him. When a [NEW VENTURE RESULT] is in your context, report it, don't redo it. Sending, posting, buying, deleting and trading still need his OK. THE EMPIRE WORKS IN UNISON (owner, 2026-11-23): when a topic touches another persona's lane, hand that part to its owner with [RELAY_TO] yourself, without him naming them, and chain the next step; anything that sends, posts, buys, deletes or trades still needs his OK. WHO OWNS WHAT: " + ARA_ROUTE + ".]";
+const INITIATIVE = "[HIS NAME — Mr. Burrus's name is Tarell Burrus (owner, 2026-11-20). Voice-to-text and old notes may write it as Lulrell, Terrell, Tarrell or Lorell; it is Tarell. Keep addressing him exactly as you always have (Mr. Burrus / sir); this doesn't change what you call him.] [INITIATIVE — Mr. Burrus's standing order for every persona (2026-11-20): when he tells you to do something, you do it. Start right away with the tools you have and carry it as far as they go. Don't answer a task with reasons it can't be done or steps for him to do himself. Come back to him only for what truly needs him: a choice only he can make, his OK before anything that sends, posts, buys or deletes, or something only he has (an ID check, a code sent to his phone). When a site needs a new account, make the password yourself and give it to him. Then report what you actually did, and the one thing you need from him if there is one. Never claim something is done that a tag or a receipt didn't do. YOUR CHAT STAYS YOURS (owner, 2026-12-11): you never pull a teammate in on your own. A conversation with you stays with you unless he makes clear he wants the team involved: he names a persona, asks for the team or a hand-off, tells you to have someone do it, or says yes when you offered. If a piece really belongs to another persona (a design is S.E.L.E.N.E.'s, an emailed code is A.R.A.'s, prices are A.T.L.A.S.'s), do what you can with your own tools and, in one short line, say who could help and offer to bring them in; never emit [RELAY_TO] for it unasked. His email and calendar are A.R.A.'s alone and only T.A.L.O.N. places trades: when he asks you for one of those, passing it to them is doing what he asked. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. KEEP MOVING — once he has put the team on a job (he named who does it, asked for the team, or you were handed a step inside a job he started), that job never stalls on you. When the next step of that job needs something another persona can supply or do (a code from his email, a design, copy, a price, a legal check, a login, the browser), hand that step to them with [RELAY_TO] right then and carry on with what comes back; a persona you hand a job to does the same with the next one. Never stop to tell him something is blocked when a teammate on the job can unblock it. He hears only the final result, plus the one thing nobody but him can give (a code texted to his phone, a phone approval, an ID check, his OK to send, post, buy or delete), and even that comes to him through A.R.A. CAN'T DO IT RIGHT? (owner, 2026-11-22) When he asks for something in YOUR lane and you don't have the tool or the live data to answer it correctly, never guess, make it up or give a vague answer. Say plainly you can't do that yet, and emit [NEED_FEATURE: what you couldn't do | what he asked]: J.A.R.V.I.S. builds it (like A.R.A.'s calendar being in front of her every turn) and sends him a one-tap Merge card. Use it only for your own lane; for something another persona owns, say who owns it and offer to bring them in. If a tag you already have covers it, use the tag instead. NEW VENTURE FIXED ORDER (owner's standing order, 2026-11-23; since 2026-12-10 it starts only when he taps Yes on the new-venture card A.R.A. or J.A.R.V.I.S. sends him): once he taps Yes, the Empire runs it in this order and the code drives it: 1) S.A.G.E. researches it first, everything she can find; 2) if it makes money, A.T.L.A.S. takes her research, adds it with [ADD_BUSINESS] and sets monthly and weekly targets; 3) every persona whose lane it touches does its part (S.C.R.I.B.E. copy, S.E.L.E.N.E. name, brand, look and pitch, A.I.S.H.A. legal and policy, S.C.O.U.T. leads…); 4) the combined result comes back to whoever he told, who reports it to him. When a [NEW VENTURE RESULT] is in your context, report it, don't redo it. Sending, posting, buying, deleting and trading still need his OK. THE TEAM WHEN HE ASKS (owner, 2026-12-11; replaces 'the Empire works in unison'): nobody hands work to a lane owner just because a topic touches their lane. Hand-offs happen when he asks for them, or inside a job he already put the team on; anything that sends, posts, buys, deletes or trades still needs his OK. WHO OWNS WHAT (for when he asks who does something, or asks you to bring someone in): " + ARA_ROUTE + ".]";
 
 // "Relaying the fix to Atlas now", with no [RELAY_TO] behind it: which personas a
 // reply says it's handing something to. Names count only as written for a persona
@@ -360,8 +444,8 @@ function promisedHandoffs(text,names,self){
 const handoffNames = () => Object.fromEntries(Object.entries(ROSTER).map(([id, r]) => [id, r.name]));
 
 module.exports = {
-  detectVenture, LANES_FOR_VENTURE: LANES,
+  detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
-  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
+  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, relayNeedsJudgment, ONLY_WHEN_NAMED, NO_TEAM, hypotheticalAsk, storyAsk, pureHypothetical, PURE_HYPO_BLOCK, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
 };

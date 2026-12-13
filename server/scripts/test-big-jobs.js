@@ -5,7 +5,7 @@ process.env.WORKER_POLL_MS = '10';
 process.env.WORKER_MAX_RUNS = '3';
 const Module = require('module');
 const assert = require('assert');
-const settings = {};
+const settings = { switch_worker_auto_rerun: 'off' }; // old report-on-failure path; test-worker-rerun.js covers reruns
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === './db') return { query: async () => ({ rows: [] }) };
@@ -43,6 +43,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.ok(await W.fileGrant(first.files_token, '1ocGyFcqi7vYL5JD9LTON82d3sBja2icv'), 'the worker can fetch its file');
   assert.strictEqual(await W.fileGrant(first.files_token, '1ZZZZZZZZZZZZZZZZZZZZZZZZZZ'), null, 'but not any other file');
   assert.strictEqual(await W.fileGrant('wrong', '1ocGyFcqi7vYL5JD9LTON82d3sBja2icv'), null);
+
+  // A task naming a tg-photos file gets the photo grant at dispatch (worker #387).
+  assert.ok(W.photosIn('see tg-photos/photo-1797005999759-t64m.jpg').length === 1);
 
   // Run 1 says CONTINUE → run 2 on the same issue and branch, same token.
   const issue = first.issue;

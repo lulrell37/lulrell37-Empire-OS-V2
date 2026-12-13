@@ -7,7 +7,9 @@
 // no-repeat history — the exact same storage the client uses, so whichever side
 // runs first that day wins and the other no-ops.
 //
-// Disabled unless ANTHROPIC_API_KEY is set. Set DAILY_BRIEFING=off to force off.
+// Runs on claudeText's chain (subscription, Anthropic, Grok), so no single key is required
+// (2026-12-04: it used to be skipped silently without ANTHROPIC_API_KEY). DAILY_BRIEFING=off forces off.
+// Every failure logs "daily briefing failed: <kind>: why" so the sentinel sees it.
 const { query } = require('./db');
 
 const TZ = 'America/New_York';
@@ -96,7 +98,7 @@ async function ensureKind(kind, today, hudPatch) {
     hudPatch.verse_ref = String(r.ref || '').trim();
     await remember('verse', r.ref || r.text);
   } else {
-    return false;
+    throw new Error(`the ${kind} reply had no usable ${kind}`);
   }
   await setSetting(`daily_${kind}_date`, today);
   return true;
@@ -104,19 +106,59 @@ async function ensureKind(kind, today, hudPatch) {
 
 async function runDailyBriefing() {
   if (process.env.DAILY_BRIEFING === 'off') return { skipped: 'disabled' };
-  if (!process.env.ANTHROPIC_API_KEY) return { skipped: 'no ANTHROPIC_API_KEY' };
   const today = todayET();
   const hud = (await syncedRow('hud_state', 'singleton')) || {};
   const patch = {};
   const done = [];
+  const failed = [];
   for (const kind of ['word', 'fact', 'verse']) {
     try { if (await ensureKind(kind, today, patch)) done.push(kind); }
-    catch (e) { console.error(`daily ${kind} failed:`, e.message); }
+    catch (e) { failed.push(kind); console.error(`daily briefing failed: ${kind}: ${e.message}`); }
   }
   if (Object.keys(patch).length) {
     await upsertSyncRow('hud_state', 'singleton', { ...hud, ...patch });
   }
-  return { today, generated: done };
+  return { today, generated: done, ...(failed.length ? { failed } : {}) };
 }
 
-module.exports = { runDailyBriefing };
+// ---- one source for the word, verse and fact (owner, 2026-11-28) -------------
+// The hud_state singleton here is the only copy. The app reads it through
+// GET /shared/daily and never pushes these fields (keepDaily in the sync push).
+const DAILY_FIELDS = ['word_of_day', 'word_phonetic', 'word_def', 'verse_of_day', 'verse_ref', 'fact_of_day'];
+
+function pickDaily(hud) {
+  const o = {};
+  for (const k of DAILY_FIELDS) o[k] = (hud && hud[k]) || '';
+  return o;
+}
+
+// A pushed hud_state row keeps the server's daily fields, whatever the phone says.
+function keepDaily(incoming, existing) {
+  const out = { ...(incoming || {}) };
+  for (const k of DAILY_FIELDS) {
+    if (existing && existing[k] != null && existing[k] !== '') out[k] = existing[k];
+    else if (!(existing && k in existing)) delete out[k];
+  }
+  return out;
+}
+
+// Today's set, generated first when it is missing (so the app never fills its own).
+async function readDaily({ generate = true } = {}) {
+  let generated = null;
+  if (generate) { try { generated = await runDailyBriefing(); } catch (e) { console.error('daily briefing failed:', e.message); } }
+  const hud = (await syncedRow('hud_state', 'singleton')) || {};
+  return { today: todayET(), ...pickDaily(hud), generated };
+}
+
+// [SET_WORD] / [SET_VERSE] / [SET_FACT] from the app: changes the shared row.
+async function setDaily(patch) {
+  const clean = {};
+  for (const k of DAILY_FIELDS) if (patch && typeof patch[k] === 'string') clean[k] = patch[k].trim();
+  if (!Object.keys(clean).length) return pickDaily(await syncedRow('hud_state', 'singleton'));
+  const hud = (await syncedRow('hud_state', 'singleton')) || {};
+  const next = { ...hud, ...clean, updated_at: Date.now() };
+  await upsertSyncRow('hud_state', 'singleton', next);
+  return pickDaily(next);
+}
+
+module.exports = { runDailyBriefing, DAILY_FIELDS, keepDaily, readDaily, setDaily };

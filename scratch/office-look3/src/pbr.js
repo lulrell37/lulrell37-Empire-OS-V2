@@ -1,0 +1,41 @@
+// Photo materials for the city and the estates (ambientCG, CC0; packed by pack-city.mjs, listed in window.__PACK).
+// Real building facades (day photo + its lit windows at night), asphalt, paving, grass, siding, shingles, and the estates'
+// stone, slate and rock. Every texture repeats in metres: geometry gives world-scale UVs (u,v = metres / tile).
+// Streamed build (stream.js): each map starts as a tiny swatch of its photo's mean colour and the photo itself loads when he
+// first comes within STREAM_R of a mesh that uses it (the same texture object, so materials never recompile); the city's own
+// materials span the spawn, so they are in the start set. The one-file build loads every photo at once, as before.
+import * as THREE from 'three';
+import {cutaway} from './textures.js';
+import {url,avg,STREAMED,manager,lazy,track as strack,ready as sready} from './stream.js';
+const loader=new THREE.TextureLoader(manager);
+if(typeof window!=='undefined')window.__pbrReady=()=>sready();
+const cache={},entryOf=new Map();
+function swatch(hex){const c=document.createElement('canvas');c.width=c.height=4;const g=c.getContext('2d');g.fillStyle=hex||'#808080';g.fillRect(0,0,4,4);return c;}
+function tex(path,srgb){if(cache[path])return cache[path];const u=url(path);if(!u)return null;let t;
+  if(!STREAMED){let done;strack(new Promise(r=>{done=r;setTimeout(r,15000);}));   // the timeout keeps a still from hanging on a bad image
+    t=loader.load(u,()=>done(),undefined,()=>done());}
+  else{t=new THREE.Texture(swatch(avg(path)));t.needsUpdate=true;let p=null;
+    const e={load:()=>p||(p=new Promise(res=>{const to=setTimeout(res,15000);new THREE.ImageLoader(manager).load(u,img=>{clearTimeout(to);t.dispose();t.image=img;t.needsUpdate=true;res();},undefined,()=>{clearTimeout(to);console.warn('photo material failed',path);res();});}))};
+    entryOf.set(t,lazy(e));}
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return cache[path]=t;}
+// the streamed maps of a material, for stream.register()
+function streamed(m){if(!STREAMED)return m;const fns=[];for(const k of['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const e=m[k]&&entryOf.get(m[k]);if(e)fns.push(e.load);}if(fns.length)m.userData.stream=fns;return m;}
+export const has=p=>!!url(p);
+// a surface material: name = assets/city/surf/<name>; o = extra MeshStandardMaterial params
+export function surface(name,o={}){const d=`assets/city/surf/${name}`;const map=tex(`${d}/color.jpg`,true);
+  const m=new THREE.MeshStandardMaterial({map,normalMap:tex(`${d}/normal.jpg`),roughnessMap:tex(`${d}/rough.jpg`),roughness:1,vertexColors:true,color:map?0xffffff:0x999999,...o});
+  if(o.normalScale!=null)m.normalScale=new THREE.Vector2(o.normalScale,o.normalScale);return cutaway(streamed(m));}
+// a facade material: the day photo, and its own lit windows as the emission map (night strength set by main.js through winMats)
+// tile = metres one texture repeat covers (square); floors = storeys in one repeat (3.6 m each)
+export const FACADE={'018':{floors:6,look:'mid'},'019':{floors:6,look:'mid'},'020':{floors:6,look:'mid'},'024':{floors:6,look:'mid'},
+  '021':{floors:12,look:'tall'},'022':{floors:12,look:'tall'},'025':{floors:12,look:'tall'},'023':{floors:8,look:'tall'}};
+for(const k in FACADE)FACADE[k].tile=FACADE[k].floors*3.6;
+const FM={};
+export function facade(id){if(id in FM)return FM[id];const d=`assets/city/facade/${id}`;const map=tex(`${d}/color.jpg`,true);if(!map)return FM[id]=null;
+  const metal=tex(`${d}/metal.jpg`);
+  const m=new THREE.MeshStandardMaterial({map,normalMap:tex(`${d}/normal.jpg`),roughnessMap:tex(`${d}/rough.jpg`),roughness:1,metalnessMap:metal,metalness:metal?1:0,
+    emissiveMap:tex(`${d}/emission.jpg`,true),emissive:0xffffff,emissiveIntensity:.05,vertexColors:true,envMapIntensity:1});
+  return FM[id]=cutaway(streamed(m));}
+export const ready=sready;
+// let a still wait on other async loads too (the road's asphalt paint)
+export const track=strack;

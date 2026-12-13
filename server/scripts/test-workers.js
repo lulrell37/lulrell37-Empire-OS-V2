@@ -1,4 +1,4 @@
-// node server/scripts/test-workers.js — J.A.R.V.I.S.'s workers: a hard cap of 3
+// node server/scripts/test-workers.js — J.A.R.V.I.S.'s workers: a hard cap of 8
 // running (whatever WORKERS_MAX says), code workers on GitHub runners (issue +
 // dispatch + report comment), one browse at a time on the server, every result
 // straight to Mr. Burrus, ids that only count up, restarts pick code workers back
@@ -10,7 +10,7 @@ process.env.TELEGRAM_BOT_TOKEN_JARVIS = 'test-token';
 process.env.TELEGRAM_OWNER_ID = '1';
 const Module = require('module');
 const assert = require('assert');
-const settings = {};
+const settings = { switch_worker_auto_rerun: 'off' }; // these tests cover the old report-on-failure path; test-worker-rerun.js covers reruns
 const dbRows = [];
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
@@ -71,34 +71,34 @@ function fakeGitHub() {
     onDone: () => null,
   });
 
-  for (let i = 1; i <= 4; i++) await W.tag('WORKER_START', `code | job ${i} | do job ${i}, @claude please`);
+  for (let i = 1; i <= 9; i++) await W.tag('WORKER_START', `code | job ${i} | do job ${i}, @claude please`);
   await W.tag('WORKER_START', 'browse | Canva 1-8 | read pages | Canva pages 1-8');
   await W.tag('WORKER_START', 'browse | Canva 9-16 | read pages | Canva pages 9-16');
   await sleep(60);
   let app = await W.forApp();
-  assert.strictEqual(app.filter((x) => x.status === 'running').length, 3, 'hard cap of 3, even with WORKERS_MAX=11');
-  assert.strictEqual(gh.dispatched.length, 3, 'three runs started on GitHub');
+  assert.strictEqual(app.filter((x) => x.status === 'running').length, 8, 'hard cap of 8, even with WORKERS_MAX=11');
+  assert.strictEqual(gh.dispatched.length, 8, 'eight runs started on GitHub');
   const slots = app.filter((x) => x.status === 'running').map((x) => x.slot).sort();
-  assert.deepStrictEqual(slots, [1, 2, 3], 'he sees slots 1-3, never a running count');
+  assert.deepStrictEqual(slots, [1, 2, 3, 4, 5, 6, 7, 8], 'he sees slots 1-8, never a running count');
   assert.ok(app.find((x) => x.id === '1').url, 'GitHub link on the strip');
   assert.match(app.find((x) => x.id === '1').progress, /GitHub/);
 
   gh.finish(1);
   await sleep(80);
   assert.strictEqual(told.length, 1, 'result straight to him');
-  assert.match(told[0], /✅ Worker 1 of 3 finished/);
+  assert.match(told[0], /✅ I've finished — "job 1"/);
   assert.match(told[0], /Built it, tests pass/);
   assert.match(told[0], /Full report: https:\/\/github.com\/x\/y\/issues\/101/);
   app = await W.forApp();
-  assert.strictEqual(app.filter((x) => x.status === 'running').length, 3, 'next in line starts');
+  assert.strictEqual(app.filter((x) => x.status === 'running').length, 8, 'next in line starts');
 
   gh.finish(2, 'failed', 'FAILED\nThe tests would not run.');
   gh.finish(3);
   await sleep(80);
   app = await W.forApp();
   const run = app.filter((x) => x.status === 'running');
-  assert.ok(run.length <= 3);
-  assert.ok(told.some((t) => /❌ Worker [1-3] of 3 FAILED/.test(t)));
+  assert.ok(run.length <= 8);
+  assert.ok(told.some((t) => /❌ I couldn't finish — /.test(t)));
   // two browse workers queued: only one runs at a time
   await sleep(40);
   assert.strictEqual(maxBrowsing, 1, 'one browse at a time on the server');
@@ -108,10 +108,11 @@ function fakeGitHub() {
     await sleep(40);
   }
   assert.strictEqual(maxBrowsing, 1);
-  assert.strictEqual(told.length, 6, 'every worker reported');
-  assert.ok(told.every((t) => /Worker [1-3] of 3/.test(t)), 'every report names a slot of 1-3');
+  assert.strictEqual(told.length, 11, 'every worker reported');
+  const NOREF = (t) => t.replace(/worker\/[\w.\/-]+/g, ''); // a branch name is a git ref, not wording
+  assert.ok(told.every((t) => /^(✅|❌|✋|•)/.test(t) && !/worker/i.test(NOREF(t))), 'every report is first person and never says worker');
   assert.deepStrictEqual(notes.map((n) => n.title).sort(), ['Canva pages 1-8', 'Canva pages 9-16'], 'browse results saved to Drive');
-  assert.match(await W.statusText(), /0 of 3 running, 0 waiting/);
+  assert.match(await W.statusText(), /0 of 8 running, 0 waiting/);
 
   // ids only count up, even after the day's list is pruned
   const saved = JSON.parse(settings.workers);
@@ -119,8 +120,8 @@ function fakeGitHub() {
   W._setDeps({ gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, browse: null, tell: async (t) => told.push(t), saveNote: async () => {}, onDone: () => null });
   await W.tag('WORKER_START', 'code | later | another job');
   await sleep(30);
-  assert.ok(Object.keys(W._list()).includes('7'), 'the next id is 7, not 1');
-  gh.finish(7);
+  assert.ok(Object.keys(W._list()).includes('12'), 'the next id is 12, not 1');
+  gh.finish(12);
   await sleep(60);
 
   // A restart: a code worker still running on GitHub is watched again, not re-run.
@@ -152,9 +153,9 @@ function fakeGitHub() {
   const w = Object.values(W._list())[0];
   w.dispatchedAt = Date.now() - 7 * 60e3; // as if dispatched 7 min ago
   await sleep(60);
-  assert.ok(told.some((t) => /FAILED/.test(t) && /never started its run/.test(t)), 'a run GitHub never started is reported');
+  assert.ok(told.some((t) => /couldn't finish/.test(t) && /never started its run/.test(t)), 'a run GitHub never started is reported');
 
-  assert.match(await W.tag('WORKER_STOP', '99'), /no worker 99/);
+  assert.match(await W.tag('WORKER_STOP', '99'), /nothing of yours matches 99/);
   // Stopped for a sign-in: A.R.A. finds it in his email/notes and the worker carries on.
   settings.workers = '{}';
   const calls = [], asked = [];
@@ -171,7 +172,7 @@ function fakeGitHub() {
   assert.strictEqual(asked.length, 1, 'A.R.A. was asked first');
   assert.match(calls[1].task, /A\.R\.A\. FOUND WHAT YOU STOPPED FOR — the Canva account email/);
   assert.strictEqual(calls[1].secrets.INFO, 'him@example.com');
-  assert.match(told[before], /✅ Worker 1 of 3 finished/, 'he only hears the result');
+  assert.match(told[before], /✅ I've finished — "Canva pages"/, 'he only hears the result');
   // An emailed sign-in link: same worker-<id> browser, the URL travels as the LINK secret, never in the task text.
   settings.workers = '{}';
   const lcalls = [];
@@ -195,14 +196,14 @@ function fakeGitHub() {
   await W.tag('WORKER_START', 'browse | Groq | sign up');
   await sleep(80);
   assert.strictEqual(rfinds, 3, 'every fresh-link stop went to A.R.A.');
-  assert.ok(!told.slice(toldBefore).some((t) => /it needs you/.test(t)), 'he was never asked');
+  assert.ok(!told.slice(toldBefore).some((t) => /I need you on/.test(t)), 'he was never asked');
   // A.R.A. can't find it → J.A.R.V.I.S. (not A.R.A.) tells him it needs him.
   settings.workers = '{}';
   W._setDeps({ gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, tell: async (t) => told.push(t), saveNote: async () => {}, onDone: () => null,
     browse: async () => ({ status: 'ask', text: 'BROWSE — paused\nGoogle wants a code texted to his phone (verification).', result: '' }), find: async () => null });
   await W.tag('WORKER_START', 'browse | Drive | open drive');
   await sleep(60);
-  assert.match(told[told.length - 1], /✋ Worker 1 of 3 stopped — it needs you/);
+  assert.match(told[told.length - 1], /✋ I need you on — /);
   // His OK to act is never fetched from email: that one goes straight to him.
   assert.strictEqual(require('../araFinds').asksForInfo('Should I send the email to the client? Approve?'), false);
   assert.strictEqual(require('../araFinds').asksForInfo('It needs the verification code emailed to him'), true);
@@ -255,6 +256,7 @@ function fakeGitHub() {
   W._setDeps({ gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, tell: async () => {}, saveNote: async () => {}, onDone: () => null,
     browse: async (persona, name, task) => { started.push(task); return new Promise(() => {}); } });
   const rt = require('../personaRuntime');
+  require('./fake-intent').install({ 'go gate': { 'do all three': 'YES', '*': 'NO' } }); // his go, judged by meaning (faked model)
   const receipts = await rt.runInjections('[WORKER_START: browse | one | task alpha] [WORKER_START: browse | two | task beta] [WORKER_START: browse | three | task gamma]', 'jarvis', { asked: 'do all three' });
   const titles = Object.values(W._list()).map((x) => x.title).sort();
   assert.deepStrictEqual(titles, ['one', 'three', 'two'], 'every tag started its own worker');
@@ -299,7 +301,7 @@ function fakeGitHub() {
   await sleep(GAP * 2);
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 1, 'one board message');
   assert.match(tgCalls[tgCalls.length - 1].text, /1 running/);
-  assert.match(tgCalls[tgCalls.length - 1].text, /🔧 Worker 1\/3 plan job · \d+ min\n\s+planning\n\s+Working on/, 'slot, title, minutes, planning, action — no running id');
+  assert.match(tgCalls[tgCalls.length - 1].text, /🔧 1 of 8 · plan job · \d+ min\n\s+planning\n\s+Working on/, 'slot, title, minutes, planning, action — no running id');
   assert.doesNotMatch(tgCalls[tgCalls.length - 1].text, /#\d/, 'the board names slots, not ids');
   assert.strictEqual(boardSaved().messageId, 501, 'board id saved for restarts');
   assert.strictEqual(boardLogs.length, 1); assert.ok(boardLogs[0].length < 200, 'first send logged once, as one short line');
@@ -320,7 +322,7 @@ function fakeGitHub() {
   await sleep(GAP * 3);
   const last = tgCalls[tgCalls.length - 1];
   assert.strictEqual(last.op, 'edit'); assert.strictEqual(last.id, 501, 'edited in place');
-  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /✅ Worker 1\/3 plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed');
+  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /✅ 1 of 8 · plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed');
   assert.strictEqual(boardSaved(), null, 'board closed once nothing is left');
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 1, 'still the same one message');
   for (let i = 1; i < tgCalls.length; i++) {
@@ -340,14 +342,14 @@ function fakeGitHub() {
   x = await me(f.id);
   assert.strictEqual(x.status, 'failed'); assert.strictEqual(x.percent, 25, 'a failed worker keeps its last percent');
   await sleep(GAP * 2);
-  assert.match(tgCalls[tgCalls.length - 1].text, /❌ Worker 1\/3 fail job · failed at 25%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 8 · fail job · failed at 25%/);
   const st = await W.start({ kind: 'code', title: 'stop job', task: 'do it' }); await sleep(40);
   setPlan(gh, st.id, '1. [x] Read\n2. [x] Change\n3. [ ] Test\n'); await sleep(40);
   assert.match(await W.stop(String((await me(st.id)).slot)), /stopping/); await sleep(60);
   x = await me(st.id);
   assert.strictEqual(x.status, 'stopped'); assert.strictEqual(x.percent, 67, 'a stopped worker keeps its last percent');
   await sleep(GAP * 2);
-  assert.match(tgCalls[tgCalls.length - 1].text, /⏹ Worker \d\/3 stop job · stopped at 67%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /⏹ \d of 8 · stop job · stopped at 67%/);
 
   // Browse: the brain's plan and the plan step it's on.
   let bGo;
@@ -373,7 +375,7 @@ function fakeGitHub() {
   await W.recover(); await sleep(GAP * 4);
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 0, 'a restart keeps the same board');
   assert.ok(tgCalls.length && tgCalls.every((c) => c.id === 77), 'and edits message 77');
-  assert.match(tgCalls[tgCalls.length - 1].text, /all done/); assert.match(tgCalls[tgCalls.length - 1].text, /❌ Worker 1\/3 cut off · failed at 40%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /all done/); assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 8 · cut off · failed at 40%/);
   assert.strictEqual(boardSaved(), null);
 
   // The next worker opens a new board; a failed edit is logged for the sentinel.
@@ -503,7 +505,7 @@ function fakeGitHub() {
   // ---- A worker's report is voiced first, then the text, unchanged ----
   try {
     const events = []; const re3 = console.error; const errs3 = []; console.error = (...x) => errs3.push(x.join(' '));
-    const long = 'DONE\nRebuilt the report path so it speaks first. Details at https://github.com/x/y/issues/12 on branch worker/37-voice-thing, commit abcdef1234. See server/workers.js `voiceThenText()`. Third sentence that is dropped. ' + 'More text. '.repeat(80);
+    const long = 'DONE\nRebuilt the report path so it speaks first. Details at https://github.com/x/y/issues/12 on branch worker/37-voice-thing, commit abcdef1234. See server/workers.js `voiceThenText()`. Third sentence that is kept. ' + 'More text. '.repeat(80);
     const mk = (extra) => baseDeps(gh, { browse: async () => ({ status: 'done', text: long }), tell: async (t) => events.push(['text', t]), ...extra });
     const run = async (title) => { events.length = 0; await W.start({ kind: 'browse', title, task: 'open example.com' }); await sleep(GAP * 4); };
     delete process.env.WORKER_VOICE;
@@ -511,14 +513,26 @@ function fakeGitHub() {
     await run('voiced job');
     assert.deepStrictEqual(events.map((e) => e[0]), ['voice', 'text'], 'voice first, then text');
     const spoken = events[0][1], text = events[1][1];
-    assert.ok(spoken.length <= 600, 'at most 600 chars');
-    assert.match(spoken, /Worker \d, voiced job, is done/); assert.match(spoken, /Rebuilt the report path/);
+    assert.ok(spoken.length > 600, 'long report voiced past the old 600 cap');
+    assert.match(spoken, /I've finished voiced job/); assert.match(spoken, /Rebuilt the report path/);
     assert.ok(!/https?:|github\.com|worker\/37|abcdef|issues\/12|#\d|server\/workers|voiceThenText|`/.test(spoken), 'no URLs, branches, ids, code: ' + spoken);
-    assert.match(text, /^✅ Worker \d of 3 finished — "voiced job" \(browse, \d+ min\)\n\n/, 'text unchanged');
+    assert.match(text, /^✅ I've finished — "voiced job" \(browse, \d+ min\)\n\n/, 'text unchanged');
     assert.match(text, /worker\/37-voice-thing/, 'the text keeps its details');
-    assert.strictEqual(W.spokenReport({ slot: 2, title: 'Fix thing', kind: 'code', status: 'failed', result: 'FAILED\nIt crashed: no key.' }), 'Worker 2, Fix thing, failed. It crashed: no key. Tell me if you want it tried again.');
+    assert.strictEqual(W.spokenReport({ slot: 2, title: 'Fix thing', kind: 'code', status: 'failed', result: 'FAILED\nIt crashed: no key.' }), 'I couldn\'t finish Fix thing. It crashed: no key. Tell me if you want me to try again.');
+    assert.match(spoken, /Third sentence that is kept/);
+    {
+      const full = 'DONE\nWHAT I BUILT\n- Voice now covers the whole report, see server/workers.js and worker/238-x.\n\nTESTED\n- node server/scripts/test-workers.js passed, 40 of 40, commit abcdef1234 (https://github.com/o/r/pull/9).\n\nWHAT CAN GO WRONG\n- ElevenLabs character use goes up on long reports.\n- A slow voice could hold the text.\n\nNEEDS YOUR OK\n- Nothing on trading.\n\nREPLAY: none';
+      const sp = W.spokenReport({ slot: 3, title: 'Voice', kind: 'code', status: 'done', pushed: 'pushed worker/238-x', result: full });
+      for (const k of [/What i built/i, /whole report/, /Tested/, /passed, 40 of 40/, /What can go wrong/i, /ElevenLabs character use/, /slow voice/, /Needs your ok/i, /Nothing on trading/, /Say push to ship it\.$/]) assert.match(sp, k, String(k) + ' in: ' + sp);
+      assert.ok(!/https?:|github|server\/|worker\/|abcdef|test-workers|\.js|REPLAY|#\d|`/.test(sp), 'clean: ' + sp);
+      // a very long report is never cut mid-thought and says where the rest is
+      const huge = W.spokenReport({ slot: 1, title: 'Big', kind: 'code', status: 'done', result: 'DONE\n' + 'A full sentence about the work. '.repeat(1000) });
+      assert.ok(huge.length <= W.VOICE_MAX + 60 && /The rest is in the written report\.$/.test(huge) && /sentence about the work\. The rest/.test(huge), 'ceiling cuts at a sentence');
+      // ordinary prose with slashes and numbers is kept
+      assert.match(W.spokenReport({ slot: 1, title: 't', kind: 'code', status: 'done', result: 'DONE\nPass/fail was 12 of 12, version 2.5.' }), /Pass\/fail was 12 of 12, version 2\.5\./);
+    }
     assert.match(W.spokenReport({ slot: 1, title: 'x', kind: 'code', status: 'done', pushed: 'pushed worker/1-x', result: 'DONE\nOk.' }), /Say push to ship it\.$/);
-    assert.match(W.spokenReport({ slot: 1, title: 'x', kind: 'code', status: 'needs_you', result: 'Which account?' }), /needs you/);
+    assert.match(W.spokenReport({ slot: 1, title: 'x', kind: 'code', status: 'needs_you', result: 'Which account?' }), /I need you on/);
     assert.match(W.spokenReport({ slot: 1, title: 'J.A.R.V.I.S. fix', kind: 'code', status: 'done', result: 'ok' }), /Jarvis fix/, 'speakNames applied');
     // off switch
     process.env.WORKER_VOICE = 'off'; W._setDeps(mk({ voice: async (sp) => events.push(['voice', sp]) })); settings.workers = '{}';

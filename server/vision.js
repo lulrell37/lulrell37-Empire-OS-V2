@@ -45,14 +45,24 @@ async function openaiCompatLook(provider, images, prompt) {
     ...images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.data.toString('base64')}` } })),
     { type: 'text', text: prompt },
   ];
-  const res = await fetch(`${base}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-    body: JSON.stringify({ model, max_tokens: 1500, messages: [{ role: 'system', content: LOOK_PROMPT }, { role: 'user', content }] }),
-  });
-  if (!res.ok) throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const d = await res.json();
-  return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
+  const messages = [{ role: 'system', content: LOOK_PROMPT }, { role: 'user', content }];
+  const viaKey = async () => {
+    const res = await fetch(`${base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+      body: JSON.stringify({ model, max_tokens: 1500, messages }),
+    });
+    if (!res.ok) {
+      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job: 'vision' });
+      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
+    }
+    const d = await res.json();
+    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job: 'vision', inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
+    return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
+  };
+  // xAI: his Grok subscription first, the key as the backup in the same call.
+  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, 1500, viaKey, { job: 'vision' });
+  return viaKey();
 }
 
 // Gemini takes images and whole video clips (≤20 MB inline — Telegram's bot
@@ -84,7 +94,7 @@ const PHOTO_CHAIN = [
 async function lookAtImages(images, prompt) {
   const errs = [];
   for (const [provider, fn] of PHOTO_CHAIN) {
-    if (!keyFor(provider)) continue;
+    if (!keyFor(provider) && !(provider === 'xai' && await require('./grokSub').loggedIn().catch(() => false))) continue;
     try {
       const out = await fn(images, prompt);
       if (out) return out;

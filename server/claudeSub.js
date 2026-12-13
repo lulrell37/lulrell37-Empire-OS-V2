@@ -67,9 +67,18 @@ function markAuthFailed(msg) {
     ownerTold = true;
     require('./telegram').notifyOwner(
       `⚠️ Claude subscription login was rejected, so the server is billing the Anthropic API key instead.\n\n${lastError.message}\n\nFix: run \`claude setup-token\` on a machine logged into your Pro/Max account and put the new token in the deployment's CLAUDE_CODE_OAUTH_TOKEN secret, then republish.`,
+      { voiceAfter: true },
     ).catch(() => {});
   }
 }
+
+// The engine (server/jarvisEngine.js) saw a limit on its own CLI: park the shared subscription state the same way.
+function noteLimit(resetsAtMs, msg) {
+  markLimited(resetsAtMs || 0);
+  lastError = { at: Date.now(), kind: 'limit', message: String(msg || '').slice(0, 300) };
+}
+const limitedNow = () => { subscriptionAvailable(); return !!limitedUntil && Date.now() < limitedUntil; };
+const limitedUntilMs = () => (limitedNow() ? limitedUntil : 0);
 
 function status() {
   return {
@@ -185,7 +194,9 @@ function killHard(child) {
   setTimeout(() => { if (child.exitCode == null && !child.signalCode) { try { child.kill('SIGKILL'); } catch {} } }, 5000).unref();
 }
 
-const LIMIT_RE = /usage limit|hit your limit|rate.?limit|limit reached|out of (?:extra )?usage/i;
+// "You've hit your weekly limit · resets Dec 10, 1am (UTC)" (2026-12-09) matched none of the old wording, so the limit was never
+// noticed: health said limited:false and every call, J.A.R.V.I.S.'s engine included, kept starting a CLI that failed at once.
+const LIMIT_RE = /usage limit|hit your (?:\w+ )?limit|(?:weekly|session|daily|monthly) limit|rate.?limit|limit reached|out of (?:extra )?usage|resets? (?:at )?\d/i;
 
 // One completion on the subscription. `onText(delta)` streams text as it comes.
 // Resolves to the full reply text; rejects on any failure. `search` gives the
@@ -195,7 +206,7 @@ async function claudeSubRun(system, messages, opts = {}) {
   try { return await runCli(system, messages, opts); } finally { release(); }
 }
 
-function runCli(system, messages, { model = 'claude-sonnet-5', search = false, onText, signal, timeoutMs } = {}) {
+function runCli(system, messages, { model = 'claude-sonnet-5', search = false, onText, signal, timeoutMs, source, file, thinking = 0 } = {}) {
   return new Promise((resolve, reject) => {
     const p = toCliPrompt(system, messages);
     if (!p) return reject(new Error('claude cli: request has non-text content'));
@@ -231,6 +242,7 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
     const env = { ...process.env };
     delete env.ANTHROPIC_API_KEY;
     delete env.ANTHROPIC_AUTH_TOKEN;
+    if (thinking) env.MAX_THINKING_TOKENS = String(thinking); // extended thinking budget for this call only
 
     // Neutral cwd so no CLAUDE.md or project settings leak into the persona.
     const child = spawn(resolveCli(), args, { env, cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
@@ -293,6 +305,8 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
     child.on('close', (code) => {
       if (buf.trim()) handle(buf);
       finish(() => {
+        // Every call that reached a result is measured, failed ones too (they cost usage as well).
+        if (result) { try { require('./workerUsage').recordCli(result, { source: source || require('./claudeSource').resolve(null).source, file, ok: !result.is_error && result.subtype === 'success' }); } catch { /* measuring never blocks a reply */ } }
         if (result && !result.is_error && result.subtype === 'success') {
           ownerTold = false;
           return resolve(String(text || result.result || '').trim());
@@ -308,4 +322,4 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
   });
 }
 
-module.exports = { claudeSubRun, cliSlot, killHard, cliLoad, subscriptionAvailable, subscriptionEnabled: enabled, subscriptionStatus: status, toCliPrompt };
+module.exports = { noteLimit, limitedNow, limitedUntilMs, claudeSubRun, cliSlot, killHard, cliLoad, subscriptionAvailable, subscriptionEnabled: enabled, subscriptionStatus: status, toCliPrompt };

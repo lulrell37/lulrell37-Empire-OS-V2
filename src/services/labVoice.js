@@ -14,6 +14,7 @@ import*as FileSystem from 'expo-file-system';
 import{transcribeAudio,textToSpeech}from './aiService';
 import{loadKeys}from './keyStore';
 import{playOpts,speechRate}from './voiceSpeed';
+import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
 import{getPersona}from '../personas/personas';
 import{getSetting}from './database';
 
@@ -165,15 +166,17 @@ export async function speakAs(personaId,text,{signal}={}){
   const p=getPersona(personaId);
   let uri=null;
   try{
-    // A.R.A.: ElevenLabs only (2026-11-27), never her old Grok voice.
+    // A.R.A.: ElevenLabs first; the phone's female voice is her backup (2026-11-30), never Grok.
     if(p?.elevenlabsVoiceId)uri=await textToSpeech(clean,p.elevenlabsVoiceId,p.name,{signal});
   }catch{}
   if(signal?.aborted)return;
   if(uri)return playUri(uri,signal);
-  if(personaId==='ara')return; // her ElevenLabs voice only: no phone-voice stand-in
+  await warmPhoneVoice();
+  const say=phoneText(clean);
+  if(!say)return;
   return new Promise((resolve)=>{
     signal?.addEventListener?.('abort',()=>{try{Speech.stop();}catch{}resolve();});
-    try{Speech.speak(clean.slice(0,900),{language:'en-US',rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
+    try{Speech.speak(say.slice(0,900),{...phoneVoiceOpts(personaId),rate:speechRate(0.95),onDone:resolve,onStopped:resolve,onError:resolve});}
     catch{resolve();}
   });
 }

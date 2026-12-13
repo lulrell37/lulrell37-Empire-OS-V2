@@ -15,10 +15,11 @@
 // to Ara and Ara tells me, but she should be angry"): while the last set isn't graded,
 // each 30-min turn re-sends THAT set as a reminder (firmer each time) instead of a new
 // one. After REMIND_MAX (3) reminders the next turn hands it to A.R.A., who tells him
-// off on her bot, angry (an out-of-band A.R.A. turn, posted in the group as the hand-off).
+// off on her bot, furious (all out, araEscalate HEAT) (an out-of-band A.R.A. turn, posted in the group as the hand-off).
 // Then she stays quiet until he answers; a new day starts with a fresh set.
 // node server/scripts/test-stephanie-quiz.js.
 const { getSetting, setSetting } = require('./syncStore');
+const spelling = require('./spellingWords');
 
 const TZ = 'America/New_York';
 const START_HOUR = 8;
@@ -60,8 +61,8 @@ function makeQuiz(level = 0, rand = Math.random) {
   return out;
 }
 
-function quizText(qs) {
-  return `🧮 **5 quick ones, Mr. Burrus** — no calculator.\n\n${qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n')}\n\nReply with your answers (just the numbers, in order) and I'll grade them.`;
+function quizText(qs, word) {
+  return `🧮 **5 quick ones, Mr. Burrus** — no calculator.\n\n${qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n')}\n\nReply with your answers (just the numbers, in order) and I'll grade them.${spelling.wordLine(word)}`;
 }
 
 // A database that doesn't answer throws here (the tick then sends nothing and logs
@@ -75,14 +76,14 @@ async function load() {
 const REMIND_MAX = Math.max(1, Number(process.env.STEPH_QUIZ_REMINDERS) || 3);
 const dayET = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ms));
 
-function reminderText(qs, n, at) {
+function reminderText(qs, n, at, word) {
   const list = qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n');
   const lead = n === 1
     ? `⏰ You haven't answered the ones I sent at ${timeET(at)}, Mr. Burrus. No new set until these are done:`
     : n < REMIND_MAX
       ? `⏰ Still waiting on these from ${timeET(at)}. Five numbers, that's all I need:`
       : `⏰ Last reminder. These have been sitting since ${timeET(at)}. Answer them, or the next one goes to A.R.A.:`;
-  return `${lead}\n\n${list}\n\nJust the numbers, in order.`;
+  return `${lead}\n\n${list}\n\nJust the numbers, in order.${spelling.wordLine(word)}`;
 }
 
 let deps = null;
@@ -97,40 +98,75 @@ const d = () => ({
   // pass-off like every other (owner, 2026-11-27: "Stephanie send to Ara" was missing):
   // voice + text from her bot, in her activity tab with ▶ in the app, into her memory
   // and S.T.E.P.H.A.N.I.E.'s, and into S.T.E.P.H.A.N.I.E.'s own chat history.
-  escalate: async (text, plain) => {
-    require('./groupChat').relayAsked('stephanie', 'ara', plain.replace(/^.*?→ A\.R\.A\.:\s*/, '')).catch(() => {});
-    // It gets to her: angry, and it lingers and fades (server/araMood.js).
-    await require('./araMood').bump('angry', 7, 'he ignored his multiplication drill three times and Stephanie had to come to me').catch(() => {});
-    let words = '';
-    try { words = await araScold(text); } catch (e) { console.error(`stephanie quiz failed: A.R.A.'s words: ${e.message}`); }
-    const sent = words
-      ? await require('./talonAlerts').sendFromAra(`😤 **A.R.A. — S.T.E.P.H.A.N.I.E. came to me about your drill**\n\n${words}`, words, { from: 'stephanie', ownVoice: true })
-        .catch((e) => { console.error(`stephanie quiz failed: A.R.A. send: ${e.message}`); return false; })
-      : false;
-    if (!sent) await require('./loud').tellAra('steph-quiz-ignored', `😤 ${plain}`);
+  escalate: (text, plain) => require('./araEscalate').escalate({
+    persona: 'stephanie', brief: text, plain,
+    why: 'he ignored his multiplication drill three times and Stephanie had to come to me',
+    heading: '😤 **A.R.A. — S.T.E.P.H.A.N.I.E. came to me about your drill**',
+    failName: 'stephanie quiz', tellKey: 'steph-quiz-ignored',
+  }),
+  // His last message in her chat (Telegram and the app share tg_messages), for the morning lesson hold.
+  lastHeard: async () => {
+    const { rows } = await require('./db').query("SELECT MAX(ts) AS ts FROM tg_messages WHERE persona = 'stephanie' AND role = 'user'");
+    return Number(rows && rows[0] && rows[0].ts) || 0;
   },
+  lesson: () => require('./stephanieCourse').loadLesson(),
   ...(deps || {}),
 });
 
-// A.R.A.'s telling-off, in her own words: her voice direction plus Stephanie's brief.
-async function araScold(brief) {
-  const { ARA_VOICE } = require('./araVoice');
-  const sys = `${ARA_VOICE}\n\nYou are A.R.A., Mr. Burrus's personal assistant, writing him a short Telegram message (under 120 words). Plain text, no command tags, no lists except the five questions.\n\n${await require('./araMood').moodLine().catch(() => '')}`;
-  const prompt = String(brief).replace(/^\[SENT ON YOUR OWN — /, '[').slice(0, 3000);
-  const llm = require('./llm');
-  const out = await llm.chatAs('xai', 'grok-4', sys, [{ role: 'user', content: prompt }], { maxTokens: 500, fallback: true })
-    .catch(() => llm.claudeText(sys, prompt, { maxTokens: 500 }));
-  return String(out || '').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').trim();
+// A.R.A.'s telling-off lives in araEscalate.js (shared with H.A.V.E.N.).
+const araScold = (brief) => require('./araEscalate').araScold(brief);
+
+const SHORT_QUIET_MS = 90 * 60e3;
+// Every pause he gives ends that night (owner, 2026-12-11/12, Build List #10): a pause comes back by itself the next
+// ET day (steph_quiz_resume_day), so it never stays off silently.
+const nextDay = (ymd) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+async function pauseForToday() {
+  await setSetting('steph_quiz_on', '0');
+  await setSetting('steph_quiz_resume_day', nextDay(dayET(Date.now())));
+}
+async function isOn() {
+  const on = (await getSetting('steph_quiz_on', '1').catch(() => '1')) !== '0';
+  if (on) return true;
+  const until = await getSetting('steph_quiz_resume_day', '').catch(() => '');
+  // A pause from before this rule (no resume day saved) ends tonight too.
+  if (!until) { await setSetting('steph_quiz_resume_day', nextDay(dayET(Date.now()))).catch(() => {}); return false; }
+  if (dayET(Date.now()) >= until) {
+    await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', '');
+    console.log('stephanie quiz resumed: his pause ended last night');
+    return true;
+  }
+  return false;
 }
 
-async function isOn() { return (await getSetting('steph_quiz_on', '1').catch(() => '1')) !== '0'; }
+// The morning lesson comes first (Build List #10): until the day's first set has gone out, the drill waits while a
+// lesson started today is still in progress (planned with [LESSON_PLAN], not checked off), unless he has been quiet in
+// her chat for LESSON_QUIET_MIN (60) minutes. Pure: lesson = app_settings.stephanie_lesson, lastHeard = ms.
+const LESSON_QUIET_MS = (Number(process.env.STEPH_LESSON_QUIET_MIN) || 60) * 60e3;
+function lessonHold({ lesson, lastHeard = 0, lastSetAt = 0, now = Date.now() }) {
+  const today = dayET(now);
+  if (lastSetAt && dayET(lastSetAt) === today) return ''; // sets already began today
+  if (!lesson) return '';
+  const started = lesson.startedAt || lesson.at;
+  if (!started || dayET(started) !== today) return '';
+  const heard = Math.max(lastHeard || 0, lesson.at || 0);
+  if (now - heard >= LESSON_QUIET_MS) return '';
+  return `holding for the lesson (lesson ${lesson.lesson || ''} in progress; sets start when it's done or after ${Math.round(LESSON_QUIET_MS / 60e3)} quiet minutes)`;
+}
 
 // The cron: one set, if it's waking hours and the drill is on.
 async function tick({ force = false, now = new Date() } = {}) {
   if (!enabled()) return { skipped: 'STEPH_QUIZ=off' };
   if (!force && !inWindow(now)) return { skipped: 'outside 8 AM-10 PM ET' };
   if (!force && !(await isOn())) return { skipped: 'paused ([QUIZ_ON] resumes it)' };
+  if (!force && await require('./away').isAway('stephanie').catch(() => false)) return { skipped: 'he told her he is busy (away)' };
   const last = await load();
+  if (!force) {
+    let lesson = null, heard = 0;
+    try { lesson = await d().lesson(); } catch (e) { console.error(`stephanie quiz failed: lesson state: ${e.message}`); }
+    if (lesson) { try { heard = await d().lastHeard(); } catch (e) { console.error(`stephanie quiz failed: last message: ${e.message}`); } }
+    const hold = lessonHold({ lesson, lastHeard: heard, lastSetAt: last.at, now: now.getTime() });
+    if (hold) return { skipped: hold };
+  }
   // Level moves with how he did on the last set he answered (graded by her).
   let level = Number.isFinite(last.level) ? last.level : 0;
   if (last.graded != null) level += last.graded === 5 ? 1 : last.graded <= 2 ? -1 : 0;
@@ -139,24 +175,29 @@ async function tick({ force = false, now = new Date() } = {}) {
   // The last set is still unanswered (and from today): remind, then A.R.A., then quiet.
   const pendingSet = last.questions && last.graded == null && !last.skipped && last.at && dayET(last.at) === dayET(t);
   if (pendingSet && !force) {
+    // He sent a short answer set a little while ago and it is still being sorted out: no reminder, no telling-off.
+    if (last.shortAt && t - last.shortAt < SHORT_QUIET_MS) return { skipped: 'he answered it (short set); waiting for him to say which one he skipped' };
     const reminders = last.reminders || 0;
     if (last.escalated) return { skipped: 'waiting on his answers (A.R.A. already told him)' };
     if (reminders < REMIND_MAX) {
-      await d().send(reminderText(last.questions, reminders + 1, last.at));
+      await d().send(reminderText(last.questions, reminders + 1, last.at, last.word));
       await setSetting('steph_quiz', JSON.stringify({ ...last, reminders: reminders + 1, remindedAt: t }));
       return { reminded: reminders + 1 };
     }
     const mins = Math.round((t - last.at) / 60000);
     const plain = `S.T.E.P.H.A.N.I.E. → A.R.A.: Mr. Burrus hasn't answered the multiplication set I sent at ${timeET(last.at)} (${mins} minutes ago). I reminded him ${reminders} times. Please tell him.`;
-    await d().escalate(`[SENT ON YOUR OWN — S.T.E.P.H.A.N.I.E. came to you: "${plain}" The questions: ${last.questions.map((q) => `${q.a} × ${q.b}`).join(', ')}. You are ANGRY about it, and you let him have it: tell him off in your own voice, sharp, fed up and disappointed, the way you'd chew him out for ignoring something he asked for himself — he set this drill up. Name how long it's been and that Stephanie had to come to you. No insults, nothing cruel; you're angry because you want him to win. Tell him to answer her now (in her chat) and list the five questions. Not his message — he didn't write to you.]`, plain);
+    await d().escalate(`[SENT ON YOUR OWN — S.T.E.P.H.A.N.I.E. came to you: "${plain}" The questions: ${last.questions.map((q) => `${q.a} × ${q.b}`).join(', ')}. ${require('./araEscalate').HEAT} Name how long it's been and that Stephanie had to come to you. Tell him to answer her now (in her chat) and list the five questions. Not his message — he didn't write to you.]`, plain);
     await setSetting('steph_quiz', JSON.stringify({ ...last, reminders, escalated: t }));
     return { escalated: true };
   }
   const questions = makeQuiz(level);
-  await d().send(quizText(questions));
+  // One spelling word a day rides with every set; a failure to pick one never blocks the drill.
+  let word = null;
+  try { word = (await spelling.wordForToday(now)).word; } catch (e) { console.error(`stephanie quiz failed: spelling word: ${e.message}`); }
+  await d().send(quizText(questions, word));
   const unanswered = last.questions && last.graded == null && !last.skipped ? (last.unanswered || 0) + 1 : 0;
-  await setSetting('steph_quiz', JSON.stringify({ at: t, level, questions, graded: null, unanswered, reminders: 0 }));
-  return { sent: true, level };
+  await setSetting('steph_quiz', JSON.stringify({ at: t, level, questions, graded: null, unanswered, reminders: 0, word }));
+  return { sent: true, level, word };
 }
 
 // Grading in code (owner, 2026-11-27: "stephanie is not going over the ones i get
@@ -164,7 +205,12 @@ async function tick({ force = false, now = new Date() } = {}) {
 // are matched by their factors; otherwise the numbers in order, list numbers
 // ("1." / "2)") dropped. null when the message isn't answers.
 function readAnswers(questions, text) {
-  const t = String(text || '').replace(/(\d),(\d{3})\b/g, '$1$2');
+  const raw = String(text || '');
+  // "1,064" is one number, but "116,135" typed without a space is two answers (2026-12-07: read as 116135, the set looked
+  // one short). Joining a thousands group is kept unless leaving it apart is what makes the count match the set.
+  const joined = raw.replace(/(\d),(\d{3})\b/g, '$1$2');
+  const count = (x) => (x.replace(/(^|\s)[1-5][.)](?=\s)/g, ' ').match(/\d+/g) || []).length;
+  const t = joined !== raw && count(joined) !== questions.length && count(raw) === questions.length ? raw : joined;
   const out = Array(questions.length).fill(null);
   let eq = 0;
   for (const m of t.matchAll(/(\d+)\s*(?:x|×|\*|times)\s*(\d+)\s*(?:=|is|equals|:)?\s*(\d+)/gi)) {
@@ -173,12 +219,27 @@ function readAnswers(questions, text) {
     if (i >= 0) { out[i] = n; eq++; }
   }
   if (eq) return out;
+  // Numbered lines ("2. 366") say which question they answer: that is position he chose, so honor it.
+  const labelled = [...t.matchAll(/(?:^|\n)\s*([1-9])\s*[.)]\s*(\d+)\s*(?=\n|$)/g)];
+  if (labelled.length >= 2 && labelled.every((m) => Number(m[1]) <= questions.length)) {
+    labelled.forEach((m) => { out[Number(m[1]) - 1] = Number(m[2]); });
+    return out;
+  }
   const cleaned = t.replace(/(^|\s)[1-5][.)](?=\s)/g, ' ');
   const nums = (cleaned.match(/\d+/g) || []).map(Number);
   const words = (cleaned.replace(/\d+/g, ' ').match(/[a-z]{2,}/gi) || []).length;
   // Answers, not a message that happens to have numbers in it.
   if (!nums.length || nums.length > questions.length || (nums.length < 3 && words > 3)) return null;
-  nums.forEach((n, i) => { out[i] = n; });
+  if (nums.length === questions.length) { nums.forEach((n, i) => { out[i] = n; }); return out; }
+  // A short set (2026-11-29: 4 answers to 5 questions, 255 graded against 53 × 6 when it was 15 × 17): never by
+  // position. Each number goes to an unanswered question whose key it equals; any left over can't be placed, so
+  // the set is marked `ambiguous` and nothing is graded wrong until he says which one he skipped.
+  const left = [];
+  for (const n of nums) {
+    const i = questions.findIndex((q, k) => out[k] == null && q.answer === n);
+    if (i >= 0) out[i] = n; else left.push(n);
+  }
+  if (left.length) Object.defineProperty(out, 'ambiguous', { value: left, enumerable: false });
   return out;
 }
 
@@ -217,6 +278,12 @@ async function gradeTurn(text) {
   if (!q.questions || !q.questions.length || q.graded != null) return null;
   const answers = readAnswers(q.questions, text);
   if (!answers) return null;
+  if (answers.ambiguous && answers.ambiguous.length) {
+    // Nothing graded: she asks which one he skipped (see quizBlock). Remember he DID answer, so a reminder or a new
+    // set doesn't land on top of it (2026-12-07 12:30 PM) and her prompt can say so.
+    await setSetting('steph_quiz', JSON.stringify({ ...q, shortAt: Date.now(), shortGiven: answers.ambiguous.concat(answers.filter((x) => x != null)) }));
+    return { short: true, given: answers.ambiguous.concat(answers.filter((x) => x != null)), matched: answers.map((x, i) => (x != null ? i + 1 : null)).filter(Boolean), unplaced: answers.ambiguous, total: q.questions.length, questions: q.questions };
+  }
   const results = grade(q.questions, answers);
   const answered = results.filter((r) => r.said != null);
   const score = answered.filter((r) => r.right).length;
@@ -237,22 +304,141 @@ function gradedLines(results) {
       : `${r.n}. ${r.a} × ${r.b}: he said ${r.said} ✗ (right answer ${r.answer}; work it: ${r.how}${r.slip ? `; likely slip: ${r.slip}` : ''})`)).join('\n');
 }
 
+
+// "Pause the drills" in his words, done in code (owner, 2026-12-07: he asked her to pause the drills, she said done and
+// asked about the lesson again, nothing had run: pausing depended on the model writing [QUIZ_OFF]). His own message only;
+// voice-to-text "drools" / "drills" / "quizzes" count; questions, negations, conditionals and quotes never switch anything.
+// Since 2026-12-11 the decision is `drillJudged` (by meaning); these word lists are only its fallback for a stop when the model is out.
+const DRILL = /\b(?:drills?|drools?|dr[iu]ll?s|quiz(?:zes)?|multiplication(?: (?:drills?|questions|sets?|problems))?|math (?:questions|problems|drills?))\b/i;
+const PAUSE_VERBS = /\b(?:pause|stop|hold off|hold|cut off|turn(?:ed|ing)? (?:\w+ ){0,3}off|switch(?:ed|ing)? (?:\w+ ){0,3}off|no more|quit|cancel|skip|silence|mute|disable)\b/i;
+const RESUME_VERBS = /\b(?:resume|restart|start (?:\w+ ){0,3}again|turn(?:ed|ing)? (?:\w+ ){0,3}on|switch(?:ed|ing)? (?:\w+ ){0,3}on|back on|unpause|un-pause|bring (?:\w+ )?back|enable)\b/i;
+const NOT_A_COMMAND = /\b(?:if|when|unless|whenever|should|would|did|didn'?t|do not|don'?t|never|not|said|says|told|why|how|what|which|who)\b[^.!?\n]{0,40}\b(?:pause|stop|hold|cut|turn|switch|no more|quit|cancel|skip|resume|restart|start|unpause|enable|disable|mute)/i;
+// "Don't send me nothing else for the rest of the day" (owner, 2026-12-07 1:00 PM, to S.T.E.P.H.A.N.I.E.): no drill word, so
+// nothing paused, and A.R.A. told him off for the drill an hour later. In her chat, an order to stop sending him anything is a pause.
+const QUIET = /\b(?:(?:do ?n[o']?t|never|stop)\s+(?:be\s+)?(?:send(?:ing)?|messag(?:e|ing)|text(?:ing)?|bother(?:ing)?|ping(?:ing)?)\s+me\b|(?:leave|let) me (?:alone|be)\b|no more (?:messages|texts|questions|sets))/i;
+const QUIET_DAY = /\b(?:rest of (?:the|today)|for today|today|tonight|the day)\b/i;
+function quietIntent(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length > 400 || /^\[/.test(raw)) return null;
+  for (const s of raw.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?\n])\s+/)) {
+    const x = s.trim();
+    if (!x || /\?\s*$/.test(x)) continue;
+    if (/\b(?:if|when|unless|whenever|should|would|said|says|told|why|how)\b[^.!?\n]{0,40}\b(?:send|message|text|leave|bother|ping)/i.test(x)) continue;
+    if (QUIET.test(x)) return { until: QUIET_DAY.test(raw) ? 'day' : 'ask' };
+  }
+  return null;
+}
+function drillIntent(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length > 600 || /^\[/.test(raw)) return null;
+  const sentences = raw.replace(/["“”][^"“”]*["“”]/g, ' ').split(/(?<=[.!?\n])\s+/);
+  let found = null;
+  if (quietIntent(raw)) found = 'off';
+  for (const s of sentences) {
+    const x = s.trim();
+    if (!x || !DRILL.test(x)) continue;
+    if (/\?\s*$/.test(x) && !/^(?:can|could|will|would) you\b/i.test(x) && !/\bplease\b/i.test(x)) continue; // a question about it, not an order
+    const negated = /\b(?:don'?t|do not|never|not|no need to|without)\s+(?:\w+\s+){0,2}(?:pause|stop|hold|cut|turn|switch|skip|quit|cancel)/i.test(x) || (NOT_A_COMMAND.test(x) && !/^(?:can|could|will|would) you\b/i.test(x) && !/^(?:please\s+)?(?:hey\s+\w+,?\s+)?(?:pause|stop|hold|turn|switch|no more|cut|resume|restart|start)/i.test(x));
+    if (negated) continue;
+    const off = PAUSE_VERBS.test(x), on = RESUME_VERBS.test(x);
+    if (off && !on) found = 'off'; else if (on && !off) found = 'on';
+  }
+  return found;
+}
+// Her own "next set" is never graded: the key is the code's. 2026-12-09 10:13 AM: "Continue the drills" and she wrote 7×18, 9×24…
+// herself; his answers were then graded against the OLD saved set (0/5) until he said "re-grade".
+const NO_OWN_SET = 'If he wants a set now, emit [QUIZ_NOW] (the code makes the questions and the answer key and sends them); NEVER write multiplication questions yourself, because only a set the code made can be graded.';
+// Questions in a reply that are not the saved set: 3+ "a × b" lines, fewer than 3 of them in the key.
+function inventedSet(reply, q) {
+  const pairs = [...String(reply || '').matchAll(/(?:^|\n)\s*(?:\d+[.)]\s*)?\**(\d{1,3})\s*[×xX*]\s*(\d{1,3})\s*(?:=\s*\??\s*)?\**\s*(?=$|\n)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  if (pairs.length < 3) return false;
+  const key = ((q && q.questions) || []).map((x) => `${Math.min(x.a, x.b)}x${Math.max(x.a, x.b)}`);
+  const inKey = pairs.filter(([a, b]) => key.includes(`${Math.min(a, b)}x${Math.max(a, b)}`)).length;
+  return inKey < 3;
+}
+const OWN_SET_ROUND = `[You just wrote a multiplication set yourself, but the code did not make it, so it has no answer key and his answers would be graded against an older set. Do it again the right way: emit [QUIZ_NOW] so the code sends a real set, and in your reply do NOT list any questions (the set is already in the chat). Do not mention this note.]`;
+// Judged by MEANING (Build Scope, agreed 2026-12-11: no phrase lists for his intent): one cheap model call reads his message
+// in S.T.E.P.H.A.N.I.E.'s chat and answers PAUSE_DAY (pause, and nothing else from her today), PAUSE, RESUME or NONE. Code keeps
+// out what can't be an order: empty text, bot-sent turns, pasted documents, and a message that is only numbers (his answers
+// to a set). Model out = the old word check, and only its "pause" side (a clear stop still stops; the drill never comes back
+// on without the judgment).
+const DRILL_SYSTEM = () => `You read ONE message Mr. Burrus sent S.T.E.P.H.A.N.I.E., his tutor. Every 30 minutes she sends him a multiplication drill (and spelling words). Decide what he is telling her about the drills and her messages. ${require('./intentJudge').COMMON}
+Answer exactly one word:
+PAUSE_DAY — he wants the drills (or all her messages) stopped for the rest of today ("don't send me nothing else for the rest of the day", "leave me alone today").
+PAUSE — he wants the drills paused / stopped / no more sets, with no time limit, or "stop sending me stuff".
+RESUME — he wants the drills started again / turned back on.
+NONE — anything else: answers to a set, lesson talk, a question about the drills, a "don't pause it", a conditional.`;
+async function drillJudged(asked) {
+  const J = require('./intentJudge');
+  const t = J.his(asked);
+  if (!t || t.length > 600 || /^\[/.test(t)) return null;
+  if (/^[\d\s.,;:!?#()×xX*=+\-/]+$/.test(t)) return null; // only numbers: his answers, never an order
+  const v = await J.choose('stephanie drill', DRILL_SYSTEM(), `His message:\n"""${t}"""\n\nOne word: PAUSE_DAY, PAUSE, RESUME or NONE.`, ['PAUSE_DAY', 'PAUSE', 'RESUME', 'NONE']);
+  if (v === 'PAUSE_DAY') return { want: 'off', until: 'day' };
+  if (v === 'PAUSE') return { want: 'off', until: 'ask' };
+  if (v === 'RESUME') return { want: 'on' };
+  if (v === 'NONE') return null;
+  // Model unavailable: only a clear stop in the old word check still stops.
+  if (drillIntent(t) === 'off') { const qi = quietIntent(t); return { want: 'off', until: qi ? qi.until : 'ask' }; }
+  return null;
+}
+async function applyDrillIntent(asked) {
+  const j = await drillJudged(asked);
+  if (!j) return '';
+  const want = j.want;
+  const now = await isOn();
+  if (want === 'off') {
+    if (!now) return '[DRILL: he asked you to pause the drills and they are ALREADY paused for the rest of today (the code checked). Say so in a few words; nothing to do.]';
+    await pauseForToday();
+    if (j.until === 'day') return '[DRILL PAUSED BY THE CODE just now because he asked you not to send him anything for the rest of the day: no sets, reminders or telling-off from A.R.A. today; the drill comes back by itself tomorrow (after the morning lesson, or when he says to start it). This is done (no tag needed); tell him that in a few words.]';
+    return '[DRILL PAUSED BY THE CODE just now because he asked: no more sets for the rest of today. A pause always ends tonight: tomorrow the drill waits for the morning lesson (or an hour of quiet in it) and then starts again by itself. This is done (no tag needed); tell him in a few words and go on with the lesson.]';
+  }
+  if (now) return '';
+  await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', '');
+  return `[DRILL RESUMED BY THE CODE just now because he asked: a set every 30 min, 8 AM-10 PM ET. ${NO_OWN_SET} Tell him in a few words.]`;
+}
+
 // For her prompt every turn: the last set and its answer key. With `asked` (his
 // message this turn) answers to the open set are graded in code first.
 async function quizBlock(asked = '') {
   const g = asked ? await gradeTurn(asked).catch((e) => { console.error(`stephanie quiz failed: grading: ${e.message}`); return null; }) : null;
   const q = await load();
+  const spell = await spelling.spellingBlock().catch(() => '');
+  const drill = asked ? await applyDrillIntent(asked).catch((e) => { console.error(`stephanie quiz failed: pause by words: ${e.message}`); return ''; }) : '';
+  const word = asked ? await spelling.applyWordIntent(asked).catch((e) => { console.error(`stephanie quiz failed: spelling word change: ${e.message}`); return ''; }) : '';
+  const out = await quizBlockCore(g, q);
+  return [drill, out, word || spell].filter(Boolean).join('\n');
+}
+
+// A.R.A.'s view of the drill (never the answer key): the code-checked on/off state, so she never tells him off for a drill he
+// paused, and never re-lists questions from an old set (2026-12-07 2:01 PM, worker #313).
+async function araDrillBlock() {
+  const on = await isOn();
+  if (!on) return "[THE MULTIPLICATION DRILL IS PAUSED (the code checked, just now). He paused it himself, so it is NOT something he is ignoring: never tell him off for it, never list its questions, never push him to answer. If a hand-off about it is in your history, it is out of date.]";
+  const q = await load().catch(() => null);
+  if (!q || !q.questions || !q.questions.length) return '';
+  if (q.graded == null && q.escalated) return "[THE MULTIPLICATION DRILL IS ON and his last set is still unanswered (S.T.E.P.H.A.N.I.E. already handed it to you). If he says he answered, paused or handled it, check with [RELAY_TO: stephanie | …] before arguing; never repeat the questions from memory.]";
+  return '';
+}
+
+function quizBlockCore(g, q) {
   if (!q.questions || !q.questions.length) return '';
+  if (g && g.short) {
+    const key = g.questions.map((x, i) => `${i + 1}. ${x.a} × ${x.b}`).join('\n');
+    return `[HE SENT ${g.given.length} ANSWER${g.given.length === 1 ? '' : 's'} (${g.given.join(', ')}) TO A ${g.total}-QUESTION SET, and ${g.unplaced.length} of them (${g.unplaced.join(', ')}) match no question's answer, so the code did NOT grade by position and nothing is scored yet. The set:\n${key}\nDo NOT mark anything wrong and do NOT guess which one he skipped. Tell him the set is short and ask which question he skipped (or to resend the answers with the question numbers). Don't emit [QUIZ_SCORE] yet and never show the answer key.]`;
+  }
   if (g) {
     const misses = g.results.filter((r) => r.said != null && !r.right).length;
     return `[HIS ANSWERS TO YOUR DRILL, GRADED IN CODE just now — use this, not your own arithmetic:\n${gradedLines(g.results)}\nScore: ${g.score}/${g.answered}${g.answered < g.total ? ` (he answered ${g.answered} of ${g.total})` : ''}.\n${misses ? `GO OVER EVERY ✗ — this is the point of the drill, never skip it or just give the score: for each one, the right answer, then walk him through working it out step by step (use the "work it" line above, in your own words), the trick that makes that kind easy (split the bigger number, round and adjust, double and halve…), and where his answer likely went wrong. Don't give him any extra problems: the next set comes on its own. ` : 'All right: tell him so, short and glad. '}${g.answered === g.total ? `Emit [QUIZ_SCORE: ${g.score}].` : 'Ask him for the ones he skipped.'}]`;
   }
   const key = q.questions.map((x, i) => `${i + 1}. ${x.a} × ${x.b} = ${x.answer}`).join('\n');
+  const shortNote = q.graded == null && q.shortAt && Date.now() - q.shortAt < SHORT_QUIET_MS
+    ? `\nHE ALREADY ANSWERED THIS SET (short, ${(q.shortGiven || []).join(', ')}), so it is NOT unanswered: no reminder is due. When he says which one he skipped or resends, grade it; if you grade it from his earlier answers, emit [QUIZ_SCORE: n] so it is recorded.` : '';
   const misses = q.missedDay === dayET(Date.now()) && Array.isArray(q.missedToday) && q.missedToday.length
     ? `\nTHE ONES HE GOT WRONG TODAY (he may ask you to go over them; walk each through step by step):\n${q.missedToday.map((m) => `  ${m.a} × ${m.b} = ${m.answer} (he said ${m.said}; ${breakdown(m.a, m.b)})`).join('\n')}` : '';
   const last = q.results && q.graded != null ? `\nHIS ANSWERS TO THIS SET:\n${gradedLines(q.results)}` : '';
   const state = q.graded != null ? `already graded: ${q.graded}/5` : `NOT answered yet${q.reminders ? `; you've reminded him ${q.reminders} time${q.reminders === 1 ? '' : 's'}${q.escalated ? ' and handed it to A.R.A., who told him off' : ''}, so when he answers, be glad he's back, grade them, and let it go` : ''}`;
-  return `[YOUR MULTIPLICATION DRILL — you sent him this set at ${timeET(q.at)} ET (${state}). ANSWER KEY (never show it before he answers):\n${key}\n${last}${misses}\nWhen his message is his answers to it (numbers, in order), grade each one against the key: right ✓; for each wrong ✗, go over it: the right answer, walk it through step by step (split the bigger number), the trick, where he likely slipped. No extra problems. Never just give the score. Then the score, and emit [QUIZ_SCORE: n] with how many he got right (it sets the next set's difficulty). If he only answered some, grade those. Answers to an older set: say this is the newest one. [QUIZ_OFF] pauses the drill and [QUIZ_ON] resumes it, only when he asks.]`;
+  return `[YOUR MULTIPLICATION DRILL — you sent him this set at ${timeET(q.at)} ET (${state}). ANSWER KEY (never show it before he answers):\n${key}\n${last}${misses}${shortNote}\nWhen his message is his answers to it (numbers, in order), grade each one against the key: right ✓; for each wrong ✗, go over it: the right answer, walk it through step by step (split the bigger number), the trick, where he likely slipped. No extra problems. Never just give the score. Then the score, and emit [QUIZ_SCORE: n] with how many he got right (it sets the next set's difficulty). If he only answered some, grade those. Answers to an older set: say this is the newest one. [QUIZ_OFF] pauses the drill and [QUIZ_ON] resumes it, only when he asks.]`;
 }
 
 // [QUIZ_SCORE: n] / [QUIZ_OFF] / [QUIZ_ON] / [QUIZ_NOW]
@@ -266,13 +452,13 @@ async function quizTag(name, arg, asked = '') {
     return `✓ scored ${n}/5`;
   }
   if (!String(asked || '').trim()) return 'not done — only on his own message';
-  if (name === 'QUIZ_OFF') { await setSetting('steph_quiz_on', '0'); return '✓ drill paused — no more sets until he says to start again'; }
-  if (name === 'QUIZ_ON') { await setSetting('steph_quiz_on', '1'); return '✓ drill back on — a set every 30 min, 8 AM-10 PM ET'; }
+  if (name === 'QUIZ_OFF') { await pauseForToday(); return '✓ drill paused for the rest of today — it comes back by itself tomorrow, after the morning lesson'; }
+  if (name === 'QUIZ_ON') { await setSetting('steph_quiz_on', '1'); await setSetting('steph_quiz_resume_day', ''); return '✓ drill back on — a set every 30 min, 8 AM-10 PM ET. For a set right now use [QUIZ_NOW]; never write questions yourself'; }
   if (name === 'QUIZ_NOW') { const r = await tick({ force: true }); return r.sent ? '✓ a new set just went out (it\'s already in the chat, don\'t repeat it)' : `not sent: ${r.skipped}`; }
   return '';
 }
 
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
-const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own. If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks.`;
+const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. A pause lasts the rest of that day only; each morning the code holds the sets while that day's lesson is in progress (until it's checked off, or he's been quiet in your chat for an hour), then they start. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
 
-module.exports = { readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled };
+module.exports = { lessonHold, pauseForToday, LESSON_QUIET_MS, inventedSet, OWN_SET_ROUND, NO_OWN_SET, araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled, drillJudged };

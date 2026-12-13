@@ -1,0 +1,28 @@
+apply plugin: 'com.android.library'
+
+group = 'expo.modules.healthbackground'
+version = '0.1.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useDefaultAndroidSdkVersions()
+useExpoPublishing()
+
+android {
+  namespace "expo.modules.healthbackground"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // alpha06, the version react-native-health-connect 3.3.3 is built against. alpha11 (Dec 5) needs compileSdk 35, and SDK 51's
+  // AGP 8.2.1 compiles against 34, so every APK build failed at :app:checkReleaseAarMetadata from Dec 5 to Dec 12.
+  // READ_HEALTH_DATA_IN_BACKGROUND is used as a plain permission string (HealthReader.BACKGROUND), not a library constant.
+  implementation "androidx.health.connect:connect-client:1.1.0-alpha06"
+  implementation "androidx.work:work-runtime-ktx:2.9.0"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+}

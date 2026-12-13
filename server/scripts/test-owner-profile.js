@@ -40,6 +40,34 @@ const profileFor = new Function(`${fn[0]}; return profileFor;`)();
 for (const id of ['talon', 'atlas', 'haven', 'ara', 'jarvis', 'rogue']) assert.strictEqual(profileFor(prof, id), P.linesFor(prof, id), `app copy drifted for ${id}`);
 assert.deepStrictEqual([...P.SEES_ALL].sort(), ['ara', 'jarvis'], 'SEES_ALL changed: update profileFor in the app too');
 
+{ // 2026-12-13: the Dec 12 "Do not give it to your worker. You." rule is taken back: dropped on save and on read.
+  const line = '- [jarvis] When something is blocked by missing access (a key, login, token), get the access yourself and keep going in that same turn instead of reporting back "not diagnosed" and stopping to explain what\'s needed — he said "Go in and look at it or tell me what you need," then "You\'re wasting my time... Do not give it to your worker. You." (2026-12-12)';
+  const OP = require('../ownerProfile');
+  assert.ok(!OP.normalize('- [all] keep this one', line).includes('Do not give it to your worker'), 'dropped on save');
+  assert.ok(!OP.linesFor(line + '\n- [jarvis] keep me', 'jarvis').includes('Do not give it to your worker'), 'dropped on read');
+  assert.ok(OP.linesFor(line + '\n- [jarvis] keep me', 'jarvis').includes('keep me'));
+}
+{ // 2026-12-13: the Dec 10 holds, the old A.R.A. sign-in route and three duplicates are gone; the full copies stay.
+  const OP = require('../ownerProfile');
+  const gone = [
+    "- [all] Mr. Burrus's order, 2026-12-10 5:24 PM ET: hold everything. No builds, no scoping, no planning, no auto review of any kind. The chat stays silent — nothing sent unprompted — until he speaks first. Holds across every persona and every automatic trigger until he lifts it. (2026-12-10)",
+    "- [all] Mr. Burrus's order, 2026-12-10 5:09 PM ET: nothing gets built — no code worker, automatic check, nightly review, live review, claim fix, gap audit or any other job — until he explicitly says to start it. This holds across every persona and every automatic trigger until he lifts it. (2026-12-10)",
+    '- [all] When a login/sign-in needs something from him (code, number, approval), route it through A.R.A. (voice note, text, screenshot), not a direct message from J.A.R.V.I.S. 2026-11-21',
+    '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "',
+    '- [jarvis] A busy clip-scan (or similar) lock must always show which job is holding it and how',
+    '- [all] A background brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out, and while he has APK builds on hold the brief touches no app files (src/, app config), server only (2026-11-30)',
+  ];
+  const kept = [
+    '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "never on until you said so"; never imply he turned something on or off unless the tag ran this turn (2026-12-04)',
+    "- [jarvis] A busy clip-scan (or similar) lock must always show which job is holding it and how long it's been running (2026-11-23)",
+    '- [all] A background brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out (2026-11-30)',
+  ];
+  const out = OP.normalize([...gone, ...kept].join('\n'), '');
+  for (const g of gone) assert.ok(!out.split('\n').includes(g), 'dropped on save: ' + g.slice(0, 60));
+  for (const k of kept) assert.ok(out.split('\n').includes(k), 'kept: ' + k.slice(0, 60));
+  const read = OP.linesFor([...gone, ...kept].join('\n'), 'jarvis');
+  for (const g of gone) assert.ok(!read.split('\n').includes(g), 'dropped on read: ' + g.slice(0, 60));
+}
 console.log('owner profile: all checks passed');
 
 // [SET_RULE: who | rule] — saved at once, his own message only.
@@ -66,3 +94,8 @@ console.log('owner profile: all checks passed');
   assert.ok(!(await Q.profileBlock('haven')).includes('Never trade gold on Fridays'), 'scoped to talon');
   console.log('set-rule ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+{
+  const l = require('../ownerProfile').PINNED.find((x) => /spell interpret/.test(x) && /letter by letter/.test(x));
+  assert.ok(l && /letter by letter/.test(l) && /no re-sending|no interpretation/.test(l) && /\[all\]/.test(l), 'literal spell rule pinned for everyone');
+  console.log('spell rule ok');
+}

@@ -19,12 +19,12 @@ const SITES = {
   youtube: {
     name: 'YouTube', user: 'YOUTUBE_LOGIN_EMAIL', pass: 'YOUTUBE_LOGIN_PASSWORD',
     domains: /(^|\.)(youtube\.com|google\.com|youtu\.be)$/,
-    task: 'Sign in to YouTube. Go to https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/ . If it already shows the account signed in, open https://www.youtube.com and finish. Otherwise type {{USER}} as the email, go Next, type {{PASSWORD}} as the password, go Next. If Google asks for a code, a phone approval, or anything else only the owner can give, stop and say exactly what it asks for. When youtube.com shows the account avatar (signed in), open any video page and finish with "signed in".',
+    task: 'Sign in to YouTube. {{USER}} and {{PASSWORD}} are the saved login: the server fills in the real values when you type them, so type them exactly as written and never ask for them. Go to https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/ . If it already shows the account signed in, open https://www.youtube.com and finish. Otherwise type {{USER}} as the email, go Next, type {{PASSWORD}} as the password, go Next. If Google asks for a code, a phone approval, or anything else only the owner can give, stop and say exactly what it asks for. When youtube.com shows the account avatar (signed in), open any video page and finish with "signed in".',
   },
   instagram: {
     name: 'Instagram', user: 'INSTAGRAM_LOGIN_USER', pass: 'INSTAGRAM_LOGIN_PASSWORD',
     domains: /(^|\.)instagram\.com$/,
-    task: 'Sign in to Instagram. Go to https://www.instagram.com/accounts/login/ . If it already shows the feed, finish. Otherwise allow the cookie banner if there is one, type {{USER}} as the username, {{PASSWORD}} as the password and log in. Answer "Save your login info?" with Save and "Turn on notifications" with Not now. If it asks for a code, a phone approval or a checkpoint only the owner can pass, stop and say exactly what it asks for. Finish with "signed in" when the feed shows.',
+    task: 'Sign in to Instagram. {{USER}} and {{PASSWORD}} are the saved login: the server fills in the real values when you type them, so type them exactly as written and never ask for them. Go to https://www.instagram.com/accounts/login/ . If it already shows the feed, finish. Otherwise allow the cookie banner if there is one, type {{USER}} as the username, {{PASSWORD}} as the password and log in. Answer "Save your login info?" with Save and "Turn on notifications" with Not now. If it asks for a code, a phone approval or a checkpoint only the owner can pass, stop and say exactly what it asks for. Finish with "signed in" when the feed shows.',
   },
 };
 // Consent/continue buttons on a sign-in he authorized go through without asking.
@@ -52,9 +52,12 @@ function toNetscape(cookies, domains) {
   return rows.length ? `# Netscape HTTP Cookie File\n# Written by Empire OS from J.A.R.V.I.S.'s browser\n${rows.join('\n')}\n` : '';
 }
 
+// Instagram signs in on the server's own Chrome (`site-instagram`), the same address the downloads come from; a login
+// made in a hosted browser and used from the server was flagged and signed out (2026-12-05). YouTube is unchanged.
+const who = (site) => (site === 'instagram' ? 'site-instagram' : 'jarvis');
 async function exportCookies(site) {
   const browser = require('./browserAgent');
-  const b = await browser.browserFor('jarvis');
+  const b = await browser.browserFor(who(site));
   const { cookies } = await b.cdp.send('Storage.getCookies', {});
   const text = toNetscape(cookies || [], SITES[site].domains);
   if (!text) return 0;
@@ -88,7 +91,7 @@ async function signIn(site) {
   if (!hasAccount(site)) return { ok: false, text: `no ${s.name} account on the server yet (${s.user} and ${s.pass} in Replit's secrets)` };
   const jobs = require('./jobProgress');
   const jid = jobs.start('jarvis', `Sign in to ${s.name}`, ['Sign in in the browser', 'Get the emailed code', 'Save the cookies']);
-  jobs.onCancel(jid, () => { try { require('./browserAgent').closeBrowser('jarvis'); } catch { /* none open */ } });
+  jobs.onCancel(jid, () => { try { require('./browserAgent').closeBrowser(who(site)); } catch { /* none open */ } });
   try {
     const r = await signInInner(site, jid);
     if (r.ok) jobs.done(jid, r.text); else jobs.fail(jid, r.text);
@@ -103,7 +106,7 @@ async function signInInner(site, jid) {
   const browser = require('./browserAgent');
   const { claudeText } = require('./llm');
   const r = await browser.runTask({
-    persona: 'jarvis', personaName: 'J.A.R.V.I.S.', task: s.task, ownerText: '', allow: ALLOW,
+    persona: who(site), personaName: 'J.A.R.V.I.S.', task: s.task, ownerText: '', allow: ALLOW,
     secrets: { USER: process.env[s.user], PASSWORD: process.env[s.pass] },
     brain: (sys, prompt) => claudeText(sys, prompt, { maxTokens: 700 }),
   });
@@ -114,7 +117,7 @@ async function signInInner(site, jid) {
     if (code) {
       await require('./groupChat').post('ara', `→ J.A.R.V.I.S.: the ${s.name} code just came into his email, here it is.`).catch(() => {});
       const r2 = await browser.runTask({
-        persona: 'jarvis', personaName: 'J.A.R.V.I.S.', ownerText: '', allow: ALLOW,
+        persona: who(site), personaName: 'J.A.R.V.I.S.', ownerText: '', allow: ALLOW,
         task: `You are partway through signing in to ${s.name}; the page is asking for the code that was emailed. Type {{CODE}} into the code box and continue. Then do the rest: ${s.task}`,
         secrets: { USER: process.env[s.user], PASSWORD: process.env[s.pass], CODE: code },
         brain: (sys, prompt) => claudeText(sys, prompt, { maxTokens: 700 }),
@@ -168,4 +171,4 @@ async function tag(arg) {
 
 const LOGIN_TOOLS = ` - [SITE_LOGIN: youtube|instagram] — sign your browser in to that site with the account saved on the server, so R.O.G.U.E.'s downloads, transcripts and style learning get past the bot check. It also runs by itself whenever a login expires; he's told only when it can't be done (a code or phone approval only he can give). Report only what the result says.`;
 
-module.exports = { codeIn, linkIn, wantsEmailCode, wantsEmailLink, toNetscape, cookieFor, ensureLogin, signIn, tag, hasAccount, LOGIN_TOOLS, SITES, ALLOW };
+module.exports = { who, codeIn, linkIn, wantsEmailCode, wantsEmailLink, toNetscape, cookieFor, ensureLogin, signIn, tag, hasAccount, LOGIN_TOOLS, SITES, ALLOW };

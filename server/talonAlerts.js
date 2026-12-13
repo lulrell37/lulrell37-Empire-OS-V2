@@ -4,8 +4,10 @@
 // replies ("why'd he take that gold short?"). Plus a nightly recap (9 PM ET,
 // TRADE_RECAP=off to stop) of the day's trades and what's still open.
 //
-// Fire-and-forget: an alert failing never holds up or breaks a trade. Each
-// one goes out as a voice note from A.R.A. and then the text.
+// Fire-and-forget: an alert failing never holds up or breaks a trade. Trade
+// alerts are text only (`alert: true`, short notifications, owner's build list
+// 2026-12-11/12); longer pass-offs and the recap go out as a voice note from
+// A.R.A. and then the text (voiceAll.shortNotification decides).
 // araNote() is the same delivery for anything else headed to him through
 // A.R.A. (W.I.R.E.'s news briefs and 8:30 data reads).
 const { query } = require('./db');
@@ -46,8 +48,11 @@ async function sendFromAra(text, spoken = text, opts = {}) {
   const { from, ownVoice, ...sendOpts } = opts || {};
   opts = sendOpts;
   const owner = passedFrom(text, from);
-  // Same as a reply to him: she says it, then the text (with the exact numbers).
-  const { ogg } = await require('./personaVoice').voiceNote('ara', String(spoken).replace(/\*\*/g, ''), { relay: !ownVoice })
+  // A short notification is text only (voiceAll.shortNotification, the one rule; sendMessage
+  // below applies the same rule, so no voice is made there either).
+  const quiet = require('./voiceAll').shortNotification('ara', text, opts);
+  // Otherwise, same as a reply to him: she says it, then the text (with the exact numbers).
+  const { ogg } = quiet ? { ogg: null } : await require('./personaVoice').voiceNote('ara', String(spoken).replace(/\*\*/g, ''), { relay: !ownVoice })
     .catch((e) => { console.error('trade alert voice failed:', e.message); return { ogg: null }; });
   if (ogg) await ara.sendVoice(telegram.OWNER_ID, ogg).catch((e) => console.error('trade alert sendVoice failed:', e.message));
   await ara.sendMessage(telegram.OWNER_ID, text, opts);
@@ -76,38 +81,68 @@ function rememberPassed(owner, text, opts = {}) {
 // Flags every alert on a live account, so a real-money trade never reads like a demo one.
 const acct = () => (require('./tradeLocker').tlStatus().env === 'live' ? ' · 🔴 LIVE' : '');
 
-function notify(text, spoken, opts) {
-  sendFromAra(text, spoken || text, opts).catch((e) => console.error('trade alert failed:', e.message));
+// The marked-up chart (server/talonChart.js, the [TRADE_CHART] PNG) after the text
+// (owner, 2026-12-11): every trade-opened message and every heads-up carries one.
+// It's built while the voice note and text go out and sent only after the text; a
+// chart that fails (Kroki down, no candles) never blocks or delays the text, it logs
+// `talon chart failed: why`. TALON_CHARTS=off stops them.
+const chartsOn = () => String(process.env.TALON_CHARTS || '').toLowerCase() !== 'off';
+async function sendChart(chartP, chart) {
+  try {
+    const c = await chartP;
+    const telegram = require('./telegram');
+    const ara = telegram.botFor('ara');
+    if (!ara || !ara.isConfigured()) return;
+    await ara.sendFile(telegram.OWNER_ID, 'photo', c.png, { caption: `T.A.L.O.N.'s ${c.symbol || chart.symbol} ${c.tf || chart.tf} chart`, filename: `${c.symbol || chart.symbol}-${c.tf || chart.tf}.png` });
+  } catch (e) { console.error(`talon chart failed: ${chart.symbol} ${chart.tf}: ${String(e && e.message || e).slice(0, 200)}`); }
 }
+
+function notify(text, spoken, opts = {}) {
+  const { chart, ...rest } = opts || {};
+  let chartP = null;
+  if (chart && chart.symbol && chartsOn()) {
+    chartP = Promise.resolve().then(() => require('./talonChart').buildChart(`${chart.symbol} | ${chart.tf || '1H'}`));
+    chartP.catch(() => {}); // reported in sendChart; never an unhandled rejection
+  }
+  return sendFromAra(text, spoken || text, rest)
+    .then((sent) => (chartP && sent ? sendChart(chartP, { symbol: chart.symbol, tf: chart.tf || '1H' }) : null))
+    .catch((e) => console.error('trade alert failed:', e.message));
+}
+// A trade alert: a short notification, text only whatever its length.
+const alertNote = (text, spoken, opts = {}) => notify(text, spoken, { ...(opts || {}), alert: true }); // text only; a chart (opts.chart) still follows
 
 function tradeOpened({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, setup, swingTarget, copies = 1, limitFilled = false }) {
   const news = setup === 'news', quick = setup === 'quick';
+  // His own hand orders never come through here, and never get the chart (owner's rule, 2026-12-11).
+  const chart = setup === 'manual' ? null : { symbol, tf: quick ? '15m' : '1H' };
   const pair = swingTarget != null;
   const n = (pair ? 2 : 1) * copies;
-  notify(`📈 **T.A.L.O.N. ${limitFilled ? 'got filled on his limit — ' : 'just opened '}${pair ? 'a scalp + swing' : quick ? 'a quick 5m scalp' : 'a trade'}**${news ? ' (news-driven)' : ''}${acct()}, Mr. Burrus.\n`
+  alertNote(`📈 **T.A.L.O.N. ${limitFilled ? 'got filled on his limit — ' : 'just opened '}${pair ? 'a scalp + swing' : quick ? 'a quick 5m scalp' : 'a trade'}**${news ? ' (news-driven)' : ''}${acct()}, Mr. Burrus.\n`
     + `**${String(side).toUpperCase()} ${nameOf(symbol)}** · ${n > 1 ? `${n} × ${qty}` : qty} lot @ ${limitFilled ? '' : '~'}${px(entry)}\n`
     + (pair ? `Stop ${px(stopLoss)} · Scalp target ${px(takeProfit)} · Swing target ${px(swingTarget)} (stop to break-even when the scalp pays)`
       : `Stop ${px(stopLoss)} · Target ${px(takeProfit)}`)
     + `${quick ? ' (stop to break-even at +1R)' : ''}`
-    + `${rationale ? `\nWhy: ${String(rationale).replace(/^(news|quick 5m) — /, '')}` : ''}`);
+    + `${rationale ? `\nWhy: ${String(rationale).replace(/^(news|quick 5m) — /, '')}` : ''}`, undefined, { chart });
 }
 
 // A pending (limit) order he's put in — not a position yet. It's journaled and
 // alerted again (tradeOpened, limitFilled) only if it fills.
-function limitPlaced({ symbol, side, qty, limit, marketPrice, stopLoss, takeProfit, rationale, minutes }) {
-  notify(`⏳ **T.A.L.O.N. put in a pending order — a quick 5m scalp**${acct()}, Mr. Burrus.\n`
-    + `**${String(side).toUpperCase()} LIMIT ${nameOf(symbol)}** · ${qty} lot @ ${px(limit)} (price is ${px(marketPrice)} now)\n`
-    + `Stop ${px(stopLoss)} · Target ${px(takeProfit)} · cancelled if it isn't filled in ${minutes} minutes, or if price hits the target or stop first`
+// `kind: 'setup'`: a playbook setup resting at the edge of its zone (talonZoneEntry.js).
+function limitPlaced({ symbol, side, qty, limit, marketPrice, stopLoss, takeProfit, swingTarget, rationale, minutes, kind = 'quick', zone }) {
+  const setup = kind === 'setup';
+  alertNote(`⏳ **T.A.L.O.N. put in a pending order — ${setup ? `a ${swingTarget != null ? 'scalp + swing' : 'setup'} at the ${side === 'buy' ? 'bottom' : 'top'} of ${zone || 'its zone'}` : 'a quick 5m scalp'}**${acct()}, Mr. Burrus.\n`
+    + `**${String(side).toUpperCase()} LIMIT ${nameOf(symbol)}** · ${qty} lot${swingTarget != null ? ' ×2' : ''} @ ${px(limit)} (price is ${px(marketPrice)} now)\n`
+    + `Stop ${px(stopLoss)} · ${swingTarget != null ? `Scalp target ${px(takeProfit)} · Swing target ${px(swingTarget)}` : `Target ${px(takeProfit)}`} · cancelled if it isn't filled in ${minutes} minutes, or if price hits the target or stop first`
     + `${rationale ? `\nWhy: ${String(rationale).replace(/^quick 5m — /, '')}` : ''}`);
 }
 
 // A pending order that ended without filling: cancelled by him, or by the broker.
 function limitEnded({ symbol, side, limit, why }) {
-  notify(`✖️ **T.A.L.O.N.'s pending ${String(side).toUpperCase()} LIMIT ${nameOf(symbol)} @ ${px(limit)} is off** — ${why}. No position was opened.`);
+  alertNote(`✖️ **T.A.L.O.N.'s pending ${String(side).toUpperCase()} LIMIT ${nameOf(symbol)} @ ${px(limit)} is off** — ${why}. No position was opened.`);
 }
 
 function addedOn({ symbol, side, qty, copies, step, entry, stopLoss, earlyTarget, takeProfit }) {
-  notify(`➕ **T.A.L.O.N. added to his ${String(side).toUpperCase()} ${nameOf(symbol)}**${acct()} — add-on ${step}, ${copies > 1 ? `${copies} × ${qty}` : qty} lot @ ~${px(entry)}.\n`
+  alertNote(`➕ **T.A.L.O.N. added to his ${String(side).toUpperCase()} ${nameOf(symbol)}**${acct()} — add-on ${step}, ${copies > 1 ? `${copies} × ${qty}` : qty} lot @ ~${px(entry)}.\n`
     + `Stop ${px(stopLoss)} · ${copies > 1 ? `Early target ${px(earlyTarget)} (one) · Target ${px(takeProfit)} (the other)` : `Target ${px(earlyTarget)}`}`);
 }
 
@@ -129,20 +164,20 @@ function tradeClosed(t) {
     ? `\n🚨 **T.A.L.O.N. → A.R.A.: that's a bad broker price, not a real fill.** It closed at ${px(t.exit_price)}, ${Math.round(Math.abs(exit / entry - 1) * 100)}% away from the entry (${px(entry)}); the market was nowhere near it. Ask the broker to reverse it: position ${t.position_id || '?'}, closed ${new Date(Number(t.closed_at) || Date.now()).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET at ${px(t.exit_price)}.`
     : t.closed_by !== 'owner' && t.exit_price != null && isFinite(exit) && isFinite(entry) && !nearAny
     ? `\n🚨 **T.A.L.O.N. → A.R.A.: I didn't close this one.** It closed at ${px(t.exit_price)}, nowhere near its stop (${px(t.stop_loss)}) or target (${px(t.take_profit)}) — a manual close, a margin stop-out or the broker. Worth a look in TradeLocker.` : '';
-  notify(`${icon} **T.A.L.O.N. closed ${String(t.side).toUpperCase()} ${nameOf(t.symbol)}${kind}**${t.closed_by === 'owner' ? ' on your order' : ''} — ${word}${hit}.\n`
+  alertNote(`${icon} **T.A.L.O.N. closed ${String(t.side).toUpperCase()} ${nameOf(t.symbol)}${kind}**${t.closed_by === 'owner' ? ' on your order' : ''} — ${word}${hit}.\n`
     + `Entry ${px(t.entry_fill ?? t.entry_ref)} → Exit ${px(t.exit_price)} · P/L ${money(t.realized_pl)}${t.pl_estimated ? ' (est.)' : ''}`
     + `${t.r_multiple != null ? ` · ${t.r_multiple}R` : ''}${odd}`);
 }
 
 function tradeLost(t, why) {
-  notify(`⚠️ T.A.L.O.N.'s ${String(t.side).toUpperCase()} ${nameOf(t.symbol)} never showed up as an open position — ${why}`);
+  alertNote(`⚠️ T.A.L.O.N.'s ${String(t.side).toUpperCase()} ${nameOf(t.symbol)} never showed up as an open position — ${why}`);
 }
 
 function orderRejected({ symbol, side, error }) {
   // Refused because he switched it off or it's done for the day: that's the switch
   // working, not a rejection to alert on.
   if (require('./talonSwitch').isBlockMessage(error)) { console.log(`talon: ${side} ${symbol} not placed — ${error}`); return; }
-  notify(`⚠️ T.A.L.O.N. tried to ${side} ${nameOf(symbol)} but the order was rejected: ${String(error).slice(0, 200)}`);
+  alertNote(`⚠️ T.A.L.O.N. tried to ${side} ${nameOf(symbol)} but the order was rejected: ${String(error).slice(0, 200)}`);
 }
 
 // Nightly recap. Skipped when there was nothing today and nothing is open.
@@ -168,7 +203,7 @@ async function runDailyRecap() {
     lines.push('', '**Still open**');
     for (const t of open) lines.push(`• ${String(t.side).toUpperCase()} ${nameOf(t.symbol)} @ ${px(t.entry_fill ?? t.entry_ref)} · SL ${px(t.stop_loss)} TP ${px(t.take_profit)} · now ${money(t.last_unrealized)}`);
   }
-  const sent = await sendFromAra(lines.join('\n'), undefined, { remember: true });
+  const sent = await sendFromAra(lines.join('\n'), undefined, { remember: true, report: true });
   return { sent, opened: opened.length, closed: closed.length, open: open.length };
 }
 

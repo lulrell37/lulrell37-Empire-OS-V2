@@ -139,7 +139,7 @@ assert(validatePick(raw({ horizon: 'long', exitBy: date(900) }), snap({ atr: 4 }
   const keep = INITIATIVE.slice(INITIATIVE.indexOf(' KEEP MOVING'), INITIATIVE.indexOf(' WHO OWNS WHAT'));
   assert.ok(keep.length > 200, 'KEEP MOVING missing from INITIATIVE');
   assert.ok(app.includes(keep), 'app copy of KEEP MOVING drifted');
-  const nv = INITIATIVE.slice(INITIATIVE.indexOf(' NEW VENTURE FIXED ORDER'), INITIATIVE.indexOf(' THE EMPIRE WORKS IN UNISON'));
+  const nv = INITIATIVE.slice(INITIATIVE.indexOf(' NEW VENTURE FIXED ORDER'), INITIATIVE.indexOf(' THE TEAM WHEN HE ASKS'));
   assert.ok(nv.length > 200 && app.includes(nv), 'NEW VENTURE FIXED ORDER missing or drifted in app copy');
   const rt = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8');
   assert.ok(/MAX_RELAY_DEPTH = 3/.test(rt) && /chain\.includes\(id\)/.test(rt) && /depth === 0 && !relayAllowed/.test(rt), 'hand-offs inside a job must go through');
@@ -151,10 +151,10 @@ assert.strictEqual(bottomLine('Just one line'), 'Just one line');
 assert.strictEqual(bottomLine(''), '');
 
 // W.O.K.E.'s X scan.
-assert.deepStrictEqual(parseStories('NONE'), { text: '', stories: [] });
-assert.deepStrictEqual(parseStories(''), { text: '', stories: [] });
-assert.deepStrictEqual(parseStories('Story A claims x\nSTORIES: ["A", "B"]'), { text: 'Story A claims x', stories: ['A', 'B'] });
-assert.deepStrictEqual(parseStories('Story A\nSTORIES: [broken'), { text: 'Story A', stories: [] });
+assert.deepStrictEqual(parseStories('NONE'), { text: '', stories: [], detail: [] });
+assert.deepStrictEqual(parseStories(''), { text: '', stories: [], detail: [] });
+assert.deepStrictEqual(parseStories('Story A claims x\nSTORIES: ["A", "B"]'), { text: 'Story A claims x', stories: ['A', 'B'], detail: [{ name: 'A', severity: 'notable' }, { name: 'B', severity: 'notable' }] });
+assert.deepStrictEqual(parseStories('Story A\nSTORIES: [broken'), { text: 'Story A', stories: [], detail: [] });
 assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').stories.length, 0);
 
 // A Confirm card's voice note says what the card says.
@@ -219,6 +219,11 @@ assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').st
   assert.strictEqual(checkScript('AREA: Empire OS\nTYPE: talking head\nHere is how it runs.').type, 'talking head');
   assert.strictEqual(checkScript(`AREA: God\nTYPE: montage\n${shots}`).type, 'montage');
   assert(checkScript('no labels at all').why);
+  // soft scripts are rejected (his standing rule), hard ones and ordinary words pass
+  const sh = 'SHOT 1: a\nSHOT 2: b\nSHOT 3: c';
+  assert(/too soft/.test(checkScript(`AREA: Empire OS\nTYPE: movie scene\n${sh}\nSHOT 4: he rubs his eyes\nVO: (quiet, almost to himself) "There it is."`).why), 'tired whisper payoff');
+  assert(/too soft/.test(checkScript(`AREA: Empire OS\nTYPE: movie scene\nIDEA: told almost silently\n${sh}`).why));
+  assert(checkScript(`AREA: Empire OS\nTYPE: movie scene\nIDEA: he runs the lab\n${sh}\nVO: "Fix it. Now."`).ok, 'hard scene passes');
   // R.O.G.U.E.'s plan, S.E.L.E.N.E.'s dress-up, and the right style for the video.
   assert(checkEdit('OPENING: x\nCUT: a\nSOUND: c', EDIT_TAGS).ok);
   assert(/MUSIC, TEXT/.test(checkEdit('CUT: a', DRESS_TAGS).why));
@@ -235,7 +240,7 @@ assert.strictEqual(parseStories('NONE of the accounts agree\nSTORIES: ["A"]').st
   const assert = require('assert');
   const fs = require('fs'), path = require('path');
   const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
-  assert(/name === 'SEARCH_WEB' && arg && persona === 'sage'[\s\S]{0,200}deepResearchNow\(arg, 'sage'\)/.test(rt), "her [SEARCH_WEB] runs deep research");
+  assert(/name === 'SEARCH_WEB' && arg && persona === 'sage'[\s\S]{0,200}deepResearchNow\(arg, 'sage', \{ asked \}\)/.test(rt), "her [SEARCH_WEB] runs deep research");
   assert(/PERSONA_EXTRA_TOOLS\.sage[\s\S]{0,200}YOU ALWAYS RESEARCH DEEP/.test(rt));
   const app = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'screens', 'CommandScreen.js'), 'utf8');
   assert(/pid==='sage'[\s\S]{0,120}startDeepResearch\(sw\[0\],pid\)/.test(app), 'the app starts deep research for her lookups');

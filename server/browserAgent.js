@@ -207,9 +207,46 @@ class Cdp {
 const JAR = () => path.join(PROFILES, 'shared-cookies.json');
 function readJar() { try { return JSON.parse(fs.readFileSync(JAR(), 'utf8')) || []; } catch { return []; } }
 const cookieKey = (c) => `${c.name}|${c.domain}|${c.path}`;
+// Instagram ties a login to where it's used: a session signed in at one address and used from another got "too many
+// requests" and a signed-out page (2026-12-05..12). So Instagram's cookies never go in the shared jar: only the server's own
+// Instagram browser (`site-instagram`, local Chrome, the same address as the downloads) keeps them, in its own profile.
+const PRIVATE_JAR = /(^|\.)instagram\.com$/;
+const shareable = (c) => !PRIVATE_JAR.test(String(c.domain || '').replace(/^\./, ''));
+// Browser personas that must run on the server's own Chrome, never a hosted one (same address as yt-dlp's downloads).
+const LOCAL_ONLY = /^site-/;
+// The server's own Chrome can run out of memory on the 2 GB VM (2026-11-26: three crashes in a Groq sign-up). If the
+// Instagram browser crashes or won't start twice within 6 h, it uses the hosted browser (Steel) until then, and says so:
+// never worse than before; public reel downloads don't need the login either way.
+const localFails = {};
+function localCrashed(persona) { const now = Date.now(); localFails[persona] = (localFails[persona] || []).filter((t) => now - t < 6 * 3600e3).concat(now); if (localFails[persona].length === 2) console.error(`browse failed: the server's own Chrome for ${persona} crashed twice; the hosted browser stands in for 6 h`); }
+const localDown = (persona) => (localFails[persona] || []).filter((t) => Date.now() - t < 6 * 3600e3).length >= 2;
+// His reels by handle, listed by the logged-in Instagram browser the way a person scrolls (2026-12-07, worker #296: the
+// downloader has no Instagram profile listing, fell back to a plain page fetch, and got "429 Too Many Requests" four times
+// in two hours even right after a good sign-in). Newest first as the page shows them. -> ['https://www.instagram.com/reel/…/']
+async function instagramReels(handle, count = 15) {
+  const b = await browserFor('site-instagram'); b.busy = true;
+  try {
+    const nav = await b.cdp.send('Page.navigate', { url: `https://www.instagram.com/${encodeURIComponent(handle)}/reels/` }, b.session);
+    if (nav && nav.errorText) throw new Error(`the reels page didn't load (${nav.errorText})`);
+    const links = [];
+    for (let i = 0; i < 14 && links.length < count; i++) {
+      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 1500));
+      const got = await ev(b, `[...document.querySelectorAll('a[href*="/reel/"]')].map((a) => a.href.split('?')[0])`).catch(() => []);
+      for (const h of got || []) { const u = h.replace(/\/?$/, '/'); if (!links.includes(u)) links.push(u); }
+      if (!links.length && i >= 1) {
+        const page = String(await ev(b, 'document.body ? document.body.innerText.slice(0, 1500) : ""').catch(() => ''));
+        if (/log ?in|sign ?up|try again later|please wait|suspicious|confirm it'?s you/i.test(page)) throw Object.assign(new Error(`Instagram showed ${/try again|wait/i.test(page) ? 'a "try again later" page' : 'a sign-in page'} instead of the reels`), { wall: !/try again|wait/i.test(page) });
+      }
+      await ev(b, 'window.scrollBy(0, innerHeight * 1.6)').catch(() => {});
+    }
+    if (!links.length) throw new Error('no reels showed on the profile');
+    return links.slice(0, count);
+  } finally { b.busy = false; b.lastUsed = Date.now(); }
+}
+const INSTAGRAM_TASK = /instagram|\binsta\b|\big (?:reel|post|profile|account|feed)s?\b/i;
 async function loadJar(cdp) {
   const now = Date.now() / 1000;
-  const cookies = readJar().filter((c) => !(c.expires > 0 && c.expires < now))
+  const cookies = readJar().filter((c) => shareable(c) && !(c.expires > 0 && c.expires < now))
     .map(({ name, value, domain, path: p, secure, httpOnly, sameSite, expires }) => ({ name, value, domain, path: p, secure, httpOnly, ...(sameSite ? { sameSite } : {}), ...(expires > 0 ? { expires } : {}) }));
   if (cookies.length) await cdp.send('Storage.setCookies', { cookies }).catch((e) => console.warn(`browse: couldn't load the shared logins: ${e.message}`));
   return cookies.length;
@@ -219,7 +256,7 @@ async function saveJar(b) {
     const { cookies } = await b.cdp.send('Storage.getCookies', {});
     const now = Date.now() / 1000;
     const merged = new Map(readJar().map((c) => [cookieKey(c), c]));
-    for (const c of cookies || []) merged.set(cookieKey(c), c);
+    for (const c of cookies || []) if (shareable(c)) merged.set(cookieKey(c), c);
     const keep = [...merged.values()].filter((c) => !(c.expires > 0 && c.expires < now));
     fs.mkdirSync(PROFILES, { recursive: true });
     fs.writeFileSync(JAR() + '.tmp', JSON.stringify(keep), { mode: 0o600 });
@@ -231,9 +268,9 @@ async function saveJar(b) {
 
 const browsers = new Map(); // persona -> { proc, cdp, session, idleTimer, busy, pending }
 
-async function launch(persona) {
+async function launch(persona, { hosted = false } = {}) {
   // A hosted browser: the env, else the one J.A.R.V.I.S. saved with [BROWSER_KEY].
-  let wsUrl = process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
+  let wsUrl = LOCAL_ONLY.test(persona) && !hosted && !localDown(persona) ? '' : process.env.BROWSER_WS_URL || String((await require('./syncStore').getSetting('browser_ws_url', '').catch(() => '')) || '').trim(), proc = null;
   if (!wsUrl) {
     const { exe, libs } = await chromePath();
     const dir = path.join(PROFILES, persona.replace(/[^\w-]/g, ''));
@@ -289,7 +326,8 @@ async function launch(persona) {
   // A plain desktop Chrome, not "HeadlessChrome" (some sites refuse that outright).
   const { userAgent } = await cdp.send('Browser.getVersion');
   await cdp.send('Network.setUserAgentOverride', { userAgent: userAgent.replace('HeadlessChrome', 'Chrome') }, sessionId).catch(() => {});
-  return { proc, cdp, session: sessionId, persona, steel };
+  const kind = steel ? 'steel' : (proc ? 'local Chrome' : 'a hosted browser');
+  return { proc, cdp, session: sessionId, persona, steel, kind };
 }
 
 function close(persona) {
@@ -305,13 +343,17 @@ function close(persona) {
 // A Steel session with room to wait: STEEL_SESSION_MIN (45), then 15, if the plan
 // allows less. -> { id, key }.
 const STEEL_API = 'https://api.steel.dev/v1';
+// The plan's real cap, learned from the first session Steel grants (2026-12-12: the plan gives 15 min, and asking for 45
+// logged "browse failed" on every session, which the sentinel reads as a failure). A browser that hits the cap mid-job
+// restarts on a fresh session with the shared logins, as any browser crash does.
+let steelCap = 0;
 async function steelSession(wsUrl) {
   const u = new URL(wsUrl);
   const key = u.searchParams.get('apiKey');
   if (!key) throw new Error('no apiKey in the Steel URL');
   const projectId = u.searchParams.get('projectId');
   let last = '';
-  for (const min of [Number(process.env.STEEL_SESSION_MIN) || 45, 15]) {
+  for (const min of [...new Set([steelCap || Number(process.env.STEEL_SESSION_MIN) || 45, 15])]) {
     const r = await fetch(`${STEEL_API}/sessions`, {
       method: 'POST',
       headers: { 'steel-api-key': key, 'content-type': 'application/json', ...(projectId ? { 'steel-project-id': projectId } : {}) },
@@ -321,7 +363,7 @@ async function steelSession(wsUrl) {
     if (r.ok && j.id) {
       // What Steel actually granted (a plan can cap it below what was asked).
       const got = Number(j.timeout || j.sessionTimeout || 0) / 60000;
-      if (got && got < min) console.error(`browse failed: Steel gave a ${Math.round(got)}-minute session, not ${min} (the plan's cap): a browser job has to finish inside it`);
+      if (got && got < min) { if (!steelCap) console.log(`browse: Steel's plan caps a session at ${Math.round(got)} min (asked for ${min}); using that from now on`); steelCap = got; }
       else console.log(`browse: Steel session for ${got ? Math.round(got) : min} min`);
       return { id: j.id, key, minutes: got || min };
     }
@@ -335,14 +377,18 @@ async function steelRelease({ id, key }) {
 
 async function browserFor(persona) {
   let b = browsers.get(persona);
-  if (b && b.proc && b.proc.exitCode != null) { close(persona); b = null; }
+  if (b && b.proc && b.proc.exitCode != null) { if (LOCAL_ONLY.test(persona)) localCrashed(persona); close(persona); b = null; }
   if (!b) {
     if (browsers.size >= MAX_BROWSERS) {
       const idle = [...browsers.values()].filter((x) => !x.busy).sort((a, c) => a.lastUsed - c.lastUsed)[0];
       if (!idle) throw new Error(`${MAX_BROWSERS} personas are already using their browsers — try again in a few minutes`);
       close(idle.persona);
     }
-    b = await launch(persona);
+    b = await launch(persona).catch((e) => {
+      if (!LOCAL_ONLY.test(persona)) throw e;
+      localCrashed(persona); console.error(`browse failed: the server's own Chrome for ${persona} didn't start (${e.message}); using the hosted browser instead`);
+      return launch(persona, { hosted: true });
+    });
     browsers.set(persona, b);
   }
   clearTimeout(b.idleTimer);
@@ -547,7 +593,20 @@ function parseAction(raw, baseUrl = '') {
 
 // --- the loop --------------------------------------------------------------------
 
-const AGENT_SYSTEM = (personaName, planned = false) => `You are ${personaName}'s hands on a real web browser — your own computer in the cloud, a desktop Chrome with your own saved logins. You complete Mr. Burrus's task by driving it one step at a time, like a careful person would.
+// Saved values a run holds, as the {{NAME}} placeholders the brain types (never the values).
+const secretKeys = (secrets = {}) => Object.keys(secrets || {}).filter((k) => secrets[k]).map((k) => k.toUpperCase());
+const SECRETS_NOTE = (keys) => keys.length ? `
+- SAVED VALUES: this run holds saved values the server fills in when you type them: ${keys.map((k) => `{{${k}}}`).join(', ')}. They are NOT missing and NOT stand-ins for details you must ask for: type the placeholder EXACTLY as written (e.g. type {id, text:"{{${keys[0]}}}"}) and the server swaps in the real value. Never ask for the real value, never call it missing, and never write it as a result.` : '';
+// A stop that asks him for the login the run already holds (pure).
+const OWNER_ONLY_STOP = /\b(sms|texted|text message|phone|authenticator|approv|checkpoint|captcha|security code|verification code|one[- ]time|2fa|two[- ]factor|selfie|government id|photo id|suspicious|unusual activity|challenge)/i;
+function asksForCredentials(question, secrets = {}) {
+  const keys = secretKeys(secrets);
+  if (!keys.includes('USER') && !keys.includes('PASSWORD')) return false;
+  const q = String(question || '');
+  if (OWNER_ONLY_STOP.test(q)) return false;
+  return /\{\{\s*(user|password)/i.test(q) || /\b(user ?name|password|credentials?|log ?in (details|info|information)|real (values?|email|login))\b/i.test(q);
+}
+const AGENT_SYSTEM = (personaName, planned = false, keys = []) => `You are ${personaName}'s hands on a real web browser — your own computer in the cloud, a desktop Chrome with your own saved logins. You complete Mr. Burrus's task by driving it one step at a time, like a careful person would.
 
 Every turn you get the task, the steps you've taken so far, and the page as it is now: its URL and title, every clickable or typeable element numbered [n], and the visible text. Reply with ONLY one JSON object, and it MUST contain exactly one "action" (a thought alone is never a valid reply; if unsure, scroll or wait, or use done/ask):
 {"thought":"one line: what you see and why this step","action":{"type":"goto","url":"https://..."}}
@@ -563,7 +622,8 @@ RULES
 - Never type a password, card number or code he didn't give you in this task. Don't try to get around a CAPTCHA, 2FA or a block — "ask" him.
 - Prefer going straight to a URL when you know it (a search results URL, a profile URL). Use an element only by its [n] from the CURRENT page.
 - A one-time sign-in link (a magic link, a verify / confirm link) works ONCE: open it once, then read where it landed; it may take a few seconds to redirect. Never open the same link twice. If it says expired, invalid or redirect error, it's spent: go back to the sign-in page, enter the email again and send a new one, then stop with "ask" saying a new link was sent (the newest email is fetched for you).
-- If the same thing fails twice, try another way; if there's no other way, "done" and say what stopped you.
+- A page that says "too many requests" / 429 / rate limit means the site is throttling you: do NOT reload or re-open it in a loop (that makes it worse and the browser holds your next load of that site for a minute or more). Wait, come at the page another way (the home page, then click through), and if it is still limited, "done" with success false saying it was rate limited and when.
+- If the same thing fails twice, try another way; if there's no other way, "done" and say what stopped you.${SECRETS_NOTE(keys)}
 - Be quick: ${MAX_STEPS} steps at most.${planned ? `
 
 PLAN (Mr. Burrus watches your progress as a percentage): on your FIRST reply add "plan": 3 to 10 short step names (under 60 characters each) for the whole task, e.g. "plan":["Open Canva","Find the design","Read pages 1-8","Write up the text"]. On EVERY reply add "planStep": the number (from 1) of the plan step this action works on, so the steps before it count as done. Send "plan" again only if the plan has to change.` : ''}`;
@@ -620,6 +680,38 @@ async function settleRedirects(b, ms = 20000) {
   }
 }
 
+// Rate limits (2026-12-06: Instagram answered "too many requests" to every profile load right after a good sign-in, because
+// the brain reloaded in quick succession). Per host: a minimum gap between page loads on the sites that throttle, and a
+// cool-down that doubles each time a page says too many requests (60 s, 2 min, 4 min, 5 min cap).
+const RATE_LIMITED = /\b(?:too many requests|error 429|http 429|429 too many|rate[- ]limit(?:ed)?|please wait a few minutes|try again later|temporarily blocked)\b/i;
+const THROTTLED_HOSTS = /(?:^|\.)(?:instagram\.com|facebook\.com|x\.com|twitter\.com|tiktok\.com)$/i;
+const HOST_GAP_MS = Number(process.env.BROWSE_HOST_GAP_MS || 8000);
+const HOST_COOL = new Map(); // host -> { until, strikes, lastLoad }
+function hostOf(url) { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } }
+// ms to wait before loading `url` (0 = go now).
+function pacingMs(url, now = Date.now()) {
+  const h = hostOf(url);
+  if (!h || !THROTTLED_HOSTS.test(h)) return 0;
+  const st = HOST_COOL.get(h);
+  if (!st) return 0;
+  return Math.max(0, st.until - now, st.lastLoad ? st.lastLoad + HOST_GAP_MS - now : 0);
+}
+function noteLoad(url, now = Date.now()) {
+  const h = hostOf(url);
+  if (!h || !THROTTLED_HOSTS.test(h)) return;
+  const st = HOST_COOL.get(h) || { until: 0, strikes: 0, lastLoad: 0 };
+  st.lastLoad = now; HOST_COOL.set(h, st);
+}
+function noteRateLimit(url, now = Date.now()) {
+  const h = hostOf(url);
+  const st = HOST_COOL.get(h) || { until: 0, strikes: 0, lastLoad: 0 };
+  st.strikes += 1;
+  st.until = now + Math.min(300000, 60000 * 2 ** (st.strikes - 1));
+  HOST_COOL.set(h, st);
+  return st.until - now;
+}
+function noteLoadedOk(url) { const st = HOST_COOL.get(hostOf(url)); if (st) st.strikes = 0; }
+
 async function doAction(b, a, last, secrets = {}) {
   switch (a.type) {
     case 'goto': {
@@ -634,6 +726,9 @@ async function doAction(b, a, last, secrets = {}) {
       // Page.navigate doesn't throw when the page fails to load; it returns errorText.
       // Ignored, a failed load read as "opened" and a worker re-opened a one-time
       // Groq sign-in link 7 times on a blank page (2026-11-26).
+      const pace = Math.min(pacingMs(url), 120000);
+      if (pace > 0) await new Promise((r) => setTimeout(r, pace));
+      noteLoad(url);
       const nav = await b.cdp.send('Page.navigate', { url }, b.session);
       if (oneTimeLink(url)) SPENT_LINKS.set(url, Date.now());
       if (nav && nav.errorText) throw new Error(`the page didn't load (${nav.errorText}). A one-time sign-in link that fails like this is usually used up or expired: request a fresh one instead of opening it again`);
@@ -641,6 +736,14 @@ async function doAction(b, a, last, secrets = {}) {
       const landed = oneTimeLink(url) ? await ev(b, '({ u: location.href, t: (document.body ? document.body.innerText : "").slice(0, 2000) })').catch(() => null) : null;
       if (landed && (SPENT.test(landed.u) || SPENT.test(landed.t))) {
         return `opened the sign-in link, but it's spent or expired (${String(landed.u).slice(0, 80)}). Don't open it again: go back to the sign-in page, enter the email and send a NEW link; the newest email is fetched and opened for you`;
+      }
+      if (THROTTLED_HOSTS.test(hostOf(url))) {
+        const seen = await ev(b, '(document.body ? document.body.innerText : "").slice(0, 1500)').catch(() => '');
+        if (RATE_LIMITED.test(String(seen))) {
+          const wait = noteRateLimit(url);
+          return `opened ${url}, but ${hostOf(url)} answered "too many requests". Do NOT reload it or try the same page again right now: the site is throttling this browser and every extra load makes it worse. The next load of ${hostOf(url)} is held for about ${Math.round(wait / 1000)} s on its own. Meanwhile do something else, or reach the page a different way (click through from the home page), and if it is still limited after that wait, finish as blocked by the site's rate limit (say the time) instead of retrying in a loop`;
+        }
+        noteLoadedOk(url);
       }
       return `opened ${url === a.url ? a.url : '(a link found in his email)'}`;
     }
@@ -714,7 +817,11 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
   const approvedText = pending && approves(ownerText) ? pending.action : null;
   const plan = planTracker(onPlan, startPlan, startStep);
   const guard = waitGuard();
+  const keys = secretKeys(secrets);
+  const sys = AGENT_SYSTEM(personaName, !!onPlan, keys);
+  let reprompted = false;
   let nudge = '';
+  console.warn(`browse: ${persona} using ${b.kind || 'local Chrome'}`);
   try {
     let fails = 0;
     for (let step = 1; step <= MAX_STEPS; step++) {
@@ -723,13 +830,13 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
       const page = await snapshot(b).catch(() => ({ url: 'about:blank', title: '', elements: [], text: '', scroll: 0, height: 0 }));
       const history = log.length ? log.map((l, i) => `${i + 1}. ${l}`).join('\n') : '(none yet — start)';
       const prompt = `TASK: ${task}${plan.prompt()}${pending ? `\n\nEARLIER IN THIS TASK you stopped to ask him: "${pending.question}". His reply: "${String(ownerText).slice(0, 500)}". ${approvedText ? `He APPROVED that action — you may do exactly that, nothing more.` : `That is NOT an approval to act — do not take that action; continue only with what doesn't need it, or ask again.`}` : ''}\n\nSTEPS SO FAR:\n${history}\n\nTHE PAGE NOW (step ${step} of ${MAX_STEPS}):\n${pageText(page)}${nudge}`;
-      const raw = await brain(AGENT_SYSTEM(personaName, !!onPlan), prompt);
+      const raw = await brain(sys, prompt);
       if (signal && signal.aborted) return finish(b, 'stopped', `stopped on request after ${step - 1} steps`, log);
       let a = parseAction(raw, page.url);
       if (a.error) {
         // One corrective re-ask before it counts against the stop limit.
         const fix = `${prompt}\n\nYOUR LAST REPLY WAS UNUSABLE: ${a.error}. Reply again with ONLY one JSON object holding exactly one action, e.g. {"thought":"...","action":{"type":"goto","url":"https://..."}} (types: goto{url} click{id} type{id,text} select{id,option} press{key} scroll{direction} back wait done{result} ask{question}). A goto url must be a full https:// URL.`;
-        const raw2 = await brain(AGENT_SYSTEM(personaName, !!onPlan), fix).catch(() => '');
+        const raw2 = await brain(sys, fix).catch(() => '');
         const a2 = parseAction(raw2, page.url);
         if (!a2.error) { log.push(`(reply fixed on re-ask: ${a.error})`); a = a2; }
       }
@@ -746,6 +853,13 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
         continue;
       }
       if (a.type === 'done') { const f = await finish(b, 'done', String(a.result), log); f.success = doneSuccess(a); f.reason = a.reason ? String(a.reason) : ''; return f; }
+      // He asked for the login the run already holds: tell it ONCE those placeholders are it.
+      if (a.type === 'ask' && !reprompted && asksForCredentials(a.question, secrets)) {
+        reprompted = true;
+        log.push('(asked for the login it already holds — told the {{…}} placeholders are the saved login)');
+        nudge = `\n\nYOU ASKED FOR A LOGIN, BUT YOU ALREADY HAVE IT: ${keys.map((k) => `{{${k}}}`).join(', ')} are the saved values. Type them exactly as written with a type action (the server fills in the real value). Do not ask for them again.`;
+        continue;
+      }
       if (a.type === 'ask') { b.pending = { question: String(a.question), action: String(a.question) }; return finish(b, 'ask', String(a.question), log); }
       // Code-level gate on world-changing clicks / Enter.
       if (a.type === 'click' || a.type === 'press') {
@@ -897,6 +1011,10 @@ function needsEmailed(r, logins) {
 // One browser task, consent banners and emailed codes handled. Also what a worker
 // (server/workers.js) runs, on its own browser profile.
 async function browseRun(persona, name, arg, { ownerText = '', onStep = null, onPlan = null, secrets = {}, signal = null, noMail = false } = {}) {
+  // Anything on Instagram runs in the logged-in Instagram browser (site-instagram: the server's own Chrome, the same
+  // address the login and the downloads use), so scrolling, searching, saving and liking work signed in (owner, 2026-12-12).
+  // Posting, commenting, DMs and follows still stop for his yes (COMMIT), like every other browser task.
+  if (INSTAGRAM_TASK.test(String(arg || '')) && !/^site-/.test(persona)) persona = 'site-instagram';
   // A worker's plan carries over into the emailed-code run below.
   let last = { plan: null, at: 0 };
   const plans = onPlan && ((names, at) => { last = { plan: names, at }; onPlan(names, at); });
@@ -946,6 +1064,6 @@ const BROWSE_TOOLS = ` - [BROWSE: the task, in full] — your own computer: a re
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { instagramReels, INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };

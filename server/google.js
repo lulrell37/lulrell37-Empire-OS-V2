@@ -181,7 +181,7 @@ async function driveMoveNote(ref, folder) {
 // the app's driveFindByName: Drive's loose "contains" search, then prefer an
 // exact case-insensitive title match. Returns { name, text } or null when the
 // account isn't linked or no such note exists.
-async function readDriveNote(title) {
+async function readDriveNote(title, opts = {}) {
   if (!(await googleLinked())) return null;
   const esc = String(title).replace(/'/g, "\\'");
   const list = await gapi('/drive/v3/files', {
@@ -194,7 +194,7 @@ async function readDriveNote(title) {
     ? await gapi(`/drive/v3/files/${file.id}/export`, { query: { mimeType: 'text/plain' }, raw: true })
     : await gapi(`/drive/v3/files/${file.id}`, { query: { alt: 'media' }, raw: true });
   // The brief rides in every persona's context on every round — keep it sane.
-  const CAP = Math.max(500, Math.min(20000, Number(process.env.COUNCIL_BRIEF_MAX_CHARS) || 8000));
+  const CAP = opts.cap ? Math.max(500, Math.min(200000, Number(opts.cap))) : Math.max(500, Math.min(20000, Number(process.env.COUNCIL_BRIEF_MAX_CHARS) || 8000));
   let text = (raw || '').trim();
   if (text.length > CAP) text = `${text.slice(0, CAP)}\n\n[brief truncated at ${CAP} chars]`;
   return { name: file.name, text };
@@ -459,10 +459,25 @@ async function driveFindByName(name) {
   const clean = baseName(name);
   const esc = clean.replace(/'/g, "\\'");
   const data = await gapi('/drive/v3/files', {
-    query: { q: `trashed=false and name contains '${esc}'`, pageSize: 10, fields: 'files(id,name,mimeType)' },
+    query: { q: `trashed=false and name contains '${esc}'`, pageSize: 10, fields: 'files(id,name,mimeType,shortcutDetails(targetId,targetMimeType))' },
   });
   const files = (data && data.files) || [];
   return files.find((f) => baseName(f.name).toLowerCase() === clean.toLowerCase()) || files[0] || null;
+}
+
+// Files whose name is EXACTLY `name` (case-insensitive; a Doc may be named without its extension),
+// folders left out. Used to turn file names in a worker's task into Drive ids: no fuzzy match,
+// so a name that isn't really in his Drive grants nothing.
+async function driveFindExact(name, max = 3) {
+  const raw = String(name || '').trim();
+  if (!raw) return [];
+  const bare = raw.replace(/\.[A-Za-z0-9]{2,5}$/, '');
+  const forms = [...new Set([raw, bare].filter(Boolean))];
+  const esc = (x) => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const q = `trashed=false and mimeType != 'application/vnd.google-apps.folder' and (${forms.map((f) => `name = '${esc(f)}'`).join(' or ')})`;
+  const data = await gapi('/drive/v3/files', { query: { q, pageSize: 10, fields: 'files(id,name,mimeType)' } });
+  const want = new Set(forms.map((f) => f.toLowerCase()));
+  return ((data && data.files) || []).filter((f) => want.has(String(f.name || '').toLowerCase())).slice(0, max);
 }
 
 // Long documents come back a page at a time, same contract as the app's sliceDoc.
@@ -490,28 +505,64 @@ function sliceDoc(header, full, page, ref) {
 
 // A Drive file's metadata by id.
 async function driveFile(fileId) {
-  return gapi(`/drive/v3/files/${encodeURIComponent(fileId)}`, { query: { fields: 'id,name,mimeType' } });
+  return gapi(`/drive/v3/files/${encodeURIComponent(fileId)}`, { query: { fields: META_FIELDS, supportsAllDrives: true } });
 }
 
-// A Drive file's full text (plain/markdown file, or a Google Doc exported).
+// ---- Reading any Drive file as text ---------------------------------------
+// Docs Editors files (application/vnd.google-apps.*) have no binary content, so
+// alt=media answers 403 "Only files with binary content can be downloaded"; they
+// have to be exported. Shortcuts are followed to their target first.
+const GAPPS = /^application\/vnd\.google-apps\./;
+const SHORTCUT_MIME = 'application/vnd.google-apps.shortcut';
+const META_FIELDS = 'id,name,size,mimeType,shortcutDetails(targetId,targetMimeType)';
+
+// text export type for a Docs Editors mimeType; null = Drive can't give it as text.
+function textExportMime(mimeType) {
+  const m = String(mimeType || '');
+  if (m === 'application/vnd.google-apps.spreadsheet') return 'text/csv';
+  if (m === 'application/vnd.google-apps.document' || m === 'application/vnd.google-apps.presentation') return 'text/plain';
+  if (m === 'application/vnd.google-apps.drawing') return 'image/svg+xml'; // text/plain isn't offered for Drawings
+  return null;
+}
+
+// Follow shortcuts (up to 5 hops) to the real file; returns { id, name, mimeType }.
+async function resolveDriveFile(file) {
+  let f = file;
+  for (let i = 0; i < 5 && f && f.mimeType === SHORTCUT_MIME; i++) {
+    let targetId = f.shortcutDetails && f.shortcutDetails.targetId;
+    if (!targetId) {
+      const full = await gapi(`/drive/v3/files/${encodeURIComponent(f.id)}`, { query: { fields: META_FIELDS, supportsAllDrives: true } });
+      targetId = full && full.shortcutDetails && full.shortcutDetails.targetId;
+    }
+    if (!targetId) throw new Error(`"${f.name || f.id}" is a Drive shortcut with no target I can read`);
+    const t = await gapi(`/drive/v3/files/${encodeURIComponent(targetId)}`, { query: { fields: META_FIELDS, supportsAllDrives: true } });
+    f = { ...t, via: f.name || f.id };
+  }
+  if (f && f.mimeType === SHORTCUT_MIME) throw new Error(`"${f.name || f.id}" is a chain of Drive shortcuts too long to follow`);
+  return f;
+}
+
+// The file's text: plain / markdown as is, Docs Editors files exported.
 async function driveRawText(file) {
-  const text = file.mimeType === 'application/vnd.google-apps.document'
-    ? await gapi(`/drive/v3/files/${file.id}/export`, { query: { mimeType: 'text/plain' }, raw: true })
-    : await gapi(`/drive/v3/files/${file.id}`, { query: { alt: 'media' }, raw: true });
-  return String(text || '');
+  const f = await resolveDriveFile(file);
+  if (GAPPS.test(f.mimeType || '')) {
+    const mime = textExportMime(f.mimeType);
+    if (!mime) throw new Error(`"${f.name || f.id}" is a ${String(f.mimeType).replace('application/vnd.google-apps.', 'Google ')} file, which Drive can't give as text`);
+    return String((await gapi(`/drive/v3/files/${encodeURIComponent(f.id)}/export`, { query: { mimeType: mime }, raw: true })) || '');
+  }
+  return String((await gapi(`/drive/v3/files/${encodeURIComponent(f.id)}`, { query: { alt: 'media', supportsAllDrives: true }, raw: true })) || '');
 }
 
 async function driveRead({ name, fileId, page = 1 }) {
   let file;
-  if (fileId) file = await gapi(`/drive/v3/files/${encodeURIComponent(fileId)}`, { query: { fields: 'id,name,mimeType' } });
+  if (fileId) file = await gapi(`/drive/v3/files/${encodeURIComponent(fileId)}`, { query: { fields: META_FIELDS, supportsAllDrives: true } });
   else if (name) {
     file = await driveFindByName(name);
     if (!file) throw new Error(`no Drive note named "${name}"`);
   } else throw new Error('need a note name or file id');
-  const text = file.mimeType === 'application/vnd.google-apps.document'
-    ? await gapi(`/drive/v3/files/${file.id}/export`, { query: { mimeType: 'text/plain' }, raw: true })
-    : await gapi(`/drive/v3/files/${file.id}`, { query: { alt: 'media' }, raw: true });
-  return sliceDoc(`Note "${file.name}" [id:${file.id}]`, text || '', page, name || file.name);
+  const target = await resolveDriveFile(file);
+  const text = await driveRawText(target);
+  return sliceDoc(`Note "${file.name}" [id:${file.id}]`, text, page, name || file.name);
 }
 
 async function driveUpdate({ fileId, content }) {
@@ -579,7 +630,7 @@ async function gTaskDelete(title) {
 
 // Resumable upload of a local file (a rendered clip) into My Drive. Returns
 // { id, name, link }. Streams from disk, so a big file never sits in memory.
-async function driveUploadFile(filePath, name, mime = 'video/mp4') {
+async function driveUploadFile(filePath, name, mime = 'video/mp4', parentId = '') {
   const fs = require('fs');
   const token = await accessToken();
   if (!token) throw new Error('google not linked');
@@ -587,12 +638,14 @@ async function driveUploadFile(filePath, name, mime = 'video/mp4') {
   const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) },
-    body: JSON.stringify({ name, mimeType: mime }),
+    body: JSON.stringify({ name, mimeType: mime, ...(parentId ? { parents: [parentId] } : {}) }),
   });
   if (!init.ok) throw new Error(`google ${init.status}: ${(await init.text()).slice(0, 160)}`);
   const loc = init.headers.get('location');
   if (!loc) throw new Error('drive upload: no session url');
-  const put = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': mime, 'Content-Length': String(size) }, body: fs.readFileSync(filePath) });
+  // Small files go as a buffer; a big one streams from disk so it never sits in memory (no size cut).
+  const big = size > 64 * 1024 * 1024;
+  const put = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': mime, 'Content-Length': String(size) }, ...(big ? { body: require('stream').Readable.toWeb(fs.createReadStream(filePath)), duplex: 'half' } : { body: fs.readFileSync(filePath) }) });
   if (!put.ok) throw new Error(`google ${put.status}: ${(await put.text()).slice(0, 160)}`);
   const f = await put.json();
   return { id: f.id, name: f.name, link: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` };
@@ -630,15 +683,20 @@ async function driveDownloadTo(fileId, destPath, maxBytes) {
 async function driveStream(fileId, { format = '' } = {}) {
   const token = await accessToken();
   if (!token) throw new Error('google not linked');
-  const meta = await gapi(`/drive/v3/files/${encodeURIComponent(fileId)}`, { query: { fields: 'name,size,mimeType', supportsAllDrives: true } });
-  const native = /^application\/vnd\.google-apps\./.test(meta.mimeType || '');
-  const exportMime = format === 'text' ? (/spreadsheet/.test(meta.mimeType) ? 'text/csv' : 'text/plain') : 'application/pdf';
+  const first = await gapi(`/drive/v3/files/${encodeURIComponent(fileId)}`, { query: { fields: META_FIELDS, supportsAllDrives: true } });
+  const meta = await resolveDriveFile({ ...first, id: first.id || fileId });
+  const native = GAPPS.test(meta.mimeType || '');
+  let exportMime = 'application/pdf';
+  if (format === 'text') {
+    exportMime = textExportMime(meta.mimeType);
+    if (native && !exportMime) throw new Error(`"${meta.name}" is a ${meta.mimeType} file, which Drive can't give as text (try without ?format=text for a PDF)`);
+  }
   const url = native
-    ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=${encodeURIComponent(exportMime)}`
-    : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
+    ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(meta.id)}/export?mimeType=${encodeURIComponent(exportMime)}`
+    : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(meta.id)}?alt=media&supportsAllDrives=true`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error(`google ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  return { body: res.body, name: meta.name || fileId, mime: native ? exportMime : (meta.mimeType || 'application/octet-stream'), size: native ? null : Number(meta.size) || null };
+  if (!res.ok) throw new Error(`google ${res.status} (${meta.mimeType}): ${(await res.text()).slice(0, 160)}`);
+  return { body: res.body, name: meta.name || fileId, mime: native ? exportMime : (meta.mimeType || 'application/octet-stream'), size: native ? null : Number(meta.size) || Number(first.size) || null };
 }
 
 module.exports = {
@@ -646,6 +704,6 @@ module.exports = {
   calendarFind, calendarUpdate, driveMoveNote,
   accessToken, googleLinked, googleStatus, readDriveNote, saveDriveNote, gmailSend,
   gmailList, gmailRead, gmailReadParsed, gmailBodyText, calendarList, calendarCreate, calendarDelete,
-  driveList, driveSearch, driveRead, driveFindByName, driveFile, driveRawText, driveUpdate, driveTrash, sheetCreate,
+  driveList, driveSearch, driveRead, driveFindByName, driveFindExact, driveFile, driveRawText, driveUpdate, driveTrash, sheetCreate,
   gTasksList, gTaskCreate, gTaskComplete, gTaskDelete, zonedDate, gapi,
 };

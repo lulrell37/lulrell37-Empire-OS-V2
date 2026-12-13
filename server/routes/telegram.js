@@ -29,6 +29,9 @@ const GREETINGS = {
   jarvis: "J.A.R.V.I.S., sir — on Telegram, away from the app. Operations, execution, systems, the build pipeline. I can read Empire OS's own code, check build status, file builds to Claude Code and read the HUD.",
   selene: "S.E.L.E.N.E. — Creative Director, on Telegram. Content strategy, positioning, copy, visual direction. I can brief S.C.R.I.B.E. and H.O.O.K. and fold their work back into a direction.",
   aisha: "A.I.S.H.A. — Legal Counsel, on Telegram. Contracts, entity structure, IP, terms, compliance. Send me the clause, the contract (photo works), or the situation and I'll tell you what could bite.",
+  batman: "BATMAN — tactics and strategy, on Telegram. Give me the situation, the objective and the constraints and I'll give you the plan, the risks and the contingency.",
+  abraham: "ABRAHAM — scripture, prayer and spiritual counsel, on Telegram. Bring me what's on your heart or a verse you're wrestling with.",
+  doom: "Doom. You have summoned the Monarch of Latveria to your Telegram, Mr. Burrus. Speak — Doom will attend to it.",
 };
 
 r.post('/webhook/:persona/:secret', (req, res) => {
@@ -55,7 +58,7 @@ async function handleUpdate(personaId, bot, update) {
   if (inGroup && (personaId !== 'ara' || !tg.isOwner(from && from.id))) return;
   if (!tg.isOwner(from && from.id)) {
     if (cb) await bot.tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'This bot is private.' }).catch(() => {});
-    else await bot.sendMessage(msg.chat.id, 'This bot is private.').catch(() => {});
+    else await bot.sendMessage(msg.chat.id, 'This bot is private.', { voice: false }).catch(() => {});
     return;
   }
 
@@ -68,11 +71,12 @@ async function handleUpdate(personaId, bot, update) {
   ).catch(() => ({ rowCount: 1 }));
   if (!ins.rowCount) return;
 
+  if (cb && /^b[xyn]:/.test(String(cb.data || ''))) return handleBoardTap(personaId, bot, cb);
   if (cb) return handleConfirmTap(personaId, bot, cb);
   // An album arrives as one update per photo/video — gather them into one turn.
   if (inGroup) {
     const gc = require('../groupChat');
-    if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false }).catch(() => {});
+    if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false, voice: false }).catch(() => {});
   }
   if (msg.media_group_id && mediaOf(msg)) return queueAlbum(personaId, bot, msg);
   return handleMessages(personaId, bot, [msg]);
@@ -107,6 +111,19 @@ function queueAlbum(personaId, bot, msg) {
 // Telegram's Bot API only lets a bot download files up to 20 MB.
 const TG_MAX_DOWNLOAD = 20 * 1024 * 1024;
 
+// Save a photo he sent under ~/.empire-bin/tg-photos so tags (Printify designs, artwork) can use the real file.
+function keepPhoto(im) {
+  try {
+    const fs = require('fs'), path = require('path'), os = require('os');
+    const dir = path.join(process.env.EMPIRE_BIN || path.join(os.homedir(), '.empire-bin'), 'tg-photos');
+    fs.mkdirSync(dir, { recursive: true });
+    const ext = /png/.test(im.mime || '') ? 'png' : /webp/.test(im.mime || '') ? 'webp' : 'jpg';
+    const f = path.join(dir, `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`);
+    fs.writeFileSync(f, im.data);
+    return f;
+  } catch (e) { console.error(`telegram photo save failed: ${e.message}`); return null; }
+}
+
 // Look at the photos/videos in `msgs` and return the bracketed account that
 // rides into the turn (and history) ahead of his caption.
 async function seeMedia(bot, msgs) {
@@ -122,7 +139,10 @@ async function seeMedia(bot, msgs) {
     const imgs = [];
     for (const it of photos) imgs.push({ mime: it.mime, data: await bot.downloadFile(it.file_id) });
     const desc = await describePhotos(imgs, caption);
-    parts.push(`[He sent ${photos.length > 1 ? `${photos.length} photos` : 'a photo'} — what's in ${photos.length > 1 ? 'them' : 'it'} (you're seeing it through this description; treat it as having looked yourself):\n${desc}\n]`);
+    // Keep the originals: a persona told "put this photo on a case" needs a real file, not only a description.
+    const saved = imgs.map((im) => keepPhoto(im)).filter(Boolean);
+    const files = saved.length ? `\nSAVED FILE${saved.length > 1 ? 'S' : ''} (use as the design/image argument of any tag, e.g. [PRINTIFY_PRODUCT] or [ARTWORK]; pass it to a teammate in a [RELAY_TO]): ${saved.join(' , ')}` : '';
+    parts.push(`[He sent ${photos.length > 1 ? `${photos.length} photos` : 'a photo'} — what's in ${photos.length > 1 ? 'them' : 'it'} (you're seeing it through this description; treat it as having looked yourself):\n${desc}${files}\n]`);
   }
   for (const [i, it] of videos.entries()) {
     const desc = await describeVideo(await bot.downloadFile(it.file_id), it.mime, caption);
@@ -151,10 +171,7 @@ async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, foo
     if (ogg) await bot.sendVoice(chatId, ogg).catch((e) => console.error(`tg ${personaId} confirm voice:`, e.message));
     await bot.sendMessage(chatId, `${c.label}?\n\n${c.detail}`, {
       log: false,
-      reply_markup: { inline_keyboard: [[
-        { text: '✅ Confirm', callback_data: `ok:${c.id}` },
-        { text: '✖ Cancel', callback_data: `no:${c.id}` },
-      ]] },
+      reply_markup: { inline_keyboard: [(c.buttons && c.buttons.length ? c.buttons.map((b) => [{ text: b.text, callback_data: b.data }]).flat() : [{ text: '✅ Confirm', callback_data: `ok:${c.id}` }, { text: '✖ Cancel', callback_data: `no:${c.id}` }])] },
     }).catch((e) => console.error(`tg ${personaId} confirm card:`, e.message));
   }
 }
@@ -183,7 +200,7 @@ async function repliedTo(msg, personaId) {
   // In his private chat with a bot, a bot message is that persona's own; in the group it's whoever's bot sent it.
   const who = !fromBot ? 'his own earlier message' : msg.chat && msg.chat.type === 'private' ? 'your message' : `${r.from.first_name || 'a bot'}'s message`;
   const quote = msg.quote && msg.quote.text ? ` — the part he highlighted: "${String(msg.quote.text).slice(0, 500)}"` : '';
-  return `[HE IS REPLYING TO ${who.toUpperCase()} from ${etClock(r.date)} ET${quote}: "${body.replace(/\s+/g, ' ').slice(0, 1500)}"${body.length > 1500 ? '…' : ''}. What he says next is about THAT message, not whatever came in after it.]`;
+  return `[HE IS REPLYING TO ${who.toUpperCase()} from ${etClock(r.date)} ET${r.message_id ? ` (telegram message ${r.message_id})` : ''}${quote}: "${body.replace(/\s+/g, ' ').slice(0, 1500)}"${body.length > 1500 ? '…' : ''}. What he says next is about THAT message, not whatever came in after it.]`;
 }
 async function withReplyContext(msg, personaId, text) {
   try { const ctx = await repliedTo(msg, personaId); return ctx ? `${ctx}\n${text}` : text; }
@@ -201,7 +218,7 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
   const bot = tg.botFor(personaId);
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return false;
   const chatId = tg.OWNER_ID;
-  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} send:`, e.message));
+  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} failed: send: ${e.message}`));
   deliver.voiced = async (t) => {
     const muted = await sendSpoken(personaId, bot, chatId, String(t).slice(0, 1500), text);
     return deliver(muted ? `${t}\n\n${muted}` : t);
@@ -235,7 +252,7 @@ async function sendSpoken(personaId, bot, chatId, script, userText) {
 async function handleMessages(personaId, bot, msgs) {
   const msg = msgs[0];
   const chatId = msg.chat.id;
-  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} send:`, e.message));
+  const deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`tg ${personaId} failed: send: ${e.message}`));
   // Results that land after the turn (council, deep research) are replies too —
   // voice note first, then the text.
   deliver.voiced = async (t) => {
@@ -266,7 +283,7 @@ async function handleMessages(personaId, bot, msgs) {
     if (!text) { await deliver("That came through silent — say again?"); return; }
     // What he said, as text, threaded under his voice note — so scrolling back
     // (or Telegram search) finds his side of the conversation too.
-    await bot.sendMessage(chatId, `🎙 ${text}`, { plain: true, log: false, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } })
+    await bot.sendMessage(chatId, `🎙 ${text}`, { plain: true, log: false, voice: false, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } })
       .catch((e) => console.error(`tg ${personaId} transcript echo:`, e.message));
   }
   if (!text) return;
@@ -276,9 +293,11 @@ async function handleMessages(personaId, bot, msgs) {
     return;
   }
 
-  // /brief — A.R.A.'s morning brief on demand (the 6 AM one, re-run now).
-  if (personaId === 'ara' && text === '/brief') {
-    await bot.sendChatAction(chatId, 'typing');
+  // The morning brief on demand, by meaning (server/briefIntent.js): "/brief", "give me my brief", "brief me",
+  // "where's my brief"... runs the full brief (the 6 AM one, re-run now) before her model can improvise a summary.
+  if (personaId === 'ara' && !require('../groupChat').isGroupChat(msg.chat)) {
+    if (await require('../briefIntent').handle(text, { deliver, typing: () => bot.sendChatAction(chatId, 'typing') })) return;
+  } else if (personaId === 'ara' && text === '/brief') {
     try { await require('../morningBrief').runMorningBrief({ force: true }); }
     catch (e) { await deliver(`Couldn't build the brief: ${e.message}`); }
     return;
@@ -291,7 +310,7 @@ async function handleMessages(personaId, bot, msgs) {
     const at = require('../talonAutoTrade');
     const st = await at.status().catch((e) => ({ error: e.message }));
     const run = await at.tick({ force: true }).catch((e) => ({ skipped: e.message }));
-    await bot.sendMessage(chatId, `T.A.L.O.N. status\n${JSON.stringify(st, null, 1).slice(0, 2500)}\n\nScan just now\n${JSON.stringify(run, null, 1).slice(0, 1200)}`, { plain: true, log: false })
+    await bot.sendMessage(chatId, `T.A.L.O.N. status\n${JSON.stringify(st, null, 1).slice(0, 2500)}\n\nScan just now\n${JSON.stringify(run, null, 1).slice(0, 1200)}`, { plain: true, log: false, voice: false })
       .catch((e) => console.error('tg /talon:', e.message));
     return;
   }
@@ -299,12 +318,20 @@ async function handleMessages(personaId, bot, msgs) {
   // He used Telegram's reply on an earlier message: tell the persona which one.
   text = await withReplyContext(msg, personaId, text);
 
+  // The same words sent twice inside ~90 s (a doubled voice note, a double tap) are answered once (server/turnQueue.js).
+  const inGroupChat = require('../groupChat').isGroupChat(msg.chat);
+  if (!inGroupChat && !msgs.some(mediaOf) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
   // Every reply goes out as both a voice note and text, however he wrote in.
   await bot.sendChatAction(chatId, 'record_voice');
   const keepTyping = setInterval(() => bot.sendChatAction(chatId, 'record_voice').catch(() => {}), 6000);
   const started = Date.now();
+  // He sounds annoyed → that persona's chat is reviewed on its own (server/annoyanceReview.js); never holds the turn up.
+  if (!require('../groupChat').isGroupChat(msg.chat)) require('../annoyanceReview').consider(personaId, text).catch(() => {});
+  // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
+  if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
-    const result = await runPersonaTurn(personaId, text, deliver, { group: require('../groupChat').isGroupChat(msg.chat) });
+    // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
+    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, query });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {
@@ -312,6 +339,62 @@ async function handleMessages(personaId, bot, msgs) {
     await deliver(`Something went wrong on my end: ${e.message}`);
   } finally {
     clearInterval(keepTyping);
+  }
+}
+
+// A.R.A. is always free to talk (server/araDesk.js, owner 2026-12-07). Her turn is never queued: if one of her turns is
+// already running, this message is answered at once as a short front-desk reply (the running turn keeps going, never
+// cancelled); otherwise the turn runs, and past the desk cap (ARA_DESK_MIN) it is handed to a background job and she
+// says so. Every other persona (and A.R.A. in the group chat) keeps the one-turn-at-a-time queue.
+let turnFn = runPersonaTurn; // tests swap it
+async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, query: q }) {
+  const AD = require('../araDesk');
+  if (personaId !== 'ara' || inGroupChat || !AD.enabled()) {
+    return require('../turnQueue').serialize(personaId, async () => turnFn(personaId, text, deliver, { group: inGroupChat, voice }));
+  }
+  const busy = AD.current();
+  if (busy) return turnFn(personaId, text, deliver, { group: false, voice, frontDesk: busy });
+  const id = AD.begin(text);
+  const cap = AD.capMs();
+  const turnP = turnFn(personaId, text, deliver, { group: false, voice }).finally(() => AD.end(id));
+  if (!cap) return turnP;
+  const CAP = Symbol('cap');
+  let timer;
+  const first = await Promise.race([turnP, new Promise((r) => { timer = setTimeout(() => r(CAP), cap); if (timer.unref) timer.unref(); })]);
+  clearTimeout(timer);
+  if (first !== CAP) return first;
+  // Past the cap: the running turn finishes quietly (its work and history are kept, its reply is not sent twice) and a
+  // background job carries the request; AD.end runs when the turn ends, so she is free for the next message at once.
+  AD.end(id);
+  turnP.catch((e) => console.error(`ara desk: capped turn ended with an error: ${e.message}`));
+  let said;
+  try { said = await AD.handToJob(text); }
+  catch (e) {
+    console.error(`ara desk failed: hand-off to a background job: ${e.message}`);
+    const late = await turnP.catch(() => null); // couldn't start a job: wait for the turn itself rather than go silent
+    if (late) return late;
+    throw e;
+  }
+  await (q || require('../db').query)('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', ['ara', 'assistant', said, Date.now()]).catch(() => {});
+  return { text: said, spoken: said };
+}
+
+// A Stop button on J.A.R.V.I.S.'s live progress board (server/workers.js boardTap): the first tap asks
+// once in a small message ("Stop …? Only this one stops"), Yes stops exactly that worker or job.
+async function handleBoardTap(personaId, bot, cb) {
+  let r;
+  try { r = await require('../workers').boardTap(String(cb.data || '')); }
+  catch (e) { console.error(`workers failed: board button: ${e.message}`); r = { answer: `That didn't work: ${e.message}`.slice(0, 180) }; }
+  await bot.tg('answerCallbackQuery', { callback_query_id: cb.id, text: String(r.answer || '').slice(0, 190) }).catch(() => {});
+  const chat = cb.message && cb.message.chat && cb.message.chat.id;
+  if (!chat) return;
+  if (r.ask) {
+    await require('../workers').sendBoardAsk(bot, chat, r.ask).catch((e) => console.error(`workers failed: board button confirm: ${e.message}`));
+  }
+  if (r.edit) await bot.editMessageText(chat, cb.message.message_id, r.edit, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  if (r.stopped) {
+    await query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)',
+      [personaId, 'assistant', `[He tapped Stop on the progress board: ${r.stopped} was stopped. Nothing else was touched.]`, Date.now()]).catch(() => {});
   }
 }
 
@@ -335,10 +418,13 @@ async function handleConfirmTap(personaId, bot, cb) {
     const row = await cancelPending(m[2]);
     outcome = row ? '✖ Cancelled.' : 'Already handled.';
   }
+  let edited = true;
   await bot.tg('editMessageText', {
     chat_id: card.chat.id, message_id: card.message_id,
     text: `${card.text || ''}\n\n${outcome}`.slice(0, 4000),
-  }).catch(() => bot.sendMessage(card.chat.id, outcome).catch(() => {}));
+  }).catch(async () => { edited = false; await bot.sendMessage(card.chat.id, outcome).catch(() => {}); });
+  // Editing a card makes no sound: after a tap he has to be told (owner, 2026-11-29: "come back and tell me that, I can't be waiting in silence").
+  if (m[1] === 'ok' && edited) await bot.sendMessage(card.chat.id, outcome.slice(0, 1500), { asked: true }).catch((e) => console.error(`confirm result failed: ${e.message}`));
 }
 
 r.post('/set-webhook', auth, express.json(), async (req, res) => {
@@ -361,6 +447,7 @@ r.get('/info', auth, async (req, res) => {
 
 module.exports = r;
 module.exports.repliedTo = repliedTo;
+module.exports.sendTurnResult = sendTurnResult; // Empire City's talk (routes/game.js) sends the same reply out here
 module.exports.jarvisOutOfBand = jarvisOutOfBand;
 
 // Any persona's turn that didn't start from his message (a build he was waiting
@@ -381,3 +468,5 @@ async function personaOutOfBand(personaId, text) {
   return true;
 }
 module.exports.personaOutOfBand = personaOutOfBand;
+module.exports._araAwareTurn = araAwareTurn;
+module.exports._setTurnFn = (f) => { turnFn = f || runPersonaTurn; };

@@ -7,6 +7,7 @@
 // session actually survives between cycles instead of resetting on every
 // cold app open.
 const { query } = require('./db');
+const droppedLogged = new Set(); // bad-candle log lines already written today (cleanBars)
 
 const BASE = { demo: 'https://demo.tradelocker.com/backend-api', live: 'https://live.tradelocker.com/backend-api' };
 
@@ -31,16 +32,16 @@ const STOP_FLOOR = { XAUUSD: () => 10, BTCUSD: (px) => px * 0.008, NAS100: (px) 
 // Loss = stop distance × lots × $ per 1.0 move per lot (gold 100 oz a lot; Bitcoin and
 // Nasdaq from the instrument's contract size). Gold and Bitcoin take the most that fits
 // in 0.01 steps under MAX_QTY (gold: a stop up to $20 goes in at 0.02, $20-$40 at 0.01,
-// wider is skipped); Nasdaq's lots are much smaller per point, so it is sized UP to the
-// limit (up to INDEX_MAX_QTY). Every order: setups, swings, re-entries, news trades,
+// wider is skipped); Nasdaq and forex keep the order's own size (0.02) and are only cut down
+// when the stop would lose more than the limit (2026-12-04: $40 is a ceiling, not a target; only the retired
+// Nasdaq desk's explicit maxQty sizes up). Every order: setups, swings, re-entries, news trades,
 // quick scalps, add-ons, his own.
 const GOLD_MAX_LOSS = Number(process.env.GOLD_MAX_LOSS) || 40;
 const FX_MAX_LOSS = Number(process.env.FX_MAX_LOSS) || 40;
 const MAX_LOSS = { XAUUSD: GOLD_MAX_LOSS, BTCUSD: Number(process.env.BTC_MAX_LOSS) || 40, NAS100: Number(process.env.NAS_MAX_LOSS) || 40, EURUSD: FX_MAX_LOSS, GBPUSD: FX_MAX_LOSS, USDJPY: FX_MAX_LOSS };
 // Forex (owner, 2026-11-27: "open up beyond gold, Bitcoin and Nasdaq, use the ones she
 // found"): EUR/USD, GBP/USD, USD/JPY. A lot is FX_CONTRACT_SIZE units (100,000 unless
-// the instrument says otherwise). Sized UP to the $40 limit like the Nasdaq (0.02 lots of
-// EUR/USD would risk about $4), never past FX_MAX_QTY. USD/JPY moves in yen, so its
+// the instrument says otherwise). Sized like gold since 2026-12-04: the order's own 0.02, cut down only when the stop would lose more than $40. USD/JPY moves in yen, so its
 // dollars per 1.0 move per lot are the contract ÷ the price.
 const FX = new Set(['EURUSD', 'GBPUSD', 'USDJPY']);
 const isFx = (symbol) => FX.has(String(symbol || '').toUpperCase());
@@ -90,6 +91,8 @@ function riskLots(symbol, stopDist, cap = MAX_QTY, contract = contractKnown(symb
   const fit = Math.floor((maxLossFor(symbol) / (d * contract)) * 100 + 1e-9) / 100;
   return Math.min(cap, +fit.toFixed(2));
 }
+// The most lots an order may be sized to: its own size, except an index with an explicit maxQty.
+const sizingCap = (symbol, q, maxQty) => (isIndex(symbol) && maxQty != null ? Math.min(Number(maxQty) || INDEX_MAX_QTY, INDEX_MAX_QTY) : q);
 function goldLots(stopDist, cap = MAX_QTY) { return riskLots('XAUUSD', stopDist, cap, GOLD_OZ_PER_LOT); }
 const tooWideText = (symbol, stopDist) => `the ${MARKET_NAME[canonical(symbol)] || canonical(symbol)} stop is ${Math.abs(Number(stopDist)).toFixed(2)} from entry: even 0.01 lot would lose more than the $${maxLossFor(symbol)} ${MARKET_NAME[canonical(symbol)] || ''} limit, so it was skipped`.replace(/  +/g, ' ');
 const goldTooWide = (stopDist) => tooWideText('XAUUSD', stopDist);
@@ -167,13 +170,27 @@ async function cachedRead(key, ttlMs, fn) {
   return v;
 }
 
+// A reply that should be JSON but isn't (an HTML maintenance / Cloudflare / login page
+// served with a 200) used to surface as "Unexpected token '<'" from res.json(), with
+// nothing saying which call or what came back. Now: parse it or throw an error that
+// names the HTTP status, the path and the first 200 characters, and log it the same way.
+const notJsonError = (status, path, text) => {
+  const msg = `TradeLocker returned a non-JSON reply (HTTP ${status}) on ${path}: ${String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200)}`;
+  console.error(`tradelocker failed: ${msg}`);
+  return Object.assign(new Error(msg), { notJson: true, status });
+};
+async function readJson(res, path) {
+  const text = await res.text();
+  try { return text ? JSON.parse(text) : {}; } catch { throw notJsonError(res.status, path, text); }
+}
+
 async function authenticate() {
   const creds = await loadTradeCreds();
   if (!creds?.email || !creds?.password || !creds?.server) throw new Error('TradeLocker not connected on the server. Reconnect in the app — Settings › TRADELOCKER.');
   session.env = creds.env === 'live' ? 'live' : 'demo';
   const res = await fetchWithTimeout(base() + '/auth/jwt/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: creds.email, password: creds.password, server: creds.server }) });
   if (!res.ok) throw new Error('TradeLocker login failed: ' + (await res.text()).slice(0, 120));
-  const d = await res.json();
+  const d = await readJson(res, '/auth/jwt/token');
   session.token = d.accessToken; session.refresh = d.refreshToken;
   session.exp = d.expireDate ? Date.parse(d.expireDate) : Date.now() + 55 * 60e3;
 }
@@ -182,7 +199,8 @@ async function refreshToken() {
   if (!session.refresh) return authenticate();
   const res = await fetchWithTimeout(base() + '/auth/jwt/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: session.refresh }) });
   if (!res.ok) return authenticate();
-  const d = await res.json();
+  const d = await readJson(res, '/auth/jwt/refresh').catch(() => null);
+  if (!d) return authenticate(); // an HTML reply to a refresh: log in fresh
   session.token = d.accessToken; session.refresh = d.refreshToken || session.refresh;
   session.exp = d.expireDate ? Date.parse(d.expireDate) : Date.now() + 55 * 60e3;
 }
@@ -209,7 +227,7 @@ let apiChain = Promise.resolve();
 let lastCallAt = 0;
 const MIN_GAP_MS = 170; // ~6 req/s ceiling — keeps bursts under Cloudflare's limit
 
-async function rawApi(path, { method = 'GET', body, query } = {}) {
+async function rawApi(path, { method = 'GET', body, query } = {}, relogged = false) {
   const t = await token();
   const headers = { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
   if (session.accNum != null) headers.accNum = String(session.accNum);
@@ -223,7 +241,19 @@ async function rawApi(path, { method = 'GET', body, query } = {}) {
       await sleep(ra > 0 ? Math.min(ra, 15000) : 800 * Math.pow(2, attempt));
       continue;
     }
-    let json; try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; }
+    let json, parsed = true; try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; parsed = false; }
+    // Not JSON, or the session was refused: the session is the likeliest cause (an expired
+    // token gets the login page back). Log in fresh and try once more, then say what came back.
+    // Only reads (GET) or a 401 (refused before it ran) are replayed; an order that may have gone through never is.
+    if (!parsed || res.status === 401) {
+      if (!relogged && (res.status === 401 || method === 'GET')) {
+        console.error(`tradelocker failed: ${method} ${path} gave ${parsed ? 'HTTP 401' : `a non-JSON reply (HTTP ${res.status}): ${text.replace(/\s+/g, ' ').trim().slice(0, 200)}`}; logging in again and retrying once`);
+        tlReset();
+        await tlConnect();
+        return rawApi(path, { method, body, query }, true);
+      }
+      if (!parsed) throw notJsonError(res.status, `${method} ${path}`, text);
+    }
     if (!res.ok || json.s === 'error') throw new Error(`TradeLocker ${method} ${path}: ${(json.errmsg || text || res.status).toString().slice(0, 140)}`);
     return json;
   }
@@ -246,8 +276,8 @@ function api(path, opts) {
 async function tlConnect() {
   await authenticate();
   const res = await fetchWithTimeout(base() + '/auth/jwt/all-accounts', { headers: { Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json' } });
-  if (!res.ok) throw new Error('TradeLocker: could not list accounts');
-  const { accounts = [] } = await res.json();
+  if (!res.ok) throw new Error(`TradeLocker: could not list accounts (HTTP ${res.status}): ${(await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)}`);
+  const { accounts = [] } = await readJson(res, '/auth/jwt/all-accounts');
   if (!accounts.length) throw new Error('TradeLocker: no accounts on this login');
   const a = accounts[0];
   session.accountId = a.id; session.accNum = a.accNum;
@@ -306,7 +336,10 @@ async function tlInstrument(symbol = 'XAUUSD') {
   const routes = inst.routes || [];
   const trade = routes.find((r) => r.type === 'TRADE');
   const info = routes.find((r) => r.type === 'INFO');
-  const meta = { id: inst.tradableInstrumentId, name: inst.name, tradeRouteId: trade?.id, infoRouteId: info?.id, precision: inst.quantityPrecision ?? inst.pricePrecision ?? 2, pricePrecision: Number.isInteger(inst.pricePrecision) ? inst.pricePrecision : 2 };
+  const meta = { id: inst.tradableInstrumentId, name: inst.name, tradeRouteId: trade?.id, infoRouteId: info?.id, precision: inst.quantityPrecision ?? inst.pricePrecision ?? 2,
+    // null when the broker's instrument list doesn't carry it (roundPx then rounds by the price's size;
+    // the old fallback of 2 decimals sent EUR/USD stops as 1.08 / 1.09, see roundPx).
+    pricePrecision: Number.isInteger(inst.pricePrecision) ? inst.pricePrecision : null };
   session.instruments[symbol] = meta;
   return meta;
 }
@@ -388,7 +421,10 @@ async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
     const j = await api('/trade/history', { query: { routeId: m.infoRouteId, tradableInstrumentId: m.id, resolution, from, to } });
     const raw = (j.d?.barDetails || []).map((b) => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
     const { bars: clean, dropped } = cleanBars(raw, resolution);
-    if (dropped) console.error(`tradelocker failed: ${symbol} ${resolution}: ${dropped} candle(s) with an impossible price left out`);
+    // The same old bad candle is dropped on every read (2026-12-12: hourly "tradelocker failed" lines for one 1D Bitcoin
+    // candle): logged once per market, chart and day, so a NEW bad feed still reaches the sentinel.
+    const dk = `${symbol}|${resolution}|${dropped}|${new Date().toISOString().slice(0, 10)}`;
+    if (dropped && !droppedLogged.has(dk)) { droppedLogged.add(dk); console.error(`tradelocker failed: ${symbol} ${resolution}: ${dropped} candle(s) with an impossible price left out`); }
     const last = clean[clean.length - 1];
     // The reference for quotes: refreshed from clean candles every 10 min at most.
     if (last && Number(last.c) > 0 && resolution !== '1D') {
@@ -442,7 +478,18 @@ async function tlOrdersHistory() {
 // Stop/target prices go out on the instrument's own price precision — an
 // off-tick level (an AI's 3985.375) can get the stop dropped while the market
 // order still fills.
-const roundPx = (m, v) => +Number(v).toFixed(m?.pricePrecision ?? 2);
+//
+// EUR/USD's lost stops (2026-12-11): the instrument list doesn't always carry
+// pricePrecision, and the fallback was 2 decimals, so a forex stop went out as
+// 1.08 / 1.09 — up to 50 pips off, and often on the wrong side of price (a buy at
+// 1.0870 with its stop at 1.0860 was sent a stop of 1.09, above the entry), which the
+// broker drops while the market order fills; ensureStop then re-sent the same bad
+// price every 5 minutes. Now, with no precision from the broker, a price keeps the
+// decimals its size needs (roundPrice: 2 from 100 up, 3 from 10, 5 below), the same
+// as before for gold, Bitcoin, the Nasdaq and USD/JPY. His own hand orders get the same fix since the owner
+// OK'd it (2026-12-13); `legacy` is still accepted from the callers but changes nothing.
+const roundPx = (m, v, legacy = false) => (void legacy, Number.isInteger(m?.pricePrecision) ? +Number(v).toFixed(m.pricePrecision)
+  : roundPrice(v));
 
 // `limitPrice`: a resting limit order at that price (GTC) instead of a market
 // order — quick scalps wait back at the pullback zone rather than buying the
@@ -471,7 +518,7 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
   // Never a trade without a stop — same refusal as the app's tlPlaceOrder.
   if (stopLoss == null || !isFinite(Number(stopLoss))) throw new Error('no stop loss given — every trade needs one');
   const m = await tlInstrument(symbol);
-  const limit = limitPrice != null && isFinite(Number(limitPrice)) && Number(limitPrice) > 0 ? roundPx(m, limitPrice) : null;
+  const limit = limitPrice != null && isFinite(Number(limitPrice)) && Number(limitPrice) > 0 ? roundPx(m, limitPrice, manual) : null;
   const body = limit != null
     ? { tradableInstrumentId: m.id, routeId: m.tradeRouteId, side, qty: q, type: 'limit', validity: 'GTC', price: limit }
     : { tradableInstrumentId: m.id, routeId: m.tradeRouteId, side, qty: q, type: 'market', validity: 'IOC', price: 0 };
@@ -500,8 +547,8 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
       } catch (e) { console.error(`tradelocker: ${symbol} zone check failed —`, e.message); }
     }
   }
-  if (stopLoss != null && isFinite(Number(stopLoss))) { stopLoss = roundPx(m, stopLoss); body.stopLoss = stopLoss; body.stopLossType = 'absolute'; }
-  if (takeProfit != null && isFinite(Number(takeProfit))) { takeProfit = roundPx(m, takeProfit); body.takeProfit = takeProfit; body.takeProfitType = 'absolute'; }
+  if (stopLoss != null && isFinite(Number(stopLoss))) { stopLoss = roundPx(m, stopLoss, manual); body.stopLoss = stopLoss; body.stopLossType = 'absolute'; }
+  if (takeProfit != null && isFinite(Number(takeProfit))) { takeProfit = roundPx(m, takeProfit, manual); body.takeProfit = takeProfit; body.takeProfitType = 'absolute'; }
   // Sized to the final stop (after any widening above) so it loses at most the
   // market's limit, or refused.
   let sizedFrom = null;
@@ -509,9 +556,11 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
     if (!(isFinite(entry) && entry)) throw new Error(`no ${MARKET_NAME[canonical(symbol)] || symbol} price to size the order against, so no order was placed`);
     const dist = entry - Number(stopLoss);
     const contract = await tlContractSize(symbol);
-    const idx = isIndex(symbol), fx = isFx(symbol);
     // Dollars per 1.0 move per lot: USD/JPY's moves are in yen.
-    const lots = riskLots(symbol, dist, idx ? Math.min(maxQty != null ? Number(maxQty) || INDEX_MAX_QTY : INDEX_MAX_QTY, INDEX_MAX_QTY) : fx ? FX_MAX_QTY : q, contract, entry);
+    // $40 is a ceiling, never a target (owner, 2026-12-04): the base size is the order's own (the usual
+    // 0.02) and is only cut when the stop would lose more. Only an explicit `maxQty` on an index (the
+    // retired Nasdaq desk, which sizes to its own dollar risk) still sizes up, to INDEX_MAX_QTY.
+    const lots = riskLots(symbol, dist, sizingCap(symbol, q, maxQty), contract, entry);
     if (lots == null) throw new Error(`couldn't read ${symbol}'s contract size, so it can't be sized to the $${maxLossFor(symbol)} limit and no order was placed (NAS_CONTRACT_SIZE sets it)`);
     if (!lots) throw Object.assign(new Error(tooWideText(symbol, dist)), { goldTooWide: true, tooWide: true });
     if (lots !== q) { sizedFrom = q; body.qty = lots; }
@@ -561,7 +610,9 @@ async function tlOrderState(orderId) {
   const filled = Number(row.filledQty) > 0 || /fill/i.test(String(row.status || ''));
   if (!filled) return { state: 'gone', status: String(row.status || 'unknown') };
   const px = Number(row.avgPrice);
-  return { state: 'filled', avgPrice: isFinite(px) && px ? px : null, positionId: row.position != null ? String(row.position) : null };
+  // The column is `position` on some brokers' config and `positionId` on others (the journal reads both).
+  const pid = row.position ?? row.positionId ?? row.positionID;
+  return { state: 'filled', avgPrice: isFinite(px) && px ? px : null, positionId: pid != null && pid !== '' ? String(pid) : null };
 }
 
 async function tlClosePosition(positionId, qty = 0) {
@@ -571,16 +622,18 @@ async function tlClosePosition(positionId, qty = 0) {
   return { closed: positionId };
 }
 
-async function tlModifyPosition(positionId, { stopLoss, takeProfit, symbol } = {}) {
+// `manual`: the position is one of his hand orders, which keep the old rounding (see roundPx).
+async function tlModifyPosition(positionId, { stopLoss, takeProfit, symbol, manual = false } = {}) {
+  if (positionId == null || /^(|undefined|null|nan|0)$/i.test(String(positionId).trim())) throw new Error(`no broker position id to change (got ${JSON.stringify(positionId)})`);
   await ensureAccount();
   const m = symbol ? await tlInstrument(symbol).catch(() => null) : null;
   const body = {};
   if (stopLoss !== undefined) {
-    body.stopLoss = stopLoss === null ? null : roundPx(m, stopLoss);
+    body.stopLoss = stopLoss === null ? null : roundPx(m, stopLoss, manual);
     if (stopLoss !== null) body.stopLossType = 'absolute';
   }
   if (takeProfit !== undefined) {
-    body.takeProfit = takeProfit === null ? null : roundPx(m, takeProfit);
+    body.takeProfit = takeProfit === null ? null : roundPx(m, takeProfit, manual);
     if (takeProfit !== null) body.takeProfitType = 'absolute';
   }
   await api(`/trade/positions/${positionId}`, { method: 'PATCH', body });
@@ -674,7 +727,7 @@ function tlFormatSnapshot(snap) {
   return L.join('\n');
 }
 
-module.exports = { cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
+module.exports = { roundPx, sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
   MAX_QTY, ENTRY_COPIES, entryCopies, minStopDist, tlAtr1H,
   tlConnect, tlStatus, tlAccountState, tlListInstruments, tlInstrumentsById, tlInstrument,
   tlQuote, tlHistory, tlPositions, tlOrdersHistory, tlPlaceOrder, tlClosePosition, tlModifyPosition, tlOrders, tlCancelOrder, tlOrderState,

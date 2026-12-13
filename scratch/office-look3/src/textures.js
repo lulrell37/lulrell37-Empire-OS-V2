@@ -1,0 +1,43 @@
+import * as THREE from 'three';
+import {cv,CT,rng} from './util.js';
+// Each wall texture = 8 windows across x 8 floors, tile = 24 m x 28.8 m (3 m x 3.6 m per window)
+export const TILE_W=24,TILE_H=28.8;
+function wallTex(kind,seed){
+  const S=512,N=8,c=S/N,[cA,a]=cv(S,S),[cE,e]=cv(S,S),r=rng(seed);
+  e.fillStyle='#000';e.fillRect(0,0,S,S);
+  if(kind==='brick'){a.fillStyle='#8a4a3a';a.fillRect(0,0,S,S);
+    for(let y=0;y<S;y+=6){for(let x=(y/6%2)*8;x<S;x+=16){const v=Math.floor(r()*40-20);a.fillStyle=`rgb(${150+v},${78+v*.5},${60+v*.4})`;a.fillRect(x,y,15,5);}}}
+  else if(kind==='concrete'){a.fillStyle='#9a9a96';a.fillRect(0,0,S,S);for(let i=0;i<5000;i++){const v=Math.floor(r()*50-25);a.fillStyle=`rgba(${130+v},${130+v},${126+v},.5)`;a.fillRect(r()*S,r()*S,3,3);}
+    a.fillStyle='rgba(60,60,58,.35)';for(let k=0;k<N;k++)a.fillRect(0,k*c,S,3);}
+  else{a.fillStyle='#223344';a.fillRect(0,0,S,S);}
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=i*c,y=j*c,lit=r()<.38;
+    if(kind==='glass'){const gr=a.createLinearGradient(x,y,x+c,y+c);gr.addColorStop(0,'#5f93b8');gr.addColorStop(.5,'#2e5878');gr.addColorStop(1,'#1c3a55');a.fillStyle=gr;a.fillRect(x+2,y+3,c-4,c-6);
+      a.fillStyle='rgba(255,255,255,.18)';a.beginPath();a.moveTo(x+4,y+c-5);a.lineTo(x+c*.55,y+4);a.lineTo(x+c*.7,y+4);a.lineTo(x+14,y+c-5);a.fill();
+      a.fillStyle='#10202e';a.fillRect(x,y,c,3);a.fillRect(x,y,2,c);}
+    else if(kind==='brick'){a.fillStyle='#2a3b4c';a.fillRect(x+10,y+9,c-20,c-18);a.fillStyle='#b9a58f';a.fillRect(x+8,y+c-10,c-16,3);a.fillStyle='rgba(180,210,235,.25)';a.fillRect(x+12,y+11,(c-24)/2-1,c-24);a.fillStyle='#d8cdbf';a.fillRect(x+c/2-1,y+9,2,c-18);}
+    else{a.fillStyle='#37495a';a.fillRect(x+4,y+12,c-8,c-24);a.fillStyle='rgba(190,215,235,.2)';a.fillRect(x+6,y+14,c-14,6);}
+    if(lit){e.fillStyle=['#ffd98a','#ffe9b8','#ffc66b','#bfe3ff'][Math.floor(r()*4)];
+      if(kind==='glass')e.fillRect(x+3,y+4,c-6,c-8);else if(kind==='brick')e.fillRect(x+10,y+9,c-20,c-18);else e.fillRect(x+5,y+13,c-10,c-26);}
+  }
+  const t=CT(cA,8),te=CT(cE,4);[t,te].forEach(x=>{x.wrapS=x.wrapT=THREE.RepeatWrapping;});return[t,te];}
+export const CUT={uA:{value:new THREE.Vector3()},uB:{value:new THREE.Vector3(0,1,0)},uOn:{value:1}};
+// "x-ray tunnel": fragments of buildings between the camera and the player are dithered away so towers never hide the player
+export function cutaway(mat){mat.onBeforeCompile=sh=>{sh.uniforms.uA=CUT.uA;sh.uniforms.uB=CUT.uB;sh.uniforms.uOn=CUT.uOn;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec3 uA;uniform vec3 uB;uniform float uOn;')
+   .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uOn>0.){vec3 ab=uB-uA;float t=clamp(dot(vWP-uA,ab)/dot(ab,ab),0.,1.);float d=distance(vWP,uA+ab*t);float R=2.6+(1.-t)*9.;if(t<.985&&d<R){float e=smoothstep(R*.65,R,d);float hh=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);if(hh>e)discard;}}');};mat.customProgramCacheKey=()=>'cut';return mat;}
+export function wallMaterials(){
+  const m={};for(const [k,seed,rough,metal] of [['glass',11,.22,.5],['brick',23,.9,0],['concrete',37,.85,0]]){
+    const[t,te]=wallTex(k,seed);m[k]=new THREE.MeshStandardMaterial({map:t,emissiveMap:te,emissive:0xffffff,emissiveIntensity:.15,roughness:rough,metalness:metal,vertexColors:true,envMapIntensity:k==='glass'?1.1:.4});}
+  m.roof=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.95});
+  for(const k in m)cutaway(m[k]);return m;}
+export function grassTex(){const [c,g]=cv(256,256),r=rng(5);g.fillStyle='#5d8a45';g.fillRect(0,0,256,256);for(let i=0;i<4000;i++){const v=Math.floor(r()*40-20);g.fillStyle=`rgba(${80+v},${130+v},${60+v/2},.6)`;g.fillRect(r()*256,r()*256,2,4);}
+  const t=CT(c,8);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+export function asphaltTex(){const [c,g]=cv(256,256),r=rng(9);g.fillStyle='#55585d';g.fillRect(0,0,256,256);for(let i=0;i<3000;i++){const v=Math.floor(r()*30-15);g.fillStyle=`rgba(${70+v},${72+v},${76+v},.5)`;g.fillRect(r()*256,r()*256,2,2);}
+  const t=CT(c,8);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+export function cloudTex(seed){const [c,g]=cv(256,128),r=rng(seed);g.clearRect(0,0,256,128);for(let i=0;i<26;i++){const x=40+r()*176,y=50+r()*30,rad=18+r()*26;const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}
+  return CT(c,1);}
+export function labelSprite(text,color='#ffffff',sub='',scale=1){
+  const [c,g]=cv(512,128);g.clearRect(0,0,512,128);let fs=54;g.font='bold '+fs+'px system-ui,sans-serif';while(g.measureText(text).width>480&&fs>18){fs-=2;g.font='bold '+fs+'px system-ui,sans-serif';}g.textAlign='center';g.lineWidth=8;g.strokeStyle='rgba(0,0,0,.8)';g.strokeText(text,256,sub?58:76);g.fillStyle=color;g.fillText(text,256,sub?58:76);
+  if(sub){g.font='32px system-ui,sans-serif';g.strokeText(sub,256,102);g.fillStyle='#cfe4ff';g.fillText(sub,256,102);}
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:CT(c,2),transparent:true,depthTest:false,fog:false}));s.scale.set(4*scale,1*scale,1);s.renderOrder=20;return s;}

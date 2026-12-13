@@ -130,6 +130,8 @@ function isSocialVideo(url) {
   if (!/^https?:$/.test(u.protocol)) return null;
   const host = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
   if ((host === 'instagram.com' || host === 'instagr.am') && /^\/(?:[\w.]+\/)?(reel|reels|p|tv)\/[\w-]+/.test(u.pathname)) return 'instagram';
+  // Share links from the app's Share button: instagram.com/share/<id>, /share/reel/<id>, /share/p/<id> (they redirect to the real post).
+  if ((host === 'instagram.com' || host === 'instagr.am') && /^\/share\/(?:(?:reel|reels|p|tv)\/)?[\w-]+\/?$/.test(u.pathname)) return 'instagram';
   if (['x.com', 'twitter.com', 'mobile.twitter.com', 'fxtwitter.com', 'vxtwitter.com'].includes(host) && /^\/(?:\w+\/status(?:es)?\/\d+|i\/(?:web\/)?status\/\d+)/.test(u.pathname)) return 'x';
   if ((host === 'tiktok.com' || host.endsWith('.tiktok.com')) && (/\/video\/\d+/.test(u.pathname) || /^(vm|vt)\./.test(host))) return 'tiktok';
   return null;
@@ -172,9 +174,50 @@ function botCheckError(last) {
 // Every YouTube / Instagram read (channel lookups, length checks, downloads)
 // carries the login. Refused for a login: J.A.R.V.I.S.'s browser signs in again
 // (siteLogins.ensureLogin) and it's tried once more with the fresh one.
+// Instagram (2026-12-12: "we have the server sign in but when we try to do something we hit errors"). A login used from a
+// different address than it was made at got "too many requests" and was signed out, and every download carried that
+// login, so even public reels failed; on "too many requests" it signed in AGAIN, which made it worse. Now: a public
+// post or reel goes logged out first (it works without a login), the login only when Instagram asks for one; "too many
+// requests" pauses Instagram for 15 min instead of signing in; requests are spaced 8 s apart.
+let igPauseUntil = 0, igLast = 0;
+const IG_GAP_MS = Number(process.env.IG_GAP_MS || 8000), IG_PAUSE_MS = 15 * 60e3;
+const isRateLimit = (m) => /rate.?limit|too many requests|\b429\b|wait a few minutes/i.test(String(m || ''));
+const isIgLoginWall = (m) => !isRateLimit(m) && isLoginWall(m);
+async function igTurn() {
+  if (Date.now() < igPauseUntil) {
+    const at = new Date(igPauseUntil).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+    throw Object.assign(new Error(`Instagram is limiting the server's requests right now, so I'm holding off until ${at} ET rather than signing in again (that makes it worse)`), { raw: 'instagram pause' });
+  }
+  const wait = igLast + IG_GAP_MS - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  igLast = Date.now();
+}
+async function igYtdlp(args, url) {
+  const once = async (extra) => {
+    await igTurn();
+    try { return await ytdlpOnce([...extra, ...args]); } catch (e) {
+      if (isRateLimit(e.raw || e.message)) { igPauseUntil = Date.now() + IG_PAUSE_MS; console.error(`instagram failed: rate-limited (${String(e.raw || e.message).slice(0, 120)}); paused 15 min`); }
+      throw e;
+    }
+  };
+  // instagram.com/share/… links (what the app's Share button makes) are redirects yt-dlp doesn't follow: resolve to the reel.
+  if (/instagram\.com\/share\//i.test(url)) {
+    try { const r = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0' } }); const to = r.url && /instagram\.com\/(?:reels?|p|tv)\//.test(r.url) ? r.url.split('?')[0] : null;
+      if (to) { args = args.map((a) => (a === url ? to : a)); url = to; } } catch { /* yt-dlp gets the share link as is */ }
+  }
+  const login = cookieArgs(url);
+  const single = /instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv|share)\//i.test(url);
+  let last = null;
+  if (single || !login.length) { try { return await once([]); } catch (e) { last = e; if (!isIgLoginWall(e.raw || e.message)) throw e; } }
+  if (login.length) { try { return await once(login); } catch (e) { last = e; if (!isIgLoginWall(e.raw || e.message)) throw e; } }
+  // Instagram wants a login and the saved one is missing or dead: sign in once (the server's own browser), then retry.
+  if (!(await require('./siteLogins').ensureLogin('instagram').catch(() => false))) throw last;
+  const fresh = require('./siteLogins').cookieFor('instagram');
+  return once(fresh ? ['--cookies', fresh] : []);
+}
 async function ytdlp(args, { retried = false } = {}) {
   const url = args.find((a) => loginSite(a));
   const site = url ? loginSite(url) : null;
+  if (site === 'instagram' && !args.includes('--cookies')) return igYtdlp(args, url);
   let full = args;
   if (url && !args.includes('--cookies')) full = [...cookieArgs(url), ...args];
   try { return await ytdlpOnce(full); } catch (e) {
@@ -695,4 +738,4 @@ async function videoInfo(url) {
   return { duration: Number(d) || 0, live: /is_live|is_upcoming/.test(live || ''), tags };
 }
 
-module.exports = { _lock: { get: () => holder, set: (h) => { holder = h; } }, PICK_SYSTEM, MAX_CANDIDATES, MIN_FUNNY, funnyOnly, pickMoments, downloadYouTubeAudio, downloadSection, withFfmpegProxy, SECTION_PAD, ytdlp, cookieArgs, isBotCheck, hasYouTubeCookies, videoInfo, clipScan, scanInBackground, jobKey, pruneJobDirs, JOBS_DIR, CLIP_TOOLS, driveId, isYouTube, isSocialVideo, linkKind, downloadYouTube, transcribeVideo, duration, MIN_CHUNK_SEC, MAX_BYTES, MAX_SEC, parsePicks, sanitizePicks, mmss };
+module.exports = { _ig: { igYtdlp, isRateLimit, isIgLoginWall, get pauseUntil() { return igPauseUntil; }, set pauseUntil(v) { igPauseUntil = v; } }, _lock: { get: () => holder, set: (h) => { holder = h; } }, PICK_SYSTEM, MAX_CANDIDATES, MIN_FUNNY, funnyOnly, pickMoments, downloadYouTubeAudio, downloadSection, withFfmpegProxy, SECTION_PAD, ytdlp, cookieArgs, isBotCheck, hasYouTubeCookies, videoInfo, clipScan, scanInBackground, jobKey, pruneJobDirs, JOBS_DIR, CLIP_TOOLS, driveId, isYouTube, isSocialVideo, linkKind, downloadYouTube, transcribeVideo, duration, MIN_CHUNK_SEC, MAX_BYTES, MAX_SEC, parsePicks, sanitizePicks, mmss };
