@@ -57,7 +57,7 @@ function fakeGitHub() {
     gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, browse: null,
     tell: async (t, owner) => told.push({ t, owner: owner || 'jarvis' }),
     voice: async (s, owner) => { voiced.push({ s, owner: owner || 'jarvis' }); return true; },
-    saveNote: async () => {}, onDone: () => null, query: async (a, v) => { q.push(a); return { rows: [] }; }, judge: async () => 'NO', research: async () => ({ brief: 'A brief.', title: 'Research — x', link: '' }),
+    saveNote: async () => {}, onDone: () => null, query: async (a, v) => { q.push(a); return { rows: [] }; }, judge: async (sys, user) => ({ 'go fix it': 'YES', 'is it possible to build a weather panel?': 'POSSIBLE', 'go fix the thing': 'YES', 'go research x': 'YES' })[(user.match(/Mr\. Burrus's message:\n([\s\S]*?)\n\nOne word/) || [])[1]] || 'NO', /* his go, judged by meaning (faked model) */ research: async () => ({ brief: 'A brief.', title: 'Research — x', link: '' }),
   });
 
   // ── 1 + 2: shared cap, owners, reports from her bot ──

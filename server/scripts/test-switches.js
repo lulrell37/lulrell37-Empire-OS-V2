@@ -9,6 +9,12 @@ let cancelled = 0;
 let journal = [];
 const told = [];
 ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }, trades: async () => journal, tell: async (t) => { told.push(t); } });
+// His intent is judged by meaning (server/intentJudge.js, 2026-12-11); the model is faked with the answers it should give.
+const judged = require('./fake-intent').install({
+  'all or one': { 'turn every single thing off': 'YES', 'turn everything off': 'YES', 'shut down the whole team': 'YES' },
+  'talon switch': (m) => (['ok start trading again', 'start trading gold again', 'start trading again', 'let talon trade, start trading'].includes(m) ? '{"intent":"on","sure":true}' : '{"intent":"other","sure":true}'),
+  'talon switch everything on': { 'turn everything back on': 'YES', "Turn everything back on. When I said stop, I didn't mean stop everything...": 'YES' },
+});
 
 (async () => {
   // Names he'd use find the right switch.
@@ -154,7 +160,17 @@ ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }
   // A named single switch still works on a bare phrase; quiz-style text with "stop" and a relay/bot turn don't flip anything.
   assert.match(await sw.tag('SWITCH_ON', 'morning brief', { asked: 'stop', persona: 'ara' }), /✓ ON/);
   assert.match(await sw.tag('SWITCH_OFF', 'all', { asked: '[SENT ON YOUR OWN, 3 PM] everything', persona: 'ara' }), /refused/);
-  assert.ok(sw.saysAll('turn everything off') && sw.saysAll('shut down the whole team') && !sw.saysAll('stop') && !sw.saysAll('what is 8 x 47, stop me if I am wrong'));
+  assert.ok(await sw.saysAll('turn everything off') && await sw.saysAll('shut down the whole team') && !(await sw.saysAll('stop')) && !(await sw.saysAll('what is 8 x 47, stop me if I am wrong')));
+  // A bot-sent turn never reaches the model.
+  const before = judged.calls.length;
+  assert.strictEqual(await sw.saysAll('[SENT ON YOUR OWN, 3 PM] turn everything off'), false);
+  assert.strictEqual(judged.calls.length, before);
+  // Model unavailable: the literal fallback (a clear "everything off" still stops everything; a bare stop never does).
+  judged.down = true; require('../intentJudge')._clear();
+  assert.strictEqual(await sw.saysAll('kill every single thing off now'), true);
+  assert.strictEqual(await sw.saysAll('stop'), false);
+  assert.strictEqual(await ts.ownerEverythingOn('turn everything back on'), false, 'model down: trading stays off');
+  judged.down = false;
 
   // SWITCH_ON all: trading gated, everything else comes on, receipt lists both.
   assert.strictEqual(await sw.isOn('money_watch'), false);

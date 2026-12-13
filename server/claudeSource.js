@@ -29,6 +29,7 @@ const FILE_SOURCES = {
   'scribeMonday.js': 'monday scripts', 'autoAtlas.js': 'atlas auto review', 'inboundScan.js': 'inbound scan', 'autoScout.js': 'scout signals',
   'seleneTrends.js': 'instagram watch', 'scoutOutreach.js': 'scout outreach',
   'araDeep.js': 'ara deep / router', 'bookReports.js': 'stephanie book report', 'standingRule.js': 'standing rule',
+  'intentJudge.js': 'owner intent judge',
 };
 // First stack frame outside llm.js / claudeSub.js / this file: { file, label|null }.
 function fromStack(stack = new Error().stack) {

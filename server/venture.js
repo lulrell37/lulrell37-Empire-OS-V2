@@ -215,4 +215,20 @@ function resultBlock(r, asker = 'ara', list = null) {
   return `[NEW VENTURE RESULT — the Empire ran it in the fixed order (S.A.G.E. → A.T.L.A.S. → lane owners → any follow-on pieces they promised). Report it to Mr. Burrus as ${me}. FIRST answer what he actually asked for, in full and in detail (if he asked for a plan, a rundown or a breakdown, write that complete plan now, built from the team's work below: every step, the numbers, the costs, the timeline). THEN say who did what. THEN list plainly any piece that was promised or expected and did not land (below, and anything you notice missing), with whose it is and why. End with the one decision or OK you need from him, if any. Don't redo their work, don't claim anything beyond these receipts, and never say a piece is coming later unless it is listed as running.]\n${lines.join('\n\n')}${biz}${miss}`;
 }
 
-module.exports = { enabled, detectVenture, laneOwners, makesMoney, runVenture, resultBlock, fitSteps, latestSteps, promisedWork, CORE_LANES };
+// Is his message an order to START something new (a business, channel, product, project, venture)? Judged by MEANING
+// (Build Scope, agreed 2026-12-11: no phrase lists for his intent; detectVenture's regexes kept missing "this is a business I
+// want to start" and firing on opinion asks, reviews and renames, one exception per Live review). One cheap model call;
+// his existing businesses (`known`) are named so a rename, merge or promotion of one is never a new venture. The result is
+// only a Confirm card (nothing runs without his tap); model out = no card (he can still ask again).
+const VENTURE_SYSTEM = (known) => `You read ONE message Mr. Burrus sent his assistant. Decide whether he is telling them he wants to START something NEW: a new business, channel, product or product line, project, brand, income stream, store, page or idea he wants launched. ${require('./intentJudge').COMMON}
+It is NOT a new venture: asking for an opinion, feedback, a review, proofreading or a spell check of something he wrote (his bio, a plan); a hypothetical or a question; talking about a business he already has (renaming, merging, promoting, marketing, fixing, growing or relaunching it); a complaint ("why are we starting a new venture?"); starting a timer, task, scan, job or build; or just mentioning the words.${known && known.length ? `\nHis EXISTING businesses (never new): ${known.slice(0, 30).join('; ')}.` : ''}
+Answer exactly one word: YES (he wants to start something new) or NO.`;
+async function ventureIntent(text, known = []) {
+  const J = require('./intentJudge');
+  const t = String(text || '').replace(/https?:\/\/\S+/gi, ' [link] ').replace(/\s+/g, ' ').trim();
+  if (!t || t.length > 1500 || !J.his(t)) return false;
+  const v = await J.choose('venture', VENTURE_SYSTEM(known), `His message:\n"""${t}"""\n\nIs he telling them he wants to start something new? YES or NO.`, ['YES', 'NO'], { fallback: 'NO' });
+  return v === 'YES';
+}
+
+module.exports = { ventureIntent, enabled, detectVenture, laneOwners, makesMoney, runVenture, resultBlock, fitSteps, latestSteps, promisedWork, CORE_LANES };

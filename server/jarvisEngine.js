@@ -552,7 +552,7 @@ async function handToWorker(ownerText, partial = '') {
   const title = ask.replace(/\s+/g, ' ').slice(0, 60) || 'Task from Mr. Burrus';
   // Not a clear go (a problem report, a question): the worker only investigates and
   // proposes; nothing is changed until he agrees (owner, 2026-11-26).
-  const go = require('./workers').ownerGo(ownerText);
+  const go = await require('./workers').ownerGo(ownerText);
   const task = `Mr. Burrus asked J.A.R.V.I.S.:\n${ask}${partial ? `\n\nWhat J.A.R.V.I.S. had looked at so far (a start, not the answer):\n${String(partial).slice(0, 3000)}` : ''}\n\n` +
     (go ? 'Do the whole task. Report what you did and what he needs to decide.'
       : 'He has NOT agreed on a fix yet. Investigate only: find the real problem with evidence (file:line, logs, test output), and propose the fix and how you would go about it. Do not change or commit code. Your report is that diagnosis and plan, ending with the question of whether to go ahead.');

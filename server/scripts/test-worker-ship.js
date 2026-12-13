@@ -117,6 +117,7 @@ const mainMerges = () => calls.filter((c) => /\/merges$/.test(c.p) && c.o.body.b
   const PR = require('../personaRuntime');
   const real = W.tag; const seen = [];
   require.cache[require.resolve('../workers')].exports.tag = async (n, a) => { seen.push([n, a]); return 'ok'; };
+  require('./fake-intent').install({ push: { 'push it all': 'YES', '*': 'NO' } }); // his push, judged by meaning (faked model)
   await PR.runInjections('[WORKER_SHIP: 99] [WORKER_SHIP: 102] and [WORKER_SHIP: 103]', 'jarvis', { asked: 'push it all', depth: 0 });
   require.cache[require.resolve('../workers')].exports.tag = real;
   assert.deepStrictEqual(seen, [['WORKER_SHIP', '99, 102, 103']]);

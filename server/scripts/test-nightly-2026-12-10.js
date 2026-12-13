@@ -15,11 +15,9 @@ assert.strictEqual(P.relayAllowed(hq, 'atlas', 'ara', 'costs'), false);
 assert.strictEqual(P.relayAllowed(hq + ' Ask Jarvis too.', 'jarvis', 'ara', 'x'), true, 'named target still allowed');
 assert.strictEqual(P.relayAllowed('Make the listing for the shop', 'selene', 'ara', 'x'), true, 'ordinary tasks unchanged');
 assert.strictEqual(P.relayAllowed('Automate this, go.', 'jarvis', 'ara', 'x'), true);
-// a hypothetical question is never a Start card
-assert.strictEqual(W.ownerGo(hq), false, 'not a go');
-assert.strictEqual(W.ownerGo('Fix it. Then how would you test it?'), true, 'an order in another sentence is still a go');
-assert.strictEqual(W.possibilityQuestion(hq), true);
-assert.strictEqual(W.possibilityQuestion('Fix it. Then how would you test it?'), false, 'an order wins');
+// a hypothetical question is never a Start card: since 2026-12-11 that is the go judgment's call (by meaning, W.INTENT_SYSTEM)
+assert.ok(/a hypothetical \("if I wanted X, how would you do it\?"\)/.test(W.INTENT_SYSTEM), 'hypotheticals are not a go');
+assert.ok(/POSSIBLE — he only asked whether something is possible/.test(W.INTENT_SYSTEM));
 // mirror copy in the app carries the same regex and gate
 const norm = (s) => s.replace(/\s+/g, '');
 const a = fs.readFileSync(path.join(__dirname, '../personas.js'), 'utf8'), b = fs.readFileSync(path.join(__dirname, '../../src/personas/personas.js'), 'utf8');

@@ -5,20 +5,20 @@ const w = require('../workers');
 const clip = require('../clipScan');
 const tr = require('../transcribe');
 const askHim = "That link didn't go through, sir. Can you resend it, or just forward the post itself?";
-assert.strictEqual(w.bareYesToHisQuestion('Yes', askHim), true);
-assert.strictEqual(w.bareYesToHisQuestion('yeah sir', askHim), true);
-// must NOT block: offers to build, statements, real orders
-assert.strictEqual(w.bareYesToHisQuestion('Yes', 'I would have a worker wire it in. Do you want me to build it?'), false);
-assert.strictEqual(w.bareYesToHisQuestion('Yes', 'Should I start a worker on it?'), false);
-assert.strictEqual(w.bareYesToHisQuestion('Yes', 'Done, sir.'), false);
-assert.strictEqual(w.bareYesToHisQuestion('fix it', askHim), false);
-assert.strictEqual(w.bareYesToHisQuestion('Yes, build it and forward the post', askHim), false);
-assert.strictEqual(w.bareYesToHisQuestion('Yes', ''), false);
+// Since 2026-12-11 the bare-yes check is part of the go judgment (by meaning, server/workers.js intentVerdict): the judge
+// gets his last replies, and its ANSWERED verdict makes the "answered your last question" receipt. The model is faked.
+let lastUser = '';
+w._setDeps({ query: async (sql) => (/FROM tg_messages/.test(sql) ? { rows: [{ content: askHim }] } : { rows: [] }), judge: async (sys, user) => { lastUser = user; return 'ANSWERED'; } });
+const yesDone = (async () => {
+  const g = await w.startGate('code | x | y', { asked: 'Yes', depth: 0 });
+  assert.strictEqual(g.run, false); assert.ok(!g.confirm && /answered your LAST question/.test(g.text));
+  assert.ok(lastUser.includes('Can you resend it'), 'the judge sees the question he answered');
+  assert.ok(/ANSWERED — a bare yes/.test(w.INTENT_SYSTEM) && /not an offer to start work/.test(w.INTENT_SYSTEM));
+})();
 // share links
 for (const u of ['https://www.instagram.com/share/BATrQaI93-', 'https://www.instagram.com/share/_5R_YlJQh', 'https://www.instagram.com/share/reel/BAbc12/']) { assert.strictEqual(clip.isSocialVideo(u), 'instagram', u); assert.strictEqual(tr.sourceOf(u), 'instagram', u); }
 assert.strictEqual(clip.isSocialVideo('https://www.instagram.com/mavgpt/'), null);
 assert.strictEqual(clip.isSocialVideo('https://www.instagram.com/share/'), null);
 assert.strictEqual(clip.isSocialVideo('https://evil.com/share/BATrQaI93-'), null);
 assert.strictEqual(clip.isSocialVideo('https://www.instagram.com/reel/Cabc123/'), 'instagram');
-console.log('test-yes-and-share ok');
-process.exit(0);
+yesDone.then(() => { console.log('test-yes-and-share ok'); process.exit(0); }).catch((e) => { console.error(e); process.exit(1); });

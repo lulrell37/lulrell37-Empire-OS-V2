@@ -808,13 +808,13 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Cancels exactly one job, only by his words (server/jobProgress.js); never from a wake-up or a resumed turn.
         if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a background job or a wake-up). Nothing cancelled.';
         // A plain cancel / stop / kill order in HIS words, not a question or a "don't cancel" (worker #204); a relay carries his words through.
-        if (name === 'JOB_CANCEL' && !require('./ownerWords').says(asked, /\b(cancel|stop|kill|abort|end|scrap|terminate|halt|quit|drop|shut down)\b/i)) return 'JOB_CANCEL refused: his message this turn is not an order to cancel or stop a job (a question, a "don\'t", or about something else). Nothing cancelled. Ask him which job to cancel.';
+        if (name === 'JOB_CANCEL' && !(await require('./intentJudge').orders('job cancel', asked, 'cancel or stop a running job or task', { fallback: (t) => require('./ownerWords').says(t, /\b(cancel|stop|kill|abort|end|scrap|terminate|halt|quit|drop|shut down)\b/i) }))) return 'JOB_CANCEL refused: his message this turn is not an order to cancel or stop a job (a question, a "don\'t", or about something else). Nothing cancelled. Ask him which job to cancel.';
         try { return await require('./jobProgress').tag(name, arg, { asked, depth }); }
         catch (e) { console.error(`jobs failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'WORKER_SHIP' && persona === 'jarvis') {
         // Only on his own "push / ship / merge" (not a relay, a wake-up or a resumed turn).
-        if (depth > 0 || !require('./ownerWords').says(asked, /\b(push|ship|merge)\b/i)) {
+        if (depth > 0 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live'))) {
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
@@ -825,7 +825,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (persona !== 'ara') return `${name}: not yours — those are A.R.A.'s own jobs. Use [WORKER_START] if you are J.A.R.V.I.S., or hand it to A.R.A. with [RELAY_TO: ara | …].`;
         try {
           if (name === 'ARA_JOB_SHIP') {
-            if (depth > 0 || !require('./ownerWords').says(asked, /\b(push|ship|merge)\b/i)) return 'ARA_JOB_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
+            if (depth > 0 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live'))) return 'ARA_JOB_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
             return await require('./workers').tag(name, arg, { owner: 'ara' });
           }
           if (name === 'ARA_JOB_START') {
@@ -968,7 +968,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'MORNING_BRIEF') return await require('./briefIntent').tag(name, arg, { asked: depth > 1 ? '' : asked, persona });
       if (name === 'ENGINE_MODEL' && persona === 'jarvis') {
-        const mine = depth === 0 && require('./ownerWords').says(asked, /\b(?:sonnet|opus)\b/i);
+        const mine = depth === 0 && await require('./intentJudge').orders('engine model', asked, "switch J.A.R.V.I.S.'s engine to a different Claude model (Sonnet or Opus)");
         try { return `ENGINE_MODEL: ${await require('./jarvisEngine').setModelTag(arg, mine)}`; } catch (e) { console.error(`jarvis engine failed: model tag: ${e.message}`); return `ENGINE_MODEL failed: ${e.message}`; }
       }
       if (name === 'NEWS_TIMES' && ['ara', 'jarvis'].includes(persona)) return `NEWS_TIMES: ${await require('./newsWire').setTimesTag(arg, depth === 0 ? asked : '')}`;
@@ -1191,7 +1191,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
         runDeepResearch(arg, deliver, persona);
-      } else if (name === 'REDEPLOY' && persona === 'jarvis' && require('./ownerWords').says(ownerText, /\b(re-?deploy|deploy|push|ship|go live|restart (the )?server)\b/i)) {
+      } else if (name === 'REDEPLOY' && persona === 'jarvis' && await require('./intentJudge').orders('redeploy', ownerText, 'redeploy the server (deploy, push it live, go live, restart the server)')) {
         // Redeploying is his job (owner, 2026-11-23: "the only thing he should do is small
         // things, pushing code, redeployment"): on his own ask, no Confirm tap. A delay so
         // this reply (and its voice note) goes out before the server restarts.
@@ -1790,7 +1790,7 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   // His existing businesses (names + notes, from business_targets) are never a new venture: a rename, merge or promotion just gets done.
   const known = [];
   try { for (const b of await syncedRows('business_targets').catch(() => [])) { if (b.business) known.push(b.business); const a = /aka:?\s*([^.;\n]+)/i.exec(b.notes || ''); if (a) known.push(...a[1].split(/[,/]/)); } } catch {}
-  if (!V.detectVenture(text, known)) return '';
+  if (!(await V.ventureIntent(text, known))) return ''; // by meaning (2026-12-11), not detectVenture's phrase lists
   const key = text.toLowerCase().replace(/\W+/g, ' ').trim().slice(0, 200);
   const t = ventureSeen.get(key);
   if (t && Date.now() - t < 600000) return '';

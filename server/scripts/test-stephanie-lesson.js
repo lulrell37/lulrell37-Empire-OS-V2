@@ -109,6 +109,13 @@ const sp = require('../spellingWords');
   assert.strictEqual(await tq.serialize('stephanie', async () => 'after'), 'after');
 
   // --- "pause the drills" is done in code ------------------------------------
+  // Since 2026-12-11 his words are judged by MEANING (stephanieQuiz.drillJudged → server/intentJudge.js); the model is faked
+  // with the answers it should give. drillIntent's word lists are only the fallback for a stop when the model is out.
+  const judged = require('./fake-intent').install({ 'stephanie drill': {
+    'Use fifth grade words and pause the drills': 'PAUSE', 'pause the drills': 'PAUSE', 'Should I pause the drills?': 'NONE',
+    'resume the drills': 'RESUME', 'The drills are fun': 'NONE', "Don't send me nothing else for the rest of the day": 'PAUSE_DAY',
+    'Hey Stephanie, can you give the multiplication a rest': 'PAUSE', '*': 'NONE',
+  } });
   for (const t of ['Pause the drills.', 'pause the drills', 'Use fifth grade words and pause the drills', 'Hey Stephanie, pause the drools', 'stop the multiplication quizzes', 'Can you stop the drills for now?', 'No more drills today', 'turn the quiz off please']) assert.strictEqual(q.drillIntent(t), 'off', t);
   for (const t of ['Resume the drills', 'turn the drills back on', 'start the quiz again', 'Please restart the drills']) assert.strictEqual(q.drillIntent(t), 'on', t);
   for (const t of ['Should I pause the drills?', 'Did you pause the drills?', 'Why did you stop the drills?', "Don't pause the drills", 'if I say pause the drills, stop', 'I said "pause the drills" earlier', 'The drills are fun', 'what does a race condition mean', 'pause', '[SENT ON YOUR OWN — pause the drills]', 'stop the lesson and give me a break', 'Is the quiz paused?']) assert.strictEqual(q.drillIntent(t), null, `must not switch: ${t}`);
@@ -122,6 +129,20 @@ const sp = require('../spellingWords');
   await q.quizBlock('resume the drills'); assert.strictEqual(settings.steph_quiz_on, '1');
   await q.quizBlock('The drills are fun'); assert.strictEqual(settings.steph_quiz_on, '1');
   assert.strictEqual(await q.quizBlock(''), await q.quizBlock(''), 'no message, no change');
+  // No keyword needed: a pause in words the old lists never had is still a pause.
+  settings.steph_quiz_on = '1';
+  await q.quizBlock('Hey Stephanie, can you give the multiplication a rest'); assert.strictEqual(settings.steph_quiz_on, '0');
+  settings.steph_quiz_on = '1';
+  // His answers to a set (only numbers) and bot-sent turns never reach the model.
+  const nCalls = judged.calls.filter((c) => c.spot === 'stephanie drill').length;
+  await q.quizBlock('1. 366\n2. 812\n3. 54'); await q.quizBlock('[SENT ON YOUR OWN — pause the drills]');
+  assert.strictEqual(judged.calls.filter((c) => c.spot === 'stephanie drill').length, nCalls);
+  assert.strictEqual(settings.steph_quiz_on, '1');
+  // Model unavailable: a clear stop still stops (the old word check); a resume never happens without the judgment.
+  judged.down = true; require('../intentJudge')._clear();
+  await q.quizBlock('stop the multiplication quizzes'); assert.strictEqual(settings.steph_quiz_on, '0', 'model down: a clear stop still stops');
+  await q.quizBlock('Resume the drills'); assert.strictEqual(settings.steph_quiz_on, '0', 'model down: never resumes');
+  judged.down = false; settings.steph_quiz_on = '1';
   // A paused drill really sends nothing.
   settings.steph_quiz_on = '0'; const sent = []; q._setDeps({ send: async (t) => sent.push(t) });
   assert(/paused/.test((await q.tick({ now: new Date('2026-12-07T15:00:00Z') })).skipped) && !sent.length);

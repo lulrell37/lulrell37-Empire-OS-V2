@@ -110,7 +110,7 @@ async function listTag(arg) {
 async function restoreTag(arg, { asked = '' } = {}) {
   const own = require('./ownerWords');
   if (!own.own(asked)) return 'STYLE_RESTORE refused: it only runs on his own message (not a bot-sent turn, pasted document, worker or wake-up). Nothing restored.';
-  if (!own.says(asked, /\b(restore|revert|roll\s*back|bring back|put back|undo|go back|get back|recover|set (?:it )?back)\b/i)) return 'STYLE_RESTORE refused: his message this turn is not an order to restore a version (a question, or about something else). Nothing restored. Ask him which version he wants back.';
+  if (!(await require('./intentJudge').orders('style restore', asked, "restore (roll back to) an earlier saved version of a persona's style, prompt or voice"))) return 'STYLE_RESTORE refused: his message this turn is not an order to restore a version (a question, or about something else). Nothing restored. Ask him which version he wants back.';
   const a = String(arg || '');
   const parts = a.split('|').map((x) => x.trim());
   const nameArg = parts.length > 1 ? parts[0] : (/^\d+$/.test(parts[0]) ? '' : parts[0]);

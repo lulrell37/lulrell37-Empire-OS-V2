@@ -50,7 +50,7 @@ async function handToJob(ownerText, partial = '') {
   const W = require('./workers');
   const ask = String(ownerText || '').replace(/^\[[^\]]*\]\s*/, '').trim();
   const title = ask.replace(/\s+/g, ' ').slice(0, 60) || 'Task from Mr. Burrus';
-  const go = W.ownerGo(ownerText);
+  const go = await W.ownerGo(ownerText);
   const task = `Mr. Burrus asked A.R.A.:\n${ask}${partial ? `\n\nWhat she had so far (a start, not the answer):\n${String(partial).slice(0, 3000)}` : ''}\n\nHer own turn was still running after ${Math.round(capMs() / 60000)} minutes, so this was handed to a background job. Her turn may already have done part of it (a receipt, a note, a relay): check before redoing any of it, and never redo something that sends, posts, buys, deletes or trades.\n\n` +
     (go ? 'Do the whole task. Report what you did and what he needs to decide.'
       : 'He has NOT agreed on a fix yet. Investigate only: find the real answer with evidence, and propose the next step. Do not change or commit code. Your report ends with the question of whether to go ahead.');
