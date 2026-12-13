@@ -30,7 +30,7 @@ const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(52,1,.5,4
 function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get('h'):innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 
-const sky=new Sky(scene,renderer,mobile);if(q.get('t'))sky.set(+q.get('t'),true);if(q.get('still'))sky.auto=false;
+const sky=new Sky(scene,renderer,mobile);if(q.get('t')){sky.real=false;sky.set(+q.get('t'),true);}if(q.get('still'))sky.auto=false;if(q.get('wx'))sky.forceWeather(q.get('wx'));
 const world=buildWorld(scene,mobile,mobile?.7:1);
 const office=await buildOffice(scene,mobile);
 // one interior per household: his place and Dion's house (owner 2026-12-12: Dion playable)
@@ -154,7 +154,7 @@ function useFixture(it){const u=USES[it.use];if(!u||busy)return;busy=true;P.yaw=
 function act(k,it){if(k==='use')return useFixture(it);if(k==='studio')return openPlace('studio');if(k==='pc'){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);return ui.openWeb(SITE,'Computer');}if(k==='dion')return enterHome('dion');
   if(k==='clock')enterCave();else if(k==='hatch')enterLab();else if(k==='caveup')leaveUnder('wayne');else if(k==='labup')leaveUnder('mansion');
   else if(k==='tower'){rideUp();}else if(k==='elev'){rideDown();}else if(k==='house'){enterHome();}else if(k==='hdoor'){leaveHome();}
-  else if(k==='bed'){toast('Sleeping… until 7:00 AM');fadeTo(1,500);later(()=>{sky.set(7,true);life.lastHour=null;life.fill({energy:100,hunger:-25,bladder:-45,hygiene:-15},'rested');life.save();fadeTo(0,700);toast('Good morning, '+life.who.name+'. It is 7:00 AM.');},700);}
+  else if(k==='bed'){toast(sky.real?'Sleeping…':'Sleeping… until 7:00 AM');fadeTo(1,500);later(()=>{if(!sky.real)sky.set(7,true);life.lastHour=null;life.fill({energy:100,hunger:-25,bladder:-45,hygiene:-15},'rested');life.save();fadeTo(0,700);toast('Good morning, '+life.who.name+'.'+(sky.real?'':' It is 7:00 AM.'));},700);}
   else if(k==='board'){boardFocus=4.5;toast('Live job board — every desk, how far along');}}
 // A place that is a part of Empire OS (owner, 2026-12-13): inside the app it opens that screen; in a plain browser there's no app.
 // people who are a door into a part of the app: Stephanie in her lab = the Laboratory (owner, 2026-12-13: "the lab is going to be stephanie lab for now")
@@ -165,12 +165,20 @@ function handleTap(px,py){if(busy)return;closeDialogue(false);
   const pid=pickPersona(px,py);if(pid){selectPersona(pid);return;}
   const act0=pickActor(px,py);if(act0){talkToActor(act0);return;}
   if(P.mode==='city'){const hw=planeHit(px,py,.95),w=hw&&walkers.pick(hw);if(w){walkers.hold(w,40);talkToActor(w);return;}}
+  // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
+  // upper part of a door hit the ground behind it and missed, so it took a few tries.
+  {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
+    for(const it of interactables()){v.set(it.x,floorY()+1.3,it.z).project(camera);if(v.z>1)continue;
+      const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top,d=Math.hypot(sx-px,sy-py),
+        reach=Math.max(34,Math.min(90,it.r*900/Math.max(6,cam.dist)));if(d<reach&&d<bd){bd=d;best=it;}}
+    if(best){hitThing(best);return;}}
   const h=planeHit(px,py,floorY()+.05);if(!h){return;}
   {const oc=pickOther(h);if(oc){talkToChar(oc);return;}}
   if(P.mode==='city'){const n=crowd.nearest(h.x,h.z+.0,1.9);if(n){talkToNpc(n);return;}}
-  for(const it of interactables()){if(Math.hypot(h.x-it.x,h.z-it.z)<it.r){walkTo(it.go[0],it.go[1],()=>act(it.k,it));toast(it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');return;}}
+  for(const it of interactables()){if(Math.hypot(h.x-it.x,h.z-it.z)<it.r){hitThing(it);return;}}
   if(selected){deselect();}
   if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
+function hitThing(it){{walkTo(it.go[0],it.go[1],()=>act(it.k,it));toast(it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible)continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
 function talkToActor(a){closeDialogue();if(a.speed)walkers.hold(a,40);walkTo(a.x,a.z,()=>actorMenu(a),1.9);toast('Walking over to '+a.name+'…');}
@@ -205,7 +213,7 @@ function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} 
 // ---- transitions
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
-function setMode(m){closeDialogue();if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
+function setMode(m){closeDialogue();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
   places.setMode(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
 function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
@@ -217,25 +225,38 @@ function rideDown(){if(busy)return;closeDialogue();busy=true;toast('Elevator goi
   later(()=>{if(selected)deselect();setMode('city');P.x=25;P.z=-10.6;P.yaw=0;P.path=null;snapCam();cam.dist=30;fadeTo(0,700);},1500);later(()=>{busy=false;hint();},2300);}
 function enterHome(id='tarell'){if(busy)return;busy=true;toast(id==='dion'?"Dion's house.":'Welcome home.');fadeTo(1,500);later(()=>{home=homes[id];P.home=id;setMode('home');P.x=home.spawn.x;P.z=home.spawn.z;P.yaw=Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
 function leaveHome(){if(busy)return;busy=true;fadeTo(1,500);later(()=>{setMode('city');const dn=P.home==='dion';P.x=dn?DION_HOUSE.door[0]:HOUSE.door[0];P.z=dn?DION_HOUSE.door[1]-2.6:HOUSE.door[1]+2.4;P.yaw=dn?Math.PI:0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
-function snapCam(){const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
+function snapCam(){cam.loose=false;const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
 
 // ---- input
-const ptrs=new Map();let drag=null,pinch0=0,downAt=0;
+const ptrs=new Map();let drag=null,pinch0=0,twist0=null,mid0=null,downAt=0;
+// Free camera (owner, 2026-12-13: "I don't like how the camera is locked on me, I should be able to go wherever with the
+// camera"): one finger drags the view around (the camera stops following him until ◎ or a new place), two fingers pinch to
+// zoom, twist to turn and slide up/down to tilt; with a mouse, left-drag moves, right-drag turns. cam.px/pz = where it looks.
+function panBy(dx,dy){if(!cam.loose){cam.loose=true;cam.px=cam.tx;cam.pz=cam.tz;}
+  const k=cam.dist*.0021,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
+  cam.px+=(-cy*dx-sy*dy)*k;cam.pz+=(sy*dx-cy*dy)*k;
+  const lim=P.mode==='city'?160:P.mode==='office'?22:14,ox=cam.px-P.x,oz=cam.pz-P.z,d=Math.hypot(ox,oz);if(d>lim){cam.px=P.x+ox/d*lim;cam.pz=P.z+oz/d*lim;}}
+function follow0(){cam.loose=false;}
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
-  if(ptrs.size===1){const pid=pickPersona(e.clientX,e.clientY);drag={pid,mode:null};}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);}});
+  if(ptrs.size===1){const pid=e.button===2?null:pickPersona(e.clientX,e.clientY);drag={pid,turn:e.button===2};}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);twist0=Math.atan2(b.y-a.y,b.x-a.x);mid0=(a.y+b.y)/2;}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;
-  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0>0){cam.dist=clamp(cam.dist*pinch0/d,cam.min,cam.max);}pinch0=d;return;}
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;
+    if(pinch0>0){cam.dist=clamp(cam.dist*pinch0/d,cam.min,cam.max);}pinch0=d;
+    if(twist0!=null){let da=an-twist0;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;cam.yaw+=da;}twist0=an;
+    if(mid0!=null)cam.pitch=clamp(cam.pitch+(my-mid0)*.0045,.2,1.38);mid0=my;return;}
   if(!p.moved||!drag)return;
   if(drag.pid&&P.mode==='office'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){a.x=clamp(h.x,11.6,38.4);a.z=clamp(h.z,-34.4,-17.6);}}
-  else{cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}});
+  else if(drag.turn){cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}
+  else panBy(dx,dy);});
 const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
   if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;toast(PERSONAS[a.id].name+' dropped. They will head back soon.');}
-  else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0){drag=null;pinch0=0;}};
+  else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0){drag=null;pinch0=0;}if(ptrs.size<2){twist0=null;mid0=null;}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(e.deltaY*.0012),cam.min,cam.max);},{passive:false});
-$('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rR').onclick=()=>cam.yaw-=.5;
-$('bTime').onclick=()=>{const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);toast('Time: '+fmtClock());};
+$('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();toast('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
+$('bTime').onclick=()=>{if(sky.real){const w=sky.wx;toast(fmtClock()+' Eastern'+(w.temp!=null?' · '+w.temp+'°F':'')+(w.label?' · '+w.label:'')+' in Waldorf, MD',3600);return;}const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);toast('Time: '+fmtClock());};
 $('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'){walkTo(25,-10.6,()=>act('tower'));toast('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else toast('Leave the house first.');};
 $('bHome').onclick=()=>{if(busy)return;if(P.mode==='city'){toast('Walking home through the city…',4000);if(life.s.player==='dion')walkTo(DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4,()=>act('dion'));else walkTo(HOUSE.door[0],HOUSE.door[1]+2.2,()=>act('house'));}else if(P.mode==='office'){toast('Take the elevator down first.');}else walkTo(home.door.x,home.door.z-.7,()=>act('hdoor'));};
 $('bPlaces').onclick=()=>{const e=$('places');e.style.display=e.style.display==='block'?'none':'block';};
@@ -283,7 +304,9 @@ function step(dt){t+=dt;
   streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
   $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);lodFigures();cars.update(dt);jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
-  else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;selRing.position.set(a.x,OFFY+.1,a.z);}
+  else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?heightAt(cam.px,cam.pz):baseY())+1;}   // he moved the camera: it stays put
+  else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
+  if(selected&&P.mode==='office'){const a=AI[selected];selRing.position.set(a.x,OFFY+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
   if(cam.rise){const u=clamp((t-cam.rise.t0)/cam.rise.dur,0,1),e=smooth(0,1,u);if(P.mode==='city'){cam.ty=lerp(cam.rise.from.ty,OFFY+1.5,smooth(0,.5,u));cam.dist=lerp(cam.rise.from.dist,22,smooth(0,.5,u));cam.pitch=lerp(cam.rise.from.pitch,.72,e);cam.tx=25;cam.tz=-18;}}
   else if(P.mode==='office'&&cam.dist>cam.max)cam.dist=cam.max;
@@ -298,7 +321,7 @@ function step(dt){t+=dt;
   for(const m of office.holoMeshes)m.rotation.y+=dt*.8;
   world.water.offset.x+=dt*.004;world.water.offset.y+=dt*.002;
   if(P.mode==='city'){const z=places.zone('city',P.x,P.z),w=z==='chapel'?'ABRAHAM\'S CHAPEL':z==='wayne'?'WAYNE MANOR':z==='mansion'?'THE MANSION':z==='keep'?'LATVERIA · THRONE HALL':(P.x>470&&P.z<-12)?'LATVERIA':P.x>200?'THE ESTATES':'CITY';if($('where').textContent!==w)$('where').textContent=w;}
-  $('clock').textContent=fmtClock()+(sky.s.night>.6?' · Night':sky.hour<8.5?' · Morning':sky.hour<17?' · Day':' · Evening');}
+  $('clock').textContent=fmtClock()+(sky.wx&&sky.wx.temp!=null?' · '+sky.wx.temp+'°F'+(sky.wx.label?' '+sky.wx.label:''):(sky.s.night>.6?' · Night':sky.hour<8.5?' · Morning':sky.hour<17?' · Day':' · Evening'));}
 function render(dt=0.016,snap=false){placeCamera(dt,snap);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
   renderer.render(scene,camera);talkTick();}
