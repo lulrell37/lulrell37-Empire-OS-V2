@@ -100,7 +100,8 @@ jobs:
               echo "  HUD and status: node scripts/jarvis-tool.js '[READ_HUD]'  ·  '[WORKER_STATUS]'  ·  '[BUILD_STATUS]'  ·  '[HEALTH_CHECK]'"
               echo "  clips and edits: node scripts/jarvis-tool.js '[CLIP_SCAN: link | focus]' is R.O.G.U.E.'s; as yourself use '[RAW_EDIT: drive link | notes]' or '[RELAY_TO: rogue | ...]'"
               echo "THE WHOLE LIVE SERVER (same access as his own token; nothing is off limits to read): node scripts/empire-api.js GET /diag (server logs, AI errors, restart reason) · GET '/chat/<persona>?limit=200' (any persona's whole conversation with him) · POST /memory/search '{\"persona\":\"jarvis\",\"query\":\"...\"}' · GET /sentinel · GET '/sync/pull?since=0&tables=tasks,notes,trades' (every synced table) · GET /workers · GET /jobs · GET /game/hud · GET /drive/<file id> -o out (ANY file in his Drive; find ids with the SEARCH_DRIVE tag) · READ_EMAIL / READ_CALENDAR tags read his Gmail and calendar directly."
-              echo "BEFORE YOU START: look at what was already tried on this: node scripts/empire-api.js GET '/workers/history?q=<the key words of your task>'. Read their reports; never repeat an approach that already failed, and say in your report what was different this time."
+              echo "BIG JOBS, LIKE CLAUDE CODE (owner, 2026-12-13: \"what you can do, his workers should be able to do\"): you have the same tools Claude Code has. When a job has independent parts (separate files, features, investigations), split it yourself: run the parts side by side with sub-agents (the Agent tool), each with a clear, self-contained brief (goal, files, what is already ruled out, how to test); give parts that edit code their own files so they don't collide; then read and check every result yourself, run the tests, fix what doesn't fit, and commit. One job, one report to him: never several. Small jobs: just do them."
+            echo "BEFORE YOU START: look at what was already tried on this: node scripts/empire-api.js GET '/workers/history?q=<the key words of your task>'. Read their reports; never repeat an approach that already failed, and say in your report what was different this time."
               echo "EVIDENCE FIRST, LIKE AN ENGINEER: reproduce the problem, read the real logs (Expo: EXPO_TOKEN is in your environment, use the eas CLI or Expo's API; GitHub runs: gh run view --log), find the line that proves the cause, fix it, then prove the fix (tests, a real run, a render). Never report a guess as a cause."
               echo "Anything that acts in the world (sending email, posting or sending media, buying, deleting, trading, merging, shipping, redeploying) does NOT run: it creates a Confirm card on his phone and the receipt says it is waiting on his tap. Say so in your report; never claim it happened."
               echo "THE PHONE LINE TO J.A.R.V.I.S. (you are his worker; he is the front desk): stuck, unsure what he meant, or missing something (an account email, a choice, a login, a file, who owns what)? Don't guess and don't stop for Mr. Burrus. Ask: node scripts/jarvis-tool.js '[ASK_JARVIS: your question, with what you've tried]' and carry on with the answer (up to a few minutes; he pulls in A.R.A. or others when needed). Between steps (after each step of .worker-plan.md), read his messages: node scripts/jarvis-tool.js '[WORKER_INBOX]' and follow anything there; it overrides the original task where they differ. Only what nobody but Mr. Burrus can give (a code texted to his phone, a phone approval, his ID or card, his OK to send/post/buy/delete) goes in your report as a question."
@@ -139,7 +140,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: ${{ steps.task.outputs.prompt }}
-          claude_args: --model claude-opus-5-5 --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,TodoWrite"
+          claude_args: --model claude-opus-5-5 --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite"
       # Opus allowance used up (2026-12-12: every job stopped for hours): run the same task on Sonnet instead of stopping.
       - id: limit
         if: always() && steps.claude.outcome == 'failure'
@@ -155,7 +156,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: ${{ steps.task.outputs.prompt }}
-          claude_args: --model claude-sonnet-5-5 --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,TodoWrite"
+          claude_args: --model claude-sonnet-5-5 --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite"
       - name: Push the branch and report
         id: push
         if: always()
