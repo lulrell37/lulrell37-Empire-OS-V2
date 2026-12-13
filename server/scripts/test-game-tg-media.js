@@ -27,6 +27,9 @@ class FakeClient {
     return [
       { id: 777001, title: 'Ara', unreadCount: 0, entity: { bot: true, photo: { className: 'UserProfilePhoto' } }, dialog: { notifySettings: {} }, message: voiceMsg },
       { id: 55, title: 'Mom', unreadCount: 1, entity: { photo: { className: 'UserProfilePhotoEmpty' } }, dialog: { notifySettings: {} }, message: { message: 'hi', date: 1700000000 } },
+      { id: 56, title: 'Dion', unreadCount: 0, entity: { firstName: 'Dion' }, dialog: { notifySettings: {} } },
+      { id: -100777, title: 'Family', isGroup: true, entity: { photo: { className: 'ChatPhoto' } }, dialog: { notifySettings: {} } },
+      { id: 57, title: 'Unknown', dialog: { notifySettings: {} } },
     ];
   }
   async getMessages(peer, o) {
@@ -86,7 +89,7 @@ const base = `http://127.0.0.1:${srv.address().port}/game`;
 
   // Chats know their photo and which are persona bots (token's id, never the token).
   const ds = await t.dialogs();
-  assert.deepStrictEqual(ds.map((d) => [d.title, d.photo, d.persona, d.bot]), [['Ara', true, 'ara', true], ['Mom', false, null, false]]);
+  assert.deepStrictEqual(ds.map((d) => [d.title, d.photo, d.persona, d.bot]), [['Ara', true, 'ara', true], ['Mom', false, null, false], ['Dion', false, null, false], ['Family', true, null, false], ['Unknown', null, null, false]]);
   assert(!JSON.stringify(ds).includes('SECRET'), 'bot tokens never reach the page');
   assert.strictEqual(ds[0].last.text, '[voice message]', 'chat list still says voice message');
   assert.deepStrictEqual(t.personaBotIds(), { 777001: 'ara' }, 'bots with no or bad tokens are skipped');
@@ -167,6 +170,16 @@ const base = `http://127.0.0.1:${srv.address().port}/game`;
   assert(!errs.join('\n').includes('SECRET'), 'a bot token never reaches the logs');
   const n = botCalls.length; await fetch(`${base}/persona-photo/ara`);
   assert.strictEqual(botCalls.length, n, 'cached');
+
+  // Converted audio is kept within a byte budget (the VM has 2 GB), never by count alone.
+  const c = t._lru(1000, (v) => v.length);
+  c.set('a', Buffer.alloc(400)); c.set('b', Buffer.alloc(400)); c.set('c', Buffer.alloc(400));
+  assert.strictEqual(c.get('a'), undefined, 'oldest dropped once over budget');
+  assert(c.bytes <= 1000 && c.size === 2);
+  c.set('huge', Buffer.alloc(5000));
+  assert.strictEqual(c.get('huge'), undefined, 'one too big for the whole budget is never kept');
+  assert(c.get('b') && c.get('c'), 'and pushes nothing out');
+  assert(t._mediaCache().bytes <= 30 * 1024 * 1024);
 
   // Not signed in: a clear 400, nothing crashes.
   t._reset();

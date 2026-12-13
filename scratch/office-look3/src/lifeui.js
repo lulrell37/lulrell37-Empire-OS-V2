@@ -250,7 +250,7 @@ export class LifeUI {
   // a chat's avatar: its real Telegram photo; a persona bot with none shows that persona's badge (colour + initials)
   tgAvatar(d, cls = '') {
     const p = d && d.persona ? (this.PERSONAS[d.persona] || ROSTER[d.persona]) : null;
-    return this.avatars.html('tg:' + d.peerId, p ? p.name : d.title, p ? p.color : null, cls);
+    return this.avatars.html('tg:' + d.peerId, p ? p.name : d.title, p ? p.color : null, cls, d.photo === false);
   }
   // Telegram, one chat: like the real app. Type and send, or hold 🎤 to record a voice message (slide left to cancel);
   // voice messages play in their bubbles (▶), and a persona bot's spoken reply comes back the same way.

@@ -33,9 +33,10 @@ export const CSS = `
 export class Avatars {
   constructor(api) { this.api = api; this.urls = new Map(); this.wait = new Map(); this.q = []; this.running = 0; }
   // key: 'tg:<peerId>' or 'p:<persona>'; color/text are the fallback badge until (or unless) a photo arrives
-  html(key, name, color, cls = '') {
+  // noPhoto: the server already knows this chat has none (no request, just the badge)
+  html(key, name, color, cls = '', noPhoto = false) {
     const u = this.urls.get(key);
-    return `<span class="av ${cls}${u ? ' img' : ''}" data-av="${esc(key)}" style="background-color:${esc(color || colorFor(key))}${u ? `;background-image:url(${u})` : ''}">${esc(initials(name))}</span>`;
+    return `<span class="av ${cls}${u ? ' img' : ''}"${noPhoto ? '' : ` data-av="${esc(key)}"`} style="background-color:${esc(color || colorFor(key))}${u ? `;background-image:url(${u})` : ''}">${esc(initials(name))}</span>`;
   }
   // fill every avatar under root that hasn't got its photo yet; at most 4 downloads at once
   fill(root) {
@@ -158,10 +159,12 @@ export function holdToRecord(comp, { onDone, onFallback, toast }) {
   }
   function finish(cancel) { held = false; if (!rec) return; cancelled = cancelled || cancel; try { rec.state !== 'inactive' ? rec.stop() : cleanup(); } catch (e) { cleanup(); } }
   function move(e) { if (!rec) return; const dx = (e.clientX || 0) - x0; if (dx < -CANCEL_PX) { cancelled = true; label.textContent = 'release to cancel'; } else if (cancelled && dx > -CANCEL_PX / 2) { cancelled = false; label.textContent = '‹ slide to cancel'; } }
-  mic.addEventListener('pointerdown', (e) => { try { mic.setPointerCapture(e.pointerId); } catch (er) {} begin(e); });
-  mic.addEventListener('pointermove', move);
-  mic.addEventListener('pointerup', () => finish(false));
-  mic.addEventListener('pointercancel', () => finish(true));
+  // the game moves the camera on drags: the mic's own presses never reach it
+  const own = (fn) => (e) => { e.stopPropagation(); fn(e); };
+  mic.addEventListener('pointerdown', own((e) => { try { mic.setPointerCapture(e.pointerId); } catch (er) {} begin(e); }));
+  mic.addEventListener('pointermove', own(move));
+  mic.addEventListener('pointerup', own(() => finish(false)));
+  mic.addEventListener('pointercancel', own(() => finish(true)));
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
   return { cancel: () => finish(true), get recording() { return !!rec; } };
 }

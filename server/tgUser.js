@@ -25,7 +25,9 @@
 const TICK_MS = 5 * 60e3;
 const VOICE_MAX_BYTES = 15 * 1024 * 1024;   // what the game may upload for one voice message
 const VOICE_MAX_S = 15 * 60;                // Telegram allows longer; a game voice message never needs it
-const MEDIA_MAX_BYTES = 25 * 1024 * 1024;   // a voice / audio message the game may play
+const MEDIA_MAX_BYTES = 15 * 1024 * 1024;   // a voice / audio message the game may play
+const MEDIA_CACHE_BYTES = 30 * 1024 * 1024; // converted audio kept in memory (the VM has 2 GB): oldest dropped first
+const MEDIA_CACHE_ONE = 3 * 1024 * 1024;    // anything bigger is converted each time, never kept
 const PHOTO_TTL_MS = 6 * 3600e3;
 const CACHE_MAX = 200;
 const DIALOG_REFRESH_MS = 10 * 60e3;
@@ -71,16 +73,19 @@ function ffmpegRun(args, input) {
 const durationOf = (log) => { const all = [...String(log || '').matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)]; const m = all[all.length - 1]; return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0; };
 
 // small LRU caches (photos and converted voice messages), never more than CACHE_MAX entries
-function lru() {
-  const m = new Map();
+// sizeOf / budget: a byte limit on top of the entry limit (converted audio)
+function lru(budget = Infinity, sizeOf = () => 0) {
+  const m = new Map(); let bytes = 0;
+  const drop = (k) => { const v = m.get(k); if (v) { bytes -= v.size; m.delete(k); } };
   return {
-    get(k) { const v = m.get(k); if (!v) return undefined; if (v.exp && v.exp < Date.now()) { m.delete(k); return undefined; } m.delete(k); m.set(k, v); return v.val; },
-    set(k, val, ttl) { m.delete(k); m.set(k, { val, exp: ttl ? Date.now() + ttl : 0 }); while (m.size > CACHE_MAX) m.delete(m.keys().next().value); },
-    clear() { m.clear(); },
+    get(k) { const v = m.get(k); if (!v) return undefined; if (v.exp && v.exp < Date.now()) { drop(k); return undefined; } m.delete(k); m.set(k, v); return v.val; },
+    set(k, val, ttl) { drop(k); const size = sizeOf(val) || 0; if (size > budget) return; m.set(k, { val, size, exp: ttl ? Date.now() + ttl : 0 }); bytes += size; while (m.size > CACHE_MAX || bytes > budget) drop(m.keys().next().value); },
+    clear() { m.clear(); bytes = 0; },
+    get bytes() { return bytes; }, get size() { return m.size; },
   };
 }
 const photoCache = lru();
-const mediaCache = lru();
+const mediaCache = lru(MEDIA_CACHE_BYTES, (r) => (r && r.buf ? r.buf.length : 0));
 
 let client = null;       // the signed-in client
 let pending = null;      // { client, phone, phoneCodeHash, at } between login and code
@@ -292,7 +297,8 @@ async function dialogs(limit = 30) {
   const bots = personaBotIds();
   return list.map((g) => ({
     peerId: String(g.id), title: g.title || name(g.entity), unread: g.unreadCount || 0,
-    photo: !!(g.entity && g.entity.photo && /UserProfilePhoto|ChatPhoto$/.test(g.entity.photo.className || '') && !/Empty/.test(g.entity.photo.className || '')),
+    // true / false when Telegram says; null when the chat's details aren't loaded (the game asks anyway)
+    photo: g.entity ? !!(g.entity.photo && !/Empty/.test(g.entity.photo.className || '')) : null,
     persona: bots[String(g.id)] || null, bot: !!(g.entity && g.entity.bot),
     isGroup: !!(g.isGroup || g.isChannel), muted: !!(g.dialog && g.dialog.notifySettings && Number(g.dialog.notifySettings.muteUntil) > now),
     last: g.message ? { text: bodyOf(g.message), out: !!g.message.out, t: (Number(g.message.date) || 0) * 1000 } : null,
@@ -373,7 +379,7 @@ async function media(peerId, msgId) {
   try { out = (await d().ffmpeg(['-vn', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3'], raw)).out; }
   catch (e) { throw new Error(`couldn't convert that voice message (${e.message})`); }
   const r = { buf: out, mime: 'audio/mpeg' };
-  mediaCache.set(key, r, 0);
+  if (out.length <= MEDIA_CACHE_ONE) mediaCache.set(key, r, 0);
   return r;
 }
 
@@ -420,4 +426,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   return `✓ Saved his Telegram API id ${id} (hash saved, not shown). Next: in Empire City, open the phone › Telegram › Sign in with his number; Telegram sends him a code.`;
 }
 
-module.exports = { ffmpegRun, start, stop, connect, login, code, logout, dialogs, messages, send, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
+module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, start, stop, connect, login, code, logout, dialogs, messages, send, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
