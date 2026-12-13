@@ -4,6 +4,7 @@ import {col,cv,CT,Nav,rng,cyl} from './util.js';
 import {box,tbox,floorQ,cone,roofX,roofZ,tower,wallLine,shell,pane,tree,cypress,deco,makeRobot} from './kit.js';
 import {wayneExterior,wayneInterior} from './estates.js';
 import {chapelExterior,chapelInterior} from './estates2.js';
+import {place} from './estateProps.js';
 
 export const LY=-60;
 export const CHAPEL={X0:255,X1:277,Z0:15,Z1:45,door:266};
@@ -55,7 +56,14 @@ export function buildCave(c){const {K,sprite,person,actor,mkNav}=c;const nav=mkN
   g.fillStyle='#ffcc33';for(let i=0;i<9;i++)g.fillRect(40+R()*680,20+R()*150,14,10);g.fillStyle='#ff4a4a';g.beginPath();g.arc(380,96,18,0,7);g.fill();g.font='bold 20px monospace';g.fillStyle='#27d9ff';g.fillText('GOTHAM · THREAT MAP',24,28);
   const scr=new THREE.Mesh(new THREE.PlaneGeometry(30,7.5),new THREE.MeshBasicMaterial({map:CT(sc,2),toneMapped:false}));scr.position.set(356,5.5,CAVE.z0+5.6);c.gCave.add(scr);
   box(Sd,336,0,CAVE.z0+5,376,.8,CAVE.z0+5.8,'#2a2c34');
-  for(const x of[344,352,360,368]){box(Sd,x-2.4,0,-100,x+2.4,1.1,-97.4,'#23252d');box(E,x-2.2,1.1,-99.8,x+2.2,2.2,-99.7,'#1a6f9c');box(E,x-2.2,1.12,-99,x+2.2,1.16,-97.6,'#3ad0ff');}
+  // the Batcomputer's work stations (owner, 2026-12-13: no more box consoles): steel desks on the platform, two monitors, a keyboard and a
+  // desk chair each, facing the big screen; real models (estateCatalog.js), streamed like the estates' furniture
+  for(const x of[344,352,360,368]){const G=c.gCave,y=.5;place(G,'desk',x,y,-99.4,0,{w:2.0});
+    for(const dx of[-.45,.45])place(G,'monitor',x+dx,y+.79,-99.7,0,{h:.5});place(G,'kbd',x,y+.79,-99.15,0);place(G,'deskChair',x,y,-98.2,0);}
+  // a workshop by the Batmobile: a workbench with electronics, a tool chest, a tool cart, shelving and a storage cart
+  { const G=c.gCave;place(G,'desk',350,0,-63,0,{w:2.0});place(G,'pcb',349.6,.79,-63.1,.2);place(G,'meter',350.5,.79,-63.2,0);place(G,'dlamp',349,.79,-63.3,0);
+    place(G,'toolchest',353.6,0,-62.8,0);place(G,'tcart',356.6,0,-63.4,0);place(G,'shelves3',359.8,0,-62.6,0);place(G,'scart',346.2,0,-63.2,0);
+    nav.block(344.8,-64.2,361,-61.8,0);}
   nav.block(341,-101,371.6,-96.8,0);
   // the Batmobile on a turntable
   { const bx=372,bz=-72;floorQ(E,bx-5,bz-5,bx+5,bz+5,.05,'#12384a',100);
