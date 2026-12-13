@@ -1838,7 +1838,8 @@ async function recentJarvisReplies(q, persona = 'jarvis', n = 4) {
 // is not an offer to do work, a bare yes is not a go.
 const BARE_YES = /^(?:(?:ok(?:ay)?|so|well)[\s,]+)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|correct|right)(?:\s+(?:please|sir))?\s*[.!]*$/i;
 const ASKS_HIM = /^(?:can|could|would|will) you\b|\b(?:re-?send|forward|send me|give me|share|paste|which (?:one|link|video)|what(?:'s| is) (?:the|your))\b/i;
-const OFFERS_WORK = /\b(?:want me to|should i|shall i|do you want me|would you like me|i can (?:build|start|put))\b/i;
+// "Are you sure?" before overriding one of his own rules is a confirmation: his yes to it is a go (owner, 2026-12-13: "jarvis can ask am i sure but never deny me because of a rule i put in place").
+const OFFERS_WORK = /\b(?:want me to|should i|shall i|do you want me|would you like me|i can (?:build|start|put)|are you sure|you sure|still want|go ahead anyway|override (?:it|that|the|your)|lift (?:it|the|that))\b/i;
 function bareYesToHisQuestion(asked, prev) {
   const t = stripReply(asked).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
   if (!BARE_YES.test(t)) return false;
