@@ -72,6 +72,27 @@ gzipping text, and swaps in a newer upload in the background (`node server/scrip
 photo textures are reference-counted (`pbr.js` `acquire`/`release`, as `stream.js` expects); before 2026-12-13 they weren't
 and the streamed city never loaded.
 
+## Game changes go live by PUBLISHING the city — not by pushing, not the APK (owner, 2026-12-13: "make it so that new sessions and Jarvis always know")
+
+Read this before touching anything in `scratch/office-look3` (Empire City, the game that IS the app). The app is only a window
+(`GameScreen.js`, a WebView) onto his server's `/city/`; the game itself never ships in the APK.
+
+1. **A game change is not on his phone until the city is published.** Pushing to `main` alone changes nothing he sees
+   (2026-12-13: Speak was pushed and he still didn't have it, because nobody had published the build since that morning).
+   Publish from the repo root: `server/scripts/publish-city.sh` (builds `dist/city` and uploads `empire-city.tar.gz` to the
+   `empire-city` release; `--no-build` uploads the build already made). Never tell him a game change is done or live before this.
+2. **No redeploy and no APK for a game change.** The server checks the release about every 10 minutes (`CHECK_MS`,
+   `server/routes/city.js`) and swaps in the new build by itself; he just closes and reopens the app.
+3. **Confirm it's live** before saying so: the page at `<server>/city/` names the new `a/<hash>.js` that `node build.mjs`
+   printed (`curl -s <server>/city/ | grep <hash>`).
+4. **Still push** game changes to `main` (when he says push), so GitHub matches what's live: anything later built from main
+   would otherwise publish older code and undo the work. Game-only pushes no longer start a paid APK build: `build.yml`
+   skips `scratch/**`. Changes to the app (`src/`, `App.js`) still need the APK; changes to `server/` still need a redeploy.
+   Tell him which of the three a change needs.
+5. **Checking it on this 8 GB machine:** never render the city at full quality to look at it (a headless render crashed the
+   session on 2026-12-13, and a 948 MB tree mesh did before). Load it with `?q=low`, a small window (`launch({w:640,h:360})`
+   in `lib.mjs`), and check state through `window.__game`, not screenshots, with a memory watchdog.
+
 ## "Aura" is always A.R.A.
 
 Speech-to-text hears "Ara" as "Aura". Whisper gets the persona names as its
@@ -1293,7 +1314,7 @@ Photos he sends are saved under `~/.empire-bin/tg-photos` (`routes/telegram.js`)
 
 "I want to be in game and actually doing things irl. So any notification I get irl should come in game." The game (the preview in `scratch/office-look3`) is served by his own server so it can reach his real data; everything below is server code plus one native module.
 
-**The page** (`server/routes/city.js`): `GET /city/` is public and serves the built game. It's one ~106 MB HTML file, too big for the repo and boot's tarball, so it lives in the GitHub release `empire-city` as `empire-city.html`: `server/scripts/publish-city.sh` uploads a build (no redeploy needed; the server notices within 10 min). The server downloads it once into `~/.empire-bin/city`, gzips it there and serves it gzipped from disk (never held in memory), with an ETag; a newer upload is fetched in the background while the old copy keeps serving. `CITY_HTML=/path` serves a local build. Nothing published yet → a plain 503 saying so. Failures log `city failed: …`. `node server/scripts/test-city-route.js`.
+**The page** (`server/routes/city.js`): `GET /city/` is public and serves the built game. Since 2026-12-13 it's the streamed build (page + `a/<hash>` files) from `empire-city.tar.gz` in the GitHub release `empire-city` (the old one-file `empire-city.html` is retired); see "Game changes go live by PUBLISHING the city" near the top: `server/scripts/publish-city.sh` uploads a build (no redeploy needed; the server notices within 10 min). A newer upload is fetched in the background while the old copy keeps serving. `CITY_HTML=/path` serves a local build. Nothing published yet → a plain 503 saying so. Failures log `city failed: …`. `node server/scripts/test-city-route.js`.
 
 **The game's API** (`server/routes/game.js`, `/game`, behind the server key; the page asks for it once per browser): `GET`/`PUT /game/state` is the game's whole save, one synced row (`sync_rows` `city_state` / `main`). `POST /game/talk/:persona { text }` runs that persona's real turn (`runPersonaTurn`, the same path as a Telegram message: tags, memory, history), returns the reply (or `{ pending }` after 25 s, then `GET /game/talk/result/:id`), and sends the same exchange to his Telegram from that persona's bot (A.R.A.'s if it has none) with a "🎮 You, in Empire City: …" line, since bots can't post as him. `GET /game/feed?since=` merges every notification: what the bots sent him on their own (the `/chat/:persona/alerts` rows), his personal Telegram, his phone's notifications and open sentinel findings. `GET /game/hud` is the in-game HUD in one call (score, daily word/verse/fact, W.I.R.E.'s brief, routine, Batman Protocol today, tasks, businesses vs month-to-date revenue, T.A.L.O.N.'s open positions and today's P/L, workers and persona jobs, today's calendar, weather, his money); a section that fails comes back as its own `{ error }`. Failures log `game failed: …`. `node server/scripts/test-game-route.js`.
 
