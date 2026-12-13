@@ -243,6 +243,7 @@ db.init()
     startStephanieQuizCron();
     startHavenCheckupCron();
     startBookReportsCron();
+    startIdeaCardsCron();
     startMondayScriptsCron();
     registerTelegramWebhook();
   })
@@ -602,6 +603,16 @@ function startBookReportsCron() {
   schedule('book_reports', '*/10 * * * *', () => require('./bookReports').tick()
     .then((r) => { if (r && r.sent) console.log('book reports: sent', r.sent); }), { timezone: 'America/New_York' });
   console.log('Book reports cron scheduled (checks every 10m; 7:30 PM ET by default)');
+}
+
+// S.T.E.P.H.A.N.I.E.'s idea cards (server/ideaCards.js): every 5 min the tick sends a key-idea card when one of
+// today's random times (about 5, 9 AM-9 PM ET, an hour apart at least) has come. IDEA_CARDS=off stops it;
+// spoken switch idea_cards; away / holds skip a card without using up the idea.
+function startIdeaCardsCron() {
+  if (process.env.IDEA_CARDS === 'off') return console.log('Idea cards cron disabled (IDEA_CARDS=off)');
+  schedule('idea_cards', '*/5 * * * *', () => require('./ideaCards').tick()
+    .then((r) => { if (r && r.sent) console.log('idea cards: sent', r.sent); }), { timezone: 'America/New_York' });
+  console.log('Idea cards cron scheduled (checks every 5m; about 5 a day, 9 AM-9 PM ET)');
 }
 
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.
