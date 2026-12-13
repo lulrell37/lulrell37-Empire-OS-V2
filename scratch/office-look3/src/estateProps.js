@@ -17,7 +17,9 @@ function template(key){if(cache[key])return cache[key];const d=ECAT[key];
     s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m);}});
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
 // place(group, key, x, y, z, yaw, {h|w|d}): bottom-centre at (x, y, z), front (+z in the model) turned by yaw
-export function place(group,key,x,y,z,yaw=0,fit){return new Promise(res=>whenNear(x,z,x,z,()=>{const p=put(group,key,x,y,z,yaw,fit);res(p);return p;}));}
+// Leaving its area (areas.js) takes the copy out of the scene; coming back puts the same object back (references held elsewhere stay good).
+export function place(group,key,x,y,z,yaw=0,fit){let o=null,p=null;return new Promise(res=>whenNear(x,z,x,z,()=>{if(o){group.add(o);return o;}
+    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
 function put(group,key,x,y,z,yaw,fit){return template(key).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);

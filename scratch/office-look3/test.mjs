@@ -13,12 +13,13 @@ for(const id in want)ok(want[id]===have[id],`colour ${id} ${have[id]} = app ${wa
 const figCol=JSON.parse(await E(`JSON.stringify(window.__game.ORDER.map(i=>{const f=window.__game.office.figs[i];return [i,'#'+f.userData.P.torso.material.color.getHexString()]}))`));
 for(const [id,c] of figCol)ok(c===want[id].toLowerCase(),`figure body ${id} wears ${c}`);
 // ---- 2 nav sanity
-ok(await E(`!!window.__game.world.nav.path(25,-3,64,142)`),'city path: plaza -> his house in the suburbs');
-ok(await E(`!!window.__game.world.nav.path(0,60,0,110)`),'city path crosses the river by the bridge');
+// the suburbs are their own area (areas.js, owner 2026-12-13): no walking from the plaza to his house, travel instead
+ok(await E(`!window.__game.world.nav.path(25,-3,64,142)`),'no walking route from the plaza to his house (separate areas)');
+ok(await E(`!!window.__game.world.nav.path(0,60,0,92)`)&&await E(`!!window.__game.world.nav.path(64,142,-57,110)`),'the bridge is walkable to the city\'s edge sign, and the suburbs walk inside themselves');
 ok(await E(`!window.__game.world.nav.at(30,86)`),'river itself is not walkable');
 ok(await E(`!window.__game.world.nav.at(25,-25)`),'tower footprint is solid at street level');
 // ---- 3 life
-const life=JSON.parse(await E(`(()=>{const g=window.__game;g.sky.auto=true;const c0=g.crowd.list.map(p=>[p.x,p.z]),k0=g.world.lots.length,h0=g.sky.hour,cl=g.sky.clouds[0].position.x;const cars0=g.scene.children.length;g.step(1);const car=[];for(let i=0;i<30;i++)g.step(.5);const moved=g.crowd.list.filter((p,i)=>Math.hypot(p.x-c0[i][0],p.z-c0[i][1])>3).length;return JSON.stringify({moved,n:g.crowd.list.length,dh:g.sky.hour-h0,dc:g.sky.clouds[0].position.x-cl,cars:g.scene.children.filter(o=>o.isInstancedMesh).length,lots:k0})})()`));
+const life=JSON.parse(await E(`(()=>{const g=window.__game;g.sky.auto=true;const c0=g.crowd.list.map(p=>[p.x,p.z]),k0=g.world.lots.length,h0=g.sky.hour,cl=g.sky.clouds[0].position.x;const cars0=g.scene.children.length;g.step(1);const car=[];for(let i=0;i<30;i++)g.step(.5);const moved=g.crowd.list.filter((p,i)=>Math.hypot(p.x-c0[i][0],p.z-c0[i][1])>3).length;return JSON.stringify({moved,n:g.crowd.list.length,dh:g.sky.hour-h0,dc:g.sky.clouds[0].position.x-cl,cars:(()=>{let c=0;g.scene.traverse(o=>{if(o.isInstancedMesh)c++;});return c})(),lots:k0})})()`));
 ok(life.moved>=life.n*.5,`people walk the streets (${life.moved}/${life.n} moved >3 m in 15 s)`);ok(life.dc>0,'clouds drift');ok(life.dh>0,'sky clock runs on its own');ok(life.cars>=3,'instanced cars + crowd present');ok(life.lots>=35,`${life.lots} detailed downtown buildings (plus thousands of far ones to the horizon)`);
 // ---- 4 talk to a person on the street (real click)
 await E(`(()=>{const g=window.__game;g.P.x=25;g.P.z=-3;g.snapCam();g.render(.016,true);const n=g.crowd.list[3];n.x=g.P.x+9;n.z=g.P.z;n.path=null;n.wait=999;g.step(.01);g.render(.016,true);})()`);
@@ -74,7 +75,9 @@ await E(`window.__game.talkToPersona('ara')`);await run(500,.05,'g.dlg');ok(awai
 await E(`(()=>{const g=window.__game;g.walkTo(g.office.elev.go[0],g.office.elev.go[1],()=>g.act('elev'));})()`);await run(300,.05,'g.busy');
 await E(`for(let i=0;i<40;i++)window.__game.step(.1);1`);ok((await E('window.__game.P.mode'))==='city','elevator down -> back on the street');
 // ---- 13 home
-await E(`(()=>{const g=window.__game;g.walkTo(64,142.4,()=>g.act('house'));})()`);const hs=await run(1500,.1,'g.busy');ok(hs>=0||await E('window.__game.busy'),'walks the whole way to his house');
+await E(`(()=>{const g=window.__game;g.travel('home');})()`);for(let i=0;i<80&&(await E('window.__game.busy'));i++){await E('window.__game.step(.1);1');await new Promise(r=>setTimeout(r,60));}
+ok((await E('window.__game.area'))==='suburbs','Home: the loading screen takes him to the suburbs, at his door');
+await E(`(()=>{const g=window.__game;g.walkTo(64,142.4,()=>g.act('house'));})()`);const hs=await run(1500,.1,'g.busy');ok(hs>=0||await E('window.__game.busy'),'walks in from his front door');
 await E(`for(let i=0;i<20;i++)window.__game.step(.1);1`);ok((await E('window.__game.P.mode'))==='home','enters his house');await E(`for(let i=0;i<10;i++)window.__game.step(.1);window.__game.render(.1,true);1`);await b.shot('out/t-home.png');
 await E(`(()=>{const g=window.__game;g.walkTo(g.P.x-3,g.P.z-3.8,()=>g.act('bed'));})()`);await run(300,.05,'!g.P.path');await E(`for(let i=0;i<20;i++)window.__game.step(.1);1`);ok(Math.abs(await E('window.__game.sky.hour')-7)<.3,'bed: sleep until 7 AM');
 await E(`(()=>{const g=window.__game;g.walkTo(g.interactables()[0].go[0],g.interactables()[0].go[1],()=>g.act('hdoor'));})()`);await run(300,.05,'!g.P.path');await E(`for(let i=0;i<20;i++)window.__game.step(.1);1`);ok((await E('window.__game.P.mode'))==='city','leaves the house back to the street');

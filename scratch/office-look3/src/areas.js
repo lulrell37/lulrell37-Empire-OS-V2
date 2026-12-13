@@ -1,0 +1,103 @@
+// Separate areas, Sims style (owner, 2026-12-13: "The city should be its own thing. Suburbs should be its own thing. Latveria should be
+// its own thing. The mansions should have its own spot… And I shouldn't be able to see it from where I'm at. When I click places, it's
+// kind of like a cut screen and it's loading to get to the next place.")
+// The world keeps its coordinates (every building, door, nav and saved position stays where it was), but it is cut into five areas.
+// Only the area he is in is drawn; the others are hidden, their GPU buffers freed and their streamed photos released, and nothing can be
+// walked between them (nav walls on the borders). Going to another area is a loading screen (main.js goArea), never a walk.
+// This file is pure layout + bookkeeping: AREAS (boxes, names, entrances), areaAt(x, z), and AreaSplit, which moves the scene's
+// objects into one group per area (splitting a batched mesh that spans two areas by its triangles) so one flag shows an area.
+import * as THREE from 'three';
+
+// Boxes are [x0, z0, x1, z1] in world metres, disjoint. The far skyline (world.js) is built outside all of them, so it stays as the
+// backdrop everywhere. Order matters only for the menus.
+export const AREAS={
+  city:      {name:'Empire City',   sub:'Downtown · Empire Tower · The Studio',  box:[-200,-200,200,100], entry:{x:25,z:-3,yaw:Math.PI},    color:'#d4a017'},
+  suburbs:   {name:'The Suburbs',   sub:'Your house · Dion\'s house · the park',  box:[-200,100,200,320],  entry:{x:64,z:142.6,yaw:Math.PI}, color:'#7fd3ff'},
+  empirewood:{name:'Empire Wood',   sub:'Wayne Manor · S.T.E.P.H.A.N.I.E.\'s mansion',box:[300,-430,475,330],entry:{x:391,z:-1,yaw:Math.PI/2},color:'#ff69b4'},
+  chapel:    {name:"Abraham's Chapel",sub:'The chapel on the hill',               box:[200,-430,300,330],  entry:{x:266,z:11,yaw:0},          color:'#f2e6c8'},
+  latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[475,-430,760,330],  entry:{x:540,z:-88,yaw:Math.PI},   color:'#8fd18f'},
+};
+export const AREA_IDS=Object.keys(AREAS);
+const inBox=(b,x,z)=>x>=b[0]&&x<b[2]&&z>=b[1]&&z<b[3];
+// the area a ground point is in, or null (outside every area: the far skyline, the river's far reaches, the ground plane)
+export function areaAt(x,z){for(const id of AREA_IDS)if(inBox(AREAS[id].box,x,z))return id;return null;}
+// the area a game position is in: the office is in the city, the homes in the suburbs, the Batcave and the lab under Empire Wood
+export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
+  if(m==='office')return 'city';if(m==='home')return 'suburbs';if(m==='cave'||m==='lab')return 'empirewood';
+  return areaAt(pos.x,pos.z)||'city';}
+// Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
+export const BORDERS=[[-200,99,200,102],[199,-430,202,330],[299,-430,302,330],[474,-430,477,330]];
+// Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
+export const EXITS=[
+  {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
+  {area:'city',to:'suburbs',x:-57,z:94,go:[-57,92.6],label:'⇣ THE SUBURBS'},
+  {area:'city',to:'chapel',x:194,z:0,go:[192,0],label:"⇢ ABRAHAM'S CHAPEL"},
+  {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
+  {area:'chapel',to:'city',x:206,z:0,go:[208,0],label:'⇠ EMPIRE CITY'},
+  {area:'chapel',to:'empirewood',x:294,z:0,go:[292,0],label:'⇢ EMPIRE WOOD'},
+  {area:'empirewood',to:'chapel',x:306,z:0,go:[308,0],label:"⇠ ABRAHAM'S CHAPEL"},
+  {area:'empirewood',to:'latveria',x:469,z:0,go:[467,0],label:'⇢ LATVERIA'},
+  {area:'latveria',to:'empirewood',x:481,z:0,go:[483,0],label:'⇠ EMPIRE WOOD'},
+];
+
+// ---- one group per area under a parent, mixed meshes split by triangle
+const BIG=1000;   // an object this wide (the ground, the river, its banks) belongs to every area
+function boxArea(b){if(b.isEmpty())return null;if(b.max.x-b.min.x>BIG||b.max.z-b.min.z>BIG)return null;
+  const a=areaAt(b.min.x,b.min.z);if(a&&areaAt(Math.max(b.min.x,b.max.x-1e-3),Math.max(b.min.z,b.max.z-1e-3))===a&&areaAt(b.min.x,Math.max(b.min.z,b.max.z-1e-3))===a&&areaAt(Math.max(b.min.x,b.max.x-1e-3),b.min.z)===a)return a;
+  return 'mixed';}
+const _b=new THREE.Box3(),_v=new THREE.Vector3(),_I=new THREE.Matrix4();
+// Split one mesh's geometry by the area each triangle's centre is in. Returns Map(area|null -> BufferGeometry), or null if it can't
+// (instanced, multi-material, no position). Vertices are copied per piece, so each piece frees its own buffers.
+export function splitGeometry(geo,matrixWorld){const pos=geo.attributes.position;if(!pos||geo.isInstancedBufferGeometry||(geo.groups&&geo.groups.length>1))return null;
+  const idx=geo.index,n=idx?idx.count:pos.count,buckets=new Map();
+  // fast path (most batches sit at the origin, unscaled): read the arrays straight; otherwise transform each corner
+  const e=matrixWorld.elements,plain=!pos.isInterleavedBufferAttribute&&pos.itemSize===3&&matrixWorld.equals(_I),P=pos.array,I=idx&&idx.array;
+  for(let t=0;t<n;t+=3){let x=0,z=0;
+    if(plain){for(let k=0;k<3;k++){const i=(I?I[t+k]:t+k)*3;x+=P[i];z+=P[i+2];}}
+    else for(let k=0;k<3;k++){const i=idx?idx.getX(t+k):t+k;_v.fromBufferAttribute(pos,i).applyMatrix4(matrixWorld);x+=_v.x;z+=_v.z;}
+    const a=areaAt(x/3,z/3);let L=buckets.get(a);if(!L)buckets.set(a,L=[]);L.push(t);}
+  if(buckets.size<2)return new Map([[buckets.keys().next().value??null,geo]]);
+  const out=new Map();
+  for(const [a,tris] of buckets){const remap=new Map(),newIdx=[];
+    for(const t of tris)for(let k=0;k<3;k++){const i=idx?idx.getX(t+k):t+k;let j=remap.get(i);if(j===undefined){j=remap.size;remap.set(i,j);}newIdx.push(j);}
+    const g=new THREE.BufferGeometry(),old=[...remap.keys()];
+    for(const name in geo.attributes){const s=geo.attributes[name],it=s.itemSize,arr=new s.array.constructor(old.length*it);
+      for(let j=0;j<old.length;j++)for(let c=0;c<it;c++)arr[j*it+c]=s.array[old[j]*it+c];g.setAttribute(name,new THREE.BufferAttribute(arr,it,s.normalized));}
+    g.setIndex(old.length>65535?new THREE.Uint32BufferAttribute(newIdx,1):new THREE.Uint16BufferAttribute(newIdx,1));g.computeBoundingSphere();g.computeBoundingBox();g.name=geo.name;out.set(a,g);}
+  return out;}
+
+export class AreaSplit{
+  constructor(){this.parents=new Set();this.wraps=[];this.cur=null;this.stats={split:0,moved:0};this.onHide=null;}
+  // the subgroup of parent for area a (created on demand), named area:<id>
+  sub(parent,a){let S=parent.userData.areaSubs;if(!S){S=parent.userData.areaSubs={};this.parents.add(parent);}
+    if(!S[a]){const g=new THREE.Group();g.name='area:'+a;g.userData.isAreaSub=true;g.userData.area=a;g.visible=this.cur==null||this.cur===a;S[a]=g;parent.add(g);}return S[a];}
+  // the area of an object from its world bounding box (sprites and lights by their position)
+  areaOf(o){o.updateWorldMatrix(true,true);if(o.isSprite||o.isLight||(!o.isMesh&&!o.children.length)){o.getWorldPosition(_v);return areaAt(_v.x,_v.z);}
+    _b.setFromObject(o,true);if(_b.isEmpty()){o.getWorldPosition(_v);return areaAt(_v.x,_v.z);}return boxArea(_b);}
+  // move one direct child of parent into its area's subgroup (splitting it if it spans areas); null area = stays shared
+  route(parent,o){if(o.userData.isAreaSub||o.userData.areaShared)return;const a=o.userData.areaFixed||this.areaOf(o);
+    if(a==='mixed'){
+      if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh){const parts=splitGeometry(o.geometry,o.matrixWorld);
+        if(parts&&parts.size>1){this.stats.split++;let keep=null,most=-1;for(const [k,g] of parts){const c=g.index?g.index.count:0;if(c>most){most=c;keep=k;}}
+          const old=o.geometry;for(const [k,g] of parts){let m;if(k===keep){m=o;m.geometry=g;}else{m=o.clone(false);m.geometry=g;m.customDepthMaterial=o.customDepthMaterial;m.customDistanceMaterial=o.customDistanceMaterial;m.onBeforeRender=o.onBeforeRender;}this.place(parent,m,k);}old.dispose();return;}
+        if(parts&&parts.size===1){return this.place(parent,o,parts.keys().next().value);}}
+      if(o.isGroup||o.type==='Object3D'||(o.children.length&&!o.isMesh)){this.split(o);return;}   // a container: split inside it
+      o.getWorldPosition(_v);return this.place(parent,o,areaAt(_v.x,_v.z));}
+    this.place(parent,o,a);}
+  place(parent,o,a){if(a==null){if(o.parent!==parent)parent.add(o);o.userData.areaShared=true;return;}this.stats.moved++;const s=this.sub(parent,a);s.add(o);o.userData.area=a;}
+  // partition every current child of parent; later children are caught by sweep()
+  split(parent){this.parents.add(parent);if(!parent.userData.areaSubs)parent.userData.areaSubs={};for(const o of parent.children.slice())this.route(parent,o);return parent;}
+  // an object that belongs to one area as a whole (the office, a label): a wrapper group takes the area's visibility, so the object's own
+  // visible flag stays its owner's
+  wrap(o,a){const p=o.parent,w=new THREE.Group();w.name='area-wrap:'+a;w.userData.isAreaSub=true;w.userData.area=a;w.visible=this.cur==null||this.cur===a;
+    if(p){p.add(w);}w.add(o);this.wraps.push(w);return w;}
+  // route children added since (furniture streamed in, labels)
+  sweep(){for(const p of this.parents)for(const o of p.children.slice())if(!o.userData.isAreaSub&&!o.userData.areaShared)this.route(p,o);}
+  groups(){const L=[...this.wraps];for(const p of this.parents)for(const k in p.userData.areaSubs)L.push(p.userData.areaSubs[k]);return L;}
+  // show one area. Hidden areas' mesh buffers are freed from the GPU (three uploads them again the next time they're drawn).
+  set(a){if(a===this.cur)return false;const prev=this.cur;this.cur=a;for(const g of this.groups())g.visible=g.userData.area===a;
+    if(prev)for(const g of this.groups())if(g.userData.area===prev)freeGPU(g);if(this.onHide&&prev)this.onHide(prev);return true;}
+  // what is drawn in area a (for tests): meshes under its groups
+  count(a){let n=0;for(const g of this.groups())if(g.userData.area===a)g.traverse(o=>{if(o.isMesh)n++;});return n;}
+}
+export function freeGPU(root){root.traverse(o=>{if((o.isMesh||o.isInstancedMesh)&&o.geometry&&!o.isSkinnedMesh)o.geometry.dispose();});}

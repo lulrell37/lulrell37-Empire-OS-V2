@@ -102,6 +102,7 @@ export class Residents{
       if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.35)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);}}
       else{p.wait-=dt;if(p.wait<=0){p.wait=2+this.R()*5;this.pickDest(p);}}
       const moving=!!(p.path&&p.path.length);p.y=groundY(p.x,p.z);p.fig.position.set(p.x,p.y,p.z);p.fig.rotation.y=p.yaw;
+      /* areas.js: a resident of another area keeps walking but isn't drawn, and its body doesn't load */ p.fig.visible=!this.areaOf||this.areaOf(p.x,p.z)===this.area;if(!p.fig.visible)continue;
       const d=camera.position.distanceTo(p.fig.position);if(!p.body){if(d<RES_LOAD)this._body(p);continue;}
       p.body.lod(d);p.body.setPose({moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null},dt);}}
 }
