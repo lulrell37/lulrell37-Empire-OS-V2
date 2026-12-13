@@ -45,6 +45,15 @@ const job = async (title, extra = {}) => { const w = await W.start({ kind: 'code
 const dispatches = (id) => gh.dispatched.filter((x) => x.worker === String(id));
 
 (async () => {
+  // ── the dispatch grants Drive files only from his own task, never from the server's instruction blocks (2026-12-13:
+  // their quoted phrases were looked up in Drive on every dispatch, slowing it past this test's 40 ms wait) ──
+  {
+    const own = 'Rebuild the "Empire Pitch Deck" in my drive';
+    const full = require('../fixVerify').withWrongCheck(own) + W.JOB_FILES_HOW;
+    assert.ok(W.driveNamesIn(full).length > 1, 'the blocks do carry quoted phrases');
+    assert.strictEqual(W._ownTask(full), own);
+    assert.deepStrictEqual(W.driveNamesIn(W._ownTask(full)), ['Empire Pitch Deck']);
+  }
   // ── pure: the reset time ──
   const base = Date.parse('2026-12-10T01:30:00Z'); // Dec 9, 8:30 PM ET
   const iso = (t) => new Date(t).toISOString();
