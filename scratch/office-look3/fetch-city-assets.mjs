@@ -33,4 +33,7 @@ export const PROPS=['street_lamp_01','street_lamp_02','fire_hydrant','metal_tras
 PROPS.push(...INTERIOR);
 for(const n of PROPS){if(fs.existsSync(`${A}/ph/${n}/${n}.gltf`))continue;const f=await(await get(`https://api.polyhaven.com/files/${n}`)).json();const g=f.gltf['1k'].gltf;
   await save(g.url,`${A}/ph/${n}/${n}.gltf`);for(const[rel,v]of Object.entries(g.include||{}))await save(v.url,`${A}/ph/${n}/${rel}`);console.log('model',n);}
+// the drivable car (life sim, 2026-12-13): Khronos glTF sample "Car Concept" (CC-BY 4.0, Eric Chadwick / DGG, from a CC0 model by
+// Unity Fan). Not in the repo; downloaded here like every other pack.
+if(!fs.existsSync(`${A}/car/CarConcept.glb`)){await save('https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb',`${A}/car/CarConcept.glb`);console.log('model car');}
 console.log('city assets ready');

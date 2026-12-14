@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {Sim, STAGES} from './sim.js';
 import {SimUI, simOptions} from './simui.js';
 import {RiggedBody} from './rigged.js';
+import {PlayerCar} from './car.js';
 
 const LINES = {
   elisa: { hi: 'Hey, sweetheart. Dinner\'s almost ready.', a: 'Same as always: keeping this house running and keeping Dion in line.', b: 'Stephanie called. That girl never sleeps; she lives in that lab.' },
@@ -26,6 +27,16 @@ export class LifePlay {
     if (this.top) { const b = document.createElement('button'); b.textContent = '⭐ Life'; b.id = 'bLife'; b.onclick = () => this.ui.toggle(); this.top.appendChild(b); }
     this.g = new THREE.Group(); this.g.name = 'life-family'; this.scene.add(this.g);
     this.markG = new THREE.Group(); this.markG.name = 'life-crimes'; this.scene.add(this.markG);
+    this.car = new PlayerCar({ scene: this.scene, sim: this.sim, P: this.P, world: this.world, groundY: this.groundY, areaOf: this.areaAt, area: this.area, toast: this.toast, cam: this.cam,
+      setPlayerHidden: (v) => { this.P.act = v ? { hide: true, drive: true } : null; } });
+    this.drive = () => this.tapCar();
+  }
+  // walk to the car (if it's here), then get in
+  tapCar() {
+    const s = this.car.spot(); if (!s) return this.toast('No car yet. Life › Homes & Car.');
+    if (this.P.mode !== 'city' || s.area !== this.area()) return this.car.enter();
+    if (Math.hypot(s.x - this.P.x, s.z - this.P.z) < 4 || !this.walkTo) return this.car.enter();
+    if (!this.walkTo(s.x, s.z, () => this.car.enter(), 2.4)) this.car.enter(); else this.toast('Walking to your car…');
   }
   where() { const P = this.P; return { mode: P.mode, area: this.area(), hour: this.sky.hour, home: P.home }; }
   fade(text, ms, then) { if (text) this.toast(text, Math.max(1600, ms)); this.fadeTo(1, 400); this.later(() => { try { then && then(); } finally { this.fadeTo(0, 650); } }, ms); }
@@ -70,7 +81,8 @@ export class LifePlay {
     }
   }
   // for main.js pickWalker: tappable like the city's residents (k 'actor' opens the same menu: Social, lines, Goodbye)
-  pickables() { return this.members.filter((m) => m.fig.visible).map((m) => ({ k: 'actor', p: m, x: m.x, z: m.z, y: m.y || 0, r: .5, h: 2 * ((STAGES.find((x) => x.id === (this.sim.person(m.id) || {}).stage) || {}).scale || 1) })); }
+  pickables() { const c = this.car, s = c.spot(), car = s && c.g.visible && !c.driving ? [{ k: 'car', p: null, x: s.x, z: s.z, y: this.groundY(s.x, s.z), r: 2.3, h: 1.6 }] : [];
+    return car.concat(this.members.filter((m) => m.fig.visible).map((m) => ({ k: 'actor', p: m, x: m.x, z: m.z, y: m.y || 0, r: .5, h: 2 * ((STAGES.find((x) => x.id === (this.sim.person(m.id) || {}).stage) || {}).scale || 1) }))); }
 
   // ---- the social menu: extra steps from the sim, and running them
   socialExtra(t) { try { return simOptions(this.sim, this.life, t); } catch (e) { console.warn('sim options failed', e && e.message); return { opts: [], target: t }; } }
@@ -114,6 +126,6 @@ export class LifePlay {
 
   update(dt, t) {
     this.tickT -= dt; if (this.tickT <= 0) { this.tickT = 5; for (const e of this.sim.tick()) this.toast(e, 4200); }
-    this.updateFamily(dt); this.updatePatrol(dt, t);
+    this.updateFamily(dt); this.updatePatrol(dt, t); this.car.update(dt);
   }
 }

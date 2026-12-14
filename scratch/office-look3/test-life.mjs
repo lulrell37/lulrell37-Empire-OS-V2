@@ -50,6 +50,21 @@ ok(!kidOpts.some(o=>/date|Propose|intimate|baby/i.test(o)),'no romance options o
 ok(kidOpts.some(o=>/homework/i.test(o)),'raising options on a child (homework)');
 await shot('dion-house');
 await E(`document.getElementById('dlg').style.display='none';1`);
+// ---- the car: parked in front of his house on open ground, drive it, park it (the spot is saved)
+await JA(`g.travel('home');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+const spot=await J(`const s=g.play.car.spot();return {...s,nav:g.world.nav.at(s.x,s.z),area:g.areaAt(s.x,s.z)}`);
+ok(spot.nav&&spot.area==='suburbs','car parked on open ground in the suburbs '+JSON.stringify(spot));
+const cr=await JA(`await g.play.car.enter();for(let i=0;i<10;i++)g.step(.05);const a={x:g.P.x,z:g.P.z};g.play.car.keys.arrowup=true;for(let i=0;i<60;i++){g.step(.05);}g.play.car.keys.arrowup=false;
+  const vis=g.play.car.g.visible,hid=!g.figs[g.life.s.player].visible,mesh=(()=>{let n=0;g.play.car.g.traverse(o=>{if(o.isMesh)n++;});return n;})();return {driving:g.play.car.driving,moved:Math.hypot(g.P.x-a.x,g.P.z-a.z),vis,hid,mesh,onNav:g.world.nav.at(g.P.x,g.P.z)}`);
+console.log('  ',JSON.stringify(cr));
+ok(cr.driving&&cr.vis&&cr.mesh>20,'in the car: the real model is drawn ('+cr.mesh+' meshes)');
+ok(cr.hid,'his figure is hidden while he drives');
+ok(cr.moved>3&&cr.onNav,'driving moves the car along open ground ('+cr.moved.toFixed(1)+' m)');
+await shot('driving');
+const pk=await J(`g.play.car.park();g.step(.05);return {d:g.play.car.driving,p:g.sim.car().parked,shown:g.figs[g.life.s.player].visible}`);
+ok(!pk.d&&pk.p&&pk.p.area==='suburbs'&&pk.shown,'park: spot saved, he steps out');
+const wall=await J(`const c=g.play.car;c.driving=true;c.x=g.P.x;c.z=g.P.z;let blocked=0;for(let k=0;k<200;k++){c.keys.arrowup=true;c.update(.05);if(c.speed===0)blocked++;}c.keys={};const r={stay:g.areaAt(c.x,c.z),nav:g.world.nav.at(c.x,c.z)};c.park();return r`);
+ok(wall.stay==='suburbs'&&wall.nav,'driving flat out never leaves open ground or the area');
 // ---- romance path from the social menu (a city person)
 const rom=await J(`const L=g.life,r=L.rel('npc:Test');r.friend=40;r.romance=40;return g.play.socialExtra({id:'npc:Test',name:'Test',gender:'female'}).opts.map(o=>o.label)`);
 ok(rom.some(o=>/date/i.test(o)),'romance step offered once there is a spark: '+rom.join(', '));
