@@ -133,7 +133,7 @@ export const canRecord = () => !!(typeof navigator !== 'undefined' && navigator.
 
 // comp: the composer element (has .mic, .recbar b (timer), .recbar .rcx (cancel)); onDone(blob, seconds) sends it;
 // onFallback() when the page can't record. The mic button turns into Send (➤) while recording.
-export function tapToRecord(comp, { onDone, onFallback, toast }) {
+export function tapToRecord(comp, { onDone, onFallback, onCancel, toast }) {
   const mic = comp.querySelector('.mic'), time = comp.querySelector('.recbar b'), cx = comp.querySelector('.recbar .rcx');
   let rec = null, stream = null, chunks = [], t0 = 0, timer = 0, cancelled = false, starting = false;
   const idle = mic.textContent || '🎤';
@@ -173,7 +173,7 @@ export function tapToRecord(comp, { onDone, onFallback, toast }) {
   const own = (fn) => (e) => { e.preventDefault(); e.stopPropagation(); fn(e); };
   mic.addEventListener('pointerdown', (e) => e.stopPropagation());
   mic.addEventListener('click', own(() => (rec ? finish(false) : begin())));
-  if (cx) { cx.addEventListener('pointerdown', (e) => e.stopPropagation()); cx.addEventListener('click', own(() => finish(true))); }
+  if (cx) { cx.addEventListener('pointerdown', (e) => e.stopPropagation()); cx.addEventListener('click', own(() => (rec || starting ? finish(true) : onCancel && onCancel()))); }
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
   return { cancel: () => finish(true), send: () => finish(false), get recording() { return !!rec; } };
 }
