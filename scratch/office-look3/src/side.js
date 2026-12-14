@@ -23,6 +23,7 @@ export class Side{
   get labState(){return this.store().lab||{};}
   // ---- the persona's dialogue gets the activity (main.js wraps openDialogue with this). Mutated in place, so "Back" keeps it.
   dress(d){if(!d||!Array.isArray(d.options)||typeof d.who!=='string')return d;const who=d.who,{P}=this.h;let op=null;
+    for(let i=d.options.length-1;i>=0;i--)if(d.options[i]&&typeof d.options[i].k==='string'&&d.options[i].k.startsWith('side:'))d.options.splice(i,1);   // a reused dialogue never keeps a stale one
     if(/^BATMAN\b/.test(who))op=this.patrol?{label:'🦇 End the patrol',k:'side:endpatrol'}:{label:'🦇 Go on patrol with Batman',k:'side:patrol'};
     else if(/^S\.T\.E\.P\.H\.A\.N\.I\.E\. —/.test(who)&&(P.mode==='lab'||P.mode==='city'))op={label:P.mode==='lab'?'🧪 Run an experiment together':'🧪 Go down to the lab and run an experiment',k:'side:lab'};
     if(op&&!d.options.some(o=>o.k===op.k)){const end=d.options.findIndex(o=>o.end);d.options.splice(end<0?d.options.length:end,0,op);}return d;}
@@ -40,7 +41,9 @@ export class Side{
     try{const D=this.h.deco;D.cape(f,'#12121a',1.2);D.cowl(f,'#0b0b12');D.bat(f);}catch(e){}f.visible=false;this.h.scene.add(f);this.bat=f;this.bx=null;}
   // a spot for the call: on the city's walk grid, in Empire City, far enough to go to, reachable from him
   callSpot(){const {P,world,areaAt}=this.h;for(let i=0;i<80;i++){const a=Math.random()*Math.PI*2,r=35+Math.random()*75,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;
-      if(!world.nav.at(x,z)||areaAt(x,z)!=='city')continue;const pa=world.nav.path(P.x,P.z,x,z);if(pa&&pa.length)return [x,z];}return null;}
+      if(!world.nav.at(x,z)||areaAt(x,z)!=='city')continue;
+      if((this.h.exits||[]).some(e=>Math.hypot(e.x-x,e.z-z)<18))continue;   // not by an edge sign: driving up to it would take him to another area
+      const pa=world.nav.path(P.x,P.z,x,z);if(pa&&pa.length)return [x,z];}return null;}
   newCall(){const {scene,makeFigure,labelSprite,groundY,toast}=this.h,p=this.patrol;const sp=this.callSpot();if(!sp){toast('Batman: "Quiet night so far." (No reachable call right now; try another street.)');p.state='idle';p.idleT=8;return;}
     const crime=pickCrime(Math.random,this.hero.xp);const g=new THREE.Group();
     const perp=makeFigure({shirt:'#7a1f1f',pants:'#202020',skin:'#a87250',hair:'#111',label:'SUSPECT',labelColor:'#ff6b6b',big:true});g.add(perp);
@@ -48,9 +51,9 @@ export class Side{
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,40,8,1,true),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.28,depthWrite:false,fog:false}));beam.position.y=23.5;g.add(beam);
     const tag=labelSprite('🚨 '+crime.label.toUpperCase(),'#ff6b6b','',1.4);tag.position.y=4.2;g.add(tag);
     g.position.set(sp[0],groundY(sp[0],sp[1]),sp[1]);scene.add(g);
-    p.call={crime,x:sp[0],z:sp[1],left:CALL_SECS,g,perp,ring};p.state='call';p.calls++;
+    p.call={crime,x:sp[0],z:sp[1],left:CALL_SECS,g,perp,ring,beam};p.state='call';p.calls++;
     toast('🚨 '+crime.label+'. '+crime.where+' Batman: "Go. I\'m right behind you."',3800);this.drawHud();}
-  clearCall(){const p=this.patrol;if(p&&p.call){this.h.scene.remove(p.call.g);p.call.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});p.call=null;}}
+  clearCall(){const p=this.patrol;if(p&&p.call){this.h.scene.remove(p.call.g);p.call.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});for(const m of [p.call.ring,p.call.beam])if(m&&m.material)m.material.dispose();/* only the call's own beacon materials: figure materials may be shared */p.call=null;}}
   // he got there: how does he handle it?
   confront(){const {P,life,openDialogue}=this.h,p=this.patrol,c=p.call;p.state='confront';if(this.h.driving())this.h.stopCar();P.path=null;P.yaw=Math.atan2(c.x-P.x,c.z-P.z);
     const ctx={xp:this.hero.xp,energy:life.me.needs.energy,moodScore:life.mood().score,night:this.h.night()};

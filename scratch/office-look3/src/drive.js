@@ -6,7 +6,7 @@
 // ("⇢ LATVERIA") takes him on to the next area like walking up to it does. Physics: driveCore.js (tested in node).
 import * as THREE from 'three';
 import {Batch,col} from './util.js';
-import {CAR,stepCar,pursue,exitSpot,parkSpot,fits,wrap} from './driveCore.js';
+import {CAR,stepCar,pursue,exitSpot,parkSpot,fits,wrap,fwd} from './driveCore.js';
 
 const PAINT={tarell:['#0d0f14','#d4a017'],dion:['#3a2a6a','#7fd3ff']};
 function box(b,x0,y0,z0,x1,y1,z1,c){c=col(c);const q=(a,bb,cc,d,nx,ny,nz)=>b.quad(a,bb,cc,d,nx,ny,nz,0,0,1,1,c);
@@ -45,17 +45,22 @@ export class Drive{
       const [dx,dz]=exitSpot(c,free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||c))){toast('Walking to your car…');return true;}}
     const sp=parkSpot(P.x,P.z,P.yaw,free);if(!sp){toast("No room for the car here. Try a street.");return false;}
     this.getIn({...sp,area:this.h.area()},true);return true;}
-  getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.driving=true;this.path=null;this.stuck=0;
+  getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
     P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;
     this.save();this.show(true);toast(pulled?'Your car pulls up. You get in. W A S D or the pedals to drive; tap the ground to drive there.':'You get in. Drive with W A S D or the pedals; tap the ground to drive there.',3600);return true;}
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
   getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car;this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
     if(P.act&&P.act.drive)P.act=null;
     if(!keepP){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;P.yaw=c.yaw;}
-    this.store()[this.who]={x:c.x,z:c.z,yaw:c.yaw,area:this.areaFor(c)};this.h.life.touch();this.h.life.save&&this.h.life.save();this.show(false);
+    this.store()[this.owner||this.who]={x:c.x,z:c.z,yaw:c.yaw,area:this.areaFor(c)};this.h.life.touch();this.h.life.save&&this.h.life.save();this.show(false);
     if(!quiet)toast('Parked. 🚗 Car takes you back to it.');return true;}
+  // people on foot in front of the car (the street crowd, residents): it brakes for them instead of driving through
+  yieldTo(inp){const ppl=this.h.people?this.h.people():null;if(!ppl||!ppl.length||!inp.throttle)return;const c=this.car,dir=inp.throttle>0&&c.v>=-.3?1:-1;
+    const [fx,fz]=fwd(c.yaw),px=c.x+fx*dir*(CAR.len/2+1.2),pz=c.z+fz*dir*(CAR.len/2+1.2);
+    for(const p of ppl)if(Math.hypot(p[0]-px,p[1]-pz)<1.7){inp.throttle=Math.abs(c.v)>.3?-dir:0;if(performance.now()-(this.yielded||0)>4000){this.yielded=performance.now();this.h.toast('Someone is crossing. The car waits.',1400);}return;}}
   areaFor(c){return this.h.areaAt(c.x,c.z)||this.h.area();}
-  save(){if(!this.car)return;this.store()[this.who]={x:this.car.x,z:this.car.z,yaw:this.car.yaw,area:this.areaFor(this.car)};this.h.life.touch();}
+  // filed under whoever got in (a switch to Dion mid-drive must not move Mr. Burrus's car to Dion)
+  save(){if(!this.car)return;this.store()[this.owner||this.who]={x:this.car.x,z:this.car.z,yaw:this.car.yaw,area:this.areaFor(this.car)};this.h.life.touch();}
   // a tap while driving drives there; returns true when the tap was used
   onTap(hit){if(!this.driving)return false;if(!hit)return true;const pa=this.h.world.nav.path(this.car.x,this.car.z,hit.x,hit.z);
     if(!pa||!pa.length){this.h.toast("Can't drive there from here.");return true;}this.path=pa;this.stuck=0;this.h.toast('Driving there…',1400);return true;}
@@ -69,7 +74,7 @@ export class Drive{
     if(!this.started){this.started=true;const c=this.parked();if(!this.driving&&c&&P.mode==='city'&&Math.hypot(P.x-c.x,P.z-c.z)<1.5){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;}}
     // something else moved him (travel, the Places menu, a switch of player, going indoors): the car stays parked where it was
     if(this.driving&&(P.mode!=='city'||Math.hypot(P.x-this.car.x,P.z-this.car.z)>3||!(P.act&&P.act.drive)))this.getOut({keepP:true,quiet:true});
-    if(this.driving){const inp=this.input(),r=stepCar(this.car,inp,dt,this.free());
+    if(this.driving){const inp=this.input();this.yieldTo(inp);const r=stepCar(this.car,inp,dt,this.free());
       if(r.hit&&r.hard&&performance.now()-this.honked>1500){this.honked=performance.now();this.h.toast('Bump! Watch the road.',1200);}
       if(this.path&&Math.abs(this.car.v)<.3&&inp.throttle){this.stuck+=dt;if(this.stuck>2.5){this.path=null;this.stuck=0;this.h.toast("The car can't get through there. Steer it out.");}}else this.stuck=0;
       P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;P.path=null;
@@ -81,8 +86,8 @@ export class Drive{
     this.place();if(this.hud)this.drawHud();}
   // the meshes: the car he's in, and each car parked in the area he's in (outdoors only)
   place(){const {P,groundY}=this.h,a=this.h.area(),cars=this.store();
-    for(const [id,m] of Object.entries(this.meshes)){const c=this.driving&&id===this.who?this.car:cars[id];
-      const vis=!!c&&P.mode==='city'&&isFinite(c.x)&&(this.driving&&id===this.who||this.areaFor(c)===a);m.visible=vis;if(!vis)continue;
+    for(const [id,m] of Object.entries(this.meshes)){const mine=this.driving&&id===(this.owner||this.who),c=mine?this.car:cars[id];
+      const vis=!!c&&P.mode==='city'&&isFinite(c.x)&&(mine||this.areaFor(c)===a);m.visible=vis;if(!vis)continue;
       m.position.set(c.x,groundY(c.x,c.z)+.02,c.z);m.rotation.y=c.yaw;m.userData.lights.material.color.setScalar(1);}}
   show(on){if(this.pedals)this.pedals.style.display=on?'flex':'none';if(this.btn)this.btn.classList.toggle('on',!!on);if(this.btn)this.btn.textContent=on?'🚗 Get out':'🚗 Car';}
   // ---- the on-screen parts: a 🚗 button in the top bar, and pedals + a wheel while driving (phones have no keys)

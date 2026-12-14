@@ -129,4 +129,15 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
 {const g=sgame();const s=new Side(g.h);g.P.mode='city';s.startLab();ok(g.h.traveled==='lab'&&s.lab.state==='travel','at the mansion: she takes him down to the lab first');g.P.mode='lab';s.update(.1);ok(g.dlg.open&&s.lab&&s.lab.state==='choose','in the lab: the experiment list');}
 {const g=sgame();const s=new Side(g.h);g.life.s.side=5;ok(s.hero&&s.labState&&typeof g.life.s.side==='object','a broken side record in the save is replaced, not a crash');ok(/Rookie/.test(s.summary()),'summary: '+s.summary());}
 
+// what can go wrong (round 2)
+{const g=game();const d=new Drive(g.h);d.toggle();const t0={...g.life.s.side.cars.tarell};g.life.s.player='dion';g.P.x+=40;d.update(1/30);
+  ok(!g.life.s.side.cars.dion&&Math.abs(g.life.s.side.cars.tarell.x-t0.x)<1e-9,'switching to Dion mid-drive: Mr. Burrus\'s car stays his, parked where he left it; Dion gets none by accident');}
+{let ppl=[];const g=game({people:()=>ppl});const d=new Drive(g.h);d.toggle();const c=d.car;ppl=[[c.x+Math.sin(c.yaw)*4,c.z+Math.cos(c.yaw)*4]];const z0=[c.x,c.z];d.keys.w=true;for(let i=0;i<60;i++)d.update(1/30);
+  ok(Math.hypot(d.car.x-z0[0],d.car.z-z0[1])<.5,'someone standing in front: the car waits instead of driving through them');ppl=[];for(let i=0;i<60;i++)d.update(1/30);d.keys.w=false;ok(Math.hypot(d.car.x-z0[0],d.car.z-z0[1])>2,'they move: it goes');}
+{const g=game();const s=new Side(sgame().h);const d0={who:'BATMAN — x',options:[{label:'Goodbye',end:true}]};s.dress(d0);s.patrol={state:'call'};s.dress(d0);ok(d0.options.filter(o=>o.k&&o.k.startsWith('side:')).length===1&&d0.options[0].k==='side:endpatrol','the same dialogue shown again mid-patrol: one option, the right one (End the patrol)');}
+
+// what can go wrong (round 3)
+{const g=sgame();g.h.exits=[{area:'city',x:0,z:0}];const s=new Side(g.h);g.setArea('city');let near=0;for(let i=0;i<40;i++){const sp=s.callSpot();if(sp&&Math.hypot(sp[0],sp[1])<18)near++;}ok(near===0,'a call never comes in next to an edge sign');}
+{const g=sgame();const s=new Side(g.h);g.setArea('city');s.startPatrol();s.update(.1);const c=s.patrol.call;let disposed=0;c.g.traverse(o=>{if(o.material)o.material.addEventListener('dispose',()=>disposed++);});s.clearCall();ok(disposed===2&&!g.h.scene.children.includes(c.g),'a finished call frees its beacon (its own ring and beam materials only)');}
+
 console.log(fails?`\n${fails} FAILED`:'\nALL PASS');process.exit(fails?1:0);
