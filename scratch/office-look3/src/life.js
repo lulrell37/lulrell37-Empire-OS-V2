@@ -27,6 +27,12 @@ const MOODLET = {
   argued: ['Had an argument', 'angry', -3, 4], rejected: ['Got turned down', 'embarrassed', -2, 3],
   talked: ['Caught up with someone', 'happy', 1, 2], deep: ['A real conversation', 'inspired', 2, 4],
   coffee: ['Coffee', 'energized', 1, 2], tv: ['Good show', 'happy', 1, 2], work: ['Got work done', 'focused', 2, 3],
+  // social.js and the object actions (2026-12-13)
+  awkward: ['Awkward moment', 'embarrassed', -1, 2], date: ['Got a date', 'flirty', 3, 6], movein: ['Moving in together', 'happy', 3, 8],
+  engaged: ['Engaged!', 'happy', 5, 24], heartbroken: ['Turned down', 'sad', -5, 12], mean: ['Was mean', 'angry', -1, 3],
+  wonfight: ['Won a fight', 'confident', 1, 3], lostfight: ['Lost a fight', 'embarrassed', -3, 6], hired: ['Got a job offer', 'confident', 3, 8],
+  gamed: ['Played games', 'happy', 2, 3], snack: ['Tasty snack', 'happy', 1, 2], groomed: ['Looking sharp', 'confident', 2, 4],
+  relaxed: ['Relaxed', 'happy', 1, 3], napped: ['Good nap', 'energized', 1, 3],
 };
 export const MOOD_LOOK = {
   fine: ['Fine', '#9fc3e6', '🙂'], happy: ['Happy', '#7ee0a8', '😄'], confident: ['Confident', '#ffd24a', '😎'],

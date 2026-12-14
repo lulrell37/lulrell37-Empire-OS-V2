@@ -3,6 +3,7 @@ const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's pers
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,XR,ZR,RW} from './world.js';
 import {labelSprite} from './textures.js';
+import {current as actNow,library as actLib,Puppet} from './anim.js';
 
 const matCache=new Map();
 const M=(hex,o={})=>{const k=hex+JSON.stringify(o);if(!matCache.has(k))matCache.set(k,new THREE.MeshStandardMaterial({color:hex,roughness:.7,...o}));return matCache.get(k);};
@@ -28,7 +29,11 @@ export function makeFigure(o){const g=new THREE.Group();const skin=M(o.skin||'#c
     if(leg){const f=bx(.12,.07,.22,shoe);f.position.set(0,-.42,.05);knee.add(f);}return{top,knee};};
   P.legL=limb(-1,true);P.legR=limb(1,true);P.armL=limb(-1,false);P.armR=limb(1,false);
   hips.children.forEach(c=>{});P.root=root;g.userData.P=P;g.userData.pose={walk:0,sit:0,phase:0,wave:0};
-  g.userData.setPose=(pose,dt)=>{const u=g.userData.pose,want=pose.sit?1:0;u.sit+=(want-u.sit)*Math.min(1,dt*9);
+  // an act (anim.js): a real clip played on an invisible copy of the skeleton, the figure's joints following its bones
+  g.userData.setPose=(pose,dt)=>{const act=actNow(g),lib=actLib();
+    if(act&&lib){const pp=g.userData.puppet||(g.userData.puppet=new Puppet(lib));pp.set(act.key,act.n);pp.apply(P,dt);g.userData.puppeted=true;return;}
+    if(g.userData.puppeted){Puppet.reset(P);g.userData.puppeted=false;}
+    const u=g.userData.pose,want=pose.sit?1:0;u.sit+=(want-u.sit)*Math.min(1,dt*9);
     const w=pose.moving?1:0;u.walk+=(w-u.walk)*Math.min(1,dt*10);u.phase+=dt*(pose.speed||4)*2.2*u.walk;const s=Math.sin(u.phase)*u.walk,sit=u.sit;
     P.legL.top.rotation.x=lerp(s*.7,-1.5,sit);P.legR.top.rotation.x=lerp(-s*.7,-1.5,sit);
     P.legL.knee.rotation.x=lerp(Math.max(0,-s)*.9,1.5,sit);P.legR.knee.rotation.x=lerp(Math.max(0,s)*.9,1.5,sit);

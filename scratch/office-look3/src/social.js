@@ -1,66 +1,160 @@
-// The social menu (the Sims "pie menu"): tap anyone, pick how to interact. Outcomes move friendship / romance and your
-// mood, and depend on how well you know them, your mood and a little luck. Personas also get "Speak", which opens their real
-// chat (the same conversation as Telegram and the app) in a window beside them.
+// The social pie menu, Sims-style (owner, 2026-12-13: "Friendly: chat, joke, compliment, hug, high five; Romance: flirt,
+// kiss, ask on a date, ask to move in, propose; Mean: insult, argue, fight; Other: ask for a job, ask about their life,
+// invite over, exchange numbers. Each one moves the friendship and romance meters sensibly, and acceptance depends on the
+// current relationship."). Tap anyone, pick a group, pick what to do. Both of you play it (anim.js acts: a real clip each),
+// then the outcome moves friendship / romance and your mood. Personas also get "Speak", which opens their real chat.
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export const GROUPS = [
+  { k: 'friendly', label: '😊 Friendly', color: '#7ee0a8' },
+  { k: 'romance', label: '💗 Romance', color: '#ff7fb0' },
+  { k: 'mean', label: '😠 Mean', color: '#ff6b6b' },
+  { k: 'other', label: '✨ Other', color: '#8fc8ff' },
+];
+
+// One action:
+//  g = group; label; show(r) = offered at all (family isn't offered romance, propose needs you to be together);
+//  stat + need: the relationship value (friend, romance, or both averaged) at which it works about `base` of the time;
+//    every 10 points above or below moves the chance by `slope`/10 (so a kiss on a stranger almost never lands);
+//  ok / no: what changes (friend, romance, needs, moodlet, status flags);
+//  me / them: the act each plays (them.ok / them.no = their reaction), dist = how far apart they stand (metres), secs.
+export const SOCIAL = {
+  chat: { g: 'friendly', label: '💬 Chat', stat: 'friend', need: -40, base: .9, slope: .1,
+    ok: { friend: 3, social: 15, moodlet: 'talked' }, no: { friend: 0, social: 5 }, me: 'talk', them: { ok: 'talk', no: 'foldarms' }, dist: 1.3, secs: 3.2 },
+  joke: { g: 'friendly', label: '😂 Tell a joke', stat: 'friend', need: 0, base: .65, slope: .12,
+    ok: { friend: 6, social: 10, fun: 10, moodlet: 'laugh' }, no: { friend: -3, social: 3, moodlet: 'awkward' }, me: 'talk', them: { ok: 'laugh', no: 'foldarms' }, dist: 1.3, secs: 3 },
+  compliment: { g: 'friendly', label: '🌟 Compliment', stat: 'friend', need: -10, base: .8, slope: .1,
+    ok: { friend: 5, romance: 1, social: 10, moodlet: 'compliment' }, no: { friend: -2 }, me: 'show', them: { ok: 'nod', no: 'no' }, dist: 1.2, secs: 3 },
+  deep: { g: 'friendly', label: '🧠 Deep talk', stat: 'friend', need: 35, base: .75, slope: .15, show: (r) => r.friend >= 20,
+    ok: { friend: 9, social: 25, moodlet: 'deep' }, no: { friend: -2, social: 5 }, me: 'talk', them: { ok: 'talk', no: 'foldarms' }, dist: 1.2, secs: 4 },
+  hug: { g: 'friendly', label: '🤗 Hug', stat: 'friend', need: 35, base: .8, slope: .2,
+    ok: { friend: 6, social: 15, moodlet: 'hugged' }, no: { friend: -4, moodlet: 'rejected' }, me: 'hug', them: { ok: 'hug', no: 'no' }, dist: .62, secs: 3.4, close: true },
+  highfive: { g: 'friendly', label: '✋ High five', stat: 'friend', need: 5, base: .85, slope: .15,
+    ok: { friend: 4, social: 8, fun: 6, moodlet: 'laugh' }, no: { friend: -2, moodlet: 'awkward' }, me: 'highfive', them: { ok: 'highfive', no: 'foldarms' }, dist: .9, secs: 2.6 },
+  apologize: { g: 'friendly', label: '🙏 Apologize', stat: 'friend', need: -30, base: .6, slope: .1, show: (r) => r.friend < 0 || r.lastArgue,
+    ok: { friend: 10, lastArgue: false }, no: { friend: 0 }, me: 'tired', them: { ok: 'nod', no: 'no' }, dist: 1.2, secs: 3 },
+
+  flirt: { g: 'romance', label: '😏 Flirt', stat: 'mix', need: 15, base: .6, slope: .18, show: (r) => !r.family,
+    ok: { romance: 8, friend: 2, social: 12, moodlet: 'flirt' }, no: { friend: -3, moodlet: 'rejected' }, me: 'show', them: { ok: 'laugh', no: 'no' }, dist: 1.1, secs: 3 },
+  kiss: { g: 'romance', label: '💋 Kiss', stat: 'romance', need: 40, base: .65, slope: .25, show: (r) => !r.family,
+    ok: { romance: 10, social: 15, moodlet: 'kiss' }, no: { romance: -6, friend: -4, moodlet: 'rejected' }, me: 'kiss', them: { ok: 'kiss', no: 'surprise' }, dist: .5, secs: 3, close: true },
+  date: { g: 'romance', label: '🌹 Ask on a date', stat: 'romance', need: 30, base: .6, slope: .2, show: (r) => !r.family && !r.dating,
+    ok: { romance: 12, friend: 3, fun: 10, moodlet: 'date', dating: true }, no: { romance: -4, moodlet: 'rejected' }, me: 'offer', them: { ok: 'cheer', no: 'no' }, dist: 1.1, secs: 3 },
+  official: { g: 'romance', label: '❤️ Make it official', stat: 'both', need: 60, base: .6, slope: .2, show: (r) => !r.family && r.dating && !r.partner,
+    ok: { romance: 15, moodlet: 'kiss', partner: true }, no: { romance: -8, moodlet: 'rejected' }, me: 'offer', them: { ok: 'cheer', no: 'no' }, dist: 1, secs: 3 },
+  movein: { g: 'romance', label: '🏠 Ask to move in', stat: 'both', need: 65, base: .6, slope: .2, show: (r) => !r.family && (r.partner || r.dating) && !r.livesWith,
+    ok: { romance: 10, friend: 5, moodlet: 'movein', livesWith: true }, no: { romance: -6, moodlet: 'rejected' }, me: 'offer', them: { ok: 'cheer', no: 'no' }, dist: 1.1, secs: 3.2 },
+  propose: { g: 'romance', label: '💍 Propose', stat: 'both', need: 75, base: .6, slope: .25, show: (r) => !r.family && r.partner && !r.engaged,
+    ok: { romance: 20, friend: 5, moodlet: 'engaged', engaged: true }, no: { romance: -15, friend: -5, moodlet: 'heartbroken' }, me: 'kneel', them: { ok: 'cry', no: 'no' }, dist: 1.05, secs: 4.2 },
+
+  insult: { g: 'mean', label: '🗯 Insult', stat: 'friend', need: 0, base: .55, slope: .05,
+    ok: { friend: -10, romance: -5, moodlet: 'mean' }, no: { friend: -10, romance: -5, moodlet: 'mean' }, me: 'angry', them: { ok: 'cry', no: 'angry' }, dist: 1.2, secs: 3 },
+  argue: { g: 'mean', label: '😠 Argue', stat: 'friend', need: 200, base: 1, slope: 0,
+    ok: { friend: -12, social: 5, moodlet: 'argued', lastArgue: true }, no: { friend: -12, social: 5, moodlet: 'argued', lastArgue: true }, me: 'angry', them: { ok: 'angry', no: 'angry' }, dist: 1.3, secs: 3.4, sure: true },
+  fight: { g: 'mean', label: '👊 Fight', stat: 'fight', need: 0, base: .5, slope: 0,
+    ok: { friend: -25, romance: -10, fun: 5, moodlet: 'wonfight', lastArgue: true }, no: { friend: -25, romance: -10, energy: -10, hygiene: -10, moodlet: 'lostfight', lastArgue: true },
+    me: 'punch', them: { ok: 'knockback', no: 'hook' }, meNo: 'hit', dist: .95, secs: 3, fight: true },
+
+  job: { g: 'other', label: '💼 Ask for a job', stat: 'friend', need: 30, base: .5, slope: .15, show: (r, t) => !t.real,
+    ok: { friend: 3, moodlet: 'hired', job: true }, no: { friend: -1, moodlet: 'rejected' }, me: 'talk', them: { ok: 'nod', no: 'no' }, dist: 1.3, secs: 3 },
+  life: { g: 'other', label: '📖 Ask about their life', stat: 'friend', need: -20, base: .85, slope: .1,
+    ok: { friend: 5, social: 15, moodlet: 'talked', knowsLife: true }, no: { friend: 0, social: 5 }, me: 'listen', them: { ok: 'talk', no: 'foldarms' }, dist: 1.3, secs: 3.6 },
+  invite: { g: 'other', label: '🏡 Invite over', stat: 'friend', need: 25, base: .65, slope: .15,
+    ok: { friend: 5, social: 10, moodlet: 'talked', invited: true }, no: { friend: -1 }, me: 'offer', them: { ok: 'nod', no: 'no' }, dist: 1.2, secs: 3 },
+  numbers: { g: 'other', label: '📱 Exchange numbers', stat: 'mix', need: 5, base: .75, slope: .15, show: (r) => !r.hasNumber,
+    ok: { friend: 3, social: 5, hasNumber: true }, no: { friend: -1, moodlet: 'rejected' }, me: 'phone', them: { ok: 'phone', no: 'no' }, dist: 1.2, secs: 3 },
+};
+
 const LINES = {
   chat: { ok: ['{n} catches you up on the day.', 'Easy conversation. {n} seems glad you stopped by.', '{n} laughs about something from earlier.'], no: ['{n} is distracted and the chat goes nowhere.'] },
   joke: { ok: ['{n} cracks up. Good one.', 'That landed. {n} is still laughing.'], no: ['{n} stares at you. Tough crowd.', 'Crickets. {n} gives a polite smile.'] },
   compliment: { ok: ['{n} lights up. "Thank you, that means a lot."', '"You noticed? Thanks."'], no: ['{n} side-eyes you. "Okay… what do you want?"'] },
   deep: { ok: ['You and {n} talk about what really matters. It goes long.', '{n} opens up about the plans and the pressure. You both feel closer.'], no: ['{n} isn\'t in the mood to go deep right now.'] },
   hug: { ok: ['A real hug. {n} holds on for a second.', '{n} hugs you back.'], no: ['{n} leans away. "Not right now."'] },
-  flirt: { ok: ['{n} smiles and holds your eye a little longer.', '{n} flirts right back.'], no: ['{n} laughs it off. "Nice try."', '{n} isn\'t having it today.'] },
-  kiss: { ok: ['{n} kisses you back.', 'A kiss. {n} smiles after.'], no: ['{n} turns their cheek. Awkward.'] },
-  partner: { ok: ['"Yes." It\'s official: you and {n}.'], no: ['"I\'m not there yet." {n} needs more time.'] },
+  highfive: { ok: ['Slap. Perfect high five with {n}.', '{n} goes up top. Nailed it.'], no: ['{n} leaves you hanging.'] },
   apologize: { ok: ['{n} accepts it. "We\'re good."'], no: ['"Sorry doesn\'t fix it." {n} is still upset.'] },
+  flirt: { ok: ['{n} smiles and holds your eye a little longer.', '{n} flirts right back.'], no: ['{n} laughs it off. "Nice try."', '{n} isn\'t having it today.'] },
+  kiss: { ok: ['{n} kisses you back.', 'A kiss. {n} smiles after.'], no: ['{n} pulls back. "Whoa. Too soon."'] },
+  date: { ok: ['"I\'d love that." You and {n} have a date.'], no: ['"I don\'t think so." {n} isn\'t interested.'] },
+  official: { ok: ['"Yes." It\'s official: you and {n}.'], no: ['"I\'m not there yet." {n} needs more time.'] },
+  movein: { ok: ['"Let\'s do it." {n} is moving in with you.'], no: ['"That\'s a big step. Not yet." {n} wants to wait.'] },
+  propose: { ok: ['{n} says YES. You\'re engaged.', 'Tears, then "Yes!" You and {n} are engaged.'], no: ['{n} can\'t say yes. It hurts.'] },
+  insult: { ok: ['{n} looks hurt.', 'That stung. {n} goes quiet.'], no: ['{n} fires right back at you.'] },
   argue: { ok: ['You and {n} get into it. Voices are raised.'], no: ['You and {n} get into it. Voices are raised.'] },
+  fight: { ok: ['You win the scuffle. {n} goes down, then storms off.'], no: ['{n} gets the better of you. That hurt.'] },
+  job: { ok: ['"I could use someone like you." {n} offers you work.'], no: ['"Nothing open right now." {n} shakes their head.'] },
+  life: { ok: ['{n} tells you about where they grew up and what they\'re chasing.', '{n} talks about work, family and what keeps them going.'], no: ['{n} keeps it short. "Not much to tell."'] },
+  invite: { ok: ['"Sure, I\'ll come by." {n} will visit.'], no: ['"Maybe another time." {n} passes.'] },
+  numbers: { ok: ['You and {n} swap numbers.'], no: ['{n} isn\'t giving out their number.'] },
 };
-// [key, label, requirement(rel, life) -> bool, base chance, effects on success, effects on failure]
-const ACTS = [
-  ['chat', '💬 Chat', () => true, .9, { friend: 3, social: 15, moodlet: 'talked' }, { friend: 0, social: 5 }],
-  ['joke', '😂 Tell a joke', () => true, .65, { friend: 6, social: 10, fun: 10, moodlet: 'laugh' }, { friend: -3, social: 3 }],
-  ['compliment', '🌟 Compliment', () => true, .8, { friend: 5, social: 10, moodlet: 'compliment' }, { friend: -2 }],
-  ['deep', '🧠 Deep talk', (r) => r.friend >= 30, .75, { friend: 9, social: 25, moodlet: 'deep' }, { friend: -2, social: 5 }],
-  ['hug', '🤗 Hug', (r) => r.friend >= 40 || r.family, .8, { friend: 6, social: 15, moodlet: 'hugged' }, { friend: -4, moodlet: 'rejected' }],
-  ['flirt', '😏 Flirt', (r) => !r.family && r.friend >= 15, .55, { romance: 9, friend: 2, social: 12, moodlet: 'flirt' }, { friend: -3, moodlet: 'rejected' }],
-  ['kiss', '💋 Kiss', (r) => !r.family && r.romance >= 45, .6, { romance: 10, social: 15, moodlet: 'kiss' }, { romance: -5, friend: -3, moodlet: 'rejected' }],
-  ['partner', '💍 Make it official', (r) => !r.family && r.romance >= 70 && r.friend >= 50, .6, { romance: 15, moodlet: 'kiss' }, { romance: -8, moodlet: 'rejected' }],
-  ['apologize', '🙏 Apologize', (r) => r.friend < 0 || r.lastArgue, .6, { friend: 10, lastArgue: false }, { friend: 0 }],
-  ['argue', '😠 Argue', () => true, 1, { friend: -12, social: 5, moodlet: 'argued', lastArgue: true }, {}],
-];
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// the value an action's acceptance reads
+export function statOf(a, r, life) {
+  if (a.stat === 'romance') return r.romance;
+  if (a.stat === 'both') return Math.min(r.friend, r.romance);
+  if (a.stat === 'mix') return (r.friend + r.romance) / 2;
+  if (a.stat === 'fight') return 0;
+  return r.friend;
+}
+// how likely it is to work, before luck (exported for the tests: acceptance must rise with the relationship)
+export function chanceOf(key, r, life) {
+  const a = SOCIAL[key]; if (!a) return 0; if (a.sure) return 1;
+  let c = a.base + (statOf(a, r, life) - a.need) / 10 * (a.slope / 1);
+  const mood = life && life.mood ? life.mood() : { score: 0, feel: 'fine' };
+  c += mood.score > 0 ? .06 : mood.score < -3 ? -.1 : 0;
+  if (a.g === 'romance') c += (mood.feel === 'flirty' ? .08 : 0) + (mood.feel === 'confident' ? .05 : 0);
+  if (key === 'joke' && life && life.me && life.me.needs.fun > 60) c += .06;
+  if (a.fight) { const e = life && life.me ? life.me.needs.energy : 60; c = .35 + e / 250 + (mood.feel === 'angry' ? .08 : 0); }
+  // the same thing over and over wears thin
+  const recent = (r.recent || []).filter((k) => k === key).length; c -= recent * .12;
+  return clamp(c, .03, .97);
+}
 
 export function relBars(life, id, name) {
   const r = life.rel(id), f = r.friend, ro = r.romance;
   const bar = (v, c, lo = 0) => `<div class="rbar"><i style="width:${Math.abs(v - lo) / (100 - lo) * 100}%;background:${c};${v < 0 ? 'opacity:.85' : ''}"></i></div>`;
-  return `<div class="rel"><span>${life.relLabel(r)}</span>` +
+  const st = [r.engaged ? 'Engaged' : r.partner ? 'Together' : r.dating ? 'Dating' : '', r.livesWith ? 'Lives with you' : '', r.hasNumber ? '📱 Has your number' : ''].filter(Boolean).join(' · ');
+  return `<div class="rel"><span>${life.relLabel(r)}${st ? ' · ' + st : ''}</span>` +
     `<div class="rrow"><b>Friend</b>${bar(Math.max(f, 0), '#7ee0a8')}${f < 0 ? `<em style="color:#ff6b6b">${f}</em>` : `<em>${f}</em>`}</div>` +
     (r.family ? '' : `<div class="rrow"><b>Romance</b>${bar(ro, '#ff7fb0')}<em>${ro}</em></div>`) + `</div>`;
 }
 
-export function socialOptions(life, target) {
+// what's on offer for this person, by group (target = {id, name, real?})
+export function socialGroups(life, target) {
   const r = life.rel(target.id);
-  const opts = ACTS.filter((a) => a[2](r, life)).map((a) => ({ label: a[1], social: a[0] }));
-  if (target.real) opts.push({ label: '🗣 Speak', real: true });   // their real chat, voice and all (the app's chat window)
+  return GROUPS.map((g) => ({ ...g, items: Object.entries(SOCIAL).filter(([, a]) => a.g === g.k && (!a.show || a.show(r, target)))
+    .map(([k, a]) => ({ key: k, label: a.label, chance: chanceOf(k, r, life) })) })).filter((g) => g.items.length);
+}
+// the old flat list (the dialogue's buttons), still used where a pie menu can't show
+export function socialOptions(life, target) {
+  const opts = socialGroups(life, target).flatMap((g) => g.items.map((i) => ({ label: i.label, social: i.key })));
+  if (target.real) opts.push({ label: '🗣 Speak', real: true });
   opts.push({ label: 'Back', back: true });
   return opts;
 }
 
-// Runs one interaction; returns the line to show.
-export function doSocial(life, target, key) {
-  const a = ACTS.find((x) => x[0] === key); if (!a) return '';
-  const r = life.rel(target.id), mood = life.mood();
-  let chance = a[3] + r.friend / 400 + (mood.score > 0 ? .08 : mood.score < -3 ? -.12 : 0);
-  if (key === 'flirt' || key === 'kiss' || key === 'partner') chance += r.romance / 300 + (mood.feel === 'flirty' ? .1 : 0) + (mood.feel === 'confident' ? .06 : 0);
-  if (key === 'joke' && life.me.needs.fun > 60) chance += .08;
-  // the same thing over and over wears thin
-  const recent = (r.recent || []).filter((k) => k === key).length; chance -= recent * .12;
-  const ok = Math.random() < clamp(chance, .05, .97);
-  const fx = ok ? a[4] : a[5];
+// Runs one interaction: rolls it, applies it, and says what each of you plays. Returns
+// {ok, line, me, them, dist, secs, key}. roll = a number 0..1 (tests pass one; the game uses Math.random()).
+export function runSocial(life, target, key, roll = Math.random()) {
+  const a = SOCIAL[key]; if (!a) return null;
+  const r = life.rel(target.id);
+  if (a.show && !a.show(r, target)) return { ok: false, key, line: `That isn't on with ${target.name} right now.`, me: 'listen', them: 'listen', dist: 1.3, secs: 1 };
+  const ok = roll < chanceOf(key, r, life);
+  const fx = ok ? a.ok : a.no;
   if (fx.friend) r.friend = clamp(r.friend + fx.friend, -100, 100);
   if (fx.romance) r.romance = clamp(r.romance + fx.romance, 0, 100);
-  if ('lastArgue' in fx) r.lastArgue = fx.lastArgue;
+  for (const f of ['lastArgue', 'dating', 'partner', 'livesWith', 'engaged', 'hasNumber', 'knowsLife', 'invited', 'job']) if (f in fx) r[f] = fx[f];
+  // a breakup-grade blow ends what you had
+  if (!ok && (key === 'propose') && r.romance < 40) { r.engaged = false; }
+  if (r.romance < 25) { r.dating = false; r.partner = false; r.engaged = false; }
   r.recent = [...(r.recent || []), key].slice(-4); r.last = Date.now(); r.count = (r.count || 0) + 1; r.name = target.name;
-  life.fill({ social: fx.social || 0, fun: fx.fun || 0 }, fx.moodlet);
+  const needs = {}; for (const k of ['social', 'fun', 'energy', 'hygiene']) if (fx[k]) needs[k] = fx[k];
+  life.fill(needs, fx.moodlet);
   life.save();
-  return pick((LINES[key] || LINES.chat)[ok ? 'ok' : 'no']).replace(/\{n\}/g, target.name);
+  const line = pick((LINES[key] || LINES.chat)[ok ? 'ok' : 'no']).replace(/\{n\}/g, target.name);
+  const me = !ok && a.meNo ? a.meNo : a.me;
+  return { ok, key, line, me, them: a.them[ok ? 'ok' : 'no'], dist: ok || !a.close ? a.dist : 1.1, secs: a.secs };
 }
+// the line only (the older callers)
+export function doSocial(life, target, key) { const r = runSocial(life, target, key); return r ? r.line : ''; }

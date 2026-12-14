@@ -17,7 +17,7 @@ export function packOffice(){
   for(const k of['day','night'])files.add(`assets/ph/hdri/${k}.hdr`);
   // photo-built characters (full + lighter copy) and the shared animation library; ?lean=1 build skips the full-detail copies
   const CH=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
-  files.add('../../assets/models/officeWorker.glb');for(const c of CH){files.add(`../../assets/models/characters/${c}_lod.glb`);if(!process.env.LEAN)files.add(`../../assets/models/characters/${c}.glb`);}
+  files.add('../../assets/models/officeWorker.glb');files.add('../../assets/models/socialAnims.glb');for(const c of CH){files.add(`../../assets/models/characters/${c}_lod.glb`);if(!process.env.LEAN)files.add(`../../assets/models/characters/${c}.glb`);}
   const tmp=fs.mkdtempSync('/tmp/pack-office-');const pack={};let bytes=0;
   for(const f of files){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (run node fetch-office-assets.mjs)');
     let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const px=texSize(f);execFileSync('convert',[f,'-resize',`${px}x${px}>`,'-quality','85',p]);}

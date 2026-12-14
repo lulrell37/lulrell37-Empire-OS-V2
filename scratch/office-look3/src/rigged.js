@@ -7,6 +7,7 @@ import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 // The same relaxed stand the app uses (arm joints fitted to each body; straight legs and arms at the sides on the standing clips).
 import {makeRelaxedStand,seatedAmount} from '../../../src/screens/command/relaxedStand.js';
 import {fetchBuf,track,STREAMED,EAGER} from './stream.js';
+import {ACTS,setLibrary,clipNamed,upperOf,lowerOf,withAct} from './anim.js';
 
 export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
 export const ANIM_PATH='../../assets/models/officeWorker.glb';
@@ -28,7 +29,14 @@ async function loadGLB(path){
 }
 // The animation library is authored on the mannequin, whose armature carries a x100 scale: its position keys are in
 // 1/100 m. Our bodies are in metres, so the position keys are multiplied by 100 (rotations are unit-free).
-export const loadAnims=()=>loadGLB(ANIM_PATH).then(g=>g.animations.map(c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;}));
+const fixPos=c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;};
+// The social and everyday acts (anim.js; pack-social-anims.mjs): the same convention, so they load the same way. If they can't
+// load, the walking / sitting / talking clips still do (the acts then simply don't play) and the reason is logged.
+export const SOCIAL_PATH='../../assets/models/socialAnims.glb';
+export const loadAnims=async()=>{const base=(await loadGLB(ANIM_PATH)).animations.map(fixPos);let social=[];
+  try{const g=await loadGLB(SOCIAL_PATH);social=g.animations.map(fixPos);setLibrary({clips:[...base,...social],skeleton:g.scene});}
+  catch(e){console.warn('social animations failed',e&&e.message);}
+  return [...base,...social];};
 
 const CLIP={walk:'Walk_Formal_Loop',walkCasual:'Walk_Loop',jog:'Jog_Fwd_Loop',idle:'Idle_Loop',talk:'Idle_Talking_Loop',
   sitIdle:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',sitIn:'Sitting_Enter',sitOut:'Sitting_Exit',interact:'Interact',dance:'Dance_Loop'};
@@ -62,7 +70,18 @@ export class RiggedBody{
   // distance to camera -> which model shows. Full detail loads the first time you get close.
   lod(dist){if(!this.ready)return;this.wantHi=dist<LOD_NEAR;if(STREAMED&&!this.wantHi&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}else if(this.activeKey!=='lod'&&dist>LOD_NEAR*1.25)this._show('lod');
     this.group.visible=dist<LOD_FAR_HIDE;}
-  setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;const want=!!p.sit;
+  // an act (anim.js): its clip on this body's own skeleton; `upper` acts lay one clip's arms over the other's legs
+  _act(m,key,n,dt){const spec=ACTS[key];if(m.actN!==n||m.actKey!==key){m.actN=n;m.actKey=key;
+      let base=clipNamed(this.anims,spec.clip);if(!base){this._play(m,CLIP.idle,{fade:.3});this._tick(m,dt);return;}
+      if(m.upperA){m.upperA.fadeOut(.2);m.upperA=null;}
+      if(spec.upper){base=lowerOf(base);const u=upperOf(clipNamed(this.anims,spec.upper));if(u){const a=m.mixer.clipAction(u);a.reset();a.setLoop(spec.hold?THREE.LoopOnce:THREE.LoopRepeat,spec.hold?1:Infinity);a.clampWhenFinished=true;a.fadeIn(.25).play();m.upperA=a;}}
+      const a=m.mixer.clipAction(base);a.reset();a.setLoop(spec.loop?THREE.LoopRepeat:THREE.LoopOnce,spec.loop?Infinity:1);a.clampWhenFinished=true;a.timeScale=1;
+      if(m.cur&&m.cur!==a){a.fadeIn(.25).play();m.cur.fadeOut(.25);}else a.play();m.cur=a;m.curName='act:'+key;m.curLoop=!!spec.loop;m.curScale=1;}
+    this._tick(m,dt);}
+  setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;
+    if(p.act&&ACTS[p.act]&&(s.phase==='stand')){this._act(m,p.act,p.actN||0,dt);return;}
+    if(m.upperA){m.upperA.fadeOut(.25);m.upperA=null;}if(m.actKey){m.actKey=null;m.actN=null;}
+    const want=!!p.sit;
     if(want&&s.phase==='stand'){s.phase='sitIn';this._play(m,CLIP.sitIn,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitIn)||{duration:1}).duration;}
     else if(!want&&(s.phase==='sit'||s.phase==='sitIn')){s.phase='sitOut';this._play(m,CLIP.sitOut,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitOut)||{duration:1}).duration;}
     if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);this._tick(m,dt);return;}}
@@ -78,7 +97,7 @@ export class RiggedBody{
 // Replace a procedural figure from people.js with the photo-built body (the label and everything else on the group stays).
 export async function upgradeFigure(fig,id,anims,opts){const b=new RiggedBody(id,anims,opts);await b.init();
   fig.children.forEach(c=>{if(c!==fig.userData.label)c.visible=false;});fig.add(b.group);
-  const proc=fig.userData.setPose;fig.userData.rigged=b;fig.userData.setPoseProcedural=proc;fig.userData.setPose=(p,dt)=>b.setPose(p,dt);return b;}
+  const proc=fig.userData.setPose;fig.userData.rigged=b;fig.userData.setPoseProcedural=proc;fig.userData.setPose=(p,dt)=>b.setPose(withAct(fig,p),dt);return b;}
 
 const RES_DEF={muse1:{name:'Jackie',color:'#c9a0ff'},resident1:{name:'Resident 1',color:'#8fd4ff'},resident2:{name:'Resident 2',color:'#ffd9a8'},resident3:{name:'Resident 3',color:'#ff7fb8'},resident4:{name:'Resident 4',color:'#ffb3c9'}};
 // what a resident says when he walks up (the 💬 Social menu is the same as everyone else's)
@@ -104,5 +123,5 @@ export class Residents{
       const moving=!!(p.path&&p.path.length);p.y=groundY(p.x,p.z);p.fig.position.set(p.x,p.y,p.z);p.fig.rotation.y=p.yaw;
       /* areas.js: a resident of another area keeps walking but isn't drawn, and its body doesn't load */ p.fig.visible=!this.areaOf||this.areaOf(p.x,p.z)===this.area;if(!p.fig.visible)continue;
       const d=camera.position.distanceTo(p.fig.position);if(!p.body){if(d<RES_LOAD)this._body(p);continue;}
-      p.body.lod(d);p.body.setPose({moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null},dt);}}
+      p.body.lod(d);p.body.setPose(withAct(p.fig,{moving,speed:p.speed,emote:(!moving&&p.wait>3.5)?'interact':null}),dt);}}
 }
