@@ -2,8 +2,8 @@
 // telegram… I need to be able to type and speak… can I see the profile pictures of the telegram people?").
 //  • Avatars: every chat's real Telegram photo (GET /game/tg/photo/:peerId through his account; a persona bot's own photo
 //    GET /game/persona-photo/:id), else the persona's badge (its colour + initials) or the contact's initials, like Telegram.
-//  • Hold the mic to record (MediaRecorder in the page), let go to send, slide left to cancel. It goes up to his server
-//    (POST /game/tg/voice/:peerId), which sends it from HIS Telegram account as a real voice note: a persona bot handles
+//  • Tap the mic to record (MediaRecorder in the page; a timer runs, no length limit), tap ➤ to send, ✕ to cancel. It goes
+//    up to his server in parts (POST /game/tg/voice/:peerId/part, /done; retried, kept with Retry if it can't go), which sends it from HIS Telegram account as a real voice note: a persona bot handles
 //    it exactly like one from his phone (Whisper, the turn, its spoken reply back).
 //  • Voice bubbles: ▶ plays a voice or audio message (GET /game/tg/media/:peerId/:msgId, MP3), with its length and progress.
 // Photos and audio are fetched with the server key and shown as blob: URLs, so nothing is public. Server text stays escaped.
@@ -23,6 +23,8 @@ export const CSS = `
 #phone .comp .mic{width:42px;min-width:42px;height:42px;border-radius:50%;padding:0;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #phone .comp .mic.rec{background:#e03131;color:#fff;animation:micp 1s infinite}@keyframes micp{50%{box-shadow:0 0 0 7px rgba(224,49,49,.25)}}
 #phone .comp .recbar{flex:1;display:none;align-items:center;gap:8px;font-size:13px;color:#ffb4b4;padding:0 6px}#phone .comp.recording .recbar{display:flex}#phone .comp.recording input{display:none}#phone .comp.recording .snd{display:none}
+#phone .comp .recbar .rcx{flex:none;border:0;border-radius:12px;padding:5px 10px;font-size:12px;background:#2c3a4e;color:#ffd0d0;cursor:pointer}
+.mg.vfail{background:#5a1f24!important}.mg.vfail button{margin-top:6px;border:0;border-radius:10px;padding:5px 10px;font-size:12px;background:#fff;color:#a32;cursor:pointer}
 #phone .comp .recbar i{width:9px;height:9px;border-radius:50%;background:#e03131;animation:micp 1s infinite}#phone .comp .recbar span{flex:1;text-align:right;color:#8aa4c0;font-size:11px}
 .vb{display:flex;align-items:center;gap:8px;min-width:170px}.vb button{width:34px;height:34px;min-width:34px;border-radius:50%;border:0;padding:0;font-size:14px;background:#fff;color:#1f6feb;cursor:pointer}
 .mg.them .vb button{background:#3a8ee6;color:#fff}.vb .wv{flex:1;height:22px;display:flex;align-items:center;gap:2px;position:relative}.vb .wv b{flex:1;background:currentColor;opacity:.45;border-radius:1px}
@@ -116,8 +118,11 @@ export class VoicePlayer {
   }
 }
 
-// ---- voice messages: recording (hold the mic) ------------------------------------------------------------------
-const MIN_MS = 600, MAX_MS = 5 * 60e3, CANCEL_PX = 80;
+// ---- voice messages: recording (tap to start, tap to send) ------------------------------------------------------
+// Owner's standing rule (2026-12-13): one tap to start (never hold), a timer while recording, one tap to send and a cancel
+// button. No length limit ("There should be no limit to how long I talk"): nothing stops a recording but his own tap on
+// send or cancel (or leaving the chat, which keeps nothing).
+const MIN_MS = 600;
 export function pickMime() {
   const MR = typeof window !== 'undefined' && window.MediaRecorder;
   if (!MR) return null;
@@ -126,45 +131,82 @@ export function pickMime() {
 }
 export const canRecord = () => !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window !== 'undefined' && window.MediaRecorder);
 
-// comp: the composer element (has .mic, .recbar span); onDone(blob, seconds) sends it; onFallback() when the page can't record
-export function holdToRecord(comp, { onDone, onFallback, toast }) {
-  const mic = comp.querySelector('.mic'), label = comp.querySelector('.recbar span'), time = comp.querySelector('.recbar b');
-  let rec = null, stream = null, chunks = [], t0 = 0, x0 = 0, timer = 0, cancelled = false, starting = false, held = false;
-  const ui = (on) => { comp.classList.toggle('recording', on); mic.classList.toggle('rec', on); };
-  const tick = () => { const s = (Date.now() - t0) / 1000; time.textContent = fmtDur(s); if (Date.now() - t0 >= MAX_MS) finish(false); };
-  const cleanup = () => { clearInterval(timer); ui(false); if (stream) stream.getTracks().forEach((tr) => tr.stop()); stream = null; rec = null; };
-  async function begin(e) {
-    e.preventDefault(); held = true;
+// comp: the composer element (has .mic, .recbar b (timer), .recbar .rcx (cancel)); onDone(blob, seconds) sends it;
+// onFallback() when the page can't record. The mic button turns into Send (➤) while recording.
+export function tapToRecord(comp, { onDone, onFallback, toast }) {
+  const mic = comp.querySelector('.mic'), time = comp.querySelector('.recbar b'), cx = comp.querySelector('.recbar .rcx');
+  let rec = null, stream = null, chunks = [], t0 = 0, timer = 0, cancelled = false, starting = false;
+  const idle = mic.textContent || '🎤';
+  const ui = (on) => { comp.classList.toggle('recording', on); mic.classList.toggle('rec', on); mic.textContent = on ? '➤' : idle; mic.title = on ? 'Send voice message' : 'Tap to record a voice message'; };
+  const tick = () => { time.textContent = fmtDur((Date.now() - t0) / 1000); };
+  const cleanup = () => { clearInterval(timer); timer = 0; ui(false); if (stream) stream.getTracks().forEach((tr) => tr.stop()); stream = null; rec = null; };
+  async function begin() {
     if (rec || starting) return;
     if (!canRecord()) return onFallback ? onFallback() : toast('This browser can\'t record voice.', 4000);
-    starting = true; cancelled = false; x0 = e.clientX || 0;
+    starting = true; cancelled = false;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
     catch (err) { starting = false; return onFallback ? onFallback(err) : toast('Microphone blocked: ' + (err && err.message || err), 5000); }
     starting = false;
-    if (!held) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; return toast('Hold the 🎤 to record, let go to send.', 3000); }   // let go before the mic opened
+    if (cancelled) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; return; }   // he left before the mic opened
     const mime = pickMime();
     try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
     catch (err) { cleanup(); return toast("Couldn't start recording: " + err.message, 4000); }
     chunks = [];
+    const mine = rec;
     rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onstop = () => {
-      const ms = Date.now() - t0, type = (rec && rec.mimeType) || mime || 'audio/webm';
+      const ms = Date.now() - t0, type = (mine && mine.mimeType) || mime || 'audio/webm';
       const blob = new Blob(chunks, { type: type.split(';')[0] });
+      chunks = [];
       cleanup();
       if (cancelled) return;
-      if (ms < MIN_MS || blob.size < 200) return toast('Hold the 🎤 to record, let go to send.', 3000);
+      if (ms < MIN_MS || blob.size < 200) return toast('Too short to send. Tap 🎤, talk, then tap ➤.', 3000);
       onDone(blob, ms / 1000);
     };
-    t0 = Date.now(); rec.start(250); ui(true); label.textContent = '‹ slide to cancel'; tick(); timer = setInterval(tick, 250);
+    // the recorder or the mic dying (another app took it, the WebView paused) still sends what was recorded
+    rec.onerror = () => finish(false);
+    stream.getTracks().forEach((tr) => { tr.onended = () => finish(false); });
+    t0 = Date.now(); rec.start(1000); ui(true); tick(); timer = setInterval(tick, 500);
   }
-  function finish(cancel) { held = false; if (!rec) return; cancelled = cancelled || cancel; try { rec.state !== 'inactive' ? rec.stop() : cleanup(); } catch (e) { cleanup(); } }
-  function move(e) { if (!rec) return; const dx = (e.clientX || 0) - x0; if (dx < -CANCEL_PX) { cancelled = true; label.textContent = 'release to cancel'; } else if (cancelled && dx > -CANCEL_PX / 2) { cancelled = false; label.textContent = '‹ slide to cancel'; } }
+  function finish(cancel) { if (cancel) cancelled = true; if (!rec) return; try { rec.state !== 'inactive' ? rec.stop() : cleanup(); } catch (e) { cleanup(); } }
   // the game moves the camera on drags: the mic's own presses never reach it
-  const own = (fn) => (e) => { e.stopPropagation(); fn(e); };
-  mic.addEventListener('pointerdown', own((e) => { try { mic.setPointerCapture(e.pointerId); } catch (er) {} begin(e); }));
-  mic.addEventListener('pointermove', own(move));
-  mic.addEventListener('pointerup', own(() => finish(false)));
-  mic.addEventListener('pointercancel', own(() => finish(true)));
+  const own = (fn) => (e) => { e.preventDefault(); e.stopPropagation(); fn(e); };
+  mic.addEventListener('pointerdown', (e) => e.stopPropagation());
+  mic.addEventListener('click', own(() => (rec ? finish(false) : begin())));
+  if (cx) { cx.addEventListener('pointerdown', (e) => e.stopPropagation()); cx.addEventListener('click', own(() => finish(true))); }
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
-  return { cancel: () => finish(true), get recording() { return !!rec; } };
+  return { cancel: () => finish(true), send: () => finish(false), get recording() { return !!rec; } };
+}
+
+// ---- voice messages: uploading (any length) -------------------------------------------------------------------
+// A recording goes up in PART bytes at a time (each part retried), then the server joins and sends it
+// (POST /game/tg/voice/:peer/part, /done; server/voiceUpload.js). Retrying the whole thing with the same `up` never sends
+// twice and only re-sends the parts the server is missing. Throws when it couldn't send; the chat shows Retry.
+export const PART = 2 * 1024 * 1024;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export const newUploadId = () => (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 24);
+async function tries(fn, n, gap) {
+  let last;
+  for (let k = 0; k < n; k++) {
+    try { return await fn(); } catch (e) { last = e; if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) throw e; if (k < n - 1) await wait(gap * (k + 1)); }
+  }
+  throw last;
+}
+export async function uploadVoice(api, peerId, blob, secs, up, onProgress = () => {}, opts = {}) {
+  const gap = opts.gap == null ? 1500 : opts.gap;
+  const n = Math.max(1, Math.ceil(blob.size / PART));
+  const base = `/game/tg/voice/${encodeURIComponent(peerId)}`;
+  const sendPart = (i) => tries(() => api.raw('POST', `${base}/part?up=${up}&i=${i}&n=${n}`, blob.slice(i * PART, Math.min(blob.size, (i + 1) * PART), 'application/octet-stream'), 120000), 4, gap);
+  const skip = new Set(opts.have || []);
+  for (let i = 0; i < n; i++) { if (!skip.has(i)) await sendPart(i); onProgress((i + 1) / n); }
+  // converting an hour of talk takes the server a few minutes: wait for it; a retry joins the same send
+  const done = () => api.raw('POST', `${base}/done?up=${up}&n=${n}&seconds=${encodeURIComponent((Number(secs) || 0).toFixed(1))}`, null, 20 * 60e3);
+  for (let round = 0; ; round++) {
+    try { return await tries(done, 3, gap); }
+    catch (e) {
+      const miss = e && e.status === 400 && /missing part/.test(e.message) ? (e.missing || null) : null;
+      if (!miss || round >= 2) throw e;
+      for (const i of (miss.length ? miss : [...Array(n).keys()])) await sendPart(i);   // the server lost some: send them again
+    }
+  }
 }

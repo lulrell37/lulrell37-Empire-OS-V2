@@ -57,6 +57,7 @@ import NudgeBar from './command/NudgeBar';
 import{parseChartSpec}from '../services/chartSpec';
 import{extractUrls,fetchLinkContext,linkContextToBlock}from '../services/mediaContext';
 import{prepareImage}from '../services/imagePrep';
+import{presentFor,OPEN_LEVEL}from '../services/chatPresence';
 
 const TEAM_PHOTO=require('../../assets/teamphoto.png');
 const HANDS_FREE_SILENCE_MS=2500;      // quiet for this long AFTER a normal utterance -> stop (room to breathe mid-thought)
@@ -388,7 +389,7 @@ export default function CommandScreen({navigation,route,embed}){
   // Mr. Burrus was away, it's already visible as text (loadHistory just pulled
   // it in); this delivers the catch-up voice line and clears the badge.
   useEffect(()=>{
-    if(mode!=='direct'||orbLevel!=='desk')return;
+    if(!presentFor({focused:isFocused,mode,view,level:orbLevel,active:activePersona,embedOpen:!!embed},activePersona))return;
     const persona=activePersona;
     getUnreadMessages(persona).then(async(rows)=>{
       if(!rows||!rows.length)return;
@@ -398,14 +399,14 @@ export default function CommandScreen({navigation,route,embed}){
       const p=getPersona(persona);
       speakOneShot(rows.map(r=>r.content).join('  '),p.elevenlabsVoiceId,p.name).catch(()=>{});
     }).catch(()=>{});
-  },[activePersona,mode,orbLevel]);// eslint-disable-line react-hooks/exhaustive-deps
+  },[activePersona,mode,orbLevel,view,isFocused,embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
   // Landed here from a map landmark (e.g. the S.C.O.U.T. ledger) with a persona
   // to open straight into. Clear the param after so refocusing this screen
   // later doesn't keep bouncing back to it.
   useEffect(()=>{
     const pid=embed?(embed.open&&embed.persona):route?.params?.persona;
     if(pid&&PERSONA_LIST.some(p=>p.id===pid)){
-      setActivePersona(pid);setMode('direct');setView('text');setOrbLevel('orb');
+      setActivePersona(pid);setMode('direct');setView('text');setOrbLevel(OPEN_LEVEL);
       if(!embed)navigation.setParams({persona:undefined});
     }
   },[route?.params?.persona,embed?.persona,embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
@@ -556,7 +557,7 @@ export default function CommandScreen({navigation,route,embed}){
   // or left for the city — the reply about to be saved should queue unread
   // instead of being spoken live.
   function isPresentFor(pid){
-    return isFocusedRef.current&&modeRef.current==='direct'&&orbLevelRef.current==='desk'&&activePersonaRef.current===pid;
+    return presentFor({focused:isFocusedRef.current,mode:modeRef.current,view:viewRef.current,level:orbLevelRef.current,active:activePersonaRef.current,embedOpen:!!embed},pid);
   }
 
   function clearSilenceTimer(){

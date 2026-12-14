@@ -315,6 +315,20 @@ tgr.post('/voice/:peerId', (req, res, next) => rawAudio(req, res, (e) => (e ? re
   if (/json/.test(String(req.headers['content-type'] || ''))) throw new Error('empty voice message');
   return d().tgUser().sendVoice(req.params.peerId, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), Number(req.query.seconds) || 0);
 }));
+// A long voice message in parts (server/voiceUpload.js): no length limit, each part retried by the page, then one send.
+const voiceUp = () => require('../voiceUpload');
+const rawPart = express.raw({ type: () => true, limit: '9mb' });
+const upFail = (res, e) => { if (e.user || USER_ERR.test(e.message)) return res.status(400).json({ error: e.message, ...(e.missing ? { missing: e.missing } : {}) }); tgFail(res, e); };
+tgr.post('/voice/:peerId/part', (req, res, next) => rawPart(req, res, (e) => (e ? res.status(e.status || 400).json({ error: e.type === 'entity.too.large' ? 'voice upload part too big' : 'bad voice upload' }) : next())), (req, res) => {
+  try { res.json(voiceUp().savePart(req.query.up, req.query.i, req.query.n, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0))); }
+  catch (e) { upFail(res, e); }
+});
+tgr.post('/voice/:peerId/done', async (req, res) => {
+  try {
+    const peer = req.params.peerId;
+    res.json(await voiceUp().finish(req.query.up, req.query.n, req.query.seconds, (file, secs) => d().tgUser().sendVoice(peer, { file }, secs)));
+  } catch (e) { upFail(res, e); }
+});
 tgr.get('/media/:peerId/:msgId', async (req, res) => {
   try {
     const r = await d().tgUser().media(req.params.peerId, req.params.msgId);

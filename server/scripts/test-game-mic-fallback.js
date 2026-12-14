@@ -16,7 +16,7 @@ function el() {
 function comp() {
   const mic = el(), span = el(), b = el();
   const c = el();
-  c.querySelector = (q) => (q === '.mic' ? mic : q === '.recbar span' ? span : q === '.recbar b' ? b : null);
+  c.querySelector = (q) => (q === '.mic' ? mic : q === '.recbar span' ? span : q === '.recbar b' ? b : q === '.recbar .rcx' ? el() : null);
   return { c, mic };
 }
 const ev = () => ({ preventDefault() {}, stopPropagation() {}, clientX: 10, pointerId: 1 });
@@ -30,25 +30,25 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   Object.defineProperty(global, 'navigator', { value: { mediaDevices: { getUserMedia: () => Promise.reject(Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' })) } }, configurable: true, writable: true });
   let fell = null, toasts = [];
   let { c, mic } = comp();
-  T.holdToRecord(c, { onDone: () => assert.fail('nothing recorded'), onFallback: (e) => { fell = e || true; }, toast: (m) => toasts.push(m) });
-  mic.h.pointerdown(ev()); await tick();
+  T.tapToRecord(c, { onDone: () => assert.fail('nothing recorded'), onFallback: (e) => { fell = e || true; }, toast: (m) => toasts.push(m) });
+  mic.h.click(ev()); await tick();
   assert.ok(fell && /Permission denied/.test(fell.message), 'refused mic → fallback with the reason');
-  // pressing again after a refusal is not stuck "starting"
-  fell = null; mic.h.pointerdown(ev()); await tick();
+  // tapping again after a refusal is not stuck "starting"
+  fell = null; mic.h.click(ev()); await tick();
   assert.ok(fell, 'a second press tries again');
 
   // 2) no getUserMedia at all (old WebView): fallback without an error, no throw
   global.navigator = {};
   fell = null; ({ c, mic } = comp());
-  T.holdToRecord(c, { onDone() {}, onFallback: (e) => { fell = e === undefined ? 'none' : e; }, toast: (m) => toasts.push(m) });
-  mic.h.pointerdown(ev()); await tick();
+  T.tapToRecord(c, { onDone() {}, onFallback: (e) => { fell = e === undefined ? 'none' : e; }, toast: (m) => toasts.push(m) });
+  mic.h.click(ev()); await tick();
   assert.strictEqual(fell, 'none');
 
   // 3) no fallback given (plain browser path): a toast, not a crash
   global.navigator = { mediaDevices: { getUserMedia: () => Promise.reject(new Error('denied')) } };
   toasts = []; ({ c, mic } = comp());
-  T.holdToRecord(c, { onDone() {}, toast: (m) => toasts.push(m) });
-  mic.h.pointerdown(ev()); await tick();
+  T.tapToRecord(c, { onDone() {}, toast: (m) => toasts.push(m) });
+  mic.h.click(ev()); await tick();
   assert.ok(toasts.some((m) => /Microphone blocked: denied/.test(m)));
 
   // 4) the game's fallback catches the app mic failing too, and says typing still works
