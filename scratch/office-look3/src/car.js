@@ -35,8 +35,11 @@ export class PlayerCar {
   constructor(c) {
     Object.assign(this, c); this.g = new THREE.Group(); this.g.name = 'player-car'; this.scene.add(this.g); this.g.visible = false;
     this.model = null; this.modelFor = null; this.driving = false; this.speed = 0; this.steer = 0; this.keys = {}; this.wheels = [];
-    addEventListener('keydown', (e) => { if (this.driving) { this.keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); } });
+    // typing in the phone (a text, an address) never steers the car; a key held when the window loses focus is let go
+    const typing = (e) => { const t = e.target; return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); };
+    addEventListener('keydown', (e) => { if (this.driving && !typing(e)) { this.keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); } });
     addEventListener('keyup', (e) => { this.keys[e.key.toLowerCase()] = false; });
+    addEventListener('blur', () => { this.keys = {}; });
     // the phone's controls (shown only while driving)
     const pad = this.pad = document.createElement('div'); pad.id = 'drivePad';
     pad.innerHTML = '<style>#drivePad{position:fixed;inset:auto 0 max(10px,env(safe-area-inset-bottom)) 0;display:none;justify-content:space-between;padding:0 12px;z-index:26;pointer-events:none}#drivePad div{display:flex;gap:10px;pointer-events:auto}#drivePad button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,16,28,.75);color:#fff;font-size:24px;touch-action:none;-webkit-user-select:none;user-select:none}#drivePad .park{width:auto;border-radius:16px;padding:0 16px;font-size:15px}</style>' +
@@ -67,7 +70,8 @@ export class PlayerCar {
       this.g.visible = show && !!this.model; if (this.g.visible) { this.g.position.set(s.x, this.groundY(s.x, s.z), s.z); this.g.rotation.y = s.yaw || 0; }
       return;
     }
-    // driving
+    // driving. If something moved him out of the car (Places, Home, a door, a loading screen) it stays parked where it stood.
+    if (P.mode !== 'city' || this.area() !== this.driveArea || Math.hypot(P.x - this.x, P.z - this.z) > 1) return this.leave();
     const k = this.keys, up = k.arrowup || k.w, down = k.arrowdown || k.s, left = k.arrowleft || k.a, right = k.arrowright || k.d, top = ((CARS[(this.sim.car() || {}).model] || CARS.sedan).speed);
     if (up) this.speed += 9 * dt; else if (down) this.speed -= (this.speed > 0 ? 16 : 6) * dt; else this.speed *= Math.max(0, 1 - 1.6 * dt);
     if (k[' ']) this.speed *= Math.max(0, 1 - 6 * dt);
@@ -90,8 +94,15 @@ export class PlayerCar {
     const s = this.spot(); if (!s) return this.toast('No car. Life › Homes & Car.');
     if (this.P.mode !== 'city' || s.area !== this.area()) return this.toast(`Your car is parked in ${s.area === 'city' ? 'Empire City' : s.area === 'suburbs' ? 'The Suburbs' : s.area}. Go there first.`, 3200);
     try { await this.ensureModel(); } catch (e) { return this.toast("The car couldn't load: " + (e && e.message), 3200); }
-    this.driving = true; this.x = s.x; this.z = s.z; this.yaw = s.yaw || 0; this.speed = 0; this.g.visible = true; this.setPlayerHidden(true);
+    this.driving = true; this.driveArea = this.area(); this.x = s.x; this.z = s.z; this.yaw = s.yaw || 0; this.P.x = s.x; this.P.z = s.z; this.P.path = null; this.speed = 0; this.g.visible = true; this.setPlayerHidden(true);
     this.pad.style.display = 'flex'; this.toast('Driving. Arrow keys / WASD (or the pedals), 🅿️ to park.', 3600);
+  }
+  // he left the car some other way than Park: it is parked where it stopped, in the area he drove it in, and he is
+  // shown again wherever the game put him (not moved back beside the car)
+  leave() {
+    if (!this.driving) return; this.driving = false; this.speed = 0; this.keys = {}; this.pad.style.display = 'none';
+    this.sim.park({ area: this.driveArea, x: +this.x.toFixed(2), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(3) });
+    this.g.visible = false; this.setPlayerHidden(false); this.cam.pitch = .95; this.cam.dist = 34;
   }
   park() {
     if (!this.driving) return; this.driving = false; this.speed = 0; this.keys = {}; this.pad.style.display = 'none';

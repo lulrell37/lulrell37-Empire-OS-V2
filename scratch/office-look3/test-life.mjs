@@ -63,8 +63,18 @@ ok(cr.moved>3&&cr.onNav,'driving moves the car along open ground ('+cr.moved.toF
 await shot('driving');
 const pk=await J(`g.play.car.park();g.step(.05);return {d:g.play.car.driving,p:g.sim.car().parked,shown:g.figs[g.life.s.player].visible}`);
 ok(!pk.d&&pk.p&&pk.p.area==='suburbs'&&pk.shown,'park: spot saved, he steps out');
-const wall=await J(`const c=g.play.car;c.driving=true;c.x=g.P.x;c.z=g.P.z;let blocked=0;for(let k=0;k<200;k++){c.keys.arrowup=true;c.update(.05);if(c.speed===0)blocked++;}c.keys={};const r={stay:g.areaAt(c.x,c.z),nav:g.world.nav.at(c.x,c.z)};c.park();return r`);
+const wall=await J(`const c=g.play.car;c.driving=true;c.driveArea=c.area();c.x=g.P.x;c.z=g.P.z;let blocked=0;for(let k=0;k<200;k++){c.keys.arrowup=true;c.update(.05);if(c.speed===0)blocked++;}c.keys={};const r={stay:g.areaAt(c.x,c.z),nav:g.world.nav.at(c.x,c.z)};c.park();return r`);
 ok(wall.stay==='suburbs'&&wall.nav,'driving flat out never leaves open ground or the area');
+// typing in the phone while driving never steers the car
+const typ=await JA(`await g.play.car.enter();const i=document.createElement('input');document.body.appendChild(i);i.focus();i.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'w',bubbles:true}));const k={...g.play.car.keys};i.remove();window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}));const k2=!!g.play.car.keys.arrowup;window.dispatchEvent(new Event('blur'));return {typed:!!(k.arrowup||k.w),plain:k2,afterBlur:!!g.play.car.keys.arrowup}`);
+ok(!typ.typed&&typ.plain&&!typ.afterBlur,'keys typed into a text box don\'t steer; arrow keys do; leaving the window lets go '+JSON.stringify(typ));
+// travelling while in the car: it stays parked where it stood, he is shown again where he went
+const tv=await JA(`const c=g.play.car;c.keys.arrowup=true;for(let i=0;i<20;i++)g.step(.05);c.keys={};const at={x:c.x,z:c.z};g.travel('city');for(let i=0;i<120&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}for(let i=0;i<5;i++)g.step(.05);const p=g.sim.car().parked;return {driving:c.driving,p,d:p?Math.hypot(p.x-at.x,p.z-at.z):99,act:g.P.act,shown:g.figs[g.life.s.player].visible,pad:document.getElementById('drivePad').style.display,area:g.areaAt(g.P.x,g.P.z)}`);
+ok(!tv.driving&&tv.p&&tv.p.area==='suburbs'&&tv.d<.5&&!tv.act&&tv.shown&&tv.pad==='none'&&tv.area==='city','travel while driving: car parked where it stood in the suburbs, he is shown in the city '+JSON.stringify({...tv,p:undefined}));
+await JA(`g.travel('suburbs');for(let i=0;i<120&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+// another device's save is joined in, not overwritten: a person made there is kept, this device's newer job stays
+const mg=await J(`const o=JSON.parse(JSON.stringify(g.sim.s));o.lastTick=1;o.people['npc:Elsewhere']={id:'npc:Elsewhere',name:'Elsewhere',gender:'female',stage:'adult',born:1,parents:[]};delete o.jobs[g.life.s.player];g.life.joinOthers({sim:o});return {kept:!!g.sim.person('npc:Elsewhere'),job:!!g.sim.job(),same:g.sim.s===g.life.s.sim}`);
+ok(mg.kept&&mg.job&&mg.same,'another device\'s life is joined in, not overwritten '+JSON.stringify(mg));
 // ---- romance path from the social menu (a city person)
 const rom=await J(`const L=g.life,r=L.rel('npc:Test');r.friend=40;r.romance=40;return g.play.socialExtra({id:'npc:Test',name:'Test',gender:'female'}).opts.map(o=>o.label)`);
 ok(rom.some(o=>/date/i.test(o)),'romance step offered once there is a spark: '+rom.join(', '));

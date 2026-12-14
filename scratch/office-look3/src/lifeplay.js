@@ -3,7 +3,7 @@
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
 import * as THREE from 'three';
-import {Sim, STAGES} from './sim.js';
+import {Sim, STAGES, mergeSim, ensureSim} from './sim.js';
 import {SimUI, simOptions} from './simui.js';
 import {RiggedBody} from './rigged.js';
 import {PlayerCar} from './car.js';
@@ -22,13 +22,15 @@ export class LifePlay {
   constructor(c) {
     Object.assign(this, c); this.members = []; this.crimeMarks = []; this.tickT = 0;
     this.sim = new Sim(this.life);
+    // another device's life (a baby born on the phone, a job taken on the computer) is joined in, never overwritten
+    this.life.addJoiner((other) => { if (other && other.sim && typeof other.sim === 'object') { this.life.s.sim = ensureSim(mergeSim(other.sim, this.life.s.sim), Date.now()); this.sim.s = this.life.s.sim; } });
     this.ui = new SimUI({ sim: this.sim, life: this.life, toast: this.toast, where: () => this.where(), fade: (t, ms, fn) => this.fade(t, ms, fn),
       travel: (id) => this.travel && this.travel(id), drive: () => this.drive && this.drive(), patrol: (cr) => this.setPatrol(cr), goCrime: (i) => this.goCrime(i), jail: (h) => this.toast('🚔 Locked up for ' + h + ' hours. Life › Street to pay bail.', 4200) });
     if (this.top) { const b = document.createElement('button'); b.textContent = '⭐ Life'; b.id = 'bLife'; b.onclick = () => this.ui.toggle(); this.top.appendChild(b); }
     this.g = new THREE.Group(); this.g.name = 'life-family'; this.scene.add(this.g);
     this.markG = new THREE.Group(); this.markG.name = 'life-crimes'; this.scene.add(this.markG);
     this.car = new PlayerCar({ scene: this.scene, sim: this.sim, P: this.P, world: this.world, groundY: this.groundY, areaOf: this.areaAt, area: this.area, toast: this.toast, cam: this.cam,
-      setPlayerHidden: (v) => { this.P.act = v ? { hide: true, drive: true } : null; } });
+      setPlayerHidden: (v) => { if (v) this.P.act = { hide: true, drive: true }; else if (this.P.act && this.P.act.drive) this.P.act = null; } });
     this.drive = () => this.tapCar();
   }
   // walk to the car (if it's here), then get in

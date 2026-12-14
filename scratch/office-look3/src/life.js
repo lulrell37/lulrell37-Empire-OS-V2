@@ -58,7 +58,7 @@ export class Life {
   async load() {
     try { const raw = localStorage.getItem(LSK); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
     if (this.api.linked) {
-      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts; this.merge(j.state); this.takeContacts(mine); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); } this.serverOk = true; }
+      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s; this.merge(j.state); this.takeContacts(mine.contacts); this.joinOthers(mine); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); this.joinOthers(j.state); } this.serverOk = true; }
       catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
     }
     this.emit();
@@ -70,6 +70,10 @@ export class Life {
     if (last(sm) > last(this.s.money)) this.s.money = { ...this.s.money, ...sm };
   }
   touch() { this.dirty = true; this.emit(); }
+  // Other parts of the save (the life sim, sim.js mergeSim) join in another device's copy instead of overwriting it:
+  // each joiner gets the other copy and folds it into this.s. A joiner that throws never stops a load or a save.
+  addJoiner(f) { (this.joiners = this.joiners || []).push(f); }
+  joinOthers(other) { for (const f of this.joiners || []) { try { f(other); } catch (e) { console.warn('game state join failed', e && e.message); } } }
 
   // ---- contacts (owner, 2026-12-13): the people he has met in the game, per playable character. A person's identity is
   // made once, the first time they meet, and never changes; someone met on another device is joined in, never dropped
@@ -103,7 +107,7 @@ export class Life {
     try { localStorage.setItem(LSK, JSON.stringify(this.s)); } catch (e) {}
     if (!this.api.linked) return;
     try {
-      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) this.takeServerMoney(cur.state); } catch (e) {}
+      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) { this.takeServerMoney(cur.state); this.joinOthers(cur.state); } } catch (e) {}
       await this.api.put('/game/state', { state: this.s }); this.serverOk = true;
     } catch (e) { this.serverOk = false; this.dirty = true; console.warn('game save failed', e.message); }
   }
