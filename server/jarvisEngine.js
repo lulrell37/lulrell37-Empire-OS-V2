@@ -40,7 +40,7 @@ const { spawn, execFile } = require('child_process');
 // workers stay on Opus (JARVIS_CODE_MODEL). A failing Sonnet turn is retried once on Opus.
 const SONNET = 'claude-sonnet-5';
 const OPUS = 'claude-opus-5-5';
-const FABLE = 'claude-fable-5-1'; // owner, 2026-12-13: "I need everything on Fable" ([ENGINE_MODEL: fable])
+const FABLE = 'claude-fable-5-2'; // owner, 2026-12-13: "I need everything on Fable" ([ENGINE_MODEL: fable])
 let settingModel = null;
 const modelId = (v) => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; if (t === 'sonnet') return SONNET; if (t === 'opus') return OPUS; if (t === 'fable') return FABLE; return /^claude-[a-z0-9.-]+$/.test(t) ? t : null; };
 async function refreshModel() {

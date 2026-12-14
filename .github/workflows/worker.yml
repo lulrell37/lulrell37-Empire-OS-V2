@@ -140,9 +140,9 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: ${{ steps.task.outputs.prompt }}
-          claude_args: --model claude-fable-5-1 --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite"
+          claude_args: --model claude-fable-5-2 --allowedTools "Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite"
       # Main model's allowance used up (2026-12-12: every job stopped for hours), or the model id refused
-      # (claude-fable-5-1 picked 2026-12-13 and not yet proven on a real run): run the same task on Sonnet instead of stopping.
+      # (claude-fable-5-2 picked 2026-12-13 and not yet proven on a real run): run the same task on Sonnet instead of stopping.
       - id: limit
         if: always() && steps.claude.outcome == 'failure'
         env:
