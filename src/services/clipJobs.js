@@ -5,6 +5,7 @@
 // for the caller to surface.
 import{getActiveClipJobs,updateClipJob}from './database';
 import{getClipActivity,CLIP_REPO}from './buildAgent';
+import{staleLocalPatch}from './stripJobs';
 
 const REPO=CLIP_REPO;
 
@@ -76,7 +77,12 @@ export async function pollClipJobs(){
         }
       }
       if(Object.keys(patch).length)await updateClipJob(job.id,patch);
-    }catch{/* transient GitHub error — try again next tick */}
+    }catch{
+      // GitHub unreachable (no token, repo gone, offline): the stale rule still applies, so a dead run can't sit
+      // "in progress" on the strip forever (owner, 2026-12-13).
+      const p=staleLocalPatch(job,{active:['queued','editing'],what:'the clip editor'});
+      if(p){try{await updateClipJob(job.id,p);events.push(`— R.O.G.U.E. · the clip edit stalled — the editor never came back. Re-send it for another go. —`);}catch{/* try again next tick */}}
+    }
   }
   return events;
 }

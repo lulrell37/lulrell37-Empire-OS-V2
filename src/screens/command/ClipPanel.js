@@ -2,6 +2,7 @@
 // (CommandScreen's poller keeps it current against the GitHub issue queue).
 // Shown for R.O.G.U.E. Mirrors BuildPanel / LeadsPanel.
 import React,{useState,useEffect,useRef,useCallback}from 'react';
+import{panelOrder}from '../../services/stripJobs';
 import{View,Text,StyleSheet,TouchableOpacity}from 'react-native';
 import*as WebBrowser from 'expo-web-browser';
 import{getClipJobs,updateClipJob,deleteClipJob}from '../../services/database';
@@ -56,6 +57,8 @@ export default function ClipPanel({active}){
 
   if(!jobs.length)return null;
   const openN=jobs.filter(j=>!['done','failed','cancelled'].includes(j.status)).length;
+  // Still going first; what ended sits under its own FINISHED label, never mixed in (owner, 2026-12-13).
+  const ordered=panelOrder(jobs,j=>!['done','failed','cancelled'].includes(j.status));
 
   return(
     <View style={[s.wrap,{borderColor:ACCENT+'33'}]}>
@@ -63,11 +66,13 @@ export default function ClipPanel({active}){
         <Text style={[s.hdrLabel,{color:ACCENT}]}>◆ CLIPS · {openN} IN FLIGHT</Text>
         <Text style={s.hdrChevron}>{collapsed?'▸':'▾'}</Text>
       </TouchableOpacity>
-      {!collapsed&&jobs.map(j=>{
+      {!collapsed&&ordered.rows.map((j,i)=>{
         const inFlight=j.status==='queued'||j.status==='editing';
         const prog=inFlight?jobProgress('clip',j,hist):null;
         return(
-        <View key={j.id} style={s.row}>
+        <React.Fragment key={j.id}>
+        {i===ordered.firstDone&&<Text style={s.finished}>FINISHED</Text>}
+        <View style={s.row}>
           <View style={s.rowTop}>
             <Text style={[s.state,{color:COLOR[j.status]||'#888'}]}>{LABEL[j.status]||j.status?.toUpperCase()}</Text>
             <Text style={s.meta}>#{j.issue_number}{inFlight?` · ${elapsed(j.created_at)}`:''}</Text>
@@ -90,6 +95,7 @@ export default function ClipPanel({active}){
             </View>
           )}
         </View>
+        </React.Fragment>
         );
       })}
     </View>
@@ -97,6 +103,7 @@ export default function ClipPanel({active}){
 }
 
 const s=StyleSheet.create({
+  finished:{fontFamily:'monospace',fontSize:8,letterSpacing:2,color:'#666',paddingHorizontal:12,paddingTop:8,paddingBottom:2,borderTopWidth:1,borderTopColor:'#1a1a1a'},
   wrap:{marginHorizontal:10,marginTop:4,borderWidth:1,borderRadius:8,backgroundColor:'#080706',overflow:'hidden'},
   hdr:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:12,paddingVertical:8},
   hdrLabel:{fontFamily:'monospace',fontSize:9,letterSpacing:2},

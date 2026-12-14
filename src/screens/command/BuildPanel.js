@@ -2,6 +2,7 @@
 // poller keeps it current against GitHub). Shown for J.A.R.V.I.S. (app changes)
 // and, filtered to the active client project, for A.R.A. Mirrors TradePanel.
 import React,{useState,useEffect,useRef,useCallback}from 'react';
+import{panelOrder}from '../../services/stripJobs';
 import{View,Text,StyleSheet,TouchableOpacity}from 'react-native';
 import{getBuildJobs}from '../../services/database';
 import TaskRowActions from '../../components/TaskRowActions';
@@ -84,6 +85,8 @@ export default function BuildPanel({active,onMerge,onCancel,onDelete,filter,titl
 
   if(!jobs.length)return null;
   const openN=jobs.filter(j=>!TERMINAL.includes(j.state)).length;
+  // Still going first; what ended sits under its own FINISHED label, never mixed in (owner, 2026-12-13).
+  const ordered=panelOrder(jobs,x=>!TERMINAL.includes(x.state));
 
   return(
     <View style={[s.wrap,accent&&{borderColor:accent+'33'}]}>
@@ -91,10 +94,12 @@ export default function BuildPanel({active,onMerge,onCancel,onDelete,filter,titl
         <Text style={[s.hdrLabel,accent&&{color:accent}]}>◆ {title} · {openN} OPEN</Text>
         <Text style={s.hdrChevron}>{collapsed?'▸':'▾'}</Text>
       </TouchableOpacity>
-      {!collapsed&&jobs.map(j=>{
+      {!collapsed&&ordered.rows.map((j,i)=>{
         const running=!TERMINAL.includes(j.state);
         return(
-        <View key={j.id||j.issue_number} style={s.row}>
+        <React.Fragment key={j.id||j.issue_number}>
+        {i===ordered.firstDone&&<Text style={s.finished}>FINISHED</Text>}
+        <View style={s.row}>
           <View style={s.rowTop}>
             <Text style={[s.state,{color:STATE_COLOR[j.state]||'#888'}]}>{STATE_LABEL[j.state]||j.state?.toUpperCase()}</Text>
             <Text style={s.issue}>#{j.issue_number}{j.pr_number?` · PR #${j.pr_number}`:''}{j.state&&j.state!=='pushed'?` · ${elapsed(j.created_at)}`:''}</Text>
@@ -110,6 +115,7 @@ export default function BuildPanel({active,onMerge,onCancel,onDelete,filter,titl
             <Text style={[s.mergeT,accent&&{color:accent}]}>MERGE & SHIP</Text>
           </TouchableOpacity>}
         </View>
+        </React.Fragment>
         );
       })}
     </View>
@@ -117,6 +123,7 @@ export default function BuildPanel({active,onMerge,onCancel,onDelete,filter,titl
 }
 
 const s=StyleSheet.create({
+  finished:{fontFamily:'monospace',fontSize:8,letterSpacing:2,color:'#666',paddingHorizontal:12,paddingTop:8,paddingBottom:2,borderTopWidth:1,borderTopColor:'#1a1a1a'},
   wrap:{marginHorizontal:10,marginTop:4,borderWidth:1,borderColor:'#1F1B14',borderRadius:8,backgroundColor:'#080706',overflow:'hidden'},
   hdr:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:12,paddingVertical:8},
   hdrLabel:{fontFamily:'monospace',fontSize:9,color:'#D4A017',letterSpacing:2},

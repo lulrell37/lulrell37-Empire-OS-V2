@@ -5,6 +5,7 @@
 // events for the caller to surface.
 import{getActiveWatchJobs,updateWatchJob}from './database';
 import{getWatchActivity,WATCH_REPO}from './buildAgent';
+import{staleLocalPatch}from './stripJobs';
 
 const REPO=WATCH_REPO;
 
@@ -67,7 +68,12 @@ export async function pollWatchJobs(){
         }
       }
       if(Object.keys(patch).length)await updateWatchJob(job.id,patch);
-    }catch{/* transient GitHub error — try again next tick */}
+    }catch{
+      // GitHub unreachable (no token, repo gone, offline): the stale rule still applies, so a dead run can't sit
+      // "in progress" on the strip forever (owner, 2026-12-13).
+      const p=staleLocalPatch(job,{active:['queued','watching'],what:'the watch agent'});
+      if(p){try{await updateWatchJob(job.id,p);events.push(`— WATCH · the run stalled — the agent never came back. Re-send the video for another go. —`);}catch{/* try again next tick */}}
+    }
   }
   return events;
 }

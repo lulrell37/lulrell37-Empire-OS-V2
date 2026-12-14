@@ -9,7 +9,8 @@ import{View,Text,StyleSheet,ScrollView,TouchableOpacity,Animated,Easing,Alert}fr
 import{computeNudges}from '../../services/nudges';
 import useEmpireStore from '../../store/useEmpireStore';
 import{getPersona}from '../../personas/personas';
-import{fetchSentinel,fetchWorkers,stopWorkItem}from '../../services/sentinel';
+import{fetchSentinel,fetchWorkers,fetchFinished,stopWorkItem}from '../../services/sentinel';
+import{liveItems}from '../../services/stripJobs';
 
 const TONE={
   error:{border:'#7A2E2E',fg:'#E8938C',x:'#8a4a4a'},
@@ -45,6 +46,18 @@ export default function NudgeBar({active,activityOnly=false}){
     const pull=()=>fetchWorkers().then(x=>{if(alive)setWorkers(x);}).catch(()=>{});
     pull();
     const id=setInterval(pull,10000);
+    return()=>{alive=false;clearInterval(id);};
+  },[active]);
+
+  // The separate Finished list (owner, 2026-12-13): what ended in the last day, never on the strip with the running
+  // ones. One chip opens it.
+  const[finished,setFinished]=useState([]);
+  useEffect(()=>{
+    if(!active)return;
+    let alive=true;
+    const pull=()=>fetchFinished().then(x=>{if(alive)setFinished(x);}).catch(()=>{});
+    pull();
+    const id=setInterval(pull,60000);
     return()=>{alive=false;clearInterval(id);};
   },[active]);
 
@@ -89,7 +102,8 @@ export default function NudgeBar({active,activityOnly=false}){
   const WSTATE={running:'',queued:'waiting · ',done:'✓ done · ',needs_you:'needs you · ',failed:'✗ failed · ',stopped:'stopped · '};
   // Percent is real (server/workers.js): plan steps ticked / steps, 95 max until it
   // ends, 100 only on success; a failed or stopped one keeps its last number.
-  const workerChips=workers.map(w=>{
+  // Only running and waiting work is on the strip; a job that ended is on the Finished list instead.
+  const workerChips=liveItems(workers).map(w=>{
     const mins=w.startedAt?Math.max(0,Math.round(((w.endedAt||Date.now())-w.startedAt)/60000)):0;
     const pct=typeof w.percent==='number'?w.percent:null;
     const plan=Array.isArray(w.plan)?w.plan:[];
@@ -109,6 +123,14 @@ export default function NudgeBar({active,activityOnly=false}){
       Alert.alert(head,detail,[{text:'Close',style:'cancel'},{text:'Stop it',style:'destructive',onPress:()=>Alert.alert('Stop it?',`Stop "${w.title}"? Only this one stops; everything else keeps running.`,[{text:'Keep it',style:'cancel'},{text:'Yes, stop it',style:'destructive',onPress:async()=>{const r=await stopWorkItem(w);Alert.alert(r.ok?'Stopped':'Nothing stopped',r.text||'');}}])}]);
     }};
   });
+  const FIN_STATE={done:'✓ done',failed:'✗ failed',needs_you:'needs you',stopped:'stopped',cancelled:'cancelled'};
+  const finishedText=()=>finished.slice(0,15).map(w=>{
+    const who=w.kind==='job'?(w.personaName||w.persona||'Job'):'J.A.R.V.I.S.';
+    const when=w.endedAt?new Date(w.endedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+    return `${FIN_STATE[w.status]||w.status} · ${who}: ${String(w.title||'').slice(0,60)}${when?` · ${when}`:''}`;
+  }).join('\n')+(finished.length>15?`\n…and ${finished.length-15} more`:'');
+  const finishedChips=finished.length?[{key:'finished',text:`Finished · ${finished.length} in the last day`,severity:'info',issue:true,worker:true,noX:true,
+    onPress:()=>Alert.alert('Finished (not running)',finishedText())}]:[];
   const issueChips=Object.entries(firmIssues).map(([key,v])=>({
     key:'firm:'+key,rawKey:key,text:v.text,detail:v.detail,severity:v.severity||'error',issue:true,
   })).sort((a,b)=>(a.severity==='error'?0:1)-(b.severity==='error'?0:1));
@@ -117,7 +139,7 @@ export default function NudgeBar({active,activityOnly=false}){
     key:'sentinel:'+x.key,text:`${x.label}: ${x.msg}`.slice(0,90),detail:`${x.label}\n\n${x.msg}\n\nSince ${new Date(x.since).toLocaleString()}`,
     severity:x.severity==='warn'?'warn':'error',issue:true,
   }));
-  const shown=(activityOnly?[...activityChips,...workerChips,...sentinelChips]:[...activityChips,...workerChips,...sentinelChips,...issueChips,...nudgeChips]).filter(n=>!dismissed[n.key]);
+  const shown=(activityOnly?[...activityChips,...workerChips,...sentinelChips]:[...activityChips,...workerChips,...sentinelChips,...issueChips,...nudgeChips,...finishedChips]).filter(n=>!dismissed[n.key]);
 
   const belt=active&&oneW>0&&cw>0&&oneW>cw+8&&shown.length>1;
 

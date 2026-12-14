@@ -5,6 +5,7 @@
 // for a client project), so every GitHub call is scoped to job's repo.
 import{getActiveBuildJobs,updateBuildJob,buildJobRepo}from './database';
 import{getIssueActivity,findLinkedPR,openPRForIssue,getPRStatus}from './buildAgent';
+import{staleLocalPatch}from './stripJobs';
 
 // A Claude comment that asks for input rather than reporting a PR.
 function looksLikeQuestion(body){
@@ -103,7 +104,11 @@ export async function pollBuildJobs(){
           events.push({type:'failed',job,text:`PR #${job.pr_number} was closed without merging`});
         }
       }
-    }catch{/* transient GitHub / network error — try again next tick */}
+    }catch{
+      // GitHub unreachable: a build with no PR that has shown nothing for 45+ min still ends as failed (owner, 2026-12-13).
+      const p=!job.pr_number&&staleLocalPatch(job,{active:['queued','working'],field:'state'});
+      if(p){try{await updateBuildJob(job.id,p);events.push({type:'failed',job,text:'No progress from Claude Code for 45+ minutes and GitHub could not be reached to check — marked failed. Check the repo’s Actions tab, then re-file.'});}catch{/* try again next tick */}}
+    }
   }
   return events;
 }

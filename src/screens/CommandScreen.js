@@ -41,6 +41,7 @@ import{pollClipJobs}from '../services/clipJobs';
 import{pollWatchJobs}from '../services/watchJobs';
 import{refreshNewsBrief}from '../services/newsWire';
 import{jobProgress}from '../services/jobEta';
+import{stripLocalRows}from '../services/stripJobs';
 import{tlChartModel,tlSnapshot,tlFormatSnapshot,tlPlaceOrder,tlClosePosition,tlModifyPosition,tlPositions,MAX_QTY,MAX_OPEN_POSITIONS}from '../services/tradeLocker';
 import{recordTradeOpen,reconcileOpenTrades,traderJournalBlock,setStrategy,setTradeReview,TRADER_ID}from '../services/tradeJournal';
 import{loadKeys,loadGitHubToken}from '../services/keyStore';
@@ -317,16 +318,19 @@ export default function CommandScreen({navigation,route,embed}){
           getWatchJobs(12).catch(()=>[]),
         ]);
         if(!alive)return;
+        // Only work still going: a build with a PR waiting or a question, or a row nothing has moved for hours,
+        // is not "working" (owner, 2026-12-13: finished jobs never linger on the strip).
+        const live=stripLocalRows({watch:w,clip:c,build:b});
         const out=[];
-        for(const j of w){
+        for(const j of live.watch){
           const p=jobProgress('watch',j,watchHist,0.05);
           out.push({key:'watch:'+j.id,persona:j.persona||'rogue',label:j.status==='watching'?'watching a video':'video queued to watch',frac:p?.frac});
         }
-        for(const j of c){
+        for(const j of live.clip){
           const p=jobProgress('clip',j,clipHist,0.05);
           out.push({key:'clip:'+j.id,persona:'rogue',label:j.status==='editing'?'cutting a clip':'clip queued to edit',frac:p?.frac});
         }
-        for(const j of b)out.push({key:'build:'+j.id,persona:j.project_name?'ara':'jarvis',label:`building #${j.issue_number}`});
+        for(const j of live.build)out.push({key:'build:'+j.id,persona:j.project_name?'ara':'jarvis',label:`building #${j.issue_number}`});
         if(g.length)out.push({key:'forge',persona:'forge',label:g.length>1?`generating ${g.length} pieces`:'generating media'});
         setBgJobs(prev=>{
           if(prev.length===out.length&&out.every((x,i)=>x.key===prev[i]?.key&&x.label===prev[i]?.label&&x.frac===prev[i]?.frac))return prev;
