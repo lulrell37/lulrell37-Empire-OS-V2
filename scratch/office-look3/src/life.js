@@ -175,3 +175,5 @@ export class Life {
     return rl ? `${fl} · ${rl}` : fl;
   }
 }
+// the moodlet table, for modules that add their own (side.js: patrols with Batman, lab experiments)
+export const MOODLETS = MOODLET;

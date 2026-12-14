@@ -14,6 +14,7 @@ import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS} from './areas.js';
+import {Drive} from './drive.js';import {Side} from './side.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
 let talk=null,talkKeep=null,chatFocus=null;   // speaking with a persona: the app's chat window (or talkbox.js in a browser)
 
 const q=new URLSearchParams(location.search);
@@ -430,6 +431,7 @@ function step(dt){t+=dt;
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
+  drive.update(dt);side.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
   streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
   $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
@@ -459,6 +461,16 @@ function talkTick(){
   if(!talk.open){if(!chatFrac)talkKeep=null;return;}if(talkKeep)talkKeep();const n=talk.near&&talk.near();if(n&&Math.hypot(n[0]-P.x,n[1]-P.z)>16){talk.close();return;}talk.place();}
 function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(!window.__paused){step(dt);render(dt);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
+// ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
+const drive=new Drive({scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast,walkTo,exits:EXITS,busy:()=>busy,onExit:e=>act('exit',e)});
+const side=new Side({scene,world,groundY,areaAt,area:()=>area,P,life,toast,walkTo,places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
+  goTo:(x,z)=>{if(drive.driving)return drive.onTap({x,z});if(walkTo(x,z))showRing(x,z);},travel:id=>travel(id),
+  openDialogue:(d,f)=>openDialogue(d,f),closeDialogue:()=>closeDialogue(),dlgOpen:()=>dlgOpen,night:()=>sky.s.night>.5,advance:m=>sky.set(sky.hour+m/60),
+  stopCar:()=>drive.getOut(),driving:()=>drive.driving});
+// while driving a tap on the ground drives there (people and doors are for when he's on foot)
+{const tap0=handleTap;handleTap=(px,py)=>{if(drive.driving&&!busy){closeDialogue(false);drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
+// Batman's and S.T.E.P.H.A.N.I.E.'s dialogues carry the activity; its pick is handled by side.js
+{const od=openDialogue;openDialogue=(d,onPick)=>od(side.dress(d),op=>side.pick(op)?{text:'',opts:[]}:onPick(op));}
 await life.load().catch(e=>console.warn('life load failed',e&&e.message));
 if(life.s.player==='dion'){player=figs.dion;}
 {const pos=life.me.pos;if(pos&&!q.has('capture'))placeAs(pos);else{setMode('city');snapCam();}}hint();cam.yaw=0;cam.pitch=.95;cam.dist=P.mode==='city'?34:cam.dist;ui.start();
@@ -469,5 +481,6 @@ window.__game={life,ui,walkers,amen,api,switchPlayer,useFixture,figs,homes,get h
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
+Object.assign(window.__game,{drive,side});
 requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
 setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);
