@@ -14,7 +14,7 @@ import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS} from './areas.js';
-import {Drive} from './drive.js';import {Side} from './side.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
+import {Drive} from './drive.js';import {Side} from './side.js';import {reachNear} from './pick.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
 let talk=null,talkKeep=null,chatFocus=null;   // speaking with a persona: the app's chat window (or talkbox.js in a browser)
 
 const q=new URLSearchParams(location.search);
@@ -463,10 +463,17 @@ function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
 // ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
 const drive=new Drive({scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast,walkTo,exits:EXITS,busy:()=>busy,onExit:e=>act('exit',e)});
-const side=new Side({scene,world,groundY,areaAt,area:()=>area,P,life,toast,walkTo,places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
+const side=new Side({scene,world,groundY,areaAt,area:()=>area,P,life,toast,walkTo:(x,z,f,st)=>reachTo(x,z,f,st),places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
   goTo:(x,z)=>{if(drive.driving)return drive.onTap({x,z});if(walkTo(x,z))showRing(x,z);},travel:id=>travel(id),
   openDialogue:(d,f)=>openDialogue(d,f),closeDialogue:()=>closeDialogue(),dlgOpen:()=>dlgOpen,night:()=>sky.s.night>.5,advance:m=>sky.set(sky.hour+m/60),
   stopCar:()=>drive.getOut(),driving:()=>drive.driving});
+// Someone the walking grid can't reach (S.T.E.P.H.A.N.I.E. at her lab bench is closed in by the benches on the lab's 2 m grid, so
+// a tap on her did nothing): he walks to the closest point he can reach and they talk across the bench.
+function reachTo(x,z,then,stop=1.9){const nav=navFor();if(!nav)return false;const pa=nav.path(P.x,P.z,x,z),end=pa&&pa[pa.length-1];
+  if(end&&Math.hypot(end[0]-x,end[1]-z)<2.5)return walkTo(x,z,then,stop);
+  const r=reachNear(nav,P.x,P.z,x,z);if(!r||r[2]>14)return false;return walkTo(r[0],r[1],then);}
+{const ta=talkToActor;talkToActor=a=>{if(!a||a.resident||a.speed)return ta(a);const nav=navFor(),pa=nav&&nav.path(P.x,P.z,a.x,a.z),end=pa&&pa[pa.length-1];
+  if(nav&&!(end&&Math.hypot(end[0]-a.x,end[1]-a.z)<2.5)){closeDialogue();toast('Walking over to '+a.name+'…');if(reachTo(a.x,a.z,()=>actorMenu(a)))return;}return ta(a);};}
 // while driving a tap on the ground drives there (people and doors are for when he's on foot)
 {const tap0=handleTap;handleTap=(px,py)=>{if(drive.driving&&!busy){closeDialogue(false);drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
 // Batman's and S.T.E.P.H.A.N.I.E.'s dialogues carry the activity; its pick is handled by side.js
