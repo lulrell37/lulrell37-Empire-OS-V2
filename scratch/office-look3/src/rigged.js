@@ -44,7 +44,22 @@ export class RiggedBody{
     let relax=null;try{relax=makeRelaxedStand(root);}catch(e){console.warn('relaxed stand failed',this.id,e&&e.message);}   // bind pose: before any clip
     const mixer=new THREE.AnimationMixer(root);return{root,mixer,actions:{},cur:null,relax};}
   // Advance one model: rest the bones the stand touches, run the clips, then lay the stand over them by how much a standing clip shows.
-  _tick(m,dt){if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;
+  // The life sim's look on top of the clips (owner, 2026-12-13): a child's bigger head (one uniform scale on the head bone, never
+  // per axis) and a pregnancy bump (a soft shape in the top's own material that follows the lower spine). 0 / 1 = as built.
+  setLook(o={}){this.look={head:Math.max(.8,Math.min(1.5,+o.head||1)),belly:Math.max(0,Math.min(1,+o.belly||0))};}
+  _look(m){const L=this.look;if(!L)return;
+    if(m.head===undefined){m.head=null;m.spine=null;m.root.traverse(o=>{if(!o.isBone)return;const n=o.name.toLowerCase();if(!m.head&&/(^|[_:|])head$/.test(n))m.head=o;if(!m.spine&&/spine_?0?2$/.test(n))m.spine=o;});
+      if(!m.spine)m.root.traverse(o=>{if(!m.spine&&o.isBone&&/spine/i.test(o.name))m.spine=o;});}
+    if(m.head)m.head.scale.setScalar(L.head);
+    if(L.belly>0&&m.spine){if(!m.bump){let mat=null,skin=null;m.root.traverse(o=>{if(!o.isSkinnedMesh&&!o.isMesh)return;const n=(o.name+' '+(o.material&&o.material.name||'')).toLowerCase();if(!mat&&/shirt|top|dress|sweater|blouse|tank|hoodie|jacket|gown/.test(n))mat=o.material;if(!skin&&/body|skin/.test(n))skin=o.material;});
+        const src=Array.isArray(mat||skin)?(mat||skin)[0]:(mat||skin);const mm=src?src.clone():new THREE.MeshStandardMaterial({color:0x6a4a3a,roughness:.8});mm.side=THREE.FrontSide;
+        m.bump=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),mm);m.bump.name='pregnancy-bump';m.bump.castShadow=true;m.root.add(m.bump);}
+      // the spine bone's place in the body's own space, then forward (+z, the way every body faces) by the bump's size
+      const v=new THREE.Vector3();m.spine.getWorldPosition(v);m.root.worldToLocal(v);const b=L.belly,r=.07+.09*b;
+      m.bump.visible=true;m.bump.position.set(v.x,v.y-.12,v.z+.02+r*.55);m.bump.scale.set(r*1.05,r*1.1,r);}
+    else if(m.bump)m.bump.visible=false;}
+  _tick(m,dt){this._tick0(m,dt);this._look(m);}
+  _tick0(m,dt){if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;
     const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
     const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
     m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)));   // arms hang and swing against the legs

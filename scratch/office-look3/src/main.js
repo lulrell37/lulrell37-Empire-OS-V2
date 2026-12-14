@@ -223,7 +223,7 @@ function handleTap(px,py){if(busy||(play&&play.car.driving))return;closeDialogue
   // a door all count; and against each person walking about (residents, the crowd, the laptop walkers, the other playable
   // character). Whichever is in front wins. The screen-distance match below is only the fallback for things with no box.
   {const ray=rayAt(px,py),A={},B={};const who=pickWalker(ray,A),it=pickByRay(ray,rayItems(),itemFloor,Infinity,B);
-    if(who&&A.t<=B.t){if(who.k==='car'){play.tapCar();return;}if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else talkToActor(who.p);return;}if(it){hitThing(it);return;}}
+    if(who&&A.t<=B.t){if(who.k==='car'||who.k==='spot'){play.tap(who);return;}if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else talkToActor(who.p);return;}if(it){hitThing(it);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
@@ -411,7 +411,7 @@ const ui=new LifeUI({api,life,PERSONAS,ORDER,toast,onSwitch:switchPlayer,mount:d
 talk=new TalkBox({api,toast,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}});
 ui.onTalk=id=>speakWith(id);   // the phone's Messages
-const play=new LifePlay({cam,scene,life,toast,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s)});
+const play=new LifePlay({cam,scene,life,toast,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s),dialog:(d,h)=>openDialogue(d,h),closeDialog:()=>closeDialogue()});
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
 const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['wayne','cave','mansion','lab']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+

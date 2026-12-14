@@ -114,6 +114,24 @@ export const CRIMES = [
   ['Break-in', 'A window is smashed on a dark townhouse.'], ['Hostage standoff', 'A gunman is holding a hostage on a rooftop.'],
 ];
 
+// ---- where things happen in the world (owner, 2026-12-13: jobs and crime out in the city, not only from the panel). Each `at`
+// is snapped to the nearest walkable point of its area when the game builds the sign; the Life panel still works anywhere.
+export const WORKPLACES = {
+  office: { area: 'city', at: [33, -4], sign: '💼 EMPIRE DIGITAL · STAFF' },
+  barista: { area: 'city', at: [16, 6], sign: '☕ COFFEE BAR · NOW HIRING' },
+  mechanic: { area: 'city', at: [76, 6], sign: '🔧 AUTO SHOP · NOW HIRING' },
+  security: { area: 'city', at: [-54, -25], sign: '🛡 SECURITY OFFICE' },
+  chef: { area: 'city', at: [36, 6], sign: '🍽 RESTAURANT · KITCHEN DOOR' },
+  lab: { area: 'empirewood', at: [433, 15], sign: "🧪 S.T.E.P.H.A.N.I.E.'S LAB · STAFF" },
+};
+export const STREET_SPOTS = [
+  { id: 'corner', area: 'city', at: [4, 46], sign: '🌃 THE CORNER', kinds: ['sell'] },
+  { id: 'plaza', area: 'city', at: [-46, -3], sign: '👜 BUSY SIDEWALK', kinds: ['steal'] },
+  { id: 'lot', area: 'city', at: [97, 22], sign: '🚗 PARKING LOT', kinds: ['car'] },
+  { id: 'store', area: 'city', at: [117, 6], sign: '🏪 CORNER STORE', kinds: ['rob'] },
+  { id: 'jeweler', area: 'city', at: [25, -104], sign: '💎 JEWELER', kinds: ['heist'] },
+  { id: 'suburb', area: 'suburbs', at: [30, 150], sign: '🌙 BACK STREET', kinds: ['sell', 'steal', 'car'] },
+];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (r, a, b) => Math.round(a + r() * (b - a));
 const key2 = (a, b) => [a, b].sort().join('|');
@@ -363,6 +381,35 @@ export class Sim {
     if (j.perf >= 100 && j.level < c.levels.length - 1) { j.level++; j.perf = 20; text += ` 🎉 Promoted to ${c.levels[j.level][0]}!`; this.stat(who, 'promos'); }
     this.note(text, who); this.check(); this.save(); return { ok: true, text, hours: (c.end - c.start + 24) % 24 || 8 };
   }
+
+  // What a workplace sign offers (tap it in the city): work your shift if it's your job, else apply. Pure: {text, opts}.
+  workplaceMenu(career, hour, who = this.me) {
+    const c = CAREERS[career]; if (!c) return { text: '', opts: [] };
+    const p = this.person(who), j = this.job(who), shift = `Shift ${hr(c.start)}-${hr(c.end)}, $${c.levels[0][1]} a shift to start.`;
+    if (!p || (!isAdult(p) && p.stage !== 'teen')) return { text: `${c.name}. Too young to work here.`, opts: [] };
+    if (this.inJail(who)) return { text: `${c.name}. Can't come in from a cell.`, opts: [] };
+    if (j && j.career === career) {
+      const lvl = c.levels[j.level][0], day = Math.floor(this.now() / DAY);
+      if (j.lastDay === day) return { text: `${c.name}: you already worked today, ${lvl}. Come back tomorrow.`, opts: [] };
+      if (!this.onShift(hour, who)) return { text: `${c.name}: your shift as ${lvl} is ${hr(c.start)}-${hr(c.end)}.`, opts: [] };
+      return { text: `${c.name}: you're on the clock, ${lvl}.`, opts: [{ label: '💼 Start your shift', k: 'work' }] };
+    }
+    return { text: `${c.name} is hiring. ${shift}${j ? ` (You'd leave ${CAREERS[j.career].name}.)` : ''}`, opts: [{ label: `📝 Apply here (${c.levels[0][0]})`, k: 'apply' }] };
+  }
+  // What a street spot offers (only the jobs that fit that spot; night-only ones say so).
+  spotMenu(spotId, hour, where, who = this.me) {
+    const sp = STREET_SPOTS.find((x) => x.id === spotId); if (!sp) return { text: '', opts: [] };
+    const p = this.person(who);
+    if (!p || (!isAdult(p) && p.stage !== 'teen')) return { text: 'Not a kid.', opts: [] };
+    if (this.inJail(who)) return { text: 'You are in jail. Life › Street to pay bail.', opts: [] };
+    const st = this.street(who), opts = this.streetOptions(hour, who).filter((o) => sp.kinds.includes(o.k));
+    const locked = sp.kinds.filter((k) => STREET[k].minRep && st.rep < STREET[k].minRep).map((k) => `${STREET[k].label} needs street rep ${STREET[k].minRep}.`);
+    return { text: `${sp.sign.replace(/^\S+\s/, '')}. Street rep ${Math.round(st.rep)}, police heat ${Math.round(st.heat)}.${locked.length ? ' ' + locked.join(' ') : ''}`, opts: opts.map((o) => ({ label: o.label, k: 'crime', v: o.k, off: o.off })) };
+  }
+  // How far along a pregnancy is (0..1), for the body's bump; 0 when not expecting.
+  bump(id) { const q = this.s.pregnancies.find((x) => x.mother === id); if (!q) return 0; if (q.ready) return 1; const span = Math.max(1, (q.due || 0) - (q.start || 0)); return clamp((this.now() - (q.start || 0)) / span, 0.05, 1); }
+  // Everyone the game draws living in a house he can walk into ('tarell' or 'dion'): canon family and the kids born or adopted.
+  household() { return Object.values(this.s.people).filter((p) => (p.home === 'dion' || p.home === 'tarell') && !p.persona && !p.playable && !String(p.id).startsWith('npc:') && !String(p.id).startsWith('actor:')).map((p) => p.id); }
 
   // ---- the street (in-game crime with police, jail and reputation)
   street(who = this.me) { return this.s.street[who] || (this.s.street[who] = { rep: 0, heat: 0, jailUntil: 0, earned: 0, busts: 0, jobs: 0 }); }

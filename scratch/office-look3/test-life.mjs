@@ -85,6 +85,62 @@ ok(pt.ok&&pt.n>=2&&pt.inCity,'patrol: crime markers on walkable ground in the ci
 const st=await JA(`const m=g.play.crimeMarks[0];g.P.x=m.x;g.P.z=m.z;for(let i=0;i<40;i++){g.step(.1);await new Promise(r=>setTimeout(r,30));}return {left:g.play.crimeMarks.length,stops:g.sim.heroOf().stops+(g.sim.s.log.slice(-1)[0]||{}).text}`);
 ok(st.left===pt.n-1,'walking up to a marker resolves the crime: '+st.stops);
 await shot('patrol');
+// ---- Batman walks with him on the patrol, keeps up when he moves, and goes home when it ends
+const bm=await JA(`const P=g.P;for(let i=0;i<10;i++)g.step(.1);const b=g.play.bat;const d0=b?Math.hypot(b.x-P.x,b.z-P.z):99;
+  const n=g.world.nav.nearest(P.x+12,P.z,6)||[P.x,P.z];g.walkTo(n[0],n[1],null,.5);for(let i=0;i<60;i++){g.step(.1);await new Promise(r=>setTimeout(r,20));}
+  const d1=Math.hypot(b.x-P.x,b.z-P.z),onNav=g.world.nav.at(b.x,b.z),vis=b.fig.visible;let mesh=0;b.fig.traverse(o=>{if(o.isMesh)mesh++;});
+  return {d0,d1,onNav,vis,mesh,label:b.fig.name}`);
+console.log('  ',JSON.stringify(bm));
+ok(bm.vis&&bm.d0<3&&bm.d1<4&&bm.onNav,'Batman walks beside him on patrol and keeps up');
+ok(bm.mesh>10,'Batman is the Wayne Manor Batman (cowl, cape, bat) with '+bm.mesh+' meshes');
+await shot('batman');
+// ---- signs in the city: every workplace and street spot, on walkable ground in its own area
+const sg=await J(`return g.play.spots.map(s=>({id:s.id,area:s.area,ok:g.world.nav.at(s.x,s.z)&&g.areaAt(s.x,s.z)===s.area,vis:s.g.visible,x:s.x,z:s.z}))`);
+ok(sg.length===12&&sg.every(s=>s.ok),'12 signs (6 workplaces, 6 street spots) on walkable ground in their areas: '+sg.filter(s=>!s.ok).map(s=>s.id).join(','));
+ok(sg.filter(s=>s.area==='city').every(s=>s.vis)&&sg.filter(s=>s.area!=='city').every(s=>!s.vis),'only the signs of the area he is in show');
+{const fs=[];for(const a of sg)for(const b2 of sg)if(a!==b2&&Math.hypot(a.x-b2.x,a.z-b2.z)<6)fs.push(a.id+'~'+b2.id);ok(!fs.length,'signs are apart from each other '+fs.join(' '));}
+// tap the coffee bar sign: walk there, apply, then (on shift) work the shift: game cash only
+const ws=await JA(`g.sim.endPatrol();g.sky.auto=false;g.sky.set(10);const sp=g.play.spots.find(s=>s.id==='work:barista');g.play.tap({k:'spot',p:sp});
+  for(let i=0;i<200&&document.getElementById('dlg').style.display!=='block';i++){g.step(.1);await new Promise(r=>setTimeout(r,15));}
+  const d=document.getElementById('dlg'),btn=t=>[...d.querySelectorAll('button')].find(b=>t.test(b.textContent));const open=d.style.display==='block',who=d.querySelector('.who').textContent,near=Math.hypot(g.P.x-sp.x,g.P.z-sp.z);
+  btn(/Apply here/).click();const job=g.sim.job().career;const c0=g.sim.cash();const w=btn(/Start your shift/);if(w)w.click();for(let i=0;i<60;i++){g.step(.1);await new Promise(r=>setTimeout(r,20));}
+  return {open,who,near,job,paid:g.sim.cash()-c0,closed:d.style.display!=='block'}`);
+console.log('  ',JSON.stringify(ws));
+ok(ws.open&&/Coffee/.test(ws.who)&&ws.near<4,'tapping the coffee bar sign walks there and opens its menu');
+ok(ws.job==='barista'&&ws.paid>0&&ws.closed,'apply at the sign, then start the shift there: paid $'+ws.paid+' Empire City dollars');
+// a street spot: the jobs that fit it (the busy sidewalk: pickpocketing), done from the sign
+const ss=await JA(`const sp=g.play.spots.find(s=>s.id==='street:plaza');g.P.x=sp.x;g.P.z=sp.z+1;g.play.tap({k:'spot',p:sp});const d=document.getElementById('dlg');
+  const labels=[...d.querySelectorAll('button')].map(b=>b.textContent);const s0=g.sim.street().jobs;[...d.querySelectorAll('button')].find(b=>/Steal/.test(b.textContent)).click();for(let i=0;i<40;i++){g.step(.1);await new Promise(r=>setTimeout(r,20));}
+  return {labels,did:g.sim.street().jobs-s0}`);
+ok(ss.labels.some(l=>/Steal/.test(l))&&!ss.labels.some(l=>/Sell|heist|Rob/i.test(l))&&ss.did===1,'the busy sidewalk offers only pickpocketing, and it runs from the sign: '+ss.labels.join(' / '));
+await E(`document.getElementById('dlg').style.display='none';window.__game.sim.street().jailUntil=0;1`);
+// a real tap on the sign (screen point) opens it too
+const tp=await JA(`const sp=g.play.spots.find(s=>s.id==='street:corner');g.P.x=sp.x;g.P.z=sp.z+5;g.P.path=null;g.snapCam();for(let i=0;i<5;i++)g.step(.05);g.render(.016,true);const p=g.project(sp.x,2.2,sp.z);
+  g.tap(p.x,p.y);for(let i=0;i<120&&document.getElementById('dlg').style.display!=='block';i++){g.step(.1);await new Promise(r=>setTimeout(r,15));}const d=document.getElementById('dlg');const r={open:d.style.display==='block',who:d.querySelector('.who')&&d.querySelector('.who').textContent};d.style.display='none';return r;`);
+ok(tp.open&&/CORNER/.test(tp.who),'tapping a sign on screen opens it: '+tp.who);
+// ---- a baby born at home: a bassinet in his house; aged up to a toddler: a rigged body with a child's bigger head
+const kid=await JA(`const r=g.sim.newKid([g.life.s.player],'Ava','f','test');g.enterHome(g.life.s.player==='dion'?'dion':'tarell');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
+  for(let i=0;i<20;i++)g.step(.1);const m=g.play.members.find(x=>x.id===r.id);let bass=false;m&&m.fig.traverse(o=>{if(o.name==='bassinet')bass=true;});
+  const pk=g.play.pickables().some(p=>p.p===m);const raise=g.play.socialExtra({id:r.id,name:'Ava'}).opts.map(o=>o.label);return {id:r.id,kind:m&&m.kind,vis:m&&m.fig.visible,bass,pk,raise,home:g.P.home}`);
+console.log('  ',JSON.stringify(kid));
+ok(kid.kind==='baby'&&kid.vis&&kid.bass&&kid.pk,'a new baby shows in a bassinet at home and can be tapped');
+ok(kid.raise.some(o=>/Feed/.test(o))&&kid.raise.some(o=>/Cuddle/.test(o)),'raising a baby from the social menu: '+kid.raise.join(', '));
+await shot('baby');
+const tod=await JA(`g.sim.ageUp('${kid.id}');for(let i=0;i<30;i++){g.step(.1);await new Promise(r=>setTimeout(r,80));}const m=g.play.members.find(x=>x.id==='${kid.id}');
+  for(let i=0;i<100&&!(m&&m.body);i++){g.step(.1);await new Promise(r=>setTimeout(r,80));}g.step(.1);let head=null;m&&m.body&&m.body.active.root.traverse(o=>{if(o.isBone&&o.name==='Head')head=o.scale.x;});
+  return {kind:m&&m.kind,body:!!(m&&m.body),scale:m&&m.body&&m.body.group.scale.x,head,stage:g.sim.person('${kid.id}').stage}`);
+console.log('  ',JSON.stringify(tod));
+ok(tod.stage==='toddler'&&tod.kind==='body'&&tod.body&&tod.scale<.6&&tod.head>1.2,'aged up: a toddler on a photo-built body, small, with a bigger head');
+await shot('toddler');
+// ---- pregnancy shows: Elisa expecting in Dion's house has a bump in her top's own material
+const pg=await JA(`g.leaveHome&&g.leaveHome();g.sim.s.pregnancies.push({mother:'elisa',father:'dion',start:Date.now()-864e5,due:Date.now()+864e5,ready:false});g.travel('dion');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
+  g.enterHome('dion');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}const m=g.play.members.find(x=>x.id==='elisa');g.P.x=m.x;g.P.z=m.z+2;for(let i=0;i<20;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}
+  let bump=null,hb=null;m.body.active.root.traverse(o=>{if(o.name==='pregnancy-bump')bump={vis:o.visible,r:o.scale.x,mat:o.material.name};});const dm=g.play.members.find(x=>x.id==='dina');dm.body.active.root.traverse(o=>{if(o.name==='pregnancy-bump'&&o.visible)hb=1;});
+  return {bump,dinaBump:hb}`);
+console.log('  ',JSON.stringify(pg));
+ok(pg.bump&&pg.bump.vis&&pg.bump.r>.1,'a pregnancy shows as a bump on her body ('+(pg.bump&&pg.bump.mat)+')');
+ok(!pg.dinaBump,'no bump on anyone not expecting');
+await shot('pregnant');
 // ---- money rule
 ok(JSON.stringify(await J('return g.life.s.money'))===JSON.stringify(money0),'his real pocket and bank never moved');
 ok(b.errors.length===0,'no page errors '+b.errors.slice(0,3).join(' | '));

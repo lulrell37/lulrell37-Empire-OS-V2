@@ -131,6 +131,37 @@ const imp = (f) => import(pathToFileURL(path.join(SRC, f)).href);
   sim.setAspiration('hero'); assert(sim.progress().find((p) => p.k === 'stop3').done);
   sim.setAspiration('nope'); assert.strictEqual(sim.goal().asp, 'hero');
 
+  // ---- jobs and crime from places in the city (signs): workplace menu, street spot menu
+  {
+    const f = mk(); const z = f.sim; T += 864e5 * 3;
+    assert.deepStrictEqual(Object.keys(S.WORKPLACES).sort(), Object.keys(S.CAREERS).sort(), 'every career has a workplace sign');
+    for (const sp of S.STREET_SPOTS) for (const k of sp.kinds) assert(S.STREET[k], 'street spot kinds are real street jobs: ' + k);
+    assert(Object.keys(S.STREET).every((k) => S.STREET_SPOTS.some((sp) => sp.kinds.includes(k))), 'every street job has a place to do it');
+    let m = z.workplaceMenu('barista', 10); assert(m.opts.some((o) => o.k === 'apply'), 'not hired: apply here');
+    z.apply('barista'); m = z.workplaceMenu('barista', 10); assert(m.opts.some((o) => o.k === 'work'), 'on shift: start your shift');
+    m = z.workplaceMenu('barista', 20); assert(!m.opts.length && /shift/.test(m.text), 'off shift: says the hours, no button');
+    m = z.workplaceMenu('office', 10); assert(m.opts.some((o) => o.k === 'apply') && /leave Coffee bar/.test(m.text), 'another workplace: apply, says you would leave');
+    const w = z.work(10); assert(w.ok); m = z.workplaceMenu('barista', 10); assert(!m.opts.length && /already worked/.test(m.text), 'worked today: come back tomorrow');
+    assert.deepStrictEqual(z.workplaceMenu('nope', 10), { text: '', opts: [] });
+    m = z.spotMenu('corner', 12, 'city'); assert(m.opts.length === 1 && m.opts[0].v === 'sell' && m.opts[0].off, 'the corner sells at night only');
+    m = z.spotMenu('corner', 22, 'city'); assert(!m.opts[0].off, 'at night it is on');
+    m = z.spotMenu('store', 12, 'city'); assert(!m.opts.length && /needs street rep 15/.test(m.text), 'robbing a store needs rep, and says so');
+    z.street().rep = 20; m = z.spotMenu('store', 12, 'city'); assert(m.opts.some((o) => o.v === 'rob'));
+    assert.deepStrictEqual(z.spotMenu('nope', 12, 'city'), { text: '', opts: [] });
+    z.me = 'tarell'; z.s.people.tarell.stage = 'child'; assert(!z.spotMenu('plaza', 12, 'city').opts.length && !z.workplaceMenu('office', 10).opts.length, 'a child gets no crime and no job'); z.s.people.tarell.stage = 'adult';
+    z.street().jailUntil = T + 36e5; assert(!z.spotMenu('plaza', 12, 'city').opts.length && !z.workplaceMenu('barista', 10).opts.length, 'jail: nothing'); z.street().jailUntil = 0;
+    // pregnancy bump grows with time; household lists who the game draws in the houses
+    assert.strictEqual(z.bump('elisa'), 0);
+    z.s.pregnancies.push({ mother: 'elisa', father: 'dion', start: T, due: T + 2 * 864e5, ready: false });
+    const b0 = z.bump('elisa'); T += 864e5; const b1 = z.bump('elisa'); assert(b0 > 0 && b0 < b1 && b1 <= 1, 'bump grows: ' + b0 + ' ' + b1);
+    z.s.pregnancies[0].ready = true; assert.strictEqual(z.bump('elisa'), 1);
+    const hh = z.household(); assert(['elisa', 'dina', 'deandre', 'dino'].every((x) => hh.includes(x)), 'Dion\'s family is in the household');
+    assert(!hh.includes('stephanie') && !hh.includes('dion') && !hh.includes('tarell') && !hh.includes('malaysia'), 'personas, playable characters and the mansion are not');
+    const kid = z.newKid(['tarell'], 'Ava', 'f', 'test'); assert(z.household().includes(kid.id) && z.person(kid.id).home === 'tarell', 'a new baby lives in his house and is drawn');
+    z.s.people['npc:Zed'] = { id: 'npc:Zed', name: 'Zed', stage: 'adult', parents: [], skills: {}, home: 'tarell' }; assert(!z.household().includes('npc:Zed'), 'met people are never drawn twice');
+    assert.strictEqual(JSON.stringify(f.L.s.money), JSON.stringify(mk().L.s.money), 'signs never touch real money');
+  }
+
   // ---- THE MONEY RULE: his real pocket and bank never moved
   assert.strictEqual(JSON.stringify(L.s.money), realMoney, 'real money untouched by jobs, crime, houses, cars, bail');
   const src = require('fs').readFileSync(path.join(SRC, 'sim.js'), 'utf8');
