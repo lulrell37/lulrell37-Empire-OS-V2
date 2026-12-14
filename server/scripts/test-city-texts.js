@@ -20,6 +20,7 @@ const msgs = [];
 let seq = 0;
 let clock = 1797184000000;
 const query = async (sql, p) => {
+  if (/COUNT\(\*\)::int AS n FROM city_npc_msgs/.test(sql)) return { rows: [{ n: msgs.filter((m) => m.thread.startsWith(p[0].replace('%', '')) && m.role === 'first' && m.ts > p[1]).length }] };
   if (/^SELECT data FROM city_npc_people/.test(sql)) return { rows: people.has(p[0]) ? [{ data: people.get(p[0]) }] : [] };
   if (/^INSERT INTO city_npc_people/.test(sql)) { if (!people.has(p[0])) people.set(p[0], JSON.parse(p[1])); return { rows: [] }; }
   if (/FROM city_npc_msgs WHERE thread/.test(sql)) return { rows: msgs.filter((m) => m.thread === p[0]).sort((a, b) => b.ts - a.ts || b.id - a.id).slice(0, p[1]) };
@@ -135,6 +136,70 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   assert.deepStrictEqual([a.body.reply, b.body.reply], ['reply 1', 'reply 2']);
   assert.deepStrictEqual(seen, [2, 4], 'second call had the first exchange');
 
+  // ---- texting first (owner, 2026-12-13) and the conversation moving the relationship
+  const first = (id, body) => call(`/npc/${enc(id)}/first`, { method: 'POST', body });
+  const kim = { ...dee, id: 'npc:20', name: 'Kim' };
+  clock = Date.UTC(2026, 11, 14, 17, 0);   // noon ET
+  let gc = grokCalls.length;
+  // no relationship: nobody texts first, no Grok call (also a bad/missing rel and a stranger who dislikes him)
+  for (const rel of [undefined, {}, { friend: 10 }, { friend: -50 }, { friend: 'lots' }, 'partner']) {
+    r = await first('npc:20', { player: 'tarell', contact: kim, rel });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.skipped, 'no relationship yet', JSON.stringify(rel));
+  }
+  assert.strictEqual(grokCalls.length, gc, 'no Grok call for an acquaintance');
+  // quiet hours (2 AM and 11:30 PM ET): no text, no call
+  for (const t of [Date.UTC(2026, 11, 14, 7, 0), Date.UTC(2026, 11, 15, 4, 30)]) { clock = t; r = await first('npc:20', { player: 'tarell', contact: kim, rel: { romance: 80 } }); assert.strictEqual(r.body.skipped, 'quiet hours'); }
+  assert.strictEqual(grokCalls.length, gc);
+  // a crush texts first in daytime: one Grok call, in character, the hidden MOOD line never reaches him
+  clock = Date.UTC(2026, 11, 14, 17, 0);
+  grokImpl = async () => 'Kim: hey you, thinking about that coffee place\nMOOD: flirty';
+  r = await first('npc:20', { player: 'tarell', contact: kim, rel: { friend: 30, romance: 20 } });
+  assert.strictEqual(r.body.text, 'hey you, thinking about that coffee place', JSON.stringify(r.body));
+  assert.strictEqual(r.body.kind, 'crush'); assert.strictEqual(grokCalls.length, gc + 1);
+  const fsys = grokCalls[gc].map((m) => m.content).join('\n');
+  assert(/crush on him/.test(fsys) && /text him first/.test(fsys), fsys);
+  assert.strictEqual(r.body.messages[r.body.messages.length - 1].role, 'them');
+  // never a second text first while the last one is unanswered, however close they are
+  clock += 30 * 3600e3;
+  r = await first('npc:20', { player: 'tarell', contact: kim, rel: { romance: 90 } });
+  assert.strictEqual(r.body.skipped, 'waiting on his answer'); assert.strictEqual(grokCalls.length, gc + 1);
+  // he answers; the reply's mood comes back as a relationship change and the MOOD line is not stored or shown
+  grokImpl = async () => 'haha ok it is a date\nMOOD: flirty';
+  clock = Date.UTC(2026, 11, 15, 18, 0);
+  r = await call(`/npc/${enc('npc:20')}`, { method: 'POST', body: { player: 'tarell', contact: kim, text: 'Saturday then?', rel: { friend: 30, romance: 20 } } });
+  assert.strictEqual(r.body.reply, 'haha ok it is a date'); assert.strictEqual(r.body.tone, 'flirty'); assert.deepStrictEqual(r.body.delta, { friend: 1, romance: 2 });
+  assert(!r.body.messages.some((m) => /MOOD/.test(m.content)), 'MOOD never stored');
+  assert(/crush on him/.test(grokCalls[grokCalls.length - 1][0].content), 'the reply knows the relationship');
+  // the gap fits the relationship: a crush waits 6 hours after the last message
+  gc = grokCalls.length;
+  grokImpl = async () => 'you up to anything?';
+  clock += 2 * 3600e3; r = await first('npc:20', { player: 'tarell', contact: kim, rel: { romance: 20 } }); assert.strictEqual(r.body.skipped, 'too soon');
+  assert.strictEqual(grokCalls.length, gc);
+  // a partner only waits 3: and the daily cap holds across everyone
+  clock = Date.UTC(2026, 11, 16, 14, 0);
+  for (let i = 0; i < texts.FIRST_PER_DAY; i++) { r = await first(`npc:${30 + i}`, { player: 'tarell', contact: { ...dee, id: `npc:${30 + i}`, name: 'P' + i }, rel: { romance: 80 } }); assert.strictEqual(r.body.text, 'you up to anything?', JSON.stringify(r.body)); clock += 60e3; }
+  r = await first('npc:40', { player: 'tarell', contact: { ...dee, id: 'npc:40', name: 'Q' }, rel: { romance: 80 } });
+  assert.strictEqual(r.body.skipped, 'daily limit');
+  r = await first('npc:41', { player: 'dion', contact: { ...dee, id: 'npc:41', name: 'Q' }, rel: { friend: 60 } });
+  assert.strictEqual(r.body.text, 'you up to anything?', "Dion's cap is his own");
+  // family is warm, never flirty; personas never text through here
+  assert(/no flirting ever/.test(texts.systemPrompt(texts.cleanPerson('npc:1', dee), 'tarell', { family: true, romance: 90 })));
+  assert.strictEqual(texts.relKind({ family: true, romance: 90 }), 'family');
+  assert.strictEqual((await first('actor:batman', { player: 'tarell', contact: { ...dee, id: 'actor:batman' }, rel: { romance: 80 } })).status, 400);
+  // a failing Grok on a first text is logged and nothing is stored
+  grokImpl = async () => { throw new Error('xai 429: slow down'); };
+  clock = Date.UTC(2026, 11, 17, 15, 0);
+  const nBefore = msgs.length;
+  r = await first('npc:50', { player: 'tarell', contact: { ...dee, id: 'npc:50', name: 'Zed' }, rel: { friend: 85 } });
+  assert.strictEqual(r.status, 502); assert.strictEqual(msgs.length, nBefore);
+  assert(errors.some((e) => /city texts failed: Zed \(npc:50\) first text/.test(e)));
+  // MOOD parsing: own line, inline, unknown word, a sentence that merely says "mood"
+  assert.deepStrictEqual(texts.splitMood('ok\nMOOD: upset'), { text: 'ok', tone: 'upset' });
+  assert.deepStrictEqual(texts.splitMood('ok MOOD: cold.'), { text: 'ok', tone: 'cold' });
+  assert.deepStrictEqual(texts.splitMood('ok\nMOOD: ecstatic'), { text: 'ok', tone: 'neutral' });
+  assert.deepStrictEqual(texts.splitMood('my mood is great today'), { text: 'my mood is great today', tone: 'neutral' });
+  grokImpl = async (m) => `hey, it's me (${m.length})`;
+
   // The default brain: Grok through the subscription-first path, nothing else.
   texts._setDeps({ query, roster: () => ROSTER, now: () => ++clock, waitMs: 200 });
   r = await call(`/npc/${enc('npc:1')}`, { method: 'POST', body: { player: 'tarell', contact: dee, text: 'default brain' } });
@@ -143,9 +208,9 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   const llmSrc = require('fs').readFileSync(path.join(__dirname, '..', 'llm.js'), 'utf8');
   assert(/if \(provider === 'xai'\) return require\('\.\/grokSub'\)\.subThenKey/.test(llmSrc), 'xai goes subscription first');
 
-  // Nothing in the module texts first or runs on a timer.
+  // Nothing in the module runs on a timer: first texts happen only when the game asks.
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'cityTexts.js'), 'utf8');
-  assert(!/setInterval|cron|schedule\(/.test(src), 'no background loop');
+  assert(!/setInterval|setTimeout\(\s*first|cron|schedule\(/.test(src), 'no background loop');
   assert(!/telegram|sendMessage/i.test(src.replace(/Telegram is untouched/, '')), 'no Telegram');
 
   // The save's contacts: joined across devices, first meeting wins, newest "last texted" kept.

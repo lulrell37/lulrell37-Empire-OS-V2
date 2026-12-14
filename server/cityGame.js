@@ -47,7 +47,7 @@ function mergeContacts(a, b) {
       if (!p || !q) { m[id] = p || q; continue; }
       const pa = Number(p.met && p.met.at) || Infinity, qa = Number(q.met && q.met.at) || Infinity;
       const first = qa < pa ? q : p, other = first === p ? q : p;
-      m[id] = { ...other, ...first, last: Math.max(Number(p.last) || 0, Number(q.last) || 0) || undefined };
+      m[id] = { ...other, ...first, last: Math.max(Number(p.last) || 0, Number(q.last) || 0) || undefined, lastIn: Math.max(Number(p.lastIn) || 0, Number(q.lastIn) || 0) || undefined };
     }
     out[player] = m;
   }

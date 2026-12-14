@@ -11,7 +11,8 @@
 //   GET  /game/hud                   -> the in-game HUD in one call; a failing section is { error } alone
 //   POST /game/phone-notify { app, title, text, t, key } -> { ok, dup }  his phone's notifications (modules/notify-forward)
 //   GET  /game/npc/:id?player=       -> { person, messages }   a person he met in the game and his texts with them
-//   POST /game/npc/:id { player, contact, text } -> { reply, person, messages } | { pending, … }   one Grok reply (server/cityTexts.js)
+//   POST /game/npc/:id { player, contact, text, rel } -> { reply, tone, delta, person, messages } | { pending, … }   one Grok reply (server/cityTexts.js)
+//   POST /game/npc/:id/first { player, contact, rel } -> { text, … } | { skipped }   they text him first (rules in code, then one Grok call)
 //   /game/tg/…                       his personal Telegram (server/tgUser.js): status, login, code, logout,
 //                                    dialogs, messages/:peerId, send, read, and (owner, 2026-12-13: "work like the
 //                                    actual telegram… type and speak… see the profile pictures"):
@@ -294,6 +295,10 @@ router.get('/npc/:id', async (req, res) => {
 });
 router.post('/npc/:id', async (req, res) => {
   try { res.json(await d().texts().send(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc text'); }
+});
+// Someone he has a relationship with texts him first (the game picks when; every rule is in cityTexts.first).
+router.post('/npc/:id/first', async (req, res) => {
+  try { res.json(await d().texts().first(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc first text'); }
 });
 
 // His personal Telegram: his own taps in the game only.
