@@ -26,6 +26,8 @@ const MOODLET = {
   hugged: ['A good hug', 'happy', 2, 3], flirt: ['Flirting', 'flirty', 2, 3], kiss: ['A kiss', 'flirty', 3, 4],
   argued: ['Had an argument', 'angry', -3, 4], rejected: ['Got turned down', 'embarrassed', -2, 3],
   talked: ['Caught up with someone', 'happy', 1, 2], deep: ['A real conversation', 'inspired', 2, 4],
+  danced: ['Danced it out', 'happy', 2, 3], date: ['A great date', 'flirty', 3, 6], engaged: ['Engaged!', 'happy', 4, 12],
+  fought: ['Got into a fight', 'angry', -4, 4], workout: ['Worked out', 'energized', 2, 3], calm: ['Calm and centred', 'focused', 2, 3],
   coffee: ['Coffee', 'energized', 1, 2], tv: ['Good show', 'happy', 1, 2], work: ['Got work done', 'focused', 2, 3],
 };
 export const MOOD_LOOK = {
@@ -171,7 +173,7 @@ export class Life {
   relLabel(r) {
     const f = r.friend;
     const fl = f >= 80 ? 'Best friends' : f >= 50 ? 'Good friends' : f >= 20 ? 'Friends' : f > -20 ? 'Acquaintances' : f > -60 ? 'Disliked' : 'Enemies';
-    const rl = r.family ? 'Family' : r.romance >= 70 ? 'Partner' : r.romance >= 40 ? 'Dating' : r.romance >= 15 ? 'Crush' : '';
+    const rl = r.family ? 'Family' : r.engaged ? 'Engaged' : r.partner || r.romance >= 70 ? 'Partner' : r.romance >= 40 ? 'Dating' : r.romance >= 15 ? 'Crush' : '';
     return rl ? `${fl} · ${rl}` : fl;
   }
 }

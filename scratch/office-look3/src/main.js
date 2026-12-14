@@ -8,8 +8,8 @@ import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
-import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars} from './social.js';
-import {buildAmenities,USES,menuFor} from './amenities.js';import {buildTrees} from './trees.js';import {LifeUI} from './lifeui.js';
+import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,runSocial,socialGroups,relBars} from './social.js';import {openPie,closePie,pieOpen} from './pie.js';import {startGesture,gesturePose,gestureLive,socialAnim,SELF_ACTS,clock} from './gestures.js';
+import {buildAmenities,USES,menuFor,actionsFor,isDirect} from './amenities.js';import {buildTrees} from './trees.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
@@ -128,7 +128,7 @@ function fmtClock(){const h=sky.hour,hh=Math.floor(h),mm=Math.floor((h-hh)*60);c
 const fade=$('fade');if(q.has('capture'))fade.style.transition='none';function fadeTo(a,ms=450){fade.style.transitionDuration=ms+'ms';fade.style.opacity=a;}
 
 // ---- walking
-function walkTo(x,z,onArrive,stopShort=0){const nav=navFor();if(!nav)return false;let pa=nav.path(P.x,P.z,x,z);if(!pa)return false;
+function walkTo(x,z,onArrive,stopShort=0){const nav=navFor();if(!nav)return false;P.gesture=null;let pa=nav.path(P.x,P.z,x,z);if(!pa)return false;
   if(stopShort>0&&pa.length){const l=pa[pa.length-1],pr=pa.length>1?pa[pa.length-2]:[P.x,P.z];const dx=l[0]-pr[0],dz=l[1]-pr[1],d=Math.hypot(dx,dz);if(d>stopShort+.2){pa[pa.length-1]=[l[0]-dx/d*stopShort,l[1]-dz/d*stopShort];}else if(pa.length>1)pa.pop();else pa=[];}
   P.path=pa;P.onArrive=onArrive||null;P.arrived=false;if(!pa.length&&onArrive){const f=onArrive;P.onArrive=null;f();}return true;}
 function navFor(){return P.mode==='city'?world.nav:P.mode==='office'?office.nav:P.mode==='home'?home.nav:places.navFor(P.mode);}
@@ -139,7 +139,7 @@ function updatePlayer(dt){let moving=false;
   if(P.path&&P.path.length){const t=P.path[0],dx=t[0]-P.x,dz=t[1]-P.z,d=Math.hypot(dx,dz);const run=P.path.length>2||d>14;const sp=P.speed*(run?1.45:1);
     if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}
   P.moving=moving;P.y=baseY();
-  player.position.set(P.x,P.y,P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),emote:!moving&&P.act?P.act.emote:null},dt);
+  player.position.set(P.x,P.y,P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),emote:!moving&&P.act?P.act.emote:null,gesture:moving||P.act?null:gesturePose(P.gesture)},dt);
   if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.8);ring.scale.setScalar(1+(1-ring.material.opacity)*.6);}}
 
 // ---- personas
@@ -165,7 +165,7 @@ function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
     else if(a.state==='idle'){a.wait-=dt;if(a.wait<=0)sendDesk(a);}
     const moving=a.state==='go'&&a.path&&a.path.length>0,held=a.state==='held';if(id==='ara')araBoard.visible=!!a.rounds;
     f.position.set(a.x,OFFY+(held?.45:0),a.z);f.rotation.y=a.yaw+(held?Math.sin(performance.now()*.01)*.2:0);
-    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:id===selected&&a.state!=='go'},dt);}}
+    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:(id===selected||isPartner(a))&&a.state!=='go'&&!gestureLive(a),gesture:moving||held?null:gesturePose(a.gesture)},dt);}}
 
 // ---- clicks / picking
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -191,19 +191,21 @@ function interactables0(){if(P.mode==='cave'||P.mode==='lab')return places.inter
   return[{k:'pc',x:home.pc.x,z:home.pc.z,r:1.6,go:home.pc.go,box:home.pc.box},{k:'hdoor',x:home.door.x,z:home.door.z,r:2.2,go:[home.door.x,home.door.z-.7],box:home.door.box},{k:'bed',x:home.bed.x,z:home.bed.z,r:2.2,go:home.bed.go,box:home.bed.box}];}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
-function useFixture(it){const u=USES[it.use];if(!u||busy)return;busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
+function useFixture(it,use){use=USES[use]?use:it.use;const u=USES[use];if(!u||busy)return;closePie();busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
   P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
   if(pl.on!=null){const f=pl.on;P.x=it.x+(sx-it.x)*f;P.z=it.z+(sz-it.z)*f;if(pl.sit)P.yaw=Math.atan2(sx-it.x,sz-it.z);}
-  P.act={sit:!!pl.sit,emote:pl.emote||null,hide:!!pl.hide,use:it.use};toast(life.who.name+': '+u.verb+'…',2400);
+  P.act={sit:!!pl.sit,emote:pl.emote||null,hide:!!pl.hide,use};toast(life.who.name+': '+u.verb+'…',2400);
   later(()=>{sky.set(sky.hour+u.mins/60);life.lastHour=null;life.fill(u.fx,u.moodlet);life.save();P.act=null;P.x=sx;P.z=sz;
-    toast(it.use==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;},(u.secs||2.2)*1000);}
-// the tap menu for a fixture: what it does, plus the rest of that bathroom / kitchen (amenities.js menuFor)
-function fixtureMenu(it){const L=menuFor(it,amen.spots);const opts=L.map((s,i)=>({label:USES[s.use].menu||USES[s.use].verb,k:'use',i}));
-  openDialogue({who:it.name,text:L.length>1?'What do you want to do?':USES[it.use].verb+'?',options:[...opts,{label:'Never mind',end:true}]},op=>{const s=L[op.i];
-    later(()=>{closeDialogue();walkToFixture(s);},10);return{text:'',opts:[]};});}
+    toast(use==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;},(u.secs||2.2)*1000);}
+// Tapping a fixture, Sims-style (owner, 2026-12-13): one obvious use (the toilet, the shower, a restroom, the coffee machine, a
+// food stand) is used straight away, no menu; one with several (sink, fridge, stove, TV, couch) opens a pie menu of its uses.
+function fixtureMenu(it,px,py){closePie();if(isDirect(it)){closeDialogue();walkToFixture(it);return;}
+  const at=screenOf(it.x,1,it.z,px,py);openPie({x:at[0],y:at[1],title:it.name,items:actionsFor(it).map(k=>({label:USES[k].menu||USES[k].verb,pick:()=>{later(()=>walkToFixture(it,k),10);}}))});}
+// where a world point shows on screen (the tap point when there is one)
+function screenOf(x,y,z,px,py){if(px!=null&&py!=null)return[px,py];const v=new THREE.Vector3(x,floorY()+y,z).project(camera),r=canvas.getBoundingClientRect();return[(v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top];}
 // the walk there goes through the room's doorway even where the area's walking grid is too coarse to show it (pick.js routeTo)
-function walkToFixture(s){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){toast("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
-  if(selected)deselect();P.path=pa;P.arrived=false;P.onArrive=()=>useFixture(s);showRing(s.go[0],s.go[1]);toast('Heading to the '+s.name.toLowerCase()+'…');return true;}
+function walkToFixture(s,use){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){toast("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
+  if(selected)deselect();P.path=pa;P.arrived=false;P.onArrive=()=>useFixture(s,use);showRing(s.go[0],s.go[1]);toast('Heading to the '+s.name.toLowerCase()+'…');return true;}
 function act(k,it){if(k==='use')return useFixture(it);if(k==='exit')return travel(it.to);if(k==='studio')return openPlace('studio');if(k==='pc'){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);return ui.openBrowser('Computer');}if(k==='dion')return enterHome('dion');
   if(k==='clock')enterCave();else if(k==='hatch')enterLab();else if(k==='caveup')leaveUnder('wayne');else if(k==='labup')leaveUnder('mansion');
   else if(k==='tower'){rideUp();}else if(k==='elev'){rideDown();}else if(k==='house'){enterHome();}else if(k==='hdoor'){leaveHome();}
@@ -222,19 +224,19 @@ function handleTap(px,py){if(busy)return;closeDialogue(false);
   // a door all count; and against each person walking about (residents, the crowd, the laptop walkers, the other playable
   // character). Whichever is in front wins. The screen-distance match below is only the fallback for things with no box.
   {const ray=rayAt(px,py),A={},B={};const who=pickWalker(ray,A),it=pickByRay(ray,rayItems(),itemFloor,Infinity,B);
-    if(who&&A.t<=B.t){if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else talkToActor(who.p);return;}if(it){hitThing(it);return;}}
+    if(who&&A.t<=B.t){if(who.k==='me')selfPie(px,py);else if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else talkToActor(who.p);return;}if(it){hitThing(it,px,py);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
     for(const it of interactables()){if(it.box)continue;v.set(it.x,floorY()+1.3,it.z).project(camera);if(v.z>1)continue;
       const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top,d=Math.hypot(sx-px,sy-py),
         reach=Math.max(24,Math.min(44,it.r*450/Math.max(6,cam.dist)));if(d<reach&&d<bd){bd=d;best=it;}}
-    if(best){hitThing(best);return;}}
+    if(best){hitThing(best,px,py);return;}}
   const h=planeHit(px,py,floorY()+.05);if(!h){return;}
   {const oc=pickOther(h);if(oc){talkToChar(oc);return;}}
   if(P.mode==='city'){const n=crowd.nearest(h.x,h.z+.0,1.9);if(n){talkToNpc(n);return;}}
   // (a thing with its own hit box is matched by the ray only; these looser matches are for the ones without, and tighter than they were)
-  for(const it of interactables()){if(!it.box&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it);return;}}
+  for(const it of interactables()){if(!it.box&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it,px,py);return;}}
   if(selected){deselect();}
   if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
 // People walking about, by the ray through their whole body (pick.js): the photo residents (who were never looked for),
@@ -244,12 +246,13 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
     if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&r.y!=null&&near(r.x,r.z))L.push({k:'actor',p:r,x:r.x,z:r.z,y:r.y,r:.5,h:2});}
   if(P.mode===walkers.mode)for(const w of walkers.list)if(P.mode!=='city'||areaAt(w.x,w.z)===area)L.push({k:'actor',p:w,x:w.x,z:w.z,y:walkers.y,r:.5,h:2});
   {const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];if(f&&f.visible&&(pos.mode||'city')===P.mode)L.push({k:'char',p:id,x:pos.x,z:pos.z,y:yFor(P.mode,pos.x,pos.z),r:.5,h:2});}
+  if(!P.moving&&!P.act&&!busy&&player.visible)L.push({k:'me',p:P,x:P.x,z:P.z,y:baseY(),r:.45,h:1.9});
   return pickPeople(ray,L,undefined,res);}
-function hitThing(it){if(it.k==='use')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return toast("Can't find a way there from here.");toast(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
+function hitThing(it,px,py){if(it.k==='use')return fixtureMenu(it,px,py);if((it.k==='bed'||it.k==='pc')&&px!=null)return thingPie(it,px,py);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return toast("Can't find a way there from here.");toast(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible||(a.mode==='city'&&areaAt(a.x,a.z)!==area))continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
 function talkToActor(a){closeDialogue();if(a.resident)residents.hold(a,40,P);else if(a.speed)walkers.hold(a,40);walkTo(a.x,a.z,()=>actorMenu(a),1.9);toast('Walking over to '+a.name+'…');}
-function actorMenu(a){{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);if(a.resident)residents.hold(a,30,P);meetActor(a);const L=a.lines;const app=a.app||APP_OF[a.id];const pid=a.persona||a.id;{const d={who:`${a.name} — ${a.role}`,text:L.hi,options:[...(REALCHAT.has(pid)?[{label:'🗣 Speak',k:'speak'}]:[]),...(app?[{label:ROUTES[app].label||'Open '+ROUTES[app].what,k:'app:'+app}]:[]),{label:'💬 Social…',k:'social'},{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]};openDialogue(d,withSocial({id:a.id,name:a.name,real:REALCHAT.has(a.persona||a.id),persona:a.persona||a.id},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(pid,{x:()=>a.x,z:()=>a.z,y:(a.y||0)+2.1,keep:a.speed?()=>walkers.hold(a,3):null});},10);return{text:'',opts:[]};}if(op.k&&op.k.startsWith('app:')){openPlace(op.k.slice(4));return{text:L.go||'Opening it for you, sir.'};}return{text:op.text};},d));}}}
+function actorMenu(a){{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);if(a.resident)residents.hold(a,30,P);meetActor(a);const L=a.lines;const app=a.app||APP_OF[a.id];const pid=a.persona||a.id;{const d={who:`${a.name} — ${a.role}`,text:L.hi,options:[...(REALCHAT.has(pid)?[{label:'🗣 Speak',k:'speak'}]:[]),...(app?[{label:ROUTES[app].label||'Open '+ROUTES[app].what,k:'app:'+app}]:[]),{label:'💬 Social…',k:'social'},{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]};openDialogue(d,withSocial({id:a.id,name:a.name,real:REALCHAT.has(a.persona||a.id),persona:a.persona||a.id,ent:a,kind:a.resident?'resident':a.speed?'walker':'actor'},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(pid,{x:()=>a.x,z:()=>a.z,y:(a.y||0)+2.1,keep:a.speed?()=>walkers.hold(a,3):null});},10);return{text:'',opts:[]};}if(op.k&&op.k.startsWith('app:')){openPlace(op.k.slice(4));return{text:L.go||'Opening it for you, sir.'};}return{text:op.text};},d));}}}
 function swapTo(mode,x,z,msg,yaw=0){if(busy)return;busy=true;closeDialogue();if(selected)deselect();toast(msg,2600);fadeTo(1,500);later(()=>{setMode(mode);const nav=navFor(),nn=nav&&nav.nearest(x,z,30)||[x,z];P.x=nn[0];P.z=nn[1];P.yaw=yaw;P.path=null;snapCam();hint();fadeTo(0,650);busy=false;},650);}
 function enterCave(){const c=places.places.cave;swapTo('cave',c.spawn.x,c.spawn.z,'Behind the grandfather clock… down to the Batcave.');}
 function enterLab(){const l=places.places.lab;swapTo('lab',l.spawn.x,l.spawn.z,"Down the hatch… S.T.E.P.H.A.N.I.E.'s lab. Tap her to open the Laboratory.");}
@@ -302,10 +305,10 @@ function renderPanel(){if(!selected)return;const p=PERSONAS[selected],a=AI[selec
     `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button id="pTalk">💬 Talk</button><button id="pBreak">☕ Take a break</button><button id="pDesk">💼 Back to work</button><button id="pX">✕</button></div>`;
   $('pTalk').onclick=()=>talkToPersona(selected);$('pBreak').onclick=()=>{sendBreak(AI[selected],pickBreak());};$('pDesk').onclick=()=>sendDesk(AI[selected]);$('pX').onclick=deselect;}
 // dialogue
-let dlgOpen=false,talkNpc=null;
-function openDialogue(d,onPick){dlgOpen=true;const e=$('dlg');e.style.display='block';const draw=(who,txt,opts)=>{e.innerHTML=`<div class="who">${who}</div><div class="txt">${txt}</div><div class="opts"></div>`;const o=e.querySelector('.opts');
+let dlgOpen=false,talkNpc=null,dlgRedraw=null;
+function openDialogue(d,onPick){dlgOpen=true;const e=$('dlg');e.style.display='block';const draw=(who,txt,opts)=>{dlgRedraw=(t2,o2)=>draw(who,t2,o2||opts);e.innerHTML=`<div class="who">${who}</div><div class="txt">${txt}</div><div class="opts"></div>`;const o=e.querySelector('.opts');
     opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});};draw(d.who,d.text,d.options);}
-function closeDialogue(){if(talkNpc){talkNpc.talking=Math.min(talkNpc.talking,1.5);talkNpc=null;}dlgOpen=false;$('dlg').style.display='none';}
+function closeDialogue(){closePie();dlgRedraw=null;if(talkNpc){talkNpc.talking=Math.min(talkNpc.talking,1.5);talkNpc=null;}dlgOpen=false;$('dlg').style.display='none';}
 // his phone's Contacts (owner, 2026-12-13: "if I meet somebody, I start talking to them in-game, now they're in my contacts")
 const ACTOR_GENDER={malaysia:'female',spock:'male',alien:'male',clone_blue:'female',clone_green:'female'};
 function whereNow(place){if(place&&places.places[place]&&places.places[place].name)return places.places[place].name;const w=($('where').textContent||'').trim();return !w||w==='CITY'?'downtown Empire City':w.toLowerCase().replace(/(^|[\s·])\S/g,c=>c.toUpperCase());}
@@ -313,17 +316,17 @@ function meetPerson(c){if(c&&life.meet(c))toast(c.name+' is in your contacts now
 function meetActor(a){const pid=a.persona||a.id;if(REALCHAT.has(pid))return meetPerson({id:'persona:'+pid,persona:pid,name:(ROSTER[pid]||{}).name||a.name,role:a.role||'',met:{where:whereNow(a.place)}});
   const g=ACTOR_GENDER[a.id];if(!g)return;meetPerson({id:'actor:'+a.id,name:a.name.charAt(0)+a.name.slice(1).toLowerCase(),gender:g,age:null,job:'',role:String(a.role||'').split('·')[0].trim(),look:'',met:{where:whereNow(a.place)},backstory:''});}
 function talkToNpc(n){n.talking=40;n.path=null;talkNpc=n;walkTo(n.x,n.z,()=>{n.talking=14;meetPerson(crowdIdentity(n,whereNow()));n.yaw=Math.atan2(P.x-n.x,P.z-n.z);P.yaw=Math.atan2(n.x-P.x,n.z-P.z);const d0=crowd.dialogue(n);const L=n.kind.lines;const d={...d0,options:[{label:'💬 Social…',k:'social'},...d0.options]};
-    openDialogue(d,withSocial({id:'npc:'+n.name,name:n.name},op=>({text:op.text}),d));},1.7);toast('Walking over to '+n.name+'…');}
-function talkToPersona(id){const a=AI[id];if(a.state!=='held'){a.state='idle';a.path=null;a.then=null;a.wait=45;a.act='Talking with you';}
+    openDialogue(d,withSocial({id:'npc:'+n.name,name:n.name,ent:n,kind:'npc'},op=>({text:op.text}),d));},1.7);toast('Walking over to '+n.name+'…');}
+function talkToPersona(id){const a=AI[id];if(a.state!=='held'){a.state='idle';a.path=null;a.then=null;a.wait=45;a.sit=false;a.act='Talking with you';}
   walkTo(a.x,a.z,()=>{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);personaMenu(id);},id==='ara'?2.2:1.7);}
 function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} — ${p.role}`,text:`Mr. Burrus. ${a.act}.`,options:[{label:'🗣 Speak',k:'speak'},{label:'💬 Social…',k:'social'},{label:'What are you on?',k:'job'},{label:'How is it going?',k:'how'},{label:'Take a break',k:'break'},{label:'Back to work',k:'desk'},{label:'Goodbye',end:true}]};
-    openDialogue(d,withSocial({id,name:p.name,real:true,persona:id},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(id,{x:()=>a.x,z:()=>a.z,y:OFFY+2.1,keep:()=>{if(a.state==='idle')a.wait=Math.max(a.wait,3);}});},10);return{text:'',opts:[]};}if(op.k==='job'){const js=jobs.forPersona(id);return{text:js.length?js.map(j=>`${j.title}: ${Math.round(j.percent)}% — ${j.step}`).join('. '):`${a.act}. Nothing queued behind it.`};}
+    openDialogue(d,withSocial({id,name:p.name,real:true,persona:id,ent:a,kind:'persona'},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(id,{x:()=>a.x,z:()=>a.z,y:OFFY+2.1,keep:()=>{if(a.state==='idle')a.wait=Math.max(a.wait,3);}});},10);return{text:'',opts:[]};}if(op.k==='job'){const js=jobs.forPersona(id);return{text:js.length?js.map(j=>`${j.title}: ${Math.round(j.percent)}% — ${j.step}`).join('. '):`${a.act}. Nothing queued behind it.`};}
       if(op.k==='how')return{text:talkLines[id]};if(op.k==='break'){sendBreak(a,pickBreak());return{text:'Understood, sir. Ten minutes.'};}sendDesk(a);return{text:'Right back to it.'};},d));}}
 
 // ---- transitions
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
-function setMode(m){closeDialogue();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
+function setMode(m){closeDialogue();releasePartner();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
   places.setMode(m);cityShown(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
 function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
@@ -388,15 +391,63 @@ if(q.get('jobs')){const pull=async()=>{try{const r=await fetch(q.get('jobs'));jo
 
 // ---- social menu, the other playable character, the phone + HUD
 const REALCHAT=new Set(Object.keys(ROSTER));   // every persona on his server (talkbox.js ROSTER)
-function socialView(t,line){return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name),opts:socialOptions(life,t)};}
-function withSocial(t,h,base){return op=>{if(op.k==='social')return socialView(t,'');if(op.social)return socialView(t,doSocial(life,t,op.social));
-  if(op.real){later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back)return{text:base.text,opts:base.options};return h(op);};}
+// The social side of a conversation: the result line and the relationship bars in the dialogue, the choices in a pie menu
+// around the person (Sims-style groups: Friendly, Romance, Mean, Other; only what's open with them right now).
+function socialView(t,line){return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name),opts:[{label:'💬 Social…',k:'social'},...(t.real?[{label:'🗣 Speak',real:true}]:[]),{label:'Back',back:true}]};}
+function withSocial(t,h,base){setPartner(t);return op=>{if(op.k==='social'){later(()=>socialPie(t),10);return socialView(t,'');}if(op.social)return socialView(t,socialAct(t,op.social));
+  if(op.real){later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back){closePie();return{text:base.text,opts:base.options};}return h(op);};}
+function partnerPos(c){if(!c)return null;if(c.kind==='char')return life.s.chars[c.id].pos||DEFPOS[c.id];return c.ent;}
+function socialPie(t){if(!dlgOpen)return;const pp=partnerPos(t)||P,at=screenOf(pp.x,1.5,pp.z);
+  const items=socialGroups(life,t).map(g=>({label:g.label,group:true,pick:()=>({title:g.label.replace(/^\S+\s/,''),items:g.acts.map(a=>({label:a.label,pick:()=>{const line=socialAct(t,a.social);if(dlgRedraw){const v=socialView(t,line);dlgRedraw(v.text,v.opts);}}}))})}));
+  if(t.real)items.push({label:'🗣 Speak',pick:()=>{later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);}});
+  openPie({x:at[0],y:at[1],title:t.name,items});}
+// one social action: the outcome (social.js), then both of them act it out (gestures.js) — stepping in first for a hug, a kiss,
+// a high five, a slow dance; a no plays the other person's refusal instead
+function socialAct(t,key){if(gestureLive(P)&&P.gesture&&P.gesture.social)return 'One thing at a time…';const r=runSocial(life,t,key);if(!r)return '';if(!r.locked)playSocial(t,key,r.ok);return r.line;}
+function playSocial(t,key,ok){const an=socialAnim(key,ok),pp=partnerPos(t),ge=t.kind==='char'?charG[t.id]:t.ent;if(!ge)return;
+  if(t.kind==='persona'&&ge.state!=='held'){if(ge.state!=='idle'){ge.state='idle';ge.path=null;ge.then=null;}ge.sit=false;ge.wait=Math.max(ge.wait||0,an.secs+4);}
+  if(t.kind==='npc'){ge.path=null;ge.talking=Math.max(ge.talking||0,an.secs+2);}
+  if(t.kind==='resident'||t.kind==='walker'){ge.path=null;ge.wait=Math.max(ge.wait||0,an.secs+2);}
+  setPartner(t);
+  const go=()=>{if(pp)P.yaw=Math.atan2(pp.x-P.x,pp.z-P.z);const g=startGesture(P,an.me,undefined,an.secs);if(g)g.social=key;startGesture(ge,an.them,undefined,an.secs);
+    if(pp&&t.kind!=='actor'){if(t.kind==='char')pp.yaw=Math.atan2(P.x-pp.x,P.z-pp.z);else ge.yaw=Math.atan2(P.x-pp.x,P.z-pp.z);}};
+  if(pp&&an.close>0){const d=Math.hypot(P.x-pp.x,P.z-pp.z);if(d>an.close+.06){const k=an.close/d,tx=pp.x+(P.x-pp.x)*k,tz=pp.z+(P.z-pp.z)*k;
+      P.path=[[tx,tz]];P.arrived=false;P.gesture=null;P.onArrive=()=>{P.x=tx;P.z=tz;go();};return;}}
+  go();}
+// Who he is talking to stays in front of him, facing him, while the conversation lasts (owner, 2026-12-13: they walked away
+// while still "talking"): the dialogue, the pie menu, the chat window beside them or a social action still playing keep them;
+// when all of that is over (or he walks off) they go back to what they were doing.
+let convo=null;const charG={tarell:{id:'tarell'},dion:{id:'dion'}};
+function isPartner(e){return !!convo&&convo.ent===e;}
+function setPartner(t){if(!t||!t.ent)return;if(convo&&convo.ent!==t.ent)releasePartner();if(!convo)convo={ent:t.ent,kind:t.kind,id:t.id,mode:P.mode};}
+function releasePartner(){const c=convo;convo=null;if(!c)return;const e=c.ent;if(c.kind==='npc')e.talking=Math.min(e.talking||0,1.5);else if(c.kind==='resident'||c.kind==='walker'){e.wait=Math.min(e.wait||0,1.5);e.talkingTo=null;}else if(c.kind==='persona'&&e.state==='idle')e.wait=Math.min(e.wait||0,8);}
+function keepPartner(dt){if(!convo)return;const c=convo,e=c.ent,pp=partnerPos(c);
+  const active=dlgOpen||pieOpen()||!!(talk&&talk.open)||gestureLive(P)||gestureLive(e);
+  if(!active||!pp||P.mode!==c.mode||(!P.path&&Math.hypot(pp.x-P.x,pp.z-P.z)>7)){releasePartner();return;}
+  const turn=(cur,want)=>{const df=((want-cur+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return cur+df*Math.min(1,dt*8);},want=Math.atan2(P.x-pp.x,P.z-pp.z);
+  if(c.kind==='npc'){e.talking=Math.max(e.talking||0,1.5);e.path=null;e.yaw=turn(e.yaw||0,want);}
+  else if(c.kind==='resident'||c.kind==='walker'){e.path=null;e.wait=Math.max(e.wait||0,1.5);e.talkingTo=P;e.yaw=turn(e.yaw||0,want);}
+  else if(c.kind==='persona'){if(e.state!=='held'){if(e.state==='go'){e.state='idle';e.path=null;e.then=null;}if(e.state==='idle'){e.wait=Math.max(e.wait||0,3);if(!e.sit)e.yaw=turn(e.yaw||0,want);}}}
+  else if(c.kind==='char'){pp.yaw=turn(pp.yaw||0,want);}
+  if(!P.path&&!P.act)P.yaw=turn(P.yaw,Math.atan2(pp.x-P.x,pp.z-P.z));}
+// tap his own character: what he can do on his own
+function selfPie(px,py){closeDialogue();const nm=life.who.name;
+  openPie({x:px,y:py,title:nm,items:[...SELF_ACTS.map(a=>({label:a.label,pick:()=>{P.path=null;P.onArrive=null;startGesture(P,a.g);life.fill(a.fx,a.moodlet);life.save();toast(nm+': '+a.label.replace(/^\S+\s/,'').toLowerCase()+'…',2000);}})),
+    {label:'📱 Open my phone',pick:()=>{ui.openPhone('home');}}]});}
+// a timed activity at a thing (the bed's nap, the computer's games): like a fixture, the clock moves on and the needs fill
+function doTimed(it,a){if(busy)return;busy=true;closeDialogue();P.yaw=Math.atan2(it.x-P.x,it.z-P.z);P.act={sit:!!a.sit,emote:a.emote||null,use:a.key};toast(life.who.name+': '+a.verb+'…',2400);
+  later(()=>{sky.set(sky.hour+a.mins/60);life.lastHour=null;life.fill(a.fx,a.moodlet);life.save();P.act=null;toast(a.verb+': done.');busy=false;},(a.secs||2.6)*1000);}
+const THING={bed:[{label:'😴 Sleep',k:'sleep'},{label:'💤 Take a nap',verb:'Napping',fx:{energy:35},mins:60,secs:3},{label:'🛏 Relax on the bed',verb:'Relaxing',fx:{fun:10,energy:8},mins:20,secs:2.6}],
+  pc:[{label:'🌐 Browse the web',k:'browse'},{label:'🎮 Play computer games',verb:'Playing computer games',fx:{fun:45,energy:-3},moodlet:'laugh',mins:60,secs:3.5,emote:'interact'},{label:'💼 Do some work',verb:'Working',fx:{fun:-5,energy:-6},moodlet:'work',mins:60,secs:3.5,emote:'interact'}]};
+function thingPie(it,px,py){closeDialogue();const L=THING[it.k];if(!L)return;
+  openPie({x:px,y:py,title:it.k==='bed'?'Bed':'Computer',items:L.map(a=>({label:a.label,pick:()=>{const fin=a.k==='sleep'?()=>act('bed',it):a.k==='browse'?()=>act('pc',it):()=>doTimed(it,{...a,key:it.k});
+    later(()=>{if(!walkTo(it.go[0],it.go[1],fin))toast("Can't find a way there from here.");else toast(it.k==='bed'?'To the bed…':'To the computer…');},10);}}))});}
 function updateOther(dt){const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];figs[life.s.player].visible=!(P.act&&P.act.hide);
-  const vis=pos.mode===P.mode&&(pos.mode!=='home'||pos.home===P.home)&&areaOfPos(pos)===area;f.visible=vis;if(!vis)return;f.position.set(pos.x,yFor(pos.mode,pos.x,pos.z),pos.z);f.rotation.y=pos.yaw||0;f.userData.setPose({moving:false},dt);}
+  const vis=pos.mode===P.mode&&(pos.mode!=='home'||pos.home===P.home)&&areaOfPos(pos)===area;f.visible=vis;if(!vis)return;f.position.set(pos.x,yFor(pos.mode,pos.x,pos.z),pos.z);f.rotation.y=pos.yaw||0;f.userData.setPose({moving:false,gesture:gesturePose(charG[id].gesture)},dt);}
 function pickOther(h){const id=otherId(),pos=life.s.chars[id].pos||DEFPOS[id];if(!figs[id].visible)return null;return Math.hypot(pos.x-h.x,pos.z-h.z)<1.4?id:null;}
 function talkToChar(id){const pos=life.s.chars[id].pos||DEFPOS[id],nm=PLAYABLE[id].name;walkTo(pos.x,pos.z,()=>{P.yaw=Math.atan2(pos.x-P.x,pos.z-P.z);
   const d={who:nm,text:id==='dion'?'Dion nods. "What\'s good?"':'"What\'s up, Dion?"',options:[{label:'💬 Social…',k:'social'},{label:'▶ Play as '+nm,k:'swap'},{label:'Goodbye',end:true}]};
-  openDialogue(d,withSocial({id,name:nm},op=>{if(op.k==='swap'){later(()=>{closeDialogue();switchPlayer();},10);return{text:'Switching…',opts:[]};}return{text:''};},d));},1.6);}
+  openDialogue(d,withSocial({id,name:nm,ent:charG[id],kind:'char'},op=>{if(op.k==='swap'){later(()=>{closeDialogue();switchPlayer();},10);return{text:'Switching…',opts:[]};}return{text:''};},d));},1.6);}
 function placeAs(pos){home=homes[pos.home||'tarell'];P.home=pos.home||'tarell';setMode(pos.mode||'city');P.x=pos.x;P.z=pos.z;P.yaw=pos.yaw||0;P.path=null;const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}snapCam();}
 function switchPlayer(){if(busy)return;const from=life.s.player,to=otherId(),tp=life.s.chars[to].pos||DEFPOS[to];
   // the other one is in another area: the loading screen, then play on as them where they are
@@ -426,7 +477,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&talk.open)talk.close();});
 
 // ---- main loop
 let boardT=0,lastFrame=performance.now(),slow=0,streamT=0,sweepT=0;
-function step(dt){t+=dt;
+function step(dt){t+=dt;clock.t=t;keepPartner(dt);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
@@ -467,7 +518,7 @@ if(life.s.player==='dion'){player=figs.dion;}
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 window.__game={life,ui,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
-  places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
+  places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,socialAct,playSocial,socialPie,selfPie,thingPie,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
 requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
 setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);

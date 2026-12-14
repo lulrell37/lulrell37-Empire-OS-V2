@@ -33,7 +33,27 @@ export const USES = {
   food: { name: 'Food stand', menu: '🌭 Get food', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15, play: { emote: 'interact' } },
   tv: { name: 'TV', menu: '📺 Watch TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60, secs: 3 },
   nap: { name: 'Couch', menu: '🛋 Take a nap', verb: 'Taking a nap', fx: { energy: 35 }, mins: 60, play: { sit: true }, secs: 3 },
+  // the extra choices a pie menu offers on a fixture with more than one use (ACTIONS below)
+  sink_teeth: { name: 'Sink', menu: '🪥 Brush teeth', verb: 'Brushing teeth', fx: { hygiene: 20 }, mins: 3, play: { emote: 'interact' }, secs: 2.4 },
+  sink_drink: { name: 'Sink', menu: '🚰 Drink some water', verb: 'Drinking water', fx: { hunger: 3, energy: 3, bladder: -8 }, mins: 2, play: { emote: 'interact' }, secs: 1.8 },
+  fridge_drink: { name: 'Fridge', menu: '🥤 Grab a drink', verb: 'Grabbing a drink', fx: { hunger: 6, energy: 6, bladder: -6 }, mins: 3, play: { emote: 'interact' }, secs: 1.8 },
+  fridge_leftovers: { name: 'Fridge', menu: '🍱 Eat leftovers', verb: 'Eating leftovers', fx: { hunger: 45 }, moodlet: 'fed', mins: 15, play: { emote: 'interact' }, secs: 2.8 },
+  stove_quick: { name: 'Stove', menu: '🥚 Quick breakfast', verb: 'Making a quick breakfast', fx: { hunger: 40 }, mins: 15, play: { emote: 'interact' }, secs: 2.6 },
+  stove_feast: { name: 'Stove', menu: '🍗 Cook a big meal', verb: 'Cooking a big meal', fx: { hunger: 100, fun: 10 }, moodlet: 'fed', mins: 90, play: { emote: 'interact' }, secs: 4.5 },
+  tv_games: { name: 'TV', menu: '🎮 Play video games', verb: 'Playing video games', fx: { fun: 55, energy: -3 }, moodlet: 'laugh', mins: 60, play: { sit: true }, secs: 3.5 },
+  nap_relax: { name: 'Couch', menu: '🛋 Sit and relax', verb: 'Relaxing', fx: { fun: 10, energy: 8 }, mins: 20, play: { sit: true }, secs: 2.6 },
 };
+// Sims-style: a fixture with one obvious use is used the moment it's tapped (owner, 2026-12-13: "tapping the toilet should use
+// the toilet directly, no menu first; same for the shower"); the rest open a pie menu of their own uses.
+export const ACTIONS = {
+  sink: ['sink', 'sink_teeth', 'sink_drink'],
+  fridge: ['fridge', 'fridge_drink', 'fridge_leftovers'],
+  stove: ['stove', 'stove_quick', 'stove_feast'],
+  tv: ['tv', 'tv_games'],
+  nap: ['nap', 'nap_relax'],
+};
+export const actionsFor = (it) => (ACTIONS[it.use] || [it.use]).filter((k) => USES[k]);
+export const isDirect = (it) => actionsFor(it).length <= 1;
 
 class Parts {
   constructor() { this.by = {}; }

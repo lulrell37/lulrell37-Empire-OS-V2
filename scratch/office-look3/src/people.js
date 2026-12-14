@@ -3,6 +3,19 @@ const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's pers
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,XR,ZR,RW} from './world.js';
 import {labelSprite} from './textures.js';
+import {armDirs,gesturePose} from './gestures.js';
+const _DOWN=new THREE.Vector3(0,-1,0),_qa=new THREE.Quaternion(),_qb=new THREE.Quaternion(),_va=new THREE.Vector3();
+// a gesture on a procedural figure (gestures.js): arms aimed by direction, the whole upper body leant from the hips (legs kept
+// under him), head tilt, bob, sway, one knee down
+function poseGesture(P,root,gp){const w=gp.w;
+  for(const [lm,side] of [[P.armR,1],[P.armL,-1]]){const d=armDirs(gp,side);if(!d)continue;
+    _qa.setFromUnitVectors(_DOWN,_va.set(...d.u));lm.top.quaternion.slerp(_qa,w);
+    _qb.copy(lm.top.quaternion).invert();_va.set(...d.l).applyQuaternion(_qb).normalize();_qa.setFromUnitVectors(_DOWN,_va);lm.knee.quaternion.slerp(_qa,w);}
+  const lean=(gp.lean||0)*w,k=(gp.kneel||0)*w;P.hips.rotation.x=lean;
+  P.legL.top.rotation.x=P.legL.top.rotation.x*(1-k)+0*k-lean;P.legL.knee.rotation.x=P.legL.knee.rotation.x*(1-k)+1.5*k;
+  P.legR.top.rotation.x=P.legR.top.rotation.x*(1-k)-1.45*k-lean;P.legR.knee.rotation.x=P.legR.knee.rotation.x*(1-k)+1.5*k;
+  P.hips.position.y+=(gp.bob||0)*w-(P.hips.position.y-.56)*k;
+  P.head.rotation.x=(gp.headPitch||0)*w;P.head.rotation.z=(gp.headRoll||0)*w;P.head.rotation.y+=(gp.headYaw||0)*w;root.rotation.y=(gp.sway||0)*w;}
 
 const matCache=new Map();
 const M=(hex,o={})=>{const k=hex+JSON.stringify(o);if(!matCache.has(k))matCache.set(k,new THREE.MeshStandardMaterial({color:hex,roughness:.7,...o}));return matCache.get(k);};
@@ -35,7 +48,10 @@ export function makeFigure(o){const g=new THREE.Group();const skin=M(o.skin||'#c
     const type=pose.typing?Math.sin(performance.now()*.016)*.08:0;
     P.armL.top.rotation.x=lerp(-s*.6,-.55+type,sit);P.armR.top.rotation.x=lerp(s*.6,-.55-type,sit);P.armL.knee.rotation.x=lerp(-.15,-1.1,sit);P.armR.knee.rotation.x=lerp(-.15,-1.1,sit);
     if(pose.wave){P.armR.top.rotation.x=-2.6+Math.sin(performance.now()*.012)*.4;P.armR.top.rotation.z=-.3;P.armR.knee.rotation.x=-.4;}else P.armR.top.rotation.z=0;
-    hips.position.y=lerp(.93+Math.abs(s)*.035,.55,sit);hips.rotation.x=sit*0;P.head.rotation.y=pose.look||0;};
+    hips.position.y=lerp(.93+Math.abs(s)*.035,.55,sit);hips.rotation.x=sit*0;P.head.rotation.set(0,pose.look||0,0);root.rotation.y=0;
+    // a gesture (social action, self action): only standing still; the limbs' other axes are reset first so a finished one never sticks
+    for(const lm of[P.armL,P.armR,P.legL,P.legR]){lm.top.rotation.y=0;if(lm!==P.armR||!pose.wave)lm.top.rotation.z=0;lm.knee.rotation.y=0;lm.knee.rotation.z=0;}
+    const gp=!pose.moving&&!pose.sit&&sit<.05&&(pose.gesture||null);if(gp&&gp.w>0)poseGesture(P,root,gp);};
   g.traverse(m=>{if(m.isMesh){m.castShadow=true;}});
   if(o.label){const s=labelSprite(o.label,o.labelColor||'#fff',o.sub||'',o.big?1.0:.55);s.position.y=2.25;g.add(s);g.userData.label=s;}
   return g;}
@@ -78,8 +94,10 @@ export class Crowd{
     if(p.talking>0){p.talking-=dt;}
     else if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.4)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);p.phase+=dt*p.speed*3;}}
     else{p.wait-=dt;if(p.wait<=0){if(p.stay){p.wait=6;if(Math.hypot(p.x-p.sx,p.z-p.sz)>6){p.path=n.path(p.x,p.z,p.sx,p.sz);}else{p.yaw+=.6;}}else{p.wait=1+this.R()*4;this.pickDest(p);}}}
-    const moving=p.path&&p.path.length&&p.talking<=0;const y=groundY(p.x,p.z)+(moving?Math.abs(Math.sin(p.phase))*.05:0);
-    this.e.set(moving?Math.sin(p.phase)*.04:0,p.yaw,moving?Math.sin(p.phase*.5)*.05:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
+    const moving=p.path&&p.path.length&&p.talking<=0;const gp=!moving&&p.gesture?gesturePose(p.gesture):null,gw=gp?gp.w:0;
+    // a social action on a crowd person (gestures.js): no limbs, so the whole body leans in, bobs, sways and drops for a knee
+    const y=groundY(p.x,p.z)+(moving?Math.abs(Math.sin(p.phase))*.05:0)+(gp?((gp.bob||0)*1.5-(gp.kneel||0)*.45)*gw:0);
+    this.e.set(moving?Math.sin(p.phase)*.04:gp?((gp.lean||0)*.8+(gp.headPitch||0)*.15)*gw:0,p.yaw+(gp?(gp.sway||0)*gw:0),moving?Math.sin(p.phase*.5)*.05:gp?(gp.headRoll||0)*.25*gw:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
     this.body.instanceMatrix.needsUpdate=true;this.head.instanceMatrix.needsUpdate=true;}
   // areas.js: only the people of the area he is in are drawn or can be tapped (main.js sets area + areaOf)
   inArea(x,z){return !this.areaOf||this.areaOf(x,z)===this.area;}
