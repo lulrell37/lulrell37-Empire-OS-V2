@@ -150,8 +150,9 @@ function systemPrompt(p, player, rel) {
 // The hidden MOOD line off the end of a reply: { text, tone } (no line, or an unknown word = neutral).
 function splitMood(text) {
   const s = String(text || '');
-  const m = s.match(/(?:^|\n)[ \t*_]*MOOD\s*:\s*\**\s*([a-z]+)[^\n]*\s*$/i);
-  if (!m) { const t = s.match(/\s*\bMOOD\s*:\s*([a-z]+)\W*$/i); return t ? { text: s.slice(0, t.index), tone: TONES[t[1].toLowerCase()] ? t[1].toLowerCase() : 'neutral' } : { text: s, tone: 'neutral' }; }
+  // only the capital MOOD: label the prompt asks for ("I'm in a mood: tired" is a real text and stays)
+  const m = s.match(/(?:^|\n)[ \t*_]*MOOD[ \t]*:[ \t]*[*_]*[ \t]*([A-Za-z]+)[^\n]*\s*$/);
+  if (!m) { const t = s.match(/[ \t]*\bMOOD[ \t]*:[ \t]*([A-Za-z]+)\W*$/); return t ? { text: s.slice(0, t.index), tone: TONES[t[1].toLowerCase()] ? t[1].toLowerCase() : 'neutral' } : { text: s, tone: 'neutral' }; }
   const tone = m[1].toLowerCase();
   return { text: s.slice(0, m.index), tone: TONES[tone] ? tone : 'neutral' };
 }
@@ -224,7 +225,8 @@ async function first(rawId, { player: rawPlayer, contact, rel } = {}) {
   const now = d().now(), h = etHour(now);
   if (h >= 23 || h < 8) return skip('quiet hours');
   const person = asData(await pinPerson(id, contact));
-  return locked(threadKey(player, id), async () => {
+  // the player's lock first (the daily cap is counted across his contacts), then the thread's (his own text can't interleave)
+  return locked(`first:${player}`, () => locked(threadKey(player, id), async () => {
     const hist = await messages(player, id, HISTORY);
     const last = hist[hist.length - 1];
     if (last && last.first) return skip('waiting on his answer');   // their own text first is still unanswered
@@ -241,7 +243,7 @@ async function first(rawId, { player: rawPlayer, contact, rel } = {}) {
     if (!text) throw new Error('Grok sent back an empty text');
     await add(player, id, 'first', text);
     return { text, kind, person, messages: await messages(player, id) };
-  });
+  }));
 }
 
 module.exports = { PLAYERS, ID_RE, MAX_TEXT, FIRST_PER_DAY, GAP_H, TONES, relKind, splitMood, etHour, checkId, cleanPerson, pinPerson, systemPrompt, cleanReply, thread, send, first, messages, _setDeps: (x) => { deps = x; } };

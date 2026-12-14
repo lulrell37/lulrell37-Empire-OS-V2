@@ -39,11 +39,11 @@ const CSS = `
 @keyframes pbuzz{0%,100%{transform:none}10%,50%,90%{transform:translateX(-3px) rotate(-6deg)}30%,70%{transform:translateX(3px) rotate(6deg)}}@keyframes pglow{0%,100%{box-shadow:0 0 6px 1px rgba(255,210,74,.35)}50%{box-shadow:0 0 16px 4px rgba(255,210,74,.8)}}
 #hudP{right:8px;top:60px;bottom:max(8px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 16px));overflow:auto;display:none;pointer-events:auto;font-size:13px;z-index:12}
 #hudP h4{margin:10px 0 4px;color:#ffd24a;font-size:13px;letter-spacing:.04em}#hudP .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(143,180,216,.12)}
-#phone{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));height:min(640px,calc(100vh - 20px));display:none;z-index:28;
+#phone{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));height:min(640px,calc(100vh - 80px));display:none;z-index:28;
  background:#05080e;border:2px solid #2c3a4e;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden;flex-direction:column}
 #phone .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 6px;font-size:12px;color:#9fc3e6}
 #phone .scr{flex:1;overflow:auto;padding:8px 12px 12px;-webkit-user-select:text;user-select:text;touch-action:pan-y}
-#phone .home{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding-top:12px}#phone .dock{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px;padding:10px 4px 6px;border-radius:20px;background:rgba(255,255,255,.07)}
+#phone .home{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;padding-top:10px}#phone .dock{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;padding:8px 4px 6px;border-radius:20px;background:rgba(255,255,255,.07)}
 #phone .rl{position:absolute;bottom:-2px;right:6px;font-size:10px;background:#05080e;border-radius:6px;padding:0 3px;color:#cfe0f5}
 #phone .wdg{background:linear-gradient(160deg,#16253a,#0f1826);border:1px solid #24364e;border-radius:18px;padding:10px 12px;font-size:12px}#phone .wdg .wh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}#phone .wdg .wh b{font-size:12px;letter-spacing:.04em}
 #phone .wdg .t{display:flex;gap:6px;align-items:flex-start;padding:4px 0;cursor:pointer;border-top:1px solid rgba(143,180,216,.1)}#phone .wdg .wh button{padding:2px 9px;font-size:12px}
@@ -51,7 +51,7 @@ const CSS = `
 #phone .pban{position:absolute;left:8px;right:8px;top:30px;z-index:3;background:rgba(22,34,52,.97);border:1px solid #2c3a4e;border-radius:14px;padding:8px 11px;font-size:12px;cursor:pointer;animation:pin .25s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.5)}#phone .pban b{display:block;color:#ffd24a;font-size:11px}
 @keyframes pin{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}#phone .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#1f6feb;margin-left:6px}
 #phone .app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;cursor:pointer;position:relative}
-#phone .ic{width:54px;height:54px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:26px}
+#phone .ic{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:23px}
 #phone .bd{position:absolute;top:-4px;right:6px;background:#ff3b30;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px}
 #phone .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}#phone .hd button{padding:4px 9px}#phone .hd b{font-size:15px}
 #phone .li{padding:8px 6px;border-bottom:1px solid #18222f;cursor:pointer;font-size:13px}#phone .li small{color:#8aa4c0;display:block;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -310,7 +310,7 @@ export class LifeUI {
     if (app === 'home') {
       const icon = ([k, n, ic, c]) => { const b = this.appBadge(k); return `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${b ? `<span class="bd">${b > 99 ? '99+' : b}</span>` : ''}${REAL_APPS[k] ? '<span class="rl" title="Opens your phone\'s app">↗</span>' : ''}</div>`; };
       scr.innerHTML = this.tasksWidget() + `<div class="home">${APPS.map(icon).join('')}</div>` +
-        `<div class="note" style="margin-top:14px;text-align:center">${this.api.linked ? '🟢 Connected to your Empire' : '⚪ Not connected — open Settings'}</div>` +
+        `<div class="note" style="margin-top:8px;text-align:center">${this.api.linked ? '🟢 Connected to your Empire' : '⚪ Not connected — open Settings'}</div>` +
         `<div class="dock">${DOCK.map(icon).join('')}</div>`;
       scr.querySelectorAll('.app').forEach((a) => a.onclick = () => this.show(a.dataset.app));
       scr.querySelectorAll('[data-wopen]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); this.show(b.dataset.wopen); });

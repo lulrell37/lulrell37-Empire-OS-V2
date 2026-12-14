@@ -198,6 +198,13 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   assert.deepStrictEqual(texts.splitMood('ok MOOD: cold.'), { text: 'ok', tone: 'cold' });
   assert.deepStrictEqual(texts.splitMood('ok\nMOOD: ecstatic'), { text: 'ok', tone: 'neutral' });
   assert.deepStrictEqual(texts.splitMood('my mood is great today'), { text: 'my mood is great today', tone: 'neutral' });
+  assert.deepStrictEqual(texts.splitMood("ugh I'm in a mood: tired"), { text: "ugh I'm in a mood: tired", tone: 'neutral' }, 'a real text about her mood stays');
+  assert.deepStrictEqual(texts.splitMood('lol ok\n**MOOD:** Warm'), { text: 'lol ok', tone: 'warm' });
+  // two first texts at once can never both slip past the daily cap
+  grokImpl = async () => { await new Promise((x) => setTimeout(x, 20)); return 'hi'; };
+  clock = Date.UTC(2026, 11, 18, 15, 0);
+  const many = await Promise.all(Array.from({ length: texts.FIRST_PER_DAY + 3 }, (_, i) => first(`npc:${60 + i}`, { player: 'tarell', contact: { ...dee, id: `npc:${60 + i}`, name: 'R' + i }, rel: { friend: 60 } })));
+  assert.strictEqual(many.filter((x) => x.body.text).length, texts.FIRST_PER_DAY, JSON.stringify(many.map((x) => x.body.text || x.body.skipped)));
   grokImpl = async (m) => `hey, it's me (${m.length})`;
 
   // The default brain: Grok through the subscription-first path, nothing else.
