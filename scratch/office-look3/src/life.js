@@ -39,6 +39,23 @@ export const MOOD_LOOK = {
 const fresh = () => ({ hunger: 80, energy: 85, bladder: 75, hygiene: 85, fun: 70, social: 60 });
 const blank = () => ({ v: 1, player: 'tarell', chars: { tarell: { needs: fresh(), moodlets: [], pos: null }, dion: { needs: fresh(), moodlets: [], pos: null } }, money: { pocket: 0, bank: 0, history: [] }, rel: {}, savedAt: 0 });
 const LSK = 'empire-city-life';
+// Relationships are joined, never replaced (owner, 2026-12-13: "every relationship was erased"). Each entry carries `t`, when
+// it last really changed (an interaction, marking family); older saves only have `last` (the last interaction). For a person
+// in both maps the newer change wins; a person in only one is kept. An entry nobody ever changed (made just by looking at
+// someone, t 0) never beats a real one. Nothing is ever dropped: the game has no "forget this person". The server joins
+// them the same way on every save (server/cityGame.js mergeRel, keep the two in step: test-city-contacts-rel-talk.js).
+export const relStamp = (r) => (r && typeof r === 'object' ? Math.max(Number(r.t) || 0, Number(r.last) || 0) : -1);
+export function mergeRel(a, b) {
+  const A = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, B = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const out = {};
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const x = A[k], y = B[k];
+    const okx = x && typeof x === 'object', oky = y && typeof y === 'object';
+    if (!okx || !oky) { if (okx || oky) out[k] = okx ? x : y; continue; }
+    out[k] = relStamp(x) > relStamp(y) ? x : y;   // same stamp: the incoming one (b)
+  }
+  return out;
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Life {
@@ -58,7 +75,12 @@ export class Life {
   async load() {
     try { const raw = localStorage.getItem(LSK); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
     if (this.api.linked) {
-      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts; this.merge(j.state); this.takeContacts(mine); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); } this.serverOk = true; }
+      try {
+        const j = await this.api.get('/game/state');
+        if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts, myRel = this.s.rel; this.merge(j.state); this.takeContacts(mine); this.s.rel = mergeRel(myRel, this.s.rel); }
+        else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); this.takeRel(j.state.rel); }
+        this.serverOk = true;
+      }
       catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
     }
     this.emit();
@@ -70,6 +92,8 @@ export class Life {
     if (last(sm) > last(this.s.money)) this.s.money = { ...this.s.money, ...sm };
   }
   touch() { this.dirty = true; this.emit(); }
+  // someone else's copy of the relationships (the server's, another device's) joined into this one, per person
+  takeRel(other) { if (other && typeof other === 'object') this.s.rel = mergeRel(other, this.s.rel); }
 
   // ---- contacts (owner, 2026-12-13): the people he has met in the game, per playable character. A person's identity is
   // made once, the first time they meet, and never changes; someone met on another device is joined in, never dropped
@@ -103,7 +127,9 @@ export class Life {
     try { localStorage.setItem(LSK, JSON.stringify(this.s)); } catch (e) {}
     if (!this.api.linked) return;
     try {
-      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) this.takeServerMoney(cur.state); } catch (e) {}
+      // what another copy of the game saved since (A.R.A.'s money, people met and relationships built on another device) is
+      // joined in first, so this save never takes it away
+      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) { this.takeServerMoney(cur.state); this.takeContacts(cur.state.contacts); this.takeRel(cur.state.rel); } } catch (e) {}
       await this.api.put('/game/state', { state: this.s }); this.serverOk = true;
     } catch (e) { this.serverOk = false; this.dirty = true; console.warn('game save failed', e.message); }
   }
@@ -166,7 +192,17 @@ export class Life {
   // ---- relationships: friendship -100..100, romance 0..100, per person, per playable character
   rel(id) {
     const key = `${this.s.player}:${id}`;
-    return this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [] });
+    if (!this.s.rel || typeof this.s.rel !== 'object') this.s.rel = {};
+    return this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [], t: 0 });
+  }
+  // Read-only: what he has with someone, or null. Looking (the People list, a person's card) never makes or changes an entry.
+  peekRel(id, player = this.s.player) { const r = this.s.rel && this.s.rel[`${player}:${id}`]; return r && typeof r === 'object' ? r : null; }
+  // Marking someone as family (or not) only on his explicit say-so; romance is kept, not wiped: family just hides it and
+  // rules out romantic moves, and unmarking brings it back as it was.
+  setFamily(id, on) {
+    const r = this.rel(id); on = !!on; if (r.family === on) return r;
+    r.family = on; r.t = Date.now(); this.touch(); this.save(true);
+    return r;
   }
   relLabel(r) {
     const f = r.friend;

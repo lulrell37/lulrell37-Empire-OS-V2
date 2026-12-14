@@ -54,6 +54,23 @@ function mergeContacts(a, b) {
   return out;
 }
 
+// Relationships (rel: { "<player>:<person id>": { friend, romance, family, last, t, … } }) are joined the same way, never
+// replaced: a save from a copy of the game that holds fewer people or older numbers (a fresh WebView that couldn't load the
+// server, another device) used to overwrite every relationship he had built (owner, 2026-12-13). Per person the newer change
+// wins (`t`, else `last`); a person in only one of the two is kept. Mirrors scratch/office-look3/src/life.js mergeRel.
+const relStamp = (r) => (r && typeof r === 'object' ? Math.max(Number(r.t) || 0, Number(r.last) || 0) : -1);
+function mergeRel(a, b) {
+  const A = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, B = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const out = {};
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const x = A[k], y = B[k];
+    const okx = x && typeof x === 'object', oky = y && typeof y === 'object';
+    if (!okx || !oky) { if (okx || oky) out[k] = okx ? x : y; continue; }
+    out[k] = relStamp(x) > relStamp(y) ? x : y;
+  }
+  return out;
+}
+
 async function getState() {
   const { rows } = await d().query('SELECT data, updated_at FROM sync_rows WHERE table_name = $1 AND sync_id = $2 AND deleted = false', [TABLE, ROW]);
   if (!rows[0]) return { state: null, updated_at: 0 };
@@ -81,6 +98,12 @@ async function putState(state) {
     next.money = { pocket: base.pocket, bank: base.bank, history };
   }
   if (cur.contacts || next.contacts) next.contacts = mergeContacts(cur.contacts, next.contacts);
+  if (cur.rel || next.rel) {
+    const before = cur.rel && typeof cur.rel === 'object' ? Object.keys(cur.rel).length : 0;
+    const incoming = next.rel && typeof next.rel === 'object' ? Object.keys(next.rel).length : 0;
+    next.rel = mergeRel(cur.rel, next.rel);
+    if (before && incoming < before) console.warn(`city game: a save carried ${incoming} relationships against ${before} stored; kept all ${Object.keys(next.rel).length}`);
+  }
   await d().upsert(TABLE, ROW, { state: next, saved_at: Date.now() });
   return getState();
 }
@@ -137,4 +160,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   }
 }
 
-module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, _setDeps: (x) => { deps = x; } };
+module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, mergeRel, _setDeps: (x) => { deps = x; } };

@@ -3,8 +3,8 @@
 // Messages (the personas, same chat as Telegram and the app), Telegram (his own account), Alerts, Notes, Tasks, Money,
 // People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
 import {NEEDS, PLAYABLE} from './life.js';
-import {inApp, openRoute, openUrl, SITE, listen} from './app.js';
-import {Avatars, VoicePlayer, holdToRecord, voiceHtml, CSS as TG_CSS} from './tgmedia.js';
+import {inApp, openRoute, openUrl, SITE, listen, stopListening} from './app.js';
+import {Avatars, VoicePlayer, tapToRecord, uploadVoice, newUploadId, fmtDur, voiceHtml, CSS as TG_CSS} from './tgmedia.js';
 import {ROSTER} from './talkbox.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,7 +183,8 @@ export class LifeUI {
   togglePhone() { this.$phone.style.display === 'flex' ? this.closePhone() : this.openPhone('home'); }
   openPhone(app = 'home') { this.$phone.style.display = 'flex'; this.show(app); }
   closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); this.leaveTg(); }
-  leaveTg() { if (this.rec) { this.rec.cancel(); this.rec = null; } if (this.player) this.player.stop(); }
+  // leaving the chat while recording SENDS what he said (never dropped); only the ✕ Cancel button throws a recording away
+  leaveTg() { if (this.rec) { if (this.rec.recording) this.rec.send(); else this.rec.cancel(); this.rec = null; } if (this._listening) stopListening(false); if (this.player) this.player.stop(); }
   openChat(persona) { this.openPhone('msgs'); this.chat(persona); }
   head(title, back = 'home') { return `<div class="hd"><button data-back="${back}">‹</button><b>${esc(title)}</b></div>`; }
   wire(scr) { scr.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => this.show(b.dataset.back)); }
@@ -345,55 +346,82 @@ export class LifeUI {
     const p = d && d.persona ? (this.PERSONAS[d.persona] || ROSTER[d.persona]) : null;
     return this.avatars.html('tg:' + d.peerId, p ? p.name : d.title, p ? p.color : null, cls, d.photo === false);
   }
-  // Telegram, one chat: like the real app. Type and send, or hold 🎤 to record a voice message (slide left to cancel);
-  // voice messages play in their bubbles (▶), and a persona bot's spoken reply comes back the same way.
+  // Telegram, one chat: like the real app. Type and send, or tap 🎤 to record a voice message (a timer runs; tap ➤ to send,
+  // ✕ to cancel; no length limit). A voice message goes up in parts and is retried; one that still can't go stays in the
+  // chat as "didn't send" with Retry, never dropped silently. Voice messages play in their bubbles (▶).
   async tgChat(id, title) {
     const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat:' + id; const me = this.app;
+    const here = () => this.app === me;
     const dlg = (this.tgDialogs || {})[id] || { peerId: id, title };
     scr.innerHTML = `<div class="hd"><button data-back="tg">‹</button>${this.tgAvatar(dlg, 'sm')}<b>${esc(title)}</b></div>` + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr); this.avatars.fill(scr);
     const comp = document.createElement('div'); comp.className = 'comp';
-    comp.innerHTML = '<div class="recbar"><i></i><b>0:00</b><span></span></div><input placeholder="Message"><button class="snd" style="display:none">Send</button><button class="mic" title="Hold to record a voice message">🎤</button>';
+    comp.innerHTML = '<div class="recbar"><i></i><b>0:00</b><span>Recording… tap ➤ to send</span><button class="rcx">✕ Cancel</button></div><input placeholder="Message"><button class="snd" style="display:none">Send</button><button class="mic" title="Tap to record a voice message">🎤</button>';
     this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
-    let sig = '', fastUntil = 0, sending = [];
+    // voice messages on their way up / that didn't go, per chat, kept while the game runs (leaving the chat keeps them)
+    this.tgOut = this.tgOut || {}; const out = (this.tgOut[id] = this.tgOut[id] || []);
+    let sig = '', fastUntil = 0;
     const bubble = (m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${m.audio ? voiceHtml(id, m) + (m.text ? `<div style="margin-top:4px">${esc(m.text)}</div>` : '') : esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`;
+    const outBubble = (x) => x.err
+      ? `<div class="mg me vfail" data-up="${esc(x.up)}">⚠️ Voice message (${fmtDur(x.secs)}) didn't send: ${esc(x.err)}<br><button class="vretry">↻ Retry</button> <button class="vdrop">Delete</button></div>`
+      : `<div class="mg me">🎤 Sending voice message (${fmtDur(x.secs)})… ${Math.round((x.pct || 0) * 100)}%</div>`;
     const draw = (msgs) => {
+      if (!here()) return;
       const box = scr.querySelector('.msgs'); if (!box) return;
-      const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio])) + sending.length;
+      const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio])) + JSON.stringify(out.map((x) => [x.up, x.err, Math.round((x.pct || 0) * 100)]));
       if (s2 === sig) return; sig = s2;
       const atEnd = scr.scrollHeight - scr.scrollTop - scr.clientHeight < 60;
-      box.innerHTML = msgs.map(bubble).join('') + sending.map((x) => `<div class="mg me">🎤 Sending voice message (${x})…</div>`).join('');
-      this.player.wire(box); if (atEnd || this._tgFirst) scr.scrollTop = scr.scrollHeight; this._tgFirst = false;
+      box.innerHTML = msgs.map(bubble).join('') + out.map(outBubble).join('');
+      this.player.wire(box);
+      box.querySelectorAll('.vfail').forEach((el) => {
+        const x = out.find((o) => o.up === el.dataset.up); if (!x) return;
+        el.querySelector('.vretry').onclick = (e) => { e.stopPropagation(); sendVoice(x); };
+        el.querySelector('.vdrop').onclick = (e) => { e.stopPropagation(); out.splice(out.indexOf(x), 1); sig = ''; draw(last); };
+      });
+      if (atEnd || this._tgFirst) scr.scrollTop = scr.scrollHeight; this._tgFirst = false;
     };
     let last = [];
-    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (this.app !== me) return; last = j.messages || []; draw(last); } catch (e) { if (this.app !== me) return; const box = scr.querySelector('.msgs'); if (box && !last.length) box.innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (!here()) return; last = j.messages || []; draw(last); } catch (e) { if (!here()) return; const box = scr.querySelector('.msgs'); if (box && !last.length) box.innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
     // after he sends, look every 3 s for a while: a persona's reply (text and its voice note) lands in seconds to a minute
     const poll = () => { clearInterval(this.timers.chat); this.timers.chat = setInterval(() => { load(); if (fastUntil && Date.now() > fastUntil) { fastUntil = 0; poll(); } }, fastUntil ? 3000 : 10000); };
     const quick = () => { fastUntil = Date.now() + 2 * 60e3; poll(); };
     const inp = comp.querySelector('input'), snd = comp.querySelector('.snd'), mic = comp.querySelector('.mic');
     const swap = () => { const has = !!inp.value.trim(); snd.style.display = has ? '' : 'none'; mic.style.display = has ? 'none' : ''; };
-    const sendText = async (t) => { try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); await load(); quick(); } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
+    const sendText = async (t) => { try { await this.api.post('/game/tg/send', { peerId: id, text: t }); this.life.fill({ social: 6 }); if (here()) { await load(); quick(); } } catch (e) { this.toast('Not sent: ' + e.message, 4000); } };
     const send = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; swap(); sendText(t); };
     snd.onclick = send; inp.oninput = swap; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
-    this.rec = holdToRecord(comp, {
+    // one voice message up (first try or Retry: same upload id, so it is never sent twice)
+    const sendVoice = async (x) => {
+      if (x.busy) return; x.busy = true; x.err = ''; x.pct = 0; sig = ''; draw(last);
+      try {
+        await uploadVoice(this.api, id, x.blob, x.secs, x.up, (f) => { x.pct = f; draw(last); });
+        out.splice(out.indexOf(x), 1); this.life.fill({ social: 6 });
+      } catch (e) {
+        x.err = (e && e.message) || 'no connection';
+        this.toast(`Voice message didn't send: ${x.err}. It's kept in the chat — tap Retry.`, 6000);
+        console.warn('tg voice failed', x.err);
+      } finally { x.busy = false; sig = ''; if (here()) { await load(); quick(); } else draw(last); }
+    };
+    this.rec = tapToRecord(comp, {
       toast: (m, ms) => this.toast(m, ms),
-      onDone: async (blob, secs) => {
-        const tag = Math.round(secs) + 's'; sending.push(tag); draw(last);
-        try { await this.api.raw('POST', `/game/tg/voice/${encodeURIComponent(id)}?seconds=${encodeURIComponent(secs.toFixed(1))}`, blob, 90000); this.life.fill({ social: 6 }); }
-        catch (e) { this.toast('Voice message not sent: ' + e.message, 5000); }
-        sending.splice(sending.indexOf(tag), 1); sig = ''; if (this.app === me) { await load(); quick(); }
-      },
+      onDone: (blob, secs) => { const x = { up: newUploadId(), blob, secs, pct: 0, err: '' }; out.push(x); sendVoice(x); },
       // this page can't open the mic (an older Empire OS app, or the browser said no): inside the app, its own mic
-      // still works, and what he said goes as a text message
+      // still works, and what he said goes as a text message. Same buttons: tap 🎤 to start, ➤ to send, ✕ to cancel,
+      // a timer, no time limit (the app's own mic waits for his ➤).
       onFallback: async (err) => {
         if (!inApp()) return this.toast('Microphone blocked' + (err && err.message ? ': ' + err.message : '') + '. Allow it for this site, or type.', 5000);
-        if (this._listening) return;
-        this._listening = true; this.toast('🎤 Listening… (this app version sends what you say as text; the next app update sends real voice messages)', 6000);
-        try { const r = await listen(); if (r && r.text && r.text.trim()) await sendText(r.text.trim()); else if (r && r.error) this.toast(r.error, 4000); }
+        if (this._listening) { stopListening(false); return; }   // ➤: send what he said
+        this._listening = true;
+        const t0 = Date.now(), clock = comp.querySelector('.recbar b'), idle = mic.textContent;
+        const show = (on) => { comp.classList.toggle('recording', on); mic.classList.toggle('rec', on); mic.textContent = on ? '➤' : idle; };
+        show(true); clock.textContent = fmtDur(0); const tk = setInterval(() => { clock.textContent = fmtDur((Date.now() - t0) / 1000); }, 500);
+        this.toast('🎤 Listening… tap ➤ to send it as text (this app version sends text; the next app update sends real voice messages)', 6000);
+        try { const r = await listen({ long: true }); if (r && r.text && r.text.trim()) await sendText(r.text.trim()); else if (r && r.error) this.toast(r.error, 5000); }
         catch (e) { this.toast("The mic didn't work" + (e && e.message ? ': ' + e.message : '') + '. You can still type.', 5000); }
-        finally { this._listening = false; }
+        finally { this._listening = false; clearInterval(tk); show(false); }
       },
+      onCancel: () => { if (this._listening) stopListening(true); },
     });
-    this._tgFirst = true; await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); poll();
+    this._tgFirst = true; await load(); draw(last); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); poll();
   }
 
   app_alerts(scr) {

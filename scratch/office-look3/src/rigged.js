@@ -80,13 +80,15 @@ export async function upgradeFigure(fig,id,anims,opts){const b=new RiggedBody(id
   fig.children.forEach(c=>{if(c!==fig.userData.label)c.visible=false;});fig.add(b.group);
   const proc=fig.userData.setPose;fig.userData.rigged=b;fig.userData.setPoseProcedural=proc;fig.userData.setPose=(p,dt)=>b.setPose(p,dt);return b;}
 
-const RES_DEF={muse1:{name:'Jackie',color:'#c9a0ff'},resident1:{name:'Resident 1',color:'#8fd4ff'},resident2:{name:'Resident 2',color:'#ffd9a8'},resident3:{name:'Resident 3',color:'#ff7fb8'},resident4:{name:'Resident 4',color:'#ffb3c9'}};
+// gender: the phone's Contacts and their texts need it (cityTexts.js refuses a person with none). All five bodies are women:
+// assets/models/characters/resident1-4.glb are all built on the 'young_lightskinned_female' skin, Jackie is muse1 (f).
+const RES_DEF={muse1:{name:'Jackie',color:'#c9a0ff',gender:'female'},resident1:{name:'Resident 1',color:'#8fd4ff',gender:'female'},resident2:{name:'Resident 2',color:'#ffd9a8',gender:'female'},resident3:{name:'Resident 3',color:'#ff7fb8',gender:'female'},resident4:{name:'Resident 4',color:'#ffb3c9',gender:'female'}};
 // what a resident says when he walks up (the 💬 Social menu is the same as everyone else's)
 const resLines=n=>({hi:`Oh, hey! ${n==='Jackie'?"It's Jackie.":'Nice to see you out here.'} Beautiful day in the city.`,a:'Just out for a walk. The plaza by the tower is the place to be.',b:"Not today, but thanks for asking. Say hi next time you're passing."});
 // City residents built from his unnamed photos: they live out in the world and wander on the same nav grid as the crowd.
 export class Residents{
   constructor(scene,nav,anims,labelSprite,starts){this.nav=nav;this.list=[];this.scene=scene;this.labelSprite=labelSprite;this.anims=anims;this.R=Math.random;
-    Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name,resident:true,mode:'city',role:'Lives in Empire City',lines:resLines(RES_DEF[id].name)});});}
+    Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name,gender:RES_DEF[id].gender,resident:true,mode:'city',role:'Lives in Empire City',lines:resLines(RES_DEF[id].name)});});}
   // Their light bodies load when the camera first comes within RES_LOAD (they walk and wear their label meanwhile, as before);
   // the one-file build (and eager stills) load them all here, as it always did.
   async init(){for(const p of this.list){const g=new THREE.Group();const s=this.labelSprite(p.name,RES_DEF[p.id].color,'',.5);s.position.y=2.1;g.add(s);this.scene.add(g);p.fig=g;
