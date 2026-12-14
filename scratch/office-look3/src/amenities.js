@@ -24,16 +24,44 @@ const MAT = {
 // onto the fixture he moves from where he stood, 0 = its middle; secs = real seconds it plays)
 export const USES = {
   toilet: { name: 'Toilet', menu: '🚽 Use the toilet', verb: 'Using the bathroom', fx: { bladder: 100, hygiene: -4 }, mins: 6, play: { sit: true, on: .1 }, secs: 3 },
-  sink: { name: 'Sink', menu: '🧼 Wash up', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { emote: 'interact' }, secs: 2.4 },
-  shower: { name: 'Shower', menu: '🚿 Take a shower', verb: 'Taking a shower', fx: { hygiene: 100, energy: 5 }, moodlet: 'fresh', mins: 20, play: { emote: 'interact', on: 0 }, secs: 5 },
+  shower: { name: 'Shower', menu: '🚿 Take a shower', verb: 'Taking a shower', fx: { hygiene: 100, energy: 5 }, moodlet: 'fresh', mins: 20, play: { act: 'scrub', on: 0 }, secs: 5 },
   restroom: { name: 'Restroom', menu: '🚻 Use the restroom', verb: 'Using the restroom', fx: { bladder: 100, hygiene: 8 }, mins: 6, play: { hide: true }, secs: 3 },
-  fridge: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, mins: 5, play: { emote: 'interact' } },
-  stove: { name: 'Stove', menu: '🍳 Cook and eat', verb: 'Cooking and eating', fx: { hunger: 70, fun: 5 }, moodlet: 'fed', mins: 45, play: { emote: 'interact' }, secs: 3.5 },
-  coffee: { name: 'Coffee machine', menu: '☕ Make a coffee', verb: 'Making a coffee', fx: { energy: 22, bladder: -8 }, moodlet: 'coffee', mins: 5, play: { emote: 'interact' } },
-  food: { name: 'Food stand', menu: '🌭 Get food', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15, play: { emote: 'interact' } },
-  tv: { name: 'TV', menu: '📺 Watch TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60, secs: 3 },
-  nap: { name: 'Couch', menu: '🛋 Take a nap', verb: 'Taking a nap', fx: { energy: 35 }, mins: 60, play: { sit: true }, secs: 3 },
+  stove: { name: 'Stove', menu: '🍲 Cook a meal and eat', verb: 'Cooking and eating', fx: { hunger: 70, fun: 5 }, moodlet: 'fed', mins: 45, play: { act: 'cook', then: 'eat' }, secs: 4.4 },
+  coffee: { name: 'Coffee machine', menu: '☕ Make a coffee', verb: 'Making a coffee', fx: { energy: 22, bladder: -8 }, moodlet: 'coffee', mins: 5, play: { act: 'use', then: 'drink' }, secs: 3 },
+  food: { name: 'Food stand', menu: '🌭 Get food', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15, play: { act: 'offer', then: 'eat' }, secs: 3.4 },
+  tv: { name: 'TV', menu: '📺 Watch TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60, play: { sit: true }, secs: 3 },
+  nap: { name: 'Couch', menu: '😴 Take a nap', verb: 'Taking a nap', fx: { energy: 35 }, moodlet: 'napped', mins: 60, play: { act: 'lie' }, secs: 4 },
+  // more than one thing to do with it (owner, 2026-12-13: Sims-style pie menus): each its own need changes and clip (anim.js)
+  sink: { name: 'Sink', menu: '🧼 Wash up', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { act: 'scrub' }, secs: 2.4 },
+  fridge: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, mins: 5, play: { act: 'eat' }, secs: 3 },
+  wash: { name: 'Sink', menu: '🧼 Wash your hands', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { act: 'scrub' }, secs: 2.6 },
+  brush: { name: 'Sink', menu: '🪥 Brush your teeth', verb: 'Brushing your teeth', fx: { hygiene: 20 }, moodlet: 'groomed', mins: 4, play: { act: 'drink' }, secs: 3 },
+  water: { name: 'Sink', menu: '💧 Drink some water', verb: 'Drinking water', fx: { hunger: 3, bladder: -6, energy: 3 }, mins: 2, play: { act: 'drink' }, secs: 2.4 },
+  mirror: { name: 'Mirror', menu: '🪞 Check yourself out', verb: 'Checking the mirror', fx: { fun: 4 }, moodlet: 'groomed', mins: 3, play: { act: 'lookaround' }, secs: 3 },
+  speech: { name: 'Mirror', menu: '🗣 Practice a speech', verb: 'Practicing in the mirror', fx: { fun: 6, social: 6 }, moodlet: 'groomed', mins: 15, play: { act: 'talk' }, secs: 3.4 },
+  snack: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, moodlet: 'snack', mins: 5, play: { act: 'eat' }, secs: 3 },
+  quickmeal: { name: 'Fridge', menu: '🥗 Have a quick meal', verb: 'Having a quick meal', fx: { hunger: 45, fun: 2 }, moodlet: 'fed', mins: 15, play: { act: 'eat' }, secs: 3.6 },
+  fdrink: { name: 'Fridge', menu: '🥤 Get a drink', verb: 'Getting a drink', fx: { hunger: 6, energy: 4, bladder: -10 }, mins: 3, play: { act: 'drink' }, secs: 2.6 },
+  cooksnack: { name: 'Stove', menu: '🍳 Cook a quick snack', verb: 'Cooking a snack', fx: { hunger: 35, fun: 3 }, moodlet: 'snack', mins: 20, play: { act: 'cook', then: 'eat' }, secs: 3.6 },
+  tvgames: { name: 'TV', menu: '🎮 Play video games', verb: 'Playing video games', fx: { fun: 55, energy: -4, social: 2 }, moodlet: 'gamed', mins: 60, play: { sit: true }, secs: 3 },
+  tvnews: { name: 'TV', menu: '📰 Watch the news', verb: 'Watching the news', fx: { fun: 15 }, moodlet: 'tv', mins: 30, play: { sit: true }, secs: 3 },
+  relax: { name: 'Couch', menu: '🛋 Sit and relax', verb: 'Relaxing', fx: { energy: 10, fun: 10 }, moodlet: 'relaxed', mins: 30, play: { sit: true }, secs: 3 },
+  sleep: { name: 'Bed', menu: '🛏 Sleep', verb: 'Sleeping', fx: { energy: 100, hunger: -25, bladder: -45, hygiene: -15 }, moodlet: 'rested', sleep: true, play: { act: 'lie' }, secs: 2 },
+  bednap: { name: 'Bed', menu: '😴 Take a nap', verb: 'Napping', fx: { energy: 40, hunger: -6, bladder: -10 }, moodlet: 'napped', mins: 90, play: { act: 'lie' }, secs: 4 },
+  bedrelax: { name: 'Bed', menu: '📖 Relax on the bed', verb: 'Relaxing on the bed', fx: { energy: 12, fun: 12 }, moodlet: 'relaxed', mins: 30, play: { act: 'sitground' }, secs: 3.4 },
+  pcweb: { name: 'Computer', menu: '🌐 Browse the web', verb: 'Browsing', fx: { fun: 8 }, mins: 0, web: true, play: { act: 'use' }, secs: .4 },
+  pcgames: { name: 'Computer', menu: '🕹 Play computer games', verb: 'Playing computer games', fx: { fun: 45, energy: -3 }, moodlet: 'gamed', mins: 45, play: { act: 'use' }, secs: 3.4 },
+  pcwork: { name: 'Computer', menu: '💼 Work on the business', verb: 'Working', fx: { fun: -5, energy: -6 }, moodlet: 'work', mins: 60, play: { act: 'use' }, secs: 3.4 },
 };
+// What a tap on each thing offers (owner, 2026-12-13: "tapping the toilet uses the toilet and tapping the shower uses the
+// shower, with no menu… Sims-style pie menus on objects with several actions"). One action = he walks over and does it; more
+// than one = the pie menu. The first one is what the old single-choice menu used to offer.
+export const ACTIONS = {
+  toilet: ['toilet'], shower: ['shower'], restroom: ['restroom'], food: ['food'], coffee: ['coffee'],
+  sink: ['wash', 'brush', 'water', 'mirror', 'speech'], fridge: ['snack', 'quickmeal', 'fdrink'], stove: ['stove', 'cooksnack'],
+  tv: ['tv', 'tvgames', 'tvnews'], nap: ['relax', 'nap'], bed: ['sleep', 'bednap', 'bedrelax'], pc: ['pcweb', 'pcgames', 'pcwork'],
+};
+export const actionsFor = (kind) => (ACTIONS[kind] || (USES[kind] ? [kind] : [])).filter((k) => USES[k]);
 
 class Parts {
   constructor() { this.by = {}; }

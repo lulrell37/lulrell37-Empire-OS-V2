@@ -84,7 +84,7 @@ export class Crowd{
     else if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.4)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);p.phase+=dt*p.speed*3;}}
     else{p.wait-=dt;if(p.wait<=0){if(p.stay){p.wait=6;if(Math.hypot(p.x-p.sx,p.z-p.sz)>6){p.path=n.path(p.x,p.z,p.sx,p.sz);}else{p.yaw+=.6;}}else{p.wait=1+this.R()*4;this.pickDest(p);}}}
     const moving=p.path&&p.path.length&&p.talking<=0;const y=groundY(p.x,p.z)+(moving?Math.abs(Math.sin(p.phase))*.05:0);
-    this.e.set(moving?Math.sin(p.phase)*.04:0,p.yaw,moving?Math.sin(p.phase*.5)*.05:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
+    this.e.set(moving?Math.sin(p.phase)*.04:0,p.yaw,moving?Math.sin(p.phase*.5)*.05:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
     this.body.instanceMatrix.needsUpdate=true;this.head.instanceMatrix.needsUpdate=true;}
   // areas.js: only the people of the area he is in are drawn or can be tapped (main.js sets area + areaOf)
   inArea(x,z){return !this.areaOf||this.areaOf(x,z)===this.area;}

@@ -12,21 +12,22 @@ await E('window.__game.pause(true);localStorage.clear();1');
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});return 1})()`);
 // screen point of a world point, through the game's own camera (after a render so the matrices are current)
 const proj=`const sp=(x,y,z)=>{g.render(0);const v=new g.camera.position.constructor(x,y,z).project(g.camera);const r=g.renderer.domElement.getBoundingClientRect();return [(v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top,v.z];};`;
-const goHome=`g.P.home='tarell';g.setMode('home');const h=g.home;g.P.x=h.spawn.x;g.P.z=h.spawn.z;g.P.path=null;g.P.act=null;g.snapCam();`;
+const goHome=`if(g.pie.open)g.pie.close();g.P.home='tarell';g.setMode('home');const h=g.home;g.P.x=h.spawn.x;g.P.z=h.spawn.z;g.P.path=null;g.P.act=null;g.snapCam();`;
 const dlg=`const d=document.getElementById('dlg');const dl=d.style.display==='block'?[...d.querySelectorAll('.opts button')].map(b=>b.textContent):null;`;
 
 // ---- 1 the bed: the top of it, its far side, its foot all count (the bed's point used to sit past its foot corner)
 for(const [name,fx,fy,fz] of [['top middle',0,1,0],['head end, on top',0,.95,-1.0],['far side',-.95,.6,0],['foot',0,.5,1.2]]){
-  const r=await J(`${proj}${goHome}const B=g.home.bed.box,bx=(B[0]+B[3])/2,bz=(B[2]+B[5])/2;const bg=g.home.bed.go;const p=sp(bx+(${fx}),${fy},bz+(${fz}));g.tap(p[0],p[1]);const pa=g.P.path||[];const end=pa[pa.length-1];return {p,going:!!g.P.onArrive,end,bg}`);
-  ok(r.going&&r.end&&Math.hypot(r.end[0]-r.bg[0],r.end[1]-r.bg[1])<1.6,`bed: a tap on its ${name} walks to the bed (screen ${r.p.map(n=>n.toFixed(0)).join(',')})`);}
-{const r=await J(`${goHome}g.life.me.needs.energy=10;const bx=g.home.ox-5.6,bz=g.home.oz-3.2;g.hitThing(g.interactables().find(i=>i.k==='bed'));for(let i=0;i<300;i++)g.step(.1);return {e:g.life.me.needs.energy}`);
+  const r=await J(`${proj}${goHome}const B=g.home.bed.box,bx=(B[0]+B[3])/2,bz=(B[2]+B[5])/2;const bg=g.home.bed.go;const p=sp(bx+(${fx}),${fy},bz+(${fz}));g.tap(p[0],p[1]);const L=g.pie.open?g.pie.labels():[];g.pie.pick('sleep');const pa=g.P.path||[];const end=pa[pa.length-1];return {p,L,going:!!g.P.onArrive,end,bg}`);
+  // 2026-12-13: the bed has several things to do, so a tap opens its pie menu (Sleep, Nap, Relax); picking one walks there
+  ok(r.L.length===3&&r.going&&r.end&&Math.hypot(r.end[0]-r.bg[0],r.end[1]-r.bg[1])<1.6,`bed: a tap on its ${name} opens its pie menu (${r.L.join(' / ')}) and Sleep walks to the bed (screen ${r.p.map(n=>n.toFixed(0)).join(',')})`);}
+{const r=await J(`${goHome}g.life.me.needs.energy=10;const bx=g.home.ox-5.6,bz=g.home.oz-3.2;g.hitThing(g.interactables().find(i=>i.k==='bed'));g.pie.pick('sleep');for(let i=0;i<300;i++)g.step(.1);return {e:g.life.me.needs.energy}`);
   ok(r.e>=90,'bed: walking there and sleeping fills energy ('+Math.round(r.e)+')');}
 // a tap on the empty floor still just walks, not into the bed
 {const r=await J(`${proj}${goHome}const p=sp(g.home.ox+1,0,g.home.oz+2.5);g.tap(p[0],p[1]);return {going:!!g.P.onArrive,path:!!g.P.path}`);
   ok(r.path&&!r.going,'an empty patch of floor still just walks there (nothing triggered)');}
 
 // ---- 2 the computer opens the browser full screen: a start page and an address bar, not the Empire website
-{const r=await J(`${proj}${goHome}const p=sp(g.home.ox+6.6,1.2,g.home.oz+2.5);g.tap(p[0],p[1]);for(let i=0;i<200&&g.P.path;i++)g.step(.1);const w=document.getElementById('webfull');
+{const r=await J(`${proj}${goHome}const p=sp(g.home.ox+6.6,1.2,g.home.oz+2.5);g.tap(p[0],p[1]);g.pie.pick('pcweb');for(let i=0;i<200&&g.P.path;i++)g.step(.1);const w=document.getElementById('webfull');
     return {shown:w.style.display,page:w.dataset.page,addr:!!w.querySelector('#wA'),tiles:w.querySelectorAll('.tiles button').length,iframe:!!w.querySelector('iframe'),full:(()=>{const b=w.getBoundingClientRect();return [b.width,b.height]})()}`);
   ok(r.shown==='flex'&&r.page==='start'&&r.addr&&r.tiles>=3&&!r.iframe,`computer (tap on its monitor) opens the browser's start page with an address bar (${r.tiles} bookmarks), no site loaded`);
   ok(r.full[0]===W&&r.full[1]===H,'the browser covers the whole screen ('+r.full.join('x')+')');}
@@ -43,13 +44,15 @@ for(const [name,fx,fy,fz] of [['top middle',0,1,0],['head end, on top',0,.95,-1.
   ok(/tarellbempire\.com/.test(r.page),'the Tarell B. app still opens the website');}
 
 // ---- 3 bathrooms: tap the toilet / shower, pick it, he walks in, plays it, the need goes up. Every bathroom.
-{const r=await J(`${proj}${goHome}const t=g.amen.here('home','tarell').find(s=>s.use==='toilet');const p=sp(t.x,.9,t.z);g.tap(p[0],p[1]);${dlg}return {dl}`);
-  ok(r.dl&&r.dl.some(x=>/toilet/i.test(x))&&r.dl.some(x=>/shower/i.test(x))&&r.dl.some(x=>/never mind/i.test(x)),'a tap on the toilet (its tank, up top) opens the bathroom menu: '+(r.dl||[]).join(' / '));}
+{const r=await J(`${proj}${goHome}const t=g.amen.here('home','tarell').find(s=>s.use==='toilet');const p=sp(t.x,.9,t.z);g.tap(p[0],p[1]);${dlg}const pa=g.P.path||[],end=pa[pa.length-1];return {dl,pie:g.pie.open,going:!!g.P.onArrive,end,go:t.go}`);
+  // 2026-12-13 ("tapping the toilet uses the toilet… with no menu"): no menu, he heads straight there
+  ok(!r.dl&&!r.pie&&r.going&&r.end&&Math.hypot(r.end[0]-r.go[0],r.end[1]-r.go[1])<.8,'a tap on the toilet (its tank, up top) walks straight there to use it, no menu');}
+{const r=await J(`${proj}${goHome}const t=g.amen.here('home','tarell').find(s=>s.use==='shower');const p=sp(t.x,1.2,t.z);g.tap(p[0],p[1]);${dlg}return {dl,pie:g.pie.open,going:!!g.P.onArrive}`);
+  ok(!r.dl&&!r.pie&&r.going,'a tap on the shower walks straight there to shower, no menu');}
 for(const [use,need,label] of [['toilet','bladder','Use the toilet'],['shower','hygiene','Take a shower'],['sink','hygiene','Wash up']]){
-  const r=await J(`${goHome}g.life.me.needs.bladder=5;g.life.me.needs.hygiene=5;const t=g.amen.here('home','tarell').find(s=>s.use==='toilet');g.hitThing(t);const d=document.getElementById('dlg');
-    const b=[...d.querySelectorAll('.opts button')].find(b=>b.textContent.includes('${label}'));if(!b)return {err:'no option'};b.click();
+  const r=await J(`${goHome}g.life.me.needs.bladder=5;g.life.me.needs.hygiene=5;const t=g.amen.here('home','tarell').find(s=>s.use==='${use}');g.hitThing(t);if(g.pie.open&&!g.pie.pick('wash'))return {err:'no option'};
     let sat=false,emote=false,inside=false,top=0;const spot=g.amen.here('home','tarell').find(s=>s.use==='${use}');
-    for(let i=0;i<400;i++){g.step(.1);top=Math.max(top,g.life.me.needs.${need});if(g.P.act){sat=sat||g.P.act.sit;emote=emote||!!g.P.act.emote;inside=inside||Math.hypot(g.P.x-spot.x,g.P.z-spot.z)<.9;}}
+    for(let i=0;i<400;i++){g.step(.1);top=Math.max(top,g.life.me.needs.${need});if(g.P.act){sat=sat||g.P.act.sit;emote=emote||!!g.P.act.emote||!!g.figs[g.life.s.player].userData.act;inside=inside||Math.hypot(g.P.x-spot.x,g.P.z-spot.z)<.9;}}
     return {v:top,sat,emote,inside,act:g.P.act,busy:false}`);
   ok(!r.err&&r.v>=(use==='sink'?18:95)&&r.act===null,`${use}: he walks into the bathroom and uses it, ${need} goes up (${Math.round(r.v)})`);
   ok(use==='toilet'?r.sat&&r.inside:r.emote,`${use}: his character plays it (${use==='toilet'?'sits on the toilet':use==='shower'?'stands in the shower scrubbing':'washes at the sink'})`);}

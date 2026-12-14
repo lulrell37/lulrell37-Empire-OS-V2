@@ -107,7 +107,7 @@ export function chanceOf(key, r, life) {
   if (key === 'joke' && life && life.me && life.me.needs.fun > 60) c += .06;
   if (a.fight) { const e = life && life.me ? life.me.needs.energy : 60; c = .35 + e / 250 + (mood.feel === 'angry' ? .08 : 0); }
   // the same thing over and over wears thin
-  const recent = (r.recent || []).filter((k) => k === key).length; c -= recent * .12;
+  const recent = (r.recent || []).filter((k) => k === key).length; c = Math.min(c, .97) - recent * .12;
   return clamp(c, .03, .97);
 }
 
