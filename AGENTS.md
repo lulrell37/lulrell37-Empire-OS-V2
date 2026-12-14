@@ -73,6 +73,8 @@ entrance or the door he picked; inside one area he walks. Personas off in anothe
 Building interiors are untouched (one movable piece each). `node test-areas.mjs` (`?q=low`, memory watchdog; `SHOTS=1`
 saves a picture of each area); `node js-build.mjs dist/city` rebuilds only the code into an existing streamed build.
 
+**Sims-style interactions** (owner, 2026-12-13; `scratch/office-look3/README.md`): a toilet / shower / restroom / coffee / food stand is used on the tap; other things (sink, fridge, stove, TV, couch, bed, computer) and people open a pie menu (`src/pie.js`); 26 social actions in Friendly / Romance / Mean / Other, each played on both bodies (`src/gestures.js`), and whoever he talks to stays facing him until the conversation ends (`keepPartner`). `node test-social.mjs`.
+
 **Best quality on every device, always** ("I need best of the best at all times, we'll see how it runs"): `mobile` is only
 `?q=low` now, so phones and tablets get the computer's shadows, crowd, antialiasing and textures, pixel ratio up to 3, and
 the automatic resolution step-down runs only on `?q=low`.

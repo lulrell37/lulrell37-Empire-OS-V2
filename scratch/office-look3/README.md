@@ -87,3 +87,30 @@ chapel, Stephanie's bedroom on the villa gallery, glassware and instruments in t
 `estateCatalog.js` now takes Kenney OBJ (`KN`) and KayKit (`KY`) pieces too; `pack-city.mjs` packs them.
 Check: `node test-interiors.mjs` (q=low, no screenshots: every piece loads, every interaction point reachable, nothing on a fixture);
 stills: `node interior-views.mjs <prefix> [view]` (q=low, 640x360).
+
+## Sims-style interactions (2026-12-13, job #441)
+
+Owner: "tapping the toilet should use the toilet directly… pie menus… flirt, hug, kiss… they were just standing there… the other
+person walks away while still talking."
+
+- **Direct use** (`amenities.js` `ACTIONS` / `isDirect`, `main.js` `fixtureMenu`): a fixture with one use (toilet, shower, public
+  restroom, coffee machine, food stand) is walked to and used on the tap, no menu. One with several opens a **pie menu** of its
+  own uses only: sink (wash up, brush teeth, drink water), fridge (snack, drink, leftovers), stove (cook and eat, quick breakfast,
+  big meal), TV (watch, video games), couch (nap, sit and relax). The bed (sleep, nap, relax) and the computer (browse the web,
+  computer games, work) get one too (`thingPie`). Each choice changes his needs.
+- **The pie** (`src/pie.js`): an oval of choices around what he tapped, a title in the middle, ◀ Back between rings, a tap outside
+  closes it; the dialogue box and the HUD fade while it's up so it fits a phone held sideways.
+- **People** (`social.js`): 💬 Social… opens a pie of groups (Friendly, Romance, Mean, Other) with 26 actions (wave, chat, joke,
+  compliment, ask about their day, high five, fist bump, hug, dance together, deep talk, share a secret; flirt, compliment their
+  looks, kiss on the cheek, kiss, slow dance, ask on a date, make it official, propose; tease, insult, argue, shove, fight; ask
+  for advice, apologize). Only what the relationship allows shows (no romance with family; kisses wait for romance; shoving and
+  fighting only once they dislike each other). Outcomes move friendship / romance as before; `partner` / `engaged` are kept.
+- **Animations on both bodies** (`src/gestures.js`): every action plays on him AND on them, accepted or turned down (a refused
+  hug is her pulling back). One description per gesture drives the procedural figures (`people.js`), the photo-built bodies
+  (`rigged.js`: arm bones aimed, spine / head turned after the clip, plus the library's clips where they fit: talk, dance, punch,
+  hit, kneel) and the street crowd (whole-body lean / bob / sway). Hugs, kisses, slow dances and high fives step in close first
+  (never into a wall). Tap his own character for his own pie (check phone, dance, stretch, think, push-ups, meditate, open phone).
+- **They stay with him** (`main.js` `keepPartner`): whoever he's talking to stops, faces him and stays put while the dialogue, the
+  pie, the chat window beside them or an action is going; then they go back to what they were doing.
+- Checks: `node test-social.mjs`, `node test-interact.mjs` (`?q=low`, 640x360, memory watchdog). Stills: `node social-views.mjs
+  selene hug kiss propose …` (out/social-*.png).

@@ -396,7 +396,7 @@ const REALCHAT=new Set(Object.keys(ROSTER));   // every persona on his server (t
 function socialView(t,line){return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name),opts:[{label:'💬 Social…',k:'social'},...(t.real?[{label:'🗣 Speak',real:true}]:[]),{label:'Back',back:true}]};}
 function withSocial(t,h,base){setPartner(t);return op=>{if(op.k==='social'){later(()=>socialPie(t),10);return socialView(t,'');}if(op.social)return socialView(t,socialAct(t,op.social));
   if(op.real){later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back){closePie();return{text:base.text,opts:base.options};}return h(op);};}
-function partnerPos(c){if(!c)return null;if(c.kind==='char')return life.s.chars[c.id].pos||DEFPOS[c.id];return c.ent;}
+function partnerPos(c){if(!c)return null;if(c.kind==='char'){const ch=life.s.chars[c.id];if(!ch)return null;if(!ch.pos)ch.pos={...DEFPOS[c.id]};return ch.pos;}return c.ent;}
 function socialPie(t){if(!dlgOpen)return;const pp=partnerPos(t)||P,at=screenOf(pp.x,1.5,pp.z);
   const items=socialGroups(life,t).map(g=>({label:g.label,group:true,pick:()=>({title:g.label.replace(/^\S+\s/,''),items:g.acts.map(a=>({label:a.label,pick:()=>{const line=socialAct(t,a.social);if(dlgRedraw){const v=socialView(t,line);dlgRedraw(v.text,v.opts);}}}))})}));
   if(t.real)items.push({label:'🗣 Speak',pick:()=>{later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);}});
@@ -411,7 +411,8 @@ function playSocial(t,key,ok){const an=socialAnim(key,ok),pp=partnerPos(t),ge=t.
   setPartner(t);
   const go=()=>{if(pp)P.yaw=Math.atan2(pp.x-P.x,pp.z-P.z);const g=startGesture(P,an.me,undefined,an.secs);if(g)g.social=key;startGesture(ge,an.them,undefined,an.secs);
     if(pp&&t.kind!=='actor'){if(t.kind==='char')pp.yaw=Math.atan2(P.x-pp.x,P.z-pp.z);else ge.yaw=Math.atan2(P.x-pp.x,P.z-pp.z);}};
-  if(pp&&an.close>0){const d=Math.hypot(P.x-pp.x,P.z-pp.z);if(d>an.close+.06){const k=an.close/d,tx=pp.x+(P.x-pp.x)*k,tz=pp.z+(P.z-pp.z)*k;
+  if(pp&&an.close>0){const d=Math.hypot(P.x-pp.x,P.z-pp.z),nav=navFor();if(d>an.close+.06&&d<6){const k=an.close/d,tx=pp.x+(P.x-pp.x)*k,tz=pp.z+(P.z-pp.z)*k;if(nav&&nav.at&&!nav.at(tx,tz)&&!nav.at((tx+P.x)/2,(tz+P.z)/2)){go();return;}   // never step into a counter or a wall: act it out from where he stands
+
       P.path=[[tx,tz]];P.arrived=false;P.gesture=null;P.onArrive=()=>{P.x=tx;P.z=tz;go();};return;}}
   go();}
 // Who he is talking to stays in front of him, facing him, while the conversation lasts (owner, 2026-12-13: they walked away
