@@ -95,7 +95,8 @@ app.get('/mem0/status', auth, async (req, res) => {
       counts[id.trim()] = { memories: all.length, newest: all[0] ? require('./mem0').mem0Line(all[0]).slice(1, 11) : null, oldest: all.length ? require('./mem0').mem0Line(all[all.length - 1]).slice(1, 11) : null };
     }
   }
-  res.json({ ...health, counts });
+  const ms = require('./memoryStore');
+  res.json({ ...health, counts, engine: await ms.engine().catch(() => null), serverMemory: require('./mem0').serverMemoryHealth() });
 });
 
 // Telegram bots — one headless front door per persona. Each webhook is guarded

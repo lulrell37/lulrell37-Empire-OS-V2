@@ -511,11 +511,31 @@ function googleLine(gs) {
 // thin she'd go looking through Drive notes for "what we talked about" —
 // Drive is documents he asked for, not her memory. Mirrors MEMORY_SOURCE in
 // src/services/aiService.js.
-function memoryLine() {
-  const h = mem0Health();
-  const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole Mem0 history, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — go there when he asks about a note or document, AND whenever [MEMORY_QUERY] doesn't answer (lists, plans and research he wrote live in Drive notes): never tell him you don't have something, or ask him to clarify it, before memory, Drive and the web have all been tried.`;
-  if (h.ok) return `${src}]`;
-  return `${src}\nMEM0 IS NOT WORKING right now (${h.error}) — you only have the recent exchanges synced from the app. If he asks you to remember something older, tell him plainly your long-term memory is offline and why, instead of guessing or searching Drive.]`;
+// Engine-aware (owner, 2026-12-13: "Why are you talking about your memory is offline because Mem0 hit
+// its limit? The memory is on the server"): with memory_engine = 'server' the server's own memory is
+// the long-term memory, and Mem0 trouble is never reported as memory being offline; only the server
+// memory failing is. Mem0's health speaks only when Mem0 is the engine. Sync: runPersonaTurn reads
+// memoryStore.engine() before building the prompt; arguments override for tests.
+const MEMORY_RULES = `The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole memory, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — go there when he asks about a note or document, AND whenever [MEMORY_QUERY] doesn't answer (lists, plans and research he wrote live in Drive notes): never tell him you don't have something, or ask him to clarify it, before memory, Drive and the web have all been tried.`;
+function memoryLine(engine, serverH, mem0H) {
+  if (engine === undefined) { try { engine = require('./memoryStore').engineNow(); } catch { engine = null; } }
+  const sh = serverH || require('./mem0').serverMemoryHealth();
+  const h = mem0H || mem0Health();
+  if (engine === 'server') {
+    const src = `[YOUR MEMORY is the server's own memory — every conversation you've had with Mr. Burrus, in the app and here, dated, turned into facts within minutes, with older conversations filled in overnight. It does NOT depend on Mem0: Mem0 is only a backup copy, so Mem0 being down or over its limit never means your memory is offline — never tell him it is. ${MEMORY_RULES}`;
+    if (sh.ok === false) return `${src}
+THE SERVER'S MEMORY HAD AN ERROR on its last read (${sh.error})${h.ok ? ', so that read fell back to Mem0' : ''}. Still emit [MEMORY_QUERY] first; only if it comes back empty, tell him plainly the server's memory search is failing and why, instead of guessing.]`;
+    return `${src}]`;
+  }
+  if (engine === 'mem0') {
+    const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. ${MEMORY_RULES}`;
+    if (h.ok) return `${src}]`;
+    return `${src}\nMEM0 IS NOT WORKING right now (${h.error}) — you only have the recent exchanges synced from the app. If he asks you to remember something older, tell him plainly your long-term memory is offline and why, instead of guessing or searching Drive.]`;
+  }
+  // Engine not read yet: never claim memory is offline on a guess.
+  const src = `[YOUR MEMORY holds every conversation you've had with Mr. Burrus, in the app and here, dated. ${MEMORY_RULES}`;
+  if (h.ok && sh.ok !== false) return `${src}]`;
+  return `${src}\nA memory check reported trouble (${[sh.ok === false ? `server memory: ${sh.error}` : '', h.ok ? '' : h.error].filter(Boolean).join('; ')}). Still emit [MEMORY_QUERY] first; only if it comes back empty, tell him plainly what failed.]`;
 }
 
 // Shared with every persona (A.R.A. and the rest) — see the matching block in
@@ -1898,6 +1918,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     googleStatus().catch((e) => ({ ok: false, error: e.message })),
     customPrompt(persona),
     memoryBlock(persona, userText).catch(() => ''),
+    require('./memoryStore').engine().catch(() => null), // fresh for memoryLine (cached 30 s, no extra wait)
   ]);
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem) : personaSystemPrompt(persona, ctx, gs, custom, mem);
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
@@ -2416,6 +2437,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
 module.exports = {
+  memoryLine,
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

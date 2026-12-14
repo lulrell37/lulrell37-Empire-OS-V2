@@ -173,21 +173,28 @@ async function apiAll(personaId, { max = 2000, onPage } = {}) {
 // app_settings.memory_engine = 'server', reads come from the server's own memory
 // (memoryStore.search / all); otherwise from Mem0, as before. Writes always go to
 // both while Mem0 is the safety net.
+// The last read of the server's own memory (memoryStore), so the personas' MEMORY line
+// (personaRuntime.memoryLine) reports the memory actually in use: with the server engine on,
+// Mem0 hitting its limit is not "your memory is offline" (owner, 2026-12-13).
+let serverHealth = { ok: null, error: '', at: 0 };
+function serverNote(ok, error) { serverHealth = { ok, error: ok ? '' : String(error || 'unknown error').slice(0, 160), at: Date.now() }; }
+function serverMemoryHealth() { return { ...serverHealth }; }
+
 async function mem0Search(personaId, query, opts = {}) {
   const ms = require('./memoryStore');
   if (await ms.useServer()) {
-    try { return await ms.search(personaId, query, opts); }
-    catch (e) { console.error(`server memory failed: search: ${e.message}`); }
+    try { const out = await ms.search(personaId, query, opts); serverNote(true); return out; }
+    catch (e) { serverNote(false, e.message); console.error(`server memory failed: search: ${e.message}`); }
   }
   return apiSearch(personaId, query, opts);
 }
 async function mem0All(personaId, opts = {}) {
   const ms = require('./memoryStore');
   if (await ms.useServer()) {
-    try { return await ms.all(personaId, opts); }
-    catch (e) { console.error(`server memory failed: all: ${e.message}`); }
+    try { const out = await ms.all(personaId, opts); serverNote(true); return out; }
+    catch (e) { serverNote(false, e.message); console.error(`server memory failed: all: ${e.message}`); }
   }
   return apiAll(personaId, opts);
 }
 
-module.exports = { _paused: paused, apiSearch, apiAll, splitForMem0, mem0Enabled, mem0Remember, mem0Search, mem0All, mem0Line, mem0Health };
+module.exports = { _paused: paused, apiSearch, apiAll, splitForMem0, mem0Enabled, mem0Remember, mem0Search, mem0All, mem0Line, mem0Health, serverMemoryHealth, _serverNote: serverNote };

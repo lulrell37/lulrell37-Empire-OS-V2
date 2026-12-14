@@ -174,14 +174,22 @@ async function status() {
 // superseded (deleted = true, superseded_by), so nothing is ever lost.
 
 let engineCache = { at: 0, v: 'mem0' };
+let engineSeen = false; // engine() has read the setting at least once in this process
 async function engine() {
   if (Date.now() - engineCache.at < 30000) return engineCache.v;
   const env = String(process.env.MEMORY_ENGINE || '').toLowerCase();
-  let v = env === 'server' || env === 'mem0' ? env : String((await d().getSetting('memory_engine').catch(() => null)) || 'mem0').toLowerCase();
+  // A failed read keeps the engine last read (a database blip must not flip the server engine to Mem0).
+  let failed = false;
+  let v = env === 'server' || env === 'mem0' ? env : String((await d().getSetting('memory_engine').catch(() => { failed = true; return null; })) || 'mem0').toLowerCase();
+  if (failed && engineSeen) return engineCache.v;
   if (v !== 'server') v = 'mem0';
   engineCache = { at: Date.now(), v };
+  engineSeen = true;
   return v;
 }
+// The engine as last read, without waiting (null = not read yet in this process). For sync
+// callers like personaRuntime.memoryLine; runPersonaTurn reads engine() first each turn.
+function engineNow() { return engineSeen ? engineCache.v : null; }
 async function useServer() { return (await engine()) === 'server'; }
 async function setEngine(v) {
   const next = String(v || '').toLowerCase() === 'server' ? 'server' : 'mem0';
@@ -792,7 +800,7 @@ async function guardText() {
 module.exports = {
   bootCheck, guardReminders, guardGate, guardText, memoryRoom,
   recordInput, embed, mirrorPersona, embedMissing, tick, status, EMBED_DIMS,
-  engine, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, scheduledBackfill, inBackfillWindow, msToWindowEnd, backfillStatus, chunkChat, kick, check, parseOps,
+  engine, engineNow, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, scheduledBackfill, inBackfillWindow, msToWindowEnd, backfillStatus, chunkChat, kick, check, parseOps,
   MEMORY_TOOLS, MEMORY_TAGS, memoryTag, EXTRACT_SYSTEM,
-  _set: (x) => { deps = x; vecReady = null; engineCache = { at: 0, v: 'mem0' }; },
+  _set: (x) => { deps = x; vecReady = null; engineCache = { at: 0, v: 'mem0' }; engineSeen = false; },
 };
