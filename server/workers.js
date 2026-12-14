@@ -607,14 +607,21 @@ async function grantFiles(w) {
   if (!ids.length) return '';
   const token = require('crypto').randomBytes(24).toString('hex');
   const { getSetting, setSetting } = require('./syncStore');
-  let grants = {};
-  try { grants = JSON.parse(await getSetting('worker_file_grants', '{}')) || {}; } catch { grants = {}; }
-  const now = Date.now();
-  for (const [k, g] of Object.entries(grants)) if (!g || g.exp < now) delete grants[k];
-  grants[token] = { worker: w.id, ids, exp: now + (Number(process.env.WORKER_FILES_H) || 12) * 3600e3 };
-  await setSetting('worker_file_grants', JSON.stringify(grants));
+  // One grant write at a time, and a failed read never writes back an empty list (it wiped other jobs' grants).
+  const run = fileGrantChain.then(async () => {
+    const raw = await getSetting('worker_file_grants', '{}');
+    let grants = {};
+    try { grants = JSON.parse(raw) || {}; } catch { grants = {}; }
+    const now = Date.now();
+    for (const [k, g] of Object.entries(grants)) if (!g || g.exp < now) delete grants[k];
+    grants[token] = { worker: w.id, ids, exp: now + (Number(process.env.WORKER_FILES_H) || 12) * 3600e3 };
+    await setSetting('worker_file_grants', JSON.stringify(grants));
+  });
+  fileGrantChain = run.catch(() => {});
+  await run;
   return token;
 }
+let fileGrantChain = Promise.resolve();
 async function fileGrant(token, id) {
   if (!token || !id) return null;
   const { getSetting } = require('./syncStore');
