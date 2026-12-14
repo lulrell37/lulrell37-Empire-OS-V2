@@ -87,3 +87,25 @@ chapel, Stephanie's bedroom on the villa gallery, glassware and instruments in t
 `estateCatalog.js` now takes Kenney OBJ (`KN`) and KayKit (`KY`) pieces too; `pack-city.mjs` packs them.
 Check: `node test-interiors.mjs` (q=low, no screenshots: every piece loads, every interaction point reachable, nothing on a fixture);
 stills: `node interior-views.mjs <prefix> [view]` (q=low, 640x360).
+
+## Life sim (2026-12-13, owner: "Sims-like open-ended gameplay")
+
+Rules in `src/sim.js` (no three.js, saved in the game state as `sim`), the ⭐ Life panel in `src/simui.js`, the world side in
+`src/lifeplay.js`, the car in `src/car.js`.
+- **Family tree** with Dion's canon family: Dion married to Elisa and Dina (Elisa and Dina partners), DeAndre and Dino their sons
+  with Dina, Stephanie Elisa's daughter (Dion her stepdad, the boys her stepbrothers), Malaysia her partner. Elisa, Dina, DeAndre and
+  Dino live in Dion's house on photo-built rigged bodies (`tools/characters`); the boys play in the front yard in the daytime.
+- **Relationship path** from the social menu: date → going steady → engaged → married → move in → intimacy (fade to black) → try for
+  a baby → pregnancy (2 days) → birth (name and gender). Never with a child or teen, never with a relative (blood or step).
+- **Life stages** baby → toddler → child → teen → young adult → adult → elder; aging manual (🎂 on a person's card) by default, or
+  automatic at slow / normal / fast (Life › Settings). Raising kids: feed, homework, teach a skill.
+- **Goals** (family, romance, career, wealth, street, hero, science), **jobs** (apply, shifts, promotions), **the street** (crimes,
+  police heat, jail, bail, reputation), **Batman patrols** (crime markers in the city), **the lab with Stephanie**, **homes and cars**.
+- **Money rule:** all of it runs on separate *Empire City dollars*. His real pocket and bank (`life.s.money`) are never read or
+  changed by the sim (`server/scripts/test-city-life-sim.js` checks the source).
+- Another device's life is joined in on load and before each save (`Life.addJoiner` + `mergeSim`), never overwritten.
+- **The car:** parked in front of his house; tap it to drive (arrows / WASD or the on-screen pedals), 🅿️ to park (the spot is saved).
+  It only drives on open ground inside the area. Model: Khronos glTF sample "Car Concept" by Eric Chadwick / DGG, CC-BY 4.0
+  (fetched by `fetch-city-assets.mjs`, not in the repo).
+- Check: `node test-life.mjs` (q=low, 640x360, memory watchdog; `SHOTS=1` saves stills), `node server/scripts/test-city-life-sim.js`;
+  clip: `node life-clip.mjs`.
