@@ -1,6 +1,6 @@
 # Sims-style characters (worker #414)
 
-`characters.json` = one spec per photo (10: haven, ara, selene, muse1/Jackie, stephanie, aisha, resident1-4).
+`characters.json` = one spec per character (14: haven, ara, selene, muse1/Jackie, stephanie, aisha, resident1-4 from photos; Dion's family elisa, dina, deandre, dino, `who: family`, `photo: null`, fictional, no face bake).
 `build_character.py` (Blender 4.2 + MPFB2) builds each: MakeHuman body + hair/clothes, weights data-transferred onto the Quaternius UAL skeleton so the
 44 existing clips in `assets/models/officeWorker.glb` play without retargeting (position tracks x100 for metre bodies).
 Output: `assets/models/characters/<id>.glb` (hi, closest camera) and `<id>_lod.glb` (decimated, 512 px textures, used at distance).
@@ -48,3 +48,16 @@ Proof: `viewer/render.mjs` with `opts.relax: 1`; a stand->sit fade ends within 0
   picks it up). True open pumps need MakeHuman's shoe library, i.e. a Blender rebuild (`build_character.py`), which would also
   redo her face bake.
 - Shoe check 2026-12-12: A.R.A., Jackie, S.T.E.P.H.A.N.I.E., A.I.S.H.A. clean; Resident 3's sandals pushed out 12 mm (toes showed).
+
+## Dion's family (2026-12-14)
+
+Elisa (Stephanie's mother), Dina, DeAndre (~12-13) and Dino (~8): built and `fix_rig.py`'d like the others, no photos. The boys are
+adult-proportion young slim male bodies (gender 1, age 0.38 / 0.35) on the same adult skeleton, full height; the game scales the whole
+model uniformly (~0.8 DeAndre, ~0.62 Dino), never per bone. Pack setup that worked on a GitHub runner: Blender 4.2.23 LTS tarball,
+MPFB 2.0.18 from extensions.blender.org (`blender --command extension install-file -r user_default -e mpfb.zip`, with
+`BLENDER_USER_RESOURCES` set), the MakeHuman asset-pack zips (files.makehumancommunity.org/asset_packs/<pack>/<pack>_cc0|ccby.zip)
+unzipped into `$BLENDER_USER_RESOURCES/extensions/.user/user_default/mpfb/data`.
+- `fix_rig.py` leg-wear pass: MakeHuman deletes the leg skin under tight jeans / leggings, so the nearest body vertex was the crotch or a
+  foot and the trousers tore at the hips when a thigh lifted (jog, walk). A garment vertex with no body skin within 3.5 cm (`NEAR`) now
+  keeps its own weights. The ten earlier GLBs were not rebuilt (their trousers have skin under them).
+- Avoid `cortu_cargo_pants` (tears at the front hip on a high knee) and `mindfront_male_trousers_1` (the build came out mangled).

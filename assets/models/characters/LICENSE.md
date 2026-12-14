@@ -5,6 +5,6 @@ Rebuild: `blender -b --python tools/characters/build_character.py -- <id> <outdi
 
 - MakeHuman system assets (body, eyes, brows, lashes, default skins, base hair/clothes): CC0.
 - Asset packs used: hair01, skins01-02, shirts01, pants01, skirts01, dress01, shoes01, glasses01, hats01, jewelry01 (CC0).
-- **CC-BY packs, attribution required:** hair02, hair03, shirts02, dress02, shoes02 (MakeHuman community asset authors; see each pack's `.mhclo` `author` field inside the MPFB asset packs).
+- **CC-BY packs, attribution required:** hair02, hair03, shirts02, shirts03, pants02, dress02, shoes02 (MakeHuman community asset authors; see each pack's `.mhclo` `author` field inside the MPFB asset packs).
 - Rig/skeleton and all animation clips: Quaternius Universal Animation Library (CC0), already in `assets/models/officeWorker.glb`. No Mixamo/Adobe asset is used.
 - Faces are generic MakeHuman faces tuned by sliders; they are NOT photo likenesses.

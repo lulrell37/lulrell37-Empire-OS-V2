@@ -137,5 +137,9 @@ const imp = (f) => import(pathToFileURL(path.join(SRC, f)).href);
   assert(!/\.money\b|setMoney/.test(src.replace(/^\/\/.*$/gm, '')), 'sim.js never touches life.s.money');
   // the save round-trips as JSON
   const again = mk(JSON.parse(JSON.stringify(L.s))); assert.strictEqual(again.sim.person(born.id).name, 'Nova <b>');
+  // the panel's persona genders match the app's table
+  const app = require('fs').readFileSync(path.join(__dirname, '..', '..', 'src', 'personas', 'personas.js'), 'utf8').match(/PERSONA_GENDER=(\{[^}]*\})/)[1];
+  const ui = require('fs').readFileSync(path.join(SRC, 'simui.js'), 'utf8').match(/PERSONA_GENDER = (\{[^}]*\})/)[1];
+  assert.strictEqual(ui, app, 'simui.js PERSONA_GENDER drifted from src/personas/personas.js');
   console.log('test-city-life-sim: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

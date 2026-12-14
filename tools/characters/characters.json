@@ -649,5 +649,267 @@
     "flat": true
    }
   ]
+ },
+ "elisa": {
+  "name": "Elisa",
+  "photo": null,
+  "who": "family",
+  "note": "Dion's family (suburbs): Stephanie's mother, ~38, long dark curly hair, casual blouse, jeans, flats",
+  "macro": {
+   "weight": 0.7,
+   "muscle": 0.35,
+   "age": 0.6,
+   "african": 0.7,
+   "asian": 0.0,
+   "caucasian": 0.3
+  },
+  "targets": {
+   "hip/hip-scale-horiz-incr": 0.6,
+   "buttocks/buttocks-volume-incr": 0.7,
+   "legs/l-upperleg-fat-incr": 0.5,
+   "legs/r-upperleg-fat-incr": 0.5,
+   "breast/breast-volume-vert-up": 0.35
+  },
+  "skin": "young_caucasian_female",
+  "skinTint": [
+   0.66,
+   0.45,
+   0.34
+  ],
+  "eyes": "brown",
+  "hair": "punkduck_alpha7_curly",
+  "hairTint": [
+   0.12,
+   0.09,
+   0.08
+  ],
+  "browTint": [
+   0.04,
+   0.03,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "punkduck_lace_up_blouse",
+    "tint": [
+     0.93,
+     0.86,
+     0.78
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_female_tight_jeans",
+    "tint": [
+     0.28,
+     0.36,
+     0.55
+    ],
+    "flat": true
+   },
+   {
+    "name": "toigo_flats",
+    "tint": [
+     0.06,
+     0.05,
+     0.05
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "dina": {
+  "name": "Dina",
+  "photo": null,
+  "who": "family",
+  "note": "Dion's wife (suburbs), ~35, braided bun, casual top, leggings, sneakers, curvy",
+  "macro": {
+   "weight": 0.8,
+   "muscle": 0.35,
+   "age": 0.56,
+   "african": 0.9,
+   "asian": 0.0,
+   "caucasian": 0.1
+  },
+  "targets": {
+   "hip/hip-scale-horiz-incr": 0.8,
+   "buttocks/buttocks-volume-incr": 0.9,
+   "legs/l-upperleg-fat-incr": 0.7,
+   "legs/r-upperleg-fat-incr": 0.7,
+   "breast/breast-volume-vert-up": 0.45
+  },
+  "skin": "young_caucasian_female",
+  "skinTint": [
+   0.5,
+   0.33,
+   0.25
+  ],
+  "eyes": "brown",
+  "hair": "elvs_braid_bun",
+  "hairTint": [
+   0.03,
+   0.025,
+   0.025
+  ],
+  "browTint": [
+   0.03,
+   0.02,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "punkduck_v_neck_top",
+    "tint": [
+     0.55,
+     0.2,
+     0.45
+    ],
+    "flat": true
+   },
+   {
+    "name": "elvs_disco_pants_skinny",
+    "tint": [
+     0.04,
+     0.04,
+     0.05
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_comfortable_sneakers",
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "deandre": {
+  "name": "DeAndre",
+  "photo": null,
+  "who": "family",
+  "note": "Dina and Dion's son, ~12-13; adult-proportion young slim male body on the shared skeleton, the game scales him ~0.8 uniformly",
+  "macro": {
+   "gender": 1.0,
+   "weight": 0.35,
+   "muscle": 0.35,
+   "age": 0.38,
+   "african": 0.9,
+   "asian": 0.0,
+   "caucasian": 0.1
+  },
+  "targets": {},
+  "skin": "young_caucasian_male",
+  "skinTint": [
+   0.52,
+   0.35,
+   0.26
+  ],
+  "eyes": "brown",
+  "hair": "short02",
+  "hairTint": [
+   0.05,
+   0.04,
+   0.035
+  ],
+  "browTint": [
+   0.03,
+   0.02,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "elvs_male_logo_tshirt1",
+    "tint": [
+     0.85,
+     0.15,
+     0.15
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_male_classic_jeans",
+    "tint": [
+     0.22,
+     0.23,
+     0.26
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_tennis_shoes",
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "dino": {
+  "name": "Dino",
+  "photo": null,
+  "who": "family",
+  "note": "Dina and Dion's younger son, ~8; adult-proportion young slim male body on the shared skeleton, the game scales him ~0.62 uniformly",
+  "macro": {
+   "gender": 1.0,
+   "weight": 0.4,
+   "muscle": 0.3,
+   "age": 0.35,
+   "african": 0.9,
+   "asian": 0.0,
+   "caucasian": 0.1
+  },
+  "targets": {},
+  "skin": "young_caucasian_male",
+  "skinTint": [
+   0.5,
+   0.33,
+   0.25
+  ],
+  "eyes": "brown",
+  "hair": "short04",
+  "hairTint": [
+   0.05,
+   0.04,
+   0.035
+  ],
+  "browTint": [
+   0.03,
+   0.02,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "elvs_crude_t-shirt_male",
+    "tint": [
+     0.2,
+     0.45,
+     0.85
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_male_classic_jeans",
+    "tint": [
+     0.3,
+     0.38,
+     0.58
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_running_shoes_01",
+    "tint": [
+     0.12,
+     0.12,
+     0.14
+    ],
+    "flat": true
+   }
+  ]
  }
 }

@@ -36,6 +36,7 @@ cnt = rigid_hands(body)
 for o in bpy.data.objects:
     if o.type == 'MESH' and o is not body and o.vertex_groups: cnt += rigid_hands(o)
 HMAX = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+NEAR = 0.035        # metres: farther than this from any body vertex = no skin under the garment there
 LOWER = 0.5 * HMAX   # only the legs and feet take the body's weights (tops keep theirs: re-reading them put spikes at the shoulders)
 # clothes etc follow the body
 for o in list(bpy.data.objects):
@@ -49,8 +50,11 @@ for o in list(bpy.data.objects):
     vgs = {g.name: o.vertex_groups[g.name] for g in body.vertex_groups}
     for v in o.data.vertices:
         if (o.matrix_world @ v.co).z > LOWER: continue
-        for g in vgs.values(): g.remove([v.index])
         co, idx, d = kd.find(o.matrix_world @ v.co)
+        # MakeHuman deletes the skin under tight leg wear (jeans, leggings): with no leg under it the nearest body vertex is the crotch
+        # or a foot and the trousers tore apart at the hips when a thigh lifted. There the garment keeps its own (mannequin) weights.
+        if d > NEAR: continue
+        for g in vgs.values(): g.remove([v.index])
         for g in body.data.vertices[idx].groups:
             vgs[bnames[g.group]].add([v.index], g.weight, 'REPLACE')
     bm.free()

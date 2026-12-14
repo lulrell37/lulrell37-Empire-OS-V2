@@ -117,7 +117,8 @@ export const CRIMES = [
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (r, a, b) => Math.round(a + r() * (b - a));
 const key2 = (a, b) => [a, b].sort().join('|');
-const SAFE_ID = /^[a-z0-9_:-]{1,60}$/i;
+// ids come from the game (npc:<name>, actor:<id>, persona ids); never an object's own key names
+const SAFE_ID = /^(?!(__proto__|constructor|prototype)$)[\w:. '-]{1,60}$/;
 
 export function blankSim(now = Date.now()) {
   const people = {};

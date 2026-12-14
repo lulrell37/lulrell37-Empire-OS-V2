@@ -14,6 +14,7 @@ import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS} from './areas.js';
+import {LifePlay} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 let talk=null,talkKeep=null,chatFocus=null;   // speaking with a persona: the app's chat window (or talkbox.js in a browser)
 
 const q=new URLSearchParams(location.search);
@@ -243,6 +244,7 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
   if(P.mode==='city'){for(const n of crowd.list)if(near(n.x,n.z)&&areaAt(n.x,n.z)===area)L.push({k:'npc',p:n,x:n.x,z:n.z,y:groundY(n.x,n.z),r:.4,h:1.85});
     if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&r.y!=null&&near(r.x,r.z))L.push({k:'actor',p:r,x:r.x,z:r.z,y:r.y,r:.5,h:2});}
   if(P.mode===walkers.mode)for(const w of walkers.list)if(P.mode!=='city'||areaAt(w.x,w.z)===area)L.push({k:'actor',p:w,x:w.x,z:w.z,y:walkers.y,r:.5,h:2});
+  if(play)for(const f of play.pickables())L.push(f);
   {const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];if(f&&f.visible&&(pos.mode||'city')===P.mode)L.push({k:'char',p:id,x:pos.x,z:pos.z,y:yFor(P.mode,pos.x,pos.z),r:.5,h:2});}
   return pickPeople(ray,L,undefined,res);}
 function hitThing(it){if(it.k==='use')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return toast("Can't find a way there from here.");toast(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
@@ -388,8 +390,8 @@ if(q.get('jobs')){const pull=async()=>{try{const r=await fetch(q.get('jobs'));jo
 
 // ---- social menu, the other playable character, the phone + HUD
 const REALCHAT=new Set(Object.keys(ROSTER));   // every persona on his server (talkbox.js ROSTER)
-function socialView(t,line){return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name),opts:socialOptions(life,t)};}
-function withSocial(t,h,base){return op=>{if(op.k==='social')return socialView(t,'');if(op.social)return socialView(t,doSocial(life,t,op.social));
+function socialView(t,line){const o=socialOptions(life,t),x=play?play.socialExtra(t).opts:[];o.splice(o.length-1,0,...x);return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name)+(play&&play.sim.bondLabel(life.s.player,t.id)?`<div style="font-size:12px;color:#ff9ac0">${play.sim.bondLabel(life.s.player,t.id)}</div>`:''),opts:o};}
+function withSocial(t,h,base){return op=>{if(op.k==='social')return socialView(t,'');if(op.social)return socialView(t,doSocial(life,t,op.social));if(play&&(op.rom||op.raise||op.team))return socialView(t,play.socialPick(t,op).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])));
   if(op.real){later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back)return{text:base.text,opts:base.options};return h(op);};}
 function updateOther(dt){const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];figs[life.s.player].visible=!(P.act&&P.act.hide);
   const vis=pos.mode===P.mode&&(pos.mode!=='home'||pos.home===P.home)&&areaOfPos(pos)===area;f.visible=vis;if(!vis)return;f.position.set(pos.x,yFor(pos.mode,pos.x,pos.z),pos.z);f.rotation.y=pos.yaw||0;f.userData.setPose({moving:false},dt);}
@@ -409,6 +411,7 @@ const ui=new LifeUI({api,life,PERSONAS,ORDER,toast,onSwitch:switchPlayer,mount:d
 talk=new TalkBox({api,toast,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}});
 ui.onTalk=id=>speakWith(id);   // the phone's Messages
+const play=new LifePlay({scene,life,toast,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s)});
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
 const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['wayne','cave','mansion','lab']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
@@ -431,7 +434,7 @@ function step(dt){t+=dt;
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
   streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?heightAt(cam.px,cam.pz):baseY())+1;}   // he moved the camera: it stays put
   else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
@@ -460,12 +463,13 @@ function talkTick(){
 function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(!window.__paused){step(dt);render(dt);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
 await life.load().catch(e=>console.warn('life load failed',e&&e.message));
+play.loaded();
 if(life.s.player==='dion'){player=figs.dion;}
 {const pos=life.me.pos;if(pos&&!q.has('capture'))placeAs(pos);else{setMode('city');snapCam();}}hint();cam.yaw=0;cam.pitch=.95;cam.dist=P.mode==='city'?34:cam.dist;ui.start();
 // the start set: every streamed material and the estates' furniture are zones now; whatever is near where he stands loads before
 // the city shows (with the progress bar), the rest streams in as he gets close
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
-window.__game={life,ui,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

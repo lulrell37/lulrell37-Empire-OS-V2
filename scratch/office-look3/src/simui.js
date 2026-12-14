@@ -1,0 +1,197 @@
+// The Life panel (owner, 2026-12-13: "there's no objective to the game... it needs to be just more to do"): the family tree,
+// goals, the job, the street, Batman and the lab, houses and the car, and the aging switch. Rules are in sim.js; this file
+// only draws and calls them. Every name on screen is escaped (babies are named by him, people come from the server).
+import {STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult} from './sim.js';
+
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const usd = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+// Persona genders, copied from src/personas/personas.js PERSONA_GENDER (test-city-life-sim.js fails if they drift)
+export const PERSONA_GENDER = {ara:'f',jarvis:'m',selene:'f',atlas:'f',stephanie:'f',haven:'f',aisha:'f',talon:'m',woke:'m',wire:'f',scout:'f',andrew:'m',scribe:'m',hook:'m',rogue:'f',nova:'m',muse1:'f',muse2:'f',muse3:'f',sage:'f',pulse:'m',abraham:'m',batman:'m',doom:'m',pen:'m',forge:'m',herald:'m'};
+const STAGE_ICON = { baby: '👶', toddler: '🧒', child: '🧒', teen: '🧑', youngadult: '🧑', adult: '🧑', elder: '🧓' };
+
+const STYLE = `
+#simP{position:fixed;left:50%;top:max(56px,env(safe-area-inset-top));transform:translateX(-50%);width:min(760px,calc(100vw - 14px));bottom:max(8px,env(safe-area-inset-bottom));z-index:27;display:none;flex-direction:column;
+ background:rgba(8,12,20,.97);border:1px solid rgba(143,180,216,.45);border-radius:16px;color:#e8f1ff;font-size:13px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+#simP .tabs{display:flex;gap:4px;padding:8px;overflow-x:auto;border-bottom:1px solid #1f2b3c;flex:none}#simP .tabs button{background:#141f2e;color:#cfe0f5;border:0;border-radius:10px;padding:7px 10px;font-size:12px;white-space:nowrap}
+#simP .tabs button.on{background:#2b5d9b;color:#fff}#simP .tabs .x{margin-left:auto;background:#3a1f24}
+#simP .bd{flex:1;overflow:auto;padding:10px 12px;-webkit-user-select:text;user-select:text}#simP h3{margin:4px 0 8px;font-size:15px;color:#ffd24a}#simP h4{margin:12px 0 4px;font-size:13px;color:#9fc3e6}
+#simP .row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(143,180,216,.12)}
+#simP button.a{background:#1d3553;color:#fff;border:0;border-radius:9px;padding:7px 10px;font-size:12px;margin:2px}#simP button.a:disabled{opacity:.45}
+#simP .meter{height:8px;background:#16202e;border-radius:4px;overflow:hidden;flex:1;min-width:80px}#simP .meter i{display:block;height:100%}
+#simP .note{color:#8aa4c0;font-size:12px;margin:6px 0}#simP .ok{color:#7ee0a8}#simP .card{background:#0f1826;border:1px solid #263449;border-radius:12px;padding:8px 10px;margin:6px 0}
+#simP .tree{position:relative;overflow:auto;min-height:200px}#simP .gen{display:flex;gap:10px;justify-content:center;margin:0 0 34px;flex-wrap:nowrap}
+#simP .pc{position:relative;z-index:1;min-width:104px;max-width:130px;background:#101b2b;border:2px solid #2c3a4e;border-radius:12px;padding:6px 8px;text-align:center;cursor:pointer}
+#simP .pc.me{border-color:#ffd24a}#simP .pc.f{border-top-color:#ff7fb0}#simP .pc.m{border-top-color:#6fb3ff}#simP .pc b{display:block;font-size:12px}#simP .pc small{display:block;color:#9fc3e6;font-size:11px}
+#simP svg.lines{position:absolute;left:0;top:0;pointer-events:none;z-index:0}
+#simP input{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:6px 8px}#simP select{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:5px}
+`;
+const TABS = [['family', '🌳 Family'], ['goals', '⭐ Goals'], ['job', '💼 Job'], ['street', '🌃 Street'], ['hero', '🦇 Batman & Lab'], ['home', '🏠 Homes & Car'], ['settings', '⏳ Aging']];
+
+export class SimUI {
+  // ctx: { sim, life, toast, where() -> {mode, area, hour, place}, fade(text, ms, then), travel(id), drive(), patrol(crimes), names(id) }
+  constructor(ctx) {
+    Object.assign(this, ctx); this.tab = 'family'; this.sel = null;
+    const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
+    this.$ = document.createElement('div'); this.$.id = 'simP'; document.body.appendChild(this.$);
+    this.$.innerHTML = `<div class="tabs">${TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('')}<button class="x" data-x>✕</button></div><div class="bd"></div>`;
+    this.$.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { this.tab = b.dataset.t; this.sel = null; this.draw(); });
+    this.$.querySelector('[data-x]').onclick = () => this.close();
+    this.sim.on(() => { if (this.open) this.draw(); });
+  }
+  get open() { return this.$.style.display === 'flex'; }
+  show(tab) { if (tab) this.tab = tab; this.$.style.display = 'flex'; this.draw(); }
+  toggle() { this.open ? this.close() : this.show(); }
+  close() { this.$.style.display = 'none'; this.sel = null; }
+  draw() {
+    this.$.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
+    const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
+    bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));
+    if (this.tab === 'family' && !this.sel) this.lines(bd);
+  }
+  say(r) { if (r && r.text) this.toast(r.text, 4200); this.draw(); return r; }
+  head() { const s = this.sim, me = s.person(s.me); return `<div class="note">Playing <b>${esc(me ? me.name : s.me)}</b> · ${esc(s.stage(s.me).label)}, ${s.years(s.me)} · 💵 ${usd(s.cash())} Empire City dollars (the game's own money; your real pocket and bank are never spent)</div>`; }
+
+  // ---------------- family tree
+  t_family() {
+    if (this.sel) return this.personCard(this.sel);
+    const s = this.sim, { nodes, unions } = s.tree(), me = s.me;
+    // generations: parents above children; spouses side by side; households together
+    const gen = {}; const g = (id, seen = new Set()) => { if (gen[id] != null) return gen[id]; if (seen.has(id)) return 0; seen.add(id); const n = nodes.find((x) => x.id === id); gen[id] = n && n.parents.length ? 1 + Math.max(...n.parents.map((p) => g(p, seen))) : 0; return gen[id]; };
+    nodes.forEach((n) => g(n.id));
+    // a spouse with no parents on record sits on their partner's row
+    for (let k = 0; k < 3; k++) for (const u of unions) { const a = gen[u.a], b = gen[u.b]; if (a !== b) { const na = nodes.find((x) => x.id === u.a), nb = nodes.find((x) => x.id === u.b); if (!na.parents.length) gen[u.a] = b; else if (!nb.parents.length) gen[u.b] = a; } }
+    // show only people with family (or the playable ones): a crowd person he only chatted with isn't a tree
+    const inTree = new Set(); for (const u of unions) { inTree.add(u.a); inTree.add(u.b); } for (const n of nodes) if (n.parents.length || n.playable) { inTree.add(n.id); n.parents.forEach((p) => inTree.add(p)); }
+    const rows = []; for (const n of nodes) if (inTree.has(n.id)) (rows[gen[n.id]] = rows[gen[n.id]] || []).push(n);
+    const order = (list) => { const out = [], used = new Set(); const add = (n) => { if (!n || used.has(n.id)) return; used.add(n.id); out.push(n); for (const u of unions) { const o = u.a === n.id ? u.b : u.b === n.id ? u.a : null; if (o) add(list.find((x) => x.id === o)); } };
+      [...list].sort((a, b) => String((s.person(a.id) || {}).home).localeCompare(String((s.person(b.id) || {}).home)) || a.id.localeCompare(b.id)).forEach(add); return out; };
+    const preg = s.s.pregnancies.filter((q) => q.ready);
+    return this.head() + (preg.length ? preg.map((q) => `<div class="card">🤰 <b>${esc(s.name(q.mother))}</b> is ready to have the baby. Name: <input id="bn_${esc(q.mother)}" maxlength="30" placeholder="baby's name"> <select id="bg_${esc(q.mother)}"><option value="">Surprise</option><option value="f">Girl</option><option value="m">Boy</option></select> <button class="a" data-do="birth" data-v="${esc(q.mother)}">Have the baby</button></div>`).join('') : '') +
+      `<div class="tree">${rows.filter(Boolean).map((r) => `<div class="gen">${order(r).map((n) => this.pcard(n, me)).join('')}</div>`).join('')}</div>` +
+      `<div class="note">Pink lines: married / partners. Tap anyone for their card: their stage, how they're related to you, birthdays, raising kids.</div>`;
+  }
+  pcard(n, me) {
+    const s = this.sim, st = STAGES.find((x) => x.id === n.stage), rel = s.relation(n.id, me), bl = s.bondLabel(me, n.id), preg = s.s.pregnancies.some((q) => q.mother === n.id);
+    return `<div class="pc ${n.gender} ${n.id === me ? 'me' : ''}" data-do="pick" data-v="${esc(n.id)}" data-id="${esc(n.id)}"><b>${STAGE_ICON[n.stage] || '🧑'} ${esc(n.name)}</b><small>${esc(st ? st.label : '')}, ${n.years}${preg ? ' · 🤰' : ''}</small><small>${n.id === me ? 'You' : esc(rel || bl || '')}</small></div>`;
+  }
+  // parent -> child lines and partner lines, drawn over the laid-out cards
+  lines(bd) {
+    const tree = bd.querySelector('.tree'); if (!tree) return; const { nodes, unions } = this.sim.tree();
+    const box = (id) => { const e = tree.querySelector(`[data-id="${CSS.escape(id)}"]`); if (!e) return null; return { x: e.offsetLeft + e.offsetWidth / 2, t: e.offsetTop, b: e.offsetTop + e.offsetHeight, l: e.offsetLeft, r: e.offsetLeft + e.offsetWidth, m: e.offsetTop + e.offsetHeight / 2 }; };
+    let p = ''; for (const n of nodes) { const c = box(n.id); if (!c) continue; for (const par of n.parents) { const a = box(par); if (a) p += `<path d="M${a.x},${a.b} C${a.x},${a.b + 18} ${c.x},${c.t - 18} ${c.x},${c.t}" stroke="#6f8fb3" fill="none" stroke-width="1.6"/>`; } }
+    for (const u of unions) { const a = box(u.a), b = box(u.b); if (a && b && Math.abs(a.m - b.m) < 4) { const l = a.x < b.x ? a : b, r = l === a ? b : a; p += `<line x1="${l.r}" y1="${l.m}" x2="${r.l}" y2="${r.m}" stroke="#ff7fb0" stroke-width="${u.stage === 'married' ? 3 : 1.6}" ${u.stage === 'married' ? '' : 'stroke-dasharray="4 3"'}/>`; } }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'lines'); svg.setAttribute('width', tree.scrollWidth); svg.setAttribute('height', tree.scrollHeight); svg.innerHTML = p; tree.prepend(svg);
+  }
+  personCard(id) {
+    const s = this.sim, p = s.person(id); if (!p) { this.sel = null; return ''; }
+    const me = s.me, st = s.stage(id), rel = s.relation(id, me), bd = s.bondLabel(me, id), kid = p.kid, my = s.person(me);
+    const fam = Object.values(s.s.people).filter((q) => q.id !== id).map((q) => [q, s.relation(q.id, id)]).filter(([, r]) => r);
+    const sk = Object.entries(p.skills || {}).filter(([, v]) => v >= 1).map(([k, v]) => `${k} ${Math.floor(v)}`).join(' · ');
+    const canRaise = kid && (p.parents.includes(me) || p.home === (my && my.home) || s.relation(me, id));
+    return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.name)}</h3>` +
+      `<div class="row"><span>${esc(st.label)}, ${s.years(id)} years</span><span>${esc(id === me ? 'You' : rel || bd || 'Not family')}</span></div>` +
+      (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's house, The Suburbs", tarell: 'Your house, The Suburbs', mansion: "The mansion, Empire Wood" }[p.home] || p.home)}</span></div>` : '') +
+      `<h4>Family</h4>${fam.length ? fam.map(([q, r]) => `<div class="row"><span>${esc(q.name)}</span><span>${esc(r)}</span></div>`).join('') : '<div class="note">No family on record.</div>'}` +
+      (sk ? `<h4>Skills</h4><div class="note">${esc(sk)}</div>` : '') +
+      (kid ? `<h4>Growing up</h4><div class="row"><span>Fed</span><div class="meter"><i style="width:${Math.round(kid.fed)}%;background:#7ee0a8"></i></div></div>${p.stage === 'child' ? `<div class="row"><span>Homework (grade ${esc(kid.grade)})</span><div class="meter"><i style="width:${Math.round(kid.homework)}%;background:#6fb3ff"></i></div></div>` : ''}` +
+        (canRaise ? s.raiseOptions(id).map((o) => `<button class="a" data-do="raise" data-v="${esc(id)}|${o.raise}">${o.label}</button>`).join('') : '<div class="note">Only their family can raise them.</div>') : '') +
+      `<h4>Birthday</h4>` + (p.stage === 'elder' ? '<div class="note">Elder: the last stage.</div>' : s.s.settings.aging === 'manual' ? `<button class="a" data-do="cake" data-v="${esc(id)}">🎂 Birthday cake: age up to ${esc(STAGES[STAGES.findIndex((x) => x.id === p.stage) + 1].label.toLowerCase())}</button>` : `<div class="note">Auto aging is on (${esc(s.s.settings.speed)}): ${Math.max(0, Math.ceil(st.days - (p.stageDay || 0)))} life day(s) to the next birthday. <button class="a" data-do="cake" data-v="${esc(id)}">🎂 Cake now</button></div>`) +
+      (s.s.pregnancies.some((q) => q.mother === id) ? `<div class="card">🤰 Expecting. ${s.s.pregnancies.find((q) => q.mother === id).ready ? 'Ready now: go back to the tree to have the baby.' : 'Due ' + new Date(s.s.pregnancies.find((q) => q.mother === id).due).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '.'}</div>` : '');
+  }
+
+  // ---------------- goals
+  t_goals() {
+    const s = this.sim, g = s.goal(), A = ASPIRATIONS[g.asp], prog = s.progress(), done = prog.filter((x) => x.done).length;
+    return this.head() + `<h3>${A.icon} ${esc(A.name)} — ${done}/${prog.length}</h3><div class="row"><span>Aspiration points</span><b>${g.points}</b></div>` +
+      prog.map((m) => `<div class="row"><span>${m.done ? '<span class="ok">✔</span>' : '○'} ${esc(m.label)}</span></div>`).join('') +
+      `<div class="note">Finish it for the reward: <b>${esc(A.reward)}</b>${s.has(s.me, g.asp) ? ' <span class="ok">(earned)</span>' : ''}</div>` +
+      `<h4>Pick a life goal</h4>${Object.entries(ASPIRATIONS).map(([k, a]) => `<button class="a" data-do="asp" data-v="${k}" ${k === g.asp ? 'disabled' : ''}>${a.icon} ${esc(a.name)}${s.has(s.me, k) ? ' ✔' : ''}</button>`).join('')}<div class="note">Switching keeps everything already done.</div>` +
+      `<h4>Recently</h4>${s.s.log.slice(-8).reverse().map((e) => `<div class="note">${esc(e.text)}</div>`).join('') || '<div class="note">Nothing yet.</div>'}`;
+  }
+  // ---------------- job
+  t_job() {
+    const s = this.sim, j = s.job(), w = this.where();
+    if (!isAdult(s.person(s.me)) && s.person(s.me).stage !== 'teen') return this.head() + '<div class="note">Too young to work. School first.</div>';
+    const cur = j ? CAREERS[j.career] : null;
+    return this.head() + (cur ? `<h3>💼 ${esc(cur.levels[j.level][0])} · ${esc(cur.name)}</h3><div class="row"><span>Shift</span><span>${hr(cur.start)}-${hr(cur.end)} · ${usd(cur.levels[j.level][1])} a shift</span></div>
+      <div class="row"><span>Performance</span><div class="meter"><i style="width:${Math.round(j.perf)}%;background:#ffd24a"></i></div></div><div class="row"><span>Shifts worked</span><span>${j.shifts}</span></div>
+      <button class="a" data-do="work" ${s.onShift(w.hour) ? '' : 'disabled'}>🚗 Go to work</button><button class="a" data-do="quit">Quit</button><div class="note">${s.onShift(w.hour) ? 'You are on the clock now.' : 'Come back during your shift.'} Skill that helps: ${esc(cur.skill)} (${s.skillLv(s.me, cur.skill)}). A good mood helps too.</div>` : '<div class="note">No job yet.</div>') +
+      `<h4>Job listings</h4>` + Object.entries(CAREERS).map(([k, c]) => `<div class="row"><span><b>${esc(c.name)}</b> · ${esc(c.levels[0][0])}, ${hr(c.start)}-${hr(c.end)}, from ${usd(c.levels[0][1])}</span><button class="a" data-do="apply" data-v="${k}" ${j && j.career === k ? 'disabled' : ''}>Apply</button></div>`).join('');
+  }
+  // ---------------- street
+  t_street() {
+    const s = this.sim, st = s.street(), w = this.where(), jail = s.inJail();
+    const meter = (v, c) => `<div class="meter"><i style="width:${Math.round(v)}%;background:${c}"></i></div>`;
+    return this.head() + `<h3>🌃 The street</h3><div class="row"><span>Street rep ${Math.round(st.rep)}</span>${meter(st.rep, '#c08cff')}</div><div class="row"><span>Police heat ${Math.round(st.heat)}</span>${meter(st.heat, '#ff5a5a')}</div>
+      <div class="row"><span>Made on the street</span><span>${usd(st.earned)} · busted ${st.busts}x</span></div>` +
+      (jail ? `<div class="card">🚔 In jail until ${new Date(st.jailUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. <button class="a" data-do="bail">Pay bail</button></div>` :
+        (['city', 'suburbs'].includes(w.area) && w.mode === 'city' ? s.streetOptions(w.hour).map((o) => `<button class="a" data-do="crime" data-v="${o.k}" ${o.off ? 'disabled' : ''}>${esc(o.label)}</button>`).join('') : '<div class="note">Get out on the streets of Empire City or The Suburbs first.</div>')) +
+      `<div class="note">Heat brings the police. It cools off over time, and stopping crimes with Batman cools it too. Every job here is the game's own money and the game's own risk.</div>` +
+      `<h4>Locked</h4>${Object.entries(STREET).filter(([, d]) => d.minRep && st.rep < d.minRep).map(([, d]) => `<div class="note">${esc(d.label)} — rep ${d.minRep}</div>`).join('') || '<div class="note">Everything unlocked.</div>'}`;
+  }
+  // ---------------- Batman and the lab
+  t_hero() {
+    const s = this.sim, h = s.heroOf(), w = this.where(), inLab = w.mode === 'lab';
+    return this.head() + `<h3>🦇 Patrol with Batman</h3><div class="row"><span>Hero rep ${Math.round(h.rep)} · crimes stopped ${h.stops} · patrols ${h.patrols}</span></div>` +
+      (h.patrol ? h.patrol.crimes.map((c) => `<div class="row"><span>${c.done ? '✔' : '🚨'} ${esc(c.title)} — ${esc(c.text)}</span>${c.done ? '' : `<button class="a" data-do="goCrime" data-v="${c.id}">Go there</button>`}</div>`).join('') + '<button class="a" data-do="endPatrol">End patrol</button>'
+        : `<button class="a" data-do="patrol">🦇 Start a patrol</button><div class="note">Batman meets you in the city and the scanner lights up red markers. Get to each one and stop it. Nights are busier.</div>`) +
+      `<h3 style="margin-top:16px">🧪 The lab with S.T.E.P.H.A.N.I.E.</h3><div class="row"><span>Science ${s.skillLv(s.me, 'science')} · logic ${s.skillLv(s.me, 'logic')} · mechanical ${s.skillLv(s.me, 'mechanical')}</span></div>` +
+      (inLab ? s.experimentOptions().map((o) => `<button class="a" data-do="exp" data-v="${o.k}">${esc(o.label)}</button>`).join('') : `<button class="a" data-do="toLab">Go to her lab</button><div class="note">Experiments happen in her lab under the mansion in Empire Wood.</div>`);
+  }
+  // ---------------- homes and the car
+  t_home() {
+    const s = this.sim, mine = s.s.property.filter((p) => p.owners.includes(s.me)), partners = s.partners(s.me).filter((p) => ['steady', 'engaged', 'married'].includes(p.stage)), car = s.car();
+    return this.head() + `<h3>🏠 Property</h3>` + (mine.length ? mine.map((p) => `<div class="row"><span>🔑 ${esc(PROPERTY[p.kind].name)}${p.owners.length > 1 ? ' (with ' + esc(p.owners.filter((o) => o !== s.me).map((o) => s.name(o)).join(', ')) + ')' : ''}</span></div>`).join('') : '<div class="note">You own nothing extra yet.</div>') +
+      `<h4>For sale</h4>` + Object.entries(PROPERTY).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${usd(d.price)}${d.income ? ' · +' + usd(d.income) + '/day' : ''}</span><span><button class="a" data-do="buy" data-v="${k}|">Buy</button>${partners.map((p) => `<button class="a" data-do="buy" data-v="${k}|${esc(p.id)}">with ${esc(s.name(p.id))}</button>`).join('')}</span></div>`).join('') +
+      `<h3 style="margin-top:16px">🚗 Your car</h3>` + (car ? `<div class="row"><span>${esc(CARS[car.model].name)}${car.parked ? ' · parked' : ''}</span><button class="a" data-do="drive">Drive it</button></div>` : '<div class="note">No car.</div>') +
+      `<h4>Dealership</h4>${Object.entries(CARS).filter(([k]) => !car || car.model !== k).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${d.price ? usd(d.price) : 'free'}</span><button class="a" data-do="car" data-v="${k}">Get it</button></div>`).join('')}`;
+  }
+  // ---------------- aging switch
+  t_settings() {
+    const st = this.sim.s.settings;
+    return `<h3>⏳ Aging</h3><div class="row"><span>Automatic aging (on a timer)</span><button class="a" data-do="aging" data-v="auto" ${st.aging === 'auto' ? 'disabled' : ''}>On</button></div>
+      <div class="row"><span>Manual aging (birthday cakes only)</span><button class="a" data-do="aging" data-v="manual" ${st.aging === 'manual' ? 'disabled' : ''}>On</button></div>
+      <h4>Timer speed (automatic)</h4>${[['fast', '1 life day per real hour'], ['normal', '1 life day per real day'], ['slow', '1 life day per real week']].map(([k, l]) => `<button class="a" data-do="speed" data-v="${k}" ${st.speed === k ? 'disabled' : ''}>${l}</button>`).join('')}
+      <h4>Life stages</h4>${STAGES.map((x) => `<div class="row"><span>${STAGE_ICON[x.id]} ${esc(x.label)}</span><span>${x.y0}-${x.y1} years · ${x.days === Infinity ? 'for good' : x.days + ' life days'}</span></div>`).join('')}
+      <div class="note">Now: <b>${st.aging === 'auto' ? 'automatic, ' + esc(st.speed) : 'manual'}</b>. Manual keeps everyone's age until you give them a cake (Family › tap someone). Pregnancies take two real days either way.</div>`;
+  }
+
+  // ---------------- actions
+  act(k, v, el) {
+    const s = this.sim, w = this.where();
+    switch (k) {
+      case 'pick': this.sel = v; return this.draw();
+      case 'back': this.sel = null; return this.draw();
+      case 'cake': return this.say({ text: s.ageUp(v) }, s.save());
+      case 'raise': { const [id, what] = v.split('|'); return this.say(s.raise(id, what)); }
+      case 'birth': { const nm = (this.$.querySelector('#bn_' + CSS.escape(v)) || {}).value, g = (this.$.querySelector('#bg_' + CSS.escape(v)) || {}).value; const r = s.haveBaby(v, nm, g); return this.fade('👶 Welcome to the world…', 1600, () => this.say(r)); }
+      case 'asp': s.setAspiration(v); return this.draw();
+      case 'apply': return this.say(s.apply(v));
+      case 'quit': return this.say(s.quit());
+      case 'work': { if (!s.onShift(w.hour)) return this.toast('Not your shift.'); const r = s.work(w.hour); if (!r.ok) return this.say(r); this.close(); return this.fade('💼 At work…', 2600, () => this.say(r)); }
+      case 'crime': { const r = s.crime(v, w.hour, w.mode === 'city' ? w.area : w.mode); this.close(); return this.fade(r.caught ? '🚓 Sirens…' : '🌃 …', r.caught ? 2200 : 1200, () => { this.say(r); if (r.caught && this.jail) this.jail(r.hours); }); }
+      case 'bail': return this.say(s.bail());
+      case 'patrol': { const r = s.startPatrol(w.hour); if (r.ok && this.patrol) { this.close(); this.patrol(r.crimes); } return this.say(r); }
+      case 'goCrime': this.close(); if (this.goCrime) this.goCrime(+v); return;
+      case 'endPatrol': if (this.patrol) this.patrol(null); return this.say(s.endPatrol());
+      case 'exp': { const r = s.experiment(v); this.close(); return this.fade('🧪 Working in the lab…', 1800, () => this.say(r)); }
+      case 'toLab': this.close(); if (this.travel) this.travel('lab'); return;
+      case 'buy': { const [kind, withId] = v.split('|'); return this.say(s.buy(kind, withId || null)); }
+      case 'car': return this.say(s.buyCar(v));
+      case 'drive': this.close(); if (this.drive) this.drive(); return;
+      case 'aging': s.setAging(v); s.save(); return this.draw();
+      case 'speed': s.setAging(s.s.settings.aging, v); s.save(); return this.draw();
+    }
+  }
+}
+
+// The social menu's extra steps (sim.js): the relationship path, raising a kid, and what Batman and S.T.E.P.H.A.N.I.E. offer.
+export function simOptions(sim, life, t) {
+  const g = t.gender || PERSONA_GENDER[t.persona || t.id] || (Object.values(life.contacts()).find((c) => c && c.name === t.name) || {}).gender || (sim.person(t.id) || {}).gender;
+  const tt = { ...t, gender: g };
+  const o = [...sim.romanceOptions(tt)];
+  const kid = sim.person(t.id); if (kid && kid.kid) o.push(...sim.raiseOptions(t.id));
+  if ((t.persona || t.id) === 'batman') o.push({ label: '🦇 Patrol together', team: 'patrol' });
+  if ((t.persona || t.id) === 'stephanie') o.push({ label: '🧪 Run an experiment together', team: 'lab' });
+  return { opts: o, target: tt };
+}

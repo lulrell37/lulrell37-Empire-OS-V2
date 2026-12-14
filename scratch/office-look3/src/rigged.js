@@ -8,7 +8,7 @@ import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {makeRelaxedStand,seatedAmount} from '../../../src/screens/command/relaxedStand.js';
 import {fetchBuf,track,STREAMED,EAGER} from './stream.js';
 
-export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
+export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4','elisa','dina','deandre','dino'];
 export const ANIM_PATH='../../assets/models/officeWorker.glb';
 export const charPath=(id,lod)=>`../../assets/models/characters/${id}${lod?'_lod':''}.glb`;
 export const LOD_NEAR=9;       // metres: closer than this the full-detail model shows
