@@ -516,14 +516,15 @@ export class LifeUI {
   async app_tg(scr) {
     this.markRead((n) => n.source === 'telegram'); if (!this.api.linked) return this.needLink(scr, 'Telegram');
     scr.innerHTML = this.head('Telegram') + '<div class="note">Checking…</div>'; this.wire(scr);
-    let st; try { st = await this.api.get('/game/tg/status'); } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div><div class="note">Your server doesn't have the Telegram link yet (it ships with the next server update).</div>`; this.wire(scr); return; }
+    let st; try { st = await this.api.get('/game/tg/status'); } catch (e) { if (this.app !== 'tg') return; scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div><div class="note">Your server doesn't have the Telegram link yet (it ships with the next server update).</div>`; this.wire(scr); return; }
+    if (this.app !== 'tg') return;   // he moved on while it loaded: never draw over another screen
     if (st.status !== 'connected') return this.tgLogin(scr, st);
     try {
-      const j = await this.api.get('/game/tg/dialogs'); const ds = j.dialogs || [];
+      const j = await this.api.get('/game/tg/dialogs'); const ds = j.dialogs || []; if (this.app !== 'tg') return;
       this.tgDialogs = Object.fromEntries(ds.map((d) => [d.peerId, d]));
       scr.innerHTML = this.head('Telegram') + ds.map((d) => `<div class="li tgl" data-id="${esc(d.peerId)}" data-t="${esc(d.title)}">${this.tgAvatar(d)}<div class="tx">${esc(d.title)}${d.unread ? `<span class="bd" style="position:static;display:inline-flex;margin-left:6px">${d.unread}</span>` : ''}<small>${esc(d.last ? (d.last.out ? 'You: ' : '') + d.last.text : '')}</small></div></div>`).join('');
       this.wire(scr); this.avatars.fill(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.tgChat(d.dataset.id, d.dataset.t));
-    } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div>`; this.wire(scr); }
+    } catch (e) { if (this.app !== 'tg') return; scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div>`; this.wire(scr); }
   }
   tgLogin(scr, st) {
     scr.innerHTML = this.head('Telegram') + `<div class="note">Sign your Telegram into your Empire server once. ${st && st.error ? '<br><span style="color:#ff8a80">' + esc(st.error) + '</span><br>' : ''}${st && st.status === 'needs_api' ? 'First, give J.A.R.V.I.S. your API ID and hash from my.telegram.org (tell him: "TG_USER_API: id | hash").' : ''}</div>
@@ -606,10 +607,10 @@ export class LifeUI {
     if (!this.api.linked) return this.needLink(scr, 'Notes');
     scr.innerHTML = this.head('Notes') + '<button id="nNew">＋ New note</button><div id="nl"><div class="note">Loading…</div></div>'; this.wire(scr);
     scr.querySelector('#nNew').onclick = () => this.editNote({});
-    try { const rows = (await this.api.rows('notes')).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)); this.notes = rows;
+    try { const rows = (await this.api.rows('notes')).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)); this.noteRows = rows; if (this.app !== 'notes') return;
       scr.querySelector('#nl').innerHTML = rows.length ? rows.slice(0, 80).map((n) => `<div class="li" data-id="${esc(n.sync_id)}">${esc(n.title || 'Untitled')}<small>${esc(String(n.content || '').slice(0, 90))}</small></div>`).join('') : '<div class="note">No notes yet.</div>';
       scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.editNote(rows.find((r) => r.sync_id === d.dataset.id)));
-    } catch (e) { scr.querySelector('#nl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    } catch (e) { if (this.app === 'notes') scr.querySelector('#nl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   }
   editNote(n) {
     this.leaveScreen(); const scr = this.$phone.querySelector('.scr'); this.app = 'note:' + (n.sync_id || 'new'); this.enter(this.app, () => this.editNote(n));
@@ -663,8 +664,10 @@ export class LifeUI {
     return u; }
   app_web() { this.openBrowser('Browser'); }
   // the full-screen browser's start page
+  // opened from the phone: its ✕ goes back to the phone, to the screen before the browser; from the computer, to the game
+  webFrom() { if (this.phoneOpen()) { const s = this.stack[this.stack.length - 1]; this._webReturn = s && s.key !== 'web' && s.key !== 'site' ? s : { key: 'home', redo: () => this.show('home') }; } else if (this.$web.style.display !== 'flex') this._webReturn = null; }
   openBrowser(title = 'Browser') {
-    this.closePhone(); const marks = this.marks(); this._browser = title;
+    this.webFrom(); this.closePhone(); const marks = this.marks(); this._browser = title;
     const w = this.$web; w.style.display = 'flex'; w.dataset.page = 'start';
     w.innerHTML = this.webBar(title, '', marks) + `<div class="sp"><h2>${esc(title === 'Computer' ? '🖥 Computer' : '🌐 Browser')}</h2><div class="note">Type a web address or a search in the bar above, or pick one:</div>
       <div class="tiles">${marks.map(([n, u]) => `<button data-u="${esc(u)}"><span>${esc(n.slice(0, 1).toUpperCase())}</span>${esc(n)}</button>`).join('')}</div></div>`;
@@ -691,17 +694,23 @@ export class LifeUI {
   // A page full screen over the game (the browser, the website app). With `marks` it's the browser: the address bar stays on
   // top. Sites that refuse to be shown inside another page (Google, Instagram, banks…) open in the app's own browser instead.
   openWeb(u, title = 'Browser', marks = null) {
-    this.closePhone(); if (marks) this._browser = title;
     const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/); const frameUrl = yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1` : u;
     const blocked = /google\.|instagram\.com|facebook\.com|x\.com|twitter\.com|linkedin\.com|chase\.com|bankofamerica|paypal\.com|tiktok\.com|^https:\/\/(www\.)?youtube\.com\/?$/i.test(u) && !yt;
-    if (blocked && inApp()) { openUrl(u); return; }
+    if (blocked && inApp()) { openUrl(u); return; }   // his real app / browser; the game's phone stays where it was
+    this.webFrom(); this.closePhone(); if (marks) this._browser = title;
     const w = this.$web; w.style.display = 'flex'; w.dataset.page = u;
     w.innerHTML = this.webBar(title, u, marks) +
       (blocked ? `<div class="wn">This site doesn't allow being shown inside another page.<br><br><button id="wO2">Open it</button></div>` : `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe>`);
     const f = w.querySelector('iframe'); if (f) f.src = frameUrl;
     this.wireBar(marks, u); const o2 = w.querySelector('#wO2'); if (o2) o2.onclick = () => this.openOutside(u);
   }
-  closeWeb() { this.$web.style.display = 'none'; this.$web.innerHTML = ''; }
+  closeWeb() {
+    this.$web.style.display = 'none'; this.$web.innerHTML = '';
+    const r = this._webReturn; this._webReturn = null; if (!r) return;
+    this.$phone.style.display = 'flex'; this.stack = []; this.cur = null;
+    if (r.key !== 'home') this.enter('home', () => this.show('home'));
+    this._goingBack = true; try { r.redo(); } finally { this._goingBack = false; }
+  }
   openOutside(u) { openUrl(u); }
 
   // inside the app: the full HUD screen (owner, 2026-12-13: "the phone should open the full hud"); in a browser, the in-game panel

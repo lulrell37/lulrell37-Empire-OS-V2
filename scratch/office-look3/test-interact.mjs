@@ -71,13 +71,13 @@ for(const [use,need,label] of [['toilet','bladder','Use the toilet'],['shower','
 {const r=await J(`${goHome}const hh=g.home,t=g.amen.here('home','tarell').find(s=>s.use==='toilet');const pa=hh.nav.path(hh.spawn.x,hh.spawn.z,t.go[0],t.go[1]);return {pa:!!pa}`);
   ok(r.pa,'his home: there is a path from the front door into the bathroom');}
 
-// ---- 4 the task list collapses and stays collapsed
-{const r=await J(`const u=g.ui;u.api.linked=true;Object.defineProperty(u.api,'linked',{value:true,configurable:true});u.tasks=[{sync_id:'a',title:'Call the bank'},{sync_id:'b',title:'Gym'}];u.opts.tasksWidget=true;u.renderTasks();
-    const w=document.getElementById('tasksW');const open1=w.querySelectorAll('.t').length;w.querySelector('.th').click();const shut=w.querySelectorAll('.t').length;const saved=JSON.parse(localStorage.getItem('empire-ui')).tasksCollapsed;
-    u.opts=JSON.parse(localStorage.getItem('empire-ui'));u.renderTasks();const after=w.querySelectorAll('.t').length;const hdr=w.querySelector('.th').textContent;w.querySelector('.th').click();const open2=w.querySelectorAll('.t').length;
-    return {open1,shut,saved,after,hdr,open2,tapDone:u.tasks.length}`);
-  ok(r.open1===2&&r.shut===0,'tapping the TASKS header folds the list away');ok(r.saved===true&&r.after===0&&/2 open/.test(r.hdr),'folded stays folded after a reload (kept in this browser), the header still says how many are open');
-  ok(r.open2===2&&r.tapDone===2,'tapping it again opens it; folding never completes a task');}
+// ---- 4 the task list is a widget on the phone's home screen, never on the game screen (owner, 2026-12-13: "it's supposed
+// to be a widget on the phone, not a widget on the screen"); tapping a task there completes it, the ＋ opens Tasks
+{const r=await J(`const u=g.ui;Object.defineProperty(u.api,'linked',{value:true,configurable:true});u.tasks=[{sync_id:'a',title:'Call the bank'},{sync_id:'b',title:'Gym'}];u.tasksLoaded=true;
+    u.openPhone('home');const w=document.querySelector('#phone #wTasks');const rows=w?w.querySelectorAll('[data-tid]').length:0;const onScreen=!!document.getElementById('tasksW');
+    w.querySelector('[data-wopen]').click();const app=u.app;u.closePhone();return {rows,onScreen,app,txt:w.textContent}`);
+  ok(!r.onScreen,'no task list on the game screen');ok(r.rows===2&&/2 open/.test(r.txt),'the phone\'s home screen has the tasks widget with every open task on it');
+  ok(r.app==='tasks','the widget\'s ＋ opens the Tasks app');}
 
 // ---- 5 people on the street: photo residents and the crowd open the talk / social menu from a tap anywhere on them
 {await J(`g.setMode('city');g.P.x=25;g.P.z=-3;g.P.path=null;g.P.act=null;g.snapCam();return 1`);await adv(5);
