@@ -10,7 +10,7 @@ button{font:inherit;color:#e8f4ff;background:rgba(20,34,52,.85);border:1px solid
 button:active{background:#2a4a70}button.on{background:#7a5c10;border-color:#d4a017}
 #side{right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}#side button{width:42px;height:42px;padding:0;font-size:18px}
 #hint{pointer-events:none!important;left:8px;bottom:max(8px,env(safe-area-inset-bottom));font-size:12px;color:#b8d2ec;max-width:60vw}
-#toast{pointer-events:none!important;left:50%;top:84px;transform:translateX(-50%);padding:9px 16px;font-size:14px;opacity:0;transition:opacity .3s;text-align:center}
+#toast{pointer-events:none!important;left:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:min(60vw,420px);padding:7px 12px;font-size:13px;opacity:0;transition:opacity .3s;z-index:4;background:rgba(8,14,24,.92)}
 #areaLoad{position:fixed;inset:0;z-index:25;display:none;opacity:0;transition:opacity .35s;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,#141a24 0%,#05070b 75%);color:#e8eef6;font-family:inherit;pointer-events:auto}
 #areaLoad .an{font-size:30px;font-weight:800;letter-spacing:.06em;text-align:center;padding:0 16px}#areaLoad .as{font-size:14px;color:#9fb3c8}
 #areaLoad .ab{width:min(320px,70vw);height:6px;border-radius:3px;background:#222a36;overflow:hidden;margin-top:14px}#areaLoad .ab i{display:block;height:100%;width:0;background:#d4a017;transition:width .15s}

@@ -127,7 +127,8 @@ export function pickMime() {
 export const canRecord = () => !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window !== 'undefined' && window.MediaRecorder);
 
 // comp: the composer element (has .mic, .recbar span); onDone(blob, seconds) sends it; onFallback() when the page can't record
-export function holdToRecord(comp, { onDone, onFallback, toast }) {
+export function holdToRecord(comp, { onDone, onFallback, toast, status }) {
+  const hint = status || toast;   // "hold the mic" is part of recording: a status line, not a phone alert
   const mic = comp.querySelector('.mic'), label = comp.querySelector('.recbar span'), time = comp.querySelector('.recbar b');
   let rec = null, stream = null, chunks = [], t0 = 0, x0 = 0, timer = 0, cancelled = false, starting = false, held = false;
   const ui = (on) => { comp.classList.toggle('recording', on); mic.classList.toggle('rec', on); };
@@ -141,7 +142,7 @@ export function holdToRecord(comp, { onDone, onFallback, toast }) {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
     catch (err) { starting = false; return onFallback ? onFallback(err) : toast('Microphone blocked: ' + (err && err.message || err), 5000); }
     starting = false;
-    if (!held) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; return toast('Hold the 🎤 to record, let go to send.', 3000); }   // let go before the mic opened
+    if (!held) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; return hint('Hold the 🎤 to record, let go to send.', 3000); }   // let go before the mic opened
     const mime = pickMime();
     try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
     catch (err) { cleanup(); return toast("Couldn't start recording: " + err.message, 4000); }
@@ -152,7 +153,7 @@ export function holdToRecord(comp, { onDone, onFallback, toast }) {
       const blob = new Blob(chunks, { type: type.split(';')[0] });
       cleanup();
       if (cancelled) return;
-      if (ms < MIN_MS || blob.size < 200) return toast('Hold the 🎤 to record, let go to send.', 3000);
+      if (ms < MIN_MS || blob.size < 200) return hint('Hold the 🎤 to record, let go to send.', 3000);
       onDone(blob, ms / 1000);
     };
     t0 = Date.now(); rec.start(250); ui(true); label.textContent = '‹ slide to cancel'; tick(); timer = setInterval(tick, 250);

@@ -1,7 +1,21 @@
 // The game's real-life layer on screen (owner, 2026-12-12): a status pill (who you're playing, mood, money), the needs
-// panel, a tasks widget, live notifications from the Empire and his Telegram, the Empire HUD, and the phone with
-// Messages (the personas, same chat as Telegram and the app), Telegram (his own account), Alerts, Notes, Tasks, Money,
-// People, Browser and Settings. All server text is untrusted: it's escaped before it reaches the page.
+// panel, the Empire HUD, and the phone with Messages (the personas, same chat as Telegram and the app, and the people he
+// met), Telegram (his own account), Alerts, Notes, Tasks, Money, People, Browser, Settings and his real phone's apps.
+// All server text is untrusted: it's escaped before it reaches the page.
+//
+// The phone (owner, 2026-12-13, 7:40 PM ET):
+//  - Back ◀, Home ● and put-away ✕ at the bottom work in every app (a stack of the screens he went through; ‹ in a header
+//    is the same back). Back on the home screen puts the phone away; the full-screen browser's ✕ goes back to the phone.
+//  - The home screen is laid out like a real phone: the tasks widget on top ("it's supposed to be a widget on the phone,
+//    not a widget on the screen"; nothing of the task list is on the game screen any more), the app grid, a dock.
+//  - YouTube, CapCut, Photos and Email open his real phone's apps the same way the computer's YouTube did (openUrl: the
+//    app's own browser, which hands a link to the installed app; not installed = the web version).
+//  - Every alert goes to the phone ("I don't want to see those notifications in the middle of the screen anymore"):
+//    notify() stores it in the phone's Alerts list, the 📱 button buzzes and glows with an unread count, and an open phone
+//    shows it as a drop-down inside the phone. Only what belongs to an action in progress (walking over, the elevator,
+//    "hold the 🎤") is a short status line at the bottom left (main.js status()).
+//  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
+//    and his texts with them move the relationship (the reply's mood -> friendship / romance).
 import {NEEDS, PLAYABLE} from './life.js';
 import {inApp, openRoute, openUrl, SITE, listen} from './app.js';
 import {Avatars, VoicePlayer, holdToRecord, voiceHtml, CSS as TG_CSS} from './tgmedia.js';
@@ -20,17 +34,22 @@ const CSS = `
 #needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
 .nrow{display:flex;align-items:center;gap:6px;margin:3px 0}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
 .mlet{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:#1c2a3c;font-size:11px}
-#tasksW{left:8px;top:64px;width:230px;pointer-events:auto;font-size:12px;display:none}#tasksW .t{display:flex;gap:6px;align-items:flex-start;margin:4px 0;cursor:pointer}#tasksW .th{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none;min-height:22px}#tasksW .tv{font-size:14px;color:#9fc3e6;padding:0 2px}#tasksW.shut{width:auto}
-#banners{left:50%;transform:translateX(-50%);top:max(60px,env(safe-area-inset-top));width:min(380px,calc(100vw - 16px));display:flex;flex-direction:column;gap:6px;z-index:25}
-.ban{background:rgba(10,16,28,.94);border:1px solid rgba(143,180,216,.45);border-radius:14px;padding:8px 12px;pointer-events:auto;cursor:pointer;animation:bin .25s ease-out;font-size:13px}
-.ban b{display:block;font-size:12px;color:#ffd24a}@keyframes bin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+#bPhone{position:relative}#bPhone .pbd{position:absolute;top:-7px;right:-7px;background:#ff3b30;color:#fff;border-radius:10px;min-width:19px;height:19px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}
+#bPhone.glow{border-color:#ffd24a;box-shadow:0 0 10px 2px rgba(255,210,74,.55);animation:pglow 1.8s ease-in-out infinite}#bPhone.buzz{animation:pbuzz .7s linear 2,pglow 1.8s ease-in-out infinite}
+@keyframes pbuzz{0%,100%{transform:none}10%,50%,90%{transform:translateX(-3px) rotate(-6deg)}30%,70%{transform:translateX(3px) rotate(6deg)}}@keyframes pglow{0%,100%{box-shadow:0 0 6px 1px rgba(255,210,74,.35)}50%{box-shadow:0 0 16px 4px rgba(255,210,74,.8)}}
 #hudP{right:8px;top:60px;bottom:max(8px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 16px));overflow:auto;display:none;pointer-events:auto;font-size:13px;z-index:12}
 #hudP h4{margin:10px 0 4px;color:#ffd24a;font-size:13px;letter-spacing:.04em}#hudP .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(143,180,216,.12)}
-#phone{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));height:min(640px,calc(100vh - 80px));display:none;z-index:28;
+#phone{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));height:min(640px,calc(100vh - 20px));display:none;z-index:28;
  background:#05080e;border:2px solid #2c3a4e;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden;flex-direction:column}
 #phone .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 6px;font-size:12px;color:#9fc3e6}
 #phone .scr{flex:1;overflow:auto;padding:8px 12px 12px;-webkit-user-select:text;user-select:text;touch-action:pan-y}
-#phone .home{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding-top:10px}
+#phone .home{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding-top:12px}#phone .dock{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px;padding:10px 4px 6px;border-radius:20px;background:rgba(255,255,255,.07)}
+#phone .rl{position:absolute;bottom:-2px;right:6px;font-size:10px;background:#05080e;border-radius:6px;padding:0 3px;color:#cfe0f5}
+#phone .wdg{background:linear-gradient(160deg,#16253a,#0f1826);border:1px solid #24364e;border-radius:18px;padding:10px 12px;font-size:12px}#phone .wdg .wh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}#phone .wdg .wh b{font-size:12px;letter-spacing:.04em}
+#phone .wdg .t{display:flex;gap:6px;align-items:flex-start;padding:4px 0;cursor:pointer;border-top:1px solid rgba(143,180,216,.1)}#phone .wdg .wh button{padding:2px 9px;font-size:12px}
+#phone .nav{height:40px;display:flex;justify-content:space-around;align-items:center;border-top:1px solid #18222f;background:#070b12}#phone .nav button{background:none;border:0;font-size:17px;color:#9fb3c8;width:64px;height:34px;border-radius:10px;padding:0}#phone .nav button:active{background:#1b2a3e}
+#phone .pban{position:absolute;left:8px;right:8px;top:30px;z-index:3;background:rgba(22,34,52,.97);border:1px solid #2c3a4e;border-radius:14px;padding:8px 11px;font-size:12px;cursor:pointer;animation:pin .25s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.5)}#phone .pban b{display:block;color:#ffd24a;font-size:11px}
+@keyframes pin{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}#phone .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#1f6feb;margin-left:6px}
 #phone .app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;cursor:pointer;position:relative}
 #phone .ic{width:54px;height:54px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:26px}
 #phone .bd{position:absolute;top:-4px;right:6px;background:#ff3b30;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px}
@@ -41,40 +60,68 @@ const CSS = `
 #phone .comp{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #18222f}#phone input,#phone textarea{flex:1;font:inherit;font-size:14px;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:12px;padding:8px 10px;-webkit-user-select:text;user-select:text}
 #phone textarea{min-height:120px;width:100%;box-sizing:border-box}#phone .fld{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:12px;color:#9fc3e6}
 #phone .note{font-size:12px;color:#8aa4c0;margin:6px 0}#phone .err{color:#ff8a80;font-size:12px;margin:6px 0}#phone iframe{width:100%;flex:1;border:0;background:#fff;border-radius:8px;min-height:380px}
-#phone .homebar{height:22px;display:flex;justify-content:center;align-items:center;cursor:pointer}#phone .homebar i{width:120px;height:5px;border-radius:3px;background:#5a6a80}
+
 .rel span{display:block;font-size:12px;color:#ffd24a;margin-bottom:3px}.rrow{display:flex;align-items:center;gap:6px;font-size:11px}.rrow b{width:54px;font-weight:500}.rrow em{width:28px;text-align:right;font-style:normal}
 .rbar{flex:1;height:7px;background:#16202e;border-radius:4px;overflow:hidden}.rbar i{display:block;height:100%}
 `;
 
+// the home screen's grid, then the dock along the bottom (like a real phone)
 const APPS = [
-  ['msgs', 'Messages', '💬', '#2f9e44'], ['contacts', 'Contacts', '👥', '#0b7285'], ['tg', 'Telegram', '✈️', '#229ed9'], ['alerts', 'Alerts', '🔔', '#d9480f'], ['notes', 'Notes', '📝', '#f2c230'],
-  ['tasks', 'Tasks', '✅', '#1971c2'], ['money', 'Money', '💵', '#2b8a3e'], ['people', 'People', '❤️', '#c2255c'], ['web', 'Browser', '🌐', '#5f3dc4'],
-  ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
+  ['contacts', 'Contacts', '👥', '#0b7285'], ['people', 'People', '❤️', '#c2255c'], ['notes', 'Notes', '📝', '#f2c230'], ['tasks', 'Tasks', '✅', '#1971c2'],
+  ['money', 'Money', '💵', '#2b8a3e'], ['map', 'Map', '🗺️', '#0b7285'], ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'],
+  ['youtube', 'YouTube', '▶️', '#ff0000'], ['capcut', 'CapCut', '✂️', '#111111'], ['photos', 'Photos', '🖼️', '#4285f4'], ['email', 'Email', '✉️', '#ea4335'],
+  ['settings', 'Settings', '⚙️', '#495057'],
 ];
-APPS.push(['map', 'Map', '🗺️', '#0b7285']);   // travel between the areas (main.js draws it: onMap)
+const DOCK = [['msgs', 'Messages', '💬', '#2f9e44'], ['tg', 'Telegram', '✈️', '#229ed9'], ['web', 'Browser', '🌐', '#5f3dc4'], ['alerts', 'Alerts', '🔔', '#d9480f']];
+// His real phone's apps: the same way the computer's YouTube opened his YouTube app (openUrl -> the app's own browser,
+// which hands the link to the installed app; not installed = the web version). Outside the app: a new tab.
+export const REAL_APPS = {
+  youtube: { name: 'YouTube', url: 'https://www.youtube.com/' },
+  capcut: { name: 'CapCut', url: 'https://www.capcut.com/' },
+  photos: { name: 'Photos', url: 'https://photos.google.com/' },
+  email: { name: 'Email', url: 'https://mail.google.com/mail/' },
+};
+// Who texts first (mirrors server/cityTexts.js relKind / GAP_H; the server decides, this only spaces out the asks).
+export function relKind(r) {
+  r = r && typeof r === 'object' ? r : {}; const f = Number(r.friend) || 0, ro = Number(r.romance) || 0;
+  if (r.family === true) return 'family'; if (ro >= 70) return 'partner'; if (ro >= 40) return 'dating'; if (ro >= 15) return 'crush';
+  if (f >= 80) return 'best friend'; if (f >= 50) return 'good friend'; if (f >= 20) return 'friend'; return f <= -20 ? 'cold' : 'acquaintance';
+}
+export const GAP_H = { partner: 3, dating: 4, crush: 6, family: 8, 'best friend': 8, 'good friend': 12, friend: 24 };
+const FIRST_ASK_MS = 10 * 60e3;   // at most one "anyone want to text him?" ask every 10 minutes
+const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t))) % 24;
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
 const NAMES = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
 
 export class LifeUI {
   constructor(o) {
-    Object.assign(this, o); this.app = null; this.badge = { alerts: 0, tg: 0 }; this.feed = LS.get('empire-feed', []); this.feedSince = LS.get('empire-feed-since', Date.now() - 6 * 3600e3);
-    this.tasks = []; this.hud = null; this.timers = {}; this.chatPending = {}; this.opts = LS.get('empire-ui', { tasksWidget: true });
+    Object.assign(this, o); this.app = null; this.stack = []; this.cur = null; this.feedSince = LS.get('empire-feed-since', Date.now() - 6 * 3600e3);
+    // every notification lives on the phone (the old server feed list is carried over, already read)
+    this.notes = LS.get('empire-notes', null) || LS.get('empire-feed', []).map((f) => ({ ...f, read: true }));
+    this.tasks = []; this.hud = null; this.timers = {}; this.chatPending = {}; this.opts = LS.get('empire-ui', {}); this.firstNext = LS.get('empire-first-next', {});
+    if (!this.status) this.status = this.toast;
     this.avatars = new Avatars(this.api); this.player = new VoicePlayer(this.api, (m, ms) => this.toast(m, ms));
     const st = document.createElement('style'); st.textContent = CSS + TG_CSS; document.head.appendChild(st);
     const el = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.innerHTML = html; this.mount.appendChild(e); return e; };
-    this.$needs = el('needs', 'hud pill'); this.$tasks = el('tasksW', 'hud pill'); this.$ban = el('banners', 'hud'); this.$hud = el('hudP', 'hud pill');
-    this.$web = el('webfull', ''); this.$phone = el('phone', ''); this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar"><i></i></div>';
-    this.$phone.querySelector('.homebar').onclick = () => this.show('home');
+    this.$needs = el('needs', 'hud pill'); this.$hud = el('hudP', 'hud pill');
+    this.$web = el('webfull', ''); this.$phone = el('phone', '');
+    // the bottom bar is the phone's own navigation, the same in every app (class homebar: compose boxes go just above it)
+    this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar nav"><button data-nav="back" title="Back" aria-label="Back">◀</button><button data-nav="home" title="Home" aria-label="Home">●</button><button data-nav="close" title="Put the phone away" aria-label="Put the phone away">✕</button></div>';
+    this.$phone.querySelector('[data-nav="back"]').onclick = () => this.back();
+    this.$phone.querySelector('[data-nav="home"]').onclick = () => this.home();
+    this.$phone.querySelector('[data-nav="close"]').onclick = () => this.closePhone();
+    addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (this.$web.style.display === 'flex') this.closeWeb(); else if (this.phoneOpen()) this.back(); });
     // top bar: status pill + phone, Empire HUD, switch character
     const top = document.getElementById('top');
     this.$pill = document.createElement('div'); this.$pill.className = 'pill'; this.$pill.id = 'lifePill'; top.insertBefore(this.$pill, top.children[1] || null);
-    this.$pill.onclick = () => { const v = this.$needs.style.display === 'block'; this.$needs.style.display = v ? 'none' : 'block'; this.$tasks.style.display = 'none'; if (v) this.renderTasks(); };
+    this.$pill.onclick = () => { const v = this.$needs.style.display === 'block'; this.$needs.style.display = v ? 'none' : 'block'; if (!v) this.renderStatus(); };
     const btn = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; top.appendChild(b); return b; };
-    this.$bPhone = btn('📱 Phone', () => this.togglePhone()); btn('📊 Empire', () => this.toggleHud()); this.$bSwap = btn('🔄', () => this.onSwitch());
+    this.$bPhone = btn('📱 Phone', () => this.togglePhone()); this.$bPhone.id = 'bPhone'; btn('📊 Empire', () => this.toggleHud()); this.$bSwap = btn('🔄', () => this.onSwitch());
     this.life.on(() => this.renderStatus());
+    this.renderBadge();
   }
-  start() { this.renderStatus(); this.poll(); setInterval(() => this.poll(), 20000); this.loadTasks(); setInterval(() => this.loadTasks(), 120000); }
+  start() { this.renderStatus(); this.poll(); setInterval(() => this.poll(), 20000); this.loadTasks(); setInterval(() => this.loadTasks(), 120000); setInterval(() => this.firstTick(), 60e3); }
   tick(dt) { this._t = (this._t || 0) - dt; if (this._t <= 0) { this._t = .5; this.renderStatus(); } }
 
   // ---- status, needs, tasks widget
@@ -90,27 +137,26 @@ export class LifeUI {
         `<div class="note" style="margin-top:6px;color:#8aa4c0">Bathrooms everywhere · kitchens at home · food stands in the city</div>`;
     }
   }
+  // The task list is a widget on the phone's home screen only (owner, 2026-12-13: "it's supposed to be a widget on the
+  // phone, not a widget on the screen. I don't like that"). Nothing of it is drawn on the game screen.
   async loadTasks() {
-    if (!this.api.linked) { this.$tasks.style.display = 'none'; return; }
-    try { const rows = await this.api.rows('tasks'); this.tasks = rows.filter((r) => !Number(r.completed)).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9'))); this.renderTasks(); if (this.app === 'tasks') this.show('tasks'); }
-    catch (e) { console.warn('tasks failed', e.message); }
+    if (!this.api.linked) return;
+    try { const rows = await this.api.rows('tasks'); this.tasks = rows.filter((r) => !Number(r.completed)).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9'))); this.tasksLoaded = true; this.renderTasks(); }
+    catch (e) { console.warn('tasks failed', e.message); if (!this.tasksLoaded) { this.tasksErr = e.message; this.renderTasks(); } }
   }
-  toggleTasks(v = !this.opts.tasksCollapsed) { this.opts.tasksCollapsed = !!v; LS.set('empire-ui', this.opts); this.renderTasks(); }
-  renderTasks() {
-    if (!this.opts.tasksWidget || !this.api.linked || this.$needs.style.display === 'block') { this.$tasks.style.display = 'none'; return; }
+  // redraw whatever shows the tasks right now (the home screen's widget, or the Tasks app)
+  renderTasks() { if (!this.phoneOpen()) return; if (this.app === 'home') this.show('home'); else if (this.app === 'tasks') this.show('tasks'); }
+  tasksWidget() {
     const top = this.tasks.slice(0, 4);
-    this.$tasks.style.display = 'block';
-    // a tap on the header folds the list away or opens it again (owner, 2026-12-13: "the tasks stay open at the top. That needs
-    // to be collapsible"); how he left it is kept in this browser (opts.tasksCollapsed) across reloads
-    const shut = !!this.opts.tasksCollapsed;
-    this.$tasks.classList.toggle('shut', shut);
-    this.$tasks.innerHTML = `<div class="th" role="button" aria-expanded="${!shut}" title="${shut ? 'Show tasks' : 'Hide tasks'}"><b style="font-size:12px">✅ TASKS · ${this.tasks.length} open</b><span class="tv">${shut ? '▸' : '▾'}</span></div>` + (shut ? '' : (top.length ? top.map((t) => `<div class="t" data-id="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') : '<div class="note">All clear.</div>'));
-    this.$tasks.querySelector('.th').onclick = (e) => { e.stopPropagation(); this.toggleTasks(); };
-    this.$tasks.querySelectorAll('.t').forEach((d) => d.onclick = () => this.completeTask(d.dataset.id));
+    const body = !this.api.linked ? '<div class="note">Connect your server in Settings to see your tasks.</div>'
+      : !this.tasksLoaded ? `<div class="note">${this.tasksErr ? 'Couldn\'t load your tasks: ' + esc(this.tasksErr) : 'Loading…'}</div>`
+      : top.length ? top.map((t) => `<div class="t" data-tid="${esc(t.sync_id)}"><span>☐</span><span>${esc(t.title)}${t.due_date ? `<br><small style="color:#8aa4c0">${esc(t.due_date)}</small>` : ''}</span></div>`).join('') + (this.tasks.length > top.length ? `<div class="note" style="margin:4px 0 0">+${this.tasks.length - top.length} more</div>` : '')
+      : '<div class="note" style="margin:2px 0">All clear.</div>';
+    return `<div class="wdg" id="wTasks"><div class="wh"><b>✅ TASKS${this.api.linked && this.tasksLoaded ? ' · ' + this.tasks.length + ' open' : ''}</b><button data-wopen="tasks" title="Open Tasks">＋</button></div>${body}</div>`;
   }
   async completeTask(id) {
     const t = this.tasks.find((x) => x.sync_id === id); if (!t) return;
-    try { await this.api.putRow('tasks', { ...t, completed: 1 }); this.tasks = this.tasks.filter((x) => x !== t); this.toast('Done: ' + t.title); this.life.fill({ fun: 4 }, 'work'); this.renderTasks(); if (this.app === 'tasks') this.show('tasks'); }
+    try { await this.api.putRow('tasks', { ...t, completed: 1 }); this.tasks = this.tasks.filter((x) => x !== t); this.toast('Done: ' + t.title); this.life.fill({ fun: 4 }, 'work'); this.renderTasks(); }
     catch (e) { this.toast('Could not save: ' + e.message, 4000); }
   }
 
@@ -118,23 +164,65 @@ export class LifeUI {
   async poll() {
     if (!this.api.linked) return;
     try {
-      const j = await this.api.get('/game/feed?since=' + this.feedSince, 15000); const items = (j.items || []).filter((i) => !this.feed.some((f) => f.id === i.id));
+      const j = await this.api.get('/game/feed?since=' + this.feedSince, 15000); const items = (j.items || []).filter((i) => i && i.id != null && !this.notes.some((f) => f.id === i.id));
       if (j.serverTime) this.feedSince = Math.max(this.feedSince, ...items.map((i) => i.t || 0)); LS.set('empire-feed-since', this.feedSince);
-      if (items.length) {
-        this.feed = [...this.feed, ...items].slice(-150); LS.set('empire-feed', this.feed);
-        for (const it of items.slice(-3)) this.banner(it);
-        this.badge.alerts += items.length; this.badge.tg += items.filter((i) => i.source === 'telegram').length;
-        if (this.app === 'alerts') this.show('alerts'); else if (this.app === 'home') this.show('home');
-      }
+      if (items.length) this.notify(items);
     } catch (e) { if (!/404/.test(e.message)) console.warn('feed failed', e.message); }
   }
-  banner(it) {
-    const b = document.createElement('div'); b.className = 'ban';
-    const icon = it.source === 'telegram' ? '✈️' : it.source === 'phone' ? '📱' : it.source === 'sentinel' ? '⚠️' : it.source === 'npc' ? '💬' : '🔔';
-    b.innerHTML = `<b>${icon} ${esc(it.title || it.from || it.persona || 'Empire')}</b>${esc(String(it.text || '').slice(0, 160))}`;
-    b.onclick = () => { b.remove(); if (it.npc) { this.openPhone('msgs'); this.npcChat(it.npc); return; } this.openPhone(it.source === 'telegram' ? 'tg' : 'alerts'); };
-    this.$ban.prepend(b); while (this.$ban.children.length > 3) this.$ban.lastChild.remove();
-    setTimeout(() => b.remove(), 7000);
+
+  // ---- notifications: everything goes to the phone (owner, 2026-12-13: "Alerts should go straight to the phone. The phone
+  // should maybe do some type of animation to tell me I have a notification"). One item or a list; each is stored in the
+  // phone's Alerts list (last 150), counted on the 📱 button until he sees it, and makes the button buzz and glow. With the
+  // phone open, the newest drops down inside the phone instead (never the middle of the screen).
+  notify(items) {
+    const list = (Array.isArray(items) ? items : [items]).filter((x) => x && (x.text || x.title));
+    const added = [];
+    for (const x of list) {
+      const id = x.id != null ? String(x.id) : 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      if (this.notes.some((n) => n.id === id)) continue;
+      const n = { id, t: Number(x.t) || Date.now(), title: String(x.title || x.from || x.persona || '').slice(0, 120), text: String(x.text || '').slice(0, 1200), source: x.source || 'game', read: false };
+      if (x.npc) n.npc = String(x.npc); if (x.persona && x.source === 'persona') n.persona = String(x.persona); if (x.chat) n.chat = String(x.chat);
+      // already looking at that conversation: it's seen
+      if (this.phoneOpen() && ((n.npc && this.app === 'npc:' + n.npc) || (this.app === 'alerts'))) n.read = true;
+      this.notes.push(n); added.push(n);
+    }
+    if (!added.length) return;
+    this.notes = this.notes.slice(-150); LS.set('empire-notes', this.notes);
+    const fresh = added.filter((n) => !n.read);
+    if (this.phoneOpen()) { if (fresh.length) this.phoneBanner(fresh[fresh.length - 1]); if (this.app === 'alerts' || this.app === 'home' || this.app === 'msgs') this.show(this.app); }
+    if (fresh.length) this.buzz();
+    this.renderBadge();
+  }
+  unread(fn = () => true) { return this.notes.filter((n) => !n.read && fn(n)).length; }
+  markRead(fn) { let ch = false; for (const n of this.notes) if (!n.read && fn(n)) { n.read = true; ch = true; } if (ch) { LS.set('empire-notes', this.notes); this.renderBadge(); } }
+  renderBadge() {
+    const b = this.$bPhone; if (!b) return; const u = this.unread();
+    let d = b.querySelector('.pbd'); if (!u) { if (d) d.remove(); b.classList.remove('glow'); return; }
+    if (!d) { d = document.createElement('span'); d.className = 'pbd'; b.appendChild(d); }
+    d.textContent = u > 99 ? '99+' : String(u); b.classList.add('glow');
+  }
+  buzz() {
+    const b = this.$bPhone; if (!b || this.phoneOpen()) return;
+    b.classList.remove('buzz'); void b.offsetWidth; b.classList.add('buzz'); clearTimeout(this._buzzT); this._buzzT = setTimeout(() => b.classList.remove('buzz'), 1500);
+    try { if (inApp() && navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (e) {}
+  }
+  noteIcon(n) { return n.source === 'telegram' ? '✈️' : n.source === 'phone' ? '📱' : n.source === 'sentinel' ? '⚠️' : n.source === 'npc' ? '💬' : n.source === 'persona' ? '🗨️' : n.source === 'game' ? '🎮' : '🔔'; }
+  // a notification that comes in while the phone is open: drops down at the top of the phone for a few seconds
+  phoneBanner(n) {
+    const old = this.$phone.querySelector('.pban'); if (old) old.remove();
+    const b = document.createElement('div'); b.className = 'pban';
+    b.innerHTML = `<b>${this.noteIcon(n)} ${esc(n.title || 'Empire')}</b>${esc(String(n.text || '').slice(0, 160))}`;
+    b.onclick = () => { b.remove(); this.openNote(n); };
+    this.$phone.appendChild(b); setTimeout(() => b.remove(), 4500);
+  }
+  // open what a notification is about
+  openNote(n) {
+    this.markRead((x) => x === n || x.id === n.id);
+    if (!this.phoneOpen()) this.openPhone('home');
+    if (n.npc && this.life.contacts()[n.npc]) return this.npcChat(n.npc);
+    if (n.persona) return this.chat(n.persona);
+    if (n.source === 'telegram') return this.show('tg');
+    this.show('alerts');
   }
 
   // ---- the Empire HUD
@@ -180,23 +268,63 @@ export class LifeUI {
   }
 
   // ---- the phone
-  togglePhone() { this.$phone.style.display === 'flex' ? this.closePhone() : this.openPhone('home'); }
-  openPhone(app = 'home') { this.$phone.style.display = 'flex'; this.show(app); }
-  closePhone() { this.$phone.style.display = 'none'; this.app = null; clearInterval(this.timers.chat); this.leaveTg(); }
+  phoneOpen() { return this.$phone.style.display === 'flex'; }
+  togglePhone() { this.phoneOpen() ? this.closePhone() : this.openPhone('home'); }
+  openPhone(app = 'home') { const was = this.phoneOpen(); this.$phone.style.display = 'flex'; if (!was) { this.stack = []; this.cur = null; if (app !== 'home') this.enter('home', () => this.show('home')); } this.show(app); }
+  closePhone() { this.$phone.style.display = 'none'; this.app = null; this.stack = []; this.cur = null; clearInterval(this.timers.chat); this.leaveTg(); const b = this.$phone.querySelector('.pban'); if (b) b.remove(); }
+  // ---- the phone's navigation: every screen he opens is put on a stack, so Back (◀ at the bottom, ‹ in a header, Escape)
+  // goes to the screen before, in every app. Opening a screen that's already further down the stack goes back to it (no
+  // loops); Home clears it; Back on the home screen puts the phone away.
+  enter(key, redo) {
+    if (key === 'home') this.stack = [];
+    else if (!this._goingBack) { const i = this.stack.findIndex((s) => s.key === key); if (i >= 0) this.stack.length = i; else if (this.cur && this.cur.key !== key) this.stack.push(this.cur); }
+    this.cur = { key, redo };
+    if (this.stack.length > 40) this.stack.splice(0, this.stack.length - 40);
+  }
+  back(fallback) {
+    if (!this.phoneOpen()) return;
+    const prev = this.stack.pop();
+    if (prev) { this._goingBack = true; try { prev.redo(); } finally { this._goingBack = false; } return; }
+    if (this.cur && this.cur.key !== 'home') return this.show(fallback && fallback !== this.cur.key ? fallback : 'home');
+    this.closePhone();
+  }
+  home() { if (!this.phoneOpen()) return this.openPhone('home'); this.show('home'); }
   leaveTg() { if (this.rec) { this.rec.cancel(); this.rec = null; } if (this.player) this.player.stop(); }
   openChat(persona) { this.openPhone('msgs'); this.chat(persona); }
-  head(title, back = 'home') { return `<div class="hd"><button data-back="${back}">‹</button><b>${esc(title)}</b></div>`; }
-  wire(scr) { scr.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => this.show(b.dataset.back)); }
+  head(title, back = 'home') { return `<div class="hd"><button data-back="${back}" aria-label="Back">‹</button><b>${esc(title)}</b></div>`; }
+  wire(scr) { scr.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => this.back(b.dataset.back)); }
   needLink(scr, what) { scr.innerHTML = this.head(what) + `<div class="note">Connect your Empire server first: Phone › Settings (server address + your token). It stays in this browser only.</div>`; this.wire(scr); }
+  // leave whatever screen is showing: its timers, mic, player and compose box
+  leaveScreen() { clearInterval(this.timers.chat); this.leaveTg(); const comp = this.$phone.querySelector('.comp'); if (comp) comp.remove(); }
+  appBadge(k) {
+    if (k === 'alerts') return this.unread();
+    if (k === 'msgs') return this.unread((n) => n.npc || n.persona);
+    if (k === 'tg') return this.unread((n) => n.source === 'telegram');
+    return 0;
+  }
   show(app) {
-    clearInterval(this.timers.chat); this.leaveTg(); this.app = app; const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const comp = this.$phone.querySelector('.comp'); if (comp) comp.remove();
+    if (!REAL_APPS[app] && !this['app_' + app] && app !== 'home') app = 'home';
+    if (REAL_APPS[app]) return this.openReal(app);   // his real phone's app: the phone stays where it is
+    this.leaveScreen(); this.app = app; this.enter(app, () => this.show(app));
+    const scr = this.$phone.querySelector('.scr'); this.$phone.querySelector('.pt').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     if (app === 'home') {
-      scr.innerHTML = `<div class="home">${APPS.map(([k, n, ic, c]) => `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${this.badge[k] ? `<span class="bd">${this.badge[k]}</span>` : ''}</div>`).join('')}</div>` +
-        `<div class="note" style="margin-top:18px">${this.api.linked ? '🟢 Connected to your Empire' : '⚪ Not connected — open Settings'}</div>`;
-      scr.querySelectorAll('.app').forEach((a) => a.onclick = () => this.show(a.dataset.app)); return;
+      const icon = ([k, n, ic, c]) => { const b = this.appBadge(k); return `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${b ? `<span class="bd">${b > 99 ? '99+' : b}</span>` : ''}${REAL_APPS[k] ? '<span class="rl" title="Opens your phone\'s app">↗</span>' : ''}</div>`; };
+      scr.innerHTML = this.tasksWidget() + `<div class="home">${APPS.map(icon).join('')}</div>` +
+        `<div class="note" style="margin-top:14px;text-align:center">${this.api.linked ? '🟢 Connected to your Empire' : '⚪ Not connected — open Settings'}</div>` +
+        `<div class="dock">${DOCK.map(icon).join('')}</div>`;
+      scr.querySelectorAll('.app').forEach((a) => a.onclick = () => this.show(a.dataset.app));
+      scr.querySelectorAll('[data-wopen]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); this.show(b.dataset.wopen); });
+      scr.querySelectorAll('[data-tid]').forEach((d) => d.onclick = () => this.completeTask(d.dataset.tid));
+      if (this.api.linked && !this.tasksLoaded && !this._tasksAsked) { this._tasksAsked = true; this.loadTasks(); }
+      return;
     }
     const fn = this['app_' + app]; if (fn) fn.call(this, scr);
+  }
+  // YouTube, CapCut, Photos, Email: his real phone's apps (see REAL_APPS)
+  openReal(k) {
+    const a = REAL_APPS[k]; if (!a) return;
+    openUrl(a.url);
+    this.status(inApp() ? `Opening ${a.name}…` : `${a.name} opened in a new tab (inside the Empire OS app it opens your phone's ${a.name} app).`, inApp() ? 1800 : 3600);
   }
 
   // Map: every area and place; the game draws it and travels (main.js onMap, areas.js)
@@ -205,12 +333,70 @@ export class LifeUI {
   // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,
   // the same conversation as Telegram and the app). Telegram stays its own app.
   app_msgs(scr) {
-    const met = this.metPeople().sort((a, b) => (b.last || 0) - (a.last || 0) || ((b.met || {}).at || 0) - ((a.met || {}).at || 0));
+    const latest = (c) => Math.max(c.last || 0, c.lastIn || 0);
+    const met = this.metPeople().sort((a, b) => latest(b) - latest(a) || ((b.met || {}).at || 0) - ((a.met || {}).at || 0));
+    const dot = (fn) => (this.unread(fn) ? '<span class="dot"></span>' : '');
     scr.innerHTML = this.head('Messages') +
-      (met.length ? '<div class="note">People you met</div>' + met.map((c) => `<div class="li" data-n="${esc(c.id)}">👤 ${esc(c.name)}<small>${esc(this.aboutLine(c))}${c.last ? ' · texted ' + ago(c.last) : ''}</small></div>`).join('') + '<div class="note">The Empire</div>' : '') +
-      CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li tgl" data-p="${id}">${this.avatars.html('p:' + id, nm, p ? p.color : (ROSTER[id] || {}).color)}<div class="tx">${esc(nm)}<small>${p ? esc(p.role) : esc((ROSTER[id] || {}).role || '')}</small></div></div>`; }).join('');
+      (met.length ? '<div class="note">People you met</div>' + met.map((c) => `<div class="li" data-n="${esc(c.id)}">👤 ${esc(c.name)}${dot((n) => n.npc === c.id)}<small>${esc(this.relWord(c))}${esc(this.aboutLine(c))}${latest(c) ? ' · texted ' + ago(latest(c)) : ''}</small></div>`).join('') + '<div class="note">The Empire</div>' : '') +
+      CHAT_PERSONAS.map((id) => { const p = this.PERSONAS[id]; const nm = p ? p.name : NAMES[id] || id; return `<div class="li tgl" data-p="${id}">${this.avatars.html('p:' + id, nm, p ? p.color : (ROSTER[id] || {}).color)}<div class="tx">${esc(nm)}${dot((n) => n.persona === id)}<small>${p ? esc(p.role) : esc((ROSTER[id] || {}).role || '')}</small></div></div>`; }).join('');
     this.wire(scr); this.avatars.fill(scr); scr.querySelectorAll('[data-p]').forEach((d) => d.onclick = () => this.chat(d.dataset.p));
     scr.querySelectorAll('[data-n]').forEach((d) => d.onclick = () => this.npcChat(d.dataset.n, 'msgs'));
+  }
+
+  // ---- relationships with the people he met. The social menu keys a crowd person by name ('npc:' + name) and a person at
+  // a place by their id; the contact list keys them 'npc:<n>' / 'actor:<id>'. Texting uses the same relationship.
+  relKeyOf(c) { const id = String(c.id || ''); return id.startsWith('npc:') ? 'npc:' + c.name : id.startsWith('actor:') ? id.slice(6) : id; }
+  relFor(c) { const r = this.life.rel(this.relKeyOf(c)); if (!r.name) r.name = c.name; return r; }
+  relSnapshot(c) { const r = this.relFor(c); return { friend: Number(r.friend) || 0, romance: Number(r.romance) || 0, family: !!r.family }; }
+  relWord(c) { const k = relKind(this.relSnapshot(c)); return k === 'acquaintance' ? '' : k.charAt(0).toUpperCase() + k.slice(1) + ' · '; }
+  // the reply's mood moves the relationship (server/cityTexts.js TONES); family never gets romance
+  applyDelta(c, delta) {
+    if (!delta || typeof delta !== 'object') return;
+    const r = this.relFor(c), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const f = Math.round(Number(delta.friend) || 0), ro = Math.round(Number(delta.romance) || 0);
+    r.friend = cl((Number(r.friend) || 0) + cl(f, -5, 5), -100, 100);
+    if (!r.family) r.romance = cl((Number(r.romance) || 0) + cl(ro, -5, 5), 0, 100);
+    r.last = Date.now(); r.count = (r.count || 0) + 1; r.name = c.name;
+    this.life.touch(); this.life.save();
+  }
+
+  // ---- people he has a relationship with text him first (owner, 2026-12-13: "If I met somebody and we have a
+  // relationship, they're my contacts now, they should be able to text me first"). Checked once a minute while the game is
+  // open; each person gets a believable next time (the relationship's gap, plus a random part, so a partner texts
+  // more often than a friend); at most one ask every 10 minutes, and the server holds every rule (quiet hours, nobody texts
+  // twice in a row unanswered, a daily cap) before its one Grok call. Acquaintances never text first. Game contacts only.
+  scheduleFirst(c, kind, from = Date.now(), after) {
+    const key = this.life.s.player + ':' + c.id;
+    const h = after != null ? after : (GAP_H[kind] || 24) * (1 + Math.random() * 1.5);
+    this.firstNext[key] = from + h * 3600e3; LS.set('empire-first-next', this.firstNext);
+  }
+  async firstTick(now = Date.now()) {
+    if (!this.api.linked || this._firstBusy || now - (this._firstAsked || 0) < FIRST_ASK_MS) return null;
+    const h = etHour(now); if (h >= 23 || h < 8) return null;
+    const player = this.life.s.player; let pick = null;
+    for (const c of this.metPeople()) {
+      const kind = relKind(this.relSnapshot(c)); if (!GAP_H[kind]) continue;
+      const key = player + ':' + c.id, latest = Math.max(c.last || 0, c.lastIn || 0, (c.met && c.met.at) || 0);
+      if (!this.firstNext[key] || this.firstNext[key] < latest) this.scheduleFirst(c, kind, latest || now);
+      if (this.firstNext[key] <= now && (!pick || this.firstNext[key] < pick.at)) pick = { c, kind, at: this.firstNext[key] };
+    }
+    if (!pick) return null;
+    const { c, kind } = pick; this._firstBusy = true; this._firstAsked = now;
+    try {
+      const j = await this.api.post(`/game/npc/${encodeURIComponent(c.id)}/first`, { player, contact: c, rel: this.relSnapshot(c) }, 60000);
+      if (this.life.s.player !== player) return null;   // he switched character meanwhile: their phone, not this one
+      if (j && j.text) {
+        const cc = this.life.contacts()[c.id] || c; cc.lastIn = Date.now(); this.life.touch(); this.life.save();
+        this.scheduleFirst(c, kind);
+        this.notify({ title: c.name, text: j.text, source: 'npc', npc: c.id });
+        if (this.app === 'npc:' + c.id) this.loadNpc(c.id);
+        return j;
+      }
+      const why = j && j.skipped;   // the server said not now: try again when it could make sense
+      this.scheduleFirst(c, kind, Date.now(), why === 'quiet hours' ? 1 : why === 'daily limit' ? 6 : why === 'no relationship yet' ? 24 : why === 'too soon' ? (GAP_H[kind] || 24) / 2 : GAP_H[kind] || 24);
+      return j;
+    } catch (e) { console.warn('first text failed', e.message); this.scheduleFirst(c, kind, Date.now(), 1); return null; }
+    finally { this._firstBusy = false; }
   }
 
   // ---- Contacts (owner, 2026-12-13): only people from the game. Someone he talks to in the city is added on the spot
@@ -231,7 +417,9 @@ export class LifeUI {
     this.wire(scr); scr.querySelectorAll('[data-c]').forEach((d) => d.onclick = () => this.contactCard(d.dataset.c));
   }
   contactCard(id) {
-    const scr = this.$phone.querySelector('.scr'); this.app = 'contact:' + id;
+    const c0 = id.startsWith('persona:') ? this.personaContacts().find((x) => x.id === id) : this.life.contacts()[id];
+    if (!c0) return this.show('contacts');
+    this.leaveScreen(); const scr = this.$phone.querySelector('.scr'); this.app = 'contact:' + id; this.enter(this.app, () => this.contactCard(id));
     const c = id.startsWith('persona:') ? this.personaContacts().find((x) => x.id === id) : this.life.contacts()[id];
     if (!c) return this.show('contacts');
     const when = c.met && c.met.at ? new Date(c.met.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
@@ -248,7 +436,8 @@ export class LifeUI {
   // A thread with someone he met: their replies are one Grok call each, only when he sends a text.
   async npcChat(id, back = 'msgs') {
     const c = this.life.contacts()[id]; if (!c) return this.show(back);
-    const scr = this.$phone.querySelector('.scr'); this.app = 'npc:' + id;
+    this.leaveScreen(); const scr = this.$phone.querySelector('.scr'); this.app = 'npc:' + id; this.enter(this.app, () => this.npcChat(id, back));
+    this.markRead((n) => n.npc === id);
     if (!this.api.linked) return this.needLink(scr, c.name);
     scr.innerHTML = this.head(c.name, back) + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr);
     const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input maxlength="1000" placeholder="Text ' + esc(c.name) + '…"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
@@ -273,17 +462,20 @@ export class LifeUI {
     this.life.fill({ social: 5 }, 'talked'); this.life.textedNow(id); this.life.save();
     const player = this.life.s.player;
     try {
-      let j = await this.api.post(`/game/npc/${encodeURIComponent(id)}`, { player, contact: c, text }, 90000);
+      let j = await this.api.post(`/game/npc/${encodeURIComponent(id)}`, { player, contact: c, text, rel: this.relSnapshot(c) }, 90000);
+      if (j && j.delta && this.life.s.player === player) this.applyDelta(c, j.delta);   // the conversation moves the relationship
       // a slow reply still lands in the thread: look again for a while
       for (let i = 0; j && j.pending && i < 30; i++) {
         await new Promise((r) => setTimeout(r, 4000));
         const t = await this.api.get(`/game/npc/${encodeURIComponent(id)}?player=${encodeURIComponent(player)}`);
         const ms = t.messages || [], last = ms[ms.length - 1];
         if (last && last.role !== 'user') j = { reply: last.content };
+        if (j && j.reply && this.life.s.player === player) this.applyDelta(c, { friend: 1 });   // a late reply: no mood came back
       }
       delete this.chatPending[id];
       if (this.app === 'npc:' + id) await this.loadNpc(id);
-      else if (j && j.reply) this.banner({ title: c.name, text: j.reply, source: 'npc', npc: id });
+      else if (j && j.reply) this.notify({ title: c.name, text: j.reply, source: 'npc', npc: id });
+      if (j && j.reply) { const cc = this.life.contacts()[id]; if (cc) { cc.lastIn = Date.now(); this.life.touch(); } }
       if (j && j.pending) this.toast(c.name + " hasn't answered yet.", 4000);
     } catch (e) {
       delete this.chatPending[id]; this.toast(`${c.name} didn't answer: ${e.message}`, 5000);
@@ -291,8 +483,9 @@ export class LifeUI {
     }
   }
   async chat(persona) {
-    if (this.onTalk) { this.closePhone(); return this.onTalk(persona); }   // the game's chat box (talkbox.js): voice, the same thread
-    const scr = this.$phone.querySelector('.scr'); this.app = 'chat:' + persona; const p = this.PERSONAS[persona]; const nm = p ? p.name : NAMES[persona] || persona;
+    if (this.onTalk) { this.markRead((n) => n.persona === persona); this.closePhone(); return this.onTalk(persona); }   // the game's chat box (talkbox.js): voice, the same thread
+    this.markRead((n) => n.persona === persona);
+    this.leaveScreen(); const scr = this.$phone.querySelector('.scr'); this.app = 'chat:' + persona; this.enter(this.app, () => this.chat(persona)); const p = this.PERSONAS[persona]; const nm = p ? p.name : NAMES[persona] || persona;
     if (!this.api.linked) return this.needLink(scr, nm);
     scr.innerHTML = this.head(nm, 'msgs') + '<div class="msgs"><div class="note">Loading your conversation…</div></div>'; this.wire(scr);
     const comp = document.createElement('div'); comp.className = 'comp'; comp.innerHTML = '<input placeholder="Message ' + esc(nm) + '…"><button>Send</button>'; this.$phone.insertBefore(comp, this.$phone.querySelector('.homebar'));
@@ -315,13 +508,13 @@ export class LifeUI {
       for (let i = 0; j.pending && i < 60; i++) { await new Promise((r) => setTimeout(r, 4000)); j = await this.api.get(`/game/talk/result/${encodeURIComponent(j.pending)}`, 20000); }
       delete this.chatPending[persona];
       if (this.app === 'chat:' + persona) { const t = await this.api.get(`/chat/${persona}?limit=40`); this.drawThread(persona, t.messages || []); }
-      else this.banner({ title: (this.PERSONAS[persona] || {}).name || persona, text: j.reply || 'Replied.', source: 'persona' });
+      else this.notify({ title: (this.PERSONAS[persona] || {}).name || persona, text: j.reply || 'Replied.', source: 'persona', persona });
     } catch (e) { delete this.chatPending[persona]; this.toast('Message failed: ' + e.message, 5000); if (this.app === 'chat:' + persona) this.chat(persona); }
   }
 
   // Telegram: his own account (signed in once on the server)
   async app_tg(scr) {
-    this.badge.tg = 0; if (!this.api.linked) return this.needLink(scr, 'Telegram');
+    this.markRead((n) => n.source === 'telegram'); if (!this.api.linked) return this.needLink(scr, 'Telegram');
     scr.innerHTML = this.head('Telegram') + '<div class="note">Checking…</div>'; this.wire(scr);
     let st; try { st = await this.api.get('/game/tg/status'); } catch (e) { scr.innerHTML = this.head('Telegram') + `<div class="err">${esc(e.message)}</div><div class="note">Your server doesn't have the Telegram link yet (it ships with the next server update).</div>`; this.wire(scr); return; }
     if (st.status !== 'connected') return this.tgLogin(scr, st);
@@ -348,7 +541,7 @@ export class LifeUI {
   // Telegram, one chat: like the real app. Type and send, or hold 🎤 to record a voice message (slide left to cancel);
   // voice messages play in their bubbles (▶), and a persona bot's spoken reply comes back the same way.
   async tgChat(id, title) {
-    const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat:' + id; const me = this.app;
+    this.leaveScreen(); const scr = this.$phone.querySelector('.scr'); this.app = 'tgchat:' + id; const me = this.app; this.enter(me, () => this.tgChat(id, title));
     const dlg = (this.tgDialogs || {})[id] || { peerId: id, title };
     scr.innerHTML = `<div class="hd"><button data-back="tg">‹</button>${this.tgAvatar(dlg, 'sm')}<b>${esc(title)}</b></div>` + '<div class="msgs"><div class="note">Loading…</div></div>'; this.wire(scr); this.avatars.fill(scr);
     const comp = document.createElement('div'); comp.className = 'comp';
@@ -375,7 +568,7 @@ export class LifeUI {
     const send = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; swap(); sendText(t); };
     snd.onclick = send; inp.oninput = swap; inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
     this.rec = holdToRecord(comp, {
-      toast: (m, ms) => this.toast(m, ms),
+      toast: (m, ms) => this.toast(m, ms), status: (m, ms) => this.status(m, ms),
       onDone: async (blob, secs) => {
         const tag = Math.round(secs) + 's'; sending.push(tag); draw(last);
         try { await this.api.raw('POST', `/game/tg/voice/${encodeURIComponent(id)}?seconds=${encodeURIComponent(secs.toFixed(1))}`, blob, 90000); this.life.fill({ social: 6 }); }
@@ -387,7 +580,7 @@ export class LifeUI {
       onFallback: async (err) => {
         if (!inApp()) return this.toast('Microphone blocked' + (err && err.message ? ': ' + err.message : '') + '. Allow it for this site, or type.', 5000);
         if (this._listening) return;
-        this._listening = true; this.toast('🎤 Listening… (this app version sends what you say as text; the next app update sends real voice messages)', 6000);
+        this._listening = true; this.status('🎤 Listening… (this app version sends what you say as text; the next app update sends real voice messages)', 6000);
         try { const r = await listen(); if (r && r.text && r.text.trim()) await sendText(r.text.trim()); else if (r && r.error) this.toast(r.error, 4000); }
         catch (e) { this.toast("The mic didn't work" + (e && e.message ? ': ' + e.message : '') + '. You can still type.', 5000); }
         finally { this._listening = false; }
@@ -396,10 +589,16 @@ export class LifeUI {
     this._tgFirst = true; await load(); this.api.post('/game/tg/read', { peerId: id }).catch(() => {}); poll();
   }
 
+  // Alerts: every notification, newest first (the game's, the people who text him, the desks, Telegram, his phone).
+  // Tapping one opens what it's about; opening the list counts them all as seen.
   app_alerts(scr) {
-    this.badge.alerts = 0; const items = [...this.feed].reverse();
-    scr.innerHTML = this.head('Alerts') + (this.api.linked ? '' : '<div class="note">Not connected.</div>') + (items.length ? items.map((i) => `<div class="li">${i.source === 'telegram' ? '✈️' : i.source === 'phone' ? '📱' : i.source === 'sentinel' ? '⚠️' : '🔔'} <b>${esc(i.title || i.from || i.persona || '')}</b> <span style="color:#8aa4c0;font-size:11px">${i.t ? ago(i.t) : ''}</span><small style="white-space:normal">${esc(String(i.text || '').slice(0, 400))}</small></div>`).join('') : '<div class="note">Nothing yet. Everything your desks, Telegram and phone send you will land here.</div>');
+    const items = [...this.notes].reverse(); const unseen = new Set(items.filter((n) => !n.read).map((n) => n.id));
+    this.markRead(() => true);
+    scr.innerHTML = this.head('Alerts') + (items.length ? `<div style="text-align:right"><button id="aClr" style="padding:3px 9px;font-size:11px">Clear all</button></div>` : '') + (this.api.linked ? '' : '<div class="note">Not connected to your Empire: only the game\'s own alerts show here.</div>') +
+      (items.length ? items.map((i) => `<div class="li" data-nid="${esc(i.id)}">${this.noteIcon(i)} <b>${esc(i.title || '')}</b>${unseen.has(i.id) ? '<span class="dot"></span>' : ''} <span style="color:#8aa4c0;font-size:11px">${i.t ? ago(i.t) : ''}</span><small style="white-space:normal">${esc(String(i.text || '').slice(0, 400))}</small></div>`).join('') : '<div class="note">Nothing yet. Everything the game, your contacts, your desks, Telegram and your phone send you lands here.</div>');
     this.wire(scr);
+    scr.querySelectorAll('[data-nid]').forEach((d) => d.onclick = () => { const n = this.notes.find((x) => x.id === d.dataset.nid); if (n && (n.npc || n.persona || n.source === 'telegram')) this.openNote(n); });
+    const c = scr.querySelector('#aClr'); if (c) c.onclick = () => { this.notes = []; LS.set('empire-notes', this.notes); this.renderBadge(); this.show('alerts'); };
   }
 
   // Notes: the app's synced notes (the same ones the personas read)
@@ -413,7 +612,7 @@ export class LifeUI {
     } catch (e) { scr.querySelector('#nl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   }
   editNote(n) {
-    const scr = this.$phone.querySelector('.scr'); this.app = 'note';
+    this.leaveScreen(); const scr = this.$phone.querySelector('.scr'); this.app = 'note:' + (n.sync_id || 'new'); this.enter(this.app, () => this.editNote(n));
     scr.innerHTML = this.head(n.sync_id ? 'Note' : 'New note', 'notes') + `<div class="fld">Title<input id="nT"></div><textarea id="nC" rows="14"></textarea><button id="nS">Save</button>`; this.wire(scr);
     scr.querySelector('#nT').value = n.title || ''; scr.querySelector('#nC').value = n.content || '';
     scr.querySelector('#nS').onclick = async () => { const now = Date.now(); try { await this.api.putRow('notes', { ...n, title: scr.querySelector('#nT').value, content: scr.querySelector('#nC').value, created_at: n.created_at || now }); this.toast('Note saved.'); this.show('notes'); } catch (e) { this.toast('Not saved: ' + e.message, 4000); } };
@@ -423,9 +622,8 @@ export class LifeUI {
     if (!this.api.linked) return this.needLink(scr, 'Tasks');
     scr.innerHTML = this.head('Tasks') + `<div style="display:flex;gap:6px"><input id="tN" placeholder="New task"><button id="tA">Add</button></div>` +
       (this.tasks.length ? this.tasks.map((t) => `<div class="li" data-id="${esc(t.sync_id)}">☐ ${esc(t.title)}<small>${esc([t.due_date, t.priority !== 'normal' ? t.priority : ''].filter(Boolean).join(' · '))}</small></div>`).join('') : '<div class="note">No open tasks.</div>') +
-      `<label class="note" style="display:block;margin-top:10px"><input type="checkbox" id="tW" ${this.opts.tasksWidget ? 'checked' : ''}> Show the tasks widget on screen</label>`;
+      `<div class="note" style="margin-top:10px">Your tasks also sit in the widget on the phone's home screen.</div>`;
     this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => this.completeTask(d.dataset.id));
-    scr.querySelector('#tW').onchange = (e) => { this.opts.tasksWidget = e.target.checked; LS.set('empire-ui', this.opts); this.renderTasks(); };
     const add = async () => { const t = scr.querySelector('#tN').value.trim(); if (!t) return; try { await this.api.putRow('tasks', { title: t, notes: '', due_date: null, priority: 'normal', completed: 0, created_at: Date.now() }); this.toast('Task added.'); await this.loadTasks(); this.show('tasks'); } catch (e) { this.toast('Not added: ' + e.message, 4000); } };
     scr.querySelector('#tA').onclick = add;
   }
