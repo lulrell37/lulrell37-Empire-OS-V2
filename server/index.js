@@ -52,6 +52,8 @@ app.post('/redeploy', auth, (req, res) => require('./redeploy').requestRedeploy(
 app.get('/weather/live', auth, (req, res) => require('./morningBrief').weatherLive(req.query.place).then((text) => res.json({ text })).catch((e) => res.status(502).json({ error: e.message })));
 app.post('/features/request', auth, express.json(), (req, res) => require('./featureRequests').request(String(req.body.persona || 'ara'), String(req.body.need || ''), { asked: String(req.body.asked || ''), from: 'app' }).then((text) => res.json({ text })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/workers/history', auth, (req, res) => require('./workers').history(String(req.query.q || ''), Math.min(20, Number(req.query.limit) || 6)).then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
+app.get('/workers/finished', auth, (req, res) => require('./workers').finishedForApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
+// The strip: running and waiting only (finished ones are in /workers/finished and /jobs/finished; owner, 2026-12-13).
 app.get('/workers', auth, (req, res) => require('./workers').forApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 // The app strip's Stop (owner, 2026-12-11): exactly the one tapped, by id.
 app.post('/workers/:id/stop', auth, (req, res) => require('./workers').stopById(String(req.params.id)).then((r) => res.json({ ok: r.ok, text: r.text })).catch((e) => res.status(500).json({ error: e.message })));
@@ -63,6 +65,7 @@ app.post('/jobs/:id/cancel', auth, async (req, res) => {
     res.json(j ? { ok: true, text: `Cancelled ${J.personaName(j.persona)}'s job "${j.title}". Nothing else was touched.` } : { ok: false, text: 'That job already ended.' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+app.get('/jobs/finished', auth, (req, res) => require('./jobProgress').finishedForApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/jobs', auth, (req, res) => require('./jobProgress').forApp().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 app.get('/sentinel', auth, (req, res) => require('./sentinel').status().then((items) => res.json({ items })).catch((e) => res.status(500).json({ error: e.message })));
 

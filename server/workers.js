@@ -43,7 +43,15 @@ const MAX_LEGS = () => Math.max(1, Math.min(12, Number(process.env.WORKER_MAX_RU
 // Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
 const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
-const SHOW_DONE_MS = 15 * 60e3; // and on his strip for 15 minutes
+const SHOW_DONE_MS = 15 * 60e3; // and under the Telegram board's own "Finished" heading for 15 minutes (never with the running ones)
+// Owner, 2026-12-13: "Why do I still see things in the progress bar from old jobs that are already done?" The app's
+// strip (GET /workers) lists only running and waiting jobs; a finished one leaves it the moment it ends and is in
+// GET /workers/finished (the app's "Finished" list) for a day instead.
+const LIVE = ['running', 'queued'];
+const isLive = (w) => !!w && LIVE.includes(w.status);
+const STALE_MS = 3 * 60e3; // a "running" job nothing in this process is running, untouched this long, is swept
+let sweepTimer = null;
+let recoveredOnce = false; // the sweep waits for recover() at boot, which handles the same entries its own way
 const enabled = () => String(process.env.WORKERS || '').toLowerCase() !== 'off';
 
 let list = null; // id -> worker
@@ -1158,6 +1166,8 @@ async function recover() {
   await adoptLimited().catch((e) => console.error(`workers failed: auto rerun: adopting limit failures: ${e.message}`));
   for (const w of Object.values(list)) if (w.status === 'queued' && w.rerunAt) armRerun(w); // a waiting rerun survives the restart
   for (const w of Object.values(list)) if (w.status === 'queued' && w.holdUntil) armHold(w); // a job he pushed off to the morning too
+  recoveredOnce = true;
+  if (!sweepTimer) { sweepTimer = setInterval(() => { try { sweepStale(); } catch (e) { console.error(`workers failed: stale sweep: ${e.message}`); } }, 60e3); if (sweepTimer.unref) sweepTimer.unref(); }
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
@@ -1214,16 +1224,20 @@ function boardLine(w, now = Date.now()) {
 function boardText(now = Date.now()) {
   const J = require('./jobProgress');
   const shown = Object.values(list)
-    .filter((w) => !isAra(w) && (['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
+    .filter((w) => !isAra(w) && (isLive(w) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
     .sort((a, b) => a.createdAt - b.createdAt);
   const PBj = require('./personaBoards').workerLines(now); // persona boards own the other personas' jobs
   const jobShown = PBj.entries;
   const jr = PBj.live;
   const r = running().filter((w) => !isAra(w)).length, q = queued().filter((w) => !isAra(w)).length;
   const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
-  const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  // Running and waiting first; anything that ended goes under its own "Finished" heading, never mixed in (owner, 2026-12-13).
+  const all = [...shown.map((w) => [w.createdAt, boardLine(w, now), isLive(w)]), ...jobShown.map((e) => [e[0], e[1], e[2] !== false])].sort((a, b) => a[0] - b[0]);
+  const liveLines = all.filter((x) => x[2]).map((x) => x[1]);
+  const doneLines = all.filter((x) => !x[2]).map((x) => x[1]);
+  const body = [liveLines.join('\n'), doneLines.length ? `${liveLines.length ? '\n' : ''}Finished:\n${doneLines.join('\n')}` : ''].filter(Boolean).join('\n');
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-  return `${head}\n\n${lines.join('\n')}\n\n${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
+  return `${head}\n\n${body}\n\n${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
 
 // ── Stop buttons on the board (owner, 2026-12-11, build list item 15) ─────────
@@ -1392,6 +1406,7 @@ const shippable = (w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.statu
 
 async function statusText(owner = '') {
   await load();
+  sweepStale();
   const all = Object.values(list).filter((w) => (owner === 'ara' ? isAra(w) : !isAra(w))).sort((a, b) => a.createdAt - b.createdAt);
   const other = owner === 'ara' ? running().filter((w) => !isAra(w)).length : running().filter(isAra).length;
   const shared = `${running().length} of ${MAX()} running, ${queued().length} waiting (${HARD_CAP} at once, hard cap, shared with ${owner === 'ara' ? 'J.A.R.V.I.S.' : 'A.R.A.'}${other ? `; ${other} of the running ones are ${owner === 'ara' ? 'his' : 'hers'}` : ''}).`;
@@ -1411,7 +1426,10 @@ async function statusText(owner = '') {
       else if (b.read) tags[w.id] = `${tags[w.id] || ''} — inbox: read`;
     } catch { /* status still works without it */ }
   }));
-  return `${shared}\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
+  // Running and waiting first, finished under their own heading, never mixed (owner, 2026-12-13).
+  const liveL = all.filter(isLive).map((w) => line(w) + (tags[w.id] || ''));
+  const doneL = all.filter((w) => !isLive(w)).map((w) => line(w) + (tags[w.id] || ''));
+  return `${shared}\n${[liveL.length ? `Running / waiting now:\n${liveL.join('\n')}` : 'Running / waiting now: none.', doneL.length ? `Finished in the last day:\n${doneL.join('\n')}` : ''].filter(Boolean).join('\n')}`;
 }
 
 // For the app's strip: what's working and what just finished.
@@ -1430,13 +1448,52 @@ async function history(q, limit = 6) {
     .slice(0, limit)
     .map(({ w }) => ({ id: w.id, title: w.title, kind: w.kind, status: w.status, partial: !!w.partial, branch: w.branch || '', started: w.createdAt, ended: w.endedAt || null, task: String(w.task || '').slice(0, 1500), report: String(w.result || '').slice(0, 4000) }));
 }
+const appItem = (w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null });
+// The app's strip (GET /workers): ONLY running and waiting jobs. Done, failed, stopped and needs-you leave the moment
+// they end (owner, 2026-12-13); they are in finishedForApp, the app's separate "Finished" list.
 async function forApp() {
+  await load();
+  sweepStale();
+  return Object.values(list)
+    .filter((w) => !isAra(w) && isLive(w))
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(appItem);
+}
+// GET /workers/finished: what ended in the last day (KEEP_MS), newest first. Never listed with the running ones.
+async function finishedForApp(limit = 40) {
   await load();
   const now = Date.now();
   return Object.values(list)
-    .filter((w) => !isAra(w) && (['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null }));
+    .filter((w) => !isAra(w) && !isLive(w) && w.endedAt && now - w.endedAt < KEEP_MS)
+    .sort((a, b) => b.endedAt - a.endedAt)
+    .slice(0, limit)
+    .map(appItem);
+}
+
+// A job marked "running" that nothing in this process is running (no AbortController: the server restarted and
+// recover() never picked it up, or its launch died between saves) would sit at "running" forever. Once recover()
+// has run, such a job untouched for STALE_MS goes back in line exactly like recover() does: a code job is watched
+// again, so runCode reads its GitHub issue and run and ends it with its REAL end state (its report, or "its GitHub
+// run ended without a report"); anything else is restarted once, or failed and reported if it was cut off twice.
+// Returns how many it swept. Nothing that is really running (it has a controller) is touched.
+function sweepStale(now = Date.now()) {
+  if (!recoveredOnce || !list) return 0;
+  let n = 0;
+  for (const w of Object.values(list)) {
+    if (w.status !== 'running' || ctrls.has(w.id)) continue;
+    if (now - (w.updatedAt || w.startedAt || w.createdAt || 0) < STALE_MS) continue;
+    n++;
+    console.warn(`workers: #${w.id} "${w.title}" was marked running with nothing running it; checking its real end state`);
+    if (w.kind === 'code' && w.issue) update(w, { status: 'queued', progress: 'Checking how it really ended', recovered: true });
+    else if ((w.attempts || 0) >= 2) {
+      const why = 'it was cut off twice with nothing left running it, so it was not started a third time';
+      logFailure(w, why);
+      update(w, { status: 'failed', endedAt: now, progress: 'Failed', result: why });
+      report(w);
+    } else update(w, { status: 'queued', progress: 'Restarting: it had stopped with nothing running it' });
+  }
+  if (n) pump();
+  return n;
 }
 
 // [WORKER_SHIP: id | all] — his "push" for workers' work (owner, 2026-11-23: every
@@ -2177,5 +2234,5 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, finishedForApp, sweepStale, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _recovered: (v = true) => { recoveredOnce = v; }, _ctrls: () => ctrls, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

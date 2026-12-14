@@ -66,10 +66,11 @@ const forWorkers = (now = Date.now()) => { const { mine, waiting } = jobsFor('ja
 // (and the personas no bot can show); off, every persona's job as before.
 function workerLines(now = Date.now()) {
   const J_ = J();
-  if (!enabled()) return { entries: J_.shown(now).map((j) => [j.startedAt, J_.boardLine(j, now)]), live: J_.live().length };
+  // Each entry is [time, line, still running?]: the worker board puts ended ones under its own "Finished" heading.
+  if (!enabled()) return { entries: J_.shown(now).map((j) => [j.startedAt, J_.boardLine(j, now), isActive(j)]), live: J_.live().length };
   const { mine, waiting } = forWorkers(now);
   return {
-    entries: [...mine.map((j) => [j.startedAt, J_.boardLine(j, now)]), ...waiting.map((j) => [j.startedAt, waitingLine(j, now)])],
+    entries: [...mine.map((j) => [j.startedAt, J_.boardLine(j, now), isActive(j)]), ...waiting.map((j) => [j.startedAt, waitingLine(j, now), isActive(j)])],
     live: [...mine, ...waiting].filter(isActive).length,
   };
 }
@@ -86,11 +87,14 @@ function textFor(bot, now = Date.now()) {
   const { mine, waiting } = jobsFor(bot, now);
   if (!mine.length && !waiting.length) return null;
   const run = mine.filter(isActive).length + waiting.filter(isActive).length;
-  const lines = [...mine.map((j) => [j.startedAt, J().boardLine(j, now, { noName: nameOf(j.persona) === nameOf(bot) })]),
-    ...waiting.map((j) => [j.startedAt, waitingLine(j, now)])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const all = [...mine.map((j) => [j.startedAt, J().boardLine(j, now, { noName: nameOf(j.persona) === nameOf(bot) }), isActive(j)]),
+    ...waiting.map((j) => [j.startedAt, waitingLine(j, now), isActive(j)])].sort((a, b) => a[0] - b[0]);
+  // Running first; anything that ended under its own "Finished" heading, never mixed in (owner, 2026-12-13).
+  const liveL = all.filter((x) => x[2]).map((x) => x[1]), doneL = all.filter((x) => !x[2]).map((x) => x[1]);
+  const body = [liveL.join('\n'), doneL.length ? `${liveL.length ? '\n' : ''}Finished:\n${doneL.join('\n')}` : ''].filter(Boolean).join('\n');
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
   const head = `${nameOf(bot)}: ${run ? `${run} running` : 'all done ✓'}`;
-  return `${head}\n\n${lines.join('\n')}\n\n${run ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
+  return `${head}\n\n${body}\n\n${run ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
 const activeFor = (bot, now = Date.now()) => { const { mine, waiting } = jobsFor(bot, now); return [...mine, ...waiting].filter(isActive); };
 

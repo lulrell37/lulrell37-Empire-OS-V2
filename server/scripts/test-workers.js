@@ -279,7 +279,7 @@ function fakeGitHub() {
   };
   const boardSaved = () => JSON.parse(settings.workers_tg_board || 'null');
   const baseDeps = (g, extra = {}) => ({ gh: g.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, browse: null, tell: async (t) => told.push(t), saveNote: async () => {}, onDone: () => null, board, boardGapMs: GAP, boardRefreshMs: 60e3, ...extra });
-  const me = async (id) => (await W.forApp()).find((x) => x.id === id);
+  const me = async (id) => (await W.forApp()).find((x) => x.id === id) || (await W.finishedForApp()).find((x) => x.id === id); // a finished one is only on the Finished list
   const setPlan = (g, worker, text) => { const c = g.dispatched.find((x) => x.worker === String(worker)); const cs = g.issues[c.issue].comments; const i = cs.findIndex((k) => /worker-plan/.test(k.body)); const body = `<!-- worker-plan -->\n${text}`; if (i >= 0) cs[i].body = body; else cs.push({ body }); };
   const P = (d, n) => Array.from({ length: n }, (_, i) => ({ name: 's' + i, done: i < d }));
 
@@ -319,10 +319,12 @@ function fakeGitHub() {
   assert.strictEqual(x.percent, 95, 'all ticked is still 95 until it ends');
   gh.finish(a.id); await sleep(60); x = await me(a.id);
   assert.strictEqual(x.status, 'done'); assert.strictEqual(x.percent, 100, '100 on success');
+  assert.ok(!(await W.forApp()).some((y) => y.id === a.id), 'a finished job leaves the strip the moment it ends');
+  assert.ok((await W.finishedForApp()).some((y) => y.id === a.id && y.status === 'done'), 'and is on the Finished list');
   await sleep(GAP * 3);
   const last = tgCalls[tgCalls.length - 1];
   assert.strictEqual(last.op, 'edit'); assert.strictEqual(last.id, 501, 'edited in place');
-  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /✅ 1 of 8 · plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed');
+  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /Finished:\n✅ 1 of 8 · plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed, under their own heading');
   assert.strictEqual(boardSaved(), null, 'board closed once nothing is left');
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 1, 'still the same one message');
   for (let i = 1; i < tgCalls.length; i++) {

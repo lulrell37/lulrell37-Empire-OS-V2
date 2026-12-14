@@ -40,7 +40,14 @@ const { getSetting, setSetting } = require('./syncStore');
 
 const KEY = 'jobs';
 const KEEP = 50;
-const SHOW_DONE_MS = 15 * 60e3; // finished ones stay on the strip / board 15 min
+const SHOW_DONE_MS = 15 * 60e3; // finished ones stay under the Telegram boards' own "Finished" heading 15 min
+// Owner, 2026-12-13: a finished job must not stay listed under current/running jobs. The app's strip (GET /jobs) lists
+// only running jobs; a job that ends leaves it at once and is in GET /jobs/finished (the app's "Finished" list).
+const FINISHED_MS = 24 * 3600e3;
+// A running job with no step, note or plan change for this long never reported its end (a code path that forgot
+// done()/fail()); sweepStale() ends it as failed so nothing hangs at "running" forever. Long steps (a 3 h video's
+// transcript) still note progress well inside this.
+const STALE_MS = () => Math.max(60e3, Number(process.env.JOB_STALE_MIN || 360) * 60e3);
 const enabled = () => String(process.env.JOBS || '').toLowerCase() !== 'off';
 const resumeOn = () => String(process.env.JOB_RESUME || '').toLowerCase() !== 'off';
 const keyOf = (kind, args) => `${kind}:${JSON.stringify(args || {})}`;
@@ -287,7 +294,13 @@ const stillRunning = (except) => {
 
 // [JOBS] and [JOB_CANCEL: id | words | all]. `asked` is his own message this turn.
 async function tag(name, arg = '', { asked = '', depth = 0 } = {}) {
-  if (name === 'JOBS') return listText();
+  if (name === 'JOBS') {
+    sweepStale();
+    const fin = finished().slice(0, 10);
+    // Finished work stays readable, under its own heading, never mixed with what is running (owner, 2026-12-13).
+    const finLine = (j) => `#${j.id} · ${personaName(j.persona)} · "${j.title}" · ${j.status === 'done' ? 'done' : j.status === 'cancelled' ? 'cancelled' : `failed: ${String(j.reason || '').slice(0, 120)}`} · ended ${Math.max(0, Math.round((Date.now() - j.endedAt) / 60000))} min ago`;
+    return `${await listText()}${fin.length ? `\nFINISHED IN THE LAST DAY (not running; newest first):\n${fin.map(finLine).join('\n')}` : ''}`;
+  }
   if (!enabled()) return 'JOB_CANCEL: job tracking is off (JOBS=off), so there is nothing to cancel here.';
   const a = String(arg || '').trim();
   if (!a) return `JOB_CANCEL: say which job: an id or the job's own words. Nothing cancelled.\n${await listText()}`;
@@ -334,14 +347,39 @@ function boardLine(j, now = Date.now(), { noName = false } = {}) {
 
 // For the app's strip: the same shape as a worker (workers.forApp), with kind 'job'
 // and the persona's name so the chip can say whose it is.
-async function forApp() {
-  await load();
-  return shown().map((j) => ({
+const appItem = (j) => ({
     id: 'job-' + j.id, kind: 'job', persona: j.persona, personaName: personaName(j.persona), title: j.title, status: j.status,
     step: j.doneCount || 0, progress: j.status === 'failed' || j.status === 'cancelled' ? j.reason : j.progress || '', percent: j.percent ?? null, current: j.current || '',
     plan: j.steps.map((name, i) => ({ name, done: j.status === 'done' || i < (j.doneCount || 0) })),
     jobKind: j.kind || null, from: j.from || null, branch: null, startedAt: j.startedAt, endedAt: j.endedAt, url: null, slot: null,
-  }));
+  });
+// The app's strip: running jobs only; done, failed and cancelled leave the moment they end (owner, 2026-12-13).
+async function forApp() {
+  await load();
+  sweepStale();
+  return live().sort((a, b) => a.startedAt - b.startedAt).map(appItem);
+}
+// GET /jobs/finished: what ended in the last day, newest first, never mixed with the running ones.
+async function finishedForApp(limit = 40, now = Date.now()) {
+  await load();
+  return finished(now).slice(0, limit).map(appItem);
+}
+const finished = (now = Date.now()) => Object.values(jobs)
+  .filter((j) => j.status !== 'running' && j.endedAt && now - j.endedAt < FINISHED_MS)
+  .sort((a, b) => b.endedAt - a.endedAt);
+
+// Ends every running job that went silent past STALE_MS with a plain reason (and the usual `jobs failed` line).
+// A.R.A.'s background jobs (kind 'background') are skipped: their truth is the worker list, which sweeps itself.
+function sweepStale(now = Date.now()) {
+  let n = 0;
+  for (const j of live()) {
+    if (j.kind === 'background') continue;
+    const idle = now - (j.updatedAt || j.startedAt || now);
+    if (idle < STALE_MS()) continue;
+    n++;
+    fail(j.id, `no word from it for ${Math.round(idle / 3600e3 * 10) / 10} h: it never reported an end, so it was closed`);
+  }
+  return n;
 }
 
 
@@ -404,4 +442,4 @@ async function recover() {
 // For the redeploy receipt: what persona jobs are running and will resume.
 const runningLines = () => live().map((j) => `${personaName(j.persona)}'s "${j.title}" (${j.percent != null ? j.percent + '%' : 'starting'})${willResume(j) ? ' — resumes after the restart' : ' — cannot resume, ask again'}`);
 
-module.exports = { get: (id) => jobs[String(id)] || null, all: () => Object.values(jobs), setRequest, BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };
+module.exports = { get: (id) => jobs[String(id)] || null, all: () => Object.values(jobs), setRequest, BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, finishedForApp, sweepStale, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };
