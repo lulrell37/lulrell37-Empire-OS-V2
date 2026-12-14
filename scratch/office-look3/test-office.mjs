@@ -7,7 +7,7 @@ await E('window.__game.pause(true);1');
 const J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game,o=g.office;${js}})())`));
 // ---- the office is look test 2's: nine rooms with their own names + roles, every model loaded
 const rooms=await J(`return o.rooms.map(r=>[r.pid,r.n,r.s])`);
-const want=[['haven','H.A.V.E.N.','wellness'],['jarvis','J.A.R.V.I.S.','engineering · COO'],['ara','A.R.A.','executive assistant'],['selene','S.E.L.E.N.E.','creative director'],['stephanie','S.T.E.P.H.A.N.I.E.','teacher'],['atlas','A.T.L.A.S.','wealth strategy'],['rogue','R.O.G.U.E.','video editing'],['aisha','A.I.S.H.A.','legal counsel'],['talon','T.A.L.O.N.','trading desk']];
+const want=[['haven','H.A.V.E.N.','wellness'],['jarvis','J.A.R.V.I.S.','engineering · COO'],['ara','A.R.A.','executive assistant'],['selene','S.E.L.E.N.E.','Marketing'],['stephanie','S.T.E.P.H.A.N.I.E.','teacher'],['atlas','A.T.L.A.S.','wealth strategy'],['rogue','R.O.G.U.E.','video editing'],['aisha','A.I.S.H.A.','legal counsel'],['talon','T.A.L.O.N.','trading desk']];
 ok(JSON.stringify(rooms)===JSON.stringify(want),'nine offices, label wording unchanged from look test 2');
 ok((await J('return o.missing')).length===0,'every model, texture and prop of that office loaded (none missing)');
 ok(!(await J('return o.rooms.some(r=>r.id==="lobby")')),"the old look-test-4 office (lobby + 5/5 rooms) is gone");

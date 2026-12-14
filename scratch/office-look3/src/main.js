@@ -212,9 +212,9 @@ function objKind(it){return it.k==='use'?it.use:it.k==='bed'?'bed':it.k==='pc'?'
 function fixtureMenu(it){const keys=actionsFor(objKind(it));if(!keys.length)return;
   if(keys.length===1)return goUse(it,keys[0]);
   const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);
-  pie.show({x:sp.x,y:sp.y,title:it.name||USES[keys[0]].name,items:keys.map(k=>({key:k,label:USES[k].menu||USES[k].verb}))},op=>goUse(it,op.key));}
+  pie.onClose=null;pie.show({x:sp.x,y:sp.y,title:it.name||USES[keys[0]].name,items:keys.map(k=>({key:k,label:USES[k].menu||USES[k].verb}))},op=>goUse(it,op.key));}
 function goUse(it,key){if(it.k==='use')return walkToFixture(it,key);if(!walkTo(it.go[0],it.go[1],()=>useFixture(it,key)))return toast("Can't find a way there from here.");toast('Heading to the '+(it.k==='pc'?'computer':it.k)+'…');}
-function screenOf(x,y,z){const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}
+function screenOf(x,y,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}
 // the walk there goes through the room's doorway even where the area's walking grid is too coarse to show it (pick.js routeTo)
 function walkToFixture(s,key=s.use){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){toast("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
   if(selected)deselect();P.path=pa;P.arrived=false;P.onArrive=()=>useFixture(s,key);showRing(s.go[0],s.go[1]);toast('Heading to the '+s.name.toLowerCase()+'…');return true;}
@@ -295,7 +295,7 @@ function travel(id){const t=target(id);if(!t||busy)return false;const to=areaOfP
 // The loading screen between areas (a cut, like The Sims): black with the place's name while it streams in, then he is standing at
 // its entrance. The old area is hidden at once, its buffers freed and its photos released (AreaSplit.set, stream.setArea).
 const areaEl=$('areaLoad');if(q.has('capture'))areaEl.style.transition='none';
-function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();if(selected)deselect();P.path=null;const to=areaOfPos(t),A=AREAS[to],t0=performance.now();
+function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();endSocial();if(selected)deselect();P.path=null;const to=areaOfPos(t),A=AREAS[to],t0=performance.now();
   areaEl.querySelector('.an').textContent=t.label&&t.label!==A.name?A.name+' · '+t.label:A.name;areaEl.querySelector('.as').textContent=A.sub;areaEl.querySelector('.an').style.color=A.color;
   areaEl.querySelector('.ab i').style.width='0%';areaEl.style.display='flex';void areaEl.offsetWidth;areaEl.style.opacity=1;
   let tick=null;const done=new Promise(res=>later(async()=>{try{
@@ -339,7 +339,8 @@ function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} 
 // ---- transitions
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
-function setMode(m){closeDialogue();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
+const pie=new Pie(document.body);let socialBusy=null,stand=null;   // the pie menus and the social scene in progress (below)
+function setMode(m){closeDialogue();endSocial();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
   places.setMode(m);cityShown(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
 function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
@@ -409,28 +410,32 @@ function withSocial(t,h,base){return op=>{if(op.k==='social'){later(()=>{closeDi
   if(op.real){later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back)return{text:base.text,opts:base.options};return h(op);};}
 // ---- the people pie menu and the social scene (owner, 2026-12-13): Friendly / Romance / Mean / Other round the person; the pick
 // plays out on both of them (anim.js: a real clip each, facing each other at the distance it needs), then the outcome and meters.
-const pie=new Pie(document.body);let socialBusy=null,stand=null;
 function socialPie(t,base){const b=t.body,sp=b?screenOf(b.x(),(b.y?b.y():yFor(P.mode,b.x(),b.z()))+1.7,b.z()):{x:innerWidth/2,y:innerHeight/2};
   if(b&&b.hold)b.hold(30);
   const items=socialGroups(life,t).map(g=>({label:g.label,color:g.color,key:g.k,items:g.items.map(i=>({key:i.key,label:i.label,hint:i.chance>=.75?'likely':i.chance>=.45?'maybe':'long shot',color:g.color}))}));
   if(t.real)items.push({key:'speak',label:'🗣 Speak',color:'#ffd24a'});
   pie.onClose=()=>{if(base)openDialogue({...base},withSocial(t,()=>({text:''}),base));};
   pie.show({x:sp.x,y:sp.y,title:t.name,items},op=>{if(op.key==='speak'){speakWith(t.persona,t.at||null);return;}playSocial(t,op.key,base);});}
-function playSocial(t,key,base){if(busy||socialBusy)return;const b=t.body;
-  const r=runSocial(life,t,key);if(!r)return;
-  const done=()=>{socialBusy=null;stopAct(player);if(b&&b.fig)stopAct(b.fig);if(b&&b.hold)b.hold(25);
+function playSocial(t,key,base,roll){if(busy||socialBusy)return;const b=t.body;
+  const r=runSocial(life,t,key,roll===undefined?Math.random():roll);if(!r)return;
+  const scene0={key,fig:b&&b.fig};const done=()=>{if(socialBusy!==scene0&&socialBusy)return;const live=socialBusy===scene0;socialBusy=null;stopAct(player);if(b&&b.fig)stopAct(b.fig);if(b&&b.hold)b.hold(25);
     const d={who:t.name,text:`<div style="margin-bottom:6px">${r.line}</div>`+relBars(life,t.id,t.name),options:[{label:'💬 Social…',k:'social'},...(t.real?[{label:'🗣 Speak',k:'speak',real:true}]:[]),{label:'Goodbye',end:true}]};
-    openDialogue(d,withSocial(t,op=>({text:op.text||''}),base||d));};
-  if(!b||!b.fig){toast(r.line,3200);return done();}
+    if(live)openDialogue(d,withSocial(t,op=>({text:op.text||''}),base||d));};
+  if(!b||!b.fig){toast(r.line,3200);socialBusy=scene0;return done();}
   // stand facing each other at the distance this one needs (a hug and a kiss are close, a high five an arm's length)
   const tx=b.x(),tz=b.z();let dx=P.x-tx,dz=P.z-tz,d=Math.hypot(dx,dz);if(d<.05){dx=0;dz=1;d=1;}
   const nx=tx+dx/d*r.dist,nz=tz+dz/d*r.dist,nav=navFor();if(!nav||nav.at(nx,nz)||r.dist<d){P.x=nx;P.z=nz;}
   P.path=null;P.onArrive=null;P.act=null;P.yaw=Math.atan2(tx-P.x,tz-P.z);b.face(Math.atan2(P.x-tx,P.z-tz));if(b.hold)b.hold(r.secs+30);
   const both=['hug','kiss','highfive','angry','phone'].includes(r.them)&&r.them===r.me;
-  playAct(player,r.me,r.secs);playAct(b.fig,both?r.them:'listen',both?r.secs:r.secs*.4);
-  if(!both)later(()=>{if(socialBusy)playAct(b.fig,r.them,r.secs*.75);},r.secs*400);
-  socialBusy={key};later(()=>{b.face(Math.atan2(P.x-b.x(),P.z-b.z()));done();},r.secs*1000+250);}
+  // a persona sitting at a desk stands up first (her sit-exit clip), so the scene starts once she's on her feet
+  const rb=b.fig.userData.rigged,wait=rb&&rb.state&&rb.state.phase!=='stand'?1.7:0;
+  const go=()=>{if(socialBusy!==scene0)return;playAct(player,r.me,r.secs);playAct(b.fig,both?r.them:'listen',both?r.secs:r.secs*.4);
+    if(!both)later(()=>{if(socialBusy===scene0)playAct(b.fig,r.them,r.secs*.75);},r.secs*400);};
+  socialBusy=scene0;if(wait){playAct(player,'listen',wait);later(go,wait*1000);}else go();
+  later(()=>{if(socialBusy!==scene0)return;b.face(Math.atan2(P.x-b.x(),P.z-b.z()));done();},(r.secs+wait)*1000+250);}
 // a crowd person steps out of the instanced crowd as a figure of their own while you're with them (so their body can move)
+// leaving (a new mode or area) ends any open pie (without reopening its dialogue) and any scene, so nothing stays locked
+function endSocial(){pie.onClose=null;if(pie.open)pie.close();if(socialBusy){if(socialBusy.fig)stopAct(socialBusy.fig);socialBusy=null;stopAct(player);}dropStand();}
 function npcBody(n){if(!stand||stand.n!==n){dropStand();const f=makeFigure({shirt:n.shirt,skin:n.skin,pants:'#2a2a33',hair:'#2b2018'});scene.add(f);stand={n,fig:f};n.hidden=true;}
   return{fig:stand.fig,x:()=>n.x,z:()=>n.z,y:()=>groundY(n.x,n.z),face:y=>{n.yaw=y;},hold:s=>{n.talking=Math.max(n.talking,s);n.path=null;}};}
 function dropStand(){if(!stand)return;scene.remove(stand.fig);stand.n.hidden=false;stand=null;}
