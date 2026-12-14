@@ -52,8 +52,10 @@ const CODE_MODEL = () => modelId(process.env.JARVIS_CODE_MODEL) || OPUS;
 const MODEL = () => FRONT_MODEL();
 const modelName = (v) => modelId(v) || '';
 const isSonnet = (m) => /sonnet/i.test(String(m || ''));
+// Front-desk models that get one retry on Opus when a turn fails: Sonnet, and Fable (its id isn't proven on a real run yet).
+const retriesOnOpus = (m) => /sonnet|fable/i.test(String(m || ''));
 // [ENGINE_MODEL: sonnet|opus] — his own message only (the caller checks); bare = show.
-const ENGINE_MODEL_TOOL = ` - [ENGINE_MODEL: sonnet|opus|fable] — which model your Claude Code engine runs your front-desk turns on (default Sonnet: much cheaper; code jobs always use Opus). Only on his own message ("use Opus for yourself", "switch back to Sonnet"); [ENGINE_MODEL] alone shows it.`;
+const ENGINE_MODEL_TOOL = ` - [ENGINE_MODEL: sonnet|opus|fable] — which model your Claude Code engine runs your front-desk turns on (default Sonnet: much cheaper; code jobs run on their own model). Only on his own message ("use Opus for yourself", "switch back to Sonnet"); [ENGINE_MODEL] alone shows it.`;
 async function setModelTag(arg, ownerArg) {
   // ownerArg: true/false (the caller already judged his words) or his message text (own() decides).
   const ownerOk = typeof ownerArg === 'boolean' ? ownerArg : !!String(require('./ownerWords').own(String(ownerArg || '')) || '').trim();
@@ -484,8 +486,8 @@ async function turn(prompt, { persona = '', onProgress: progress, onTool, signal
         const model = FRONT_MODEL();
         try { return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, onTool, signal, via: source, model }); }
         catch (e) {
-          if (!isSonnet(model) || e.resumeFailed || e.deskTimeout || e.name === 'AbortError' || limitError(OPUS)) throw e; // a limit on Sonnet alone can still be answered by Opus; both limited = noted per model, no spawn
-          console.error(`jarvis engine failed: sonnet: ${String(e.message).slice(0, 300)}`);
+          if (!retriesOnOpus(model) || e.resumeFailed || e.deskTimeout || e.name === 'AbortError' || limitError(OPUS)) throw e; // a limit on Sonnet alone can still be answered by Opus; both limited = noted per model, no spawn
+          console.error(`jarvis engine failed: ${modelWord(model)}: ${String(e.message).slice(0, 300)}`);
           return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, onTool, signal, via: `${source} (opus retry)`, model: CODE_MODEL() });
         }
       };

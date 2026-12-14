@@ -85,6 +85,11 @@ const ol = console.log; console.log = () => {};
   // Opus chosen: no second try.
   saved.jarvis_engine_model = 'claude-opus-5-5'; reset(); modes(['fail:boom']);
   await assert.rejects(eng.turn('x', { persona: 'P', source: 'telegram' }), /boom/); assert.strictEqual(calls().length, 1);
+  // Fable chosen ([ENGINE_MODEL: fable]): a failing turn (e.g. the id refused) gets ONE Opus retry, logged "fable".
+  saved.jarvis_engine_model = 'claude-fable-5-1'; reset(); errs.length = 0; modes(['fail:issue with the selected model', 'ok:1']);
+  assert.strictEqual(await eng.turn('x', { persona: 'P', source: 'telegram' }), 'fine');
+  assert.deepStrictEqual(calls().map((x) => x.model), ['claude-fable-5-1', 'claude-opus-5-5'], 'fable then one opus retry');
+  assert.ok(errs.some((m) => /^jarvis engine failed: fable: /.test(m)), errs.join('|'));
   delete saved.jarvis_engine_model; await eng.refreshModel();
   // A code job (own dir) stays on Opus and keeps CLAUDE.md.
   reset(); modes(['ok:1']);
