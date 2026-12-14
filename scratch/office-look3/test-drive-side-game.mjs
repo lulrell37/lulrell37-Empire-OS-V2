@@ -38,8 +38,8 @@ await E('window.__game.pause(true);localStorage.clear();1');
 {const r=await J(`await go('wayne');const bm=g.places.byId('batman');g.talkToActor(bm);for(let i=0;i<200&&!g.dlg;i++){g.step(.1);if(i%10==9)await wait(5);}const o=dl();return {o}`);
   ok(r.o&&r.o.some(x=>/patrol with Batman/.test(x))&&/Goodbye/.test(r.o.at(-1)),'Batman at Wayne Manor: "Go on patrol with Batman" is in his dialogue: '+(r.o||[]).join(' / '));}
 {const r=await J(`click('patrol with Batman');for(let i=0;i<120&&!(g.side.patrol&&g.side.patrol.call);i++){g.step(.1);await wait(40);}const p=g.side.patrol;
-    return {area:g.area,state:p&&p.state,call:p&&p.call&&{x:p.call.x,z:p.call.z,label:p.call.crime.label},bat:g.side.bat&&g.side.bat.visible,hud:document.getElementById('patrolHud').textContent}`);
-  ok(r.area==='city'&&r.state==='call'&&r.call,'he heads downtown with Batman and a call comes in: '+(r.call&&r.call.label));ok(r.bat,'Batman walks with him');ok(/m ·/.test(r.hud),'the call shows at the top: '+r.hud);}
+    const hb=document.getElementById('patrolHud').getBoundingClientRect(),tb=document.getElementById('top').getBoundingClientRect();return {below:hb.top>=tb.bottom,area:g.area,state:p&&p.state,call:p&&p.call&&{x:p.call.x,z:p.call.z,label:p.call.crime.label},bat:g.side.bat&&g.side.bat.visible,hud:document.getElementById('patrolHud').textContent}`);
+  ok(r.area==='city'&&r.state==='call'&&r.call,'he heads downtown with Batman and a call comes in: '+(r.call&&r.call.label));ok(r.bat,'Batman walks with him');ok(/m ·/.test(r.hud),'the call shows at the top: '+r.hud);ok(r.below,'it sits under the top bar, not over its buttons');}
 {const r=await J(`document.getElementById('patrolHud').click();const going=!!g.P.path;const c=g.side.patrol.call;g.P.path=null;g.P.x=c.x+2;g.P.z=c.z;await steps(3);const o=dl();
     click('Let Batman lead');await steps(2);const t=document.querySelector('#dlg .txt').textContent;const hero=g.side.hero;return {going,o,t,hero,fun:g.life.me.needs.fun}`);
   ok(r.going,'tapping the call walks him there');

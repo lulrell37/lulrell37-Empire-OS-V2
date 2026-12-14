@@ -33,7 +33,8 @@ export class Drive{
   get who(){return this.h.life.s.player;}
   store(){const s=this.h.life.s;s.side=s.side&&typeof s.side==='object'?s.side:{};s.side.cars=s.side.cars&&typeof s.side.cars==='object'?s.side.cars:{};return s.side.cars;}
   parked(){const c=this.store()[this.who];return c&&isFinite(c.x)&&isFinite(c.z)?c:null;}
-  free(){const {world,areaAt}=this.h,a=this.h.area();return (x,z)=>world.nav.at(x,z)&&areaAt(x,z)===a;}
+  // roads, pavements and plazas of the area he is in; never inside a walk-in building (Wayne Manor's hall, the chapel, the keep)
+  free(){const {world,areaAt}=this.h,a=this.h.area(),inside=this.h.inside||(()=>false);return (x,z)=>world.nav.at(x,z)&&areaAt(x,z)===a&&!inside(x,z);}
   // ---- the 🚗 button: get in (walking to it, or it pulls up), or get out
   toggle(){const {P,toast}=this.h;if(this.driving)return this.getOut();
     if(this.h.busy())return false;
@@ -64,6 +65,8 @@ export class Drive{
     if(!manual&&this.path){const a=pursue(this.car,this.path);if(a.done){this.path=null;this.h.toast('Arrived.',1200);}return a;}
     return {throttle:Math.max(-1,Math.min(1,th)),steer:Math.max(-1,Math.min(1,st))};}
   update(dt){const {P,cam}=this.h;
+    // the game was saved while he sat in the car: he loads in standing beside it, not inside it
+    if(!this.started){this.started=true;const c=this.parked();if(!this.driving&&c&&P.mode==='city'&&Math.hypot(P.x-c.x,P.z-c.z)<1.5){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;}}
     // something else moved him (travel, the Places menu, a switch of player, going indoors): the car stays parked where it was
     if(this.driving&&(P.mode!=='city'||Math.hypot(P.x-this.car.x,P.z-this.car.z)>3||!(P.act&&P.act.drive)))this.getOut({keepP:true,quiet:true});
     if(this.driving){const inp=this.input(),r=stepCar(this.car,inp,dt,this.free());

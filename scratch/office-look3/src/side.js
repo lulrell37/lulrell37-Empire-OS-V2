@@ -15,7 +15,9 @@ const CALL_SECS=150;
 export class Side{
   // h: {scene, world, groundY, areaAt, area(), P, life, toast, walkTo, goTo(x,z), travel(id), openDialogue, closeDialogue, dlgOpen(),
   //     later, makeFigure, deco, labelSprite, places, busy(), night(), advance(mins), stopCar(), driving()}
-  constructor(h){this.h=h;this.patrol=null;this.lab=null;}
+  constructor(h){this.h=h;this.patrol=null;this.lab=null;
+    // the results and steps have line breaks (the dialogue box drew them as one run-on line)
+    if(typeof document!=='undefined'&&!document.getElementById('sideCss')){const st=document.createElement('style');st.id='sideCss';st.textContent='#dlg .txt{white-space:pre-line}';document.head.appendChild(st);}}
   store(){const s=this.h.life.s;if(!s.side||typeof s.side!=='object')s.side={};return s.side;}
   get hero(){return this.store().hero||{};}
   get labState(){return this.store().lab||{};}
@@ -41,9 +43,9 @@ export class Side{
       if(!world.nav.at(x,z)||areaAt(x,z)!=='city')continue;const pa=world.nav.path(P.x,P.z,x,z);if(pa&&pa.length)return [x,z];}return null;}
   newCall(){const {scene,makeFigure,labelSprite,groundY,toast}=this.h,p=this.patrol;const sp=this.callSpot();if(!sp){toast('Batman: "Quiet night so far." (No reachable call right now; try another street.)');p.state='idle';p.idleT=8;return;}
     const crime=pickCrime(Math.random,this.hero.xp);const g=new THREE.Group();
-    const perp=makeFigure({shirt:'#7a1f1f',pants:'#202020',skin:'#a87250',hair:'#111',label:'SUSPECT',labelColor:'#ff6b6b'});g.add(perp);
+    const perp=makeFigure({shirt:'#7a1f1f',pants:'#202020',skin:'#a87250',hair:'#111',label:'SUSPECT',labelColor:'#ff6b6b',big:true});g.add(perp);
     const ring=new THREE.Mesh(new THREE.TorusGeometry(2.2,.12,8,32),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.9,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.position.y=.15;ring.renderOrder=15;g.add(ring);
-    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,40,8,1,true),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.28,depthWrite:false,fog:false}));beam.position.y=20;g.add(beam);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,40,8,1,true),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.28,depthWrite:false,fog:false}));beam.position.y=23.5;g.add(beam);
     const tag=labelSprite('🚨 '+crime.label.toUpperCase(),'#ff6b6b','',1.4);tag.position.y=4.2;g.add(tag);
     g.position.set(sp[0],groundY(sp[0],sp[1]),sp[1]);scene.add(g);
     p.call={crime,x:sp[0],z:sp[1],left:CALL_SECS,g,perp,ring};p.state='call';p.calls++;
@@ -89,7 +91,9 @@ export class Side{
     this.drawHud();}
   drawHud(){if(typeof document==='undefined')return;if(!this.hud){const e=document.createElement('div');e.id='patrolHud';e.className='hud pill';e.style.cssText='top:calc(max(8px,env(safe-area-inset-top)) + 46px);left:8px;font-size:13px;cursor:pointer;display:none;pointer-events:auto;max-width:70vw';
       e.onclick=()=>{const p=this.patrol;if(p&&p.call&&p.state==='call'){this.h.goTo(p.call.x,p.call.z);}};document.body.appendChild(e);this.hud=e;}
-    const p=this.patrol;if(!p){this.hud.style.display='none';return;}const {P}=this.h,rank=heroRank(this.hero.xp).name;let t;
+    const p=this.patrol;if(!p){this.hud.style.display='none';return;}
+    {const tb=document.getElementById('top'),y=tb?Math.round(tb.getBoundingClientRect().bottom+6)+'px':'';if(y&&this.hud.style.top!==y)this.hud.style.top=y;}   // under the top bar, however many rows it wraps to
+    const {P}=this.h,rank=heroRank(this.hero.xp).name;let t;
     if(p.call&&p.state==='call'){const d=Math.round(Math.hypot(P.x-p.call.x,P.z-p.call.z)),s=Math.max(0,Math.ceil(p.call.left));t=`🚨 ${p.call.crime.label} · ${d} m · ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · tap to go`;}
     else t=`🦇 On patrol with Batman · ${rank}`+(p.state==='travel'?' · heading downtown':'');
     this.hud.style.display='block';if(this.hud.textContent!==t)this.hud.textContent=t;}

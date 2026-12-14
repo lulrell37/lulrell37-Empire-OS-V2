@@ -462,7 +462,7 @@ function talkTick(){
 function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(!window.__paused){step(dt);render(dt);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
 // ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
-const drive=new Drive({scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast,walkTo,exits:EXITS,busy:()=>busy,onExit:e=>act('exit',e)});
+const drive=new Drive({scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast,walkTo,exits:EXITS,inside:(x,z)=>!!places.zone('city',x,z),busy:()=>busy,onExit:e=>act('exit',e)});
 const side=new Side({scene,world,groundY,areaAt,area:()=>area,P,life,toast,walkTo:(x,z,f,st)=>reachTo(x,z,f,st),places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
   goTo:(x,z)=>{if(drive.driving)return drive.onTap({x,z});if(walkTo(x,z))showRing(x,z);},travel:id=>travel(id),
   openDialogue:(d,f)=>openDialogue(d,f),closeDialogue:()=>closeDialogue(),dlgOpen:()=>dlgOpen,night:()=>sky.s.night>.5,advance:m=>sky.set(sky.hour+m/60),

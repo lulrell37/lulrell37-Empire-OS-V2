@@ -56,6 +56,13 @@ function game(over={}){const toasts=[];const P={x:0,z:0,yaw:0,mode:'city',path:n
 {const g=game();const d=new Drive(g.h);d.toggle();g.life.s.side.cars.tarell={x:'oops'};d.getOut();ok(isFinite(g.life.s.side.cars.tarell.x),'a broken saved spot is replaced when he parks');
   g.life.s.side='junk';ok(d.parked()===null&&typeof g.life.s.side==='object','a save with a broken side record does not crash the car');}
 
+// what can go wrong (round 1)
+{const g=game({inside:(x,z)=>z>20&&z<60});const d=new Drive(g.h);d.toggle();d.keys.w=true;for(let i=0;i<200;i++)d.update(1/30);d.keys.w=false;ok(d.car.z+CAR.hitLen/2<=20.01,'he can\'t drive into a walk-in building (Wayne Manor\'s hall, the chapel): it stops at the door');}
+{const g=game();g.life.s.side={cars:{tarell:{x:0,z:0,yaw:0,area:'city'}}};g.P.x=.3;g.P.z=.2;const d=new Drive(g.h);d.update(1/30);ok(Math.hypot(g.P.x,g.P.z)>1.5&&!d.driving,'saved while sitting in the car: he loads in beside it, not inside it');
+  const g2=game();g2.life.s.side={cars:{tarell:{x:0,z:0,yaw:0,area:'city'}}};g2.P.x=30;const d2=new Drive(g2.h);d2.update(1/30);ok(g2.P.x===30,'standing anywhere else he is not moved');}
+{const L=new Life({linked:false});L.me.moodlets.push({k:'from_a_newer_build',left:3},null);let m;try{m=L.mood();}catch(e){m=null;}ok(m&&m.feel,'a moodlet this build does not know (an older or newer save) is skipped, never a crash');}
+{const g=game();const d=new Drive(g.h);d.toggle();d.keys.w=true;d.update(1/30);d.getOut();ok(!d.keys.w&&!d.pad.throttle,'getting out lets go of the pedals and keys (no runaway car next time)');}
+
 // ================= sideCore: the patrol =================
 ok(heroRank(0).name==='Rookie'&&heroRank(59).i===0&&heroRank(60).i===1&&heroRank(10000).i===HERO_RANKS.length-1&&heroRank(undefined).i===0,'hero ranks by XP (Rookie → '+HERO_RANKS.at(-1)[1]+')');
 ok(!crimesFor(0).some(c=>c.id==='gang'||c.id==='store')&&crimesFor(60).some(c=>c.id==='store')&&crimesFor(180).some(c=>c.id==='gang'),'harder calls unlock with rank (store robbery at Vigilante, gangs at partner)');

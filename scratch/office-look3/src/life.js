@@ -155,7 +155,7 @@ export class Life {
     const need = (k, lo, hi, a, b) => { if (n[k] < lo) list.push(b); else if (n[k] < hi) list.push(a); };
     need('hunger', 10, 25, 'hungry', 'starving'); need('energy', 10, 25, 'tired', 'exhausted'); need('bladder', 12, 12, 'bursting', 'bursting');
     need('hygiene', 20, 20, 'stinky', 'stinky'); need('fun', 20, 20, 'bored', 'bored'); need('social', 20, 20, 'lonely', 'lonely');
-    const items = [...list.map((k) => ({ k })), ...c.moodlets].map(({ k }) => ({ k, label: MOODLET[k][0], feel: MOODLET[k][1], w: MOODLET[k][2] }));
+    const items = [...list.map((k) => ({ k })), ...c.moodlets.filter((m) => m && MOODLET[m.k])].map(({ k }) => ({ k, label: MOODLET[k][0], feel: MOODLET[k][1], w: MOODLET[k][2] }));
     const tally = {}; for (const it of items) tally[it.feel] = (tally[it.feel] || 0) + Math.abs(it.w) * (it.w < 0 ? 1.2 : 1);
     let feel = 'fine', best = 0; for (const [f, v] of Object.entries(tally)) if (v > best) { best = v; feel = f; }
     const avg = NEEDS.reduce((s, x) => s + n[x.k], 0) / NEEDS.length;
