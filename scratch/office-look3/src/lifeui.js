@@ -121,7 +121,7 @@ export class LifeUI {
     this.life.on(() => this.renderStatus());
     this.renderBadge();
   }
-  start() { this.renderStatus(); this.poll(); setInterval(() => this.poll(), 20000); this.loadTasks(); setInterval(() => this.loadTasks(), 120000); setInterval(() => this.firstTick(), 60e3); }
+  start() { this.renderStatus(); this.poll(); setInterval(() => this.poll(), 20000); this.loadTasks(); setInterval(() => this.loadTasks(), 120000); setInterval(() => this.firstTick().catch((e) => console.warn("first text failed", e && e.message)), 60e3); }
   tick(dt) { this._t = (this._t || 0) - dt; if (this._t <= 0) { this._t = .5; this.renderStatus(); } }
 
   // ---- status, needs, tasks widget
