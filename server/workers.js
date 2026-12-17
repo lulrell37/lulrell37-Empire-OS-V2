@@ -2101,11 +2101,35 @@ async function goInChat(pa, owner) {
     const plan = qr && !qr.his ? qr.body : prev;
     // Only messages answering a reply about THIS plan are judged (by meaning, one cheap call each; at most 3),
     // so a "yes" to some other question never counts and old chat never costs a model call per message.
-    if (!plan || !planIn(plan, pa)) continue;
+    if (plan && planIn(plan, pa)) {
+      if (++judged > 3) break;
+      if (await ownerGo(r.content, plan)) return { at: Number(r.ts) || Date.now(), said: stripReply(r.content).slice(0, 120) };
+      continue;
+    }
+    // His OWN message was the order (worker #477): no J.A.R.V.I.S. offer described the plan yet, he gave the detailed order
+    // himself and the start tag never ran that turn. His own words (the quote of a message he replied to left out) must
+    // describe this plan, read as a go with no offer in front of them, and not have been taken back by anything he said after.
+    const own = stripReply(r.content);
+    if (!own || !planIn(own, pa)) continue;
     if (++judged > 3) break;
-    if (await ownerGo(r.content, plan)) return { at: Number(r.ts) || Date.now(), said: stripReply(r.content).slice(0, 120) };
+    if (!(await ownerGo(r.content, ''))) continue;
+    if (await takenBack(own, rows.slice(i + 1).filter((x) => x.role === 'user').map((x) => stripReply(x.content)).filter(Boolean))) continue;
+    return { at: Number(r.ts) || Date.now(), said: own.slice(0, 120) };
   }
   return null;
+}
+// Did anything he said after his order hold, cancel, narrow or reverse it? One cheap call; nothing after = kept;
+// the check failing = taken back (no go: the Start card, as before).
+const TAKEBACK_SYSTEM = `Mr. Burrus gave his assistant J.A.R.V.I.S. an order. Below are the messages he sent AFTER it, oldest first. Decide by MEANING whether any of them takes the order back: cancels it, says hold / wait / not yet / don't, says to research or discuss first, or changes his mind about doing it. A question about it ("is it done?", "did that start?"), a complaint that it hasn't happened, more detail for it, or talk about something else does NOT take it back.
+Answer exactly one word: KEPT or TAKEN_BACK.`;
+async function takenBack(order, later) {
+  if (!later.length) return false;
+  const user = `His order:\n${order.slice(0, 2500)}\n\nWhat he said after it, oldest first:\n${later.slice(-8).map((t, i) => `${i + 1}. ${t.slice(0, 600)}`).join('\n')}\n\nOne word: KEPT or TAKEN_BACK.`;
+  let v;
+  if (deps && deps.judge) {
+    try { v = String(await deps.judge(TAKEBACK_SYSTEM, user) || '').trim().toUpperCase(); } catch (e) { console.error(`worker gate failed: take-back check: ${e.message}`); v = 'TAKEN_BACK'; }
+  } else v = await require('./intentJudge').choose('go gate take-back', TAKEBACK_SYSTEM, user, ['KEPT', 'TAKEN_BACK'], { fallback: 'TAKEN_BACK' });
+  return !String(v || '').startsWith('KEPT');
 }
 // His earlier go on this plan, or null.
 async function approvedEarlier(arg, owner = '') {
