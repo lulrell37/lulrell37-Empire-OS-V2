@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {RiggedBody,loadGLB,charPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
-import {normalizeSpec,boneScales,figureScale} from './simSpec.js';
+import {normalizeSpec,boneScales,figureScale,SHAPE_SLIDERS} from './simSpec.js';
+import {shapeRoot} from './simShape.js';
 
 const isHair=n=>/^hair_/i.test(n),isBrow=n=>/^eyebrows_/i.test(n),isEyes=n=>/^eyes_/i.test(n);
 const isCloth=n=>/^clothes_/i.test(n);
@@ -54,6 +55,7 @@ function borrow(srcMesh,targetRoot,fit){const byName={};targetRoot.traverse(o=>{
   m.bind(new THREE.Skeleton(bones,srcMesh.skeleton.boneInverses.map(x=>x.clone())),srcMesh.bindMatrix.clone());return m;}
 
 // ---- the sim's proportions, colours: safe to run again on a built model (sliders and colour pickers change them live)
+export const meshKey=s=>JSON.stringify(SHAPE_SLIDERS.map(x=>s&&s.body&&s.body[x[0]]!=null?s.body[x[0]]:1));
 const legsOf=s=>(s&&s.body&&Number.isFinite(s.body.legs)?s.body.legs:1);
 export function applyShape(root,spec){root.updateMatrixWorld(true);
   const ud=root.userData;
@@ -87,6 +89,8 @@ export function buildSimRoot(spec,gl){const base=gl[spec.base];const root=cloneS
     if(spec.hair!=='none'&&gl[spec.hair]){gl[spec.hair].scene.traverse(o=>{if(o.isSkinnedMesh&&isHair(nodeName(o))){const m=borrow(o,root,0);if(m)owned.push(m);}});}}
   // layers from any body, each its own colour and push-out
   (spec.layers||[]).forEach((l,i)=>{const g=gl[l.from];if(!g)return;for(const s of meshesNamed(g.scene,l.mesh)){const m=borrow(s,root,l.fit||0);if(!m)continue;m.userData.layer=i+1;if(l.color)m.userData.layerColor=l.color;m.renderOrder=1+i;owned.push(m);}});
+  // the flesh itself (simShape.js), on everything it now wears
+  for(const m of shapeRoot(root,spec))if(!owned.includes(m))owned.push(m);
   root.userData.owned=owned;return root;}
 export function freeSimRoot(root){for(const o of root.userData.owned||[]){[].concat(o.material).forEach(m=>m&&m.dispose());if(o.userData.ownGeo)o.geometry.dispose();}root.userData.owned=[];}
 // every body this spec needs at one detail level
@@ -95,7 +99,7 @@ export const needs=spec=>[...new Set([spec.base,spec.face,spec.hair!=='none'?spe
 export class SimBody extends RiggedBody{
   constructor(spec,anims,opts={}){const s=normalizeSpec(spec);super(s.base,anims,opts);this.spec=s;}
   async _load(lod){const ids=needs(this.spec);const gl={};await Promise.all(ids.map(async id=>{gl[id]=await loadGLB(charPath(id,lod));}));
-    const root=buildSimRoot(this.spec,gl);const m=this._wrap(root,r=>applyShape(r,this.spec));this._hips(m);return m;}
+    const key=meshKey(this.spec);const root=buildSimRoot(this.spec,gl);root.userData.meshKey=key;if(!lod&&this.models.lod&&this.models.lod.root.userData.meshKey!==key)this.stale=true;this.built=this.built||key;const m=this._wrap(root,r=>applyShape(r,this.spec));this._hips(m);return m;}
   async init(){const m=await this._load(true);if(this.dead){this._free(m);return this;}this.models.lod=m;this._show('lod');this.ready=true;return this;}
   _free(m){if(m&&m.root)freeSimRoot(m.root);}
   // Legs longer or shorter: the clips key the hip height from the library's mannequin, so it is scaled by the legs right after
@@ -105,6 +109,8 @@ export class SimBody extends RiggedBody{
     m.mixer.update=(dt)=>{const r=up(dt);const L=legsOf(this.spec);if(L!==1&&!pel.position.equals(last)){pel.position.multiplyScalar(L);last.copy(pel.position);}return r;};}
   // sliders and colours: live on every model already built (a new base / face / hair / layer needs a fresh SimBody)
   update(spec){const s=normalizeSpec(spec);if(!s)return;this.spec=s;for(const m of Object.values(this.models))applyShape(m.root,s);}
+  // the mesh shape this body was built with (a different one needs a new SimBody: simCreator rebuilds)
+  shapeKey(){const m=this.models.lod;return this.stale?'stale':(m&&m.root.userData.meshKey)||this.built;}
 }
 
 // ---- the sims he placed in the world. GTA style, like the residents: only the ones in the area he's in (and the same building)

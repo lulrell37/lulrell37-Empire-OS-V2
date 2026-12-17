@@ -20,20 +20,37 @@ export const BASES = {
 };
 export const BASE_IDS = Object.keys(BASES);
 
-// [key, label, min, max, default, group]
-export const SLIDERS = [
-  ['height', 'Height', 0.8, 1.2, 1, 'body'], ['build', 'Build (slim ↔ heavy)', 0.8, 1.35, 1, 'body'],
-  ['chest', 'Chest & shoulders', 0.85, 1.2, 1, 'body'], ['hips', 'Hips', 0.85, 1.25, 1, 'body'],
-  ['arms', 'Arms', 0.85, 1.2, 1, 'body'], ['hands', 'Hands', 0.85, 1.2, 1, 'body'],
-  ['legs', 'Legs', 0.85, 1.2, 1, 'body'], ['feet', 'Feet', 0.85, 1.2, 1, 'body'], ['neck', 'Neck', 0.85, 1.25, 1, 'body'],
-  ['head', 'Head size', 0.85, 1.2, 1, 'face'], ['headW', 'Face width', 0.85, 1.15, 1, 'face'],
-  ['headL', 'Face length', 0.85, 1.15, 1, 'face'], ['headD', 'Face depth', 0.85, 1.15, 1, 'face'],
+// [key, label, min, max, default, group] — bone sliders (lengths and overall size; live). Wide on purpose (J.A.R.V.I.S. for Mr.
+// Burrus, 2026-12-17: "full slider range ... no caps like vanilla Sims"): the limits are only where the rig stops looking human.
+export const BONE_SLIDERS = [
+  ['height', 'Height', 0.7, 1.3, 1, 'body'], ['build', 'Build (slim ↔ heavy)', 0.7, 1.6, 1, 'body'],
+  ['chest', 'Upper body size', 0.75, 1.35, 1, 'body'], ['hips', 'Pelvis size', 0.75, 1.45, 1, 'body'],
+  ['arms', 'Arm length', 0.75, 1.3, 1, 'body'], ['hands', 'Hands', 0.75, 1.3, 1, 'body'],
+  ['legs', 'Leg length', 0.75, 1.3, 1, 'body'], ['feet', 'Feet', 0.75, 1.3, 1, 'body'], ['neck', 'Neck length', 0.7, 1.4, 1, 'body'],
+  ['head', 'Head size', 0.8, 1.3, 1, 'face'], ['headW', 'Head width', 0.8, 1.25, 1, 'face'],
+  ['headL', 'Head length', 0.8, 1.25, 1, 'face'], ['headD', 'Head depth', 0.8, 1.25, 1, 'face'],
 ];
+// mesh sliders (simShape.js: the flesh itself, thickness and face structure; a change rebuilds the body), all 1 = as built
+export const SHAPE_SLIDERS = [
+  ['shoulderW', 'Shoulder width', 0.7, 1.45, 1, 'body'], ['bust', 'Bust / chest', 0.55, 2.3, 1, 'body'], ['waist', 'Waist', 0.55, 1.7, 1, 'body'],
+  ['belly', 'Belly', 0.5, 2.4, 1, 'body'], ['hipW', 'Hip width', 0.7, 1.7, 1, 'body'], ['glutes', 'Glutes', 0.5, 2.4, 1, 'body'],
+  ['thighs', 'Thighs', 0.5, 2, 1, 'body'], ['calves', 'Calves', 0.55, 1.9, 1, 'body'], ['upperArms', 'Upper arms', 0.55, 2, 1, 'body'],
+  ['forearms', 'Forearms', 0.6, 1.8, 1, 'body'], ['neckW', 'Neck thickness', 0.65, 1.7, 1, 'body'],
+  ['jaw', 'Jaw width', 0.7, 1.45, 1, 'face'], ['chin', 'Chin length', 0.5, 1.8, 1, 'face'], ['chinFwd', 'Chin forward', 0.4, 1.9, 1, 'face'],
+  ['cheeks', 'Cheeks', 0.6, 1.6, 1, 'face'], ['noseW', 'Nose width', 0.6, 1.7, 1, 'face'], ['noseLen', 'Nose length', 0.5, 1.9, 1, 'face'],
+  ['noseSize', 'Nose size', 0.65, 1.6, 1, 'face'], ['lips', 'Lips', 0.5, 2.1, 1, 'face'], ['forehead', 'Forehead', 0.6, 1.6, 1, 'face'],
+  ['eyeSize', 'Eye size', 0.75, 1.3, 1, 'face'], ['eyeGap', 'Eye spacing', 0.8, 1.25, 1, 'face'],
+].map((s) => [...s, 'mesh']);
+export const SLIDERS = [...BONE_SLIDERS, ...SHAPE_SLIDERS];
 export const SLIDER = Object.fromEntries(SLIDERS.map((s) => [s[0], s]));
 export const BODY_PRESETS = {
-  Average: {}, Slim: { build: 0.86, chest: 0.94, hips: 0.92, arms: 0.95, legs: 1.03 }, Athletic: { build: 1.04, chest: 1.12, hips: 0.98, arms: 1.06, neck: 1.05 },
-  Curvy: { build: 1.1, chest: 1.06, hips: 1.2, legs: 1.0 }, Heavy: { build: 1.3, chest: 1.1, hips: 1.15, arms: 1.05, neck: 0.92 },
-  Tall: { height: 1.12, legs: 1.08 }, Petite: { height: 0.88, build: 0.92, hands: 0.92, feet: 0.92 },
+  Average: {}, Slim: { build: 0.86, waist: 0.85, thighs: 0.85, upperArms: 0.85, legs: 1.03 },
+  'Slim-thick': { waist: 0.75, belly: 0.8, hipW: 1.25, glutes: 1.55, thighs: 1.4, calves: 1.12, bust: 1.25 },
+  Athletic: { build: 1.02, shoulderW: 1.15, upperArms: 1.3, forearms: 1.2, thighs: 1.2, calves: 1.2, waist: 0.9, neckW: 1.15 },
+  Curvy: { hipW: 1.25, glutes: 1.4, bust: 1.35, thighs: 1.25, waist: 0.92 },
+  Heavy: { build: 1.25, belly: 1.9, waist: 1.35, thighs: 1.35, upperArms: 1.35, neckW: 1.3, bust: 1.3 },
+  Bodybuilder: { shoulderW: 1.35, upperArms: 1.8, forearms: 1.5, thighs: 1.6, calves: 1.5, neckW: 1.5, waist: 0.85, bust: 1.4 },
+  Tall: { height: 1.15, legs: 1.1 }, Petite: { height: 0.85, build: 0.92, hands: 0.92, feet: 0.92 },
 };
 export const SKIN_TONES = ['#f6dcc7', '#ecc3a1', '#d9a57c', '#c68a62', '#a86c48', '#8a5a3a', '#6e4329', '#55321e', '#3e2416', '#2b1810'];
 export const HAIR_COLORS = ['#0e0b09', '#2b1b10', '#4a2c18', '#6b4426', '#8c5a2b', '#b07a3e', '#d4a55a', '#e8cf9a', '#a33a22', '#8c8c8c', '#e8e8e8', '#5a2a7a', '#1f6feb', '#ff6fae'];

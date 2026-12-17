@@ -3,9 +3,9 @@
 // isn't drawn meanwhile), so he sees exactly the body the world will show: the full-detail copy up close, and the light copy in
 // the "far" view, the distance where the game swaps it. Sliders, presets and colour swatches change the sim live.
 import * as THREE from 'three';
-import {SimBody,garmentsOf} from './simBody.js';
+import {SimBody,garmentsOf,meshKey} from './simBody.js';
 import {loadGLB,charPath,LOD_NEAR} from './rigged.js';
-import {BASES,BASE_IDS,SLIDERS,BODY_PRESETS,SKIN_TONES,HAIR_COLORS,EYE_COLORS,CLOTH_COLORS,FIT_MAX,blankSpec,normalizeSpec,newId} from './simSpec.js';
+import {BASES,BASE_IDS,SLIDERS,SLIDER,BODY_PRESETS,SKIN_TONES,HAIR_COLORS,EYE_COLORS,CLOTH_COLORS,FIT_MAX,blankSpec,normalizeSpec,newId} from './simSpec.js';
 
 const esc=(v)=>String(v==null?'':v).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CSS=`#cas{position:fixed;inset:0;z-index:60;display:none;pointer-events:none;font:13px system-ui,sans-serif;color:#e8f1ff}
@@ -50,6 +50,9 @@ export class SimCreator{
     catch(e){this.toast('Could not build that look: '+e.message,4000);}finally{if(gen===this.gen)this.busy(false);}}
   busy(v){const e=this.$.querySelector('.busy');if(e)e.textContent=v?'Building…':'';}
   live(){if(this.body)this.body.update(this.spec);}
+  // a mesh slider: rebuild once he pauses (the bone and colour part of the change shows at once)
+  soon(){this.live();clearTimeout(this._shapeT);this._shapeT=setTimeout(()=>this.reshape(),180);}
+  reshape(){this.live();if(!this.body||this.body.shapeKey()!==meshKey(this.spec))this.rebuild();}
 
   // ---- the studio camera: full body, face, or as far away as the world shows the light copy
   dist(){return this.view==='face'?1.2:this.view==='far'?LOD_NEAR*3:4.6;}
@@ -81,7 +84,8 @@ export class SimCreator{
       BASE_IDS.map((id)=>`<div class="li"><span>${s.base===id?'● ':''}${esc(BASES[id].name)}</span><button data-base="${id}">${s.base===id?'Current':'Start from this'}</button></div>`).join('')+
       `<h5>PRESETS</h5><div class="sw">${Object.keys(BODY_PRESETS).map((p)=>`<button data-preset="${p}">${p}</button>`).join('')}</div><button data-random="1">🎲 Random sim</button>`;
     else if(t==='body'||t==='face'){
-      h=SLIDERS.filter((x)=>x[5]===t).map(([k,n,a,b,d])=>this.slider(k,n,a,b,s.body[k]!=null?s.body[k]:d)).join('');
+      const row=([k,n,a,b,d])=>this.slider(k,n,a,b,s.body[k]!=null?s.body[k]:d);
+      h=`<h5>${t==='face'?'HEAD':'PROPORTIONS'}</h5>`+SLIDERS.filter((x)=>x[5]===t&&!x[6]).map(row).join('')+`<h5>${t==='face'?'STRUCTURE':'SHAPE'}</h5>`+SLIDERS.filter((x)=>x[5]===t&&x[6]).map(row).join('');
       if(t==='face')h=`<h5>FACE</h5><div class="note">Whose face (the photo-built face and skin detail):</div>`+`<div class="sw">${BASE_IDS.map((id)=>`<button data-face="${id}" class="${s.face===id?'on':''}">${esc(BASES[id].name)}</button>`).join('')}</div><h5>SHAPE</h5>`+h;
       if(t==='body')h=`<div class="sw">${Object.keys(BODY_PRESETS).map((p)=>`<button data-preset="${p}">${p}</button>`).join('')}</div>`+h;
       h+=`<button data-reset="${t}" style="margin-top:8px">Reset ${t}</button>`;}
@@ -96,12 +100,12 @@ export class SimCreator{
   wire(el){const s=this.spec,re=()=>this.drawTab(el),now=()=>{s.edited=Date.now();};
     el.querySelectorAll('[data-sl]').forEach((i)=>i.oninput=()=>{const k=i.dataset.sl,v=+i.value;i.nextElementSibling.textContent=Math.round(v*100)+'%';
       if(k.startsWith('fit:')){const l=s.layers[+k.slice(4)];if(l){l.fit=v;clearTimeout(this._fitT);this._fitT=setTimeout(()=>this.rebuild(),250);}return;}
-      s.body[k]=v;this.live();});
+      s.body[k]=v;if(SLIDER[k]&&SLIDER[k][6]==='mesh')this.soon();else this.live();});
     el.querySelectorAll('[data-base]').forEach((b)=>b.onclick=()=>{const id=b.dataset.base;const keep=s.face===s.base,keepH=s.hair===s.base;s.base=id;if(keep)s.face=id;if(keepH)s.hair=id;s.clothes={};re();this.rebuild();});
     el.querySelectorAll('[data-face]').forEach((b)=>b.onclick=()=>{s.face=b.dataset.face;re();this.rebuild();});
     el.querySelectorAll('[data-hair]').forEach((b)=>b.onclick=()=>{s.hair=b.dataset.hair;re();this.rebuild();});
-    el.querySelectorAll('[data-preset]').forEach((b)=>b.onclick=()=>{s.body={...BODY_PRESETS[b.dataset.preset]};this.live();re();});
-    el.querySelectorAll('[data-reset]').forEach((b)=>b.onclick=()=>{for(const x of SLIDERS)if(x[5]===b.dataset.reset)delete s.body[x[0]];this.live();re();});
+    el.querySelectorAll('[data-preset]').forEach((b)=>b.onclick=()=>{const keepFace={};for(const x of SLIDERS)if(x[5]==='face'&&s.body[x[0]]!=null)keepFace[x[0]]=s.body[x[0]];s.body={...keepFace,...BODY_PRESETS[b.dataset.preset]};this.reshape();re();});
+    el.querySelectorAll('[data-reset]').forEach((b)=>b.onclick=()=>{for(const x of SLIDERS)if(x[5]===b.dataset.reset)delete s.body[x[0]];this.reshape();re();});
     el.querySelectorAll('[data-random]').forEach((b)=>b.onclick=()=>{this.randomize();re();this.rebuild();});
     el.querySelectorAll('[data-clear]').forEach((b)=>b.onclick=()=>{delete s.colors[b.dataset.clear];this.live();re();});
     const setC=(key,c)=>{if(key.startsWith('cloth:')){const m=key.slice(6);s.clothes[m]={...(s.clothes[m]||{}),color:c};}else if(key.startsWith('layer:')){const l=s.layers[+key.slice(6)];if(l)l.color=c;}else s.colors[key]=c;

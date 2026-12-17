@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {loadAnims,RiggedBody,LOD_NEAR} from '../src/rigged.js';
 import {SimBody,SimPeople,garmentsOf,applyShape} from '../src/simBody.js';
-import {blankSpec,normalizeSpec,mergeSims} from '../src/simSpec.js';
+import {BODY_PRESETS,blankSpec,normalizeSpec,mergeSims} from '../src/simSpec.js';
 import {Life} from '../src/life.js';
 import {loadGLB,charPath} from '../src/rigged.js';
 const W=480,H=480;const canvas=document.createElement('canvas');document.body.appendChild(canvas);
@@ -16,6 +16,6 @@ function coverage(){renderer.render(scene,camera);const gl=renderer.getContext()
   const bg=new THREE.Color('#203040');const br=Math.round(Math.pow(bg.r,1/2.2)*255);let n=0,minY=H,maxY=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(Math.abs(px[i]-0x20)>6||Math.abs(px[i+1]-0x30)>6||Math.abs(px[i+2]-0x40)>6){n++;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}}return{n,minY,maxY};}
 async function settle(b,d){for(let i=0;i<60;i++){b.lod(d);b.setPose({moving:false},.05);await new Promise(r=>setTimeout(r,30));if(d<LOD_NEAR?b.activeKey==='hi':b.activeKey==='lod')break;}for(let i=0;i<5;i++){b.setPose({moving:false},.05);}}
 const tris=g=>{let t=0;g.traverse(o=>{if((o.isSkinnedMesh||o.isMesh)&&o.visible&&o.geometry){t+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3;}});return t;};
-window.__h={THREE,scene,camera,renderer,anims,SimBody,SimPeople,RiggedBody,Life,blankSpec,normalizeSpec,mergeSims,garmentsOf,applyShape,view,coverage,settle,tris,loadGLB,charPath,LOD_NEAR,
+window.__h={THREE,BODY_PRESETS,scene,camera,renderer,anims,SimBody,SimPeople,RiggedBody,Life,blankSpec,normalizeSpec,mergeSims,garmentsOf,applyShape,view,coverage,settle,tris,loadGLB,charPath,LOD_NEAR,
   shot:()=>{renderer.render(scene,camera);return canvas.toDataURL('image/png');}};
 window.__ready=true;
