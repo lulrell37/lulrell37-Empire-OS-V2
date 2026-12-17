@@ -43,7 +43,6 @@ const MAX_LEGS = () => Math.max(1, Math.min(12, Number(process.env.WORKER_MAX_RU
 // Reruns after a failure (server/workerRerun.js) add runs on top: a CONTINUE still gets its own budget.
 const legCap = (w) => MAX_LEGS() + ((w && w.rerunLegs) || 0);
 const KEEP_MS = 24 * 3600e3; // finished ones stay listed a day
-const SHOW_DONE_MS = 15 * 60e3; // and on his strip for 15 minutes
 const enabled = () => String(process.env.WORKERS || '').toLowerCase() !== 'off';
 
 let list = null; // id -> worker
@@ -1169,11 +1168,14 @@ async function recover() {
 // starts and no board is live, J.A.R.V.I.S.'s bot sends him ONE silent message
 // listing every running and waiting worker; that message is then edited in place
 // as steps change (at most once every 10 s, never with unchanged text). Finished,
-// failed and stuck ones show as done / failed / needs you for 15 min, like the
-// app. When nothing is running or waiting it gets a last all-done edit and stops;
+// failed and stuck ones leave the board (and the app's strip) the moment they end
+// (owner, 2026-12-16: no 15-minute linger); their reports and [WORKER_STATUS] still have
+// them. When nothing is running or waiting it gets a last all-done edit and stops;
 // the next worker opens a new board. The message id is app_settings.workers_tg_board,
 // so a restart keeps editing the same message. Edits aren't logged anywhere; the
 // first send is one short line in his history. The wake-up reports are separate.
+// Live views (the board, the app's strip) show only what is running or waiting in line.
+const onBoard = (w) => ['running', 'queued'].includes(w.status);
 const BOARD_KEY = 'workers_tg_board';
 const BOARD_GAP_MS = 10e3;
 const BOARD_REFRESH_MS = 60e3; // keeps the minutes current between steps
@@ -1214,7 +1216,7 @@ function boardLine(w, now = Date.now()) {
 function boardText(now = Date.now()) {
   const J = require('./jobProgress');
   const shown = Object.values(list)
-    .filter((w) => !isAra(w) && (['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
+    .filter((w) => !isAra(w) && onBoard(w))
     .sort((a, b) => a.createdAt - b.createdAt);
   const PBj = require('./personaBoards').workerLines(now); // persona boards own the other personas' jobs
   const jobShown = PBj.entries;
@@ -1223,7 +1225,7 @@ function boardText(now = Date.now()) {
   const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
   const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-  return `${head}\n\n${lines.join('\n')}\n\n${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
+  return `${head}\n\n${lines.length ? `${lines.join('\n')}\n\n` : ''}${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
 
 // ── Stop buttons on the board (owner, 2026-12-11, build list item 15) ─────────
@@ -1315,11 +1317,27 @@ function boardKick() {
   if (boardTimer.unref) boardTimer.unref();
 }
 
+// A persona job that fails leaves the board at once, so it is never left unseen: one silent
+// note (never the board, never pinned) names it once. Workers' own failures come in their reports.
+const boardFailSeen = new Set();
+async function boardFailNote(now = Date.now()) {
+  try {
+    const fails = require('./personaBoards').failuresFor('jarvis', now, boardFailSeen);
+    if (!fails.length) return;
+    const B = d().board;
+    if (!B || (B.ready && !B.ready())) return;
+    for (const f of fails) boardFailSeen.add(f[2]);
+    const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+    try { await B.send(`Didn't finish\n\n${fails.map((f) => f[1]).join('\n')}\n\n${time} ET`.slice(0, 4000)); }
+    catch (e) { for (const f of fails) boardFailSeen.delete(f[2]); throw e; }
+  } catch (e) { console.error(`workers failed: telegram board failure note: ${e.message}`); }
+}
 async function boardTick() {
   if (boardBusy) { boardAgain = true; return; }
   boardBusy = true;
   try {
     await loadBoard();
+    await boardFailNote();
     const active = running().filter((w) => !isAra(w)).length + queued().filter((w) => !isAra(w)).length + require('./personaBoards').workerLines().live;
     if (!board && !active) return;
     const text = boardText();
@@ -1434,7 +1452,7 @@ async function forApp() {
   await load();
   const now = Date.now();
   return Object.values(list)
-    .filter((w) => !isAra(w) && (['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < SHOW_DONE_MS)))
+    .filter((w) => !isAra(w) && onBoard(w))
     .sort((a, b) => a.createdAt - b.createdAt)
     .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null }));
 }
@@ -2177,5 +2195,5 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

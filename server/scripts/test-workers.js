@@ -279,7 +279,8 @@ function fakeGitHub() {
   };
   const boardSaved = () => JSON.parse(settings.workers_tg_board || 'null');
   const baseDeps = (g, extra = {}) => ({ gh: g.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, browse: null, tell: async (t) => told.push(t), saveNote: async () => {}, onDone: () => null, board, boardGapMs: GAP, boardRefreshMs: 60e3, ...extra });
-  const me = async (id) => (await W.forApp()).find((x) => x.id === id);
+  // The saved record: a finished one leaves the strip at once (owner, 2026-12-16) but stays here.
+  const me = async (id) => { const w = (await W.list())[String(id)]; return w && { ...w, plan: w.plan || [], percent: w.percent ?? null, current: w.current || '' }; };
   const setPlan = (g, worker, text) => { const c = g.dispatched.find((x) => x.worker === String(worker)); const cs = g.issues[c.issue].comments; const i = cs.findIndex((k) => /worker-plan/.test(k.body)); const body = `<!-- worker-plan -->\n${text}`; if (i >= 0) cs[i].body = body; else cs.push({ body }); };
   const P = (d, n) => Array.from({ length: n }, (_, i) => ({ name: 's' + i, done: i < d }));
 
@@ -322,7 +323,8 @@ function fakeGitHub() {
   await sleep(GAP * 3);
   const last = tgCalls[tgCalls.length - 1];
   assert.strictEqual(last.op, 'edit'); assert.strictEqual(last.id, 501, 'edited in place');
-  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.match(last.text, /✅ 1 of 8 · plan job · done · ▓▓▓▓▓▓▓▓▓▓ 100%/, 'finished ones stay listed');
+  assert.match(last.text, /all done ✓/, 'final all-done edit'); assert.doesNotMatch(last.text, /plan job/, 'a finished one leaves the board at once (owner, 2026-12-16)');
+  assert.ok(!(await W.forApp()).some((w) => w.id === a.id), "and the app's strip");
   assert.strictEqual(boardSaved(), null, 'board closed once nothing is left');
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 1, 'still the same one message');
   for (let i = 1; i < tgCalls.length; i++) {
@@ -342,14 +344,14 @@ function fakeGitHub() {
   x = await me(f.id);
   assert.strictEqual(x.status, 'failed'); assert.strictEqual(x.percent, 25, 'a failed worker keeps its last percent');
   await sleep(GAP * 2);
-  assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 8 · fail job · failed at 25%/);
+  assert.doesNotMatch(tgCalls[tgCalls.length - 1].text, /fail job/, 'a failed one leaves the board at once; its report and record keep it');
   const st = await W.start({ kind: 'code', title: 'stop job', task: 'do it' }); await sleep(40);
   setPlan(gh, st.id, '1. [x] Read\n2. [x] Change\n3. [ ] Test\n'); await sleep(40);
   assert.match(await W.stop(String((await me(st.id)).slot)), /stopping/); await sleep(60);
   x = await me(st.id);
   assert.strictEqual(x.status, 'stopped'); assert.strictEqual(x.percent, 67, 'a stopped worker keeps its last percent');
   await sleep(GAP * 2);
-  assert.match(tgCalls[tgCalls.length - 1].text, /⏹ \d of 8 · stop job · stopped at 67%/);
+  assert.doesNotMatch(tgCalls[tgCalls.length - 1].text, /stop job/, 'a stopped one leaves too');
 
   // Browse: the brain's plan and the plan step it's on.
   let bGo;
@@ -375,7 +377,7 @@ function fakeGitHub() {
   await W.recover(); await sleep(GAP * 4);
   assert.strictEqual(tgCalls.filter((c) => c.op === 'send').length, 0, 'a restart keeps the same board');
   assert.ok(tgCalls.length && tgCalls.every((c) => c.id === 77), 'and edits message 77');
-  assert.match(tgCalls[tgCalls.length - 1].text, /all done/); assert.match(tgCalls[tgCalls.length - 1].text, /❌ 1 of 8 · cut off · failed at 40%/);
+  assert.match(tgCalls[tgCalls.length - 1].text, /all done/); assert.doesNotMatch(tgCalls[tgCalls.length - 1].text, /cut off/, 'an ended one is off the board');
   assert.strictEqual(boardSaved(), null);
 
   // The next worker opens a new board; a failed edit is logged for the sentinel.

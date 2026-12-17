@@ -93,6 +93,36 @@ function textFor(bot, now = Date.now()) {
   return `${head}\n\n${lines.join('\n')}\n\n${run ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
 const activeFor = (bot, now = Date.now()) => { const { mine, waiting } = jobsFor(bot, now); return [...mine, ...waiting].filter(isActive); };
+// The board's last edit once nothing it lists is running: finished jobs leave the board the
+// moment they end (owner, 2026-12-16), so the closing edit has no job lines, only "all done".
+function closingText(bot, now = Date.now()) {
+  const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  return `${nameOf(bot)}: all done ✓\n\nFinished ${time} ET`;
+}
+// Failures are never left unseen (nothing dies in silence), but a failed job is no longer on the
+// live board: one silent note, never pinned and never a board, names each failure once.
+const FAIL_NOTE_MS = 15 * 60e3; // only failures this recent get a note
+// Only failures since this process started: one before a restart was noted then, and a job a
+// restart cut off is reported (or resumed) by jobProgress.recover(), so it is never noted twice.
+let BOOT = Date.now();
+const CUT_OFF = /cut off by a server restart/i; // recover() tells him about those itself
+function failuresFor(bot, now, seen) {
+  const out = [];
+  for (const j of J().all()) {
+    if (j.status !== 'failed' || !j.endedAt || j.endedAt < BOOT || CUT_OFF.test(j.reason || '') || now - j.endedAt > FAIL_NOTE_MS || seen.has(j.id)) continue;
+    const on = boardBot(j.persona);
+    const jarvisJob = j.persona === 'jarvis' || on === null;
+    const mine = !jarvisJob && on === bot;
+    const waits = j.kind === 'handoff' && j.from && j.from !== j.persona && (() => { const f = boardBot(j.from); return !(j.from === 'jarvis' || f === null) && f === bot; })();
+    const fromJarvis = j.kind === 'handoff' && j.from && j.from !== j.persona && (j.from === 'jarvis' || boardBot(j.from) === null);
+    if (bot === 'jarvis') { // the worker board's share: every job with persona boards off, else J.A.R.V.I.S.'s own
+      if (!enabled() || jarvisJob) out.push([j.startedAt, J().boardLine(j, now), j.id]);
+      else if (fromJarvis) out.push([j.startedAt, waitingLine(j, now), j.id]);
+    } else if (mine) out.push([j.startedAt, J().boardLine(j, now, { noName: nameOf(j.persona) === nameOf(bot) }), j.id]);
+    else if (waits) out.push([j.startedAt, waitingLine(j, now), j.id]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
 
 // ── the Telegram side ────────────────────────────────────────────────────────
 const tgApi = () => {
@@ -117,7 +147,7 @@ async function loadState() {
 const saveState = () => setSetting(KEY, JSON.stringify(state || {}));
 
 const per = new Map(); // bot -> { last, timer, busy, again, refresh }
-const slot = (bot) => { if (!per.has(bot)) per.set(bot, { seen: new Set(), last: 0, timer: null, busy: false, again: false, refresh: null, openTimer: null }); return per.get(bot); };
+const slot = (bot) => { if (!per.has(bot)) per.set(bot, { failSeen: new Set(), last: 0, timer: null, busy: false, again: false, refresh: null, openTimer: null }); return per.get(bot); };
 
 async function pin(A, bot, B) {
   if (!B || B.pinned || !pinEnabled() || !A.pin || (B.pinTries || 0) >= PIN_TRIES) return;
@@ -141,7 +171,9 @@ function kick(bot) {
 // Every bot with a job on it right now, or a board standing.
 function botsInUse() {
   const set = new Set(Object.keys(state || {}));
-  for (const j of J().shown()) { const a = boardBot(j.persona); if (a && j.persona !== 'jarvis') set.add(a); if (j.from) { const f = boardBot(j.from); if (f && j.from !== 'jarvis') set.add(f); } }
+  const now = Date.now();
+  const recentFail = J().all().filter((j) => j.status === 'failed' && j.endedAt && j.endedAt >= BOOT && !CUT_OFF.test(j.reason || '') && now - j.endedAt <= FAIL_NOTE_MS);
+  for (const j of [...J().shown(), ...recentFail]) { const a = boardBot(j.persona); if (a && j.persona !== 'jarvis') set.add(a); if (j.from) { const f = boardBot(j.from); if (f && j.from !== 'jarvis') set.add(f); } }
   set.delete('jarvis');
   return [...set];
 }
@@ -161,9 +193,15 @@ async function tick(bot) {
     const act = activeFor(bot, now);
     // A new board opens only for a job that has run a few seconds: a hand-off answered in two
     // seconds isn't worth a message, a pin and an unpin.
-    // A failure is never left unseen: a hand-off that fails before its board opened gets one now.
-    const unseenFail = (() => { const { mine, waiting } = jobsFor(bot, now); return [...mine, ...waiting].filter((j) => j.status === 'failed' && !s.seen.has(j.id)); })();
-    const eligible = [...act.filter((j) => now - j.startedAt >= openAfterMs()), ...unseenFail];
+    // A failure is never left unseen: one silent note (not the board) names it once.
+    const fails = failuresFor(bot, now, s.failSeen);
+    if (fails.length) {
+      for (const f of fails) s.failSeen.add(f[2]);
+      const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+      const note = `${nameOf(bot)}: didn't finish\n\n${fails.map((f) => f[1]).join('\n')}\n\n${time} ET`.slice(0, 4000);
+      try { await api().send(bot, note); } catch (e) { for (const f of fails) s.failSeen.delete(f[2]); console.error(`persona boards failed: failure note on ${bot}: ${e.message}`); }
+    }
+    const eligible = act.filter((j) => now - j.startedAt >= openAfterMs());
     if (!B && !eligible.length) {
       if (act.length && !s.openTimer) {
         const wait = Math.max(50, Math.min(...act.map((j) => openAfterMs() - (now - j.startedAt))));
@@ -172,16 +210,15 @@ async function tick(bot) {
       }
       return;
     }
-    const text = textFor(bot, now);
-    if (!text) { if (B) { const old = B; delete state[bot]; await unpin(api(), bot, old); await saveState(); } return; }
+    const text = textFor(bot, now) || (B ? closingText(bot, now) : null);
+    if (!text) return;
     if (B && text === B.text) return;
     const A = api();
-    { const { mine, waiting } = jobsFor(bot, now); for (const j of [...mine, ...waiting]) s.seen.add(j.id); }
     s.last = Date.now();
     if (!B) {
       const messageId = await A.send(bot, text);
       state[bot] = { messageId, text, openedAt: Date.now() };
-      if (act.length) await pin(A, bot, state[bot]); else delete state[bot]; // a failure posted on its own is never pinned
+      if (act.length) await pin(A, bot, state[bot]); else delete state[bot]; // (opens only for a running job)
       await saveState();
       Promise.resolve(A.log ? A.log(bot, `[${nameOf(bot)}'s live progress board posted; it updates in place as they work]`) : null).catch(() => {});
     } else {
@@ -245,4 +282,4 @@ function track(persona, title, { from = '', kind = 'handoff', afterMs = 0, first
 const handoff = (to, from, task) => track(to, `${nameOf(from)} → ${short(task) || 'a task'}`, { from, kind: 'handoff' });
 const turn = (persona, userText) => track(persona, `Answering: ${short(userText, 40) || 'his message'}`, { kind: 'turn', afterMs: deps && deps.turnAfterMs != null ? deps.turnAfterMs : TURN_AFTER_MS, first: 'Reading it' });
 
-module.exports = { KEY, TURN_AFTER_MS, enabled, workerLines, boardBot, jobsFor, forWorkers, textFor, activeFor, kick, tick, track, handoff, turn, short, _setDeps: (d) => { deps = d; state = null; per.clear(); switchCache = true; }, _state: () => state };
+module.exports = { KEY, TURN_AFTER_MS, FAIL_NOTE_MS, failuresFor, closingText, enabled, workerLines, boardBot, jobsFor, forWorkers, textFor, activeFor, kick, tick, track, handoff, turn, short, _setDeps: (d) => { deps = d; state = null; per.clear(); switchCache = true; if (d && d.boot != null) BOOT = d.boot; }, _state: () => state };
