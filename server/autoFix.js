@@ -172,7 +172,11 @@ async function afterRestart(kind, reason) {
     return require('./loud').tellAra('autofix:skip', `About that restart: J.A.R.V.I.S. isn't starting another auto-fix, because ${state.sig === sig ? 'he already looked into this same problem today' : `one already ran in the last ${Math.round(GAP_MS() / 3600000)} hours`}. If it keeps happening, tell him and he'll dig in.`);
   }
   await setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind, started: false })).catch(() => {});
-  setTimeout(() => {
+  // A second copy of the server (not the one at the public address) never starts a fix job: the live
+  // server would refuse that job's token, so it could read nothing (jobs #423, #452, #464). Checked during the delay.
+  const copy = require('./redeploy').notLive().catch(() => null);
+  setTimeout(async () => {
+    if (await copy) return console.error('auto-fix failed: not started, this process is a second copy of the server and not the live one');
     run(kind, reason).then(() => setSetting('auto_fix', JSON.stringify({ last_at: Date.now(), sig, kind, started: true })).catch(() => {})).catch((e) => {
       console.error('auto-fix failed:', e.message);
       require('./loud').tellAra('autofix:start', `The server ${kind}, and J.A.R.V.I.S. couldn't start looking into it: ${e.message.slice(0, 200)}. Ask him to check [SERVER_LOGS].`);
