@@ -48,3 +48,20 @@ Proof: `viewer/render.mjs` with `opts.relax: 1`; a stand->sit fade ends within 0
   picks it up). True open pumps need MakeHuman's shoe library, i.e. a Blender rebuild (`build_character.py`), which would also
   redo her face bake.
 - Shoe check 2026-12-12: A.R.A., Jackie, S.T.E.P.H.A.N.I.E., A.I.S.H.A. clean; Resident 3's sandals pushed out 12 mm (toes showed).
+
+## Skin under clothes fades out at the garment edges (2026-12-17, worker #475)
+
+`fix_rig.py` step 3 used to push every covered body vertex in a flat 8 mm, which left a step in the skin wherever a garment ends
+(waistband, cuffs, collars, hems) and pulled UV-seam copies apart. Now (`skin_inset.py`, maths in `inset_taper.py`):
+- seam copies are welded and move together, along one normal;
+- covered = a ray from 6 mm inside the skin outward hits a garment within 8 cm (catches skin already poking through);
+- a covered spot right beside bare skin sinks only so far that the skin where it actually goes under the cloth is at most 2.5 mm
+  deep (`border_cap`, the cover's end found along each edge with rays every ~2 mm); every other covered spot gets the full 8 mm,
+  fading (smoothstep, 18 mm) near a garment's open edge (a loose cuff you can see into);
+- over the legs, skirts / dresses / coats keep the full 8 mm, hem included: their hems swing over the thighs when seated.
+fix_rig prints the proof: `skin depth where it goes under a garment X mm (flat 8 mm inset: Y)`.
+
+**Built GLBs:** `BLENDER=<blender 4.2 with MPFB2> node tools/characters/retaper.js all` rebuilds each character raw, checks the
+shipped body is that build plus the old flat inset (refuses otherwise) and patches only the body's positions and normals in place
+(marked `skinInset: tapered-475`, never twice). Re-run it after any GLB ship made with the old fix_rig.
+`node server/scripts/test-character-inset.js` (with `BLENDER` and `RETAPER_RAW` set it also checks a real body).
