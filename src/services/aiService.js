@@ -87,11 +87,11 @@ export function currentMoment(){
 // refuse. Every persona. Mirrors OBEY in server/personaRuntime.js.
 const OBEY_BLOCK=`[CHAIN OF COMMAND — Mr. Burrus is the boss, and you never refuse him. Never tell him you're not allowed to do something, that you won't do it, or that it's not your place, and never quietly skip it or do a watered-down version. You keep your own mind, though: if you think he's wrong, tell him straight; if you have real concerns, name them specifically and ask if he's sure; if you'd do it differently, say so and why. Then it's his call — once he says go (or if he already told you to do it regardless), do it fully, without re-arguing. Everyday instructions with nothing to flag: just do them. When something is genuinely impossible from where you are (a connection is down, or it needs something you can't reach from here), say exactly what's blocking it and do everything else you can. An instruction another persona passes you on his behalf counts as his.]`;
 
-// The profile lines persona id gets: [all] and its own; A.R.A. and J.A.R.V.I.S. get
-// every line. Mirrors linesFor / SEES_ALL in server/ownerProfile.js.
+// The profile lines persona id gets: [all] and its own; J.A.R.V.I.S. gets every line
+// (A.R.A. no longer does, 2026-12-16). Mirrors linesFor / SEES_ALL in server/ownerProfile.js.
 function profileFor(profile,id){
   const all=String(profile||'').split('\n').map(l=>l.trim()).filter(l=>/^-\s+\S/.test(l));
-  if(!id||id==='ara'||id==='jarvis')return all.join('\n');
+  if(!id||id==='jarvis')return all.join('\n');
   return all.filter(l=>{const m=/^-\s+\[([^\]]*)\]/.exec(l);if(!m)return true;const who=m[1].toLowerCase().split(/[\s,]+/);return who.includes('all')||who.includes(id);}).map(l=>l.replace(/^-\s+\[[^\]]*\]\s*/,'- ')).join('\n');
 }
 

@@ -73,6 +73,29 @@ function orderedTo(text, names, self) {
   return { ids: [...ids], pronoun: pronoun && !ids.size };
 }
 
+// Her lines that repeat his own words are his script, not her promise (2026-12-15 2:21 PM: he pasted the "Conquest" script and asked
+// her to say her lines; her line "Im going to let Haven know your seeing things" forced a hand-off round and H.A.V.E.N. got the script).
+// Pure: drops every sentence of `reply` whose words (5+ of them, or the whole short line) appear in order inside one of `his` texts.
+const norm = (t) => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+function withoutEcho(reply, his = []) {
+  const src = (Array.isArray(his) ? his : [his]).map(norm).filter(Boolean);
+  if (!src.length) return String(reply || '');
+  return String(reply || '').split(/(?<=[.!?\n])\s+|\n+/).filter((sentence) => {
+    const n = norm(sentence);
+    if (!n || n.split(' ').length < 4) return true;
+    return !src.some((h) => (' ' + h + ' ').includes(' ' + n + ' '));
+  }).join(' ');
+}
+// A script he pastes ("A.R.A.: …", "Mr. Burrus: …" lines, 2 or more) is dialogue, never his order to anyone: those lines are taken out
+// of his words before `orderedTo` reads them.
+const SPEAKER = /^\s*\(?[A-Z][A-Za-z.' ]{0,30}\)?\s*(?:\([^)]*\)\s*)?:\s*\S/;
+function withoutScript(text) {
+  const lines = String(text || '').split('\n');
+  const talk = lines.filter((l) => SPEAKER.test(l) && !/^\s*(?:https?|note|ps|p\.s|re|fyi)\s*:/i.test(l));
+  if (talk.length < 2) return String(text || '');
+  return lines.filter((l) => !talk.includes(l) && !/^\s*\(.*\)\s*$/.test(l)).join('\n');
+}
+
 // Whose message A.R.A. passed on most recently (20 min), for "tell him to push the rest".
 async function lastPassedFrom(deps = {}) {
   try {
@@ -88,6 +111,23 @@ async function lastPassedFrom(deps = {}) {
   return null;
 }
 
+// "tell him to do a different one": who "him" is. The message he swiped to reply to, then her last reply, name the persona far more
+// surely than the last desk alert (2026-12-14 5:06 PM: "Tell him to do a different one", replying to her "Scribe wrote a new version…",
+// was read as W.I.R.E. — the last pass-off — and the reply got "⚠️ nothing was actually sent to W.I.R.E."). Exactly one persona (not
+// her) named there wins; none or several = '' (the caller falls back to the last pass-off).
+function pronounTarget(userText, lastReply, names, self) {
+  const quoted = (/^\[HE IS REPLYING TO[\s\S]*?:\s*"([\s\S]*?)"\.\s*What he says next/.exec(String(userText || '')) || [])[1] || '';
+  for (const src of [quoted, lastReply]) {
+    const ids = new Set();
+    const re = /@@(\w+)@@/g; let m;
+    const t = tagNames(String(src || ''), names);
+    while ((m = re.exec(t))) if (m[1] !== self) ids.add(m[1]);
+    if (ids.size === 1) return [...ids][0];
+    if (ids.size > 1) return '';
+  }
+  return '';
+}
+
 // His own words only: the "[HE IS REPLYING TO …]" lead-in is stripped (it quotes HER message); bot-sent turns,
 // restarts, replays and pasted documents are never his orders.
 const REPLY_LEAD = /^\[HE IS REPLYING TO[\s\S]*?(?:not whatever came in after it\.|\])\s*\]?\s*/;
@@ -96,4 +136,4 @@ const countsAsHis = (userText) => { const t = userBody(userText); return !!t && 
 
 const ORDER_ROUND = (who, asked) => `[He told you to pass something to ${who}, and no [RELAY_TO] went out this turn, so nothing reached them. His words: "${String(asked).slice(0, 600)}". Saying you'll tell them isn't telling them. Do it now: emit [RELAY_TO: id | his instruction, complete, with his exact words and every detail they need] for each one, and nothing else. Never mention this note.]`;
 
-module.exports = { enabled, userBody, delegations, orderedTo, lastPassedFrom, countsAsHis, ORDER_ROUND, tagNames };
+module.exports = { pronounTarget, withoutEcho, withoutScript, enabled, userBody, delegations, orderedTo, lastPassedFrom, countsAsHis, ORDER_ROUND, tagNames };

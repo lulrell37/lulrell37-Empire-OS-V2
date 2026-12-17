@@ -276,13 +276,16 @@ async function araScript(text, userText, { relay = false } = {}) {
 // every engine failed; `error` says why the persona's own voice didn't work.
 // `scripted`: the text is already A.R.A.'s spoken script (the morning brief).
 // `relay`: it reached her from the desks, so a persona named up top owns it.
-async function voiceNote(personaId, replyText, { userText = '', scripted = false, relay = false, voiceId, noEleven = false } = {}) {
+async function voiceNote(personaId, replyText, { userText = '', scripted = false, relay = false, voiceId, noEleven = false, ownTurn = false } = {}) {
   // voiceId: use this ElevenLabs voice instead of the persona's own (group chat default).
   // noEleven: skip ElevenLabs (out of credits) and go straight to the backup voice.
   let text = speakNames(String(replyText || '').trim()); // "J.A.R.V.I.S." is said "Jarvis"
   if (!text) return { ogg: null };
   if (personaId === 'ara') {
-    if (!scripted) text = speakNames(await araScript(text, userText, { relay })).replace(/\[(?:breathy|breathily)\]\s*/gi, ''); // not in her voice, though the shared EMOTION block offers it
+    // Recording a scene with him (server/araScene.js): her own lines are said as written, no script pass and no mood (2026-12-15: the
+    // pass turned "See what!?" into talk about the drills and "cool" take after take). Things passed to her are still scripted.
+    const scene = !scripted && !relay && ownTurn ? await require('./araScene').active().catch(() => null) : null;
+    if (!scripted && !scene) text = speakNames(await araScript(text, userText, { relay })).replace(/\[(?:breathy|breathily)\]\s*/gi, ''); // not in her voice, though the shared EMOTION block offers it
     text = noWhisper(text); // she never whispers (owner, 2026-11-26)
   }
   let error;

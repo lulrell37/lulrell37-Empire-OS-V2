@@ -78,9 +78,12 @@ const PINNED = [
   '- [all] Before scoping any job, read [WORKER_STATUS] and [OPEN_THREADS]: work already done, running or waiting to ship is never started again; list it as done and scope only what is left (2026-12-10)',
   '- [all] A formatting order for a lesson or answer ("keep it together", "not one big paragraph", "separate X") is a standing rule for every following reply, not only the next one; apply it without being told twice (2026-12-10)',
 ];
-// These see every line: A.R.A. runs the team and J.A.R.V.I.S. builds for all of it.
-// Mirrored in src/services/aiService.js (profileFor).
-const SEES_ALL = new Set(['ara', 'jarvis']);
+// J.A.R.V.I.S. sees every line: he builds for all of it. Mirrored in src/services/aiService.js (profileFor).
+// A.R.A. no longer does (worker #465, review of Dec 13-16): with every persona's lines she carried 227 rules, ~54,000 characters
+// (~13,500 tokens) of them, 95+ written for other personas (56 for J.A.R.V.I.S. alone: worker ledgers, branches, Empire City), with
+// near-duplicates and older rules a newer one replaced. She answered by matching rule text instead of what he meant. She gets the
+// [all] lines and her own, like every other persona; a teammate's rules are that teammate's.
+const SEES_ALL = new Set(['jarvis']);
 
 function enabled() { return String(process.env.OWNER_PROFILE || '').toLowerCase() !== 'off'; }
 
@@ -95,6 +98,9 @@ Only include what HE said or clearly showed (a correction, an instruction, a dec
 // Pinned lines he has since changed (old wording, exact): dropped from the stored profile so the new pinned line
 // is the only one (2026-12-11: "the Empire works in unison" was replaced by "your chat stays yours").
 const RETIRED = [
+  // 2026-12-15 2:29 PM ET to A.R.A.: "I don't know why you say that as a standing rule. I just wanted you to say it for that. Undo that
+  // rule". It was a take direction while recording a scene, saved by the standing-rule saver; nothing could remove it (worker #465).
+  "- [ara] When saying 'here we go', sound sarcastic and annoyed and say nothing else. (2026-12-15)",
   '- [all] The Empire works in unison: when a topic touches another persona\'s lane, that persona does its part automatically without him naming them, and each chains the next step (a new business or channel: S.A.G.E. researches what it earns, A.T.L.A.S. adds it to the business list with targets); anything that sends, posts, buys, deletes or trades still needs his OK (2026-11-23)',
   '- [all] New venture, fixed order (2026-11-23): whenever he says he wants to start anything (business, channel, product, project, idea), to any persona, S.A.G.E. researches it first, then A.T.L.A.S. adds it as a business with monthly and weekly targets if it makes money, then every persona whose lane it touches does its part (copy, brand, legal, leads…), and the result comes back to whoever he told, who reports it; sending, posting, buying, deleting and trading still need his OK',
   '- [all] When he asks for ONE persona\'s work ("have Sage research…", "tell her…"), do exactly that and pass nothing on to any persona he did not name: no extra hand-offs to W.O.K.E., A.T.L.A.S. or anyone else unless he asks or the task cannot be done without them (then say so first). He said so himself: "I didn\'t tell you to send anything to Woke… that\'s all I asked. Don\'t let that happen again." This overrides the unprompted lane hand-offs for that case (2026-12-08)',
@@ -113,6 +119,17 @@ const RETIRED_LIKE = [
   /^say exactly what a switch status receipt says: "still off, never touched" is not "\s*$/i,
   /^a busy clip-scan \(or similar\) lock must always show which job is holding it and how\s*$/i,
   /^a background brief holds only what he said yes to: .*while he has apk builds on hold/i,
+  // 2026-12-16 (worker #465, A.R.A.'s review): a cut-off fragment, a stray tag, and the older copies of rules a newer, fuller line
+  // replaced (the newer copy stays). Every persona was reading both copies of each.
+  /^say exactly what\s*$/i,
+  /^\[[a-z, ]+\]\s*$/i,
+  /^j\.a\.r\.v\.i\.s\.'s workers are him: everything about them, their questions included/i,
+  /^j\.a\.r\.v\.i\.s\. and his workers are one j\.a\.r\.v\.i\.s\. in two roles/i,
+  /^before saying a worker is or is not running, read \[worker_status\]/i,
+  /^never call j\.a\.r\.v\.i\.s\.'s or a\.r\.a\.'s background workers "workers" to him/i,
+  /^when his words could mean two different scopes .*\(2026-12-10\)\s*$/i,
+  // Replaced by his 2026-12-07 decision: J.A.R.V.I.S.'s session is fresh after 5 quiet minutes, not an hour.
+  /^session resets every night at midnight eastern, and also after an hour of no talking/i,
 ];
 const retiredLike = (l) => RETIRED_LIKE.some((re) => re.test(l) || re.test(body(l)));
 // A line's text without its "- [who]" prefix, for matching.
@@ -188,7 +205,7 @@ async function mirror(next) {
 }
 
 const MAX_RULE = 2500;
-const SET_RULE_TOOLS = ' - [SET_RULE: who | the rule] — save a standing rule he just stated, at once (not at the next 6-hourly profile pass). who = all, or persona id(s) comma-separated (e.g. talon, or atlas, ara). Only when he states a lasting rule in his own message ("from now on…", "always…", "never…"), worded as he said it; not for one-off tasks. Reply that it is saved only after the receipt says so; a receipt that says "not saved" means it did NOT save: tell him that and fix it (e.g. split a long rule into pieces under 2500 characters). Asking you to tell, narrate or explain something (your backstory, a story) is answered in words, never with or instead of a tag.';
+const SET_RULE_TOOLS = ' - [SET_RULE: who | the rule] — save a standing rule he just stated, at once (not at the next 6-hourly profile pass). who = all, or persona id(s) comma-separated (e.g. talon, or atlas, ara). Only when he states a lasting rule in his own message ("from now on…", "always…", "never…"), worded as he said it; not for one-off tasks. Reply that it is saved only after the receipt says so; a receipt that says "not saved" means it did NOT save: tell him that and fix it (e.g. split a long rule into pieces under 2500 characters). Asking you to tell, narrate or explain something (your backstory, a story) is answered in words, never with or instead of a tag. A direction for one line, one take or one task ("say it again, sound annoyed") is never a standing rule.\n - [DROP_RULE: words from the rule] — when he takes a standing rule back ("undo that rule", "that is not a rule"): quote the rule\'s own words; it is removed at once. Say it is gone only after the receipt says removed.';
 
 // "who | rule" → { who, rule }. who is checked against the roster; unknown → error.
 function parseRule(arg, known = ids()) {
@@ -219,10 +236,37 @@ async function setRule(arg, { asked = '', persona = '' } = {}) {
   return `SET_RULE: ✓ saved ${p.who[0] === 'all' ? 'for the whole team' : 'for ' + p.who.join(', ')} — ${p.rule} (${date}). It's in every affected persona's prompt from their next turn.`;
 }
 
+// [DROP_RULE: words from the rule] — he takes a standing rule back (2026-12-15 2:29 PM: "Undo that rule" to A.R.A.; no tag could remove
+// one, so it stayed in her prompt). Only on his own message. The line whose words best contain his words is removed (its old version is
+// kept by profileHistory, like every profile write); several equally good matches = nothing removed and they're listed; a PINNED line
+// can't be removed this way.
+const words = (t) => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/^-\s+(\[[^\]]*\]\s*)?/, '').replace(/\(\d{4}-\d{2}-\d{2}\)\s*$/, '').match(/[a-z0-9]+/g) || [];
+function matchRules(query, profile) {
+  const q = [...new Set(words(query).filter((w) => w.length > 2))];
+  if (!q.length) return [];
+  const pinned = new Set(PINNED.map(body));
+  return String(profile || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l) && !pinned.has(body(l)))
+    .map((l) => { const w = new Set(words(l)); return { line: l, score: q.filter((x) => w.has(x)).length / q.length }; })
+    .filter((x) => x.score >= 0.6).sort((a, b) => b.score - a.score);
+}
+async function dropRule(arg, { asked = '' } = {}) {
+  if (!require('./ownerWords').own(asked)) return 'DROP_RULE: nothing removed — only his own message can take a standing rule back.';
+  const now = await current();
+  const hits = matchRules(arg, normalize('', now));
+  if (!hits.length) return `DROP_RULE: nothing removed — no standing rule matches "${String(arg).slice(0, 120)}". Quote more of its words.`;
+  const best = hits.filter((h) => h.score === hits[0].score);
+  if (best.length > 1) return `DROP_RULE: nothing removed — ${best.length} rules match equally; quote more words from the one he means:\n${best.slice(0, 5).map((h) => h.line).join('\n')}`;
+  const line = best[0].line;
+  const next = normalize(`REMOVED: ${line}`, now);
+  await require('./profileHistory').replace(KEY, next, `[DROP_RULE] ${line.slice(0, 80)}`);
+  await mirror(next);
+  return `DROP_RULE: ✓ removed — ${line}. It's out of every persona's prompt from their next turn.`;
+}
+
 // The block persona `id`'s prompt carries.
 async function profileBlock(id) {
   const p = linesFor(normalize('', await current().catch(() => '')), id);
   return p ? `[HOW MR. BURRUS WORKS — learned from his conversations with the whole team; follow it without being told again. If he contradicts a line, he wins and the profile updates:\n${p}\n]` : '';
 }
 
-module.exports = { RETIRED, RETIRED_LIKE, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
+module.exports = { dropRule, matchRules, RETIRED, RETIRED_LIKE, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };

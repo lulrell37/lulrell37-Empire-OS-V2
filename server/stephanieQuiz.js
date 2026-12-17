@@ -106,7 +106,7 @@ const d = () => ({
   }),
   // His last message in her chat (Telegram and the app share tg_messages), for the morning lesson hold.
   lastHeard: async () => {
-    const { rows } = await require('./db').query("SELECT MAX(ts) AS ts FROM tg_messages WHERE persona = 'stephanie' AND role = 'user'");
+    const { rows } = await require('./db').query("SELECT MAX(ts) AS ts FROM tg_messages WHERE persona = 'stephanie' AND role = 'user' AND content NOT LIKE '[SENT ON YOUR OWN%' AND content NOT LIKE '[The server restarted%'");
     return Number(rows && rows[0] && rows[0].ts) || 0;
   },
   lesson: () => require('./stephanieCourse').loadLesson(),
@@ -141,6 +141,7 @@ async function isOn() {
 // The morning lesson comes first (Build List #10): until the day's first set has gone out, the drill waits while a
 // lesson started today is still in progress (planned with [LESSON_PLAN], not checked off), unless he has been quiet in
 // her chat for LESSON_QUIET_MIN (60) minutes. Pure: lesson = app_settings.stephanie_lesson, lastHeard = ms.
+const ACTIVE_MS = (Number(process.env.STEPH_ACTIVE_MIN) || 30) * 60e3;
 const LESSON_QUIET_MS = (Number(process.env.STEPH_LESSON_QUIET_MIN) || 60) * 60e3;
 function lessonHold({ lesson, lastHeard = 0, lastSetAt = 0, now = Date.now() }) {
   const today = dayET(now);
@@ -179,6 +180,12 @@ async function tick({ force = false, now = new Date() } = {}) {
     if (last.shortAt && t - last.shortAt < SHORT_QUIET_MS) return { skipped: 'he answered it (short set); waiting for him to say which one he skipped' };
     const reminders = last.reminders || 0;
     if (last.escalated) return { skipped: 'waiting on his answers (A.R.A. already told him)' };
+    // He is talking with her right now (a lesson, a question): the set isn't being ignored, so no reminder and no telling-off from
+    // A.R.A. while he's active in her chat (2026-12-15 10:30 AM: mid-lesson, A.R.A. told him off "furious" for a set he had asked
+    // S.T.E.P.H.A.N.I.E. at 10:01 to hold until the lesson was done, and her mood carried it into every reply for hours).
+    let heardNow = 0;
+    try { heardNow = await d().lastHeard(); } catch (e) { console.error(`stephanie quiz failed: last message: ${e.message}`); }
+    if (heardNow && t - heardNow < ACTIVE_MS && heardNow > last.at) return { skipped: `he is in her chat right now (last message ${Math.round((t - heardNow) / 60000)} min ago); the set waits` };
     if (reminders < REMIND_MAX) {
       await d().send(reminderText(last.questions, reminders + 1, last.at, last.word));
       await setSetting('steph_quiz', JSON.stringify({ ...last, reminders: reminders + 1, remindedAt: t }));
