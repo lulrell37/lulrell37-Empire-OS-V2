@@ -20,7 +20,7 @@ export const CHAR_PREFETCH=40;
 export const RES_LOAD=200;
 
 const cache=new Map();
-async function loadGLB(path){
+export async function loadGLB(path){
   if(cache.has(path))return cache.get(path);
   const p=(async()=>{const buf=await fetchBuf(path);
     return new Promise((res,rej)=>new GLTFLoader().parse(buf,'',res,rej));})();
@@ -38,10 +38,15 @@ const WALK_SPEED=1.6;
 export class RiggedBody{
   constructor(id,anims,opts={}){this.id=id;this.anims=anims;this.group=new THREE.Group();this.casual=!!opts.casual;
     this.models={};this.active=null;this.state={sit:false,phase:'stand',clip:null,hold:0};this.wantHi=false;this.hiLoading=false;this.ready=false;}
-  async init(){const lod=await loadGLB(charPath(this.id,true));this.models.lod=this._make(lod);this._show('lod');this.ready=true;return this;}
-  _make(gltf){const root=cloneSkel(gltf.scene);root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
+  async init(){this.models.lod=await this._load(true);this._show('lod');this.ready=true;return this;}
+  // one detail level of this body (lod: the light copy). simBody.js overrides it to build a Create-A-Empire SIM on the same rig.
+  async _load(lod){return this._make(await loadGLB(charPath(this.id,lod)));}
+  _make(gltf){return this._wrap(cloneSkel(gltf.scene));}
+  // after(root): runs once the relaxed stand has measured the bind pose (a sim's proportions go on there, simBody.js)
+  _wrap(root,after){root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
       const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=4;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;}});}});
     let relax=null;try{relax=makeRelaxedStand(root);}catch(e){console.warn('relaxed stand failed',this.id,e&&e.message);}   // bind pose: before any clip
+    if(after)after(root);
     const mixer=new THREE.AnimationMixer(root);return{root,mixer,actions:{},cur:null,relax};}
   // Advance one model: rest the bones the stand touches, run the clips, then lay the stand over them by how much a standing clip shows.
   _tick(m,dt){if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;
@@ -58,7 +63,10 @@ export class RiggedBody{
   _play(m,name,{loop=true,fade=.3,time=0,scale=1}={}){if(!m)return;if(m.curName===name&&m.curLoop===loop){m.cur.timeScale=scale;return;}
     const clip=this._clip(name);if(!clip)return;const a=m.mixer.clipAction(clip);a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);a.clampWhenFinished=!loop;a.timeScale=scale;a.time=time;
     if(m.cur&&fade>0){a.fadeIn(fade).play();m.cur.fadeOut(fade);}else{if(m.cur)m.cur.stop();a.play();}m.cur=a;m.curName=name;m.curLoop=loop;m.curScale=scale;}
-  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const g=await loadGLB(charPath(this.id,false));this.models.hi=this._make(g);if(this.wantHi)this._show('hi');}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
+  // per-model clones a subclass made (simBody.js: its own materials and fitted layers); the shared GLB stays in the cache
+  _free(m){}
+  dispose(){this.dead=true;for(const k of Object.keys(this.models)){const m=this.models[k];try{m.mixer.stopAllAction();}catch(e){}this._free(m);}this.models={};this.active=null;this.ready=false;if(this.group.parent)this.group.parent.remove(this.group);}
+  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const m=await this._load(false);if(this.dead){this._free(m);}else{this.models.hi=m;if(this.wantHi)this._show('hi');}}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
   // distance to camera -> which model shows. Full detail loads the first time you get close.
   lod(dist){if(!this.ready)return;this.wantHi=dist<LOD_NEAR;if(STREAMED&&!this.wantHi&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}else if(this.activeKey!=='lod'&&dist>LOD_NEAR*1.25)this._show('lod');
     this.group.visible=dist<LOD_FAR_HIDE;}
