@@ -58,6 +58,21 @@ ok(hits.filter(h=>/\/npc\//.test(h)).length===nb,'a persona never goes through t
 // ---- nothing texts first and nothing runs in the background
 const gc=grokCalls.length;await J(`for(let k=0;k<100;k++)g.step(.1);return 1`);await new Promise(r=>setTimeout(r,1500));
 ok(grokCalls.length===gc,'no Grok call without his text');
+// ---- residents go in Contacts too (only the first person was being added: residents had no gender, worker #444)
+r=await J(`const a=g.residents.list[0];g.setMode('city');g.P.x=a.x+1.5;g.P.z=a.z;g.P.path=null;a.path=null;g.talkToActor(a);for(let k=0;k<200&&!g.dlg;k++)g.step(.05);const c=g.life.contacts()['actor:'+a.id]||null;const bye=[...document.querySelectorAll('#dlg button')].find(x=>/Goodbye/.test(x.textContent));if(bye)bye.click();return {dlg:g.dlg,c}`);
+ok(r.c&&r.c.gender==='female','talking to a resident adds her to Contacts too '+JSON.stringify(r.c&&{n:r.c.name,g:r.c.gender}));
+// ---- the person he talks to stays in front of him for the whole talk, then goes back to their walk
+r=await J(`const n=g.crowd.list[5];g.P.x=n.x+1.2;g.P.z=n.z;g.P.path=null;g.talkToNpc(n);for(let k=0;k<200&&!g.dlg;k++)g.step(.05);const x0=n.x,z0=n.z;for(let k=0;k<400;k++)g.step(.1);
+  const stay={dlg:g.dlg,held:g.talkHold.active,moved:Math.hypot(n.x-x0,n.z-z0),gap:Math.hypot(n.x-g.P.x,n.z-g.P.z)};const bye=[...document.querySelectorAll('#dlg button')].find(x=>/Goodbye/.test(x.textContent));if(bye)bye.click();for(let k=0;k<10;k++)g.step(.1);return {stay,after:g.talkHold.active}`);
+ok(r.stay.dlg&&r.stay.held&&r.stay.moved<0.01&&r.stay.gap<3,'40 s into a talk the person is still in front of him '+JSON.stringify(r.stay));
+ok(r.after===false,'Goodbye lets them go back to their walk');
+// ---- relationships: a People-list tap erases nothing; family keeps romance; a save from a copy with nobody keeps them all
+r=await J(`const R=g.life.rel('npc:3');Object.assign(R,{friend:40,romance:30,last:Date.now(),t:Date.now(),name:'Tomás'});const R2=g.life.rel('npc:1');Object.assign(R2,{friend:20,last:Date.now(),t:Date.now(),name:'Dee'});await g.life.save(true);
+  g.ui.openPhone('people');const row=document.querySelector('#phone .scr [data-id="npc:3"]');row.click();const mid=JSON.stringify(g.life.s.rel);const fam=document.querySelector('#phone .scr [data-fam="npc:3"]');fam.click();
+  return {afterTap:JSON.parse(mid)['tarell:npc:3'],fam:g.life.s.rel['tarell:npc:3'],n:Object.keys(g.life.s.rel).length}`);
+ok(r.afterTap.romance===30&&!r.afterTap.family&&r.fam.family===true&&r.fam.romance===30&&r.n>=2,'a tap only opens the choice; Mark as family keeps romance '+JSON.stringify(r));
+r=await J(`const keep=g.life.s.rel;g.life.s.rel={};g.life.dirty=true;await g.api.put('/game/state',{state:{...g.life.s,rel:{},savedAt:Date.now()}});const st=(await g.api.get('/game/state')).state;g.life.s.rel=keep;return Object.keys(st.rel||{})`);
+ok(r.includes('tarell:npc:3')&&r.includes('tarell:npc:1'),'a save carrying no relationships keeps every one on the server '+JSON.stringify(r));
 // ---- reload, local save wiped: contacts come back from the server save, the thread from the server
 await J(`await g.life.save(true);localStorage.removeItem('empire-city-life');return 1`);
 ok(await b.open(page),'reload ok');
