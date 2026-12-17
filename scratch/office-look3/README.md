@@ -107,5 +107,10 @@ Rules in `src/sim.js` (no three.js, saved in the game state as `sim`), the ⭐ L
 - **The car:** parked in front of his house; tap it to drive (arrows / WASD or the on-screen pedals), 🅿️ to park (the spot is saved).
   It only drives on open ground inside the area. Model: Khronos glTF sample "Car Concept" by Eric Chadwick / DGG, CC-BY 4.0
   (fetched by `fetch-city-assets.mjs`, not in the repo).
+- **In the world (run 2):** workplace and street-spot signs in the city (12, only the area he is in; apply / work a shift / the street
+  jobs that fit each spot run from the sign), Batman walks beside him on patrol, every household member is drawn (babies in a bassinet
+  at home, toddlers and kids on rigged bodies with a child's head scale), a pregnancy shows as a bump in her own top's material.
+- Publishing: the four family bodies (`assets/models/characters/{elisa,dina,deandre,dino}[_lod].glb`) and the car model must be in the
+  pack, so publish with a full `server/scripts/publish-city.sh` (not `--no-build`, not `js-build.mjs` on an old build).
 - Check: `node test-life.mjs` (q=low, 640x360, memory watchdog; `SHOTS=1` saves stills), `node server/scripts/test-city-life-sim.js`;
   clip: `node life-clip.mjs`.
