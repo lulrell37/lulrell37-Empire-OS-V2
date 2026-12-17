@@ -87,3 +87,26 @@ chapel, Stephanie's bedroom on the villa gallery, glassware and instruments in t
 `estateCatalog.js` now takes Kenney OBJ (`KN`) and KayKit (`KY`) pieces too; `pack-city.mjs` packs them.
 Check: `node test-interiors.mjs` (q=low, no screenshots: every piece loads, every interaction point reachable, nothing on a fixture);
 stills: `node interior-views.mjs <prefix> [view]` (q=low, 640x360).
+
+## Create-A-Empire SIM (worker #468, 2026-12-17)
+
+Mr. Burrus's own characters, built in the game: the phone's **Create-A-Sim** app (or tap a placed sim → Edit) opens a full-screen
+creator (`src/simCreator.js`). A sim is a spec (`src/simSpec.js`, pure): a base body, a face (any body's baked face), hair (any
+body's, or none), colours (skin, hair, brows, eyes, each garment), garments hidden or recoloured, layers borrowed from any body's
+wardrobe (each its own colour and fit), proportions and shape. No cap on how many sims or layers.
+- **Proportions** are bone scales (height, build, upper body, pelvis, arms, hands, legs, feet, neck, head size and shape).
+- **Shape** is the flesh itself (`src/simShape.js`): thighs, calves, arms, waist, belly, bust, glutes, hip and shoulder width, neck,
+  and the face's structure (jaw, chin, cheeks, nose width / length / size, lips, forehead, eye size and spacing). Each vertex of the
+  body and everything worn on it moves in the bind pose by the skeleton's own skin weights, so clothes move with the skin and the
+  photo texture rides along. Ranges go well past normal (slim-thick, bodybuilder, giants, tiny); presets: Average, Slim, Slim-thick,
+  Athletic, Curvy, Heavy, Bodybuilder, Tall, Petite. A mesh slider rebuilds the body once he stops moving it.
+- **Same pipeline as everyone:** `SimBody` extends `RiggedBody` on the photo-built 65-bone rig (`assets/models/characters`), so the
+  light copy far away and the full-detail copy within `LOD_NEAR` are the same as the residents'. Each sim owns its materials and
+  shaped geometry; the shared GLBs are never changed.
+- **Saved** in the game's save (`life.js` `sims`, synced through `/game/state`; the server keeps every sim across devices,
+  `server/cityGame.js` `mergeSims`, newest edit wins, deletes kept as tombstones).
+- **In the world** (`SimPeople`): a placed sim is drawn only in the area (or building) he's in, built once the camera is within
+  `RES_LOAD`, freed past 1.3x that or when he leaves the area.
+- Checks: `node test-sims.mjs` (harness, 520x520; `SHOTS=1` writes stills to `out/sims`), `node test-sims-world.mjs` (the built
+  one-file city at `?q=low`, 640x360, memory watchdog: phone → creator → Save + place → reload → near / far / another area),
+  `node ../../server/scripts/test-city-sims.js`.

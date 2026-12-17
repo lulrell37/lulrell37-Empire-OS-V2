@@ -48,11 +48,11 @@ export class SimCreator{
     try{const b=await new SimBody(this.spec,this.anims).init();if(gen!==this.gen||!this.open){b.dispose();return;}
       if(this.body)this.body.dispose();this.body=b;this.stage.add(b.group);b.lod(this.dist());}
     catch(e){this.toast('Could not build that look: '+e.message,4000);}finally{if(gen===this.gen)this.busy(false);}}
-  busy(v){const e=this.$.querySelector('.busy');if(e)e.textContent=v?'Building…':'';}
+  busy(v){this.building=v;const e=this.$.querySelector('.busy');if(e)e.textContent=v?'Building…':'';}
   live(){if(this.body)this.body.update(this.spec);}
   // a mesh slider: rebuild once he pauses (the bone and colour part of the change shows at once)
   soon(){this.live();clearTimeout(this._shapeT);this._shapeT=setTimeout(()=>this.reshape(),180);}
-  reshape(){this.live();if(!this.body||this.body.shapeKey()!==meshKey(this.spec))this.rebuild();}
+  reshape(){if(!this.open)return;this.live();if(!this.body||this.body.shapeKey()!==meshKey(this.spec))this.rebuild();}
 
   // ---- the studio camera: full body, face, or as far away as the world shows the light copy
   dist(){return this.view==='face'?1.2:this.view==='far'?LOD_NEAR*3:4.6;}

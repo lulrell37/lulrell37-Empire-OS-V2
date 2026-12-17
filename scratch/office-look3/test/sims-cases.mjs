@@ -92,3 +92,11 @@ export async function run5({J,ok,shot,E}){
     const g=await new h.SimBody(h.normalizeSpec(h.blankSpec('resident2','G')),h.anims).init();h.scene.add(g.group);g.group.position.x=60;await h.settle(g,1);window.__faces=[f,g];return 1`);await shot('face-shaped');
   await J(`const g=window.__faces[1];const v=new THREE.Vector3();g.group.getObjectByName('Head').getWorldPosition(v);h.camera.position.set(60,v.y+.08,.55);h.camera.lookAt(60,v.y+.07,0);return 1`);await shot('face-plain');
 }
+export async function run6({J,ok}){
+  // ---- 6. every slider at its very end, both ways, on every base: no broken vertices, the body still stands and draws
+  const r=await J(`const out=[];for(const base of ['resident1','resident2','haven']){for(const end of [2,3]){const body={};for(const s of h.SLIDERS)body[s[0]]=s[end];
+      const b=await new h.SimBody(h.normalizeSpec({...h.blankSpec(base,'X'),body}),h.anims).init();await h.settle(b,2);
+      let bad=0;b.group.traverse(o=>{if(o.isSkinnedMesh){const a=o.geometry.attributes.position.array;for(let i=0;i<a.length;i++)if(!Number.isFinite(a[i]))bad++;}});
+      b.group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(b.group);out.push({base,end:end===2?'min':'max',bad,h:box.max.y-box.min.y,low:box.min.y});b.dispose();}}return out`);
+  ok(r.every(x=>x.bad===0&&x.h>.8&&x.h<4&&Number.isFinite(x.low)),'every slider at its minimum and maximum, on three bodies: no broken vertices, a body of sane size ('+r.map(x=>x.base+' '+x.end+' '+x.h.toFixed(2)+'m').join(', ')+')');
+}
