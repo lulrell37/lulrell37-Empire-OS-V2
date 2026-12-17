@@ -48,3 +48,19 @@ Proof: `viewer/render.mjs` with `opts.relax: 1`; a stand->sit fade ends within 0
   picks it up). True open pumps need MakeHuman's shoe library, i.e. a Blender rebuild (`build_character.py`), which would also
   redo her face bake.
 - Shoe check 2026-12-12: A.R.A., Jackie, S.T.E.P.H.A.N.I.E., A.I.S.H.A. clean; Resident 3's sandals pushed out 12 mm (toes showed).
+
+## Surface detail and anti-aliasing (workers #471 / #473, 2026-12-17)
+
+- `pbr_upgrade.py <id>.glb [--force]` adds normal + roughness maps to a FULL-DETAIL copy (`pbr_maps.py`, numpy + pillow):
+  skin 2048 px normal (from the skin texture's own painted detail + faint pores) + 1024 px roughness; woven garments a shared
+  tiled weave; shoes a fine leather grain; glossy garments (roughness <= 0.35: satin, the leather-look skirt), glass, jewellery,
+  eyes and hair none. `_lod.glb` copies are refused. `build_character.py` runs it after export (`--no-pbr` skips it) and lets the
+  skin colour texture go to 4096 px on the full copy when the source has it. v1 (4096 px, stronger) read as stucco up close; v2
+  is a quarter of the slope. Change the strengths in `pbr_maps.py`, bump `FORMAT_VERSION`, rerun with `--force`.
+- Game (`scratch/office-look3/src/rigged.js`): every person within `LOD_NEAR` shows the full copy as before; only the nearest
+  `HI_MAX` (3) wear the relief maps (`makeDetailBudget`, `setDetailMaps` in `src/screens/command/characterMaterials.js`, per
+  body, materials cloned so two copies of one person don't share the switch). The game already had MSAA (`antialias:!mobile`).
+- App (`OfficeScene.js`): iOS GLView `msaaSamples` 4; Android FXAA / 2x supersampling in the desk view (`antiAlias.js`), off
+  for good on any failure.
+- Proof renders: `viewer/render.mjs` with `opts.game` (the game's ACES + image light) and `NOAA=1` + `opts.aa` (the Android path).
+  `node server/scripts/test-character-pbr.js`.
