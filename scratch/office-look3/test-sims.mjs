@@ -24,6 +24,8 @@ up=up&&!b.errors.length;ok(up,'harness loads the animation library '+b.errors.jo
 const SHOTS=!!process.env.SHOTS;if(SHOTS)fs.mkdirSync('out/sims',{recursive:true});
 const shot=async(name)=>{if(!SHOTS)return;const d=await E('window.__h.shot()');fs.writeFileSync(`out/sims/${name}.png`,Buffer.from(d.split(',')[1],'base64'));};
 export {J,ok,shot,b,srv,dog,E};
-const suite=await import('./test/sims-cases.mjs');for(const k of Object.keys(suite).filter(k=>/^run/.test(k)).sort())await suite[k]({J,ok,shot,E});
+// ONLY=run7,run9 runs just those cases
+const only=(process.env.ONLY||'').split(',').filter(Boolean);
+const suite=await import('./test/sims-cases.mjs');for(const k of Object.keys(suite).filter(k=>/^run/.test(k)&&(!only.length||only.includes(k))).sort())await suite[k]({J,ok,shot,E});
 clearInterval(dog);b.close();srv.close();
 console.log(fails?`${fails} FAILED`:'all passed');process.exit(fails?1:0);

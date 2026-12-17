@@ -126,7 +126,7 @@ export function shapeRoot(root, spec) {
     // out as flat panels with the skin poking through. Where the seat is reshaped, the mesh is split finer first (crack-free).
     let g0 = o.geometry; const fine = seatOn ? refine(g0, m, bones, F, inSeat) : null; if (fine) g0 = fine;
     const pa0 = g0.attributes.position; let si = g0.attributes.skinIndex, sw = g0.attributes.skinWeight, wOwn = false;
-    const pa = pa0.clone(), shifted = new Uint8Array(pa.count); let moved = false;
+    const pa = pa0.clone(), shifted = new Uint8Array(pa.count); let moved = false, dr = null;
     for (let i = 0; i < pa.count; i++) {
       const p = tmp.fromBufferAttribute(pa0, i).applyMatrix4(m); add.set(0, 0, 0);
       const rel = q.copy(p).sub(P.pelvis), y = rel.dot(up), x = rel.dot(side), z = rel.dot(fwd);
@@ -155,10 +155,13 @@ export function shapeRoot(root, spec) {
           if (t > 0.5 && nearW && seatAdd.lengthSq() > 1e-6) { if (!wOwn) { wOwn = true; si = si.clone(); sw = sw.clone(); }
             for (let k = 0; k < 4; k++) { si.setComponent(i, k, nearW[k][0]); sw.setComponent(i, k, nearW[k][1]); } } } }
         if (seatAdd.lengthSq() > 1e-10) shifted[i] = 1;
+        if (!skin) { if (!dr) dr = { X: new Float32Array(pa.count), Y: new Float32Array(pa.count), Z: new Float32Array(pa.count), B: new Float32Array(pa.count) };
+          dr.X[i] = x; dr.Y[i] = y; dr.Z[i] = z; dr.B[i] = -seatAdd.dot(fwd); }
       }
       if (faceOn && wHead > 0.3) faceMove(p, add, wHead);
       if (add.lengthSq() > 0) { p.add(add).applyMatrix4(mi); pa.setXYZ(i, p.x, p.y, p.z); moved = true; }
     }
+    const draped = !!(dr && drape(dr, pa, m, mi, shifted)); if (draped) moved = true;
     if (!moved && !fine) continue;
     const g = new THREE.BufferGeometry();
     for (const [k, a] of Object.entries(g0.attributes)) g.setAttribute(k, k === 'position' ? pa : k === 'skinIndex' ? si : k === 'skinWeight' ? sw : a);
@@ -169,14 +172,21 @@ export function shapeRoot(root, spec) {
     g.morphAttributes = g0.morphAttributes; g.computeBoundingSphere();
     if (o.userData.ownGeo) o.geometry.dispose();
     o.geometry = g; o.userData.ownGeo = true; out.push(o);
-    if (seatOn) (skin ? skins : cloths).push({ o, pa, m, mi, shifted, n: g.attributes.normal });
+    if (seatOn) (skin ? skins : cloths).push({ o, pa, m, mi, shifted, n: g.attributes.normal, draped });
   }
-  if (seatOn) keepSkinInside();
+  // whatever is worn under a hanging garment (H.A.V.E.N.'s pants under her coat) under it, then the skin under every garment
+  // (the skin against the inner garments and the hanging ones apart: against all at once its nearest point was often the coat's,
+  // and the pants just pulled in under the coat came out of the skin at the slider maximums)
+  if (seatOn) { const inner = cloths.filter((e) => !e.draped), hang = cloths.filter((e) => e.draped);
+    keepInside(inner, hang, 0.02, 0.05); keepInside(skins, inner, 0.012); keepInside(skins, hang, 0.012); }
   return out;
 
   // Last, the skin under a garment is kept just inside it where the seat moved (the skin is finer than most garments, so on a
   // big, steep curve it could still peek between a garment's points; it is pulled back under the garment along its normal).
-  function keepSkinInside() {
+  // margin: how far inside it is kept. 12 mm for the skin (on the big seat, the skin and a garment swing a few mm apart in the
+  // standing pose, and at 4 mm the skin came through the shorts' lower cheek at the slider maximums)
+  function keepInside(skins, cloths, margin, reach = 0.025) {
+    if (!skins.length || !cloths.length) return;
     const G = new Map(), C = 0.03, a = new THREE.Vector3(), nrm = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Vector3();
     const sy = F.seat.y - 0.015;
     for (const e of cloths) {
@@ -196,13 +206,66 @@ export function shapeRoot(root, spec) {
         const cx = Math.floor(a.x / C), cy = Math.floor(a.y / C), cz = Math.floor(a.z / C); let best = Infinity, bi = null, bl = null;
         for (let u = -1; u <= 1; u++) for (let w = -1; w <= 1; w++) for (let t = -1; t <= 1; t++) { const l = G.get((cx + u) + ',' + (cy + w) + ',' + (cz + t)); if (!l) continue;
           for (let j = 0; j < l.length; j += 6) { const dd = (l[j] - a.x) ** 2 + (l[j + 1] - a.y) ** 2 + (l[j + 2] - a.z) ** 2; if (dd < best) { best = dd; bi = j; bl = l; } } }
-        if (!bl || best > 0.025 * 0.025) continue;
+        if (!bl || best > reach * reach) continue;
         const off = (a.x - bl[bi]) * bl[bi + 3] + (a.y - bl[bi + 1]) * bl[bi + 4] + (a.z - bl[bi + 2]) * bl[bi + 5];
-        if (off > -0.004) { a.x -= (off + 0.004) * bl[bi + 3]; a.y -= (off + 0.004) * bl[bi + 4]; a.z -= (off + 0.004) * bl[bi + 5];
+        if (off > -margin) { a.x -= (off + margin) * bl[bi + 3]; a.y -= (off + margin) * bl[bi + 4]; a.z -= (off + margin) * bl[bi + 5];
           a.applyMatrix4(e.mi); e.pa.setXYZ(i, a.x, a.y, a.z); fixed = true; }
       }
       if (fixed) { e.pa.needsUpdate = true; e.o.geometry.computeBoundingSphere(); }
     }
+  }
+
+  // A long garment hangs from the seat (owner's slim-thick, 2026-12-17 check: H.A.V.E.N.'s long lab coat shrink-wrapped each cheek
+  // and pinched back in under them, leaving a jagged ridge across the coat). A garment that reaches well below the seat at the
+  // back is cloth hanging off the curve: under each point of the seat's widest band it is pushed back at least as far as that
+  // band (a curtain falling from the peak, easing a little toward the hem), and across the middle it bridges the two cheeks
+  // instead of following the cleft. It only ever pushes the cloth further out (never into the skin). Shorts, tight skirts and
+  // anything ending above the seat's fold keep following the body.
+  function drape(D, pa, m, mi, shifted) {
+    const sy = F.seat.y, n = D.Y.length, BIN = 0.02, NB = 24;   // side bins from -0.24 to 0.24 m
+    // hanging = it covers the middle of the back well below the seat (a coat, dress or long skirt). Trousers reach as low but split
+    // into two legs, with nothing in the middle under the crotch: they keep following the body.
+    let low = Infinity; for (let i = 0; i < n; i++) if (D.Z[i] < -0.02 && Math.abs(D.X[i]) < 0.035 && D.Y[i] < low) low = D.Y[i];
+    if (!(low < sy - 0.3)) return false;
+    const bin = (x) => Math.max(0, Math.min(NB - 1, Math.floor((x + 0.24) / BIN)));
+    const peak = new Float32Array(NB), peakY = new Float32Array(NB).fill(-Infinity);
+    for (let i = 0; i < n; i++) { const y = D.Y[i]; if (D.Z[i] > -0.02 || Math.abs(D.X[i]) > 0.24 || y > sy + 0.06 || y < sy - 0.16) continue;
+      const k = bin(D.X[i]); if (D.B[i] > peak[k]) { peak[k] = D.B[i]; peakY[k] = y; } }
+    // bridge the cleft: each bin at least the smaller of the biggest push within 10 cm either side; then smooth
+    const br = new Float32Array(NB);
+    for (let k = 0; k < NB; k++) { let l = 0, r = 0; for (let j = Math.max(0, k - 5); j <= k; j++) l = Math.max(l, peak[j]); for (let j = k; j <= Math.min(NB - 1, k + 5); j++) r = Math.max(r, peak[j]); br[k] = Math.max(peak[k], Math.min(l, r)); }
+    const P = new Float32Array(NB); for (let k = 0; k < NB; k++) { let s = 0, w = 0; for (let j = -1; j <= 1; j++) { const q = k + j; if (q < 0 || q >= NB) continue; const ww = j ? 0.5 : 1; s += ww * br[q]; w += ww; } P[k] = s / w; }
+    // down each column the cloth hangs from the furthest-out point above it (a running maximum from the seat's band down: no dip
+    // back in under the cheeks, which left a crease across the coat), easing a little toward the hem
+    const YC = 0.01, top = sy + 0.06, NY = Math.max(1, Math.ceil((top - low) / YC) + 1), cellMax = new Float32Array(NB * NY);
+    const yc = (y) => Math.max(0, Math.min(NY - 1, Math.floor((top - y) / YC)));
+    for (let i = 0; i < n; i++) { if (D.Z[i] > -0.02 || Math.abs(D.X[i]) > 0.24 || D.Y[i] > top) continue; const c = bin(D.X[i]) * NY + yc(D.Y[i]); if (D.B[i] > cellMax[c]) cellMax[c] = D.B[i]; }
+    const env = new Float32Array(NB * NY);
+    for (let k = 0; k < NB; k++) { const py = Number.isFinite(peakY[k]) ? peakY[k] : sy - 0.06; let e = P[k];
+      for (let j = yc(py); j < NY; j++) { e = Math.max(e, cellMax[k * NY + j]); env[k * NY + j] = e; } }
+    const envS = new Float32Array(NB * NY);   // smoothed across the columns
+    for (let k = 0; k < NB; k++) for (let j = 0; j < NY; j++) { let s = 0, w = 0; for (let q = -1; q <= 1; q++) { const kk = k + q; if (kk < 0 || kk >= NB) continue; const ww = q ? 0.5 : 1; s += ww * env[kk * NY + j]; w += ww; } envS[k * NY + j] = s / w; }
+    let any = false; const a = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const x = D.X[i], y = D.Y[i], z = D.Z[i]; if (z > 0.02 || Math.abs(x) > 0.24) continue;
+      const k = bin(x); const py = Number.isFinite(peakY[k]) ? peakY[k] : sy - 0.06;
+      if (y > py) continue;
+      // read smoothly between the grid's centres (a nearest-cell read stepped between neighbouring points where the hang changes
+      // fast, at the sides: a column of dark dots down the coat)
+      const fx = Math.max(0, Math.min(NB - 1.001, (x + 0.24) / BIN - 0.5)), fy = Math.max(0, Math.min(NY - 1.001, (top - y) / YC - 0.5));
+      const k0 = Math.floor(fx), j0 = Math.floor(fy), tx = fx - k0, ty = fy - j0, at = (kk, jj) => envS[Math.min(NB - 1, kk) * NY + Math.min(NY - 1, jj)];
+      const E = (at(k0, j0) * (1 - tx) + at(k0 + 1, j0) * tx) * (1 - ty) + (at(k0, j0 + 1) * (1 - tx) + at(k0 + 1, j0 + 1) * tx) * ty;
+      if (!(E > 0.002)) continue;
+      // E is at least every push in its cell, lining and outer face alike, so across the back every layer hangs by the same E (a
+      // max with each point's own push left the lining, a few mm closer to the skin and pushed further by it, poking through the
+      // outer face as dark dots). Round the sides it eases back to each point's own push, by angle (as seatMove does, so layers
+      // a few mm apart get the same weight)
+      const ang = -z / (Math.hypot(x * 0.8, z) || 1), wb = sm(0.05, 0.55, ang);
+      const extra = wb * (Math.max(E, D.B[i]) - D.B[i]); if (!(extra > 0.0005)) continue;
+      a.fromBufferAttribute(pa, i).applyMatrix4(m).addScaledVector(fwd, -extra).applyMatrix4(mi); pa.setXYZ(i, a.x, a.y, a.z);
+      shifted[i] = 1; any = true;
+    }
+    return any;
   }
 
   // where the seat shaping can reach (in the root's frame, relative to the pelvis): split finer there

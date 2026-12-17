@@ -150,3 +150,62 @@ export async function run8({J,ok}){
     return out`);
   for(const [base,x] of Object.entries(r))ok(x.st<=x.plain+25&&x.big<=x.plain+60,`${base}: no skin through the garment over the seat, standing, from behind and both back 3/4s (skin pixels where the garment should be: as built ${x.plain}, slim-thick ${x.st}, every seat slider at max ${x.big})`);
 }
+export async function run10({J,ok}){
+  // ---- 10. no spikes or dents in a reshaped garment (2026-12-17: the coat's hang read cell by cell left a column of dark dots
+  // down each side). Per garment, over the back below the waist: how far each point sits off the average of its mesh neighbours
+  // (welded), along the back, over the mean neighbour distance. A smooth surface keeps it small; the shaped garment's worst may not
+  // be much worse than the garment as built.
+  const r=await J(`
+    const lap=async(base,body)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec(base,'L'),body}),h.anims).init();const root=s.models.lod.root;root.updateMatrixWorld(true);
+      const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),P={};root.traverse(o=>{if(o.isBone&&!P[o.name])P[o.name]=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv);});
+      const up=P.neck_01.clone().sub(P.pelvis).normalize(),side=P.thigh_l.clone().sub(P.thigh_r).normalize(),fwd=new THREE.Vector3().crossVectors(side,up).normalize();if(P.ball_l.clone().sub(P.foot_l).dot(fwd)<0)fwd.negate();side.crossVectors(up,fwd).normalize();
+      const out={},v=new THREE.Vector3();root.traverse(o=>{if(!o.isSkinnedMesh||!/^clothes_/.test(o.name)||!o.geometry.index)return;const pa=o.geometry.attributes.position,m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
+        const X=[],Y=[],Z=[],id=new Int32Array(pa.count),key=new Map();
+        for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m).sub(P.pelvis);const x=v.dot(side),y=v.dot(up),z=v.dot(fwd);const k=Math.round(x*2e4)+','+Math.round(y*2e4)+','+Math.round(z*2e4);let j=key.get(k);if(j==null){j=X.length;key.set(k,j);X.push(x);Y.push(y);Z.push(z);}id[i]=j;}
+        const nb=X.map(()=>new Set()),ix=o.geometry.index.array;for(let t=0;t<ix.length;t+=3){const a=id[ix[t]],b=id[ix[t+1]],c=id[ix[t+2]];nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b);}
+        let worst=0;for(let j=0;j<X.length;j++){if(!(Z[j]<-.02&&Y[j]<0&&Y[j]>-.6&&Math.abs(X[j])<.24))continue;const n=[...nb[j]].filter(q=>q!==j);if(n.length<3)continue;
+          let mz=0,el=0;for(const q of n){mz+=Z[q];el+=Math.hypot(X[q]-X[j],Y[q]-Y[j],Z[q]-Z[j]);}mz/=n.length;el/=n.length;if(el<1e-4)continue;worst=Math.max(worst,Math.abs(mz-Z[j])/el);}
+        out[o.name.replace(/^clothes_[a-z]+_/,'')]=worst;});s.dispose();return out;};
+    const res={};for(const base of ['haven','resident2','ara']){const a=await lap(base,{}),b=await lap(base,h.BODY_PRESETS['Slim-thick']),c=await lap(base,{glutes:2.4,gluteRound:2.2,hipW:1.7});res[base]={a,b,c};}
+    return res`);
+  // tight garments (shorts, trousers, a mini skirt) follow the cleft between the cheeks on purpose: real curvature, not a spike
+  // (their shape and the skin under them are run7 / run8); this is for what should lie smooth over the seat (coats, shirts, tops)
+  for(const [base,x] of Object.entries(r))for(const n of Object.keys(x.a).filter((n)=>!/shorts|pants|trousers|jeans|skirt|leggings/.test(n)))ok(x.b[n]<=Math.max(x.a[n]*1.5,LAP)&&x.c[n]<=Math.max(x.a[n]*1.5,LAP*1.6),`${base} ${n}: no spikes or dents in the reshaped cloth (worst bump over neighbour distance: as built ${x.a[n].toFixed(2)}, slim-thick ${x.b[n].toFixed(2)}, max ${x.c[n].toFixed(2)})`);
+}
+const LAP=+(process.env.SIM_LAP||0.35);
+export async function run9({J,ok}){
+  // ---- 9. a long garment hangs from the seat (2026-12-17: H.A.V.E.N.'s lab coat shrink-wrapped each cheek, pinched back in under
+  // them, and her pants came through it). Bind pose, moves along the body's back direction, per garment.
+  const r=await J(`
+    const pts=async(base,body)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec(base,'D'),body}),h.anims).init();const root=s.models.lod.root;root.updateMatrixWorld(true);
+      const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),P={};root.traverse(o=>{if(o.isBone&&!P[o.name])P[o.name]=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv);});
+      const up=P.neck_01.clone().sub(P.pelvis).normalize(),side=P.thigh_l.clone().sub(P.thigh_r).normalize(),fwd=new THREE.Vector3().crossVectors(side,up).normalize();if(P.ball_l.clone().sub(P.foot_l).dot(fwd)<0)fwd.negate();side.crossVectors(up,fwd).normalize();
+      const out={},v=new THREE.Vector3();root.traverse(o=>{if(!o.isSkinnedMesh||!/^clothes_/.test(o.name))return;const pa=o.geometry.attributes.position,m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),a=[];
+        for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m).sub(P.pelvis);a.push(v.dot(side),v.dot(up),v.dot(fwd));}out[o.name.replace(/^clothes_[a-z]+_/,'')]=a;});s.dispose();return out;};
+    // the shaped garment's points matched to the plain one's: the first points are the original ones (refine only appends)
+    const res={};for(const [base,body] of [['haven',h.BODY_PRESETS['Slim-thick']],['haven',{glutes:2.4,gluteRound:2.2,hipW:1.7}],['resident2',h.BODY_PRESETS['Slim-thick']],['ara',h.BODY_PRESETS['Slim-thick']]]){
+      const a=await pts(base,{}),b=await pts(base,body),o={};
+      for(const [n,A] of Object.entries(a)){const B=b[n];if(!B)continue;const rows=[];for(let i=0;i<A.length;i+=3)rows.push([A[i],A[i+1],A[i+2],A[i+2]-B[i+2]]);
+        const band=(y0,y1,xm)=>{let s=0,c=0;for(const q of rows)if(q[2]<-.02&&Math.abs(q[0])<xm&&q[1]<y0&&q[1]>y1){s+=q[3];c++;}return c?s/c:null;};
+        o[n]={seat:band(-.02,-.14,.12),under:band(-.3,-.5,.12),legs:band(-.45,-.7,.2)};}
+      res[base+(res[base]?'-max':'')]=o;}
+    return res`);
+  const H=r.haven,coat=H['long_open_front']||Object.values(H).find((x,i)=>/cardigan/.test(Object.keys(H)[i]));
+  const nm=Object.keys(H);ok(!!coat,'H.A.V.E.N. wears the long coat ('+nm.join(', ')+')');if(!coat)return;
+  ok(coat.under>coat.seat*.55,`the coat hangs from the seat instead of pinching back in under it (back move under the seat ${(coat.under*100).toFixed(1)} cm, at the seat ${(coat.seat*100).toFixed(1)} cm)`);
+  const pants=Object.entries(H).find(([n])=>/pants/.test(n))[1];
+  ok(Math.abs(pants.legs)<.008,`her pants are not draped: down the legs they stay on the legs (${(pants.legs*100).toFixed(2)} cm back)`);
+  for(const k of ['resident2','ara'])for(const [n,x] of Object.entries(r[k]))if(x.under!=null)ok(Math.abs(x.under)<.01||x.under<x.seat*.3,`${k} ${n}: a short or tight garment is not hung like a coat (under the seat ${(x.under*100).toFixed(1)} cm, at the seat ${(x.seat==null?0:x.seat*100).toFixed(1)} cm)`);
+  // the pants never show through the coat, standing (pants green, coat red, the rest hidden)
+  const px=await J(`
+    const look=async(body)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec('haven','Q'),body}),h.anims).init();h.scene.add(s.group);s.group.position.set(80,0,0);await h.settle(s,2);for(let k=0;k<5;k++)s.setPose({moving:false},.05);
+      const G=new THREE.MeshBasicMaterial({color:0x00ff00}),R=new THREE.MeshBasicMaterial({color:0xff0000,side:THREE.DoubleSide});let inner=null;
+      s.group.traverse(o=>{if(!o.isSkinnedMesh)return;if(/pants/.test(o.name)){o.material=G;inner=o;}else if(/cardigan/.test(o.name))o.material=R;else o.visible=false;});
+      const p=new THREE.Vector3();s.group.getObjectByName('pelvis').getWorldPosition(p);const gl=h.renderer.getContext(),W=480,H=480,A=new Uint8Array(W*H*4),B=new Uint8Array(W*H*4);let n=0;
+      for(const [x,z] of [[0,-1.6],[1.15,-1.15],[-1.15,-1.15]]){h.camera.position.set(p.x+x,p.y-.15,p.z+z);h.camera.lookAt(p.x,p.y-.2,p.z);
+        inner.visible=false;h.renderer.render(h.scene,h.camera);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,A);inner.visible=true;h.renderer.render(h.scene,h.camera);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,B);
+        for(let i=0;i<A.length;i+=4)if(A[i]>200&&A[i+1]<60&&B[i+1]>200&&B[i]<60)n++;}
+      s.dispose();return n;};
+    return {plain:await look({}),st:await look(h.BODY_PRESETS['Slim-thick']),max:await look({glutes:2.4,gluteRound:2.2,hipW:1.7})}`);
+  ok(px.st<=px.plain+25&&px.max<=px.plain+60,`H.A.V.E.N.'s pants don't show through her coat, standing, from behind and both back 3/4s (pants pixels where the coat should be: as built ${px.plain}, slim-thick ${px.st}, every seat slider at max ${px.max})`);
+}
