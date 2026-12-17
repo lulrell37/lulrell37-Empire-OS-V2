@@ -83,25 +83,12 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH' and any(k in o.name.lo
         top = sorted(W[v.index].items(), key=lambda kv: -kv[1])[:4]; tot = sum(x for _, x in top) or 1
         for vg in o.vertex_groups: vg.remove([v.index])
         for k, x in top: o.vertex_groups[k].add([v.index], x / tot, 'REPLACE')
-# 3) SKIN UNDER CLOTHES: where a garment covers the body, sink the body 8 mm inward so bent knees / hips / elbows never poke skin through it.
-from mathutils.bvhtree import BVHTree
-dg = bpy.context.evaluated_depsgraph_get()
-SKIP = ('hair', 'eye', 'glass', 'optical', 'brow', 'lash')
-cl = [o for o in bpy.data.objects if o.type == 'MESH' and o is not body and not any(k in o.name.lower() for k in SKIP)]
-vs, ps, off = [], [], 0
-for o in cl:
-    for v in o.data.vertices: vs.append(o.matrix_world @ v.co)
-    for p in o.data.polygons: ps.append(tuple(i + off for i in p.vertices))
-    off += len(o.data.vertices)
-if vs:
-    bvh = BVHTree.FromPolygons(vs, ps)
-    inset = 0; mw = body.matrix_world; mi = mw.inverted()
-    for v in body.data.vertices:
-        co = mw @ v.co; nrm = (mw.to_3x3() @ v.normal).normalized()
-        hit = bvh.ray_cast(co + nrm * 0.002, nrm, 0.08)
-        if hit[0] is not None:
-            v.co = mi @ (co - nrm * 0.008); inset += 1
-    print("INSET", inset)
+# 3) SKIN UNDER CLOTHES: where a garment covers the body, sink the body (8 mm, fading to 0 near each garment's open edge so a
+#    waistband / cuff / hem leaves no notch; skin_inset.py) so bent knees / hips / elbows never poke skin through it.
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import skin_inset
+print(skin_inset.report(skin_inset.sink_skin(body, skin_inset.garments(bpy.data.objects, body))))
 print("FIXED", IN, cnt)
 bpy.ops.object.select_all(action='DESELECT')
 for o in bpy.data.objects:
