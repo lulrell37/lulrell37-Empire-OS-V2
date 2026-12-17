@@ -19,8 +19,10 @@ for(let i=0;i<120&&!(await b.ev('!!window.__ready').catch(()=>false));i++)await 
 fs.mkdirSync(outDir,{recursive:true});
 for(const it of items){const i=it.indexOf('=');const label=it.slice(0,i),body=it.slice(i+1);
   await b.ev(`(async()=>{const h=window.__h;if(window.__cur)window.__cur.dispose();const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec(${JSON.stringify(BASE_ID)},'V'),body:${body}}),h.anims).init();h.scene.add(s.group);await h.settle(s,2);for(let k=0;k<5;k++)s.setPose({moving:false},.05);window.__cur=s;return 1})()`);
-  for(const [v,x,z] of [['side',2.3,0],['back',0,-2.3],['q34',1.65,-1.65]]){
-    const d=await b.ev(`(()=>{const h=window.__h,T=h.THREE;const s=window.__cur;const p=new T.Vector3();s.group.getObjectByName('pelvis').getWorldPosition(p);h.camera.position.set(p.x+${x},p.y+.05,p.z+${z});h.camera.lookAt(p.x,p.y-.05,p.z);return h.shot();})()`);
+  // VIEWS=front,fullside,... adds whole-body views (camera further out, centred higher)
+  const ALL={side:[2.3,0,.05,-.05],back:[0,-2.3,.05,-.05],q34:[1.65,-1.65,.05,-.05],front:[0,4.2,.05,.05],fullside:[4.2,0,.05,.05],fullback:[0,-4.2,.05,.05]};
+  for(const v of (process.env.VIEWS||'side,q34,back').split(',')){const [x,z,ch,lh]=ALL[v];
+    const d=await b.ev(`(()=>{const h=window.__h,T=h.THREE;const s=window.__cur;const p=new T.Vector3();s.group.getObjectByName('pelvis').getWorldPosition(p);h.camera.position.set(p.x+${x},p.y+${ch},p.z+${z});h.camera.lookAt(p.x,p.y+${lh},p.z);return h.shot();})()`);
     fs.writeFileSync(`${outDir}/${label}-${v}.png`,Buffer.from(d.split(',')[1],'base64'));}
   console.log('rendered',label);}
 clearInterval(dog);b.close();srv.close();process.exit(0);

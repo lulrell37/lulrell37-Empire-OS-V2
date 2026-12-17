@@ -46,9 +46,11 @@ export const SLIDERS = [...BONE_SLIDERS, ...SHAPE_SLIDERS];
 export const SLIDER = Object.fromEntries(SLIDERS.map((s) => [s[0], s]));
 export const BODY_PRESETS = {
   Average: {}, Slim: { build: 0.86, waist: 0.85, thighs: 0.85, upperArms: 0.85, legs: 1.03 },
-  'Slim-thick': { waist: 0.75, belly: 0.8, hipW: 1.25, glutes: 1.55, thighs: 1.4, calves: 1.12, bust: 1.25 },
+  // owner, 2026-12-16 ("a botched BBL ... flat, but all the way out"): a rounded, lifted seat (simShape.js), hips that curve out
+  // from a small waist, full but not ballooned thighs; tuned against his reference photo's proportions
+  'Slim-thick': { waist: 0.76, belly: 0.85, hipW: 1.18, glutes: 1.5, gluteRound: 1.3, thighs: 1.15, calves: 1.05, bust: 1.15 },
   Athletic: { build: 1.02, shoulderW: 1.15, upperArms: 1.3, forearms: 1.2, thighs: 1.2, calves: 1.2, waist: 0.9, neckW: 1.15 },
-  Curvy: { hipW: 1.25, glutes: 1.4, bust: 1.35, thighs: 1.25, waist: 0.92 },
+  Curvy: { hipW: 1.22, glutes: 1.35, gluteRound: 1.15, bust: 1.35, thighs: 1.2, waist: 0.92 },
   Heavy: { build: 1.25, belly: 1.9, waist: 1.35, thighs: 1.35, upperArms: 1.35, neckW: 1.3, bust: 1.3 },
   Bodybuilder: { shoulderW: 1.35, upperArms: 1.8, forearms: 1.5, thighs: 1.6, calves: 1.5, neckW: 1.5, waist: 0.85, bust: 1.4 },
   Tall: { height: 1.15, legs: 1.1 }, Petite: { height: 0.85, build: 0.92, hands: 0.92, feet: 0.92 },

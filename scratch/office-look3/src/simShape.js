@@ -245,8 +245,10 @@ export function shapeRoot(root, spec) {
       }
     }
     if (H !== 0) {
-      const hy = sy - 0.06, bell = sm(hy + 0.24, hy, y) * sm(hy - 0.3, hy, y);
-      if (bell > 0) add.addScaledVector(side, w * x * H * bell);
+      // out by how far out the point is, but no further than the hips' own skin: a loose garment hanging past it (an untucked
+      // shirt) moves with the hip under it instead of flaring out like a tutu
+      const hy = sy - 0.06, bell = sm(hy + 0.24, hy, y) * sm(hy - 0.22, hy, y);
+      if (bell > 0) add.addScaledVector(side, w * Math.sign(x) * Math.min(Math.abs(x), 0.2) * H * bell);
     }
   }
 

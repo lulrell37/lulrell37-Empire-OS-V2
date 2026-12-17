@@ -72,7 +72,7 @@ export async function run4({J,ok,shot}){
     if(window.__sim)window.__sim.group.visible=false;if(window.__plain)window.__plain.group.visible=false;h.scene.add(thick.group);thick.group.position.x=20;h.view(thick.group.position,3.6,1);for(let i=0;i<5;i++)thick.setPose({moving:false},.05);out.cov=h.coverage().n;
     window.__thick=thick;for(const b of [plain,base,bb,face])b.dispose();return out`);
   ok(r.base.th===r.plain.th,'a sim with no shape sliders keeps the body exactly as built ('+r.base.th.toFixed(4)+')');
-  ok(r.thick.th>r.base.th*1.25&&r.thick.wa<r.base.wa*.95,`slim-thick: thicker thighs (${r.thick.th.toFixed(3)} vs ${r.base.th.toFixed(3)}) and a smaller waist (${r.thick.wa.toFixed(3)} vs ${r.base.wa.toFixed(3)}) on the mesh`);
+  ok(r.thick.th>r.base.th*1.08&&r.thick.wa<r.base.wa*.95,`slim-thick: thicker thighs (${r.thick.th.toFixed(3)} vs ${r.base.th.toFixed(3)}) and a smaller waist (${r.thick.wa.toFixed(3)} vs ${r.base.wa.toFixed(3)}) on the mesh`);
   ok(r.bb.ua>r.bb.ua0*1.3,`bodybuilder: bigger upper arms (${r.bb.ua.toFixed(3)} vs ${r.bb.ua0.toFixed(3)})`);
   ok(r.plainAfter.th===r.plain.th&&r.plainAfter.wa===r.plain.wa,'the plain body\'s geometry is untouched by the sims (each sim gets its own)');
   ok(r.clothesMoved>0,'the clothes are reshaped with the body ('+r.clothesMoved+' garments)');
@@ -99,4 +99,54 @@ export async function run6({J,ok}){
       let bad=0;b.group.traverse(o=>{if(o.isSkinnedMesh){const a=o.geometry.attributes.position.array;for(let i=0;i<a.length;i++)if(!Number.isFinite(a[i]))bad++;}});
       b.group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(b.group);out.push({base,end:end===2?'min':'max',bad,h:box.max.y-box.min.y,low:box.min.y});b.dispose();}}return out`);
   ok(r.every(x=>x.bad===0&&x.h>.8&&x.h<4&&Number.isFinite(x.low)),'every slider at its minimum and maximum, on three bodies: no broken vertices, a body of sane size ('+r.map(x=>x.base+' '+x.end+' '+x.h.toFixed(2)+'m').join(', ')+')');
+}
+export async function run7({J,ok}){
+  // ---- 7. the seat is a rounded mass (owner, 2026-12-16: "her ass flat, but all the way out ... that needs to get rounded or I need
+  // to be able to round it out in the game"). Each point's move, binned by its height on the body as built (bind pose, behind the
+  // hips): the old push was biggest right under the waistband and kept going down the thigh (a flat shelf).
+  const r=await J(`
+    const pts=async(base,body)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec(base,'R'),body}),h.anims).init();const root=s.models.lod.root;root.updateMatrixWorld(true);
+      const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),P={};root.traverse(o=>{if(o.isBone&&!P[o.name])P[o.name]=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv);});
+      const up=P.neck_01.clone().sub(P.pelvis).normalize(),side=P.thigh_l.clone().sub(P.thigh_r).normalize(),fwd=new THREE.Vector3().crossVectors(side,up).normalize();if(P.ball_l.clone().sub(P.foot_l).dot(fwd)<0)fwd.negate();side.crossVectors(up,fwd).normalize();
+      const out={},v=new THREE.Vector3();let bad=0,tris=0;
+      root.traverse(o=>{if(!o.isSkinnedMesh)return;if(o.geometry.index)tris+=o.geometry.index.count/3;if(!/^(body|clothes_)/.test(o.name))return;const pa=o.geometry.attributes.position,m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),a=[];
+        for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m).sub(P.pelvis);const x=v.dot(side),y=v.dot(up),z=v.dot(fwd);if(!Number.isFinite(x+y+z))bad++;a.push(x,y,z);}out[o.name]=a;});
+      s.dispose();return {out,bad,tris};};
+    const res={};for(const base of ['resident2','ara','haven']){const a=await pts(base,{});
+      const bins=async(body)=>{const b=await pts(base,body),B={};for(const [n,A] of Object.entries(a.out)){const S=b.out[n];if(!S)continue;
+          for(let i=0;i<A.length;i+=3){const x=A[i],y=A[i+1],z=A[i+2];if(z>-.06||Math.abs(x)>.17)continue;const k=(Math.round(y*50)/50).toFixed(2);const e=B[k]||(B[k]=[0,0,0]);e[0]+=z-S[i+2];e[1]+=y-S[i+1];e[2]++;}}
+        const o={};for(const [k,e] of Object.entries(B))o[k]=[+(e[0]/e[2]).toFixed(4),+(e[1]/e[2]).toFixed(4)];return {o,bad:b.bad,tris:b.tris};};
+      const st=await bins(h.BODY_PRESETS['Slim-thick']),flat=await bins({glutes:1.6,gluteRound:.3}),round=await bins({glutes:1.6,gluteRound:2});
+      res[base]={st:st.o,flat:flat.o,round:round.o,bad:a.bad+st.bad+flat.bad+round.bad,tris:[a.tris,st.tris]};}
+    return res`);
+  for(const [base,x] of Object.entries(r)){
+    const ks=Object.keys(x.st).map(Number).filter(k=>k<.3&&k>-.6).sort((a,b)=>b-a),back=(o,y)=>{const k=ks.reduce((m,k)=>Math.abs(k-y)<Math.abs(m-y)?k:m,ks[0]);const e=o[k.toFixed(2)];return e?e[0]:0;};
+    const peak=ks.reduce((m,k)=>back(x.st,k)>back(x.st,m)?k:m,ks[0]),P=back(x.st,peak);
+    ok(P>.03&&peak<0.03&&peak>-0.2,`${base}: slim-thick pushes the seat out most at the glutes' own height (${(P*100).toFixed(1)} cm at ${peak.toFixed(2)} m from the hip joint), not under the waistband`);
+    ok(back(x.st,peak+.18)<P*.45,`${base}: it eases into the lower back above (${(back(x.st,peak+.18)*100).toFixed(1)} cm 18 cm up): no shelf`);
+    ok(back(x.st,peak-.22)<P*.5,`${base}: it tucks back in at the fold under it (${(back(x.st,peak-.22)*100).toFixed(1)} cm 22 cm down): rounded, not a slab down the thigh`);
+    // roundness: under the peak, the round end moves the flesh down as well as back (outward and downward round the curve); the
+    // flat end mostly straight back
+    let dr=0,br=0,df=0,bf=0;for(const k of ks)if(k<peak-.03&&k>peak-.14){const R=x.round[k.toFixed(2)],F=x.flat[k.toFixed(2)];if(R){br+=R[0];dr+=R[1];}if(F){bf+=F[0];df+=F[1];}}
+    ok(dr/br>df/bf+.15&&br>bf,`${base}: the roundness slider rounds the underside out and down (down vs back under the peak: ${(dr/br).toFixed(2)} at roundness 2, ${(df/bf).toFixed(2)} at 0.3) and fills it (${(br*100).toFixed(1)} vs ${(bf*100).toFixed(1)})`);
+    ok(x.bad===0,`${base}: no broken vertices`);
+    ok(x.tris[1]>x.tris[0]&&x.tris[1]<x.tris[0]*2.5,`${base}: the seat is split finer to carry the curve, and only there (${x.tris[0]} -> ${x.tris[1]} triangles)`);
+  }
+}
+export async function run8({J,ok}){
+  // ---- 8. standing in the relaxed pose, seen from behind and both back 3/4s: no skin shows through the garment over the seat.
+  // Skin green, that garment red, the rest hidden: pixels where the garment alone draws red but skin and garment together draw
+  // green are skin through the garment (or a hand in front, the same with and without the sliders), against the body as built.
+  const r=await J(`
+    const look=async(base,body,garment)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec(base,'P'),body}),h.anims).init();h.scene.add(s.group);s.group.position.set(80,0,0);await h.settle(s,2);for(let k=0;k<5;k++)s.setPose({moving:false},.05);
+      const G=new THREE.MeshBasicMaterial({color:0x00ff00}),R=new THREE.MeshBasicMaterial({color:0xff0000,side:THREE.DoubleSide});let skin=null;
+      s.group.traverse(o=>{if(!o.isSkinnedMesh)return;if(o.name==='body'){o.material=G;skin=o;}else if(garment.test(o.name))o.material=R;else o.visible=false;});
+      const p=new THREE.Vector3();s.group.getObjectByName('pelvis').getWorldPosition(p);const gl=h.renderer.getContext(),W=480,H=480,A=new Uint8Array(W*H*4),B=new Uint8Array(W*H*4);let n=0;
+      for(const [x,z] of [[0,-1.6],[1.15,-1.15],[-1.15,-1.15]]){h.camera.position.set(p.x+x,p.y,p.z+z);h.camera.lookAt(p.x,p.y-.05,p.z);
+        skin.visible=false;h.renderer.render(h.scene,h.camera);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,A);skin.visible=true;h.renderer.render(h.scene,h.camera);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,B);
+        for(let i=0;i<A.length;i+=4)if(A[i]>200&&A[i+1]<60&&B[i+1]>200&&B[i]<60)n++;}
+      s.dispose();return n;};
+    const out={};for(const [base,re] of [['resident2',/shorts/],['haven',/pants/],['ara',/skirt/]]){out[base]={plain:await look(base,{},re),st:await look(base,h.BODY_PRESETS['Slim-thick'],re),big:await look(base,{glutes:2.4,gluteRound:2.2,hipW:1.7},re)};}
+    return out`);
+  for(const [base,x] of Object.entries(r))ok(x.st<=x.plain+25&&x.big<=x.plain+60,`${base}: no skin through the garment over the seat, standing, from behind and both back 3/4s (skin pixels where the garment should be: as built ${x.plain}, slim-thick ${x.st}, every seat slider at max ${x.big})`);
 }
