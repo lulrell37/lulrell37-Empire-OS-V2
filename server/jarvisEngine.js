@@ -40,8 +40,9 @@ const { spawn, execFile } = require('child_process');
 // workers stay on Opus (JARVIS_CODE_MODEL). A failing Sonnet turn is retried once on Opus.
 const SONNET = 'claude-sonnet-5';
 const OPUS = 'claude-opus-5-5';
+const FABLE = 'claude-fable-5-2'; // owner, 2026-12-13: "I need everything on Fable" ([ENGINE_MODEL: fable])
 let settingModel = null;
-const modelId = (v) => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; if (t === 'sonnet') return SONNET; if (t === 'opus') return OPUS; return /^claude-[a-z0-9.-]+$/.test(t) ? t : null; };
+const modelId = (v) => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; if (t === 'sonnet') return SONNET; if (t === 'opus') return OPUS; if (t === 'fable') return FABLE; return /^claude-[a-z0-9.-]+$/.test(t) ? t : null; };
 async function refreshModel() {
   try { settingModel = modelId(await require('./syncStore').getSetting('jarvis_engine_model', null)); }
   catch { /* no database: keep the last value */ }
@@ -51,8 +52,10 @@ const CODE_MODEL = () => modelId(process.env.JARVIS_CODE_MODEL) || OPUS;
 const MODEL = () => FRONT_MODEL();
 const modelName = (v) => modelId(v) || '';
 const isSonnet = (m) => /sonnet/i.test(String(m || ''));
+// Front-desk models that get one retry on Opus when a turn fails: Sonnet, and Fable (its id isn't proven on a real run yet).
+const retriesOnOpus = (m) => /sonnet|fable/i.test(String(m || ''));
 // [ENGINE_MODEL: sonnet|opus] — his own message only (the caller checks); bare = show.
-const ENGINE_MODEL_TOOL = ` - [ENGINE_MODEL: sonnet|opus] — which model your Claude Code engine runs your front-desk turns on (default Sonnet: much cheaper; code jobs always use Opus). Only on his own message ("use Opus for yourself", "switch back to Sonnet"); [ENGINE_MODEL] alone shows it.`;
+const ENGINE_MODEL_TOOL = ` - [ENGINE_MODEL: sonnet|opus|fable] — which model your Claude Code engine runs your front-desk turns on (default Sonnet: much cheaper; code jobs run on their own model). Only on his own message ("use Opus for yourself", "switch back to Sonnet"); [ENGINE_MODEL] alone shows it.`;
 async function setModelTag(arg, ownerArg) {
   // ownerArg: true/false (the caller already judged his words) or his message text (own() decides).
   const ownerOk = typeof ownerArg === 'boolean' ? ownerArg : !!String(require('./ownerWords').own(String(ownerArg || '')) || '').trim();
@@ -62,7 +65,7 @@ async function setModelTag(arg, ownerArg) {
   if (!want) return `Your front-desk engine runs on ${modelWord(FRONT_MODEL())} (${FRONT_MODEL()})${env}. Code jobs run on ${CODE_MODEL()}.`;
   if (!ownerOk) return 'ENGINE_MODEL refused: not changed — only on his own message saying which model to use. Nothing changed.';
   const id = modelId(want);
-  if (!id || !/sonnet|opus/i.test(id)) return `ENGINE_MODEL: "${want.slice(0, 40)}" isn't sonnet or opus — isn't a model I know. Nothing changed.`;
+  if (!id || !/sonnet|opus|fable/i.test(id)) return `ENGINE_MODEL: "${want.slice(0, 40)}" isn't sonnet, opus or fable — isn't a model I know. Nothing changed.`;
   await require('./syncStore').setSetting('jarvis_engine_model', id);
   settingModel = id;
   return `Front-desk turns now run on ${modelWord(id)} (${id}) from his next message${env}. Code jobs stay on ${CODE_MODEL()}.`;
@@ -227,7 +230,7 @@ function limitError(model, now = Date.now()) {
   if (!until || until <= now) return null;
   return Object.assign(new Error(`claude code: ${modelWord(model)} is limited until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC (the weekly or session limit was hit); not started again until then`), { limited: true });
 }
-const modelWord = (m) => (/sonnet/i.test(m) ? 'sonnet' : /opus/i.test(m) ? 'opus' : m);
+const modelWord = (m) => (/sonnet/i.test(m) ? 'sonnet' : /opus/i.test(m) ? 'opus' : /fable/i.test(m) ? 'fable' : m);
 const costFile = () => path.join(ROOT(), 'session-cost.json');
 // One turn's own cost from the session's running total, kept per session id (a worker's own turns never reset the front desk's).
 // Unknown history (no file, other session) counts the whole total: never under-reports.
@@ -483,8 +486,8 @@ async function turn(prompt, { persona = '', onProgress: progress, onTool, signal
         const model = FRONT_MODEL();
         try { return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, onTool, signal, via: source, model }); }
         catch (e) {
-          if (!isSonnet(model) || e.resumeFailed || e.deskTimeout || e.name === 'AbortError' || limitError(OPUS)) throw e; // a limit on Sonnet alone can still be answered by Opus; both limited = noted per model, no spawn
-          console.error(`jarvis engine failed: sonnet: ${String(e.message).slice(0, 300)}`);
+          if (!retriesOnOpus(model) || e.resumeFailed || e.deskTimeout || e.name === 'AbortError' || limitError(OPUS)) throw e; // a limit on Sonnet alone can still be answered by Opus; both limited = noted per model, no spawn
+          console.error(`jarvis engine failed: ${modelWord(model)}: ${String(e.message).slice(0, 300)}`);
           return await spawnTurn({ prompt: pr, persona, resume: rs, onProgress, onTool, signal, via: `${source} (opus retry)`, model: CODE_MODEL() });
         }
       };
@@ -633,5 +636,5 @@ function status() {
 }
 
 module.exports = {
-  agentsIndex: (d) => require('./agentsIndex').index(d), childEnv, LIMIT_RE, limitReset, noteLimit, limitError, turnCost, _limits: limitedUntil, modelName, MODEL, SONNET, OPUS,
+  agentsIndex: (d) => require('./agentsIndex').index(d), childEnv, LIMIT_RE, limitReset, noteLimit, limitError, turnCost, _limits: limitedUntil, modelName, MODEL, SONNET, OPUS, FABLE,
   _costDelta: costDelta, _failKind: failKind, setModelTag, ENGINE_MODEL_TOOL, refreshModel, FRONT_MODEL, CODE_MODEL, modelId, spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, touchSession, appRecent, refreshGap, _setGap, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };
