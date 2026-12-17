@@ -54,6 +54,22 @@ function mergeContacts(a, b) {
   return out;
 }
 
+// Create-A-Empire SIM (scratch/office-look3/src/simSpec.js mergeSims, the same rule; server/scripts/test-city-sims.js keeps them
+// in step): his characters, { id: spec }. A save from another device never loses one: per sim the newest edit (`edited`) wins,
+// a deleted sim is a tombstone { id, deleted, edited } that also wins a tie, and a sim on only one side is kept.
+function mergeSims(a, b) {
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const A = obj(a), B = obj(b), out = {};
+  for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const ok = (x) => x && typeof x === 'object' && !Array.isArray(x) && x.id === id;
+    const p = ok(A[id]) ? A[id] : null, q = ok(B[id]) ? B[id] : null;
+    if (!p && !q) continue;
+    const pe = Number(p && p.edited) || 0, qe = Number(q && q.edited) || 0;
+    out[id] = !p ? q : !q ? p : qe > pe ? q : qe < pe ? p : (q.deleted ? q : p);
+  }
+  return out;
+}
+
 async function getState() {
   const { rows } = await d().query('SELECT data, updated_at FROM sync_rows WHERE table_name = $1 AND sync_id = $2 AND deleted = false', [TABLE, ROW]);
   if (!rows[0]) return { state: null, updated_at: 0 };
@@ -81,6 +97,7 @@ async function putState(state) {
     next.money = { pocket: base.pocket, bank: base.bank, history };
   }
   if (cur.contacts || next.contacts) next.contacts = mergeContacts(cur.contacts, next.contacts);
+  if (cur.sims || next.sims) next.sims = mergeSims(cur.sims, next.sims);
   await d().upsert(TABLE, ROW, { state: next, saved_at: Date.now() });
   return getState();
 }
@@ -137,4 +154,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   }
 }
 
-module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, _setDeps: (x) => { deps = x; } };
+module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, mergeSims, _setDeps: (x) => { deps = x; } };
