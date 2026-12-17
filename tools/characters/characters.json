@@ -75,23 +75,39 @@
  },
  "ara": {
   "name": "A.R.A.",
-  "photo": "photo-1797006077720-80x0.jpg",
+  "photo": "photo-1797476363883-y7ev.jpg",
   "who": "persona",
-  "note": "dark updo, glasses, black button-up, tight black leather skirt, black heels (his change)",
+  "note": "his 2026-12-17 photo: dark messy high updo, black glasses, black long-sleeved button-up tucked into a high-waisted black leather mini skirt, black patent platform pumps; full hips and thighs",
   "macro": {
-   "weight": 0.78,
-   "muscle": 0.35,
-   "age": 0.5,
+   "weight": 0.82,
+   "muscle": 0.4,
+   "age": 0.45,
+   "cupsize": 0.75,
+   "firmness": 0.6,
    "african": 0.05,
    "asian": 0.1,
    "caucasian": 0.85
   },
   "targets": {
-   "hip/hip-scale-horiz-incr": 0.6,
+   "hip/hip-scale-horiz-incr": 0.55,
+   "hip/hip-scale-depth-incr": 0.2,
    "buttocks/buttocks-volume-incr": 0.8,
-   "legs/l-upperleg-fat-incr": 0.6,
-   "legs/r-upperleg-fat-incr": 0.6,
-   "breast/breast-volume-vert-up": 0.4
+   "legs/l-upperleg-fat-incr": 0.75,
+   "legs/r-upperleg-fat-incr": 0.75,
+   "legs/l-upperleg-scale-horiz-incr": 0.2,
+   "legs/r-upperleg-scale-horiz-incr": 0.2,
+   "torso/measure-waist-circ-decr": 0.5,
+   "torso/measure-hips-circ-incr": 0.3,
+   "breast/breast-volume-vert-up": 0.5,
+   "stomach/stomach-pregnant-decr": 0.3,
+   "head/head-oval": 0.6,
+   "mouth/mouth-upperlip-volume-incr": 0.3,
+   "mouth/mouth-lowerlip-volume-incr": 0.35,
+   "chin/chin-width-decr": 0.2,
+   "eyebrows/eyebrows-angle-up": 0.2,
+   "head/head-round": 0.25,
+   "cheek/l-cheek-volume-incr": 0.3,
+   "cheek/r-cheek-volume-incr": 0.3
   },
   "skin": "young_caucasian_female",
   "skinTint": [
@@ -100,57 +116,86 @@
    0.82
   ],
   "eyes": "brown",
-  "hair": "rehmanpolanski_hair_bun_brown",
+  "hair": "elvs_braid_bun",
   "hairTint": [
-   0.03,
-   0.025,
-   0.025
+   0.012,
+   0.01,
+   0.01
   ],
   "browTint": [
-   0.03,
-   0.025,
-   0.02
+   0.015,
+   0.012,
+   0.01
   ],
   "clothes": [
    {
-    "name": "elvs_male_shirt_untucked_bd1",
+    "name": "female_elegantsuit01",
     "tint": [
-     0.02,
-     0.02,
-     0.025
+     0.025,
+     0.025,
+     0.03
     ],
-    "flat": true
+    "flat": true,
+    "rough": 0.75,
+    "keep": [
+     0.58,
+     1.0
+    ],
+    "bodyKeep": [
+     0.0,
+     0.45
+    ],
+    "bodyKeepX": 0.085
    },
    {
-    "name": "frankyaye_mini_skirt_01",
+    "name": "elvs_disco_mini_skirt",
     "tint": [
      0.02,
      0.02,
      0.02
     ],
-    "rough": 0.22,
+    "rough": 0.25,
     "flat": true
    },
    {
-    "name": "toigo_stiletto_booties",
+    "name": "scailman_gogo_platform_boots",
     "tint": [
-     0.02,
-     0.02,
-     0.02
+     0.015,
+     0.015,
+     0.015
     ],
-    "rough": 0.3,
-    "flat": true
+    "rough": 0.12,
+    "flat": true,
+    "keep": [
+     -1.0,
+     0.05
+    ],
+    "bodyKeep": [
+     0.035,
+     1.0
+    ],
+    "skinTop": [
+     0.75,
+     0.35
+    ],
+    "skinColor": [
+     0.42,
+     0.25,
+     0.17
+    ]
    },
    {
-    "name": "kwnet_at_optical_glasses",
+    "name": "spamrakuen_tbm_glasses_frames_01",
     "tint": [
-     0.02,
-     0.02,
-     0.02
+     0.03,
+     0.03,
+     0.03
     ],
-    "opacity": 0.35
+    "alpha": true,
+    "rough": 0.35
    }
-  ]
+  ],
+  "brows": "eyebrow002"
  },
  "selene": {
   "name": "S.E.L.E.N.E.",

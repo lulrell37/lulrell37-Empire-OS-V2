@@ -172,9 +172,90 @@ def build():
     if s.get("hair"):
         parts.append(add_asset(h, "hair", s["hair"], "Hair", tint=s.get("hairTint"), alpha=True, rough=0.45, mat_key=s.get("hairMat")))
     for c in s.get("clothes", []):
-        parts.append(add_asset(h, "clothes", c["name"], "Clothes", tint=c.get("tint"), mat_name=c.get("mat"),
-                               alpha=c.get("alpha", False), rough=c.get("rough", 0.7), flat=c.get("flat", False), opacity=c.get("opacity")))
+        o = add_asset(h, "clothes", c["name"], "Clothes", tint=c.get("tint"), mat_name=c.get("mat"),
+                      alpha=c.get("alpha", False), rough=c.get("rough", 0.7), flat=c.get("flat", False), opacity=c.get("opacity"))
+        shape_garment(h, o, c, s)
+        parts.append(o)
     return h, parts
+
+# ---------------------------------------------------------------- garment edits (worker #470)
+# Heights are fractions of the body's standing height (0 = soles, 1 = top of the head), so a spec reads like a tailor's note.
+#   "keep": [lo, hi]      keep only the garment's vertices between those heights (a shirt cut at the waist = tucked in,
+#                         a knee boot cut at the ankle = a shoe). Faces that lose a vertex go with it.
+#   "bodyKeep": [lo, hi]  body skin in that band is NOT hidden by this garment (MakeHuman hides the skin under clothes;
+#                         after a cut the skin above / below must come back or there is a hole).
+#   "skinTop": [back, front]  a shoe's upper above the slanted line from the heel collar (back) to the toe box (front),
+#                         both fractions of the SHOE's own height, is drawn in the body's skin colour: an open pump's bare instep.
+_SPAN = {}
+def body_span(h):
+    # measured once, before any garment hides skin (a hidden band would move the soles or the head)
+    if h.name in _SPAN:
+        return _SPAN[h.name]
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get(); ev = h.evaluated_get(dg); me = ev.to_mesh()
+    zs = [(h.matrix_world @ v.co).z for v in me.vertices]; ev.to_mesh_clear()
+    _SPAN[h.name] = (min(zs), max(zs))
+    return _SPAN[h.name]
+
+def _in_group(h, vg):
+    return {v.index for v in h.data.vertices for g in v.groups if g.group == vg.index and g.weight > 0}
+
+def shape_garment(h, o, c, s):
+    import time; _t = time.time()
+    if not any(k in c for k in ("keep", "bodyKeep", "bodyKeepX", "skinTop")):
+        return
+    import bmesh
+    bpy.context.view_layer.update()   # a just-added asset's matrix_world is stale until the scene updates
+    z0, z1 = body_span(h); H = z1 - z0
+    # MPFB names the skin-hiding group after the .mhclo file
+    base = os.path.splitext(os.path.basename(asset_dir("clothes", c["name"])))[0].replace(" ", "_")
+    vg = h.vertex_groups.get("Delete." + base)
+    mw = h.matrix_world
+    if vg and "bodyKeep" in c:
+        lo, hi = z0 + c["bodyKeep"][0] * H, z0 + c["bodyKeep"][1] * H
+        vg.remove([v.index for v in h.data.vertices if lo <= (mw @ v.co).z <= hi])
+    if vg and "bodyKeepX" in c:
+        # "bodyKeepX": f  keeps the ARM skin under long sleeves (|x| beyond f x height in the T-pose the body is built in):
+        # the game's stand fits the shoulder / elbow / wrist joints onto that skin (relaxedStand fitArmJoints); with none,
+        # a full body swallows the mannequin's arm bones and the sleeves vanish into the torso.
+        # The kept skin is sunk 12 mm (c["bodyKeepSink"]) so it stays inside the sleeve; it only has to be there, never seen.
+        X = c["bodyKeepX"] * H
+        idx = set(v.index for v in h.data.vertices if abs((mw @ v.co).x) >= X and v.index in _in_group(h, vg))
+        vg.remove(list(idx))
+        sink = c.get("bodyKeepSink", 0.012); mi = mw.inverted(); m3 = mw.to_3x3()
+        print("TIMING keepX select", c["name"], len(idx), round(time.time() - _t, 2))
+        for i in idx:
+            v = h.data.vertices[i]; co = mw @ v.co; n = (m3 @ v.normal).normalized()
+            v.co = mi @ (co - n * sink)
+    if "keep" in c:
+        lo, hi = z0 + c["keep"][0] * H, z0 + c["keep"][1] * H
+        mw = o.matrix_world
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bad = [v for v in bm.verts if not (lo <= (mw @ v.co).z <= hi)]
+        bmesh.ops.delete(bm, geom=bad, context='VERTS')
+        bm.to_mesh(o.data); bm.free(); o.data.update()
+    if "skinTop" in c:
+        mw = o.matrix_world
+        pts = [mw @ v.co for v in o.data.vertices]
+        sz0, sz1 = min(p.z for p in pts), max(p.z for p in pts)
+        skin = make_material("shoe_skin", None, tint=c.get("skinColor", (0.62, 0.42, 0.33)), rough=0.55)
+        o.data.materials.append(skin); si = len(o.data.materials) - 1
+        back, front = c["skinTop"]
+        # each foot on its own: front = the toe end (MakeHuman faces -Y)
+        for side in (1, -1):
+            vs = [i for i, p in enumerate(pts) if (p.x > 0) == (side > 0)]
+            if not vs:
+                continue
+            ys = [pts[i].y for i in vs]; yb, yf = max(ys), min(ys)
+            top = set()
+            for i in vs:
+                t = (pts[i].y - yb) / ((yf - yb) or 1)
+                line = sz0 + (back + (front - back) * t) * (sz1 - sz0)
+                if pts[i].z > line:
+                    top.add(i)
+            for poly in o.data.polygons:
+                if all(v in top for v in poly.vertices):
+                    poly.material_index = si
 
 # ---------------------------------------------------------------- fit + skin to the game skeleton
 def bbox(o):
