@@ -2058,7 +2058,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
-  const ventureOut = replay ? '' : await ventureStep(persona, userText, { given, resumes, queue }, sink);
+  const ventureOut = replay || sceneNow ? '' : await ventureStep(persona, userText, { given, resumes, queue }, sink);
   if (ventureOut) messages[messages.length - 1] = { role: 'user', content: `${messages[messages.length - 1].content}\n\n${ventureOut}` };
   const cantEligible = given == null && !resumes && !queue && !/^\s*\[/.test(userText); // his own top-level message only
   let reply;
@@ -2351,6 +2351,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     } catch (e) { console.error(`ara confirm failed: settle: ${e.message}`); fx.warnings.push(`couldn't settle her actions: ${e.message.slice(0, 120)}`); }
   }
   const all = replies.join('\n');
+  // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
+  if (sink.sceneBlocked && sink.sceneBlocked.length) fx.notes.push(`🎬 scene mode: nothing was sent or saved (${[...new Set(sink.sceneBlocked)].join(', ')} held) — say "scene's over" to go back to normal`);
   if (T) T.step('Answering');
   if (onJob) {
     for (const t of findTags(all).filter((x) => x.name === 'FOR_ENGINE' && String(x.arg || '').trim())) {

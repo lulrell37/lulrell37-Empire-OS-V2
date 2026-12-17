@@ -15,6 +15,16 @@ const INLINE_CHARS = 40000; // what goes back into the persona's turn; the note 
 let running = 0;
 const MAX_RUNNING = 2;
 
+// 3 min: under A.R.A.'s 4-minute desk cap, so a waiting turn never gets handed to a background job that would transcribe it twice.
+const SLOT_WAIT_MS = (Number(process.env.TRANSCRIBE_WAIT_MIN) || 3) * 60e3;
+async function slot(wait = SLOT_WAIT_MS, poll = 2000) {
+  const until = Date.now() + wait;
+  while (running >= MAX_RUNNING) {
+    if (Date.now() > until) throw new Error(`two transcriptions are still running after ${Math.round(wait / 60e3)} minutes of waiting — send this link again`);
+    await new Promise((r) => setTimeout(r, poll));
+  }
+}
+
 function enabled() { return String(process.env.TRANSCRIBE || '').toLowerCase() !== 'off'; }
 
 // 'youtube' | 'instagram' | 'tiktok' | 'x' | 'drive' | null
@@ -58,7 +68,9 @@ async function transcribeLink(url, { save = true, persona = 'ara' } = {}) {
   const link = String(url || '').trim();
   const kind = sourceOf(link);
   if (!kind) throw new Error('needs a YouTube, Instagram, TikTok, X or Google Drive link to one video');
-  if (running >= MAX_RUNNING) throw new Error('two transcriptions are already running — wait for one to finish');
+  // A batch of links waits its turn instead of being refused (2026-12-14 1:31-1:35 PM: ten links in four minutes, two at a time,
+  // and every one past the second failed "two transcriptions are already running" while A.R.A. said they were done).
+  await slot();
   running++;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'transcribe-'));
   // Live progress (server/jobProgress.js).
@@ -164,4 +176,4 @@ function transcribeInBackground(url, persona = 'ara') {
   });
 }
 
-module.exports = { linkId, noteTitle, appendInOrder, sectionFor, transcribeInBackground, transcribeLink, transcribeTag, sourceOf, formatTranscript, TRANSCRIBE_TOOLS, enabled };
+module.exports = { slot, _setRunning: (n) => { running = n; }, linkId, noteTitle, appendInOrder, sectionFor, transcribeInBackground, transcribeLink, transcribeTag, sourceOf, formatTranscript, TRANSCRIBE_TOOLS, enabled };

@@ -242,8 +242,9 @@ async function setRule(arg, { asked = '', persona = '' } = {}) {
 // can't be removed this way.
 const words = (t) => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/^-\s+(\[[^\]]*\]\s*)?/, '').replace(/\(\d{4}-\d{2}-\d{2}\)\s*$/, '').match(/[a-z0-9]+/g) || [];
 function matchRules(query, profile) {
-  const q = [...new Set(words(query).filter((w) => w.length > 2))];
-  if (!q.length) return [];
+  // 3+ words of the rule, so one common word ("short") can never pick a rule to remove.
+  const q = [...new Set(words(query).filter((w) => w.length > 1))];
+  if (q.length < 3) return [];
   const pinned = new Set(PINNED.map(body));
   return String(profile || '').split('\n').map((l) => l.trim()).filter((l) => /^-\s+\S/.test(l) && !pinned.has(body(l)))
     .map((l) => { const w = new Set(words(l)); return { line: l, score: q.filter((x) => w.has(x)).length / q.length }; })

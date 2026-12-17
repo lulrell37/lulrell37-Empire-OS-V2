@@ -105,7 +105,7 @@ function namesRe(names) {
 const ADMIT = /\b(?:i let (?:it|that|this) happen|that'?s on me|my (?:fault|mistake|bad)|i (?:was wrong|got (?:that|it) wrong|messed up|screwed up|dropped the ball)|i should(?:'ve| have) (?:stopped|caught|checked|held|asked))\b/i;
 // "Sage's full research … is already saved in Drive under those two note titles" (A.R.A., 2026-12-15 12:03 PM) describes where earlier
 // work sits, not an action this turn; it was flagged "did NOT happen" and filed a repair job (#459). Only a be-verb + already/currently.
-const STATE_ONLY = /\b(?:is|are|was|were|that part is|it'?s|that'?s|they'?re)\s+(?:already|currently|still)\s+(?:live|in main|shipped|in place|(?:saved|sitting|stored|filed|logged|on file)(?:\s+(?:in|on|under|to)\b[^.!?]{0,60})?|in (?:your |his |the )?(?:drive|notes?|calendar|inbox)\b)/i;
+const STATE_ONLY = /\b(?:is|are|was|were|that part is|it'?s|that'?s|they'?re)\s+(?:already|currently|still)\s+(?:live|in main|shipped|in place|(?:saved|sitting|stored|filed|logged|on file)\s+(?:in|on|under|to)\b|in (?:your |his |the )?(?:drive|notes?|calendar|inbox)\b)/i;
 const PAST_I = /\bi\s+(?:filed|started|ran|built|sent|merged|queued|kicked off|pushed|opened|created|made)\b/i;
 // The "no note was actually saved this turn" warning (personaRuntime) reads a reply as saying a note was saved this turn. Sentence by
 // sentence: a sentence that says it was NOT saved (2026-12-14 2:56 PM: "No Drive note was actually saved." got the warning added under
@@ -115,7 +115,9 @@ const NOTE_NOT = /\b(?:no|not|never|nothing|wasn'?t|weren'?t|didn'?t|isn'?t|hasn
 function claimsNoteSaved(text) {
   return stripQuoted(text).split(/(?<=[.!?])\s+|\n+/).some((x) => {
     const s = x.trim();
-    return s && !/\?\s*$/.test(s) && NOTE_SAVED.test(s) && !NOTE_NOT.test(s) && !EARLIER.test(s);
+    const m = s && !/\?\s*$/.test(s) ? NOTE_SAVED.exec(s) : null;
+    // the negation / "already" must come before or inside the save itself: "Saved the note, no changes needed" is still a claim
+    return !!m && !NOTE_NOT.test(s.slice(0, m.index + m[0].length)) && !EARLIER.test(s);
   });
 }
 
