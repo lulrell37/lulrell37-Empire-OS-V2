@@ -187,7 +187,7 @@ export async function run9({J,ok}){
       const a=await pts(base,{}),b=await pts(base,body),o={};
       for(const [n,A] of Object.entries(a)){const B=b[n];if(!B)continue;const rows=[];for(let i=0;i<A.length;i+=3)rows.push([A[i],A[i+1],A[i+2],A[i+2]-B[i+2]]);
         const band=(y0,y1,xm)=>{let s=0,c=0;for(const q of rows)if(q[2]<-.02&&Math.abs(q[0])<xm&&q[1]<y0&&q[1]>y1){s+=q[3];c++;}return c?s/c:null;};
-        o[n]={seat:band(-.02,-.14,.12),under:band(-.3,-.5,.12),legs:band(-.45,-.7,.2)};}
+        o[n]={seat:band(-.02,-.14,.12),fold:band(-.17,-.27,.12),under:band(-.3,-.5,.12),legs:band(-.45,-.7,.2)};}
       res[base+(res[base]?'-max':'')]=o;}
     return res`);
   const H=r.haven,coat=H['long_open_front']||Object.values(H).find((x,i)=>/cardigan/.test(Object.keys(H)[i]));
@@ -195,10 +195,12 @@ export async function run9({J,ok}){
   ok(coat.under>coat.seat*.55,`the coat hangs from the seat instead of pinching back in under it (back move under the seat ${(coat.under*100).toFixed(1)} cm, at the seat ${(coat.seat*100).toFixed(1)} cm)`);
   const pants=Object.entries(H).find(([n])=>/pants/.test(n))[1];
   ok(Math.abs(pants.legs)<.008,`her pants are not draped: down the legs they stay on the legs (${(pants.legs*100).toFixed(2)} cm back)`);
-  for(const k of ['resident2','ara'])for(const [n,x] of Object.entries(r[k]))if(x.under!=null)ok(Math.abs(x.under)<.01||x.under<x.seat*.3,`${k} ${n}: a short or tight garment is not hung like a coat (under the seat ${(x.under*100).toFixed(1)} cm, at the seat ${(x.seat==null?0:x.seat*100).toFixed(1)} cm)`);
+  // shorts and a mini skirt still tuck in at the fold under the cheeks (hung like the coat, they'd stay out there)
+  for(const [k,re] of [['resident2',/shorts/],['ara',/skirt/]]){const [n,x]=Object.entries(r[k]).find(([n])=>re.test(n));
+    ok(x.seat>.02&&(x.fold==null||x.fold<x.seat*.7),`${k} ${n}: a short, tight garment is not hung like a coat: it tucks in under the seat or ends above the fold (back move at the seat ${(x.seat*100).toFixed(1)} cm, at the fold ${x.fold==null?'none, it ends above':(x.fold*100).toFixed(1)+' cm'})`);}
   // the pants never show through the coat, standing (pants green, coat red, the rest hidden)
   const px=await J(`
-    const look=async(body)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec('haven','Q'),body}),h.anims).init();h.scene.add(s.group);s.group.position.set(80,0,0);await h.settle(s,2);for(let k=0;k<5;k++)s.setPose({moving:false},.05);
+    const look=async(body,walk)=>{const s=await new h.SimBody(h.normalizeSpec({...h.blankSpec('haven','Q'),body}),h.anims).init();h.scene.add(s.group);s.group.position.set(80,0,0);await h.settle(s,2);for(let k=0;k<(walk?walk:5);k++)s.setPose({moving:!!walk},.05);
       const G=new THREE.MeshBasicMaterial({color:0x00ff00}),R=new THREE.MeshBasicMaterial({color:0xff0000,side:THREE.DoubleSide});let inner=null;
       s.group.traverse(o=>{if(!o.isSkinnedMesh)return;if(/pants/.test(o.name)){o.material=G;inner=o;}else if(/cardigan/.test(o.name))o.material=R;else o.visible=false;});
       const p=new THREE.Vector3();s.group.getObjectByName('pelvis').getWorldPosition(p);const gl=h.renderer.getContext(),W=480,H=480,A=new Uint8Array(W*H*4),B=new Uint8Array(W*H*4);let n=0;
@@ -206,6 +208,9 @@ export async function run9({J,ok}){
         inner.visible=false;h.renderer.render(h.scene,h.camera);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,A);inner.visible=true;h.renderer.render(h.scene,h.camera);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,B);
         for(let i=0;i<A.length;i+=4)if(A[i]>200&&A[i+1]<60&&B[i+1]>200&&B[i]<60)n++;}
       s.dispose();return n;};
-    return {plain:await look({}),st:await look(h.BODY_PRESETS['Slim-thick']),max:await look({glutes:2.4,gluteRound:2.2,hipW:1.7})}`);
+    const o={plain:await look({}),st:await look(h.BODY_PRESETS['Slim-thick']),max:await look({glutes:2.4,gluteRound:2.2,hipW:1.7}),w:[]};
+    // and walking, at a few points of the stride
+    for(const f of [9,15,21])o.w.push([await look({},f),await look(h.BODY_PRESETS['Slim-thick'],f)]);return o`);
   ok(px.st<=px.plain+25&&px.max<=px.plain+60,`H.A.V.E.N.'s pants don't show through her coat, standing, from behind and both back 3/4s (pants pixels where the coat should be: as built ${px.plain}, slim-thick ${px.st}, every seat slider at max ${px.max})`);
+  ok(px.w.every(([a,b])=>b<=a+40),`walking too (as built vs slim-thick at three points of the stride: ${px.w.map(([a,b])=>a+'/'+b).join(', ')})`);
 }

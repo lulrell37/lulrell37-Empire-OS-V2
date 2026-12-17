@@ -100,6 +100,12 @@ wardrobe (each its own colour and fit), proportions and shape. No cap on how man
   body and everything worn on it moves in the bind pose by the skeleton's own skin weights, so clothes move with the skin and the
   photo texture rides along. Ranges go well past normal (slim-thick, bodybuilder, giants, tiny); presets: Average, Slim, Slim-thick,
   Athletic, Curvy, Heavy, Bodybuilder, Tall, Petite. A mesh slider rebuilds the body once he stops moving it.
+- **The seat** (owner, 2026-12-16: "a botched BBL ... flat, but all the way out"): each glute is a rounded mass of its own (curving
+  out and down, easing into the lower back, tucking in at the fold), not a flat stretch. **Glutes** sets how much, **Glute
+  roundness** (0.3-2.2) how round: low is flatter, high fuller underneath. Long garments (a coat, dress, long skirt: anything that
+  covers the middle of the back well below the seat) hang from the curve instead of shrink-wrapping each cheek; pants, shorts and
+  tight skirts follow it. The skin is kept under every garment, and anything worn under a hanging garment under it.
+  `node sim-shape-views.mjs out/dir 'label={"glutes":1.6}'` renders a body side / 3/4 / back (`BASE=`, `VIEWS=`).
 - **Same pipeline as everyone:** `SimBody` extends `RiggedBody` on the photo-built 65-bone rig (`assets/models/characters`), so the
   light copy far away and the full-detail copy within `LOD_NEAR` are the same as the residents'. Each sim owns its materials and
   shaped geometry; the shared GLBs are never changed.
@@ -107,6 +113,6 @@ wardrobe (each its own colour and fit), proportions and shape. No cap on how man
   `server/cityGame.js` `mergeSims`, newest edit wins, deletes kept as tombstones).
 - **In the world** (`SimPeople`): a placed sim is drawn only in the area (or building) he's in, built once the camera is within
   `RES_LOAD`, freed past 1.3x that or when he leaves the area.
-- Checks: `node test-sims.mjs` (harness, 520x520; `SHOTS=1` writes stills to `out/sims`), `node test-sims-world.mjs` (the built
+- Checks: `node test-sims.mjs` (harness, 520x520; `SHOTS=1` writes stills to `out/sims`, `ONLY=run7,run9` runs chosen cases), `node test-sims-world.mjs` (the built
   one-file city at `?q=low`, 640x360, memory watchdog: phone → creator → Save + place → reload → near / far / another area),
   `node ../../server/scripts/test-city-sims.js`.
