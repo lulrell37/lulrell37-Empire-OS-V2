@@ -1,6 +1,7 @@
 // Standalone character viewer for render proofs: window.show(id,{lod,clip,t,cam:[x,y,z],look:[x,y,z],fov}) -> poses one character and renders.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {makeRelaxedStand} from '../../../src/screens/command/relaxedStand.js';
 import {createAntiAlias} from '../../../src/screens/command/antiAlias.js';
 import {prepareDetailMaterials} from '../../../src/screens/command/characterMaterials.js';
@@ -29,7 +30,11 @@ window.show=async(id,o={})=>{
   cur.traverse(m=>{if(m.isMesh){m.frustumCulled=false;}});
   if(o.flat)cur.traverse(m=>{if(m.isMesh){const ms=Array.isArray(m.material)?m.material:[m.material];ms.forEach(x=>{x.normalMap=null;x.roughnessMap=null;x.metalnessMap=null;const r=x.userData&&x.userData.pbr_rough_factor;if(r!=null)x.roughness=r;x.needsUpdate=true;});}});
   const prep=o.lod?null:prepareDetailMaterials(cur,{anisotropy:renderer.capabilities.getMaxAnisotropy()});
-  useRig(o.appLight?'app':'view');scene.background=new THREE.Color(o.bg||'#aab4c2');
+  useRig(o.appLight?'app':'view');
+  // opts.game = the game's look (scratch/office-look3 main.js + sky.js): ACES tone mapping and an image-based light, which is
+  // what makes a roughness map show (shine on leather and lips, matte cotton); plain viewer = no environment, linear
+  if(o.game){if(!window.__env)window.__env=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;scene.environment=window.__env;scene.environmentIntensity=o.envI??0.6;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;}else{scene.environment=null;renderer.toneMapping=THREE.NoToneMapping;}scene.background=new THREE.Color(o.bg||'#aab4c2');
   const relax=o.relax?makeRelaxedStand(cur):null;
   const mixer=new THREE.AnimationMixer(cur);
   if(o.clip){const c=THREE.AnimationClip.findByName(an,'Armature|'+o.clip);if(!c)throw new Error('no clip '+o.clip);const a=mixer.clipAction(c);a.play();mixer.setTime(o.t||0);}

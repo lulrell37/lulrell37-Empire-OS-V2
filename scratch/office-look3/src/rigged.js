@@ -7,8 +7,8 @@ import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 // The same relaxed stand the app uses (arm joints fitted to each body; straight legs and arms at the sides on the standing clips).
 import {makeRelaxedStand,seatedAmount} from '../../../src/screens/command/relaxedStand.js';
 import {fetchBuf,track,STREAMED,EAGER} from './stream.js';
-// The full-detail copies carry normal + roughness maps (tools/characters/pbr_upgrade.py; a 4096 px skin normal map each).
-import {prepareDetailMaterials,releaseDetailTextures} from '../../../src/screens/command/characterMaterials.js';
+// The full-detail copies carry normal + roughness maps (tools/characters/pbr_upgrade.py; a 2048 px skin normal map each).
+import {prepareDetailMaterials,releaseDetailTextures,setDetailMaps,makeDetailBudget} from '../../../src/screens/command/characterMaterials.js';
 
 export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4'];
 export const ANIM_PATH='../../assets/models/officeWorker.glb';
@@ -20,21 +20,17 @@ export const LOD_FAR_HIDE=140; // beyond this nothing of the body needs to draw
 export const CHAR_PREFETCH=40;
 // residents' light bodies load when the camera is within this (they draw only inside LOD_FAR_HIDE anyway)
 export const RES_LOAD=200;
-// At most this many people show their full-detail copy at once (the nearest ones); the rest stay on the light copy, and a
-// body leaving full detail frees its textures' GPU copies, so a crowded office can't stack up 4096 px maps.
+// Every person within LOD_NEAR shows the full-detail copy (geometry + colour texture), as before. The big normal / roughness
+// maps (a 2048 px skin normal map each, ~21 MB on the GPU) go only on the nearest HI_MAX of them; the rest draw full detail without the relief,
+// and a body that loses its maps frees their GPU copies, so a crowded office can't stack up the maps.
 export const HI_MAX=3;
-const hiHolders=new Set();
 const nowMs=()=>(typeof performance!=='undefined'?performance.now():Date.now());
-function claimHi(b){
-  if(hiHolders.has(b))return true;
-  const t=nowMs();
-  for(const h of [...hiHolders])if(t-(h.lastSeen||0)>2000)h._dropHi();   // a body nobody updates any more (its place hidden) gives its slot back
-  if(hiHolders.size<HI_MAX){hiHolders.add(b);return true;}
-  let far=null;for(const h of hiHolders)if(!far||h.lastDist>far.lastDist)far=h;
-  if(far&&far.lastDist>b.lastDist+0.5){far._dropHi();hiHolders.add(b);return true;}
-  return false;
-}
-export const hiCount=()=>hiHolders.size;
+const budget=makeDetailBudget(HI_MAX,{now:nowMs});
+const hiShown=new Set();   // bodies whose full-detail copy is on screen, to know when a shared texture is still in use
+const sharedInUse=(b,maps)=>{const t=nowMs();for(const o of [...hiShown]){if(t-(o.lastSeen||0)>2000){hiShown.delete(o);continue;}   // its place hidden: not drawn
+  if(o!==b&&o.id===b.id&&(!maps||budget.has(o)))return true;}return false;};
+export const hiCount=()=>budget.holders.size;
+export const hiShownCount=()=>hiShown.size;
 
 const cache=new Map();
 async function loadGLB(path){
@@ -77,14 +73,18 @@ export class RiggedBody{
     if(m.cur&&fade>0){a.fadeIn(fade).play();m.cur.fadeOut(fade);}else{if(m.cur)m.cur.stop();a.play();}m.cur=a;m.curName=name;m.curLoop=loop;m.curScale=scale;}
   async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const g=await loadGLB(charPath(this.id,false));const got=prepareDetailMaterials(g.scene,{anisotropy:4});if(!got.normal)console.warn('hi-res body has no normal maps',this.id);this.models.hi=this._make(g);if(this.wantHi)this._show('hi');}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
   // distance to camera -> which model shows. Full detail loads the first time you get close.
-  lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();const near=dist<LOD_NEAR;this.wantHi=near&&claimHi(this);
-    if(STREAMED&&!near&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();
+  lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();this.wantHi=dist<LOD_NEAR;
+    if(STREAMED&&!this.wantHi&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();
     if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}
-    else if(this.activeKey==='hi'&&(dist>LOD_NEAR*1.25||!hiHolders.has(this)))this._dropHi();
-    else if(!near&&this.activeKey!=='hi')hiHolders.delete(this);
+    else if(this.activeKey==='hi'&&dist>LOD_NEAR*1.25)this._dropHi();
+    if(this.activeKey==='hi'){hiShown.add(this);this._maps(budget.claim(this,h=>h._maps(false)));}else{hiShown.delete(this);budget.release(this);}
     this.group.visible=dist<LOD_FAR_HIDE;}
-  // back to the light copy, slot given up, full-detail textures freed on the GPU (three uploads them again if it comes back)
-  _dropHi(){hiHolders.delete(this);if(this.activeKey==='hi'&&this.models.lod)this._show('lod');if(this.models.hi){try{releaseDetailTextures(this.models.hi.root);}catch(e){console.warn('release detail textures failed',this.id,e&&e.message);}}}
+  // relief maps on / off for this body only; off frees their GPU copies unless another body of the same person still wears them
+  _maps(on){const m=this.models.hi;if(!m)return;try{const off=setDetailMaps(m.root,on);if(!on)budget.release(this);
+      if(off.length&&!sharedInUse(this,true))off.forEach(t=>t.dispose());}catch(e){console.warn('detail maps failed',this.id,e&&e.message);}}
+  // back to the light copy: maps and slot given up, full-detail textures freed on the GPU (three uploads them again if it comes back)
+  _dropHi(){this._maps(false);budget.release(this);hiShown.delete(this);if(this.activeKey==='hi'&&this.models.lod)this._show('lod');
+    if(this.models.hi&&!sharedInUse(this,false)){try{releaseDetailTextures(this.models.hi.root);}catch(e){console.warn('release detail textures failed',this.id,e&&e.message);}}}
   setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;const want=!!p.sit;
     if(want&&s.phase==='stand'){s.phase='sitIn';this._play(m,CLIP.sitIn,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitIn)||{duration:1}).duration;}
     else if(!want&&(s.phase==='sit'||s.phase==='sitIn')){s.phase='sitOut';this._play(m,CLIP.sitOut,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitOut)||{duration:1}).duration;}

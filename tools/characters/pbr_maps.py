@@ -11,7 +11,13 @@
 # Garments with no texture of their own get a tiled weave (fabric) or a fine grain (leather / satin).
 import numpy as np
 
-FORMAT_VERSION = 1   # bump when the maps change, so pbr_upgrade.py knows a GLB needs redoing
+FORMAT_VERSION = 2   # 2 (2026-12-17): subtler skin, satin left smooth, finer leather; 1 read as stucco up close. bump when the maps change, so pbr_upgrade.py knows a GLB needs redoing
+
+
+# skin relief mix (v2). Change these, bump FORMAT_VERSION, rerun pbr_upgrade.py --force on the full-detail GLBs.
+SKIN_RELIEF, SKIN_PORES, SKIN_SOFT, SKIN_STRENGTH = 0.5, 0.12, 0.0, 0.16
+WEAVE_STRENGTH = 0.18     # woven garments (v1 0.3)
+LEATHER_STRENGTH = 0.025  # shoes / leather (v1 0.06 on every "smooth" garment, which hammered satin dresses)
 
 
 def luminance(rgb):
@@ -82,8 +88,10 @@ def skin_maps(diffuse, normal_px, rough_px, seed=7):
     a, b = rng.random((normal_px, normal_px), dtype=np.float32), rng.random((normal_px, normal_px), dtype=np.float32)
     soft = blur(a, 6.0 * s) - blur(b, 18.0 * s)
     soft = soft / (np.std(soft) + 1e-6)
-    height = relief * 0.6 + pores * 0.16 + soft * 0.05
-    normal = height_to_normal(height, 0.45 * s)
+    # v2: a quarter of v1's slope. At v1 strength a close-up read as orange peel / stucco, not clean skin; the bar is a
+    # polished photo, so the relief only has to catch the light on creases and give pores a faint grain.
+    height = relief * SKIN_RELIEF + pores * SKIN_PORES + soft * SKIN_SOFT
+    normal = height_to_normal(height, SKIN_STRENGTH * s)
     # roughness: skin ~0.58; redder (lips, cheeks) and darker creases differ a little; pores add grain
     small = resize(rgb, rough_px, rough_px)
     red = small[..., 0] - small[..., 1]
@@ -108,12 +116,12 @@ def fabric_maps(px=256, kind="fabric", periods=64, seed=11):
         h = np.where(over, warp * 0.7 + weft * 0.3, weft * 0.7 + warp * 0.3)
         fuzz = blur(n, 0.6) - blur(n, 1.5)
         h = h + fuzz / (np.std(fuzz) + 1e-6) * 0.08
-        normal = height_to_normal(h, 0.3)
+        normal = height_to_normal(h, WEAVE_STRENGTH)
         rs = 0.9 + 0.1 * (h - h.min()) / (np.ptp(h) + 1e-6)
     else:
         grain = blur(n, 1.0) - blur(n, 2.5)
         grain = grain / (np.std(grain) + 1e-6)
-        normal = height_to_normal(grain, 0.06)
+        normal = height_to_normal(grain, LEATHER_STRENGTH)
         rs = 0.92 + 0.08 * np.clip(grain * 0.5 + 0.5, 0, 1)
     return normal, np.clip(rs, 0, 1).astype(np.float32)
 
@@ -125,4 +133,7 @@ def garment_kind(name, roughness):
         return None
     if any(k in n for k in ("bootie", "boot", "heel", "stiletto", "flats", "sandal", "shoe", "pump")):
         return "smooth"
-    return "smooth" if (roughness is not None and roughness <= 0.35) else "fabric"
+    # satin / silk / glossy (low roughness): no relief at all. A grain on a glossy garment reads as hammered metal.
+    if roughness is not None and roughness <= 0.35:
+        return None
+    return "fabric"

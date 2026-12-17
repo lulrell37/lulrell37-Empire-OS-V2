@@ -161,7 +161,7 @@ def build():
     h = make_body(s)
     h.name = "body"
     skin_dir = os.path.dirname(AS.find_asset_absolute_path(s["skin"] + ".mhmat", asset_subdir="skins"))
-    set_mat(h, make_material("skin", os.path.join(skin_dir, s["skin"] + ".mhmat"), tint=s.get("skinTint"), rough=0.55, spec=0.35, max_px=2048))
+    set_mat(h, make_material("skin", os.path.join(skin_dir, s["skin"] + ".mhmat"), tint=s.get("skinTint"), rough=0.55, spec=0.35, max_px=4096))  # full res for the close-up copy; the _lod copy is cut to 512 at export
     # make-up / lips are part of the photo's look (A.I.S.H.A.'s red lipstick etc.) via the skin choice
     parts = [h]
     eye = add_asset(h, "eyes", "low-poly", "Eyes")
@@ -263,5 +263,18 @@ if "--blend" in ARGS:
 if "--lod-only" not in ARGS:
     export(arm, parts, os.path.join(OUT, CID + ".glb"), False)
     print("EXPORTED", CID, os.path.getsize(os.path.join(OUT, CID + ".glb")))
+# the _lod copy is exported (and its images cut to 512) after the full one, so the full copy keeps full-res textures
 export(arm, parts, os.path.join(OUT, CID + "_lod.glb"), True)
 print("EXPORTED LOD", CID, os.path.getsize(os.path.join(OUT, CID + "_lod.glb")))
+
+# Normal + roughness maps on the FULL-DETAIL copy only (tools/characters/pbr_upgrade.py; the _lod copy keeps its small budget).
+# Run with the system python (numpy + pillow), not Blender's. A failure is loud: the GLB is fine but renders flat until it runs.
+if "--lod-only" not in ARGS and "--no-pbr" not in ARGS:
+    import subprocess, shutil
+    py = os.environ.get("PBR_PYTHON") or shutil.which("python3") or "python3"
+    up = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pbr_upgrade.py")
+    r = subprocess.run([py, up, os.path.join(OUT, CID + ".glb"), "--force"])
+    if r.returncode:
+        print("PBR FAILED", CID, "exit", r.returncode, "- run: python3 tools/characters/pbr_upgrade.py", os.path.join(OUT, CID + ".glb"))
+    else:
+        print("PBR", CID, os.path.getsize(os.path.join(OUT, CID + ".glb")))

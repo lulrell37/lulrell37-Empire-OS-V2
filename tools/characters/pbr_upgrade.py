@@ -7,7 +7,7 @@
 # (fix_rig.py, inflate_garment.js, transplant_shoes.js, the private face bakes), so rebuilding them from scratch
 # would lose that work. This adds the maps to what is there. Run it again after any rebuild or face bake.
 #
-#  * skin: normal map NORMAL_PX (4096) from the skin texture's own detail + pores, roughness map ROUGH_PX (2048)
+#  * skin: normal map NORMAL_PX (2048) from the skin texture's own detail + pores, roughness map ROUGH_PX (2048)
 #  * garments without alpha: a shared tileable weave / leather-grain normal + roughness (1024)
 #  * glasses, jewellery, eyes, hair, brows, lashes: untouched
 #  * the far-camera *_lod.glb copies are refused: they stay at their small budget with no extra maps
@@ -20,7 +20,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pbr_maps as P
 
-NORMAL_PX = int(os.environ.get("PBR_NORMAL_PX", 4096))
+NORMAL_PX = int(os.environ.get("PBR_NORMAL_PX", 2048))  # = the skin colour texture; v1 4096 was an upscale (85 MB of GPU memory per body)
 ROUGH_PX = int(os.environ.get("PBR_ROUGH_PX", 1024))
 FABRIC_PX = 256       # one seamless tile ...
 FABRIC_REPEAT = 4     # ... repeated over the garment's UVs (KHR_texture_transform): 256 threads across the UV square

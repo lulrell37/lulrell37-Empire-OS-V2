@@ -435,7 +435,7 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
       o.material=hi?src.material:lightParts[o.name].material;
     });
     detailHi=hi;
-    // Back to the light copy: free the GPU copies of the full-detail textures (the 4096 px skin normal map and the rest),
+    // Back to the light copy: free the GPU copies of the full-detail textures (the skin normal map and the rest),
     // so only the person in close-up holds them. three keeps the images and uploads them again if the camera comes back.
     if(!hi&&hiScene){try{releaseDetailTextures(hiScene);}catch(e){console.warn('office character failed: release detail textures',bodyModel,e&&e.message);}}
   }
