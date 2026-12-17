@@ -470,11 +470,19 @@ export class LifeUI {
       if (!Number.isFinite(p) || !Number.isFinite(b)) return this.toast('Enter numbers.'); this.life.setMoney('pocket', p, note); this.life.setMoney('bank', b, note); this.toast('Money updated.'); this.show('money'); };
   }
 
-  app_people(scr) {
+  // People: everyone he has a relationship with. Looking never changes anything (owner, 2026-12-13: he tapped one person and
+  // every relationship was erased): a tap only opens that row's choice, and marking family needs his second tap on the button.
+  // Family keeps romance as it was (just hidden); unmarking brings it back. Nobody is ever removed from here.
+  app_people(scr, open = null) {
     const L = this.life, pre = L.s.player + ':';
-    const list = Object.entries(L.s.rel).filter(([k]) => k.startsWith(pre)).map(([k, r]) => ({ id: k.slice(pre.length), ...r })).sort((a, b) => b.friend - a.friend);
-    scr.innerHTML = this.head('People — ' + L.who.name) + (list.length ? list.map((r) => `<div class="li" data-id="${esc(r.id)}"><b>${esc(r.name || r.id)}</b><small style="white-space:normal">${esc(L.relLabel(r))} · friendship ${r.friend}${r.family ? '' : ' · romance ' + r.romance}${r.last ? ' · ' + ago(r.last) : ''}</small></div>`).join('') + '<div class="note">Tap someone to mark them as family (no romance) or not.</div>' : '<div class="note">Nobody yet. Tap anyone in the world and pick 💬 Social.</div>');
-    this.wire(scr); scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = () => { const r = L.rel(d.dataset.id); r.family = !r.family; if (r.family) r.romance = 0; L.touch(); L.save(); this.show('people'); });
+    const list = Object.entries(L.s.rel || {}).filter(([k, r]) => k.startsWith(pre) && r && typeof r === 'object').map(([k, r]) => ({ id: k.slice(pre.length), ...r })).sort((a, b) => (b.friend || 0) - (a.friend || 0));
+    const row = (r) => `<div class="li" data-id="${esc(r.id)}"><b>${esc(r.name || r.id)}</b><small style="white-space:normal">${esc(L.relLabel(r))} · friendship ${r.friend || 0}${r.family ? ' · family' : ' · romance ' + (r.romance || 0)}${r.last ? ' · ' + ago(r.last) : ''}</small>` +
+      (open === r.id ? `<div style="margin-top:6px"><button class="fam" data-fam="${esc(r.id)}">${r.family ? 'Not family' : '👪 Mark as family'}</button> <button class="nofam">Leave it</button></div>` : '') + '</div>';
+    scr.innerHTML = this.head('People — ' + L.who.name) + (list.length ? list.map(row).join('') + '<div class="note">Tap someone to mark them as family (no romance moves) or not. Nothing else changes.</div>' : '<div class="note">Nobody yet. Tap anyone in the world and pick 💬 Social.</div>');
+    this.wire(scr);
+    scr.querySelectorAll('[data-id]').forEach((d) => d.onclick = (e) => { if (e.target.closest('button')) return; this.app_people(scr, open === d.dataset.id ? null : d.dataset.id); });
+    scr.querySelectorAll('[data-fam]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.fam, r = L.peekRel(id); if (!r) return this.app_people(scr); L.setFamily(id, !r.family); this.app_people(scr); });
+    scr.querySelectorAll('.nofam').forEach((b) => b.onclick = (e) => { e.stopPropagation(); this.app_people(scr); });
   }
 
   // Browser: real internet. Sites that refuse to load inside another page open in the real browser (or the app's).

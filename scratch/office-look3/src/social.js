@@ -29,8 +29,11 @@ const ACTS = [
 ];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const NO_REL = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [] };
+// looking at someone (their bars, the choices) never makes or changes an entry: only a real interaction does (doSocial)
+const seeRel = (life, id) => (life.peekRel ? life.peekRel(id) : null) || NO_REL;
 export function relBars(life, id, name) {
-  const r = life.rel(id), f = r.friend, ro = r.romance;
+  const r = seeRel(life, id), f = r.friend, ro = r.romance;
   const bar = (v, c, lo = 0) => `<div class="rbar"><i style="width:${Math.abs(v - lo) / (100 - lo) * 100}%;background:${c};${v < 0 ? 'opacity:.85' : ''}"></i></div>`;
   return `<div class="rel"><span>${life.relLabel(r)}</span>` +
     `<div class="rrow"><b>Friend</b>${bar(Math.max(f, 0), '#7ee0a8')}${f < 0 ? `<em style="color:#ff6b6b">${f}</em>` : `<em>${f}</em>`}</div>` +
@@ -38,7 +41,7 @@ export function relBars(life, id, name) {
 }
 
 export function socialOptions(life, target) {
-  const r = life.rel(target.id);
+  const r = seeRel(life, target.id);
   const opts = ACTS.filter((a) => a[2](r, life)).map((a) => ({ label: a[1], social: a[0] }));
   if (target.real) opts.push({ label: '🗣 Speak', real: true });   // their real chat, voice and all (the app's chat window)
   opts.push({ label: 'Back', back: true });
@@ -59,7 +62,7 @@ export function doSocial(life, target, key) {
   if (fx.friend) r.friend = clamp(r.friend + fx.friend, -100, 100);
   if (fx.romance) r.romance = clamp(r.romance + fx.romance, 0, 100);
   if ('lastArgue' in fx) r.lastArgue = fx.lastArgue;
-  r.recent = [...(r.recent || []), key].slice(-4); r.last = Date.now(); r.count = (r.count || 0) + 1; r.name = target.name;
+  r.recent = [...(r.recent || []), key].slice(-4); r.last = r.t = Date.now(); r.count = (r.count || 0) + 1; r.name = target.name;
   life.fill({ social: fx.social || 0, fun: fx.fun || 0 }, fx.moodlet);
   life.save();
   return pick((LINES[key] || LINES.chat)[ok ? 'ok' : 'no']).replace(/\{n\}/g, target.name);
