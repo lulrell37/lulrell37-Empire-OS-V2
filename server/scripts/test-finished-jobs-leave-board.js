@@ -130,6 +130,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.ok(!calls.slice(n4).some((c) => /Cut by restart/.test(c.text || '')), 'no note for a restart cut-off');
   assert.deepStrictEqual(PB.failuresFor('selene', Date.now(), new Set()).filter((f) => f[2] === cutId), []);
 
+  // A.R.A.'s background-job mirror reports from her bot already (and may rerun): no extra note.
+  const bg = J.start('ara', 'Her background job', ['x'], null, { kind: 'background', noEnter: true }); J.fail(bg, 'its last run failed');
+  const n5 = calls.length; PB.kick('ara'); await sleep(40);
+  assert.ok(!calls.slice(n5).some((c) => /Her background job/.test(c.text || '')), 'no note for a background mirror');
+  assert.ok(!J.shown().some((j) => j.id === bg), 'and it is off her board');
+
   console.log('finished jobs leave board: all checks passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

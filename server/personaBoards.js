@@ -106,10 +106,13 @@ const FAIL_NOTE_MS = 15 * 60e3; // only failures this recent get a note
 // restart cut off is reported (or resumed) by jobProgress.recover(), so it is never noted twice.
 let BOOT = Date.now();
 const CUT_OFF = /cut off by a server restart/i; // recover() tells him about those itself
+// A.R.A.'s background jobs (mirrors of workers) report themselves from her bot, and a failed run may
+// be about to rerun: never a second note for those.
+const noted = (j) => j.status === 'failed' && j.endedAt && j.endedAt >= BOOT && !CUT_OFF.test(j.reason || '') && j.kind !== 'background';
 function failuresFor(bot, now, seen) {
   const out = [];
   for (const j of J().all()) {
-    if (j.status !== 'failed' || !j.endedAt || j.endedAt < BOOT || CUT_OFF.test(j.reason || '') || now - j.endedAt > FAIL_NOTE_MS || seen.has(j.id)) continue;
+    if (!noted(j) || now - j.endedAt > FAIL_NOTE_MS || seen.has(j.id)) continue;
     const on = boardBot(j.persona);
     const jarvisJob = j.persona === 'jarvis' || on === null;
     const mine = !jarvisJob && on === bot;
@@ -172,7 +175,7 @@ function kick(bot) {
 function botsInUse() {
   const set = new Set(Object.keys(state || {}));
   const now = Date.now();
-  const recentFail = J().all().filter((j) => j.status === 'failed' && j.endedAt && j.endedAt >= BOOT && !CUT_OFF.test(j.reason || '') && now - j.endedAt <= FAIL_NOTE_MS);
+  const recentFail = J().all().filter((j) => noted(j) && now - j.endedAt <= FAIL_NOTE_MS);
   for (const j of [...J().shown(), ...recentFail]) { const a = boardBot(j.persona); if (a && j.persona !== 'jarvis') set.add(a); if (j.from) { const f = boardBot(j.from); if (f && j.from !== 'jarvis') set.add(f); } }
   set.delete('jarvis');
   return [...set];
