@@ -336,7 +336,8 @@ function boardLine(j, now = Date.now(), { noName = false } = {}) {
 // and the persona's name so the chip can say whose it is.
 async function forApp() {
   await load();
-  return shown().map((j) => ({
+  // The app's strip shows only what is still running: a finished, failed or cancelled job leaves at once (owner, 2026-12-13).
+  return shown().filter((j) => j.status === 'running').map((j) => ({
     id: 'job-' + j.id, kind: 'job', persona: j.persona, personaName: personaName(j.persona), title: j.title, status: j.status,
     step: j.doneCount || 0, progress: j.status === 'failed' || j.status === 'cancelled' ? j.reason : j.progress || '', percent: j.percent ?? null, current: j.current || '',
     plan: j.steps.map((name, i) => ({ name, done: j.status === 'done' || i < (j.doneCount || 0) })),
