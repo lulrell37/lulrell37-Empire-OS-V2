@@ -3,6 +3,7 @@
 // One state object, saved on the server (PUT /game/state, the `city_state` row the app and A.R.A./A.T.L.A.S. see) and in
 // this browser as a fallback. Money is a mirror of real life: the game never spends it; only he (or A.R.A./A.T.L.A.S. on
 // his word) changes it.
+import {mergeSims,normalizeSpec} from './simSpec.js';
 export const NEEDS = [
   { k: 'hunger', label: 'Hunger', icon: '🍔', perHour: 5.5 },
   { k: 'energy', label: 'Energy', icon: '⚡', perHour: 5 },
@@ -37,7 +38,7 @@ export const MOOD_LOOK = {
 };
 
 const fresh = () => ({ hunger: 80, energy: 85, bladder: 75, hygiene: 85, fun: 70, social: 60 });
-const blank = () => ({ v: 1, player: 'tarell', chars: { tarell: { needs: fresh(), moodlets: [], pos: null }, dion: { needs: fresh(), moodlets: [], pos: null } }, money: { pocket: 0, bank: 0, history: [] }, rel: {}, savedAt: 0 });
+const blank = () => ({ v: 1, player: 'tarell', chars: { tarell: { needs: fresh(), moodlets: [], pos: null }, dion: { needs: fresh(), moodlets: [], pos: null } }, money: { pocket: 0, bank: 0, history: [] }, rel: {}, sims: {}, savedAt: 0 });
 const LSK = 'empire-city-life';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -52,13 +53,13 @@ export class Life {
   merge(loaded) {
     if (!loaded || typeof loaded !== 'object') return;
     const b = blank();
-    this.s = { ...b, ...loaded, chars: { ...b.chars, ...(loaded.chars || {}) }, money: { ...b.money, ...(loaded.money || {}) }, rel: { ...(loaded.rel || {}) } };
+    this.s = { ...b, ...loaded, chars: { ...b.chars, ...(loaded.chars || {}) }, money: { ...b.money, ...(loaded.money || {}) }, rel: { ...(loaded.rel || {}) }, sims: mergeSims({}, loaded.sims) };
     for (const c of Object.values(this.s.chars)) { c.needs = { ...fresh(), ...(c.needs || {}) }; c.moodlets = c.moodlets || []; }
   }
   async load() {
     try { const raw = localStorage.getItem(LSK); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
     if (this.api.linked) {
-      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts; this.merge(j.state); this.takeContacts(mine); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); } this.serverOk = true; }
+      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts, mySims = this.s.sims; this.merge(j.state); this.takeContacts(mine); this.takeSims(mySims); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); this.takeSims(j.state.sims); } this.serverOk = true; }
       catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
     }
     this.emit();
@@ -96,6 +97,15 @@ export class Life {
     this.touch(); this.save(true);
     return true;
   }
+  // ---- Create-A-Empire SIM (simSpec.js): the characters he makes, { id: spec }. No limit on how many. A deleted one stays as a
+  // tombstone (id, deleted, time) so a save from another device can't bring it back; the newest edit of each wins (server too).
+  sims() { if (!this.s.sims || typeof this.s.sims !== 'object' || Array.isArray(this.s.sims)) this.s.sims = {}; return this.s.sims; }
+  liveSims() { return Object.values(this.sims()).filter((s) => s && !s.deleted).sort((a, b) => (b.edited || 0) - (a.edited || 0)); }
+  // returns true when the other list brought anything new
+  takeSims(other) { const before = JSON.stringify(this.sims()); this.s.sims = mergeSims(this.sims(), other); return JSON.stringify(this.s.sims) !== before; }
+  saveSim(spec) { const s = normalizeSpec({ ...spec, edited: Math.max(Date.now(), ((this.sims()[spec && spec.id] || {}).edited || 0) + 1) }); if (!s || s.deleted) return null; this.sims()[s.id] = s; this.touch(); this.save(true); return s; }
+  placeSim(id, placed) { const s = this.sims()[id]; if (!s || s.deleted) return null; return this.saveSim({ ...s, placed: placed || undefined }); }
+  deleteSim(id) { const s = this.sims()[id]; if (!s) return false; this.sims()[id] = { id, deleted: true, edited: Math.max(Date.now(), (s.edited || 0) + 1) }; this.touch(); this.save(true); return true; }
   textedNow(id) { const c = this.contacts()[id]; if (c) { c.last = Date.now(); this.touch(); } }
   async save(force) {
     if (!this.dirty && !force) return;
@@ -103,7 +113,7 @@ export class Life {
     try { localStorage.setItem(LSK, JSON.stringify(this.s)); } catch (e) {}
     if (!this.api.linked) return;
     try {
-      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) this.takeServerMoney(cur.state); } catch (e) {}
+      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) { this.takeServerMoney(cur.state); if (this.takeSims(cur.state.sims)) this.emit(); } } catch (e) {}
       await this.api.put('/game/state', { state: this.s }); this.serverOk = true;
     } catch (e) { this.serverOk = false; this.dirty = true; console.warn('game save failed', e.message); }
   }

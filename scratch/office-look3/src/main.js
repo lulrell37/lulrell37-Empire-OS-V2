@@ -14,6 +14,7 @@ import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS} from './areas.js';
+import {SimPeople} from './simBody.js';import {SimCreator} from './simCreator.js';import {newId as newSimId} from './simSpec.js';
 let talk=null,talkKeep=null,chatFocus=null;   // speaking with a persona: the app's chat window (or talkbox.js in a browser)
 
 const q=new URLSearchParams(location.search);
@@ -89,6 +90,13 @@ const figs={tarell:player,dion:makeFigure({heavy:true,bun:true,skin:'#9a6440',ha
 const DEFPOS={tarell:{mode:'city',x:25,z:-3,yaw:Math.PI,home:'tarell'},dion:{mode:'city',x:64,z:158.6,yaw:0,home:'dion'}};
 const otherId=()=>life.s.player==='tarell'?'dion':'tarell';
 const yFor=(m,x,z)=>m==='office'?OFFY:(m==='cave'||m==='lab')?LY:m==='home'?0:groundY(x,z);
+// ---- Create-A-Empire SIM (owner, 2026-12-14 / 12-16; simSpec.js, simBody.js, simCreator.js): the characters he makes in the phone's
+// 🧬 app, saved in the game's save. The ones he placed stand where he put them; like every other character they are drawn only
+// in the area (and building) he's in, built only once the camera is near, full detail up close and the light copy far off.
+const simPeople=anims?new SimPeople(scene,anims,{labelSprite,yFor,areaOf:areaAt}):null;
+const simSpot=()=>{let x=P.x+Math.sin(P.yaw)*1.4,z=P.z+Math.cos(P.yaw)*1.4;const nav=navFor(),n=nav&&nav.nearest(x,z,6);if(n){x=n[0];z=n[1];}return{x,z,yaw:Math.atan2(P.x-x,P.z-z),mode:P.mode,home:P.home};};
+const creator=anims?new SimCreator({renderer,anims,life,toast:(m,ms)=>toast(m,ms),placeHere:simSpot,onChange:()=>{if(simPeople)simPeople.sync(life.sims());if(ui&&ui.app==='sims')ui.show('sims');}}):null;
+function openCreator(spec){if(!creator)return toast('The character creator needs the animation library, which did not load.');ui.closePhone();closeDialogue();creator.start(spec);}
 // markers
 const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.07,8,24),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.renderOrder=15;scene.add(ring);
 const selRing=new THREE.Mesh(new THREE.TorusGeometry(.8,.07,8,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false,fog:false}));selRing.rotation.x=Math.PI/2;selRing.visible=false;selRing.renderOrder=15;scene.add(selRing);
@@ -222,7 +230,7 @@ function handleTap(px,py){if(busy)return;closeDialogue(false);
   // a door all count; and against each person walking about (residents, the crowd, the laptop walkers, the other playable
   // character). Whichever is in front wins. The screen-distance match below is only the fallback for things with no box.
   {const ray=rayAt(px,py),A={},B={};const who=pickWalker(ray,A),it=pickByRay(ray,rayItems(),itemFloor,Infinity,B);
-    if(who&&A.t<=B.t){if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else talkToActor(who.p);return;}if(it){hitThing(it);return;}}
+    if(who&&A.t<=B.t){if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else if(who.k==='sim')talkToSim(who.p);else talkToActor(who.p);return;}if(it){hitThing(it);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
@@ -244,6 +252,7 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
     if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&r.y!=null&&near(r.x,r.z))L.push({k:'actor',p:r,x:r.x,z:r.z,y:r.y,r:.5,h:2});}
   if(P.mode===walkers.mode)for(const w of walkers.list)if(P.mode!=='city'||areaAt(w.x,w.z)===area)L.push({k:'actor',p:w,x:w.x,z:w.z,y:walkers.y,r:.5,h:2});
   {const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];if(f&&f.visible&&(pos.mode||'city')===P.mode)L.push({k:'char',p:id,x:pos.x,z:pos.z,y:yFor(P.mode,pos.x,pos.z),r:.5,h:2});}
+  if(simPeople)for(const e of simPeople.list.values())if(e.fig.visible&&near(e.fig.position.x,e.fig.position.z)){const h=(e.spec.body.height||1);L.push({k:'sim',p:e.spec.id,x:e.fig.position.x,z:e.fig.position.z,y:e.fig.position.y,r:.5*(e.spec.body.build||1)*h,h:2*h});}
   return pickPeople(ray,L,undefined,res);}
 function hitThing(it){if(it.k==='use')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return toast("Can't find a way there from here.");toast(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
@@ -409,6 +418,24 @@ const ui=new LifeUI({api,life,PERSONAS,ORDER,toast,onSwitch:switchPlayer,mount:d
 talk=new TalkBox({api,toast,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}});
 ui.onTalk=id=>speakWith(id);   // the phone's Messages
+// the phone's 🧬 Create-A-Sim: every sim he made; new, edit, put next to him, take out of the world, copy, delete
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ui.onSims=scr=>{const L=life.liveSims();scr.innerHTML=ui.head('Create-A-Empire SIM')+`<button id="simNew" style="width:100%;margin:6px 0;padding:10px">➕ Create a new sim</button>`+
+    (L.length?L.map(s=>`<div class="li"><b>${esc(s.name)}</b><small>${s.placed?(s.placed.mode==='home'?'At home':s.placed.mode==='office'?'In the office':AREAS[areaAt(s.placed.x,s.placed.z)]?.name||'Out in the world'):'Not in the world'}</small>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px"><button data-ed="${s.id}">✏️ Edit</button><button data-pl="${s.id}">📍 Next to me</button>${s.placed?`<button data-un="${s.id}">Take out</button>`:''}<button data-cp="${s.id}">Copy</button><button data-del="${s.id}">🗑</button></div></div>`).join(''):'<div class="note">No sims yet. Make one: body, face, skin, hair, clothes, no limit on how many.</div>');
+  ui.wire(scr);scr.querySelector('#simNew').onclick=()=>openCreator(null);
+  const by=id=>life.sims()[id];
+  scr.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openCreator(by(b.dataset.ed)));
+  scr.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{const s=life.placeSim(b.dataset.pl,simSpot());if(s){toast(s.name+' is next to you.');simPeople&&simPeople.sync(life.sims());ui.show('sims');}});
+  scr.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{const s=life.placeSim(b.dataset.un,null);if(s){toast(s.name+' left the world (still saved).');simPeople&&simPeople.sync(life.sims());ui.show('sims');}});
+  scr.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.cp);if(!s)return;const {placed,...rest}=s;openCreator({...rest,id:newSimId(),name:s.name+' (copy)',created:Date.now()});});
+  scr.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.del);if(!s)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Delete '+s.name+'?';return;}life.deleteSim(s.id);simPeople&&simPeople.sync(life.sims());toast(s.name+' deleted.');ui.show('sims');});};
+life.on(()=>{if(simPeople)simPeople.sync(life.sims());});
+// a tap on a placed sim
+function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)return;walkTo(s.placed.x,s.placed.z,()=>{P.yaw=Math.atan2(s.placed.x-P.x,s.placed.z-P.z);
+  const d={who:esc(s.name),text:'One of your sims.',options:[{label:'✏️ Edit in Create-A-Empire SIM',k:'edit'},{label:'🚶 Take out of the world',k:'out'},{label:'Goodbye',end:true}]};
+  openDialogue(d,op=>{if(op.k==='edit'){later(()=>openCreator(life.sims()[id]),10);return{text:'Opening Create-A-Empire SIM…',opts:[]};}
+    if(op.k==='out'){life.placeSim(id,null);simPeople&&simPeople.sync(life.sims());return{text:s.name+' left the world. Find them in 📱 Phone › Create-A-Sim.',opts:[]};}return{text:''};});},1.6);}
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
 const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['wayne','cave','mansion','lab']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
@@ -431,7 +458,7 @@ function step(dt){t+=dt;
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
   streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?heightAt(cam.px,cam.pz):baseY())+1;}   // he moved the camera: it stays put
   else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
@@ -457,7 +484,7 @@ function render(dt=0.016,snap=false){placeCamera(dt,snap);
 function talkTick(){
   if(chatFocus){if(talkKeep)talkKeep();if(Math.hypot(chatFocus.x()-P.x,chatFocus.z()-P.z)>16){closeChat();chatFocus=null;chatFrac=0;camera.clearViewOffset();}return;}
   if(!talk.open){if(!chatFrac)talkKeep=null;return;}if(talkKeep)talkKeep();const n=talk.near&&talk.near();if(n&&Math.hypot(n[0]-P.x,n[1]-P.z)>16){talk.close();return;}talk.place();}
-function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(!window.__paused){step(dt);render(dt);
+function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(creator&&creator.open&&!window.__paused){creator.frame(dt,renderer);}else if(!window.__paused){step(dt);render(dt);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
 await life.load().catch(e=>console.warn('life load failed',e&&e.message));
 if(life.s.player==='dion'){player=figs.dion;}
@@ -465,7 +492,7 @@ if(life.s.player==='dion'){player=figs.dion;}
 // the start set: every streamed material and the estates' furniture are zones now; whatever is near where he stands loads before
 // the city shows (with the progress bar), the rest streams in as he gets close
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
-window.__game={life,ui,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={life,ui,creator,simPeople,openCreator,talkToSim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

@@ -52,6 +52,7 @@ const APPS = [
   ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['settings', 'Settings', '⚙️', '#495057'],
 ];
 APPS.push(['map', 'Map', '🗺️', '#0b7285']);   // travel between the areas (main.js draws it: onMap)
+APPS.push(['sims', 'Create-A-Sim', '🧬', '#9c36b5']);   // Create-A-Empire SIM: his characters (main.js draws it: onSims, simCreator.js)
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
 const NAMES = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
@@ -201,6 +202,7 @@ export class LifeUI {
 
   // Map: every area and place; the game draws it and travels (main.js onMap, areas.js)
   app_map(scr) { if (this.onMap) this.onMap(scr); }
+  app_sims(scr) { if (this.onSims) this.onSims(scr); }
 
   // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,
   // the same conversation as Telegram and the app). Telegram stays its own app.
