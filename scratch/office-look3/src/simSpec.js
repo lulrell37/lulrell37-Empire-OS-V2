@@ -34,6 +34,7 @@ export const BONE_SLIDERS = [
 export const SHAPE_SLIDERS = [
   ['shoulderW', 'Shoulder width', 0.7, 1.45, 1, 'body'], ['bust', 'Bust / chest', 0.55, 2.3, 1, 'body'], ['waist', 'Waist', 0.55, 1.7, 1, 'body'],
   ['belly', 'Belly', 0.5, 2.4, 1, 'body'], ['hipW', 'Hip width', 0.7, 1.7, 1, 'body'], ['glutes', 'Glutes', 0.5, 2.4, 1, 'body'],
+  ['gluteRound', 'Glute roundness', 0.3, 2.2, 1, 'body'],
   ['thighs', 'Thighs', 0.5, 2, 1, 'body'], ['calves', 'Calves', 0.55, 1.9, 1, 'body'], ['upperArms', 'Upper arms', 0.55, 2, 1, 'body'],
   ['forearms', 'Forearms', 0.6, 1.8, 1, 'body'], ['neckW', 'Neck thickness', 0.65, 1.7, 1, 'body'],
   ['jaw', 'Jaw width', 0.7, 1.45, 1, 'face'], ['chin', 'Chin length', 0.5, 1.8, 1, 'face'], ['chinFwd', 'Chin forward', 0.4, 1.9, 1, 'face'],
