@@ -171,10 +171,14 @@ def build():
     parts.append(add_asset(h, "eyelashes", s.get("lashes", "eyelashes01"), "Eyelashes", alpha=True))
     if s.get("hair"):
         parts.append(add_asset(h, "hair", s["hair"], "Hair", tint=s.get("hairTint"), alpha=True, rough=0.45, mat_key=s.get("hairMat")))
+    body_span(h)   # measured before any garment hides skin (shoes hide the soles), as body_span's own note says
     for c in s.get("clothes", []):
         o = add_asset(h, "clothes", c["name"], "Clothes", tint=c.get("tint"), mat_name=c.get("mat"),
                       alpha=c.get("alpha", False), rough=c.get("rough", 0.7), flat=c.get("flat", False), opacity=c.get("opacity"))
         shape_garment(h, o, c, s)
+        z0, z1 = body_span(h); ws = [(o.matrix_world @ v.co).z for v in o.data.vertices]
+        if ws:
+            print("SPAN %s %.3f-%.3f" % (c["name"], (min(ws) - z0) / (z1 - z0), (max(ws) - z0) / (z1 - z0)))
         parts.append(o)
     return h, parts
 
@@ -202,7 +206,7 @@ def _in_group(h, vg):
 
 def shape_garment(h, o, c, s):
     import time; _t = time.time()
-    if not any(k in c for k in ("keep", "bodyKeep", "bodyKeepX", "skinTop")):
+    if not any(k in c for k in ("keep", "bodyKeep", "bodyKeepX", "bodyHide", "skinTop", "tuck")):
         return
     import bmesh
     bpy.context.view_layer.update()   # a just-added asset's matrix_world is stale until the scene updates
@@ -214,13 +218,35 @@ def shape_garment(h, o, c, s):
     if vg and "bodyKeep" in c:
         lo, hi = z0 + c["bodyKeep"][0] * H, z0 + c["bodyKeep"][1] * H
         vg.remove([v.index for v in h.data.vertices if lo <= (mw @ v.co).z <= hi])
+    if "bodyHide" in c:
+        # "bodyHide": [lo, hi]  body skin in that band IS hidden under this garment (the opposite of bodyKeep; worker #474): a tight
+        # skirt over full thighs, where the 8 mm sink (fix_rig.py) is not enough and posed thighs (stand, walk) pushed skin through
+        # the back of the skirt. Optional third value: how much skin (metres, default 25 mm) stays above the garment's own hem so
+        # the legs still run up into it (hide_under).
+        if not vg:
+            vg = h.vertex_groups.new(name="Delete." + base)
+            # a garment that brought no delete group needs its own mask (MPFB adds one per group it makes)
+            mk = h.modifiers.new("Hide." + base, 'MASK'); mk.vertex_group = vg.name; mk.invert_vertex_group = True
+        lo, hi = z0 + c["bodyHide"][0] * H, z0 + c["bodyHide"][1] * H
+        margin = c["bodyHide"][2] if len(c["bodyHide"]) > 2 else 0.025
+        sink = c["bodyHide"][3] if len(c["bodyHide"]) > 3 else 0.0
+        hide, keep = hide_under(h, o, lo, hi, margin)
+        vg.add(hide, 1.0, 'REPLACE')
+        if sink > 0:
+            # the skin kept under the hem sinks inward, from nothing at the hem (seen) to `sink` metres 2 cm up (always covered),
+            # so a straightened or walking thigh can't push it out through the back of a tight skirt
+            mi = mw.inverted(); m3 = mw.to_3x3()
+            for i, up in keep:
+                v = h.data.vertices[i]; n = (m3 @ v.normal).normalized()
+                v.co = mi @ ((mw @ v.co) - n * sink * min(1.0, up / 0.02))
     if vg and "bodyKeepX" in c:
         # "bodyKeepX": f  keeps the ARM skin under long sleeves (|x| beyond f x height in the T-pose the body is built in):
         # the game's stand fits the shoulder / elbow / wrist joints onto that skin (relaxedStand fitArmJoints); with none,
         # a full body swallows the mannequin's arm bones and the sleeves vanish into the torso.
         # The kept skin is sunk 12 mm (c["bodyKeepSink"]) so it stays inside the sleeve; it only has to be there, never seen.
         X = c["bodyKeepX"] * H
-        idx = set(v.index for v in h.data.vertices if abs((mw @ v.co).x) >= X and v.index in _in_group(h, vg))
+        grp = _in_group(h, vg)   # once: asking per vertex made this quadratic (minutes on a full body)
+        idx = set(v.index for v in h.data.vertices if v.index in grp and abs((mw @ v.co).x) >= X)
         vg.remove(list(idx))
         sink = c.get("bodyKeepSink", 0.012); mi = mw.inverted(); m3 = mw.to_3x3()
         print("TIMING keepX select", c["name"], len(idx), round(time.time() - _t, 2))
@@ -234,6 +260,8 @@ def shape_garment(h, o, c, s):
         bad = [v for v in bm.verts if not (lo <= (mw @ v.co).z <= hi)]
         bmesh.ops.delete(bm, geom=bad, context='VERTS')
         bm.to_mesh(o.data); bm.free(); o.data.update()
+    if "tuck" in c:
+        tuck_garment(h, o, c["tuck"], z0, H)
     if "skinTop" in c:
         mw = o.matrix_world
         pts = [mw @ v.co for v in o.data.vertices]
@@ -256,6 +284,71 @@ def shape_garment(h, o, c, s):
             for poly in o.data.polygons:
                 if all(v in top for v in poly.vertices):
                     poly.material_index = si
+
+# Body vertices in [lo, hi] that lie under the garment at least `margin` metres above ITS OWN hem right there (a hem is never a
+# flat line: a flat cut left holes where it rises at the sides). The hem is read off the garment: the lowest garment point in
+# each 2 cm column (x, y), looked up over the 3 x 3 columns around a body point. A body point with no garment around it is kept.
+# Returns (hidden indices, [(index, height above the hem)] for the covered skin kept under the hem).
+def hide_under(h, o, lo, hi, margin):
+    cell = 0.02; low = {}
+    ow = o.matrix_world
+    for v in o.data.vertices:
+        p = ow @ v.co; k = (math.floor(p.x / cell), math.floor(p.y / cell))
+        if p.z < low.get(k, 1e9):
+            low[k] = p.z
+    mw = h.matrix_world; out = []; keep = []
+    for v in h.data.vertices:
+        p = mw @ v.co
+        if not (lo <= p.z <= hi):
+            continue
+        kx, ky = math.floor(p.x / cell), math.floor(p.y / cell)
+        hem = min((low[(kx + a, ky + b)] for a in (-1, 0, 1) for b in (-1, 0, 1) if (kx + a, ky + b) in low), default=None)
+        if hem is None:
+            continue
+        if p.z >= hem + margin:
+            out.append(v.index)
+        elif p.z > hem:
+            keep.append((v.index, p.z - hem))
+    return out, keep
+
+#   "tuck": [full, free, gap]  a shirt tucked into a skirt or trousers (worker #474): every garment vertex below the height
+#                         `full` is pulled onto the body (nearest skin point + `gap` metres out along the skin's normal), and the
+#                         pull fades to nothing at `free`. The garment's cut hem then sits inside the tight skirt drawn over it
+#                         (before, a loose shirt cut at the waist flared out over the skirt as a ragged frill), and the shirt
+#                         follows the waist into the hips the way a tucked, fitted shirt does.
+def tuck_garment(h, o, tk, z0, H):
+    from mathutils import kdtree
+    full, free, gap = z0 + tk[0] * H, z0 + tk[1] * H, tk[2]
+    if free <= full:
+        raise RuntimeError("tuck: free (%s) must be above full (%s)" % (tk[1], tk[0]))
+    bpy.context.view_layer.update()
+    hw, hn = h.matrix_world, h.matrix_world.to_3x3()
+    # only the body's torso band can receive a tucked shirt (never an arm or a hand: the T-pose arms are out at the sides)
+    pts = [(hw @ v.co, (hn @ v.normal).normalized()) for v in h.data.vertices]
+    band = [i for i, (p, n) in enumerate(pts) if full - 0.15 * H <= p.z <= free + 0.05 * H and abs(p.x) < 0.11 * H]
+    if not band:
+        return 0
+    kd = kdtree.KDTree(len(band))
+    for k, i in enumerate(band):
+        kd.insert(pts[i][0], k)
+    kd.balance()
+    ow = o.matrix_world; oi = ow.inverted(); moved = 0
+    for v in o.data.vertices:
+        p = ow @ v.co
+        if p.z >= free:
+            continue
+        t = 1.0 if p.z <= full else (free - p.z) / (free - full)
+        t = t * t * (3 - 2 * t)
+        q, k, _ = kd.find(p)
+        bp, bn = pts[band[k]]
+        tgt = bp + bn * gap
+        # only ever pulled IN: a point already closer to the skin than the target stays (never pushed out of a tight fit)
+        if (p - bp).dot(bn) <= gap:
+            continue
+        v.co = oi @ p.lerp(tgt, t); moved += 1
+    o.data.update()
+    print("TUCK", o.name, moved)
+    return moved
 
 # ---------------------------------------------------------------- fit + skin to the game skeleton
 def bbox(o):
