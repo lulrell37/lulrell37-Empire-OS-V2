@@ -139,6 +139,67 @@ function guardReports() {
   }, 30000).unref();
 }
 
+// Is the server answering at the public address this process, or another one? 'me' | 'other' | 'unknown'.
+// 2026-12-13, 12-14 and 12-17: three "went down without warning" reports each came from a SECOND copy of
+// the server that could not see what the live one had saved minutes earlier (both handed out the same job
+// number: #423, #452, #464 twice each, and the live server refused the token of the fix job the copy
+// started). The copy's database stopped at the "last sign of life", so it read that as an outage.
+async function whoIsLive({ url = publicUrl(), fetchImpl = global.fetch, mine = BOOTED_AT, timeoutMs = 8000 } = {}) {
+  if (!url || typeof fetchImpl !== 'function') return { who: 'unknown' };
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    let j;
+    try {
+      const r = await fetchImpl(`${url}/health?t=${Date.now()}`, { signal: ctl.signal, headers: { 'cache-control': 'no-cache' } });
+      if (!r || !r.ok) return { who: 'unknown' };
+      j = await r.json();
+    } finally { clearTimeout(t); }
+    const at = Number(j && j.ok === true && j.service === 'empire-os-backend' && j.code && j.code.booted_at);
+    if (!Number.isFinite(at) || at <= 0) return { who: 'unknown' };
+    return at === mine ? { who: 'me' } : { who: 'other', booted_at: at, sha: (j.code && j.code.sha) || null, url };
+  } catch { return { who: 'unknown' }; }
+}
+// This process is NOT the live server only when another one answers the public address on every one of
+// `tries` checks, `gapMs` apart (a Publish hands the address over within a minute or two, and the old
+// server answers until then). One "me" or one unreadable answer = not sure = treated as live, so a real
+// outage is never kept quiet. SECOND_COPY_CHECK=off skips it.
+async function notLive({ tries = 4, gapMs = 60000, check = whoIsLive, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  if (process.env.SECOND_COPY_CHECK === 'off') return null;
+  let other = null;
+  for (let i = 0; i < tries; i++) {
+    if (i) await sleep(gapMs);
+    const w = await check();
+    if (!w || w.who !== 'other') return null;
+    other = w;
+  }
+  return other;
+}
+// Where this process runs, in words he can act on. Never a credential: the database's host name only.
+function whereAmI(env = process.env) {
+  let db = 'unknown';
+  try { db = new URL(String(env.DATABASE_URL || '')).hostname || 'unknown'; } catch { /* not a URL */ }
+  const place = env.REPLIT_DEPLOYMENT ? 'a Replit deployment' : env.REPL_ID ? 'the Replit workspace (Run), not a deployment' : 'a machine that is not Replit';
+  return `${place}, host ${require('os').hostname()}, database host ${db}`;
+}
+// A second copy says so, once, and does not report an outage or start a fix job (its job could not reach
+// the live server anyway). It does not stop itself: that is his call.
+async function secondCopy(other, prevBeat) {
+  const up = etTime(other.booted_at);
+  const text = `A second copy of the server just started, Mr. Burrus, and it is NOT the live one. The live server at ${other.url} has been up since ${up} ET${other.sha ? ` on ${other.sha}` : ''}, so this was not an outage and no fix job was started. This copy runs on ${whereAmI()}; the last heartbeat in its database is from ${prevBeat && prevBeat.at ? `${etTime(prevBeat.at)} ET` : 'an unknown time'}. If you did not start a second copy on purpose, stop it in Replit (the workspace's Run, or a second deployment): two copies both message you and both run the scheduled desks, trading included.`;
+  console.error(`second copy failed: this process is not the live server (live one booted ${up} ET${other.sha ? `, ${other.sha}` : ''}); running on ${whereAmI()}`);
+  return require('./loud').tellAra('second-copy', text);
+}
+let lastVanished = null;
+async function reportVanished(info, gone, prevBeat) {
+  const what = await headline(info.sha);
+  const running = `${info.source === 'github' ? 'main' : 'the bundled deploy'} @ ${info.sha || '?'}${what ? ` — "${what}"` : ''}`;
+  const fixing = require('./autoFix').willTry();
+  require('./talonAlerts').araNote(`⚠️ **The server ${gone.split(' — ')[0]}, Mr. Burrus — it's back up now.**\nRunning: ${running}\n\n${gone.split(' — ').slice(1).join(' — ')}\n\n${fixing ? 'J.A.R.V.I.S. is looking into why; you\'ll get the fix to approve.' : 'J.A.R.V.I.S. can dig in with [SERVER_LOGS].'}`,
+    `Mr. Burrus, the server went down for about ${Math.round((Date.now() - prevBeat.at) / 60000)} minutes, and it's back up now.${fixing ? ' Jarvis is looking into it.' : ''}`, { remember: true });
+  if (fixing) require('./autoFix').afterRestart('went down', `went down — ${gone}`).catch((e) => console.error('auto-fix failed:', e.message));
+}
+
 async function onBoot() {
   const info = codeInfo();
   let prevBeat = null;
@@ -153,12 +214,12 @@ async function onBoot() {
   if (!pending && !fellBack && !restarted) {
     const gone = vanished(prevBeat);
     if (!gone) return;
-    const what = await headline(info.sha);
-    const running = `${info.source === 'github' ? 'main' : 'the bundled deploy'} @ ${info.sha || '?'}${what ? ` — "${what}"` : ''}`;
-    const fixing = require('./autoFix').willTry();
-    require('./talonAlerts').araNote(`⚠️ **The server ${gone.split(' — ')[0]}, Mr. Burrus — it's back up now.**\nRunning: ${running}\n\n${gone.split(' — ').slice(1).join(' — ')}\n\n${fixing ? 'J.A.R.V.I.S. is looking into why; you\'ll get the fix to approve.' : 'J.A.R.V.I.S. can dig in with [SERVER_LOGS].'}`,
-      `Mr. Burrus, the server went down for about ${Math.round((Date.now() - prevBeat.at) / 60000)} minutes, and it's back up now.${fixing ? ' Jarvis is looking into it.' : ''}`, { remember: true });
-    if (fixing) require('./autoFix').afterRestart('went down', `went down — ${gone}`).catch((e) => console.error('auto-fix failed:', e.message));
+    // Not awaited: the heartbeat starts when onBoot() returns, and the check can take a few minutes.
+    lastVanished = (async () => {
+      const other = await notLive().catch(() => null);
+      if (other) return secondCopy(other, prevBeat);
+      return reportVanished(info, gone, prevBeat);
+    })().catch((e) => console.error('redeploy report failed:', e.message));
     return;
   }
   if (pending) await setSetting('redeploy_pending', '').catch(() => {});
@@ -209,4 +270,4 @@ function wakeJarvis(pending, what) {
   return true;
 }
 
-module.exports = { runningJobsNote, heartbeat, guardReports, vanished, wakeJarvis, WAKE_QUIET, requestRedeploy, onBoot, codeInfo, publicUrl, RESTART_CODE };
+module.exports = { runningJobsNote, heartbeat, guardReports, vanished, wakeJarvis, WAKE_QUIET, requestRedeploy, onBoot, codeInfo, publicUrl, RESTART_CODE, whoIsLive, notLive, whereAmI, secondCopy, BOOTED_AT, _lastVanished: () => lastVanished };
