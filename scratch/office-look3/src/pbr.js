@@ -11,18 +11,24 @@ const loader=new THREE.TextureLoader(manager);
 if(typeof window!=='undefined')window.__pbrReady=()=>sready();
 const cache={},entryOf=new Map();
 function swatch(hex){const c=document.createElement('canvas');c.width=c.height=4;const g=c.getContext('2d');g.fillStyle=hex||'#808080';g.fillRect(0,0,4,4);return c;}
-function tex(path,srgb){if(cache[path])return cache[path];const u=url(path);if(!u)return null;let t;
+// ?q=low (weak devices, and the checks on the 8 GB build machine) keeps the photos at their old sizes: colour 1024, relief / roughness
+// 512 (owner, 2026-12-18: the build now carries 2048 for full quality, "make everything look 4k").
+const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='1';   // ?hitex=1: full textures even on q=low (one-model comparison pictures); ?hitex=color: full colour photos, small relief maps (city pictures)
+const HICOLOR=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='color';
+function fit(img,srgb){const cap=srgb?(HICOLOR?2048:1024):512;if(!LOW||!img||!(img.width>cap))return img;const k=cap/Math.max(img.width,img.height);
+  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;}
+function tex(path,srgb){if(cache[path])return cache[path];const u=(LOW&&!(srgb&&HICOLOR)&&url(path+'@lo'))||url(path);if(!u)return null;let t;
   if(!STREAMED){let done;strack(new Promise(r=>{done=r;setTimeout(r,15000);}));   // the timeout keeps a still from hanging on a bad image
-    t=loader.load(u,()=>done(),undefined,()=>done());}
+    t=loader.load(u,()=>{if(LOW){t.image=fit(t.image,srgb);t.needsUpdate=true;}done();},undefined,()=>done());}
   else{t=new THREE.Texture(swatch(avg(path)));t.needsUpdate=true;
     // reference-counted over the zones that need it (stream.js lazy/register): the photo goes on at the first acquire and comes off
     // (texture disposed, the swatch put back) at the last release; a load that finishes after its release is dropped.
     let n=0,p=null,gen=0;
     const e={acquire(){if(++n>1)return p;const my=++gen;return p=strack(new Promise(res=>{const to=setTimeout(res,15000);
-        new THREE.ImageLoader(manager).load(u,img=>{clearTimeout(to);if(my===gen&&n>0){t.dispose();t.image=img;t.needsUpdate=true;}res();},undefined,()=>{clearTimeout(to);console.warn('photo material failed',path);res();});}));},
+        new THREE.ImageLoader(manager).load(u,img=>{clearTimeout(to);if(my===gen&&n>0){t.dispose();t.image=fit(img,srgb);t.needsUpdate=true;}res();},undefined,()=>{clearTimeout(to);console.warn('photo material failed',path);res();});}));},
       release(){if(n<=0||--n>0)return;gen++;p=null;t.dispose();t.image=swatch(avg(path));t.needsUpdate=true;}};
     entryOf.set(t,lazy(e));}
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return cache[path]=t;}
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return cache[path]=t;}
 // the streamed maps of a material, for stream.register()
 function streamed(m){if(!STREAMED)return m;const fns=[];for(const k of['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const e=m[k]&&entryOf.get(m[k]);if(e)fns.push(e);}if(fns.length)m.userData.stream=fns;return m;}
 export const has=p=>!!url(p);

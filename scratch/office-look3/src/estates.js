@@ -244,5 +244,5 @@ export function doomInterior(c,KP){const {K,nav}=c,G=c.gCity;const S=K.b('castle
   for(const [x,yaw] of[[523.6,PI/2],[556.4,-PI/2]]){place(G,'chest',x,0,-131.2,yaw);nav.block(x-.7,-132,x+.7,-130.4,0);}   // south of the keep's bathroom / kitchen (amenities.js, from -128.5)
   for(const x of[530,550]){place(G,'lchand',x,9.2,-134,0);block(L,x-.03,-134.03,x+.03,-133.97,10.4,18,1,IRON);}
   // (moved 2026-12-13 from z -124.6, where they stood inside the keep's bathroom and kitchen, amenities.js)
-  for(const [x,yaw] of[[x0+.4,PI/2],[x1-.4,-PI/2]]){place(G,'gcab',x,0,-137,yaw);nav.block(Math.min(x,x0+1.4,x1-1.4),-138.2,Math.max(x,x0+1.4,x1-1.4),-135.8,0);}
+  for(const [x,yaw] of[[x0+.4,PI/2],[x1-.4,-PI/2]]){place(G,'gcab',x,0,-137,yaw);nav.block(x<540?x0:x1-1.4,-138.2,x<540?x0+1.4:x1,-135.8,0);}   // each cabinet blocks only its own wall (it used to span the hall and seal the throne room off)
 }

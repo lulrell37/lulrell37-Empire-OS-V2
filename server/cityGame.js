@@ -47,9 +47,42 @@ function mergeContacts(a, b) {
       if (!p || !q) { m[id] = p || q; continue; }
       const pa = Number(p.met && p.met.at) || Infinity, qa = Number(q.met && q.met.at) || Infinity;
       const first = qa < pa ? q : p, other = first === p ? q : p;
-      m[id] = { ...other, ...first, last: Math.max(Number(p.last) || 0, Number(q.last) || 0) || undefined };
+      m[id] = { ...other, ...first, last: Math.max(Number(p.last) || 0, Number(q.last) || 0) || undefined, lastIn: Math.max(Number(p.lastIn) || 0, Number(q.lastIn) || 0) || undefined };
     }
     out[player] = m;
+  }
+  return out;
+}
+
+// Relationships (rel: { "<player>:<person id>": { friend, romance, family, last, t, … } }) are joined the same way, never
+// replaced: a save from a copy of the game that holds fewer people or older numbers (a fresh WebView that couldn't load the
+// server, another device) used to overwrite every relationship he had built (owner, 2026-12-13). Per person the newer change
+// wins (`t`, else `last`); a person in only one of the two is kept. Mirrors scratch/office-look3/src/life.js mergeRel.
+const relStamp = (r) => (r && typeof r === 'object' ? Math.max(Number(r.t) || 0, Number(r.last) || 0) : -1);
+function mergeRel(a, b) {
+  const A = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, B = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const out = {};
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const x = A[k], y = B[k];
+    const okx = x && typeof x === 'object', oky = y && typeof y === 'object';
+    if (!okx || !oky) { if (okx || oky) out[k] = okx ? x : y; continue; }
+    out[k] = relStamp(x) > relStamp(y) ? x : y;
+  }
+  return out;
+}
+
+// Create-A-Empire SIM (scratch/office-look3/src/simSpec.js mergeSims, the same rule; server/scripts/test-city-sims.js keeps them
+// in step): his characters, { id: spec }. A save from another device never loses one: per sim the newest edit (`edited`) wins,
+// a deleted sim is a tombstone { id, deleted, edited } that also wins a tie, and a sim on only one side is kept.
+function mergeSims(a, b) {
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const A = obj(a), B = obj(b), out = {};
+  for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const ok = (x) => x && typeof x === 'object' && !Array.isArray(x) && x.id === id;
+    const p = ok(A[id]) ? A[id] : null, q = ok(B[id]) ? B[id] : null;
+    if (!p && !q) continue;
+    const pe = Number(p && p.edited) || 0, qe = Number(q && q.edited) || 0;
+    out[id] = !p ? q : !q ? p : qe > pe ? q : qe < pe ? p : (q.deleted ? q : p);
   }
   return out;
 }
@@ -81,6 +114,13 @@ async function putState(state) {
     next.money = { pocket: base.pocket, bank: base.bank, history };
   }
   if (cur.contacts || next.contacts) next.contacts = mergeContacts(cur.contacts, next.contacts);
+  if (cur.rel || next.rel) {
+    const before = cur.rel && typeof cur.rel === 'object' ? Object.keys(cur.rel).length : 0;
+    const incoming = next.rel && typeof next.rel === 'object' ? Object.keys(next.rel).length : 0;
+    next.rel = mergeRel(cur.rel, next.rel);
+    if (before && incoming < before) console.warn(`city game: a save carried ${incoming} relationships against ${before} stored; kept all ${Object.keys(next.rel).length}`);
+  }
+  if (cur.sims || next.sims) next.sims = mergeSims(cur.sims, next.sims);
   await d().upsert(TABLE, ROW, { state: next, saved_at: Date.now() });
   return getState();
 }
@@ -137,4 +177,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   }
 }
 
-module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, _setDeps: (x) => { deps = x; } };
+module.exports = { TABLE, ROW, NAMES, MONEY_TOOLS, getState, putState, money, setMoney, walletLine, tag, cleanMoney, mergeContacts, mergeRel, mergeSims, _setDeps: (x) => { deps = x; } };

@@ -23,8 +23,7 @@
 // dropped and A.R.A. tells him. Off: TG_USER=off, or the spoken switch `tg_user`.
 // node server/scripts/test-tg-user.js
 const TICK_MS = 5 * 60e3;
-const VOICE_MAX_BYTES = 15 * 1024 * 1024;   // what the game may upload for one voice message
-const VOICE_MAX_S = 15 * 60;                // Telegram allows longer; a game voice message never needs it
+const VOICE_MAX_BYTES = 15 * 1024 * 1024;   // one-request upload (older pages); the game now uploads in parts (voiceUpload.js), no length limit
 const MEDIA_MAX_BYTES = 15 * 1024 * 1024;   // a voice / audio message the game may play
 const MEDIA_CACHE_BYTES = 30 * 1024 * 1024; // converted audio kept in memory (the VM has 2 GB): oldest dropped first
 const MEDIA_CACHE_ONE = 3 * 1024 * 1024;    // anything bigger is converted each time, never kept
@@ -48,21 +47,23 @@ const d = () => deps || {
     getPeerId: require('telegram/Utils').getPeerId,
     CustomFile: require('telegram/client/uploads').CustomFile,
   }),
-  ffmpeg: (args, input) => ffmpegRun(args, input),
+  ffmpeg: (args, input, opts) => ffmpegRun(args, input, opts),
 };
 
 // ffmpeg-static on a Buffer. The input goes through a temp file, not a pipe: a phone's MP4/AAC recording keeps its
 // index at the end, which ffmpeg can't read from a pipe. Rejects with ffmpeg's own words; the temp file is always removed.
-function ffmpegRun(args, input) {
+// input: a Buffer, or { file } (a recording already on disk: read in place, left alone). opts.timeoutMs (default 90 s).
+function ffmpegRun(args, input, opts = {}) {
   const { spawn } = require('child_process');
   const fs = require('fs'), path = require('path'), os = require('os');
-  const file = path.join(os.tmpdir(), `tg-audio-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  fs.writeFileSync(file, input);
-  const done = () => fs.unlink(file, () => {});
+  const onDisk = input && !Buffer.isBuffer(input) && typeof input.file === 'string';
+  const file = onDisk ? input.file : path.join(os.tmpdir(), `tg-audio-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  if (!onDisk) fs.writeFileSync(file, input);
+  const done = () => { if (!onDisk) fs.unlink(file, () => {}); };
   return new Promise((resolve, reject) => {
     const ff = spawn(require('ffmpeg-static'), ['-hide_banner', '-loglevel', 'info', '-nostdin', '-i', file, ...args, 'pipe:1']);
     const out = []; let err = '';
-    const kill = setTimeout(() => { ff.kill('SIGKILL'); }, 90e3);
+    const kill = setTimeout(() => { ff.kill('SIGKILL'); }, Math.max(1000, Number(opts.timeoutMs) || 90e3));
     ff.stdout.on('data', (d) => out.push(d));
     ff.stderr.on('data', (d) => { err += d.toString(); if (err.length > 20000) err = err.slice(-10000); });
     ff.on('error', (e) => { clearTimeout(kill); done(); reject(e); });
@@ -338,18 +339,24 @@ function personaBotIds() {
 
 // A voice message recorded in the game, sent from HIS account (so a persona bot handles it like one from his phone).
 // buf: whatever MediaRecorder made (webm/opus, ogg, mp4/aac); converted to OGG/Opus, the format Telegram plays as voice.
-async function sendVoice(peerId, buf, hintSeconds) {
+// input: a Buffer (one-request upload, VOICE_MAX_BYTES) or { file } (a long recording joined from its parts, any length).
+// No length limit (owner, 2026-12-13: "There should be no limit to how long I talk"): 32 kb/s OGG/Opus is ~14 MB an hour.
+async function sendVoice(peerId, input, hintSeconds) {
   const cl = need();
   const peer = peerKey(peerId);
-  if (!Buffer.isBuffer(buf) || buf.length < 200) throw new Error('empty voice message');
-  if (buf.length > VOICE_MAX_BYTES) throw new Error('voice message too long');
+  const fs = require('fs');
+  const onDisk = input && !Buffer.isBuffer(input) && typeof input.file === 'string';
+  const size = onDisk ? (() => { try { return fs.statSync(input.file).size; } catch { return 0; } })() : (Buffer.isBuffer(input) ? input.length : 0);
+  if (size < 200) throw new Error('empty voice message');
+  if (!onDisk && size > VOICE_MAX_BYTES) throw new Error('voice message too long');
+  // conversion time grows with the recording: 90 s, plus a minute per 5 MB uploaded (an hour of talk is a few minutes)
+  const timeoutMs = 90e3 + Math.ceil(size / (5 * 1024 * 1024)) * 60e3;
   let conv;
-  try { conv = await d().ffmpeg(['-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg'], buf); }
+  try { conv = await d().ffmpeg(['-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg'], input, { timeoutMs }); }
   catch (e) { throw new Error(`couldn't read that recording (${e.message})`); }
   const ogg = conv.out;
   if (!ogg || ogg.length < 100) throw new Error('empty voice message');
   const secs = durationOf(conv.log) || Math.max(0, Number(hintSeconds) || 0);
-  if (secs > VOICE_MAX_S) throw new Error('voice message too long');
   if (secs && secs < 0.3) throw new Error('empty voice message');
   const L = d().lib();
   const file = new L.CustomFile('voice.ogg', ogg.length, '', ogg);

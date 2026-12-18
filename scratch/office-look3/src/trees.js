@@ -9,6 +9,8 @@ import {url,manager,fetchBuf,track} from './stream.js';
 
 const DIR='assets/city/impostor/';
 export const LEAFY=['tree_small_02','jacaranda_tree','island_tree_02'],CONIFER=['fir_tree_01'],SHRUBS=['shrub_02','shrub_01','shrub_04'];
+// palms (2026-12-18, the Miami look): our own Blender models, tools/city/palms.py
+export const PALMS=['palm_coconut','palm_coconut_b'],ROYAL=['palm_royal'];
 const placed=new Map();   // name -> [x,y,z,height,rot, ...]
 export const have=name=>!!(url(DIR+name+'.webp')&&url(DIR+name+'.json'));
 // a stable 0..1 from a position (keeps the layout's own random sequence untouched)
@@ -16,22 +18,53 @@ export function hash(x,z,k=0){const s=Math.sin(x*12.9898+z*78.233+k*37.719)*4375
 // plant one: h = height in metres (shrubs: their spread), rot in radians. false = not available, draw the fallback.
 export function plant(name,x,z,h,rot=hash(x,z,3)*Math.PI*2,y=0){if(!have(name))return false;let a=placed.get(name);if(!a)placed.set(name,a=[]);a.push(x,y,z,h,rot);return true;}
 // pick a species from a list by position, plant it; false if none of the list is in the build
-export function plantOne(list,x,z,h){const ok=list.filter(have);if(!ok.length)return false;return plant(ok[Math.floor(hash(x,z,1)*ok.length)%ok.length],x,z,h*(.85+.3*hash(x,z,2)));}
+export function plantOne(list,x,z,h,y=0){const ok=list.filter(have);if(!ok.length)return false;return plant(ok[Math.floor(hash(x,z,1)*ok.length)%ok.length],x,z,h*(.85+.3*hash(x,z,2)),hash(x,z,3)*Math.PI*2,y);}
 
-const VERT_PRE=`attribute vec4 aTree;attribute float aRot;uniform float uSize,uFrames,uCols,uRows;varying vec2 vUv1;varying float vBlend;
+// ---- no tree through a building (owner, 2026-12-18: "trees go through some buildings")
+// A tree is a card that turns to the camera, so its crown sweeps a full circle: every planted tree's crown radius is checked against
+// every building outline (and its canopies). One that doesn't fit is swapped for a slimmer palm, then made smaller, and taken out
+// only when even a small one would touch. lots: [{x0,z0,x1,z1, obb?:{cx,cz,w,d,yaw}, pad?}].
+export const SPREAD={palm_coconut:1.064,palm_coconut_b:.862,palm_royal:.675,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102};   // crown width / height (assets/city/impostor/*.json)
+const MIN_H={palm_royal:6.5,palm_coconut:6,palm_coconut_b:6};
+export function lotGap(l,x,z){const p=l.pad||0;if(l.obb){const o=l.obb,c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=x-o.cx,dz=z-o.cz,a=Math.abs(dx*c-dz*s)-o.w/2-p,b=Math.abs(dx*s+dz*c)-o.d/2-p;
+    return a<0&&b<0?Math.max(a,b):Math.hypot(Math.max(a,0),Math.max(b,0));}
+  const a=Math.max(l.x0-p-x,x-l.x1-p),b=Math.max(l.z0-p-z,z-l.z1-p);return a<0&&b<0?Math.max(a,b):Math.hypot(Math.max(a,0),Math.max(b,0));}
+export const crown=(name,h)=>SHRUBS.includes(name)?h/2:h*(SPREAD[name]||1)/2;
+export function gapTo(lots,x,z,max=14){let g=max;for(const l of lots){if(x<l.x0-max-2||x>l.x1+max+2||z<l.z0-max-2||z>l.z1+max+2)continue;g=Math.min(g,lotGap(l,x,z));}return g;}
+// free(x,z): ground a tree may be moved onto (not a road); it moves at most 4 m, then is fitted
+export function fitTrees(lots,free=()=>false){const out={checked:0,moved:0,swapped:0,smaller:0,removed:0},next=[];
+  for(const [name,a] of placed){const keep=[];for(let i=0;i<a.length;i+=5){let [x,y,z,h,rot]=a.slice(i,i+5),nm=name;out.checked++;let g=gapTo(lots,x,z)-.25;
+      if(crown(nm,h)>g){const need=crown(nm,h);let b=null;
+        for(let d=.8;d<=4&&!(b&&b[2]>=need);d+=.8)for(let k=0;k<12;k++){const px=x+Math.cos(k*Math.PI/6)*d,pz=z+Math.sin(k*Math.PI/6)*d;if(!free(px,pz))continue;const q=gapTo(lots,px,pz)-.25;if(q>(b?b[2]:g)+.15)b=[px,pz,q];}
+        if(b){[x,z,g]=b;out.moved++;}}
+      if(crown(nm,h)>g){if(g<=.5){out.removed++;continue;}
+        if(SHRUBS.includes(nm)){h=g*2;if(h<.7){out.removed++;continue;}out.smaller++;}
+        else{const fit=g*2/(SPREAD[nm]||1);if(fit>=h*.8)h=fit,out.smaller++;
+          else if(have('palm_royal')&&g*2/SPREAD.palm_royal>=MIN_H.palm_royal){nm='palm_royal';h=Math.min(12.5,g*2/SPREAD.palm_royal);out.swapped++;}
+          else if(!MIN_H[nm]&&fit>=3){h=fit;out.smaller++;}
+          else{out.removed++;continue;}}}
+      if(nm===name)keep.push(x,y,z,h,rot);else next.push([nm,x,y,z,h,rot]);}
+    placed.set(name,keep);}
+  for(const [nm,...t] of next){let a=placed.get(nm);if(!a)placed.set(nm,a=[]);a.push(...t);}
+  return out;}
+export function treesPlaced(){const o=[];for(const [name,a] of placed)for(let i=0;i<a.length;i+=5)o.push({name,x:a[i],z:a[i+2],h:a[i+3]});return o;}
+
+const VERT_PRE=`attribute vec4 aTree;attribute float aRot;uniform float uSize,uFrames,uCols,uRows;uniform vec3 uEye;varying vec2 vUv1;varying float vBlend;
 vec2 cellUv(float i,vec2 q){float c=mod(i,uCols),r=floor(i/uCols);q=clamp(q,.004,.996);return vec2((c+q.x)/uCols,1.-(r+1.)/uRows+q.y/uRows);}
 `;
 // position = the card's corner in a unit card (x -.5..+.5, y 0..1); the card stands on the trunk's foot and turns to the camera
-const VERT_BEGIN=`vec3 base=aTree.xyz;vec2 dv=cameraPosition.xz-base.xz;if(dot(dv,dv)<1e-6)dv=vec2(0.,1.);vec2 dn=normalize(dv);
+const VERT_BEGIN=`vec3 base=aTree.xyz;vec2 dv=uEye.xz-base.xz;if(dot(dv,dv)<1e-6)dv=vec2(0.,1.);vec2 dn=normalize(dv);
 vec3 right=vec3(dn.y,0.,-dn.x);float sz=uSize*aTree.w;vec3 transformed=base+right*position.x*sz+vec3(0.,position.y*sz,0.);
 float ang=atan(dn.x,dn.y)-aRot;float f=mod(ang/6.2831853*uFrames,uFrames);float i0=floor(f);vBlend=f-i0;float i1=mod(i0+1.,uFrames);
 vec2 q=vec2(position.x+.5,position.y);`;
-function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uSize:{value:meta.size/meta.ref},uFrames:{value:meta.frames},uCols:{value:meta.cols},uRows:{value:meta.rows}});
+// the main camera, for the shadow pass: a card casts its shadow turned the way it is drawn, so it never shades itself
+export const EYE={value:new THREE.Vector3(0,0,1e5)};
+function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uSize:{value:meta.size/meta.ref},uFrames:{value:meta.frames},uCols:{value:meta.cols},uRows:{value:meta.rows}});
   s.vertexShader=VERT_PRE+s.vertexShader.replace('#include <begin_vertex>',VERT_BEGIN+`
     #ifdef USE_MAP
     vMapUv=cellUv(i0,q);vUv1=cellUv(i1,q);
     #endif`);
-  if(!isDepth){s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>',`vec3 objectNormal=normalize(vec3(cameraPosition.x-aTree.x,0.,cameraPosition.z-aTree.z)+vec3(0.,.9,0.));
+  if(!isDepth){s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>',`vec3 objectNormal=normalize(normalize(vec3(cameraPosition.x-aTree.x,0.,cameraPosition.z-aTree.z)+vec3(1e-4,0.,0.))*.35+vec3(0.,1.,0.));
     #ifdef USE_TANGENT
     vec3 objectTangent=vec3(1.,0.,0.);
     #endif`);
@@ -52,7 +85,7 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
     for(const [k,L] of by)sets.push([name,L,k]);}
   const mats=new Map();
   const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+name+'.json')));meta.ref=REF(name,meta);
-      const map=await new THREE.TextureLoader(manager).loadAsync(DIR+name+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+      const map=await new THREE.TextureLoader(manager).loadAsync(DIR+name+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(1.7,1.7,1.6),alphaTest:.5,roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
   for(const [name,a,area] of sets){const n=a.length/5;if(!n)continue;
@@ -64,6 +97,6 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
     // the cards move in the shader, so the bounds cover every tree at its biggest
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,hm,(z0+z1)/2),Math.hypot(x1-x0,z1-z0)/2+hm*3);
     g.boundingBox=new THREE.Box3(new THREE.Vector3(x0-hm*3,-1,z0-hm*3),new THREE.Vector3(x1+hm*3,hm*3,z1+hm*3));
-    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false}));mesh.name='trees-'+name+(area?'@'+area:'');mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.visible=false;if(area!==null)mesh.userData.areaFixed=area;scene.add(mesh);meshes.push(mesh);
+    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false}));mesh.name='trees-'+name+(area?'@'+area:'');mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.visible=false;mesh.onBeforeRender=(r,sc,cam)=>{if(cam.isPerspectiveCamera)EYE.value.copy(cam.position);};if(area!==null)mesh.userData.areaFixed=area;scene.add(mesh);meshes.push(mesh);
     matFor(name).then(({m,d})=>{mesh.material=m;mesh.customDepthMaterial=d;mesh.visible=true;}).catch(e=>console.warn('trees failed',name,e&&e.message));}
   return {meshes,count:[...placed.values()].reduce((s,a)=>s+a.length/5,0)};}

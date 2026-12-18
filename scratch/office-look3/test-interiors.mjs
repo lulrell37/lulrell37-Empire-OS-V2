@@ -34,6 +34,7 @@ for(const id of['tarell','dion']){
   r.bad.length?bad(`${id}: can't walk to ${r.bad.join('; ')}`):good(`${id}: bed, computer, door, TV, couch, fridge, stove reachable`);
   if(r.known.length)console.log(`note ${id}: bathroom fixtures not reachable (already so on main; job #425): ${r.known.join('; ')}`);
   // main.js: bed tap radius 2.6, pc 1.6
+  if(id==='tarell'){console.log('note tarell: his home is the penthouse now; its bed and computer are checked by test-penthouse.mjs');continue;}
   const db=Math.hypot(r.bed[0]-LAYOUT.bed.x,r.bed[1]-LAYOUT.bed.z),dp=Math.hypot(r.pc[0]-LAYOUT.desk.x,r.pc[1]-LAYOUT.desk.z);
   db<2.2?good(`${id}: bed tap point on the bed (${db.toFixed(2)} m from its centre)`):bad(`${id}: bed tap point ${db.toFixed(2)} m from the bed`);
   dp<1.0?good(`${id}: computer tap point on the desk (${dp.toFixed(2)} m)`):bad(`${id}: computer tap point ${dp.toFixed(2)} m from the desk`);

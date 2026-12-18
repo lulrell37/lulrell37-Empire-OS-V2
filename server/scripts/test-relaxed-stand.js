@@ -14,7 +14,8 @@ assert.ok(!/from ['"]react-native|expo-/.test(rs), 'relaxedStand stays pure thre
 assert.ok(/bindMatrix\.clone\(\)\.invert\(\)/.test(rs), 'bone inverses use inverse(bindMatrix), not the attached-mode bindMatrixInverse');
 assert.ok(/o\.name === 'body'/.test(rs), 'arm joints are fitted from the body skin only (sleeves put the shoulder in the wrong place)');
 assert.ok(/relax\.lift\(1-seated\)/.test(upd) && /relax\.sit\(seated\)/.test(upd) && /relax\.walk\(standW\(actions\.WALK\)\)/.test(upd), 'app: walk arms, sit legs and the shoe lift follow the clips');
-assert.ok(/function reset\(\) \{ if \(armRest\) armRest\(\);/.test(rs), 'reset clears the lift before the stand measures the feet');
+assert.ok(/function reset\(\) \{\s*if \(armRest\) armRest\(\);/.test(rs), 'reset clears the lift before the stand measures the feet');
 const rg = fs.readFileSync(path.join(__dirname, '../../scratch/office-look3/src/rigged.js'), 'utf8');
 assert.ok(/m\.relax\.reset\(\);m\.mixer\.update\(dt\)/.test(rg) && /m\.relax\.lift\(1-seated\)/.test(rg) && /m\.relax\.walk\(/.test(rg) && /m\.relax\.sit\(seated\)/.test(rg), 'the preview uses the same stand and lift as the app');
+assert.ok(/m\.mixer\.update\(dt\);if\(!m\.relax\)return;m\.relax\.keep\(m\.mixer\)/.test(rg), 'a held pose keeps its own legs (keep() right after the mixer), or seated people hang through the floor');
 console.log('relaxed stand: ok');

@@ -1,0 +1,38 @@
+{
+ "name": "A.R.A.",
+ "look": "light-tan skin, blue-grey eyes, dark messy high bun with loose wavy strands framing her face, thin black rounded glasses; black cotton button-up shirt (open collar, real buttons, buttoned cuffs) tucked into a black satiny leather mini; black nails, tall black patent platform pumps",
+ "fixes": "owner 2026-12-18: shoulders much narrower; chest higher so the skirt does not look too high; skirt less shiny; shirt like the photo; thighs thicker, calves slightly thicker, knees as they are; face a little slimmer; the photo decides the rest; owner 2026-12-18 (later): a much fuller, rounder backside; then, after seeing it: hips narrower, lower back runs into the seat gradually (no shelf), backs of the thighs tucked in under the seat from the side, thighs as they are from front and back, face less slim than that, shoulders slope down to the arms, bust closer to the centre, full dark brows showing above the glasses, skirt shorter (well clear of the knees); BODY APPROVED 2026-12-18, do not change it; lower SIDES of the face (jaw) a little sharper; heels rounded at the back too",
+ "macro": {"gender": 0.0, "age": 0.47, "muscle": 0.33, "weight": 0.74, "height": 0.42, "proportions": 0.85, "cupsize": 0.72, "firmness": 0.85, "caucasian": 0.82, "asian": 0.03, "african": 0.15},
+ "targets": {
+  "torso/measure-shoulder-dist-decr": 0.75, "torso/torso-vshape-decr": 0.45, "arms/l-upperarm-shoulder-muscle-decr": 0.5, "arms/r-upperarm-shoulder-muscle-decr": 0.5,
+  "breast/breast-trans-up": 0.6, "breast/breast-dist-decr": 0.6, "breast/breast-volume-vert-up": 0.45, "torso/measure-bust-circ-incr": 0.2,
+  "torso/measure-waist-circ-decr": 0.45, "torso/measure-hips-circ-incr": 0.55, "hip/hip-scale-horiz-incr": 0.3, "hip/hip-scale-depth-incr": 0.35, "hip/hip-waist-down": 0.6, "buttocks/buttocks-volume-incr": 1.5, "stomach/stomach-tone-incr": 0.5,
+  "legs/l-upperleg-fat-incr": 1.0, "legs/r-upperleg-fat-incr": 1.0, "legs/measure-thigh-circ-incr": 0.9,
+  "legs/l-lowerleg-fat-incr": 0.65, "legs/r-lowerleg-fat-incr": 0.65, "legs/measure-calf-circ-incr": 0.5, "legs/measure-knee-circ-incr": 0.2,
+  "legs/upperlegs-height-decr": 0.45, "legs/lowerlegs-height-decr": 0.75,
+  "arms/l-upperarm-fat-incr": 0.35, "arms/r-upperarm-fat-incr": 0.35, "arms/l-lowerarm-fat-incr": 0.2, "arms/r-lowerarm-fat-incr": 0.2,
+  "head/head-oval": 0.6, "head/head-fat-decr": 0.3, "head/head-scale-horiz-decr": 0.35, "head/head-scale-vert-incr": 0.35, "head/head-invertedtriangular": 0.4, "chin/chin-prominent-incr": 0.2, "chin/chin-width-decr": 0.2, "chin/chin-bones-decr": 0.2,
+  "cheek/l-cheek-volume-decr": 0.35, "cheek/r-cheek-volume-decr": 0.35, "cheek/l-cheek-bones-incr": 0.5, "cheek/r-cheek-bones-incr": 0.5,
+  "mouth/mouth-lowerlip-volume-incr": 0.45, "mouth/mouth-upperlip-volume-incr": 0.4, "mouth/mouth-cupidsbow-incr": 0.6, "mouth/mouth-lowerlip-height-incr": 0.2, "mouth/mouth-upperlip-height-incr": 0.15, "mouth/mouth-upperlip-middle-up": 0.2,
+  "nose/nose-scale-horiz-decr": 0.3, "nose/nose-point-width-decr": 0.35, "nose/nose-hump-decr": 0.3, "nose/nose-scale-vert-incr": 0.25, "nose/nose-trans-forward": 0.1, "nose/nose-width1-decr": 0.25,
+  "eyebrows/eyebrows-angle-up": 0.05, "eyebrows/eyebrows-trans-up": 0.35,
+  "eyes/l-eye-scale-incr": 0.12, "eyes/r-eye-scale-incr": 0.12, "eyes/l-eye-corner2-up": 0.3, "eyes/r-eye-corner2-up": 0.3, "eyes/l-eye-eyefold-down": 0.7, "eyes/r-eye-eyefold-down": 0.7, "eyes/l-eye-height2-decr": 0.5, "eyes/r-eye-height2-decr": 0.5,
+  "neck/neck-double-decr": 0.4
+ },
+ "outline": {
+  "back": [[0.28, 0.022], [0.32, 0.036], [0.36, 0.043], [0.38, 0.051], [0.42, 0.094], [0.456, 0.136], [0.489, 0.150], [0.52, 0.141], [0.556, 0.108], [0.593, 0.060], [0.618, 0.034], [0.65, 0.040], [0.70, 0.064]],
+  "half": [[0.40, 0.212], [0.42, 0.214], [0.44, 0.214], [0.46, 0.213], [0.48, 0.210], [0.50, 0.204], [0.52, 0.192], [0.54, 0.173], [0.56, 0.153], [0.58, 0.139], [0.60, 0.130]]
+ },
+ "brows": "eyebrow010", "lashes": "eyelashes04", "teeth": "teeth_base", "expression": {}, "expression_set": "caucasian",
+ "skin": {"asset": "young_caucasian_female2", "tint": [0.8, 0.58, 0.45], "lips": [0.6, 0.36, 0.31], "nails": [0.01, 0.01, 0.012], "SSS strength": 0.14, "Roughness": 0.45, "lip_rough": 0.36, "lip_coat": 0.12, "lip_pore": 0.08, "shown": [0.5, 0.3, 0.2]},
+ "eyes": {"IrisMajorColor": [0.30, 0.40, 0.5, 1], "IrisMinorColor": [0.13, 0.18, 0.24, 1], "IrisSection4Color": [0.03, 0.04, 0.055, 1], "EyeWhiteColor": [0.92, 0.9, 0.87, 1], "PupilSize": 0.36},
+ "hair": {"style": "updo", "bun_back": 40, "bun_out": 0.040, "bun_drop": 16, "puff": 0.35, "bun_y": 0.012, "bun_r": [0.086, 0.07, 0.062], "bun_z": 0.05, "coils": 96, "hairline": 0.058, "hairline_drop": 10.5, "rgb": [0.013, 0.0085, 0.0065]},
+ "pose": {"arm_out": 0.25, "shoulder_drop": 0.36, "fore": 0.12, "foot": 52, "sole": 0.064, "leg": -0.03, "shin": -0.025},
+ "wear": [
+  {"kind": "shirt", "color": [0.0045, 0.0045, 0.0055], "open": 0.075, "waist": 0.255, "drag": 0.0004, "sleeve_fold": 0.0024, "sheen": 0.0, "stand": [0.023, 0.012], "leaf": 0.04, "point": 0.026},
+  {"kind": "skirt", "color": [0.0025, 0.0025, 0.003], "rough": 0.46, "hem": 0.2}
+ ],
+ "platforms": 1,
+ "glasses": {"w": 0.0455, "h": 0.0315, "drop": 0.005, "cat": 0.8, "rim": 0.0021, "sq_x": 3.6, "sq_z": 3.2, "lens_ior": 1.16},
+ "makeup": {"smoke": [0.2, 0.11, 0.085], "smoke_k": 0.6, "wing": 0.75, "lower": 0, "brow": [0.018, 0.012, 0.01], "brow_k": 1.0, "brow_z": 0.0005, "brow_flat": 0.5, "brow_full": 1.0, "contour": [0.36, 0.2, 0.14], "contour_k": 0.34, "blush": [0.62, 0.3, 0.24], "lipline": [0.3, 0.14, 0.12], "lip_k": 0.34, "glow": [0.9, 0.72, 0.58], "glow_k": 0.18, "nails": [0.006, 0.006, 0.007], "nail_len": 0.013}
+}

@@ -1,0 +1,260 @@
+{
+  "beach_lounger": {
+    "file": "beach_lounger.glb",
+    "lod": "beach_lounger_lod.glb",
+    "size": [
+      0.73,
+      0.89,
+      1.94
+    ],
+    "triangles": 7532,
+    "lodTriangles": 1656,
+    "bytes": 2337344,
+    "lodBytes": 237812,
+    "description": "teak beach lounger with a towel",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.04
+      ]
+    }
+  },
+  "beach_umbrella": {
+    "file": "beach_umbrella.glb",
+    "lod": "beach_umbrella_lod.glb",
+    "size": [
+      2.711,
+      2.637,
+      2.703
+    ],
+    "triangles": 3408,
+    "lodTriangles": 749,
+    "bytes": 2043964,
+    "lodBytes": 320840,
+    "description": "beach umbrella, teal and white",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.1898
+      ]
+    },
+    "mountedAt": -0.25,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "beach_wrack": {
+    "file": "beach_wrack.glb",
+    "lod": "beach_wrack_lod.glb",
+    "size": [
+      4.45,
+      0.219,
+      0.964
+    ],
+    "triangles": 25300,
+    "lodTriangles": 5566,
+    "bytes": 1268416,
+    "lodBytes": 233964,
+    "description": "tide line: seaweed, shells, driftwood",
+    "anchors": {
+      "origin": [
+        0.0931,
+        0.0094,
+        -0.0222
+      ]
+    }
+  },
+  "dune_grass": {
+    "file": "dune_grass.glb",
+    "lod": "dune_grass_lod.glb",
+    "size": [
+      1.88,
+      0.997,
+      1.659
+    ],
+    "triangles": 5280,
+    "lodTriangles": 1160,
+    "bytes": 79664,
+    "lodBytes": 21972,
+    "description": "clump of dune grass",
+    "anchors": {
+      "origin": [
+        0.0221,
+        0.0003,
+        -0.0824
+      ]
+    }
+  },
+  "food_cart": {
+    "file": "food_cart.glb",
+    "lod": "food_cart_lod.glb",
+    "size": [
+      3.052,
+      2.946,
+      3.01
+    ],
+    "triangles": 101804,
+    "lodTriangles": 22396,
+    "bytes": 2538220,
+    "lodBytes": 804736,
+    "description": "hot dog cart with striped umbrella",
+    "anchors": {
+      "origin": [
+        -0.1002,
+        0.0,
+        0.2163
+      ]
+    }
+  },
+  "food_truck": {
+    "file": "food_truck.glb",
+    "lod": "food_truck_lod.glb",
+    "size": [
+      6.12,
+      3.43,
+      3.389
+    ],
+    "triangles": 90756,
+    "lodTriangles": 19966,
+    "bytes": 2431952,
+    "lodBytes": 775432,
+    "description": "taco truck with its service window, awning and lit sign",
+    "anchors": {
+      "origin": [
+        0.16,
+        0.03,
+        -0.3905
+      ]
+    }
+  },
+  "lifeguard_tower": {
+    "file": "lifeguard_tower.glb",
+    "lod": "lifeguard_tower_lod.glb",
+    "size": [
+      3.531,
+      5.77,
+      5.941
+    ],
+    "triangles": 17204,
+    "lodTriangles": 3784,
+    "bytes": 1912824,
+    "lodBytes": 378708,
+    "description": "Miami-deco lifeguard tower",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -1.4578
+      ]
+    },
+    "mountedAt": -0.25,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "restroom": {
+    "file": "restroom.glb",
+    "lod": "restroom_lod.glb",
+    "size": [
+      4.26,
+      2.98,
+      3.56
+    ],
+    "triangles": 45484,
+    "lodTriangles": 10006,
+    "bytes": 1924848,
+    "lodBytes": 480068,
+    "description": "public restroom pavilion",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "restroom_park": {
+    "file": "restroom_park.glb",
+    "lod": "restroom_park_lod.glb",
+    "size": [
+      6.488,
+      2.98,
+      4.684
+    ],
+    "triangles": 66708,
+    "lodTriangles": 14674,
+    "bytes": 2330820,
+    "lodBytes": 586644,
+    "description": "public restroom pavilion",
+    "anchors": {
+      "origin": [
+        -0.0641,
+        0.0,
+        -0.1621
+      ]
+    }
+  },
+  "studio_front": {
+    "file": "studio_front.glb",
+    "lod": "studio_front_lod.glb",
+    "size": [
+      22.74,
+      8.54,
+      7.58
+    ],
+    "triangles": 87128,
+    "lodTriangles": 19168,
+    "bytes": 2237716,
+    "lodBytes": 642976,
+    "description": "The Studio entrance: marquee, doors, posters, red carpet",
+    "anchors": {
+      "origin": [
+        -0.1643,
+        0.0,
+        -3.71
+      ]
+    }
+  },
+  "tower_front": {
+    "file": "tower_front.glb",
+    "lod": "tower_front_lod.glb",
+    "size": [
+      17.4,
+      6.55,
+      3.222
+    ],
+    "triangles": 55120,
+    "lodTriangles": 12125,
+    "bytes": 2336276,
+    "lodBytes": 447980,
+    "description": "Empire Tower street entrance with its bronze elevator",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -1.561
+      ]
+    }
+  },
+  "volleyball_net": {
+    "file": "volleyball_net.glb",
+    "lod": "volleyball_net_lod.glb",
+    "size": [
+      11.146,
+      2.9,
+      1.115
+    ],
+    "triangles": 9184,
+    "lodTriangles": 2020,
+    "bytes": 2091444,
+    "lodBytes": 337608,
+    "description": "beach volleyball net and ball",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.4475
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  }
+}

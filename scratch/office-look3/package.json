@@ -9,6 +9,12 @@
     "test": "node test-pick.mjs && node fetch-office-assets.mjs && node build.mjs && node test-interact.mjs && node test-office.mjs && node test.mjs && node test-mobile.mjs && node test-places.mjs",
     "clip": "node build.mjs && node clip.mjs"
   },
-  "dependencies": {"three": "0.160.0", "ws": "^8.18.0"},
-  "devDependencies": {"esbuild": "^0.25.0"}
+  "dependencies": {
+    "polygon-clipping": "^0.15.7",
+    "three": "0.160.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
 }

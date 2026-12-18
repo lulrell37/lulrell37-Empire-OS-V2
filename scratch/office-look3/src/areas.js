@@ -11,19 +11,21 @@ import * as THREE from 'three';
 // Boxes are [x0, z0, x1, z1] in world metres, disjoint. The far skyline (world.js) is built outside all of them, so it stays as the
 // backdrop everywhere. Order matters only for the menus.
 export const AREAS={
-  city:      {name:'Empire City',   sub:'Downtown · Empire Tower · The Studio',  box:[-200,-200,200,100], entry:{x:25,z:-3,yaw:Math.PI},    color:'#d4a017'},
+  city:      {name:'Empire City',   sub:'Downtown · Empire Tower · The Studio',  box:[-200,-200,200,100], entry:{x:25,z:-9,yaw:Math.PI},    color:'#d4a017'},   // on the pavement (was z -3, mid-lane on the boulevard: arriving downtown put him in traffic, owner 2026-12-18)
   suburbs:   {name:'The Suburbs',   sub:'Your house · Dion\'s house · the park',  box:[-200,100,200,320],  entry:{x:64,z:142.6,yaw:Math.PI}, color:'#7fd3ff'},
-  empirewood:{name:'Empire Wood',   sub:'Wayne Manor · S.T.E.P.H.A.N.I.E.\'s mansion',box:[300,-430,475,330],entry:{x:391,z:-1,yaw:Math.PI/2},color:'#ff69b4'},
+  empirewood:{name:'Empire Hills',   sub:'Wayne Manor · S.T.E.P.H.A.N.I.E.\'s mansion',box:[300,-430,475,330],entry:{x:391,z:-1,yaw:Math.PI/2},color:'#ff69b4'},
   chapel:    {name:"Abraham's Chapel",sub:'The chapel on the hill',               box:[200,-430,300,330],  entry:{x:266,z:11,yaw:0},          color:'#f2e6c8'},
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[475,-430,760,330],  entry:{x:540,z:-88,yaw:Math.PI},   color:'#8fd18f'},
 };
 export const AREA_IDS=Object.keys(AREAS);
+// the area each home is in (main.js fills it from the homes it builds: the penthouse is in the city)
+export const HOME_AREA={};
 const inBox=(b,x,z)=>x>=b[0]&&x<b[2]&&z>=b[1]&&z<b[3];
 // the area a ground point is in, or null (outside every area: the far skyline, the river's far reaches, the ground plane)
 export function areaAt(x,z){for(const id of AREA_IDS)if(inBox(AREAS[id].box,x,z))return id;return null;}
-// the area a game position is in: the office is in the city, the homes in the suburbs, the Batcave and the lab under Empire Wood
+// the area a game position is in: the office is in the city, the homes in the suburbs, the Batcave and the lab under Empire Hills
 export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
-  if(m==='office')return 'city';if(m==='home')return 'suburbs';if(m==='cave'||m==='lab')return 'empirewood';
+  if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave'||m==='lab')return 'empirewood';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
 export const BORDERS=[[-200,99,200,102],[199,-430,202,330],[299,-430,302,330],[474,-430,477,330]];
@@ -34,10 +36,10 @@ export const EXITS=[
   {area:'city',to:'chapel',x:194,z:0,go:[192,0],label:"⇢ ABRAHAM'S CHAPEL"},
   {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
   {area:'chapel',to:'city',x:206,z:0,go:[208,0],label:'⇠ EMPIRE CITY'},
-  {area:'chapel',to:'empirewood',x:294,z:0,go:[292,0],label:'⇢ EMPIRE WOOD'},
+  {area:'chapel',to:'empirewood',x:294,z:0,go:[292,0],label:'⇢ EMPIRE HILLS'},
   {area:'empirewood',to:'chapel',x:306,z:0,go:[308,0],label:"⇠ ABRAHAM'S CHAPEL"},
   {area:'empirewood',to:'latveria',x:469,z:0,go:[467,0],label:'⇢ LATVERIA'},
-  {area:'latveria',to:'empirewood',x:481,z:0,go:[483,0],label:'⇠ EMPIRE WOOD'},
+  {area:'latveria',to:'empirewood',x:481,z:0,go:[483,0],label:'⇠ EMPIRE HILLS'},
 ];
 
 // ---- one group per area under a parent, mixed meshes split by triangle
@@ -96,8 +98,14 @@ export class AreaSplit{
   groups(){const L=[...this.wraps];for(const p of this.parents)for(const k in p.userData.areaSubs)L.push(p.userData.areaSubs[k]);return L;}
   // show one area. Hidden areas' mesh buffers are freed from the GPU (three uploads them again the next time they're drawn).
   set(a){if(a===this.cur)return false;const prev=this.cur;this.cur=a;for(const g of this.groups())g.visible=g.userData.area===a;
-    if(prev)for(const g of this.groups())if(g.userData.area===prev)freeGPU(g);if(this.onHide&&prev)this.onHide(prev);return true;}
+    if(prev){const keep=new Set();for(const g of this.groups())if(g.userData.area===a)texturesOf(g,keep);   // photos the new area still uses stay
+      for(const g of this.groups())if(g.userData.area===prev)freeGPU(g,keep);}
+    if(this.onHide&&prev)this.onHide(prev);return true;}
   // what is drawn in area a (for tests): meshes under its groups
   count(a){let n=0;for(const g of this.groups())if(g.userData.area===a)g.traverse(o=>{if(o.isMesh)n++;});return n;}
 }
-export function freeGPU(root){root.traverse(o=>{if((o.isMesh||o.isInstancedMesh)&&o.geometry&&!o.isSkinnedMesh)o.geometry.dispose();});}
+// Frees a hidden area's GPU copies: mesh buffers and (owner's tablet memory) its textures. The images stay in memory, so three uploads
+// both again the next time they're drawn; a texture the shown area also uses (keep) is left on the GPU.
+export function freeGPU(root,keep){root.traverse(o=>{if(!(o.isMesh||o.isInstancedMesh)||o.isSkinnedMesh)return;if(o.geometry)o.geometry.dispose();
+  if(keep)for(const m of [].concat(o.material||[]))for(const v of Object.values(m))if(v&&v.isTexture&&!keep.has(v)&&!v.isRenderTargetTexture&&!v.isDataTexture&&v.image)v.dispose();});}
+function texturesOf(root,out){root.traverse(o=>{for(const m of [].concat(o.material||[]))for(const v of Object.values(m))if(v&&v.isTexture)out.add(v);});return out;}

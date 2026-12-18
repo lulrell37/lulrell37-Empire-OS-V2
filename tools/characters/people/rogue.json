@@ -1,0 +1,15 @@
+{
+ "name": "R.O.G.U.E.",
+ "look": "no photo; owner 2026-12-18: goth girl, baggy alt-streetwear vibe. Our own original face, not any real person: adult, pale skin, sleepy heavy-lidded grey-green eyes, smudged black liner, dark plum lips, silver nose ring and stacked ear rings; long black hair with a blunt fringe and deep green (her desk colour) underlayer; oversized black tee over a striped long sleeve, baggy black cargo trousers with a silver chain, chunky black platform boots, black nails, editing headphones round her neck. No brand logos",
+ "macro": {"gender": 0.0, "age": 0.48, "muscle": 0.4, "weight": 0.5, "height": 0.45, "proportions": 0.65, "cupsize": 0.5, "firmness": 0.6, "caucasian": 0.9, "asian": 0.1, "african": 0.0},
+ "targets": {
+  "head/head-oval": 0.4, "cheek/l-cheek-bones-incr": 0.3, "cheek/r-cheek-bones-incr": 0.3, "chin/chin-width-decr": 0.25,
+  "eyes/l-eye-scale-incr": 0.3, "eyes/r-eye-scale-incr": 0.3, "eyes/l-eye-eyefold-down": 0.5, "eyes/r-eye-eyefold-down": 0.5,
+  "eyes/l-eye-corner2-up": 0.3, "eyes/r-eye-corner2-up": 0.3,
+  "mouth/mouth-lowerlip-volume-incr": 0.35, "mouth/mouth-upperlip-volume-incr": 0.2, "mouth/mouth-cupidsbow-incr": 0.4,
+  "nose/nose-point-width-decr": 0.3, "nose/nose-point-up": 0.15
+ },
+ "brows": "eyebrow010", "lashes": "eyelashes04",
+ "skin": {"asset": "young_caucasian_female2", "tint": [1.0, 0.95, 0.93], "lips": [0.42, 0.2, 0.27], "nails": [0.01, 0.01, 0.012], "SSS strength": 0.3, "Roughness": 0.45},
+ "eyes": {"IrisMajorColor": [0.30, 0.38, 0.33, 1], "IrisMinorColor": [0.14, 0.19, 0.16, 1], "IrisSection4Color": [0.04, 0.05, 0.045, 1], "EyeWhiteColor": [0.93, 0.91, 0.89, 1], "PupilSize": 0.4}
+}

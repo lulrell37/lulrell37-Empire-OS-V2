@@ -41,9 +41,10 @@ function pca(a) {
 function armPoints(root, rootInv) {
   // The body's own skin only. Sleeves don't follow the arm's centre line (hoods, flared cuffs) and put the shoulder
   // pivot in the wrong place; where clothes cover the arms the builder deleted the skin under them (A.R.A.'s shirt),
-  // so that body has no arm points and its joints are left where they are (which renders fine).
+  // so that body has no arm points and its joints are left where they are (which renders fine). A body built with its joints
+  // already inside its limbs says so (userData.fitted, tools/characters/ara_hq/to_game.py) and is left alone too.
   const meshes = [];
-  root.traverse((o) => { if (o.isSkinnedMesh && o.name === 'body' && o.geometry?.attributes?.skinIndex) meshes.push(o); });
+  root.traverse((o) => { if (o.isSkinnedMesh && o.name === 'body' && !o.userData?.fitted && o.geometry?.attributes?.skinIndex) meshes.push(o); });
   if (!meshes.length) return {};
   const key = (name) => {
     const m = /^(upperarm|lowerarm|hand)_([lr])$/.exec(name); if (m) return name;
@@ -273,6 +274,59 @@ export function makeRelaxedStand(root, opts = {}) {
       setRootQ('foot_' + s, bind['foot_' + s].rq, w);
       toBind('ball_' + s, w);
     }
+    handsOnLap(w);
+  }
+
+  // Hands rest ON the thighs: the library's hands sit at the mannequin's slimmer legs and sink into a fuller one. The thigh's own
+  // thickness along its length is measured once off the body's skin (none showing = left as it is); a hand or finger inside it
+  // turns the forearm about the elbow just until it is clear.
+  let thighR = null;
+  const BINS = 8, CLEAR = 0.012;
+  function measureThighs() {
+    thighR = {};
+    for (const s of SIDES) thighR[s] = null;
+    root.traverse((o) => {
+      if (!o.isSkinnedMesh || o.name !== 'body' || !o.geometry?.attributes?.skinIndex) return;
+      const g = o.geometry, pa = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = o.skeleton.bones, inv = o.skeleton.boneInverses;
+      for (const s of SIDES) {
+        const b = bones.indexOf(B['thigh_' + s]), c = bones.indexOf(B['calf_' + s]); if (b < 0 || c < 0) continue;
+        const a = new THREE.Vector3().setFromMatrixPosition(_m.copy(inv[b]).invert()), e = new THREE.Vector3().setFromMatrixPosition(_m.copy(inv[c]).invert());
+        const ab = e.clone().sub(a), len2 = ab.lengthSq(), bins = Array.from({ length: BINS }, () => []), v = new THREE.Vector3();
+        for (let i = 0; i < pa.count; i++) {
+          let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === b) w += sw.getComponent(i, k);
+          if (w < 0.5) continue;
+          v.fromBufferAttribute(pa, i).applyMatrix4(o.bindMatrix).sub(a); const t = v.dot(ab) / len2; if (t < 0 || t > 1.05) continue;
+          bins[Math.min(BINS - 1, Math.floor(t * BINS))].push(v.addScaledVector(ab, -t).length());
+        }
+        const r = bins.map((x) => (x.length > 5 ? x.sort((p, q) => p - q)[Math.floor(x.length * 0.8)] : 0));
+        if (r.some((x) => x)) { for (let i = BINS - 2; i >= 0; i--) if (!r[i]) r[i] = r[i + 1]; for (let i = 1; i < BINS; i++) if (!r[i]) r[i] = r[i - 1]; thighR[s] = r; }
+      }
+    });
+  }
+  function handsOnLap(w) {
+    if (!thighR) measureThighs();
+    const k = root.matrixWorld.getMaxScaleOnAxis();
+    for (const s of SIDES) {
+      const el = B['lowerarm_' + s]; if (!el) continue;
+      const pts = ['hand_' + s, `middle_01_${s}`, `middle_02_${s}`, `middle_03_${s}`, `index_03_${s}`, `pinky_03_${s}`].map(bone).filter(Boolean);
+      for (let pass = 0; pass < 2; pass++) {
+        const E = worldP(el, new THREE.Vector3()); let best = 0, axis = null;
+        for (const p of pts) {
+          const P = worldP(p, new THREE.Vector3());
+          for (const t of SIDES) {
+            const R = thighR[t]; if (!R) continue;
+            const a = worldP(B['thigh_' + t], new THREE.Vector3()), ab = worldP(B['calf_' + t], new THREE.Vector3()).sub(a), q = P.clone().sub(a).dot(ab) / ab.lengthSq();
+            if (q < 0 || q > 1.1) continue;
+            const off = P.clone().sub(a).addScaledVector(ab, -q), d = off.length(), need = (R[Math.min(BINS - 1, Math.floor(q * BINS))] + CLEAR) * k - d;
+            if (need <= 0) continue;
+            const upW = up.clone().applyQuaternion(rootWQ), arm2 = P.clone().sub(E), ang = Math.min(0.6, need / arm2.length());
+            if (ang > best) { best = ang; axis = arm2.normalize().cross(upW).normalize(); }   // always lifted up off the leg, never pushed through it
+          }
+        }
+        if (!axis || axis.lengthSq() < 0.5) break;
+        _q.setFromAxisAngle(axis, best * w); worldQ(el, _q2); _q2.premultiply(_q); worldQ(el.parent, _q).invert(); el.quaternion.copy(_q.multiply(_q2)); el.updateMatrixWorld(true);
+      }
+    }
   }
 
   // legsW / armsW in 0..1: how much of the relaxed stand replaces the clip this frame.
@@ -318,7 +372,23 @@ export function makeRelaxedStand(root, opts = {}) {
   let dirty = false;
   let armRest = null;   // set below: puts the shoe lift back to zero so the stand measures the feet from the bare pose
   const _apply = apply;
-  function reset() { if (armRest) armRest(); if (!dirty) return; for (const n of touched) bone(n).quaternion.copy(bind[n].local); dirty = false; }
+  // ... but a bone the clip DOES key goes back to what the clip last gave it, not to rest: three's mixer only writes a bone whose
+  // value changed, so on a held pose (a seated loop's legs) the rest rotation stayed and the legs hung straight down through the
+  // floor. Call keep(mixer) right after mixer.update() to have the clip's own values remembered; without it, as before.
+  const last = {}; let keyed = null; const clipBones = new Map(), lastHip = new THREE.Vector3(); let hipKept = false;
+  const bonesOf = (clip) => { let k = clipBones.get(clip); if (!k) { k = new Set(clip.tracks.filter((t) => t.name.endsWith('.quaternion')).map((t) => t.name.slice(0, t.name.lastIndexOf('.')).split('/').pop())); clipBones.set(clip, k); } return k; };
+  function keep(mixer) {
+    keyed = new Set();
+    for (let i = 0; i < (mixer._nActiveActions || 0); i++) { const a = mixer._actions[i]; if (a.enabled && a.getEffectiveWeight() > 0) for (const n of bonesOf(a.getClip())) keyed.add(n); }
+    for (const n of touched) if (keyed.has(n)) (last[n] || (last[n] = new THREE.Quaternion())).copy(bone(n).quaternion);
+    lastHip.copy(B.pelvis.position); hipKept = true;
+  }
+  function reset() {
+    if (armRest) armRest(); if (!dirty) return;
+    for (const n of touched) bone(n).quaternion.copy(keyed && keyed.has(n) && last[n] ? last[n] : bind[n].local);
+    if (hipKept) B.pelvis.position.copy(lastHip);
+    dirty = false;
+  }
   function applyTracked(legsW, armsW = legsW) { if (legsW > 0.001 || armsW > 0.001) dirty = true; _apply(legsW, armsW); }
   // Shoes: the builder stood the BARE body on the floor and ignored the shoes, so heels and soles reach below it (A.R.A.'s
   // booties 22 cm, others ~16 cm) and sink through the floor. lift(w) raises the whole body by that much, w = 1 standing /
@@ -338,5 +408,5 @@ export function makeRelaxedStand(root, opts = {}) {
     const a = new THREE.Vector3(0, 0, 0).applyMatrix4(pInv), b = liftDir.clone().multiplyScalar(shoeLift * Math.max(0, Math.min(1, w))).applyMatrix4(pInv);
     arm.position.copy(armY0).add(b.sub(a));
   }
-  return { apply: applyTracked, walk, sit, reset, lift, shoeLift, fitted, armOutDeg: THREE.MathUtils.radToDeg(armOut), hipHalf, shoulderX };
+  return { apply: applyTracked, walk, sit, reset, keep, lift, shoeLift, fitted, armOutDeg: THREE.MathUtils.radToDeg(armOut), hipHalf, shoulderX };
 }

@@ -47,9 +47,9 @@ export default function GameScreen({navigation}){
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(chatOpen.current)closeChat();return true;});return()=>sub.remove();},[read,closeChat]));
 
   // leaving the game (another screen on top) stops the mic and any voice
-  useFocusEffect(useCallback(()=>()=>{stopListening(true);hush();},[]));
+  useFocusEffect(useCallback(()=>()=>{stopListening('leave');hush();},[]));
   const onMessage=useCallback((e)=>{let m;try{m=JSON.parse(e.nativeEvent.data);}catch{return;}
-    if(m&&m.type==='listen'){listen().then(r=>reply({id:m.id,...r}),err=>reply({id:m.id,error:String(err&&err.message||err)}));return;}
+    if(m&&m.type==='listen'){listen({long:!!m.long}).then(r=>reply({id:m.id,...r}),err=>reply({id:m.id,error:String(err&&err.message||err)}));return;}
     if(m&&m.type==='listenStop'){stopListening(!!m.discard);return;}
     if(m&&m.type==='speak'){speakAs(String(m.persona||''),String(m.text||''),String(m.userText||'')).catch(()=>{});return;}
     if(m&&m.type==='hush'){hush();return;}

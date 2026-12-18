@@ -1,0 +1,9 @@
+{
+ "name": "Dion",
+ "look": "no photo; owner's description 2026-12-12: heavyset, long hair up in a bun, skin a little darker than S.T.E.P.H.A.N.I.E.'s; well respected, 'that guy around town'; dark green shirt, charcoal trousers",
+ "macro": {"gender": 1.0, "age": 0.58, "muscle": 0.55, "weight": 0.9, "height": 0.6, "proportions": 0.6, "caucasian": 0.1, "asian": 0.0, "african": 0.9},
+ "targets": {"head/head-fat-incr": 0.35, "head/head-round": 0.3, "chin/chin-width-incr": 0.25, "neck/measure-neck-circ-incr": 0.35, "torso/measure-shoulder-dist-incr": 0.3},
+ "brows": "eyebrow010", "lashes": "eyelashes04",
+ "skin": {"asset": "young_african_male", "tint": [1.0, 0.95, 0.9], "lips": [0.85, 0.68, 0.62], "nails": [0.9, 0.75, 0.68], "SSS strength": 0.18, "Roughness": 0.46},
+ "eyes": {"IrisMajorColor": [0.10, 0.045, 0.02, 1], "IrisMinorColor": [0.05, 0.022, 0.012, 1], "IrisSection4Color": [0.015, 0.008, 0.006, 1], "EyeWhiteColor": [0.9, 0.87, 0.84, 1], "PupilSize": 0.36}
+}

@@ -1,0 +1,73 @@
+{
+ "bay": 3.0,
+ "floor": 3.6,
+ "pieces": {
+  "deco_bay": {
+   "tris": 3232
+  },
+  "deco_shop": {
+   "tris": 1382
+  },
+  "deco_corner": {
+   "tris": 560
+  },
+  "deco_cornice": {
+   "tris": 872
+  },
+  "brick_bay": {
+   "tris": 3454
+  },
+  "brick_shop": {
+   "tris": 3218
+  },
+  "brick_corner": {
+   "tris": 1024
+  },
+  "brick_cornice": {
+   "tris": 3376
+  },
+  "modern_bay": {
+   "tris": 1584
+  },
+  "modern_shop": {
+   "tris": 1086
+  },
+  "modern_corner": {
+   "tris": 296
+  },
+  "modern_cornice": {
+   "tris": 376
+  },
+  "deco_awning": {
+   "tris": 2870
+  },
+  "deco_balcony": {
+   "tris": 4720
+  },
+  "deco_port": {
+   "tris": 3870
+  },
+  "brick_awning": {
+   "tris": 5106
+  },
+  "brick_arch": {
+   "tris": 7118
+  },
+  "modern_balcony": {
+   "tris": 1768
+  },
+  "glass_bay": {
+   "tris": 1468
+  },
+  "glass_shop": {
+   "tris": 1468
+  },
+  "glass_corner": {
+   "tris": 404
+  },
+  "glass_cornice": {
+   "tris": 376
+  }
+ },
+ "bytes": 7148360
+}

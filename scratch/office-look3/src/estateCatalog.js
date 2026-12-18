@@ -41,4 +41,76 @@ export const ECAT={
   tcart:{url:P('tool_cart'),fit:{w:1.2}}, scart:{url:P('industrial_storage_cart'),fit:{w:1.5}}, goblets:{url:P('brass_goblets'),fit:{w:.35}},
   pframe:{url:P('standing_picture_frame_01'),fit:{h:.25}}, dshelf:{url:P('wooden_display_shelves_01'),fit:{h:1.9}}};
 // the ones this pack fetches (O() models come with the office's pack)
+// the homes (2026-12-17: the penthouse, Dion's mansion, the city apartments): modern Poly Haven pieces (CC0, 1k glTF). The big
+// fixtures (beds, kitchens, bathrooms, sectional, piano) are our own Blender models in assets/models/interior (interiorCatalog).
+Object.assign(ECAT,{
+  marm:{url:P('modern_arm_chair_01'),fit:{h:.8}}, mctable1:{url:P('modern_coffee_table_01'),fit:{h:.4}}, ctable1:{url:P('CoffeeTable_01'),fit:{h:.45}},
+  stable:{url:P('side_table_tall_01'),fit:{h:.7}}, odesk:{url:P('metal_office_desk'),fit:{h:.76}}, alamp:{url:P('desk_lamp_arm_01'),fit:{h:.55}},
+  rtable1:{url:P('round_wooden_table_01'),fit:{h:.76}}, rtable2:{url:P('round_wooden_table_02'),fit:{h:.76}}, drawers:{url:P('drawer_cabinet'),fit:{h:1.1}},
+  shelf1:{url:P('Shelf_01'),fit:{h:1.8}}, tv1:{url:P('Television_01'),fit:{w:1.4}}, fan:{url:P('ceiling_fan'),fit:{w:1.3}}, console2:{url:P('gaming_console'),fit:{w:.3}},
+  pplant1:{url:P('potted_plant_01'),fit:{h:1.2}}, pplant2:{url:P('potted_plant_02'),fit:{h:.9}}, cvase1:{url:P('ceramic_vase_01'),fit:{h:.4}},
+  cvase3:{url:P('ceramic_vase_03'),fit:{h:.35}}, cvase4:{url:P('ceramic_vase_04'),fit:{h:.5}},
+  ebooks:{url:P('book_encyclopedia_set_01'),fit:{w:.6}}, hframe1:{url:P('hanging_picture_frame_01'),fit:{w:1.0}}, hframe2:{url:P('hanging_picture_frame_02'),fit:{w:.8}},
+  hframe3:{url:P('hanging_picture_frame_03'),fit:{w:1.2}}, sframe2:{url:P('standing_picture_frame_02'),fit:{h:.25}}, wclock:{url:P('wall_clock'),fit:{w:.45}},
+  aclock:{url:P('alarm_clock_01'),fit:{h:.12}}, ray:{url:P('bronze_ray_statue'),fit:{h:.5}}, whale:{url:P('bronze_whale_statue'),fit:{w:.6}},
+  basket:{url:P('wicker_basket_01'),fit:{h:.35}}, planter:{url:P('planter_box_01'),fit:{w:1.0}}, laptop:{url:P('classic_laptop'),fit:{w:.34}},
+  calathea:{url:P('calathea_orbifolia_01'),fit:{h:.9}}, anthurium:{url:P('anthurium_botany_01'),fit:{h:.6}}, kettle:{url:P('vintage_electric_kettle'),fit:{h:.25}},
+  bowl:{url:P('wooden_bowl_01'),fit:{w:.35}}, board:{url:P('wooden_cutting_board'),fit:{w:.45}},
+});
 export const INTERIOR=[...new Set(Object.values(ECAT).filter(d=>d.url.startsWith('assets/city/')).map(d=>d.url.split('/')[3]))];
+
+// the Blender fixture library (tools/interiors, catalog.json): beds, nightstands, dressers, crib… (a LOD copy beside each)
+const LIB = (n, fit) => ({url: `assets/models/interior/${n}.glb`, lod: `assets/models/interior/${n}_lod.glb`, fit});
+Object.assign(ECAT, {
+  bedK: LIB('bed_king_modern', {w: 2.45}), bedQ: LIB('bed_queen_modern', {w: 2.06}), crib: LIB('crib_modern', {h: 1.0}),
+  night: LIB('nightstand_modern', {h: .58}), dresser: LIB('dresser_modern', {h: .82}),
+  // the rest of the library at its own size (w = its modelled width): kitchen, baths, living, study, dining
+  xBase: LIB('kitchen_base_60', {w: 0.6}),
+  xDrw: LIB('kitchen_base_drawers_60', {w: 0.6}),
+  xSink: LIB('kitchen_sink_base_90', {w: 0.9}),
+  xRange: LIB('kitchen_range_76', {w: 0.76}),
+  xFridge: LIB('kitchen_fridge_built_in_90', {w: 0.9}),
+  xPantry: LIB('kitchen_tall_pantry_60', {w: 0.6}),
+  xIsland: LIB('kitchen_island_240', {w: 2.4}),
+  xStool: LIB('bar_stool_modern', {w: 0.472}),
+  xToilet: LIB('toilet_modern', {w: 0.415}),
+  xVan2: LIB('vanity_double_150', {w: 1.5}),
+  xVan1: LIB('vanity_single_80', {w: 0.8}),
+  xShower: LIB('shower_walkin_120', {w: 1.2}),
+  xTub: LIB('bathtub_freestanding', {w: 1.896}),
+  xMirR: LIB('mirror_rect_120', {w: 1.215}),
+  xMirO: LIB('mirror_round_80', {w: 0.84}),
+  xTowel: LIB('towel_bar_with_towels', {w: 0.672}),
+  xSect: LIB('sofa_sectional_modern', {w: 3.02}),
+  xArm: LIB('armchair_modern', {w: 0.86}),
+  xRug: LIB('rug_large_300x200', {w: 3.015}),
+  xRugO: LIB('rug_round_200', {w: 2.012}),
+  xPiano: LIB('piano_grand', {w: 1.608}),
+  xFire: LIB('fireplace_modern_linear', {w: 2.8}),
+  xBooks: LIB('bookshelf_builtin_120', {w: 1.24}),
+  xDesk: LIB('desk_executive', {w: 1.8}),
+  xOChair: LIB('office_chair_executive', {w: 0.705}),
+  xDTable: LIB('dining_table_8', {w: 2.4}),
+  xDChair: LIB('dining_chair_upholstered', {w: 0.472}),
+  xPend: LIB('pendant_light_cluster', {w: 0.48}),
+  xArc: LIB('floor_lamp_arc', {w: 2.068}),
+  xCurtain: LIB('curtain_panel_280', {w: 1.736}),
+  xTV: LIB('tv_flat_85', {w: 1.892}), xBar: LIB('soundbar', {w: 1.18}),   // made in Blender (tools/interiors/electronics.py)
+  // the modern kitchen (tools/interiors/kitchen_modern.py; owner 2026-12-17): handleless walnut, marble, uppers to the ceiling
+  mkBase: LIB('mk_base_60', {w: .6}), mkDrw: LIB('mk_drawers_60', {w: .6}), mkDish: LIB('mk_dish_60', {w: .6}), mkSink: LIB('mk_sink_90', {w: .9}),
+  mkCook: LIB('mk_cook_90', {w: .9}), mkUp50: LIB('mk_up_50', {w: .496}), mkUp60: LIB('mk_up_60', {w: .596}), mkUp80: LIB('mk_up_80', {w: .796}),
+  mkHood: LIB('mk_hood_90', {w: .896}), mkOven: LIB('mk_oven_60', {w: .6}), mkFridge: LIB('mk_fridge_90', {w: .9}), mkPantry: LIB('mk_pantry_60', {w: .6}),
+  // the bare Poly Haven plant scans (several plants side by side, no pot) put into planters (tools/interiors/planters.py)
+  xmasTree: LIB('xmas_tree', {h: 2.78}), xmasGifts: LIB('xmas_gifts', {w: 1.1}), xmasWreath: LIB('xmas_wreath', {w: .78}),   // tools/interiors/holiday.py
+  fern: LIB('potted_fern', {h: 1.15}), calathea: LIB('potted_calathea', {h: .95}), anthurium: LIB('potted_anthurium', {h: .55}),
+  // his private garage under the tower (tools/interiors/garage.py; owner 2026-12-17: "a private garage for his cars at street level")
+  gDoor: LIB('garage_door_sectional', {w: 3.15}), gEV: LIB('ev_charger', {w: .699}), gChest: LIB('tool_chest', {w: 1.211}),
+  gTyres: LIB('tyre_rack', {w: 1.592}), gStop: LIB('wheel_stop', {w: 1.8}), gColumn: LIB('garage_column', {h: 3.6}),
+  gPeg: LIB('pegboard_tools', {w: 2.44}), gReel: LIB('hose_reel', {w: .4}), gBench: LIB('workbench_run', {w: 2.42}),
+  gDrain: LIB('trench_drain', {w: 2.42}), gLetters: LIB('empire_letters', {w: 1.251}),
+  gPortal: LIB('garage_portal', {w: 4.6}), gBollard: LIB('bollard_steel', {h: .985}), gBatten: LIB('led_batten', {w: 1.5}),
+  mkWine: LIB('mk_wine_50', {w: .5}), mkShelf: LIB('mk_shelves_120', {w: 1.2}), mkIsland: LIB('mk_island_300', {w: 3.0}), mkSet: LIB('mk_counter_set', {w: 2.38}),
+});
+// hung on a wall: these drop with the walls inside a home (Sims walls cutaway / down) instead of floating
+for (const k of ['gLetters', 'gEV', 'gReel', 'gPeg', 'gTyres', 'xMirR', 'xMirO', 'mkHood', 'mkShelf', 'mkUp50', 'mkUp60', 'mkUp80', 'xTowel', 'xmasWreath'])
+  if (ECAT[k]) ECAT[k].wall = true;

@@ -49,7 +49,7 @@ function stainedTex(){const W=128,H=256,cv=document.createElement('canvas');cv.w
     const c=P[Math.floor(r()*P.length)],gr=g.createLinearGradient(x,y-dh/2,x,y+dh/2);gr.addColorStop(0,c);gr.addColorStop(1,'#'+c.slice(1).replace(/../g,h=>Math.round(parseInt(h,16)*.72).toString(16).padStart(2,'0')));g.fillStyle=gr;g.fill();}
   g.lineWidth=3;g.strokeStyle='#1a1816';g.beginPath();g.arc(W/2,H*.45,34,0,Math.PI*2);g.fillStyle='#e0b850';g.fill();g.stroke();
   g.fillStyle='#f6ead0';g.fillRect(W/2-4,H*.45-24,8,48);g.fillRect(W/2-16,H*.45-12,32,8);
-  g.lineWidth=7;g.strokeRect(3,3,W-6,H-6);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+  g.lineWidth=7;g.strokeRect(3,3,W-6,H-6);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;return t;}
 export class Kit{
   constructor(M){this.M=M;this.B={};this.meshes={};}
   b(name){return this.B[name]||(this.B[name]=new Batch());}

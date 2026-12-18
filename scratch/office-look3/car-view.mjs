@@ -1,0 +1,8 @@
+// node car-view.mjs : his car up close, parked, and how many meshes it is.  Pictures out/car-*.png
+import {launch} from './lib.mjs';const b=await launch({w:960,h:540,port:9467});
+if(!await b.open('http://folder/?q=low&t=11&still=1'+(process.env.Q||'')))throw new Error(b.errors.join('|'));
+const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;${js}})().then(x=>JSON.stringify(x??null))`));
+console.log(await J(`const s=g.drive.raw(g.drive.who);g.pause(false);const a=g.areaAt?g.areaAt(s.x,s.z):'city';await Promise.race([g.goArea({mode:'city',x:s.x+3,z:s.z+3,yaw:0,label:'x'}),new Promise(r=>setTimeout(r,15000))]);g.pause(true);const m=g.drive.meshes[g.drive.who];for(let i=0;i<40&&!m.userData.ready;i++){g.step(.1);await new Promise(r=>setTimeout(r,250));}g.step(.1);let n=0;m.traverse(o=>{if(o.isMesh)n++});return {ready:m.userData.ready,meshes:n,wheels:(m.userData.wheels||[]).length,r:(m.userData.wheels||[]).map(w=>+w.r.toFixed(3))}`));
+await J(`document.querySelectorAll('body>*:not(canvas)').forEach(e=>{if(!e.querySelector('canvas'))e.style.visibility='hidden'});return 1`);
+for(const [n,x,y,z] of [['front',3.2,1.5,4],['rear',-3.2,1.6,-4]]){await J(`const m=g.drive.meshes[g.drive.who];m.updateMatrixWorld(true);const c=g.camera,p=m.localToWorld(new (g.camera.position.constructor)(${x},${y},${z})),t=m.localToWorld(new (g.camera.position.constructor)(0,.6,0));const r=g.renderer;c.position.copy(p);c.lookAt(t);c.updateMatrixWorld();g.merge().tick(1);r.render(g.scene,c);return 1`);await b.shot(`out/car-${n}.png`);}
+console.log('errors',b.errors.slice(0,3).join('|')||'none');b.close();process.exit(0);

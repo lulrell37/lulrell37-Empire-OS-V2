@@ -12,13 +12,51 @@ export function serveDir(dir,port){if(servers[dir])return servers[dir];
     r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream','cache-control':'max-age=3600'});fs.createReadStream(f).pipe(r);});
     s.listen(port||0,'127.0.0.1',()=>{s.unref();res(`http://127.0.0.1:${s.address().port}/city/`);});});return servers[dir];}
 const HERE=path.dirname(new URL(import.meta.url).pathname),ONE=path.join(HERE,'dist/empire-look3.html'),DIR=path.join(HERE,'dist/city');
-export const folderBuild=()=>{if(process.env.LOOK3_SINGLE)return false;const i=path.join(DIR,'index.html');if(!fs.existsSync(i))return false;return !fs.existsSync(ONE)||fs.statSync(i).mtimeMs>=fs.statSync(ONE).mtimeMs;};
+// The streamed build is always used when it exists (2026-12-17: the 174 MB one-file build, decoded whole by Chrome, is what ran
+// this 8 GB machine out of memory). LOOK3_SINGLE=1 still opens the one-file build on purpose.
+export const folderBuild=()=>{if(process.env.LOOK3_SINGLE)return false;return fs.existsSync(path.join(DIR,'index.html'));};
 // the page to open: the folder build over http when it's the newer build, else the one-file build
 export function pageUrl(){return folderBuild()?'http://folder/':'file://'+ONE;}
 async function resolvePage(url){const m=/^(?:file:\/\/.*\/dist\/empire-look3\.html|http:\/\/folder\/)(\?.*)?$/.exec(url);if(!m||(!folderBuild()&&url.startsWith('file:')))return url;
   return (await serveDir(DIR))+'index.html'+(m[1]||'');}
+
+// ---- crash guards (2026-12-17). This machine has 8 GB and no swap: when it runs out, Replit restarts the whole machine and the
+// Claude session dies with it. So every browser these scripts start:
+//  - runs low quality (?q=low added unless the URL sets q, or LOOK3_FULL=1),
+//  - runs in its own process group, and closing it kills the WHOLE group (chrome.kill() alone left its renderer and GPU processes
+//    running, so every crashed or cut-off script leaked a browser),
+//  - is killed with its script if the script exits, is interrupted or is killed,
+//  - is killed by a watchdog when the machine's available memory drops under LOOK3_GUARD_MB (default 1500 MB),
+//  - starts by clearing browsers an earlier script left behind (a look3 profile whose Node script is gone).
+const GUARD_MB=+(process.env.LOOK3_GUARD_MB||1500);
+export const availMB=()=>{try{return +/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo','utf8'))[1]/1024|0;}catch{return Infinity;}};
+const groups=new Set();
+const killGroup=pid=>{try{process.kill(-pid,'SIGKILL');}catch{}try{process.kill(pid,'SIGKILL');}catch{}};
+const killAll=()=>{for(const g of groups)killGroup(g);groups.clear();};
+let hooked=false;
+function hookExit(){if(hooked)return;hooked=true;process.on('exit',killAll);
+  for(const sig of ['SIGINT','SIGTERM','SIGHUP'])process.on(sig,()=>{killAll();process.exit(130);});
+  process.on('uncaughtException',e=>{killAll();console.error(e);process.exit(1);});
+  process.on('unhandledRejection',e=>{killAll();console.error(e);process.exit(1);});}
+export function killStale(){let n=0;
+  for(const d of fs.readdirSync('/proc')){if(!/^\d+$/.test(d))continue;let args,ppid;
+    try{args=fs.readFileSync(`/proc/${d}/cmdline`,'utf8');if(!args.includes('--user-data-dir=/tmp/chr-look3-')||args.includes('--type='))continue;
+      ppid=+fs.readFileSync(`/proc/${d}/stat`,'utf8').split(') ')[1].split(' ')[1];}catch{continue;}
+    let alive=false;try{alive=ppid>1&&/node/.test(fs.readFileSync(`/proc/${ppid}/cmdline`,'utf8'));}catch{}
+    if(!alive){killGroup(+d);n++;}}
+  if(n)console.log(`lib: cleared ${n} browser(s) an earlier script left running`);
+  // their profile folders too: /tmp is RAM on this machine, and four old test profiles held 1.2 GB of it (2026-12-17), enough to
+  // trip the memory guard on the next test. A folder whose browser is still running is left alone.
+  const live=new Set();for(const d of fs.readdirSync('/proc')){if(!/^\d+$/.test(d))continue;try{const m=fs.readFileSync(`/proc/${d}/cmdline`,'utf8').match(/--user-data-dir=(\/tmp\/chr-look3-\d+)/);if(m)live.add(m[1]);}catch{}}
+  for(const f of fs.readdirSync('/tmp')){const full='/tmp/'+f;if(/^chr-look3-\d+$/.test(f)&&!live.has(full))try{fs.rmSync(full,{recursive:true,force:true});}catch{}}
+  return n;}
+const lowQ=url=>{if(process.env.LOOK3_FULL||/[?&]q=/.test(url)||!/^https?:\/\/127\.0\.0\.1|^file:/.test(url))return url;return url+(url.includes('?')?'&':'?')+'q=low';};
+
 export async function launch({w=1280,h=720,port=9441,mobile=false}={}){
-  const chrome=spawn(process.env.CHROME||['google-chrome','/repl/tools/bin/chromium','chromium'].find(b=>{try{return b.includes('/')?fs.existsSync(b):!!require('child_process').execSync('command -v '+b,{stdio:'pipe'}).length;}catch{return false;}}),['--headless=new','--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--user-data-dir=/tmp/chr-look3-'+port,'--remote-debugging-port='+port,'--hide-scrollbars','about:blank'],{stdio:'ignore'});
+  killStale();if(availMB()<GUARD_MB+1000)throw new Error(`lib: only ${availMB()} MB available, not starting a browser`);
+  const chrome=spawn(process.env.CHROME||['google-chrome','/repl/tools/bin/chromium','chromium'].find(b=>{try{return b.includes('/')?fs.existsSync(b):!!require('child_process').execSync('command -v '+b,{stdio:'pipe'}).length;}catch{return false;}}),['--headless=new','--disk-cache-size=1000000','--media-cache-size=1000000','--disable-gpu-shader-disk-cache','--no-sandbox','--js-flags=--max-old-space-size=2048','--renderer-process-limit=2','--disable-dev-shm-usage','--disable-extensions','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--user-data-dir=/tmp/chr-look3-'+port,'--remote-debugging-port='+port,'--hide-scrollbars','--disk-cache-size=1048576','about:blank'],{stdio:'ignore',detached:true});
+  hookExit();groups.add(chrome.pid);
+  const dog=setInterval(()=>{const a=availMB();if(a<GUARD_MB){console.log(`FAIL memory guard: only ${a} MB available (under ${GUARD_MB}), browser killed before it takes the machine down`);killAll();process.exit(3);}},1000);dog.unref();
   let tab;for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,500));try{tab=(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page');if(tab)break;}catch{}}
   const ws=new WS(tab.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let id=0;const pend={};const errors=[];
   ws.on('message',m=>{const d=JSON.parse(m);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id];}else if(d.method==='Runtime.exceptionThrown')errors.push((d.params.exceptionDetails.exception?.description||JSON.stringify(d.params.exceptionDetails)).slice(0,600));else if(d.method==='Runtime.consoleAPICalled'&&d.params.type==='error')errors.push('console.error '+JSON.stringify(d.params.args.map(a=>a.value||a.description)).slice(0,400));});
@@ -27,4 +65,4 @@ export async function launch({w=1280,h=720,port=9441,mobile=false}={}){
   await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile});
   const ev=async(expr)=>{const r=await send('Runtime.evaluate',{expression:expr,returnByValue:true,awaitPromise:true});if(r.result.exceptionDetails)throw new Error('eval: '+JSON.stringify(r.result.exceptionDetails).slice(0,500));return r.result.result.value;};
   const shot=async f=>{const s=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(f,Buffer.from(s.result.data,'base64'));};
-  return{send,ev,shot,errors,close:()=>{try{ws.close();}catch{}chrome.kill();},async open(url){url=await resolvePage(url);await send('Page.navigate',{url});for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,500));if(await ev('!!window.__ready'))return true;if(errors.length)return false;}return false;}};}
+  return{send,ev,shot,errors,close:()=>{try{ws.close();}catch{}clearInterval(dog);killGroup(chrome.pid);groups.delete(chrome.pid);setTimeout(()=>{try{fs.rmSync('/tmp/chr-look3-'+port,{recursive:true,force:true});}catch{}},300).unref();},async open(url){url=lowQ(await resolvePage(url));await send('Page.navigate',{url});for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,500));if(await ev('!!window.__ready'))return true;if(errors.length)return false;}return false;}};}

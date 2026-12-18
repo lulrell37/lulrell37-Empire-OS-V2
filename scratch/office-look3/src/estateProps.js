@@ -1,8 +1,9 @@
 // Loads the estates' furniture (estateCatalog.js) and places copies. Streamed (stream.js): each copy loads when he first comes
 // within STREAM_R of where it stands (the model's files are fetched once and shared by every copy). Every material gets the cutaway, so a
 // cabinet between the camera and the player fades like the walls do. Loads are tracked, so stills wait for them (pbr.js ready()).
+import {shareTextures} from './matCache.js';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {gltfLoader} from './gltf.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {ECAT} from './estateCatalog.js';
 import {cutaway} from './textures.js';
@@ -12,9 +13,10 @@ function template(key){if(cache[key])return cache[key];const d=ECAT[key];
   // Kenney's pieces are OBJ + MTL (plain colours); everything else glTF
   const load=d.type==='obj'?new MTLLoader(mgr).setPath(d.url.replace(/[^/]+$/,'')).loadAsync(d.url.split('/').pop().replace(/\.obj$/,'.mtl'))
       .then(m=>{m.preload();return new OBJLoader(mgr).setMaterials(m).loadAsync(d.url);}).then(s=>({scene:s}))
-    :new GLTFLoader(mgr).loadAsync(d.url);
+    :gltfLoader(mgr).loadAsync(d.url);
   return cache[key]=load.then(g=>{const s=g.scene;
-    s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m);}});
+    s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,{wall:!!d.wall});}});
+    shareTextures(s);   // one copy of each photo texture across every fixture file
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
 // place(group, key, x, y, z, yaw, {h|w|d}): bottom-centre at (x, y, z), front (+z in the model) turned by yaw
 // Leaving its area (areas.js) takes the copy out of the scene; coming back puts the same object back (references held elsewhere stay good).

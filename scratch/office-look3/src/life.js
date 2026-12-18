@@ -3,6 +3,7 @@
 // One state object, saved on the server (PUT /game/state, the `city_state` row the app and A.R.A./A.T.L.A.S. see) and in
 // this browser as a fallback. Money is a mirror of real life: the game never spends it; only he (or A.R.A./A.T.L.A.S. on
 // his word) changes it.
+import {mergeSims,normalizeSpec} from './simSpec.js';
 export const NEEDS = [
   { k: 'hunger', label: 'Hunger', icon: '🍔', perHour: 5.5 },
   { k: 'energy', label: 'Energy', icon: '⚡', perHour: 5 },
@@ -12,7 +13,7 @@ export const NEEDS = [
   { k: 'social', label: 'Social', icon: '💬', perHour: 6 },
 ];
 export const PLAYABLE = {
-  tarell: { id: 'tarell', name: 'Mr. Burrus', label: 'MR. BURRUS' },
+  tarell: { id: 'tarell', name: 'Tarell Burrus', first: 'Tarell', label: 'TARELL BURRUS' },   // his name in the game; the office personas still call him Mr. Burrus (owner 2026-12-17)
   dion: { id: 'dion', name: 'Dion', label: 'DION' },
 };
 // Moodlets: what happened, how it feels, how strong, how many game hours it lasts.
@@ -26,7 +27,29 @@ const MOODLET = {
   hugged: ['A good hug', 'happy', 2, 3], flirt: ['Flirting', 'flirty', 2, 3], kiss: ['A kiss', 'flirty', 3, 4],
   argued: ['Had an argument', 'angry', -3, 4], rejected: ['Got turned down', 'embarrassed', -2, 3],
   talked: ['Caught up with someone', 'happy', 1, 2], deep: ['A real conversation', 'inspired', 2, 4],
+  danced: ['Danced it out', 'happy', 2, 3],
+  // pregnancy (owner, 2026-12-17: "trimesters like the sims") and money worries ("you can acquire debt")
+  morningsick: ['Morning sickness', 'uncomfortable', -2, 3], babyglow: ['Baby on the way', 'happy', 2, 6],
+  thirdtri: ['Heavily pregnant', 'uncomfortable', -1, 6], debt: ['Drowning in debt', 'tense', -3, 6],
+  collectors: ['Debt collectors calling', 'tense', -3, 4], debtfree: ['Debt free!', 'confident', 3, 6],
+  // ignored needs (owner, 2026-12-17: "if you ignore your needs things happen, just like sims")
+  peed: ['Wet himself', 'embarrassed', -6, 6], passedout: ['Passed out', 'tense', -3, 4], fainted: ['Fainted from hunger', 'uncomfortable', -5, 6],
+  reeking: ['Reeking', 'embarrassed', -4, 3], meltdown: ['Bored to tears', 'tense', -4, 4], isolated: ['So alone', 'sad', -5, 8],
+  hospital: ['Rushed to the hospital', 'sad', -6, 12],
+  // getting hurt (health.js)
+  hitbycar: ['Hit by a car', 'tense', -5, 8], runover: ['Run over', 'tense', -7, 12], sore: ['Banged up', 'uncomfortable', -2, 4],
+  // holiday traditions (seasons.js)
+  resolution: ['New Year, new me', 'inspired', 2, 12], giving: ['Gave back', 'happy', 3, 8], inspired_day: ['Inspired', 'inspired', 2, 6],
+  romantic_day: ['A romantic holiday', 'flirty', 3, 8], festive: ['Festive', 'happy', 3, 6], blessed: ['Blessed', 'happy', 3, 8],
+  family_day: ['Family time', 'happy', 3, 8], grateful: ['Grateful', 'happy', 3, 8], gifts: ['Opened presents', 'happy', 4, 8],
+  fought: ['Got into a fight', 'angry', -4, 4], workout: ['Worked out', 'energized', 2, 3], calm: ['Calm and centred', 'focused', 2, 3],
   coffee: ['Coffee', 'energized', 1, 2], tv: ['Good show', 'happy', 1, 2], work: ['Got work done', 'focused', 2, 3],
+  // social.js and the object actions (2026-12-13)
+  awkward: ['Awkward moment', 'embarrassed', -1, 2], date: ['Got a date', 'flirty', 3, 6], movein: ['Moving in together', 'happy', 3, 8],
+  engaged: ['Engaged!', 'happy', 5, 24], heartbroken: ['Turned down', 'sad', -5, 12], mean: ['Was mean', 'angry', -1, 3],
+  wonfight: ['Won a fight', 'confident', 1, 3], lostfight: ['Lost a fight', 'embarrassed', -3, 6], hired: ['Got a job offer', 'confident', 3, 8],
+  gamed: ['Played games', 'happy', 2, 3], snack: ['Tasty snack', 'happy', 1, 2], groomed: ['Looking sharp', 'confident', 2, 4],
+  relaxed: ['Relaxed', 'happy', 1, 3], napped: ['Good nap', 'energized', 1, 3],
 };
 export const MOOD_LOOK = {
   fine: ['Fine', '#9fc3e6', '🙂'], happy: ['Happy', '#7ee0a8', '😄'], confident: ['Confident', '#ffd24a', '😎'],
@@ -37,28 +60,53 @@ export const MOOD_LOOK = {
 };
 
 const fresh = () => ({ hunger: 80, energy: 85, bladder: 75, hygiene: 85, fun: 70, social: 60 });
-const blank = () => ({ v: 1, player: 'tarell', chars: { tarell: { needs: fresh(), moodlets: [], pos: null }, dion: { needs: fresh(), moodlets: [], pos: null } }, money: { pocket: 0, bank: 0, history: [] }, rel: {}, savedAt: 0 });
+const blank = () => ({ v: 1, player: 'tarell', chars: { tarell: { needs: fresh(), moodlets: [], pos: null }, dion: { needs: fresh(), moodlets: [], pos: null } }, money: { pocket: 0, bank: 0, history: [] }, rel: {}, sims: {}, savedAt: 0 });
 const LSK = 'empire-city-life';
+// Relationships are joined, never replaced (owner, 2026-12-13: "every relationship was erased"). Each entry carries `t`, when
+// it last really changed (an interaction, marking family); older saves only have `last` (the last interaction). For a person
+// in both maps the newer change wins; a person in only one is kept. An entry nobody ever changed (made just by looking at
+// someone, t 0) never beats a real one. Nothing is ever dropped: the game has no "forget this person". The server joins
+// them the same way on every save (server/cityGame.js mergeRel, keep the two in step: test-city-contacts-rel-talk.js).
+export const relStamp = (r) => (r && typeof r === 'object' ? Math.max(Number(r.t) || 0, Number(r.last) || 0) : -1);
+export function mergeRel(a, b) {
+  const A = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, B = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  const out = {};
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const x = A[k], y = B[k];
+    const okx = x && typeof x === 'object', oky = y && typeof y === 'object';
+    if (!okx || !oky) { if (okx || oky) out[k] = okx ? x : y; continue; }
+    out[k] = relStamp(x) > relStamp(y) ? x : y;   // same stamp: the incoming one (b)
+  }
+  return out;
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Life {
   constructor(api, toast) { this.api = api; this.toast = toast || (() => {}); this.s = blank(); this.dirty = false; this.saveT = 0; this.listeners = new Set(); this.lastHour = null; this.serverOk = null; }
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit() { for (const f of this.listeners) { try { f(this); } catch (e) {} } }
-  get me() { return this.s.chars[this.s.player]; }
-  get who() { return PLAYABLE[this.s.player]; }
+  // Anyone in a household can be played (owner, 2026-12-17: households like The Sims), not only him and Dion: their needs and
+  // moodlets are made the first time they're played. nameOf (set by the life sim) gives a household member's name.
+  charOf(id) { const c = this.s.chars[id] || (this.s.chars[id] = { needs: fresh(), moodlets: [], pos: null }); c.needs = c.needs || fresh(); c.moodlets = c.moodlets || []; return c; }
+  get me() { return this.charOf(this.s.player); }
+  get who() { const id = this.s.player; if (PLAYABLE[id]) return PLAYABLE[id]; const n = (this.nameOf && this.nameOf(id)) || id; return { id, name: n, label: String(n).toUpperCase() }; }
 
   // ---- load / save
   merge(loaded) {
     if (!loaded || typeof loaded !== 'object') return;
     const b = blank();
-    this.s = { ...b, ...loaded, chars: { ...b.chars, ...(loaded.chars || {}) }, money: { ...b.money, ...(loaded.money || {}) }, rel: { ...(loaded.rel || {}) } };
+    this.s = { ...b, ...loaded, chars: { ...b.chars, ...(loaded.chars || {}) }, money: { ...b.money, ...(loaded.money || {}) }, rel: { ...(loaded.rel || {}) }, sims: mergeSims({}, loaded.sims) };
     for (const c of Object.values(this.s.chars)) { c.needs = { ...fresh(), ...(c.needs || {}) }; c.moodlets = c.moodlets || []; }
   }
   async load() {
     try { const raw = localStorage.getItem(LSK); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
     if (this.api.linked) {
-      try { const j = await this.api.get('/game/state'); if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s.contacts; this.merge(j.state); this.takeContacts(mine); } else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); } this.serverOk = true; }
+      try {
+        const j = await this.api.get('/game/state');
+        if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s, myRel = this.s.rel, mySims = this.s.sims; this.merge(j.state); this.takeContacts(mine.contacts); this.s.rel = mergeRel(myRel, this.s.rel); this.takeSims(mySims); this.joinOthers(mine); }
+        else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); this.takeRel(j.state.rel); this.takeSims(j.state.sims); this.joinOthers(j.state); }
+        this.serverOk = true;
+      }
       catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
     }
     this.emit();
@@ -70,6 +118,12 @@ export class Life {
     if (last(sm) > last(this.s.money)) this.s.money = { ...this.s.money, ...sm };
   }
   touch() { this.dirty = true; this.emit(); }
+  // Other parts of the save (the life sim, sim.js mergeSim) join in another device's copy instead of overwriting it:
+  // each joiner gets the other copy and folds it into this.s. A joiner that throws never stops a load or a save.
+  addJoiner(f) { (this.joiners = this.joiners || []).push(f); }
+  joinOthers(other) { for (const f of this.joiners || []) { try { f(other); } catch (e) { console.warn('game state join failed', e && e.message); } } }
+  // someone else's copy of the relationships (the server's, another device's) joined into this one, per person
+  takeRel(other) { if (other && typeof other === 'object') this.s.rel = mergeRel(other, this.s.rel); }
 
   // ---- contacts (owner, 2026-12-13): the people he has met in the game, per playable character. A person's identity is
   // made once, the first time they meet, and never changes; someone met on another device is joined in, never dropped
@@ -96,6 +150,15 @@ export class Life {
     this.touch(); this.save(true);
     return true;
   }
+  // ---- Create-A-Empire SIM (simSpec.js): the characters he makes, { id: spec }. No limit on how many. A deleted one stays as a
+  // tombstone (id, deleted, time) so a save from another device can't bring it back; the newest edit of each wins (server too).
+  sims() { if (!this.s.sims || typeof this.s.sims !== 'object' || Array.isArray(this.s.sims)) this.s.sims = {}; return this.s.sims; }
+  liveSims() { return Object.values(this.sims()).filter((s) => s && !s.deleted).sort((a, b) => (b.edited || 0) - (a.edited || 0)); }
+  // returns true when the other list brought anything new
+  takeSims(other) { const before = JSON.stringify(this.sims()); this.s.sims = mergeSims(this.sims(), other); return JSON.stringify(this.s.sims) !== before; }
+  saveSim(spec) { const s = normalizeSpec({ ...spec, edited: Math.max(Date.now(), ((this.sims()[spec && spec.id] || {}).edited || 0) + 1) }); if (!s || s.deleted) return null; this.sims()[s.id] = s; this.touch(); this.save(true); return s; }
+  placeSim(id, placed) { const s = this.sims()[id]; if (!s || s.deleted) return null; return this.saveSim({ ...s, placed: placed || undefined }); }
+  deleteSim(id) { const s = this.sims()[id]; if (!s) return false; this.sims()[id] = { id, deleted: true, edited: Math.max(Date.now(), (s.edited || 0) + 1) }; this.touch(); this.save(true); return true; }
   textedNow(id) { const c = this.contacts()[id]; if (c) { c.last = Date.now(); this.touch(); } }
   async save(force) {
     if (!this.dirty && !force) return;
@@ -103,7 +166,9 @@ export class Life {
     try { localStorage.setItem(LSK, JSON.stringify(this.s)); } catch (e) {}
     if (!this.api.linked) return;
     try {
-      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) this.takeServerMoney(cur.state); } catch (e) {}
+      // what another copy of the game saved since (A.R.A.'s money, people met and relationships built on another device) is
+      // joined in first, so this save never takes it away
+      try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) { this.takeServerMoney(cur.state); this.takeContacts(cur.state.contacts); this.takeRel(cur.state.rel); this.joinOthers(cur.state); if (this.takeSims(cur.state.sims)) this.emit(); } } catch (e) {}
       await this.api.put('/game/state', { state: this.s }); this.serverOk = true;
     } catch (e) { this.serverOk = false; this.dirty = true; console.warn('game save failed', e.message); }
   }
@@ -130,9 +195,42 @@ export class Life {
       for (const n of NEEDS) c.needs[n.k] = clamp(c.needs[n.k] - n.perHour * dh * mul, 0, 100);
       c.moodlets = c.moodlets.filter((m) => (m.left -= dh) > 0);
     }
+    for (const id of Object.keys(this.s.chars)) this.consequences(id, dh);
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 30; this.touch(); this.save(); }
     this.alerts();
   }
+  // What happens when a need is left at empty, Sims style. Returns the events (also sent to onNeed for the animation and the
+  // reactions around him). Everyone gets them; the ones he isn't playing drain slower, so it's rare for them.
+  //   bladder 0  -> an accident: bladder refills, hygiene drops, a puddle, embarrassed for hours
+  //   energy 0   -> passes out where he stands, wakes groggy with some energy back
+  //   hunger 0   -> after 4 hours at empty he faints; the third faint in a day is a trip to the hospital ($400 bill)
+  //   hygiene 0  -> reeking: flies, people back away (socialPenalty), until a shower
+  //   fun 0      -> after 4 hours a meltdown: tense, won't work (refuseWork) until he has some fun
+  //   social 0   -> after 12 hours, so alone (sad)
+  consequences(id, dh) {
+    const c = this.s.chars[id]; if (!c || !c.needs) return [];
+    const n = c.needs, z = c.empty || (c.empty = {}), out = [], name = id === this.s.player ? this.who.name : (c.name || id);
+    for (const k of ['bladder', 'energy', 'hunger', 'hygiene', 'fun', 'social']) z[k] = n[k] <= 0 ? (z[k] || 0) + dh : 0;
+    const hit = (kind, moodlet, msg) => { this.addMoodlet(moodlet, id === this.s.player ? undefined : id); out.push(kind); if (id === this.s.player) this.toast(`${name} ${msg}`, 4500); };
+    if (n.bladder <= 0) { n.bladder = 100; n.hygiene = Math.max(0, n.hygiene - 60); hit('accident', 'peed', 'couldn\'t hold it… Time for a shower and a change.'); }
+    if (n.energy <= 0) { n.energy = 30; hit('passout', 'passedout', 'passed out from exhaustion.'); }
+    if (z.hunger >= 4) {
+      z.hunger = 0; n.hunger = 20; n.energy = Math.max(0, n.energy - 15);
+      const day = Math.floor(Date.now() / 864e5); c.faints = c.faintDay === day ? (c.faints || 0) + 1 : 1; c.faintDay = day;
+      if (c.faints >= 3) { c.faints = 0; n.hunger = 70; n.energy = 60; if (id === this.s.player && this.s.money) this.s.money.bank = Math.round((this.s.money.bank || 0) - 400);
+        hit('hospital', 'hospital', 'collapsed and was rushed to the hospital. $400 bill.'); }
+      else hit('faint', 'fainted', 'fainted from hunger. Eat something now.');
+    }
+    if (n.hygiene <= 0 && !(c.moodlets || []).some((m) => m.k === 'reeking')) hit('reeking', 'reeking', 'reeks. People are backing away.');
+    if (z.fun >= 4) { z.fun = 0; c.refuseWork = true; hit('meltdown', 'meltdown', 'had a meltdown from boredom and won\'t work until he has some fun.'); }
+    if (n.fun > 30) c.refuseWork = false;
+    if (z.social >= 12) { z.social = 0; hit('isolated', 'isolated', 'feels completely alone. Call or see someone.'); }
+    if (out.length) { this.touch(); if (this.onNeed) for (const k of out) try { this.onNeed(k, id); } catch (e) { /* the animation is a nice-to-have */ } }
+    return out;
+  }
+  // how much a social action suffers when he reeks (0 = not at all, .5 = half as likely to land)
+  socialPenalty(id) { const c = id ? this.s.chars[id] : this.me; return c && c.needs && c.needs.hygiene <= 5 ? .5 : c && c.needs && c.needs.hygiene < 15 ? .2 : 0; }
+  refusesWork(id) { const c = id ? this.s.chars[id] : this.me; return !!(c && c.refuseWork); }
   alerts() {
     const n = this.me.needs, w = this.who.name;
     const warn = (k, msg) => { const key = 'warned_' + k; if (n[k] < 15 && !this[key]) { this[key] = true; this.toast(`${w}: ${msg}`, 3500); } if (n[k] > 30) this[key] = false; };
@@ -145,8 +243,14 @@ export class Life {
     if (moodlet) this.addMoodlet(moodlet, who);
     this.touch();
   }
+  // health.js: hurt at 0 hp = rushed to the hospital (Empire General), with the bill; he comes back at 60
+  hospitalize(why) {
+    const c = this.me; if (!c) return; c.hp = 60; if (this.s.money) this.s.money.bank = Math.round((this.s.money.bank || 0) - 1200);
+    this.addMoodlet('hospital'); this.toast(`${this.who.name} ${why || 'was rushed to the hospital'}. $1,200 hospital bill.`, 5000);
+    if (this.onNeed) this.onNeed('hospital', this.s.player); this.save();
+  }
   addMoodlet(k, who) {
-    const d = MOODLET[k]; if (!d) return; const c = who ? this.s.chars[who] : this.me;
+    const d = MOODLET[k]; if (!d) return; const c = who ? this.s.chars[who] : this.me; if (!c || !c.moodlets) return;
     c.moodlets = c.moodlets.filter((m) => m.k !== k); c.moodlets.push({ k, left: d[3] || 3 });
   }
   // Mood = the strongest feeling from what happened plus how the needs are doing.
@@ -155,7 +259,7 @@ export class Life {
     const need = (k, lo, hi, a, b) => { if (n[k] < lo) list.push(b); else if (n[k] < hi) list.push(a); };
     need('hunger', 10, 25, 'hungry', 'starving'); need('energy', 10, 25, 'tired', 'exhausted'); need('bladder', 12, 12, 'bursting', 'bursting');
     need('hygiene', 20, 20, 'stinky', 'stinky'); need('fun', 20, 20, 'bored', 'bored'); need('social', 20, 20, 'lonely', 'lonely');
-    const items = [...list.map((k) => ({ k })), ...c.moodlets].map(({ k }) => ({ k, label: MOODLET[k][0], feel: MOODLET[k][1], w: MOODLET[k][2] }));
+    const items = [...list.map((k) => ({ k })), ...c.moodlets.filter((m) => m && MOODLET[m.k])].map(({ k }) => ({ k, label: MOODLET[k][0], feel: MOODLET[k][1], w: MOODLET[k][2] }));
     const tally = {}; for (const it of items) tally[it.feel] = (tally[it.feel] || 0) + Math.abs(it.w) * (it.w < 0 ? 1.2 : 1);
     let feel = 'fine', best = 0; for (const [f, v] of Object.entries(tally)) if (v > best) { best = v; feel = f; }
     const avg = NEEDS.reduce((s, x) => s + n[x.k], 0) / NEEDS.length;
@@ -166,12 +270,24 @@ export class Life {
   // ---- relationships: friendship -100..100, romance 0..100, per person, per playable character
   rel(id) {
     const key = `${this.s.player}:${id}`;
-    return this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [] });
+    if (!this.s.rel || typeof this.s.rel !== 'object') this.s.rel = {};
+    return this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [], t: 0 });
+  }
+  // Read-only: what he has with someone, or null. Looking (the People list, a person's card) never makes or changes an entry.
+  peekRel(id, player = this.s.player) { const r = this.s.rel && this.s.rel[`${player}:${id}`]; return r && typeof r === 'object' ? r : null; }
+  // Marking someone as family (or not) only on his explicit say-so; romance is kept, not wiped: family just hides it and
+  // rules out romantic moves, and unmarking brings it back as it was.
+  setFamily(id, on) {
+    const r = this.rel(id); on = !!on; if (r.family === on) return r;
+    r.family = on; r.t = Date.now(); this.touch(); this.save(true);
+    return r;
   }
   relLabel(r) {
     const f = r.friend;
     const fl = f >= 80 ? 'Best friends' : f >= 50 ? 'Good friends' : f >= 20 ? 'Friends' : f > -20 ? 'Acquaintances' : f > -60 ? 'Disliked' : 'Enemies';
-    const rl = r.family ? 'Family' : r.romance >= 70 ? 'Partner' : r.romance >= 40 ? 'Dating' : r.romance >= 15 ? 'Crush' : '';
+    const rl = r.family ? 'Family' : r.engaged ? 'Engaged' : r.partner || r.romance >= 70 ? 'Partner' : r.romance >= 40 ? 'Dating' : r.romance >= 15 ? 'Crush' : '';
     return rl ? `${fl} · ${rl}` : fl;
   }
 }
+// the moodlet table, for modules that add their own (side.js: patrols with Batman, lab experiments)
+export const MOODLETS = MOODLET;

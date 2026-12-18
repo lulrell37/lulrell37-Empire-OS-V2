@@ -41,7 +41,7 @@ export class Api {
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
     try {
       const r = await fetch(this.base + path, { method, signal: ac.signal, headers: { Authorization: 'Bearer ' + this.token, ...(blob ? { 'Content-Type': blob.type || 'application/octet-stream' } : {}) }, body: blob || undefined });
-      if (!r.ok) { const txt = await r.text().catch(() => ''); let j = null; try { j = JSON.parse(txt); } catch (e) {} const err = new Error((j && j.error) || `${r.status} ${r.statusText}`); err.status = r.status; throw err; }
+      if (!r.ok) { const txt = await r.text().catch(() => ''); let j = null; try { j = JSON.parse(txt); } catch (e) {} const err = new Error((j && j.error) || `${r.status} ${r.statusText}`); err.status = r.status; if (j && Array.isArray(j.missing)) err.missing = j.missing; throw err; }
       return method === 'GET' ? await r.blob() : await r.json().catch(() => ({}));
     } catch (e) { throw e.name === 'AbortError' ? new Error('The server took too long.') : e; }
     finally { clearTimeout(tm); }

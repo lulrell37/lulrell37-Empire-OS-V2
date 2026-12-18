@@ -1,0 +1,252 @@
+{
+  "blade_bar": {
+    "file": "blade_bar.glb",
+    "lod": "blade_bar_lod.glb",
+    "size": [
+      0.28,
+      5.0,
+      1.234
+    ],
+    "triangles": 48216,
+    "lodTriangles": 10606,
+    "bytes": 1141708,
+    "lodBytes": 289752,
+    "description": "deco blade sign BAR in teal neon on pink",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.0,
+        -0.603
+      ]
+    },
+    "kind": "blade",
+    "height": 4.0,
+    "mountedAt": -4.1,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "blade_diner": {
+    "file": "blade_diner.glb",
+    "lod": "blade_diner_lod.glb",
+    "size": [
+      0.28,
+      6.4,
+      1.234
+    ],
+    "triangles": 53824,
+    "lodTriangles": 11841,
+    "bytes": 1266788,
+    "lodBytes": 321032,
+    "description": "deco blade sign DINER in blue neon on teal",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.0,
+        -0.603
+      ]
+    },
+    "kind": "blade",
+    "height": 5.4,
+    "mountedAt": -5.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "blade_hotel": {
+    "file": "blade_hotel.glb",
+    "lod": "blade_hotel_lod.glb",
+    "size": [
+      0.28,
+      7.2,
+      1.234
+    ],
+    "triangles": 61136,
+    "lodTriangles": 13449,
+    "bytes": 1411384,
+    "lodBytes": 327348,
+    "description": "deco blade sign HOTEL in pink neon",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.0,
+        -0.603
+      ]
+    },
+    "kind": "blade",
+    "height": 6.2,
+    "mountedAt": -6.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "cocktail": {
+    "file": "cocktail.glb",
+    "lod": "cocktail_lod.glb",
+    "size": [
+      1.107,
+      1.566,
+      0.106
+    ],
+    "triangles": 7688,
+    "lodTriangles": 1690,
+    "bytes": 182800,
+    "lodBytes": 51064,
+    "description": "neon cocktail glass",
+    "anchors": {
+      "origin": [
+        0.1888,
+        0.0,
+        -0.053
+      ]
+    },
+    "kind": "wall",
+    "width": 1.2,
+    "mountedAt": 0.02,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "flamingo": {
+    "file": "flamingo.glb",
+    "lod": "flamingo_lod.glb",
+    "size": [
+      1.147,
+      2.519,
+      0.11
+    ],
+    "triangles": 19004,
+    "lodTriangles": 4180,
+    "bytes": 599512,
+    "lodBytes": 121764,
+    "description": "neon flamingo",
+    "anchors": {
+      "origin": [
+        0.0367,
+        0.0,
+        -0.055
+      ]
+    },
+    "kind": "wall",
+    "width": 1.3,
+    "mountedAt": -0.033,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "marquee": {
+    "file": "marquee.glb",
+    "lod": "marquee_lod.glb",
+    "size": [
+      4.2,
+      1.36,
+      1.396
+    ],
+    "triangles": 64832,
+    "lodTriangles": 14262,
+    "bytes": 1396744,
+    "lodBytes": 319640,
+    "description": "deco marquee \"Empire Palms\" with bulbs and script neon",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.688
+      ]
+    },
+    "kind": "marquee",
+    "width": 4.2,
+    "mountedAt": -0.19,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "palm": {
+    "file": "palm.glb",
+    "lod": "palm_lod.glb",
+    "size": [
+      1.867,
+      2.491,
+      0.11
+    ],
+    "triangles": 24352,
+    "lodTriangles": 5356,
+    "bytes": 562800,
+    "lodBytes": 146016,
+    "description": "neon palm tree",
+    "anchors": {
+      "origin": [
+        -0.671,
+        0.0,
+        -0.055
+      ]
+    },
+    "kind": "wall",
+    "width": 2.0,
+    "mountedAt": -0.003,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "script_cocktails": {
+    "file": "script_cocktails.glb",
+    "lod": "script_cocktails_lod.glb",
+    "size": [
+      1.926,
+      0.714,
+      0.126
+    ],
+    "triangles": 31824,
+    "lodTriangles": 7001,
+    "bytes": 783240,
+    "lodBytes": 169508,
+    "description": "script neon \"Cocktails\"",
+    "anchors": {
+      "origin": [
+        -0.1691,
+        0.0,
+        -0.063
+      ]
+    },
+    "kind": "wall",
+    "width": 1.6639869213104248,
+    "mountedAt": -0.487,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "script_nights": {
+    "file": "script_nights.glb",
+    "lod": "script_nights_lod.glb",
+    "size": [
+      1.872,
+      0.903,
+      0.126
+    ],
+    "triangles": 27192,
+    "lodTriangles": 5982,
+    "bytes": 696800,
+    "lodBytes": 148012,
+    "description": "script neon \"Nights\" with a teal swash",
+    "anchors": {
+      "origin": [
+        -0.1623,
+        0.0,
+        -0.063
+      ]
+    },
+    "kind": "wall",
+    "width": 1.6099321842193604,
+    "mountedAt": -0.623,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "script_open": {
+    "file": "script_open.glb",
+    "lod": "script_open_lod.glb",
+    "size": [
+      1.42,
+      0.952,
+      0.092
+    ],
+    "triangles": 19468,
+    "lodTriangles": 4282,
+    "bytes": 412528,
+    "lodBytes": 102004,
+    "description": "OPEN window sign, red neon in a blue oval",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.056
+      ]
+    },
+    "kind": "window",
+    "width": 1.42,
+    "mountedAt": -0.35,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  }
+}

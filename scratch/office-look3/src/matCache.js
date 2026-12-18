@@ -1,0 +1,42 @@
+import * as THREE from 'three';
+// One copy of each Blender material (owner's tablet memory): the house designs (homeModels.js) and the downtown facade kit
+// (facadeKit.js) are separate glTF files that each embed the same photo materials (paint_trim, glass, brick, the roof tiles…).
+// share(m) returns the first material loaded under that name and frees the duplicate's textures, so a texture is in memory once.
+const MATS=new Map();
+function freeMaps(m){for(const k of Object.keys(m)){const v=m[k];if(v&&v.isTexture){v.dispose();if(v.image&&v.image.close&&!v.source.shared)try{v.image.close();}catch{}}}m.dispose();}
+export function share(m){if(!m||!m.name)return m;const have=MATS.get(m.name);if(have&&have!==m){freeMaps(m);return have;}MATS.set(m.name,m);return m;}
+export function shareAll(mat){return Array.isArray(mat)?mat.map(share):share(mat);}
+export const materialCount=()=>MATS.size;
+// A quantized glTF (KHR_mesh_quantization: 16-bit normalized positions, 10-bit normals) keeps its scale on the node. Baking the
+// node's matrix into such a geometry writes values past ±1 into a normalized integer array, where they are clipped, so every
+// piece comes out squashed into a 2 m box. Turn the attributes into plain floats before baking anything into them.
+export function floatGeo(geo){
+  for(const [k,a] of Object.entries(geo.attributes)){
+    if(a.array instanceof Float32Array&&!a.isInterleavedBufferAttribute&&!a.normalized)continue;
+    const n=a.count,s=a.itemSize,out=new Float32Array(n*s),get=[a.getX,a.getY,a.getZ,a.getW];
+    for(let i=0;i<n;i++)for(let c=0;c<s;c++)out[i*s+c]=get[c].call(a,i);   // getX… undo the normalization
+    geo.setAttribute(k,new THREE.BufferAttribute(out,s));}
+  return geo;}
+// One copy of each named texture (owner's tablet memory): the interior fixtures, houses, props and characters are separate glTF
+// files that embed the same photo textures (Wood051, Marble021, Plaster003, the character eyelashes…); the penthouse alone held
+// Wood051 fourteen times. shareTextures(root) swaps every named texture for the first one loaded with the same name, size and
+// settings and frees the duplicate (2.3 GB of city textures came down by ~1.5 GB). Unnamed textures are left alone.
+const TEX=new Map();let texSaved=0;
+const texKey=t=>{const im=t.image;if(!t.name||!im||!im.width)return null;return [t.name,im.width,im.height,t.colorSpace,t.flipY,t.wrapS,t.wrapT,t.channel||0].join('|');};
+export function shareTex(t){const k=texKey(t);if(!k)return t;const have=TEX.get(k);
+  // the duplicate's image is not closed: another texture of the same file may share it; once nothing refers to it the browser frees it
+  if(have&&have!==t){texSaved+=t.image.width*t.image.height*4;t.dispose();return have;}
+  TEX.set(k,t);return t;}
+// ?q=low (weak devices, the 8 GB build machine's checks): model textures at most 512 px, as the old exports were (owner, 2026-12-18:
+// houses now export at full 1024 for "make everything look 4k"). Done once per image, before it reaches the GPU.
+const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='1',SHRUNK=new WeakSet();
+function lowCap(t){const im=t.image;if(!LOW||!im||SHRUNK.has(t.source)||!(im.width>512)||typeof document==='undefined')return;
+  const k=512/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  try{c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();t.image=c;SHRUNK.add(t.source);t.needsUpdate=true;}catch(e){}}
+export function shareTextures(root){if(!root)return root;
+  const fix=m=>{for(const k of Object.keys(m)){const v=m[k];if(v&&v.isTexture)lowCap(v);if(v&&v.isTexture){const s=shareTex(v);if(s!==v){
+      // a shared texture may carry another file's offset/repeat; keep this material's own transform by cloning only when it differs
+      if(!s.offset.equals(v.offset)||!s.repeat.equals(v.repeat)||s.rotation!==v.rotation){const c=s.clone();c.offset.copy(v.offset);c.repeat.copy(v.repeat);c.rotation=v.rotation;c.source=s.source;m[k]=c;}
+      else m[k]=s;m.needsUpdate=true;}}}};
+  root.traverse(o=>{if(o.material)for(const m of [].concat(o.material))fix(m);});return root;}
+export const textureStats=()=>({shared:TEX.size,savedMB:Math.round(texSaved/1e6)});

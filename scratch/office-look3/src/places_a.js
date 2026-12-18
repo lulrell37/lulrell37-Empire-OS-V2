@@ -36,7 +36,7 @@ export function buildWayne(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,d
   const bm=person({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm,'#12121a',1.2);deco.cowl(bm,'#0b0b12');deco.bat(bm);
   actor({id:'batman',name:'BATMAN',role:'Tactical Strategist',place:'wayne',mode:'city',fig:bm,x:364,z:-74,yaw:0,color:'#4A4A8A',
     lines:{hi:'Mr. Burrus. Three moves ahead. Keep up.',a:'Plan first. Act once. Never twice for the same mistake.',b:'The clock opens the way down. Not everyone gets to see what is under this house.'}});
-  return {doorstep:{x:356,z:-52},inside:{x:356,z:-70},clock:{x:373.3,z:-84.6}};}
+  return {doorstep:{x:356,z:-56},inside:{x:356,z:-70},clock:{x:373.3,z:-84.6}};}
 
 // ---------------- the Batcave (own nav, floor at y = LY) ----------------
 export function buildCave(c){const {K,sprite,person,actor,mkNav}=c;const nav=mkNav(CAVE.x0,CAVE.z0,36,32,2);const R=rng(77);

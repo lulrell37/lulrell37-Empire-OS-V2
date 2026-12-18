@@ -55,8 +55,8 @@ const CSS=`
 @media (max-width:620px) and (orientation:portrait){#tbox{left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto;max-height:48vh}}`;
 
 export class TalkBox{
-  constructor({api,names,project,toast,mount=document.body}){
-    this.api=api;this.names=names;this.project=project;this.toast=toast;this.p=null;this.busy={};this.voice=localStorage.getItem('tbVoice')!=='0';
+  constructor({api,names,project,toast,status,onReply=null,mount=document.body}){this.onReply=onReply;
+    this.api=api;this.names=names;this.project=project;this.toast=toast;this.hintMsg=status||toast;this.p=null;this.busy={};this.voice=localStorage.getItem('tbVoice')!=='0';
     const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
     const e=this.el=document.createElement('div');e.id='tbox';mount.appendChild(e);
     // keys typed in the box never walk the player or move the camera
@@ -92,14 +92,15 @@ export class TalkBox{
   draw(msgs){this.drawn=true;const l=this.log();if(!l)return;
     l.innerHTML=msgs.length?msgs.map((m)=>`<div class="m ${m.role==='user'?'me':'them'}">${esc(clean(m.content))}</div>`).join(''):'<div class="note">Say something.</div>';l.scrollTop=l.scrollHeight;}
   add(cls,t){const l=this.log();if(!l)return null;const n=l.querySelector('.note');if(n)n.remove();l.insertAdjacentHTML('beforeend',`<div class="m ${cls}">${esc(t)}</div>`);l.scrollTop=l.scrollHeight;return l.lastElementChild;}
-  async send(text){const id=this.p;text=String(text||'').trim();if(!id||!text)return;if(this.busy[id]){this.toast('Still waiting on the last reply…');return;}
+  async send(text){const id=this.p;text=String(text||'').trim();if(!id||!text)return;if(this.busy[id]){this.hintMsg('Still waiting on the last reply…');return;}
     const ta=this.el.querySelector('textarea');if(ta)ta.value='';hush();
     this.busy[id]=true;this.add('me',text);const dots=this.add('them','…');this.status('');
     try{let j=await this.api.post(`/game/talk/${id}`,{text},60000);
       for(let i=0;j.pending&&i<90;i++){await new Promise((r)=>setTimeout(r,4000));j=await this.api.get(`/game/talk/result/${encodeURIComponent(j.pending)}`,20000);}
       if(j.pending)throw new Error('still working on it; the answer will be in the chat and on Telegram');
       const reply=clean(j.reply||'');
-      if(this.p===id){if(dots)dots.textContent=reply||'(no words)';}else this.toast(`${this.names(id).name}: ${reply.slice(0,140)}`,6000);
+      if(this.p===id){if(dots)dots.textContent=reply||'(no words)';}else this.toast(reply.slice(0,600),6000,{title:this.names(id).name,source:'persona',persona:id});
+      if(reply&&this.onReply)this.onReply(id,reply);
       if(reply&&this.voice&&inApp())say(id,j.reply,text);}
     catch(err){if(this.p===id&&dots){dots.className='err';dots.textContent='Not sent: '+err.message;}else this.toast('Message failed: '+err.message,5000);}
     finally{delete this.busy[id];}}

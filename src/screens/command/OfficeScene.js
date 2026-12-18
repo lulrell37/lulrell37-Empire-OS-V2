@@ -17,7 +17,7 @@
 // rasters it to a PNG, so layout/framing/detail get checked against an actual
 // render before shipping, not just eyeballed in code.
 import React,{useRef,useState,useMemo,useCallback,useEffect,forwardRef,useImperativeHandle}from 'react';
-import{View,Text,StyleSheet,TouchableOpacity}from 'react-native';
+import{View,Text,StyleSheet,TouchableOpacity,Platform}from 'react-native';
 import{GLView}from 'expo-gl';
 import{Renderer}from 'expo-three';
 import*as THREE from 'three';
@@ -25,8 +25,9 @@ import{Gesture,GestureDetector}from 'react-native-gesture-handler';
 import{getPersona,PERSONA_LIST}from '../../personas/personas';
 import{desksForFloor,deskFor,floorForPersona,ROOM}from './officeLayout';
 import{buildRoom}from './officeRoom';
-import{preloadOfficeModel,preloadBodyModel,createOfficeCharacter,loadFaceTexture,yawToRotation,worldForward}from './officeCharacter';
+import{preloadOfficeModel,preloadBodyModel,createOfficeCharacter,loadFaceTexture,yawToRotation,worldForward,setDetailLimits}from './officeCharacter';
 import{disposeObject}from './holoMaterial';
+import{createAntiAlias}from './antiAlias';
 import bodyTypes from '../../../assets/persona-faces/body-types.json';
 import bodyModels from '../../../assets/persona-faces/body-models.json';
 
@@ -37,6 +38,12 @@ const DESK_CAM_OFFSET=new THREE.Vector3(0,1.55,2.1); // in front of a seated/sta
 // (desk.scale in officeLayout.js), not her literally — a bigger desk, not a
 // giant sitting at it.
 const CHAR_SCALE=1.7/1.8287;
+// Anti-aliasing (see antiAlias.js): iOS = GLView's own 4x MSAA; Android has none, so the scene goes through
+// FXAA in the office view and is supersampled 2x per side (capped by the GPU's texture size) in the face-to-face desk
+// view, where one person fills the screen. If the desk view can't hold ~28 fps that way it drops to FXAA for the session.
+const IOS_MSAA=4;
+const DESK_SSAA=2;
+const SSAA_MIN_FPS=28;
 const OVERVIEW_VFOV=64; // a wide lens — this + fitOverview() is what makes "the whole floor, no swiping" possible
 
 // Camera height + pull-back so the entire floor fits in frame on a portrait
@@ -169,6 +176,10 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       const renderer=new Renderer({gl});renderer.debug.checkShaderErrors=false; // expo-gl returns undefined info logs; three .trim()s them and crashed the scene
       renderer.setSize(glW,glH);
       renderer.setClearColor(0x0d1114,1); // a hint of the world outside the windows, not a void
+      setDetailLimits({maxTextureSize:renderer.capabilities?.maxTextureSize});
+      // Renderer({antialias:true}) would be a no-op: expo-gl creates the context before three sees it.
+      let aa=null;
+      if(Platform.OS!=='ios'){try{aa=createAntiAlias(renderer,glW,glH,{scale:1});}catch(e){console.warn('office anti-alias failed: not created:',e?.message||e);aa=null;}}
 
       const scene=new THREE.Scene();
       const camera=new THREE.PerspectiveCamera(OVERVIEW_VFOV,glW/glH,0.1,300);
@@ -180,7 +191,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       const key=new THREE.DirectionalLight(0xfff6e6,1.15);key.position.set(4,9,6);scene.add(key);
       const fill=new THREE.DirectionalLight(0xBFE3F0,0.4);fill.position.set(-6,5,-8);scene.add(fill);
 
-      Object.assign(engine,{renderer,scene,camera,raycaster:new THREE.Raycaster(),vw:glW,vh:glH,last:Date.now()});
+      Object.assign(engine,{renderer,aa,ssOff:false,frameAvg:1/60,scene,camera,raycaster:new THREE.Raycaster(),vw:glW,vh:glH,last:Date.now()});
 
       const tmpV=new THREE.Vector3();
       let lblAcc=0;
@@ -281,7 +292,13 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
           camera.lookAt(engine._lookTarget);
         }
 
-        renderer.render(scene,camera);
+        if(aa){
+          const desk=levelRef.current==='desk';
+          engine.frameAvg=engine.frameAvg*0.95+dt*0.05;
+          if(desk&&aa.scale>1&&engine.frameAvg>1/SSAA_MIN_FPS&&!engine.ssOff){engine.ssOff=true;console.warn('office anti-alias: desk supersampling too slow here, using FXAA');}
+          aa.setScale(desk&&!engine.ssOff?DESK_SSAA:1);
+          aa.render(scene,camera);
+        }else renderer.render(scene,camera);
         gl.endFrameEXP();
 
         // Name labels over every desk on the current floor, office level only
@@ -316,6 +333,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
     if(engine.raf)cancelAnimationFrame(engine.raf);
     Object.values(engine.characters||{}).forEach(ch=>ch.dispose?.());
     Object.values(engine.roomsByFloor||{}).forEach(r=>{try{disposeObject(r.group);}catch{}});
+    try{engine.aa?.dispose?.();}catch{}
     try{engine.renderer?.dispose?.();}catch{}
   },[]);// eslint-disable-line react-hooks/exhaustive-deps
 
@@ -333,7 +351,7 @@ function OfficeSceneInner({personaId,color,active,vizRef,personaPics,unreadPerso
       onLayout={e=>{const{width,height}=e.nativeEvent.layout;engine.vw=width;engine.vh=height;}}>
       <GestureDetector gesture={gesture}>
         <View style={s.wrap}>
-          <GLView style={{flex:1}} onContextCreate={onContextCreate}/>
+          <GLView style={{flex:1}} msaaSamples={IOS_MSAA} onContextCreate={onContextCreate}/>
 
           {level==='office'&&(
             <View style={StyleSheet.absoluteFill} pointerEvents="none">

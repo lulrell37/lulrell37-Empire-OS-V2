@@ -1,0 +1,232 @@
+{
+ "name": "A.T.L.A.S.",
+ "look": "deep brown skin, long black waves with a middle part and laid baby hairs, tortoiseshell glasses, warm smile; fitted black long-sleeve dress, white pointed collar and cuffs, sheer black knee socks, black strappy heels",
+ "macro": {
+  "gender": 0.0,
+  "age": 0.48,
+  "muscle": 0.42,
+  "weight": 0.66,
+  "height": 0.5,
+  "proportions": 0.85,
+  "cupsize": 0.65,
+  "firmness": 0.65,
+  "caucasian": 0.0,
+  "asian": 0.0,
+  "african": 1.0
+ },
+ "targets": {
+  "torso/measure-waist-circ-decr": 0.5,
+  "torso/measure-hips-circ-incr": 0.3,
+  "hip/hip-scale-horiz-incr": 0.18,
+  "stomach/stomach-tone-incr": 0.6,
+  "legs/l-upperleg-fat-incr": 0.7,
+  "legs/r-upperleg-fat-incr": 0.7,
+  "legs/measure-thigh-circ-incr": 0.55,
+  "head/head-oval": 0.6,
+  "cheek/l-cheek-bones-incr": 0.45,
+  "cheek/r-cheek-bones-incr": 0.45,
+  "cheek/l-cheek-volume-incr": 0.15,
+  "cheek/r-cheek-volume-incr": 0.15,
+  "chin/chin-width-decr": 0.45,
+  "mouth/mouth-lowerlip-volume-incr": 0.1,
+  "mouth/mouth-upperlip-volume-incr": 0.1,
+  "mouth/mouth-scale-horiz-incr": 0.2,
+  "mouth/mouth-angles-up": 0.35,
+  "mouth/mouth-cupidsbow-incr": 0.4,
+  "nose/nose-scale-horiz-decr": 0.45,
+  "nose/nose-point-width-decr": 0.2,
+  "eyes/l-eye-scale-incr": 0.25,
+  "eyes/r-eye-scale-incr": 0.25,
+  "eyes/l-eye-corner2-up": 0.25,
+  "eyes/r-eye-corner2-up": 0.25,
+  "eyebrows/eyebrows-angle-up": 0.2,
+  "head/head-fat-decr": 0.3,
+  "head/head-scale-horiz-decr": 0.3,
+  "eyebrows/eyebrows-trans-up": 0.35,
+  "nose/nose-nostrils-width-decr": 0.3,
+  "nose/nose-width3-decr": 0.3
+ },
+ "brows": "eyebrow010",
+ "lashes": "eyelashes04",
+ "skin": {
+  "asset": "young_african_female",
+  "tint": [
+   0.8,
+   0.85,
+   0.74
+  ],
+  "lips": [
+   0.6,
+   0.42,
+   0.38
+  ],
+  "nails": [
+   0.86,
+   0.66,
+   0.6
+  ],
+  "SSS strength": 0.06,
+  "Roughness": 0.4,
+  "lip_rough": 0.34,
+  "lip_coat": 0.12,
+  "lip_pore": 0.05
+ },
+ "eyes": {
+  "IrisMajorColor": [
+   0.16,
+   0.07,
+   0.03,
+   1
+  ],
+  "IrisMinorColor": [
+   0.07,
+   0.03,
+   0.014,
+   1
+  ],
+  "IrisSection4Color": [
+   0.015,
+   0.008,
+   0.006,
+   1
+  ],
+  "EyeWhiteColor": [
+   0.9,
+   0.87,
+   0.84,
+   1
+  ],
+  "PupilSize": 0.36
+ },
+ "hair": {
+  "length": 0.47,
+  "part": 0.0,
+  "wave": 0.012,
+  "wavelen": 0.09,
+  "hairline": 0.056
+ },
+ "teeth": "teeth_base",
+ "expression": {
+  "mouth-corner-puller": 0.6,
+  "mouth-parling": 0.9,
+  "mouth-upward-retraction": 0.3,
+  "mouth-elevation": 0.1,
+  "eye-left-slit": 0.32,
+  "eye-right-slit": 0.32,
+  "eyebrows-left-extern-up": 0.2,
+  "eyebrows-right-extern-up": 0.2
+ },
+ "expression_set": "african",
+ "pose": {
+  "arm_out": 0.42,
+  "fore": 0.1,
+  "foot": 48,
+  "sole": 0.012,
+  "leg": -0.035,
+  "shin": -0.03
+ },
+ "wear": [
+  {
+   "kind": "dress",
+   "hem": 0.16,
+   "ease": 0.004,
+   "color": [
+    0.0035,
+    0.0035,
+    0.004
+   ],
+   "soft_chest": 1
+  },
+  {
+   "kind": "collar",
+   "back": 0.05,
+   "point": 0.092,
+   "color": [
+    0.82,
+    0.82,
+    0.8
+   ]
+  },
+  {
+   "kind": "cuffs",
+   "length": 0.078,
+   "color": [
+    0.82,
+    0.82,
+    0.8
+   ]
+  },
+  {
+   "kind": "knee_socks",
+   "top": -0.05,
+   "band": 0.032,
+   "color": [
+    0.004,
+    0.004,
+    0.004
+   ],
+   "ease": 0.0019
+  },
+  {
+   "kind": "strappy_heels",
+   "color": [
+    0.004,
+    0.004,
+    0.0045
+   ]
+  }
+ ],
+ "glasses": {
+  "w": 0.0465,
+  "h": 0.036,
+  "cat": 0.3,
+  "rim": 0.0036,
+  "tortoise": 1,
+  "lens_ior": 1.18
+ },
+ "makeup": {
+  "smoke": [
+   0.1,
+   0.045,
+   0.022
+  ],
+  "smoke_k": 0.55,
+  "wing": 0.55,
+  "lower": 0.45,
+  "brow": [
+   0.01,
+   0.006,
+   0.005
+  ],
+  "brow_k": 0.85,
+  "contour": [
+   0.1,
+   0.045,
+   0.028
+  ],
+  "contour_k": 0.3,
+  "blush": [
+   0.34,
+   0.1,
+   0.06
+  ],
+  "lipline": [
+   0.09,
+   0.032,
+   0.024
+  ],
+  "lip_k": 0.3,
+  "glow": [
+   0.62,
+   0.36,
+   0.2
+  ],
+  "glow_k": 0.22,
+  "nails": [
+   0.78,
+   0.5,
+   0.44
+  ],
+  "nail_len": 0.0085
+ }
+}

@@ -11,7 +11,8 @@
 //   GET  /game/hud                   -> the in-game HUD in one call; a failing section is { error } alone
 //   POST /game/phone-notify { app, title, text, t, key } -> { ok, dup }  his phone's notifications (modules/notify-forward)
 //   GET  /game/npc/:id?player=       -> { person, messages }   a person he met in the game and his texts with them
-//   POST /game/npc/:id { player, contact, text } -> { reply, person, messages } | { pending, … }   one Grok reply (server/cityTexts.js)
+//   POST /game/npc/:id { player, contact, text, rel } -> { reply, tone, delta, person, messages } | { pending, … }   one Grok reply (server/cityTexts.js)
+//   POST /game/npc/:id/first { player, contact, rel } -> { text, … } | { skipped }   they text him first (rules in code, then one Grok call)
 //   /game/tg/…                       his personal Telegram (server/tgUser.js): status, login, code, logout,
 //                                    dialogs, messages/:peerId, send, read, and (owner, 2026-12-13: "work like the
 //                                    actual telegram… type and speak… see the profile pictures"):
@@ -295,6 +296,10 @@ router.get('/npc/:id', async (req, res) => {
 router.post('/npc/:id', async (req, res) => {
   try { res.json(await d().texts().send(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc text'); }
 });
+// Someone he has a relationship with texts him first (the game picks when; every rule is in cityTexts.first).
+router.post('/npc/:id/first', async (req, res) => {
+  try { res.json(await d().texts().first(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc first text'); }
+});
 
 // His personal Telegram: his own taps in the game only.
 const tgr = express.Router();
@@ -315,6 +320,20 @@ tgr.post('/voice/:peerId', (req, res, next) => rawAudio(req, res, (e) => (e ? re
   if (/json/.test(String(req.headers['content-type'] || ''))) throw new Error('empty voice message');
   return d().tgUser().sendVoice(req.params.peerId, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), Number(req.query.seconds) || 0);
 }));
+// A long voice message in parts (server/voiceUpload.js): no length limit, each part retried by the page, then one send.
+const voiceUp = () => require('../voiceUpload');
+const rawPart = express.raw({ type: () => true, limit: '9mb' });
+const upFail = (res, e) => { if (e.user || USER_ERR.test(e.message)) return res.status(400).json({ error: e.message, ...(e.missing ? { missing: e.missing } : {}) }); tgFail(res, e); };
+tgr.post('/voice/:peerId/part', (req, res, next) => rawPart(req, res, (e) => (e ? res.status(e.status || 400).json({ error: e.type === 'entity.too.large' ? 'voice upload part too big' : 'bad voice upload' }) : next())), (req, res) => {
+  try { res.json(voiceUp().savePart(req.query.up, req.query.i, req.query.n, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0))); }
+  catch (e) { upFail(res, e); }
+});
+tgr.post('/voice/:peerId/done', async (req, res) => {
+  try {
+    const peer = req.params.peerId;
+    res.json(await voiceUp().finish(req.query.up, req.query.n, req.query.seconds, (file, secs) => d().tgUser().sendVoice(peer, { file }, secs)));
+  } catch (e) { upFail(res, e); }
+});
 tgr.get('/media/:peerId/:msgId', async (req, res) => {
   try {
     const r = await d().tgUser().media(req.params.peerId, req.params.msgId);

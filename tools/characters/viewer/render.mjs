@@ -11,9 +11,9 @@ const srv=http.createServer((q,s)=>{let p=decodeURIComponent(q.url.split('?')[0]
   s.setHeader('content-type',f.endsWith('.js')?'text/javascript':f.endsWith('.html')?'text/html':'application/octet-stream');fs.createReadStream(f).pipe(s);}).listen(8765);
 const jobs=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const b=await launch({w:900,h:1100,port:9455});
-await b.open('http://127.0.0.1:8765/');
+await b.open('http://127.0.0.1:8765/'+(process.env.NOAA?'?noaa':''));
 for(const j of jobs){
   try{const o=JSON.parse(await b.ev(`show(${JSON.stringify(j.id)},${JSON.stringify(j.opts||{})}).then(r=>JSON.stringify(r))`));
-    await b.shot(j.out);if(j.out.endsWith('F_dur.png')){console.log('DUR',o.dur);}console.log(j.out,o.bad.length?'NONUNIFORM '+o.bad.slice(0,6).join(' '):'ok');}
+    await b.shot(j.out);if(j.out.endsWith('F_dur.png')){console.log('DUR',o.dur);}console.log(j.out,JSON.stringify({prep:o.prep,aa:o.aaScale,aaOn:o.aaOn}),o.bad.length?'NONUNIFORM '+o.bad.slice(0,6).join(' '):'ok');}
   catch(e){console.log(j.out,'ERR',e.message.slice(0,200));}}
 b.close();srv.close();process.exit(0);

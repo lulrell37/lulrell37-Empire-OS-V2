@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {shareTextures} from './matCache.js';
+import {SHADOWS} from './quality.js';
+import {gltfLoader} from './gltf.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {Nav,col,cv,CT,rng,lerp,clamp} from './util.js';
@@ -18,7 +20,9 @@ export const PERSONAS={
  rogue:{id:'rogue',name:'R.O.G.U.E.',role:'Video Editor',color:'#4A9E7A',skin:'#d9a273',hair:'#262626',work:['Cutting a reel','Scanning a long video for clips','Syncing captions','Rendering a 9:16 export'],screens:['timeline','timeline','hud'],jobs:['Clip scan','Raw edit']},
  stephanie:{id:'stephanie',name:'S.T.E.P.H.A.N.I.E.',role:'Teacher',color:'#B05A5A',skin:'#e0b08a',hair:'#4a2a20',hairLong:true,work:['Planning the next lesson','Grading the multiplication drill','Writing a spelling word','Updating the course tracker'],screens:['docs','calendar','hud'],jobs:['Lesson plan','Drill grading']},
  selene:{id:'selene',name:'S.E.L.E.N.E.',role:'Marketing',color:'#FF69B4',skin:'#c58c5f',hair:'#2a1030',hairLong:true,work:['Designing an Instagram post','Picking a music track','Sketching a logo','Reviewing the content board'],screens:['hud','timeline','docs'],jobs:['Design render','Instagram watch']}};
-export const ORDER=['jarvis','atlas','talon','aisha','haven','rogue','ara','stephanie','selene'];
+// The office people (bodies, seats, the job board). J.A.R.V.I.S. is not one of them since 2026-12-17: he lives on the phone and
+// the on-screen button (main.js bJarvis), not as a person in the game; PERSONAS.jarvis stays for his chat and the phone.
+export const ORDER=['atlas','talon','aisha','haven','rogue','ara','stephanie','selene'];
 export const OFFY=70.3;
 // The office is the one from look test 2 (free CC0 model packs: Kenney, KayKit, Poly Haven), moved onto the tower roof.
 // Models and textures come through window.__PACK (stream.js): hashed files in the folder build, data URIs in the one-file build.
@@ -36,7 +40,7 @@ export async function buildOffice(scene,mobile){
   // ---------- model loading ----------
   const missing=[]; const M={};
   async function loadRaw(def){
-    if(def.type==='gltf') return (await new GLTFLoader(mgr).loadAsync(def.url)).scene;
+    if(def.type==='gltf') return shareTextures((await gltfLoader(mgr).loadAsync(def.url)).scene);
     const base=def.url.replace(/[^/]+$/,''), name=decodeURIComponent(def.url.split('/').pop()).replace('.obj','');
     const mats=await new MTLLoader(mgr).setPath(base).loadAsync(name+'.mtl'); mats.preload();
     return new OBJLoader(mgr).setMaterials(mats).loadAsync(def.url); }
@@ -46,7 +50,7 @@ export async function buildOffice(scene,mobile){
     inner.scale.setScalar(f.h?f.h/s0.y:f.w?f.w/s0.x:f.d/s0.z);
     const b=new THREE.Box3().setFromObject(inner), c=b.getCenter(new THREE.Vector3()); inner.position.set(-c.x,-b.min.y,-c.z);
     const g=new THREE.Group(); g.add(inner);
-    g.traverse(o=>{if(o.isMesh){o.castShadow=!mobile;o.receiveShadow=true; if(o.material&&o.material.map) o.material.map.colorSpace=THREE.SRGBColorSpace;}});
+    g.traverse(o=>{if(o.isMesh){o.castShadow=SHADOWS;o.receiveShadow=true; if(o.material&&o.material.map) o.material.map.colorSpace=THREE.SRGBColorSpace;}});
     if(key==='rug')g.traverse(o=>{if(o.isMesh&&o.material){const ms=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{m=m.clone();m.polygonOffset=true;m.polygonOffsetFactor=-4;m.polygonOffsetUnits=-4;return m;});o.material=Array.isArray(o.material)?ms:ms[0];}});
     g.userData.size=b.getSize(new THREE.Vector3()); return g; }
   await Promise.all(Object.keys(CAT).map(async k=>{try{M[k]=await model(k);}catch(e){missing.push(k+': '+e.message);}}));
@@ -98,7 +102,7 @@ function globeTex(){ const [c,g]=cv(512,256); g.fillStyle='#2a6fb0'; g.fillRect(
   [[110,80,60,40],[130,160,26,44],[250,70,40,26],[270,150,34,48],[360,70,70,32],[400,170,24,16]].forEach(([x,y,w,h])=>{g.beginPath(); for(let a=0;a<6.3;a+=.5){const rr=.7+r()*.5; g.lineTo(x+Math.cos(a)*w*rr,y+Math.sin(a)*h*rr);} g.fill();}); g.fillStyle='#f4f8ff'; g.fillRect(0,0,512,14); g.fillRect(0,242,512,14); return CT(c,2); }
 
   // ---------- materials ----------
-  const pbrTex=(n,rep)=>{const f=(k,srgb)=>{const t=texLoader.load(`assets/ph/tex/${n}_${k}.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}; return {map:f('Diffuse',1),normalMap:f('nor_gl'),roughnessMap:f('Rough')};};
+  const pbrTex=(n,rep)=>{const f=(k,srgb)=>{const t=texLoader.load(`assets/ph/tex/${n}_${k}.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;return t;}; return {map:f('Diffuse',1),normalMap:f('nor_gl'),roughnessMap:f('Rough')};};
   const floorMat=new THREE.MeshStandardMaterial({...pbrTex('wood_floor_deck',[10,7]),roughness:1});
   const wallMat=new THREE.MeshStandardMaterial({...pbrTex('plaster_grey_04',[3,1]),roughness:1});
   const carpetMat=new THREE.MeshStandardMaterial({...pbrTex('concrete_floor_02',[4,3]),color:0x6a7690,roughness:1});

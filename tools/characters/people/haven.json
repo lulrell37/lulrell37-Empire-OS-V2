@@ -1,0 +1,13 @@
+{
+ "name": "H.A.V.E.N.",
+ "look": "owner's own persona and name (confirmed 2026-12-18); his picture was based on a game character, so the body is our own original design: adult, warm confident smile, light skin with a few freckles, hazel-green eyes, honey-blonde hair in a low side-swept braid with soft loose strands; tailored white doctor's coat with teal piping and lining over a teal wrap blouse and white trousers, teal stethoscope, clipboard, white low heels, coat embroidered 'H.A.V.E.N.' with a small heartbeat-line mark of our own. No halo headpiece, no spiky ponytail, no 'Dr. Ziegler', no game logos",
+ "macro": {"gender": 0.0, "age": 0.52, "muscle": 0.45, "weight": 0.55, "height": 0.6, "proportions": 0.8, "cupsize": 0.6, "firmness": 0.6, "caucasian": 1.0, "asian": 0.0, "african": 0.0},
+ "targets": {
+  "torso/measure-waist-circ-decr": 0.3, "torso/measure-hips-circ-incr": 0.2, "head/head-oval": 0.5,
+  "cheek/l-cheek-volume-incr": 0.2, "cheek/r-cheek-volume-incr": 0.2, "mouth/mouth-angles-up": 0.35, "mouth/mouth-lowerlip-volume-incr": 0.3,
+  "nose/nose-point-width-decr": 0.2, "eyes/l-eye-scale-incr": 0.15, "eyes/r-eye-scale-incr": 0.15
+ },
+ "brows": "eyebrow010", "lashes": "eyelashes04",
+ "skin": {"asset": "young_caucasian_female2", "tint": [1.0, 0.92, 0.86], "lips": [0.85, 0.5, 0.48], "nails": [0.92, 0.72, 0.68], "SSS strength": 0.3, "Roughness": 0.43},
+ "eyes": {"IrisMajorColor": [0.28, 0.27, 0.12, 1], "IrisMinorColor": [0.16, 0.12, 0.05, 1], "IrisSection4Color": [0.04, 0.035, 0.02, 1], "EyeWhiteColor": [0.93, 0.91, 0.89, 1], "PupilSize": 0.36}
+}

@@ -1,0 +1,6746 @@
+{
+  "bus": {
+    "file": "bus.glb",
+    "lod": "bus_lod.glb",
+    "size": [
+      2.78,
+      3.146,
+      12.074
+    ],
+    "triangles": 42740,
+    "lodTriangles": 9401,
+    "bytes": 1435716,
+    "lodBytes": 307748,
+    "description": "12 m city bus",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "wheels": [
+      [
+        0,
+        0.5,
+        3.6
+      ],
+      [
+        0,
+        0.5,
+        -3.0
+      ]
+    ]
+  },
+  "f_ambulance_00": {
+    "file": "f_ambulance_00.glb",
+    "lod": "f_ambulance_00_lod.glb",
+    "size": [
+      2.326,
+      2.81,
+      6.473
+    ],
+    "triangles": 48576,
+    "lodTriangles": 10685,
+    "bytes": 1547960,
+    "lodBytes": 344956,
+    "description": "ambulance (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f4f4f2",
+    "family": "ambulance",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.4,
+        2.24
+      ],
+      [
+        0,
+        0.4,
+        -1.92
+      ]
+    ]
+  },
+  "f_ambulance_01": {
+    "file": "f_ambulance_01.glb",
+    "lod": "f_ambulance_01_lod.glb",
+    "size": [
+      2.326,
+      2.81,
+      6.39
+    ],
+    "triangles": 48776,
+    "lodTriangles": 10728,
+    "bytes": 1553608,
+    "lodBytes": 343820,
+    "description": "ambulance (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f4f4f2",
+    "family": "ambulance",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.393,
+        2.211
+      ],
+      [
+        0,
+        0.393,
+        -1.8951
+      ]
+    ]
+  },
+  "f_ambulance_02": {
+    "file": "f_ambulance_02.glb",
+    "lod": "f_ambulance_02_lod.glb",
+    "size": [
+      2.326,
+      2.81,
+      6.277
+    ],
+    "triangles": 48736,
+    "lodTriangles": 10719,
+    "bytes": 1550420,
+    "lodBytes": 343716,
+    "description": "ambulance (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f4f4f2",
+    "family": "ambulance",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.402,
+        2.1714
+      ],
+      [
+        0,
+        0.402,
+        -1.8612
+      ]
+    ]
+  },
+  "f_ambulance_03": {
+    "file": "f_ambulance_03.glb",
+    "lod": "f_ambulance_03_lod.glb",
+    "size": [
+      2.326,
+      2.81,
+      6.431
+    ],
+    "triangles": 48400,
+    "lodTriangles": 10645,
+    "bytes": 1543076,
+    "lodBytes": 341740,
+    "description": "ambulance (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f4f4f2",
+    "family": "ambulance",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3987,
+        2.2254
+      ],
+      [
+        0,
+        0.3987,
+        -1.9074
+      ]
+    ]
+  },
+  "f_ambulance_04": {
+    "file": "f_ambulance_04.glb",
+    "lod": "f_ambulance_04_lod.glb",
+    "size": [
+      2.326,
+      2.81,
+      6.701
+    ],
+    "triangles": 48614,
+    "lodTriangles": 10692,
+    "bytes": 1548440,
+    "lodBytes": 343868,
+    "description": "ambulance (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f4f4f2",
+    "family": "ambulance",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.4045,
+        2.3201
+      ],
+      [
+        0,
+        0.4045,
+        -1.9886
+      ]
+    ]
+  },
+  "f_boxtruck_00": {
+    "file": "f_boxtruck_00.glb",
+    "lod": "f_boxtruck_00_lod.glb",
+    "size": [
+      2.354,
+      2.8,
+      7.56
+    ],
+    "triangles": 42972,
+    "lodTriangles": 9452,
+    "bytes": 1429440,
+    "lodBytes": 310172,
+    "description": "box truck (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.45,
+        2.812
+      ],
+      [
+        0,
+        0.45,
+        -1.776
+      ]
+    ]
+  },
+  "f_boxtruck_01": {
+    "file": "f_boxtruck_01.glb",
+    "lod": "f_boxtruck_01_lod.glb",
+    "size": [
+      2.354,
+      2.805,
+      8.298
+    ],
+    "triangles": 43226,
+    "lodTriangles": 9508,
+    "bytes": 1438888,
+    "lodBytes": 310828,
+    "description": "box truck (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.4446,
+        3.0923
+      ],
+      [
+        0,
+        0.4446,
+        -1.953
+      ]
+    ]
+  },
+  "f_boxtruck_02": {
+    "file": "f_boxtruck_02.glb",
+    "lod": "f_boxtruck_02_lod.glb",
+    "size": [
+      2.354,
+      2.763,
+      8.227
+    ],
+    "triangles": 43184,
+    "lodTriangles": 9499,
+    "bytes": 1436156,
+    "lodBytes": 311392,
+    "description": "box truck (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.4658,
+        3.0656
+      ],
+      [
+        0,
+        0.4658,
+        -1.9362
+      ]
+    ]
+  },
+  "f_boxtruck_03": {
+    "file": "f_boxtruck_03.glb",
+    "lod": "f_boxtruck_03_lod.glb",
+    "size": [
+      2.354,
+      2.832,
+      7.389
+    ],
+    "triangles": 42808,
+    "lodTriangles": 9415,
+    "bytes": 1425104,
+    "lodBytes": 307672,
+    "description": "box truck (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.4356,
+        2.7471
+      ],
+      [
+        0,
+        0.4356,
+        -1.735
+      ]
+    ]
+  },
+  "f_boxtruck_04": {
+    "file": "f_boxtruck_04.glb",
+    "lod": "f_boxtruck_04_lod.glb",
+    "size": [
+      2.354,
+      2.811,
+      8.344
+    ],
+    "triangles": 42824,
+    "lodTriangles": 9419,
+    "bytes": 1426800,
+    "lodBytes": 308088,
+    "description": "box truck (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.4498,
+        3.1098
+      ],
+      [
+        0,
+        0.4498,
+        -1.9641
+      ]
+    ]
+  },
+  "f_boxtruck_05": {
+    "file": "f_boxtruck_05.glb",
+    "lod": "f_boxtruck_05_lod.glb",
+    "size": [
+      2.354,
+      2.789,
+      6.939
+    ],
+    "triangles": 42926,
+    "lodTriangles": 9441,
+    "bytes": 1428592,
+    "lodBytes": 308968,
+    "description": "box truck (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.4567,
+        2.5761
+      ],
+      [
+        0,
+        0.4567,
+        -1.627
+      ]
+    ]
+  },
+  "f_boxtruck_06": {
+    "file": "f_boxtruck_06.glb",
+    "lod": "f_boxtruck_06_lod.glb",
+    "size": [
+      2.354,
+      2.847,
+      7.475
+    ],
+    "triangles": 42946,
+    "lodTriangles": 9446,
+    "bytes": 1428408,
+    "lodBytes": 308840,
+    "description": "box truck (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "boxtruck",
+    "kind": "truck",
+    "wheels": [
+      [
+        0,
+        0.4664,
+        2.7798
+      ],
+      [
+        0,
+        0.4664,
+        -1.7557
+      ]
+    ]
+  },
+  "f_cargovan_00": {
+    "file": "f_cargovan_00.glb",
+    "lod": "f_cargovan_00_lod.glb",
+    "size": [
+      2.165,
+      2.276,
+      5.64
+    ],
+    "triangles": 38234,
+    "lodTriangles": 8410,
+    "bytes": 1311656,
+    "lodBytes": 274252,
+    "description": "cargo van (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.96
+      ],
+      [
+        0,
+        0.36,
+        -1.68
+      ]
+    ]
+  },
+  "f_cargovan_01": {
+    "file": "f_cargovan_01.glb",
+    "lod": "f_cargovan_01_lod.glb",
+    "size": [
+      2.144,
+      2.19,
+      5.172
+    ],
+    "triangles": 39118,
+    "lodTriangles": 8604,
+    "bytes": 1342248,
+    "lodBytes": 285688,
+    "description": "cargo van (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3579,
+        1.7962
+      ],
+      [
+        0,
+        0.3579,
+        -1.5396
+      ]
+    ]
+  },
+  "f_cargovan_02": {
+    "file": "f_cargovan_02.glb",
+    "lod": "f_cargovan_02_lod.glb",
+    "size": [
+      2.157,
+      2.211,
+      5.359
+    ],
+    "triangles": 39468,
+    "lodTriangles": 8681,
+    "bytes": 1349568,
+    "lodBytes": 288284,
+    "description": "cargo van (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3577,
+        1.8621
+      ],
+      [
+        0,
+        0.3577,
+        -1.5961
+      ]
+    ]
+  },
+  "f_cargovan_03": {
+    "file": "f_cargovan_03.glb",
+    "lod": "f_cargovan_03_lod.glb",
+    "size": [
+      2.14,
+      2.241,
+      5.673
+    ],
+    "triangles": 38126,
+    "lodTriangles": 8386,
+    "bytes": 1308372,
+    "lodBytes": 275264,
+    "description": "cargo van (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3568,
+        1.9717
+      ],
+      [
+        0,
+        0.3568,
+        -1.69
+      ]
+    ]
+  },
+  "f_cargovan_04": {
+    "file": "f_cargovan_04.glb",
+    "lod": "f_cargovan_04_lod.glb",
+    "size": [
+      2.173,
+      2.229,
+      5.936
+    ],
+    "triangles": 39514,
+    "lodTriangles": 8691,
+    "bytes": 1351308,
+    "lodBytes": 288336,
+    "description": "cargo van (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3581,
+        2.0634
+      ],
+      [
+        0,
+        0.3581,
+        -1.7687
+      ]
+    ]
+  },
+  "f_cargovan_05": {
+    "file": "f_cargovan_05.glb",
+    "lod": "f_cargovan_05_lod.glb",
+    "size": [
+      2.135,
+      2.311,
+      5.676
+    ],
+    "triangles": 39288,
+    "lodTriangles": 8641,
+    "bytes": 1344972,
+    "lodBytes": 285964,
+    "description": "cargo van (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3683,
+        1.9725
+      ],
+      [
+        0,
+        0.3683,
+        -1.6907
+      ]
+    ]
+  },
+  "f_cargovan_06": {
+    "file": "f_cargovan_06.glb",
+    "lod": "f_cargovan_06_lod.glb",
+    "size": [
+      2.181,
+      2.161,
+      5.613
+    ],
+    "triangles": 38520,
+    "lodTriangles": 8473,
+    "bytes": 1319356,
+    "lodBytes": 277932,
+    "description": "cargo van (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3649,
+        1.9508
+      ],
+      [
+        0,
+        0.3649,
+        -1.6721
+      ]
+    ]
+  },
+  "f_cargovan_07": {
+    "file": "f_cargovan_07.glb",
+    "lod": "f_cargovan_07_lod.glb",
+    "size": [
+      2.148,
+      2.343,
+      5.883
+    ],
+    "triangles": 39102,
+    "lodTriangles": 8600,
+    "bytes": 1340160,
+    "lodBytes": 284728,
+    "description": "cargo van (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cargovan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3689,
+        2.045
+      ],
+      [
+        0,
+        0.3689,
+        -1.7529
+      ]
+    ]
+  },
+  "f_compact_00": {
+    "file": "f_compact_00.glb",
+    "lod": "f_compact_00_lod.glb",
+    "size": [
+      1.947,
+      1.445,
+      4.478
+    ],
+    "triangles": 36996,
+    "lodTriangles": 8136,
+    "bytes": 1298128,
+    "lodBytes": 268760,
+    "description": "compact sedan (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.3795
+      ],
+      [
+        0,
+        0.32,
+        -1.335
+      ]
+    ]
+  },
+  "f_compact_01": {
+    "file": "f_compact_01.glb",
+    "lod": "f_compact_01_lod.glb",
+    "size": [
+      1.984,
+      1.462,
+      4.464
+    ],
+    "triangles": 38130,
+    "lodTriangles": 8384,
+    "bytes": 1327448,
+    "lodBytes": 278104,
+    "description": "compact sedan (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3329,
+        1.3752
+      ],
+      [
+        0,
+        0.3329,
+        -1.3308
+      ]
+    ]
+  },
+  "f_compact_02": {
+    "file": "f_compact_02.glb",
+    "lod": "f_compact_02_lod.glb",
+    "size": [
+      1.994,
+      1.412,
+      4.484
+    ],
+    "triangles": 37000,
+    "lodTriangles": 8136,
+    "bytes": 1299544,
+    "lodBytes": 268016,
+    "description": "compact sedan (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3249,
+        1.373
+      ],
+      [
+        0,
+        0.3249,
+        -1.3287
+      ]
+    ]
+  },
+  "f_compact_03": {
+    "file": "f_compact_03.glb",
+    "lod": "f_compact_03_lod.glb",
+    "size": [
+      1.922,
+      1.423,
+      4.455
+    ],
+    "triangles": 38150,
+    "lodTriangles": 8390,
+    "bytes": 1325860,
+    "lodBytes": 277232,
+    "description": "compact sedan (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3173,
+        1.3722
+      ],
+      [
+        0,
+        0.3173,
+        -1.328
+      ]
+    ]
+  },
+  "f_compact_04": {
+    "file": "f_compact_04.glb",
+    "lod": "f_compact_04_lod.glb",
+    "size": [
+      1.888,
+      1.447,
+      4.353
+    ],
+    "triangles": 39884,
+    "lodTriangles": 8771,
+    "bytes": 1375452,
+    "lodBytes": 290028,
+    "description": "compact sedan (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3092,
+        1.3309
+      ],
+      [
+        0,
+        0.3092,
+        -1.288
+      ]
+    ]
+  },
+  "f_compact_05": {
+    "file": "f_compact_05.glb",
+    "lod": "f_compact_05_lod.glb",
+    "size": [
+      1.883,
+      1.458,
+      4.356
+    ],
+    "triangles": 36958,
+    "lodTriangles": 8128,
+    "bytes": 1297080,
+    "lodBytes": 267756,
+    "description": "compact sedan (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3328,
+        1.3417
+      ],
+      [
+        0,
+        0.3328,
+        -1.2984
+      ]
+    ]
+  },
+  "f_compact_06": {
+    "file": "f_compact_06.glb",
+    "lod": "f_compact_06_lod.glb",
+    "size": [
+      1.932,
+      1.446,
+      4.434
+    ],
+    "triangles": 41766,
+    "lodTriangles": 9185,
+    "bytes": 1431116,
+    "lodBytes": 306116,
+    "description": "compact sedan (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3223,
+        1.3658
+      ],
+      [
+        0,
+        0.3223,
+        -1.3218
+      ]
+    ]
+  },
+  "f_compact_07": {
+    "file": "f_compact_07.glb",
+    "lod": "f_compact_07_lod.glb",
+    "size": [
+      1.944,
+      1.444,
+      4.609
+    ],
+    "triangles": 38946,
+    "lodTriangles": 8565,
+    "bytes": 1351960,
+    "lodBytes": 283460,
+    "description": "compact sedan (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3053,
+        1.4121
+      ],
+      [
+        0,
+        0.3053,
+        -1.3665
+      ]
+    ]
+  },
+  "f_compact_08": {
+    "file": "f_compact_08.glb",
+    "lod": "f_compact_08_lod.glb",
+    "size": [
+      1.975,
+      1.484,
+      4.294
+    ],
+    "triangles": 37734,
+    "lodTriangles": 8299,
+    "bytes": 1318308,
+    "lodBytes": 274788,
+    "description": "compact sedan (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3304,
+        1.3224
+      ],
+      [
+        0,
+        0.3304,
+        -1.2797
+      ]
+    ]
+  },
+  "f_compact_09": {
+    "file": "f_compact_09.glb",
+    "lod": "f_compact_09_lod.glb",
+    "size": [
+      2.012,
+      1.461,
+      4.569
+    ],
+    "triangles": 38904,
+    "lodTriangles": 8554,
+    "bytes": 1352508,
+    "lodBytes": 283940,
+    "description": "compact sedan (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3305,
+        1.4077
+      ],
+      [
+        0,
+        0.3305,
+        -1.3623
+      ]
+    ]
+  },
+  "f_compact_10": {
+    "file": "f_compact_10.glb",
+    "lod": "f_compact_10_lod.glb",
+    "size": [
+      1.895,
+      1.48,
+      4.625
+    ],
+    "triangles": 42046,
+    "lodTriangles": 9247,
+    "bytes": 1439164,
+    "lodBytes": 309984,
+    "description": "compact sedan (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3142,
+        1.4252
+      ],
+      [
+        0,
+        0.3142,
+        -1.3792
+      ]
+    ]
+  },
+  "f_compact_11": {
+    "file": "f_compact_11.glb",
+    "lod": "f_compact_11_lod.glb",
+    "size": [
+      1.915,
+      1.443,
+      4.564
+    ],
+    "triangles": 39858,
+    "lodTriangles": 8766,
+    "bytes": 1375176,
+    "lodBytes": 291440,
+    "description": "compact sedan (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "compact",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3266,
+        1.4061
+      ],
+      [
+        0,
+        0.3266,
+        -1.3607
+      ]
+    ]
+  },
+  "f_convertible_00": {
+    "file": "f_convertible_00.glb",
+    "lod": "f_convertible_00_lod.glb",
+    "size": [
+      2.026,
+      1.31,
+      4.644
+    ],
+    "triangles": 65410,
+    "lodTriangles": 14388,
+    "bytes": 1867388,
+    "lodBytes": 433456,
+    "description": "convertible (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.426
+      ],
+      [
+        0,
+        0.35,
+        -1.38
+      ]
+    ]
+  },
+  "f_convertible_01": {
+    "file": "f_convertible_01.glb",
+    "lod": "f_convertible_01_lod.glb",
+    "size": [
+      2.03,
+      1.299,
+      4.796
+    ],
+    "triangles": 63710,
+    "lodTriangles": 14012,
+    "bytes": 1817904,
+    "lodBytes": 419828,
+    "description": "convertible (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3429,
+        1.4782
+      ],
+      [
+        0,
+        0.3429,
+        -1.4305
+      ]
+    ]
+  },
+  "f_convertible_02": {
+    "file": "f_convertible_02.glb",
+    "lod": "f_convertible_02_lod.glb",
+    "size": [
+      1.976,
+      1.31,
+      4.714
+    ],
+    "triangles": 65596,
+    "lodTriangles": 14428,
+    "bytes": 1870988,
+    "lodBytes": 435404,
+    "description": "convertible (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3594,
+        1.4526
+      ],
+      [
+        0,
+        0.3594,
+        -1.4057
+      ]
+    ]
+  },
+  "f_convertible_03": {
+    "file": "f_convertible_03.glb",
+    "lod": "f_convertible_03_lod.glb",
+    "size": [
+      2.017,
+      1.336,
+      4.728
+    ],
+    "triangles": 63696,
+    "lodTriangles": 14011,
+    "bytes": 1818024,
+    "lodBytes": 418588,
+    "description": "convertible (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3455,
+        1.4569
+      ],
+      [
+        0,
+        0.3455,
+        -1.4099
+      ]
+    ]
+  },
+  "f_convertible_04": {
+    "file": "f_convertible_04.glb",
+    "lod": "f_convertible_04_lod.glb",
+    "size": [
+      1.972,
+      1.301,
+      4.656
+    ],
+    "triangles": 62546,
+    "lodTriangles": 13758,
+    "bytes": 1789420,
+    "lodBytes": 410348,
+    "description": "convertible (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3459,
+        1.4348
+      ],
+      [
+        0,
+        0.3459,
+        -1.3885
+      ]
+    ]
+  },
+  "f_convertible_05": {
+    "file": "f_convertible_05.glb",
+    "lod": "f_convertible_05_lod.glb",
+    "size": [
+      1.99,
+      1.32,
+      4.467
+    ],
+    "triangles": 62558,
+    "lodTriangles": 13759,
+    "bytes": 1790280,
+    "lodBytes": 411508,
+    "description": "convertible (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3405,
+        1.3761
+      ],
+      [
+        0,
+        0.3405,
+        -1.3317
+      ]
+    ]
+  },
+  "f_convertible_06": {
+    "file": "f_convertible_06.glb",
+    "lod": "f_convertible_06_lod.glb",
+    "size": [
+      2.042,
+      1.294,
+      4.629
+    ],
+    "triangles": 63758,
+    "lodTriangles": 14022,
+    "bytes": 1820204,
+    "lodBytes": 419508,
+    "description": "convertible (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.347,
+        1.4262
+      ],
+      [
+        0,
+        0.347,
+        -1.3802
+      ]
+    ]
+  },
+  "f_convertible_07": {
+    "file": "f_convertible_07.glb",
+    "lod": "f_convertible_07_lod.glb",
+    "size": [
+      1.988,
+      1.287,
+      4.784
+    ],
+    "triangles": 64676,
+    "lodTriangles": 14226,
+    "bytes": 1849036,
+    "lodBytes": 426496,
+    "description": "convertible (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "convertible",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3443,
+        1.4706
+      ],
+      [
+        0,
+        0.3443,
+        -1.4232
+      ]
+    ]
+  },
+  "f_coupe_00": {
+    "file": "f_coupe_00.glb",
+    "lod": "f_coupe_00_lod.glb",
+    "size": [
+      2.033,
+      1.355,
+      4.742
+    ],
+    "triangles": 38030,
+    "lodTriangles": 8365,
+    "bytes": 1330196,
+    "lodBytes": 277548,
+    "description": "coupe (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.457
+      ],
+      [
+        0,
+        0.35,
+        -1.41
+      ]
+    ]
+  },
+  "f_coupe_01": {
+    "file": "f_coupe_01.glb",
+    "lod": "f_coupe_01_lod.glb",
+    "size": [
+      2.059,
+      1.368,
+      4.772
+    ],
+    "triangles": 37266,
+    "lodTriangles": 8196,
+    "bytes": 1305700,
+    "lodBytes": 271952,
+    "description": "coupe (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3454,
+        1.4705
+      ],
+      [
+        0,
+        0.3454,
+        -1.4231
+      ]
+    ]
+  },
+  "f_coupe_02": {
+    "file": "f_coupe_02.glb",
+    "lod": "f_coupe_02_lod.glb",
+    "size": [
+      2.063,
+      1.349,
+      4.603
+    ],
+    "triangles": 38238,
+    "lodTriangles": 8408,
+    "bytes": 1335764,
+    "lodBytes": 279628,
+    "description": "coupe (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3415,
+        1.4183
+      ],
+      [
+        0,
+        0.3415,
+        -1.3726
+      ]
+    ]
+  },
+  "f_coupe_03": {
+    "file": "f_coupe_03.glb",
+    "lod": "f_coupe_03_lod.glb",
+    "size": [
+      2.009,
+      1.353,
+      4.865
+    ],
+    "triangles": 36160,
+    "lodTriangles": 7953,
+    "bytes": 1278776,
+    "lodBytes": 262308,
+    "description": "coupe (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.363,
+        1.4994
+      ],
+      [
+        0,
+        0.363,
+        -1.451
+      ]
+    ]
+  },
+  "f_coupe_04": {
+    "file": "f_coupe_04.glb",
+    "lod": "f_coupe_04_lod.glb",
+    "size": [
+      2.005,
+      1.394,
+      4.876
+    ],
+    "triangles": 39272,
+    "lodTriangles": 8638,
+    "bytes": 1363132,
+    "lodBytes": 289244,
+    "description": "coupe (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3599,
+        1.503
+      ],
+      [
+        0,
+        0.3599,
+        -1.4545
+      ]
+    ]
+  },
+  "f_coupe_05": {
+    "file": "f_coupe_05.glb",
+    "lod": "f_coupe_05_lod.glb",
+    "size": [
+      2.066,
+      1.373,
+      4.578
+    ],
+    "triangles": 38360,
+    "lodTriangles": 8437,
+    "bytes": 1339804,
+    "lodBytes": 280728,
+    "description": "coupe (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3585,
+        1.4075
+      ],
+      [
+        0,
+        0.3585,
+        -1.3621
+      ]
+    ]
+  },
+  "f_coupe_06": {
+    "file": "f_coupe_06.glb",
+    "lod": "f_coupe_06_lod.glb",
+    "size": [
+      1.994,
+      1.354,
+      4.577
+    ],
+    "triangles": 37284,
+    "lodTriangles": 8199,
+    "bytes": 1307812,
+    "lodBytes": 272204,
+    "description": "coupe (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3557,
+        1.4102
+      ],
+      [
+        0,
+        0.3557,
+        -1.3647
+      ]
+    ]
+  },
+  "f_coupe_07": {
+    "file": "f_coupe_07.glb",
+    "lod": "f_coupe_07_lod.glb",
+    "size": [
+      2.002,
+      1.349,
+      4.853
+    ],
+    "triangles": 37848,
+    "lodTriangles": 8324,
+    "bytes": 1326312,
+    "lodBytes": 277996,
+    "description": "coupe (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3521,
+        1.4958
+      ],
+      [
+        0,
+        0.3521,
+        -1.4475
+      ]
+    ]
+  },
+  "f_coupe_08": {
+    "file": "f_coupe_08.glb",
+    "lod": "f_coupe_08_lod.glb",
+    "size": [
+      1.997,
+      1.33,
+      4.884
+    ],
+    "triangles": 39564,
+    "lodTriangles": 8702,
+    "bytes": 1368124,
+    "lodBytes": 289880,
+    "description": "coupe (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3396,
+        1.4996
+      ],
+      [
+        0,
+        0.3396,
+        -1.4513
+      ]
+    ]
+  },
+  "f_coupe_09": {
+    "file": "f_coupe_09.glb",
+    "lod": "f_coupe_09_lod.glb",
+    "size": [
+      2.03,
+      1.381,
+      4.795
+    ],
+    "triangles": 40932,
+    "lodTriangles": 9002,
+    "bytes": 1412184,
+    "lodBytes": 303312,
+    "description": "coupe (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "coupe",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3607,
+        1.4779
+      ],
+      [
+        0,
+        0.3607,
+        -1.4302
+      ]
+    ]
+  },
+  "f_crossover_00": {
+    "file": "f_crossover_00.glb",
+    "lod": "f_crossover_00_lod.glb",
+    "size": [
+      2.027,
+      1.665,
+      4.685
+    ],
+    "triangles": 36928,
+    "lodTriangles": 8121,
+    "bytes": 1297880,
+    "lodBytes": 267536,
+    "description": "crossover (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.472
+      ],
+      [
+        0,
+        0.36,
+        -1.426
+      ]
+    ]
+  },
+  "f_crossover_01": {
+    "file": "f_crossover_01.glb",
+    "lod": "f_crossover_01_lod.glb",
+    "size": [
+      2.005,
+      1.673,
+      4.784
+    ],
+    "triangles": 36956,
+    "lodTriangles": 8129,
+    "bytes": 1298080,
+    "lodBytes": 268012,
+    "description": "crossover (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3561,
+        1.5107
+      ],
+      [
+        0,
+        0.3561,
+        -1.4635
+      ]
+    ]
+  },
+  "f_crossover_02": {
+    "file": "f_crossover_02.glb",
+    "lod": "f_crossover_02_lod.glb",
+    "size": [
+      2.063,
+      1.686,
+      4.793
+    ],
+    "triangles": 39042,
+    "lodTriangles": 8588,
+    "bytes": 1356200,
+    "lodBytes": 285244,
+    "description": "crossover (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3689,
+        1.5121
+      ],
+      [
+        0,
+        0.3689,
+        -1.4649
+      ]
+    ]
+  },
+  "f_crossover_03": {
+    "file": "f_crossover_03.glb",
+    "lod": "f_crossover_03_lod.glb",
+    "size": [
+      2.067,
+      1.624,
+      4.764
+    ],
+    "triangles": 38942,
+    "lodTriangles": 8565,
+    "bytes": 1353936,
+    "lodBytes": 285048,
+    "description": "crossover (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3519,
+        1.5025
+      ],
+      [
+        0,
+        0.3519,
+        -1.4556
+      ]
+    ]
+  },
+  "f_crossover_04": {
+    "file": "f_crossover_04.glb",
+    "lod": "f_crossover_04_lod.glb",
+    "size": [
+      2.018,
+      1.675,
+      4.898
+    ],
+    "triangles": 41964,
+    "lodTriangles": 9231,
+    "bytes": 1437472,
+    "lodBytes": 309720,
+    "description": "crossover (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3618,
+        1.5495
+      ],
+      [
+        0,
+        0.3618,
+        -1.5011
+      ]
+    ]
+  },
+  "f_crossover_05": {
+    "file": "f_crossover_05.glb",
+    "lod": "f_crossover_05_lod.glb",
+    "size": [
+      2.074,
+      1.655,
+      4.72
+    ],
+    "triangles": 37140,
+    "lodTriangles": 8169,
+    "bytes": 1303968,
+    "lodBytes": 269612,
+    "description": "crossover (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3582,
+        1.4916
+      ],
+      [
+        0,
+        0.3582,
+        -1.445
+      ]
+    ]
+  },
+  "f_crossover_06": {
+    "file": "f_crossover_06.glb",
+    "lod": "f_crossover_06_lod.glb",
+    "size": [
+      2.02,
+      1.701,
+      4.865
+    ],
+    "triangles": 39110,
+    "lodTriangles": 8602,
+    "bytes": 1357824,
+    "lodBytes": 286008,
+    "description": "crossover (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3532,
+        1.5354
+      ],
+      [
+        0,
+        0.3532,
+        -1.4874
+      ]
+    ]
+  },
+  "f_crossover_07": {
+    "file": "f_crossover_07.glb",
+    "lod": "f_crossover_07_lod.glb",
+    "size": [
+      2.041,
+      1.653,
+      4.832
+    ],
+    "triangles": 36990,
+    "lodTriangles": 8135,
+    "bytes": 1299560,
+    "lodBytes": 267872,
+    "description": "crossover (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3587,
+        1.5192
+      ],
+      [
+        0,
+        0.3587,
+        -1.4717
+      ]
+    ]
+  },
+  "f_crossover_08": {
+    "file": "f_crossover_08.glb",
+    "lod": "f_crossover_08_lod.glb",
+    "size": [
+      2.052,
+      1.642,
+      4.79
+    ],
+    "triangles": 41988,
+    "lodTriangles": 9235,
+    "bytes": 1439296,
+    "lodBytes": 311552,
+    "description": "crossover (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3542,
+        1.5075
+      ],
+      [
+        0,
+        0.3542,
+        -1.4604
+      ]
+    ]
+  },
+  "f_crossover_09": {
+    "file": "f_crossover_09.glb",
+    "lod": "f_crossover_09_lod.glb",
+    "size": [
+      2.074,
+      1.684,
+      4.446
+    ],
+    "triangles": 39036,
+    "lodTriangles": 8586,
+    "bytes": 1355676,
+    "lodBytes": 286888,
+    "description": "crossover (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3583,
+        1.3969
+      ],
+      [
+        0,
+        0.3583,
+        -1.3532
+      ]
+    ]
+  },
+  "f_crossover_10": {
+    "file": "f_crossover_10.glb",
+    "lod": "f_crossover_10_lod.glb",
+    "size": [
+      2.079,
+      1.649,
+      4.394
+    ],
+    "triangles": 36944,
+    "lodTriangles": 8126,
+    "bytes": 1299396,
+    "lodBytes": 269996,
+    "description": "crossover (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3668,
+        1.3953
+      ],
+      [
+        0,
+        0.3668,
+        -1.3517
+      ]
+    ]
+  },
+  "f_crossover_11": {
+    "file": "f_crossover_11.glb",
+    "lod": "f_crossover_11_lod.glb",
+    "size": [
+      2.062,
+      1.63,
+      4.465
+    ],
+    "triangles": 40018,
+    "lodTriangles": 8802,
+    "bytes": 1382960,
+    "lodBytes": 295036,
+    "description": "crossover (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "crossover",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3739,
+        1.4078
+      ],
+      [
+        0,
+        0.3739,
+        -1.3638
+      ]
+    ]
+  },
+  "f_cruiser_00": {
+    "file": "f_cruiser_00.glb",
+    "lod": "f_cruiser_00_lod.glb",
+    "size": [
+      2.144,
+      1.445,
+      5.52
+    ],
+    "triangles": 54044,
+    "lodTriangles": 11886,
+    "bytes": 1626952,
+    "lodBytes": 360028,
+    "description": "'50s cruiser with fins (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.728
+      ],
+      [
+        0,
+        0.36,
+        -1.458
+      ]
+    ]
+  },
+  "f_cruiser_01": {
+    "file": "f_cruiser_01.glb",
+    "lod": "f_cruiser_01_lod.glb",
+    "size": [
+      2.17,
+      1.416,
+      5.698
+    ],
+    "triangles": 54266,
+    "lodTriangles": 11935,
+    "bytes": 1633044,
+    "lodBytes": 361416,
+    "description": "'50s cruiser with fins (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.7849
+      ],
+      [
+        0,
+        0.36,
+        -1.506
+      ]
+    ]
+  },
+  "f_cruiser_02": {
+    "file": "f_cruiser_02.glb",
+    "lod": "f_cruiser_02_lod.glb",
+    "size": [
+      2.139,
+      1.429,
+      5.566
+    ],
+    "triangles": 53586,
+    "lodTriangles": 11786,
+    "bytes": 1613444,
+    "lodBytes": 356592,
+    "description": "'50s cruiser with fins (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.7428
+      ],
+      [
+        0,
+        0.36,
+        -1.4705
+      ]
+    ]
+  },
+  "f_cruiser_03": {
+    "file": "f_cruiser_03.glb",
+    "lod": "f_cruiser_03_lod.glb",
+    "size": [
+      2.178,
+      1.467,
+      5.339
+    ],
+    "triangles": 53716,
+    "lodTriangles": 11814,
+    "bytes": 1616596,
+    "lodBytes": 357044,
+    "description": "'50s cruiser with fins (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.6699
+      ],
+      [
+        0,
+        0.36,
+        -1.409
+      ]
+    ]
+  },
+  "f_cruiser_04": {
+    "file": "f_cruiser_04.glb",
+    "lod": "f_cruiser_04_lod.glb",
+    "size": [
+      2.178,
+      1.444,
+      5.765
+    ],
+    "triangles": 53550,
+    "lodTriangles": 11779,
+    "bytes": 1611992,
+    "lodBytes": 355432,
+    "description": "'50s cruiser with fins (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.8063
+      ],
+      [
+        0,
+        0.36,
+        -1.5241
+      ]
+    ]
+  },
+  "f_cruiser_05": {
+    "file": "f_cruiser_05.glb",
+    "lod": "f_cruiser_05_lod.glb",
+    "size": [
+      2.158,
+      1.439,
+      5.649
+    ],
+    "triangles": 53774,
+    "lodTriangles": 11827,
+    "bytes": 1617944,
+    "lodBytes": 357352,
+    "description": "'50s cruiser with fins (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.7694
+      ],
+      [
+        0,
+        0.36,
+        -1.4929
+      ]
+    ]
+  },
+  "f_cruiser_06": {
+    "file": "f_cruiser_06.glb",
+    "lod": "f_cruiser_06_lod.glb",
+    "size": [
+      2.128,
+      1.448,
+      5.688
+    ],
+    "triangles": 54262,
+    "lodTriangles": 11933,
+    "bytes": 1631736,
+    "lodBytes": 361064,
+    "description": "'50s cruiser with fins (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.7817
+      ],
+      [
+        0,
+        0.36,
+        -1.5033
+      ]
+    ]
+  },
+  "f_cruiser_07": {
+    "file": "f_cruiser_07.glb",
+    "lod": "f_cruiser_07_lod.glb",
+    "size": [
+      2.216,
+      1.427,
+      5.751
+    ],
+    "triangles": 54222,
+    "lodTriangles": 11927,
+    "bytes": 1630740,
+    "lodBytes": 361160,
+    "description": "'50s cruiser with fins (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.8019
+      ],
+      [
+        0,
+        0.36,
+        -1.5203
+      ]
+    ]
+  },
+  "f_cruiser_08": {
+    "file": "f_cruiser_08.glb",
+    "lod": "f_cruiser_08_lod.glb",
+    "size": [
+      2.179,
+      1.471,
+      5.466
+    ],
+    "triangles": 53588,
+    "lodTriangles": 11785,
+    "bytes": 1613360,
+    "lodBytes": 356880,
+    "description": "'50s cruiser with fins (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.7107
+      ],
+      [
+        0,
+        0.36,
+        -1.4434
+      ]
+    ]
+  },
+  "f_cruiser_09": {
+    "file": "f_cruiser_09.glb",
+    "lod": "f_cruiser_09_lod.glb",
+    "size": [
+      2.167,
+      1.47,
+      5.677
+    ],
+    "triangles": 54222,
+    "lodTriangles": 11927,
+    "bytes": 1630044,
+    "lodBytes": 360344,
+    "description": "'50s cruiser with fins (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "cruiser",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.7783
+      ],
+      [
+        0,
+        0.36,
+        -1.5005
+      ]
+    ]
+  },
+  "f_fullsize_00": {
+    "file": "f_fullsize_00.glb",
+    "lod": "f_fullsize_00_lod.glb",
+    "size": [
+      2.085,
+      1.485,
+      5.179
+    ],
+    "triangles": 37936,
+    "lodTriangles": 8343,
+    "bytes": 1322448,
+    "lodBytes": 277116,
+    "description": "full-size sedan (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.355,
+        1.5965
+      ],
+      [
+        0,
+        0.355,
+        -1.4935
+      ]
+    ]
+  },
+  "f_fullsize_01": {
+    "file": "f_fullsize_01.glb",
+    "lod": "f_fullsize_01_lod.glb",
+    "size": [
+      2.111,
+      1.458,
+      5.317
+    ],
+    "triangles": 36780,
+    "lodTriangles": 8089,
+    "bytes": 1294444,
+    "lodBytes": 265388,
+    "description": "full-size sedan (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.352,
+        1.6396
+      ],
+      [
+        0,
+        0.352,
+        -1.5338
+      ]
+    ]
+  },
+  "f_fullsize_02": {
+    "file": "f_fullsize_02.glb",
+    "lod": "f_fullsize_02_lod.glb",
+    "size": [
+      2.071,
+      1.469,
+      5.016
+    ],
+    "triangles": 36958,
+    "lodTriangles": 8128,
+    "bytes": 1298540,
+    "lodBytes": 268972,
+    "description": "full-size sedan (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3604,
+        1.5463
+      ],
+      [
+        0,
+        0.3604,
+        -1.4465
+      ]
+    ]
+  },
+  "f_fullsize_03": {
+    "file": "f_fullsize_03.glb",
+    "lod": "f_fullsize_03_lod.glb",
+    "size": [
+      2.042,
+      1.455,
+      5.337
+    ],
+    "triangles": 41970,
+    "lodTriangles": 9231,
+    "bytes": 1437680,
+    "lodBytes": 311016,
+    "description": "full-size sedan (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3629,
+        1.6459
+      ],
+      [
+        0,
+        0.3629,
+        -1.5397
+      ]
+    ]
+  },
+  "f_fullsize_04": {
+    "file": "f_fullsize_04.glb",
+    "lod": "f_fullsize_04_lod.glb",
+    "size": [
+      2.104,
+      1.47,
+      5.141
+    ],
+    "triangles": 37744,
+    "lodTriangles": 8299,
+    "bytes": 1318480,
+    "lodBytes": 274688,
+    "description": "full-size sedan (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3558,
+        1.58
+      ],
+      [
+        0,
+        0.3558,
+        -1.478
+      ]
+    ]
+  },
+  "f_fullsize_05": {
+    "file": "f_fullsize_05.glb",
+    "lod": "f_fullsize_05_lod.glb",
+    "size": [
+      2.111,
+      1.498,
+      5.224
+    ],
+    "triangles": 38132,
+    "lodTriangles": 8386,
+    "bytes": 1327228,
+    "lodBytes": 278992,
+    "description": "full-size sedan (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3588,
+        1.6059
+      ],
+      [
+        0,
+        0.3588,
+        -1.5023
+      ]
+    ]
+  },
+  "f_fullsize_06": {
+    "file": "f_fullsize_06.glb",
+    "lod": "f_fullsize_06_lod.glb",
+    "size": [
+      2.125,
+      1.512,
+      5.204
+    ],
+    "triangles": 41734,
+    "lodTriangles": 9179,
+    "bytes": 1430856,
+    "lodBytes": 308352,
+    "description": "full-size sedan (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3643,
+        1.6046
+      ],
+      [
+        0,
+        0.3643,
+        -1.501
+      ]
+    ]
+  },
+  "f_fullsize_07": {
+    "file": "f_fullsize_07.glb",
+    "lod": "f_fullsize_07_lod.glb",
+    "size": [
+      2.092,
+      1.464,
+      5.145
+    ],
+    "triangles": 36806,
+    "lodTriangles": 8093,
+    "bytes": 1294372,
+    "lodBytes": 267028,
+    "description": "full-size sedan (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3423,
+        1.5831
+      ],
+      [
+        0,
+        0.3423,
+        -1.4809
+      ]
+    ]
+  },
+  "f_fullsize_08": {
+    "file": "f_fullsize_08.glb",
+    "lod": "f_fullsize_08_lod.glb",
+    "size": [
+      2.048,
+      1.489,
+      5.332
+    ],
+    "triangles": 41780,
+    "lodTriangles": 9190,
+    "bytes": 1433236,
+    "lodBytes": 308612,
+    "description": "full-size sedan (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3518,
+        1.6441
+      ],
+      [
+        0,
+        0.3518,
+        -1.5381
+      ]
+    ]
+  },
+  "f_fullsize_09": {
+    "file": "f_fullsize_09.glb",
+    "lod": "f_fullsize_09_lod.glb",
+    "size": [
+      2.045,
+      1.467,
+      5.193
+    ],
+    "triangles": 36950,
+    "lodTriangles": 8126,
+    "bytes": 1297888,
+    "lodBytes": 267420,
+    "description": "full-size sedan (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "fullsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.367,
+        1.6011
+      ],
+      [
+        0,
+        0.367,
+        -1.4978
+      ]
+    ]
+  },
+  "f_hatch_00": {
+    "file": "f_hatch_00.glb",
+    "lod": "f_hatch_00_lod.glb",
+    "size": [
+      1.954,
+      1.485,
+      4.254
+    ],
+    "triangles": 37082,
+    "lodTriangles": 8154,
+    "bytes": 1302680,
+    "lodBytes": 270644,
+    "description": "hatchback (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.386
+      ],
+      [
+        0,
+        0.32,
+        -1.344
+      ]
+    ]
+  },
+  "f_hatch_01": {
+    "file": "f_hatch_01.glb",
+    "lod": "f_hatch_01_lod.glb",
+    "size": [
+      1.917,
+      1.488,
+      4.196
+    ],
+    "triangles": 38160,
+    "lodTriangles": 8393,
+    "bytes": 1327948,
+    "lodBytes": 277216,
+    "description": "hatchback (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3237,
+        1.3678
+      ],
+      [
+        0,
+        0.3237,
+        -1.3263
+      ]
+    ]
+  },
+  "f_hatch_02": {
+    "file": "f_hatch_02.glb",
+    "lod": "f_hatch_02_lod.glb",
+    "size": [
+      1.961,
+      1.502,
+      4.326
+    ],
+    "triangles": 37612,
+    "lodTriangles": 8272,
+    "bytes": 1311696,
+    "lodBytes": 272944,
+    "description": "hatchback (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3097,
+        1.4052
+      ],
+      [
+        0,
+        0.3097,
+        -1.3627
+      ]
+    ]
+  },
+  "f_hatch_03": {
+    "file": "f_hatch_03.glb",
+    "lod": "f_hatch_03_lod.glb",
+    "size": [
+      2.011,
+      1.457,
+      4.269
+    ],
+    "triangles": 37942,
+    "lodTriangles": 8344,
+    "bytes": 1323408,
+    "lodBytes": 276968,
+    "description": "hatchback (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3334,
+        1.3977
+      ],
+      [
+        0,
+        0.3334,
+        -1.3553
+      ]
+    ]
+  },
+  "f_hatch_04": {
+    "file": "f_hatch_04.glb",
+    "lod": "f_hatch_04_lod.glb",
+    "size": [
+      2.003,
+      1.455,
+      4.247
+    ],
+    "triangles": 36502,
+    "lodTriangles": 8027,
+    "bytes": 1284680,
+    "lodBytes": 265684,
+    "description": "hatchback (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3177,
+        1.3829
+      ],
+      [
+        0,
+        0.3177,
+        -1.341
+      ]
+    ]
+  },
+  "f_hatch_05": {
+    "file": "f_hatch_05.glb",
+    "lod": "f_hatch_05_lod.glb",
+    "size": [
+      1.927,
+      1.44,
+      4.091
+    ],
+    "triangles": 37242,
+    "lodTriangles": 8190,
+    "bytes": 1305604,
+    "lodBytes": 271564,
+    "description": "hatchback (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3086,
+        1.3313
+      ],
+      [
+        0,
+        0.3086,
+        -1.291
+      ]
+    ]
+  },
+  "f_hatch_06": {
+    "file": "f_hatch_06.glb",
+    "lod": "f_hatch_06_lod.glb",
+    "size": [
+      1.984,
+      1.53,
+      4.146
+    ],
+    "triangles": 36580,
+    "lodTriangles": 8045,
+    "bytes": 1289008,
+    "lodBytes": 265788,
+    "description": "hatchback (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3273,
+        1.3486
+      ],
+      [
+        0,
+        0.3273,
+        -1.3077
+      ]
+    ]
+  },
+  "f_hatch_07": {
+    "file": "f_hatch_07.glb",
+    "lod": "f_hatch_07_lod.glb",
+    "size": [
+      1.943,
+      1.48,
+      4.02
+    ],
+    "triangles": 36106,
+    "lodTriangles": 7940,
+    "bytes": 1274384,
+    "lodBytes": 263588,
+    "description": "hatchback (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3302,
+        1.3144
+      ],
+      [
+        0,
+        0.3302,
+        -1.2746
+      ]
+    ]
+  },
+  "f_hatch_08": {
+    "file": "f_hatch_08.glb",
+    "lod": "f_hatch_08_lod.glb",
+    "size": [
+      1.952,
+      1.444,
+      4.168
+    ],
+    "triangles": 37036,
+    "lodTriangles": 8146,
+    "bytes": 1300976,
+    "lodBytes": 267804,
+    "description": "hatchback (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3097,
+        1.3534
+      ],
+      [
+        0,
+        0.3097,
+        -1.3124
+      ]
+    ]
+  },
+  "f_hatch_09": {
+    "file": "f_hatch_09.glb",
+    "lod": "f_hatch_09_lod.glb",
+    "size": [
+      1.976,
+      1.516,
+      4.411
+    ],
+    "triangles": 36578,
+    "lodTriangles": 8045,
+    "bytes": 1288336,
+    "lodBytes": 266424,
+    "description": "hatchback (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.306,
+        1.4398
+      ],
+      [
+        0,
+        0.306,
+        -1.3961
+      ]
+    ]
+  },
+  "f_hatch_10": {
+    "file": "f_hatch_10.glb",
+    "lod": "f_hatch_10_lod.glb",
+    "size": [
+      1.952,
+      1.521,
+      4.3
+    ],
+    "triangles": 36334,
+    "lodTriangles": 7992,
+    "bytes": 1279240,
+    "lodBytes": 263836,
+    "description": "hatchback (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3071,
+        1.4079
+      ],
+      [
+        0,
+        0.3071,
+        -1.3652
+      ]
+    ]
+  },
+  "f_hatch_11": {
+    "file": "f_hatch_11.glb",
+    "lod": "f_hatch_11_lod.glb",
+    "size": [
+      1.917,
+      1.522,
+      4.221
+    ],
+    "triangles": 36468,
+    "lodTriangles": 8020,
+    "bytes": 1281964,
+    "lodBytes": 265100,
+    "description": "hatchback (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "hatch",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3262,
+        1.3752
+      ],
+      [
+        0,
+        0.3262,
+        -1.3336
+      ]
+    ]
+  },
+  "f_limo_00": {
+    "file": "f_limo_00.glb",
+    "lod": "f_limo_00_lod.glb",
+    "size": [
+      2.166,
+      1.465,
+      7.428
+    ],
+    "triangles": 43600,
+    "lodTriangles": 9589,
+    "bytes": 1474292,
+    "lodBytes": 319592,
+    "description": "stretch limousine (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "limo",
+    "kind": "limo",
+    "wheels": [
+      [
+        0,
+        0.36,
+        2.738
+      ],
+      [
+        0,
+        0.36,
+        -2.664
+      ]
+    ]
+  },
+  "f_limo_01": {
+    "file": "f_limo_01.glb",
+    "lod": "f_limo_01_lod.glb",
+    "size": [
+      2.166,
+      1.465,
+      7.476
+    ],
+    "triangles": 40916,
+    "lodTriangles": 8998,
+    "bytes": 1399304,
+    "lodBytes": 297196,
+    "description": "stretch limousine (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "limo",
+    "kind": "limo",
+    "wheels": [
+      [
+        0,
+        0.3597,
+        2.7558
+      ],
+      [
+        0,
+        0.3597,
+        -2.6813
+      ]
+    ]
+  },
+  "f_limo_02": {
+    "file": "f_limo_02.glb",
+    "lod": "f_limo_02_lod.glb",
+    "size": [
+      2.126,
+      1.44,
+      7.197
+    ],
+    "triangles": 38998,
+    "lodTriangles": 8577,
+    "bytes": 1344332,
+    "lodBytes": 280976,
+    "description": "stretch limousine (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "limo",
+    "kind": "limo",
+    "wheels": [
+      [
+        0,
+        0.3516,
+        2.6527
+      ],
+      [
+        0,
+        0.3516,
+        -2.581
+      ]
+    ]
+  },
+  "f_limo_03": {
+    "file": "f_limo_03.glb",
+    "lod": "f_limo_03_lod.glb",
+    "size": [
+      2.126,
+      1.446,
+      7.888
+    ],
+    "triangles": 39996,
+    "lodTriangles": 8796,
+    "bytes": 1367908,
+    "lodBytes": 289684,
+    "description": "stretch limousine (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "limo",
+    "kind": "limo",
+    "wheels": [
+      [
+        0,
+        0.3533,
+        2.9081
+      ],
+      [
+        0,
+        0.3533,
+        -2.8295
+      ]
+    ]
+  },
+  "f_limo_04": {
+    "file": "f_limo_04.glb",
+    "lod": "f_limo_04_lod.glb",
+    "size": [
+      2.168,
+      1.494,
+      7.511
+    ],
+    "triangles": 39938,
+    "lodTriangles": 8783,
+    "bytes": 1366428,
+    "lodBytes": 288520,
+    "description": "stretch limousine (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "limo",
+    "kind": "limo",
+    "wheels": [
+      [
+        0,
+        0.3656,
+        2.7688
+      ],
+      [
+        0,
+        0.3656,
+        -2.694
+      ]
+    ]
+  },
+  "f_limo_05": {
+    "file": "f_limo_05.glb",
+    "lod": "f_limo_05_lod.glb",
+    "size": [
+      2.125,
+      1.44,
+      7.822
+    ],
+    "triangles": 38826,
+    "lodTriangles": 8538,
+    "bytes": 1339320,
+    "lodBytes": 279572,
+    "description": "stretch limousine (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "limo",
+    "kind": "limo",
+    "wheels": [
+      [
+        0,
+        0.36,
+        2.8837
+      ],
+      [
+        0,
+        0.36,
+        -2.8058
+      ]
+    ]
+  },
+  "f_lowrider_00": {
+    "file": "f_lowrider_00.glb",
+    "lod": "f_lowrider_00_lod.glb",
+    "size": [
+      2.116,
+      1.305,
+      5.378
+    ],
+    "triangles": 39416,
+    "lodTriangles": 8668,
+    "bytes": 1389352,
+    "lodBytes": 278388,
+    "description": "lowrider on wire wheels (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.712
+      ],
+      [
+        0,
+        0.34,
+        -1.498
+      ]
+    ]
+  },
+  "f_lowrider_01": {
+    "file": "f_lowrider_01.glb",
+    "lod": "f_lowrider_01_lod.glb",
+    "size": [
+      2.1,
+      1.289,
+      5.185
+    ],
+    "triangles": 40040,
+    "lodTriangles": 8804,
+    "bytes": 1403876,
+    "lodBytes": 280616,
+    "description": "lowrider on wire wheels (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.6503
+      ],
+      [
+        0,
+        0.34,
+        -1.444
+      ]
+    ]
+  },
+  "f_lowrider_02": {
+    "file": "f_lowrider_02.glb",
+    "lod": "f_lowrider_02_lod.glb",
+    "size": [
+      2.132,
+      1.327,
+      5.469
+    ],
+    "triangles": 39872,
+    "lodTriangles": 8768,
+    "bytes": 1400948,
+    "lodBytes": 279536,
+    "description": "lowrider on wire wheels (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.741
+      ],
+      [
+        0,
+        0.34,
+        -1.5234
+      ]
+    ]
+  },
+  "f_lowrider_03": {
+    "file": "f_lowrider_03.glb",
+    "lod": "f_lowrider_03_lod.glb",
+    "size": [
+      2.09,
+      1.281,
+      5.216
+    ],
+    "triangles": 39560,
+    "lodTriangles": 8700,
+    "bytes": 1392640,
+    "lodBytes": 279016,
+    "description": "lowrider on wire wheels (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.6601
+      ],
+      [
+        0,
+        0.34,
+        -1.4525
+      ]
+    ]
+  },
+  "f_lowrider_04": {
+    "file": "f_lowrider_04.glb",
+    "lod": "f_lowrider_04_lod.glb",
+    "size": [
+      2.102,
+      1.291,
+      5.214
+    ],
+    "triangles": 39880,
+    "lodTriangles": 8770,
+    "bytes": 1402532,
+    "lodBytes": 281204,
+    "description": "lowrider on wire wheels (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.6596
+      ],
+      [
+        0,
+        0.34,
+        -1.4521
+      ]
+    ]
+  },
+  "f_lowrider_05": {
+    "file": "f_lowrider_05.glb",
+    "lod": "f_lowrider_05_lod.glb",
+    "size": [
+      2.135,
+      1.327,
+      5.308
+    ],
+    "triangles": 39374,
+    "lodTriangles": 8658,
+    "bytes": 1386244,
+    "lodBytes": 277392,
+    "description": "lowrider on wire wheels (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.6895
+      ],
+      [
+        0,
+        0.34,
+        -1.4783
+      ]
+    ]
+  },
+  "f_lowrider_06": {
+    "file": "f_lowrider_06.glb",
+    "lod": "f_lowrider_06_lod.glb",
+    "size": [
+      2.101,
+      1.29,
+      5.457
+    ],
+    "triangles": 39912,
+    "lodTriangles": 8776,
+    "bytes": 1401692,
+    "lodBytes": 281828,
+    "description": "lowrider on wire wheels (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.7374
+      ],
+      [
+        0,
+        0.34,
+        -1.5202
+      ]
+    ]
+  },
+  "f_lowrider_07": {
+    "file": "f_lowrider_07.glb",
+    "lod": "f_lowrider_07_lod.glb",
+    "size": [
+      2.121,
+      1.281,
+      5.559
+    ],
+    "triangles": 40082,
+    "lodTriangles": 8815,
+    "bytes": 1406368,
+    "lodBytes": 281544,
+    "description": "lowrider on wire wheels (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "lowrider",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.7698
+      ],
+      [
+        0,
+        0.34,
+        -1.5486
+      ]
+    ]
+  },
+  "f_luxury_00": {
+    "file": "f_luxury_00.glb",
+    "lod": "f_luxury_00_lod.glb",
+    "size": [
+      2.104,
+      1.475,
+      5.278
+    ],
+    "triangles": 41400,
+    "lodTriangles": 9105,
+    "bytes": 1424632,
+    "lodBytes": 306348,
+    "description": "luxury sedan (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.37,
+        1.68
+      ],
+      [
+        0,
+        0.37,
+        -1.575
+      ]
+    ]
+  },
+  "f_luxury_01": {
+    "file": "f_luxury_01.glb",
+    "lod": "f_luxury_01_lod.glb",
+    "size": [
+      2.101,
+      1.481,
+      5.294
+    ],
+    "triangles": 38520,
+    "lodTriangles": 8470,
+    "bytes": 1343012,
+    "lodBytes": 281756,
+    "description": "luxury sedan (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3768,
+        1.6852
+      ],
+      [
+        0,
+        0.3768,
+        -1.5799
+      ]
+    ]
+  },
+  "f_luxury_02": {
+    "file": "f_luxury_02.glb",
+    "lod": "f_luxury_02_lod.glb",
+    "size": [
+      2.091,
+      1.471,
+      5.267
+    ],
+    "triangles": 37556,
+    "lodTriangles": 8258,
+    "bytes": 1313808,
+    "lodBytes": 273268,
+    "description": "luxury sedan (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3642,
+        1.6764
+      ],
+      [
+        0,
+        0.3642,
+        -1.5717
+      ]
+    ]
+  },
+  "f_luxury_03": {
+    "file": "f_luxury_03.glb",
+    "lod": "f_luxury_03_lod.glb",
+    "size": [
+      2.131,
+      1.456,
+      5.317
+    ],
+    "triangles": 36608,
+    "lodTriangles": 8051,
+    "bytes": 1290152,
+    "lodBytes": 265344,
+    "description": "luxury sedan (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3688,
+        1.6924
+      ],
+      [
+        0,
+        0.3688,
+        -1.5866
+      ]
+    ]
+  },
+  "f_luxury_04": {
+    "file": "f_luxury_04.glb",
+    "lod": "f_luxury_04_lod.glb",
+    "size": [
+      2.095,
+      1.459,
+      5.293
+    ],
+    "triangles": 41576,
+    "lodTriangles": 9144,
+    "bytes": 1428604,
+    "lodBytes": 307624,
+    "description": "luxury sedan (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3683,
+        1.6849
+      ],
+      [
+        0,
+        0.3683,
+        -1.5796
+      ]
+    ]
+  },
+  "f_luxury_05": {
+    "file": "f_luxury_05.glb",
+    "lod": "f_luxury_05_lod.glb",
+    "size": [
+      2.12,
+      1.474,
+      5.171
+    ],
+    "triangles": 36756,
+    "lodTriangles": 8084,
+    "bytes": 1294124,
+    "lodBytes": 266224,
+    "description": "luxury sedan (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3739,
+        1.6457
+      ],
+      [
+        0,
+        0.3739,
+        -1.5429
+      ]
+    ]
+  },
+  "f_luxury_06": {
+    "file": "f_luxury_06.glb",
+    "lod": "f_luxury_06_lod.glb",
+    "size": [
+      2.091,
+      1.472,
+      5.257
+    ],
+    "triangles": 36796,
+    "lodTriangles": 8092,
+    "bytes": 1294928,
+    "lodBytes": 266312,
+    "description": "luxury sedan (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3647,
+        1.6714
+      ],
+      [
+        0,
+        0.3647,
+        -1.5669
+      ]
+    ]
+  },
+  "f_luxury_07": {
+    "file": "f_luxury_07.glb",
+    "lod": "f_luxury_07_lod.glb",
+    "size": [
+      2.087,
+      1.462,
+      5.401
+    ],
+    "triangles": 37570,
+    "lodTriangles": 8263,
+    "bytes": 1313140,
+    "lodBytes": 273168,
+    "description": "luxury sedan (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3639,
+        1.7193
+      ],
+      [
+        0,
+        0.3639,
+        -1.6119
+      ]
+    ]
+  },
+  "f_luxury_08": {
+    "file": "f_luxury_08.glb",
+    "lod": "f_luxury_08_lod.glb",
+    "size": [
+      2.108,
+      1.46,
+      5.42
+    ],
+    "triangles": 39554,
+    "lodTriangles": 8699,
+    "bytes": 1370320,
+    "lodBytes": 290724,
+    "description": "luxury sedan (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3652,
+        1.7255
+      ],
+      [
+        0,
+        0.3652,
+        -1.6177
+      ]
+    ]
+  },
+  "f_luxury_09": {
+    "file": "f_luxury_09.glb",
+    "lod": "f_luxury_09_lod.glb",
+    "size": [
+      2.103,
+      1.449,
+      5.212
+    ],
+    "triangles": 39448,
+    "lodTriangles": 8676,
+    "bytes": 1365660,
+    "lodBytes": 289720,
+    "description": "luxury sedan (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "luxury",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3781,
+        1.6587
+      ],
+      [
+        0,
+        0.3781,
+        -1.5551
+      ]
+    ]
+  },
+  "f_midsize_00": {
+    "file": "f_midsize_00.glb",
+    "lod": "f_midsize_00_lod.glb",
+    "size": [
+      2.027,
+      1.455,
+      4.891
+    ],
+    "triangles": 36964,
+    "lodTriangles": 8129,
+    "bytes": 1299192,
+    "lodBytes": 267092,
+    "description": "mid-size sedan (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.455
+      ],
+      [
+        0,
+        0.34,
+        -1.4065
+      ]
+    ]
+  },
+  "f_midsize_01": {
+    "file": "f_midsize_01.glb",
+    "lod": "f_midsize_01_lod.glb",
+    "size": [
+      2.02,
+      1.472,
+      4.923
+    ],
+    "triangles": 38902,
+    "lodTriangles": 8556,
+    "bytes": 1351300,
+    "lodBytes": 285020,
+    "description": "mid-size sedan (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3476,
+        1.4672
+      ],
+      [
+        0,
+        0.3476,
+        -1.4183
+      ]
+    ]
+  },
+  "f_midsize_02": {
+    "file": "f_midsize_02.glb",
+    "lod": "f_midsize_02_lod.glb",
+    "size": [
+      2.026,
+      1.471,
+      4.798
+    ],
+    "triangles": 40088,
+    "lodTriangles": 8817,
+    "bytes": 1382896,
+    "lodBytes": 294776,
+    "description": "mid-size sedan (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3394,
+        1.4311
+      ],
+      [
+        0,
+        0.3394,
+        -1.3834
+      ]
+    ]
+  },
+  "f_midsize_03": {
+    "file": "f_midsize_03.glb",
+    "lod": "f_midsize_03_lod.glb",
+    "size": [
+      2.044,
+      1.472,
+      5.033
+    ],
+    "triangles": 37188,
+    "lodTriangles": 8178,
+    "bytes": 1303444,
+    "lodBytes": 269388,
+    "description": "mid-size sedan (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3328,
+        1.5003
+      ],
+      [
+        0,
+        0.3328,
+        -1.4503
+      ]
+    ]
+  },
+  "f_midsize_04": {
+    "file": "f_midsize_04.glb",
+    "lod": "f_midsize_04_lod.glb",
+    "size": [
+      2.032,
+      1.466,
+      4.686
+    ],
+    "triangles": 37930,
+    "lodTriangles": 8343,
+    "bytes": 1322508,
+    "lodBytes": 277752,
+    "description": "mid-size sedan (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3536,
+        1.3973
+      ],
+      [
+        0,
+        0.3536,
+        -1.3508
+      ]
+    ]
+  },
+  "f_midsize_05": {
+    "file": "f_midsize_05.glb",
+    "lod": "f_midsize_05_lod.glb",
+    "size": [
+      2.028,
+      1.443,
+      4.973
+    ],
+    "triangles": 41970,
+    "lodTriangles": 9231,
+    "bytes": 1437680,
+    "lodBytes": 311036,
+    "description": "mid-size sedan (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.348,
+        1.4835
+      ],
+      [
+        0,
+        0.348,
+        -1.434
+      ]
+    ]
+  },
+  "f_midsize_06": {
+    "file": "f_midsize_06.glb",
+    "lod": "f_midsize_06_lod.glb",
+    "size": [
+      2.03,
+      1.451,
+      4.784
+    ],
+    "triangles": 37184,
+    "lodTriangles": 8178,
+    "bytes": 1304460,
+    "lodBytes": 269196,
+    "description": "mid-size sedan (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3415,
+        1.4267
+      ],
+      [
+        0,
+        0.3415,
+        -1.3791
+      ]
+    ]
+  },
+  "f_midsize_07": {
+    "file": "f_midsize_07.glb",
+    "lod": "f_midsize_07_lod.glb",
+    "size": [
+      2.047,
+      1.468,
+      4.748
+    ],
+    "triangles": 39820,
+    "lodTriangles": 8758,
+    "bytes": 1376448,
+    "lodBytes": 292808,
+    "description": "mid-size sedan (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3547,
+        1.416
+      ],
+      [
+        0,
+        0.3547,
+        -1.3688
+      ]
+    ]
+  },
+  "f_midsize_08": {
+    "file": "f_midsize_08.glb",
+    "lod": "f_midsize_08_lod.glb",
+    "size": [
+      2.05,
+      1.471,
+      4.936
+    ],
+    "triangles": 38952,
+    "lodTriangles": 8567,
+    "bytes": 1353520,
+    "lodBytes": 283832,
+    "description": "mid-size sedan (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3256,
+        1.4713
+      ],
+      [
+        0,
+        0.3256,
+        -1.4222
+      ]
+    ]
+  },
+  "f_midsize_09": {
+    "file": "f_midsize_09.glb",
+    "lod": "f_midsize_09_lod.glb",
+    "size": [
+      2.009,
+      1.468,
+      4.969
+    ],
+    "triangles": 40080,
+    "lodTriangles": 8816,
+    "bytes": 1381752,
+    "lodBytes": 293840,
+    "description": "mid-size sedan (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3307,
+        1.4773
+      ],
+      [
+        0,
+        0.3307,
+        -1.4281
+      ]
+    ]
+  },
+  "f_midsize_10": {
+    "file": "f_midsize_10.glb",
+    "lod": "f_midsize_10_lod.glb",
+    "size": [
+      2.033,
+      1.476,
+      4.683
+    ],
+    "triangles": 39866,
+    "lodTriangles": 8767,
+    "bytes": 1375824,
+    "lodBytes": 291848,
+    "description": "mid-size sedan (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3353,
+        1.3965
+      ],
+      [
+        0,
+        0.3353,
+        -1.3499
+      ]
+    ]
+  },
+  "f_midsize_11": {
+    "file": "f_midsize_11.glb",
+    "lod": "f_midsize_11_lod.glb",
+    "size": [
+      2.071,
+      1.456,
+      4.788
+    ],
+    "triangles": 37156,
+    "lodTriangles": 8172,
+    "bytes": 1303476,
+    "lodBytes": 269596,
+    "description": "mid-size sedan (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3539,
+        1.4216
+      ],
+      [
+        0,
+        0.3539,
+        -1.3742
+      ]
+    ]
+  },
+  "f_midsize_12": {
+    "file": "f_midsize_12.glb",
+    "lod": "f_midsize_12_lod.glb",
+    "size": [
+      2.008,
+      1.418,
+      4.942
+    ],
+    "triangles": 37222,
+    "lodTriangles": 8187,
+    "bytes": 1305500,
+    "lodBytes": 270368,
+    "description": "mid-size sedan (variant 13)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3307,
+        1.4712
+      ],
+      [
+        0,
+        0.3307,
+        -1.4221
+      ]
+    ]
+  },
+  "f_midsize_13": {
+    "file": "f_midsize_13.glb",
+    "lod": "f_midsize_13_lod.glb",
+    "size": [
+      2.067,
+      1.451,
+      4.869
+    ],
+    "triangles": 40030,
+    "lodTriangles": 8804,
+    "bytes": 1380292,
+    "lodBytes": 293768,
+    "description": "mid-size sedan (variant 14)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "midsize",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3474,
+        1.4493
+      ],
+      [
+        0,
+        0.3474,
+        -1.401
+      ]
+    ]
+  },
+  "f_minivan_00": {
+    "file": "f_minivan_00.glb",
+    "lod": "f_minivan_00_lod.glb",
+    "size": [
+      2.141,
+      1.785,
+      5.142
+    ],
+    "triangles": 38110,
+    "lodTriangles": 8380,
+    "bytes": 1333076,
+    "lodBytes": 283432,
+    "description": "minivan (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.683
+      ],
+      [
+        0,
+        0.35,
+        -1.53
+      ]
+    ]
+  },
+  "f_minivan_01": {
+    "file": "f_minivan_01.glb",
+    "lod": "f_minivan_01_lod.glb",
+    "size": [
+      2.15,
+      1.816,
+      5.143
+    ],
+    "triangles": 40234,
+    "lodTriangles": 8847,
+    "bytes": 1391616,
+    "lodBytes": 299856,
+    "description": "minivan (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3486,
+        1.6832
+      ],
+      [
+        0,
+        0.3486,
+        -1.5302
+      ]
+    ]
+  },
+  "f_minivan_02": {
+    "file": "f_minivan_02.glb",
+    "lod": "f_minivan_02_lod.glb",
+    "size": [
+      2.149,
+      1.776,
+      4.975
+    ],
+    "triangles": 37928,
+    "lodTriangles": 8343,
+    "bytes": 1327744,
+    "lodBytes": 282608,
+    "description": "minivan (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3419,
+        1.6282
+      ],
+      [
+        0,
+        0.3419,
+        -1.4802
+      ]
+    ]
+  },
+  "f_minivan_03": {
+    "file": "f_minivan_03.glb",
+    "lod": "f_minivan_03_lod.glb",
+    "size": [
+      2.158,
+      1.82,
+      4.973
+    ],
+    "triangles": 42702,
+    "lodTriangles": 9391,
+    "bytes": 1462444,
+    "lodBytes": 319936,
+    "description": "minivan (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3534,
+        1.6271
+      ],
+      [
+        0,
+        0.3534,
+        -1.4792
+      ]
+    ]
+  },
+  "f_minivan_04": {
+    "file": "f_minivan_04.glb",
+    "lod": "f_minivan_04_lod.glb",
+    "size": [
+      2.171,
+      1.747,
+      5.116
+    ],
+    "triangles": 38306,
+    "lodTriangles": 8426,
+    "bytes": 1337764,
+    "lodBytes": 283700,
+    "description": "minivan (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3471,
+        1.6745
+      ],
+      [
+        0,
+        0.3471,
+        -1.5223
+      ]
+    ]
+  },
+  "f_minivan_05": {
+    "file": "f_minivan_05.glb",
+    "lod": "f_minivan_05_lod.glb",
+    "size": [
+      2.139,
+      1.803,
+      5.166
+    ],
+    "triangles": 40808,
+    "lodTriangles": 8974,
+    "bytes": 1404708,
+    "lodBytes": 304220,
+    "description": "minivan (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3528,
+        1.6915
+      ],
+      [
+        0,
+        0.3528,
+        -1.5377
+      ]
+    ]
+  },
+  "f_minivan_06": {
+    "file": "f_minivan_06.glb",
+    "lod": "f_minivan_06_lod.glb",
+    "size": [
+      2.111,
+      1.776,
+      4.971
+    ],
+    "triangles": 42860,
+    "lodTriangles": 9427,
+    "bytes": 1466572,
+    "lodBytes": 321164,
+    "description": "minivan (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3522,
+        1.627
+      ],
+      [
+        0,
+        0.3522,
+        -1.4791
+      ]
+    ]
+  },
+  "f_minivan_07": {
+    "file": "f_minivan_07.glb",
+    "lod": "f_minivan_07_lod.glb",
+    "size": [
+      2.106,
+      1.805,
+      5.148
+    ],
+    "triangles": 43072,
+    "lodTriangles": 9472,
+    "bytes": 1470552,
+    "lodBytes": 321952,
+    "description": "minivan (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "minivan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.3553,
+        1.6851
+      ],
+      [
+        0,
+        0.3553,
+        -1.5319
+      ]
+    ]
+  },
+  "f_muscle_00": {
+    "file": "f_muscle_00.glb",
+    "lod": "f_muscle_00_lod.glb",
+    "size": [
+      2.092,
+      1.387,
+      4.878
+    ],
+    "triangles": 42912,
+    "lodTriangles": 9438,
+    "bytes": 1410576,
+    "lodBytes": 306484,
+    "description": "muscle car (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.6005
+      ],
+      [
+        0,
+        0.36,
+        -1.455
+      ]
+    ]
+  },
+  "f_muscle_01": {
+    "file": "f_muscle_01.glb",
+    "lod": "f_muscle_01_lod.glb",
+    "size": [
+      2.122,
+      1.393,
+      4.846
+    ],
+    "triangles": 44464,
+    "lodTriangles": 9779,
+    "bytes": 1440996,
+    "lodBytes": 312680,
+    "description": "muscle car (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3621,
+        1.5898
+      ],
+      [
+        0,
+        0.3621,
+        -1.4453
+      ]
+    ]
+  },
+  "f_muscle_02": {
+    "file": "f_muscle_02.glb",
+    "lod": "f_muscle_02_lod.glb",
+    "size": [
+      2.117,
+      1.387,
+      4.951
+    ],
+    "triangles": 47868,
+    "lodTriangles": 10528,
+    "bytes": 1547580,
+    "lodBytes": 343448,
+    "description": "muscle car (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3604,
+        1.6247
+      ],
+      [
+        0,
+        0.3604,
+        -1.477
+      ]
+    ]
+  },
+  "f_muscle_03": {
+    "file": "f_muscle_03.glb",
+    "lod": "f_muscle_03_lod.glb",
+    "size": [
+      2.07,
+      1.405,
+      4.901
+    ],
+    "triangles": 47336,
+    "lodTriangles": 10411,
+    "bytes": 1517368,
+    "lodBytes": 335188,
+    "description": "muscle car (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.355,
+        1.6082
+      ],
+      [
+        0,
+        0.355,
+        -1.462
+      ]
+    ]
+  },
+  "f_muscle_04": {
+    "file": "f_muscle_04.glb",
+    "lod": "f_muscle_04_lod.glb",
+    "size": [
+      2.073,
+      1.366,
+      4.882
+    ],
+    "triangles": 45204,
+    "lodTriangles": 9942,
+    "bytes": 1473176,
+    "lodBytes": 324348,
+    "description": "muscle car (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3551,
+        1.6019
+      ],
+      [
+        0,
+        0.3551,
+        -1.4563
+      ]
+    ]
+  },
+  "f_muscle_05": {
+    "file": "f_muscle_05.glb",
+    "lod": "f_muscle_05_lod.glb",
+    "size": [
+      2.074,
+      1.4,
+      4.94
+    ],
+    "triangles": 49248,
+    "lodTriangles": 10831,
+    "bytes": 1573808,
+    "lodBytes": 349572,
+    "description": "muscle car (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3598,
+        1.6211
+      ],
+      [
+        0,
+        0.3598,
+        -1.4737
+      ]
+    ]
+  },
+  "f_muscle_06": {
+    "file": "f_muscle_06.glb",
+    "lod": "f_muscle_06_lod.glb",
+    "size": [
+      2.112,
+      1.394,
+      4.952
+    ],
+    "triangles": 44404,
+    "lodTriangles": 9765,
+    "bytes": 1446492,
+    "lodBytes": 317052,
+    "description": "muscle car (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.359,
+        1.6248
+      ],
+      [
+        0,
+        0.359,
+        -1.4771
+      ]
+    ]
+  },
+  "f_muscle_07": {
+    "file": "f_muscle_07.glb",
+    "lod": "f_muscle_07_lod.glb",
+    "size": [
+      2.127,
+      1.412,
+      4.807
+    ],
+    "triangles": 49218,
+    "lodTriangles": 10825,
+    "bytes": 1573828,
+    "lodBytes": 349908,
+    "description": "muscle car (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3615,
+        1.577
+      ],
+      [
+        0,
+        0.3615,
+        -1.4337
+      ]
+    ]
+  },
+  "f_muscle_08": {
+    "file": "f_muscle_08.glb",
+    "lod": "f_muscle_08_lod.glb",
+    "size": [
+      2.041,
+      1.374,
+      4.979
+    ],
+    "triangles": 43096,
+    "lodTriangles": 9477,
+    "bytes": 1414416,
+    "lodBytes": 307420,
+    "description": "muscle car (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3589,
+        1.6338
+      ],
+      [
+        0,
+        0.3589,
+        -1.4853
+      ]
+    ]
+  },
+  "f_muscle_09": {
+    "file": "f_muscle_09.glb",
+    "lod": "f_muscle_09_lod.glb",
+    "size": [
+      2.089,
+      1.396,
+      4.82
+    ],
+    "triangles": 46576,
+    "lodTriangles": 10244,
+    "bytes": 1500728,
+    "lodBytes": 330384,
+    "description": "muscle car (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "muscle",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3596,
+        1.5813
+      ],
+      [
+        0,
+        0.3596,
+        -1.4376
+      ]
+    ]
+  },
+  "f_pickup_00": {
+    "file": "f_pickup_00.glb",
+    "lod": "f_pickup_00_lod.glb",
+    "size": [
+      2.196,
+      1.825,
+      5.628
+    ],
+    "triangles": 39040,
+    "lodTriangles": 8586,
+    "bytes": 1380892,
+    "lodBytes": 294740,
+    "description": "pickup (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.39,
+        1.848
+      ],
+      [
+        0,
+        0.39,
+        -1.624
+      ]
+    ]
+  },
+  "f_pickup_01": {
+    "file": "f_pickup_01.glb",
+    "lod": "f_pickup_01_lod.glb",
+    "size": [
+      2.229,
+      1.816,
+      5.714
+    ],
+    "triangles": 37552,
+    "lodTriangles": 8259,
+    "bytes": 1339608,
+    "lodBytes": 281444,
+    "description": "pickup (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.3737,
+        1.8762
+      ],
+      [
+        0,
+        0.3737,
+        -1.6488
+      ]
+    ]
+  },
+  "f_pickup_02": {
+    "file": "f_pickup_02.glb",
+    "lod": "f_pickup_02_lod.glb",
+    "size": [
+      2.212,
+      1.777,
+      5.428
+    ],
+    "triangles": 40136,
+    "lodTriangles": 8827,
+    "bytes": 1411036,
+    "lodBytes": 305804,
+    "description": "pickup (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.391,
+        1.7792
+      ],
+      [
+        0,
+        0.391,
+        -1.5635
+      ]
+    ]
+  },
+  "f_pickup_03": {
+    "file": "f_pickup_03.glb",
+    "lod": "f_pickup_03_lod.glb",
+    "size": [
+      2.226,
+      1.833,
+      5.521
+    ],
+    "triangles": 42124,
+    "lodTriangles": 9264,
+    "bytes": 1467872,
+    "lodBytes": 321400,
+    "description": "pickup (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.404,
+        1.8126
+      ],
+      [
+        0,
+        0.404,
+        -1.5929
+      ]
+    ]
+  },
+  "f_pickup_04": {
+    "file": "f_pickup_04.glb",
+    "lod": "f_pickup_04_lod.glb",
+    "size": [
+      2.207,
+      1.794,
+      5.527
+    ],
+    "triangles": 37886,
+    "lodTriangles": 8332,
+    "bytes": 1350612,
+    "lodBytes": 285436,
+    "description": "pickup (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.4014,
+        1.8146
+      ],
+      [
+        0,
+        0.4014,
+        -1.5947
+      ]
+    ]
+  },
+  "f_pickup_05": {
+    "file": "f_pickup_05.glb",
+    "lod": "f_pickup_05_lod.glb",
+    "size": [
+      2.235,
+      1.803,
+      5.918
+    ],
+    "triangles": 38418,
+    "lodTriangles": 8449,
+    "bytes": 1361680,
+    "lodBytes": 290660,
+    "description": "pickup (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.4047,
+        1.9437
+      ],
+      [
+        0,
+        0.4047,
+        -1.7081
+      ]
+    ]
+  },
+  "f_pickup_06": {
+    "file": "f_pickup_06.glb",
+    "lod": "f_pickup_06_lod.glb",
+    "size": [
+      2.188,
+      1.857,
+      5.941
+    ],
+    "triangles": 37510,
+    "lodTriangles": 8250,
+    "bytes": 1339252,
+    "lodBytes": 282172,
+    "description": "pickup (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.3898,
+        1.9511
+      ],
+      [
+        0,
+        0.3898,
+        -1.7146
+      ]
+    ]
+  },
+  "f_pickup_07": {
+    "file": "f_pickup_07.glb",
+    "lod": "f_pickup_07_lod.glb",
+    "size": [
+      2.167,
+      1.815,
+      5.447
+    ],
+    "triangles": 40526,
+    "lodTriangles": 8913,
+    "bytes": 1420692,
+    "lodBytes": 306844,
+    "description": "pickup (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.3841,
+        1.7883
+      ],
+      [
+        0,
+        0.3841,
+        -1.5715
+      ]
+    ]
+  },
+  "f_pickup_08": {
+    "file": "f_pickup_08.glb",
+    "lod": "f_pickup_08_lod.glb",
+    "size": [
+      2.18,
+      1.821,
+      5.631
+    ],
+    "triangles": 38244,
+    "lodTriangles": 8411,
+    "bytes": 1357448,
+    "lodBytes": 289556,
+    "description": "pickup (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.3947,
+        1.849
+      ],
+      [
+        0,
+        0.3947,
+        -1.6249
+      ]
+    ]
+  },
+  "f_pickup_09": {
+    "file": "f_pickup_09.glb",
+    "lod": "f_pickup_09_lod.glb",
+    "size": [
+      2.187,
+      1.866,
+      5.404
+    ],
+    "triangles": 42714,
+    "lodTriangles": 9394,
+    "bytes": 1486288,
+    "lodBytes": 327356,
+    "description": "pickup (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.4025,
+        1.7675
+      ],
+      [
+        0,
+        0.4025,
+        -1.5533
+      ]
+    ]
+  },
+  "f_pickup_10": {
+    "file": "f_pickup_10.glb",
+    "lod": "f_pickup_10_lod.glb",
+    "size": [
+      2.188,
+      1.783,
+      5.789
+    ],
+    "triangles": 38898,
+    "lodTriangles": 8555,
+    "bytes": 1375440,
+    "lodBytes": 293136,
+    "description": "pickup (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.3748,
+        1.9011
+      ],
+      [
+        0,
+        0.3748,
+        -1.6707
+      ]
+    ]
+  },
+  "f_pickup_11": {
+    "file": "f_pickup_11.glb",
+    "lod": "f_pickup_11_lod.glb",
+    "size": [
+      2.216,
+      1.819,
+      5.753
+    ],
+    "triangles": 39850,
+    "lodTriangles": 8764,
+    "bytes": 1404192,
+    "lodBytes": 301744,
+    "description": "pickup (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "pickup",
+    "kind": "pickup",
+    "wheels": [
+      [
+        0,
+        0.3716,
+        1.8893
+      ],
+      [
+        0,
+        0.3716,
+        -1.6603
+      ]
+    ]
+  },
+  "f_police_00": {
+    "file": "f_police_00.glb",
+    "lod": "f_police_00_lod.glb",
+    "size": [
+      2.084,
+      1.619,
+      5.202
+    ],
+    "triangles": 48334,
+    "lodTriangles": 10629,
+    "bytes": 1529884,
+    "lodBytes": 336820,
+    "description": "police cruiser (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "family": "police",
+    "kind": "police",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.5655
+      ],
+      [
+        0,
+        0.35,
+        -1.4645
+      ]
+    ]
+  },
+  "f_police_01": {
+    "file": "f_police_01.glb",
+    "lod": "f_police_01_lod.glb",
+    "size": [
+      2.083,
+      1.603,
+      5.344
+    ],
+    "triangles": 48732,
+    "lodTriangles": 10718,
+    "bytes": 1541472,
+    "lodBytes": 340088,
+    "description": "police cruiser (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "family": "police",
+    "kind": "police",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.6099
+      ],
+      [
+        0,
+        0.35,
+        -1.5061
+      ]
+    ]
+  },
+  "f_police_02": {
+    "file": "f_police_02.glb",
+    "lod": "f_police_02_lod.glb",
+    "size": [
+      2.081,
+      1.589,
+      5.093
+    ],
+    "triangles": 48526,
+    "lodTriangles": 10672,
+    "bytes": 1535412,
+    "lodBytes": 338300,
+    "description": "police cruiser (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "family": "police",
+    "kind": "police",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.5315
+      ],
+      [
+        0,
+        0.35,
+        -1.4327
+      ]
+    ]
+  },
+  "f_police_03": {
+    "file": "f_police_03.glb",
+    "lod": "f_police_03_lod.glb",
+    "size": [
+      2.082,
+      1.6,
+      5.23
+    ],
+    "triangles": 48518,
+    "lodTriangles": 10671,
+    "bytes": 1534116,
+    "lodBytes": 338712,
+    "description": "police cruiser (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "family": "police",
+    "kind": "police",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.5744
+      ],
+      [
+        0,
+        0.35,
+        -1.4728
+      ]
+    ]
+  },
+  "f_police_04": {
+    "file": "f_police_04.glb",
+    "lod": "f_police_04_lod.glb",
+    "size": [
+      2.084,
+      1.616,
+      5.143
+    ],
+    "triangles": 48526,
+    "lodTriangles": 10673,
+    "bytes": 1535720,
+    "lodBytes": 338968,
+    "description": "police cruiser (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "family": "police",
+    "kind": "police",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.5471
+      ],
+      [
+        0,
+        0.35,
+        -1.4473
+      ]
+    ]
+  },
+  "f_police_05": {
+    "file": "f_police_05.glb",
+    "lod": "f_police_05_lod.glb",
+    "size": [
+      2.083,
+      1.607,
+      5.033
+    ],
+    "triangles": 48526,
+    "lodTriangles": 10672,
+    "bytes": 1534664,
+    "lodBytes": 338768,
+    "description": "police cruiser (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "family": "police",
+    "kind": "police",
+    "wheels": [
+      [
+        0,
+        0.35,
+        1.5125
+      ],
+      [
+        0,
+        0.35,
+        -1.4149
+      ]
+    ]
+  },
+  "f_sports_00": {
+    "file": "f_sports_00.glb",
+    "lod": "f_sports_00_lod.glb",
+    "size": [
+      2.088,
+      1.225,
+      4.542
+    ],
+    "triangles": 41790,
+    "lodTriangles": 9191,
+    "bytes": 1433992,
+    "lodBytes": 308760,
+    "description": "sports car (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.335,
+        1.35
+      ],
+      [
+        0,
+        0.335,
+        -1.35
+      ]
+    ]
+  },
+  "f_sports_01": {
+    "file": "f_sports_01.glb",
+    "lod": "f_sports_01_lod.glb",
+    "size": [
+      2.02,
+      1.214,
+      4.338
+    ],
+    "triangles": 41078,
+    "lodTriangles": 9033,
+    "bytes": 1415604,
+    "lodBytes": 303436,
+    "description": "sports car (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3362,
+        1.2884
+      ],
+      [
+        0,
+        0.3362,
+        -1.2884
+      ]
+    ]
+  },
+  "f_sports_02": {
+    "file": "f_sports_02.glb",
+    "lod": "f_sports_02_lod.glb",
+    "size": [
+      2.112,
+      1.243,
+      4.719
+    ],
+    "triangles": 39874,
+    "lodTriangles": 8768,
+    "bytes": 1376532,
+    "lodBytes": 292828,
+    "description": "sports car (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3313,
+        1.4073
+      ],
+      [
+        0,
+        0.3313,
+        -1.4073
+      ]
+    ]
+  },
+  "f_sports_03": {
+    "file": "f_sports_03.glb",
+    "lod": "f_sports_03_lod.glb",
+    "size": [
+      2.108,
+      1.215,
+      4.336
+    ],
+    "triangles": 36106,
+    "lodTriangles": 7941,
+    "bytes": 1279092,
+    "lodBytes": 263800,
+    "description": "sports car (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3385,
+        1.2923
+      ],
+      [
+        0,
+        0.3385,
+        -1.2923
+      ]
+    ]
+  },
+  "f_sports_04": {
+    "file": "f_sports_04.glb",
+    "lod": "f_sports_04_lod.glb",
+    "size": [
+      2.05,
+      1.232,
+      4.517
+    ],
+    "triangles": 41810,
+    "lodTriangles": 9195,
+    "bytes": 1434008,
+    "lodBytes": 308844,
+    "description": "sports car (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3267,
+        1.3466
+      ],
+      [
+        0,
+        0.3267,
+        -1.3466
+      ]
+    ]
+  },
+  "f_sports_05": {
+    "file": "f_sports_05.glb",
+    "lod": "f_sports_05_lod.glb",
+    "size": [
+      2.074,
+      1.216,
+      4.638
+    ],
+    "triangles": 37602,
+    "lodTriangles": 8270,
+    "bytes": 1313784,
+    "lodBytes": 274364,
+    "description": "sports car (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3411,
+        1.3696
+      ],
+      [
+        0,
+        0.3411,
+        -1.3696
+      ]
+    ]
+  },
+  "f_sports_06": {
+    "file": "f_sports_06.glb",
+    "lod": "f_sports_06_lod.glb",
+    "size": [
+      2.08,
+      1.256,
+      4.282
+    ],
+    "triangles": 39612,
+    "lodTriangles": 8711,
+    "bytes": 1369148,
+    "lodBytes": 291332,
+    "description": "sports car (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3417,
+        1.275
+      ],
+      [
+        0,
+        0.3417,
+        -1.275
+      ]
+    ]
+  },
+  "f_sports_07": {
+    "file": "f_sports_07.glb",
+    "lod": "f_sports_07_lod.glb",
+    "size": [
+      2.113,
+      1.23,
+      4.286
+    ],
+    "triangles": 41474,
+    "lodTriangles": 9120,
+    "bytes": 1425896,
+    "lodBytes": 306404,
+    "description": "sports car (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3288,
+        1.2769
+      ],
+      [
+        0,
+        0.3288,
+        -1.2769
+      ]
+    ]
+  },
+  "f_sports_08": {
+    "file": "f_sports_08.glb",
+    "lod": "f_sports_08_lod.glb",
+    "size": [
+      2.099,
+      1.214,
+      4.541
+    ],
+    "triangles": 40058,
+    "lodTriangles": 8810,
+    "bytes": 1381716,
+    "lodBytes": 294504,
+    "description": "sports car (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3323,
+        1.3538
+      ],
+      [
+        0,
+        0.3323,
+        -1.3538
+      ]
+    ]
+  },
+  "f_sports_09": {
+    "file": "f_sports_09.glb",
+    "lod": "f_sports_09_lod.glb",
+    "size": [
+      2.086,
+      1.195,
+      4.576
+    ],
+    "triangles": 37642,
+    "lodTriangles": 8278,
+    "bytes": 1316164,
+    "lodBytes": 275084,
+    "description": "sports car (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3423,
+        1.3644
+      ],
+      [
+        0,
+        0.3423,
+        -1.3644
+      ]
+    ]
+  },
+  "f_sports_10": {
+    "file": "f_sports_10.glb",
+    "lod": "f_sports_10_lod.glb",
+    "size": [
+      2.103,
+      1.252,
+      4.456
+    ],
+    "triangles": 36578,
+    "lodTriangles": 8044,
+    "bytes": 1289064,
+    "lodBytes": 265696,
+    "description": "sports car (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.337,
+        1.3283
+      ],
+      [
+        0,
+        0.337,
+        -1.3283
+      ]
+    ]
+  },
+  "f_sports_11": {
+    "file": "f_sports_11.glb",
+    "lod": "f_sports_11_lod.glb",
+    "size": [
+      2.072,
+      1.216,
+      4.77
+    ],
+    "triangles": 37510,
+    "lodTriangles": 8249,
+    "bytes": 1311112,
+    "lodBytes": 273196,
+    "description": "sports car (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "sports",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3266,
+        1.4225
+      ],
+      [
+        0,
+        0.3266,
+        -1.4225
+      ]
+    ]
+  },
+  "f_stepvan_00": {
+    "file": "f_stepvan_00.glb",
+    "lod": "f_stepvan_00_lod.glb",
+    "size": [
+      2.474,
+      2.876,
+      6.63
+    ],
+    "triangles": 42998,
+    "lodTriangles": 9458,
+    "bytes": 1428944,
+    "lodBytes": 311284,
+    "description": "step van (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "stepvan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.42,
+        2.376
+      ],
+      [
+        0,
+        0.42,
+        -1.716
+      ]
+    ]
+  },
+  "f_stepvan_01": {
+    "file": "f_stepvan_01.glb",
+    "lod": "f_stepvan_01_lod.glb",
+    "size": [
+      2.474,
+      2.814,
+      7.007
+    ],
+    "triangles": 43084,
+    "lodTriangles": 9477,
+    "bytes": 1431960,
+    "lodBytes": 310532,
+    "description": "step van (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "stepvan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.4272,
+        2.5118
+      ],
+      [
+        0,
+        0.4272,
+        -1.8141
+      ]
+    ]
+  },
+  "f_stepvan_02": {
+    "file": "f_stepvan_02.glb",
+    "lod": "f_stepvan_02_lod.glb",
+    "size": [
+      2.474,
+      2.907,
+      6.997
+    ],
+    "triangles": 42918,
+    "lodTriangles": 9440,
+    "bytes": 1428364,
+    "lodBytes": 310300,
+    "description": "step van (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "stepvan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.4158,
+        2.5083
+      ],
+      [
+        0,
+        0.4158,
+        -1.8115
+      ]
+    ]
+  },
+  "f_stepvan_03": {
+    "file": "f_stepvan_03.glb",
+    "lod": "f_stepvan_03_lod.glb",
+    "size": [
+      2.474,
+      2.878,
+      6.462
+    ],
+    "triangles": 43224,
+    "lodTriangles": 9506,
+    "bytes": 1436284,
+    "lodBytes": 313144,
+    "description": "step van (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "stepvan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.4289,
+        2.3157
+      ],
+      [
+        0,
+        0.4289,
+        -1.6724
+      ]
+    ]
+  },
+  "f_stepvan_04": {
+    "file": "f_stepvan_04.glb",
+    "lod": "f_stepvan_04_lod.glb",
+    "size": [
+      2.474,
+      2.911,
+      6.405
+    ],
+    "triangles": 43068,
+    "lodTriangles": 9473,
+    "bytes": 1432380,
+    "lodBytes": 311636,
+    "description": "step van (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "stepvan",
+    "kind": "van",
+    "wheels": [
+      [
+        0,
+        0.4103,
+        2.295
+      ],
+      [
+        0,
+        0.4103,
+        -1.6575
+      ]
+    ]
+  },
+  "f_suv_00": {
+    "file": "f_suv_00.glb",
+    "lod": "f_suv_00_lod.glb",
+    "size": [
+      2.102,
+      1.805,
+      4.988
+    ],
+    "triangles": 37960,
+    "lodTriangles": 8349,
+    "bytes": 1322884,
+    "lodBytes": 277772,
+    "description": "SUV (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.38,
+        1.584
+      ],
+      [
+        0,
+        0.38,
+        -1.5345
+      ]
+    ]
+  },
+  "f_suv_01": {
+    "file": "f_suv_01.glb",
+    "lod": "f_suv_01_lod.glb",
+    "size": [
+      2.098,
+      1.756,
+      4.967
+    ],
+    "triangles": 37230,
+    "lodTriangles": 8188,
+    "bytes": 1305580,
+    "lodBytes": 271224,
+    "description": "SUV (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.361,
+        1.5639
+      ],
+      [
+        0,
+        0.361,
+        -1.515
+      ]
+    ]
+  },
+  "f_suv_02": {
+    "file": "f_suv_02.glb",
+    "lod": "f_suv_02_lod.glb",
+    "size": [
+      2.109,
+      1.838,
+      5.015
+    ],
+    "triangles": 36860,
+    "lodTriangles": 8106,
+    "bytes": 1295236,
+    "lodBytes": 267428,
+    "description": "SUV (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3652,
+        1.5874
+      ],
+      [
+        0,
+        0.3652,
+        -1.5378
+      ]
+    ]
+  },
+  "f_suv_03": {
+    "file": "f_suv_03.glb",
+    "lod": "f_suv_03_lod.glb",
+    "size": [
+      2.097,
+      1.806,
+      5.217
+    ],
+    "triangles": 40112,
+    "lodTriangles": 8822,
+    "bytes": 1381412,
+    "lodBytes": 295076,
+    "description": "SUV (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3606,
+        1.6469
+      ],
+      [
+        0,
+        0.3606,
+        -1.5954
+      ]
+    ]
+  },
+  "f_suv_04": {
+    "file": "f_suv_04.glb",
+    "lod": "f_suv_04_lod.glb",
+    "size": [
+      2.088,
+      1.778,
+      4.756
+    ],
+    "triangles": 37190,
+    "lodTriangles": 8179,
+    "bytes": 1303268,
+    "lodBytes": 269716,
+    "description": "SUV (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3697,
+        1.5007
+      ],
+      [
+        0,
+        0.3697,
+        -1.4538
+      ]
+    ]
+  },
+  "f_suv_05": {
+    "file": "f_suv_05.glb",
+    "lod": "f_suv_05_lod.glb",
+    "size": [
+      2.115,
+      1.797,
+      5.088
+    ],
+    "triangles": 38958,
+    "lodTriangles": 8569,
+    "bytes": 1353288,
+    "lodBytes": 286676,
+    "description": "SUV (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3814,
+        1.6075
+      ],
+      [
+        0,
+        0.3814,
+        -1.5572
+      ]
+    ]
+  },
+  "f_suv_06": {
+    "file": "f_suv_06.glb",
+    "lod": "f_suv_06_lod.glb",
+    "size": [
+      2.072,
+      1.846,
+      5.256
+    ],
+    "triangles": 38922,
+    "lodTriangles": 8561,
+    "bytes": 1351124,
+    "lodBytes": 285904,
+    "description": "SUV (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3958,
+        1.6639
+      ],
+      [
+        0,
+        0.3958,
+        -1.6119
+      ]
+    ]
+  },
+  "f_suv_07": {
+    "file": "f_suv_07.glb",
+    "lod": "f_suv_07_lod.glb",
+    "size": [
+      2.097,
+      1.78,
+      5.254
+    ],
+    "triangles": 37048,
+    "lodTriangles": 8147,
+    "bytes": 1301128,
+    "lodBytes": 270320,
+    "description": "SUV (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3862,
+        1.6537
+      ],
+      [
+        0,
+        0.3862,
+        -1.602
+      ]
+    ]
+  },
+  "f_suv_08": {
+    "file": "f_suv_08.glb",
+    "lod": "f_suv_08_lod.glb",
+    "size": [
+      2.109,
+      1.764,
+      4.897
+    ],
+    "triangles": 41970,
+    "lodTriangles": 9231,
+    "bytes": 1437752,
+    "lodBytes": 311400,
+    "description": "SUV (variant 9)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3762,
+        1.5409
+      ],
+      [
+        0,
+        0.3762,
+        -1.4927
+      ]
+    ]
+  },
+  "f_suv_09": {
+    "file": "f_suv_09.glb",
+    "lod": "f_suv_09_lod.glb",
+    "size": [
+      2.15,
+      1.752,
+      4.872
+    ],
+    "triangles": 39870,
+    "lodTriangles": 8769,
+    "bytes": 1376568,
+    "lodBytes": 295248,
+    "description": "SUV (variant 10)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.388,
+        1.5489
+      ],
+      [
+        0,
+        0.388,
+        -1.5005
+      ]
+    ]
+  },
+  "f_suv_10": {
+    "file": "f_suv_10.glb",
+    "lod": "f_suv_10_lod.glb",
+    "size": [
+      2.078,
+      1.864,
+      4.974
+    ],
+    "triangles": 41830,
+    "lodTriangles": 9201,
+    "bytes": 1433880,
+    "lodBytes": 310148,
+    "description": "SUV (variant 11)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3651,
+        1.575
+      ],
+      [
+        0,
+        0.3651,
+        -1.5258
+      ]
+    ]
+  },
+  "f_suv_11": {
+    "file": "f_suv_11.glb",
+    "lod": "f_suv_11_lod.glb",
+    "size": [
+      2.091,
+      1.778,
+      5.284
+    ],
+    "triangles": 41822,
+    "lodTriangles": 9199,
+    "bytes": 1433564,
+    "lodBytes": 311560,
+    "description": "SUV (variant 12)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "suv",
+    "kind": "suv",
+    "wheels": [
+      [
+        0,
+        0.3986,
+        1.6681
+      ],
+      [
+        0,
+        0.3986,
+        -1.616
+      ]
+    ]
+  },
+  "f_taxi_00": {
+    "file": "f_taxi_00.glb",
+    "lod": "f_taxi_00_lod.glb",
+    "size": [
+      2.03,
+      1.69,
+      4.891
+    ],
+    "triangles": 44446,
+    "lodTriangles": 9776,
+    "bytes": 1456240,
+    "lodBytes": 318716,
+    "description": "taxi (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "kind": "taxi",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.455
+      ],
+      [
+        0,
+        0.34,
+        -1.4065
+      ]
+    ]
+  },
+  "f_taxi_01": {
+    "file": "f_taxi_01.glb",
+    "lod": "f_taxi_01_lod.glb",
+    "size": [
+      2.032,
+      1.702,
+      4.989
+    ],
+    "triangles": 44468,
+    "lodTriangles": 9781,
+    "bytes": 1455300,
+    "lodBytes": 318868,
+    "description": "taxi (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "kind": "taxi",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.4819
+      ],
+      [
+        0,
+        0.34,
+        -1.4325
+      ]
+    ]
+  },
+  "f_taxi_02": {
+    "file": "f_taxi_02.glb",
+    "lod": "f_taxi_02_lod.glb",
+    "size": [
+      2.026,
+      1.665,
+      4.928
+    ],
+    "triangles": 44452,
+    "lodTriangles": 9776,
+    "bytes": 1454848,
+    "lodBytes": 318880,
+    "description": "taxi (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "kind": "taxi",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.4679
+      ],
+      [
+        0,
+        0.34,
+        -1.419
+      ]
+    ]
+  },
+  "f_taxi_03": {
+    "file": "f_taxi_03.glb",
+    "lod": "f_taxi_03_lod.glb",
+    "size": [
+      2.027,
+      1.669,
+      4.68
+    ],
+    "triangles": 44610,
+    "lodTriangles": 9811,
+    "bytes": 1458620,
+    "lodBytes": 319960,
+    "description": "taxi (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "kind": "taxi",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.3952
+      ],
+      [
+        0,
+        0.34,
+        -1.3487
+      ]
+    ]
+  },
+  "f_taxi_04": {
+    "file": "f_taxi_04.glb",
+    "lod": "f_taxi_04_lod.glb",
+    "size": [
+      2.033,
+      1.713,
+      5.036
+    ],
+    "triangles": 44482,
+    "lodTriangles": 9784,
+    "bytes": 1455716,
+    "lodBytes": 319040,
+    "description": "taxi (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "kind": "taxi",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.5005
+      ],
+      [
+        0,
+        0.34,
+        -1.4505
+      ]
+    ]
+  },
+  "f_taxi_05": {
+    "file": "f_taxi_05.glb",
+    "lod": "f_taxi_05_lod.glb",
+    "size": [
+      2.034,
+      1.719,
+      4.832
+    ],
+    "triangles": 44634,
+    "lodTriangles": 9816,
+    "bytes": 1459060,
+    "lodBytes": 319984,
+    "description": "taxi (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "kind": "taxi",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.4413
+      ],
+      [
+        0,
+        0.34,
+        -1.3933
+      ]
+    ]
+  },
+  "f_wagon_00": {
+    "file": "f_wagon_00.glb",
+    "lod": "f_wagon_00_lod.glb",
+    "size": [
+      2.015,
+      1.495,
+      4.987
+    ],
+    "triangles": 38092,
+    "lodTriangles": 8377,
+    "bytes": 1329600,
+    "lodBytes": 278308,
+    "description": "station wagon (variant 1)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.519
+      ],
+      [
+        0,
+        0.34,
+        -1.47
+      ]
+    ]
+  },
+  "f_wagon_01": {
+    "file": "f_wagon_01.glb",
+    "lod": "f_wagon_01_lod.glb",
+    "size": [
+      1.967,
+      1.5,
+      4.814
+    ],
+    "triangles": 37362,
+    "lodTriangles": 8216,
+    "bytes": 1309292,
+    "lodBytes": 271872,
+    "description": "station wagon (variant 2)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.33,
+        1.4744
+      ],
+      [
+        0,
+        0.33,
+        -1.4268
+      ]
+    ]
+  },
+  "f_wagon_02": {
+    "file": "f_wagon_02.glb",
+    "lod": "f_wagon_02_lod.glb",
+    "size": [
+      2.013,
+      1.467,
+      4.872
+    ],
+    "triangles": 37056,
+    "lodTriangles": 8151,
+    "bytes": 1301208,
+    "lodBytes": 268268,
+    "description": "station wagon (variant 3)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3286,
+        1.4898
+      ],
+      [
+        0,
+        0.3286,
+        -1.4417
+      ]
+    ]
+  },
+  "f_wagon_03": {
+    "file": "f_wagon_03.glb",
+    "lod": "f_wagon_03_lod.glb",
+    "size": [
+      2.021,
+      1.519,
+      4.998
+    ],
+    "triangles": 38086,
+    "lodTriangles": 8376,
+    "bytes": 1326928,
+    "lodBytes": 277472,
+    "description": "station wagon (variant 4)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3418,
+        1.5325
+      ],
+      [
+        0,
+        0.3418,
+        -1.4831
+      ]
+    ]
+  },
+  "f_wagon_04": {
+    "file": "f_wagon_04.glb",
+    "lod": "f_wagon_04_lod.glb",
+    "size": [
+      2.009,
+      1.499,
+      5.017
+    ],
+    "triangles": 38280,
+    "lodTriangles": 8419,
+    "bytes": 1333428,
+    "lodBytes": 280352,
+    "description": "station wagon (variant 5)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3364,
+        1.5383
+      ],
+      [
+        0,
+        0.3364,
+        -1.4887
+      ]
+    ]
+  },
+  "f_wagon_05": {
+    "file": "f_wagon_05.glb",
+    "lod": "f_wagon_05_lod.glb",
+    "size": [
+      2.066,
+      1.475,
+      4.953
+    ],
+    "triangles": 39028,
+    "lodTriangles": 8583,
+    "bytes": 1356492,
+    "lodBytes": 287840,
+    "description": "station wagon (variant 6)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3506,
+        1.5183
+      ],
+      [
+        0,
+        0.3506,
+        -1.4693
+      ]
+    ]
+  },
+  "f_wagon_06": {
+    "file": "f_wagon_06.glb",
+    "lod": "f_wagon_06_lod.glb",
+    "size": [
+      2.03,
+      1.521,
+      5.013
+    ],
+    "triangles": 39026,
+    "lodTriangles": 8583,
+    "bytes": 1355844,
+    "lodBytes": 285780,
+    "description": "station wagon (variant 7)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.348,
+        1.5368
+      ],
+      [
+        0,
+        0.348,
+        -1.4872
+      ]
+    ]
+  },
+  "f_wagon_07": {
+    "file": "f_wagon_07.glb",
+    "lod": "f_wagon_07_lod.glb",
+    "size": [
+      2.048,
+      1.471,
+      4.76
+    ],
+    "triangles": 39032,
+    "lodTriangles": 8584,
+    "bytes": 1356000,
+    "lodBytes": 284912,
+    "description": "station wagon (variant 8)",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "family": "wagon",
+    "kind": "car",
+    "wheels": [
+      [
+        0,
+        0.3266,
+        1.4654
+      ],
+      [
+        0,
+        0.3266,
+        -1.4182
+      ]
+    ]
+  },
+  "pickup": {
+    "file": "pickup.glb",
+    "lod": "pickup_lod.glb",
+    "size": [
+      2.162,
+      1.795,
+      5.638
+    ],
+    "triangles": 39752,
+    "lodTriangles": 8741,
+    "bytes": 1400480,
+    "lodBytes": 301108,
+    "description": "full-size pickup with open bed",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "wheels": [
+      [
+        0,
+        0.39,
+        1.848
+      ],
+      [
+        0,
+        0.39,
+        -1.624
+      ]
+    ]
+  },
+  "police": {
+    "file": "police.glb",
+    "lod": "police_lod.glb",
+    "size": [
+      2.062,
+      1.609,
+      4.86
+    ],
+    "triangles": 45592,
+    "lodTriangles": 10023,
+    "bytes": 1475072,
+    "lodBytes": 325372,
+    "description": "police cruiser, two-tone with light bar",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#14181f",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.446
+      ],
+      [
+        0,
+        0.34,
+        -1.3978
+      ]
+    ]
+  },
+  "sedan": {
+    "file": "sedan.glb",
+    "lod": "sedan_lod.glb",
+    "size": [
+      2.062,
+      1.465,
+      4.86
+    ],
+    "triangles": 37228,
+    "lodTriangles": 8183,
+    "bytes": 1306984,
+    "lodBytes": 273492,
+    "description": "mid-size four-door sedan",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.446
+      ],
+      [
+        0,
+        0.34,
+        -1.3978
+      ]
+    ]
+  },
+  "suv": {
+    "file": "suv.glb",
+    "lod": "suv_lod.glb",
+    "size": [
+      2.106,
+      1.765,
+      4.874
+    ],
+    "triangles": 38934,
+    "lodTriangles": 8561,
+    "bytes": 1350592,
+    "lodBytes": 288736,
+    "description": "mid-size SUV",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "wheels": [
+      [
+        0,
+        0.37,
+        1.5035
+      ],
+      [
+        0,
+        0.37,
+        -1.455
+      ]
+    ]
+  },
+  "taxi": {
+    "file": "taxi.glb",
+    "lod": "taxi_lod.glb",
+    "size": [
+      2.062,
+      1.68,
+      4.86
+    ],
+    "triangles": 42452,
+    "lodTriangles": 9334,
+    "bytes": 1409652,
+    "lodBytes": 304700,
+    "description": "yellow cab with roof sign",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.446
+      ],
+      [
+        0,
+        0.34,
+        -1.3978
+      ]
+    ]
+  },
+  "van": {
+    "file": "van.glb",
+    "lod": "van_lod.glb",
+    "size": [
+      2.141,
+      2.145,
+      5.34
+    ],
+    "triangles": 37402,
+    "lodTriangles": 8224,
+    "bytes": 1311648,
+    "lodBytes": 277404,
+    "description": "high-roof delivery van",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": null,
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.855
+      ],
+      [
+        0,
+        0.36,
+        -1.59
+      ]
+    ]
+  }
+}

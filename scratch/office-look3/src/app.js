@@ -22,7 +22,8 @@ const waiting = {}; let seq = 0;
 if (typeof window !== 'undefined') window.__fromApp = (m) => { const w = m && waiting[m.id]; if (!w) return; delete waiting[m.id]; clearTimeout(w.t); w.res(m); };
 function ask(type, extra, ms) { return new Promise((res) => { const id = ++seq; waiting[id] = { res, t: setTimeout(() => { delete waiting[id]; res({ error: 'The app did not answer (update Empire OS).' }); }, ms) }; post({ type, id, ...extra }); }); }
 // record until he goes quiet; resolves {text} or {error}
-export function listen() { return inApp() ? ask('listen', {}, 150e3) : Promise.resolve({ error: 'The mic works inside the Empire OS app.' }); }
+// long: no time limit and no silence stop (he ends it with stopListening); waits as long as he talks
+export function listen(opts = {}) { const long = !!(opts && opts.long); return inApp() ? ask('listen', long ? { long } : {}, long ? 24 * 3600e3 : 150e3) : Promise.resolve({ error: 'The mic works inside the Empire OS app.' }); }
 export function stopListening(discard = false) { if (inApp()) post({ type: 'listenStop', discard }); }
 // a reply out loud in that persona's own voice (userText = what he said, for A.R.A.'s script pass)
 export function say(persona, text, userText = '') { if (inApp()) post({ type: 'speak', persona, text, userText }); }

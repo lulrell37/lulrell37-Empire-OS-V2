@@ -1,0 +1,551 @@
+# Empire City: everything the owner has asked for (ledger)
+
+Written 2026-12-18 by reading PROGRESS.md (every "His ask", "Owner ask/asks/additions", "Sims pack comparison", "Next", "Plan"
+and "Open questions" section), the git log of `game/empire-city-rebuild`, and the code in `src/`. A line is **DONE** only where
+the code was checked (file and identifier named). **PARTLY** says what exists and what is missing. **NOT STARTED** means no code
+for it was found (often only a plan in PROGRESS.md). Dates are 2026-12-17 unless said otherwise. Nothing here is published to his
+phone yet: the branch is not pushed or published (PROGRESS "Where the work is").
+
+Status format: `[DONE]`, `[PARTLY]`, `[NOT STARTED]`.
+
+---
+
+## Standing rules (apply to every piece; not tasks)
+
+1. **Highest quality, no rushing.** "The most detail, the most depth, attention to detail at the max for everything. Take your
+   time, do not rush." "Highest quality on everything." Each piece is built, checked in pictures, tested, committed before the next.
+2. **No blocks and no cylinders at all.** Nothing may read as a box or tube stand-in: people, furniture, buildings, props, cars,
+   trees. Real CC0 models or properly modelled geometry with bevels and photo materials, and audit what's already there.
+   *Currently broken in code:* (the traffic is now Blender models, 2026-12-18) the crowd is
+   simple instanced bodies (`people.js` `class Crowd`, `crowdGeos`), and **Mr. Burrus and Dion are still the simple jointed
+   figures** (`main.js` `player=makeFigure(...)`, `figs.dion=makeFigure(...)`).
+3. **Today's A.R.A. render is the floor:** nothing in the game lower in detail than `tools/characters/build_ara_v2.py` + `ara_hq/`.
+4. **Runs on his tablet, GTA style:** full detail near him, cheap stand-ins far away, load ahead / unload behind.
+5. **Downloads allowed:** free / CC0 packs (Poly Haven, ambientCG, Kenney, KayKit, Quaternius); licences kept; big files in
+   `assets/` (gitignored), fetched by scripts, never committed.
+6. **Show him as you go:** after each finished piece, small pictures to Drive › "Claude code" (folder id
+   1vN71Tp5SmrnQPScRdKghmFptBGnZTyeP), named "Empire City – <piece> – <what>.png"; don't wait for him.
+7. **Never full-quality renders on this 8 GB machine:** `?q=low`, small window, memory watchdog (`lib.mjs` crash guards).
+8. **Privacy:** photos of real people stay in `/home/runner/workspace/private-photos/`, never committed.
+9. **Don't push to GitHub or publish the city without asking him.** Publishing = his phone sees it.
+10. **Our own designs only:** no GTA / Sims / DC / Elden Ring / brand assets, names or logos copied or renamed; invented names.
+11. **Declined (told him):** teen pregnancy, explicit content (Wicked Whims), renamed copies of brand / Sims CC models.
+12. **Seasons, weather and holidays follow real life** (Eastern time), plus our own made-up holidays.
+13. **He never kneels or bows** (to Doom or anyone).
+14. **Adults only for romance / intimacy; jiggle physics adults only.**
+
+---
+
+## 1. Characters and bodies
+
+- [IN PROGRESS] **EVERYONE in the game, personas and NPCs, has a real body at the level of the last A.R.A. Blender render** (owner,
+  2026-12-18, repeated: "everyone in the game, personas and NPCs, is supposed to have a real body, the same level of detail as the
+  last A.R.A. render in Blender"; first asked 2026-12-17: "the level of depth we went into for ara i want for all people in the
+  world, may take longer but it will be worth it. as far as looks just randomize for the npcs and people we dont have pics for").
+  Reference: Drive › Claude code › `ARA_blender_front/face/side/back/hands/feet.png`. Not met yet: every `makeFigure(` call is still a
+  simple figure (Mr. Burrus, Dion, Batman x3, office personas without a photo body, S.C.O.U.T. and P.U.L.S.E., places' people, the
+  suspect, the knocked-down / talking stand-ins) and the whole street crowd (`people.js` `Crowd`); the 14 photo bodies are the older
+  level. Order: A.T.L.A.S. (first through the reusable pipeline), Mr. Burrus, the other personas, Dion and family, Batman / Doom, then
+  the randomized NPC generator with far copies for the crowd.
+- **A.R.A.'s ONLY reference photo** (owner, 2026-12-18: "that is the correct photo going forward"): Drive › Claude code ›
+  SIDE VIEW, added by him 2026-12-18 ("make it based off that cuz i dont like any of these renders"): Drive `ara side view.jpg` (id
+  `1haS6RTTYCFWPLSmJJo8rEEcVWocmBEBL`), saved as `private-photos/ara-side.jpg`; her side outline is measured from it. FRONT:
+  `grok_1797270324548.jpg` (id `1YY3x0E3u1rhJeBJ-XZEp53sFzR8D1ZdF`), saved as `private-photos/ara.jpg` (the Dec 11 one is
+  `ara-old-dec11.jpg`: don't use it). Tall black patent platform heels. His edits on top of the photo are in `fixes` in
+  `tools/characters/people/ara.json`: shoulders, chest, skirt, shirt, thighs, calves, face, and a much fuller backside.
+- [DONE] **J.A.R.V.I.S. has no body**: he is the clickable AI button (`bJarvis`) and the phone (owner, repeated 2026-12-18). Never build one.
+- **Written looks for everyone he sent photos of**: Drive note "Persona Look References.md" (id `1pCCp7Zp7Sk1BqfLxs_j1zmbJaXZZJCxe`):
+  H.A.V.E.N., A.R.A., S.E.L.E.N.E., Jackie, S.T.E.P.H.A.N.I.E., A.I.S.H.A., residents 1-4, Elisa, the two clones, the lab staff. Later
+  canon in PROGRESS wins where they differ. Hand him one labelled full-body picture per person. Characters that belong to a
+  film, comic or game (Batman, Doom, Spock, H.A.V.E.N.'s "Dr. Ziegler" reference) get our own original design, not a copy.
+- **The photos he sent J.A.R.V.I.S. on Dec 11 are found** (2026-12-18): left panel of the `<id>-side-by-side.png` pictures in Drive folder
+  `1Qe9CzPpYeXVrQL4k8eokFIgZklPLCsBC` (A.R.A., S.E.L.E.N.E., S.T.E.P.H.A.N.I.E., A.I.S.H.A., H.A.V.E.N., Jackie = muse1, residents 1-4),
+  cropped to `private-photos/<name>.jpg` (never committed). Don't ask him for them again. The same pictures show the old models next
+  to the photos: grim faces, broken hands, torn clothes, wrong skin tones. Every one of them gets rebuilt. No photo: R.O.G.U.E. (described below),
+  T.A.L.O.N., S.C.O.U.T., P.U.L.S.E. and the rest (looks are ours to make up). Brand logos in the photos are left off.
+- [DONE 2026-12-18, not published] **Fixes from the Dec 18 city pictures** (his words: "Loooking good, only things i se is minor, the food stand and
+  stufio front and probably the elvetor at the front of the office look weird they are still the old blocky designs with no detail.
+  Trees go thouh some building. and make sure the eheels of the cars actually move when car is driving. and i think that tan stuff
+  is sand, lets add some more detail their"): food stand, The Studio front, office front elevator, trees clear of buildings,
+  car wheels turning (and steering) while driving, detailed sand.
+- [NOT STARTED] **H.A.V.E.N. keeps her name** (his own, 2026-12-18; the picture was based on a game character, the rest he generated).
+  Her body is our own design: `tools/characters/people/haven.json`.
+- [NOT STARTED] **R.O.G.U.E. is a goth girl** (owner, 2026-12-18: "kinda goth girl", baggy alt-streetwear vibe; no photo). Our own
+  original face, not a real person's: `tools/characters/people/rogue.json`.
+- **Dion has no photo; his description is the spec**: heavyset, long hair up in a bun, skin a little darker than S.T.E.P.H.A.N.I.E.'s
+  (`tools/characters/people/dion.json`). Don't ask for a picture.
+- [NOT STARTED] **A.T.L.A.S. from his photo** (Drive › Claude code › `atlas.jpg`, 2026-12-18; private copy in `private-photos/`): deep
+  brown skin, long black waves with a middle part, tortoiseshell glasses, warm smile, fitted black long-sleeve dress with a white
+  pointed collar and white cuffs, sheer black knee socks, black strappy heels.
+- [PARTLY] "Characters like today's A.R.A. render, for everyone we have pictures for, plus Dr. Doom and Batman." The A.R.A. Blender
+  pipeline exists (`tools/characters/build_ara_v2.py`, `ara_hq/`) and A.R.A. was rebuilt in game (merged worker 470/474). The photo
+  specs in `tools/characters/characters.json` cover 14 people (haven, ara, selene, muse1, stephanie, aisha, resident1-4, elisa,
+  dina, deandre, dino) on the older photo-built rig; they have not been rebuilt to A.R.A.'s new level. **No spec for Dr. Doom or
+  Batman.** 4 test-sims checks for A.R.A.'s new outfit still failed after the merge.
+- [NOT STARTED] **His own character from his 2 photos, with his outfits.** The photos are in Drive › Claude code (`me.png`, `me.jpg`, Dec 17); no spec, and he is still
+  the simple figure (`main.js` `player=makeFigure`).
+- [NOT STARTED] **Dion on a real body** (named in the "audit what's already there" rule: "him and Dion are still the simple
+  figures"). `figs.dion=makeFigure(...)` in `main.js`.
+- [PARTLY] **A.R.A.-level depth for every person; randomize looks for people without photos.** Create-A-SIM bodies exist
+  (`simSpec.js`, `simBody.js` `SimBody`, `simShape.js`) and household members without photos get one (`main.js` `figFor`). The
+  parametric Blender generator (seed → sex, age, build, skin, face, hair, clothes by class/job, LOD chain hero/near/crowd) does not
+  exist, and the street crowd is still simple instanced figures (`people.js` `Crowd`).
+- [DONE] Character level of detail / streaming: full-detail copy near, light copy beyond (`rigged.js` `LOD_NEAR`, `LOD_FAR_HIDE`,
+  `CHAR_PREFETCH`; `stream.js`).
+- [PARTLY] Skin under clothes fix (worker 475): merged (`tools/characters/retaper.js`), but built characters still have the old
+  inset until retaper is run in Blender (PROGRESS "Open items").
+- [NOT STARTED] **Jiggle physics** (spring bones on adult rigs: chest, hips/glutes, belly, thighs, plus hair, ponytails, capes,
+  coats, earrings, loose clothes; scaled by body type and clothing; adults only, never kids or teens). No spring-bone code found.
+
+## 2. Households, family, aging, life stages
+
+- [DONE] Households button replaces "Play as …": lists households, play as any member (`sim.js` `HOUSEHOLD_NAMES`,
+  `HOUSEHOLD_ORDER`; `simui.js`; `test-households.mjs`).
+- [DONE] Households panel shows portrait cards of every member, like The Sims (`main.js` studio-headshot portraits near line 156;
+  `out/households-panel.png`).
+- [DONE] Create characters (`sim.js` `createCharacter`, `simCreator.js` Create-A-Empire SIM, `test-sims.mjs`).
+- [PARTLY] **Create-A-Sim: every part of the body has sliders** (owner, 2026-12-18: "Every part of the body should have sliders and
+  customizabiliy"; "why are there no sliders for the face ?": the 15 face sliders sit under five rows of portraits). Today 19 body + 15
+  face. To add: traps, shoulder caps, back, ribcage, bust height / spacing, love handles, glute height / width, inner thigh, knees,
+  ankles, elbows, wrists, fingers, foot width, torso length; brows, eye shape / tilt / height / depth, nose bridge / tip / nostrils,
+  mouth width / height / corners, upper and lower lip, cheekbones, jaw angle, chin width, ears; hair length and volume. Grouped by
+  body part, sliders visible first (portraits one sideways row; `cards strip` class is in, its CSS is not). No bust / hip / glute sliders on child bodies.
+- [DONE] Family tree shows only the family of the character being played (`sim.js` `familyOf`, used in `simui.js`).
+- [DONE] He is 25, a young adult; automatic aging OFF; aging up only by birthday cake (buy / bake, light candles, blow out)
+  (`cake.js`, `sim.js` `ageUp`, `test-cake.mjs`).
+- [DONE] Ages: teen 13-19, young adult from 20; romance by age 18+ (`sim.js` `ageOf`, `canRomance`).
+- [DONE] DeAndre is a young adult with girlfriend Kiara and baby girl Amara (names good for now, he said 2026-12-18) as a household (`sim.js` lines
+  59-61, `apt_deandre`). Their apartment as a place: see Homes.
+- [DONE] Dion's household canon: Dion married to Elisa and Dina, Dino; "Alicia" = Elisa (he confirmed 2026-12-18; the spelling is **Elisa**)
+  (`sim.js` `CANON`).
+- [NOT STARTED] Family name **Lyman** for Dion, Dina, Elisa, Dino, DeAndre, Stephanie, Koby (no "Lyman" anywhere in `src/`).
+- [DONE] Dion has **two wives**, Elisa and Dina, both married to him and partners with each other (`sim.js` `CANON_BONDS`:
+  dion-elisa married, dion-dina married, elisa-dina steady).
+- [NOT STARTED] Stephanie is Elisa's daughter and Dion's stepdaughter; her dad **Marcus "Mook" Reynolds** (rival crew head), both
+  she and Elisa hate him (no "Mook" / "Reynolds" in code).
+- [NOT STARTED] **Koby's household:** Koby (Dion's little brother, head of the drug crew), girlfriend **India** (brown skin, slim
+  with a curvy lower body), son **Isaiah** (infant/toddler). Only "Koby's crew" exists as the street-loan lender (`sim.js` `shark`).
+- [NOT STARTED] **Koby's crew:** Rashad "Shad" Bell, Malik "Moose" Grant, Darius "D-Roc" Lane, Terrence "T" Moore.
+- [NOT STARTED] **Rival crew of 5:** Mook, Trey "T-Bone" Walker, Jamal "Slim" Hayes, Andre "Dre" Price, Lamont "Monty" Fields;
+  territory, beefs, fights.
+- [NOT STARTED] Kiara's **twin Kiana** and their mom **Denise Carter** (single, low income, low-income apartment).
+- [NOT STARTED] Dina = stay-at-home mom; Elisa = luxury clothes designer (label, studio, runway); Dion famous, retired from the
+  drug game, owns a **rap studio**.
+- [NOT STARTED] DeAndre is a fairly well-known **streamer** (PC, cameras, ring light, mic; streams, followers grow, career =
+  streamer). Kiara works in the **eco field** (confirm "eco" vs economics with him).
+- [PARTLY] Pregnancy and birth: pregnancy, **trimesters like The Sims** (`sim.js` `TRI`), birth choice hospital ($250) or home
+  birth with a midwife (`sim.js` `haveBaby(…, where)`, `test-birth.mjs`) DONE; "once Empire General is built, the couple goes there
+  for a maternity scene" not done (no hospital building).
+- [PARTLY] Growing Together / Parenthood: raising kids exists in the life sim (`lifeplay.js` raise options); infant → toddler →
+  child milestones, potty training, character values, sibling rivalry, parenting choices not found.
+- [NOT STARTED] Life & Death: death (old age, accidents, starvation), our own reaper, funerals, ghosts, wills and inheritance,
+  grief, bucket lists (no death / reaper / funeral / ghost code).
+
+## 3. Homes, interiors, build mode, real estate
+
+- [DONE] **His home: no more suburbs; a penthouse in the city on one of the towers**, two floors, stairs, elevator to the street
+  (`homePlans.js` `PENTHOUSE`, `interior.js` `buildInterior`, `furnish.js` `furnishPenthouse`, `test-penthouse.mjs`).
+- [DONE] Penthouse real fixtures (37 Blender models, CC0) shipping in the build (`estateCatalog.js` ECAT entries, `furnish.js`).
+- [DONE] Penthouse main level: big arches instead of doors; doors only on bedrooms and bathrooms (`homePlans.js` / `interior.js`
+  arch openings; commit f0c84be).
+- [DONE] Modern kitchen with upper cabinets (handleless walnut, stone counters, uppers to the ceiling, induction, built-in hood,
+  island) (`tools/interiors/kitchen_modern.py`, `estateCatalog.js`, `furnish.js`).
+- [DONE] Penthouse window rework from his notes (commit 705cd5e).
+- [DONE] **Private garage** under the tower at street level, elevator up to the penthouse, whatever is parked there stays
+  (`homePlans.js` `PENT_GARAGE`, `GARAGE_BAYS`, `GARAGE_ELEV`; `furnish.js` `furnishGarage`; `test-garage.mjs`), quality pass done.
+- [PARTLY] Houses with garages have working ones; storing things other than the car in a garage waits on an inventory.
+- [DONE] Door locks on his home and car (lock / unlock, leave and lock up, knock on someone else's locked door)
+  (`locks.js`, `breakInRisk`, `test-locks.mjs`). [PARTLY] "Doors of every home can be locked": his own door and car only.
+- [DONE] Sims-style walls button: Walls up / Cutaway / Walls down inside homes (`textures.js` `WALLCUT`, `main.js` walls button,
+  `test-garage.mjs`).
+- [DONE] Stairs walked tread by tread; interior doors swing on hinges (commit d749c9d, `interior.js`).
+- [NOT STARTED] **Dion's mansion in Empire Hills** (not the little house); no mansion plan in `homePlans.js` yet.
+- [NOT STARTED] **Jackie's mansion in Empire Hills** (owner, 2026-12-18: "Give her a mansion in Empire Hills"): modelled like the
+  houses (no blocks), with real rooms and furniture, its own gate, drive and grounds.
+- [NOT STARTED] **Apartments in the city**, including DeAndre's (he, Kiara, Amara). `apt_deandre` is only a household id in
+  `sim.js`; no building, plan or interior.
+- [NOT STARTED] **A.R.A.'s own city apartment**, detailed and furnished like the penthouse, with a city view.
+- [PARTLY] **Every building has real interiors** (rooms, detail, several floors; "not big open boxes"). Interiors exist for the
+  office (Empire Tower), the penthouse, the garage, his old house and Dion's house (`home.js`), Wayne Manor and the Batcave
+  (`estates.js` `wayneInterior`, `places_a.js` `buildCave`), Stephanie's mansion and the lab (`estates2.js` `villaInterior`,
+  `places_b.js` `buildLab`), the chapel (`estates2.js` `chapelInterior`), Castle Doom (`estates.js` `doomInterior`). The downtown
+  towers, shops and The Studio have no walk-in interiors.
+- [PARTLY] **No two houses alike, inside and out** (owner, 2026-12-18: "all houses should not look the same inside out").
+  REBUILT IN BLENDER (owner, 2026-12-18: "they look like they are in a roblox game… rule number one is the highest quality of
+  detail"): every design is now a real modelled house (`tools/homes/homekit.py` + `homes.py` → `assets/models/homes/<id>.glb` +
+  `_lod.glb`): modelled barrel / shingle / standing-seam roofs with fascia, soffits, gutters and downspouts, rafter tails and knee
+  braces, windows with casings, sills, sashes, muntins and curtains, panelled doors with hardware, turned balusters, columns,
+  shutters, chimneys with caps, cornices with dentils, lap siding / board-and-batten / stucco / brick / fieldstone photo materials.
+  In game (`homeModels.js`): one InstancedMesh per material per design, full model within 70 m, LOD beyond, per-lot colours through
+  instance colours on the paint_* / tint_roof_* materials; yards, drives, fences and nav still per lot (`buildGlbHome`).
+  Earlier procedural version (2026-12-18, `houses.js`, kept as the fallback for a design with no model): 9 designs (Miami modern, Spanish Revival villa, South Beach deco cottage,
+  craftsman bungalow, mid-century ranch, Georgian colonial, modern farmhouse, Key West conch, Brickell townhouse) with framed windows,
+  real doors, porches, garages, balconies, shutters, chimneys, clay tile / metal / shingle roofs; every lot draws its own colours,
+  materials, mirror image, driveway, fence / wall / hedge and mailbox from its seed; no two neighbours share a design; 65 suburb lots.
+  INSIDE NOT YET: stage 2 = a floor plan per design, finishes and furniture per house, enterable (built when he walks in).
+- [DONE] **A gallery of homes, placed by him in build mode** (2026-12-18, `buildmode.js`, `test-build.mjs`: Build button in the
+  Suburbs, lot outlines, tap a lot → gallery with a picture of every design → Place / New look / Bulldoze / Original, free, saved
+  in `sim.s.lots`). Original wording (owner, 2026-12-18: "a gallery for homes I have you build but
+  we don't place yet, then in build mode I can place or bulldoze lots"): Claude designs homes into a catalog (styles, floor plans,
+  pictures) that sit unplaced; in build mode he taps a lot and places a design from the gallery, or bulldozes the lot to an empty
+  one; saved with his game.
+- [PARTLY] **Build mode** (lots only so far, 2026-12-18: place a home from the gallery, new look, bulldoze; `buildmode.js`. Still to do: Sims-style pick up / move / rotate / delete / sell, catalog with prices, swap pieces, grid snap,
+  doorway checks, wall colour and floor swaps, undo/redo, saved per home, touch and PS5 controls).
+- [NOT STARTED] **Real estate agents** (agent NPC and office, listings by neighbourhood with photos, viewings, mortgage, sell with
+  fee, rent out).
+- [PARTLY] **Own more than one home** and switch between them, bills per home. A property list you can buy from exists
+  (`sim.js` `PROPERTY`, `property` array, "Own a property" goals); travelling between several owned, separately furnished homes
+  and bills per home not found.
+- [NOT STARTED] Lawn and yard upkeep (grass growth stages, weeds, mower push / ride-on, edging, hedges, autumn leaves, sprinklers,
+  gardener, HOA notes, curb appeal).
+- [NOT STARTED] For Rent: be a landlord (units, tenants, repairs).
+- [NOT STARTED] Dream Home Decorator career.
+
+## 4. Areas, city map and look
+
+- [DONE] Separate areas, Sims style, with loading screens (`areas.js` `AREAS`, `AreaSplit`, `EXITS`; `test-areas.mjs`).
+- [DONE] GTA-style streaming near him, unload far (`stream.js`, 200 m load / 380 m unload).
+- [DONE] **Miami look and vibe ("gta 6 miami look and vibe")**: sun-bleached coastal city, palm-lined boulevards, pastel
+  art-deco blocks, neon signs, beach and boardwalk on the ocean side, marinas and causeways, humid haze, pink-orange sunsets,
+  magenta/teal neon at night, wet-street reflections, filmic colour grade, more palms, sports cars and boats, beach crowds.
+  DONE: Blender coconut and royal palms on the medians, islands, sidewalks and waterfront; the Bayshore beach with a promenade
+  (commit 8291f40). Pastel deco blocks downtown DONE (facade kit, modelled bays near). Marina and boats DONE 2026-12-18 (`tools/city/marine.py`,
+  `marina.js`, `test-marina.mjs`: lofted-hull bowrider, centre console, flybridge yacht, sloop, jet ski side-tied to floating docks on
+  the river's north bank, riding the swell). Neon DONE 2026-12-18 (`tools/city/neon.py`, `neon.js`, `test-neon.mjs`: 127 Blender signs on downtown facades, deco blades HOTEL / BAR / DINER, script "Nights" / "Cocktails", flamingo, palm, cocktail glass, OPEN window signs, one "Empire Palms" marquee; soft by day, bright with bloom at night). Docks walkable DONE 2026-12-18 (nav opened over the docks, he stands at deck height, `MARINA` in world.js). Causeway DONE 2026-12-18 (`tools/city/bridge.py`, `bridges.js`, `test-bridges.mjs`: both river bridges are Blender causeways, cambered deck on piers, lane lines, coral sidewalks, deco parapets, teal rails, deco lamps and pylons; feet and wheels follow the deck). Haze / grade / sunsets DONE 2026-12-18 (`sky.js` Miami keys: humid pale horizon, long golden hour, peach-coral-pink-violet dusk with a sun glow band, thicker haze; `post.js` grade pass: saturation, teal shadows, warm highlights, S-curve, vignette). Miami look: all items built; pictures with the post effects follow once the car build frees memory.
+- [PARTLY] **Fewer straight roads:** DONE 2026-12-18 in code (`roads.js` network, `roadmesh.js` geometry, `lots.js` frontage):
+  a curved ring road, Bayshore Boulevard along the water with a palm median and a roundabout at Empire Avenue, a second
+  roundabout at the east exit, diagonals, curving streets, suburb crescents with cul-de-sacs, a winding estate road; painted lanes,
+  zebra crossings and stop lines at every junction, kerbs that follow every curve, raised sidewalks; buildings and houses face
+  the road they stand on. Small grid kept only round Empire Tower, The Studio and his penthouse tower. Beach, promenade, marina and palms DONE since.
+  Still to do: the income-level neighbourhoods.
+- [PARTLY] **More areas by income level** (projects / rowhouse, middle-class suburb, old-money estates, downtown arts/lofts,
+  waterfront, trailer park / rural edge), each laid out like a real one, never one street with 1-2 houses. Research spec written
+  (`NEIGHBORHOODS.md`); none built.
+- [PARTLY] **Empire Hills** area (estates, gated, country club). Empire Wood is now called Empire Hills (owner, 2026-12-18:
+  "that's what we're changing Empire Wood to"; the code's id stays `empirewood` so saves keep working). Wayne Manor and
+  S.T.E.P.H.A.N.I.E.'s mansion are there. Still to do: estate lots and hills, the gatehouse, the country club, Dion's and Jackie's
+  mansions.
+- [PARTLY] **Terrain with real relief** (hills, valleys with streams, mountains on the horizon, ridges between areas as real
+  hills). Wooded ridges between areas exist (`world.js` `buildEdges`); no heightmap terrain.
+- [NOT STARTED] **Industrial district** (river / docks): factories, warehouses, port with cranes and containers, rail yard,
+  scrapyard, power plant, shift workers, industrial careers, crew meetings.
+- [NOT STARTED] **Police**: precinct downtown (front desk, offices, interrogation, cells, sally port), patrol cars, officers on
+  beats, real responses, chases, arrests, cell, bail at the desk, police career rookie → chief. Today police exist only as text and
+  heat in the street-crime rules (`sim.js` "🚓 Police! … in jail").
+- [NOT STARTED] **Military base** outside the city (gate, barracks, motor pool, armoury, training yard, range, helipad,
+  hangar), soldiers, military career, off limits without clearance.
+- [NOT STARTED] **Hospital (Empire General)**: ER and ambulance bay, triage, exam rooms, OR, ward, maternity, pharmacy,
+  cafeteria, roof helipad; ambulances; medical career. Today "the hospital" is a bill and a toast (`sim.js`, `main.js` hospital
+  outcome of fainting), no building.
+- [NOT STARTED] **Schools**: elementary, middle, high (college later): classrooms, gym, cafeteria, library, fields, buses,
+  school days, grades, homework, report cards, clubs, prom, teacher / principal careers, kids enrolled by age.
+- [NOT STARTED] **Gotham** as its own area (dark gothic city, rain ~70%, gargoyles, art-deco towers, steam, alleys, docks, asylum
+  island, chemical plant, old amusement park), **Wayne Manor and the Batcave moved to its outskirts**, the Batman story running
+  there. Today Wayne Manor and the Batcave are in Empire Hills (`areas.js`); "Gotham" is only names in the patrol ranks / threat map
+  (`sideCore.js`, `places_a.js`).
+- [NOT STARTED] **Vacation islands** (own area by plane / yacht, beaches, palms, resort, overwater villas, beach bar, marina,
+  jungle trail, waterfall, cliff; swim, jet ski, snorkel, boat trips, volleyball, spa, bonfire; rent a villa; bring partner /
+  household / A.R.A.; own an island villa later).
+- [DONE] Lab reached through the mansion's hatch; lab walkable again; Wayne Manor and Latveria doors walkable (commits 832ec7c,
+  60fe1ed; `places_b.js` `buildLab` 1 m nav grid).
+- [DONE] Plants in proper planters (commit c8c1739, `estateCatalog.js` `planter`).
+- [NOT STARTED] Draw calls at q=low too high (test-places 674) and city building batches: merge / instance (PROGRESS 1b).
+
+- [NOT STARTED] **An airport** (owner, 2026-12-18: "airport if that wasnt already on the list"): its own area reached by travel,
+  with a terminal (check-in, gates, waiting lounges), runways and taxiways, planes parked at gates and taking off / landing,
+  a control tower, hangars, parking and a drop-off loop. Real modelled planes and buildings, no box stand-ins.
+
+## 5. Roads, traffic and driving
+
+- [PARTLY] **Real traffic like GTA**: DONE 2026-12-18 (`traffic.js` simulation, `people.js` `Cars`; `test-traffic-sim.mjs`,
+  `test-traffic.mjs`, `test-fleet.mjs`, `test-street.mjs`): 230+ cars with IDM following and braking, lanes, signalled junctions
+  with queues, amber decisions and box rules, turning, parked cars along kerbs, buses dwelling at 22 stops, taxis and police;
+  211 Blender vehicles in 23 families (`tools/vehicles/fleet.py`) on a rotating pool of 28 models (16 on `?q=low`) with merged
+  far LODs; Blender street furniture (`tools/city/street.py`, `street.js`): mast-arm signals whose lit lens IS the simulation's
+  light, pedestrian heads, cobra-head lamps (box lamps removed) glowing at night, glass bus shelters and stop signs; brake lights
+  follow each car's braking, headlights on at night. Time-of-day flow, lane changes, stopping for people on foot and horns
+  DONE 2026-12-18 (`traffic.js` flowAt / laneChange / honk, `horns.js`: rush hours full, 3 AM thin, MOBIL-style overtaking with a
+  smooth drift, cars stop for anyone crossing their lane and for him, two-tone horns when held up). Delivery vans DONE 2026-12-18
+  (step vans, cargo vans, box trucks double-park mid-block with hazards blinking while they unload; traffic goes round or honks).
+  Motorbikes DONE 2026-12-18 (`tools/vehicles/bikes.py`: sport bike, scooter, cruiser, 8 variants, each with a lofted
+  rider in helmet, jacket, gloves and boots posed by IK on the grips and pegs; they ride in the traffic, `test-bikes.mjs`).
+- [DONE] **Much denser city traffic** (owner, 2026-12-18: "lets make the traffic much more dense in the city"): one car per 12 m
+  of city lane (was 24), up to 560 at once (200 on `?q=low`), and it still flows: drivers avoid a road out that is a standing queue,
+  change their mind after 6 s held at the line, only enter a junction with room for themselves and everyone already crossing to that
+  lane, a car stuck 2 min out of sight is cleared, honks only at real dawdlers (`traffic.js`; `test-traffic-sim.mjs`).
+- [DONE] **Getting hit and run over; everyone takes damage** (owner, 2026-12-18: "you should be able to get hit by cars and run
+  over, characters and npcs should take damage from anything that should hurt"; `src/health.js`, `test-health.mjs`): health 0-100
+  for him, the crowd and the residents (on his card as ❤ while he's hurt). A car hits harder with speed (30 km/h about half, 50 km/h
+  usually fatal), throws you along its path (never through a wall), knocks you down (knockback, lying, getting up); a car that
+  drives over someone lying in the road runs them over; fights and shoves hurt (loser more). The driver stops with hazards on.
+  At 0 he's rushed to Empire General ($1,200 bill, back at 60); a crowd person or resident is taken by ambulance and is back later.
+  Health comes back slowly on your feet. Hit-by-car / run-over moodlets. Still to do: falls from height, fire, weapons and
+  the Latveria combat (that list's own piece), and a blood-free injury look (limp, bandage).
+- [NOT STARTED] **The Savage Lands** (owner, 2026-12-18: "add an island called savage lands and when you go here it turns into an
+  ark style game"). A new island area of its own (travel there like the other areas: Places menu, phone map, a boat or plane from
+  the marina / airport), and inside it the game becomes a dinosaur survival game in that genre, with our own island, creatures
+  and look (nothing copied from ARK): health, hunger, thirst and stamina; gather wood, stone, fibre and meat by hand and with
+  tools; craft (stone tools, spear, bow, campfire, cooking), build a base piece by piece (foundations, walls, doors, roof);
+  real modelled prehistoric creatures that roam, hunt and attack (plant eaters in herds, raptor-type packs, a big predator);
+  knock out and tame creatures, feed them, ride them, and have them follow / guard; day and night, jungle, beach, volcano and
+  swamp zones. Leaving the island goes back to the normal game; progress there is saved separately.
+- [IN PROGRESS] **Everything looks 4K** (owner, 2026-12-18: "i think i like the darker colors more… make everything look 4k"). The
+  darker, richer real-sky look stays. Done: every photo material (walls, roads, floors, roofs) fetched at 2K instead of 1K and
+  kept at 2048 px in the build (was 1024 colour, 512 relief); the furniture models' textures 1024 (was 512); texture filtering at
+  the device's best (usually 16x, was 4-8x) so slanted roads and floors stay sharp; a contrast-adaptive sharpening pass at the
+  end of the picture (`post.js`, `?sharp=`); the houses' own textures kept at 1024 (the export had shrunk them to 512 / 256).
+  Pictures shared between models are now stored and loaded once (`split-glb.mjs`, `src/gltf.js`; 2026-12-18, done). Next: compressed GPU textures (KTX2; the tool is installed) so 4K textures fit a tablet's memory, then 4K on the
+  surfaces seen closest.
+- [DONE] His car to drive: real Car Concept model, chase camera, on-screen pad, stays on roads (`drive.js`, `driveCore.js`).
+- [DONE] **One car system** ("unify the cars"): drive.js drives the life sim's car (model colour, top speed, parked spot in
+  `sim.cars`) (`drive.js`, `lifeplay.js`; `test-life.mjs`, `test-drive-side-game.mjs`).
+- [DONE] Drive from area to area on the road (loading screen, still driving on the far side; Latveria road ends at its border)
+  (`main.js` `driveAcross`, `test-drive-across.mjs`).
+- [PARTLY] "The trip by road is the travel, no loading screen when he drives, the next area streams in as he crosses": today a
+  loading screen still shows, he comes out driving. Roads to the industrial area / Gotham / Empire Hills can't exist until those
+  areas do. Islands by boat / plane later.
+- [DONE] Car locks; a locked or garaged car can't be broken into (`locks.js` `breakInRisk`).
+- [NOT STARTED] **Car delivery (valet)** from the phone, fee, a minute or two.
+- [NOT STARTED] **Car customization** shop: paint finishes, wheels, tint, body kits, spoilers, lowering, interior colour,
+  plates, horn, underglow, engine / brakes / tyres; saved with the car.
+- [PARTLY] Buying cars: `sim.js` `CARS` (sedan, sports coupe, …) bought in Life › Homes & Car; no car dealership building.
+
+## 6. People, life sim, needs, careers, street
+
+- [DONE] Life sim core (merged worker 445): needs, moodlets, goals / aspirations (`sim.js` `ASPIRATIONS`), 7 skills
+  (`SKILLS`), jobs.
+- [PARTLY] **Careers**: 6 careers with 4 levels (`sim.js` `CAREERS`: office / Empire Digital, barista, mechanic, security, lab,
+  chef). Missing his named ones: police, medical, military, teacher, streamer, eco, athlete, trucker / dock / factory, interior
+  designer, social media, and **active careers** (go to work with him: doctor, detective with cases, scientist).
+- [PARTLY] **Selling drugs** and the street path (sell, steal, rob, police heat, jail, bail, rep) exist (`sim.js` "the street",
+  `lifeplay.js` crime). **Using drugs: NOT STARTED.**
+- [NOT STARTED] **Getting sick** (illness, doctor / ER). Only morning sickness in pregnancy (`life.js` `morningsick`).
+- [DONE] **Needs consequences, Sims style**: bladder accident, starving → fainting → hospital, energy → passing out, hygiene →
+  reeking with flies and people backing away, fun → meltdown and refusing work, lonely (`life.js` lines ~200-220 `hit('accident'…)`,
+  `passedout`, `fainted`, `reeking`, `meltdown`; `main.js` `passout`; `test-needs.mjs`). [NOT STARTED] **death by starvation with
+  our own reaper scene**.
+- [DONE] **Debt**: credit card, bank loan, Koby's crew's street loan, interest, minimums, credit score, collections, bills on the
+  card (`sim.js` `shark`, `bank`, `test-debt.mjs`).
+- [PARTLY] **New pie menus (radial) for everything**: Sims pie menus on objects, people and self (`pie.js`, merged 441/446,
+  `test-social.mjs`); pies for careers, drugs and sickness specifically not built.
+- [PARTLY] **NPCs of many kinds living their own lives** (classes, races, ages, jobs, dress; homes, jobs, schedules,
+  relationships; fights, dates, parties, arrests, moving in, births without him). The crowd has jobs, ages and lines
+  (`people.js` `crowdIdentity`, `AGES`, `NAMES`) and other people's love lives move daily (`romance.js`). No NPC homes /
+  schedules / autonomous events.
+- [NOT STARTED] **Fame** 0-5 stars (careers, music, fashion, science, social media; fans, autographs, paparazzi, VIP, scandals);
+  Stephanie a famous scientist (awards, press); Dion famous.
+- [NOT STARTED] **Celebrities** (our own invented stars).
+- [NOT STARTED] **Butlers**: the pink robot at Stephanie's mansion is her butler (greets, serves, cleans, answers the door);
+  an Alfred-style butler of our own at Wayne Manor; rich households can hire one.
+- [NOT STARTED] **Dion's strip club**, biggest in the city (downtown, neon, main stage with poles, VIP, bar, DJ, door security,
+  dancers in club outfits, pole / stage dance, "make it rain", no nudity; income and staff).
+- [NOT STARTED] **Guns** (handguns / rifles, holsters, gun store, range, aim on touch and PS5 L2/R2, police respond,
+  injuries / hospital). `Pistol_*` clips are packed but unused.
+- [NOT STARTED] Own and run businesses (Dion's rap studio and club for real, restaurants, tattoo parlour, retail shop: staff,
+  prices, customers, reviews).
+- [PARTLY] **Crime everywhere**, less than Gotham, by area (muggings, car break-ins, shoplifting, robberies, fights; police
+  respond; he steps in, calls it in or walks away). Batman crime patrols exist (`side.js`, `sideCore.js`) and `locks.js`
+  `breakInRisk` is ready; autonomous crime in every area is not built.
+- [PARTLY] **Animations for everything possible** (every action, object use, social, chore). Many exist (`anim.js`, `gestures.js`,
+  scrub for brushing teeth, `Idle_Rail` elevator). The audit list (PROGRESS "Animation audit") is still largely open: `Driving_Loop`
+  visible driver, `PickUp_Table`, `Pistol_*`, `Crouch_*`, `Spell_Simple_*`, `Mining_Loop`, `Swim_*`, `Sprint_Loop` are used
+  nowhere in `src/`.
+- [DONE] **Real touch**: hugs, kisses, dances, high fives put hands on the other body; hands go onto fixtures (`contact.js`
+  two-bone IK; `test-touch.mjs`). [PARTLY] "Extend to every remaining action" ongoing.
+- [DONE] A.R.A. sometimes does office rounds with a clipboard (`main.js` `sendRounds`).
+
+## 7. Social and romance
+
+- [DONE] Sims-style social: 26 actions in Friendly / Romance / Mean / Other on both bodies (`gestures.js`, `social.js`,
+  `test-social.mjs`).
+- [DONE] **Deeper romance**: types / traits / turn-ons, five flirt styles, dates at city places, the spark, cheating found out,
+  other people's love lives (`romance.js`, `test-romance.mjs`).
+- [DONE] **Intimacy like base Sims, no fade to black**: both into the nearest bed, duvet up, wiggles, hearts and sparkles, get
+  out (`woohoo.js`, `test-woohoo.mjs`, `test-woohoo-unit.mjs`).
+- [NOT STARTED] Intimacy with no bed near: **in a car (car rocks, hearts) or a closet / wardrobe (doors shake)**. `woohoo.js` is
+  bed only.
+- [NOT STARTED] **Showering and changing (plus the Sims spin) undressed with the pixel-mosaic censor** following chest and hips
+  (his final word, commit 5b97153). No censor / mosaic / spin code.
+- [NOT STARTED] My Wedding Stories: real weddings (venue, guests, vows, cake, reception, bachelor / bachelorette), anniversaries.
+  (Engagement / marriage steps exist in the life sim; no wedding event.)
+- [PARTLY] Lovestruck: turn-ons / turn-offs, jealousy, cheating DONE (`romance.js`); **dating app** NOT STARTED.
+- [DONE] People he meets go into the phone's Contacts and can be texted (server `cityTexts.js`, `test-contacts.mjs`).
+
+## 8. Personas and app links
+
+- [DONE] **A.R.A. Follow me / Stop following** on her pie: follows everywhere including in and out of the office (`main.js`
+  `followStart`, "👣 Follow me"; `test-follow.mjs`).
+- [DONE] **J.A.R.V.I.S. off the game floor**: a glowing J button to talk / type, toggles, draggable, remembered position
+  (`main.js` `jarvisBtn`; `test-jarvis-locks.mjs`).
+- [DONE] **Stephanie's lab hologram table** showing his newest Blender hologram (`holotable.js`).
+- [PARTLY] **Blender holograms instead of Meshy** (app + server, branch `feature/blender-holograms`, worktree `.wt/holo`, commit
+  a956e80): built, needs an APK, a server redeploy and the workflow in main. Not shipped.
+- [DONE] (2026-12-13, carried) The Studio → Content, S.C.O.U.T. / P.U.L.S.E. → Leads / Analytics, Places, phone apps (`app.js`
+  `openRoute`, `walkers.js`).
+
+## 9. Latveria and Doom
+
+- [PARTLY] **Latveria like the comics' old Eastern-European mountain kingdom**: a cobbled main street, half-timbered houses and a
+  plaza with Doom's statue, and Castle Doom with courtyard, stalls and Doombots (`places_b.js` `buildLatveria`, `estates.js`
+  `doomExterior`, `doomInterior`). Missing: cathedral, fountain square, the castle on a crag above the town, forest and mountains
+  round it (no terrain), a real old town to the `NEIGHBORHOODS.md` #10 spec.
+- [NOT STARTED] **Knight armour with a cross** as a wearable outfit (a real model on his body); kept in his armoury in Latveria,
+  Doom's gift as backstory.
+- [NOT STARTED] **Things to do with Doom** (all): audience as equals with a handshake / forearm grip, ask favours, deals (money,
+  Doombots, an embassy); sparring in armour; chess at the war table; sorcery + science lessons; state dinner with a date; tour of
+  castle and town (villagers bow); Doombot border patrol with events; the time platform at high bond; his moods (insult =
+  banished a day, trust = equal). (A chess set is only a prop in Wayne Manor.)
+- [NOT STARTED] **Latveria plays like a different game, Elden Ring style, never an ending**: darker grade and fog, own HUD
+  (health / stamina / focus), combat camera, lock-on, light / heavy attack, dodge roll, block / parry, sword; mission board at
+  Doom's war table; side missions and bosses in wilds, ruins, catacombs, fortress; braziers as checkpoints; Doom as a companion
+  ("Fight beside me"); repeatable, nothing lost on death; original enemies and bosses.
+- [NOT STARTED] **Latveria progression**: XP and levels, stat points (vigour, endurance, strength, dexterity, focus),
+  blacksmith / armoury forge, upgrade and alter armour and weapons (swap pieces, recolour, engrave the cross), new weapons
+  (longsword, greatsword, spear, axe, shields, Doom-tech gauntlet), weapon skills and enchantments; look carries into the life game
+  only if worn.
+
+## 10. Gotham, Batman and villains
+
+- [DONE] (earlier) Batman crime patrols beside him, hero ranks, Batmobile workshop in the cave (`side.js`, `sideCore.js`,
+  `places_a.js`).
+- [NOT STARTED] Gotham area (see Areas) with Wayne Manor on its outskirts.
+- [NOT STARTED] **Original villains** (chaos-clown anarchist, riddling puzzle-master, fear-gas scientist, mob boss, plant
+  eco-terrorist, brute, cold-tech villain…) each with a lair, henchmen, boss fight and escapes.
+- [NOT STARTED] **Bat-family and Gotham life**: Alfred (butler), Selina married to Bruce, daughter Helena (Huntress), Damian
+  (Robin), Cassandra (Batgirl), Batwoman, Nightwing; our own suits modelled in Blender; the family fully autonomous; Gotham dark
+  all the time with crime happening on its own constantly.
+
+## 11. Industrial, military, police, hospital, schools
+
+All NOT STARTED; see section 4 lines for each (industrial district, police precinct and patrols, military base, Empire General
+hospital, schools). Counted there.
+
+## 12. Nature, wildlife and pets
+
+- [NOT STARTED] Wildlife living on its own: birds (flocks, perching), squirrels, deer in Empire Hills, ducks / geese, rabbits,
+  stray cats, downtown pigeons, fish in ponds. (No bird / deer / squirrel code.)
+- [NOT STARTED] **Pets**: adopt a dog or cat (breeds), name, feed / walk / play / pet / train, needs and moods, follow him, bed,
+  belong to a household and show in Households. (The only dog is the "dog walker" crowd job.)
+- [NOT STARTED] Cottage Living / Horse Ranch: gardening and farming, farm animals, horses and riding.
+- [NOT STARTED] Eco Lifestyle: eco footprint, neighbourhood votes, solar / wind.
+
+## 13. Sports and outdoors
+
+- [NOT STARTED] **Sports**: pickup basketball at courts, a gym, running, swimming, a downtown stadium with games NPCs attend,
+  youth / school teams, golf at the Empire Hills country club, boxing gym, athlete career and athletic skill, watching games on
+  TV with friends, NPC teams and fans with game days, our own team names and logos. (Only a "fitness" skill and "Watch the
+  football game" Thanksgiving activity exist.)
+- [NOT STARTED] Spa Day / Outdoor Retreat / Snowy Escape / Jungle Adventure: spa and yoga, camping, hiking, skiing, rock
+  climbing, ruins, day trips.
+
+## 14. Stores, mall, clothes
+
+- [NOT STARTED] **Real-life clothes, made ourselves**: our own modelled wardrobe (hoodies, joggers, jeans, cargo, tees, puffer /
+  bomber / leather jackets, overcoat, suits, dress shirts, polos, sweaters, dresses, skirts, leggings, sneakers, boots, heels,
+  caps, beanies, jewellery, watches), cloth-simulated, real fabric textures, our own names and logos. Reference board
+  `out/wardrobe/REFS.md` (from Pinterest / lookbooks) not made yet. (Create-A-SIM layers / colours exist on the old garment set.)
+- [NOT STARTED] **The mall** (two floors, atrium, escalators, food court, anchor store, clothing / shoes / electronics /
+  jewellery / sporting goods / toys / books, cinema).
+- [NOT STARTED] **Neighbourhood shopping by income** (corner store / bodega, strip mall with grocery, pharmacy, dollar store,
+  downtown boutique row, luxury avenue near Empire Hills, car dealerships), walk-in interiors with shelves, racks, tills, shoppers
+  and clerks on schedules.
+- [NOT STARTED] **Buying works**: try-on in a fitting room, groceries that fill the fridge, furniture for homes, electronics,
+  gifts (ties into romance / friendship), cars at dealerships.
+- [NOT STARTED] Laundry Day / Bust the Dust / Home Chef: dirty clothes and laundry, dirt and dust, chores, bills and utilities,
+  recipes with ingredients, groceries.
+
+## 15. Seasons, holidays, weather
+
+- [DONE] **Seasons and holidays on the real date** (Eastern time), Calendar tab, holiday moodlets and activities (`seasons.js`,
+  `test-seasons.mjs`).
+- [DONE] Christmas tree, presents and wreath built in Blender, placed in the penthouse from the day after Thanksgiving to New
+  Year's (`tools/interiors/holiday.py`, `furnish.js` `xmasTree`, `xmasWreath`).
+- [DONE] Live real weather drawn in the sky (Waldorf, MD, Open-Meteo: rain, snow, fog, storm) (`sky.js`).
+- [PARTLY] Seasons pack: clothes for the weather, our own made-up holidays (only real US holidays listed in `seasons.js`),
+  traditions beyond the activity lists, gardening skill — not found.
+
+## 16. Other Sims packs he said "add all" to
+
+- [NOT STARTED] City Living / Get Together: festivals and street events, karaoke, clubs / crews with rules and hangouts,
+  apartment neighbours and noise, social-media career and phone apps.
+- [NOT STARTED] Discover University / High School Years: university with degrees and dorms, high school days, prom.
+- [NOT STARTED] Hobbies: painting, instruments (songs he composes), pottery, knitting, photography, gaming, streaming.
+- [NOT STARTED] **Art and galleries**: painting skill (easel, canvases improving with skill; abstract / portrait / landscape /
+  street art), sell and commission, downtown gallery and museum (openings, buy art for homes), hang art in build mode, sculpture,
+  photo prints, street murals; all artworks generated for the game. (The word "gallery" only appears as rooms in the estates.)
+- [NOT STARTED] **Supernatural**, all, our own designs and names: vampires, werewolves, spellcasters, mermaids, aliens, fairies,
+  a StrangerVille-style mystery.
+
+## 17. UI and controls
+
+- [DONE] **Modern game UI** (dark glass + gold skin, dock, location and character cards, sheets for Places / Help, new pie,
+  loading screens, own line icons) (commit 7d0b32c; `lifeui.js`, `pie.js`, `icons.js`; `out/ui/`).
+- [DONE] **PS5 controller**: sticks walk / camera, ✕ use, ○ back, △ phone, □ actions, R2/L2 drive, L1/R1 zoom, d-pad focus ring
+  (`gamepad.js`, `test-gamepad.mjs`). [PARTLY] Whether his tablet's WebView exposes `navigator.getGamepads()` is unchecked; a
+  native bridge would need an APK (ask first).
+- [DONE] Top-left place pill names the penthouse / garage / Dion's house (commit 456bb49).
+- [NOT STARTED] Controller and touch controls for build mode, guns (L2 aim / R2 fire) and Latveria combat (depend on those
+  features).
+
+## 18. Performance and tablet
+
+- [DONE] Streaming and areas (`stream.js`, `areas.js`); character LODs (`rigged.js`); furniture textures 1024
+  (`tools/interiors/cap_textures.mjs`).
+- [PARTLY] Interiors only while near / inside, crowd on low LODs with instancing for A.R.A.-level people, traffic LOD-streamed:
+  interiors are per area; traffic is streamed with far copies (done 2026-12-18); the A.R.A.-level crowd does not exist yet.
+- [PARTLY] test-interact trips the 1.5 GB memory guard on this machine; needs splitting or a lighter q=low city.
+- [NOT STARTED] Before publishing: pack the interior GLBs (`assets/models/interior`, not in git) into the asset release that
+  `publish-city.sh` fetches (an upload: ask him first).
+
+## 19. Open questions still waiting on him
+
+- Kiara's field: "eco" (environmental) or economics (he asked what the difference is, 2026-12-18; explained, waiting on his pick).
+- Whether to push / publish, and the asset upload for the new models (interiors, homes, city, fleet, bikes, street, marine, neon,
+  bridges).
+
+
+## 20. Earlier asks (Dec 11-14) that were missing from this list
+
+Added 2026-12-18 after comparing with the older Drive lists ("20-Item Checklist", "Empire City vs The Sims 4", "Real Sims
+Characters (parked)") and the Dec 13-14 git log.
+
+- [DONE] (Dec 13-14) The in-game phone: his real Telegram with voice notes and profile pictures, Messages with the personas, Notes,
+  Tasks with a widget, Money (pocket and bank), Map, Empire, his website, Browser, Alerts, YouTube / CapCut / Photos / Email, back
+  and home buttons (`lifeui.js`, `tgmedia.js`, `test-phone.mjs`).
+- [DONE] Friendship and romance on everyone; tap a toilet / shower to use it, pie menus on everything else; the person he talks to
+  stays with him (`social.js`, `pie.js`, `test-interact.mjs`).
+- [DONE] The office: booths in each persona's colour, the live job board on the wall, the elevator, S.E.L.E.N.E.'s sign reads
+  Marketing (`office.js`, `test-office.mjs`).
+- [PARTLY] **Jackie is a model at The Studio** (owner, 2026-12-18: "Jackie is a Model at the studio"; the building across from
+  Empire Tower). Her card says "Model at The Studio" and she talks about it. Still to do: she has no shoots or schedule there and the
+  building has no inside (a real studio: set, lights, backdrops, wardrobe, makeup); its pink front is still plain blocks.
+- [PARTLY] **S.T.E.P.H.A.N.I.E.'s lab-outfit switch**: in the lab she is a separate simple figure in a coat and trucker hat
+  (`places_b.js`), not her real body changing clothes.
+- [NOT STARTED] **Every named person on a real body**: Batman, Doom, Abraham, Malaysia, Spock, the alien, the clones and the lab
+  robots are simple figures too (the no-blocks rule). The rest of the office team without photos needs bodies as well.
+- [NOT STARTED] Outfit categories (everyday, formal, sleep, swim, athletic) and changing clothes; goes with the wardrobe.
+- [NOT STARTED] Faces that move: expressions, blinking, mouths that talk.
+- [PARTLY] Sound: only car horns and Telegram voice notes. No music, city ambience, footsteps or engine sounds.
+- [NOT STARTED] Pause / normal / fast time controls, a photo mode, and memories of what happened between people.
+- [PARTLY] Faces matched to the photos: the photo is still laid on a general head, except A.R.A.'s rebuild (section 1).
+- [PARKED] Using real Sims 4 characters exported from the EA game (his note, Dec 12: "come back to it when he says"). Our own Blender
+  characters are the path now.
+
+---
+
+## Biggest gaps (most significant NOT STARTED / PARTLY)
+
+1. **Miami look and vibe**: built 2026-12-18 (palms, pastel deco, neon, beach, marina, causeways, haze, grade, sunsets); pictures to Drive pending memory.
+2. **Real GTA-style traffic**: built 2026-12-18 (section 5); left: nothing on the traffic list.
+3. **Curved, varied roads**: built 2026-12-18 (see section 4); income-level neighbourhoods still to do.
+4. **No blocks rule broken**: Mr. Burrus and Dion are still simple figures, the crowd is simple instanced bodies (traffic fixed 2026-12-18).
+5. **Characters at A.R.A.'s level** for everyone with photos plus Doom and Batman, his own character from his photos with his
+   outfits, and the parametric generator for everyone else.
+6. **Empire Hills: Dion's and Jackie's mansions, city apartments (DeAndre's, A.R.A.'s)**: households exist, the homes don't.
+7. **Interiors in every building** (downtown towers, shops, The Studio) and **build mode / real estate / several homes**.
+8. **New places**: the Savage Lands (dinosaur survival island), the airport, Gotham (with Wayne Manor moved there, villains, Bat-family), industrial district, police precinct, military
+   base, hospital, schools, vacation islands, the mall and stores.
+9. **Latveria as an Elden Ring-style game** (combat, missions, bosses, Doom companion, progression, knight armour) and the
+   Doom activities.
+10. **Missing life systems**: sickness and drug use, fame, guns, pets and wildlife, sports, clothes you buy, death, weddings,
+    the base-Sims censor for showering / changing, and the new families (Koby's household, both crews, Kiara's twin and mom).

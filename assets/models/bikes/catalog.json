@@ -1,0 +1,218 @@
+{
+  "cruiser_0": {
+    "file": "cruiser_0.glb",
+    "lod": "cruiser_0_lod.glb",
+    "size": [
+      0.947,
+      1.696,
+      2.367
+    ],
+    "triangles": 23024,
+    "lodTriangles": 5064,
+    "bytes": 1884400,
+    "lodBytes": 252656,
+    "description": "cruiser motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.0284
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#0a0a0b",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "cruiser",
+    "length": 2.4
+  },
+  "cruiser_1": {
+    "file": "cruiser_1.glb",
+    "lod": "cruiser_1_lod.glb",
+    "size": [
+      0.947,
+      1.696,
+      2.367
+    ],
+    "triangles": 23024,
+    "lodTriangles": 5064,
+    "bytes": 1884400,
+    "lodBytes": 252656,
+    "description": "cruiser motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.0284
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#660c14",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "cruiser",
+    "length": 2.4
+  },
+  "scooter_0": {
+    "file": "scooter_0.glb",
+    "lod": "scooter_0_lod.glb",
+    "size": [
+      0.662,
+      1.763,
+      1.76
+    ],
+    "triangles": 16652,
+    "lodTriangles": 3663,
+    "bytes": 1723268,
+    "lodBytes": 195900,
+    "description": "scooter motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.02
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#8cd8cc",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "scooter",
+    "length": 1.85
+  },
+  "scooter_1": {
+    "file": "scooter_1.glb",
+    "lod": "scooter_1_lod.glb",
+    "size": [
+      0.662,
+      1.763,
+      1.76
+    ],
+    "triangles": 16652,
+    "lodTriangles": 3663,
+    "bytes": 1723268,
+    "lodBytes": 195900,
+    "description": "scooter motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.02
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#f299a5",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "scooter",
+    "length": 1.85
+  },
+  "scooter_2": {
+    "file": "scooter_2.glb",
+    "lod": "scooter_2_lod.glb",
+    "size": [
+      0.662,
+      1.763,
+      1.76
+    ],
+    "triangles": 16652,
+    "lodTriangles": 3663,
+    "bytes": 1723272,
+    "lodBytes": 195904,
+    "description": "scooter motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.02
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#f2e5bf",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "scooter",
+    "length": 1.85
+  },
+  "sport_0": {
+    "file": "sport_0.glb",
+    "lod": "sport_0_lod.glb",
+    "size": [
+      0.766,
+      1.696,
+      2.04
+    ],
+    "triangles": 25264,
+    "lodTriangles": 5557,
+    "bytes": 2201484,
+    "lodBytes": 268128,
+    "description": "sport motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#bf0c0c",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "sport",
+    "length": 2.05
+  },
+  "sport_1": {
+    "file": "sport_1.glb",
+    "lod": "sport_1_lod.glb",
+    "size": [
+      0.766,
+      1.696,
+      2.04
+    ],
+    "triangles": 25264,
+    "lodTriangles": 5557,
+    "bytes": 2201476,
+    "lodBytes": 268120,
+    "description": "sport motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#0c3fbf",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "sport",
+    "length": 2.05
+  },
+  "sport_2": {
+    "file": "sport_2.glb",
+    "lod": "sport_2_lod.glb",
+    "size": [
+      0.766,
+      1.696,
+      2.04
+    ],
+    "triangles": 25264,
+    "lodTriangles": 5557,
+    "bytes": 2201480,
+    "lodBytes": 268124,
+    "description": "sport motorbike with its rider",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "paint": "paint_body",
+    "tint": "#f28c0c",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "sport",
+    "length": 2.05
+  }
+}

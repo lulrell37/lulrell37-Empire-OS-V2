@@ -1,0 +1,51 @@
+// The modelled fronts and the beach things (tools/city/fronts.py, Blender): The Studio's entrance, Empire Tower's entrance with its
+// bronze elevator, the hot dog cart, the taco truck, the public restrooms, and everything that stands on the sand (beach.js). They
+// replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail within NEAR metres of the camera and its
+// LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
+import * as THREE from 'three';
+import {FRONTS_GLB} from './frontsCatalog.js';
+import {loadParts} from './homeModels.js';
+import {SHADOWS} from './quality.js';
+import {LAND_Y} from './roadmesh.js';
+import {beachItems} from './beach.js';
+const NEAR=60,GROUND={dune_grass:26,beach_wrack:26};   // the small ground things drop to their LOD sooner
+export const GLOW={warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5]};
+// the buildings' fronts and the stands: where each stands, the way it faces, and (amenities.js) the plain rectangle he can't walk through
+export const STANDS={
+  restroom:{id:'restroom',x:9,z:-14.3,w:3.4,d:2.7,use:'restroom',label:'Public restroom',sign:'🚻 RESTROOM'},
+  food:{id:'food_cart',x:41.2,z:-13.6,w:3.2,d:1.5,use:'food',label:'Hot dog cart',sign:'🌭 FOOD'},
+  restroom_park:{id:'restroom_park',x:-75.3,z:109.2,w:5.6,d:3.5,use:'restroom',label:'Park restroom',sign:'🚻 RESTROOM'},
+  truck:{id:'food_truck',x:-64.4,z:127.2,w:5.8,d:2.2,use:'food',label:'Taco truck',sign:'🌮 FOOD'}};
+export function frontItems(){const out=[{id:'studio_front',x:-25,y:LAND_Y-.02,z:-11.62,yaw:0},{id:'tower_front',x:25,y:LAND_Y-.02,z:-16.9,yaw:0}];
+  for(const s of Object.values(STANDS))out.push({id:s.id,x:s.x,y:s.z<90?LAND_Y-.01:0,z:s.z,yaw:0});
+  return out;}
+export class FrontsKit{
+  constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
+    this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
+    for(const it of [...frontItems(),...beachItems()]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+      if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}
+    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
+    this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
+  counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
+  view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>5){this.cam=[x,z];this.dirty=true;}}
+  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
+  build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
+    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name,thin=/^(dune_blade|seaweed|shell)/.test(n);
+        if(GLOW[n]&&!this.glow.has(p.mat)){this.glow.set(p.mat,GLOW[n]);this.night(this.k);}
+        if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;}
+        if(/canvas_|dune_blade/.test(n))p.mat.side=THREE.DoubleSide;
+        const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!GLOW[n]&&n!=='clear_pane'&&!(thin&&kind==='far');m.receiveShadow=true;m.frustumCulled=false;
+        m.userData.local=p.local;m.name=`front-${id}-${kind}-${n}`;this.group.add(m);return m;});this.dirty=true;})
+      .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);});}
+  matrixOf(id,it){const a=FRONTS_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);const s=it.s||1;
+    this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);return this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s)).multiply(this.O);}
+  update(){if(!this.dirty)return;this.dirty=false;const cam=this.cam;
+    for(const [id,list] of Object.entries(this.items)){const d=this.models[id],R=GROUND[id]||NEAR;
+      const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');
+      const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
+      const ok=!!d.near,sets={near:ok?near:[],far:ok?vis.filter(it=>!isNear(it)):vis};
+      for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
+        for(const m of ms){m.count=L.length;m.visible=L.length>0;L.forEach((it,i)=>m.setMatrixAt(i,this.T.copy(this.matrixOf(id,it)).multiply(m.userData.local)));m.instanceMatrix.needsUpdate=true;}}}}
+  night(k){this.k=k;for(const [m,[day,n]] of this.glow)m.emissiveIntensity=day+k*n;}
+  stats(){const o={counts:this.counts(),loaded:{}};for(const [id,d] of Object.entries(this.models))o.loaded[id]={near:d.near?d.near[0].count:'-',far:d.far?d.far[0].count:'-'};return o;}
+}

@@ -1,19 +1,40 @@
 import * as THREE from 'three';
+import {textureStats} from './matCache.js';
+import {SHADOWS} from './quality.js';
 import {clamp,lerp,smooth,col} from './util.js';
-import {Sky} from './sky.js';
-import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE} from './world.js';
-import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';
-import {loadAnims,upgradeFigure,Residents} from './rigged.js';
+import {Sky,toneMap,TM_GAIN} from './sky.js';
+import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE,PENT,NET,MARINA} from './world.js';
+import {buildInterior} from './interior.js';import {furnishPenthouse,furnishGarage} from './furnish.js';import {place as placeProp} from './estateProps.js';import {contact,TOUCH,reachTo as handOn,touchReport} from './contact.js';import {Gamepad} from './gamepad.js';import {Woohoo,bedLayout,headOf} from './woohoo.js';import {STYLES} from './romance.js';import {Cake} from './cake.js';import {PENTHOUSE,PENT_GARAGE,GARAGE_BAYS,GARAGE_ELEV} from './homePlans.js';
+import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';import {Health,carComing} from './health.js';
+import {loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS} from './rigged.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
-import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars} from './social.js';
-import {buildAmenities,USES,menuFor} from './amenities.js';import {buildTrees} from './trees.js';import {LifeUI} from './lifeui.js';
+import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars,runSocial,socialGroups} from './social.js';import {Pie} from './pie.js';import {play as playAct,stop as stopAct} from './anim.js';import {startGesture,gesturePose,gestureLive,SELF_ACTS,clock} from './gestures.js';
+import {calendarOn} from './seasons.js';
+import {HoloTable} from './holotable.js';
+import * as Locks from './locks.js';
+import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {FrontsKit,STANDS} from './fronts.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
-import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS} from './areas.js';
+import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA} from './areas.js';
+import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
+import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
+import {STAGES,lookSpec} from './sim.js';
+import {SimBody} from './simBody.js';
+import {Drive} from './drive.js';import {Side} from './side.js';import {reachNear} from './pick.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
+import {TalkHold,crowdKeeper,residentKeeper,walkerKeeper,actorKeeper,personaKeeper} from './talkhold.js';
+import {maskUrl} from './icons.js';
+import {Post} from './post.js';
+import {Merge,canMerge} from './merge.js';
+import {StreetKit} from './street.js';
+import {Marina} from './marina.js';
+import {NeonKit} from './neon.js';
+import {Bridges} from './bridges.js';
+import {honk} from './horns.js';
+import {SimPeople} from './simBody.js';import {SimCreator} from './simCreator.js';import {newId as newSimId,blankSpec} from './simSpec.js';
 let talk=null,talkKeep=null,chatFocus=null;   // speaking with a persona: the app's chat window (or talkbox.js in a browser)
 
 const q=new URLSearchParams(location.search);
@@ -25,30 +46,52 @@ stream.showProgress($('loadMsg'));   // streamed build: "Loading the city… 37%
 const canvas=$('c');
 let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:q.has('capture')});}catch(e){document.getElementById('load').innerHTML='<div style="padding:24px;text-align:center">This preview needs WebGL, which this browser has turned off. Try Chrome or Safari with hardware acceleration on.</div>';throw e;}
 let pr=Math.min(devicePixelRatio||1,mobile?1.5:3);if(q.get('pr'))pr=+q.get('pr');renderer.setPixelRatio(pr);
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
-renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(52,1,.5,4200);
-function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get('h'):innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+// texture filtering at the device's best (owner, 2026-12-18: "make everything look 4k"): roads, floors and walls seen at a slant stay
+// sharp instead of smearing; every texture made from here on (GLBs included) takes it. ?q=low keeps 4.
+THREE.Texture.DEFAULT_ANISOTROPY=mobile&&!q.has('hitex')?4:q.get('aniso')?+q.get('aniso'):Math.max(4,renderer.capabilities.getMaxAnisotropy()||4);
+renderer.outputColorSpace=THREE.SRGBColorSpace;toneMap(renderer);renderer.toneMappingExposure=.95*TM_GAIN;
+renderer.shadowMap.enabled=SHADOWS;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(52,1,.5,4200);const post=new Post(renderer,scene,camera,{mobile,q});
+function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get('h'):innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof post!=='undefined'&&post)post.setSize();}
 addEventListener('resize',resize);resize();
 
 const sky=new Sky(scene,renderer,mobile);if(q.get('t')){sky.real=false;sky.set(+q.get('t'),true);}if(q.get('still'))sky.auto=false;if(q.get('wx'))sky.forceWeather(q.get('wx'));
 const _n0=scene.children.length;const world=buildWorld(scene,mobile,mobile?.7:1);const WORLD_ROOTS=scene.children.slice(_n0);
 const _nOff=scene.children.length;const office=await buildOffice(scene,mobile);const OFFICE_ROOTS=scene.children.slice(_nOff);
 // one interior per household: his place and Dion's house (owner 2026-12-12: Dion playable)
-const homes={tarell:buildHome(scene),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;
+// Mr. Burrus lives in the penthouse on top of his downtown tower now (owner, 2026-12-17: "give me a penthouse in the city"):
+// built physically on the tower (interior.js), so its glass looks at the real city; Dion's household keeps its house until the mansion
+const PLACE_LOTS=[{x0:255,x1:277,z0:15,z1:45,h:12.1},{x0:331,x1:381,z0:-89,z1:-59,h:15.4},{x0:401,x1:453,z0:19,z1:55,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
+const homes={tarell:buildInterior(scene,PENTHOUSE,{ox:(PENT.x0+PENT.x1)/2,oz:(PENT.z0+PENT.z1)/2,y0:PENT.h,physical:true,area:'city',
+  exit:{x:PENT.door[0],z:PENT.door[1]+2.2,yaw:0}}),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;for(const [id,h] of Object.entries(homes))if(h.area)HOME_AREA[id]=h.area;
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 // bathrooms everywhere, kitchens where real life has them, city restrooms + food (amenities.js)
+// HIS PRIVATE GARAGE (owner, 2026-12-17): at street level in the tower's base, its sectional door on the east face (x 90) onto the
+// road; inside (built off the map like Dion's house), the bays, the workshop and his private elevator up to the penthouse.
+// A car driven up to the door goes in (drive.js stow); 🚗 in the garage drives it back out; a car in the garage is safe.
+const GARAGE={ox:2300,oz:2000,door:[90,-75],walk:[92.6,-71.8],out:{x:97,z:-75,yaw:Math.PI/2}};
+homes.garage=buildInterior(scene,PENT_GARAGE,{ox:GARAGE.ox,oz:GARAGE.oz,area:'city',exit:{x:GARAGE.walk[0],z:GARAGE.walk[1],yaw:Math.PI/2}});HOME_AREA.garage='city';
+furnishGarage(homes.garage,GARAGE_BAYS);
+furnishPenthouse(homes.tarell,{lazy:true});   // his furniture and fixtures (furnish.js), before the amenities lay the fixtures out
 const amen=buildAmenities(scene,{world,office,homes,places,OC,OFFY,LY});
 // the real trees every place above planted (trees.js): one instanced card set per species
-const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:!mobile,areaOf:areaAt});
+// first, no crown through a building: the tallest blocks' outlines with their kit fronts, the houses' walls, the places, the canopies
+const TREE_LOTS=(()=>{const box=(x0,z0,x1,z1,pad=.5)=>({x0,z0,x1,z1,pad}),out=[];const homes=new Set(world.houseLots||[]);
+  for(const l of world.lots)if(!l.obb||!homes.has(l.obb))out.push({...l,pad:.7});
+  for(const h of (world.homes&&world.homes.placed)||[])for(const r of h.rects){const q=Math.hypot(r.w,r.d)/2;out.push({x0:r.cx-q,z0:r.cz-q,x1:r.cx+q,z1:r.cz+q,obb:r,pad:.5});}
+  for(const h of [HOUSE,DION_HOUSE])out.push(box(h.x-7.5,h.z-5.5,h.x+7.5,h.z+5.5));
+  for(const l of PLACE_LOTS)out.push(box(l.x0,l.z0,l.x1,l.z1));
+  out.push(box(-36,-12,-14,-8.2,.2),box(16.1,-17,33.9,-13.6,.2));for(const s of Object.values(STANDS))out.push(box(s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2,.3));return out;})();
+const treeFit=fitTrees(TREE_LOTS,(x,z)=>!onRoad(NET,x,z));
+const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:SHADOWS,areaOf:areaAt});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
-const cars=new Cars(scene,mobile?28:44,mobile);const STREET_ROOTS=scene.children.slice(_n1);
+const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const neon=new NeonKit(scene,{world});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);
 // S.C.O.U.T. and P.U.L.S.E. with laptops, walking the office floor (owner, 2026-12-13: "put Scout and Pulse back in the office")
 const _nW=scene.children.length;const walkers=new Walkers(scene,office.nav,makeFigure,{y:OFFY,mode:'office',spots:[[14,-20],[20,-24],[26,-20],[32,-24],[36,-20],[14,-31],[22,-28],[30,-31],[36,-28],[25,-26]]});
 const WALKER_ROOTS=scene.children.slice(_nW);const jobs=new JobSim();
 // ---- photo-built Sims-style people (rigged, animated, level of detail); anything that fails to load keeps the simple figure
 const anims=await loadAnims().catch(e=>{console.warn('animations failed',e&&e.message);return null;});
-const RIGGED=['haven','ara','selene','stephanie','aisha'];
+const RIGGED=['haven','ara','selene','stephanie','aisha','atlas'];
 if(anims)for(const id of RIGGED){try{await upgradeFigure(office.figs[id],id,anims);}catch(e){console.warn('body failed',id,e&&e.message);}}
 // her mansion and lab copies get the same photo-built body as the office one (owner 2026-12-13: "why does stephanie not have her updated body type?")
 const PLACE_RIGGED=[['stephanie_home','stephanie'],['stephanie_lab','stephanie']].map(([aid,id])=>[places.byId(aid),id]).filter(([a])=>a);
@@ -58,42 +101,122 @@ const _n2=scene.children.length;const residents=anims?await new Residents(scene,
 // in the office the street life, trees and the estates go (the downtown blocks stay, they're the view out of the glass);
 // at home, in the Batcave and the lab, all of it. Nothing is thrown away, so walking back out is instant.
 const LIFE_ROOTS=[...STREET_ROOTS,...scene.children.slice(_n2),places.gCity];
-// ---- areas (areas.js; owner, 2026-12-13: "like the Sims have different areas you can travel to"): the city, the suburbs, Empire Wood,
+// ---- areas (areas.js; owner, 2026-12-13: "like the Sims have different areas you can travel to"): the city, the suburbs, Empire Hills,
 // the chapel and Latveria are drawn one at a time. The world's meshes and the street life go into one group each (so the old
 // inside-a-building switch is one flag), and AreaSplit cuts both, the estates, the amenities, the office and the labels into one group
 // per area. Nav walls on the borders keep anyone from walking between areas; travel is a loading screen (goArea below).
 const worldG=new THREE.Group(),lifeG=new THREE.Group();worldG.name='world';lifeG.name='street-life';scene.add(worldG,lifeG);
 for(const o of WORLD_ROOTS)worldG.add(o);for(const o of LIFE_ROOTS)lifeG.add(o);
-for(const o of [crowd.body,crowd.head,cars.body,cars.lights])o.userData.areaShared=true;   // per-person / per-car filter (people.js)
+for(const o of [crowd.body,crowd.head,cars.group])o.userData.areaShared=true;   // per-person / per-car filter (people.js)
 if(residents)for(const r of residents.list)if(r.fig)r.fig.userData.areaShared=true;       // they walk; rigged.js hides the ones elsewhere
 for(const b of BORDERS)world.nav.block(b[0],b[1],b[2],b[3],0);
 // anyone who started on a border wall steps off it onto their own side (else they'd stand there for good)
 for(const p of [...crowd.list,...(residents?residents.list:[])])if(!world.nav.at(p.x,p.z)){const n=world.nav.nearest(p.x,p.z,20);if(n){p.x=n[0];p.z=n[1];p.sx=n[0];p.sz=n[1];p.path=null;}}
-const split=new AreaSplit(),_t0=performance.now();split.split(worldG);split.split(lifeG);split.split(amen.groups.city);
-split.wrap(new THREE.Group(),'city');{const w=split.wraps[0];scene.add(w);for(const o of [...OFFICE_ROOTS,...WALKER_ROOTS])w.add(o);}   // the office and its people: the city
+const split=new AreaSplit(),_t0=performance.now();split.split(worldG);split.split(lifeG);split.split(amen.groups.city);merge.watchLoose(...OFFICE_ROOTS,...Object.values(amen.groups).filter(o=>o&&o.isObject3D),lifeG,...places.groups3d);
+split.wrap(new THREE.Group(),'city');{const w=split.wraps[0];{const gf=new THREE.Group();gf.name='garage-front';w.add(gf);const gy=groundY(GARAGE.door[0]+.5,GARAGE.door[1]);placeProp(gf,'gDoor',GARAGE.door[0]+.1,gy,GARAGE.door[1],Math.PI/2);placeProp(gf,'gPortal',GARAGE.door[0]+.276,gy,GARAGE.door[1],Math.PI/2);
+  for(const dz of[-2.75,2.75])placeProp(gf,'gBollard',GARAGE.door[0]+1.05,gy,GARAGE.door[1]+dz,0);
+  // the apron: a sealed concrete pad from the door to the kerb with a yellow edge line each side (flat paint on the pavement)
+  {const ap=new THREE.MeshStandardMaterial({color:0x6d7075,roughness:.7}),yl=new THREE.MeshStandardMaterial({color:0xf2c230,roughness:.45});
+   const pad=(x0,z0,x1,z1,m,dy)=>{const g=new THREE.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);const p=new THREE.Mesh(g,m);p.position.set((x0+x1)/2,groundY((x0+x1)/2,(z0+z1)/2)+dy,(z0+z1)/2);p.receiveShadow=true;gf.add(p);};
+   pad(GARAGE.door[0]+.55,GARAGE.door[1]-1.9,94,GARAGE.door[1]+1.9,ap,.012);for(const s of[-1,1])pad(GARAGE.door[0]+.55,GARAGE.door[1]+s*1.9-.06,94,GARAGE.door[1]+s*1.9+.06,yl,.016);}}scene.add(w);for(const o of [...OFFICE_ROOTS,...WALKER_ROOTS])w.add(o);for(const h of Object.values(homes))if(h.physical&&h.area==='city')w.add(h.root);}   // the office and its people: the city
 const tagsG=new THREE.Group();tagsG.name='labels';scene.add(tagsG);
 stream.setAreas(areaAt);split.ms=Math.round(performance.now()-_t0);
-crowd.areaOf=cars.areaOf=areaAt;if(residents)residents.areaOf=areaAt;
+crowd.areaOf=cars.areaOf=street.areaOf=marina.areaOf=fronts.areaOf=neon.areaOf=bridges.areaOf=areaAt;if(residents)residents.areaOf=areaAt;
 let area=null;
-function setArea(a){if(!a||a===area)return;area=a;split.set(a);stream.setArea(a);crowd.area=cars.area=a;if(residents)residents.area=a;split.sweep();}
-function cityShown(m){const all=m==='city',view=all||m==='office';lifeG.visible=all;worldG.visible=view;}
+function setArea(a){if(!a||a===area)return;area=a;split.set(a);stream.setArea(a);crowd.area=cars.area=a;street.setArea(a);marina.setArea(a);fronts.setArea(a);neon.setArea(a);bridges.setArea(a);if(residents)residents.area=a;split.sweep();}
+function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;}
 const lodFigures=()=>{for(const id of RIGGED){const b=office.figs[id].userData.rigged;if(b)b.lod(camera.position.distanceTo(office.figs[id].position));}
   for(const [a] of PLACE_RIGGED){const b=a.fig.userData.rigged;if(b&&a.group.visible)b.lod(camera.position.distanceTo(a.fig.getWorldPosition(_lodV)));}};const _lodV=new THREE.Vector3();
 // ---- player: Mr. Burrus
 let player=makeFigure({shirt:'#1c2233',pants:'#1c2233',tie:'#d4a017',skin:'#8a5a3a',hair:'#0e0b09',label:'MR. BURRUS',labelColor:'#ffd24a',big:true});scene.add(player);
-const P={x:25,z:-3,y:0,yaw:Math.PI,path:null,moving:false,onArrive:null,speed:4.6,mode:'city',home:'tarell'};
+const P={x:25,z:-9,y:0,yaw:Math.PI,path:null,moving:false,onArrive:null,speed:4.6,mode:'city',home:'tarell'};
 // ---- life: needs, moods, money, relationships, who you're playing (life.js), saved on the server
-const api=new Api(q);const life=new Life(api,(m,ms)=>toast(m,ms));
+const api=new Api(q);const life=new Life(api,(m,ms)=>toast(m,ms,{title:'Needs'}));
+// ignored needs play out on his body (owner 2026-12-17, "just like sims"): an accident leaves a puddle and he stands ashamed,
+// passing out or fainting drops him to the floor for a few seconds then he gets up groggy, reeking sends flies round him.
+life.onNeed=(kind,id)=>{if(id!==life.s.player||!player)return;
+  if(kind==='accident'){playAct(player,'sad',4);needPuddle();}
+  else if(kind==='passout'||kind==='faint'||kind==='hospital'){P.path=null;playAct(player,'lie',6);later(()=>playAct(player,'getup',2.5),6000);later(()=>playAct(player,'tired',4),8500);}
+  else if(kind==='reeking')needFlies(true);
+  else if(kind==='meltdown'||kind==='isolated')playAct(player,'sad',4);};
+// the real calendar's holiday says hello once a day (seasons.js)
+{const c=calendarOn();if(c.today.length){const k='holiday:'+c.date.y+'-'+c.date.m+'-'+c.date.d;try{if(!localStorage.getItem(k)){localStorage.setItem(k,'1');later(()=>toast(c.today.map(h=>`${h.icon} Happy ${h.name}!`).join(' ')+' Life › Calendar has the traditions.',8000,{title:'Holiday'}),9000);}}catch(e){}}}
+let needFlyGroup=null;
+function needPuddle(){const g=new THREE.Mesh(new THREE.CircleGeometry(.42,28),new THREE.MeshStandardMaterial({color:0xc9b25a,roughness:.05,metalness:0,transparent:true,opacity:.55,depthWrite:false}));
+  g.rotation.x=-Math.PI/2;g.position.set(P.x,yFor(P.mode,P.x,P.z)+.012,P.z);g.scale.set(1,.8,1);scene.add(g);
+  later(()=>{scene.remove(g);g.geometry.dispose();g.material.dispose();},45000);}
+function needFlies(on){if(!on){if(needFlyGroup){scene.remove(needFlyGroup);needFlyGroup=null;}return;}if(needFlyGroup)return;
+  needFlyGroup=new THREE.Group();const m=new THREE.MeshBasicMaterial({color:0x111111});
+  for(let i=0;i<7;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.012,6,4),m);f.userData.ph=i*.9;needFlyGroup.add(f);}scene.add(needFlyGroup);}
+function needFliesTick(t){if(!needFlyGroup)return;const c=life.me&&life.me.needs;if(!c||c.hygiene>20){needFlies(false);return;}
+  const y=yFor(P.mode,P.x,P.z)+1.75;needFlyGroup.children.forEach((f,i)=>{const a=t*3.1+f.userData.ph;f.position.set(P.x+.32*Math.cos(a)*(1+.3*Math.sin(t*5+i)),y+.15*Math.sin(t*4+i),P.z+.32*Math.sin(a*1.3));});}
 // Dion (owner 2026-12-12): heavyset, long hair up in a bun, skin a little darker than S.T.E.P.H.A.N.I.E.'s
 const figs={tarell:player,dion:makeFigure({heavy:true,bun:true,skin:'#9a6440',hair:'#140d09',shirt:'#2f3a2f',pants:'#23262c',label:'DION',labelColor:'#7fd3ff',big:true})};scene.add(figs.dion);
-const DEFPOS={tarell:{mode:'city',x:25,z:-3,yaw:Math.PI,home:'tarell'},dion:{mode:'city',x:64,z:158.6,yaw:0,home:'dion'}};
+const DEFPOS={tarell:{mode:'city',x:25,z:-9,yaw:Math.PI,home:'tarell'},dion:{mode:'city',x:64,z:158.6,yaw:0,home:'dion'}};
+// Anyone in a household can be played (owner, 2026-12-17, households like The Sims). Mr. Burrus and Dion are always drawn where they
+// were left; a household member being played gets a body of their own (their photo-built one where there is one), and is drawn by
+// the life sim again (lifeplay's household) once he plays someone else.
 const otherId=()=>life.s.player==='tarell'?'dion':'tarell';
-const yFor=(m,x,z)=>m==='office'?OFFY:(m==='cave'||m==='lab')?LY:m==='home'?0:groundY(x,z);
+let play=null;   // the life sim in the world (made below, once the scene is ready)
+const others=()=>['tarell','dion'].filter(id=>id!==life.s.player);
+const nameOf=id=>PLAYABLE[id]?PLAYABLE[id].name:((play&&play.sim.person(id))||{}).name||id;
+// where someone not yet played starts: at their household's door (homes not built yet start downtown, by Empire Tower)
+const posFor=id=>{const c=life.s.chars[id];if(c&&c.pos)return c.pos;if(DEFPOS[id])return DEFPOS[id];const h=((play&&play.sim.person(id))||{}).home;const base=h==='dion'?{...DEFPOS.dion,home:'dion'}:{...DEFPOS.tarell,home:'tarell'};
+  // their own spot near it, never on top of Mr. Burrus or Dion: a few metres out on a circle, the angle from their id
+  let k=0;for(const c of String(id))k=(k*31+c.charCodeAt(0))>>>0;const a=(k%360)*Math.PI/180,r=3.2+(k%5)*.6;
+  const x=base.x+Math.cos(a)*r,z=base.z+Math.sin(a)*r,nn=world.nav&&world.nav.nearest(x,z,8);return {...base,x:nn?nn[0]:x,z:nn?nn[1]:z};};
+function figFor(id){if(figs[id])return figs[id];const p=(play&&play.sim.person(id))||{},st=STAGES.find(x=>x.id===p.stage)||STAGES[4];
+  // no block figure (owner, 2026-12-17): an empty figure with their name, which gets their photo body, or a Create-A-SIM body of the
+  // right kind with their own look, as soon as it's built
+  const f=new THREE.Group();f.name='played-'+id;const lab=labelSprite(String(p.name||id).toUpperCase().slice(0,24),'#ffd24a','',.5);lab.position.y=2.1;f.add(lab);f.userData.label=lab;
+  f.userData.setPose=()=>{};f.scale.setScalar(st.scale);scene.add(f);figs[id]=f;
+  if(anims){const body=CHAR_IDS.includes(id)?null:new SimBody(lookSpec(p),anims);
+    (body?body.init().then(b=>attachBody(f,b)):upgradeFigure(f,id,anims)).then(b=>{if(b&&b.setLook)b.setLook({head:STAGE_HEAD[p.stage]||1});}).catch(e=>console.warn('body failed',id,e&&e.message));}
+  return f;}
+// ---- portraits for the Households panel (owner, 2026-12-17: "the households should show the characters that are in that
+// household like sims"): each person's own body (their photo body or Create-A-SIM look, at their life stage) built once off
+// screen, posed standing, lit like a studio headshot and rendered to a small picture; cached per person and stage
+const portraits={},portraitWait={};let pRT=null,pScene=null,pCam=null;
+function portraitOf(id,done){const p=play&&play.sim.person(id);if(!p||!anims)return null;const key=id+':'+p.stage+':'+(p.lookV||0);
+  if(portraits[key])return portraits[key];if(portraitWait[key])return null;portraitWait[key]=1;
+  const st=STAGES.find(x=>x.id===p.stage)||STAGES[4],f=new THREE.Group();f.userData.setPose=()=>{};
+  const body=CHAR_IDS.includes(id)?null:new SimBody(lookSpec(p),anims);
+  (body?body.init().then(b=>attachBody(f,b)):upgradeFigure(f,id,anims)).then(b=>{if(b&&b.setLook)b.setLook({head:STAGE_HEAD[p.stage]||1});
+    for(let i=0;i<12;i++)f.userData.setPose({moving:false},.1);
+    portraits[key]=shoot(f,st.scale);delete portraitWait[key];done&&done();}).catch(e=>{console.warn('portrait failed',id,e&&e.message);delete portraitWait[key];});
+  return null;}
+function shoot(f,scale){const W=192,H=240;
+  if(!pRT){pRT=new THREE.WebGLRenderTarget(W,H,{samples:4,type:THREE.HalfFloatType});pScene=new THREE.Scene();pCam=new THREE.PerspectiveCamera(22,W/H,.05,20);
+    pScene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2520,1.1));const key=new THREE.DirectionalLight(0xfff1e0,2.4);key.position.set(1.2,2.2,2.4);const rim=new THREE.DirectionalLight(0x9fc4ff,1.6);rim.position.set(-1.6,2,-1.8);pScene.add(key,rim);}
+  pScene.add(f);f.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(f),h=Math.max(.4,bb.max.y-bb.min.y),cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;
+  const top=bb.max.y,ty=top-h*.13,span=Math.max(.32,h*.36),d=span/2/Math.tan(THREE.MathUtils.degToRad(11));
+  pCam.position.set(cx+d*.12,ty+span*.05,cz+d);pCam.lookAt(cx,ty-span*.05,cz);
+  const old=renderer.getRenderTarget(),oc=renderer.getClearColor(new THREE.Color()),oa=renderer.getClearAlpha();
+  renderer.setRenderTarget(pRT);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(pScene,pCam);
+  const px=new Uint16Array(W*H*4);renderer.readRenderTargetPixels(pRT,0,0,W,H,px);renderer.setRenderTarget(old);renderer.setClearColor(oc,oa);pScene.remove(f);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const cx2=c.getContext('2d'),img=cx2.createImageData(W,H);
+  // a render target gets linear light with no tone mapping: ACES filmic and the sRGB curve here, as the screen would
+  const half=THREE.DataUtils.fromHalfFloat,aces=v=>{v*=.6;return Math.min(1,Math.max(0,(v*(2.51*v+.03))/(v*(2.43*v+.59)+.14)));},srgb=v=>v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=((H-1-y)*W+x)*4,o=(y*W+x)*4;for(let k=0;k<3;k++)img.data[o+k]=Math.round(srgb(aces(half(px[i+k])))*255);img.data[o+3]=Math.round(Math.min(1,Math.max(0,half(px[i+3])))*255);}
+  cx2.putImageData(img,0,0);return c.toDataURL('image/png');}
+const homeY=()=>home&&home.floorY||0;
+const yFor=(m,x,z)=>m==='office'?OFFY:(m==='cave'||m==='lab')?LY:m==='home'?homeY():groundY(x,z);
+// ---- Create-A-Empire SIM (owner, 2026-12-14 / 12-16; simSpec.js, simBody.js, simCreator.js): the characters he makes in the phone's
+// 🧬 app, saved in the game's save. The ones he placed stand where he put them; like every other character they are drawn only
+// in the area (and building) he's in, built only once the camera is near, full detail up close and the light copy far off.
+const simPeople=anims?new SimPeople(scene,anims,{labelSprite,yFor,areaOf:areaAt}):null;
+const simSpot=()=>{let x=P.x+Math.sin(P.yaw)*1.4,z=P.z+Math.cos(P.yaw)*1.4;const nav=navFor(),n=nav&&nav.nearest(x,z,6);if(n){x=n[0];z=n[1];}return{x,z,yaw:Math.atan2(P.x-x,P.z-z),mode:P.mode,home:P.home,floor:home.floor||0};};
+// the cards' pictures: each body's light copy, one at a time, freed as soon as its picture is taken
+const basePics={},basePicWait={};let basePicQ=Promise.resolve();
+function basePic(id,done){if(basePics[id])return basePics[id];if(basePicWait[id]){basePicWait[id].push(done);return null;}basePicWait[id]=[done];
+  basePicQ=basePicQ.then(async()=>{const f=new THREE.Group(),b=await new SimBody(blankSpec(id,''),anims).init();f.add(b.group);for(let i=0;i<12;i++)b.setPose({moving:false},.1);basePics[id]=shoot(f,1);b.dispose();for(const d of basePicWait[id])d(basePics[id]);delete basePicWait[id];await new Promise(r=>setTimeout(r,30));}).catch(e=>{console.warn('portrait failed',id,e&&e.message);delete basePicWait[id];});return null;}
+const creator=anims?new SimCreator({portrait:basePic,renderer,anims,life,toast:(m,ms)=>status(m,ms),placeHere:simSpot,onChange:()=>{if(simPeople)simPeople.sync(life.sims());if(ui&&ui.app==='sims')ui.show('sims');}}):null;
+function openCreator(spec){if(!creator)return toast('The character creator needs the animation library, which did not load.');ui.closePhone();closeDialogue();creator.start(spec);}
 // markers
 const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.07,8,24),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.renderOrder=15;scene.add(ring);
 const selRing=new THREE.Mesh(new THREE.TorusGeometry(.8,.07,8,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false,fog:false}));selRing.rotation.x=Math.PI/2;selRing.visible=false;selRing.renderOrder=15;scene.add(selRing);
 const tag=(txt,x,y,z,c='#ffd24a',s=1)=>{const l=labelSprite(txt,c,'',s);l.position.set(x,y,z);tagsG.add(l);return l;};
-tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🎬 THE STUDIO',-25,9.4,-10,'#ff69b4',1.6);tag("🏠 DION'S HOUSE",DION_HOUSE.x,9.6,DION_HOUSE.z-8.5,'#7fd3ff',1.1);for(const [t,x,y,z] of amen.signs)tag(t,x,y,z,'#ffffff',.8);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);
+tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🎬 THE STUDIO',-25,11.2,-10,'#ff69b4',1.6);tag("🏠 DION'S HOUSE",DION_HOUSE.x,9.6,DION_HOUSE.z-8.5,'#7fd3ff',1.1);for(const [t,x,y,z] of amen.signs)tag(t,x,y,z,'#ffffff',.8);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);
 for(const e of EXITS)tag(e.label,e.x,4.2,e.z,AREAS[e.to].color,1.15);
 split.split(tagsG);
 const homeTags=[];
@@ -101,9 +224,9 @@ const homeTags=[];
 // ---- camera orbit
 const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:7,max:150,sx:25,sy:1,sz:-3};
 // the estates' buildings too (chapel, Wayne Manor, the mansion, the keep), roofs included: the camera keeps clear of them
-const PLACE_LOTS=[{x0:255,x1:277,z0:15,z1:45,h:12.1},{x0:331,x1:381,z0:-89,z1:-59,h:15.4},{x0:401,x1:453,z0:19,z1:55,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
 function heightAt(x,z){let h=0;for(const l of [...world.lots,...PLACE_LOTS]){if(x>l.x0-1&&x<l.x1+1&&z>l.z0-1&&z<l.z1+1&&l.h>h)h=l.h;}return h;}
-function placeCamera(dt,snap){const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
+function placeCamera(dt,snap){if(window.__shotCam){const c=window.__shotCam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5]);return;}   // pictures only (photo scripts)
+const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
   // zoom eases to cam.dist instead of jumping a step per wheel notch (owner, 2026-12-13: "zoom… kind of buggy going in and out")
   cam.zd=snap||cam.zd==null?cam.dist:cam.zd+(cam.dist-cam.zd)*(1-Math.exp(-12*dt));
   let pitch=cam.pitch,dist=cam.zd;let cx,cy,cz;
@@ -117,29 +240,76 @@ function placeCamera(dt,snap){const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-c
   { const zn=inside?places.zone('city',P.x,P.z):null,suf={wayne:'_hi',mansion:'_hv',chapel:'_hc'}[zn]||'';if(suf!==cam.hiOff){cam.hiOff=suf;scene.traverse(o=>{if(o.isMesh&&/^place-.*_h[ivc]$/.test(o.name))o.visible=!suf||!o.name.endsWith(suf);});}}
   if(P.mode==='city'&&!inside){let free=dist;for(let s=1.2;s<dist;s+=.8){const f=s/dist,x=cam.sx+(cx-cam.sx)*f,y=cam.sy+(cy-cam.sy)*f,z=cam.sz+(cz-cam.sz)*f;if(y<heightAt(x,z)+.4){free=Math.max(3.5,s-1.2);break;}}
     cam.free=snap||cam.free==null?free:cam.free+(free-cam.free)*Math.min(1,(free<cam.free?14:3)*dt);if(cam.free<dist-.01){dist=cam.free;calc();}}else cam.free=null;
-  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=P.mode==='home'||(P.mode==='city'&&!inside)?0:1;}
+  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=(P.mode==='home'&&!home.cutaway)||(P.mode==='city'&&!inside)?0:1;if(P.mode==='home'&&home.view)home.view(camera.position.y);
+  // inside a home the walls follow the walls button (Sims up / cutaway / down) and nothing else is dithered away
+  if(P.mode==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=WALLS?WALLS.mode:1;CUT.uFloor.value=home.floorY;const kb=home.keepBoxes?home.keepBoxes():[];
+    CUT.uKeep.value.forEach((v,i)=>{const b=kb[i];if(b)v.set(b[0],b[1],b[2],b[3]);else v.set(0,0,0,0);});}else CUT.uWall.value=0;}
+// Sims-style walls (owner, 2026-12-17: "lets add a drop walls feature like sims"): the button by the camera controls, shown inside
+// a home, goes walls up → cutaway → walls down (PageUp / PageDown on a keyboard too); remembered on this device.
+var WALLS={names:['Walls up','Cutaway','Walls down'],icons:['wallsup','wallscut','wallsdown'],
+  mode:(()=>{const v=+localStorage.getItem('ec.walls');return v>=0&&v<=2&&localStorage.getItem('ec.walls')!==null?v:1;})(),
+  set(m,quiet){this.mode=(m+3)%3;try{localStorage.setItem('ec.walls',this.mode);}catch(_){}const b=$('bWalls');
+    if(b){b.title=b.ariaLabel='Walls: '+this.names[this.mode].toLowerCase();b.style.setProperty('--ic',maskUrl(this.icons[this.mode]));}
+    if(!quiet)status(this.names[this.mode],1200);}};
 let selected=null,follow=true;
 function recenter(){const t=selected&&P.mode==='office'?FIG[selected]:null;if(t){cam.tx=t.x;cam.tz=t.z;cam.ty=OFFY+1;}else{cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}}
 
 // ---- UI helpers
-let toastT=0;function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,ms);}
-function hint(){const e=$('hint');e.textContent=P.mode==='city'?(area==='city'?'Tap the ground to walk · tap people to chat · gold door = elevator to the office · pink marquee = The Studio · 🧭 Places to travel':'Tap the ground to walk · tap people to chat · signs at the edge lead on · 🧭 Places to travel'):P.mode==='office'?'Tap a persona for info · drag them around · tap the wall board · tap the elevator to go down':P.mode==='home'?'Tap the bed to sleep · tap the door to leave':P.mode==='cave'?'The Batcave · tap Batman to talk · tap the glowing pad to go back up':'The lab · tap people and robots · tap the pink pad to go back up to the mansion';$('where').textContent=P.mode==='city'?(AREAS[area]||AREAS.city).name.toUpperCase():P.mode==='office'?'EMPIRE TOWER · OFFICE':P.mode==='home'?'HOME · SUBURBS':P.mode==='cave'?'BATCAVE · BELOW WAYNE MANOR':'LAB · UNDER THE MANSION';}
+// Owner, 2026-12-13: "Alerts should go straight to the phone… I don't want to see those notifications in the middle of the
+// screen anymore." toast() is a phone notification (LifeUI.notify: the Alerts list, the 📱 button buzzes and glows);
+// status() is a short line at the bottom left, only for an action in progress (walking over, the elevator, sleeping…).
+let toastT=0,uiRef=null;const early=[];
+function toast(t,ms,o){if(!t)return;const n={title:'Empire City',source:'game',text:String(t),...(o||{})};if(uiRef)uiRef.notify(n);else early.push(n);}
+function status(t,ms=2600){const e=$('toast'),h=$('hint');clearTimeout(toastT);const off=()=>{e.style.opacity=0;h.style.visibility='';};if(!t)return off();e.textContent=t;e.style.opacity=1;h.style.visibility='hidden';toastT=setTimeout(off,ms);}
+function hint(){const e=$('hint');e.textContent=P.mode==='city'?(area==='city'?'Tap the ground to walk · tap people to chat · gold door = elevator to the office · pink marquee = The Studio · 🧭 Places to travel':'Tap the ground to walk · tap people to chat · signs at the edge lead on · 🧭 Places to travel'):P.mode==='office'?'Tap a persona for info · drag them around · tap the wall board · tap the elevator to go down':P.mode==='home'?(P.home==='garage'?'Your garage · 🚗 Car drives it out · tap the elevator to go up to the penthouse · tap the lobby door to walk out':P.home==='tarell'?'Tap the bed to sleep · tap the elevator to go down (the street or your garage)':'Tap the bed to sleep · tap the door to leave'):P.mode==='cave'?'The Batcave · tap Batman to talk · tap the glowing pad to go back up':'The lab · tap people and robots · tap the pink pad to go back up to the mansion';$('where').textContent=P.mode==='city'?(AREAS[area]||AREAS.city).name.toUpperCase():P.mode==='office'?'EMPIRE TOWER · OFFICE':P.mode==='home'?(P.home==='garage'?'GARAGE · EMPIRE CITY':P.home==='tarell'?'PENTHOUSE · EMPIRE CITY':P.home==='dion'?"DION'S HOUSE · SUBURBS":'HOME · SUBURBS'):P.mode==='cave'?'BATCAVE · BELOW WAYNE MANOR':'LAB · UNDER THE MANSION';}
 function fmtClock(){const h=sky.hour,hh=Math.floor(h),mm=Math.floor((h-hh)*60);const ap=hh>=12?'PM':'AM';return `${((hh+11)%12)+1}:${String(mm).padStart(2,'0')} ${ap}`;}
 const fade=$('fade');if(q.has('capture'))fade.style.transition='none';function fadeTo(a,ms=450){fade.style.transitionDuration=ms+'ms';fade.style.opacity=a;}
 
 // ---- walking
-function walkTo(x,z,onArrive,stopShort=0){const nav=navFor();if(!nav)return false;let pa=nav.path(P.x,P.z,x,z);if(!pa)return false;
+function walkTo(x,z,onArrive,stopShort=0){const nav=navFor();if(!nav)return false;P.gesture=null;let pa=nav.path(P.x,P.z,x,z);if(!pa)return false;
   if(stopShort>0&&pa.length){const l=pa[pa.length-1],pr=pa.length>1?pa[pa.length-2]:[P.x,P.z];const dx=l[0]-pr[0],dz=l[1]-pr[1],d=Math.hypot(dx,dz);if(d>stopShort+.2){pa[pa.length-1]=[l[0]-dx/d*stopShort,l[1]-dz/d*stopShort];}else if(pa.length>1)pa.pop();else pa=[];}
   P.path=pa;P.onArrive=onArrive||null;P.arrived=false;if(!pa.length&&onArrive){const f=onArrive;P.onArrive=null;f();}return true;}
 function navFor(){return P.mode==='city'?world.nav:P.mode==='office'?office.nav:P.mode==='home'?home.nav:places.navFor(P.mode);}
 const under=()=>P.mode==='cave'||P.mode==='lab';
-const baseY=()=>P.mode==='office'?OFFY:under()?LY:P.mode==='home'?0:groundY(P.x,P.z);
-function showRing(x,z){ring.position.set(x,(P.mode==='office'?OFFY:under()?LY:P.mode==='home'?0:groundY(x,z))+.12,z);ring.material.opacity=1;ring.scale.setScalar(1);}
-function updatePlayer(dt){let moving=false;
+const baseY=()=>P.mode==='office'?OFFY:under()?LY:P.mode==='home'?homeY():groundY(P.x,P.z);
+function showRing(x,z){ring.position.set(x,(P.mode==='office'?OFFY:under()?LY:P.mode==='home'?homeY():groundY(x,z))+.12,z);ring.material.opacity=1;ring.scale.setScalar(1);}
+// ---- getting hurt (health.js; owner, 2026-12-18: "you should be able to get hit by cars and run over, characters and npcs should take
+// damage from anything that should hurt"). Every frame: the traffic and his car against him, the crowd and the residents near the
+// camera. What it reports is played here: a hit throws them and knocks them down (knockback, then lying, then getting up), a crowd
+// person near the camera is swapped for a full body for it (victims), the driver stops with hazards on, his health shows on his card.
+const health=new Health({free:(x,z)=>world.nav.at(x,z)});const victims=new Map();
+function victimFig(p){let v=victims.get(p);if(v)return v.fig;if(stand&&stand.n===p)dropStand();if(victims.size>=4)return null;
+  const f=makeFigure({shirt:p.shirt,skin:p.skin,pants:'#2a2a33',hair:'#2b2018'});scene.add(f);p.hidden=true;victims.set(p,{fig:f,end:0});return f;}
+function dropVictim(p){const v=victims.get(p);if(!v)return;scene.remove(v.fig);victims.delete(p);p.hidden=false;}
+const HURT_SAY={knocked:'Hit by a car',struck:'Clipped by a car',runover:'Run over'};
+function healthStep(dt){
+  const city=P.mode==='city',T=cars.sim,cx=camera.position.x,cz=camera.position.z,people=[],list=[];
+  if(life.me){if(life.me.hp==null)life.me.hp=100;P.hp=life.me.hp;}
+  if(!(city&&drive.driving))people.push({p:P,kind:'player',r:.42});
+  if(city){for(const n of crowd.list)if(Math.abs(n.x-cx)<150&&Math.abs(n.z-cz)<150&&areaAt(n.x,n.z)===area)people.push({p:n,kind:'npc',r:.38});
+    if(residents)for(const r of residents.list)if(r.fig&&Math.abs(r.x-cx)<150&&Math.abs(r.z-cz)<150)people.push({p:r,kind:'resident',r:.4});
+    for(const c of T.cars)if(c.v>.8)list.push({id:c.id,x:c.x,z:c.z,yaw:c.yaw,v:c.v,len:c.len||4.6,wid:c.kind==='bus'?2.5:c.kind==='bike'?.9:1.9,ref:c});
+    if(drive.driving&&drive.car){const c=drive.car,v=Math.abs(c.v||0);list.push({id:'his',x:c.x,z:c.z,yaw:(c.v||0)<0?c.yaw+Math.PI:c.yaw,v,len:4.2,wid:1.8});}}
+  health.step(dt,list,people);
+  if(life.me)life.me.hp=P.hp;
+  for(const e of health.events.splice(0)){const p=e.p,k=e.who.kind,fig=k==='player'?player:k==='resident'?p.fig:(Math.hypot(p.x-cx,p.z-cz)<45?victimFig(p):null);
+    if(e.car&&e.car.ref)e.car.ref.hitStop=Math.max(e.car.ref.hitStop||0,6+Math.random()*4);
+    if(e.kind==='knocked'||e.kind==='runover'){if(fig){playAct(fig,'knockback',.7);later(()=>{if(p.downT>0)playAct(fig,'lie',60);},650);}
+      if(k==='player'){P.path=null;life.addMoodlet(e.kind==='runover'?'runover':'hitbycar');toast(`${HURT_SAY[e.kind]}! −${e.dmg} health${P.ko?' — you\'re out.':''}`,3500,{title:'Ouch'});}}
+    else if(e.kind==='struck'){if(fig)playAct(fig,'hit',1.1);if(k==='player'){life.addMoodlet('sore');toast(`${HURT_SAY.struck}. −${e.dmg} health`,2500,{title:'Ouch'});}}
+    else if(e.kind==='getup'){if(fig){playAct(fig,'getup',2.4);if(k==='player')later(()=>playAct(player,'tired',3),2400);}if(k==='npc')later(()=>dropVictim(p),2500);}
+    else if(e.kind==='hospital'){life.hospitalize('was hit and rushed to Empire General');P.hp=life.me?life.me.hp:60;}
+    else if(e.kind==='ambulance'){if(k==='npc')dropVictim(p);if(Math.hypot(p.x-cx,p.z-cz)<60)toast(`An ambulance took ${p.name||'them'} to Empire General.`,3000,{title:'Empire City'});}
+    else if(e.kind==='back'){if(p.sx!=null){p.x=p.sx;p.z=p.sz;}p.hidden=false;}}
+  for(const [p,v] of victims){v.fig.position.set(p.x,groundY(p.x,p.z),p.z);v.fig.rotation.y=p.yaw;if(P.mode!=='city')dropVictim(p);}}
+function updatePlayer(dt){let moving=false;if(P.downT>0||P.fly||P.gone>0)P.path=null;   /* knocked down (health.js) */if(P.climb){if(P.climbY==null)P.climbY=P.climb.pts[0][2];climbStep(dt);if(P.climb){player.position.set(P.x,P.climbY,P.z);player.rotation.y=P.yaw;P.y=P.climbY;P.moving=true;player.userData.setPose({moving:true,speed:3.2},dt);return;}}
   if(P.path&&P.path.length){const t=P.path[0],dx=t[0]-P.x,dz=t[1]-P.z,d=Math.hypot(dx,dz);const run=P.path.length>2||d>14;const sp=P.speed*(run?1.45:1);
-    if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}
+    const look=P.mode==='city'&&cars.sim&&d>=.25&&carComing(P.x,P.z,P.x+dx/d*1.4,P.z+dz/d*1.4,cars.sim.cars);   // wait at the kerb for a car (health.js)
+    if(look&&(P.kerbT=(P.kerbT||0)+dt)<12){P.yaw=Math.atan2(dx,dz);}else{if(!look)P.kerbT=0;
+    if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}}
+  if(!moving&&P.padMove&&P.padMove.t>0){moving=true;P.run=P.padMove.run;P.padMove.t-=dt;}
   P.moving=moving;P.y=baseY();
-  player.position.set(P.x,P.y,P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),emote:!moving&&P.act?P.act.emote:null},dt);
+  player.position.set(P.x,P.y+(P.lift||0),P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),emote:!moving&&P.act?P.act.emote:null,gesture:moving||P.act?null:gesturePose(P.gesture)},dt);
   if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.8);ring.scale.setScalar(1+(1-ring.material.opacity)*.6);}}
 
 // ---- personas
@@ -157,7 +327,32 @@ function sendRounds(a){const pool=ORDER.filter(i=>i!=='ara').sort(()=>Math.rando
   const next=()=>{const id=pool.shift();if(!id){a.rounds=false;return sendDesk(a);}const s=seatOf(id),bx=s.x-Math.sin(s.yaw)*1.25,bz=s.z-Math.cos(s.yaw)*1.25,n=office.nav.nearest(bx,bz,4)||[bx,bz];
     a.act='Checking in with '+PERSONAS[id].name+' 📋';goTo(a,n[0],n[1],()=>{a.state='break';a.spot=null;a.sit=false;a.yaw=Math.atan2(s.x-a.x,s.z-a.z);a.wait=4+Math.random()*4;a.onDone=next;});};next();}
 function sendDesk(a){a.rounds=false;const s=seatOf(a.id);const wasSeatPoint=[s.x,s.z];goTo(a,s.x,s.z,()=>{a.state='work';a.sit=true;a.yaw=s.yaw;a.act=PERSONAS[a.id].work[a.actI];a.wait=30+Math.random()*50;a.x=s.x;a.z=s.z;});a.act='Heading back to the desk';}
+// ---- A.R.A. follows him (owner, 2026-12-17: "i want her to be able to follow me when i activate it so she goes wherever i go, in
+// and out the office"). Her office figure leaves the office logic and walks his trail (the points he walked, so she goes round
+// walls the way he did), staying a step and a half behind; after any travel (a new place, the elevator, a door) she is put right
+// beside him. She is lifted out of whatever area group holds her so she shows in every area. "Stop following" sends her back.
+const trail=[];let trailMode=null;
+function followStart(a){const f=FIG[a.id];a.state='follow';a.sit=false;a.path=null;a.rounds=false;a.act='With Mr. Burrus';a.home0=a.home0||f.parent;scene.attach(f);
+  trail.length=0;a.fx=null;try{localStorage.setItem('follow:'+a.id,'1');}catch(e){}}
+function followStop(a){const f=FIG[a.id];a.state='work';try{localStorage.removeItem('follow:'+a.id);}catch(e){}
+  if(a.home0&&a.home0!==scene)a.home0.attach(f);const s=seatOf(a.id);
+  if(P.mode==='office'&&Math.abs((a.y??OFFY)-OFFY)<1){sendDesk(a);return;}
+  a.x=s.x;a.z=s.z;a.yaw=s.yaw;a.sit=true;a.act=PERSONAS[a.id].work[a.actI];a.wait=30+Math.random()*50;}
+function followStep(a,f,dt){const py=player.position.y;
+  const last=trail[trail.length-1];if(trailMode!==P.mode||!last||Math.hypot(P.x-last.x,P.z-last.z)>6||Math.abs(py-last.y)>2.5){trail.length=0;trailMode=P.mode;a.fx=null;}
+  if(!trail.length||Math.hypot(P.x-trail[trail.length-1].x,P.z-trail[trail.length-1].z)>.25)trail.push({x:P.x,z:P.z,y:py});if(trail.length>200)trail.shift();
+  // the point 1.5 m back along his trail
+  let want=null,acc=0;for(let k=trail.length-1;k>0;k--){const p0=trail[k],p1=trail[k-1];acc+=Math.hypot(p0.x-p1.x,p0.z-p1.z);if(acc>=1.5){want=p1;break;}}
+  if(a.fx==null){// just arrived somewhere with him: beside and a little behind him, on walkable floor
+    const bx=P.x-Math.sin(P.yaw)*1.3+Math.cos(P.yaw)*.6,bz=P.z-Math.cos(P.yaw)*1.3-Math.sin(P.yaw)*.6,nv=navFor(),nn=nv&&nv.nearest&&nv.nearest(bx,bz,3);
+    a.x=nn?nn[0]:bx;a.z=nn?nn[1]:bz;a.y=py;a.fx=1;a.yaw=P.yaw;}
+  let moving=false;if(want){const dx=want.x-a.x,dz=want.z-a.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.max(P.speed*1.05,d*2.2),st=Math.min(sp*dt,d);a.x+=dx/d*st;a.z+=dz/d*st;a.yaw=Math.atan2(dx,dz);moving=d>.12;}a.y+=(want.y-a.y)*Math.min(1,dt*8);}
+  if(!moving){const ty=Math.atan2(P.x-a.x,P.z-a.z);let dy=((ty-a.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.yaw+=dy*Math.min(1,dt*3);}
+  f.visible=true;f.position.set(a.x,a.y,a.z);f.rotation.y=a.yaw;
+  f.userData.setPose({moving,speed:P.speed,sit:false,typing:false,look:0,emote:null,talk:a.id===selected,gesture:moving?null:gesturePose(a.gesture)},dt);}
+const followingNow=()=>ORDER.filter(id=>AI[id]&&AI[id].state==='follow');
 function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
+    if(a.state==='follow'){followStep(a,f,dt);continue;}
     if(a.state==='held'){}
     else if(a.state==='go'){const t=a.path&&a.path[0];if(!t){a.state='idle';(a.then||(()=>{}))();}else{const dx=t[0]-a.x,dz=t[1]-a.z,d=Math.hypot(dx,dz);if(d<.2){a.path.shift();if(!a.path.length){a.path=null;const th=a.then;a.then=null;if(th)th();else a.state='idle';}}else{const s=Math.min(a.speed*dt,d);a.x+=dx/d*s;a.z+=dz/d*s;a.yaw=Math.atan2(dx,dz);}}}
     else if(a.state==='work'){a.wait-=dt;a.actT-=dt;if(a.actT<=0){a.actT=14+Math.random()*16;a.actI=(a.actI+1)%PERSONAS[id].work.length;a.act=PERSONAS[id].work[a.actI];}if(a.wait<=0&&P.mode!=='x'){if(id==='ara'&&Math.random()<.6)sendRounds(a);else sendBreak(a,pickBreak(a));}}
@@ -165,7 +360,7 @@ function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
     else if(a.state==='idle'){a.wait-=dt;if(a.wait<=0)sendDesk(a);}
     const moving=a.state==='go'&&a.path&&a.path.length>0,held=a.state==='held';if(id==='ara')araBoard.visible=!!a.rounds;
     f.position.set(a.x,OFFY+(held?.45:0),a.z);f.rotation.y=a.yaw+(held?Math.sin(performance.now()*.01)*.2:0);
-    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:id===selected&&a.state!=='go'},dt);}}
+    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:(id===selected||isPartner(a))&&a.state!=='go'&&!gestureLive(a),gesture:moving||held?null:gesturePose(a.gesture)},dt);}}
 
 // ---- clicks / picking
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -176,45 +371,119 @@ const floorY=()=>baseY();
 const itemFloor=it=>yFor(P.mode,it.x,it.z);
 // rooms inside the estates are in the city's list too: their boxes only count when he is near (a tap on Wayne Manor's roof from the street must not send him to its bathroom)
 const rayItems=()=>interactables().filter(it=>P.mode!=='city'||!it.area||it.area==='city'||Math.hypot(it.x-P.x,it.z-P.z)<25);
-function pickPersona(px,py){if(P.mode!=='office')return null;const h=planeHit(px,py,OFFY+.95);if(!h)return null;let best=null,bd=1.25;for(const id of ORDER){const a=AI[id],d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=id;}}return best;}
+function pickPersona(px,py){let best=null,bd=1.25;
+  // whoever is following him can be tapped anywhere (at her own height); the rest only in the office
+  for(const id of followingNow()){const a=AI[id],h=planeHit(px,py,a.y+.95);if(!h)continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=id;}}
+  if(best||P.mode!=='office')return best;const h=planeHit(px,py,OFFY+.95);if(!h)return null;for(const id of ORDER){const a=AI[id];if(a.state==='follow')continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=id;}}return best;}
 // boxes for things defined elsewhere: the lab hatch is a 2.6 m disc on the floor (a tall box would catch taps on the floor around it)
 const BOX={hatch:it=>[it.x-2.7,0,it.z-2.7,it.x+2.7,.4,it.z+2.7],clock:it=>[it.x-.9,0,it.z-.9,it.x+.9,2.6,it.z+.9]};
 function interactables(){return interactables1().map(it=>it.box||!BOX[it.k]?it:{...it,box:BOX[it.k](it)});}
 function interactables1(){const L=interactables0();if(P.mode==='city'){L.push({k:'dion',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1],r:3.2,go:[DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4]});
     for(const e of EXITS)if(e.area===area)L.push({k:'exit',to:e.to,x:e.x,z:e.z,r:3.6,go:e.go});}
-  const all=[...L,...amen.here(P.mode,P.home)];
+  const all=[...L,...amen.here(P.mode,P.home)];if(cakeHere())all.push(cakeItem());
   // outdoors only what stands in the area he is in (the others aren't drawn and can't be walked to)
   return P.mode==='city'?all.filter(it=>areaAt(it.x,it.z)===area):all;}
 function interactables0(){if(P.mode==='cave'||P.mode==='lab')return places.interactables(P.mode);
-  if(P.mode==='city')return[...places.interactables('city'),{k:'tower',x:25,z:-12.6,r:3.8,go:[25,-10.6]},{k:'studio',x:-25,z:-10.6,r:4.2,go:[-25,-7.6]},{k:'house',x:HOUSE.door[0],z:HOUSE.door[1],r:3.2,go:[HOUSE.door[0],HOUSE.door[1]+2.2]}];
+  if(P.mode==='city')return[...places.interactables('city'),{k:'tower',x:25,z:-12.6,r:3.8,go:[25,-10.6]},{k:'pent',x:PENT.door[0],z:PENT.door[1]+.4,r:3.4,go:[PENT.door[0],PENT.door[1]+2.2]},{k:'studio',x:-25,z:-10.6,r:4.2,go:[-25,-7.6]},{k:'house',x:HOUSE.door[0],z:HOUSE.door[1],r:3.2,go:[HOUSE.door[0],HOUSE.door[1]+2.2]},{k:'garage',x:GARAGE.door[0]+.6,z:GARAGE.door[1],r:3.2,go:[GARAGE.door[0]+2.6,GARAGE.door[1]],box:[GARAGE.door[0],0,GARAGE.door[1]-1.7,GARAGE.door[0]+.6,2.6,GARAGE.door[1]+1.7]}];
   if(P.mode==='office')return[{k:'elev',x:office.elev.x,z:office.elev.z,r:2.4,go:office.elev.go},{k:'board',x:office.boardPos.x,z:office.boardPos.z,r:3.4,go:office.boardPos.go}];
-  return[{k:'pc',x:home.pc.x,z:home.pc.z,r:1.6,go:home.pc.go,box:home.pc.box},{k:'hdoor',x:home.door.x,z:home.door.z,r:2.2,go:[home.door.x,home.door.z-.7],box:home.door.box},{k:'bed',x:home.bed.x,z:home.bed.z,r:2.2,go:home.bed.go,box:home.bed.box}];}
+  const fl=home.floor||0,on=o=>o&&(o.floor==null||o.floor===fl);
+  const out=[on(home.pc)&&{k:'pc',x:home.pc.x,z:home.pc.z,r:1.6,go:home.pc.go,box:home.pc.box},on(home.door)&&{k:'hdoor',x:home.door.x,z:home.door.z,r:2.2,go:home.door.go||[home.door.x,home.door.z-.7],box:home.door.box},on(home.bed)&&{k:'bed',x:home.bed.x,z:home.bed.z,r:2.2,go:home.bed.go,box:home.bed.box}].filter(Boolean);
+  // the garage: his elevator up, the car door out to the street, his car in its bay
+  if(P.home==='garage'){const X=x=>GARAGE.ox+x,Z=z=>GARAGE.oz+z,[ex,ez]=GARAGE_ELEV;out.push({k:'gelev',x:X(ex),z:Z(ez),r:1.8,go:[X(ex+.85),Z(ez)],box:[X(ex)-.15,0,Z(ez)-.7,X(ex)+.3,2.4,Z(ez)+.7]});
+    out.push({k:'gdoor',x:X(13.8),z:Z(0),r:2.6,go:[X(12.6),Z(0)],box:[X(13.5),0,Z(-1.6),X(14),2.6,Z(1.6)]});
+    const c=drive.garaged(),b=c&&GARAGE_BAYS[c.slot||0];if(b)out.push({k:'gcar',x:X(b[0]),z:Z(b[1]),r:3,go:[X(b[0]+1.6),Z(b[1]+1.2)],box:[X(b[0]-.95),0,Z(b[1]-2.15),X(b[0]+.95),1.45,Z(b[1]+2.15)]});}
+  // the stairs: a tap point at the foot and the head of each flight (interior.js stairPoints)
+  if(home.stairPoints)for(const s of home.stairPoints())if(s.floor===fl){out.push({k:'stairs',x:s.x,z:s.z,r:1.4,go:s.go,to:s.to,land:s.land,flight:s.flight,box:[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]});}
+  return out;}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
-function useFixture(it){const u=USES[it.use];if(!u||busy)return;busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
+function useFixture(it,key=it.use){const u=USES[key];if(!u||busy)return;
+  if(u.web){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);life.fill(u.fx,u.moodlet);playAct(player,'use',1.2);return ui.openBrowser('Computer');}
+  busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
   P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
   if(pl.on!=null){const f=pl.on;P.x=it.x+(sx-it.x)*f;P.z=it.z+(sz-it.z)*f;if(pl.sit)P.yaw=Math.atan2(sx-it.x,sz-it.z);}
-  P.act={sit:!!pl.sit,emote:pl.emote||null,hide:!!pl.hide,use:it.use};toast(life.who.name+': '+u.verb+'…',2400);
-  later(()=>{sky.set(sky.hour+u.mins/60);life.lastHour=null;life.fill(u.fx,u.moodlet);life.save();P.act=null;P.x=sx;P.z=sz;
-    toast(it.use==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;},(u.secs||2.2)*1000);}
-// the tap menu for a fixture: what it does, plus the rest of that bathroom / kitchen (amenities.js menuFor)
-function fixtureMenu(it){const L=menuFor(it,amen.spots);const opts=L.map((s,i)=>({label:USES[s.use].menu||USES[s.use].verb,k:'use',i}));
-  openDialogue({who:it.name,text:L.length>1?'What do you want to do?':USES[it.use].verb+'?',options:[...opts,{label:'Never mind',end:true}]},op=>{const s=L[op.i];
-    later(()=>{closeDialogue();walkToFixture(s);},10);return{text:'',opts:[]};});}
+  // lying down (the bed, the couch): onto the middle of it, raised to the mattress / cushions, the length of it
+  const lie=pl.act==='lie'||pl.act==='sitground';if(lie&&it.box){const b=it.box;P.x=(b[0]+b[3])/2;P.z=(b[2]+b[5])/2;P.lift=Math.max(.3,Math.min(.7,(Math.max(b[1],b[4])-Math.min(b[1],b[4]))*.45));
+    P.yaw=Math.abs(b[3]-b[0])>Math.abs(b[5]-b[2])?Math.PI/2:0;}
+  const secs=u.secs||2.2;P.act={sit:!!pl.sit,emote:pl.emote||null,hide:!!pl.hide,use:key};
+  // the hand goes ON the thing (contact.js reachTo): the nearest point of its box to him, at hand height (its top, up to 1.25 m)
+  // taking something out first (the fridge: a snack, a drink): his hand goes into the fridge for a second, then he eats / drinks it
+  const grab=(u.name==='Fridge')&&['eat','drink'].includes(pl.act);
+  if(it.box&&!pl.sit&&!lie&&!pl.hide&&(grab||['use','cook','scrub','offer'].includes(pl.act))){const b=it.box,fy=baseY();
+    const x=Math.max(Math.min(b[0],b[3]),Math.min(Math.max(b[0],b[3]),P.x)),z=Math.max(Math.min(b[2],b[5]),Math.min(Math.max(b[2],b[5]),P.z));
+    const top=Math.max(b[1],b[4]),y=fy+Math.max(.75,Math.min(1.25,top>1.6?1.05:top+.03));
+    // step in until it's in arm's reach (≈0.45 m from his chest), never through it; facing it
+    {const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz);if(d>.48){const k=(d-.45)/d,nx=P.x+dx*k,nz=P.z+dz*k;P.x=nx;P.z=nz;}P.yaw=Math.atan2(x-P.x,z-P.z);}
+    P.reach={x,y,z,t:0,secs:grab?1.2:pl.then?secs*.55:secs,use:key,from:[sx,sz]};}
+  if(grab){playAct(player,'use',1.3);later(()=>{if(P.act&&P.act.use===key)playAct(player,pl.act,secs-.7);},1200);}
+  else if(pl.act){playAct(player,pl.act,pl.then?secs*.55:secs+.5);if(pl.then)later(()=>{if(P.act&&P.act.use===key)playAct(player,pl.then,secs*.5+.5);},secs*550);}
+  status(life.who.name+': '+u.verb+'…',2400);if(u.sleep){fadeTo(1,1400);}
+  later(()=>{if(u.sleep){if(!sky.real)sky.set(7,true);}else sky.set(sky.hour+u.mins/60);life.lastHour=null;life.fill(u.fx,u.moodlet);life.save();P.act=null;P.lift=0;stopAct(player);P.x=sx;P.z=sz;if(u.cake)setCake(it);
+    if(u.sleep){fadeTo(0,700);status('Good morning, '+life.who.name+'.'+(sky.real?'':' It is 7:00 AM.'));}
+    else status(key==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;},secs*1000);}
+// A tap on a thing (owner, 2026-12-13): one obvious action (the toilet, the shower, a restroom, a food stand) = he walks over
+// and does it, no menu; several (the bed, the computer, the fridge, the stove, the couch, the TV, the sink and its mirror) = the
+// pie menu round it, and he walks over and does the one picked. (amenities.js ACTIONS, USES)
+function objKind(it){return it.k==='use'?it.use:it.k==='bed'?'bed':it.k==='pc'?'pc':null;}
+// ---- the birthday cake (cake.js; owner, 2026-12-17: aging is manual, like The Sims: bake a cake, light the candles, blow them out).
+// One cake at a time, on the counter where it was made (the stove's top, else the nearest worktop in that kitchen); its own tap
+// point and pie menu: light the candles, then a birthday for anyone in this household who can still age up, then slices.
+let cake=null;
+function counterFor(it){const top=b=>Math.max(b[1],b[4]);const ok=f=>f.box&&top(f.box)>.7&&top(f.box)<1.15;   // boxes are from the floor (amenities.js)
+  if(ok(it))return it;let best=null,bd=1e9;for(const f of amen.here(P.mode,P.home)){if(!ok(f))continue;const d=Math.hypot(f.x-it.x,f.z-it.z);if(d<bd&&d<8){bd=d;best=f;}}return best||it;}
+function setCake(it){removeCake();const at=counterFor(it),b=at.box;const c=new Cake({candles:6});
+  const x=b?(b[0]+b[3])/2:it.x,z=b?(b[2]+b[5])/2:it.z,y=baseY()+(b&&Math.max(b[1],b[4])<1.2?Math.max(b[1],b[4]):.92);c.g.position.set(x,y,z);c.g.rotation.y=Math.random()*6.28;scene.add(c.g);
+  cake={c,x,y,z,mode:P.mode,home:P.home,floor:home&&home.floor||0,go:at.go||it.go||[P.x,P.z],area};status('🎂 The cake is on the counter. Tap it to light the candles.',3600);}
+function removeCake(){if(!cake)return;scene.remove(cake.c.g);cake.c.dispose();cake=null;}
+function cakeHere(){return cake&&cake.mode===P.mode&&(P.mode!=='home'||(cake.home===P.home&&cake.floor===(home.floor||0)))&&(P.mode!=='city'||cake.area===area);}
+function cakeItem(){return{k:'cake',x:cake.x,z:cake.z,r:1.2,go:cake.go,name:'Birthday cake',box:[cake.x-.2,cake.y-baseY(),cake.z-.2,cake.x+.2,cake.y-baseY()+.45,cake.z+.2]};}
+// who can blow the candles out: whoever is played, and the rest of the household who are here and not elders
+function birthdayFolks(){const s=play.sim,me=life.s.player,hm=(s.person(me)||{}).home;const ids=[me];
+  for(const h of s.households())if(h.id===hm)for(const id of h.members)if(!ids.includes(id))ids.push(id);
+  return ids.filter(id=>{const p=s.person(id);return p&&p.stage!=='elder';});}
+function cakeMenu(it,px,py){const c=cake.c,items=[];
+  if(!c.lit&&!c.blown)items.push({key:'light',label:'🕯 Light the candles'});
+  if(c.lit)for(const id of birthdayFolks()){const nm=id===life.s.player?'your':play.sim.name(id)+"'s";items.push({key:'bday:'+id,label:'🎂 Make a wish: '+nm+' birthday'});}
+  if(!c.lit)items.push({key:'slice',label:'🍰 Have a slice'});
+  items.push({key:'toss',label:'🗑 Put it away'});
+  const sp=screenOf(cake.x,cake.y+.4,cake.z);pie.onClose=null;
+  pie.show({x:sp.x,y:sp.y,title:'Birthday cake',items},op=>{if(!walkTo(cake.go[0],cake.go[1],()=>cakeDo(op.key)))status("Can't reach the cake from here.");});}
+function cakeDo(key){if(!cake||busy)return;const c=cake.c;P.yaw=Math.atan2(cake.x-P.x,cake.z-P.z);
+  if(key==='light'){playAct(player,'use',1.6);later(()=>{if(cake)cake.c.lightCandles();status('The candles are lit. Who is making a wish?',3200);},900);return;}
+  if(key==='toss'){playAct(player,'offer',1.4);later(removeCake,1000);return;}
+  if(key==='slice'){busy=true;playAct(player,'eat',3.2);status(life.who.name+': having a slice of cake…',2600);
+    later(()=>{life.fill({hunger:25,fun:10},'snack');life.save();if(cake&&cake.c.eatSlice()<=0)removeCake();busy=false;},3300);return;}
+  if(key.startsWith('bday:')){const id=key.slice(5),s=play.sim,me=id===life.s.player,who=me?player:(figs[id]||(play.figOf&&play.figOf(id)));
+    busy=true;const f=me?player:who;
+    // the wish: lean in to the candles, blow, the flames go out, then the cheer, a sparkle and the new stage
+    if(f)playAct(f,'show',1.6);status((me?life.who.name:s.name(id))+' makes a wish…',2000);
+    later(()=>{if(cake)cake.c.blowOut();},1500);
+    later(()=>{const msg=s.ageUp(id);s.save&&s.save();if(f){playAct(f,'cheer',2.6);}if(player&&!me)playAct(player,'cheer',2.2);
+      status((msg&&msg.text)||msg||'🎂 Happy birthday!',4200);ui&&ui.refresh&&ui.refresh();busy=false;},2300);return;}}
+function fixtureMenu(it){const keys=actionsFor(objKind(it));if(!keys.length)return;
+  if(keys.length===1)return goUse(it,keys[0]);
+  const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);
+  pie.onClose=null;pie.show({x:sp.x,y:sp.y,title:it.name||USES[keys[0]].name,items:keys.map(k=>({key:k,label:USES[k].menu||USES[k].verb}))},op=>goUse(it,op.key));}
+function goUse(it,key){if(it.k==='use')return walkToFixture(it,key);if(!walkTo(it.go[0],it.go[1],()=>useFixture(it,key)))return status("Can't find a way there from here.");status('Heading to the '+(it.k==='pc'?'computer':it.k)+'…');}
+function screenOf(x,y,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}
 // the walk there goes through the room's doorway even where the area's walking grid is too coarse to show it (pick.js routeTo)
-function walkToFixture(s){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){toast("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
-  if(selected)deselect();P.path=pa;P.arrived=false;P.onArrive=()=>useFixture(s);showRing(s.go[0],s.go[1]);toast('Heading to the '+s.name.toLowerCase()+'…');return true;}
-function act(k,it){if(k==='use')return useFixture(it);if(k==='exit')return travel(it.to);if(k==='studio')return openPlace('studio');if(k==='pc'){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);return ui.openBrowser('Computer');}if(k==='dion')return enterHome('dion');
+function walkToFixture(s,key=s.use){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){status("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
+  if(selected)deselect();P.path=pa;P.arrived=false;P.onArrive=()=>useFixture(s,key);showRing(s.go[0],s.go[1]);status('Heading to the '+s.name.toLowerCase()+'…');return true;}
+function act(k,it){if(k==='use')return useFixture(it);if(k==='bed'||k==='pc'){it=it||interactables().filter(i=>i.k===k).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];return it?fixtureMenu(it):null;}if(k==='exit')return travel(it.to);if(k==='studio')return openPlace('studio');if(k==='pc'){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1.4);return ui.openBrowser('Computer');}if(k==='dion')return doorIn('dion',()=>enterHome('dion'));
+  // doors, the elevator button, the clock, the hatch: he turns to it and reaches for it as it opens (contact.js puts the hand on it)
+  if(['clock','hatch','caveup','labup','tower','elev','house','pent','hdoor','dion','garage','gelev','gdoor'].includes(k)&&player&&it){const ix=it.x!=null?it.x:(it.go||[])[0],iz=it.z!=null?it.z:(it.go||[])[1];
+    if(ix!=null){P.yaw=Math.atan2(ix-P.x,iz-P.z);playAct(player,'use',1.3);}}
   if(k==='clock')enterCave();else if(k==='hatch')enterLab();else if(k==='caveup')leaveUnder('wayne');else if(k==='labup')leaveUnder('mansion');
-  else if(k==='tower'){rideUp();}else if(k==='elev'){rideDown();}else if(k==='house'){enterHome();}else if(k==='hdoor'){leaveHome();}
-  else if(k==='bed'){toast(sky.real?'Sleeping…':'Sleeping… until 7:00 AM');fadeTo(1,500);later(()=>{if(!sky.real)sky.set(7,true);life.lastHour=null;life.fill({energy:100,hunger:-25,bladder:-45,hygiene:-15},'rested');life.save();fadeTo(0,700);toast('Good morning, '+life.who.name+'.'+(sky.real?'':' It is 7:00 AM.'));},700);}
-  else if(k==='board'){boardFocus=4.5;toast('Live job board — every desk, how far along');}}
+  else if(k==='tower'){rideUp();}else if(k==='elev'){rideDown();}else if(k==='house'||k==='pent'){doorIn('tarell',()=>enterHome());}else if(k==='hdoor'){leaveMenu();}else if(k==='garage'){doorIn('tarell',()=>enterHome('garage',[GARAGE.ox+12.4,GARAGE.oz+.4]));}else if(k==='gelev'){status('Elevator going up…',1600);enterHome('tarell');}else if(k==='gdoor'||k==='gcar'){garageMenu();}else if(k==='stairs'){climb(it);}
+  else if(k==='bed'){status(sky.real?'Sleeping…':'Sleeping… until 7:00 AM');fadeTo(1,500);later(()=>{if(!sky.real)sky.set(7,true);life.lastHour=null;life.fill({energy:100,hunger:-25,bladder:-45,hygiene:-15},'rested');life.save();fadeTo(0,700);status('Good morning, '+life.who.name+'.'+(sky.real?'':' It is 7:00 AM.'));},700);}
+  else if(k==='board'){boardFocus=4.5;status('Live job board — every desk, how far along');}}
 // A place that is a part of Empire OS (owner, 2026-12-13): inside the app it opens that screen; in a plain browser there's no app.
 // people who are a door into a part of the app: Stephanie in her lab = the Laboratory (owner, 2026-12-13: "the lab is going to be stephanie lab for now")
 const APP_OF={stephanie_lab:'lab'};
-function openPlace(key){const r=ROUTES[key];if(!r)return;if(openRoute(r.route,r.params))toast('Opening '+r.what+'…',1800);else toast(r.name+' opens '+r.what+' — that works inside the Empire OS app.',4200);}
+function openPlace(key){const r=ROUTES[key];if(!r)return;if(openRoute(r.route,r.params))status('Opening '+r.what+'…',1800);else status(r.name+' opens '+r.what+' — that works inside the Empire OS app.',4200);}
 let boardFocus=0;
-function handleTap(px,py){if(busy)return;closeDialogue(false);
+function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;if(pie.open){pie.close();return;}closeDialogue(false);
+  if(build&&build.tap(px,py))return;
   const pid=pickPersona(px,py);if(pid){selectPersona(pid);return;}
   const act0=pickActor(px,py);if(act0){talkToActor(act0);return;}
   if(P.mode===walkers.mode){const hw=planeHit(px,py,floorY()+.95),w=hw&&walkers.pick(hw);if(w){walkers.hold(w,40);talkToActor(w);return;}}
@@ -222,19 +491,19 @@ function handleTap(px,py){if(busy)return;closeDialogue(false);
   // a door all count; and against each person walking about (residents, the crowd, the laptop walkers, the other playable
   // character). Whichever is in front wins. The screen-distance match below is only the fallback for things with no box.
   {const ray=rayAt(px,py),A={},B={};const who=pickWalker(ray,A),it=pickByRay(ray,rayItems(),itemFloor,Infinity,B);
-    if(who&&A.t<=B.t){if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else talkToActor(who.p);return;}if(it){hitThing(it);return;}}
+    if(who&&A.t<=B.t){if(who.k==='car'||who.k==='spot'){play.tap(who);return;}if(who.k==='me')selfPie(px,py);else if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else if(who.k==='sim')talkToSim(who.p);else talkToActor(who.p);return;}if(it){hitThing(it,px,py);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
     for(const it of interactables()){if(it.box)continue;v.set(it.x,floorY()+1.3,it.z).project(camera);if(v.z>1)continue;
       const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top,d=Math.hypot(sx-px,sy-py),
         reach=Math.max(24,Math.min(44,it.r*450/Math.max(6,cam.dist)));if(d<reach&&d<bd){bd=d;best=it;}}
-    if(best){hitThing(best);return;}}
+    if(best){hitThing(best,px,py);return;}}
   const h=planeHit(px,py,floorY()+.05);if(!h){return;}
   {const oc=pickOther(h);if(oc){talkToChar(oc);return;}}
   if(P.mode==='city'){const n=crowd.nearest(h.x,h.z+.0,1.9);if(n){talkToNpc(n);return;}}
   // (a thing with its own hit box is matched by the ray only; these looser matches are for the ones without, and tighter than they were)
-  for(const it of interactables()){if(!it.box&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it);return;}}
+  for(const it of interactables()){if(!it.box&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it,px,py);return;}}
   if(selected){deselect();}
   if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
 // People walking about, by the ray through their whole body (pick.js): the photo residents (who were never looked for),
@@ -243,16 +512,21 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
   if(P.mode==='city'){for(const n of crowd.list)if(near(n.x,n.z)&&areaAt(n.x,n.z)===area)L.push({k:'npc',p:n,x:n.x,z:n.z,y:groundY(n.x,n.z),r:.4,h:1.85});
     if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&r.y!=null&&near(r.x,r.z))L.push({k:'actor',p:r,x:r.x,z:r.z,y:r.y,r:.5,h:2});}
   if(P.mode===walkers.mode)for(const w of walkers.list)if(P.mode!=='city'||areaAt(w.x,w.z)===area)L.push({k:'actor',p:w,x:w.x,z:w.z,y:walkers.y,r:.5,h:2});
-  {const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];if(f&&f.visible&&(pos.mode||'city')===P.mode)L.push({k:'char',p:id,x:pos.x,z:pos.z,y:yFor(P.mode,pos.x,pos.z),r:.5,h:2});}
+  if(play)for(const f of play.pickables())L.push(f);
+  for(const id of others()){const f=figs[id],pos=posFor(id);if(f&&f.visible&&(pos.mode||'city')===P.mode)L.push({k:'char',p:id,x:pos.x,z:pos.z,y:yFor(P.mode,pos.x,pos.z),r:.5,h:2});}
+  if(!P.moving&&!P.act&&!busy&&player.visible)L.push({k:'me',p:P,x:P.x,z:P.z,y:baseY(),r:.45,h:1.9});
+  if(simPeople)for(const e of simPeople.list.values())if(e.fig.visible&&near(e.fig.position.x,e.fig.position.z)){const h=(e.spec.body.height||1);L.push({k:'sim',p:e.spec.id,x:e.fig.position.x,z:e.fig.position.z,y:e.fig.position.y,r:.5*(e.spec.body.build||1)*h,h:2*h});}
   return pickPeople(ray,L,undefined,res);}
-function hitThing(it){if(it.k==='use')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return toast("Can't find a way there from here.");toast(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
+function hitThing(it,px,py){if(it.k==='cake')return cakeMenu(it,px,py);if(it.k==='use'||it.k==='bed'||it.k==='pc')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return status("Can't find a way there from here.");status(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible||(a.mode==='city'&&areaAt(a.x,a.z)!==area))continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
-function talkToActor(a){closeDialogue();if(a.resident)residents.hold(a,40,P);else if(a.speed)walkers.hold(a,40);walkTo(a.x,a.z,()=>actorMenu(a),1.9);toast('Walking over to '+a.name+'…');}
-function actorMenu(a){{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);if(a.resident)residents.hold(a,30,P);meetActor(a);const L=a.lines;const app=a.app||APP_OF[a.id];const pid=a.persona||a.id;{const d={who:`${a.name} — ${a.role}`,text:L.hi,options:[...(REALCHAT.has(pid)?[{label:'🗣 Speak',k:'speak'}]:[]),...(app?[{label:ROUTES[app].label||'Open '+ROUTES[app].what,k:'app:'+app}]:[]),{label:'💬 Social…',k:'social'},{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]};openDialogue(d,withSocial({id:a.id,name:a.name,real:REALCHAT.has(a.persona||a.id),persona:a.persona||a.id},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(pid,{x:()=>a.x,z:()=>a.z,y:(a.y||0)+2.1,keep:a.speed?()=>walkers.hold(a,3):null});},10);return{text:'',opts:[]};}if(op.k&&op.k.startsWith('app:')){openPlace(op.k.slice(4));return{text:L.go||'Opening it for you, sir.'};}return{text:op.text};},d));}}}
-function swapTo(mode,x,z,msg,yaw=0){if(busy)return;busy=true;closeDialogue();if(selected)deselect();toast(msg,2600);fadeTo(1,500);later(()=>{setMode(mode);const nav=navFor(),nn=nav&&nav.nearest(x,z,30)||[x,z];P.x=nn[0];P.z=nn[1];P.yaw=yaw;P.path=null;snapCam();hint();fadeTo(0,650);busy=false;},650);}
+// residents, laptop walkers and the people at places: their own figure, position and heading
+function actorBody(a){return{fig:a.resident?a.fig:a.fig,x:()=>a.x,z:()=>a.z,y:()=>a.y!=null?a.y:yFor(P.mode,a.x,a.z),face:y=>{a.yaw=y;},hold:s=>{if(a.resident)residents.hold(a,s);else if(a.speed)walkers.hold(a,s);}};}
+function talkToActor(a){closeDialogue();holdFor(a,a.resident?residentKeeper(residents,a):a.speed?walkerKeeper(walkers,a):actorKeeper(a));const go=()=>actorMenu(a);holdArrive=go;status('Walking over to '+a.name+'…');if(!walkTo(a.x,a.z,go,1.9))talkHold.end(a);}
+function actorMenu(a){{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);meetActor(a);const L=a.lines;const app=a.app||APP_OF[a.id];const pid=a.persona||a.id;{const d={who:`${a.name} — ${a.role}`,text:L.hi,options:[...(REALCHAT.has(pid)?[{label:'🗣 Speak',k:'speak'}]:[]),...(app?[{label:ROUTES[app].label||'Open '+ROUTES[app].what,k:'app:'+app}]:[]),{label:'💬 Social…',k:'social'},{label:'What is going on here?',text:L.a},{label:'Anything for me?',text:L.b},{label:'Goodbye',end:true}]};openDialogue(d,withSocial({id:a.id,name:a.name,real:REALCHAT.has(a.persona||a.id),persona:a.persona||a.id,ent:a,kind:a.resident?'resident':a.speed?'walker':'actor',body:actorBody(a)},op=>{if(op.k==='speak'){later(()=>{closeDialogue('speak');speakWith(pid,{x:()=>a.x,z:()=>a.z,y:(a.y||0)+2.1,keep:a.speed?()=>walkers.hold(a,3):null});},10);return{text:'',opts:[]};}if(op.k&&op.k.startsWith('app:')){openPlace(op.k.slice(4));return{text:L.go||'Opening it for you, sir.'};}return{text:op.text};},d));}}}
+function swapTo(mode,x,z,msg,yaw=0){if(busy)return;busy=true;closeDialogue();if(selected)deselect();status(msg,2600);fadeTo(1,500);later(()=>{setMode(mode);const nav=navFor(),nn=nav&&nav.nearest(x,z,30)||[x,z];P.x=nn[0];P.z=nn[1];P.yaw=yaw;P.path=null;snapCam();hint();fadeTo(0,650);busy=false;},650);}
 function enterCave(){const c=places.places.cave;swapTo('cave',c.spawn.x,c.spawn.z,'Behind the grandfather clock… down to the Batcave.');}
-function enterLab(){const l=places.places.lab;swapTo('lab',l.spawn.x,l.spawn.z,"Down the hatch… S.T.E.P.H.A.N.I.E.'s lab. Tap her to open the Laboratory.");}
+function enterLab(){holoTable.refresh();const l=places.places.lab;swapTo('lab',l.spawn.x,l.spawn.z,"Down the hatch… S.T.E.P.H.A.N.I.E.'s lab. Tap her to open the Laboratory.");}
 function leaveUnder(to){const p=places.places;if(to==='wayne')swapTo('city',p.wayne.clock.x-1.5,p.wayne.clock.z+3.2,'Back up to Wayne Manor.');else swapTo('city',p.mansion.hatch.x,p.mansion.hatch.z-3.2,'Back up to the mansion.');}
 // Every place he can go to (the Places menu, the phone, signs, the Home and Tower buttons): where he appears and facing which way.
 // The same area = a quick fade; another area = the loading screen (goArea), never a walk.
@@ -261,17 +535,17 @@ const TRAVEL={
   tower:{mode:'city',x:25,z:-8.6,yaw:Math.PI,label:'Empire Tower'},
   studio:{mode:'city',x:-25,z:-6.4,yaw:Math.PI,label:'The Studio'},
   suburbs:{mode:'city',...AREAS.suburbs.entry,label:'The Suburbs'},
-  home:{mode:'city',x:HOUSE.door[0],z:HOUSE.door[1]+2.4,yaw:Math.PI,label:'Your house'},
+  home:{mode:'city',x:PENT.door[0],z:PENT.door[1]+2.4,yaw:0,label:'Your penthouse'},
   dion:{mode:'city',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1]-2.4,yaw:0,label:"Dion's house"},
   park:{mode:'city',x:-57,z:110,yaw:0,label:'The park'},
-  empirewood:{mode:'city',...AREAS.empirewood.entry,label:'Empire Wood'},
+  empirewood:{mode:'city',...AREAS.empirewood.entry,label:'Empire Hills'},
   wayne:{mode:'city',x:356,z:-52,yaw:Math.PI,label:'Wayne Manor'},
   mansion:{mode:'city',x:426,z:13,yaw:0,label:"S.T.E.P.H.A.N.I.E.'s mansion"},
   cave:{mode:'cave',label:'The Batcave'},lab:{mode:'lab',label:'The lab'},
   chapel:{mode:'city',...AREAS.chapel.entry,label:"Abraham's chapel"},
   latveria:{mode:'city',...AREAS.latveria.entry,label:'Latveria'},
 };
-function target(id){const t=TRAVEL[id];if(!t)return null;if(t.mode==='cave'||t.mode==='lab'){const sp=places.places[t.mode].spawn;return {...t,x:sp.x,z:sp.z,yaw:0};}return t;}
+function target(id){if(id==='lab')holoTable.refresh();const t=TRAVEL[id];if(!t)return null;if(t.mode==='cave'||t.mode==='lab'){const sp=places.places[t.mode].spawn;return {...t,x:sp.x,z:sp.z,yaw:0};}return t;}
 function travel(id){const t=target(id);if(!t||busy)return false;const to=areaOfPos(t);
   if(to!==area)return goArea(t);
   if(t.mode==='city'&&P.mode==='city'&&Math.hypot(P.x-t.x,P.z-t.z)<3)return false;
@@ -279,18 +553,25 @@ function travel(id){const t=target(id);if(!t||busy)return false;const to=areaOfP
 // The loading screen between areas (a cut, like The Sims): black with the place's name while it streams in, then he is standing at
 // its entrance. The old area is hidden at once, its buffers freed and its photos released (AreaSplit.set, stream.setArea).
 const areaEl=$('areaLoad');if(q.has('capture'))areaEl.style.transition='none';
-function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();if(selected)deselect();P.path=null;const to=areaOfPos(t),A=AREAS[to],t0=performance.now();
+// Driving from one area into the next on the road (car.js): the loading screen, then he comes out of it still driving, on the
+// same road on the far side, heading away from the edge. Returns where the car is now, or null if the trip didn't happen.
+async function driveAcross(ex){const back=EXITS.find(e=>e.area===ex.to&&e.to===ex.area);if(!back)return null;
+  let dx=back.go[0]-back.x,dz=back.go[1]-back.z;const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;const yaw=Math.atan2(dx,dz);
+  // 10 m past the far side's own sign: its 7 m trigger must not catch the car and send it straight back
+  const ok=await goArea({mode:'city',x:back.go[0]+dx*10,z:back.go[1]+dz*10,yaw,label:'On the road'},{msg:'Driving into '+AREAS[ex.to].name+'.'});
+  if(!ok)return null;return {area:ex.to,x:P.x,z:P.z,yaw};}
+function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();endSocial();if(selected)deselect();P.path=null;const to=areaOfPos(t),A=AREAS[to],t0=performance.now();
   areaEl.querySelector('.an').textContent=t.label&&t.label!==A.name?A.name+' · '+t.label:A.name;areaEl.querySelector('.as').textContent=A.sub;areaEl.querySelector('.an').style.color=A.color;
   areaEl.querySelector('.ab i').style.width='0%';areaEl.style.display='flex';void areaEl.offsetWidth;areaEl.style.opacity=1;
   let tick=null;const done=new Promise(res=>later(async()=>{try{
-    if(t.home){home=homes[t.home];P.home=t.home;}setMode(t.mode||'city');P.x=t.x;P.z=t.z;P.yaw=t.yaw||0;
+    if(t.home&&homes[t.home]){home=homes[t.home];P.home=t.home;if((t.mode||'city')==='home'&&home.furnishNow)home.furnishNow();if(home.setFloor)home.setFloor(t.floor||0);}setMode(t.mode||'city');P.x=t.x;P.z=t.z;P.yaw=t.yaw||0;
     const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}snapCam();cam.yaw=t.mode==='city'?(t.yaw||0)+Math.PI:cam.yaw;
     setArea(to);placeCamera(0,true);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);
     const bar=areaEl.querySelector('.ab i');let k=0;tick=setInterval(()=>{k=Math.min(.95,k+.06);bar.style.width=(k*100|0)+'%';},120);
     await Promise.race([(window.__areaWait||stream.ready)(),new Promise(r=>setTimeout(r,q.has('capture')?3000:9000))]);
     const wait=Math.max(0,(q.has('capture')?0:1100)-(performance.now()-t0));await new Promise(r=>setTimeout(r,wait));
     clearInterval(tick);bar.style.width='100%';areaEl.style.opacity=0;setTimeout(()=>{areaEl.style.display='none';},q.has('capture')?0:450);
-    hint();toast(msg||('Welcome to '+(t.label||A.name)+'.'),2600);res(true);}
+    hint();status(msg||('Welcome to '+(t.label||A.name)+'.'),2600);res(true);}
     catch(e){console.warn('travel failed',e&&e.message);areaEl.style.opacity=0;areaEl.style.display='none';res(false);}
     finally{clearInterval(tick);busy=false;}},q.has('capture')?0:380));   // never leaves the game locked behind the screen
   return done;}
@@ -302,39 +583,73 @@ function renderPanel(){if(!selected)return;const p=PERSONAS[selected],a=AI[selec
     `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button id="pTalk">💬 Talk</button><button id="pBreak">☕ Take a break</button><button id="pDesk">💼 Back to work</button><button id="pX">✕</button></div>`;
   $('pTalk').onclick=()=>talkToPersona(selected);$('pBreak').onclick=()=>{sendBreak(AI[selected],pickBreak());};$('pDesk').onclick=()=>sendDesk(AI[selected]);$('pX').onclick=deselect;}
 // dialogue
-let dlgOpen=false,talkNpc=null;
+let dlgOpen=false,dlgRedraw=null;
+// the person he is talking to stays in front of him until the talk ends (talkhold.js)
+const talkHold=new TalkHold();let holdArrive=null;
+function holdFor(target,keeper){holdArrive=null;talkHold.begin(target,keeper);}
+const talkOn=()=>dlgOpen||pie.open||!!socialBusy||(!!holdArrive&&P.onArrive===holdArrive)||!!(talk&&talk.open)||!!chatFocus||chatFrac>0;
+let lineSaid=null;   // the newest line in the card, spoken by whoever he is talking to on the next frame (they may only just have become his partner)
 function openDialogue(d,onPick){dlgOpen=true;const e=$('dlg');e.style.display='block';const draw=(who,txt,opts)=>{e.innerHTML=`<div class="who">${who}</div><div class="txt">${txt}</div><div class="opts"></div>`;const o=e.querySelector('.opts');
-    opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});};draw(d.who,d.text,d.options);}
-function closeDialogue(){if(talkNpc){talkNpc.talking=Math.min(talkNpc.talking,1.5);talkNpc=null;}dlgOpen=false;$('dlg').style.display='none';}
+    lineSaid=txt;opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});};draw(d.who,d.text,d.options);}
+function closeDialogue(how){dlgRedraw=null;if(how!=='speak'&&how!=='keep'){talkHold.end();holdArrive=null;}dlgOpen=false;$('dlg').style.display='none';}
 // his phone's Contacts (owner, 2026-12-13: "if I meet somebody, I start talking to them in-game, now they're in my contacts")
 const ACTOR_GENDER={malaysia:'female',spock:'male',alien:'male',clone_blue:'female',clone_green:'female'};
 function whereNow(place){if(place&&places.places[place]&&places.places[place].name)return places.places[place].name;const w=($('where').textContent||'').trim();return !w||w==='CITY'?'downtown Empire City':w.toLowerCase().replace(/(^|[\s·])\S/g,c=>c.toUpperCase());}
-function meetPerson(c){if(c&&life.meet(c))toast(c.name+' is in your contacts now. Text them from 📱 Phone › Messages.',3200);}
+function meetPerson(c){if(c&&life.meet(c))toast(c.name+' is in your contacts now. Text them from 📱 Phone › Messages.',3200,{title:'New contact'});}
 function meetActor(a){const pid=a.persona||a.id;if(REALCHAT.has(pid))return meetPerson({id:'persona:'+pid,persona:pid,name:(ROSTER[pid]||{}).name||a.name,role:a.role||'',met:{where:whereNow(a.place)}});
-  const g=ACTOR_GENDER[a.id];if(!g)return;meetPerson({id:'actor:'+a.id,name:a.name.charAt(0)+a.name.slice(1).toLowerCase(),gender:g,age:null,job:'',role:String(a.role||'').split('·')[0].trim(),look:'',met:{where:whereNow(a.place)},backstory:''});}
-function talkToNpc(n){n.talking=40;n.path=null;talkNpc=n;walkTo(n.x,n.z,()=>{n.talking=14;meetPerson(crowdIdentity(n,whereNow()));n.yaw=Math.atan2(P.x-n.x,P.z-n.z);P.yaw=Math.atan2(n.x-P.x,n.z-P.z);const d0=crowd.dialogue(n);const L=n.kind.lines;const d={...d0,options:[{label:'💬 Social…',k:'social'},...d0.options]};
-    openDialogue(d,withSocial({id:'npc:'+n.name,name:n.name},op=>({text:op.text}),d));},1.7);toast('Walking over to '+n.name+'…');}
-function talkToPersona(id){const a=AI[id];if(a.state!=='held'){a.state='idle';a.path=null;a.then=null;a.wait=45;a.act='Talking with you';}
-  walkTo(a.x,a.z,()=>{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);personaMenu(id);},id==='ara'?2.2:1.7);}
-function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} — ${p.role}`,text:`Mr. Burrus. ${a.act}.`,options:[{label:'🗣 Speak',k:'speak'},{label:'💬 Social…',k:'social'},{label:'What are you on?',k:'job'},{label:'How is it going?',k:'how'},{label:'Take a break',k:'break'},{label:'Back to work',k:'desk'},{label:'Goodbye',end:true}]};
-    openDialogue(d,withSocial({id,name:p.name,real:true,persona:id},op=>{if(op.k==='speak'){later(()=>{closeDialogue();speakWith(id,{x:()=>a.x,z:()=>a.z,y:OFFY+2.1,keep:()=>{if(a.state==='idle')a.wait=Math.max(a.wait,3);}});},10);return{text:'',opts:[]};}if(op.k==='job'){const js=jobs.forPersona(id);return{text:js.length?js.map(j=>`${j.title}: ${Math.round(j.percent)}% — ${j.step}`).join('. '):`${a.act}. Nothing queued behind it.`};}
-      if(op.k==='how')return{text:talkLines[id]};if(op.k==='break'){sendBreak(a,pickBreak());return{text:'Understood, sir. Ten minutes.'};}sendDesk(a);return{text:'Right back to it.'};},d));}}
+  const g=ACTOR_GENDER[a.id]||a.gender;if(!g){console.warn('contacts: no gender for',a.id,'— not added');return;}meetPerson({id:'actor:'+a.id,name:a.name.charAt(0)+a.name.slice(1).toLowerCase(),gender:g,age:null,job:'',role:String(a.role||'').split('·')[0].trim(),look:'',met:{where:whereNow(a.place)},backstory:''});}
+function talkToNpc(n){closeDialogue();holdFor(n,crowdKeeper(n));talkHold.tick(P,true);const go=()=>{meetPerson(crowdIdentity(n,whereNow()));n.yaw=Math.atan2(P.x-n.x,P.z-n.z);P.yaw=Math.atan2(n.x-P.x,n.z-P.z);const d0=crowd.dialogue(n);const L=n.kind.lines;const d={...d0,options:[{label:'💬 Social…',k:'social'},...d0.options]};
+    openDialogue(d,withSocial({id:'npc:'+n.name,name:n.name,ent:n,kind:'npc',body:npcBody(n)},op=>({text:op.text}),d));};holdArrive=go;status('Walking over to '+n.name+'…');if(!walkTo(n.x,n.z,go,1.7))talkHold.end(n);}
+function talkToPersona(id){const a=AI[id];closeDialogue();holdFor(a,personaKeeper(a));talkHold.tick(P,true);
+  const go=()=>{P.yaw=Math.atan2(a.x-P.x,a.z-P.z);personaMenu(id);};holdArrive=go;if(!walkTo(a.x,a.z,go,id==='ara'?2.2:1.7))talkHold.end(a);}
+function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} — ${p.role}`,text:`Mr. Burrus. ${a.act}.`,options:[{label:'🗣 Speak',k:'speak'},{label:'💬 Social…',k:'social'},...(id==='ara'?[a.state==='follow'?{label:'✋ Stop following',k:'unfollow'}:{label:'👣 Follow me',k:'follow'}]:[]),{label:'What are you on?',k:'job'},{label:'How is it going?',k:'how'},{label:'Take a break',k:'break'},{label:'Back to work',k:'desk'},{label:'Goodbye',end:true}]};
+    openDialogue(d,withSocial({id,name:p.name,real:true,persona:id,ent:a,kind:'persona',body:{fig:FIG[id],x:()=>a.x,z:()=>a.z,y:()=>a.state==='follow'?a.y:OFFY,face:y=>{a.yaw=y;},hold:s=>{if(a.state==='idle'||a.state==='held'){a.state='idle';a.wait=Math.max(a.wait,s);}}}},op=>{if(op.k==='speak'){later(()=>{closeDialogue('speak');speakWith(id,{x:()=>a.x,z:()=>a.z,y:OFFY+2.1,keep:()=>{if(a.state==='idle')a.wait=Math.max(a.wait,3);}});},10);return{text:'',opts:[]};}if(op.k==='job'){const js=jobs.forPersona(id);return{text:js.length?js.map(j=>`${j.title}: ${Math.round(j.percent)}% — ${j.step}`).join('. '):`${a.act}. Nothing queued behind it.`};}
+      if(op.k==='how')return{text:talkLines[id]};if(op.k==='follow'){followStart(a);return{text:'Right behind you, Mr. Burrus. Wherever you go.'};}if(op.k==='unfollow'){followStop(a);return{text:P.mode==='office'?'Back to my desk, then.':'I\'ll head back to the office. Call me when you need me.'};}if(op.k==='break'){sendBreak(a,pickBreak());return{text:'Understood, sir. Ten minutes.'};}sendDesk(a);return{text:'Right back to it.'};},d));}}
 
 // ---- transitions
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
-function setMode(m){closeDialogue();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;}amen.setMode(m,P.home);
+const pie=new Pie(document.body);let socialBusy=null,stand=null;   // the pie menus and the social scene in progress (below)
+function setMode(m){closeDialogue();endSocial();releasePartner();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;{const wb=$('bWalls');if(wb)wb.hidden=m!=='home';}sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;if(h.inside)h.inside(v);}amen.setMode(m,P.home);
   places.setMode(m);cityShown(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave'||m==='lab')cam.dist=30;}
-function rideUp(){if(busy)return;closeDialogue();busy=true;toast('Elevator going up…',3200);P.path=null;
+function rideUp(){if(busy)return;closeDialogue();busy=true;status('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
   const t0=t;cam.rise={t0,from:{ty:cam.ty,dist:cam.dist,pitch:cam.pitch},dur:3.4};
   later(()=>fadeTo(1,500),1500);
   later(()=>{setMode('office');P.x=office.elev.go[0]-.2;P.z=office.elev.go[1];P.yaw=Math.atan2(office.elev.go[0]-office.elev.x,office.elev.go[1]-office.elev.z);P.path=null;snapCam();cam.yaw=0;cam.pitch=.9;cam.dist=36;fadeTo(0,700);},2100);
-  later(()=>{cam.rise=null;busy=false;hint();toast('Empire Tower · the office. Tap a persona.',3200);},3600);}
-function rideDown(){if(busy)return;closeDialogue();busy=true;toast('Elevator going down…',3000);later(()=>fadeTo(1,500),900);
+  later(()=>{cam.rise=null;busy=false;hint();status('Empire Tower · the office. Tap a persona.',3200);},3600);}
+function rideDown(){if(busy)return;closeDialogue();busy=true;status('Elevator going down…',3000);later(()=>fadeTo(1,500),900);
   later(()=>{if(selected)deselect();setMode('city');P.x=25;P.z=-10.6;P.yaw=0;P.path=null;snapCam();cam.dist=30;fadeTo(0,700);},1500);later(()=>{busy=false;hint();},2300);}
-function enterHome(id='tarell'){if(busy)return;busy=true;toast(id==='dion'?"Dion's house.":'Welcome home.');fadeTo(1,500);later(()=>{home=homes[id];P.home=id;setMode('home');P.x=home.spawn.x;P.z=home.spawn.z;P.yaw=Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
-function leaveHome(){if(busy)return;busy=true;fadeTo(1,500);later(()=>{setMode('city');const dn=P.home==='dion';P.x=dn?DION_HOUSE.door[0]:HOUSE.door[0];P.z=dn?DION_HOUSE.door[1]-2.6:HOUSE.door[1]+2.4;P.yaw=dn?Math.PI:0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
+// Locked front doors (locks.js; owner, 2026-12-17: "You should be able to lock doors to house also"): his own door opens with his
+// key (and is unlocked as he goes in); someone else's locked door means knocking, and family at home let him in.
+function myHomeId(){const dn=life.s.player==='dion'||((play&&play.sim.person(life.s.player))||{}).home==='dion';return dn?'dion':'tarell';}
+function doorIn(id,go){const r=Locks.tryDoor(life.s,id,{resident:myHomeId()===id,someoneHome:true});
+  if(r.ok){if(r.unlocked){Locks.setDoor(life.s,id,false);life.save();status('🔑 You unlock the door.',1800);}return go();}
+  openDialogue({who:'Front door',text:'🔒 '+r.why,options:[...(r.knock?[{label:'✊ Knock',k:'knock'}]:[]),{label:'Leave',end:true}]},op=>{
+    if(op.k==='knock'){closeDialogue();playAct(player,'use',1.2);status('You knock… someone lets you in.',2200);later(go,1300);return{text:'',opts:[]};}return{text:''};});}
+// at his own front door, inside: leave, leave and lock up behind him, or lock / unlock it and stay in
+function leaveMenu(){const id=P.home||'tarell',mine=myHomeId()===id,lk=()=>Locks.doorLocked(life.s,id);
+  if(!mine)return leaveHome();
+  const opts=()=>[...(id==='tarell'?[{label:'🅿️ Down to the garage',k:'garage'}]:[]),{label:id==='tarell'?'🚪 Down to the street':'🚪 Leave',k:'go'},...(lk()?[]:[{label:'🔒 Leave and lock up',k:'golock'}]),{label:lk()?'🔓 Unlock the door':'🔒 Lock the door',k:'lock'},{label:'Stay',end:true}];
+  openDialogue({who:'Front door',text:lk()?'🔒 The door is locked.':'🔓 The door is unlocked.',options:opts()},op=>{
+    if(op.k==='garage'){closeDialogue();status('Elevator going down to the garage…',1800);enterHome('garage');return{text:'',opts:[]};}
+    if(op.k==='go'||op.k==='golock'){if(op.k==='golock'){Locks.setDoor(life.s,id,true);life.save();status('🔒 Locked up behind you.',1800);}closeDialogue();leaveHome();return{text:'',opts:[]};}
+    if(op.k==='lock'){const on=Locks.toggleDoor(life.s,id);life.save();playAct(player,'use',.8);return{text:on?'🔒 Locked. Nobody walks in without a key.':'🔓 Unlocked.',opts:opts()};}return{text:''};});}
+function enterHome(id='tarell',at){if(busy)return;busy=true;if(homes[id]&&homes[id].furnishNow)homes[id].furnishNow();status(id==='dion'?"Dion's house.":id==='garage'?'Your garage.':homes[id].physical?'Up to the penthouse.':'Welcome home.');fadeTo(1,500);later(()=>{home=homes[id];P.home=id;if(home.setFloor)home.setFloor(home.spawn.floor||0);setMode('home');P.x=at?at[0]:home.spawn.x;P.z=at?at[1]:home.spawn.z;P.yaw=at?-Math.PI/2:Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
+// up and down the stairs (owner, 2026-12-17: "animation for everything possible"): he walks the flight, a tread at a time, his height
+// following the steps from one floor to the other; the upper floor shows as he starts up and the lower one takes over when he's down
+function climb(it){if(busy||!home.setFloor)return;const fl=it.flight;
+  if(!fl){busy=true;fadeTo(1,350);later(()=>{home.setFloor(it.to);P.x=it.land[0];P.z=it.land[1];P.path=null;snapCam();fadeTo(0,450);busy=false;},380);return;}
+  const y0=home.floorY,up=fl[1][2]>fl[0][2];busy=true;P.path=null;if(up)home.setFloor(it.to);
+  P.climb={pts:[[P.x,P.z,y0],fl[0],fl[1],[it.land[0],it.land[1],fl[1][2]]],i:0,to:it.to,up};status(up?'Upstairs…':'Downstairs…',1400);}
+function climbStep(dt){const C=P.climb;let left=(C.i<2&&C.i>0?1.25:2.6)*dt;
+  while(left>0&&C.i<C.pts.length-1){const a=[P.x,P.z,P.climbY],b=C.pts[C.i+1],dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz);
+    if(d<1e-4){C.i++;P.climbY=b[2];continue;}const s=Math.min(left,d),k=s/d;P.x+=dx*k;P.z+=dz*k;
+    const A=C.pts[C.i],tot=Math.hypot(b[0]-A[0],b[1]-A[1])||1,f=1-Math.hypot(b[0]-P.x,b[1]-P.z)/tot;P.climbY=A[2]+(b[2]-A[2])*f;
+    let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*10);left-=s;if(s>=d-1e-6){C.i++;P.climbY=b[2];}}
+  if(C.i>=C.pts.length-1){P.climb=null;P.climbY=null;home.setFloor(C.to);const nn=home.nav.nearest(P.x,P.z,6);if(nn){P.x=nn[0];P.z=nn[1];}busy=false;status(C.up?'Upstairs.':'Downstairs.',1400);}}
+function leaveHome(){if(busy)return;if(home.exit){busy=true;fadeTo(1,500);later(()=>{setMode('city');const e=home.exit;P.x=e.x;P.z=e.z;P.yaw=e.yaw||0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);return;}
+  busy=true;fadeTo(1,500);later(()=>{setMode('city');const dn=P.home==='dion';P.x=dn?DION_HOUSE.door[0]:HOUSE.door[0];P.z=dn?DION_HOUSE.door[1]-2.6:HOUSE.door[1]+2.4;P.yaw=dn?Math.PI:0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
 function snapCam(){cam.loose=false;const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
 
 // ---- input
@@ -359,23 +674,28 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)re
     if(twist0!=null){let da=an-twist0;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;cam.yaw+=da;}twist0=an;
     if(mid0!=null)cam.pitch=clamp(cam.pitch+(my-mid0)*.0045,.2,1.38);mid0=my;return;}
   if(!p.moved||!drag)return;
-  if(drag.pid&&P.mode==='office'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){a.x=clamp(h.x,11.6,38.4);a.z=clamp(h.z,-34.4,-17.6);}}
+  if(drag.pid&&P.mode==='office'&&AI[drag.pid].state!=='follow'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){a.x=clamp(h.x,11.6,38.4);a.z=clamp(h.z,-34.4,-17.6);}}
   else if(drag.turn){cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}
   else panBy(dx,dy);});
 const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
-  if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;toast(PERSONAS[a.id].name+' dropped. They will head back soon.');}
+  if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;status(PERSONAS[a.id].name+' dropped. They will head back soon.');}
   else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0){drag=null;pinch0=0;}if(ptrs.size<2){twist0=null;mid0=null;}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);if(e.ctrlKey)d*=3;
   d=clamp(d,-120,120);cam.dist=clamp(cam.dist*Math.exp(d*.0012),cam.min,cam.max);},{passive:false});
-$('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();toast('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
-$('bTime').onclick=()=>{if(sky.real){const w=sky.wx;toast(fmtClock()+' Eastern'+(w.temp!=null?' · '+w.temp+'°F':'')+(w.label?' · '+w.label:'')+' in Waldorf, MD',3600);return;}const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);toast('Time: '+fmtClock());};
+$('bWalls').onclick=()=>WALLS.set(WALLS.mode+1);WALLS.set(WALLS.mode,true);
+addEventListener('keydown',e=>{if(P.mode!=='home'||/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||''))return;if(e.key==='PageUp'){WALLS.set(Math.max(0,WALLS.mode-1));e.preventDefault();}else if(e.key==='PageDown'){WALLS.set(Math.min(2,WALLS.mode+1));e.preventDefault();}});
+$('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();status('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
+$('bTime').onclick=()=>{if(sky.real){const w=sky.wx;status(fmtClock()+' Eastern'+(w.temp!=null?' · '+w.temp+'°F':'')+(w.label?' · '+w.label:'')+' in Waldorf, MD',3600);return;}const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);status('Time: '+fmtClock());};
 // Tower: in the city he walks to the elevator as before; from anywhere else it's the loading screen to the tower's doors.
-$('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'&&area==='city'){walkTo(25,-10.6,()=>act('tower'));toast('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else travel('tower');};
+$('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'&&area==='city'){walkTo(25,-10.6,()=>act('tower'));status('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else travel('tower');};
 // Home: from another area (the office included) the loading screen puts him at his front door, no walk across town (owner, 2026-12-13);
 // in the suburbs he walks the few steps in; at home it takes him out the door.
-$('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion';if(P.mode==='home')return walkTo(home.door.x,home.door.z-.7,()=>act('hdoor'));
-  if(P.mode==='city'&&area==='suburbs'){toast(dn?"Heading in to Dion's…":'Heading in…',2400);if(dn)walkTo(DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4,()=>act('dion'));else walkTo(HOUSE.door[0],HOUSE.door[1]+2.2,()=>act('house'));return;}
+// anyone in Dion's household goes home to Dion's
+$('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&play.sim.person(life.s.player))||{}).home==='dion';if(P.mode==='home'){if(home.door.floor!=null&&home.door.floor!==home.floor)return leaveHome();const g=home.door.go||[home.door.x,home.door.z-.7];return walkTo(g[0],g[1],()=>act('hdoor'));}
+  if(P.mode==='city'&&area==='suburbs'&&dn){status("Heading in to Dion's…",2400);walkTo(DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4,()=>act('dion'));return;}
+  // his penthouse: walk to the tower door if he's downtown near it, else the loading screen to it
+  if(!dn&&P.mode==='city'&&area==='city'&&Math.hypot(P.x-PENT.door[0],P.z-PENT.door[1])<60){status('Heading home…',2400);if(walkTo(PENT.door[0],PENT.door[1]+2.2,()=>act('pent')))return;}
   travel(dn?'dion':'home');};
 $('bPlaces').onclick=()=>{const e=$('places');e.style.display=e.style.display==='block'?'none':'block';};
 for(const b of document.querySelectorAll('#places button[data-go]'))b.onclick=()=>{$('places').style.display='none';travel(b.dataset.go);};
@@ -388,54 +708,245 @@ if(q.get('jobs')){const pull=async()=>{try{const r=await fetch(q.get('jobs'));jo
 
 // ---- social menu, the other playable character, the phone + HUD
 const REALCHAT=new Set(Object.keys(ROSTER));   // every persona on his server (talkbox.js ROSTER)
-function socialView(t,line){return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name),opts:socialOptions(life,t)};}
-function withSocial(t,h,base){return op=>{if(op.k==='social')return socialView(t,'');if(op.social)return socialView(t,doSocial(life,t,op.social));
-  if(op.real){later(()=>{closeDialogue();speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back)return{text:base.text,opts:base.options};return h(op);};}
-function updateOther(dt){const id=otherId(),f=figs[id],pos=life.s.chars[id].pos||DEFPOS[id];figs[life.s.player].visible=!(P.act&&P.act.hide);
-  const vis=pos.mode===P.mode&&(pos.mode!=='home'||pos.home===P.home)&&areaOfPos(pos)===area;f.visible=vis;if(!vis)return;f.position.set(pos.x,yFor(pos.mode,pos.x,pos.z),pos.z);f.rotation.y=pos.yaw||0;f.userData.setPose({moving:false},dt);}
-function pickOther(h){const id=otherId(),pos=life.s.chars[id].pos||DEFPOS[id];if(!figs[id].visible)return null;return Math.hypot(pos.x-h.x,pos.z-h.z)<1.4?id:null;}
-function talkToChar(id){const pos=life.s.chars[id].pos||DEFPOS[id],nm=PLAYABLE[id].name;walkTo(pos.x,pos.z,()=>{P.yaw=Math.atan2(pos.x-P.x,pos.z-P.z);
-  const d={who:nm,text:id==='dion'?'Dion nods. "What\'s good?"':'"What\'s up, Dion?"',options:[{label:'💬 Social…',k:'social'},{label:'▶ Play as '+nm,k:'swap'},{label:'Goodbye',end:true}]};
-  openDialogue(d,withSocial({id,name:nm},op=>{if(op.k==='swap'){later(()=>{closeDialogue();switchPlayer();},10);return{text:'Switching…',opts:[]};}return{text:''};},d));},1.6);}
-function placeAs(pos){home=homes[pos.home||'tarell'];P.home=pos.home||'tarell';setMode(pos.mode||'city');P.x=pos.x;P.z=pos.z;P.yaw=pos.yaw||0;P.path=null;const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}snapCam();}
-function switchPlayer(){if(busy)return;const from=life.s.player,to=otherId(),tp=life.s.chars[to].pos||DEFPOS[to];
-  // the other one is in another area: the loading screen, then play on as them where they are
-  if(areaOfPos(tp)!==area){life.s.chars[from].pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};life.s.player=to;player=figs[to];life.lastHour=null;life.touch();life.save(true);
-    return goArea({mode:tp.mode||'city',x:tp.x,z:tp.z,yaw:tp.yaw||0,home:tp.home,label:PLAYABLE[to].name},{msg:'Now playing '+PLAYABLE[to].name+'.'});}
-  busy=true;closeDialogue();if(selected)deselect();life.s.chars[from].pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};
-  fadeTo(1,450);later(()=>{life.s.player=to;player=figs[to];placeAs(life.s.chars[to].pos||DEFPOS[to]);life.lastHour=null;life.touch();life.save(true);fadeTo(0,600);busy=false;toast('Now playing '+PLAYABLE[to].name+'.');},500);}
-const ui=new LifeUI({api,life,PERSONAS,ORDER,toast,onSwitch:switchPlayer,mount:document.body});
+const escH=x=>String(x||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+// the life sim's bond under the bars (married, dating, parent…) and its extra choices (romance steps, raising a child, teaming up)
+function bondLine(t){const b=play&&play.sim.bondLabel(life.s.player,t.id);return b?`<div style="font-size:12px;color:#ff9ac0">${b}</div>`:'';}
+function lifeExtras(t){return play?play.socialExtra(t).opts:[];}
+function socialView(t,line){const o=socialOptions(life,t);o.splice(o.length-1,0,...lifeExtras(t));return{text:(line?`<div style="margin-bottom:6px">${line}</div>`:'')+relBars(life,t.id,t.name)+bondLine(t),opts:o};}
+// the life steps (romance, raising a child, the lab) play on both bodies too (owner 2026-12-17: "animation for everything possible"):
+// me / them = ACTS keys; a touch (hug, kiss) steps in and puts the hands on the other body like a social scene (contact.js)
+const LIFE_ANIM={rom:{date:['wave','laugh'],steady:['hug','hug'],propose:['kneel','surprise'],marry:['kiss','kiss','cheer'],movein:['hug','hug'],intimate:['kiss','kiss'],baby:['hug','hug'],breakup:['angry','cry']},
+  raise:{feed:['offer','eat'],cuddle:['hug','hug'],talk:['talk','listen'],walk:['kneel','cheer'],play:['laugh','cheer'],homework:['sitground','nodsit'],teach:['show','nod']},
+  team:{patrol:['nod','foldarms'],lab:['use','surprise']}};
+let touchScene=null;
+// ---- getting intimate, base-Sims style (woohoo.js; owner 2026-12-17: no fade to black): both walk to the nearest bed, get in,
+// the duvet comes up and wiggles, hearts float up, they get out. No bed close by = a long kiss and hug where they stand.
+const woo=new Woohoo(scene);let wooEnd=null;
+const wooHeads=()=>[player,woo.on&&woo.on.fig].filter(Boolean).map(fg=>{const h=headOf(fg);if(!h)return null;const v=new THREE.Vector3();h.getWorldPosition(v);return v;}).filter(Boolean);
+function woohooScene(t,kind){const f=t.body&&t.body.fig;
+  const beds=interactables().filter(it=>(it.k==='bed'||it.use==='sleep'||it.use==='bednap')&&it.box&&it.use!=='nap');let best=null,bd=1e9;
+  for(const it of beds){const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<bd){bd=d;best=it;}}
+  if(!best||bd>45){if(f){const tx=t.body.x(),tz=t.body.z();P.yaw=Math.atan2(tx-P.x,tz-P.z);t.body.face(Math.atan2(P.x-tx,P.z-tz));if(t.body.hold)t.body.hold(8);playAct(f,'kiss',3);later(()=>playAct(f,'hug',3),3000);}
+    playAct(player,'kiss',3);later(()=>playAct(player,'hug',3),3000);if(f&&TOUCH.kiss)touchScene={kind:TOUCH.kiss,fig:f,t:0,secs:3};status('💋 No bed close by: a long kiss instead.',3200);return;}
+  busy=true;if(t.body&&t.body.hold)t.body.hold(30);
+  const begin=()=>{const L=bedLayout(best.box,baseY());const back=best.go||[P.x,P.z];closeDialogue();
+    P.path=null;P.onArrive=null;P.x=L.a.x;P.z=L.a.z;P.lift=L.lift;P.yaw=L.yaw;P.act={use:'woohoo'};playAct(player,'lie',10);if(f)playAct(f,'lie',10);
+    woo.start(L,f,8);status(kind==='baby'?'💞 Trying for a baby…':'💞 …',3000);
+    wooEnd=()=>{woo.stop();wooEnd=null;P.act=null;P.lift=0;stopAct(player);if(f)stopAct(f);P.x=back[0];P.z=back[1];P.yaw=L.yaw+Math.PI/2;busy=false;status('💕 That was nice.',2600);};};
+  if(!walkTo(best.go?best.go[0]:best.x,best.go?best.go[1]:best.z,begin,.2))begin();}
+function lifeAnim(t,op){if(op.rom==='intimate'||op.rom==='baby'){woohooScene(t,op.rom);return;}const k=op.rom?['rom',op.rom]:op.raise?['raise',op.raise]:op.team?['team',op.team]:null;const fl=op.rom&&/^flirt:/.test(op.rom)&&STYLES[op.rom.slice(6)];const a=fl?[fl.me,fl.ok]:op.rom&&/^outing:/.test(op.rom)?['wave','laugh']:k&&LIFE_ANIM[k[0]][k[1]];if(!a||!player)return;
+  const f=t.body&&t.body.fig,secs=3;const tch=f&&a[0]===a[1]&&TOUCH[a[0]];
+  if(f){const tx=t.body.x(),tz=t.body.z();let dx=P.x-tx,dz=P.z-tz,d=Math.hypot(dx,dz)||1;const want=tch?(a[0]==='kiss'?.5:.62):1.1;
+    const nav=navFor(),nx=tx+dx/d*want,nz=tz+dz/d*want;if(!nav||nav.at(nx,nz)||want<d){P.x=nx;P.z=nz;}P.path=null;P.yaw=Math.atan2(tx-P.x,tz-P.z);t.body.face(Math.atan2(P.x-tx,P.z-tz));if(t.body.hold)t.body.hold(secs+20);}
+  playAct(player,a[0],secs);if(f)playAct(f,a[1],secs);if(tch)touchScene={kind:tch,fig:f,t:0,secs};
+  if(a[2])later(()=>{playAct(player,a[2],2.2);if(f)playAct(f,a[2],2.2);},secs*1000);}
+function withSocial(t,h,base){setPartner(t);return op=>{if(op.k==='social'){later(()=>{closeDialogue('keep');socialPie(t,base);},10);return{text:'',opts:[]};}if(op.social){later(()=>{closeDialogue('keep');playSocial(t,op.social,base);},10);return{text:'',opts:[]};}if(play&&(op.rom||op.raise||op.team)){lifeAnim(t,op);return socialView(t,escH(play.socialPick(t,op)));}
+  if(op.real){later(()=>{closeDialogue('speak');speakWith(t.persona,t.at||null);},10);return{text:'',opts:[]};}if(op.back)return{text:base.text,opts:base.options};return h(op);};}
+// ---- the people pie menu and the social scene (owner, 2026-12-13): Friendly / Romance / Mean / Other round the person; the pick
+// plays out on both of them (anim.js: a real clip each, facing each other at the distance it needs), then the outcome and meters.
+function socialPie(t,base){setPartner(t);const b=t.body,sp=b?screenOf(b.x(),(b.y?b.y():yFor(P.mode,b.x(),b.z()))+1.7,b.z()):{x:innerWidth/2,y:innerHeight/2};
+  if(b&&b.hold)b.hold(30);
+  const items=socialGroups(life,t).map(g=>({label:g.label,color:g.color,key:g.k,items:g.items.map(i=>({key:i.key,label:i.label,hint:i.chance>=.75?'likely':i.chance>=.45?'maybe':'long shot',color:g.color}))}));
+  const ex=lifeExtras(t),grp=(g)=>ex.filter(x=>x.group===g),rest=ex.filter(x=>!x.group),mk=(L,c)=>L.map((x,i)=>({key:'life:'+(x.rom||x.raise||x.team||i),label:x.label,lifeOp:x,color:c}));
+  // flirting (how drawn they are to him in the title) and dates at places that suit them get their own menus (romance.js)
+  let att=null;try{if(play&&grp('flirt').length)att=play.sim.attractionTo(t.id);}catch(e){}
+  if(grp('flirt').length)items.push({label:'😘 Flirt'+(att?' · '+att.word:''),color:'#ff7ab0',key:'flirt',items:mk(grp('flirt'),'#ff7ab0')});
+  if(grp('date').length)items.push({label:'🌆 Take on a date',color:'#c58bff',key:'dates',items:mk(grp('date'),'#c58bff')});
+  if(rest.length)items.push({label:'💞 Life',color:'#ff9ac0',key:'life',items:mk(rest,'#ff9ac0')});
+  if(t.real)items.push({key:'speak',label:'🗣 Speak',color:'#ffd24a'});
+  pie.onClose=()=>{if(base)openDialogue({...base},withSocial(t,()=>({text:''}),base));};
+  pie.show({x:sp.x,y:sp.y,title:t.name,items},op=>{if(op.key==='speak'){speakWith(t.persona,t.at||null);return;}if(op.lifeOp){lifeAnim(t,op.lifeOp);const v=socialView(t,escH(play.socialPick(t,op.lifeOp)));openDialogue({who:t.name,text:v.text,options:v.opts},withSocial(t,o=>({text:o.text||''}),base));return;}playSocial(t,op.key,base);});}
+function playSocial(t,key,base,roll){if(busy||socialBusy)return;setPartner(t);const b=t.body;
+  const r=runSocial(life,t,key,roll===undefined?Math.random():roll);if(!r)return;
+  if(key==='fight'||key==='shove'){health.fight(P,t.ent||{},r.ok,key==='shove');if(life.me)life.me.hp=P.hp;if(key==='fight')toast(`${r.ok?'You won':'You lost'} the fight. Health ${Math.round(P.hp)}`,2600,{title:'Ouch'});}   // fights hurt (health.js)
+  const scene0={key,fig:b&&b.fig};const done=()=>{if(socialBusy!==scene0&&socialBusy)return;const live=socialBusy===scene0;socialBusy=null;stopAct(player);if(b&&b.fig)stopAct(b.fig);if(b&&b.hold)b.hold(25);
+    const d={who:t.name,text:`<div style="margin-bottom:6px">${r.line}</div>`+relBars(life,t.id,t.name)+bondLine(t),options:[{label:'💬 Social…',k:'social'},...(t.real?[{label:'🗣 Speak',k:'speak',real:true}]:[]),{label:'Goodbye',end:true}]};
+    if(live)openDialogue(d,withSocial(t,op=>({text:op.text||''}),base||d));};
+  if(!b||!b.fig){status(r.line,3200);socialBusy=scene0;return done();}
+  // stand facing each other at the distance this one needs (a hug and a kiss are close, a high five an arm's length)
+  const tx=b.x(),tz=b.z();let dx=P.x-tx,dz=P.z-tz,d=Math.hypot(dx,dz);if(d<.05){dx=0;dz=1;d=1;}
+  const nx=tx+dx/d*r.dist,nz=tz+dz/d*r.dist,nav=navFor();if(!nav||nav.at(nx,nz)||r.dist<d){P.x=nx;P.z=nz;}
+  P.path=null;P.onArrive=null;P.act=null;P.yaw=Math.atan2(tx-P.x,tz-P.z);b.face(Math.atan2(P.x-tx,P.z-tz));if(b.hold)b.hold(r.secs+30);
+  const both=['hug','kiss','highfive','angry','phone','dance','wave'].includes(r.them)&&r.them===r.me;
+  // a persona sitting at a desk stands up first (her sit-exit clip), so the scene starts once she's on her feet
+  const rb=b.fig.userData.rigged,wait=rb&&rb.state&&rb.state.phase!=='stand'?1.7:0;
+  const go=()=>{if(socialBusy!==scene0)return;if(both&&TOUCH[r.me])scene0.touch={kind:TOUCH[r.me],fig:b.fig,t:0,secs:r.secs};playAct(player,r.me,r.secs);playAct(b.fig,both?r.them:'listen',both?r.secs:r.secs*.4);
+    if(!both)later(()=>{if(socialBusy===scene0)playAct(b.fig,r.them,r.secs*.75);},r.secs*400);};
+  socialBusy=scene0;if(wait){playAct(player,'listen',wait);later(go,wait*1000);}else go();
+  later(()=>{if(socialBusy!==scene0)return;b.face(Math.atan2(P.x-b.x(),P.z-b.z()));done();},(r.secs+wait)*1000+250);}
+// a crowd person steps out of the instanced crowd as a figure of their own while you're with them (so their body can move)
+// leaving (a new mode or area) ends any open pie (without reopening its dialogue) and any scene, so nothing stays locked
+function endSocial(){pie.onClose=null;if(pie.open)pie.close();if(socialBusy){if(socialBusy.fig)stopAct(socialBusy.fig);socialBusy=null;stopAct(player);}dropStand();}
+function npcBody(n){if(!stand||stand.n!==n){dropStand();const f=makeFigure({shirt:n.shirt,skin:n.skin,pants:'#2a2a33',hair:'#2b2018'});scene.add(f);stand={n,fig:f};n.hidden=true;}
+  return{fig:stand.fig,x:()=>n.x,z:()=>n.z,y:()=>groundY(n.x,n.z),face:y=>{n.yaw=y;},hold:s=>{n.talking=Math.max(n.talking,s);n.path=null;}};}
+function dropStand(){if(!stand)return;scene.remove(stand.fig);stand.n.hidden=false;stand=null;}
+function updateStand(dt){if(!stand)return;const n=stand.n;if(P.mode!=='city'||Math.hypot(n.x-P.x,n.z-P.z)>9||(n.talking<=0&&!dlgOpen&&!socialBusy&&!pie.open))return dropStand();
+  stand.fig.position.set(n.x,groundY(n.x,n.z),n.z);stand.fig.rotation.y=n.yaw;stand.fig.userData.setPose({moving:false},dt);}
+function partnerPos(c){if(!c)return null;if(c.kind==='char'){const ch=life.s.chars[c.id];if(!ch)return null;if(!ch.pos)ch.pos={...posFor(c.id)};return ch.pos;}return c.ent;}
+// Who he is talking to stays in front of him, facing him, while the conversation lasts (owner, 2026-12-13: they walked away
+// while still "talking"): the dialogue, the pie menu, the chat window beside them or a social action still playing keep them;
+// when all of that is over (or he walks off) they go back to what they were doing.
+let convo=null;const charG={tarell:{id:'tarell'},dion:{id:'dion'}};
+// whoever is speaking moves their mouth to the words (face.js): the line in the dialogue card, a chat reply, a voice the app plays
+const bodyOf=f=>f&&f.userData&&f.userData.rigged||null;
+function partnerBody(){const e=convo&&convo.ent;return e?e.body&&e.body.say?e.body:bodyOf(e.fig)||bodyOf(FIG[e.id])||bodyOf(figs[e.id]):null;}
+function speaks(id,text){const b=id?bodyOf(FIG[id])||bodyOf(figs[id]):partnerBody();if(b)b.say(text);}
+function isPartner(e){return !!convo&&convo.ent===e;}
+function setPartner(t){if(!t||!t.ent)return;if(convo&&convo.ent!==t.ent)releasePartner();if(!convo)convo={ent:t.ent,kind:t.kind,id:t.id,mode:P.mode};}
+function releasePartner(){const c=convo;convo=null;if(!c)return;const e=c.ent;if(c.kind==='npc')e.talking=Math.min(e.talking||0,1.5);else if(c.kind==='resident'||c.kind==='walker'){e.wait=Math.min(e.wait||0,1.5);e.talkingTo=null;}else if(c.kind==='persona'&&e.state==='idle')e.wait=Math.min(e.wait||0,8);}
+function keepPartner(dt){if(lineSaid!=null){const l=lineSaid;if(convo){lineSaid=null;speaks(null,l);}else if(!dlgOpen)lineSaid=null;}if(!convo)return;if(talkHold.active)return;const c=convo,e=c.ent,pp=partnerPos(c);
+  const active=dlgOpen||pie.open||!!socialBusy||!!(talk&&talk.open)||gestureLive(P)||gestureLive(e);
+  if(!active||!pp||P.mode!==c.mode||(!P.path&&Math.hypot(pp.x-P.x,pp.z-P.z)>7)){releasePartner();return;}
+  const turn=(cur,want)=>{const df=((want-cur+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return cur+df*Math.min(1,dt*8);},want=Math.atan2(P.x-pp.x,P.z-pp.z);
+  if(c.kind==='npc'){e.talking=Math.max(e.talking||0,1.5);e.path=null;e.yaw=turn(e.yaw||0,want);}
+  else if(c.kind==='resident'||c.kind==='walker'){e.path=null;e.wait=Math.max(e.wait||0,1.5);e.talkingTo=P;e.yaw=turn(e.yaw||0,want);}
+  else if(c.kind==='persona'){if(e.state!=='held'){if(e.state==='go'){e.state='idle';e.path=null;e.then=null;}if(e.state==='idle'){e.wait=Math.max(e.wait||0,3);if(!e.sit)e.yaw=turn(e.yaw||0,want);}}}
+  else if(c.kind==='char'){pp.yaw=turn(pp.yaw||0,want);}
+  if(!P.path&&!P.act)P.yaw=turn(P.yaw,Math.atan2(pp.x-P.x,pp.z-P.z));}
+// tap his own character: what he can do on his own (a real clip where anim.js has one — the phone, a dance — else the gesture)
+const SELF_CLIP={phone:'phone',dance:'dance'};
+function selfPie(px,py){closeDialogue();const nm=life.who.name;pie.onClose=null;
+  pie.show({x:px,y:py,title:nm,items:[...SELF_ACTS.map(a=>({key:'self:'+a.key,label:a.label})),{key:'myphone',label:'📱 Open my phone'}]},op=>{
+    if(op.key==='myphone'){if(player)playAct(player,'phone',2.2);ui.openPhone('home');return;}const a=SELF_ACTS.find(x=>'self:'+x.key===op.key);if(!a)return;
+    P.path=null;P.onArrive=null;if(SELF_CLIP[a.g])playAct(player,SELF_CLIP[a.g],3.5);else startGesture(P,a.g);life.fill(a.fx,a.moodlet);life.save();status(nm+': '+a.label.replace(/^\S+\s/,'').toLowerCase()+'…',2000);});}
+function updateOther(dt){const me=life.s.player;figFor(me).visible=!(P.act&&P.act.hide);
+  // a household member he played before is the life sim's again: their own body is put away
+  for(const id in figs)if(id!==me&&id!=='tarell'&&id!=='dion')figs[id].visible=false;
+  // full detail up close, the light copy far away, for every played body (photo-built or Create-A-SIM)
+  for(const id in figs){const f=figs[id],b=f.userData.rigged;if(b&&f.visible&&b.lod)b.lod(camera.position.distanceTo(f.position));}
+  for(const id of others()){const f=figs[id],pos=posFor(id);
+  const vis=pos.mode===P.mode&&(pos.mode!=='home'||pos.home===P.home)&&areaOfPos(pos)===area;f.visible=vis;if(!vis)continue;f.position.set(pos.x,yFor(pos.mode,pos.x,pos.z),pos.z);f.rotation.y=pos.yaw||0;f.userData.setPose({moving:false,gesture:gesturePose(charG[id].gesture)},dt);}}
+function pickOther(h){for(const id of others()){const pos=posFor(id);if(figs[id].visible&&Math.hypot(pos.x-h.x,pos.z-h.z)<1.4)return id;}return null;}
+function talkToChar(id){const pos=posFor(id),nm=nameOf(id);walkTo(pos.x,pos.z,()=>{P.yaw=Math.atan2(pos.x-P.x,pos.z-P.z);
+  const d={who:nm,text:id==='dion'?'Dion nods. "What\'s good?"':'"What\'s up?"',options:[{label:'💬 Social…',k:'social'},{label:'▶ Play as '+nm,k:'swap'},{label:'Goodbye',end:true}]};
+  openDialogue(d,withSocial({id,name:nm,ent:charG[id],kind:'char',body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{const ps=life.charOf(id).pos||(life.charOf(id).pos={...posFor(id)});ps.yaw=y;}}},op=>{if(op.k==='swap'){later(()=>{closeDialogue();switchPlayer(id);},10);return{text:'Switching…',opts:[]};}return{text:''};},d));},1.6);}
+function placeAs(pos){home=homes[pos.home]||homes.tarell;P.home=homes[pos.home]?pos.home:'tarell';if(pos.mode==='home'&&home.furnishNow)home.furnishNow();if(home.setFloor)home.setFloor(pos.mode==='home'?pos.floor||0:0);setMode(pos.mode||'city');P.x=pos.x;P.z=pos.z;P.yaw=pos.yaw||0;P.path=null;const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}snapCam();}
+// a switch asked for while a loading screen or another switch is still going waits for it, then goes through (it used to be
+// dropped without a word: ▶ Play during a load did nothing)
+let switchWait=null;
+function switchPlayer(to){to=to||otherId();if(busy){clearTimeout(switchWait);switchWait=setTimeout(()=>switchPlayer(to),250);return;}switchWait=null;const from=life.s.player;if(to===from)return;
+  if(!PLAYABLE[to]&&!(play&&play.sim.canPlay(to))){status(nameOf(to)+" can't be played.");return;}
+  const tp=posFor(to),nm=nameOf(to);life.charOf(to);
+  // they're in another area: the loading screen, then play on as them where they are
+  if(areaOfPos(tp)!==area){life.charOf(from).pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};life.s.player=to;player=figFor(to);life.lastHour=null;life.touch();life.save(true);play.sim.save&&play.sim.save();
+    return goArea({mode:tp.mode||'city',x:tp.x,z:tp.z,yaw:tp.yaw||0,home:tp.home,label:nm},{msg:'Now playing '+nm+'.'});}
+  busy=true;closeDialogue();if(selected)deselect();life.charOf(from).pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};
+  fadeTo(1,450);later(()=>{life.s.player=to;player=figFor(to);placeAs(posFor(to));life.lastHour=null;life.touch();life.save(true);fadeTo(0,600);busy=false;status('Now playing '+nm+'.');},500);}
+const ui=new LifeUI({api,life,PERSONAS,ORDER:['jarvis',...ORDER],toast,status,onSwitch:()=>play.ui.show('house'),mount:document.body});uiRef=ui;if(early.length)ui.notify(early.splice(0));
 // the chat box beside a persona (talkbox.js); the phone's Messages opens it too, docked at the side
-talk=new TalkBox({api,toast,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
+talk=new TalkBox({onReply:(id,t)=>speaks(id,t),api,toast,status,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}});
 ui.onTalk=id=>speakWith(id);   // the phone's Messages
+play=new LifePlay({driveAcross:ex=>driveAcross(ex),exits:EXITS,act:(k,secs)=>{if(player)playAct(player,k,secs);},cam,scene,life,toast:status,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),playAs:id=>switchPlayer(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s),dialog:(d,h)=>openDialogue(d,h),closeDialog:()=>closeDialogue()});
+// build mode: the homes are rebuilt inside the world group, so a rebuilt lot lands in the Suburbs' area group
+world.homes.scene=worldG;let build=null;try{build=new BuildMode({homes:world.homes,sim:play.sim,renderer,scene,planeHit,toast:status,area:()=>area,mode:()=>P.mode,onRebuilt:()=>split.sweep(),dock:document.getElementById('dock')});play.sim.on(()=>build&&build.sync());}catch(e){console.error('build mode failed',e);}
+play.ui.portrait=(id,done)=>portraitOf(id,done);   // the Households panel's pictures
+// the phone's 🧬 Create-A-Sim: every sim he made; new, edit, put next to him, take out of the world, copy, delete
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ui.onSims=scr=>{const L=life.liveSims();scr.innerHTML=ui.head('Create-A-Sim')+`<button id="simNew" style="width:100%;margin:6px 0;padding:10px">➕ Create a new sim</button>`+
+    (L.length?L.map(s=>`<div class="li"><b>${esc(s.name)}</b><small>${s.placed?(s.placed.mode==='home'?'At home':s.placed.mode==='office'?'In the office':AREAS[areaAt(s.placed.x,s.placed.z)]?.name||'Out in the world'):'Not in the world'}</small>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px"><button data-ed="${s.id}">✏️ Edit</button><button data-pl="${s.id}">📍 Next to me</button>${s.placed?`<button data-un="${s.id}">Take out</button>`:''}<button data-cp="${s.id}">Copy</button><button data-del="${s.id}">🗑</button></div></div>`).join(''):'<div class="note">No sims yet. Make one: body, face, skin, hair, clothes, no limit on how many.</div>');
+  ui.wire(scr);scr.querySelector('#simNew').onclick=()=>openCreator(null);
+  const by=id=>life.sims()[id];
+  scr.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openCreator(by(b.dataset.ed)));
+  scr.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{const s=life.placeSim(b.dataset.pl,simSpot());if(s){status(s.name+' is next to you.');simPeople&&simPeople.sync(life.sims());ui.show('sims');}});
+  scr.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{const s=life.placeSim(b.dataset.un,null);if(s){status(s.name+' left the world (still saved).');simPeople&&simPeople.sync(life.sims());ui.show('sims');}});
+  scr.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.cp);if(!s)return;const {placed,...rest}=s;openCreator({...rest,id:newSimId(),name:s.name+' (copy)',created:Date.now()});});
+  scr.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.del);if(!s)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Delete '+s.name+'?';return;}life.deleteSim(s.id);simPeople&&simPeople.sync(life.sims());status(s.name+' deleted.');ui.show('sims');});};
+life.on(()=>{if(simPeople)simPeople.sync(life.sims());});
+// a tap on a placed sim
+function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)return;walkTo(s.placed.x,s.placed.z,()=>{P.yaw=Math.atan2(s.placed.x-P.x,s.placed.z-P.z);
+  const d={who:esc(s.name),text:'One of your sims.',options:[{label:'✏️ Edit in Create-A-Empire SIM',k:'edit'},{label:'🚶 Take out of the world',k:'out'},{label:'Goodbye',end:true}]};
+  openDialogue(d,op=>{if(op.k==='edit'){later(()=>openCreator(life.sims()[id]),10);return{text:'Opening Create-A-Empire SIM…',opts:[]};}
+    if(op.k==='out'){life.placeSim(id,null);simPeople&&simPeople.sync(life.sims());return{text:s.name+' left the world. Find them in 📱 Phone › Create-A-Sim.',opts:[]};}return{text:''};});},1.6);}
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
-const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['wayne','cave','mansion','lab']],['chapel',['chapel']],['latveria',['latveria']]];
+const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['wayne','cave','mansion']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
     ids.map(id=>`<div class="li" data-go="${id}">${TRAVEL[id].label}<small>${a===area?'here':'travel'}</small></div>`).join('')).join('');
   ui.wire(scr);scr.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>{ui.closePhone();travel(d.dataset.go);});};
 // Speak: in the app, its own chat screen in a window beside the persona (GameScreen) and the camera frames them in the open
 // part of the screen; in a browser, the text box (talkbox.js). at = {x(), z(), y, keep()} for a persona standing here.
+// in the app the chat is the app's own window over the game: while it is open their newest reply is looked up every few seconds, so
+// their mouth moves with the words here too (until the app sends 'talking' with the voice itself, below)
+let chatHear=null;
+function hearReplies(id){clearInterval(chatHear);let seen=null;const look=async()=>{if(!chatFocus)return clearInterval(chatHear);
+    try{const j=await api.get(`/chat/${id}?limit=4`);const m=(j.messages||[]).filter(x=>x.role!=='user').pop();const k=m?String(m.id||m.ts||'')+String(m.content).slice(0,80):'';if(seen!==null&&k&&k!==seen)speaks(id,m.content);seen=k;}catch(e){/* the next look tries again */}};
+  look();chatHear=setInterval(look,2500);}
 function speakWith(id,at=null){talkKeep=at&&at.keep||null;
-  if(inApp()){chatFocus=at;openChat(id);return;}
+  if(inApp()){chatFocus=at;openChat(id);if(at)hearReplies(id);return;}
   talk.show(id,at?{anchor:()=>[at.x(),at.y,at.z()],near:()=>[at.x(),at.z()]}:{});}
 let chatFrac=0;   // how much of the screen's width the app's chat window covers (it tells us)
 window.__appEvent=(m)=>{if(!m)return;if(m.type==='chatOpened'){chatFrac=Math.max(0,Math.min(.7,+m.frac||0));}
+  // the app plays their voice: {type:'talking', persona, on, level 0-1 (optional)}, sent while it lasts
+  if(m.type==='talking'){const b=bodyOf(FIG[m.persona])||bodyOf(figs[m.persona]);if(b)b.voice(!!m.on,m.level);}
   if(m.type==='chatClosed'){chatFrac=0;chatFocus=null;talkKeep=null;camera.clearViewOffset();}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&talk.open)talk.close();});
+// the hologram table in Stephanie's lab: his newest Blender hologram (holotable.js), fetched when he walks into the lab
+const holoTable=new HoloTable({api,lab:places.places.lab&&places.places.lab.holo,labelSprite,group:places.gLab});
+// J.A.R.V.I.S. is not a person in the city (owner, 2026-12-17: "Jarvis just lives on my phone and as a clickable quick toggle
+// to quickly talk or type to him. not an actual persona in game"): a glowing button on screen opens his chat (talk or type, the
+// same real turn as Telegram) and closes it again; he is also in the phone's Messages.
+const jarvisBtn=document.createElement('button');jarvisBtn.id='bJarvis';jarvisBtn.title='Talk to J.A.R.V.I.S.';jarvisBtn.setAttribute('aria-label','Talk to J.A.R.V.I.S.');
+jarvisBtn.innerHTML='<span>J</span>';
+jarvisBtn.style.cssText='position:fixed;left:14px;top:78px;z-index:40;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,122,0,.65);padding:0;'+
+  'background:radial-gradient(circle at 50% 38%,rgba(255,150,40,.55),rgba(255,122,0,.16) 62%,rgba(20,12,4,.55));color:#ffd9b0;font:800 17px/1 system-ui,sans-serif;'+
+  'letter-spacing:.02em;box-shadow:0 0 14px rgba(255,122,0,.55),inset 0 0 10px rgba(255,170,80,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;animation:jarvisPulse 3.2s ease-in-out infinite';
+document.head.insertAdjacentHTML('beforeend','<style>@keyframes jarvisPulse{0%,100%{box-shadow:0 0 10px rgba(255,122,0,.45),inset 0 0 10px rgba(255,170,80,.3)}50%{box-shadow:0 0 22px rgba(255,122,0,.8),inset 0 0 14px rgba(255,190,110,.5)}}#bJarvis:active{transform:scale(.94)}</style>');
+jarvisBtn.style.touchAction='none';
+jarvisBtn.onclick=e=>{if(jarvisBtn.dataset.dragged==='1'){jarvisBtn.dataset.dragged='';e.preventDefault();return;}if(inApp()&&chatFrac>0){closeChat();return;}if(!inApp()&&talk.open&&talk.p==='jarvis'){talk.close();return;}speakWith('jarvis');};
+document.body.appendChild(jarvisBtn);
+// movable (owner, 2026-12-17: "is the jarvis thing moveable?"): hold and drag it anywhere on screen; it stays where he leaves it
+// (saved on this device) and always stays fully on screen. A tap (moved under 8 px) still opens him.
+{const KEY='ec.jarvisBtn',fit=(x,y)=>[Math.max(4,Math.min(innerWidth-50,x)),Math.max(4,Math.min(innerHeight-50,y))],
+  put=(x,y)=>{[x,y]=fit(x,y);jarvisBtn.style.left=x+'px';jarvisBtn.style.top=y+'px';return [x,y];};
+  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)put(s[0],s[1]);}catch(_){}
+  let d=null;
+  jarvisBtn.addEventListener('pointerdown',e=>{const r=jarvisBtn.getBoundingClientRect();d={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:r.left,oy:r.top,moved:false};});
+  jarvisBtn.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.sx,dy=e.clientY-d.sy;
+    if(!d.moved&&Math.hypot(dx,dy)<8)return;if(!d.moved){d.moved=true;try{jarvisBtn.setPointerCapture(e.pointerId);}catch(_){}jarvisBtn.style.animationPlayState='paused';}
+    put(d.ox+dx,d.oy+dy);e.preventDefault();});
+  const end=e=>{if(!d||e.pointerId!==d.id)return;if(d.moved){jarvisBtn.dataset.dragged='1';setTimeout(()=>{jarvisBtn.dataset.dragged='';},60);const r=jarvisBtn.getBoundingClientRect();try{localStorage.setItem(KEY,JSON.stringify([r.left,r.top]));}catch(_){}jarvisBtn.style.animationPlayState='';}d=null;};
+  jarvisBtn.addEventListener('pointerup',end);jarvisBtn.addEventListener('pointercancel',end);
+  addEventListener('resize',()=>{const r=jarvisBtn.getBoundingClientRect();put(r.left,r.top);});}
 
 // ---- main loop
 let boardT=0,lastFrame=performance.now(),slow=0,streamT=0,sweepT=0;
-function step(dt){t+=dt;
+// ---- the PS5 controller (gamepad.js): walking, the camera, using things, and a focus ring through every menu
+const LAYERS=['pie','dlg','webfull','phone','places','help','simPanel','lifePanel','households','panel'];
+const padLayers=()=>[...LAYERS.map(id=>document.getElementById(id)).filter(Boolean),...document.querySelectorAll('.modal,.sheet,[data-layer]')];
+const shown=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
+function padWalk(lx,ly,run,dt){if(busy||P.climb||(P.act&&!P.act.drive&&P.act.use))return;P.path=null;P.onArrive=null;if(P.act&&!P.act.drive)P.act=null;
+  const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),rx=-fz,rz=fx,mx=fx*-ly+rx*lx,mz=fz*-ly+rz*lx,m=Math.hypot(mx,mz);if(m<.01)return;
+  const sp=P.speed*(run?1.45:1)*Math.min(1,m)*dt,dx=mx/m*sp,dz=mz/m*sp,nav=navFor(),ok=(x,z)=>!nav||nav.at(x,z);
+  if(ok(P.x+dx,P.z+dz)){P.x+=dx;P.z+=dz;}else if(ok(P.x+dx,P.z)){P.x+=dx;}else if(ok(P.x,P.z+dz)){P.z+=dz;}
+  const ty=Math.atan2(mx,mz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);P.padMove={run,t:.12};}
+function padUse(){let best=null,bd=2.8;for(const it of interactables()){const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<bd){bd=d;best=it;}}
+  if(best)return hitThing(best);if(P.mode==='city'&&crowd&&crowd.list){let n=null,nd=2.6;for(const q of crowd.list){if(q.hidden)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<nd){nd=d;n=q;}}if(n)return talkToNpc(n);}
+  status('Nothing to use here. Walk up to something or someone and press ✕.',2200);}
+function padBack(){if(pie.open){const c=document.querySelector('#pie .pc');if(c)c.click();else pie.close();return;}if(dlgOpen){const b=[...document.querySelectorAll('#dlg .opts button')].pop();if(b)b.click();else closeDialogue();return;}
+  for(const el of padLayers().reverse()){if(!shown(el))continue;const x=[...el.querySelectorAll('button,[data-close],.x,.close')].find(b=>/^\s*(✕|×|x|close|back|‹|done|goodbye|leave)\b/i.test(b.textContent||b.getAttribute('aria-label')||'')||b.matches('[data-close],.x,.close'));if(x){x.click();return;}el.style.display='none';return;}
+  dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));}
+const gamepad=new Gamepad({toast:status,layers:padLayers,menuOpen:()=>pie.open||dlgOpen||padLayers().some(el=>el.id!=='panel'&&shown(el)),
+  back:padBack,scroll:dy=>{const L=padLayers().filter(shown).pop();if(L)L.scrollTop+=dy;},walk:padWalk,use:padUse,
+  selfMenu:()=>selfPie(innerWidth/2,innerHeight/2),phone:()=>{if(player)playAct(player,'phone',2.2);ui.openPhone('home');},places:()=>$('bPlaces').click(),
+  recentre:()=>follow0(),look:(dy,dp)=>{cam.yaw-=dy;cam.pitch=clamp(cam.pitch+dp,.15,1.45);},zoom:f=>{cam.dist=clamp(cam.dist*f,cam.min,cam.max);},
+  driving:()=>drive.driving,drive:(th,st)=>{drive.pad.throttle=th;drive.pad.steer=st;}});
+function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[])]);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
-  streamT-=dt;if(streamT<=0){streamT=.25;stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home};updatePlayer(dt);updateOther(dt);ui.tick(dt);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}lodFigures();if(P.mode==='city')cars.update(dt);jobs.tick(dt);
+  drive.update(dt);side.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
+  streamT-=dt;if(streamT<=0){streamT=.25;if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};updatePlayer(dt);talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
+    const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;if(drive.driving&&drive.car)T.blockers.push({x:drive.car.x,z:drive.car.z,r:1.1});else T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
+    T.peds.length=0;const cx=camera.position.x,cz=camera.position.z;for(const p of crowd.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
+    if(residents)for(const p of residents.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
+    cars.update(dt);for(const e of T.events.splice(0))if(e.kind==='honk')honk(Math.hypot(e.x-cx,e.z-cz),{long:e.long,pitch:.9+(e.id%5)*.05});}
+  healthStep(dt);marina.update(dt);fronts.update();jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?heightAt(cam.px,cam.pz):baseY())+1;}   // he moved the camera: it stays put
   else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
-  if(selected&&P.mode==='office'){const a=AI[selected];selRing.position.set(a.x,OFFY+.1,a.z);}
+  if(selected&&(P.mode==='office'||AI[selected].state==='follow')){const a=AI[selected];selRing.position.set(a.x,(a.state==='follow'?a.y:OFFY)+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
   if(cam.rise){const u=clamp((t-cam.rise.t0)/cam.rise.dur,0,1),e=smooth(0,1,u);if(P.mode==='city'){cam.ty=lerp(cam.rise.from.ty,OFFY+1.5,smooth(0,.5,u));cam.dist=lerp(cam.rise.from.dist,22,smooth(0,.5,u));cam.pitch=lerp(cam.rise.from.pitch,.72,e);cam.tx=25;cam.tz=-18;}}
   else if(P.mode==='office'&&cam.dist>cam.max)cam.dist=cam.max;
@@ -445,29 +956,74 @@ function step(dt){t+=dt;
   if(selected&&Math.floor(t*4)!==Math.floor((t-dt)*4))renderPanel();
   // day/night
   sky.update(dt,{x:cam.sx,y:cam.sy,z:cam.sz},camera);places.update(dt,P.mode,P);walkers.update(dt,P,P.mode===walkers.mode);places.light(sky,P.mode,P);if(world.shopMat)world.shopMat.emissiveIntensity=sky.s.night*.55;
-  const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;
+  const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;street.night(sky.s.night);neon.night(sky.s.night);fronts.night(sky.s.night);bridges.night(sky.s.night);post.night(sky.s.night);cars.nightK=sky.s.night;
   const lit=Math.min(1,.15+sky.s.night)*(P.mode==='office'?1:0);office.lights.forEach(l=>l.intensity=lit*(mobile?130:90));
   for(const m of office.holoMeshes)m.rotation.y+=dt*.8;
   world.water.offset.x+=dt*.004;world.water.offset.y+=dt*.002;
-  if(P.mode==='city'){const z=places.zone('city',P.x,P.z),w=z==='chapel'?'ABRAHAM\'S CHAPEL':z==='wayne'?'EMPIRE WOOD · WAYNE MANOR':z==='mansion'?'EMPIRE WOOD · THE MANSION':z==='keep'?'LATVERIA · THRONE HALL':(AREAS[area]||AREAS.city).name.toUpperCase();if($('where').textContent!==w)$('where').textContent=w;}
+  if(P.mode==='city'){const z=places.zone('city',P.x,P.z),w=z==='chapel'?'ABRAHAM\'S CHAPEL':z==='wayne'?'EMPIRE HILLS · WAYNE MANOR':z==='mansion'?'EMPIRE HILLS · THE MANSION':z==='keep'?'LATVERIA · THRONE HALL':(AREAS[area]||AREAS.city).name.toUpperCase();if($('where').textContent!==w)$('where').textContent=w;}
   $('clock').textContent=fmtClock()+(sky.wx&&sky.wx.temp!=null?' · '+sky.wx.temp+'°F'+(sky.wx.label?' '+sky.wx.label:''):(sky.s.night>.6?' · Night':sky.hour<8.5?' · Morning':sky.hour<17?' · Day':' · Evening'));}
-function render(dt=0.016,snap=false){placeCamera(dt,snap);
+function applyReach(dt){const r=P.reach;if(!r||!player)return;if(!P.act||P.act.use!==r.use){P.reach=null;return;}r.t+=dt;
+  const w=Math.max(0,Math.min(1,r.t/.45,(r.secs-r.t)/.45));if(w>0)handOn(player,new THREE.Vector3(r.x,r.y,r.z),w);}
+// two bodies really touch (contact.js, owner 2026-12-17: "not air hug"): after both are posed this frame, he steps the last bit in
+// and both arms reach onto the other body; it eases in over half a second and out over the last half
+function applyTouch(dt){applyReach(dt);if(touchScene&&touchScene.t>touchScene.secs)touchScene=null;const s=(socialBusy&&socialBusy.touch)||touchScene;if(!s||!s.fig||!player)return;s.t+=dt;
+  const w=Math.max(0,Math.min(1,s.t/.5,(s.secs-s.t)/.5));if(w<=0)return;
+  const m=contact(player,s.fig,s.kind,w,1.2*Math.max(dt,.016));
+  if(m){P.x+=m.x;P.z+=m.z;player.position.x+=m.x;player.position.z+=m.z;}
+  contact(s.fig,player,s.kind,w,0);}   // their arms reach for me too (they don't move)
+function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
-  renderer.render(scene,camera);talkTick();}
+  needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
+  post.render();talkTick();}
 function talkTick(){
   if(chatFocus){if(talkKeep)talkKeep();if(Math.hypot(chatFocus.x()-P.x,chatFocus.z()-P.z)>16){closeChat();chatFocus=null;chatFrac=0;camera.clearViewOffset();}return;}
   if(!talk.open){if(!chatFrac)talkKeep=null;return;}if(talkKeep)talkKeep();const n=talk.near&&talk.near();if(n&&Math.hypot(n[0]-P.x,n[1]-P.z)>16){talk.close();return;}talk.place();}
-function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(!window.__paused){step(dt);render(dt);
-  slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);slow=.02;}}requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(creator&&creator.open&&!window.__paused){creator.frame(dt,renderer);}else if(!window.__paused){step(dt);render(dt);
+  slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);post.setSize();slow=.02;}}requestAnimationFrame(frame);}
+// ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
+const drive=new Drive({sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
+if(play)play.car.driveRef=()=>drive;   // one car: the life sim's tap menu drives drive.js's car
+// ---- the garage door, from the car and on foot
+// driving slowly up to the door, heading in: the door rolls up and the car goes into its bay (his first bay; Dion's the second)
+function garageIn(c){if(busy||P.mode!=='city'||area!=='city')return false;const [hx]=[Math.sin(c.yaw)];
+  if(!(Math.abs(c.z-GARAGE.door[1])<2.6&&c.x>GARAGE.door[0]&&c.x<GARAGE.door[0]+7.2&&hx<-.5&&c.v>.2))return false;
+  const who=life.s.player,slot=who==='dion'?1:0;drive.stow('pent',slot);const b=GARAGE_BAYS[slot];
+  status('🅿️ The door rolls up. You park in your garage; the car is safe in here.',3200);enterHome('garage',[GARAGE.ox+b[0]+1.7,GARAGE.oz+b[1]+1.4]);return true;}
+// 🚗 (or Drive out) in the garage: out through the door onto the street, driving
+function garageOut(){if(busy||P.mode!=='home'||P.home!=='garage'||!drive.inGarage())return false;busy=true;fadeTo(1,450);status('The door rolls up…',1400);
+  later(()=>{setMode('city');P.x=GARAGE.out.x;P.z=GARAGE.out.z;P.yaw=GARAGE.out.yaw;P.path=null;busy=false;drive.driveOut(GARAGE.out);snapCam();cam.yaw=-Math.PI/2;fadeTo(0,600);},520);return true;}
+function garageSpot(c,id){if(P.home!=='garage'||c.garage!=='pent')return null;const b=GARAGE_BAYS[c.slot||0];return b?{x:GARAGE.ox+b[0],y:homes.garage.floorY+.02,z:GARAGE.oz+b[1],yaw:Math.PI}:null;}
+function garageMenu(){const has=drive.inGarage();openDialogue({who:'Garage',text:has?'Your car is in its bay.':'No car in here. Drive up to the door outside and it goes in.',
+  options:[...(has?[{label:'🚗 Drive out',k:'drive'}]:[]),{label:'🚶 Walk out to the street',k:'walk'},{label:'Stay',end:true}]},op=>{
+  if(op.k==='drive'){closeDialogue();garageOut();return{text:'',opts:[]};}if(op.k==='walk'){closeDialogue();leaveHome();return{text:'',opts:[]};}return{text:''};});}
+const side=new Side({act:(k,secs,f)=>{const fg=f||player;if(fg)playAct(fg,k,secs);},scene,world,groundY,areaAt,exits:EXITS,area:()=>area,P,life,toast:status,walkTo:(x,z,f,st)=>reachTo(x,z,f,st),places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
+  goTo:(x,z)=>{if(drive.driving)return drive.onTap({x,z});if(walkTo(x,z))showRing(x,z);},travel:id=>travel(id),
+  openDialogue:(d,f)=>openDialogue(d,f),closeDialogue:()=>closeDialogue(),dlgOpen:()=>dlgOpen,night:()=>sky.s.night>.5,advance:m=>sky.set(sky.hour+m/60),
+  stopCar:()=>drive.getOut(),driving:()=>drive.driving});
+// Someone the walking grid can't reach (S.T.E.P.H.A.N.I.E. at her lab bench is closed in by the benches on the lab's 2 m grid, so
+// a tap on her did nothing): he walks to the closest point he can reach and they talk across the bench.
+function reachTo(x,z,then,stop=1.9){const nav=navFor();if(!nav)return false;const pa=nav.path(P.x,P.z,x,z),end=pa&&pa[pa.length-1];
+  if(end&&Math.hypot(end[0]-x,end[1]-z)<2.5)return walkTo(x,z,then,stop);
+  const r=reachNear(nav,P.x,P.z,x,z);if(!r||r[2]>14)return false;return walkTo(r[0],r[1],then);}
+{const ta=talkToActor;talkToActor=a=>{if(!a||a.resident||a.speed)return ta(a);const nav=navFor(),pa=nav&&nav.path(P.x,P.z,a.x,a.z),end=pa&&pa[pa.length-1];
+  if(nav&&!(end&&Math.hypot(end[0]-a.x,end[1]-a.z)<2.5)){closeDialogue();status('Walking over to '+a.name+'…');if(reachTo(a.x,a.z,()=>actorMenu(a)))return;}return ta(a);};}
+// while driving a tap on the ground drives there (people and doors are for when he's on foot)
+{const tap0=handleTap;handleTap=(px,py)=>{if(drive.driving&&!busy){closeDialogue(false);drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
+// Batman's and S.T.E.P.H.A.N.I.E.'s dialogues carry the activity; its pick is handled by side.js
+{const od=openDialogue;openDialogue=(d,onPick)=>od(side.dress(d),op=>side.pick(op)?{text:'',opts:[]}:onPick(op));}
 await life.load().catch(e=>console.warn('life load failed',e&&e.message));
-if(life.s.player==='dion'){player=figs.dion;}
+play.loaded();
+// whoever he was playing last time (Mr. Burrus, Dion, or anyone in a household); someone no longer in the game falls back to him
+if(life.s.player!=='tarell'){if(PLAYABLE[life.s.player]||play.sim.canPlay(life.s.player))player=figFor(life.s.player);else life.s.player='tarell';}
 {const pos=life.me.pos;if(pos&&!q.has('capture'))placeAs(pos);else{setMode('city');snapCam();}}hint();cam.yaw=0;cam.pitch=.95;cam.dist=P.mode==='city'?34:cam.dist;ui.start();
 // the start set: every streamed material and the estates' furniture are zones now; whatever is near where he stands loads before
 // the city shows (with the progress bar), the rest streams in as he gets close
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
-window.__game={life,ui,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,scene,camera,renderer,PERSONAS,ORDER,
-  tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,handleTap,
-  places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,
+try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
+window.__game={merge:()=>merge,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+  tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
+  places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
+Object.assign(window.__game,{setMode,drive,side,enterHome,leaveHome,garageOut:()=>garageOut(),garageMenu:()=>garageMenu(),GARAGE,climb,interactables0,act:(k,it)=>act(k,it),hitThing,cakeDo,cake:()=>cake,interactables});
 requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
 setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);

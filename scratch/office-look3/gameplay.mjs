@@ -17,7 +17,7 @@ const ev=(js)=>b.ev(`(async()=>{const g=window.__game;${js}})()`);
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 // keep recording until a condition holds (max sec): actions finish in game time, not real time
 const until=async(cond,max=12)=>{for(let i=0;i<max*FPS;i++){if(await b.ev(`(()=>{const g=window.__game;return !!(${cond});})()`))return true;await run(1/FPS);}return false;};
-const click=(re)=>ev(`const x=[...document.querySelectorAll('#dlg button')].find(b=>${re}.test(b.textContent));if(x)x.click();return !!x;`);
+const click=(re)=>ev(`const x=[...document.querySelectorAll('#pie .pi, #dlg button')].find(b=>${re}.test(b.textContent));if(x)x.click();return !!x;`);
 
 // 1. the city, his status (mood, money), the tasks widget from his real tasks
 if(want('01')){
@@ -57,9 +57,9 @@ scene('05-social','The social menu — compliment A.R.A., friendship and romance
 await ev(`g.ui.toggleHud();g.setMode('office');g.P.x=g.office.elev.go[0];g.P.z=g.office.elev.go[1];g.snapCam();g.cam.dist=16;`);await run(1.5);
 await ev(`g.talkToPersona('ara')`);await until(`g.dlg`,15);await run(1.5);
 await click('/Social/');await run(2.5);
-await click('/Compliment/');await run(3);
-await click('/Chat/');await run(2.5);
-await click('/Joke/');await run(3);
+await click('/Friendly/');await run(1);await click('/Compliment/');await run(3);
+await click('/Social/');await run(1);await click('/Friendly/');await run(1);await click('/Chat/');await run(2.5);
+await click('/Social/');await run(1);await click('/Friendly/');await run(1);await click('/joke/');await run(3);
 }
 // 6. the office restroom and coffee
 if(want('06')){

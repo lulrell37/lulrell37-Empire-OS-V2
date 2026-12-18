@@ -1,0 +1,32 @@
+// The river crossings: Miami causeway bridges modelled in Blender (tools/city/bridge.py) — the four-lane causeway on Empire Avenue
+// and the deco footbridge west of it. One model each, full detail within NEAR metres, the light LOD beyond; they are in Empire City's
+// area (the river is its south edge). Their deck is the curve world.js bridgeY walks and drives on. The lanterns glow at night.
+import * as THREE from 'three';
+import {BRIDGE_GLB} from './bridgeCatalog.js';
+import {loadParts} from './homeModels.js';
+import {SHADOWS} from './quality.js';
+import {BRIDGES,BRIDGE_SPAN} from './world.js';
+
+const NEAR=140,MID=(BRIDGE_SPAN.z0+BRIDGE_SPAN.z1)/2;
+
+export class Bridges{
+  constructor(scene){this.group=new THREE.Group();this.group.name='bridges';this.group.userData.areaShared=true;scene.add(this.group);
+    this.list=BRIDGES.filter(b=>BRIDGE_GLB[b.model]).map(b=>({...b,z:MID,near:null,far:null,nearP:null,farP:null,kind:null}));
+    this.glow=new Set();this.k=0;this.area=null;this.areaOf=null;this.cam=null;}
+  setArea(a){this.area=a;this.apply();}
+  view(x,z){this.cam=[x,z];this.apply();}
+  load(b,kind){const key=kind+'P';if(b[key])return;const gl=BRIDGE_GLB[b.model];
+    b[key]=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{const g=new THREE.Group();g.name=`bridge-${b.model}-${kind}`;
+        const a=gl.anchors.origin||[0,0,0];g.position.set(b.x-a[0],-a[1],b.z-a[2]);
+        for(const p of parts){if(/lamp_glow/.test(p.mat.name)){this.glow.add(p.mat);p.mat.toneMapped=false;}
+          const m=new THREE.Mesh(p.geo,p.mat);m.matrixAutoUpdate=false;m.matrix.copy(p.local);m.castShadow=SHADOWS&&kind==='near'&&!/lamp_glow/.test(p.mat.name);m.receiveShadow=true;g.add(m);}
+        g.visible=false;this.group.add(g);b[kind]=g;this.night(this.k);this.apply();})
+      .catch(e=>console.warn('bridge model',b.model,kind,e&&e.message));}
+  apply(){for(const b of this.list){const here=!this.areaOf||!this.area||this.areaOf(b.x,b.z-10)===this.area;
+      const near=here&&this.cam&&Math.hypot(b.x-this.cam[0],b.z-this.cam[1])<NEAR;
+      if(here){this.load(b,'far');if(near)this.load(b,'near');}
+      const kind=!here?null:near&&b.near?'near':b.far?'far':b.near?'near':null;b.kind=kind;
+      if(b.near)b.near.visible=kind==='near';if(b.far)b.far.visible=kind==='far';}}
+  night(k){this.k=k;for(const m of this.glow)m.emissiveIntensity=.12+k*2.4;}
+  stats(){return this.list.map(b=>({model:b.model,x:b.x,kind:b.kind,near:!!b.near,far:!!b.far}));}
+}

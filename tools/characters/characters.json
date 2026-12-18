@@ -75,23 +75,39 @@
  },
  "ara": {
   "name": "A.R.A.",
-  "photo": "photo-1797006077720-80x0.jpg",
+  "photo": "photo-1797476363883-y7ev.jpg",
   "who": "persona",
-  "note": "dark updo, glasses, black button-up, tight black leather skirt, black heels (his change)",
+  "note": "his 2026-12-17 photo: dark messy high updo, black glasses, black long-sleeved collared button-up TUCKED into a high-waisted black leather mini skirt, black patent platform heels; small waist, full hips, glutes and thighs (rounded seat, not a width stretch: the slim-thick lesson). Worker #474: collared shirt tucked (tuck), tight mini (punkduck), skin under the skirt hidden above its hem (bodyHide) so full thighs never poke through",
   "macro": {
-   "weight": 0.78,
-   "muscle": 0.35,
-   "age": 0.5,
+   "weight": 0.82,
+   "muscle": 0.4,
+   "age": 0.45,
+   "cupsize": 0.75,
+   "firmness": 0.6,
    "african": 0.05,
    "asian": 0.1,
    "caucasian": 0.85
   },
   "targets": {
-   "hip/hip-scale-horiz-incr": 0.6,
-   "buttocks/buttocks-volume-incr": 0.8,
-   "legs/l-upperleg-fat-incr": 0.6,
-   "legs/r-upperleg-fat-incr": 0.6,
-   "breast/breast-volume-vert-up": 0.4
+   "hip/hip-scale-horiz-incr": 0.5,
+   "hip/hip-scale-depth-incr": 0.2,
+   "buttocks/buttocks-volume-incr": 0.85,
+   "legs/l-upperleg-fat-incr": 0.8,
+   "legs/r-upperleg-fat-incr": 0.8,
+   "legs/l-upperleg-scale-horiz-incr": 0.35,
+   "legs/r-upperleg-scale-horiz-incr": 0.35,
+   "torso/measure-waist-circ-decr": 0.7,
+   "torso/measure-hips-circ-incr": 0.4,
+   "breast/breast-volume-vert-up": 0.5,
+   "stomach/stomach-pregnant-decr": 0.3,
+   "head/head-oval": 0.6,
+   "mouth/mouth-upperlip-volume-incr": 0.3,
+   "mouth/mouth-lowerlip-volume-incr": 0.35,
+   "chin/chin-width-decr": 0.2,
+   "eyebrows/eyebrows-angle-up": 0.2,
+   "head/head-round": 0.25,
+   "cheek/l-cheek-volume-incr": 0.3,
+   "cheek/r-cheek-volume-incr": 0.3
   },
   "skin": "young_caucasian_female",
   "skinTint": [
@@ -99,58 +115,89 @@
    0.88,
    0.82
   ],
-  "eyes": "brown",
-  "hair": "rehmanpolanski_hair_bun_brown",
+  "eyes": "grey",
+  "hair": "elvs_braid_bun",
   "hairTint": [
-   0.03,
-   0.025,
-   0.025
+   0.012,
+   0.01,
+   0.01
   ],
   "browTint": [
-   0.03,
-   0.025,
-   0.02
+   0.015,
+   0.012,
+   0.01
   ],
   "clothes": [
    {
     "name": "elvs_male_shirt_untucked_bd1",
     "tint": [
-     0.02,
-     0.02,
-     0.025
+     0.025,
+     0.025,
+     0.03
     ],
-    "flat": true
+    "flat": true,
+    "rough": 0.75,
+    "keep": [
+     0.55,
+     1.0
+    ],
+    "bodyKeep": [
+     0.0,
+     0.45
+    ],
+    "bodyKeepX": 0.085,
+    "tuck": [
+     0.61,
+     0.68,
+     -0.006
+    ]
    },
    {
-    "name": "frankyaye_mini_skirt_01",
+    "name": "punkduck_black_mini_skirt",
     "tint": [
      0.02,
      0.02,
      0.02
     ],
-    "rough": 0.22,
-    "flat": true
+    "rough": 0.25,
+    "flat": true,
+    "bodyHide": [
+     0.3,
+     0.62,
+     0.06,
+     0.02
+    ]
    },
    {
-    "name": "toigo_stiletto_booties",
+    "name": "scailman_gogo_platform_boots",
     "tint": [
-     0.02,
-     0.02,
-     0.02
+     0.015,
+     0.015,
+     0.015
     ],
-    "rough": 0.3,
-    "flat": true
+    "rough": 0.12,
+    "flat": true,
+    "keep": [
+     -1.0,
+     0.05
+    ],
+    "bodyKeep": [
+     0.035,
+     1.0
+    ]
    },
    {
-    "name": "kwnet_at_optical_glasses",
+    "name": "spamrakuen_tbm_glasses_frames_01",
     "tint": [
-     0.02,
-     0.02,
-     0.02
+     0.03,
+     0.03,
+     0.03
     ],
-    "opacity": 0.35
+    "alpha": true,
+    "rough": 0.35
    }
-  ]
+  ],
+  "brows": "eyebrow002"
  },
  "selene": {
   "name": "S.E.L.E.N.E.",
@@ -645,6 +692,268 @@
      0.025,
      0.025,
      0.03
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "elisa": {
+  "name": "Elisa",
+  "photo": null,
+  "who": "family",
+  "note": "Dion's family (suburbs): Stephanie's mother, ~38, long dark curly hair, casual blouse, jeans, flats",
+  "macro": {
+   "weight": 0.7,
+   "muscle": 0.35,
+   "age": 0.6,
+   "african": 0.7,
+   "asian": 0.0,
+   "caucasian": 0.3
+  },
+  "targets": {
+   "hip/hip-scale-horiz-incr": 0.6,
+   "buttocks/buttocks-volume-incr": 0.7,
+   "legs/l-upperleg-fat-incr": 0.5,
+   "legs/r-upperleg-fat-incr": 0.5,
+   "breast/breast-volume-vert-up": 0.35
+  },
+  "skin": "young_caucasian_female",
+  "skinTint": [
+   0.66,
+   0.45,
+   0.34
+  ],
+  "eyes": "brown",
+  "hair": "punkduck_alpha7_curly",
+  "hairTint": [
+   0.12,
+   0.09,
+   0.08
+  ],
+  "browTint": [
+   0.04,
+   0.03,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "punkduck_lace_up_blouse",
+    "tint": [
+     0.93,
+     0.86,
+     0.78
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_female_tight_jeans",
+    "tint": [
+     0.28,
+     0.36,
+     0.55
+    ],
+    "flat": true
+   },
+   {
+    "name": "toigo_flats",
+    "tint": [
+     0.06,
+     0.05,
+     0.05
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "dina": {
+  "name": "Dina",
+  "photo": null,
+  "who": "family",
+  "note": "Dion's wife (suburbs), ~35, braided bun, casual top, leggings, sneakers, curvy",
+  "macro": {
+   "weight": 0.8,
+   "muscle": 0.35,
+   "age": 0.56,
+   "african": 0.9,
+   "asian": 0.0,
+   "caucasian": 0.1
+  },
+  "targets": {
+   "hip/hip-scale-horiz-incr": 0.8,
+   "buttocks/buttocks-volume-incr": 0.9,
+   "legs/l-upperleg-fat-incr": 0.7,
+   "legs/r-upperleg-fat-incr": 0.7,
+   "breast/breast-volume-vert-up": 0.45
+  },
+  "skin": "young_caucasian_female",
+  "skinTint": [
+   0.5,
+   0.33,
+   0.25
+  ],
+  "eyes": "brown",
+  "hair": "elvs_braid_bun",
+  "hairTint": [
+   0.03,
+   0.025,
+   0.025
+  ],
+  "browTint": [
+   0.03,
+   0.02,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "punkduck_v_neck_top",
+    "tint": [
+     0.55,
+     0.2,
+     0.45
+    ],
+    "flat": true
+   },
+   {
+    "name": "elvs_disco_pants_skinny",
+    "tint": [
+     0.04,
+     0.04,
+     0.05
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_comfortable_sneakers",
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "deandre": {
+  "name": "DeAndre",
+  "photo": null,
+  "who": "family",
+  "note": "Dina and Dion's son, ~12-13; adult-proportion young slim male body on the shared skeleton, the game scales him ~0.8 uniformly",
+  "macro": {
+   "gender": 1.0,
+   "weight": 0.35,
+   "muscle": 0.35,
+   "age": 0.38,
+   "african": 0.9,
+   "asian": 0.0,
+   "caucasian": 0.1
+  },
+  "targets": {},
+  "skin": "young_caucasian_male",
+  "skinTint": [
+   0.52,
+   0.35,
+   0.26
+  ],
+  "eyes": "brown",
+  "hair": "short02",
+  "hairTint": [
+   0.05,
+   0.04,
+   0.035
+  ],
+  "browTint": [
+   0.03,
+   0.02,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "elvs_male_logo_tshirt1",
+    "tint": [
+     0.85,
+     0.15,
+     0.15
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_male_classic_jeans",
+    "tint": [
+     0.22,
+     0.23,
+     0.26
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_tennis_shoes",
+    "tint": [
+     0.95,
+     0.95,
+     0.95
+    ],
+    "flat": true
+   }
+  ]
+ },
+ "dino": {
+  "name": "Dino",
+  "photo": null,
+  "who": "family",
+  "note": "Dina and Dion's younger son, ~8; adult-proportion young slim male body on the shared skeleton, the game scales him ~0.62 uniformly",
+  "macro": {
+   "gender": 1.0,
+   "weight": 0.4,
+   "muscle": 0.3,
+   "age": 0.35,
+   "african": 0.9,
+   "asian": 0.0,
+   "caucasian": 0.1
+  },
+  "targets": {},
+  "skin": "young_caucasian_male",
+  "skinTint": [
+   0.5,
+   0.33,
+   0.25
+  ],
+  "eyes": "brown",
+  "hair": "short04",
+  "hairTint": [
+   0.05,
+   0.04,
+   0.035
+  ],
+  "browTint": [
+   0.03,
+   0.02,
+   0.02
+  ],
+  "clothes": [
+   {
+    "name": "elvs_crude_t-shirt_male",
+    "tint": [
+     0.2,
+     0.45,
+     0.85
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_male_classic_jeans",
+    "tint": [
+     0.3,
+     0.38,
+     0.58
+    ],
+    "flat": true
+   },
+   {
+    "name": "punkduck_running_shoes_01",
+    "tint": [
+     0.12,
+     0.12,
+     0.14
     ],
     "flat": true
    }

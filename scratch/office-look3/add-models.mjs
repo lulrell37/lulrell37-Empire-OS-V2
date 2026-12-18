@@ -1,0 +1,14 @@
+// node add-models.mjs <folder…>  ->  puts assets/models/<folder>/*.glb (e.g. fronts) into the existing streamed build dist/city without
+// the 4-minute full build: same file names and manifest entries build.mjs would write. Then node js-build.mjs dist/city for the code.
+// For checking only: what gets published is always a full node build.mjs.
+import fs from 'fs';import crypto from 'crypto';import {splitGlbs} from './split-glb.mjs';
+const dir='dist/city',page=fs.readFileSync(dir+'/index.html','utf8'),hash=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16);
+const m=/<script>window\.__PACK=(\{[^]*?\});window\.__PACKINFO=(\{[^]*?\});<\/script>/.exec(page);if(!m){console.error('no manifest');process.exit(1);}
+const pack=JSON.parse(m[1]),info=JSON.parse(m[2]),files={};
+// characters/<id>: that person's full and far body (assets/models/characters in the repo, named as rigged.js charPath does)
+for(const f of process.argv.slice(2).filter(f=>f.startsWith('characters/')))for(const e of ['','_lod']){const p=`../../assets/models/${f}${e}.glb`;files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
+for(const f of process.argv.slice(2).filter(f=>!f.startsWith('characters/')))for(const n of fs.readdirSync('assets/models/'+f))if(/\.glb$/.test(n))files[`assets/models/${f}/${n}`]={buf:fs.readFileSync(`assets/models/${f}/${n}`),mime:'model/gltf-binary',ext:'.glb'};
+const want=Object.keys(files);splitGlbs(files);
+for(const [k,f] of Object.entries(files)){const name=hash(f.buf)+f.ext;if(!fs.existsSync(`${dir}/a/${name}`))fs.writeFileSync(`${dir}/a/${name}`,f.buf);pack[k]='a/'+name;info[k]=f.avg?[f.buf.length,f.avg]:[f.buf.length];}
+fs.writeFileSync(dir+'/index.html',page.replace(m[0],()=>'<script>window.__PACK='+JSON.stringify(pack)+';window.__PACKINFO='+JSON.stringify(info)+';</script>'));
+console.log(want.length+' models and '+(Object.keys(files).length-want.length)+' shared pictures added to '+dir);

@@ -71,7 +71,7 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   return {doorstep:{x:540,z:-88},inside:{x:540,z:-136},gate:{x:540,z:-98}};}
 
 // ---------------- the underground lab ----------------
-export function buildLab(c){const {K,sprite,person,actor,mkNav,labelSprite}=c;const nav=mkNav(LAB.x0,LAB.z0,50,36,2);const R=rng(808);
+export function buildLab(c){const {K,sprite,person,actor,mkNav,labelSprite}=c;const nav=mkNav(LAB.x0,LAB.z0,100,72,1); /* 1 m cells: the 2 m grid closed the 2 m aisles between the benches and the core and sealed rooms off */const R=rng(808);
   const Tl=K.b('epoxy'),Dk=K.b('labwall'),Sd=K.b('steelplate'),E=K.b('emit'),G=K.b('glass');   // real lab finishes (2026-12-13): epoxy floor, white wall panels, steel plate
   const X0=381,X1=479,Z0=5,Z1=75;
   floorQ(Tl,X0+.3,Z0+.3,X1-.3,Z1-.3,0,'#ffffff',4);
@@ -126,5 +126,5 @@ export function buildLab(c){const {K,sprite,person,actor,mkNav,labelSprite}=c;co
   const bots=[['#ff6fae','PINKY',394,20],['#8fa4c0','R-7',400,50],['#ff9a3a','SPARK',412,66],['#3ad0b0','TEAL',444,30]];
   for(const [hex,nm,x,z] of bots){const r=makeRobot(hex,{labelSprite,label:nm});r.position.set(x,0,z);c.gLab.add(r);c.bots.push({m:r,x,z,path:null,wait:R()*3,nav,speed:2+R(),name:nm});}
   labDress({...c,nav});
-  return {nav,spawn:{x:444,z:47},pad:{x:444,z:52}};}
+  return {nav,spawn:{x:444,z:47},pad:{x:444,z:52},holo:{ico:holo,ring:hr,at:[430,12]}};}   // holo: the table holotable.js puts his newest Blender hologram on
 function beam3(c,p,q,t){const g=new THREE.Mesh(new THREE.CylinderGeometry(t/2,t/2,Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]),6),new THREE.MeshStandardMaterial({color:0xc7ccd2,metalness:.6,roughness:.4}));g.position.set((p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2);g.lookAt(new THREE.Vector3(...q));g.rotateX(Math.PI/2);c.gLab.add(g);}

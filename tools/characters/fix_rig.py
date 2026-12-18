@@ -36,6 +36,7 @@ cnt = rigid_hands(body)
 for o in bpy.data.objects:
     if o.type == 'MESH' and o is not body and o.vertex_groups: cnt += rigid_hands(o)
 HMAX = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+NEAR = 0.035        # metres: farther than this from any body vertex = no skin under the garment there
 LOWER = 0.5 * HMAX   # only the legs and feet take the body's weights (tops keep theirs: re-reading them put spikes at the shoulders)
 # clothes etc follow the body
 for o in list(bpy.data.objects):
@@ -49,8 +50,11 @@ for o in list(bpy.data.objects):
     vgs = {g.name: o.vertex_groups[g.name] for g in body.vertex_groups}
     for v in o.data.vertices:
         if (o.matrix_world @ v.co).z > LOWER: continue
-        for g in vgs.values(): g.remove([v.index])
         co, idx, d = kd.find(o.matrix_world @ v.co)
+        # MakeHuman deletes the skin under tight leg wear (jeans, leggings): with no leg under it the nearest body vertex is the crotch
+        # or a foot and the trousers tore apart at the hips when a thigh lifted. There the garment keeps its own (mannequin) weights.
+        if d > NEAR: continue
+        for g in vgs.values(): g.remove([v.index])
         for g in body.data.vertices[idx].groups:
             vgs[bnames[g.group]].add([v.index], g.weight, 'REPLACE')
     bm.free()
@@ -83,28 +87,39 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH' and any(k in o.name.lo
         top = sorted(W[v.index].items(), key=lambda kv: -kv[1])[:4]; tot = sum(x for _, x in top) or 1
         for vg in o.vertex_groups: vg.remove([v.index])
         for k, x in top: o.vertex_groups[k].add([v.index], x / tot, 'REPLACE')
-# 3) SKIN UNDER CLOTHES: where a garment covers the body, sink the body 8 mm inward so bent knees / hips / elbows never poke skin through it.
-from mathutils.bvhtree import BVHTree
-dg = bpy.context.evaluated_depsgraph_get()
-SKIP = ('hair', 'eye', 'glass', 'optical', 'brow', 'lash')
-cl = [o for o in bpy.data.objects if o.type == 'MESH' and o is not body and not any(k in o.name.lower() for k in SKIP)]
-vs, ps, off = [], [], 0
-for o in cl:
-    for v in o.data.vertices: vs.append(o.matrix_world @ v.co)
-    for p in o.data.polygons: ps.append(tuple(i + off for i in p.vertices))
-    off += len(o.data.vertices)
-if vs:
-    bvh = BVHTree.FromPolygons(vs, ps)
-    inset = 0; mw = body.matrix_world; mi = mw.inverted()
-    for v in body.data.vertices:
-        co = mw @ v.co; nrm = (mw.to_3x3() @ v.normal).normalized()
-        hit = bvh.ray_cast(co + nrm * 0.002, nrm, 0.08)
-        if hit[0] is not None:
-            v.co = mi @ (co - nrm * 0.008); inset += 1
-    print("INSET", inset)
+# 2c) FITTED SHIRTS: under the arms each shirt vertex took the nearest skin point, some on the arm and some on the ribs, so lowering the
+#     arms tore a hole at the armpit. Blend the weights across the shirt so neighbours move together, then renormalise (4 bones max).
+def move_weight(o, frm, to, frac=1.0):
+    if frm not in o.vertex_groups: return
+    gf = o.vertex_groups[frm]; gt = o.vertex_groups.get(to) or o.vertex_groups.new(name=to)
+    for v in o.data.vertices:
+        for g in v.groups:
+            if g.group == gf.index and g.weight > 0:
+                w = g.weight * frac; gt.add([v.index], w, 'ADD'); gf.add([v.index], g.weight - w, 'REPLACE')
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.lower().startswith(('collar',)) and o.vertex_groups]:
+    # a collar sits on the shoulders: following the head made it stand up whenever she looked down
+    move_weight(o, 'Head', 'spine_03'); move_weight(o, 'neck_01', 'spine_03', 0.6)
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.lower().startswith(('shirt', 'cuff')) and o.vertex_groups]:
+    # sleeves end at the wrist: the hand turning must not drag the cuff over the fingers
+    for sd in ('l', 'r'): move_weight(o, 'hand_' + sd, 'lowerarm_' + sd)
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.lower().startswith('shirt') and o.vertex_groups]:
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+    bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=0.5, repeat=12, expand=0.0)
+    bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    print("SHIRT SMOOTHED", o.name)
+# 3) SKIN UNDER CLOTHES: where a garment covers the body, sink the body (8 mm, fading to 0 near each garment's open edge so a
+#    waistband / cuff / hem leaves no notch; skin_inset.py) so bent knees / hips / elbows never poke skin through it.
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import skin_inset
+print(skin_inset.report(skin_inset.sink_skin(body, skin_inset.garments(bpy.data.objects, body))))
 print("FIXED", IN, cnt)
 bpy.ops.object.select_all(action='DESELECT')
 for o in bpy.data.objects:
     if o.type in ('MESH', 'ARMATURE'): o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_animations=False, export_skins=True,
-                          export_apply=False, export_image_format='AUTO', export_image_quality=88, export_yup=True)
+                          export_apply=False, export_image_format='AUTO', export_image_quality=88, export_yup=True,
+                          export_vertex_color='ACTIVE')  # A.R.A. v2 carries her makeup as vertex colour; others have none

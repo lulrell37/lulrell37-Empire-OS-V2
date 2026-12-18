@@ -1,0 +1,221 @@
+{
+  "colonial": {
+    "file": "colonial.glb",
+    "lod": "colonial_lod.glb",
+    "size": [
+      12.4,
+      11.0,
+      10.875
+    ],
+    "triangles": 210566,
+    "lodTriangles": 46324,
+    "bytes": 11730132,
+    "lodBytes": 2390332,
+    "description": "Georgian colonial: brick, symmetrical, six-over-six windows with shutters, pedimented portico, end chimneys, dentil cornice",
+    "anchors": {
+      "door": [
+        0.0,
+        0.0,
+        5.5225
+      ]
+    }
+  },
+  "conch": {
+    "file": "conch.glb",
+    "lod": "conch_lod.glb",
+    "size": [
+      10.285,
+      9.626,
+      11.575
+    ],
+    "triangles": 208142,
+    "lodTriangles": 45791,
+    "bytes": 10774852,
+    "lodBytes": 1979516,
+    "description": "Key West conch house: raised on piers, lattice skirt, double front verandas with turned balusters, louvred shutters, metal roof",
+    "anchors": {
+      "door": [
+        0.0,
+        0.0,
+        5.8725
+      ]
+    }
+  },
+  "craftsman": {
+    "file": "craftsman.glb",
+    "lod": "craftsman_lod.glb",
+    "size": [
+      11.593,
+      7.2,
+      11.215
+    ],
+    "triangles": 77146,
+    "lodTriangles": 16972,
+    "bytes": 7869172,
+    "lodBytes": 1167052,
+    "description": "Craftsman bungalow: siding on a stone foundation, deep eaves with tails and braces, porch on tapered columns over stone piers",
+    "anchors": {
+      "door": [
+        -0.2037,
+        0.0,
+        5.6925
+      ]
+    }
+  },
+  "deco": {
+    "file": "deco.glb",
+    "lod": "deco_lod.glb",
+    "size": [
+      10.42,
+      9.7,
+      8.47
+    ],
+    "triangles": 38028,
+    "lodTriangles": 8366,
+    "bytes": 4279048,
+    "lodBytes": 574548,
+    "description": "Miami Art Deco: pastel stucco, stepped tower with fin and flutes, eyebrows, speed lines, portholes, glass block",
+    "anchors": {
+      "door": [
+        -0.24,
+        0.0,
+        4.235
+      ]
+    }
+  },
+  "farmhouse": {
+    "file": "farmhouse.glb",
+    "lod": "farmhouse_lod.glb",
+    "size": [
+      11.564,
+      10.045,
+      10.675
+    ],
+    "triangles": 72250,
+    "lodTriangles": 15894,
+    "bytes": 6251556,
+    "lodBytes": 1003300,
+    "description": "Modern farmhouse: board and batten, black windows, steep metal gables, shed porch on posts, barn lights",
+    "anchors": {
+      "door": [
+        0.342,
+        0.0,
+        5.6225
+      ]
+    }
+  },
+  "mediterranean": {
+    "file": "mediterranean.glb",
+    "lod": "mediterranean_lod.glb",
+    "size": [
+      12.37,
+      8.878,
+      10.276
+    ],
+    "triangles": 167680,
+    "lodTriangles": 36889,
+    "bytes": 8467156,
+    "lodBytes": 1344960,
+    "description": "Spanish Revival villa: stucco, barrel-tile hip roofs, arched entry, iron balconet and grilles, rafter tails",
+    "anchors": {
+      "door": [
+        -0.6414,
+        0.0,
+        4.8381
+      ],
+      "garage0": [
+        2.4586,
+        0.0,
+        3.0381
+      ],
+      "garage1": [
+        5.0586,
+        0.0,
+        3.0381
+      ]
+    }
+  },
+  "modern": {
+    "file": "modern.glb",
+    "lod": "modern_lod.glb",
+    "size": [
+      10.88,
+      6.96,
+      9.05
+    ],
+    "triangles": 18088,
+    "lodTriangles": 3979,
+    "bytes": 2940836,
+    "lodBytes": 352360,
+    "description": "Contemporary: stucco and glass, cantilevered timber-slat upper box, flat roofs, glass-railed terrace, flush garage door",
+    "anchors": {
+      "door": [
+        0.8,
+        0.05,
+        4.275
+      ],
+      "garage0": [
+        1.9,
+        0.05,
+        3.075
+      ],
+      "garage1": [
+        5.0,
+        0.05,
+        3.075
+      ]
+    }
+  },
+  "ranch": {
+    "file": "ranch.glb",
+    "lod": "ranch_lod.glb",
+    "size": [
+      13.21,
+      5.65,
+      10.02
+    ],
+    "triangles": 74514,
+    "lodTriangles": 16393,
+    "bytes": 6951316,
+    "lodBytes": 1065056,
+    "description": "Ranch: long single storey, low hip roof, brick wainscot under siding, picture window, attached garage",
+    "anchors": {
+      "door": [
+        0.1,
+        0.0,
+        5.01
+      ],
+      "garage0": [
+        1.75,
+        0.0,
+        3.61
+      ],
+      "garage1": [
+        5.45,
+        0.0,
+        3.61
+      ]
+    }
+  },
+  "townhouse": {
+    "file": "townhouse.glb",
+    "lod": "townhouse_lod.glb",
+    "size": [
+      8.2,
+      10.96,
+      13.26
+    ],
+    "triangles": 81668,
+    "lodTriangles": 17966,
+    "bytes": 6570348,
+    "lodBytes": 1072084,
+    "description": "Brownstone townhouse: brick, high stoop with iron rails, tall windows with stone lintels, two-storey bay, bracketed cornice",
+    "anchors": {
+      "door": [
+        -2.1,
+        0.0,
+        6.61
+      ]
+    }
+  }
+}

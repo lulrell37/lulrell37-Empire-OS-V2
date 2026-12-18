@@ -41,7 +41,7 @@ const mid=await J(`const e=document.getElementById('areaLoad');return {shown:get
 ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
 if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
 for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-const SPOTS={suburbs:[64,142.6],empirewood:[391,-1],chapel:[266,11],latveria:[540,-88],city:[25,-3]};
+const SPOTS={suburbs:[64,142.6],empirewood:[391,-1],chapel:[266,11],latveria:[540,-88],city:[25,-9]};
 for(const id of ['suburbs','empirewood','chapel','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);
@@ -58,9 +58,9 @@ ok(left===0,`after leaving the city its streamed zones are released (${left} sti
 await go('tower');await J(`g.rideUp();return 1`);await JA(`for(let i=0;i<60&&g.P.mode!=='office';i++)g.step(.1);for(let i=0;i<20;i++)g.step(.1);return 1`);
 ok((await at()).mode==='office','rode up to the office');
 await E(`document.getElementById('bHome').click();1`);for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-const h=await at();ok(h.area==='suburbs'&&h.mode==='city'&&Math.hypot(h.x-64,h.z-142.6)<4,`Home from the office: loading screen, then at his front door (${h.where})`);
+const h=await at();ok(h.area==='city'&&h.mode==='city'&&Math.hypot(h.x-75,h.z-(-61.6))<4,`Home from the office: at the door of his penthouse tower downtown (${h.where})`);
 // the other playable character is only drawn in his own area
-const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in the suburbs');
+await go('suburbs');const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in the suburbs');
 await go('city');ok(!(await J(`return g.figs.dion.visible`)),'Dion is not drawn in the city');
 // edge signs take him on to the next area
 const ex=await J(`return g.interactables().filter(i=>i.k==='exit').map(i=>({to:i.to,open:g.world.nav.at(i.go[0],i.go[1])}))`);
@@ -68,9 +68,9 @@ ok(ex.length>=2&&ex.every(e=>e.open),'the city has edge signs on open ground: '+
 const other=await J(`return g.interactables().filter(i=>g.areaAt(i.x,i.z)!==g.area).length`);ok(other===0,'only this area\'s doors and signs can be tapped');
 await J(`const e=g.interactables().find(i=>i.k==='exit'&&i.to==='suburbs');g.walkTo(e.go[0],e.go[1],()=>g.act('exit',e));return 1`);
 await JA(`for(let i=0;i<800&&g.area==='city';i++){g.step(.1);if(g.busy)await new Promise(r=>setTimeout(r,30));}for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
-ok((await at()).area==='suburbs','walking onto the bridge sign travels to the suburbs');
-// back home and in: the Batcave is under Empire Wood, the lab too
-await go('cave');let c=await at();ok(c.mode==='cave'&&c.area==='empirewood','the Batcave is in Empire Wood (loading screen from elsewhere)');
+{const w=await J(`return {hp:g.health&&g.health.of?g.health.of(g.P):null,P:{hp:g.P.hp,down:g.P.downT,fly:!!g.P.fly},x:+g.P.x.toFixed(1),z:+g.P.z.toFixed(1),path:(g.P.path||[]).length}`);ok((await at()).area==='suburbs','walking onto the bridge sign travels to the suburbs '+JSON.stringify(w));}
+// back home and in: the Batcave is under Empire Hills, the lab too
+await go('cave');let c=await at();ok(c.mode==='cave'&&c.area==='empirewood','the Batcave is in Empire Hills (loading screen from elsewhere)');
 await go('wayne');c=await at();ok(c.mode==='city'&&c.area==='empirewood','up to Wayne Manor without a loading screen (same area)');
 // the phone's Map lists every area and travels from it
 const mp=await J(`g.ui.openPhone('map');const L=[...document.querySelectorAll('#phone [data-go]')].map(d=>d.dataset.go);return L`);

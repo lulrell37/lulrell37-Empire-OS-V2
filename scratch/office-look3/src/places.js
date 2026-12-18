@@ -1,3 +1,4 @@
+import {gesturePose} from './gestures.js';
 // The places outside the Empire office (Mr. Burrus 2026-12-11): Abraham's chapel, Wayne Manor + Batcave (Batman), Latveria (Doom),
 // the mansion + big underground lab (Stephanie, Malaysia, Spock, an alien, two clones, robots). Batman, Abraham and Doom are not office staff.
 import * as THREE from 'three';
@@ -50,9 +51,10 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite}){
   let T=0;const bobs=new Map();
   out.update=(dt,mode,P)=>{T+=dt;{const z=mode==='city'?out.zone('city',P.x,P.z):null;for(const k in out.roofs)if(k.startsWith('roof_'))out.roofs[k].visible=k!=='roof_'+z;}for(const f of anim)f(dt,T);
     for(const a of actors){const vis=a.group.visible;if(!vis)continue;const d=Math.hypot(P.x-a.x,P.z-a.z);let yaw=a.yaw;if(P.mode===a.mode&&d<9){const want=Math.atan2(P.x-a.x,P.z-a.z);let df=((want-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*3);}else{let df=((yaw-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*2);}
-      a.fig.userData.setPose({moving:false,sit:false,look:Math.sin(T*.5+a.x)*.25,speed:2},dt);}
+      a.fig.userData.setPose({moving:false,sit:false,look:a.gesture?0:Math.sin(T*.5+a.x)*.25,speed:2,gesture:gesturePose(a.gesture)},dt);}
     if(gLab.visible)for(const b of bots){if(b.path&&b.path.length){const t=b.path[0],dx=t[0]-b.x,dz=t[1]-b.z,dd=Math.hypot(dx,dz);if(dd<.3){b.path.shift();if(!b.path.length)b.path=null;}else{const s=Math.min(b.speed*dt,dd);b.x+=dx/dd*s;b.z+=dz/dd*s;b.m.rotation.y=Math.atan2(dx,dz);b.m.position.y=Math.abs(Math.sin(T*8))*.04;}}
       else{b.wait-=dt;if(b.wait<=0){b.wait=2+Math.random()*4;for(let k=0;k<8&&!b.path;k++){const x=b.x+(Math.random()-.5)*40,z=b.z+(Math.random()-.5)*30;if(b.nav.at(x,z)){const pa=b.nav.path(b.x,b.z,x,z);if(pa&&pa.length)b.path=pa;}}}}
       b.m.position.x=b.x;b.m.position.z=b.z;}};
   out.houseBot=hooks.houseBot;out.byId=id=>actors.find(a=>a.id===id);
+  out.groups3d=[gCity,gCave,gLab];
   return out;}

@@ -3,3 +3,5 @@ out/
 dist/
 assets/
 dist/
+shots/
+preview/interior.js

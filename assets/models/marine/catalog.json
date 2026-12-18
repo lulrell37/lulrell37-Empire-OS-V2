@@ -1,0 +1,201 @@
+{
+  "bowrider": {
+    "file": "bowrider.glb",
+    "lod": "bowrider_lod.glb",
+    "size": [
+      2.616,
+      2.049,
+      7.711
+    ],
+    "triangles": 127168,
+    "lodTriangles": 27976,
+    "bytes": 2817096,
+    "lodBytes": 742240,
+    "description": "bowrider runabout, 7.2 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.2697
+      ]
+    },
+    "kind": "boat",
+    "length": 7.2,
+    "mountedAt": -0.55,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "center_console": {
+    "file": "center_console.glb",
+    "lod": "center_console_lod.glb",
+    "size": [
+      2.816,
+      3.44,
+      9.428
+    ],
+    "triangles": 133812,
+    "lodTriangles": 29438,
+    "bytes": 2942324,
+    "lodBytes": 788704,
+    "description": "centre-console fishing boat with T-top and twin outboards, 8.6 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.4311
+      ]
+    },
+    "kind": "boat",
+    "length": 8.6,
+    "mountedAt": -0.4,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "dock_finger": {
+    "file": "dock_finger.glb",
+    "lod": "dock_finger_lod.glb",
+    "size": [
+      9.0,
+      0.841,
+      1.26
+    ],
+    "triangles": 33716,
+    "lodTriangles": 7416,
+    "bytes": 2416508,
+    "lodBytes": 355444,
+    "description": "finger pier, 9 x 1 m",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "kind": "dock",
+    "freeboard": 0.5,
+    "mountedAt": -0.23,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "dock_main": {
+    "file": "dock_main.glb",
+    "lod": "dock_main_lod.glb",
+    "size": [
+      12.0,
+      1.815,
+      2.68
+    ],
+    "triangles": 67172,
+    "lodTriangles": 14776,
+    "bytes": 1935896,
+    "lodBytes": 619300,
+    "description": "floating concrete dock, 12 x 2.4 m",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "kind": "dock",
+    "freeboard": 0.5,
+    "mountedAt": -0.275,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "jet_ski": {
+    "file": "jet_ski.glb",
+    "lod": "jet_ski_lod.glb",
+    "size": [
+      1.233,
+      1.34,
+      3.468
+    ],
+    "triangles": 17905,
+    "lodTriangles": 3938,
+    "bytes": 725640,
+    "lodBytes": 120664,
+    "description": "personal watercraft (jet ski), 3.3 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.0908
+      ]
+    },
+    "kind": "boat",
+    "length": 3.3,
+    "mountedAt": -0.22,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "motor_yacht": {
+    "file": "motor_yacht.glb",
+    "lod": "motor_yacht_lod.glb",
+    "size": [
+      4.566,
+      6.01,
+      15.975
+    ],
+    "triangles": 130376,
+    "lodTriangles": 28682,
+    "bytes": 2865696,
+    "lodBytes": 763028,
+    "description": "flybridge motor yacht, 15 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.4625
+      ]
+    },
+    "kind": "boat",
+    "length": 15.0,
+    "mountedAt": -0.9,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "piling": {
+    "file": "piling.glb",
+    "lod": "piling_lod.glb",
+    "size": [
+      0.38,
+      4.9,
+      0.38
+    ],
+    "triangles": 1104,
+    "lodTriangles": 242,
+    "bytes": 673288,
+    "lodBytes": 57176,
+    "description": "timber dock piling with a cap",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "kind": "dock",
+    "mountedAt": -1.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "sailboat": {
+    "file": "sailboat.glb",
+    "lod": "sailboat_lod.glb",
+    "size": [
+      3.4,
+      17.502,
+      9.96
+    ],
+    "triangles": 92900,
+    "lodTriangles": 20438,
+    "bytes": 2295548,
+    "lodBytes": 614756,
+    "description": "cruising sloop, 10 m, sails furled",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "kind": "boat",
+    "length": 10.0,
+    "mountedAt": -2.05,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  }
+}

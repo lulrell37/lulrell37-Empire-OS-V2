@@ -1,3 +1,4 @@
+import { gesturePose } from './gestures.js';
 // S.C.O.U.T. and P.U.L.S.E. with laptops (owner, 2026-12-13: first "out on the streets", then "put Scout and Pulse back in the
 // office"): they walk the office floor now (main.js passes the office's nav, floor height and spots). Before that they walked downtown, working the leads and
 // the numbers; tapping one opens that part of the app (Leads, Analytics). They wander between spots near the tower and the
@@ -58,7 +59,7 @@ export class Walkers {
         if (w.wait <= 0) { for (let k = 0; k < 6 && !w.path; k++) { const s = this.spots[Math.floor(Math.random() * this.spots.length)], n = this.nav.nearest(s[0] + (Math.random() - .5) * 6, s[1] + (Math.random() - .5) * 4, 12);
             if (n) { const pa = this.nav.path(w.x, w.z, n[0], n[1]); if (pa && pa.length && pa.length < 90) w.path = pa; } } if (!w.path) w.wait = 3; } }
       w.fig.position.set(w.x, this.y, w.z); let df = ((w.yaw - w.fig.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; w.fig.rotation.y += df * Math.min(1, dt * 8);
-      w.fig.userData.setPose({ moving, speed: w.speed * 1.4, typing: !moving }, dt);
+      w.fig.userData.setPose({ moving, speed: w.speed * 1.4, typing: !moving && !w.gesture, gesture: moving ? null : gesturePose(w.gesture) }, dt);
       // arms forward, holding the laptop (typing when standing still)
       const A = w.fig.userData.P, ty = moving ? 0 : Math.sin(performance.now() * .018 + w.x) * .07;
       A.armL.top.rotation.x = -.95 + ty; A.armR.top.rotation.x = -.95 - ty; A.armL.knee.rotation.x = -.75; A.armR.knee.rotation.x = -.75;

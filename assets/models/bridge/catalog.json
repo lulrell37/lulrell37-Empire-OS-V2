@@ -1,0 +1,176 @@
+{
+  "causeway": {
+    "file": "causeway.glb",
+    "lod": "causeway_lod.glb",
+    "size": [
+      19.65,
+      9.77,
+      28.0
+    ],
+    "triangles": 65696,
+    "lodTriangles": 14453,
+    "bytes": 2118468,
+    "lodBytes": 710004,
+    "description": "Miami causeway bridge: cambered deck, 4 lanes, coral sidewalks, deco parapets, teal rails, deco lamps, piers, pylons",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "light0": [
+        -7.75,
+        5.8008,
+        -10.5
+      ],
+      "light1": [
+        7.75,
+        5.8008,
+        -10.5
+      ],
+      "light2": [
+        -7.75,
+        6.95,
+        -3.5
+      ],
+      "light3": [
+        7.75,
+        6.95,
+        -3.5
+      ],
+      "light4": [
+        -7.75,
+        6.95,
+        3.5
+      ],
+      "light5": [
+        7.75,
+        6.95,
+        3.5
+      ],
+      "light6": [
+        -7.75,
+        5.8008,
+        10.5
+      ],
+      "light7": [
+        7.75,
+        5.8008,
+        10.5
+      ],
+      "light8": [
+        -9.25,
+        4.95,
+        -13.0
+      ],
+      "light9": [
+        9.25,
+        4.95,
+        -13.0
+      ],
+      "light10": [
+        -9.25,
+        4.95,
+        13.0
+      ],
+      "light11": [
+        9.25,
+        4.95,
+        13.0
+      ]
+    },
+    "half_width": 8.5,
+    "half_length": 14.0,
+    "H": 1.6,
+    "R": 10.0,
+    "mountedAt": -2.6,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "footbridge": {
+    "file": "footbridge.glb",
+    "lod": "footbridge_lod.glb",
+    "size": [
+      8.788,
+      8.17,
+      28.0
+    ],
+    "triangles": 52084,
+    "lodTriangles": 11457,
+    "bytes": 2574912,
+    "lodBytes": 548724,
+    "description": "Miami deco footbridge: paver walk, stucco parapets, teal rails, lanterns, piers, small pylons",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "light0": [
+        -2.65,
+        4.3508,
+        -10.5
+      ],
+      "light1": [
+        2.65,
+        4.3508,
+        -10.5
+      ],
+      "light2": [
+        -2.65,
+        5.5,
+        -3.5
+      ],
+      "light3": [
+        2.65,
+        5.5,
+        -3.5
+      ],
+      "light4": [
+        -2.65,
+        5.5,
+        3.5
+      ],
+      "light5": [
+        2.65,
+        5.5,
+        3.5
+      ],
+      "light6": [
+        -2.65,
+        4.3508,
+        10.5
+      ],
+      "light7": [
+        2.65,
+        4.3508,
+        10.5
+      ],
+      "light8": [
+        -3.9625,
+        4.05,
+        -13.0
+      ],
+      "light9": [
+        3.9625,
+        4.05,
+        -13.0
+      ],
+      "light10": [
+        -3.9625,
+        4.05,
+        13.0
+      ],
+      "light11": [
+        3.9625,
+        4.05,
+        13.0
+      ]
+    },
+    "half_width": 3.4,
+    "half_length": 14.0,
+    "H": 1.6,
+    "R": 10.0,
+    "mountedAt": -2.6,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  }
+}

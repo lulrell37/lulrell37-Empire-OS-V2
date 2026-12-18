@@ -1,4 +1,19 @@
 import * as THREE from 'three';
+// Tone mapping (owner, 2026-12-18: the Blender pictures look more real): Blender's previews use AgX, so the game does too (?tm=aces
+// for the old look). three's ACES brightens by 1/0.6 inside the curve and AgX doesn't, so AgX (with the look below) gets TM_GAIN 1.4: measured to land at the old brightness and colour (mean luminance 118 vs 117).
+const TM=new URLSearchParams(location.search).get('tm')==='aces'?'aces':'agx';
+export const TM_GAIN=TM==='agx'?+(new URLSearchParams(location.search).get('tmgain')||1.4):1;
+// Blender's previews use AgX with the "Medium High Contrast" look; three's AgX has no look, so one is put in its marked spot: a power
+// curve and a saturation lift on the sigmoid's output, as Blender's looks do (Filament's "punchy" is power 1.35 / sat 1.4; this sits
+// between it and none, measured against the Blender pictures by eye). ?agxlook=0 turns it off.
+const LOOK=new URLSearchParams(location.search).get('agxlook')!=='0';
+if(LOOK&&THREE.ShaderChunk.tonemapping_pars_fragment.includes('agxDefaultContrastApprox( color );'))   // the build strips GLSL comments, so anchor on code
+  THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('agxDefaultContrastApprox( color );',
+    'agxDefaultContrastApprox( color );\n{ color = pow( max( color, 0.0 ), vec3( 1.2 ) ); float l2 = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ); color = l2 + 1.25 * ( color - l2 ); }');
+
+const ENV_HDR=new URLSearchParams(location.search).get('env')!=='grad',HDR_DAY=+(new URLSearchParams(location.search).get('hdrday')||1.6),HDR_NIGHT=+(new URLSearchParams(location.search).get('hdrnight')||.08);
+export function toneMap(r){r.toneMapping=TM==='agx'?THREE.AgXToneMapping:THREE.ACESFilmicToneMapping;}
+import {SHADOWS} from './quality.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {lerp,rng} from './util.js';
 import {cloudTex} from './textures.js';
@@ -22,15 +37,20 @@ function looks(code){const c=+code;
   return{cloud:.4,label:''};}
 const GREY=new THREE.Color(.55,.58,.62),GREY_N=new THREE.Color(.06,.07,.09);
 // hour, top, horizon, sunColor, sunIntensity, hemiSky, hemiGround, hemiInt, window glow
+// Miami (owner, "GTA 6 Miami style"): a saturated cyan-blue sky over a pale, humid, slightly warm horizon all day, a long golden
+// hour, and dusk that goes peach -> coral -> hot pink -> violet before the night's deep blue
 const KEYS=[
  [0,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
  [5,'#0c1630','#3b3d68','#ffb08a',.25,'#2a3558','#161a28',.5,1.0],
- [6.3,'#46709c','#f0a77c','#ffc58a',1.1,'#8aa6c8','#4a4036',.65,.6],
- [8.5,'#3f86d4','#b9d6ee','#fff0d8',2.2,'#dbe6f8','#9c8c74',.85,.1],
- [12,'#2f7fe0','#bfdcf5','#fffaf0',2.8,'#e6eefc','#a39478',.95,0],
- [16.5,'#3a82d2','#c8dcee','#fff0d0',2.5,'#dde6f6','#9c8c72',.9,.05],
- [18.3,'#4d6aa8','#f3b07c','#ffb070',1.6,'#9aa8c8','#5a4a3a',.7,.45],
- [19.6,'#1d2c5e','#c0627a','#ff8a6a',.5,'#4a4a7a','#2a2230',.55,.9],
+ [6.2,'#4a5c98','#ff9a8c','#ffb07a',.9,'#8a90b8','#4a3a3a',.6,.65],
+ [7.2,'#4f86c8','#ffd2a8','#ffd2a0',1.7,'#c9c8dc','#7a6452',.75,.3],
+ [8.5,'#3a8ad8','#cfe6ee','#fff0d8',2.2,'#dbe6f8','#9c8c74',.85,.1],
+ [12,'#2788e8','#d8eef0','#fffaf0',2.8,'#e6eefc','#a39478',.95,0],
+ [16.3,'#3184d8','#e2e8de','#fff0d0',2.5,'#dde6f6','#9c8c72',.9,.05],
+ [17.6,'#4a7cc4','#ffd29c','#ffc27a',2.0,'#d2c8cc','#7c6450',.8,.12],
+ [18.4,'#55609e','#ff9c6c','#ff9058',1.3,'#b49cbc','#5c4438',.68,.4],
+ [19.0,'#3a3a86','#ff6f92','#ff6a5a',.7,'#7a5a96','#3a2632',.6,.7],
+ [19.6,'#1d2460','#a8488c','#d0709c',.45,'#4a4480','#2a2032',.55,.9],
  [21,'#080f26','#1f2748','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
  [24,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15]];
 const K=KEYS.map(k=>({h:k[0],top:C(k[1]),hor:C(k[2]),sun:C(k[3]),si:k[4],hs:C(k[5]),hg:C(k[6]),hi:k[7],win:k[8]}));
@@ -38,12 +58,15 @@ export function skyAt(hour){let a=K[0],b=K[1];for(let i=0;i<K.length-1;i++){if(h
   const t=(hour-a.h)/(b.h-a.h||1);const o={top:a.top.clone().lerp(b.top,t),hor:a.hor.clone().lerp(b.hor,t),sun:a.sun.clone().lerp(b.sun,t),si:lerp(a.si,b.si,t),hs:a.hs.clone().lerp(b.hs,t),hg:a.hg.clone().lerp(b.hg,t),hi:lerp(a.hi,b.hi,t),win:lerp(a.win,b.win,t)};
   o.night=Math.max(0,Math.min(1,(o.win-.3)/.8));return o;}
 export function skyMaterial(){return new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{top:{value:C('#2f7fe0')},hor:{value:C('#bfdcf5')},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:C('#fff')},night:{value:0}},
+  uniforms:{top:{value:C('#2f7fe0')},hor:{value:C('#bfdcf5')},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:C('#fff')},night:{value:0},glow:{value:0}},
   vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 vP;uniform vec3 top,hor,sunCol,sunDir;uniform float night;
+  fragmentShader:`varying vec3 vP;uniform vec3 top,hor,sunCol,sunDir;uniform float night,glow;
    float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
    void main(){vec3 d=normalize(vP);float y=max(d.y,0.);vec3 c=mix(hor,top,pow(y,.55));if(d.y<0.)c=hor*(1.+d.y*.5);
     float sd=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(sd,900.)*3.+pow(sd,18.)*.22);
+    vec3 sh=normalize(vec3(sunDir.x,0.,sunDir.z)+1e-4);float az=max(dot(normalize(vec3(d.x,0.,d.z)+1e-4),sh),0.);
+    c+=sunCol*glow*pow(az,3.)*.55*exp(-y*6.);                     // the sunset band: warm along the horizon under the sun
+    c=mix(c,hor*1.04,smoothstep(.22,0.,y)*.35*(1.-night));          // humid haze thickens the horizon
     vec3 q=floor(d*260.);float s=step(.9965,h(q))*night*smoothstep(.05,.3,d.y);c+=vec3(s);
     gl_FragColor=vec4(c,1.);}`});}
 // look test 2's office light: warm sun, blue-sky / warm-floor fill (night: its blue-violet values)
@@ -52,10 +75,10 @@ export class Sky{
   constructor(scene,renderer,mobile){this.scene=scene;this.renderer=renderer;this.mobile=mobile;this.hour=etHour();this.auto=true;this.real=true;this.speed=.04; // real: Eastern time now; auto without real (?t / tests): game hours per real second
     this.wx={cloud:0,rain:0,snow:0,fog:0,storm:0,label:'',temp:null};this.outdoor=true;this.flash=0;this.fetchWeather();setInterval(()=>this.fetchWeather(),15*60e3);
     this.mat=skyMaterial();this.dome=new THREE.Mesh(new THREE.SphereGeometry(2300,24,12),this.mat);this.dome.renderOrder=-10;this.dome.frustumCulled=false;scene.add(this.dome);
-    this.sunL=new THREE.DirectionalLight(0xffffff,2);this.sunL.castShadow=!mobile;scene.add(this.sunL,this.sunL.target);
-    if(!mobile){this.sunL.shadow.mapSize.set(1536,1536);const s=this.sunL.shadow.camera;Object.assign(s,{left:-46,right:46,top:46,bottom:-46,near:1,far:260});this.sunL.shadow.bias=-.0004;this.sunL.shadow.normalBias=.04;}
+    this.sunL=new THREE.DirectionalLight(0xffffff,2);this.sunL.castShadow=SHADOWS;scene.add(this.sunL,this.sunL.target);
+    if(SHADOWS){const ms=mobile?2048:4096;this.sunL.shadow.mapSize.set(ms,ms);const s=this.sunL.shadow.camera;Object.assign(s,{left:-46,right:46,top:46,bottom:-46,near:1,far:260});this.sunL.shadow.bias=-.0004;this.sunL.shadow.normalBias=.04;}
     this.hemi=new THREE.HemisphereLight(0xffffff,0x888888,.9);scene.add(this.hemi);
-    scene.fog=new THREE.FogExp2(0xbfdcf5,.00105);
+    scene.fog=new THREE.FogExp2(0xd8eef0,.0016);   // Miami's humid haze
     this.win=1;this.clouds=[];const r=rng(77);const n=mobile?26:44;
     for(let i=0;i<n;i++){const m=new THREE.SpriteMaterial({map:cloudTex(i%6+1),transparent:true,depthWrite:false,fog:false,opacity:.85});const s=new THREE.Sprite(m);
       const a=r()*Math.PI*2,d=300+r()*1500,y=150+r()*320;s.position.set(Math.cos(a)*d,y,Math.sin(a)*d);const w=280+r()*520;s.scale.set(w,w*.42,1);s.userData.v=3+r()*5;scene.add(s);this.clouds.push(s);}
@@ -67,13 +90,13 @@ export class Sky{
     this.set(this.hour,true);}
   set(h,force){this.hour=((h%24)+24)%24;const s=skyAt(this.hour);this.s=s;const a=(this.hour-6)/12*Math.PI;const day=this.hour>5.2&&this.hour<19.8;
     const dir=day?new THREE.Vector3(-Math.cos(a)*.9,Math.sin(a),-.35):new THREE.Vector3(.4,.7,.3);dir.normalize();this.dir=dir;
-    for(const m of [this.mat,this.envMat]){m.uniforms.top.value.copy(s.top);m.uniforms.hor.value.copy(s.hor);m.uniforms.sunDir.value.copy(dir);m.uniforms.sunCol.value.copy(s.sun).multiplyScalar(day?1:.35);m.uniforms.night.value=s.night;}
+    for(const m of [this.mat,this.envMat]){m.uniforms.top.value.copy(s.top);m.uniforms.hor.value.copy(s.hor);m.uniforms.sunDir.value.copy(dir);m.uniforms.sunCol.value.copy(s.sun).multiplyScalar(day?1:.35);m.uniforms.night.value=s.night;m.uniforms.glow.value=day?Math.max(0,1-s.si/2.2):0;}
     this.sunL.color.copy(s.sun);this.sunL.intensity=s.si;this.hemi.color.copy(s.hs);this.hemi.groundColor.copy(s.hg);this.hemi.intensity=s.hi;
     this.scene.fog.color.copy(s.hor).lerp(s.top,.12);this.win=s.win;
     {const w=this.wx,g=Math.min(1,w.cloud*.75+w.rain*.25+w.snow*.2+w.fog*.3),grey=GREY.clone().lerp(GREY_N,s.night);
       if(g>0){for(const m of [this.mat,this.envMat]){m.uniforms.top.value.lerp(grey,g*.8);m.uniforms.hor.value.lerp(grey,g*.7);m.uniforms.sunCol.value.multiplyScalar(1-g*.85);}
         this.sunL.intensity*=1-g*.75;this.hemi.color.lerp(grey,g*.5);this.scene.fog.color.lerp(grey,g*.7);}
-      this.scene.fog.density=.00105*(1+g*2.5+w.fog*9+(w.rain+w.snow)*3);
+      this.scene.fog.density=.0016*(1+g*2.5+w.fog*9+(w.rain+w.snow)*3);
       if(this.flash>0){this.hemi.intensity+=this.flash*3;this.sunL.intensity+=this.flash*2;}}
     const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8).lerp(GREY.clone().multiplyScalar(.8).lerp(GREY_N,s.night),this.wx.cloud*.6);
     const shown=Math.round(this.clouds.length*(.25+.75*Math.max(this.wx.cloud,.15)));this.clouds.forEach((c,i)=>{c.material.color.copy(cc);c.visible=i<shown;c.material.opacity=.6+.35*this.wx.cloud;});
@@ -82,13 +105,22 @@ export class Sky{
       this.scene.environmentIntensity=.9+(.45-.9)*n;this.envHour=-99;
       this.sunL.color.copy(s.sun).lerp(WARM,1-n);this.sunL.intensity=Math.min(2.2,s.si*.85)*(1-Math.min(1,this.wx.cloud*.6+this.wx.rain*.2));   // matches look test 2 on the floor (measured: open roof here, so a touch under its 2.4), dims with the clock
       this.hemi.color.copy(FILL_SKY).lerp(NIGHT_SKY,n);this.hemi.groundColor.copy(FILL_GND).lerp(NIGHT_GND,n);this.hemi.intensity=.4+(.25-.4)*n;
-      this.renderer.toneMappingExposure=.9;return;}
-    this.renderer.toneMappingExposure=.95;
+      this.renderer.toneMappingExposure=.9*TM_GAIN;return;}
+    this.renderer.toneMappingExposure=.95*TM_GAIN;
+    // outdoors (owner, 2026-12-18: "the in game photos drop realness"): cars, glass and wet paint reflect a real photographed sky
+    // (the HDRIs Blender lights the studio with) instead of a painted gradient; day by day, night by night, dimmed with the light.
+    // The gradient stays until they load, and on ?env=grad.
+    if(ENV_HDR&&this.hdrOut&&(this.hdrOut.day||this.hdrOut.night)){const n=s.night,o=this.hdrOut,env=(n>.5?o.night:o.day)||o.day||o.night;
+      if(this.scene.environment!==env){if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=env;}
+      this.envHour=-99;return;}
     if(force||Math.abs(this.hour-this.envHour)>.6){this.envHour=this.hour;const e=this.pm.fromScene(this.envScene,0,1,100);if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=e.texture;this.scene.environmentIntensity=.25+.55*(1-s.night);}}
   loadHdr(){if(this.hdrP)return this.hdrP;
     return this.hdrP=track(Promise.all(['day','night'].map(k=>new Promise(res=>{const u=url('assets/ph/hdri/'+k+'.hdr');if(!u)return res();
-      new RGBELoader(manager).load(u,t=>{t.mapping=THREE.EquirectangularReflectionMapping;this.hdr[k]=this.pm.fromEquirectangular(t).texture;t.dispose();if(this.interior)this.set(this.hour,true);res();},undefined,e=>{console.warn('office sky failed',k,e&&e.message);res();});}))));}
-  isHdr(t){return t===this.hdr.day||t===this.hdr.night;}
+      new RGBELoader(manager).setDataType(THREE.FloatType).load(u,t=>{t.mapping=THREE.EquirectangularReflectionMapping;this.hdr[k]=this.pm.fromEquirectangular(t).texture;
+        // outdoors gets its own copy dimmed in the pixels (three r160 has no scene.environmentIntensity): HDR_DAY / HDR_NIGHT
+        if(ENV_HDR){const d=t.image.data,f=k==='night'?HDR_NIGHT:HDR_DAY;for(let i=0;i<d.length;i++)if((i&3)!==3)d[i]=Math.min(d[i]*f,4000);   /* the sun pixel would overflow the half-float maps */t.needsUpdate=true;this.hdrOut=this.hdrOut||{};this.hdrOut[k]=this.pm.fromEquirectangular(t).texture;}
+        t.dispose();this.set(this.hour,true);res();},undefined,e=>{console.warn('office sky failed',k,e&&e.message);res();});}))));}
+  isHdr(t){const o=this.hdrOut||{};return t===this.hdr.day||t===this.hdr.night||t===o.day||t===o.night;}
   setInterior(on){if(this.interior===on)return;this.interior=on;if(on)this.loadHdr();this.envHour=-99;this.set(this.hour,true);}
   async fetchWeather(){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,weather_code,cloud_cover,precipitation,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(TZ)}`);
       if(!r.ok)throw new Error('weather '+r.status);const c=(await r.json()).current||{};const l=looks(c.weather_code);

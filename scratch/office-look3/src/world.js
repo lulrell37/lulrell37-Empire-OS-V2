@@ -1,21 +1,41 @@
 import * as THREE from 'three';
+import {SHADOWS} from './quality.js';
 import {Batch,sideBox,gable,cyl,Nav,rng,clamp,smooth,col,cv,CT} from './util.js';
 import {wallMaterials,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
 import {towerFacade} from './tower.js';
 import {facade,surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
-import {plantOne,hash,LEAFY,CONIFER,SHRUBS} from './trees.js';
+import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
+import {buildNet,TYPES,onRoad} from './roads.js';
+import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
+const CITY_LAND=[-200,-200,200,77.4],SUBURB_LAND=[-200,94.6,200,330];
+import {FacadeKit} from './facadeKit.js';
+import {setRuns,sandY,buildSand} from './beach.js';
+import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
+import {Neighborhood} from './houses.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
 // walls carry the office's curtain wall all the way down (tower.js; owner 2026-12-12). Was 6..44 x -38..-14, which left the office inset on a roof.
 export const TOWER={x0:11,x1:39,z0:-35,z1:-17,h:70,door:[25,-17]};
+// his penthouse tower: block (bx, bz) of the downtown grid, its footprint, roof height (the penthouse's floor) and street door
+export const PENT={bx:56,bz:-94,x0:60,z0:-86,x1:90,z1:-64,h:118.8,door:[75,-64]};
 export const ESTATE={chapelX:266,wayneX:355,mansX:426,latX:540};
 export const HOUSE={x:64,z:133,door:[64,140.2]};
 export const DION_HOUSE={x:64,z:168,door:[64,161.8]}; // Dion's house, across the street from his (owner 2026-12-12: Dion playable)
-export const RIVER={z0:78,z1:94},BRIDGES=[{x:0,hw:7},{x:-57,hw:3.4}];
-export function groundY(x,z){for(const b of BRIDGES){if(Math.abs(x-b.x)<b.hw&&z>72&&z<100){return .8*clamp(Math.min(z-72,100-z)/5,0,1);}}return 0;}
+export const RIVER={z0:78,z1:94},BRIDGES=[{x:0,hw:8.5,model:'causeway'},{x:-57,hw:3.4,model:'footbridge'}];
+// the bridges' cambered decks (tools/city/bridge.py deck_y, the same curve): span z 72..100, rising 1.6 m over 10 m from each end
+export const BRIDGE_SPAN={z0:72,z1:100,H:1.6,R:10};
+export function bridgeY(z){const u=Math.max(0,Math.min(z-BRIDGE_SPAN.z0,BRIDGE_SPAN.z1-z)),t=Math.min(1,u/BRIDGE_SPAN.R);return BRIDGE_SPAN.H*t*t*(3-2*t);}
+// the marina's floating docks along the north bank (marina.js lays them out from this): walkable, at their deck height
+export const MARINA=(()=>{const x0=Math.max(...BRIDGES.map(b=>b.x+b.hw))+10;let last=x0+6;while(last+12.2+6<=150)last+=12.2;
+  return {x0,x1:150,dockX0:x0,dockX1:last+6,z0:RIVER.z0-.6,z1:RIVER.z0+2.4,deck:.31};})();
+// the road network once built (buildWorld); groundY reads it so feet stand on the raised city sidewalks (LAND_Y) and not in them
+export let NET=null;
+export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MARINA.dockX1)return MARINA.deck;for(const b of BRIDGES){const dx=Math.abs(x-b.x);if(dx<b.hw&&z>BRIDGE_SPAN.z0&&z<BRIDGE_SPAN.z1){return bridgeY(z)+(b.model==='causeway'&&dx>6.25?.15:0);}}   // the causeway's sidewalks stand a kerb above its road
+  if(z>50&&z<82){const s=sandY(x,z);if(s!=null)return s;}
+  if(NET&&x>-200&&x<200&&z>-200&&z<77.4&&!onRoad(NET,x,z))return LAND_Y;return 0;}
 const v=(a,b,c)=>[a,b,c];
 
 // beam between two points (square section) into a batch
@@ -35,10 +55,13 @@ function roundTree(b,x,z,s,leaf){cyl(b,x,z,.25*s,0,2.4*s,5,col('#5b4030'),1,1,1)
 // the real trees (trees.js) where the bake is in the build, the old cone trees where it isn't. Street trees leave out the wide,
 // low island tree (it would cover the road); parks and lawns get every species and a shrub at the foot of some.
 const STREET=['tree_small_02','jacaranda_tree'];
-const street=(b,x,z,s,leaf)=>plantOne(STREET,x,z,7.5*s)||roundTree(b,x,z,s,leaf);
-const shrubAt=(x,z)=>{if(hash(x,z,5)<.45)plantOne(SHRUBS,x+1.4+hash(x,z,6),z+.6,1.6+hash(x,z,7));};
-const leafy=(b,x,z,s,leaf)=>{if(plantOne(LEAFY,x,z,7.5*s))shrubAt(x,z);else roundTree(b,x,z,s,leaf);};
-const conifer=(b,x,z,s,leaf)=>{if(plantOne(CONIFER,x,z,9.5*s))shrubAt(x,z);else tree(b,x,z,s,leaf);};
+// XF: the transform of the lot being built (onLot builds a rotated building at the origin and moves its geometry; trees are not
+// geometry, so they are planted straight at their world spot through XF)
+let XF=(x,z)=>[x,z];
+const street=(b,x,z,s,leaf)=>plantOne(STREET,...XF(x,z),7.5*s)||roundTree(b,x,z,s,leaf);
+const shrubAt=(x,z)=>{if(hash(x,z,5)<.45)plantOne(SHRUBS,...XF(x+1.4+hash(x,z,6),z+.6),1.6+hash(x,z,7));};
+const leafy=(b,x,z,s,leaf)=>{if(plantOne(LEAFY,...XF(x,z),7.5*s))shrubAt(x,z);else roundTree(b,x,z,s,leaf);};
+const conifer=(b,x,z,s,leaf)=>{if(plantOne(CONIFER,...XF(x,z),9.5*s))shrubAt(x,z);else tree(b,x,z,s,leaf);};
 
 export function buildWorld(scene,mobile,quality=1){
   const R=rng(2026),mats=wallMaterials(),B={glass:new Batch(),brick:new Batch(),concrete:new Batch(),roof:new Batch()};
@@ -49,37 +72,36 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-172,-172,406,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[]};
+  const nav=new Nav(-172,-172,406,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
   const pick=a=>a[Math.floor(R()*a.length)];
   const awn=['#5a2a26','#2f4a3a','#2a3646','#4a3a2a','#3a3a3e','#6a4a32'];   // canvas awnings, weathered dark tones
 
-  // ---------- roads, pavement ----------
-  // road quads need uv (u across, v along): rewrite quad uvs per orientation
-  const roadQuad=(x0,z0,x1,z1,horiz,y)=>{const L=horiz?x1-x0:z1-z0,base=roadB.p.length/3;roadB.p.push(x0,y,z1,x1,y,z1,x1,y,z0,x0,y,z0);for(let k=0;k<4;k++){roadB.n.push(0,1,0);roadB.c.push(1,1,1);}
-    // vertices: 0=(x0,z1) 1=(x1,z1) 2=(x1,z0) 3=(x0,z0)
-    if(horiz)roadB.u.push(0,0,0,L/16,1,L/16,1,0);else roadB.u.push(0,0,1,0,1,L/16,0,L/16);
-    roadB.i.push(base,base+1,base+2,base,base+2,base+3);};
-  for(const z of ZR)roadQuad(-172,z-RW/2,172,z+RW/2,true,.03);
-  for(const x of XR)roadQuad(x-RW/2,-172,x+RW/2,50,false,.04);
-  // the main road south and the road east to the estates are cut where one area ends and the next begins (areas.js): each piece is
-  // drawn only with its own area, so the road never runs on into a hidden place
-  roadQuad(-RW/2,50,RW/2,100,false,.045);roadQuad(-RW/2,100,RW/2,300,false,.045);
-  for(const [a,b] of [[172,200],[200,300],[300,475],[475,640]])roadQuad(a,-RW/2,b,RW/2,true,.03);
-  for(const z of [150,220,285])roadQuad(-172,z-RW/2,172,z+RW/2,true,.035);
-  // suburb side streets
-  for(const x of [-100,100])roadQuad(x-5,100,x+5,300,false,.04);
-  const paveCol=col('#c9c5bb');
-  const blocks=[];for(let i=0;i<XR.length-1;i++)for(let j=0;j<ZR.length-1;j++)blocks.push({x0:XR[i]+RW/2,x1:XR[i+1]-RW/2,z0:ZR[j]+RW/2,z1:ZR[j+1]-RW/2,i,j});
-  for(const k of blocks){block(S.paving,k.x0,k.z0,k.x1,k.z1,0,.16,3,'#ffffff',{shade:.9});}
-  // waterfront promenade and park-ish lawn south of z=56
-  topQ(S.lawn,-172,56,172,78,.02,4,'#ffffff');
-  block(S.paving,-172,56,172,62,0,.14,3,'#ffffff',{shade:.9});
-  topQ(S.lawn,-172,94,172,300,.02,4,'#ffffff'); // suburb lawns
-  block(S.paving,-172,94,172,98,0,.14,3,'#ffffff',{shade:.9});
-
+  // ---------- roads (roads.js: the curved network; owner 2026-12-18 "less straight roads … GTA 6 Miami"), land, kerbs ----------
+  const net=buildNet();out.net=net;NET=net;
+  const RM=roadMeshes(net,{cityLand:CITY_LAND,suburb:SUBURB_LAND});out.street=RM;S.lawn=RM.lawn;
+  // palms (the Miami look): royal palms in rows down the boulevard medians, coconut palms on the roundabout islands and along the
+  // city sidewalks; never on the asphalt
+  // median, centre and island spots stand on the raised strip inside the road's footprint, so only sidewalk spots are checked
+  for(const [x,z,kind] of RM.palms){if(kind==='street'&&onRoad(net,x,z))continue;const h=hash(x,z,9);
+    const y=kind==='street'?LAND_Y:LAND_Y+.05;
+    if(kind==='median')plantOne(ROYAL,x,z,12.5,y)||plantOne(PALMS,x,z,10.5,y);
+    else if(kind==='medianShrub')plantOne(SHRUBS,x,z,1.3+h*.6,y);   // low tropical planting between the palms
+    else if(kind==='centre')plantOne(ROYAL,x,z,15,y);
+    else if(kind==='island')plantOne(PALMS,x,z,10+h*2.5,y);
+    else if(h<.8)plantOne(h<.25?ROYAL:PALMS,x,z,h<.25?12.5:9.5+h*3,y);}
+  // ---------- the Bayshore beach (the Miami waterfront): a 9 m promenade along the boulevard's south kerb, then pale sand down to the
+  // water, coconut palms along the promenade. The bridges' landings stay paved.
+  out.beach=[];
+  {const south=net.edges.filter(e=>e.name==='Bayshore Boulevard'||e.name==='Ring Road');
+    const edgeZ=x=>{let z=-1e9;for(const e of south)for(const p of e.line.p)if(p[1]>25&&Math.abs(p[0]-x)<1.6)z=Math.max(z,p[1]+e.hw+(e.t.walk||0));return z;};
+    // the shore runs down into the river except where the marina's docks lie along the bank
+    const skip=x=>Math.abs(x)<11||Math.abs(x+57)<7;let run=[];const flush=()=>{if(run.length>2){const x0=run[0][0],x1=run[run.length-1][0];out.beach.push({x0,x1,step:2,tops:run.map(p=>p[1]),shore:x1<MARINA.dockX0-3||x0>MARINA.dockX1+3});}run=[];};
+    for(let x=-190;x<=190;x+=2){const z=edgeZ(x)+6;if(skip(x)||z<0||z>73||(run.length&&Math.abs(x-(MARINA.dockX0-5))<1.01)){flush();if(skip(x)||z<0||z>73)continue;}run.push([x,z]);
+      if(Math.round(x)%10===0&&!skip(x))plantOne(PALMS,x+hash(x,z,4)*3,z-2.5,9.5+hash(x,z,5)*3.5,LAND_Y);}
+    flush();setRuns(out.beach);}
   // ---------- downtown buildings ----------
   const lots=[];// {x0,z0,x1,z1,y,style,mat}
   const snap=(a,m)=>Math.max(m,Math.round(a/m)*m);
@@ -109,84 +131,92 @@ export function buildWorld(scene,mobile,quality=1){
     else if(style==='lshape'){const mx=x0+snap(w*.55,3),mz=z0+snap(d*.55,3);tiers=[[x0,z0,mx,z1,H],[mx,mz,x1,z1,H*.62]];}
     else if(style==='podium'){const s=2;tiers=[[x0,z0,x1,z1,Math.min(H*.3,16)],[x0+s*2,z0+s*2,x1-s*2,z1-s*2,H]];}
     const pool=(mat==='glass'||H>40)?TALL:MID,fid=pool.length?pool[Math.floor(R()*pool.length)]:null,ft=fid&&FACADE[fid].tile,ftint=col('#ffffff').multiplyScalar(.9+R()*.12);
+    // the facade kit (facadeKit.js) dresses this building up close: its style from the material (concrete blocks are Miami deco
+    // or modern), its colours from the lot; the old box trims (plinth, shopfront, pilasters, cornice, awnings) are left off
+    const kitStyle=mat==='glass'?'glass':mat==='brick'?'brick':(hash(x0+XF(0,0)[0],z0+XF(0,0)[1],7)<.62?'deco':'modern');
+    if(near){const xf=XF,hp=hash(xf(0,0)[0],xf(0,0)[1],9);
+      const DECO=[['#f6c9c4','#5fb8ad'],['#f9e3a8','#e08a5a'],['#bfe3e0','#e96f8a'],['#d9c9ef','#4fa3a5'],['#fbd9b7','#3c8fb0'],['#c7e6c4','#d96b9a'],['#f4f1ea','#4cb3c4']];
+      const BR=['#1f2a22','#2b2b2b','#e9e2d0','#5a1f1f','#1d2b3a'];const dp=DECO[Math.floor(hp*DECO.length)%DECO.length];
+      const pal=kitStyle==='deco'?{wall:col(dp[0]),acc:col(dp[1]),trim:col('#fbfaf6')}:kitStyle==='brick'?{trim:col(BR[Math.floor(hp*BR.length)%BR.length])}:{trim:col('#f2f2f0')};
+      out.kitJobs.push({style:kitStyle,tiers:tiers.map(([a0,b0,a1,b1,h])=>[a0,b0,a1,b1,snap(h,3.6)]),xf:(px,pz)=>xf(px,pz),pal});}
+    const kit=near;
     for(const [a0,b0,a1,b1,h] of tiers){const hh=snap(h,3.6);
       if(fid){block((near?FB:FBF)[fid],a0,b0,a1,b1,0,hh,ft,ftint,{noTop:true,shade:.86});topQ(near?S.gravel:rb,a0,b0,a1,b1,hh,5,near?'#8f8c86':rc);}
       else sideBox(wb,rb,a0,b0,a1,b1,0,hh,tint,rc,TILE_W,TILE_H,off());
-      if(near){dress(a0,b0,a1,b1,hh,a0===tiers[0][0]&&b0===tiers[0][1]);// rooftop gear
+      if(near){if(!kit)dress(a0,b0,a1,b1,hh,a0===tiers[0][0]&&b0===tiers[0][1]);// rooftop gear
         const rw=a1-a0,rd2=b1-b0;const gear=1+Math.floor(R()*3);for(let g=0;g<gear;g++){const gx=a0+1.5+R()*(rw-5),gz=b0+1.5+R()*(rd2-5),gs=1.2+R()*2.2;box(rb,gx,hh,gz,gx+gs,hh+1.4+R()*1.6,gz+gs*.8,col(pick(['#8a8a86','#6d7076','#9b9588'])));}
         if(mat==='brick'&&R()<.6&&rw>8){const tx=a0+rw*.6,tz=b0+rd2*.5;cyl(rb,tx,tz,1.5,hh+2.4,hh+5.6,8,col('#7a5a3a'),1,1,1);for(const [lx,lz] of [[-1,-1],[1,-1],[1,1],[-1,1]])box(rb,tx+lx*1.1-.1,hh,tz+lz*1.1-.1,tx+lx*1.1+.1,hh+2.4,tz+lz*1.1+.1,col('#555'));}
         // parapet
         const pc=col('#6d6d6a');box(rb,a0,hh,b0,a1,hh+.5,b0+.25,pc);box(rb,a0,hh,b1-.25,a1,hh+.5,b1,pc);box(rb,a0,hh,b0,a0+.25,hh+.5,b1,pc);box(rb,a1-.25,hh,b0,a1,hh+.5,b1,pc);}}
     const top=tiers[tiers.length-1];if(near&&H>50&&R()<.8)antenna(rb,(top[0]+top[2])/2,(top[1]+top[3])/2,snap(top[4],3.6),10+R()*18);
     if(near&&mat==='glass'&&R()<.5){const hh=snap(top[4],3.6);box(rb,top[0]+1,hh+.5,top[1]+1,top[2]-1,hh+4,top[3]-1,col('#7a8a99'));}
-    if(near){// awnings on sides facing road
+    if(near&&!kit){// awnings on sides facing road
       const ac=col(pick(awn));const y=3.3;if(w>8)box(rb,x0+1,y,z1,x1-1,y+.35,z1+1.1,ac);if(w>8&&R()<.6)box(rb,x0+1,y,z0-1.1,x1-1,y+.35,z0,col(pick(awn)));
       box(rb,cx-1.1,0,z1-.05,cx+1.1,2.6,z1+.02,col('#1b2a38'));}
   }
-  for(const k of blocks){const tw=k.x0===6&&k.z0===-44;
-    if(tw){// the tower
+  // the three landmark blocks (they sit in the downtown grid's core, roads.js)
+    {// the tower
       const T=TOWER,H=T.h;out.towerMeshes=towerFacade(scene,T,mobile);   // the office's curtain wall, solid, all the way down
       box(B.roof,T.x0-.3,H-.01,T.z0-.3,T.x1+.3,H+.3,T.z1+.3,col('#2a2f36'));
-      box(B.roof,20,0,T.z1-.05,30,4.4,T.z1+.6,col('#1b2a38'));box(B.roof,21,0,T.z1+.5,29,.3,T.z1+1.2,col('#d4a017'));
-      box(B.roof,16,4.2,T.z1,34,4.8,T.z1+3,col('#d4a017'));
+      // the street entrance (bronze elevator, lobby doors, glass canopy) is a Blender model: fronts.js tower_front
       nav.block(T.x0-.3,T.z0-.3,T.x1+.3,T.z1+.3,0);out.lots.push({x0:T.x0,z0:T.z0,x1:T.x1,z1:T.z1,h:H});
       // plaza trees and benches
       for(const x of [10,16,34,40])street(B.roof,x,-9,1,col('#4f8a42'));
       out.doors.tower={x:25,z:T.z1+1.8,face:[25,T.z1+3.6]};
-      continue;}
-    if(k.x0===-44&&k.z0===-44){// THE STUDIO (owner, 2026-12-13: "the studio is its own building"): content's home, opens the app's
+      }
+    {// MR. BURRUS'S TOWER (owner, 2026-12-17: "give me a penthouse in the city"): a glass tower whose
+      // top two floors are his penthouse (homePlans.js PENTHOUSE, built physically on it by interior.js), the street entrance facing
+      // south with a glass canopy, a private lobby door and planters
+      building(PENT.x0,PENT.z0,PENT.x1,PENT.z1,PENT.h,'glass','box',true);
+      out.doors.pent={x:PENT.door[0],z:PENT.door[1]+1.6,face:[PENT.door[0],PENT.door[1]+3.4]};
+      }
+    {// THE STUDIO (owner, 2026-12-13: "the studio is its own building"): content's home, opens the app's
       // Content screen. A glass podium tower like its neighbours, with a pink marquee over a wide glass entrance facing the tower plaza.
       building(-40,-38,-10,-12,46.8,'glass','podium',true);
-      const pink=col('#ff4fa3'),dark=col('#1b1420'),gold=col('#d4a017');
-      box(B.roof,-34,0,-12.05,-16,4.6,-11.4,dark);                       // entrance frame
-      box(B.roof,-32.5,0,-11.45,-17.5,3.9,-11.35,col('#5a6a7a'));          // glass doors
-      box(B.roof,-36,4.6,-12,-14,6.4,-8.6,pink);                           // marquee
-      box(B.roof,-35.6,6.4,-11.8,-14.4,6.7,-8.8,gold);
-      box(B.roof,-33,0,-8.6,-17,.12,-4.4,col('#2a2230'));                  // red-carpet walk to the sidewalk
-      for(const x of [-35,-15])box(B.roof,x-.35,0,-8.9,x+.35,4.6,-8.2,gold);
-      for(const x of [-38,-28,-22,-12])street(B.roof,x,-9,1,col('#4f8a42'));
+      // the entrance (doors, posters, marquee, carpet) is a Blender model: fronts.js studio_front; the kit's shop windows stay out of it
+      out.kitJobs[out.kitJobs.length-1].front=[-36.4,-13.6];
+      for(const x of [-38.5,-11.5])street(B.roof,x,-8,1,col('#4f8a42'));
       out.doors.studio={x:-25,z:-10.6,face:[-25,-7.4]};
-      continue;}
-    const cx=(k.x0+k.x1)/2,cz=(k.z0+k.z1)/2;const dd=dc(cx,cz);let hbase=14+78*Math.exp(-((dd/105)**2));
-    const sup=supers.some(s=>Math.hypot(s[0]-cx,s[1]-cz)<30);
-    const pat=R();const inset=2.5,ax=k.x0+inset,ay=k.z0+inset,bx=k.x1-inset,by=k.z1-inset;
-    const mk=(a0,b0,a1,b1,hm)=>{a0=Math.round(a0/3)*3;b0=Math.round(b0/3)*3;a1=Math.round(a1/3)*3;b1=Math.round(b1/3)*3;if(a1-a0<9||b1-b0<9)return;
-      let H=snap(hbase*hm*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
-      const roll=R();const mat=H>70||sup?'glass':(roll<.38?'glass':roll<.7?'brick':'concrete');
-      const st=H>55&&R()<.5?'stepped':R()<.14?'round':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
-      const rr=Math.min(a1-a0,b1-b0);building(a0,b0,a1,b1,H,mat,st==='round'&&rr<15?'box':st,true);};
-    if(pat<.3)mk(ax,ay,bx,by,1);
-    else if(pat<.58){const m=Math.round((ax+bx)/2/3)*3;mk(ax,ay,m-1.5,by,1);mk(m+1.5,ay,bx,by,.8+R()*.5);}
-    else if(pat<.8){const m=Math.round((ay+by)/2/3)*3;mk(ax,ay,bx,m-1.5,1.1);mk(ax,m+1.5,bx,by,.7);}
-    else{const mx=Math.round((ax+bx)/2/3)*3,mz=Math.round((ay+by)/2/3)*3;mk(ax,ay,mx-1.5,mz-1.5,1.2);mk(mx+1.5,ay,bx,mz-1.5,.7);mk(ax,mz+1.5,mx-1.5,by,.85);mk(mx+1.5,mz+1.5,bx,by,1.05);}
-    // sidewalk trees
-    for(let x=k.x0+6;x<k.x1-4;x+=12)street(B.roof,x,k.z0+1,.8,col(pick(['#4f8a42','#5b9b4a','#3f7a3a'])));
-  }
-  // ---------- street lamps ----------
-  const lamp=(x,z,dir)=>{box(lamps,x-.1,0,z-.1,x+.1,6,z+.1,col('#3a3d42'));box(lamps,x-.1+dir[0]*.0,6,z-.1,x+.1+dir[0]*1.2,6.15,z+.1+dir[1]*1.2,col('#3a3d42'));box(lampHeads,x+dir[0]*1.1-.35,5.8,z+dir[1]*1.1-.35,x+dir[0]*1.1+.35,6,z+dir[1]*1.1+.35,col('#ffe6a8'));};
-  for(const z of ZR)for(let x=-168;x<168;x+=26){lamp(x,z-RW/2-.4,[0,1]);lamp(x+13,z+RW/2+.4,[0,-1]);}
-  for(const x of XR)for(let z=-168;z<48;z+=26){lamp(x-RW/2-.4,z,[1,0]);lamp(x+RW/2+.4,z+13,[-1,0]);}
-  for(let z=100;z<296;z+=26){lamp(-RW/2-.4,z,[1,0]);lamp(RW/2+.4,z+13,[-1,0]);}
+      }
+  // every other building stands on a lot along a road (lots.js), its front to the street, turned to it on a curve. onLot builds it at
+  // the origin with the old builder and moves the new geometry onto the lot (positions, normals), so facades keep their life-size UVs.
+  const ALL=()=>[...Object.values(B),...Object.values(FAR),...Object.values(FB),...Object.values(FBF),...Object.values(S),shop,flat,lamps,lampHeads];
+  function onLot(l,build){const all=ALL(),mark=all.map(b=>b.p.length);const nb=nav.block,nl=out.lots.length;nav.block=()=>{};
+    const c=Math.cos(l.yaw),s=Math.sin(l.yaw);XF=(x,z)=>[l.cx+x*c+z*s,l.cz-x*s+z*c];
+    try{build();}finally{nav.block=nb;XF=(x,z)=>[x,z];out.lots.length=nl;}
+    all.forEach((b,k)=>{for(let i=mark[k];i<b.p.length;i+=3){const x=b.p[i],z=b.p[i+2],nx=b.n[i],nz=b.n[i+2];b.p[i]=l.cx+x*c+z*s;b.p[i+2]=l.cz-x*s+z*c;b.n[i]=nx*c+nz*s;b.n[i+2]=-nx*s+nz*c;}});
+    navObb(l,.4);const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);return {x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs)};}
+  function navObb(l,pad){const cs=obbCorners({...l,w:l.w+pad*2,d:l.d+pad*2}),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]),c=Math.cos(l.yaw),s=Math.sin(l.yaw);
+    for(let z=Math.min(...zs);z<=Math.max(...zs);z+=nav.cell/2)for(let x=Math.min(...xs);x<=Math.max(...xs);x+=nav.cell/2){const dx=x-l.cx,dz=z-l.cz,a=dx*c-dz*s,b=dx*s+dz*c;
+      if(Math.abs(a)<=l.w/2+pad&&Math.abs(b)<=l.d/2+pad)nav.block(x-.01,z-.01,x+.01,z+.01,0);}}
+  const occ=makeOcc();out.occ=occ;
+  for(const [a,b,c,d] of [[6,-44,44,-6],[-44,-44,-6,-6],[56,-94,94,-56]])reserve(occ,a,b,c,d);
+  // the waterfront (south of Bayshore Boulevard) stays open: the promenade, the beach and the marina go there
+  for(let x=-200;x<200;x+=1){let zb=1e9;for(const e of net.edges)if(e.name==='Bayshore Boulevard'||e.name==='Ring Road'||(e.name==='Empire Avenue'&&e.a==='R0')){for(const p of e.line.p)if(p[1]>25&&Math.abs(p[0]-x)<1.2)zb=Math.min(zb,p[1]);}if(zb<1e9)reserve(occ,x,zb,x+1,80);}
+  const rank={blvd:0,ring:1,ave4:2,ave2:3,res:4};const cityE=net.edges.filter(e=>e.t.style==='city').sort((p,q)=>rank[p.type]-rank[q.type]);
+  const skipShore=(e,side)=>e.name==='Bayshore Boulevard'&&side===1;
+  const cityLots=frontage(net,occ,cityE,{box:[-199,-199,199,76],widths:[10,26],depths:[11,20],setback:4.5,gap:1.2,clear:1.2,endGap:0,rand:R,skip:skipShore});
+  cityLots.push(...frontage(net,occ,cityE,{box:[-199,-199,199,76],widths:[12,26],depths:[12,24],setback:26,gap:1.5,clear:1.2,endGap:0,rand:R,skip:skipShore}));
+  out.cityLots=cityLots;
+  for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
+    const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
+    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true));out.lots.push({...bb,h:H,obb:l});}
+  // ---------- street lamps (spots from roadmesh.js, on the kerb, arm over the road) ----------
+  // drawn by street.js now (Blender cobra-head lamps, tools/city/street.py)
 
   // ---------- river, banks, bridges ----------
   const wcv=cv(256,256),wg=wcv[1],wr=rng(3);wg.fillStyle='#2f6f93';wg.fillRect(0,0,256,256);for(let i=0;i<260;i++){wg.strokeStyle=`rgba(190,230,255,${.1+wr()*.25})`;wg.lineWidth=1+wr()*2;const x=wr()*256,y=wr()*256;wg.beginPath();wg.moveTo(x,y);wg.lineTo(x+14+wr()*30,y+(wr()-.5)*4);wg.stroke();}
   const wt=CT(wcv[0],8);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(220,5);
   const water=new THREE.Mesh(new THREE.PlaneGeometry(4000,RIVER.z1-RIVER.z0),new THREE.MeshStandardMaterial({map:wt,color:0xbfe0f4,roughness:.12,metalness:.55,envMapIntensity:1.4}));
   water.rotation.x=-Math.PI/2;water.position.set(0,-.02,(RIVER.z0+RIVER.z1)/2);scene.add(water);out.water=wt;
-  for(const z of [RIVER.z0-.6,RIVER.z1]){sideBox(flat,flat,-2000,z,2000,z+.6,-.5,.35,col('#8d8a84'),col('#8d8a84'),1e9,1e9);}
+  {const wall=(x0,x1,z)=>{if(x1-x0>.1)sideBox(flat,flat,x0,z,x1,z+.6,-.5,.35,col('#8d8a84'),col('#8d8a84'),1e9,1e9);};wall(-2000,2000,RIVER.z1);
+    let x=-2000;for(const r of out.beach.filter(r=>r.shore)){wall(x,r.x0,RIVER.z0-.6);x=r.x1;}wall(x,2000,RIVER.z0-.6);}   // the bank is open where the beach meets the water
   flat.quad([-2000,-.4,RIVER.z1],[2000,-.4,RIVER.z1],[2000,-.4,RIVER.z0],[-2000,-.4,RIVER.z0],0,1,0,0,0,1,1,col('#1a3a50'));
   nav.block(-172,RIVER.z0-.6,172,RIVER.z1+.6,0);
+  nav.block(MARINA.dockX0+.5,MARINA.z0,MARINA.dockX1-.5,RIVER.z0+2.2,1);   // the docks are walkable (marina.js)
   const steel=col('#c7ccd2'),deck=col('#6d6d6a'),paint=col('#d9a441');
-  for(const br of BRIDGES){const hw=br.hw,x0=br.x-hw,x1=br.x+hw;nav.block(x0,RIVER.z0-.6,x1,RIVER.z1+.6,1);
-    // deck with ramps (sloped quads)
-    flat.quad([x0,0,72],[x1,0,72],[x1,.8,77],[x0,.8,77],0,.98,-.2,0,0,1,1,deck);flat.quad([x0,.8,95],[x1,.8,95],[x1,0,100],[x0,0,100],0,.98,.2,0,0,1,1,deck);
-    sideBox(flat,flat,x0,77,x1,95,.2,.9,deck,deck,1e9,1e9);
-    for(const sx of [x0,x1]){for(let z=72;z<=100;z+=2){const gy=groundY(sx,z);box(roofB(),sx-.08,gy,z-.08,sx+.08,gy+1.1,z+.08,steel);}
-      beam(roofB(),[sx,groundY(sx,72)+1.1,72],[sx,.8+1.1,77],.12,steel);beam(roofB(),[sx,2,77],[sx,2,95],.12,steel);beam(roofB(),[sx,.8+1.1,95],[sx,groundY(sx,100)+1.1,100],.12,steel);}
-    if(hw>5){// arch over the bridge
-      for(const sx of [x0-.1,x1+.1]){let prev=null;for(let k=0;k<=14;k++){const t=k/14,z=77+t*18,y=1+Math.sin(t*Math.PI)*13;const p=[sx,y,z];if(prev)beam(roofB(),prev,p,.5,paint);if(k%2===0&&k>0&&k<14)beam(roofB(),[sx,.9,z],p,.1,steel);prev=p;}}
-      for(const z of [77,95])beam(roofB(),[x0-.1,.8,z],[x0-.1,1,z],.5,paint);}
-  }
+  // the bridges themselves are Blender models (bridges.js, tools/city/bridge.py); here only their walkable width (inside the parapets)
+  for(const br of BRIDGES){const hw=br.hw-.45;nav.block(br.x-hw,RIVER.z0-.6,br.x+hw,RIVER.z1+.6,1);}
   function roofB(){return B.roof;}
   // ---------- park + playground (west of main road, south bank) ----------
   const P={x0:-92,x1:-14,z0:104,z1:146};flat.quad([P.x0,.03,P.z1],[P.x1,.03,P.z1],[P.x1,.03,P.z0],[P.x0,.03,P.z0],0,1,0,0,0,1,1,col('#88b866'));
@@ -226,10 +256,17 @@ export function buildWorld(scene,mobile,quality=1){
     if(R()<.7)(R()<.5?leafy:conifer)(B.roof,x+(R()<.5?-1:1)*(w/2+2.2),facingSouth?z1+3:z0-3,.8,col(pick(['#4f8a42','#5b9b4a'])));
     nav.block(x0-.3,z0-.3,x1+gar,z1+.3,0);if(facingSouth&&doorHere){nav.block(x-1.5,z1,x+1.5,z1+2.5,1);}
     return{x,z,w,d};}
-  for(const [rz,south] of [[140,true],[160,false],[210,true],[230,false],[270,true],[298,false]]){}
-  const rowsH=[[132,true,150],[168,false,150],[203,true,220],[238,false,220],[266,true,285]];
-  for(const [zz,south,roadZ] of rowsH){for(let x=-150;x<=150;x+=17){if(Math.abs(x)<10)continue;if(zz===132&&x>-96&&x<-8)continue;if(Math.abs(x+100)<9||Math.abs(x-100)<9)continue;if(zz===132&&Math.abs(x-64)<8){continue;}if(zz===168&&Math.abs(x-64)<12){continue;}
-      house(x+(R()-.5)*3,zz,south,false,false);}}
+  // houses on lots along the residential streets (Palm Crescent, Coral Ridge, Sunset Lane, Westway, Eastway); the park, his house
+  // and Dion's house (both fixed, facing Palm Crescent's straight stretch) are kept clear
+  reserve(occ,-94,102,-12,148);reserve(occ,52,120,76,146);reserve(occ,50,156,78,182);
+  const resE=net.edges.filter(e=>e.type==='res');
+  out.houseLots=frontage(net,occ,resE,{box:[-199,101,199,319],widths:[14,20],depths:[12,16],setback:5,gap:2.5,clear:2,endGap:0,rand:R});
+  // the homes themselves (houses.js): a design on each lot, rebuilt when he places or bulldozes one in build mode
+  out.homes=new Neighborhood(scene,{lots:out.houseLots,nav,front:5,shadows:SHADOWS});out.homes.rebuild();
+  for(const l of out.houseLots){const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);out.lots.push({x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs),h:7,obb:l});
+    // garden trees at the front corners of the lot (palms on most, a shade tree on some): they stay whatever is built
+    const c=Math.cos(l.yaw),sn=Math.sin(l.yaw);for(const sx of [-1,1]){if(hash(l.cx,l.cz,sx+7)<.35)continue;const a=sx*(l.w/2-.5),b=l.d/2-.8,x=l.cx+a*c+b*sn,z=l.cz-a*sn+b*c;
+      if(hash(x,z,11)<.65)plantOne(PALMS,x,z,8+hash(x,z,12)*3);else leafy(B.roof,x,z,.8,col('#4f8a42'));}}
   // Dion's house: big, gold door, facing his across the street
   {const D=DION_HOUSE;house(D.x,D.z,false,true,true);const z0=D.z-5.5;nav.block(D.x-1.5,z0-2.6,D.x+1.5,z0,1);
    sideBox(flat,flat,D.x+3,D.z-18,D.x+8,D.z-6,.01,.04,col('#8d8d88'),col('#8d8d88'),1e9,1e9);out.doors.dion={x:D.door[0],z:D.door[1],face:[D.door[0],D.door[1]-2.4]};}
@@ -251,8 +288,8 @@ export function buildWorld(scene,mobile,quality=1){
       const w=12+Math.floor(R()*4)*3,d=12+Math.floor(R()*4)*3;const roll=R();const mat=H>50?'glass':roll<.4?'concrete':roll<.7?'brick':'glass';
       building(x-w/2,z-d/2,x+w/2,z+d/2,snap(H,3.6),mat,R()<.2&&H>40?'stepped':'box',false);}}
   // ---------- ground ----------
-  const gGeo=new THREE.PlaneGeometry(8000,8000);{const u=gGeo.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*2000,u.getY(i)*2000);}
-  const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.rotation.x=-Math.PI/2;ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
+  const gGeo=grassGeometry(net,[CITY_LAND,SUBURB_LAND]);
+  const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
   const at=asphaltTex(),rcv=cv(64,256),rg=rcv[1];rg.fillStyle='#5b5e63';rg.fillRect(0,0,64,256);rg.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<500;i++)rg.fillRect(Math.random()*64,Math.random()*256,2,2);
   rg.fillStyle='#e8c34a';rg.fillRect(30,0,2,256);rg.fillRect(34,0,2,256);rg.fillStyle='#d8d8d8';for(let y=0;y<256;y+=48)rg.fillRect(15,y,2,24),rg.fillRect(47,y,2,24);rg.fillStyle='#bdbdbd';rg.fillRect(0,0,3,256);rg.fillRect(61,0,3,256);
   const rt=CT(rcv[0],8);rt.wrapS=rt.wrapT=THREE.RepeatWrapping;
@@ -262,7 +299,11 @@ export function buildWorld(scene,mobile,quality=1){
       rg.fillStyle='rgba(232,195,74,.92)';rg.fillRect(W/2-7,0,5,H);rg.fillRect(W/2+2,0,5,H);rg.fillStyle='rgba(236,236,232,.9)';for(let y=0;y<H;y+=96)rg.fillRect(W/4-3,y,5,48),rg.fillRect(3*W/4-2,y,5,48);
       rg.fillStyle='#a9a69e';rg.fillRect(0,0,6,H);rg.fillRect(W-6,0,6,H);rt.needsUpdate=true;res();};img.src=src;}));}}
   const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';scene.add(me);return me;};
-  mk(roadB,new THREE.MeshStandardMaterial({map:rt,roughness:1,envMapIntensity:.25}));
+  {const asph=surface('asphalt',{envMapIntensity:.25});mk(RM.asphalt,asph.map?asph:new THREE.MeshStandardMaterial({map:rt,roughness:1,vertexColors:true}),false,'road-asphalt');
+   const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});mk(RM.paint,paint,false,'road-paint');
+   mk(RM.land,surface('paving',{envMapIntensity:.4}),false,'city-land');mk(RM.kerb,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),false,'kerbs');
+   mk(RM.medianTop,surface('lawn',{color:0xe2ecd2}),false,'medians');mk(RM.walk,surface('concrete',{envMapIntensity:.3}),false,'sidewalks');mk(RM.shoulder,surface('gravel'),false,'shoulders');
+   const sand=buildSand(surface('sand',{envMapIntensity:.2}),{low:mobile});if(sand)scene.add(sand);}
   for(const id of FAC){const m=facade(id);mk(FB[id],m,!mobile,'facade-'+id);mk(FBF[id],m,false,'far-facade-'+id);}
   const SM={paving:surface('paving',{envMapIntensity:.4}),lawn:surface('lawn',{color:0xe2ecd2}),gravel:surface('gravel'),siding:surface('siding'),shingles:surface('shingles')};
   for(const k in SM)mk(S[k],SM[k],!mobile&&k!=='paving'&&k!=='lawn','s-'+k);
@@ -276,6 +317,7 @@ export function buildWorld(scene,mobile,quality=1){
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
   out.winMats=[mats.glass,mats.brick,mats.concrete,...FAC.map(id=>facade(id)),winGlass];
   out.edges=buildEdges(scene);
+  out.facadeKit=new FacadeKit(scene,out.kitJobs,{shadows:SHADOWS});
   return out;}
 
 // ---------- the edges of each area (areas.js) ----------

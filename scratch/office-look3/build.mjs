@@ -5,14 +5,20 @@
 // SINGLE=1 node build.mjs  ->  dist/empire-look3.html, the old one self-contained file (every asset inlined as a data URI;
 //   opens by double-click, no server needed). Both builds read the same manifest: window.__PACK maps each asset's path to its URL.
 // Fetch the free model packs first: node fetch-office-assets.mjs && node fetch-city-assets.mjs
-import {build} from 'esbuild';import {createRequire} from 'module';import fs from 'fs';import crypto from 'crypto';import {packOffice} from './pack-office.mjs';import {packCity} from './pack-city.mjs';
+import {build} from 'esbuild';import {createRequire} from 'module';import fs from 'fs';import crypto from 'crypto';import {packOffice} from './pack-office.mjs';import {packCity} from './pack-city.mjs';import {splitGlbs} from './split-glb.mjs';
 const SINGLE=!!process.env.SINGLE;
+// The one-file build holds every asset several times over in memory (buffers, base64, the page string; 174 MB on disk by
+// 2026-12-13) and ran this 8 GB machine out of memory. Only on purpose, and only with room to spare.
+if(SINGLE){const a=+/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo','utf8'))[1]/1024|0;
+  if(!process.env.SINGLE_OK){console.error('SINGLE=1 makes the 174 MB one-file build that crashes this machine. Use the streamed build (node build.mjs). To make it anyway: SINGLE=1 SINGLE_OK=1 node build.mjs');process.exit(1);}
+  if(a<5000){console.error(`only ${a} MB available; the one-file build needs about 5 GB. Not building.`);process.exit(1);}}
 // The relaxed stand is shared with the app (src/screens/command/relaxedStand.js): its bare `three` import must be this preview's
 // copy, not the app's (a second, different three.js in the bundle). Only the bare name is pinned; `three/addons/...` resolve as before.
 const THREE_MAIN=createRequire(import.meta.url).resolve('three');
 const oneThree={name:'one-three',setup(b){b.onResolve({filter:/^three$/},()=>({path:THREE_MAIN}));}};
 const r=await build({entryPoints:['src/main.js'],bundle:true,minify:!process.env.NOMIN,format:'esm',write:false,target:'es2022',plugins:[oneThree]});
 const {pack:files,files:nOffice,bytes}=packOffice();const city=packCity();Object.assign(files,city.pack);console.log(`city materials: ${city.files} files, ${(city.bytes/1024|0)} KB`);
+{const s=splitGlbs(files),mb=b=>(b/1048576).toFixed(0);console.log(`model pictures: ${s.pictures} embedded in ${s.models} models -> ${s.unique} shared files; models ${mb(s.before)} -> ${mb(s.after)} MB`);}
 const code=r.outputFiles[0].text;const page=fs.readFileSync('index.html','utf8');const SRC=/<script type="module" src=".\/src\/main.js"><\/script>/;
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16);
 fs.mkdirSync('dist',{recursive:true});

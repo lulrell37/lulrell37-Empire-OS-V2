@@ -2,6 +2,7 @@
 // mimic real life"). Homes (his place, Dion's house), the office break room, Wayne Manor, the mansion and Castle Doom have
 // kitchens; the chapel, the Batcave and the lab have a restroom only; the city has public restrooms and food stands.
 // Every fixture is a place you can walk to and use (life.js needs). Built from simple boxes, merged per material.
+import {STANDS} from './fronts.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -24,16 +25,49 @@ const MAT = {
 // onto the fixture he moves from where he stood, 0 = its middle; secs = real seconds it plays)
 export const USES = {
   toilet: { name: 'Toilet', menu: '🚽 Use the toilet', verb: 'Using the bathroom', fx: { bladder: 100, hygiene: -4 }, mins: 6, play: { sit: true, on: .1 }, secs: 3 },
-  sink: { name: 'Sink', menu: '🧼 Wash up', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { emote: 'interact' }, secs: 2.4 },
-  shower: { name: 'Shower', menu: '🚿 Take a shower', verb: 'Taking a shower', fx: { hygiene: 100, energy: 5 }, moodlet: 'fresh', mins: 20, play: { emote: 'interact', on: 0 }, secs: 5 },
+  shower: { name: 'Shower', menu: '🚿 Take a shower', verb: 'Taking a shower', fx: { hygiene: 100, energy: 5 }, moodlet: 'fresh', mins: 20, play: { act: 'scrub', on: 0 }, secs: 5 },
   restroom: { name: 'Restroom', menu: '🚻 Use the restroom', verb: 'Using the restroom', fx: { bladder: 100, hygiene: 8 }, mins: 6, play: { hide: true }, secs: 3 },
-  fridge: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, mins: 5, play: { emote: 'interact' } },
-  stove: { name: 'Stove', menu: '🍳 Cook and eat', verb: 'Cooking and eating', fx: { hunger: 70, fun: 5 }, moodlet: 'fed', mins: 45, play: { emote: 'interact' }, secs: 3.5 },
-  coffee: { name: 'Coffee machine', menu: '☕ Make a coffee', verb: 'Making a coffee', fx: { energy: 22, bladder: -8 }, moodlet: 'coffee', mins: 5, play: { emote: 'interact' } },
-  food: { name: 'Food stand', menu: '🌭 Get food', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15, play: { emote: 'interact' } },
-  tv: { name: 'TV', menu: '📺 Watch TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60, secs: 3 },
-  nap: { name: 'Couch', menu: '🛋 Take a nap', verb: 'Taking a nap', fx: { energy: 35 }, mins: 60, play: { sit: true }, secs: 3 },
+  stove: { name: 'Stove', menu: '🍲 Cook a meal and eat', verb: 'Cooking and eating', fx: { hunger: 70, fun: 5 }, moodlet: 'fed', mins: 45, play: { act: 'cook', then: 'eat' }, secs: 4.4 },
+  coffee: { name: 'Coffee machine', menu: '☕ Make a coffee', verb: 'Making a coffee', fx: { energy: 22, bladder: -8 }, moodlet: 'coffee', mins: 5, play: { act: 'use', then: 'drink' }, secs: 3 },
+  food: { name: 'Food stand', menu: '🌭 Get food', verb: 'Getting food', fx: { hunger: 60 }, moodlet: 'fed', mins: 15, play: { act: 'offer', then: 'eat' }, secs: 3.4 },
+  tv: { name: 'TV', menu: '📺 Watch TV', verb: 'Watching TV', fx: { fun: 40, energy: 3 }, moodlet: 'tv', mins: 60, play: { sit: true }, secs: 3 },
+  nap: { name: 'Couch', menu: '😴 Take a nap', verb: 'Taking a nap', fx: { energy: 35 }, moodlet: 'napped', mins: 60, play: { act: 'lie' }, secs: 4 },
+  // more than one thing to do with it (owner, 2026-12-13: Sims-style pie menus): each its own need changes and clip (anim.js)
+  sink: { name: 'Sink', menu: '🧼 Wash up', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { act: 'scrub' }, secs: 2.4 },
+  fridge: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, mins: 5, play: { act: 'eat' }, secs: 3 },
+  wash: { name: 'Sink', menu: '🧼 Wash your hands', verb: 'Washing up', fx: { hygiene: 15 }, mins: 3, play: { act: 'scrub' }, secs: 2.6 },
+  brush: { name: 'Sink', menu: '🪥 Brush your teeth', verb: 'Brushing your teeth', fx: { hygiene: 20 }, moodlet: 'groomed', mins: 4, play: { act: 'drink' }, secs: 3 },
+  water: { name: 'Sink', menu: '💧 Drink some water', verb: 'Drinking water', fx: { hunger: 3, bladder: -6, energy: 3 }, mins: 2, play: { act: 'drink' }, secs: 2.4 },
+  mirror: { name: 'Mirror', menu: '🪞 Check yourself out', verb: 'Checking the mirror', fx: { fun: 4 }, moodlet: 'groomed', mins: 3, play: { act: 'lookaround' }, secs: 3 },
+  speech: { name: 'Mirror', menu: '🗣 Practice a speech', verb: 'Practicing in the mirror', fx: { fun: 6, social: 6 }, moodlet: 'groomed', mins: 15, play: { act: 'talk' }, secs: 3.4 },
+  snack: { name: 'Fridge', menu: '🥪 Grab a snack', verb: 'Grabbing a snack', fx: { hunger: 22 }, moodlet: 'snack', mins: 5, play: { act: 'eat' }, secs: 3 },
+  quickmeal: { name: 'Fridge', menu: '🥗 Have a quick meal', verb: 'Having a quick meal', fx: { hunger: 45, fun: 2 }, moodlet: 'fed', mins: 15, play: { act: 'eat' }, secs: 3.6 },
+  fdrink: { name: 'Fridge', menu: '🥤 Get a drink', verb: 'Getting a drink', fx: { hunger: 6, energy: 4, bladder: -10 }, mins: 3, play: { act: 'drink' }, secs: 2.6 },
+  cooksnack: { name: 'Stove', menu: '🍳 Cook a quick snack', verb: 'Cooking a snack', fx: { hunger: 35, fun: 3 }, moodlet: 'snack', mins: 20, play: { act: 'cook', then: 'eat' }, secs: 3.6 },
+  stovefeast: { name: 'Stove', menu: '🍗 Cook a big meal', verb: 'Cooking a big meal', fx: { hunger: 100, fun: 10 }, moodlet: 'fed', mins: 90, play: { act: 'cook', then: 'eat' }, secs: 4.5 },
+  tvgames: { name: 'TV', menu: '🎮 Play video games', verb: 'Playing video games', fx: { fun: 55, energy: -4, social: 2 }, moodlet: 'gamed', mins: 60, play: { sit: true }, secs: 3 },
+  tvnews: { name: 'TV', menu: '📰 Watch the news', verb: 'Watching the news', fx: { fun: 15 }, moodlet: 'tv', mins: 30, play: { sit: true }, secs: 3 },
+  relax: { name: 'Couch', menu: '🛋 Sit and relax', verb: 'Relaxing', fx: { energy: 10, fun: 10 }, moodlet: 'relaxed', mins: 30, play: { sit: true }, secs: 3 },
+  sleep: { name: 'Bed', menu: '🛏 Sleep', verb: 'Sleeping', fx: { energy: 100, hunger: -25, bladder: -45, hygiene: -15 }, moodlet: 'rested', sleep: true, play: { act: 'lie' }, secs: 2 },
+  bednap: { name: 'Bed', menu: '😴 Take a nap', verb: 'Napping', fx: { energy: 40, hunger: -6, bladder: -10 }, moodlet: 'napped', mins: 90, play: { act: 'lie' }, secs: 4 },
+  bedrelax: { name: 'Bed', menu: '📖 Relax on the bed', verb: 'Relaxing on the bed', fx: { energy: 12, fun: 12 }, moodlet: 'relaxed', mins: 30, play: { act: 'sitground' }, secs: 3.4 },
+  pcweb: { name: 'Computer', menu: '🌐 Browse the web', verb: 'Browsing', fx: { fun: 8 }, mins: 0, web: true, play: { act: 'use' }, secs: .4 },
+  pcgames: { name: 'Computer', menu: '🕹 Play computer games', verb: 'Playing computer games', fx: { fun: 45, energy: -3 }, moodlet: 'gamed', mins: 45, play: { act: 'use' }, secs: 3.4 },
+  // the birthday cake (cake.js): it sits on the counter until someone blows out the candles (owner, 2026-12-17)
+  bakecake: { name: 'Stove', menu: '🎂 Bake a birthday cake', verb: 'Baking a birthday cake', fx: { fun: 8 }, mins: 75, cake: true, play: { act: 'cook', then: 'show' }, secs: 5 },
+  getcake: { name: 'Fridge', menu: '🎂 Get out a birthday cake', verb: 'Getting out a birthday cake', fx: {}, mins: 3, cake: true, play: { act: 'use', then: 'show' }, secs: 2.6 },
+  pcwork: { name: 'Computer', menu: '💼 Work on the business', verb: 'Working', fx: { fun: -5, energy: -6 }, moodlet: 'work', mins: 60, play: { act: 'use' }, secs: 3.4 },
 };
+// What a tap on each thing offers (owner, 2026-12-13: "tapping the toilet uses the toilet and tapping the shower uses the
+// shower, with no menu… Sims-style pie menus on objects with several actions"). One action = he walks over and does it; more
+// than one = the pie menu. The first one is what the old single-choice menu used to offer.
+export const ACTIONS = {
+  toilet: ['toilet'], shower: ['shower'], restroom: ['restroom'], food: ['food'], coffee: ['coffee'],
+  sink: ['wash', 'brush', 'water', 'mirror', 'speech'], fridge: ['snack', 'quickmeal', 'fdrink', 'getcake'], stove: ['stove', 'cooksnack', 'stovefeast', 'bakecake'],
+  tv: ['tv', 'tvgames', 'tvnews'], nap: ['relax', 'nap'], bed: ['sleep', 'bednap', 'bedrelax'], pc: ['pcweb', 'pcgames', 'pcwork'],
+};
+export const actionsFor = (kind) => (ACTIONS[kind] || (USES[kind] ? [kind] : [])).filter((k) => USES[k]);
+export const isDirect = (it) => actionsFor(it.use).length <= 1;
 
 class Parts {
   constructor() { this.by = {}; }
@@ -71,7 +105,9 @@ function kit(P, nav, out, area, M) { // M = { inst, group, y }: real models when
     via: room && x >= room.x0 && x <= room.x1 && z >= room.z0 && z <= room.z1 ? room.via : undefined });
   const YAW = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
   // a real model at (x,z) facing the side you stand on; false if the catalog doesn't have it
-  const model = (key, x, z, face, yOff = 0) => { const o = M && M.inst && M.inst(key); if (!o) return false; o.position.set(x, M.y + yOff, z); o.rotation.y = YAW[face] || 0; M.group.add(o); return true; };
+  // bare: the fixture's use spot and walking-grid block only, no stand-in drawing (furnish.js places the real Blender models itself)
+  let BARE = false; const PB = { box: (...a) => BARE ? 0 : P.box(...a), cyl: (...a) => BARE ? 0 : P.cyl(...a) };
+  const model = (key, x, z, face, yOff = 0) => { if (BARE) return true; const o = M && M.inst && M.inst(key); if (!o) return false; o.position.set(x, M.y + yOff, z); o.rotation.y = YAW[face] || 0; M.group.add(o); return true; };
   return {
     block, model,
     // the room the next fixtures stand in (bathroom() sets it): its rectangle and doorway, 0.7 m out and 0.7 m in
@@ -95,26 +131,27 @@ function kit(P, nav, out, area, M) { // M = { inst, group, y }: real models when
     floor(x0, z0, x1, z1) { P.box('tile', x0, 0, z0, x1, .035, z1); },
     // fixtures: (x,z) is the fixture, face = direction you stand to use it ('n','s','e','w' = -z,+z,+x,-x)
     toilet(x, z, face) { const [dx, dz] = dir(face); const bx = x - dx * .25, bz = z - dz * .25;
-      if (!model('toilet', x, z, face)) P.box('porcelain', x - .2, 0, z - .2, x + .2, .42, z + .2); P.box('porcelain', bx - (dz ? .22 : .09), .42, bz - (dx ? .22 : .09), bx + (dz ? .22 : .09), .85, bz + (dx ? .22 : .09));
+      if (!model('toilet', x, z, face)) PB.box('porcelain', x - .2, 0, z - .2, x + .2, .42, z + .2); PB.box('porcelain', bx - (dz ? .22 : .09), .42, bz - (dx ? .22 : .09), bx + (dz ? .22 : .09), .85, bz + (dx ? .22 : .09));
       block(x - .35, z - .35, x + .35, z + .35); spot('toilet', x, z, x + dx * .8, z + dz * .8, null, [x - .4, 0, z - .4, x + .4, 1.1, z + .4]); },
-    sink(x, z, face) { if (model('bathSink', x, z, face)) { model('mirror', x - dir(face)[0] * .32, z - dir(face)[1] * .32, face, 1.25); } else P.box('wood', x - .35, 0, z - .25, x + .35, .8, z + .25); P.box('porcelain', x - .3, .8, z - .22, x + .3, .88, z + .22);
-      const [dx, dz] = dir(face); if (!M || !M.inst || !M.inst('bathSink')) P.box('steel', x - dx * .18 - .03, .88, z - dz * .18 - .03, x - dx * .18 + .03, 1.08, z - dz * .18 + .03);
+    sink(x, z, face) { if (model('bathSink', x, z, face)) { model('mirror', x - dir(face)[0] * .32, z - dir(face)[1] * .32, face, 1.25); } else PB.box('wood', x - .35, 0, z - .25, x + .35, .8, z + .25); PB.box('porcelain', x - .3, .8, z - .22, x + .3, .88, z + .22);
+      const [dx, dz] = dir(face); if (!BARE && (!M || !M.inst || !M.inst('bathSink'))) PB.box('steel', x - dx * .18 - .03, .88, z - dz * .18 - .03, x - dx * .18 + .03, 1.08, z - dz * .18 + .03);
       block(x - .4, z - .3, x + .4, z + .3); spot('sink', x, z, x + dx * .8, z + dz * .8, null, [x - .4, 0, z - .35, x + .4, 1.9, z + .35]); },
     shower(x0, z0, x1, z1, face) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, [dx, dz] = dir(face);
-      if (!model('shower', cx, cz, face)) { P.box('tile', x0, 0, z0, x1, .08, z1); P.box('glass', x0, .08, z0, x1, 2.1, z1); } else P.box('tile', x0, 0, z0, x1, .01, z1);
-      if (!M || !M.inst) P.cyl('steel', cx - dx * .4, cz - dz * .4, .1, 1.95, 2.0);
+      if (!model('shower', cx, cz, face)) { PB.box('tile', x0, 0, z0, x1, .08, z1); PB.box('glass', x0, .08, z0, x1, 2.1, z1); } else PB.box('tile', x0, 0, z0, x1, .01, z1);
+      if (!BARE && (!M || !M.inst)) PB.cyl('steel', cx - dx * .4, cz - dz * .4, .1, 1.95, 2.0);
       block(x0, z0, x1, z1); spot('shower', cx, cz, cx + dx * ((Math.abs(x1 - x0)) / 2 + .6), cz + dz * ((Math.abs(z1 - z0)) / 2 + .6), null, [x0, 0, z0, x1, 2.2, z1]); },
-    fridge(x, z, face) { const hasM = model('fridgeBig', x, z, face); if (!hasM) P.box('steel', x - .45, 0, z - .4, x + .45, 1.9, z + .4); const [dx, dz] = dir(face); if (!hasM) P.box('dark', x + dx * .41 - (dz ? .3 : .01), 1.1, z + dz * .41 - (dx ? .3 : .01), x + dx * .41 + (dz ? .3 : .01), 1.12, z + dz * .41 + (dx ? .3 : .01));
+    fridge(x, z, face) { const hasM = model('fridgeBig', x, z, face); if (!hasM) PB.box('steel', x - .45, 0, z - .4, x + .45, 1.9, z + .4); const [dx, dz] = dir(face); if (!hasM) PB.box('dark', x + dx * .41 - (dz ? .3 : .01), 1.1, z + dz * .41 - (dx ? .3 : .01), x + dx * .41 + (dz ? .3 : .01), 1.12, z + dz * .41 + (dx ? .3 : .01));
       block(x - .5, z - .45, x + .5, z + .45); spot('fridge', x, z, x + dx * 1.1, z + dz * 1.1, null, [x - .5, 0, z - .45, x + .5, 2, z + .45]); },
-    stove(x, z, face) { if (!model('stove', x, z, face)) { P.box('steel', x - .4, 0, z - .35, x + .4, .9, z + .35); P.box('dark', x - .38, .9, z - .33, x + .38, .93, z + .33);
-      for (const [a, b] of [[-.18, -.15], [.18, -.15], [-.18, .15], [.18, .15]]) P.cyl('glow', x + a, z + b, .08, .93, .945, 10); }
+    stove(x, z, face) { if (!model('stove', x, z, face)) { PB.box('steel', x - .4, 0, z - .35, x + .4, .9, z + .35); PB.box('dark', x - .38, .9, z - .33, x + .38, .93, z + .33);
+      for (const [a, b] of [[-.18, -.15], [.18, -.15], [-.18, .15], [.18, .15]]) PB.cyl('glow', x + a, z + b, .08, .93, .945, 10); }
       const [dx, dz] = dir(face); block(x - .45, z - .4, x + .45, z + .4); spot('stove', x, z, x + dx * 1, z + dz * 1, null, [x - .45, 0, z - .4, x + .45, 1.1, z + .4]); },
     counter(x0, z0, x1, z1, face = 's') {
       const along = Math.abs(x1 - x0) >= Math.abs(z1 - z0), len = along ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len));
-      let ok = M && M.inst && M.inst('cab');
+      let ok = BARE || (M && M.inst && M.inst('cab'));
       if (ok) for (let i = 0; i < n; i++) { const t = (i + .5) / n; model(i === 1 ? 'kSink' : 'cab', along ? x0 + (x1 - x0) * t : (x0 + x1) / 2, along ? (z0 + z1) / 2 : z0 + (z1 - z0) * t, face); }
-      else { P.box('wood', x0, 0, z0, x1, .86, z1); P.box('counter', x0 - .02, .86, z0 - .02, x1 + .02, .92, z1 + .02); }
+      else { PB.box('wood', x0, 0, z0, x1, .86, z1); PB.box('counter', x0 - .02, .86, z0 - .02, x1 + .02, .92, z1 + .02); }
       block(x0, z0, x1, z1); },
+    bare(on = true) { BARE = !!on; },
     sign(txt) { return txt; },
     spot,
   };
@@ -145,6 +182,9 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
 
   // ---- homes: bathroom in the front-left corner (toilet, sink, shower); the kitchen gets a fridge and a stove
   for (const [id, h] of Object.entries(homes)) {
+    // interior.js homes lay out their own fixtures, floor by floor (built into that floor's furniture group, so they hide with it);
+    // each spot remembers its floor, and here() offers only the floor he is on
+    if (h.floors) { if (h.fixtures) h.fixtures((fi, fn) => { const n0 = spots.length; area('home:' + id, h.floors[fi].nav, h.floors[fi].furniture, h.floors[fi].y, fn); for (let i = n0; i < spots.length; i++) spots[i].floor = fi; }); continue; }
     const X = h.ox, Z = h.oz;
     area('home:' + id, h.nav, groups['home:' + id], 0, (k) => {
       bathroom(k, { x0: X - 7, z0: Z + 1.2, x1: X - 3.4, z1: Z + 5, door: { side: 'e', at: Z + 3.2 }, open: ['w', 's'] }, true);
@@ -197,25 +237,21 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
   });
   // ---- the city: public restrooms + food stands (tower plaza, the park)
   area('city', world.nav, groups.city, 0, (k) => {
-    const kiosk = (x0, z0, x1, z1, use, label, color) => {
-      const P2 = new Parts(); const k2 = kit(P2, null, [], 'city');
-      P2.box(color, x0, 0, z0, x1, 2.6, z1); P2.box('dark', x0 - .2, 2.6, z0 - .2, x1 + .2, 2.8, z1 + .2); P2.flush(groups.city);
-      k.block(x0 - .2, z0 - .2, x1 + .2, z1 + .2);
-      const cx = (x0 + x1) / 2; k.spot(use, cx, z1, cx, z1 + 1.2, label, [x0 - .2, 0, z0 - .2, x1 + .2, 2.8, z1 + .2]);
-    };
-    kiosk(7.4, -15.6, 10.6, -13, 'restroom', 'Public restroom', 'wall');
-    kiosk(39.6, -15.4, 43, -13.2, 'food', 'Food cart', 'red');
-    kiosk(-78, 107.4, -72.6, 111, 'restroom', 'Park restroom', 'wall');
-    kiosk(-68, 126, -64.6, 128.4, 'food', 'Food truck', 'yellow');
+    // the buildings themselves are Blender models (fronts.js STANDS); here: what he can use and where he can't walk
+    for (const s of Object.values(STANDS)) {
+      const x0 = s.x - s.w / 2, x1 = s.x + s.w / 2, z0 = s.z - s.d / 2, z1 = s.z + s.d / 2;
+      k.block(x0 - .1, z0 - .1, x1 + .1, z1 + .1);
+      k.spot(s.use, s.x, z1, s.x, z1 + 1.2, s.label, [x0 - .2, 0, z0 - .2, x1 + .2, 2.9, z1 + .4]);
+    }
   });
   return {
     groups, spots,
-    signs: [['🚻 RESTROOM', 9, 3.4, -14.3], ['🌭 FOOD', 41.3, 3.4, -14.3], ['🚻 RESTROOM', -75.3, 3.4, 109.2], ['🌮 FOOD', -66.3, 3.4, 127.2]],
+signs: Object.values(STANDS).map((s) => [s.sign, s.x, s.id === 'food_truck' ? 4.4 : 3.9, s.z]),
     // spots usable where the player is now
     here(mode, homeId) {
       const want = mode === 'home' ? 'home:' + homeId : mode;
       return spots.filter((s) => mode === 'city' ? !s.area.startsWith('home') && s.area !== 'cave' && s.area !== 'lab' && s.area !== 'office'
-        : mode === 'office' ? s.area === 'office' : s.area === want);
+        : mode === 'office' ? s.area === 'office' : s.area === want && (s.floor == null || !homes[homeId] || (homes[homeId].floor || 0) === s.floor));
     },
     setMode(mode, homeId) {
       groups.city.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave'; groups.lab.visible = mode === 'lab';

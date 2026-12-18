@@ -1,0 +1,409 @@
+// Multi-room, multi-floor interiors (owner, 2026-12-17: "every building gets real interiors: rooms, multiple floors, detail",
+// "no blocks and cylinders at all", "utmost detail"). A home is built from a PLAN in its own metres (x east, z south, y up) and
+// placed at (ox, y0, oz) in the world: physically on top of a tower (the penthouse) or inside its own house, so the windows
+// look at the real city. Everything architectural is real profile work, not boxes: walls carry a two-step baseboard and a cove
+// crown moulding on each painted face; every doorway gets an architrave on both faces, a jamb lining and a panelled door with a
+// lever handle; windows get a frame, sash, glazing bar, stool and apron; glass curtain walls get bronze mullions, a head and a
+// sill channel; stairs get bullnosed treads, risers, cut stringers, glass balustrade on stand-offs and a round handrail.
+// Floors are photo materials (marble, oak, herringbone, carpet, tile) laid per room with marble saddles in the doorways.
+// One walk grid per floor (util.js Nav is 2D); stairs are a tap-to-climb point at each end. Ceilings and their downlights are
+// drawn only when the camera is below them (the game looks down into the rooms like The Sims). The returned object is the home
+// contract main.js / amenities.js / lifeplay.js already use (nav, spawn, door, pc, bed, meshes, lights, ox, oz) plus floors,
+// floorY, setFloor and exit.
+import * as THREE from 'three';
+import {Nav} from './util.js';
+import {surface} from './pbr.js';
+import {cutaway} from './textures.js';
+
+// ---------------------------------------------------------------- geometry buckets (one merged mesh per material)
+class Geo{
+  constructor(){this.b=new Map();}
+  get(k){let g=this.b.get(k);if(!g){g={p:[],n:[],u:[],c:[]};this.b.set(k,g);}return g;}
+  // one triangle with a shared flat normal; vertices given in any order, wound to face n
+  tri(k,a,b,c,n,ua,ub,uc,col){const g=this.get(k);const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+    const gx=e1[1]*e2[2]-e1[2]*e2[1],gy=e1[2]*e2[0]-e1[0]*e2[2],gz=e1[0]*e2[1]-e1[1]*e2[0];
+    if(gx*n[0]+gy*n[1]+gz*n[2]<0){[b,c]=[c,b];[ub,uc]=[uc,ub];}
+    g.p.push(...a,...b,...c);for(let i=0;i<3;i++){g.n.push(...n);g.c.push(...(col||WHITE));}g.u.push(...ua,...ub,...uc);}
+  quad(k,a,b,c,d,n,uv,col){this.tri(k,a,b,c,n,uv[0],uv[1],uv[2],col);this.tri(k,a,c,d,n,uv[0],uv[2],uv[3],col);}
+  // an axis-aligned slab with world-space UVs (tile = metres per texture repeat); faces: which of the six to draw; col(n) per face
+  box(k,x0,y0,z0,x1,y1,z1,{tile=1,faces='xXyYzZ',col}={}){const c=n=>col?col(n):null,t=tile;
+    if(faces.includes('Y'))this.quad(k,[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],[0,1,0],[[x0/t,z0/t],[x1/t,z0/t],[x1/t,z1/t],[x0/t,z1/t]],c([0,1,0]));
+    if(faces.includes('y'))this.quad(k,[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0],[[x0/t,z0/t],[x1/t,z0/t],[x1/t,z1/t],[x0/t,z1/t]],c([0,-1,0]));
+    if(faces.includes('X'))this.quad(k,[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],[1,0,0],[[z0/t,y0/t],[z0/t,y1/t],[z1/t,y1/t],[z1/t,y0/t]],c([1,0,0]));
+    if(faces.includes('x'))this.quad(k,[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1],[-1,0,0],[[z0/t,y0/t],[z0/t,y1/t],[z1/t,y1/t],[z1/t,y0/t]],c([-1,0,0]));
+    if(faces.includes('Z'))this.quad(k,[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1],[[x0/t,y0/t],[x1/t,y0/t],[x1/t,y1/t],[x0/t,y1/t]],c([0,0,1]));
+    if(faces.includes('z'))this.quad(k,[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[0,0,-1],[[x0/t,y0/t],[x1/t,y0/t],[x1/t,y1/t],[x0/t,y1/t]],c([0,0,-1]));}
+  // sweep a 2D profile (points [x,y] in the frame X,Y) from P0 to P1. closed: profile is a loop; caps: close both ends (flat).
+  // Each profile edge's normal points away from the profile's centroid (mouldings, rails, mullions are all near-convex).
+  sweep(k,P0,P1,X,Y,prof,{closed=false,caps=false,tile=1,col,smooth=false}={}){
+    const L=Math.hypot(P1[0]-P0[0],P1[1]-P0[1],P1[2]-P0[2]);if(L<1e-5)return;const D=[(P1[0]-P0[0])/L,(P1[1]-P0[1])/L,(P1[2]-P0[2])/L];
+    const at=(P,p)=>[P[0]+X[0]*p[0]+Y[0]*p[1],P[1]+X[1]*p[0]+Y[1]*p[1],P[2]+X[2]*p[0]+Y[2]*p[1]];
+    let cx=0,cy=0;for(const p of prof){cx+=p[0];cy+=p[1];}cx/=prof.length;cy/=prof.length;
+    const nOf=(p,q)=>{let nx=q[1]-p[1],ny=-(q[0]-p[0]);const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;const mx=(p[0]+q[0])/2-cx,my=(p[1]+q[1])/2-cy;if(nx*mx+ny*my<0){nx=-nx;ny=-ny;}
+      return [X[0]*nx+Y[0]*ny,X[1]*nx+Y[1]*ny,X[2]*nx+Y[2]*ny];};
+    const m=prof.length,last=closed?m:m-1;let v=0;
+    for(let i=0;i<last;i++){const p=prof[i],q=prof[(i+1)%m],sl=Math.hypot(q[0]-p[0],q[1]-p[1]);const n=nOf(p,q);
+      this.quad(k,at(P0,p),at(P1,p),at(P1,q),at(P0,q),n,[[0,v/tile],[L/tile,v/tile],[L/tile,(v+sl)/tile],[0,(v+sl)/tile]],col);v+=sl;}
+    if(caps){const fan=(P,n)=>{const c=at(P,[cx,cy]);for(let i=0;i<m;i++){const p=prof[i],q=prof[(i+1)%m];this.tri(k,c,at(P,p),at(P,q),n,[cx,cy],p,q,col);}};
+      fan(P0,[-D[0],-D[1],-D[2]]);fan(P1,D);}}
+  // a rectangle loop of a moulding profile (door / panel / window surrounds): corners mitred by running each side to the
+  // outer corner (the profile is extended to its own width), frame in the plane U (right) / V (up), N (out of the face)
+  frame(k,C,U,V,N,w,h,prof,o={}){const pw=Math.max(...prof.map(p=>p[0]));const A=(a,b)=>[C[0]+U[0]*a+V[0]*b,C[1]+U[1]*a+V[1]*b,C[2]+U[2]*a+V[2]*b];
+    const neg=v=>v.map(x=>-x);const hw=w/2,hh=h/2;
+    // each side: profile x runs outward from the opening (away from its centre), y = out of the face
+    this.sweep(k,A(-hw-pw,hh),A(hw+pw,hh),V,N,prof,o);           // top: outward = +V
+    this.sweep(k,A(-hw-pw,-hh),A(hw+pw,-hh),neg(V),N,prof,o);     // bottom
+    this.sweep(k,A(-hw,-hh),A(-hw,hh),neg(U),N,prof,o);           // left
+    this.sweep(k,A(hw,-hh),A(hw,hh),U,N,prof,o);}                 // right
+  // any three geometry, transformed
+  add(k,geo,mat4,col){const g=geo.index?geo.toNonIndexed():geo;g.applyMatrix4(mat4);const P=g.attributes.position.array,N=g.attributes.normal?g.attributes.normal.array:null,U=g.attributes.uv?g.attributes.uv.array:null;
+    const b=this.get(k);for(let i=0;i<P.length/3;i++){b.p.push(P[i*3],P[i*3+1],P[i*3+2]);b.n.push(N?N[i*3]:0,N?N[i*3+1]:1,N?N[i*3+2]:0);b.u.push(U?U[i*2]:0,U?U[i*2+1]:0);b.c.push(...(col||WHITE));}
+    g.dispose();if(g!==geo)geo.dispose();}
+  meshes(mats){const out=[];for(const [k,g] of this.b){if(!g.p.length)continue;const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(g.n,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(g.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(g.c,3));geo.computeBoundingSphere();
+    const m=new THREE.Mesh(geo,mats(k));m.name='int:'+k;m.castShadow=!/glass|ceil|light/.test(k);m.receiveShadow=true;out.push(m);}return out;}
+}
+const WHITE=[1,1,1];const hex=h=>{const c=new THREE.Color(h);return [c.r,c.g,c.b];};
+
+// ---------------------------------------------------------------- profiles (metres): x = out of the surface / outward, y = up / along
+// baseboard: a 12.5 cm two-step board with a bead and a cove at the top
+const BASE=[[0,0],[.018,0],[.018,.088],[.014,.094],[.014,.104],[.009,.11],[.006,.12],[.0,.125]];
+// crown: a 9 cm cove with a fillet top and bottom (y measured down from the ceiling, so negative)
+const CROWN=(()=>{const p=[[0,-.092],[.006,-.092],[.006,-.084]];for(let i=0;i<=8;i++){const a=i/8*Math.PI/2;p.push([.006+.062*(1-Math.cos(a)),-.084+.068*Math.sin(a)]);}p.push([.074,-.012],[.074,0],[0,0]);return p;})();
+// architrave: 7 cm, back band + ogee-ish step + bead toward the opening (x = outward from the opening edge, y = out of the wall)
+const CASE=[[0,0],[0,.012],[.006,.016],[.012,.016],[.016,.012],[.05,.014],[.062,.022],[.07,.022],[.07,0]];
+// panel moulding round a door's recessed panel (x = out over the stile, y = out of the leaf)
+const BOLECTION=[[0,0],[.0,.004],[.006,.009],[.014,.009],[.02,.004],[.022,0]];
+// window stool (the inside sill): x = into the room, y = up
+const STOOL=[[-.02,-.025],[.055,-.025],[.062,-.019],[.064,-.009],[.06,0],[-.02,0]];
+const roundProf=(r,seg=10)=>{const p=[];for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2;p.push([Math.cos(a)*r,Math.sin(a)*r]);}return p;};
+const roundRect=(w,h,r,seg=3)=>{const p=[];const c=[[w/2-r,h/2-r,0],[-w/2+r,h/2-r,1],[-w/2+r,-h/2+r,2],[w/2-r,-h/2+r,3]];for(const [cx,cy,q] of c)for(let i=0;i<=seg;i++){const a=(q+i/seg)*Math.PI/2;p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return p;};
+
+// ---------------------------------------------------------------- materials
+const MATDEF={
+  paint:()=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,vertexColors:true}),                 // walls, tinted per face
+  trim:()=>new THREE.MeshStandardMaterial({color:0xf6f3ec,roughness:.38,vertexColors:true}),                  // satin enamel woodwork
+  door:()=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:.42,vertexColors:true}),
+  brass:()=>new THREE.MeshStandardMaterial({color:0xc9a15a,roughness:.28,metalness:1}),
+  chrome:()=>new THREE.MeshStandardMaterial({color:0xdfe3e8,roughness:.12,metalness:1}),
+  bronze:()=>new THREE.MeshStandardMaterial({color:0x3b3530,roughness:.35,metalness:.85}),
+  steel:()=>new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:.3,metalness:.9}),
+  glass:()=>new THREE.MeshPhysicalMaterial({color:0xdde9ee,roughness:.04,metalness:0,transmission:0,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6}),
+  railglass:()=>new THREE.MeshPhysicalMaterial({color:0xcfe3dc,roughness:.05,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide}),
+  ceil:()=>new THREE.MeshStandardMaterial({color:0xfbfaf7,roughness:.95,emissive:0xfff6ea,emissiveIntensity:.22}),   // a little bounce light (the sun never reaches a ceiling)
+  light:()=>new THREE.MeshBasicMaterial({color:0xfff2d6,toneMapped:false}),
+  slab:()=>new THREE.MeshStandardMaterial({color:0xd9d6cf,roughness:.9}),
+};
+const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughness:.5},1.1],walnut:['walnut',{},1.6],parquet:['parquet',{},2.4],
+  marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],
+  carpet:['carpet',{roughness:1},1.2],carpetw:['carpetw',{roughness:1},1.2],tile:['bathtile',{roughness:.3},1.2],porcelain:['porcelain',{roughness:.25},1.8],terrazzo:['terrazzo',{roughness:.3},2.4],
+  epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
+const matCache={};
+function matFor(k){if(matCache[k])return matCache[k];let m;
+  if(k.startsWith('floor:')){const [name,o]=FLOORDEF[k.slice(6)]||FLOORDEF.oak;m=surface(name,{...o});}
+  else if(k.startsWith('wallsurf:')){m=surface(k.slice(9),{roughness:.45});}
+  else m=(MATDEF[k]||MATDEF.paint)();
+  // the shell drops with the walls (Sims walls up / cutaway / down); floors, ceilings, their lamps and the roof slab don't
+  if(!k.startsWith('floor:')&&k!=='light'&&k!=='ceil'&&k!=='slab')cutaway(m,{wall:true});
+  else if(k==='ceil'||k==='slab')cutaway(m);
+  return matCache[k]=m;}
+const tileOf=k=>k.startsWith('floor:')?((FLOORDEF[k.slice(6)]||FLOORDEF.oak)[2]):1;
+
+// ---------------------------------------------------------------- the builder
+// plan: {name, floors:[{y, h, rooms:[{id,name,x0,z0,x1,z1,floor,wall,ceil?,lights?}], walls:[{a:[x,z],b:[x,z],t?,l?,r?,
+//   open:[{at,w,h?,kind:'door'|'arch'|'pass'|'window',sill?,leaf?,swing?}], glass?, half?}], stairs:[{x,z,dir,w,to,rail}]}],
+//   spawn:[x,z,floor], exit:{...}, door:[x,z,floor]}   (all plan coordinates are local metres)
+// o: {ox, oz, y0, area, physical, sign}
+export function buildInterior(scene,plan,o={}){
+  const OX=o.ox||0,OZ=o.oz||0,Y0=o.y0||0;const X=x=>OX+x,Z=z=>OZ+z;
+  const root=new THREE.Group();root.name='interior:'+(plan.name||'home');scene.add(root);
+  const floors=[];
+  // the plan's bounds (every floor), for the nav grids
+  let bx0=1e9,bz0=1e9,bx1=-1e9,bz1=-1e9;for(const f of plan.floors)for(const r of f.rooms){bx0=Math.min(bx0,r.x0);bz0=Math.min(bz0,r.z0);bx1=Math.max(bx1,r.x1);bz1=Math.max(bz1,r.z1);}
+  const CELL=plan.cell||.25;
+  plan.floors.forEach((F,fi)=>{
+    const fy=Y0+F.y,H=F.h||3.0;const g=new Geo(),gc=new Geo();LEAVES=[];
+    const nav=new Nav(X(bx0-1),Z(bz0-1),Math.ceil((bx1-bx0+2)/CELL),Math.ceil((bz1-bz0+2)/CELL),CELL);
+    // everything starts closed; rooms open their floor (a nav cell is walkable only inside a room)
+    nav.block(X(bx0-1),Z(bz0-1),X(bx1+1),Z(bz1+1),0);
+    const roomAt=(x,z)=>F.rooms.find(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
+    // ---- floors (photo material per room, a slab edge under it) and ceilings
+    for(const r of F.rooms){if(r.void)continue;const k='floor:'+(r.floor||'oak'),t=tileOf(k);
+      g.box(k,X(r.x0),fy-.02,Z(r.z0),X(r.x1),fy,Z(r.z1),{tile:t,faces:'Y'});
+      g.box('slab',X(r.x0),fy-.32,Z(r.z0),X(r.x1),fy-.02,Z(r.z1),{faces:'y'});
+      nav.block(X(r.x0),Z(r.z0),X(r.x1),Z(r.z1),1);   // the whole room; its walls (and glass, rails) block their own strips below
+      // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
+      if(r.ceil!==false){gc.box('ceil',X(r.x0),fy+H,Z(r.z0),X(r.x1),fy+H+.02,Z(r.z1),{faces:'y'});
+        const nx=Math.max(1,Math.round((r.x1-r.x0)/1.9)),nz=Math.max(1,Math.round((r.z1-r.z0)/1.9));
+        if(r.lights!==false)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const lx=X(r.x0+(i+.5)*(r.x1-r.x0)/nx),lz=Z(r.z0+(j+.5)*(r.z1-r.z0)/nz);
+          const ring=new THREE.TorusGeometry(.055,.008,6,20);gc.add('trim',ring,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.004,lz));
+          const lamp=new THREE.CircleGeometry(.05,20);gc.add('light',lamp,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.006,lz));}}}
+    // ---- walls
+    const wallCol=(r,def)=>hex((r&&r.wall)||def||'#ece7de');
+    for(const W of F.walls||[]){const [ax,az]=W.a,[bx,bz]=W.b,t=W.t||.14,L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;
+      const ux=(bx-ax)/L,uz=(bz-az)/L,nx=-uz,nz=ux;   // n = the wall's "left" side
+      const hgt=W.half?1.05:H;
+      // which room is on each side (for its paint colour and whether it gets trim): sampled 0.3 m off the wall's middle
+      const mx=(ax+bx)/2,mz=(az+bz)/2,RL=roomAt(mx+nx*.3,mz+nz*.3),RR=roomAt(mx-nx*.3,mz-nz*.3);
+      const colL=W.l?hex(W.l):wallCol(RL),colR=W.r?hex(W.r):wallCol(RR);
+      const P=(s,y,side)=>[X(ax+ux*s+nx*side*t/2),fy+y,Z(az+uz*s+nz*side*t/2)];
+      if(W.glass||W.rail){(W.rail?railing:curtain)(g,W,{ax,az,ux,uz,nx,nz,L,fy,H,X,Z,t});
+        const g0=[ax,az],g1=[bx,bz];nav.block(X(Math.min(g0[0],g1[0])-.3),Z(Math.min(g0[1],g1[1])-.3),X(Math.max(g0[0],g1[0])+.3),Z(Math.max(g0[1],g1[1])+.3),0);
+        for(const op of W.open||[]){const w=op.w||1.8,s0=op.at-w/2+.1,s1=op.at+w/2-.1;const xa=ax+ux*s0,za=az+uz*s0,xb=ax+ux*s1,zb=az+uz*s1;
+          nav.block(X(Math.min(xa,xb)-Math.abs(nx)*.4),Z(Math.min(za,zb)-Math.abs(nz)*.4),X(Math.max(xa,xb)+Math.abs(nx)*.4),Z(Math.max(za,zb)+Math.abs(nz)*.4),1);}
+        continue;}
+      const opens=[...(W.open||[])].sort((p,q)=>p.at-q.at);
+      // solid stretches between the openings, then the parts above and below each opening
+      const seg=(s0,s1,y0,y1)=>{if(s1-s0<.005||y1-y0<.005)return;wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,s0===0,s1===L);};
+      let cur=0;for(const op of opens){const w=op.w||.9,s0=op.at-w/2,s1=op.at+w/2;seg(cur,s0,0,hgt);
+        const top=op.kind==='window'?(op.h||2.2):Math.min(hgt,op.h||(op.kind==='elevator'?2.3:2.1));if(op.kind!=='pass')seg(s0,s1,top,hgt);else seg(s0,s1,Math.min(hgt,op.h||2.4),hgt);
+        if(op.kind==='window')seg(s0,s1,0,op.sill||.9);cur=s1;}
+      seg(cur,L,0,hgt);
+      // nav: the wall blocks its own strip; doors, arches and passes open again
+      const blk=(s0,s1,val)=>{const xa=ax+ux*s0,za=az+uz*s0,xb=ax+ux*s1,zb=az+uz*s1,pad=t/2+.18;
+        nav.block(X(Math.min(xa,xb)-Math.abs(nx)*pad),Z(Math.min(za,zb)-Math.abs(nz)*pad),X(Math.max(xa,xb)+Math.abs(nx)*pad),Z(Math.max(za,zb)+Math.abs(nz)*pad),val);};
+      blk(0,L,0);for(const op of opens)if(op.kind!=='window'&&op.kind!=='elevator'){const w=op.w||.9;blk(op.at-w/2+.08,op.at+w/2-.08,1);}
+      // trim along both faces (not on a half wall's top side, not across openings that reach the floor)
+      if(!W.half&&!W.bare){const runs=[];cur=0;for(const op of opens){if(op.kind==='window')continue;const w=op.w||.9,ex=op.kind==='door'?.07:op.kind==='elevator'?.11:0;runs.push([cur,op.at-w/2-ex]);cur=op.at+w/2+ex;}runs.push([cur,L]);
+        for(const side of[1,-1]){const col=side>0?colL:colR,R=side>0?RL:RR;if(!R)continue;const N=[nx*side,0,nz*side];
+          for(const [s0,s1] of runs)if(s1-s0>.02){g.sweep('trim',P(s0-.02,0,side),P(s1+.02,0,side),N,[0,1,0],BASE,{col:hex(R.trim||'#f6f3ec')});}
+          if(R.crown!==false)g.sweep('trim',P(-.08,H,side),P(L+.08,H,side),N,[0,1,0],CROWN,{col:hex(R.trim||'#f6f3ec')});}}
+      // openings: jamb linings, architraves, doors, windows
+      for(const op of opens){const w=op.w||.9;
+        if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR);}
+        else if(op.kind==='door'||op.kind==='arch'){const top=Math.min(hgt,op.h||2.1);opening(g,P,ux,uz,nx,nz,t,op.at,w,top,RL,RR,op.kind==='door'?op:null);}
+        if(op.kind==='window')windowIn(g,P,ux,uz,nx,nz,t,op.at,w,op.sill||.9,op.h||2.2,RL,RR);
+        if(op.kind==='elevator')elevator(g,P,ux,uz,nx,nz,t,op.at,w,Math.min(hgt,op.h||2.3));}}
+    // ---- stairs (from this floor up to floor `to`)
+    for(const S of F.stairs||[])stair(g,S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
+    // ---- door thresholds: a marble saddle wherever two rooms with different floors meet in a doorway
+    for(const W of F.walls||[])if(!W.glass&&!W.rail)for(const op of W.open||[]){if(op.kind==='window'||op.kind==='elevator')continue;const [ax,az]=W.a,[bx,bz]=W.b,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,t=(W.t||.14),w=op.w||.9;
+      const cx=ax+ux*op.at,cz=az+uz*op.at;const x0=cx-Math.abs(ux)*w/2-Math.abs(uz)*t/2,x1=cx+Math.abs(ux)*w/2+Math.abs(uz)*t/2,z0=cz-Math.abs(uz)*w/2-Math.abs(ux)*t/2,z1=cz+Math.abs(uz)*w/2+Math.abs(ux)*t/2;
+      g.box('floor:marble',X(x0),fy,Z(z0),X(x1),fy+.008,Z(z1),{tile:1.6,faces:'YxXzZ'});}
+    // ---- meshes
+    const grp=new THREE.Group();grp.name=`interior:${plan.name}:floor${fi}`;root.add(grp);
+    for(const m of g.meshes(matFor))grp.add(m);
+    // doors on hinges: open to 95 deg in their swing direction when anyone is within reach of the doorway, back to ajar after
+    const doors=LEAVES.map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);grp.add(pv);
+      return {pv,closed:L.closed,dir:L.dir,ajar:L.ajar,mid:L.mid,a:L.ajar};});LEAVES=[];
+    const cg=new THREE.Group();cg.name='ceiling';grp.add(cg);for(const m of gc.meshes(matFor)){m.castShadow=false;cg.add(m);}
+    // furniture group for this floor (the home's own builder fills it)
+    const fur=new THREE.Group();fur.name='furniture';grp.add(fur);
+    // room lights: one warm light per big room (none in closets / halls), off the ceiling
+    const lights=[];for(const r of F.rooms){if(r.void||r.lamp===false)continue;const a=(r.x1-r.x0)*(r.z1-r.z0);if(a<9&&!r.lamp)continue;
+      const L=new THREE.PointLight(r.lampColor||0xffe2bd,r.lamp||(a>40?14:8),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+H-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
+    floors.push({i:fi,y:fy,h:H,nav,doors,group:grp,ceil:cg,furniture:fur,lights,rooms:F.rooms,stairs:F.stairs||[]});});
+  // ---- the roof (a physical home seen from outside): a slab over every top-floor room that has a ceiling, a parapet cap round
+  // the edge; hidden while he is inside (the camera looks down into the rooms)
+  const roof=new THREE.Group();roof.name='roof';root.add(roof);
+  if(o.physical){const TF=floors[floors.length-1],rg=new Geo(),ry=TF.y+TF.h+.02;
+    for(const r of TF.rooms){if(r.ceil===false||r.void)continue;rg.box('slab',X(r.x0),ry,Z(r.z0),X(r.x1),ry+.42,Z(r.z1),{faces:'Yy'});}
+    const PAR=roundRect(.34,.5,.03,2);
+    const edges=[[[bx0,bz0],[bx1,bz0]],[[bx1,bz0],[bx1,bz1]],[[bx1,bz1],[bx0,bz1]],[[bx0,bz1],[bx0,bz0]]];
+    for(const [[xa,za],[xb,zb]] of edges)rg.sweep('bronze',[X(xa),ry+.2,Z(za)],[X(xb),ry+.2,Z(zb)],[0,1,0],[ -(zb-za)/(Math.hypot(xb-xa,zb-za)), 0, (xb-xa)/Math.hypot(xb-xa,zb-za)],PAR,{closed:true,caps:true});
+    for(const m of rg.meshes(matFor))roof.add(m);}
+  // ---- the home object
+  let cur=0,inside=true;
+  const at=(p,f)=>({x:X(p[0]),z:Z(p[1]),floor:f??p[2]??0});
+  const home={name:plan.name,ox:OX,oz:OZ,y0:Y0,physical:!!o.physical,cutaway:true,area:o.area,floors,root,roof,
+    get floor(){return cur;},get nav(){return floors[cur].nav;},get floorY(){return floors[cur].y;},
+    meshes:o.physical?[]:[root],lights:o.physical?[]:floors.flatMap(f=>f.lights),furniture:floors[0].furniture,
+    setFloor(i){cur=Math.max(0,Math.min(floors.length-1,i));return this.refresh();},
+    // inside: the floors above his are hidden and the roof is off; outside (a physical home seen from the street): every floor's
+    // shell shows, no furniture, no room lights, the roof on
+    inside(v){inside=!!v;return this.refresh();},
+    get isInside(){return inside;},
+    refresh(){floors.forEach((f,j)=>{f.group.visible=inside?j<=cur:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===cur||j===cur-1);});roof.visible=!inside;return floors[cur];},
+    // the stairs on his floor stay whole when the walls drop: their xz boxes (world), at most 4
+    keepBoxes(){const f=floors[cur],out=[];for(const S of f.stairs){const e=stairEnds(S),w=(S.w||1.1)/2+.15;
+      const xs=[e.bottom[0],e.top[0]],zs=[e.bottom[1],e.top[1]];out.push([X(Math.min(...xs))-w,Z(Math.min(...zs))-w,X(Math.max(...xs))+w,Z(Math.max(...zs))+w]);}return out.slice(0,4);},
+    // ceilings only when the camera is under them (called every frame)
+    // swing the doors: people = [[x,z], ...] on this floor (him, the household)
+    update(dt,people){const f=floors[cur];if(!f||!inside)return;for(const d of f.doors){let near=false;for(const p of people)if(Math.hypot(p[0]-d.mid[0],p[1]-d.mid[1])<1.5){near=true;break;}
+      const tgt=near?1.66:d.ajar;if(Math.abs(d.a-tgt)>.002){d.a+=(tgt-d.a)*Math.min(1,dt*(near?5:2.2));d.pv.rotation.y=d.closed+d.dir*d.a;}}},
+    view(camY){for(const f of floors)f.ceil.visible=camY<f.y+f.h-.05;},
+    // stairs: the tap points at the bottom and top of each flight
+    stairPoints(){const out=[];floors.forEach((f,fi)=>{for(const S of f.stairs){const e=stairEnds(S);const y0=f.y,y1=floors[S.to].y,B=[X(e.bottom[0]),Z(e.bottom[1])],T=[X(e.top[0]),Z(e.top[1])];
+      // flight = the walk up (or down) the treads: foot of the flight at its floor, head of it at the other floor
+      out.push({floor:fi,to:S.to,x:B[0],z:B[1],go:[X(e.below[0]),Z(e.below[1])],land:[X(e.above[0]),Z(e.above[1])],flight:[[B[0],B[1],y0],[T[0],T[1],y1]]});
+      out.push({floor:S.to,to:fi,x:T[0],z:T[1],go:[X(e.above[0]),Z(e.above[1])],land:[X(e.below[0]),Z(e.below[1])],flight:[[T[0],T[1],y1],[B[0],B[1],y0]]});}});return out;},
+  };
+  // spots the game needs (main.js interactables0): the front door, the computer, the bed
+  // box = a size (square, 2.1 high) or [width, depth, height]; y from its floor (pick.js)
+  const spot=(p,box=1)=>{if(!p)return null;const s=at(p),[bw,bd,bh]=Array.isArray(box)?box:[box,box,2.1];return {x:s.x,z:s.z,floor:s.floor,go:[s.x+(p[3]||0),s.z+(p[4]||0)],box:[s.x-bw/2,0,s.z-bd/2,s.x+bw/2,bh,s.z+bd/2]};};
+  const sp=at(plan.spawn||[0,0,0]);home.spawn={x:sp.x,z:sp.z,floor:sp.floor};
+  home.door=spot(plan.door);home.pc=spot(plan.pc,.9);home.bed=spot(plan.bed,plan.bedBox||2.2);
+  home.exit=o.exit||null;
+  home.setFloor(home.spawn.floor||0);if(o.physical)home.inside(false);
+  return home;
+}
+
+// ---------------------------------------------------------------- pieces
+// a stretch of wall from s0 to s1 (along), y0 to y1, painted colL on the left face and colR on the right; open ends get a
+// rounded plaster end (bullnose) instead of a flat cut
+function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
+  const q=(side,col)=>{const N=[nx*side,0,nz*side];const a=P(s0,y0,side),b=P(s1,y0,side),c=P(s1,y1,side),d=P(s0,y1,side);g.quad('paint',a,b,c,d,N,[[s0,y0],[s1,y0],[s1,y1],[s0,y1]],col);};
+  q(1,colL);q(-1,colR);
+  // the top (only shows on half walls and in cut-away views): a plaster cap
+  const tL=P(s0,y1,1),tR=P(s1,y1,1),bR=P(s1,y1,-1),bL=P(s0,y1,-1);g.quad('paint',tL,tR,bR,bL,[0,1,0],[[0,0],[1,0],[1,1],[0,1]],hex('#f1ede6'));
+  // ends: a flat return (they meet other walls or a jamb lining covers them)
+  for(const [s,dir] of [[s0,-1],[s1,1]]){const N=[ux*dir,0,uz*dir];const a=P(s,y0,1),b=P(s,y0,-1),c=P(s,y1,-1),d=P(s,y1,1);g.quad('paint',a,b,c,d,N,[[0,y0],[t,y0],[t,y1],[0,y1]],colL);}
+  // the underside of a header over an opening
+  if(y0>.01){const a=P(s0,y0,1),b=P(s1,y0,1),c=P(s1,y0,-1),d=P(s0,y0,-1);g.quad('paint',a,b,c,d,[0,-1,0],[[0,0],[1,0],[1,1],[0,1]],colL);}}
+
+// a doorway: jamb linings on the three inner faces, an architrave on each painted face, and (doors) a panelled leaf with a lever
+// a modern rounded arch (owner 2026-12-17: "use big arches for a more modern look"): no casing, plaster wraps the opening. The
+// opening is a rectangle up to `top`; this fills the two upper corners (spandrels) on both faces down to a curve that springs
+// `rise` below the top, and lines the reveal: straight jambs to the springline, then a curved soffit.
+function roundArch(g,P,ux,uz,nx,nz,t,at,w,top,colL,colR){const hw=w/2,rise=Math.min(hw,.75),spring=top-rise,n=18;
+  const pt=i=>{const a=Math.PI*(1-i/n);return [at+hw*Math.cos(a),spring+rise*Math.sin(a),a];};
+  const plaster=hex('#f1ede6');
+  for(const side of[1,-1]){const N=[nx*side,0,nz*side],col=side>0?colL:colR;
+    for(let i=0;i<n;i++){const [s1,y1]=pt(i),[s2,y2]=pt(i+1),cs=i<n/2?at-hw:at+hw;   // fan from each top corner
+      g.tri('paint',P(s1,y1,side),P(s2,y2,side),P(cs,top,side),N,[s1,y1],[s2,y2],[cs,top],col);}}
+  // reveal: jambs, then the curved soffit (normals point into the opening)
+  // (the jambs are the wall pieces' own end returns, drawn full height; drawing them again here z-fought)
+  for(let i=0;i<n;i++){const [s1,y1,a1]=pt(i),[s2,y2,a2]=pt(i+1),am=(a1+a2)/2;const N=[-Math.cos(am)*ux,-Math.sin(am),-Math.cos(am)*uz];
+    g.quad('paint',P(s1,y1,1),P(s2,y2,1),P(s2,y2,-1),P(s1,y1,-1),N,[[0,0],[1,0],[1,1],[0,1]],plaster);}}
+function opening(g,P,ux,uz,nx,nz,t,at,w,top,RL,RR,door){const U=[ux,0,uz];
+  const s0=at-w/2,s1=at+w/2,lin=.018;
+  // jamb linings (18 mm boards proud of the plaster by 2 mm each side)
+  const J=(a,b,c,d,N)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]]);
+  for(const [s,dir] of [[s0,1],[s1,-1]]){const N=[ux*dir,0,uz*dir];J(P(s,0,1.02),P(s,0,-1.02),P(s,top,-1.02),P(s,top,1.02),N);}
+  J(P(s0,top,1.02),P(s1,top,1.02),P(s1,top,-1.02),P(s0,top,-1.02),[0,-1,0]);void lin;
+  // architraves both faces (a frame open at the bottom: legs and a head with mitred corners)
+  for(const side of[1,-1]){const R=side>0?RL:RR;if(!R)continue;const N=[nx*side,0,nz*side];const col=hex(R.trim||'#f6f3ec');
+    const pw=.07;const base=(s,y)=>P(s,y,side);
+    g.sweep('trim',base(s0,0),base(s0,top),[-ux,0,-uz],N,CASE,{col});g.sweep('trim',base(s1,0),base(s1,top),U,N,CASE,{col});
+    g.sweep('trim',base(s0-pw,top),base(s1+pw,top),[0,1,0],N,CASE,{col});
+    // plinth blocks at the foot of each leg (where the baseboard stops)
+    for(const [s,d] of [[s0,-1],[s1,1]]){const a=base(s,0),b=base(s+d*.085,0);const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),z0=Math.min(a[2],b[2]),z1=Math.max(a[2],b[2]);
+      const o=.024;g.box('trim',x0-Math.abs(N[0])*0+Math.min(0,N[0]*o),a[1],z0+Math.min(0,N[2]*o),x1+Math.max(0,N[0]*o),a[1]+.15,z1+Math.max(0,N[2]*o),{col:()=>col});}}
+  if(!door||door.leaf===false)return;
+  // the leaf: 40 mm, hung on the swing side's face, shown slightly ajar (12 deg) so the room reads as open; two raised-and-fielded
+  // panels each side (bolection moulding), a lever on a round rose both sides, three butt hinges
+  const side=door.swing||1,ajar=(door.ajar??12)*Math.PI/180,lw=w-.006,lh=top-.012,th=.04;
+  const hinge=P(s0+.003,0,side*.6);const m=new THREE.Matrix4();const yaw=Math.atan2(uz,ux);
+  // leaf local frame: x along the leaf from the hinge, y up, z out of its face
+  const ang=-yaw+(side>0?-ajar:ajar);
+  m.makeRotationY(ang).setPosition(hinge[0],hinge[1]+.006,hinge[2]);
+  const leafCol=hex(door.color||(RL&&RL.door)||'#f4f1ea');
+  const lg=new Geo();
+  lg.box('door',0,0,-th/2,lw,lh,th/2,{col:()=>leafCol});
+  for(const face of[1,-1]){const N=[0,0,face];
+    // stiles 12 cm, top rail 12 cm, lock rail at 1.0 m, bottom rail 22 cm: two tall panels and two short? keep a classic two-panel
+    const pans=[[.12,.22,lw-.12,.92],[.12,1.08,lw-.12,lh-.12]];
+    for(const [x0,y0,x1,y1] of pans){const C=[(x0+x1)/2,(y0+y1)/2,face*th/2];
+      // the fielded panel: a shallow raised field with a bevel (sweep of a slope round the panel), then the bolection frame
+      lg.frame('door',C,[face,0,0].map((v,i)=>i===0?1:0),[0,1,0],N,(x1-x0)-.06,(y1-y0)-.06,[[0,-.004],[.03,0]],{col:leafCol});
+      lg.frame('door',C,[1,0,0],[0,1,0],N,(x1-x0),(y1-y0),BOLECTION,{col:leafCol});}}
+  // lever handles (a rose, a neck, a curved lever) both faces at 1.0 m, 6 cm in from the latch edge
+  for(const face of[1,-1]){const rose=new THREE.CylinderGeometry(.027,.029,.008,28);lg.add('brass',rose,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lw-.065,1.0,face*(th/2+.004)));
+    const neck=new THREE.CylinderGeometry(.009,.011,.05,16);lg.add('brass',neck,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lw-.065,1.0,face*(th/2+.03)));
+    const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(lw-.065,1.0,face*(th/2+.055)),new THREE.Vector3(lw-.1,1.0,face*(th/2+.062)),new THREE.Vector3(lw-.16,.996,face*(th/2+.058)),new THREE.Vector3(lw-.19,.99,face*(th/2+.05))]);
+    lg.add('brass',new THREE.TubeGeometry(curve,14,.0085,10,false),new THREE.Matrix4());}
+  for(const hy of[.22,lh/2,lh-.22]){const k=new THREE.CylinderGeometry(.007,.007,.1,12);lg.add('brass',k,new THREE.Matrix4().setPosition(-.002,hy,side*th/2*.0));}
+  // the leaf is its own piece on a hinge (the floor's builder hangs it), so it swings open for whoever walks through (home.update)
+  const mid=P(at,0,0);LEAVES.push({lg,hinge:[hinge[0],hinge[1]+.006,hinge[2]],closed:-yaw,dir:side>0?-1:1,ajar,mid:[mid[0],mid[2]]});}
+let LEAVES=[];
+
+// a window in a solid wall: reveal linings, a frame with a sash and one glazing bar, glass, a stool and apron inside, a sill outside
+function windowIn(g,P,ux,uz,nx,nz,t,at,w,sill,head,RL,RR){const s0=at-w/2,s1=at+w/2;
+  const J=(a,b,c,d,N)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]]);
+  for(const [s,dir] of [[s0,1],[s1,-1]])J(P(s,sill,1),P(s,sill,-1),P(s,head,-1),P(s,head,1),[ux*dir,0,uz*dir]);
+  J(P(s0,head,1),P(s1,head,1),P(s1,head,-1),P(s0,head,-1),[0,-1,0]);J(P(s0,sill,1),P(s1,sill,1),P(s1,sill,-1),P(s0,sill,-1),[0,1,0]);
+  // frame + sash in the middle of the wall: 6 cm frame, 5 cm sash, a horizontal glazing bar at 60 %
+  const C=P(at,(sill+head)/2,0),U=[ux,0,uz],V=[0,1,0],N=[nx,0,nz],hgt=head-sill;
+  for(const face of[1,-1]){const Nf=N.map(v=>v*face);const Cf=[C[0]+Nf[0]*.02,C[1],C[2]+Nf[2]*.02];
+    g.frame('trim',Cf,face>0?U:U.map(v=>-v),V,Nf,w-.12,hgt-.12,[[0,0],[0,.012],[.06,.012],[.06,0]],{col:hex('#f3f1ec')});
+    g.frame('trim',Cf,face>0?U:U.map(v=>-v),V,Nf,w-.22,hgt-.22,[[0,0],[0,.008],[.045,.016],[.05,0]],{col:hex('#f3f1ec')});}
+  const gb=sill+hgt*.6;g.sweep('trim',P(s0+.06,gb,0),P(s1-.06,gb,0),[0,1,0],N,roundRect(.035,.03,.006).map(p=>[p[0],p[1]]),{closed:true});
+  g.quad('glass',P(s0+.06,sill+.06,0),P(s1-.06,sill+.06,0),P(s1-.06,head-.06,0),P(s0+.06,head-.06,0),N,[[0,0],[1,0],[1,1],[0,1]]);
+  // the stool and apron on each painted face; the architrave round the rest
+  for(const side of[1,-1]){const R=side>0?RL:RR;if(!R)continue;const Ns=[nx*side,0,nz*side],col=hex(R.trim||'#f6f3ec');
+    g.sweep('trim',P(s0-.1,sill,side),P(s1+.1,sill,side),Ns,[0,1,0],STOOL,{caps:true,col});
+    g.sweep('trim',P(s0-.07,sill-.025,side),P(s1+.07,sill-.025,side),[0,-1,0],Ns,[[0,0],[0,.014],[.09,.014],[.1,0]],{col});
+    g.sweep('trim',P(s0,sill,side),P(s0,head,side),U.map(v=>-v),Ns,CASE,{col});g.sweep('trim',P(s1,sill,side),P(s1,head,side),U,Ns,CASE,{col});
+    g.sweep('trim',P(s0-.07,head,side),P(s1+.07,head,side),[0,1,0],Ns,CASE,{col});}}
+
+// a glass curtain wall (floor to ceiling): bronze mullions every ~1.5 m with a rounded-rectangle section, a head channel and a sill
+// channel, a slim transom at 0.45 m on the lower lites, glass, and the slab edge outside with a metal fascia
+function curtain(g,W,{ax,az,ux,uz,nx,nz,L,fy,H,X,Z}){const U=[ux,0,uz],N=[nx,0,nz];
+  const at=(s,y,o=0)=>[X(ax+ux*s+nx*o),fy+y,Z(az+uz*s+nz*o)];
+  const MUL=roundRect(.06,.14,.008,2);
+  // mullion positions: evenly ~1.5 m apart, plus both edges of every opening (a sliding glass door: no fixed glass there, a
+  // slim bronze frame round the sliding leaf, pulled half open)
+  const ops=(W.open||[]).map(o=>[o.at-(o.w||1.8)/2,o.at+(o.w||1.8)/2]);let cuts=[0];
+  const stretch=(a,b)=>{const n=Math.max(1,Math.round((b-a)/1.5));for(let i=1;i<=n;i++)cuts.push(a+i*(b-a)/n);};
+  let c0=0;for(const [a,b] of ops){stretch(c0,a);cuts.push(b);c0=b;}stretch(c0,L);cuts=[...new Set(cuts.map(v=>+v.toFixed(4)))].sort((p,q)=>p-q);
+  const inOp=(s0,s1)=>ops.some(([a,b])=>s0>=a-.01&&s1<=b+.01);
+  for(const s of cuts)g.sweep('bronze',at(s,0),at(s,H),U,N,MUL,{closed:true});
+  for(const [a,b] of ops){const lw=(b-a)/2,sx=a+lw*.5;   // the sliding leaf, half open, on the outer track
+    const C=at(sx+lw/2,H/2-.03,-.06);g.frame('bronze',C,U,[0,1,0],N.map(v=>-v),lw-.06,H-.2,[[0,0],[0,.03],[.05,.03],[.05,0]],{});
+    g.quad('glass',at(sx+.03,.13,-.06),at(sx+lw-.03,.13,-.06),at(sx+lw-.03,H-.16,-.06),at(sx+.03,H-.16,-.06),N,[[0,0],[1,0],[1,1],[0,1]]);
+    const pull=new THREE.CylinderGeometry(.012,.012,.9,12);const pp=at(sx+lw-.09,1.05,.0);g.add('steel',pull,new THREE.Matrix4().setPosition(pp[0],pp[1],pp[2]));}
+  g.sweep('bronze',at(-.03,H-.03),at(L+.03,H-.03),U,[0,1,0],roundRect(.16,.06,.008,2),{closed:true,caps:true});
+  g.sweep('bronze',at(-.03,.03),at(L+.03,.03),U,[0,1,0],roundRect(.16,.06,.008,2),{closed:true,caps:true});
+  if(!W.noTransom)for(let i=0;i<cuts.length-1;i++)if(!inOp(cuts[i],cuts[i+1]))g.sweep('bronze',at(cuts[i]+.03,.48),at(cuts[i+1]-.03,.48),N,[0,1,0],roundRect(.08,.04,.006,2),{closed:true});
+  for(let i=0;i<cuts.length-1;i++){const s0=cuts[i]+.03,s1=cuts[i+1]-.03;if(s1<=s0||inOp(cuts[i],cuts[i+1]))continue;g.quad('glass',at(s0,.06),at(s1,.06),at(s1,H-.06),at(s0,H-.06),N,[[0,0],[1,0],[1,1],[0,1]]);}
+  // slab edge and a fascia band outside (between this floor's glass and the one below)
+  const o=-.12;g.quad('bronze',at(-.05,-.34,o),at(L+.05,-.34,o),at(L+.05,0,o),at(-.05,0,o),N.map(v=>-v),[[0,0],[1,0],[1,1],[0,1]]);}
+
+// a glass balustrade (terraces, the edge of a stair void): 12 mm panels in a floor shoe, a stainless round handrail on top
+function railing(g,W,{ax,az,ux,uz,nx,nz,L,fy,X,Z}){const U=[ux,0,uz],N=[nx,0,nz],at=(s,y,o=0)=>[X(ax+ux*s+nx*o),fy+y,Z(az+uz*s+nz*o)];
+  const ops=(W.open||[]).map(o=>[o.at-(o.w||1)/2,o.at+(o.w||1)/2]);const runs=[];let c=0;for(const [a,b] of ops){runs.push([c,a]);c=b;}runs.push([c,L]);
+  for(const [r0,r1] of runs){if(r1-r0<.05)continue;
+    g.sweep('steel',at(r0,.05),at(r1,.05),N,[0,1,0],roundRect(.07,.1,.006,2),{closed:true,caps:true});
+    const n=Math.max(1,Math.round((r1-r0)/1.4));for(let i=0;i<n;i++){const s0=r0+i*(r1-r0)/n+.008,s1=r0+(i+1)*(r1-r0)/n-.008;
+      g.quad('railglass',at(s0,.1),at(s1,.1),at(s1,1.02),at(s0,1.02),N,[[0,0],[1,0],[1,1],[0,1]]);}
+    g.sweep('steel',at(r0-.03,1.06),at(r1+.03,1.06),N,[0,1,0],roundProf(.024,16),{closed:true,caps:true});}}
+
+// elevator doors in a wall: a brushed-steel frame, two leaves meeting in the middle, a call panel beside it
+function elevator(g,P,ux,uz,nx,nz,t,at,w,top){const U=[ux,0,uz];
+  for(const side of[1,-1]){const N=[nx*side,0,nz*side];const C=P(at,top/2,side);
+    g.frame('steel',[C[0],C[1],C[2]],U,[0,1,0],N,w,top,[[0,0],[0,.03],[.1,.03],[.11,0]],{});
+    for(const half of[-1,1]){const s0=half<0?at-w/2:at,s1=half<0?at:at+w/2;const a=P(s0+.004,0,side*.45),b=P(s1-.004,0,side*.45),c=P(s1-.004,top,side*.45),d=P(s0+.004,top,side*.45);
+      g.quad('steel',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]]);}
+    const pc=P(at+w/2+.28,1.1,side*1.15);const plate=new THREE.BoxGeometry(.09,.22,.012,1,1,1);
+    g.add('steel',plate,new THREE.Matrix4().makeRotationY(Math.atan2(N[0],N[2])).setPosition(pc[0],pc[1],pc[2]));
+    for(const dy of[.04,-.04]){const b=new THREE.CylinderGeometry(.016,.016,.01,20);const bp=P(at+w/2+.28,1.1+dy,side*1.2);
+      g.add('light',b,new THREE.Matrix4().makeRotationX(Math.PI/2).premultiply(new THREE.Matrix4().makeRotationY(Math.atan2(N[0],N[2]))).setPosition(bp[0],bp[1],bp[2]));}}}
+
+// a straight flight: S = {x,z (foot of the first riser, centre of its width), dir:'n'|'s'|'e'|'w' (going up), w, to, rail:'l'|'r'|'both'|'none'}
+function stairEnds(S){const d={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[S.dir||'n'],n=S.steps||16,run=S.run||.28,len=n*run;
+  return {d,len,bottom:[S.x-d[0]*.4,S.z-d[1]*.4],below:[S.x-d[0]*1.0,S.z-d[1]*1.0],top:[S.x+d[0]*(len+.3),S.z+d[1]*(len+.3)],above:[S.x+d[0]*(len+.9),S.z+d[1]*(len+.9)]};}
+function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S),d=e.d,n=S.steps||16,run=S.run||.28,riser=rise/n,w=S.w||1.1;
+  const side=[-d[1],0,d[0]];          // to the right going up
+  const F=[d[0],0,d[1]];
+  const at=(along,y,across)=>[X(S.x+d[0]*along+side[0]*across),fy+y,Z(S.z+d[1]*along+side[2]*across)];
+  const treadMat=S.tread||'floor:oak',tile=tileOf(treadMat);
+  for(let i=0;i<n;i++){const a0=i*run,y=(i+1)*riser;
+    // tread: 40 mm with a bullnose overhanging the riser by 25 mm; riser board below it (painted)
+    const T=[[-.025,-.04],[a0===0?0:0,-.04]];void T;
+    const prof=[[run,-.04],[run,0],[-.012,0],[-.022,-.004],[-.026,-.012],[-.027,-.02],[-.026,-.028],[-.022,-.036],[-.012,-.04]];
+    const P0=at(a0,y,-w/2),P1=at(a0,y,w/2);
+    g.sweep(treadMat,P0,P1,F,[0,1,0],prof,{closed:true,caps:true,tile});
+    g.quad('trim',at(a0,y-riser,-w/2),at(a0,y-riser,w/2),at(a0,y-.04,w/2),at(a0,y-.04,-w/2),F.map(v=>-v),[[0,0],[1,0],[1,1],[0,1]]);}
+  // cut stringers both sides: a sawtooth top following the steps, a straight soffit, 50 mm thick, painted
+  for(const s of[-1,1]){const shp=new THREE.Shape();shp.moveTo(0,-.32);for(let i=0;i<n;i++){shp.lineTo(i*run,(i+1)*riser-.04);shp.lineTo((i+1)*run,(i+1)*riser-.04);}
+    shp.lineTo(n*run,rise-.32);shp.lineTo(n*run-.3,rise-.32);shp.lineTo(0,-.32+0);
+    const ge=new THREE.ExtrudeGeometry(shp,{depth:.05,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2});
+    const m=new THREE.Matrix4().makeBasis(new THREE.Vector3(...F),new THREE.Vector3(0,1,0),new THREE.Vector3(...side));
+    const p=at(0,0,s*(w/2+(s>0?0:.05)));m.setPosition(p[0],p[1],p[2]);g.add('trim',ge,m);}
+  // balustrade: glass panels on stand-off pins and a round handrail on brackets, on the open side(s)
+  const rails=S.rail==='both'?[-1,1]:S.rail==='l'?[-1]:S.rail==='none'?[]:[1];
+  for(const s of rails){const off=s*(w/2+.06),seg=Math.max(2,Math.round(n/4));
+    for(let k=0;k<seg;k++){const a0=k*n/seg*run+.03,a1=(k+1)*n/seg*run-.03,y0=a0/run*riser+.08,y1=a1/run*riser+.08;
+      g.quad('railglass',at(a0,y0,off),at(a1,y1,off),at(a1,y1+.86,off),at(a0,y0+.86,off),side.map(v=>v*s),[[0,0],[1,0],[1,1],[0,1]]);
+      for(const aa of[a0+.1,a1-.1])for(const dy of[.18,.62]){const yy=aa/run*riser+.08+dy,pin=new THREE.CylinderGeometry(.018,.018,.06,16),P=at(aa,yy,off-s*.03);
+        g.add('chrome',pin,new THREE.Matrix4().makeBasis(new THREE.Vector3(...F),new THREE.Vector3(...side),new THREE.Vector3(0,1,0)).setPosition(P[0],P[1],P[2]));}}
+    const h0=.95,c0=at(-.2,h0-.0,off),c1=at(n*run+.2,rise+h0,off);
+    g.sweep('steel',c0,c1,side,[0,1,0],roundProf(.022,14),{closed:true,caps:true});}
+  // nav: the flight is not walkable on either floor (the tap points carry him up and down)
+  const x0=Math.min(S.x,S.x+d[0]*e.len)-Math.abs(side[0])*w/2-.15,x1=Math.max(S.x,S.x+d[0]*e.len)+Math.abs(side[0])*w/2+.15;
+  const z0=Math.min(S.z,S.z+d[1]*e.len)-Math.abs(side[2])*w/2-.15,z1=Math.max(S.z,S.z+d[1]*e.len)+Math.abs(side[2])*w/2+.15;
+  nav.block(X(x0),Z(z0),X(x1),Z(z1),0);
+  return e;}
+
+export {stairEnds,Geo};

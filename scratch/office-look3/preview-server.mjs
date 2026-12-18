@@ -3,11 +3,19 @@
 // Reads his real data from the live server (tasks, notes, persona chats, desk alerts, HUD tables, workers, jobs, weather)
 // and WRITES NOTHING: sync pushes, money, saves and messages stay in this process. The /game/* endpoints that only ship
 // with the city-server branch are answered here the same way that branch answers them.
-import http from 'http';import fs from 'fs';import zlib from 'zlib';
+import http from 'http';import fs from 'fs';import zlib from 'zlib';import path from 'path';
 const LIVE = process.env.LIVE_URL || 'https://lulrell-37-empire-os-v-2--lulrell37.replit.app';
 const TOKEN = process.env.PREVIEW_TOKEN; if (!TOKEN) { console.error('PREVIEW_TOKEN missing'); process.exit(1); }
 const PORT = +(process.argv[2] || 9600);
-const html = zlib.gzipSync(fs.readFileSync(new URL('./dist/empire-look3.html', import.meta.url)));
+// Serves the streamed build (dist/city, built by `node build.mjs`) file by file from disk. It used to read and gzip the whole
+// 174 MB one-file build into memory at start (2026-12-17: part of what ran this 8 GB machine out of memory).
+const CITY = new URL('./dist/city/', import.meta.url).pathname;
+if (!fs.existsSync(CITY + 'index.html')) { console.error('no dist/city build: run node build.mjs first'); process.exit(1); }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const cityFile = (res, p) => { let rel = decodeURIComponent(p.replace(/^\/city\/?/, '').replace(/^\//, '')) || 'index.html';
+  const f = path.join(CITY, path.normalize(rel)); if (!f.startsWith(CITY) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, { error: 'not in the build' });
+  const gz = /\.(html|js|json|gltf)$/.test(f); res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': rel === 'index.html' ? 'no-cache' : 'max-age=31536000', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
+  const s = fs.createReadStream(f); (gz ? s.pipe(zlib.createGzip()) : s).pipe(res); };
 const live = async (p) => { const r = await fetch(LIVE + p, { headers: { Authorization: 'Bearer ' + TOKEN } }); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); };
 const rows = async (t) => ((await live(`/sync/pull?since=0&tables=${t}`)).changes?.[t] || []).filter((r) => !r.deleted).map((r) => ({ sync_id: r.sync_id, ...(r.data || {}) }));
 const todayET = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
@@ -43,7 +51,8 @@ const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) =>
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname;
   try {
-    if (p === '/' || p === '/city' || p.startsWith('/city/')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip' }); return res.end(html); }
+    if (p === '/' || p === '/city') { res.writeHead(302, { Location: '/city/' }); return res.end(); }
+    if (p.startsWith('/city/')) return cityFile(res, p);
     if (p === '/sync/pull' && req.method === 'GET') return send(res, 200, await live(p + u.search));
     if (p === '/sync/push') { const b = await readBody(req); return send(res, 200, { ok: true, applied: Object.values(b.changes || {}).flat().length, preview: 'not written' }); }
     if (/^\/chat\/\w+$/.test(p) && req.method === 'GET') return send(res, 200, await live(p + u.search));

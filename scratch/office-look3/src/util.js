@@ -5,7 +5,7 @@ export const lerp=(a,b,t)=>a+(b-a)*t;
 export const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 export const dist2=(ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
 export const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];};
-export const CT=(c,aniso=4)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;return t;};
+export const CT=(c,aniso=THREE.Texture.DEFAULT_ANISOTROPY)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;return t;};
 export const col=h=>new THREE.Color(h);
 
 // ---- grid navigation: A* with 8 neighbours, no corner cutting, line-of-sight smoothing

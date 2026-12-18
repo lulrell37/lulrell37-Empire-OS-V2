@@ -16,6 +16,7 @@ import*as FileSystem from 'expo-file-system';
 import{TextureLoader}from 'expo-three';
 import{b64ToArrayBuffer}from './holoMaterial';
 import{makeRelaxedStand,seatedAmount}from './relaxedStand';
+import{prepareDetailMaterials,releaseDetailTextures}from './characterMaterials';
 
 const MODEL=require('../../../assets/models/officeWorker.glb');
 
@@ -160,6 +161,10 @@ export function preloadBodyModel(key){
   return altBodyLoading[key];
 }
 
+// The GPU's biggest texture (OfficeScene sets it from the renderer): a map bigger than this would upload as nothing and
+// shade the body wrong, so prepareDetailMaterials drops it instead (the body keeps its colour texture, just no relief).
+let detailMaxTex=4096;
+export function setDetailLimits({maxTextureSize}={}){if(maxTextureSize>0)detailMaxTex=maxTextureSize;}
 // Full-detail copy of a photo-built body (loaded the first time the camera gets close to that person).
 const altHiScenes={};
 const altHiLoading={};
@@ -167,7 +172,14 @@ export function preloadBodyDetail(key){
   if(!HI_BODY_MODEL[key])return Promise.resolve(null);
   if(altHiScenes[key])return Promise.resolve(altHiScenes[key]);
   if(altHiLoading[key])return altHiLoading[key];
-  altHiLoading[key]=(async()=>{const gltf=await loadGLTFModule(HI_BODY_MODEL[key]);altHiScenes[key]=gltf.scene;return gltf.scene;})();
+  altHiLoading[key]=(async()=>{
+    const gltf=await loadGLTFModule(HI_BODY_MODEL[key]);
+    // The full-detail copy carries the skin's and garments' normal + roughness maps (tools/characters/pbr_upgrade.py);
+    // the light copy has none. A copy rebuilt without them still loads, it just says so.
+    const got=prepareDetailMaterials(gltf.scene,{anisotropy:4,maxTextureSize:detailMaxTex});
+    if(!got.normal)console.warn('office character failed: '+key+' full-detail copy has no normal maps (run tools/characters/pbr_upgrade.py)');
+    altHiScenes[key]=gltf.scene;return gltf.scene;
+  })();
   altHiLoading[key].catch(()=>{delete altHiLoading[key];});
   return altHiLoading[key];
 }
@@ -423,6 +435,9 @@ export function createOfficeCharacter({persona,bodyType='average',bodyModel='man
       o.material=hi?src.material:lightParts[o.name].material;
     });
     detailHi=hi;
+    // Back to the light copy: free the GPU copies of the full-detail textures (the skin normal map and the rest),
+    // so only the person in close-up holds them. three keeps the images and uploads them again if the camera comes back.
+    if(!hi&&hiScene){try{releaseDetailTextures(hiScene);}catch(e){console.warn('office character failed: release detail textures',bodyModel,e&&e.message);}}
   }
   let wantHi=false;
 

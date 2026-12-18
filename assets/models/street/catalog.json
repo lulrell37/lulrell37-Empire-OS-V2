@@ -1,0 +1,159 @@
+{
+  "bus_shelter": {
+    "file": "bus_shelter.glb",
+    "lod": "bus_shelter_lod.glb",
+    "size": [
+      4.5,
+      2.848,
+      2.085
+    ],
+    "triangles": 8316,
+    "lodTriangles": 1828,
+    "bytes": 396336,
+    "lodBytes": 91256,
+    "description": "glass bus shelter with lit advertising panel and bench",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.0825
+      ]
+    }
+  },
+  "bus_sign": {
+    "file": "bus_sign.glb",
+    "lod": "bus_sign_lod.glb",
+    "size": [
+      0.46,
+      3.05,
+      0.24
+    ],
+    "triangles": 22192,
+    "lodTriangles": 4882,
+    "bytes": 1098364,
+    "lodBytes": 167300,
+    "description": "bus stop sign with schedule holder",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.05,
+        -0.0
+      ]
+    }
+  },
+  "ped_head": {
+    "file": "ped_head.glb",
+    "lod": "ped_head_lod.glb",
+    "size": [
+      0.44,
+      0.466,
+      0.52
+    ],
+    "triangles": 9656,
+    "lodTriangles": 2124,
+    "bytes": 351452,
+    "lodBytes": 74388,
+    "description": "pedestrian signal (hand and walking person) with a hood",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.23,
+        -0.04
+      ]
+    }
+  },
+  "signal_arm": {
+    "file": "signal_arm.glb",
+    "lod": "signal_arm_lod.glb",
+    "size": [
+      10.09,
+      0.65,
+      0.38
+    ],
+    "triangles": 1532,
+    "lodTriangles": 336,
+    "bytes": 171988,
+    "lodBytes": 17688,
+    "description": "tapered signal mast arm, 10 m (scaled by the game)",
+    "anchors": {
+      "origin": [
+        -5.045,
+        0.26,
+        -0.0
+      ]
+    }
+  },
+  "signal_head": {
+    "file": "signal_head.glb",
+    "lod": "signal_head_lod.glb",
+    "size": [
+      0.62,
+      1.37,
+      0.567
+    ],
+    "triangles": 16164,
+    "lodTriangles": 3556,
+    "bytes": 489876,
+    "lodBytes": 109312,
+    "description": "three-lens traffic signal head with tunnel visors and a yellow-bordered backplate",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.34,
+        -0.1173
+      ]
+    }
+  },
+  "signal_pole": {
+    "file": "signal_pole.glb",
+    "lod": "signal_pole_lod.glb",
+    "size": [
+      0.96,
+      7.53,
+      0.96
+    ],
+    "triangles": 9536,
+    "lodTriangles": 2096,
+    "bytes": 758372,
+    "lodBytes": 96472,
+    "description": "galvanised traffic signal pole with mast-arm clamp and push button",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.05,
+        -0.0
+      ],
+      "arm": [
+        0.1601,
+        5.95,
+        -0.0
+      ]
+    }
+  },
+  "street_lamp": {
+    "file": "street_lamp.glb",
+    "lod": "street_lamp_lod.glb",
+    "size": [
+      3.378,
+      9.095,
+      0.816
+    ],
+    "triangles": 13648,
+    "lodTriangles": 3002,
+    "bytes": 840168,
+    "lodBytes": 115740,
+    "description": "cobra-head street lamp on a tapered octagonal pole",
+    "anchors": {
+      "origin": [
+        -1.281,
+        0.05,
+        -0.0
+      ],
+      "light": [
+        1.339,
+        8.81,
+        -0.0
+      ]
+    }
+  }
+}

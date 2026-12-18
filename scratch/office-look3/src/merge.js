@@ -1,0 +1,170 @@
+// Fewer draw calls, the same picture (owner, 2026-12-18: "fix the slowness"). The street kit, shop fronts, neon, marina, homes and
+// downtown's facades each make one InstancedMesh per material per model per detail level, hundreds of them, most holding a few copies.
+// They all load through homeModels.loadParts, whose materials are shared by name, so everything wearing the same material can be drawn
+// in ONE call. The kits stay exactly as they are and keep writing to their InstancedMeshes; this file reads those (count, matrices,
+// colours, visible), copies them into one mesh per material and stops the originals from drawing themselves. Every copy is also
+// tested against the view on its own, so what is behind the camera costs nothing. ?merge=0 = off (each kit draws itself, as before).
+import * as THREE from 'three';
+
+const M=new THREE.Matrix4();
+const shown=(o)=>{for(let p=o;p;p=p.parent){if(!p.visible)return false;if(p.isScene)return true;}return false;};   // taken out of the scene = not shown
+const attrs=(g)=>Object.keys(g.attributes).filter(k=>!g.attributes[k].isInstancedBufferAttribute);
+const layout=(g)=>attrs(g).sort().map(k=>{const a=g.attributes[k];return k+a.itemSize+(k.startsWith('uv')?'f':(a.array||a.data.array).constructor.name+(a.normalized?'n':''));}).join();
+// some models keep their texture coordinates as 16-bit fractions, most as floats: one batch needs one kind
+function even(g){const own={};let same=true;
+  for(const k of attrs(g)){const a=g.attributes[k],uv=k.startsWith('uv')&&a.normalized;if(!uv&&!a.isInterleavedBufferAttribute){own[k]=a;continue;}
+    same=false;const n=a.itemSize,T=uv?Float32Array:a.data.array.constructor,out=new T(a.count*n);
+    if(uv){const get=[a.getX,a.getY,a.getZ,a.getW];for(let i=0;i<a.count;i++)for(let c=0;c<n;c++)out[i*n+c]=get[c].call(a,i);}
+    else{const src=a.data.array,st=a.data.stride,of=a.offset;for(let i=0;i<a.count;i++)for(let c=0;c<n;c++)out[i*n+c]=src[i*st+of+c];}   // packed side by side: pulled apart, same numbers
+    own[k]=new THREE.BufferAttribute(out,n,uv?false:a.normalized);}
+  if(same&&g.index&&attrs(g).length===Object.keys(g.attributes).length)return g;const o=new THREE.BufferGeometry();o.index=g.index||new THREE.BufferAttribute(Uint32Array.from({length:verts(g)},(_,i)=>i),1);for(const k in own)o.setAttribute(k,own[k]);return o;}
+const verts=(g)=>g.attributes.position.count,idx=(g)=>g.index?g.index.count:verts(g);
+
+// ---- one draw for many different shapes. three's own BatchedMesh (r160) can't draw the same shape twice or colour a copy, so this is a
+// small one of our own on the same path of the renderer (isBatchedMesh, WEBGL_multi_draw). Every copy has a fixed number, its place in the
+// list of draws; the shader finds the copy's matrix in a texture by gl_DrawID, and its colour in the matrix's spare bottom row. A copy
+// that is hidden or out of view is a draw of 0 triangles.
+let patched=false;
+export function canMerge(renderer){const gl=renderer.getContext();if(!gl.getExtension('WEBGL_multi_draw'))return false;if(patched)return true;patched=true;
+  const C=THREE.ShaderChunk;
+  C.batching_pars_vertex=`#ifdef USE_BATCHING
+    uniform highp sampler2D batchingTexture;
+    vec4 batchTexel(const in int c){int s=textureSize(batchingTexture,0).x,j=gl_DrawID*4+c;return texelFetch(batchingTexture,ivec2(j%s,j/s),0);}
+    vec3 batchTint(){return vec3(batchTexel(0).w,batchTexel(1).w,batchTexel(2).w);}
+    vec2 batchRoll(){float p=batchTexel(3).w,a=floor(p);return vec2(a/1000.-7.,(p-a)*1.5-.7);}   // a car's wheels: rolled, steered
+  #endif`;
+  C.batching_vertex=`#ifdef USE_BATCHING
+    mat4 batchingMatrix=mat4(vec4(batchTexel(0).xyz,0.),vec4(batchTexel(1).xyz,0.),vec4(batchTexel(2).xyz,0.),vec4(batchTexel(3).xyz,1.));
+  #endif`;
+  C.color_vertex=`#if defined(USE_BATCHING)&&(defined(USE_COLOR)||defined(USE_COLOR_ALPHA))
+    #if defined(USE_COLOR_ALPHA)
+      vColor=color*vec4(batchTint(),1.);
+    #elif defined(BATCH_PLAIN)
+      vColor=batchTint();
+    #else
+      vColor=color*batchTint();
+    #endif
+  #else
+${C.color_vertex}
+  #endif`;
+  // gl_DrawID has to be asked for on the shader's first line, which three has no setting for
+  const put=gl.shaderSource.bind(gl);gl.shaderSource=(sh,t)=>put(sh,/gl_DrawID/.test(t)&&/USE_BATCHING\b/.test(t)&&/#define USE_BATCHING/.test(t)?t.replace(/^(#version 300 es\s*\n)?/,'$1#extension GL_ANGLE_multi_draw : require\n'):t);
+  return true;}
+
+const _f=new THREE.Frustum(),_pm=new THREE.Matrix4(),_s=new THREE.Sphere();
+export class Many extends THREE.Mesh{
+  constructor(maxN,maxV,maxI,mat){super(new THREE.BufferGeometry(),mat);this.isBatchedMesh=true;this.frustumCulled=false;this.maxN=maxN;this.maxV=maxV;this.maxI=maxI;this.n=this.v=this.i=0;
+    const w=Math.max(4,Math.ceil(Math.sqrt(maxN*4)/4)*4);this.data=new Float32Array(w*w*4);this._matricesTexture=new THREE.DataTexture(this.data,w,w,THREE.RGBAFormat,THREE.FloatType);
+    this._multiDrawStarts=new Int32Array(maxN);this._multiDrawCounts=new Int32Array(maxN);this._multiDrawCount=0;this.on=new Uint8Array(maxN);this.of=new Int32Array(maxN);this.ball=new Float32Array(maxN*4);this.shapes=[];}
+  addShape(g){if(!this.n&&!this.shapes.length){for(const k of Object.keys(g.attributes)){const a=g.attributes[k];this.geometry.setAttribute(k,new THREE.BufferAttribute(new a.array.constructor(this.maxV*a.itemSize),a.itemSize,a.normalized));}
+      this.geometry.setIndex(new THREE.BufferAttribute(this.maxV>65535?new Uint32Array(this.maxI):new Uint16Array(this.maxI),1));this.bytes=this.geometry.index.array.BYTES_PER_ELEMENT;}
+    const nv=verts(g),ni=idx(g);if(this.v+nv>this.maxV||this.i+ni>this.maxI)throw new Error('no room');
+    if(this.lean)throw new Error('lean');for(const k of Object.keys(g.attributes)){const t=this.geometry.attributes[k];t.array.set(g.attributes[k].array,this.v*t.itemSize);t.needsUpdate=true;}
+    const t=this.geometry.index,a=g.index.array;for(let i=0;i<ni;i++)t.array[this.i+i]=a[i]+this.v;t.needsUpdate=true;
+    if(!g.boundingSphere)g.computeBoundingSphere();this.shapes.push({v:this.v,i:this.i,nv,ni,ball:g.boundingSphere.clone()});this.v+=nv;this.i+=ni;return this.shapes.length-1;}
+  // the graphics card has every shape now: our own copy of them goes (the kits still hold theirs; Batch.make builds it again if needed)
+  slim(){this.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);const L=[...Object.values(this.geometry.attributes),this.geometry.index];for(const a of L)a.onUpload(function(){this.array=new this.array.constructor(0);});this.lean=true;}
+  addCopy(shape){const q=this.n++;if(q>=this.maxN)throw new Error('no room');this.setShape(q,shape);for(let c=0;c<4;c++)this.data[q*16+c*5]=1;this.setTint(q,1,1,1);return q;}
+  setShape(q,s){this.of[q]=s;this._multiDrawStarts[q]=this.shapes[s].i*this.bytes;}
+  setAt(q,m){const e=m.elements,d=this.data,o=q*16;for(let c=0;c<4;c++)for(let r=0;r<3;r++)d[o+c*4+r]=e[c*4+r];this._matricesTexture.needsUpdate=true;
+    _s.copy(this.shapes[this.of[q]].ball).applyMatrix4(m);const b=this.ball;b[q*4]=_s.center.x;b[q*4+1]=_s.center.y;b[q*4+2]=_s.center.z;b[q*4+3]=_s.radius;}
+  setRoll(q,roll,steer){this.data[q*16+15]=Math.round((roll+7)*1000)+(Math.max(-.6,Math.min(.6,steer))+.7)/1.5;this._matricesTexture.needsUpdate=true;}
+  setTint(q,r,g,b){const d=this.data,o=q*16;d[o+3]=r;d[o+7]=g;d[o+11]=b;this._matricesTexture.needsUpdate=true;}
+  // what this camera (or the sun's) can see
+  cull(cam){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes;let last=0;
+    for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){c=this.shapes[this.of[q]].ni;const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3];for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
+      this._multiDrawCounts[q]=c;if(c)last=q+1;}this._multiDrawCount=last;}
+  onBeforeRender(r,s,cam){this.cull(cam);}
+  onBeforeShadow(r,o,cam,shadowCam){this.cull(shadowCam);}
+  raycast(){}
+  dispose(){this.geometry.dispose();this._matricesTexture.dispose();}}
+// the same material, live (what the game changes on the real one shows here), with room for a colour per copy
+function tinted(m){const t=Object.create(m);if(!m.vertexColors)t.defines={...m.defines,BATCH_PLAIN:''};t.vertexColors=true;t.uuid=THREE.MathUtils.generateUUID();return t;}
+
+const need=(s)=>!s.isInstancedMesh?1:Math.max(s.count,s.instanceMatrix.count<=40?s.instanceMatrix.count:s.count+2);   // traffic keeps room for hundreds of each car; a batch only for those out now
+// Plain furniture and people are painted with hundreds of one-off materials that differ only by colour: those are one material here, with the
+// colour carried by each copy. null = a material with pictures or effects of its own, which only goes with itself.
+const PLAIN=THREE.Material.prototype,SIG=['roughness','metalness','side','flatShading','vertexColors','envMapIntensity','emissiveIntensity','fog','toneMapped','depthTest','depthWrite','alphaTest','wireframe','polygonOffset','visible','blending','dithering'];
+export function look(m){if(m.type!=='MeshStandardMaterial'||m.transparent||m.opacity!==1||m.userData.live)return null;for(const k in m)if(m[k]&&m[k].isTexture)return null;
+  if(m.onBeforeCompile!==PLAIN.onBeforeCompile&&!m.userData.cutaway)return null;if(m.defines&&Object.keys(m.defines).some(k=>k!=='STANDARD'))return null;
+  return 'plain:'+SIG.map(k=>+m[k]).join()+m.emissive.getHexString()+(m.userData.cutaway||'');}
+// one mesh painted with several materials (geometry groups) → one part per material, cut once per shape and shared by every copy of it
+const CUTS=new WeakMap();
+function cuts(g){let c=CUTS.get(g);if(c)return c;c=g.groups.map(gr=>{const ids=[],map=new Map(),out=[];const end=Math.min(gr.start+gr.count,g.index?g.index.count:g.attributes.position.count);
+    for(let i=gr.start;i<end;i++){const v=g.index?g.index.getX(i):i;let q=map.get(v);if(q===undefined){q=ids.length;map.set(v,q);ids.push(v);}out.push(q);}
+    const o=new THREE.BufferGeometry();for(const k of attrs(g)){const a=g.attributes[k],n=a.itemSize,T=(a.array||a.data.array).constructor,src=a.isInterleavedBufferAttribute?a.data.array:a.array,st=a.isInterleavedBufferAttribute?a.data.stride:n,of=a.offset||0,d=new T(ids.length*n);
+      ids.forEach((v,i)=>{for(let c=0;c<n;c++)d[i*n+c]=src[v*st+of+c];});o.setAttribute(k,new THREE.BufferAttribute(d,n,a.normalized));}
+    o.setIndex(out);return {g:o,mi:gr.materialIndex||0};});CUTS.set(g,c);return c;}
+
+const white=(m)=>{const w=m.clone();w.onBeforeCompile=m.onBeforeCompile;w.customProgramCacheKey=m.customProgramCacheKey;w.color.setRGB(1,1,1);const t=tinted(w);t.name='plain';return t;};
+class Batch{
+  constructor(scene,key,like){this.scene=scene;this.key=key;this.src=new Set();this.mesh=null;this.look=!!like.userData.mgP;this.mat=this.look?white(like.material):like.instanceColor?tinted(like.material):like.material;this.cast=like.castShadow;this.recv=like.receiveShadow;}
+  // room for everything in it now plus a quarter, so a building coming into range usually fits without starting over
+  drop(){this.end();this.gone=true;for(const s of this.src)this.hold(s);}
+  hold(s){s.userData.mg={b:this,slots:[],on:0,mv:-1,cv:-1,rv:-1};s.layers.mask=0;}
+  make(){this.gone=false;this.makes=(this.makes||0)+1;this.end();const geos=new Set();let n=0,v=0,i=0;for(const s of this.src){n+=need(s);if(!geos.has(s.geometry)){geos.add(s.geometry);v+=verts(s.geometry);i+=idx(s.geometry);}}
+    this.geo=new Map();this.free=[];const b=this.mesh=new Many(Math.ceil(n*1.4)+8,v,i,this.mat);b.name='merged-'+(this.mat.name||this.mat.type);b.castShadow=this.cast;b.receiveShadow=this.recv;
+    b.matrixAutoUpdate=false;b.userData.areaShared=true;b.visible=false;this.scene.add(b);
+    for(const s of this.src)this.put(s);b.slim();}
+  end(){if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh=null;}}
+  fits(s){const g=s.geometry,b=this.mesh,nw=!this.geo.has(g);return b.n-this.free.length+need(s)<=b.maxN&&!nw;}
+  put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){id=b.addShape(even(g));this.geo.set(g,id);}
+    const u=s.userData.mg={b:this,id,slots:[],on:0,mv:-1,cv:-1,rv:-1};this.room(u,need(s));s.layers.mask=0;g.dispose();}   // its own copy on the graphics card isn't needed any more (the arrays stay)
+  // places for n copies of this piece; false = the batch is full
+  room(u,n){const b=this.mesh;while(u.slots.length<n){let q=this.free.pop();if(q===undefined){if(b.n>=b.maxN)return false;q=b.addCopy(u.id);}else{b.setShape(q,u.id);b.setTint(q,1,1,1);}b.on[q]=0;u.slots.push(q);}return true;}
+  take(s){const u=s.userData.mg;this.src.delete(s);if(u&&u.b===this){if(this.mesh)for(const q of u.slots){this.mesh.on[q]=0;this.free.push(q);}s.userData.mg=null;s.layers.mask=1;}}
+  sync(cam,again){let b=this.mesh;if(!b&&!this.gone)return;let any=false;
+    if(this.gone){if(![...this.src].some(s=>(!s.isInstancedMesh||s.count>0)&&shown(s)))return;this.make();b=this.mesh;}   // back in an area it was dropped from
+    for(const s of this.src){const u=s.userData.mg;if(u&&s.isInstancedMesh&&s.count>u.slots.length&&shown(s)&&!this.room(u,s.count)){if(again)throw new Error('full');this.make();return this.sync(cam,true);}}
+    for(const s of this.src){const u=s.userData.mg;if(!u)continue;const one=!s.isInstancedMesh,n=(one||s.count>0)&&shown(s)?(one?1:Math.min(s.count,u.slots.length)):0;
+      if(n!==u.on){for(let k=Math.min(n,u.on);k<Math.max(n,u.on);k++)b.on[u.slots[k]]=k<n?1:0;if(n>u.on){u.mv=u.cv=u.rv=-1;u.r=undefined;}u.on=n;}
+      if(!n)continue;any=true;
+      if(one){const e=s.matrixWorld.elements,w=u.w||(u.w=new Float32Array(16));let same=u.mv===1;if(same)for(let i=0;i<15;i++)if(Math.abs(w[i]-e[i])>1e-5){same=false;break;}   // a piece of furniture: redone only when it moves
+        if(!same){w.set(e);u.mv=1;b.setAt(u.slots[0],s.matrixWorld);}
+        if(this.look){const c=s.material.color;if(u.r!==c.r||u.g!==c.g||u.bl!==c.b){b.setTint(u.slots[0],u.r=c.r,u.g=c.g,u.bl=c.b);}}continue;}
+      if(u.mv!==s.instanceMatrix.version){u.mv=s.instanceMatrix.version;for(let k=0;k<n;k++){s.getMatrixAt(k,M);b.setAt(u.slots[k],s.userData.mgW?M.premultiply(s.matrixWorld):M);}}
+      const c=s.instanceColor;if(c&&u.cv!==c.version){u.cv=c.version;for(let k=0;k<n;k++){const a=c.array,o=k*3;b.setTint(u.slots[k],a[o],a[o+1],a[o+2]);}}
+      const ro=s.userData.roll;if(ro&&u.rv!==ro.version){u.rv=ro.version;for(let k=0;k<n;k++)b.setRoll(u.slots[k],ro.getX(k),ro.getY(k));}}
+    if(!any){this.drop();return;}   // nothing of it in this area: all its memory goes back
+    // behind the camera (and nothing of it casts a shadow): not drawn, and its pictures aren't loaded until he turns round
+    b.visible=(b.castShadow||!cam||(b.cull(cam),b._multiDrawCount>0));}
+}
+
+export class Merge{
+  constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();}
+  watch(...gs){for(const g of gs)if(g&&!this.groups.includes(g))this.groups.push(g);}
+  // places whose furniture is ordinary meshes (the office, Wayne Manor…): pieces of one material are drawn together when there are 2 or more
+  watchLoose(...gs){for(const g of gs)if(g&&!this.loose.includes(g))this.loose.push(g);}
+  okLoose(m){const t=m.material,g=m.geometry;if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.isBatchedMesh||Array.isArray(t)||t.transparent||!t.visible||this.failed.has(m))return false;
+    if(!g||!g.attributes.position||m.renderOrder!==0||m.customDepthMaterial||m.userData.noMerge||g.drawRange.start!==0||g.drawRange.count!==Infinity||Object.keys(g.morphAttributes).length||m.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return false;
+    return !!(m.layers.mask===1||m.userData.mg);}
+  // pieces painted with several materials, not cut yet (or painted again since)
+  split(g){const L=[];g.traverse(m=>{if(m.isMesh&&Array.isArray(m.material)&&!m.isInstancedMesh&&!m.isSkinnedMesh&&m.geometry.groups.length&&!m.userData.noMerge&&!m.customDepthMaterial&&m.renderOrder===0&&m.userData.mgCut!==m.material)L.push(m);});return L;}
+  parts(m){if(m.userData.mgKids)for(const k of m.userData.mgKids)k.removeFromParent();
+    m.userData.mgKids=cuts(m.geometry).filter(c=>m.material[c.mi]).map(c=>{const k=new THREE.Mesh(c.g,m.material[c.mi]);k.name=m.name;k.castShadow=m.castShadow;k.receiveShadow=m.receiveShadow;k.raycast=()=>{};k.userData.mgPart=true;m.add(k);k.updateMatrixWorld(true);return k;});
+    m.userData.mgCut=m.material;m.layers.mask=0;}
+  key(s){const p=s.isInstancedMesh?null:look(s.material);s.userData.mgP=!!p;return [p||s.material.uuid,!!s.instanceColor,s.castShadow,s.receiveShadow,s.userData.areaFixed||'',s.geometry.userData.mgL||(s.geometry.userData.mgL=layout(s.geometry))].join('|');}
+  ok(m){return m.isInstancedMesh&&m.geometry.index&&!m.userData.noMerge&&!Array.isArray(m.material)&&!m.customDepthMaterial&&!m.morphTexture&&m.renderOrder===0&&!this.failed.has(m);}
+  // look for pieces that have come or gone (4 times a second), then keep every batch in step with its pieces (each frame)
+  tick(dt=.016,cam=null){if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.t<=0){this.t=.25;this.scan();}
+    for(const b of this.by.values())this.safe(b,()=>b.sync(cam));}
+  scan(){const seen=new Set();for(const g of this.groups)g.traverse(m=>{if(this.ok(m))seen.add(m);});
+    const lots=new Map();for(const g of this.loose)for(const m of this.split(g))this.parts(m);
+    for(const g of this.loose)g.traverse(m=>{if(!this.okLoose(m))return;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;return;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);});   // one whose material was swapped starts again
+    for(const l of lots.values())if(l.length>1)for(const m of l)seen.add(m);
+    for(const b of this.by.values())for(const s of b.src)if(!seen.has(s))b.take(s);
+    const grow=new Set();
+    for(const s of seen){if(s.userData.mg)continue;const key=this.key(s);
+      let b=this.by.get(key);if(!b)this.by.set(key,b=new Batch(this.scene,key,s));
+      s.updateWorldMatrix(true,false);if(s.isInstancedMesh)s.userData.mgW=!s.matrixWorld.equals(I);
+      b.src.add(s);if(b.gone)b.hold(s);else if(b.mesh&&!grow.has(b)&&b.fits(s))this.safe(b,()=>b.put(s));else grow.add(b);}
+    for(const b of grow)this.safe(b,()=>b.make());
+    for(const [k,b] of this.by)if(!b.src.size){b.end();this.by.delete(k);}}
+  // a batch that can't be made leaves its pieces drawing themselves, and says so
+  safe(b,f){try{f();}catch(e){console.warn('merge',b.mat.name,e&&e.message);for(const s of [...b.src]){this.failed.add(s);b.src.delete(s);s.userData.mg=null;s.layers.mask=1;}b.end();}}
+  bytes(){const L=[];for(const b of this.by.values())if(b.mesh){const m=b.mesh;let n=m.data.byteLength+(m.geometry.index?m.geometry.index.array.byteLength:0);for(const k in m.geometry.attributes)n+=m.geometry.attributes[k].array.byteLength;L.push([b.mat.name,+(n/1e6).toFixed(1),b.src.size,b.makes]);}return L.sort((x,y)=>y[1]-x[1]);}
+  // the phone took the graphics away (another app) and gave them back: everything is built again from the kits
+  restored(){for(const b of this.by.values())if(b.mesh)b.drop();}
+  stats(){let pieces=0,drawn=0;for(const b of this.by.values()){pieces+=b.src.size;if(b.mesh&&b.mesh.visible)drawn++;}return {on:this.on,batches:this.by.size,drawn,pieces,failed:this.failed.size};}
+}
+const I=new THREE.Matrix4();
