@@ -40,7 +40,6 @@ const { getSetting, setSetting } = require('./syncStore');
 
 const KEY = 'jobs';
 const KEEP = 50;
-const SHOW_DONE_MS = 15 * 60e3; // finished ones stay on the strip / board 15 min
 const enabled = () => String(process.env.JOBS || '').toLowerCase() !== 'off';
 const resumeOn = () => String(process.env.JOB_RESUME || '').toLowerCase() !== 'off';
 const keyOf = (kind, args) => `${kind}:${JSON.stringify(args || {})}`;
@@ -315,8 +314,12 @@ const JOB_TOOLS = ` - [JOBS] — every long job running right now (clip scans, r
  - [JOB_CANCEL: id or the job's own words] — cancel EXACTLY ONE running job, only when he tells you to. Use the id from [JOBS]. Words must match one job's title; if they match several, nothing is cancelled and you ask him which. Never cancel by a persona's name. [JOB_CANCEL: all] works only when his own message says "cancel all" or "cancel everything". The receipt names what was cancelled and what is still running: report it as it is. A new CLIP_SCAN while one runs is refused, never replaces it: tell him which is running and ask whether to cancel it.`;
 
 const live = () => Object.values(jobs).filter((j) => j.status === 'running');
-const shown = (now = Date.now()) => Object.values(jobs)
-  .filter((j) => j.status === 'running' || (j.endedAt && now - j.endedAt < SHOW_DONE_MS))
+// What the live views show (the app's strip, every Telegram board): running jobs only. A job
+// leaves them the moment it is done, failed or cancelled (owner, 2026-12-16: no 15-minute linger,
+// it distracts from the new ones). The finished record stays in app_settings.jobs (the last KEEP),
+// read through get() / all() and the reports. Callers may still pass a time; it isn't needed.
+const shown = () => Object.values(jobs)
+  .filter((j) => j.status === 'running')
   .sort((a, b) => a.startedAt - b.startedAt);
 
 const BAR = (p) => { const n = Math.max(0, Math.min(10, Math.round((p || 0) / 10))); return '▓'.repeat(n) + '░'.repeat(10 - n); };

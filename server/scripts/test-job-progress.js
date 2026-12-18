@@ -155,10 +155,16 @@ console.error = (...a) => errs.push(a.join(' '));
   await sleep(60);
   assert.ok(edits.length >= 1 && edits.every((e) => e.id === 55), 'edited in place, never re-sent');
   const last = edits[edits.length - 1].t;
-  assert.match(last, /Live jobs: all done ✓/);
-  assert.match(last, /❌ R\.O\.G\.U\.E\. Clip scan: a · failed at 50% · \d+ min\n {4}download refused/);
-  assert.match(last, /✅ J\.A\.R\.V\.I\.S\. Website: Joe's Pizza · done · ▓▓▓▓▓▓▓▓▓▓ 100%/);
-  assert.strictEqual(sent.length, 1);
+  assert.match(last, /all done ✓/);
+  // Finished jobs leave the board the moment they end (owner, 2026-12-16).
+  assert.doesNotMatch(last, /Website: Joe's Pizza/, 'a done job is gone from the board at once');
+  assert.doesNotMatch(last, /Clip scan: a/, 'a failed one too');
+  assert.doesNotMatch(last, /\n\n\n/, 'no empty gap where the lines were');
+  // The failure is never left unseen: one silent note, not the board.
+  assert.strictEqual(sent.length, 2, 'the board plus one failure note');
+  assert.match(sent[1], /Didn't finish/); assert.match(sent[1], /❌ R\.O\.G\.U\.E\. Clip scan: a · failed at 50%/); assert.match(sent[1], /download refused/);
+  assert.strictEqual((await J.forApp()).length, 0, "and off the app's strip");
+  assert.strictEqual(J.get(b).status, 'done'); assert.strictEqual(J.get(a).status, 'failed', 'both still in the saved record');
 
   // JOBS=off: no tracking, calls are no-ops.
   process.env.JOBS = 'off';

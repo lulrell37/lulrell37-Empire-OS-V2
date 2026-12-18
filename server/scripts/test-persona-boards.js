@@ -70,8 +70,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   T.done('Artwork is made and the draft case is up in Printify.');
   await sleep(40);
   assert.match(last('selene'), /all done ✓/);
-  assert.match(last('selene'), /✅ A\.R\.A\. → Make the Mark.*100%/);
-  assert.match(last('selene'), /Artwork is made and the draft case/);
+  // A finished job leaves the board the moment it ends (owner, 2026-12-16): no done line lingers.
+  assert.doesNotMatch(last('selene'), /Make the Mark/, 'the finished job is gone from the board at once');
+  assert.doesNotMatch(last('ara'), /Waiting on/, "and from the sender's board");
+  assert.strictEqual(PB.jobsFor('selene').mine.length, 0);
+  assert.strictEqual(J.get(T.id).status, 'done', 'still in the saved record');
+  assert.match(J.get(T.id).result, /Artwork is made/);
   assert.strictEqual(of('unpin', 'selene').length, 1); assert.strictEqual(of('unpin', 'ara').length, 1);
   assert.strictEqual(JSON.parse(settings.persona_tg_boards).selene, undefined, 'closed board forgotten');
 
@@ -83,6 +87,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.ok(errs.some((e) => /^jobs failed: .*broker said no/.test(e)));
   await sleep(40);
   assert.match(last('talon'), /❌ .*failed at 33%/); assert.match(last('talon'), /broker said no/);
+  assert.match(last('talon'), /didn't finish/, 'a failure is a one-off note, not a board');
+  assert.strictEqual(of('pin', 'talon').length, 0, 'never pinned');
+  assert.strictEqual(PB.jobsFor('talon').mine.length, 0, 'and not on the live board');
+  const notes = of('send', 'talon').length; PB.kick(); await sleep(40);
+  assert.strictEqual(of('send', 'talon').length, notes, 'the failure note goes out once');
 
   // 5. A persona with no bot of its own rides on A.R.A.'s board with its name; the sender's line too.
   reset();
