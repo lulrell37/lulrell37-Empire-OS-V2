@@ -64,7 +64,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   // 6) the fallback has no time limit either (owner, 2026-12-13): ➤ sends, ✕ cancels, leaving sends; the app's mic waits for him
   assert.ok(/if \(this\._listening\) \{ stopListening\(false\); return; \}/.test(fb), '➤ during the app mic sends it');
   assert.ok(/onCancel: \(\) => \{ if \(this\._listening\) stopListening\(true\); \}/.test(ui), '✕ cancels the app mic');
-  assert.ok(/if \(this\._listening\) stopListening\(false\);/.test(ui.slice(ui.indexOf('leaveTg()'), ui.indexOf('leaveTg()') + 300)), 'leaving the chat sends it');
+  assert.ok(/if \(this\._listening\) stopListening\(false\);/.test(ui.slice(ui.indexOf('leaveTg() {'), ui.indexOf('leaveTg() {') + 300)), 'leaving the chat sends it');
   const appjs = fs.readFileSync(path.join(SRC, 'app.js'), 'utf8');
   assert.ok(/long \? 24 \* 3600e3 : 150e3/.test(appjs), 'a long listen waits as long as he talks');
   const gv = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'services', 'gameVoice.js'), 'utf8');
