@@ -94,8 +94,25 @@ async function headline(sha) {
 // reported by A.R.A. and handed to the auto-fix.
 const BOOT_AT = Date.now();
 const VANISHED_MS = 5 * 60000;
+// Each beat also carries the machine's memory (2026-12-18: the machine vanished for
+// 13.5 h and nothing showed whether memory had been running out): free and total
+// MB, the server's own rss, load, and the last 15 minutes of free MB (`trail`), so
+// the next boot can say whether memory was draining before it went.
+function memNow() {
+  const os = require('os');
+  let free = null;
+  try { const m = /MemAvailable:\s+(\d+)/.exec(require('fs').readFileSync('/proc/meminfo', 'utf8')); if (m) free = Math.round(Number(m[1]) / 1024); } catch { /* not linux */ }
+  if (free == null) free = Math.round(os.freemem() / 1048576);
+  return { free, total: Math.round(os.totalmem() / 1048576), rss: Math.round(process.memoryUsage().rss / 1048576), load: Math.round(os.loadavg()[0] * 100) / 100 };
+}
+const TRAIL = 15;
+let trail = [];
 function heartbeat() {
-  const beat = (clean = false) => setSetting('server_heartbeat', JSON.stringify({ at: Date.now(), boot: BOOT_AT, sha: process.env.EMPIRE_CODE_SHA || null, clean })).catch(() => {});
+  const beat = (clean = false) => {
+    let mem = null;
+    try { mem = memNow(); trail = trail.concat(mem.free).slice(-TRAIL); } catch { /* never block the beat */ }
+    return setSetting('server_heartbeat', JSON.stringify({ at: Date.now(), boot: BOOT_AT, sha: process.env.EMPIRE_CODE_SHA || null, clean, mem, trail })).catch(() => {});
+  };
   setInterval(() => beat(), 60000).unref();
   process.once('SIGTERM', () => {
     Promise.race([beat(true), new Promise((r) => setTimeout(r, 3000))]).finally(() => process.exit(0));
@@ -107,7 +124,22 @@ function vanished(prev, now = Date.now()) {
   if (!prev || prev.clean || !prev.at || prev.boot === BOOT_AT) return null;
   const gap = now - prev.at;
   if (gap < VANISHED_MS) return null;
-  return `went down without warning — the whole machine, so the watchdog couldn't report it (usually it ran out of memory and Replit restarted it). Last sign of life ${etTime(prev.at)} ET; back after about ${Math.round(gap / 60000)} min.`;
+  return `went down without warning — the whole machine, so the watchdog couldn't report it (usually it ran out of memory and Replit restarted it). Last sign of life ${etTime(prev.at)} ET; back after about ${Math.round(gap / 60000)} min.${memLine(prev)}`;
+}
+// What the last beats said about memory. Pure. Empty when the old heartbeat had none.
+function memLine(prev) {
+  const m = prev && prev.mem;
+  if (!m || !Number.isFinite(m.free) || !Number.isFinite(m.total) || m.total <= 0) return '';
+  const t = (Array.isArray(prev.trail) ? prev.trail : []).filter(Number.isFinite);
+  const low = t.length ? Math.min(...t, m.free) : m.free;
+  const first = t.length ? t[0] : m.free;
+  const pct = Math.round((m.free / m.total) * 100);
+  const head = ` Its last reading: ${m.free} MB free of ${m.total} MB (${pct}%), the server using ${m.rss} MB, load ${m.load}`;
+  const tail = t.length > 1 ? `; free memory over its last ${t.length} min went ${first} → ${m.free} MB (lowest ${low})` : '';
+  const verdict = (m.free < 300 || first - m.free > 500)
+    ? ' Memory was running low or draining fast right before it went.'
+    : ' Memory looked fine at that last minute (a sudden spike inside one minute can\'t be ruled out).';
+  return `${head}${tail}.${verdict}`;
 }
 
 // The memory guard in boot.js kills the biggest helper process when the machine
@@ -209,4 +241,4 @@ function wakeJarvis(pending, what) {
   return true;
 }
 
-module.exports = { runningJobsNote, heartbeat, guardReports, vanished, wakeJarvis, WAKE_QUIET, requestRedeploy, onBoot, codeInfo, publicUrl, RESTART_CODE };
+module.exports = { runningJobsNote, heartbeat, guardReports, vanished, memLine, memNow, wakeJarvis, WAKE_QUIET, requestRedeploy, onBoot, codeInfo, publicUrl, RESTART_CODE };

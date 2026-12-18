@@ -41,6 +41,19 @@ assert.strictEqual(parseReply('x\nAUTOFIX_TITLE: none').title, '');
   assert.strictEqual(vanished({ at: t - 20 * 60000, boot: 1, clean: true }, t), null, 'a clean shutdown is no outage');
   assert.strictEqual(vanished({ at: t - 2 * 60000, boot: 1 }, t), null, 'a quick restart (a Publish) stays quiet');
   assert.strictEqual(vanished(null, t), null);
+  // The beat's memory reading goes into the report; an old heartbeat without one adds nothing.
+  const { memLine, memNow } = require('../redeploy');
+  assert.strictEqual(memLine({ at: t }), '', 'no memory reading, nothing added');
+  assert.strictEqual(memLine({ mem: { free: 'x', total: 2000 } }), '', 'a bad reading adds nothing');
+  assert.strictEqual(memLine({ mem: { free: 100, total: 0 } }), '', 'zero total adds nothing');
+  const low = vanished({ at: t - 30 * 60000, boot: 1, mem: { free: 120, total: 2048, rss: 900, load: 3 }, trail: [900, 600, 300, 120] }, t);
+  assert.match(low, /120 MB free of 2048 MB.*900 → 120 MB \(lowest 120\).*running low or draining fast/);
+  const fine = vanished({ at: t - 30 * 60000, boot: 1, mem: { free: 1200, total: 2048, rss: 500, load: 0.4 }, trail: [1210, 1200] }, t);
+  assert.match(fine, /1200 MB free.*looked fine at that last minute/);
+  assert.doesNotMatch(fine, /draining/);
+  assert.match(memLine({ mem: { free: 1500, total: 2048, rss: 400, load: 1 }, trail: [2100, 1500] }), /draining fast/, 'a 600 MB drop in the trail counts as draining');
+  const m = memNow();
+  assert.ok(m.free > 0 && m.total >= m.free && m.rss > 0 && Number.isFinite(m.load), 'memNow reads real numbers');
 }
 
 (async () => {
