@@ -7,9 +7,9 @@ const { araTools } = require('../personaRuntime');
 const t = araTools();
 for (const tag of ['[TRANSCRIBE:', '[AUTO_CLIP:', '[RAW_EDIT:', '[BROWSE:', '[WEATHER']) assert(t.includes(tag), 'A.R.A. tools missing ' + tag);
 const src = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
-// Her own Telegram turn and a relay to her both use araTools().
-assert(/\n    araTools\(\) \+/.test(src), 'systemPrompt must use araTools()');
-assert(src.includes("id === 'ara' ? araTools()"), 'relaySystem must use araTools()');
+// Her own Telegram turn and a relay to her both use araToolsFor() (the groups the message needs; test-ara-rules.js).
+assert(/\n    araToolsFor\(groups \|\| /.test(src), 'systemPrompt must use araToolsFor()');
+assert(src.includes("id === 'ara' ? araToolsFor("), 'a relay to her must use araToolsFor()');
 // The app's prompt for her carries it too.
 const app = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'services', 'aiService.js'), 'utf8');
 assert(app.includes('[TRANSCRIBE: <link>]'), 'app buildSys lacks TRANSCRIBE');

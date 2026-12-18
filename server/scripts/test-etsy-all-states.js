@@ -47,7 +47,7 @@ E.__test.setReader(async ({ state }) => { calls.push(state); return data[state] 
 
   // A.R.A.'s prompt and shared context carry it; other personas don't
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'personaRuntime.js'), 'utf8');
-  assert.ok(/persona === 'ara'\) sys = `\$\{sys\}\\n\\n\$\{await etsyBlock\(\)\}`/.test(src), 'etsyBlock in A.R.A.\'s turn');
+  assert.ok(/toolGroups\.includes\('shops'\)\) sys = `\$\{sys\}\\n\\n\$\{await etsyBlock\(\)\}`/.test(src), 'etsyBlock in A.R.A.\'s turn');
   const sh = require('fs').readFileSync(require('path').join(__dirname, '..', 'routes', 'shared.js'), 'utf8');
   assert.ok(/persona === 'ara'\) parts\.push\(await Promise\.resolve\(\)\.then\(\(\) => d\(\)\.runtime\.etsyBlock/.test(sh));
   assert.ok(!/persona !== 'ara'.*etsyBlock/.test(src));

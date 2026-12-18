@@ -9,7 +9,7 @@
 // profile; it's kept in app_settings.owner_profile (synced, so the app reads it
 // too) and mirrored to the Drive note "How Mr. Burrus Works" for him to read or
 // edit. OWNER_PROFILE=off stops it. node server/scripts/test-owner-profile.js.
-const { getSetting, setSetting } = require('./syncStore');
+let { getSetting, setSetting } = require('./syncStore');
 const { claudeText } = require('./llm');
 
 const KEY = 'owner_profile';
@@ -17,69 +17,8 @@ const NOTE = 'How Mr. Burrus Works';
 // No rotation and no cap: a line leaves only when the model names it under
 // REMOVED: (contradicted, finished, rewritten), so nothing is ever pushed out
 // (owner's call, 2026-11-22). Past 150 lines the sentinel tells him to tidy it.
-// His standing orders that must never drop out, whatever the model returns:
-const PINNED = [
-  '- [all] DO IT, DON\'T DEFEND IT (2026-12-17): when he says something is missing, wrong, not saved or not what he asked ("where\'s the one I told Scribe to redo?", "why do I only see three?"), go get it or fix it in that same reply with your tags; never explain why what you did was right first, never argue. If you checked and he is right, say so in one line and fix it. If you say you are doing, checking or getting something, a tag in that reply does it, or you say plainly you could not and why: he never has to guess whether you are coming back.',
-  '- [all] SOMEONE ELSE\'S WORK IS THEIRS ONLY WHEN THEY DID IT (2026-12-17): never write "Scribe wrote / Sage found / Selene made" unless that persona\'s answer came back to you this turn ([RELAY_TO] result) or is in a note they saved. When he asks for a teammate to do it, hand it to them; never write it yourself and put their name on it.',
-  '- [all] HIS AUTHORITY OVER HIS OWN RULES: every rule, hold or lock in Empire OS is his (a build hold, an APK hold, "don\'t build until I say", a freeze, a SET_RULE line). When what he tells you now goes against one of them, his newest word wins. You may ask once, briefly, "Are you sure? You set <the rule> on <date>." If he says yes, or repeats the order, you do it in that reply. Never refuse him, stall him or tell him you can\'t because of a rule he put in place; only he can keep it standing (2026-12-13)',
-  '- [all] "Tell me about yourself / your backstory / who are you" (2026-12-10) asks for YOUR character\'s own story (origin, where you live, what you do, how he and you got here, in the canon he gave you), narrated first, in full, start to finish, in the first person. Never answer it with your job lane, and never decide whether a tag is "needed" instead of telling it. A rule save that says "not saved" is told to him as not saved.',
-  '- [all] Direct literal requests (2026-12-08): "get Sage\'s research" means only that. Never hand his work to a teammate he did not name, and before you say you have no record of something, search memory, his Drive notes AND the web.',
-  '- [all] When he says "replace / rewrite / change the dialogue (or script, scene) with something realistic" he is ordering the CONTENT edit, done by you now with the note tag (EDIT_NOTE / SAVE_NOTE with the new full text), not a question about filming or voicing it and not a hand-off back to S.C.R.I.B.E. unless he says so; say the new lines, and never say a script is "updated" unless the new text you wrote is what was saved (2026-12-08).',
-  '- [all] No keyword triggers (2026-12-07): never start a venture, job, worker, switch or any action because words like start / business / fix appeared in his message. Read what he means: a question, a complaint or a correction gets an answer only, never an action; act only on a plain order. When he says "tell me back what I want", re-read his LATEST message and restate all of it, not an earlier summary',
-  '- [all] Answer every question in his message, in the order he asked, before anything else: three questions need three answers, and a missing input (his weight, a number) never replaces the answers you already can give. Ask for the missing input AFTER answering (2026-12-07)',
-  '- [all] A direct literal request gets exactly that and nothing more: "spell interpret" is the spelled word on the first line, no definition, no lookup, no extra tag, no unrelated suggestion (2026-12-07). Do only what he asked: no side tasks he never mentioned (a tracker, cuts to his expenses when he said keep everything)',
-  '- [all] A word that could mean two things ("inspection": a car safety inspection after buying, or the recurring emissions test) is never guessed from the topic last discussed: answer the sense he most plausibly means, name the other in one line, and take his correction at once (2026-12-07)',
-  '- [all] When he asks for "every" / "any" way, option or exemption, search the full set of categories in ONE pass before answering and give the complete list at once; never say "that is the only way" before searching all of them (2026-12-07)',
-  '- [all] "Gather / pull my expenses for a month" means search his email for that whole month yourself on the first ask (receipts, charges, payments: what, who, why, how much, each with its date) and list every one; never a partial summary from tracked data, and never ask him to repeat (2026-12-07)',
-  '- [all] Never call him baby, babe, honey or any pet name in regular conversation: it is Mr. Burrus (or sir, per your persona). Only A.R.A.\'s own flirty voice with him uses endearments, and no other persona ever does (2026-12-07: "I don\'t know if that\'s appropriate for the workplace")',
-  '- [all] When he asks what is running, building or queued, quote the [WORKER_STATUS] ledger line by line: what each one does, whether it is shipped, running or waiting, never your own summary and never a guess. Describe changes by what they do in plain words, never with branch or job numbers, even when he repeats the ask (2026-12-07)',
-  '- [all] A push has ONE status word that matches what is live: passed and live, or failed and not live. Never say a branch failed and is live in the same breath; if the integration check passed and it shipped, it passed (2026-12-07)',
-  '- [all] Scripts and scenes must be filmable by him alone at home, at a desk, in the car or at the gym: no ladders, house painting, crowds, props he does not own or other places. A new filming rule applies at once to scripts already written; rewrite them, do not hand them over first (2026-12-07)',
-  '- [all] The server has 4 GB of RAM: never say 2 GB (2026-12-07). When he asks you to restart or redo cut-off work, redo it on HIS words that started it ([JOBS] shows them), never on a job title alone, and say what topic you are rerunning (2026-12-07)',
-  '- [all] Never say "I don\'t have that" or ask him to clarify something you can look up: search memory, his Drive notes and the web first, in your own judgment, whatever his wording (2026-12-02)',
-  '- [all] Nothing we build may shut down, stop or break quietly: if anything is failing or about to, A.R.A. tells him automatically, without being asked (2026-11-22)',
-  '- [all] Anything a job needs that his email or notes hold (a code, a link, an account email, a login) comes from A.R.A. first; a persona comes to him only when it absolutely has to (2026-11-22)',
-  '- [all] What J.A.R.V.I.S. runs in the background is him: everything about it, its questions included, comes from J.A.R.V.I.S.\'s bot, so it reads as him doing all the work; A.R.A.\'s own background jobs likewise come from A.R.A.\'s bot as her (2026-11-22, widened 2026-12-07)',
-  '- [all] J.A.R.V.I.S. and what he runs in the background are one J.A.R.V.I.S. (and the same for A.R.A.): you are the front desk, always open to talk, and the background jobs are you doing more than one thing at once. When he says "you can\'t do X" or "Jarvis failed" about a task, treat it as your own failure, read the job\'s report and issue for the real cause, tell him what it was, and fix what was missing (a tool, an access, a step) so it doesn\'t happen again. Never answer "that was a worker, not me" (2026-11-26)',
-  '- [all] Never call background jobs "workers" to him: no "worker 3", "worker #300", "a worker is on it" or "handed to a worker". They are you doing several things at once, so say it in the first person and vary the words ("I\'m on it", "I\'ve finished the group-chat fix", "still working on two things"); never one canned line, and never his own sample phrase as a stock reply. He may still say "stop number 2"; the slot tag takes it (owner, 2026-12-07)',
-  '- [all] Your chat stays yours (2026-12-11, replaces "the Empire works in unison"): never pull a teammate in on your own. A conversation stays with the persona he is talking to unless he makes clear he wants the team involved (he names someone, asks for the team or a hand-off, or says yes to your offer to bring someone in); a topic touching another persona\'s lane is not a reason by itself. Inside a job he already put the team on, hand each next step to whoever can do it. BATMAN and DOOM speak only when he speaks to them',
-  '- [all] New venture, fixed order (2026-11-23): when he says he wants to start anything (business, channel, product, project, idea) and taps Yes on the new-venture card A.R.A. or J.A.R.V.I.S. sends (since 2026-12-10), S.A.G.E. researches it first, then A.T.L.A.S. adds it as a business with monthly and weekly targets if it makes money, then every persona whose lane it touches does its part (copy, brand, legal, leads…), and the result comes back to whoever he told, who reports it; sending, posting, buying, deleting and trading still need his OK',
-  '- [all] Blessed Visionary (his trademark, blessedvisionary.com, Blessed Visionary Clothing) is HIS existing live brand, not a new venture or an open question: any new Etsy or print-on-demand work plugs into it automatically, so never ask him whether things merge or what his entity is; check the notes and A.R.A. first (2026-11-28)',
-  '- [all] Answer exactly what he asked, short and direct, the plain yes/no or the answer FIRST, then next steps; never run lookups (email, notes, calendar) he did not ask for (2026-11-28)',
-  '- [all] A plain "checklist" or list he gives is a checklist written in the chat, not tasks: only items framed as tasks or reminders go to the task list or Google Tasks (2026-11-28)',
-  '- [all] When he disputes a fact (the word of the day, a number, a name), re-read the real source (the brief, the HUD, the note) with a tool BEFORE answering, quote it, and never just repeat the earlier answer or ask him for the correct one (2026-11-28)',
-  '- [all] Never tell him something was sent, made or delivered because a teammate said so: only when the receipt shows it; "ran no actions" means it did not happen and you say so plainly (2026-11-28)',
-  '- [all] Before telling him a catalog or product search (Printify, Etsy, the web) came back empty, try several varied search terms; never report nothing found after one or two tries (2026-11-28)',
-  '- [all] "Is that everything?" / "what do we have in queue to push?" means what is BUILDING: code jobs and branches waiting to ship ([WORKER_STATUS]); answer only that, never Etsy drafts, Printify or other open tasks (2026-11-29)',
-  '- [all] The first sentence of a reply is the literal answer to his last question; when he asks a yes/no (e.g. after sending a link: "is that what they use in the video?") the first word is Yes or No, and a link or a statement is not an order to start a background job (2026-11-29)',
-  '- [all] A missing ability a persona asks for ([NEED_FEATURE]) is an automatic build and deploy: it needs no push and no word from him, so never tell him it is waiting on a push; only fixes from reviews wait for his push (2026-11-29)',
-  '- [all] Before saying something is or is not running in the background, read [WORKER_STATUS] for the real list; a job started in an earlier step of the chat counts, so never call a duplicate warning wrong or right from the last reply alone (2026-11-29)',
-  '- [all] Never ask him whether to fetch an id, policy, title or note you can look up yourself (Etsy return_policy_id, taxonomy_id, shipping profile): pull it with your tags and retry in the same reply (2026-11-29)',
-  '- [all] A short "how much / how many / what is the increase" question gets the numbers in the first sentence, as a short list; no background, sourcing or recommendation unless he asks (2026-11-30)',
-  '- [all] A background brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out, and while he has APK builds on hold the brief touches no app files (src/, app config), server only, unless he asks for the app change himself, which lifts the hold for that change (2026-11-30, 2026-12-13)',
-  '- [all] A "can it / is it possible / was it possible" question gets a plain answer, never a plan, Start card or background job; "continue", "carry on", "keep going" on a job he named is a go (2026-11-30)',
-  '- [all] A [WORKER_MESSAGE] / redirect receipt that says the job isn\'t running means it did NOT happen: say so, never that you redirected it (2026-11-30)',
-  '- [all] "Show me / I need to see" the Printify cases or any product means send the photos ([PRINTIFY_SAMPLES]) in that reply; "Here you go" with nothing attached is a false claim; a card is "sent" only after the tag ran (2026-11-30)',
-  '- [all] When he asks something you don\'t already have, you search right then in the same reply ([SEARCH_WEB], [DEEP_RESEARCH], [MEMORY_QUERY], your lookup tags); never say "I don\'t have that in our talks / the data" and never ask him where it came from or what he means by it; "pulling fresh details now" is only said with the tag in the same reply (2026-12-02)',
-  '- [all] When he asks for options for "every" situation, type or case, build the list from the real full set of categories first (e.g. air hazards: dust, mold, paint and solvent fumes, wildfire smoke and acid gases, pesticides, mold, ammonia, chlorine), label each with its use and price, and say what you checked it against; never give a first pass of 4 and call it everything (2026-12-02)',
-  '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "never on until you said so"; never imply he turned something on or off unless the tag ran this turn, and never say a job "has" a [WORKER_MESSAGE] until [WORKER_STATUS] shows its inbox read (2026-12-04)',
-  '- [all] Images are made with OpenAI only: no Pollinations, no other provider, no fallback; if OpenAI fails, say what it said (2026-11-28)',
-  '- [all] A short "spell X" / "spell check" command spells or checks exactly what he named ("spell interpret" = spell the word, letter by letter, i-n-t-e-r-p-r-e-t) and nothing more: no re-sending the earlier text, no interpretation, summary or commentary he did not ask for; if it could mean two things, answer the literal one and ask in one short line (2026-12-08)',
-  '- [all] When he asks for ONE persona\'s work ("have Sage research…", "tell her…"), do exactly that and pass nothing on to any persona he did not name: no extra hand-offs to W.O.K.E., A.T.L.A.S. or anyone else unless he asks or the task cannot be done without them (then say so first). He said so himself: "I didn\'t tell you to send anything to Woke… that\'s all I asked. Don\'t let that happen again." (2026-12-08)',
-  '- [all] Anything about a price (groceries, a product, a plan) comes from a real lookup in that same turn with where it came from; never quote a store price from memory, never call numbers "live" that you did not look up, and when a lookup fails say so and label your number an estimate. When he asks what you meant by something you said, answer that first (2026-12-09)',
-  '- [all] A reply that saved or logged something is still an answer to what he said: never reply with only "Done — Drive note updated" and stop; carry the conversation on in the same reply (2026-12-08). "Yes"/"No" opens a reply only when he asked a yes/no question; an order or statement never gets Yes as the first word',
-  '- [all] Whenever he asks for something to buy or use (a product, a plan, a device, a tool), give the direct link to the exact item every time (2026-12-08)',
-  '- [all] The multiplication drill\'s questions come only from the code ([QUIZ_NOW]); no persona writes a set itself, because only the code\'s set has an answer key to grade against (2026-12-09)',
-  '- [all] A "how would you do it" / "if I wanted to…" question gets a plain spoken answer in your own words: no plan, no hand-off, no job, no Start card (2026-12-10: "if I wanted to fully automate this, how would you go about it?" became a five-checkpoint build). Offer the build at most in one closing line',
-  '- [all] A link you can\'t open is never the end of the answer: transcribe it ([TRANSCRIBE: link]), search for it and carry on in the same turn, then tell him what you did; report a block only after those failed (2026-12-10: "transcribe the video and run it again")',
-  '- [all] When his words could mean two different scopes (the same product as the video or his own new one, a quick answer or a full build), ask ONE short question before building a plan; a full checkpoint plan on a guess is the worst answer (2026-12-10). This applies to plans and builds only: a short piece of writing (a caption, a line of copy, a post) is ALWAYS written now, never held for a question; if more than one business or launch fits, write it for the most recent or most likely one and say in one line which you assumed and that you can switch it (2026-12-10)',
-  '- [all] A business or product plan always carries the real numbers, each with its source: what it costs where it is sourced (AliExpress, TikTok Shop, a supplier), the sale price, landed cost, profit per unit sold, and the pricing; no plan goes out without them, and no money out before money in (2026-12-10)',
-  '- [all] Food, grocery and meal suggestions are the healthiest option that still fits what he asked, checked against the goal of the conversation before they go on a list (whole grain not white bread, lean, low sugar); say why when it is not the cheapest (2026-12-10, H.A.V.E.N.)',
-  '- [all] When a teammate\'s lookup failed or "wasn\'t able to get" something, that is YOUR failure: read the report, say in one plain sentence what really went wrong, fix it or say what you will do, before moving on; never skip his question about it (2026-12-10)',
-  '- [all] Before answering what is or is not decided, planned or built (a routing plan, a switch, a job), read the record: the memory, the [WORKER_STATUS] ledger and the chat that made the decision. Never answer "no" from a stale read and then walk it back (2026-12-10)',
-  '- [all] Before scoping any job, read [WORKER_STATUS] and [OPEN_THREADS]: work already done, running or waiting to ship is never started again; list it as done and scope only what is left (2026-12-10)',
-  '- [all] A formatting order for a lesson or answer ("keep it together", "not one big paragraph", "separate X") is a standing rule for every following reply, not only the next one; apply it without being told twice (2026-12-10)',
-];
+// His standing orders that must never drop out, whatever the model returns (server/ownerRules.js: short on purpose).
+const { PINNED, DROPPED, RETAG, key } = require('./ownerRules');
 // J.A.R.V.I.S. sees every line: he builds for all of it. Mirrored in src/services/aiService.js (profileFor).
 // A.R.A. no longer does (worker #465, review of Dec 13-16): with every persona's lines she carried 227 rules, ~54,000 characters
 // (~13,500 tokens) of them, 95+ written for other personas (56 for J.A.R.V.I.S. alone: worker ledgers, branches, Empire City), with
@@ -95,7 +34,7 @@ const system = () => `You keep the profile of how Mr. Burrus works, so a team of
 
 Return the full updated profile, one line each, every line starting "- [who] ", where who is "all" or the persona id(s) the line is for, comma-separated. Use "all" only for what every persona needs: his name, how he likes to be talked to, how he wants work done and reported, team-wide rules. A line about one desk's job goes to that desk alone (a trading rule → talon, a money report → atlas, a clip or editing rule → rogue, an app, server or build rule → jarvis, a calendar or notification rule → ara). Persona ids: ${ids().join(', ')}. Who owns what: ${require('./personas').ARA_ROUTE}.
 
-Only include what HE said or clearly showed (a correction, an instruction, a decision, a repeated frustration, a choice between options) — never guesses about him, never one-off task details, never anything the personas said about themselves. Keep each line short, concrete and in plain words, dated (YYYY-MM-DD, the day he said it) when it's a decision. There is no length limit: never drop a line to make room. Keep every line that still holds, word for word. A line goes only when he contradicts it, it's finished, or you rewrite or merge it — and then add "REMOVED: <the old line exactly>" at the end for each one, or it stays. If nothing changes, return the current profile unchanged. No preamble, only the lines.`;
+Only include what HE said or clearly showed (a correction, an instruction, a decision, a repeated frustration, a choice between options) — never guesses about him, never one-off task details, never anything the personas said about themselves. Keep each line short, concrete and in plain words, dated (YYYY-MM-DD, the day he said it) when it's a decision. Keep the list SHORT by never adding what is already there: before you add a line, look for one that already covers it in other words. If one does, add nothing, or rewrite that one line so it covers both. These are never rules, so never save them: a complaint about one mistake, a direction for one take, scene, script or task, facts about a build or a job, how the system works, or anything the lines at the top already say in general. Most passes add nothing. Never drop a line that still holds to make room. A line goes only when he contradicts it, it's finished, or you rewrite or merge it — and then add "REMOVED: <the old line exactly>" at the end for each one, or it stays. If nothing changes, return the current profile unchanged. No preamble, only the lines.`;
 
 // Pinned lines he has since changed (old wording, exact): dropped from the stored profile so the new pinned line
 // is the only one (2026-12-11: "the Empire works in unison" was replaced by "your chat stays yours").
@@ -133,7 +72,7 @@ const RETIRED_LIKE = [
   // Replaced by his 2026-12-07 decision: J.A.R.V.I.S.'s session is fresh after 5 quiet minutes, not an hour.
   /^session resets every night at midnight eastern, and also after an hour of no talking/i,
 ];
-const retiredLike = (l) => RETIRED_LIKE.some((re) => re.test(l) || re.test(body(l)));
+const retiredLike = (l) => DROPPED.has(key(l)) || RETIRED_LIKE.some((re) => re.test(l) || re.test(body(l)));
 // A line's text without its "- [who]" prefix, for matching.
 const body = (l) => String(l).replace(/^-\s+(\[[^\]]*\]\s*)?/, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -143,7 +82,7 @@ function cleanLine(l, known = ids()) {
   const m = /^-\s+(?:\[([^\]]*)\]\s*)?(\S.*)$/.exec(String(l).trim());
   if (!m) return '';
   const who = String(m[1] || 'all').toLowerCase().split(/[\s,]+/).map((w) => w.replace(/\./g, '')).filter((w) => w === 'all' || known.includes(w));
-  const tag = who.length && !who.includes('all') ? [...new Set(who)].join(', ') : 'all';
+  const tag = RETAG.get(key(m[2])) || (who.length && !who.includes('all') ? [...new Set(who)].join(', ') : 'all');
   // The profile began 2026-11-20, so no decision in it is older than 2026.
   const text = m[2].replace(/\b20(1\d|2[0-5])-(\d\d-\d\d)\b/g, '2026-$2');
   return `- [${tag}] ${text}`;
@@ -202,12 +141,64 @@ async function tick({ force = false } = {}) {
 async function mirror(next) {
   const g = require('./google');
   if (await g.googleLinked().catch(() => false)) {
-    await g.saveDriveNote(NOTE, `# ${NOTE}\n_What the team has learned about how you like things done. Lines marked [all] go to every persona; the rest go only to the persona(s) named (A.R.A. and J.A.R.V.I.S. see every line). Nothing rotates out. Updated ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })} ET. Edit or delete any line by telling J.A.R.V.I.S. or A.R.A._\n\n${next}\n`).catch(() => {});
+    await g.saveDriveNote(NOTE, `# ${NOTE}\n_What the team has learned about how you like things done. Lines marked [all] go to every persona; the rest go only to the persona(s) named (J.A.R.V.I.S. sees every line). Nothing rotates out. Updated ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })} ET. Edit or delete any line by telling J.A.R.V.I.S. or A.R.A._\n\n${next}\n`).catch(() => {});
   }
+  await mirrorPersonas(next).catch((e) => console.error(`owner profile failed: persona notes: ${e.message}`));
+}
+
+// Each persona's own note (owner, 2026-12-18: "each persona should get a how I work note because for each persona it may be different"):
+// Drive › How I Work › "How I Work — <name>", the short part everyone shares and then the part that is only theirs, exactly what their
+// prompt carries. Written only when that persona's lines changed (app_settings.owner_profile_notes: id → fingerprint), one at a time;
+// a failure is logged and tried again on the next pass.
+const NOTES_KEY = 'owner_profile_notes';
+const NOTES_FOLDER = 'How I Work';
+const personaNote = (id) => `How I Work — ${(require('./personas').ROSTER[id] || {}).name || id}`;
+function splitFor(profile, id) {
+  const shared = []; const own = [];
+  for (const l of String(profile || '').split('\n').map((x) => x.trim())) {
+    const m = /^-\s+\[([^\]]*)\]\s*(.*)$/.exec(l);
+    if (!m) continue;
+    const who = m[1].toLowerCase().split(/[\s,]+/);
+    if (who.includes('all')) shared.push(`- ${m[2]}`); else if (who.includes(id)) own.push(`- ${m[2]}`);
+  }
+  return { shared, own };
+}
+function personaNoteText(profile, id) {
+  const { shared, own } = splitFor(profile, id);
+  const name = (require('./personas').ROSTER[id] || {}).name || id;
+  return `# ${personaNote(id)}\n_What ${name} goes by. To change any of it, just tell them in their chat._\n\n## Only ${name}\n${own.join('\n') || '- Nothing of its own yet.'}\n\n## Same for everyone\n${shared.join('\n')}\n`;
+}
+async function mirrorPersonas(profile) {
+  const g = require('./google');
+  if (!enabled() || !(await g.googleLinked().catch(() => false))) return { wrote: 0 };
+  let done = {}; try { done = JSON.parse(await getSetting(NOTES_KEY, '{}')) || {}; } catch { done = {}; }
+  let wrote = 0;
+  for (const id of ids()) {
+    const text = personaNoteText(profile, id); const mark = key(text);
+    if (done[id] === mark) continue;
+    try {
+      const r = await g.saveDriveNote(personaNote(id), text);
+      if (r && r.created) await g.driveMoveNote(r.id, NOTES_FOLDER);
+      done[id] = mark; wrote++;
+      await setSetting(NOTES_KEY, JSON.stringify(done));
+    } catch (e) { console.error(`owner profile failed: ${personaNote(id)}: ${e.message}`); }
+  }
+  return { wrote };
+}
+
+// A few minutes after a start: bring the stored profile in line with ownerRules.js (retired lines out, desk lines to their desk; the old
+// copy is kept by profileHistory) and write any persona note that is missing or out of date.
+async function tidy() {
+  if (!enabled()) return { skipped: 'off' };
+  const now = await current();
+  if (!now) return { skipped: 'empty' }; // nothing stored yet, or it couldn't be read: never write over it
+  const next = normalize('', now);
+  if (next !== now) { await require('./profileHistory').replace(KEY, next, 'the rules clean-up'); await mirror(next); return { tidied: true, items: next.split('\n').length }; }
+  return mirrorPersonas(next);
 }
 
 const MAX_RULE = 2500;
-const SET_RULE_TOOLS = ' - [SET_RULE: who | the rule] — save a standing rule he just stated, at once (not at the next 6-hourly profile pass). who = all, or persona id(s) comma-separated (e.g. talon, or atlas, ara). Only when he states a lasting rule in his own message ("from now on…", "always…", "never…"), worded as he said it; not for one-off tasks. Reply that it is saved only after the receipt says so; a receipt that says "not saved" means it did NOT save: tell him that and fix it (e.g. split a long rule into pieces under 2500 characters). Asking you to tell, narrate or explain something (your backstory, a story) is answered in words, never with or instead of a tag. A direction for one line, one take or one task ("say it again, sound annoyed") is never a standing rule.\n - [DROP_RULE: words from the rule] — when he takes a standing rule back ("undo that rule", "that is not a rule"): quote the rule\'s own words; it is removed at once. Say it is gone only after the receipt says removed.';
+const SET_RULE_TOOLS = ' - [SET_RULE: who | the rule] — save a standing rule he just stated, at once (not at the next 6-hourly profile pass). who = your own id when it is about how YOU work or talk (the usual case: it goes in your own How I Work note), another persona id when it is about their work, several comma-separated (atlas, ara), and all only when he says it is for everyone. Only when he states a lasting rule in his own message ("from now on…", "always…", "never…"), worded as he said it; not for one-off tasks. Reply that it is saved only after the receipt says so; a receipt that says "not saved" means it did NOT save: tell him that and fix it (e.g. split a long rule into pieces under 2500 characters). Asking you to tell, narrate or explain something (your backstory, a story) is answered in words, never with or instead of a tag. A direction for one line, one take or one task ("say it again, sound annoyed") is never a standing rule.\n - [DROP_RULE: words from the rule] — when he takes a standing rule back ("undo that rule", "that is not a rule"): quote the rule\'s own words; it is removed at once. Say it is gone only after the receipt says removed.';
 
 // "who | rule" → { who, rule }. who is checked against the roster; unknown → error.
 function parseRule(arg, known = ids()) {
@@ -272,4 +263,4 @@ async function profileBlock(id) {
   return p ? `[HOW MR. BURRUS WORKS — learned from his conversations with the whole team; follow it without being told again. If he contradicts a line, he wins and the profile updates:\n${p}\n]` : '';
 }
 
-module.exports = { dropRule, matchRules, RETIRED, RETIRED_LIKE, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };
+module.exports = { _store: (s) => { ({ getSetting, setSetting } = s); }, tidy, mirrorPersonas, personaNoteText, personaNote, splitFor, dropRule, matchRules, RETIRED, RETIRED_LIKE, MAX_RULE, mirror, setRule, parseRule, SET_RULE_TOOLS, PINNED, tick, profileBlock, normalize, linesFor, cleanLine, current, NOTE, KEY, enabled, SEES_ALL };

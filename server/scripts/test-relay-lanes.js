@@ -84,7 +84,7 @@ assert.ok(/YOUR CHAT STAYS YOURS/.test(P.INITIATIVE) && !/THE EMPIRE WORKS IN UN
 assert.ok(/case 'ADD_BUSINESS'/.test(fs.readFileSync(path.join(__dirname, '..', 'personaTools.js'), 'utf8')));
 assert.ok(/ADD_BUSINESS/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'services', 'commandHandler.js'), 'utf8')));
 const O = require('../ownerProfile');
-assert.ok(O.PINNED.some((l) => /Your chat stays yours/.test(l)), 'pinned');
+assert.ok(O.PINNED.some((l) => /YOUR CHAT STAYS YOURS/.test(l)), 'pinned');
 assert.ok(!O.PINNED.some((l) => /works in unison: when a topic/.test(l)), 'old rule unpinned');
 assert.ok(!O.normalize('', O.RETIRED[0]).includes('works in unison: when a topic'), 'a stored copy of the old rule is dropped');
 // the prompts no longer tell anyone to hand off on a lane

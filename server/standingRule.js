@@ -47,7 +47,8 @@ async function maybeSave({ persona, userText, reply, emittedSetRule = false, eli
     if (!hit) return '';
     const rule = await extract(userText, reply, call);
     if (!rule) return '';
-    const who = persona && persona !== 'jarvis' ? persona : 'all';
+    // It goes in the note of the persona he said it to; everyone's only when he says everyone (owner, 2026-12-18: each persona has its own note).
+    const who = persona && !/\b(every ?(one|body|persona)|all (of you|personas)|y'?all|you guys|the (whole )?team)\b/i.test(userText) ? persona : 'all';
     const doSave = save || ((arg, o) => require('./ownerProfile').setRule(arg, o));
     const r = await doSave(`${who} | ${rule}`, { asked: userText, persona });
     if (/not saved/i.test(String(r))) { console.error(`standing rule failed: ${String(r).slice(0, 160)}`); return ''; }

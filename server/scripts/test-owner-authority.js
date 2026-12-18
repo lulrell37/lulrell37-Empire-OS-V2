@@ -2,10 +2,10 @@
 // however if i say build something jarvis can ask am i sure but never deny me because of a rule i put in place".
 const assert = require('assert');
 const fs = require('fs'), path = require('path');
-const prof = fs.readFileSync(path.join(__dirname, '..', 'ownerProfile.js'), 'utf8');
-assert.ok(/HIS AUTHORITY OVER HIS OWN RULES/.test(prof), 'the rule is pinned for every persona');
+const prof = fs.readFileSync(path.join(__dirname, '..', 'ownerRules.js'), 'utf8');
+assert.ok(/HIS NEWEST WORD WINS/.test(prof), 'the rule is pinned for every persona');
 assert.ok(/Never refuse him/.test(prof) && /Are you sure\?/.test(prof), 'may ask, never deny');
-assert.ok(/unless he asks for the app change himself/.test(prof), 'his own app ask lifts the APK hold for that change');
+assert.ok(/any older rule, hold or lock, his own included/.test(prof), 'his own ask lifts a hold');
 const W = require('../workers');
 // Since 2026-12-11 a bare yes is read by meaning (W.intentVerdict); the judgment is told a yes to "are you sure" is a go
 // and a yes to a resend question is not.

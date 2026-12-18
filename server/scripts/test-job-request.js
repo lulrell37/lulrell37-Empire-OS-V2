@@ -16,6 +16,6 @@ JP.listText().then((t) => {
   assert(/never on the job's title alone/.test(JP.JOB_TOOLS));
   const rt = require('fs').readFileSync(__dirname + '/../personaRuntime.js', 'utf8');
   assert(/deepResearchNow\(arg, 'sage', \{ asked \}\)/.test(rt) && /HIS ACTUAL REQUEST/.test(rt));
-  assert(/never say 2 GB/.test(require('fs').readFileSync(__dirname + '/../ownerProfile.js', 'utf8')));
+  assert(/The server has 4 GB of RAM/.test(require('fs').readFileSync(__dirname + '/../ownerRules.js', 'utf8')));
   console.log('test-job-request ok'); process.exit(0);
 });

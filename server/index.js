@@ -357,6 +357,7 @@ function startOwnerProfileCron() {
   if (String(process.env.OWNER_PROFILE || '').toLowerCase() === 'off') return console.log('owner profile cron disabled (OWNER_PROFILE=off)');
   const op = require('./ownerProfile');
   schedule('owner_profile', '45 */6 * * *', () => op.tick().catch((e) => console.error('owner profile failed:', e.message)));
+  setTimeout(() => op.tidy().then((r) => (r.tidied || r.wrote) && console.log('owner profile tidy:', JSON.stringify(r))).catch((e) => console.error('owner profile failed: tidy:', e.message)), 4 * 60000).unref();
   console.log('owner profile cron scheduled (every 6h)');
 }
 

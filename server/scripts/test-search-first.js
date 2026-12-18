@@ -29,5 +29,5 @@ assert(ft.arguesFlag('The do-over answered the check, not you.'));
 assert(!ft.arguesFlag('Worker 2 is running the A.R.A. fix, sir.'));
 assert(!ft.arguesFlag('Let me check you: what is 6 x 7?'));
 const op = require('../ownerProfile');
-assert(op.PINNED.some((l) => /search right then/.test(l)) && op.PINNED.some((l) => /"every" situation/.test(l)));
+assert(op.PINNED.some((l) => /before you say you don't have something/.test(l)) && op.PINNED.some((l) => /"Every" or "all" means the complete set/.test(l)));
 console.log('flag talk + pinned ok');

@@ -14,7 +14,7 @@ assert.strictEqual(P.cleanLine('- [bogus] x'), '- [all] x');
 assert.strictEqual(unpin(P.normalize('Profile:\n- [all] Wants tasks done, not explained (2026-11-20)\nnotes\n-   Keep replies short')), '- [all] Wants tasks done, not explained (2026-11-20)\n- [all] Keep replies short');
 assert.strictEqual(P.normalize('nothing'), pin, 'pinned orders always there');
 assert.strictEqual(P.normalize('- [jarvis] x\nREMOVED: ' + P.PINNED[0]), pin + '\n- [jarvis] x', 'a pinned order cannot be removed');
-assert.ok(P.PINNED.every((l) => P.cleanLine(l) === l && /\[all\]/.test(l)), 'pinned lines are clean and go to everyone');
+assert.ok(P.PINNED.every((l) => P.cleanLine(l) === l), 'pinned lines are clean, with real persona ids');
 
 // No rotation: 50 lines stay 50, and a line the model leaves out stays unless REMOVED.
 const many = Array.from({ length: 50 }, (_, i) => `- [all] line ${i}`).join('\n');
@@ -60,8 +60,9 @@ assert.deepStrictEqual([...P.SEES_ALL].sort(), ['jarvis'], 'SEES_ALL changed: up
   const kept = [
     '- [all] Say exactly what a switch status receipt says: "still off, never touched" is not "never on until you said so"; never imply he turned something on or off unless the tag ran this turn (2026-12-04)',
     "- [jarvis] A busy clip-scan (or similar) lock must always show which job is holding it and how long it's been running (2026-11-23)",
-    '- [all] A background brief holds only what he said yes to: an option you offered ("say if you do") that he didn\'t answer stays out (2026-11-30)',
   ];
+  // 2026-12-18: the learned copy of the brief rule went too; ownerRules.js carries it once, for J.A.R.V.I.S.
+  assert.ok(OP.PINNED.some((l) => /^- \[jarvis\] A background brief holds only what he said yes to/.test(l)));
   const out = OP.normalize([...gone, ...kept].join('\n'), '');
   for (const g of gone) assert.ok(!out.split('\n').includes(g), 'dropped on save: ' + g.slice(0, 60));
   for (const k of kept) assert.ok(out.split('\n').includes(k), 'kept: ' + k.slice(0, 60));
@@ -95,7 +96,7 @@ console.log('owner profile: all checks passed');
   console.log('set-rule ok');
 })().catch((e) => { console.error(e); process.exit(1); });
 {
-  const l = require('../ownerProfile').PINNED.find((x) => /spell interpret/.test(x) && /letter by letter/.test(x));
-  assert.ok(l && /letter by letter/.test(l) && /no re-sending|no interpretation/.test(l) && /\[all\]/.test(l), 'literal spell rule pinned for everyone');
+  const l = require('../ownerProfile').PINNED.find((x) => /two meanings/.test(x));
+  assert.ok(l && /\[all\]/.test(l), 'the pick-the-meaning-that-fits rule is for everyone');
   console.log('spell rule ok');
 }

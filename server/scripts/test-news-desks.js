@@ -164,7 +164,7 @@ process.env.STEPH_LESSON_BY_HOUR = '8'; // the drill's 11 AM lesson hold (2026-1
   hud = {};
   assert.ok(/no brief on file.*\[NEWS_NOW\]/.test(await rt.newsBlock()));
   const src = require('fs').readFileSync(require.resolve('../personaRuntime'), 'utf8');
-  assert.ok(/persona === 'ara'\) sys = `\$\{sys\}\\n\\n\$\{await newsBlock\(\)\}`/.test(src), 'A.R.A.\'s turn carries the news block');
+  assert.ok(/toolGroups\.includes\('news'\)\) sys = `\$\{sys\}\\n\\n\$\{await newsBlock\(\)\}`/.test(src), 'A.R.A.\'s turn carries the news block');
   assert.ok(/name === 'NEWS_NOW'/.test(src));
   assert.ok(rt.araTools().includes('[NEWS_NOW]'));
   console.log('✓ ara news block wired');

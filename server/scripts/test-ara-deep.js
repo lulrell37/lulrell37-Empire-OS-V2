@@ -92,14 +92,22 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
   assert.strictEqual(await AD.answer('SYSTEM', msgs), 'A long thoughtful answer.');
   const c = calls[0]; assert.strictEqual(c.o.noGrok, true); assert.ok(c.o.thinking >= 2000); assert.ok(c.o.maxTokens >= 4000); assert.strictEqual(c.o.source, 'ara: deep'); assert.strictEqual(c.o.model, 'claude-opus-5-5');
   assert.ok(c.sys.startsWith('SYSTEM') && c.sys.includes('DEEP MODE') && /short-reply rule is OFF/.test(c.sys)); assert.strictEqual(c.msgs, msgs);
+  // a newer model that is refused falls to the older Claude (Grok allowed last) before the turn gives up
+  AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async (sys, m, o) => { calls.push({ o }); if (o.model === 'claude-sonnet-5-5') throw new Error('model not found'); return 'from the older one'; } });
+  calls.length = 0; assert.strictEqual(await AD.answerAssistant('S', msgs), 'from the older one'); assert.deepStrictEqual(calls.map((c) => [c.o.model, !!c.o.noGrok]), [['claude-sonnet-5-5', true], ['claude-sonnet-5', false]]);
+  AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async () => { throw new Error(fail); } });
   fail = 'claude cli: timed out'; await assert.rejects(() => AD.answer('S', msgs), /timed out/); fail = null;
   AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async () => '  ' });
   await assert.rejects(() => AD.answer('S', msgs), /empty reply/);
 
-  // 6b. The assistant call: claudeText chain (Grok allowed last), NO thinking, her full system + the desk note, source "ara: assistant".
+  // 6b. The assistant call: claudeText chain (Grok allowed last), room to think (2026-12-18), her full system + the desk note, source "ara: assistant".
   AD._setDeps({ getSetting: async (k, dflt) => (k in store ? store[k] : dflt), setSetting: async (k, v) => { store[k] = v; }, isOn: async () => true, claudeText: async (sys, msgs, o) => { calls.push({ sys, msgs, o }); if (fail) throw new Error(fail); return 'Done, it is on your calendar.'; } });
   calls.length = 0; assert.strictEqual(await AD.answerAssistant('SYSTEM', msgs), 'Done, it is on your calendar.');
-  const ca = calls[0]; assert.ok(!ca.o.noGrok); assert.ok(!ca.o.thinking); assert.strictEqual(ca.o.source, 'ara: assistant'); assert.ok(ca.sys.startsWith('SYSTEM') && /A\.R\.A\. at her desk/.test(ca.sys)); assert.strictEqual(ca.msgs, msgs);
+  const ca = calls[0]; assert.strictEqual(ca.o.model, 'claude-sonnet-5-5'); assert.strictEqual(ca.o.thinking, 4000); assert.strictEqual(ca.o.source, 'ara: assistant'); assert.ok(ca.sys.startsWith('SYSTEM') && /BEFORE YOU ANSWER/.test(ca.sys)); assert.strictEqual(ca.msgs, msgs);
+  // a newer model that is refused falls to the older Claude (Grok allowed last) before the turn gives up
+  AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async (sys, m, o) => { calls.push({ o }); if (o.model === 'claude-sonnet-5-5') throw new Error('model not found'); return 'from the older one'; } });
+  calls.length = 0; assert.strictEqual(await AD.answerAssistant('S', msgs), 'from the older one'); assert.deepStrictEqual(calls.map((c) => [c.o.model, !!c.o.noGrok]), [['claude-sonnet-5-5', true], ['claude-sonnet-5', false]]);
+  AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async () => { throw new Error(fail); } });
   fail = 'claude cli: timed out'; await assert.rejects(() => AD.answerAssistant('S', msgs), /timed out/); fail = null;
   AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async () => ' ' });
   await assert.rejects(() => AD.answerAssistant('S', msgs), /empty reply/);
@@ -112,7 +120,7 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
 
   // 8. claudeText: noGrok never reaches Grok; thinking reaches both Claude paths (static check of the wiring).
   const llm = fs.readFileSync(path.join(__dirname, '../llm.js'), 'utf8');
-  assert.ok(/if \(noGrok\) throw/.test(llm) && /budget_tokens: thinking/.test(llm) && /thinking,? \}\)/.test(llm));
+  assert.ok(/if \(noGrok\) throw/.test(llm) && /type: 'adaptive'/.test(llm) && /thinking,? \}\)/.test(llm));
   assert.ok(/MAX_THINKING_TOKENS/.test(fs.readFileSync(path.join(__dirname, '../claudeSub.js'), 'utf8')));
 
   // 9. Wiring in runPersonaTurn: gate before brain, deep first, a failure drops to the normal chatAs line, relays untouched.

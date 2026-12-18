@@ -65,7 +65,7 @@ const sq = require('../stephanieQuiz');
   assert.ok(/QUIZ_NOW/.test(sq.NO_OWN_SET) && /QUIZ_NOW/.test(sq.OWN_SET_ROUND));
   // F. pinned rules + wiring
   const { PINNED } = require('../ownerProfile');
-  for (const k of [/pass nothing on to any persona he did not name/, /price comes from a real lookup|comes from a real lookup/, /never reply with only/, /direct link/, /QUIZ_NOW/]) assert.ok(PINNED.some((l) => k.test(l)), `pinned: ${k}`);
+  for (const k of [/hand-offs he didn't ask for/, /come from a real lookup/, /never the whole reply/, /direct link/, /QUIZ_NOW/]) assert.ok(PINNED.some((l) => k.test(l)), `pinned: ${k}`);
   const rt = fs.readFileSync(path.join(__dirname, '../personaRuntime.js'), 'utf8');
   assert.ok(/\$\{inj\}\\n\\n\$\{asking\(userText\)\}\[Now give/.test(rt), 'the do-over round restates his message');
   for (const k of ['stripStrayYes', 'PRICE_ROUND', 'WORDS_ROUND', 'OWN_SET_ROUND', "require('./standingRule')"]) assert.ok(rt.includes(k), `wired: ${k}`);

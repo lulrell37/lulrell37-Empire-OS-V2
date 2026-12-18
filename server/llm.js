@@ -107,8 +107,10 @@ function noCreditMessage(errs) {
 }
 
 async function claudeApiText(system, msgs, { maxTokens, tools, model, thinking = 0 }) {
-  const body = { model, max_tokens: thinking ? Math.max(maxTokens, thinking + 2000) : maxTokens, system, messages: msgs };
-  if (thinking) body.thinking = { type: 'enabled', budget_tokens: thinking }; // extended thinking (A.R.A.'s deep mode)
+  const body = { model, max_tokens: thinking ? maxTokens + thinking : maxTokens, system, messages: msgs };
+  // Claude 4.7 and later refuse a fixed budget with a 400 ("enabled" + budget_tokens), which broke A.R.A.'s deep mode whenever it fell
+  // back to the key: they take adaptive thinking, and the number only leaves room for it in max_tokens (2026-12-18).
+  if (thinking) body.thinking = { type: 'adaptive' };
   if (tools) body.tools = tools;
   const res = await fetch(`${PROVIDER.anthropic.base}/v1/messages`, {
     method: 'POST',

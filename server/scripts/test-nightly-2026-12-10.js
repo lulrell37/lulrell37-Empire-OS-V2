@@ -29,6 +29,6 @@ assert.strictEqual(re(a), re(b), 'HYPO_Q copies match');
 assert.ok(/if\(hypotheticalAsk\(userText\)\)/.test(norm(b).replace(/\s/g, '')) || /hypotheticalAsk\(userText\)/.test(b));
 // pinned rules
 const { PINNED } = require('../ownerProfile');
-for (const k of ['how would you do it', 'A link you can', 'ask ONE short question', 'real numbers', 'healthiest option', 'YOUR failure', 'read the record', 'already done', 'standing rule for every following reply']) assert.ok(PINNED.some((l) => l.includes(k)), 'pinned: ' + k);
+for (const k of ['how would you', 'the link itself (transcribe it)', 'one short question', 'real costs, price and profit', 'healthiest option', 'that is yours to sort out', 'read the real list', 'never started again', 'holds for every reply after it']) assert.ok(PINNED.some((l) => l.includes(k)), 'pinned: ' + k);
 console.log('test-nightly-2026-12-10 ok');
 process.exit(0);

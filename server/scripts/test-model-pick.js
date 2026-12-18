@@ -64,7 +64,7 @@ delete process.env.MODEL_PICK_OPUS;
   D._setDeps({ claudeText: async (s, m, o) => { calls.push(o); return 'ok'; }, getSetting: async () => 'on', setSetting: async () => {}, isOn: async () => true });
   await D.answer('sys', [{ role: 'user', content: 'x' }], { model: 'claude-sonnet-5' });
   await D.answerAssistant('sys', [{ role: 'user', content: 'x' }], { model: 'claude-opus-5-5' });
-  assert.strictEqual(calls[0].model, 'claude-sonnet-5'); assert.strictEqual(calls[1].model, 'claude-opus-5-5');
+  assert.strictEqual(calls[0].model, 'claude-sonnet-5-5'); assert.strictEqual(calls[1].model, 'claude-opus-5-5'); // her Sonnet is 5.5 (araDeep.js)
   process.env.ARA_DEEP_MODEL = 'pinned-deep';
   await D.answer('sys', [{ role: 'user', content: 'x' }], { model: 'claude-sonnet-5' });
   assert.strictEqual(calls[2].model, 'pinned-deep'); delete process.env.ARA_DEEP_MODEL;

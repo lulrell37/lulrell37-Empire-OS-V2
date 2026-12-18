@@ -47,7 +47,7 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   const norm = (s) => s.replace(/\s+/g, '');
   const grab = (src, a, b) => norm(src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a))));
   assert.strictEqual(grab(app, 'const VENTURE_INTENT', 'export function detectVenture').replace(/exportfunction/g, 'function'), grab(srv, 'const VENTURE_INTENT', 'function detectVenture'), 'venture regexes drifted');
-  assert.ok(require('../ownerProfile').PINNED.some((l) => /New venture, fixed order/.test(l)), 'pinned');
+  assert.ok(require('../ownerProfile').PINNED.some((l) => /New venture: when he says/.test(l)), 'pinned');
   console.log('venture: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
 

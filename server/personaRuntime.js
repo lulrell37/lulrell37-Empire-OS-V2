@@ -434,7 +434,8 @@ ${require('./designRender').DESIGN_TOOLS}
  - [ARTWORK: detailed prompt] — REAL finished artwork (illustration, concept art, a hero image): OpenAI's current image model only (chosen at runtime), high quality, no backup provider; if OpenAI fails it says what OpenAI said and you tell him plainly. Put widescreen (1536x1024) or portrait (1024x1536) in the prompt for those shapes, else square. Pick: [DESIGN] when words must be exact, [ARTWORK] for finished art, [GENERATE_IMAGE] only for a quick generic image.`;
 
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
-PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
+const ARA_CHECKUPS_LINE = ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ARA_CHECKUPS_LINE;
 PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS + '\n' + require('./ideaCards').IDEA_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./bookReports').ARA_LINE + '\n' + require('./ideaCards').ARA_LINE;
 
@@ -530,16 +531,43 @@ function faithBlock(personaId) {
 // A.R.A.'s tool lines, shared by her own turns and by relays to her: the tags her
 // code paths already accept (runLookups: TRANSCRIBE for everyone, AUTO_CLIP / RAW_EDIT
 // for rogue, ara, jarvis) have to be in her prompt or she says she can't.
-function araTools() {
-  return ARA_TOOLS + '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./transcribe').TRANSCRIBE_TOOLS
-    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL + '\n' + require('./briefIntent').TOOL + '\n' + require('./araScene').TOOLS
-    // Her extra tools (jobs, T.A.L.O.N.'s strategies), which this prompt didn't carry before.
-    + (PERSONA_EXTRA_TOOLS.ara ? `\n${PERSONA_EXTRA_TOOLS.ara}` : '');
+function araTools() { return araToolsFor(Object.keys(require('./araToolGroups').GROUPS)); }
+
+// The special tool groups' instructions (server/araToolGroups.js). The trading, news, project and stock parts are cut out of ARA_TOOLS
+// by their headings, so there is one copy of each.
+const section = (from, to) => { const a = ARA_TOOLS.indexOf(from); const b = ARA_TOOLS.indexOf(to, a); if (a < 0 || b < 0) throw new Error(`ARA_TOOLS section not found: ${from}`); return ARA_TOOLS.slice(a, b).trimEnd(); };
+const lines = (text, re, keep = true) => String(text).split('\n').filter((l) => re.test(l) === keep).join('\n');
+const FIRM = [' THE FIRM —', ' THE NEWS —']; const NEWS = [' THE NEWS —', ' STOCKS AND SOCIAL —']; const SOCIAL = [' STOCKS AND SOCIAL —', ' T.A.L.O.N. — TRADING:']; const TRADING = [' T.A.L.O.N. — TRADING:', ' LINKS, PHOTOS, DIAGRAMS, FILES'];
+const KEY_LINES = /^ - \[(GROQ_KEY|BROWSER_KEY)/;
+function araGroupText(k) {
+  switch (k) {
+    case 'trading': return section(...TRADING) + '\n' + require('./talonStrategies').TOOLS.replace('Only on his own message.', 'Only on his own message; you can set it yourself or pass it to T.A.L.O.N.');
+    case 'shops': return [require('./etsy').ETSY_TOOLS, require('./etsyEdit').ETSY_EDIT_TOOLS, require('./printify').PRINTIFY_TOOLS, require('./shopify').SHOPIFY_TOOLS].join('\n');
+    case 'ads': return require('./elevenCreative').ELEVEN_TOOLS_TEXT;
+    case 'video': return [require('./autoClip').AUTO_CLIP_TOOLS, require('./rawEdit').RAW_EDIT_TOOLS, require('./scribeVoice').VOICE_TOOLS].join('\n');
+    case 'websites': return require('./siteDesk').SITE_TOOLS;
+    case 'projects': return section(...FIRM);
+    case 'news': return [section(...NEWS), NEWS_NOW_TOOL, require('./wokeTheory').THEORY_TOOLS].join('\n');
+    case 'social': return section(...SOCIAL);
+    case 'reads': return [ARA_CHECKUPS_LINE, require('./bookReports').ARA_LINE, require('./ideaCards').ARA_LINE].join('\n');
+    case 'system': return [lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES), require('./transcribeUsage').USAGE_TOOLS, require('./workerUsage').USAGE_TOOLS, require('./grokSub').GROK_TOOLS, require('./botToken').BOT_TOKEN_TOOLS, require('./chatLogs').CHAT_LOG_TOOLS, require('./tgUser').TOOLS,
+      " - [MEMORY_CHECK] — how the server's memory is doing; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building it from saved conversations, or start a batch."].join('\n');
+    default: return '';
+  }
+}
+// Her everyday tools, then the groups this message needs, then a short index of the rest.
+function araToolsFor(groups) {
+  const g = require('./araToolGroups');
+  const core = ARA_TOOLS.replace(section(FIRM[0], TRADING[1]), '');
+  return [core, lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES, false), require('./transcribe').TRANSCRIBE_TOOLS, require('./briefIntent').TOOL, require('./araScene').TOOLS,
+    require('./jobProgress').JOB_TOOLS, require('./workers').ARA_JOB_TOOLS,
+    require('./openThreads').OPEN_THREADS_TOOLS, require('./ownerProfile').SET_RULE_TOOLS, require('./moneyWatch').MONEY_TOOLS, require('./chatHistory').CHAT_HISTORY_TOOLS,
+    ...groups.map(araGroupText), g.index(groups)].filter(Boolean).join('\n');
 }
 const NEWS_NOW_TOOL = ` - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.'s two regular briefs go out (default 6:15 AM and 8 PM ET; between them only breaking news comes), only when he asks; [NEWS_TIMES] alone shows them.\n - [NEWS_NOW] — have W.I.R.E. pull a fresh news brief right now (a few minutes; it goes to him in full on its own, so you add one line at most).
  - [BREAKING_NOW] — when he asks about breaking news ("anything breaking?", "what's happening right now", "is something going on in DC?"): W.I.R.E. checks X and the web live (Grok) for anything in the last hour. Use it only when he asks; the automatic watch runs on its own every 30 min.`;
 
-function systemPrompt(ctx, gs, custom, mem) {
+function systemPrompt(ctx, gs, custom, mem, groups) {
   return [
     custom ? `${custom}\n\n${TG_FRAME}` : ARA_IDENTITY,
     genderLine('ara'),
@@ -549,11 +577,11 @@ function systemPrompt(ctx, gs, custom, mem) {
     CONTINUITY,
     mem,
     memoryLine(),
-    araTools() + '\n' + require('./openThreads').OPEN_THREADS_TOOLS + '\n' + require('./ownerProfile').SET_RULE_TOOLS + '\n' + require('./moneyWatch').MONEY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./scribeVoice').VOICE_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT + '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n - [MEMORY_CHECK] — compares the server\'s own copy of memory with Mem0, persona by persona; [MEMORY_BACKFILL] / [MEMORY_BACKFILL: run] — progress of building the server\'s own memory from its saved conversations, or start a batch (switching memory engines is J.A.R.V.I.S.\'s).',
+    araToolsFor(groups || Object.keys(require('./araToolGroups').GROUPS)),
     googleLine(gs),
     `[THE EMPIRE — you coordinate the team, but only when he wants it: you never pull a teammate in on your own (his standing order, 2026-12-11). When he names a persona, asks for the team or a hand-off, tells you to have someone do something, or says yes to your offer, send it with [RELAY_TO: id | the full instruction, every detail he gave]; when he clearly wants the team on it he doesn't have to name anyone (WHO OWNS WHAT: ${ARA_ROUTE}). Otherwise you do it yourself with your own tags (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) or answer it yourself; if it really needs a teammate's live tools, say so in one line and offer to ask them. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
-    require('./cityGame').MONEY_TOOLS + '\n' + require('./tgUser').TOOLS,
+    require('./cityGame').MONEY_TOOLS,
     ctx && ctx.wallet,
     `[LIVE CONTEXT:\n${contextBlock(ctx, { trading: true })}\n]`,
     `[THE CURRENT MOMENT — right now it is ${momentET()} (America/New_York); Mr. Burrus is in Waldorf, MD. This is authoritative; the chat history and memory may be hours or days old, so don't assume it's still the same day.]`,
@@ -678,7 +706,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -697,6 +725,12 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     }
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
+      if (name === 'TOOLS' && persona === 'ara') {
+        const g = require('./araToolGroups').named(arg);
+        if (!g.length) return `TOOLS "${arg || ''}": no such group. Pick from: ${Object.keys(require('./araToolGroups').GROUPS).join(', ')}.`;
+        const live = `${g.includes('shops') ? `\n${await etsyBlock()}` : ''}${g.includes('news') ? `\n${await newsBlock()}` : ''}`;
+        return `TOOLS (${g.join(', ')}), ready to use. Nothing has been done yet: now emit the tag that does what he asked.\n${g.map(araGroupText).join('\n')}${live}`;
+      }
       if (name === 'TRADE_SCAN') return await tradeScan(arg);
       if (name === 'WEATHER') return `WEATHER${arg ? ` "${arg}"` : ''}:\n${await require('./morningBrief').weatherSection(arg || undefined)}`;
       if (name === 'SEARCH_WEB' && arg && persona === 'sage') {
@@ -1335,7 +1369,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
     emotionFor(id),
-    id === 'ara' ? araTools() : genericTools(id),
+    id === 'ara' ? araToolsFor(require('./araToolGroups').pick(`${asked || ''}\n${message}`)) : genericTools(id),
     id === 'jarvis' ? await empireOsBrief() : '',
     id === 'talon' ? RELAY_TOOLS.replace(HAND_TRADES, TALON_HAND_TRADES) : RELAY_TOOLS,
     googleLine(gs),
@@ -1910,7 +1944,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     customPrompt(persona),
     memoryBlock(persona, userText).catch(() => ''),
   ]);
-  let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem) : personaSystemPrompt(persona, ctx, gs, custom, mem);
+  // Only the tool groups this message (or the last few) is about; she opens any other with [TOOLS: name] (server/araToolGroups.js).
+  const history = await loadHistory(persona);
+  const toolGroups = persona === 'ara' ? require('./araToolGroups').pick(userText, history) : [];
+  let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
   // repo itself, so the code brief is only for the plain-model fallback.
   let engine = persona === 'jarvis' && !replay && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
@@ -1989,11 +2026,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (sceneNow) { sys = `${sys}\n\n${AS.BLOCK(sceneNow)}`; AS.touch().catch(() => {}); }
   const inScene = () => !!sceneNow;
   if (persona === 'ara' && !sceneNow) { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
-  if (persona === 'ara') sys = `${sys}\n\n${await newsBlock()}`;
-  if (persona === 'ara') sys = `${sys}\n\n${await etsyBlock()}`;
+  if (toolGroups.includes('news')) sys = `${sys}\n\n${await newsBlock()}`;
+  if (toolGroups.includes('shops')) sys = `${sys}\n\n${await etsyBlock()}`;
   // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
   if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
-  const history = await loadHistory(persona);
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay };
@@ -2457,5 +2493,5 @@ const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, delive
 
 module.exports = {
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
-  weatherBlock, newsBlock, etsyBlock, araTools, systemPrompt,
+  weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

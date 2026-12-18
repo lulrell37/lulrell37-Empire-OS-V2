@@ -23,5 +23,5 @@ assert.strictEqual(W.codeStatus({ status: 'done', result: 'DONE — check FAILED
 assert.notStrictEqual(W.codeStatus({ status: 'done', result: 'DONE\nall good' }).partial, true);
 // pinned rules
 const { PINNED } = require('../ownerProfile');
-for (const k of ['No keyword triggers', 'Answer every question', 'spell interpret', 'inspection', 'every', 'baby', 'WORKER_STATUS', 'ONE status word', 'filmable']) assert.ok(PINNED.some((l) => l.includes(k)), 'pinned: ' + k);
+for (const k of ['never on a word like start', 'every other question he asked', 'two meanings', 'the complete set', 'No pet names', 'WORKER_STATUS', 'one status that matches', 'filmable']) assert.ok(PINNED.some((l) => l.includes(k)), 'pinned: ' + k);
 console.log('ok');
