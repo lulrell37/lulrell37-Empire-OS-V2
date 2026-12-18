@@ -17,10 +17,10 @@ const MAX_RUNNING = 2;
 const WAIT_MS = () => (Number(process.env.TRANSCRIBE_WAIT_MIN) || 30) * 60000;
 const waiting = [];
 // A slot is taken the moment it's granted (running++ here, never after an await), so five links at once can't all slip in.
-function slot() {
+function slot(wait = WAIT_MS()) {
   if (running < MAX_RUNNING) { running++; return Promise.resolve(); }
   return new Promise((resolve, reject) => {
-    const w = { resolve, timer: setTimeout(() => { const i = waiting.indexOf(w); if (i >= 0) waiting.splice(i, 1); reject(new Error(`waited ${Math.round(WAIT_MS() / 60000)} minutes behind other transcriptions — try this link again`)); }, WAIT_MS()) };
+    const w = { resolve, timer: setTimeout(() => { const i = waiting.indexOf(w); if (i >= 0) waiting.splice(i, 1); reject(new Error(`waited ${Math.round(wait / 60000)} minutes behind other transcriptions — try this link again`)); }, wait) };
     if (w.timer.unref) w.timer.unref();
     waiting.push(w);
   });
@@ -48,6 +48,24 @@ function formatTranscript(segments) {
 }
 
 const SOURCE_NAME = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', drive: 'Google Drive' };
+
+// The link's own id: Instagram /share/<id>, /reel/<id>, /p/<id>; TikTok /video/<id>; X /status/<id>; YouTube v= / youtu.be/<id>.
+function linkId(url) {
+  const u = String(url || '').trim().replace(/[?#].*$/, (q) => (/[?&]v=/.test(q) ? q : ''));
+  const v = /[?&]v=([\w-]{6,})/.exec(u);
+  if (v) return v[1];
+  const parts = u.replace(/\/+$/, '').split('/').filter(Boolean);
+  const last = parts[parts.length - 1] || '';
+  return /^[\w-]{5,40}$/.test(last) ? last : '';
+}
+// 2026-12-14 1:31-1:35 PM (A.R.A.): ten Instagram links, every one titled "Video by 3ddamien" by the downloader, so each transcript
+// overwrote the last one's note and only three notes (one per creator) were left in Drive. A social video's title is its creator, not
+// the video: its note name carries the link's own id, so two videos never share a note. YouTube / Drive titles are the video's own.
+function noteTitle(title, link, kind) {
+  const id = linkId(link);
+  if (!id || !['instagram', 'tiktok', 'x'].includes(kind)) return title;
+  return `${title} (${id})`.slice(0, 120);
+}
 
 async function transcribeLink(url, { save = true, persona = 'ara', into = '' } = {}) {
   if (!enabled()) throw new Error('transcription is switched off (TRANSCRIBE=off)');
@@ -79,7 +97,7 @@ async function transcribeLink(url, { save = true, persona = 'ara', into = '' } =
     jobs.step(jid, 'Transcribe');
     const segments = await clip.transcribeVideo(src, audioDir, { prompt: '', job: 'transcribe' });
     if (!segments.length) throw new Error('no speech found in that video (music or silence only)');
-    const title = String(name || 'video').replace(/\.[^.]+$/, '').replace(/[\r\n|[\]]+/g, ' ').trim().slice(0, 80) || 'video';
+    const title = noteTitle(String(name || 'video').replace(/\.[^.]+$/, '').replace(/[\r\n|[\]]+/g, ' ').trim().slice(0, 80) || 'video', link, kind);
     const body = formatTranscript(segments);
     let note = null;
     if (save) {
@@ -119,7 +137,7 @@ async function transcribeTag(arg, persona = 'ara') {
     `${cut ? r.text.slice(0, INLINE_CHARS) + '\n…(cut here; the full transcript is in the note)' : r.text}`;
 }
 
-const TRANSCRIBE_TOOLS = ` - [TRANSCRIBE: link] — the full transcript, with timestamps, of one video: a YouTube, Instagram (reel, post, IGTV), TikTok, X (x.com / twitter.com post with a video) or Google Drive link. The transcript comes back to you this turn and is saved to his Drive as "Transcript — <title>". [TRANSCRIBE: link | into: Note title] adds it to ONE note instead, under its own heading with a separator line: use that whenever he wants several videos in the same note (same note title every time; the note is created by the first one). Links he sends quickly wait their turn, none is refused; run one tag per link, and only say a transcript is saved when its result says so. Use it whenever he sends a video link (even with one word like "game?" or nothing else: open it first, never ask him what it is) and wants what's said in it, a summary, quotes, or to break down how it's built. A short reel takes under a minute, an hour of video several. Report only what the transcript says; if it fails, give him the reason it gave.`;
+const TRANSCRIBE_TOOLS = ` - [TRANSCRIBE: link] — the full transcript, with timestamps, of one video: a YouTube, Instagram (reel, post, IGTV), TikTok, X (x.com / twitter.com post with a video) or Google Drive link. The transcript comes back to you this turn and is saved to his Drive as "Transcript — <title>" (a social video's note name ends with the link's id, so two videos by the same creator never share a note). [TRANSCRIBE: link | into: Note title] adds it to ONE note instead, under its own heading with a separator line: use that whenever he wants several videos in the same note (same note title every time; the note is created by the first one). Links he sends quickly wait their turn, none is refused; run one tag per link, and only say a transcript is saved when its result says so. Use it whenever he sends a video link (even with one word like "game?" or nothing else: open it first, never ask him what it is) and wants what's said in it, a summary, quotes, or to break down how it's built. A short reel takes under a minute, an hour of video several. Report only what the transcript says; if it fails, give him the reason it gave.`;
 
 // For the app: run it in the background and send it to him on Telegram (the
 // asking persona's bot if it has one, else A.R.A.'s): the note link, then the
@@ -140,4 +158,4 @@ function transcribeInBackground(url, persona = 'ara') {
   });
 }
 
-module.exports = { transcribeInBackground, transcribeLink, transcribeTag, sourceOf, formatTranscript, TRANSCRIBE_TOOLS, enabled };
+module.exports = { slot, _setRunning: (n) => { running = n; nextWaiting(); }, linkId, noteTitle, transcribeInBackground, transcribeLink, transcribeTag, sourceOf, formatTranscript, TRANSCRIBE_TOOLS, enabled };

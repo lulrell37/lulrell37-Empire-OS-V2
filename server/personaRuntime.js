@@ -532,7 +532,7 @@ function faithBlock(personaId) {
 // for rogue, ara, jarvis) have to be in her prompt or she says she can't.
 function araTools() {
   return ARA_TOOLS + '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./transcribe').TRANSCRIBE_TOOLS
-    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL + '\n' + require('./briefIntent').TOOL
+    + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + NEWS_NOW_TOOL + '\n' + require('./briefIntent').TOOL + '\n' + require('./araScene').TOOLS
     // Her extra tools (jobs, T.A.L.O.N.'s strategies), which this prompt didn't carry before.
     + (PERSONA_EXTRA_TOOLS.ara ? `\n${PERSONA_EXTRA_TOOLS.ara}` : '');
 }
@@ -764,6 +764,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           const out = await require('./transcribe').transcribeTag(arg, persona);
           const m = /Saved to his Drive as "([^"]+)"/.exec(out) || /Added to his Drive note "([^"]+)"/.exec(out);
           if (m && sink) sink.notes.push(`transcript note saved: ${m[1]}`);
+          const into = /Also added to the end of the note "([^"]+)"/.exec(out);
+          if (into && sink) sink.notes.push(`transcript added to note: ${into[1]}`);
           return out;
         }
         catch (e) { return `TRANSCRIBE failed: ${e.message}`; }
@@ -783,6 +785,15 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if ((name === 'STYLE_HISTORY' || name === 'STYLE_RESTORE') && ['rogue', 'jarvis', 'ara', 'scribe'].includes(persona)) {
         try { return `${name}: ${await require('./profileHistory').tag(name, arg || '', { asked })}`; }
         catch (e) { console.error(`profile history failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
+      }
+      if (name === 'SCENE' && persona === 'ara') {
+        try { return await require('./araScene').tag(arg, { own: depth === 0 && !!require('./ownerWords').own(asked) }); }
+        catch (e) { console.error(`ara scene failed: ${e.message}`); return `SCENE failed: ${e.message}`; }
+      }
+      if (name === 'DROP_RULE' && arg) {
+        if (depth > 0) return 'DROP_RULE: nothing removed — only his own message to a persona can take a standing rule back.';
+        try { return await require('./ownerProfile').dropRule(arg, { asked }); }
+        catch (e) { console.error(`owner profile failed: drop rule: ${e.message}`); return `DROP_RULE failed: ${e.message} — tell him it was NOT removed.`; }
       }
       if (name === 'SET_RULE' && arg) {
         // His own top-level message only: a relay or a job never sets his standing rules.
@@ -1972,11 +1983,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara') sys = `${sys}\n\n${await weatherBlock()}`;
   // Her own turns know the drill's real state: 2026-12-07 2:01 PM he had told S.T.E.P.H.A.N.I.E. to pause it, and A.R.A. still
   // told him off with the old questions (worker #313).
-  if (persona === 'ara') { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
+  // A scene he is recording with her (server/araScene.js): her lines only, nothing runs, no mood or drill talk in them.
+  const AS = require('./araScene');
+  let sceneNow = persona === 'ara' && !group && !replay ? await AS.active().catch(() => null) : null;
+  if (sceneNow) { sys = `${sys}\n\n${AS.BLOCK(sceneNow)}`; AS.touch().catch(() => {}); }
+  const inScene = () => !!sceneNow;
+  if (persona === 'ara' && !sceneNow) { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
   if (persona === 'ara') sys = `${sys}\n\n${await newsBlock()}`;
   if (persona === 'ara') sys = `${sys}\n\n${await etsyBlock()}`;
   // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
-  if (persona === 'ara') sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
+  if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
   const history = await loadHistory(persona);
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
@@ -2003,6 +2019,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let asstOn = lane === 'assistant';
   let plainOnly = false; // the claim round on an engine turn runs on the plain model (the engine is never re-entered mid-turn)
   const brain = async (msgs) => {
+    const out = await brainRaw(msgs);
+    if (persona !== 'ara' || group || !AS.enabled()) return out;
+    const f = AS.filterReply(out, inScene(), scanTags);
+    if (f.off) sceneNow = null;
+    else if (f.on && !sceneNow) sceneNow = { on: true, what: '' };
+    if (f.blocked.length) { sink.sceneBlocked = (sink.sceneBlocked || []).concat(f.blocked); console.log(`ara scene: dropped ${f.blocked.join(', ')} (recording a scene)`); }
+    return f.text;
+  };
+  const brainRaw = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote && !plainOnly) {
       try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, onTool: () => { engineLooks++; }, recent: convoLines(history.slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
@@ -2033,7 +2058,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   };
   // NEW VENTURE (owner's standing order, 2026-11-23): "I want to start …" runs S.A.G.E. → A.T.L.A.S. → lane
   // owners in code before the asked persona answers; the combined result rides into this turn (server/venture.js).
-  const ventureOut = replay ? '' : await ventureStep(persona, userText, { given, resumes, queue }, sink);
+  const ventureOut = replay || sceneNow ? '' : await ventureStep(persona, userText, { given, resumes, queue }, sink);
   if (ventureOut) messages[messages.length - 1] = { role: 'user', content: `${messages[messages.length - 1].content}\n\n${ventureOut}` };
   const cantEligible = given == null && !resumes && !queue && !/^\s*\[/.test(userText); // his own top-level message only
   let reply;
@@ -2064,10 +2089,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // now") but no [RELAY_TO] went through: saying it isn't doing it. One more round
   // to actually send it, then the reply is rewritten from what really happened.
   const { promisedHandoffs, handoffNames } = require('./personas');
-  const unsent = () => promisedHandoffs(stripCues(stripTags(reply)), handoffNames(), persona).filter((id) => !(sink.relayed && sink.relayed.has(id)));
+  const dg = require('./delegation');
+  // Her lines that repeat his words (a script he pasted, a line he asked her to say) are not her promise to hand anything off.
+  const hisWords = [dg.userBody(userText), ...history.filter((m) => m.role === 'user').slice(-6).map((m) => dg.userBody(m.content))];
+  const own = (t) => dg.withoutEcho(stripCues(stripTags(t)), hisWords);
+  const unsent = () => promisedHandoffs(own(reply), handoffNames(), persona).filter((id) => !(sink.relayed && sink.relayed.has(id)));
   // Also: "I'll have Scribe redo it" (a promise promisedHandoffs doesn't know) and his own order for someone
   // ("tell H.A.V.E.N. I'll eat when the work's done", "tell him to push the rest") that no [RELAY_TO] carried (worker #313).
-  const dg = require('./delegation');
   // An engine turn is a full Claude Code run (~$6): ONE extra round in total per turn, hand-off round included (server/roundGuard.js).
   const RG = require('./roundGuard');
   const budget = RG.roundBudget(() => !!engine && !engineNote);
@@ -2075,17 +2103,23 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (dg.enabled() && !(sink && sink.replay)) {
     try {
       const names = handoffNames();
-      ordered = dg.delegations(stripCues(stripTags(reply)), names, persona);
+      ordered = dg.delegations(own(reply), names, persona);
       if (dg.countsAsHis(userText)) {
-        const o = dg.orderedTo(dg.userBody(userText), names, persona);
+        const o = dg.orderedTo(dg.withoutScript(dg.userBody(userText)), names, persona);
         ordered = ordered.concat(o.ids);
-        if (o.pronoun) { const who = (await dg.lastPassedFrom()) || dg.lastNamed(history, names, persona); if (who) ordered.push(who); }
+        // "tell him …": the persona the message he replied to (or her last reply) names; the last pass-off only when neither names one,
+        // and never when a hand-off already went out this turn (that was "him").
+        if (o.pronoun && !(sink.relayed && sink.relayed.size)) {
+          const lastAra = [...history].reverse().find((m) => m.role === 'assistant');
+          const who = dg.pronounTarget(userText, lastAra ? String(lastAra.content || '') : '', names, persona) || await dg.lastPassedFrom() || dg.lastNamed(history, names, persona);
+          if (who) ordered.push(who);
+        }
       }
       ordered = [...new Set(ordered)].filter((x) => x !== persona && ROSTER[x]);
     } catch (e) { console.error(`delegation failed: ${e.message}`); }
   }
   const unsentOrdered = () => ordered.filter((id) => !(sink.relayed && sink.relayed.has(id)));
-  let owed = [...new Set([...unsent(), ...unsentOrdered()])];
+  let owed = inScene() ? [] : [...new Set([...unsent(), ...unsentOrdered()])];
   if (owed.length && budget.allow()) {
     budget.use();
     if (T) T.step('Sending the hand-off');
@@ -2109,7 +2143,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let claimNotice = '';
   let laneNotice = '';
   const ft = require('./followThrough');
-  if (ft.enabled()) {
+  if (ft.enabled() && !inScene()) {
     // What the checks may treat as a promise: sentences a started / queued job (this turn, or his last 30 min) or a plain
     // capability answer already covers are dropped first (server/roundGuard.js).
     const wlist = persona === 'jarvis' || persona === 'ara' ? await require('./workers').list().catch(() => []) : [];
@@ -2321,6 +2355,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     } catch (e) { console.error(`ara confirm failed: settle: ${e.message}`); fx.warnings.push(`couldn't settle her actions: ${e.message.slice(0, 120)}`); }
   }
   const all = replies.join('\n');
+  // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
+  if (sink.sceneBlocked && sink.sceneBlocked.length) fx.notes.push(`🎬 scene mode: nothing was sent or saved (${[...new Set(sink.sceneBlocked)].join(', ')} held) — say "scene's over" to go back to normal`);
   if (T) T.step('Answering');
   if (onJob) {
     for (const t of findTags(all).filter((x) => x.name === 'FOR_ENGINE' && String(x.arg || '').trim())) {
@@ -2331,7 +2367,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   // A standing rule he just stated is saved by the code (never left to "won't happen again"). Own top-level message only.
   try {
-    const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible });
+    const note = await require('./standingRule').maybeSave({ persona, userText, reply: stripCues(stripTags(reply)), emittedSetRule: findTags(all).some((t) => t.name === 'SET_RULE'), eligible: cantEligible && !inScene() });
     if (note) fx.notes.push(note);
   } catch (e) { console.error(`standing rule failed: ${e.message}`); }
   // The rule did not save but the reply says it did: he is told the truth (2026-12-10, BATMAN "Saved for good" after "over 600 characters").
@@ -2353,7 +2389,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Said a note was saved without a note tag anywhere (hers or a relayed
   // persona's) — nothing was saved, and he should know.
   const noteRan = findTags(all).some((t) => NOTE_TAGS.has(t.name)) || [...fx.notes, ...fx.warnings].some((n) => /note/i.test(n));
-  if (!noteRan && /\b(saved|created|made|wrote|added|put)\b[^.\n]{0,60}\bnotes?\b|\bnotes?\b[^.\n]{0,30}\b(saved|created)\b/i.test(clean)) {
+  if (!noteRan && !inScene() && require('./claimCheck').claimsNoteSaved(clean) && /\b(saved|created|made|wrote|added|put)\b[^.\n]{0,60}\bnotes?\b|\bnotes?\b[^.\n]{0,30}\b(saved|created)\b/i.test(clean)) {
     fx.warnings.push('no note was actually saved this turn (no note tag ran) — tell me again and I\'ll save it');
   }
   // Same for T.A.L.O.N.'s account: real money rides on this one being true.

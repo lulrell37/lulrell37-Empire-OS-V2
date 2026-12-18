@@ -106,7 +106,7 @@ const d = () => ({
   }),
   // His last message in her chat (Telegram and the app share tg_messages), for the morning lesson hold.
   lastHeard: async () => {
-    const { rows } = await require('./db').query("SELECT MAX(ts) AS ts FROM tg_messages WHERE persona = 'stephanie' AND role = 'user'");
+    const { rows } = await require('./db').query("SELECT MAX(ts) AS ts FROM tg_messages WHERE persona = 'stephanie' AND role = 'user' AND content NOT LIKE '[SENT ON YOUR OWN%' AND content NOT LIKE '[The server restarted%'");
     return Number(rows && rows[0] && rows[0].ts) || 0;
   },
   lesson: () => require('./stephanieCourse').loadLesson(),
@@ -185,7 +185,7 @@ async function tick({ force = false, now = new Date() } = {}) {
   const t = now.getTime();
   // The last set is still unanswered (and from today): remind, then A.R.A., then quiet.
   const pendingSet = last.questions && last.graded == null && !last.skipped && last.at && dayET(last.at) === dayET(t);
-  if (pendingSet && !force && talkingNow(heardAt, t)) return { skipped: 'he is talking with her right now; the reminder waits' };
+  if (pendingSet && !force && heardAt > last.at && talkingNow(heardAt, t)) return { skipped: 'he is in her chat right now, talking with her; the reminder waits' };
   if (pendingSet && !force) {
     // He sent a short answer set a little while ago and it is still being sorted out: no reminder, no telling-off.
     if (last.shortAt && t - last.shortAt < SHORT_QUIET_MS) return { skipped: 'he answered it (short set); waiting for him to say which one he skipped' };

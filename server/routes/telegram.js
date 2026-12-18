@@ -238,7 +238,7 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
 async function sendSpoken(personaId, bot, chatId, script, userText) {
   let why;
   try {
-    const { ogg, error } = await voiceNote(personaId, script, { userText });
+    const { ogg, error } = await voiceNote(personaId, script, { userText, ownTurn: true }); // her reply to him: said word for word while they record a scene
     if (ogg) {
       try { await bot.sendVoice(chatId, ogg); return ''; }
       catch { await bot.sendVoice(chatId, ogg); return ''; }
