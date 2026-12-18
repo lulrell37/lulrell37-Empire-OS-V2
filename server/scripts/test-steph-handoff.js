@@ -16,7 +16,7 @@ const qs = [{ a: 18, b: 5, answer: 90 }, { a: 8, b: 43, answer: 344 }, { a: 9, b
 const at = Date.parse('2026-11-27T15:30:00Z');
 (async () => {
   store.steph_quiz = JSON.stringify({ at, level: 1, questions: qs, graded: null, reminders: 3 });
-  q._setDeps({ send: async () => {} });
+  q._setDeps({ send: async () => {}, lastHeard: async () => 0, lessonDoneDay: async () => '' });
   assert.deepStrictEqual(await q.tick({ now: new Date('2026-11-27T17:00:00Z') }), { escalated: true });
   assert.strictEqual(sent.length, 1, 'one pass-off');
   assert(/A\.R\.A\. — S\.T\.E\.P\.H\.A\.N\.I\.E\. came to me/.test(sent[0].text) && /Answer Stephanie now/.test(sent[0].text));

@@ -2,8 +2,9 @@
 // 2026-12-11/12; changed with [THEORY_TIME: 7pm] on his own message) he picks ONE well-known theory, never one
 // already used, and lays out what it claims, where it came from, the evidence for and against with sources (Grok
 // web + X search through llm.xSearch, subscription first; Claude with web search when Grok fails or comes back
-// empty), and a verdict in WOKE_METHOD's grades. It goes to him from S.T.E.P.H.A.N.I.E.'s bot as a pass-off she
-// delivers (her voice, W.O.K.E.'s text), separate from her book report and never in A.R.A.'s morning brief.
+// empty), and a verdict in WOKE_METHOD's grades. It goes to him from A.R.A.'s bot as a pass-off she delivers (her voice,
+// W.O.K.E.'s text; owner, 2026-12-17: "I want conspiracy theories to go to A.R.A. now, not Stephanie"; S.T.E.P.H.A.N.I.E.
+// delivered it 2026-12-11 to 12-17). Never part of A.R.A.'s morning brief.
 // [THEORY_NOW] runs one on his ask. Spoken switch `woke_theory`; WOKE_THEORY=off stops it.
 // Why none ever reached him before (found 2026-12-13): the only brain was one Grok call (no backup, unlike every
 // other W.O.K.E. read), a format check refused verdicts the prompt itself allowed ("split", "leaning"), and the day
@@ -152,29 +153,20 @@ async function build() {
   throw new Error(last || 'nothing usable came back');
 }
 
-// S.T.E.P.H.A.N.I.E. delivers it (Build List #7): her bot, her voice catching him up, W.O.K.E.'s text whole. Saved in
-// her history + memory (sendMessage's own log, remember) and in W.O.K.E.'s, labeled as passed on by her.
+// A.R.A. delivers it (owner, 2026-12-17): her bot, her voice catching him up, W.O.K.E.'s text whole. sendFromAra saves it
+// in her history and memory and in W.O.K.E.'s, labeled as his and passed on by her (never his words).
 let deps = null;
 const D = () => ({
-  send: async (text, spoken) => {
-    const tg = require('./telegram');
-    const bot = tg.botFor('stephanie');
-    if (!bot || !bot.isConfigured()) throw new Error("S.T.E.P.H.A.N.I.E.'s Telegram bot isn't set up (TELEGRAM_BOT_TOKEN_STEPHANIE)");
-    await bot.sendMessage(tg.OWNER_ID, text, { spoken, remember: true });
-    return true;
-  },
-  logWoke: (text) => { const tg = require('./telegram'); return tg.logOwn('woke', tg.OWNER_ID, text, { remember: true }); },
+  send: (text, spoken) => require('./talonAlerts').sendFromAra(text, spoken, { from: 'woke' }),
   ...(deps || {}),
 });
 
 async function deliver(p, title) {
-  const text = `👁 **W.O.K.E. → S.T.E.P.H.A.N.I.E. — ${title}: ${p.name}**, Mr. Burrus.\n\n${p.body}${p.via === 'claude' ? '\n\n_(Grok was down, so this one was researched on the backup without live X.)_' : ''}`;
+  const text = `👁 **W.O.K.E. → A.R.A. — ${title}: ${p.name}**, Mr. Burrus.\n\n${p.body}${p.via === 'claude' ? '\n\n_(Grok was down, so this one was researched on the backup without live X.)_' : ''}`;
   const spoken = `W.O.K.E. passed me today's conspiracy theory, Mr. Burrus: ${p.name}. ${bottom(p.body)}`;
   const sent = await D().send(text, spoken);
-  if (!sent) throw new Error("S.T.E.P.H.A.N.I.E. could not send it");
-  await Promise.resolve(D().logWoke(`[passed on to Mr. Burrus by S.T.E.P.H.A.N.I.E. — your theory of the day]\n${text}`)).catch((e) => console.error(`woke theory failed: saving W.O.K.E.'s copy: ${e.message}`));
-  await saveMemory('woke', `[your theory of the day: ${p.name}, delivered by S.T.E.P.H.A.N.I.E.] ${p.body}`.slice(0, 4000)).catch(() => {});
-  await saveMemory('stephanie', `[W.O.K.E.'s conspiracy theory of the day, ${p.name}, his grading, which you passed on to Mr. Burrus — NOT his words] ${p.body}`.slice(0, 4000)).catch(() => {});
+  if (!sent) throw new Error("A.R.A. could not send it (her Telegram bot isn't set up or the send failed)");
+  await saveMemory('woke', `[your theory of the day: ${p.name}, delivered by A.R.A.] ${p.body}`.slice(0, 4000)).catch(() => {});
   return { sent, text };
 }
 
@@ -275,10 +267,10 @@ async function setTimeTag(arg, asked) {
   const { date, min } = etNow();
   const state = await loadState();
   if (toMin(t) <= min && !(state.date === date && state.done)) await setSetting('woke_theory_state', JSON.stringify({ date, done: true }));
-  return `✓ W.O.K.E.'s theory of the day now goes out at ${t} ET every day (S.T.E.P.H.A.N.I.E. delivers it)${toMin(t) <= min ? ' (that time has passed today, so it starts tomorrow)' : ''}`;
+  return `✓ W.O.K.E.'s theory of the day now goes out at ${t} ET every day (A.R.A. delivers it)${toMin(t) <= min ? ' (that time has passed today, so it starts tomorrow)' : ''}`;
 }
 
-const THEORY_TOOLS = ` - [THEORY_NOW] — W.O.K.E.'s conspiracy theory of the day right now: one well-known theory never used before, what it claims, where it came from, evidence for and against with sources, and his verdict. S.T.E.P.H.A.N.I.E. delivers it to him on her bot on its own (it is not part of A.R.A.'s morning brief).
+const THEORY_TOOLS = ` - [THEORY_NOW] — W.O.K.E.'s conspiracy theory of the day right now: one well-known theory never used before, what it claims, where it came from, evidence for and against with sources, and his verdict. A.R.A. delivers it to him on her bot on its own, as W.O.K.E.'s pass-off (it is not part of her morning brief).
  - [THEORY_TIME: 18:00] — change when the daily theory goes out (default 6 PM ET), only when he asks; [THEORY_TIME] alone shows it.`;
 
 module.exports = { verdictText, _setDeps: (x) => { deps = x; }, RUN_MAX_MS, tick, runNow, setTimeTag, theoryTime, parseTime, due, sameTheory, isRepeat, blamesGroup, parseTheory, checkTheory, bottom, THEORY_TOOLS, DEFAULT_TIME, MAX_FAILS };

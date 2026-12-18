@@ -14,7 +14,7 @@ const calls = [];
 const voiceReq = [];
 const stub = (rel, exports) => { const f = require.resolve(path.join(root, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('db.js', { query: async () => { throw new Error('no db in test'); } });
-stub('mem0.js', { mem0Remember: () => {} });
+stub('memory.js', { memRemember: () => {} });
 stub('sentinel.js', { status: async () => [] });
 stub('tradeLocker.js', { tlStatus: () => ({ env: 'demo' }) });
 stub('personaVoice.js', {

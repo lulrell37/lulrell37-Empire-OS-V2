@@ -1,5 +1,6 @@
 // node server/scripts/test-spelling-word.js — one spelling word a day rides with the drill.
 const assert = require('assert');
+process.env.STEPH_LESSON_BY_HOUR = '8'; // these sets go at 10 AM ET; the lesson-first hold is tested in test-drill-lesson-hold.js
 const store = {};
 require('../syncStore').getSetting = async (k, d) => (k in store ? store[k] : d);
 require('../syncStore').setSetting = async (k, v) => { store[k] = v; };
@@ -12,7 +13,7 @@ const q = require('../stephanieQuiz');
   assert(sp.WORDS5.length >= 150 && sp.WORDS5.every((w) => /^[a-z]+$/.test(w)));
   assert.strictEqual(await sp.level(), 5, 'default level is 5th grade (owner 2026-12-07)');
   const sent = [];
-  q._setDeps({ send: async (t) => { sent.push(t); } });
+  q._setDeps({ send: async (t) => { sent.push(t); }, lastHeard: async () => 0, lessonDoneDay: async () => '' });
   const d1 = new Date('2026-12-06T15:00:00Z'), d1b = new Date('2026-12-06T15:30:00Z'), d2 = new Date('2026-12-07T15:00:00Z');
   const r1 = await q.tick({ now: d1 });
   assert(r1.word && sent[0].includes(`Spelling word of the day: ${r1.word}`), sent[0]);

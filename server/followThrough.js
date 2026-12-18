@@ -123,16 +123,18 @@ const ASK_ROUND = (said) => `[Your reply asks Mr. Burrus: "${said}". His rule (e
 // A follow-up turn that delivers what the persona promised, on its own bot. Once per
 // turn, never from a follow-up itself (no loops), at most FOLLOW_MAX (3) pending.
 const pending = new Map();
-const FOLLOW_MAX = 3;
+const FOLLOW_MAX = 8;
 const DELAY_MS = () => (Number(process.env.FOLLOW_UP_DELAY_S) || 120) * 1000;
 const FOLLOW_PREFIX = '[SENT ON YOUR OWN — a follow-up you promised him';
-function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS() } = {}) {
+function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS(), doIt = false } = {}) {
   if (process.env.FOLLOW_THROUGH === 'off') return false;
   if (String(ownerText || '').startsWith(FOLLOW_PREFIX) || /^\[SENT ON YOUR OWN/.test(String(ownerText || ''))) return false;
   if (pending.size >= FOLLOW_MAX) return false;
   const key = `${persona}:${said}`;
   if (pending.has(key)) return false;
-  const text = `${FOLLOW_PREFIX}. A little while ago you told him: "${said}". He asked: "${String(ownerText || '').slice(0, 600)}". Come back to him with the answer now: run whatever it takes (your tags, [RELAY_TO], a worker's or job's result if one was running) and tell him what you found, plainly. If it's still running, say what it's at and when the result comes. Not his message — he didn't ask again.]`;
+  const text = doIt
+    ? `${FOLLOW_PREFIX}. A little while ago you told him: "${said}", but nothing ran, and he was told so. He asked: "${String(ownerText || '').slice(0, 1200)}". His words there are his order: do it now, for real, with the tags that do it (a background job with its start tag, a [RELAY_TO] to whoever does it, the note / task / lookup tag), and then tell him in one or two plain lines what is now actually running or done. If something truly stops it, say exactly what and who has it. Never say it's happening unless a tag in this reply makes it happen. Not his message — he didn't ask again.]`
+    : `${FOLLOW_PREFIX}. A little while ago you told him: "${said}". He asked: "${String(ownerText || '').slice(0, 600)}". Come back to him with the answer now: run whatever it takes (your tags, [RELAY_TO], a worker's or job's result if one was running) and tell him what you found, plainly. If it's still running, say what it's at and when the result comes. Not his message — he didn't ask again.]`;
   const t = setTimeout(() => {
     pending.delete(key);
     const go = run || ((p, m) => require('./routes/telegram').personaOutOfBand(p, m));

@@ -21,7 +21,7 @@ let elevenOut = false;
 let switchVal = 'on';
 const stub = (rel, exports) => { const f = require.resolve(path.join(root, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('db.js', { query: async () => { throw new Error('no db in test'); } });
-stub('mem0.js', { mem0Remember: () => {} });
+stub('memory.js', { memRemember: () => {} });
 stub('sentinel.js', { status: async () => (elevenOut ? [{ key: 'elevenlabs', msg: 'out of characters (1 of 1 used)' }] : []) });
 stub('personaVoice.js', {
   voiceNote: async (persona, text, opts) => {

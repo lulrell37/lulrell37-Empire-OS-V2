@@ -4,7 +4,7 @@
 // what he ruled out), so nobody researches or plans against options he already settled
 // (the affiliate ads use ElevenLabs, not Higgsfield, and S.A.G.E. wasn't told).
 // Built in code, no AI call, from three places: his own recent messages on the topic
-// (any persona's chat), recall's Mem0 facts, and his owner-profile lines that match.
+// (any persona's chat), recall's memory facts, and his owner-profile lines that match.
 // Bounded, time-capped, never invents: nothing found says so. `DECIDED_SO_FAR=off` stops it.
 const { query } = require('./db');
 

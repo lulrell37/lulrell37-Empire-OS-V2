@@ -6,7 +6,7 @@ const path = require('path');
 const Module = require('module');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-// Fake database, Mem0 and settings, installed before anything loads.
+// Fake database, memory and settings, installed before anything loads.
 let rows = []; let facts = []; let profile = ''; let dbDown = false;
 const stubs = {
   './db': { query: async (sql, params) => {
@@ -14,7 +14,7 @@ const stubs = {
     const pats = params.slice(1).map((p) => String(p).replace(/%/g, '').toLowerCase());
     return { rows: rows.filter((r) => r.role === 'user' && r.ts > params[0] && pats.some((w) => r.content.toLowerCase().includes(w))) };
   } },
-  './mem0': { mem0Search: async (id) => (id === 'sage' ? [] : facts), mem0Line: (f) => f.memory },
+  './memory': { memorySearch: async (id) => (id === 'sage' ? [] : facts), memoryLine: (f) => f.memory },
   './syncStore': { getSetting: async () => profile, setSetting: async () => {} },
 };
 const orig = Module._load;

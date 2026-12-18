@@ -32,7 +32,7 @@ const workers = require('../workers');
   assert.match(await workers.message('3 | hello'), /nothing of yours is running in slot 3/);
   // The receipt for a queued message never claims the worker has read it (2026-12-04).
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'workers.js'), 'utf8');
-  assert.ok(/queued for the job in slot .* NOT read yet/.test(src.replace(/\n/g, ' ')) && !/it reads its messages between steps and follows them/.test(src), 'receipt is honest');
+  assert.ok(/queued for the job in slot .* picks it up by itself within about a minute/.test(src.replace(/\n/g, ' ')) && !/it reads its messages between steps and follows them/.test(src), 'receipt is honest');
   console.log('worker phone: all checks passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

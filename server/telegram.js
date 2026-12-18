@@ -51,14 +51,14 @@ function ownLine(text, ts = Date.now()) {
   return `${OWN_MARK}, ${when} ET — not a reply to him]\n${t}`; // whole, never cut (owner, 2026-11-27: "I don't want anything left out")
 }
 // remember: the meaningful ones (clip results, failures, recaps, reports) also go
-// to Mem0, labeled as this persona's message so it's never taken for his words.
+// to memory, labeled as this persona's message so it's never taken for his words.
 // Routine traffic (trade alerts, watch alerts, news, reminders) stays out of it.
-function mem0Line(personaId, text) {
+function memoryNote(personaId, text) {
   return `[Sent by the Empire OS persona "${personaId}" to Mr. Burrus automatically, ${new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })} — NOT his words, not something he said or decided]\n${String(text)}`;
 }
 async function logOwn(personaId, chatId, text, { remember } = {}) {
   if (!isOwner(chatId) || !String(text || '').trim()) return;
-  if (remember) require('./mem0').mem0Remember(personaId, mem0Line(personaId, text), { source: 'auto' });
+  if (remember) require('./memory').memRemember(personaId, memoryNote(personaId, text), { source: 'auto' });
   try {
     await require('./db').query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', [personaId, 'assistant', ownLine(text), Date.now()]);
   } catch (e) { console.error(`tg ${personaId} history save failed:`, e.message); }
@@ -387,7 +387,7 @@ async function setWebhook(baseUrl) {
 }
 
 module.exports = {
-  ownLine, OWN_MARK, mem0Line, logOwn,
+  ownLine, OWN_MARK, memoryNote, logOwn,
   OWNER_ID, isOwner,
   bots, botFor, configuredBots, isConfigured, loadSavedTokens, useToken, SAVED_TOKEN_PERSONAS, BOT_TOKENS,
   notifyOwner, setWebhook,

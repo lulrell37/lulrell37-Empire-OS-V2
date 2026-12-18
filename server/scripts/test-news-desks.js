@@ -25,6 +25,7 @@ require('../pushSender').pushAlert = async () => {};
 llm.webResearch = async () => '';
 llm.chatAs = async () => '';
 
+process.env.STEPH_LESSON_BY_HOUR = '8'; // the drill's 11 AM lesson hold (2026-12-17) is tested in test-drill-lesson-hold.js
 (async () => {
   // --- Stephanie's drill -----------------------------------------------------
   const q = require('../stephanieQuiz');

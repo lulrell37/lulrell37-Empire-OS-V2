@@ -2,7 +2,7 @@
 // memory and the sender's, labeled (owner, 2026-11-27).
 const assert = require('assert');
 const mem = [];
-require('../mem0').mem0Remember = (who, text, meta) => { mem.push({ who, text, meta }); };
+require('../memory').memRemember = (who, text, meta) => { mem.push({ who, text, meta }); };
 const { rememberPassed } = require('../talonAlerts');
 rememberPassed('talon', '📈 **T.A.L.O.N. just opened a trade** SELL Gold @ 3568.11', {});
 assert.deepStrictEqual(mem.map((m) => m.who), ['ara', 'talon']);

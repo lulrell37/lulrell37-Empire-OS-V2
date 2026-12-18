@@ -1,26 +1,9 @@
-// node server/scripts/test-memory-guards.js — the memory copy can't take the server down
-// (2026-11-27 crash): paged copy, repeated-page stop, low-memory stop, crash-loop breaker.
+// node server/scripts/test-memory-guards.js — memory work can't take the server down
+// (2026-11-27 crash): low-memory stop, crash-loop breaker. (Mem0 and its copy were removed 2026-12-17.)
 const assert = require('assert');
 const ms = require('../memoryStore');
-const mem0 = require('../mem0');
 
 (async () => {
-  // Mem0 handing back the same page forever: the list stops instead of looping 1,000 pages.
-  process.env.MEM0_API_KEY = 'k';
-  let calls = 0;
-  global.fetch = async () => { calls++; return { ok: true, json: async () => ({ next: 'more', results: Array.from({ length: 100 }, (_, i) => ({ id: `same${i}`, memory: 'x' })) }) }; };
-  const pages = [];
-  await mem0.apiAll('ara', { max: Infinity, onPage: async (b) => { pages.push(b.length); } });
-  assert.strictEqual(calls, 2, `stopped on the repeat (${calls} calls)`);
-  assert.deepStrictEqual(pages, [100]);
-
-  // Pages are handed over, not kept.
-  let n = 0;
-  global.fetch = async (u, o) => { const { page } = JSON.parse(o.body); n++; const last = page === 3; return { ok: true, json: async () => ({ next: last ? null : 'more', results: Array.from({ length: last ? 7 : 100 }, (_, i) => ({ id: `p${page}-${i}`, memory: 'x' })) }) }; };
-  let seen = 0;
-  const kept = await mem0.apiAll('ara', { max: Infinity, onPage: async (b) => { seen += b.length; } });
-  assert.strictEqual(seen, 207); assert.strictEqual(kept.length, 0);
-
   // Low memory: the guard throws (the copy stops there and resumes next run).
   process.env.MEMORY_MIRROR_MIN_FREE_MB = String(1e9);
   assert.throws(() => ms.memoryRoom(), /stopped to protect the server/);
@@ -51,7 +34,7 @@ const mem0 = require('../mem0');
   assert.strictEqual(S.settings.memory_backfill_running, '');
   let pause = JSON.parse(S.settings.memory_backfill_pause);
   assert.strictEqual(pause.crashes, 1); assert.strictEqual(pause.at, crashAt);
-  assert(/paused the memory backfill/.test(S.told[0].t) && /Mem0 is untouched/.test(S.told[0].t));
+  assert(/paused the memory backfill/.test(S.told[0].t) && /Every persona's memory works as before/.test(S.told[0].t));
   assert(errs.some((l) => /memory backfill failed: paused/.test(l)), 'plain server line for the sentinel');
   assert.deepStrictEqual(await ms.bootCheck({ now: crashAt }), { ok: true }, 'nothing to report twice');
   let g = await ms.guardGate('backfill', crashAt + HOUR); // later the same night
@@ -68,14 +51,6 @@ const mem0 = require('../mem0');
   assert.strictEqual(logOf(S).length, 2, 'resume is noted once');
   // a clean run afterwards resets the count (calls through the real backfill end via guardClean)
   S.settings.memory_backfill = JSON.stringify({ complete: true, inputsLastId: 0, inputsDone: true, chat: {}, skipped: [] });
-  // 1b. The mirror pauses until its next 6-hourly run.
-  S = mk();
-  S.settings.memory_mirror_running = String(crashAt - MIN);
-  await ms.bootCheck({ now: crashAt });
-  assert.notStrictEqual(S.settings.switch_memory_mirror, 'off');
-  assert((await ms.guardGate('mirror', crashAt + 5 * HOUR)).blocked);
-  assert(!(await ms.guardGate('mirror', crashAt + 6 * HOUR + MIN)).blocked);
-
   // 2. Three crashes in a row: stays off, tells him, reminds once a day until switched on.
   S = mk();
   let t = et(2026, 12, 3, 1, 0);
@@ -105,9 +80,9 @@ const mem0 = require('../mem0');
   assert(!(await ms.guardGate('backfill', day2 + 49 * HOUR)).blocked);
   // MEMORY_CRASH_MAX is respected
   S = mk(); process.env.MEMORY_CRASH_MAX = '1';
-  S.settings.memory_mirror_running = String(Date.now() - MIN);
+  S.settings.memory_backfill_running = String(Date.now() - MIN);
   await ms.bootCheck({ now: Date.now() });
-  assert.strictEqual(S.settings.switch_memory_mirror, 'off'); delete process.env.MEMORY_CRASH_MAX;
+  assert.strictEqual(S.settings.switch_memory_backfill, 'off'); delete process.env.MEMORY_CRASH_MAX;
 
   // 3. His own SWITCH_OFF wins: nothing is told, switched or reminded about.
   S = mk();
@@ -129,20 +104,20 @@ const mem0 = require('../mem0');
 
   // 4. Log: last 20 only; records whether the Telegram send worked (push / no).
   S = mk(); S.setTell('failed');
-  for (let i = 0; i < 25; i++) { S.settings.memory_mirror_running = String(Date.now() - MIN); S.settings.memory_mirror_pause = ''; await ms.bootCheck({ now: Date.now() + i }); }
+  for (let i = 0; i < 25; i++) { S.settings.memory_backfill_running = String(Date.now() - MIN); S.settings.memory_backfill_pause = ''; await ms.bootCheck({ now: Date.now() + i }); }
   log = logOf(S);
   assert.strictEqual(log.length, 20); assert(log.every((e) => e.sent === 'no'), 'a failed send is recorded as not sent');
-  S.setTell('push'); S.settings.memory_mirror_running = String(Date.now() - MIN); S.settings.memory_mirror_pause = '';
+  S.setTell('push'); S.settings.memory_backfill_running = String(Date.now() - MIN); S.settings.memory_backfill_pause = '';
   await ms.bootCheck({ now: Date.now() });
   assert.strictEqual(logOf(S).pop().sent, 'push');
   // the log shows up in the status text
   const gt = await ms.guardText();
-  assert(/Guard history/.test(gt.log) && /memory copy: paused/.test(gt.lines.join(' ')));
+  assert(/Guard history/.test(gt.log) && /memory backfill: paused/.test(gt.lines.join(' ')));
   // 5. Nothing crashed: no marks, nothing written, nothing told.
   S = mk();
   assert.deepStrictEqual(await ms.bootCheck(), { ok: true });
   assert.strictEqual(S.told.length, 0); assert.strictEqual(S.settings.memory_guard_log, undefined);
-  assert(!(await ms.guardGate('backfill', Date.now())).blocked && !(await ms.guardGate('mirror', Date.now())).blocked);
+  assert(!(await ms.guardGate('backfill', Date.now())).blocked);
   console.error = origErr;
   console.log('memory guards ok');
 })().catch((e) => { process.stderr.write(String(e.stack || e) + '\n'); process.exit(1); });

@@ -166,7 +166,7 @@ async function readTag({ name, arg }, persona) {
     case 'LIST_NOTES':
       return g.driveList(arg || 30);
     case 'SEARCH_DRIVE':
-      return arg ? g.driveSearch(arg) : null;
+      return arg ? searchDrive(arg) : null;
     case 'READ_FILE_ID': {
       const { ref, page } = splitPageArg(arg);
       return g.driveRead({ fileId: ref, page });
@@ -237,6 +237,28 @@ async function propose(persona, kind, label, detail, payload) {
 // receipt can never claim Drive when it was the app.
 // ---------------------------------------------------------------------------
 
+// Drive's text search lags a fresh note by minutes to hours (2026-12-14 2:50 PM: "No 3ddamien transcripts turned up
+// anywhere" an hour after she put three of them in "PS2 Style Transcripts"). When it finds nothing, the newest notes
+// (last 7 days, up to 15) are read and searched word for word before anyone says it doesn't exist.
+async function searchDrive(kw) {
+  const first = await g.driveSearch(kw);
+  if (!/nothing matches/.test(String(first))) return first;
+  try {
+    const want = String(kw).toLowerCase().trim();
+    const since = new Date(Date.now() - 7 * 864e5).toISOString();
+    const data = await g.gapi('/drive/v3/files', { query: { q: `trashed=false and modifiedTime > '${since}' and (mimeType='text/plain' or mimeType='text/markdown' or mimeType='application/vnd.google-apps.document')`, orderBy: 'modifiedTime desc', pageSize: 15, fields: 'files(id,name,mimeType,modifiedTime)' } });
+    const hits = [];
+    for (const f of (data && data.files) || []) {
+      if (String(f.name || '').toLowerCase().includes(want)) { hits.push(`• ${f.name}  [id:${f.id}] (name)`); continue; }
+      const text = await g.driveRawText(f).catch(() => '');
+      const i = text.toLowerCase().indexOf(want);
+      if (i >= 0) hits.push(`• ${f.name}  [id:${f.id}] — "…${text.slice(Math.max(0, i - 60), i + 80).replace(/\s+/g, ' ')}…"`);
+    }
+    if (hits.length) return `Drive matches for "${kw}" (found by reading the newest notes; Drive's own search hadn't indexed them yet):\n${hits.join('\n')}`;
+  } catch (e) { console.error(`drive search failed: recent notes: ${e.message}`); }
+  return `${first} (Drive's search and the 15 newest notes of the last 7 days were checked. Try other words he used, [LIST_NOTES], and [MEMORY_QUERY] before saying it doesn't exist.)`;
+}
+
 // A Drive file id is one long run of [A-Za-z0-9_-]; a title has spaces or is short.
 const looksLikeFileId = (s) => /^[A-Za-z0-9_-]{20,}$/.test(String(s || '').trim());
 
@@ -261,12 +283,73 @@ async function saveAppNote(title, content, persona) {
   return true;
 }
 
+// NOTES ARE NEVER WIPED BY AN EDIT (owner, 2026-12-17: "when I have her edit a note she erases everything and just
+// adds the one thing I told her to edit, so I end up losing the entire note"). Writing over an existing note with
+// text much shorter than what's there is refused: a change goes through [NOTE_REPLACE] (only that part changes),
+// an addition through [APPEND_NOTE], and only his explicit "replace the whole note" through [REPLACE_NOTE_ALL].
+const SHRINK_MIN = 200; // a note this short can be rewritten freely
+function shrinkWarn(name, oldText, newText) {
+  const a = String(oldText || '').trim().length;
+  const b = String(newText || '').trim().length;
+  if (a < SHRINK_MIN || b >= a * 0.6) return null;
+  return `NOT SAVED — writing that would have erased most of "${name}" (it has ${a} characters, the new text ${b}); the note is unchanged. To change one part use [NOTE_REPLACE: ${name} | the exact text to change ==> the new text]; to add, [APPEND_NOTE: ${name} | text]; to rewrite it, [READ_NOTE: ${name} | all] and send the WHOLE note with the change in it. Only if he said to replace the whole note: [REPLACE_NOTE_ALL: ${name} | content]`;
+}
+async function currentText(hit) {
+  if (!hit) return '';
+  if (hit.kind === 'drive') return g.driveRawText(hit.file).catch(() => '');
+  return String(hit.row.content || '');
+}
+const exactName = (hit, ref) => {
+  const n = hit && (hit.kind === 'drive' ? hit.file.name : hit.row.title);
+  const clean = (x) => String(x || '').replace(/\.(md|txt)$/i, '').trim().toLowerCase();
+  return !!n && clean(n) === clean(ref);
+};
+
+// [NOTE_REPLACE: title | old text ==> new text] — change one part of a note, the rest kept word for word.
+function replaceInNote(ref, spec) { return withNoteLock(ref, () => replaceInNoteNow(ref, spec)); }
+async function replaceInNoteNow(ref, spec) {
+  const m = /^([\s\S]*?)\s*==>\s*([\s\S]*)$/.exec(String(spec || ''));
+  if (!m || !m[1].trim()) return { warn: 'NOTE_REPLACE needs "old text ==> new text"' };
+  const hit = await findNote(ref);
+  if (!hit) return { warn: `NOTE_REPLACE: no note named "${ref}"` };
+  if (hit.kind === 'drive' && notWritable(hit.file)) return notWritableWarn(hit.file);
+  const cur = await currentText(hit);
+  const find = m[1].trim();
+  let next;
+  if (cur.includes(find)) next = cur.split(find).join(m[2].trim());
+  else {
+    // Same words, different spacing / line breaks: match on the words.
+    const esc = find.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+    const re = new RegExp(esc, 'g');
+    if (!re.test(cur)) return { warn: `NOTE_REPLACE: "${find.slice(0, 80)}" isn't in "${hit.kind === 'drive' ? hit.file.name : hit.row.title}" — the note is unchanged; [READ_NOTE] it and quote the text exactly` };
+    next = cur.replace(new RegExp(esc, 'g'), m[2].trim());
+  }
+  if (hit.kind === 'drive') {
+    await g.driveUpdate({ fileId: hit.file.id, content: next });
+    return { ok: `Drive note changed (only that part): ${hit.file.name || hit.file.id}` };
+  }
+  const { sync_id: id, ...data } = hit.row;
+  await upsertSyncRow('notes', id, { ...data, content: next, updated_at: Date.now() });
+  return { ok: `app note changed (only that part): ${data.title}` };
+}
+
 // Create-or-overwrite by title. -> { ok } or { warn } (landed in app notes).
-async function saveNote(title, content, persona) {
+async function saveNote(title, content, persona, { all = false } = {}) {
   const t = String(title || '').trim();
   if (!t) return { warn: 'a note needs a title' };
+  const hit = await findNote(t).catch(() => null);
+  const same = hit && exactName(hit, t);
+  if (same && !all) { const w = shrinkWarn(t, await currentText(hit), content); if (w) return { warn: w }; }
+  if (same && hit.kind === 'drive' && !notWritable(hit.file)) {
+    // The note it found (a fresh one Drive's search can't see yet included) is the one written: never a second copy.
+    try {
+      await g.driveUpdate({ fileId: hit.file.id, content: content || '' });
+      return { ok: `Drive note updated: ${hit.file.webViewLink ? `[${hit.file.name}](${hit.file.webViewLink})` : hit.file.name} ` };
+    } catch { /* fall through to the save-by-title path */ }
+  }
   try {
     const r = await g.saveDriveNote(t, content || '');
+    rememberNote(t, r.id);
     return { ok: `Drive note ${r.created ? 'created' : 'updated'}: ${r.link ? `[${r.name}](${r.link})` : r.name} ` };
   } catch (e) {
     const created = await saveAppNote(t, content || '', persona);
@@ -275,9 +358,18 @@ async function saveNote(title, content, persona) {
 }
 
 // Find a note by Drive file id or by title -> { kind: 'drive', file } | { kind: 'app', row } | null.
+// Notes made in the last 30 min, by title: Drive's search lags a fresh file by seconds to minutes, so the next
+// append to "PS2 Style Transcripts" didn't find it and made a second note of the same name (2026-12-14).
+const recentNotes = new Map();
+const noteKey = (t) => String(t || '').replace(/\.(md|txt)$/i, '').trim().toLowerCase();
+function rememberNote(title, id) { if (id) recentNotes.set(noteKey(title), { id, at: Date.now() }); }
 async function findNote(ref) {
   const r = String(ref || '').trim();
   if (!r) return null;
+  const fresh = recentNotes.get(noteKey(r));
+  if (fresh && Date.now() - fresh.at < 30 * 60000) {
+    try { const file = await g.driveFile(fresh.id); if (file && !file.trashed) return { kind: 'drive', file }; } catch { /* gone: search below */ }
+  }
   try {
     if (looksLikeFileId(r)) return { kind: 'drive', file: await g.driveFile(r) };
     const file = await g.driveFindByName(r);
@@ -294,15 +386,17 @@ const notWritableWarn = (file) => ({ warn: `"${file.name || file.id}" is a ${Str
 
 // Replace a note's whole content. Unknown title -> created, so an "edit" of a
 // note that doesn't exist yet still lands somewhere instead of vanishing.
-async function editNote(ref, content, persona) {
+function editNote(ref, content, persona, opts = {}) { return withNoteLock(ref, () => editNoteNow(ref, content, persona, opts)); }
+async function editNoteNow(ref, content, persona, { all = false } = {}) {
   const hit = await findNote(ref);
   if (!hit) {
     if (looksLikeFileId(ref)) return { warn: `no note with id ${ref}` };
-    const r = await saveNote(ref, content, persona);
+    const r = await saveNote(ref, content, persona, { all });
     return r.ok ? { ok: `${r.ok} (there was no note named "${ref}", so it's new)` } : r;
   }
+  if (hit.kind === 'drive' && notWritable(hit.file)) return notWritableWarn(hit.file);
+  if (!all) { const w = shrinkWarn(hit.kind === 'drive' ? (hit.file.name || ref) : hit.row.title, await currentText(hit), content); if (w) return { warn: w }; }
   if (hit.kind === 'drive') {
-    if (notWritable(hit.file)) return notWritableWarn(hit.file);
     await g.driveUpdate({ fileId: hit.file.id, content: content || '' });
     return { ok: `Drive note updated: ${hit.file.name || hit.file.id}` };
   }
@@ -311,8 +405,21 @@ async function editNote(ref, content, persona) {
   return { ok: `app note updated: ${data.title}` };
 }
 
+// One write at a time per note: two fast appends both read the old text and the second wiped the first's addition.
+const noteLocks = new Map();
+function withNoteLock(ref, fn) {
+  const k = String(ref || '').replace(/\.(md|txt)$/i, '').trim().toLowerCase();
+  const prev = noteLocks.get(k) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  const tail = run.catch(() => {});
+  noteLocks.set(k, tail);
+  tail.then(() => { if (noteLocks.get(k) === tail) noteLocks.delete(k); });
+  return run;
+}
+
 // Add text to the end of a note (created if it doesn't exist).
-async function appendNote(ref, text, persona) {
+function appendNote(ref, text, persona) { return withNoteLock(ref, () => appendNoteNow(ref, text, persona)); }
+async function appendNoteNow(ref, text, persona) {
   const add = String(text || '').trim();
   if (!add) return { warn: 'APPEND_NOTE needs text to add' };
   const hit = await findNote(ref);
@@ -385,6 +492,12 @@ async function writeTag({ name, arg }, persona) {
     case 'APPEND_NOTE':
       if (!p[0]) return null;
       return appendNote(p[0], rest(arg, 1), persona);
+    case 'NOTE_REPLACE':
+      if (!p[0]) return null;
+      return replaceInNote(p[0], rest(arg, 1));
+    case 'REPLACE_NOTE_ALL':
+      if (!p[0]) return null;
+      return editNote(p[0], rest(arg, 1), persona, { all: true });
     case 'CREATE_SHEET':
       if (!p[0]) return null;
       return {
@@ -803,4 +916,4 @@ async function cancelPending(id) {
 // Tags readTag / writeTag own, for the caller's routing.
 const READ_TAGS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR', 'LIST_NOTES', 'SEARCH_DRIVE', 'READ_FILE_ID', 'READ_NOTE', 'READ_TASKS', 'LEADS', 'LEAD_LIST', 'EXPENSE_SUMMARY', 'READ_BUSINESS']);
 
-module.exports = { propose, readTag, writeTag, saveNote, editNote, appendNote, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };
+module.exports = { propose, readTag, writeTag, saveNote, editNote, appendNote, replaceInNote, shrinkWarn, runPending, cancelPending, READ_TAGS, PROJECT_ROLES, activeProject, deleteSyncRow };

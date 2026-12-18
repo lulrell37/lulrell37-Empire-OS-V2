@@ -490,7 +490,7 @@ async function runCouncilMeeting(opts = {}) {
     date,
     created_at: now,
   });
-  require('./mem0').mem0Remember('ara', councilMem, { source: 'council' });
+  require('./memory').memRemember('ara', councilMem, { source: 'council' });
 
   // Drop ideas the council actually addressed (matched loosely against section titles).
   if (ctx.ideas.length) {

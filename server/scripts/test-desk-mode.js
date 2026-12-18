@@ -18,10 +18,12 @@ const E = require('../jarvisEngine');
 (async () => {
   // The brief tells him the rule, and desk mode is on unless switched off.
   assert.ok(E.DESK());
+  // The front desk: read-only, always free; his workers do the work (owner, 2026-12-17).
   const brief = E.engineBrief('P', { readOnly: false, dir: '/r' });
   assert.match(brief, /READ-ONLY/);
   assert.match(brief, /\[WORKER_SHIP/);
-  assert.match(brief, /pushing code/);
+  assert.match(brief, /never push or merge to main yourself/);
+  assert.match(brief, /WORKER_MESSAGE/);
   assert.doesNotMatch(brief, /do code work yourself/);
 
   // [WORKER_SHIP]: merges finished code workers' branches; conflicts are left alone.

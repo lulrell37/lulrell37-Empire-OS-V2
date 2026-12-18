@@ -82,21 +82,22 @@ app.use('/game', auth, json, require('./routes/game')); // Empire City: save, mo
 app.use('/jarvis', auth, json, require('./routes/jarvis'));
 app.use('/clips', auth, json, require('./routes/clips'));
 app.use('/browse', auth, json, require('./routes/browse'));
-// Is Mem0 (persona memory) actually answering from the server — a live probe,
-// plus how many memories each persona has there.
-app.get('/mem0/status', auth, async (req, res) => {
-  const { mem0Search, mem0All, mem0Health } = require('./mem0');
-  await mem0Search('ara', 'status check', { topK: 1 });
-  const health = mem0Health();
+// Is the server's memory answering — a live probe, plus how many facts each persona has (?counts=ara,jarvis).
+const memoryStatus = async (req, res) => {
+  const { memorySearch, memoryAll, memoryHealth } = require('./memory');
+  await memorySearch('ara', 'status check', { topK: 1 });
+  const health = memoryHealth();
   const counts = {};
-  if (health.ok) {
-    for (const id of String(req.query.personas || 'ara,stephanie,haven,jarvis,selene,aisha').split(',')) {
-      const all = await mem0All(id.trim(), { max: 5000 });
-      counts[id.trim()] = { memories: all.length, newest: all[0] ? require('./mem0').mem0Line(all[0]).slice(1, 11) : null, oldest: all.length ? require('./mem0').mem0Line(all[all.length - 1]).slice(1, 11) : null };
+  if (req.query.counts) {
+    for (const id of String(req.query.counts).split(',').slice(0, 20)) {
+      const all = await memoryAll(id.trim(), { max: 5000 });
+      counts[id.trim()] = { memories: all.length, newest: all[0] ? require('./memory').memoryLine(all[0]).slice(1, 11) : null, oldest: all.length ? require('./memory').memoryLine(all[all.length - 1]).slice(1, 11) : null };
     }
   }
-  res.json({ ...health, counts });
-});
+  res.json({ engine: 'server', ...health, counts });
+};
+app.get('/memory-status', auth, memoryStatus);
+
 
 // Telegram bots — one headless front door per persona. Each webhook is guarded
 // by its own persona-namespaced secret path + header + owner-id check (no bearer).
@@ -153,6 +154,9 @@ app.post('/worker-tools/:id', express.text({ type: '*/*', limit: '400kb' }), (re
   if (typeof req.body === 'string' && /^\s*\{/.test(req.body)) { try { req.body = JSON.parse(req.body); } catch { /* raw text */ } }
   next();
 }, require('./workerTools').handler);
+// A running worker's inbox, polled every ~20 s by its job (worker.yml) so J.A.R.V.I.S.'s [WORKER_MESSAGE] reaches it
+// within seconds (a Claude Code hook puts it in front of the job after its next action), not only between plan steps.
+app.get('/worker-inbox/:id', (req, res) => require('./workerTools').inboxHandler(req, res));
 // The whole server API for a running worker (server/workerApi.js): his workers are him, no limits; acting-in-the-world
 // writes still go through the tags' Confirm cards.
 require('./workerApi').mount(app);
@@ -279,16 +283,16 @@ function startOpenThreadsCron() {
   console.log('open threads cron scheduled (every 3h)');
 }
 
-// The server's own copy of every Mem0 memory (server/memoryStore.js).
+// Every persona's memory, on the server (server/memoryStore.js; Mem0 removed 2026-12-17).
 function startMemoryMirrorCron() {
-  if (String(process.env.MEMORY_MIRROR || '').toLowerCase() === 'off') return console.log('memory mirror cron disabled (MEMORY_MIRROR=off)');
   const ms = require('./memoryStore');
-  const run = () => ms.tick().then((r) => (r.added || r.changed || r.embedded) && console.log('memory mirror:', JSON.stringify(r))).catch((e) => console.error('memory mirror failed:', e.message));
+  // Every 6 h: search vectors for any fact still without one.
+  const run = () => ms.tick().then((r) => r.embedded && console.log('server memory: vectors', JSON.stringify(r))).catch((e) => console.error('server memory failed:', e.message));
   schedule('memory_mirror', '20 */6 * * *', run);
-  // With the server's memory on: pull facts out of new exchanges (also kicked on each add).
+  // Pull facts out of new exchanges (also kicked on each add).
   schedule('server_memory', '*/2 * * * *', () => ms.extractTick().then((r) => (r.done || r.failed) && console.log('server memory:', JSON.stringify(r))).catch((e) => console.error('server memory failed:', e.message)));
-  // The backfill: the server's own memory from its saved inputs and conversations, no Mem0
-  // calls. Every 5 min, a bounded batch, until complete (then each run returns at once).
+  // The backfill: the server's own memory from its saved inputs and conversations.
+  // Every 5 min, a bounded batch, until complete (then each run returns at once).
   // Only 12:00-4:59 AM ET (what's happening now comes first; the ET hour is checked in
   // scheduledBackfill, DST-safe). Not started in the first 3 minutes after boot.
   schedule('memory_backfill', '*/5 * * * *', async () => {
@@ -299,11 +303,9 @@ function startMemoryMirrorCron() {
   });
   // A job the crash guard gave up on stays off, and he's reminded once a day (not gated by that job's own switch).
   schedule('memory_guard', '5 * * * *', () => ms.guardReminders().catch((e) => console.error('memory backfill failed: guard reminder:', e.message)));
-  // First copy 20 min after boot (not in the busy first minutes), unless a copy was
-  // running when the server last went down: then it's paused (resumes by itself, memoryStore's crash guard) and he's told.
-  const checked = new Promise((res) => setTimeout(() => ms.bootCheck().then(res, (e) => { console.error('memory mirror failed:', e.message); res({ paused: true }); }), 60 * 1000).unref());
-  setTimeout(() => checked.then((b) => !b.paused && require('./switches').isOn('memory_mirror').then((on) => on && run())).catch((e) => console.error('memory mirror failed:', e.message)), 20 * 60 * 1000).unref();
-  console.log('memory mirror cron scheduled (every 6h)');
+  // A backfill running when the server last went down is paused (resumes by itself, memoryStore's crash guard) and he's told.
+  setTimeout(() => ms.bootCheck().catch((e) => console.error('memory backfill failed: boot check:', e.message)), 60 * 1000).unref();
+  console.log('server memory crons scheduled');
 }
 
 // Every conversation, backed up to his Drive nightly (server/chatBackup.js).
@@ -627,7 +629,7 @@ function startSeleneTrendsCron() {
 function startWokeTheoryCron() {
   if (process.env.WOKE_THEORY === 'off') return console.log('W.O.K.E. theory of the day cron disabled (WOKE_THEORY=off)');
   schedule('woke_theory', '*/10 * * * *', () => require('./wokeTheory').tick().then((r) => r && (r.sent || r.failed) && console.log('woke theory:', JSON.stringify(r))).catch((e) => console.error('woke theory failed:', e.message)));
-  console.log('W.O.K.E. theory of the day cron scheduled (18:00 ET by default, from S.T.E.P.H.A.N.I.E.)');
+  console.log('W.O.K.E. theory of the day cron scheduled (18:00 ET by default, from A.R.A.)');
 }
 
 // W.O.K.E.'s X stories cron is gone (owner, 2026-12-07): X breaking news reaches him through W.I.R.E.'s hourly

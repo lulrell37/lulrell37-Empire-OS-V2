@@ -40,7 +40,7 @@ const sp = require('../spellingWords');
   const bad = 'Good. Starvation means a thread waits forever. That wraps Section 3. Does Lesson 4 feel complete to you?';
   const note = await c.lessonProblem(bad);
   assert(/Section 3/.test(note) && /asking whether the lesson is complete/.test(note) && /saved lesson position is Section 2/.test(note), note);
-  assert(/first say whether his last message answered your open question/.test(note));
+  assert(/if his last message answered your question, say if he.s right; otherwise don.t mention it/.test(note));
   // The 8:22 reply that named untaught topics under a section number
   assert(await c.lessonProblem('Next is Section 4: Deadlocks.'), 'beyond the plan');
   // False positives: normal teaching text must not trigger

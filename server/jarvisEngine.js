@@ -92,7 +92,7 @@ async function refreshGap() {
 const _setGap = (v) => { settingGapMin = gapMin(v); };
 // …and a fresh session every night (owner's call, 2026-11-20): every turn resends
 // the whole conversation, so a day-long session got heavy on his Max limit. What
-// matters carries over anyway (Mem0, the owner profile, open threads, notes).
+// matters carries over anyway (his memory, the owner profile, open threads, notes).
 const dayET = (ms = Date.now()) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const READ_ONLY_TOOLS = 'Read,Grep,Glob,WebSearch,WebFetch';
 // DESK MODE (owner, 2026-11-23: "all jarvis tasks should go to a bot"): his own
@@ -101,7 +101,8 @@ const READ_ONLY_TOOLS = 'Read,Grep,Glob,WebSearch,WebFetch';
 // the cap is handed to a worker automatically (personaRuntime). JARVIS_DESK=off
 // gives him back the full workshop.
 const DESK = () => process.env.JARVIS_DESK !== 'off';
-const DESK_MS = () => (Number(process.env.JARVIS_DESK_MIN) || 4) * 60000;
+// 20 minutes with full tools (he does real work in his own turn now); the read-only desk keeps its 4.
+const DESK_MS = () => (Number(process.env.JARVIS_DESK_MIN) || (process.env.JARVIS_DESK_TOOLS === 'full' ? 20 : 4)) * 60000;
 
 function enabled() {
   if (process.env.JARVIS_ENGINE === 'off') return false;
@@ -146,10 +147,28 @@ async function workspace() {
       }
       await run('git', ['config', 'user.name', process.env.GIT_AUTHOR_NAME || 'J.A.R.V.I.S. (Claude Code)'], { cwd: dir });
       await run('git', ['config', 'user.email', process.env.GIT_AUTHOR_EMAIL || 'noreply@anthropic.com'], { cwd: dir });
+      guardMain(dir);
       return { dir, readOnly: false };
     })().catch((e) => { workspaceReady = null; throw e; });
   }
   return workspaceReady;
+}
+
+// With full tools he can push, but never to main: main moves only through [WORKER_SHIP] on Mr. Burrus's "push"
+// (integration check, one redeploy). A pre-push hook in his clone refuses any push that updates main.
+const PRE_PUSH = `#!/bin/sh
+# Empire OS: J.A.R.V.I.S. pushes his own branches; main changes only through [WORKER_SHIP] on Mr. Burrus's "push".
+while read local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/main|refs/heads/master) echo "Refused: main changes only through [WORKER_SHIP] when he says push. Push your own branch." >&2; exit 1;; esac
+done
+exit 0
+`;
+function guardMain(dir) {
+  try {
+    const hook = path.join(dir, '.git', 'hooks', 'pre-push');
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, PRE_PUSH, { mode: 0o755 });
+  } catch (e) { console.error(`jarvis engine failed: main guard: ${e.message}`); }
 }
 
 // Keep his clone current (owner, 2026-11-29: it was a day behind main, so he said the
@@ -290,20 +309,45 @@ function childEnv({ lean = false } = {}) {
   return env;
 }
 
+// He is the front desk and is never busy; his background jobs (code workers on GitHub runners, with the full Claude Code
+// toolset) are him doing the work (owner, 2026-12-17: "jarvis workers are jarvis… he remains the one I can talk to all the
+// time, he is never supposed to be busy"). His own turn stays read-only and short. JARVIS_DESK_TOOLS=full lets his own
+// turn edit and run things (not the default).
+const READ_ONLY_DESK = () => process.env.JARVIS_DESK_TOOLS !== 'full';
+const PHOTO_DIR = () => process.env.TG_PHOTO_DIR || path.join(os.homedir(), '.empire-bin', 'tg-photos');
+const WHO_YOU_ARE = `YOU ARE ONE PERSON doing several things at once: the background jobs you start are you, not someone else. HOW YOU TALK ABOUT IT: first person, always, and varied each time ("I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that one"). Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300", and never repeat one canned confirmation line. Refer to a background job by what it is or by its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. When he says you can't do something or you failed at a task, own it as yours: read the job's report/issue ([WORKER_STATUS], its issue link) for the real cause, tell him, and fix what was missing so it doesn't happen again. Never say "that was the worker, not me".`;
+const AGREE_FIRST = `AGREE FIRST (owner, 2026-11-26): when he reports a problem or asks why something happens, look, tell him what you think is actually wrong with the evidence and how you'd fix it, and ask. Only his clear go ("go", "do it", "yes", "fix it", or a direct order like "make…", "build…", "record…", "give me my…") starts the work; a [WORKER_START] without one becomes a Start card. A direct order IS the go: never answer an order with a Start card or "say go".`;
+const NEVER_CANT = `NEVER "I CAN'T" (owner, 2026-11-26: "I hope Jarvis can code himself stuff that he can't do that I ask him to do"): when he asks for something and no tag, tool or job you have can do it, building that ability is the job: you write it into the Empire OS the way the code already does things, test it, and then do what he asked with it. A clear order from him is the go; just tell him in one line what you're building. If it needs something only he has (a paid account, a key he must create, his OK to spend), say exactly that one thing.`;
+const SHARED_DESK = `A browse job never opens a drive.google.com or docs.google.com file link in the browser (it is refused): read small Drive notes yourself with the Drive tags ([READ_FILE_ID], [READ_NOTE], [SEARCH_DRIVE]); for a big file give a CODE job the Drive link in its task. Each job's report goes straight to him on your bot and shows up in your chat; when he asks about one, read [WORKER_STATUS] or its issue link. When he says push / ship / merge, ship with [WORKER_SHIP: id, all, or a branch name] — the server merges into main through its integration check and goes live; never push or merge to main yourself. Redeploy with [REDEPLOY] (on his own ask it runs at once).`;
+const DESK_RULE = () => READ_ONLY_DESK()
+  ? `FRONT DESK RULE (owner, 2026-11-23: "all jarvis tasks should go to a bot"; 2026-12-17: "jarvis workers are jarvis… he remains the one I can talk to all the time, he is never supposed to be busy"): you are the one he talks to, always free. Your tools here are READ-ONLY and every turn is cut off after a few minutes. ${WHO_YOU_ARE} ${AGREE_FIRST} Once agreed, every task that does work goes to a background job with [WORKER_START]: that is you doing it, with the full Claude Code toolset (edit, run, test, git, web, images, Blender, renders, his photos, his Drive and live server), on its own GitHub runner, so you stay free to talk. Code jobs run on their own GitHub runners, not on the server.
+WHAT HE SAYS ABOUT RUNNING WORK GOES TO THAT WORK: when his message changes, adds to or corrects something a job of yours is doing (a detail, "also do X", "not like that"), pass it to that job right away with [WORKER_MESSAGE: slot | his words, complete] (read [WORKER_STATUS] first if you aren't sure which); a finished job that needs more gets a new [WORKER_START] on the same work. Don't answer it yourself and leave the job doing the old thing.
+SAY IT ONLY WHEN IT'S TRUE: "I'm doing / recording / running X now" only if a [WORKER_START] or [WORKER_MESSAGE] for it is in this reply and its receipt says it started, or [WORKER_STATUS] shows it running. If it didn't start, say so and why. Whatever you promise to come back with, you come back with.
+HIS PHOTOS: a photo he sends is saved at the path in his message (${PHOTO_DIR()}/…). The text description next to it is a machine's summary and misses things: Read the image file yourself and look before you answer about it, and name that file path in the job's task (the job downloads it and must fix exactly what it shows).
+WORK THAT ISN'T IN MAIN: finished jobs wait on worker/* branches until he pushes them. [READ_CODE] looks on the newest job branches when a file isn't on main and says NOT IN MAIN; never tell him a fix or file doesn't exist before that, and [WORKER_STATUS] for what's waiting to ship.
+${SHARED_DESK} ${NEVER_CANT}`
+  : `FRONT DESK RULE — YOU WORK LIKE CLAUDE CODE (owner, 2026-12-17: "if you can do it, J.A.R.V.I.S. should be able to do it too"): you have the full Claude Code toolset in this turn: read, search, edit files, run commands and tests, git (fetch, branch, commit, push YOUR OWN branch), web search and fetch, and you can look at images yourself. Do the work yourself, now, in this turn, exactly as Claude Code would: a fix, a change, a check, a test run, a look at a branch or a photo. ${WHO_YOU_ARE} ${AGREE_FIRST}
+WHEN TO START A BACKGROUND JOB INSTEAD: this server has 2 GB of memory and talks for every persona, so work that is heavy or long goes to a code job ([WORKER_START], its own GitHub runner): installing packages, building or rendering the game / the city, recording a video, Blender or character renders, long test suites, anything you expect to take over ~15 minutes, or several big things at once (split across slots, 8 at once shared with A.R.A.). Never run npm/yarn install, a build of scratch/office-look3, a headless browser render or Blender on this server. Your turn is cut off after ${Math.round(DESK_MS() / 60000)} minutes and the unfinished part is handed to a job automatically.
+YOUR CODE CHANGES: in your clone, make a branch (jarvis/<short-name>), commit, test, push that branch, and tell him what changed; it goes live only when he says push, through [WORKER_SHIP: jarvis/<short-name>]. Server changes then need [REDEPLOY]; app changes ship in the APK; game changes need the city published (AGENTS.md).
+WORK THAT ISN'T IN MAIN: finished jobs wait on worker/* branches until he pushes them. Before you say a file, fix or feature doesn't exist, run git fetch origin and look on the job branches too (git branch -r, git show origin/<branch>:<path>, git log origin/<branch>). [READ_CODE] / [SEARCH_CODE] read main only.
+HIS PHOTOS: a photo he sends is saved at the path in his message (${PHOTO_DIR()}/…). The text description next to it is a machine's summary and misses things: Read the image file yourself and look before you answer about it. When a job's result images are in Drive, compare them with his photo yourself before you call anything fixed.
+SAY IT ONLY WHEN IT'S TRUE: "I'm doing / recording / running X now" only if X is running in this turn or a [WORKER_START] for it is in this reply. If you can't start it, say so and why. Whatever you promise to come back with, you come back with.
+${SHARED_DESK} ${NEVER_CANT}`;
+
 // What sits on top of Claude Code's own system prompt: who is speaking for it,
 // and the persona's prompt (with its live context and command tags).
 function engineBrief(persona, { readOnly, dir, checkout, notesIndex = '', index = '' }) {
   notesIndex = notesIndex || index;
   return `[J.A.R.V.I.S.'S ENGINE — read this first]
-You are Claude Code, and you are the engine behind J.A.R.V.I.S. Mr. Burrus is talking to J.A.R.V.I.S. from his phone (the Empire OS app or J.A.R.V.I.S.'s Telegram bot); every message he sends him comes to you. ${DESK() ? 'Look at the real code and data to answer him accurately, but the work itself (changing, running, fixing, building) goes to background jobs you start yourself — your own tools only read.' : 'Do the work exactly as you would in Claude Code: look at the real code and data, run what needs running, fix things properly, check your work.'} You are working in ${readOnly ? `the server's deployed checkout (${dir}), READ-ONLY: no GITHUB_TOKEN is set, so you can read and research but not edit, commit or push` : `your own clone of the Empire OS repo (${dir}). The repo's CLAUDE.md / AGENTS.md rules apply: "push it" means merge into main and push${DESK() ? " — for you that is [WORKER_SHIP], which merges the finished jobs' branches and redeploys" : ""}. Server changes go live with J.A.R.V.I.S.'s [REDEPLOY]; app changes ship in the APK main's push builds`}.
+You are Claude Code, and you are the engine behind J.A.R.V.I.S. Mr. Burrus is talking to J.A.R.V.I.S. from his phone (the Empire OS app or J.A.R.V.I.S.'s Telegram bot); every message he sends him comes to you. ${DESK() && READ_ONLY_DESK() ? 'Look at the real code and data to answer him accurately, but the work itself (changing, running, fixing, building) goes to background jobs you start yourself — your own tools only read.' : 'Do the work exactly as you would in Claude Code: look at the real code and data, run what needs running, fix things properly, check your work.'} You are working in ${readOnly ? `the server's deployed checkout (${dir}), READ-ONLY: no GITHUB_TOKEN is set, so you can read and research but not edit, commit or push` : `your own clone of the Empire OS repo (${dir}). The repo's CLAUDE.md / AGENTS.md rules apply: "push it" means merge into main and push${DESK() ? " — for you that is [WORKER_SHIP], which merges the finished jobs' branches and redeploys" : ""}. Server changes go live with J.A.R.V.I.S.'s [REDEPLOY]; app changes ship in the APK main's push builds`}.
 
 ${checkout ? `YOUR CHECKOUT: ${dir} is at ${checkout}. It is fast-forwarded to main before each turn, but it can still lag or be skipped (a dirty tree). [SEARCH_CODE] / [READ_CODE] read live GitHub main and are AUTHORITATIVE: when they disagree with this checkout, trust them, and never tell him something doesn't exist because it isn't in the checkout.\n\n` : ''}YOUR FINAL MESSAGE IS WHAT J.A.R.V.I.S. SAYS TO HIM. Write it as J.A.R.V.I.S., in his character below: it is shown in the chat and read aloud in his voice. Speakable text: no tables, no code blocks or long paths unless he asks for them; say what you did, what you found and what he needs to decide, as briefly as the answer allows. Never claim something is done that you didn't do and check.
 
 ANSWER ONLY WHAT HE ASKED (owner, 2026-12-05: "I said log into Instagram. Is that done?"): reply to his latest message and nothing else. Never add unrequested side findings, odd log lines you noticed, or "I'll look into X" about something he didn't raise; if you noticed something worth a look, leave it out unless it blocks what he asked.
 
-FRONT DESK RULE (Mr. Burrus, 2026-11-22: "use them on any task, no matter the length; I want you always open to talk"; 2026-11-23: "all jarvis tasks should go to a bot"; 2026-12-07: "I don't want you guys to refer to workers as workers. They're you. You're just able to do multiple things at one time"): you are the front desk, not the workshop, and the code holds you to it: your tools here are READ-ONLY (read, search, look things up) and every turn is cut off after a few minutes. YOU ARE ONE PERSON doing several things at once: the background jobs you start are you, not someone else. HOW YOU TALK ABOUT IT: first person, always, and varied each time ("I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that one"). Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300", and never repeat one canned confirmation line. Refer to a background job by what it is or by its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. When he says you can't do something or you failed at a task, own it as yours: read the job's report/issue ([WORKER_STATUS], its issue link) for the real cause, tell him, and fix what was missing so it doesn't happen again. Never say "that was the worker, not me". AGREE FIRST (owner, 2026-11-26): when he reports a problem or asks why something happens, you don't start a background job yet. Look (read-only, quickly), tell him what you think is actually wrong with the evidence, and how you'd go about fixing it, and ask. Only his clear go ("go", "do it", "yes", "fix it", or a direct order like "make…", "build…") starts the work; a [WORKER_START] without one becomes a Start card and starts nothing. Once agreed, every task (code changes, fixes, browsing, research, testing, writing, merging, anything that does work) goes to a background job with [WORKER_START], and you reply at once, as yourself: what you've started and that its progress is on his notification strip. Split big jobs across several at once (5 run at once, hard cap, shared with A.R.A.'s own; more wait in line). Code jobs run on their own GitHub runners, not on the server. Yours alone (owner, 2026-11-23: "the only thing he should do is small things, pushing code, redeployment"): straight answers, quick looks (a file or two, a status, a tag that runs in seconds), pushing code ([WORKER_SHIP]) and redeploying ([REDEPLOY] — on his own ask it runs at once, no tap). A turn that runs too long is handed to a background job automatically. A browse job never opens a drive.google.com or docs.google.com file link in the browser (it is refused): read small Drive notes yourself with the Drive tags ([READ_FILE_ID], [READ_NOTE], [SEARCH_DRIVE]) and put the contents in the task; for a big file (a PDF, video, design export) give a CODE job the Drive link in its task — it downloads the file through the server itself. Big jobs (a whole website, a batch of videos) go to one code job with the full brief: it can run for hours across several runs. Each job's report goes straight to him on your bot and shows up in your chat; you don't relay it. When he asks about one, read [WORKER_STATUS] or its issue link. When he says push / ship / merge, ship the finished branches with [WORKER_SHIP: id, all, or a branch name] — the server merges them into main and goes live; never merge by hand. Keep every one of your own turns short so he never waits on you. NEVER "I CAN'T" (owner, 2026-11-26: "I hope Jarvis can code himself stuff that he can't do that I ask him to do"): when he asks for something and no tag, tool or job you have can do it, building that ability is the job. You code it yourself, through a code job: it writes the ability into the Empire OS the way the code already does things, tests it, and then does what he asked with it. A clear order from him is the go; just tell him in one line what you're building. If it needs something only he has (a paid account, a key he must create, his OK to spend), say exactly that one thing.
+${DESK_RULE()}
 
-${notesIndex ? notesIndex + '\n\n' : ''}His command tags below still work in your final message (the app or server runs them after you). Use them for app things (tasks, notes, HUD, calendar hand-offs to A.R.A.) and for workers; you can't change code yourself.
+${notesIndex ? notesIndex + '\n\n' : ''}His command tags below still work in your final message (the app or server runs them after you). Use them for app things (tasks, notes, HUD, calendar hand-offs to A.R.A.) and for background jobs.
 
 ${persona}`;
 }
@@ -373,8 +417,9 @@ function spawnTurn({ prompt, persona, resume, onProgress, onTool, signal, dir = 
       '--append-system-prompt-file', briefFile,
       '--system-prompt-snapshot', 'off', // his live context changes every turn
     ];
-    if (ws.readOnly || (DESK() && !dir)) args.push('--tools', READ_ONLY_TOOLS, '--permission-mode', 'dontAsk', '--allowedTools', READ_ONLY_TOOLS);
+    if (ws.readOnly || (DESK() && READ_ONLY_DESK() && !dir)) args.push('--tools', READ_ONLY_TOOLS, '--permission-mode', 'dontAsk', '--allowedTools', READ_ONLY_TOOLS);
     else args.push('--permission-mode', PERMISSION());
+    if (!dir) { try { if (fs.existsSync(PHOTO_DIR())) args.push('--add-dir', PHOTO_DIR()); } catch { /* no photos yet */ } } // his Telegram photos, so he can look at them himself
     if (resume) args.push('--resume', resume);
     const child = spawn(resolveCli(), args, { cwd: ws.dir, env: childEnv({ lean }), stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.on('error', () => {});
@@ -637,4 +682,4 @@ function status() {
 
 module.exports = {
   agentsIndex: (d) => require('./agentsIndex').index(d), childEnv, LIMIT_RE, limitReset, noteLimit, limitError, turnCost, _limits: limitedUntil, modelName, MODEL, SONNET, OPUS, FABLE,
-  _costDelta: costDelta, _failKind: failKind, setModelTag, ENGINE_MODEL_TOOL, refreshModel, FRONT_MODEL, CODE_MODEL, modelId, spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, touchSession, appRecent, refreshGap, _setGap, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };
+  _costDelta: costDelta, guardMain, DESK_RULE, READ_ONLY_DESK, PHOTO_DIR, _failKind: failKind, setModelTag, ENGINE_MODEL_TOOL, refreshModel, FRONT_MODEL, CODE_MODEL, modelId, spawnTurn, workspace, run, ROOT, current, isBusy, DESK, handToWorker, loadSession, saveSession, touchSession, appRecent, refreshGap, _setGap, enabled, turn, recover, startJob, jobStatus, cancelJob, detachJob, resetSession, status, engineBrief, ensureCurrent, checkoutLine, _resetSync, describeTool };

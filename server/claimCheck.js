@@ -224,6 +224,8 @@ async function classifyClaims(reply, unsure) {
 
 const CLAIM_ROUND = (said) => `[You said "${said}" — but nothing ran: no tag went out behind it this turn, so it did NOT happen. Mr. Burrus's rule: you do it, or you find the way. Do it now with the tag (one per item, full content inside), or hand it to whoever owns it with [RELAY_TO: id | the complete job, every detail]. If a tag or tool you need doesn't exist, or something blocks it, say exactly that and who has it — never say it's done, running or sent unless a receipt shows it. Never mention this note, flags, alarms, tool results or server notes to him.]`;
 
+// A missing tool isn't fixed by trying again in 2 minutes; everything else (it just didn't act, a tag errored) is.
+const CAN_FOLLOW_UP = (cause) => cause !== 'capability';
 function noticeLine(claims, cause = '', filed = '') {
   const said = (claims[0] && claims[0].said ? claims[0].said : '').replace(/\s+/g, ' ').slice(0, 120);
   const why = cause === 'bug' ? 'a tool errored or was refused'
@@ -433,4 +435,4 @@ async function followUps(opts = {}) {
   }
 }
 
-module.exports = { enabled, detect, receiptsOf, covered, audit, classifyClaims, CLAIM_ROUND, noticeLine, diagnose, refuse, signature, similar, task, file, finish, rerun, onShipped, followUps, rundown };
+module.exports = { CAN_FOLLOW_UP, enabled, detect, receiptsOf, covered, audit, classifyClaims, CLAIM_ROUND, noticeLine, diagnose, refuse, signature, similar, task, file, finish, rerun, onShipped, followUps, rundown };

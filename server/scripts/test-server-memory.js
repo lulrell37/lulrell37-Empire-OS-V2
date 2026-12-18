@@ -1,6 +1,6 @@
 // node server/scripts/test-server-memory.js — step 2: the server's own memory
-// (server/memoryStore.js): the switch, vector search, pulling facts out, nothing lost.
-// Real database (DATABASE_URL), throwaway personas, fake Mem0 / embeddings / AI.
+// (server/memoryStore.js): always on (Mem0 removed 2026-12-17), vector search, pulling facts out, nothing lost.
+// Real database (DATABASE_URL), throwaway personas, fake embeddings / AI.
 require('dotenv').config();
 const assert = require('assert');
 const fs = require('fs');
@@ -14,11 +14,8 @@ const settings = {};
 const TOPICS = ['thanksgiving', 'dinner', 'gold', 'stop', 'birthday', 'atlanta', 'invoice', 'mom'];
 const vecFor = (t) => { const v = Array(512).fill(0.001); const l = String(t).toLowerCase(); TOPICS.forEach((w, i) => { if (l.includes(w)) v[i] = 1; }); return v; };
 let llmReply = '{"ops":[]}', llmSeen = '';
-let mem0Facts = [];
-let who = P;
 ms._set({
   db, roster: { [P]: {}, [Q]: {} },
-  mem0: { mem0Enabled: () => true, apiAll: async (id) => (id === who ? mem0Facts : []), splitForMem0: require('../mem0').splitForMem0 },
   embedKey: () => 'k',
   fetch: async (url, o) => { const { input } = JSON.parse(o.body); return { ok: true, json: async () => ({ data: input.map((t, i) => ({ index: i, embedding: vecFor(t) })) }) }; },
   getSetting: async (k) => settings[k] ?? null, setSetting: async (k, v) => { settings[k] = v; },
@@ -31,14 +28,14 @@ ms._set({
   const clean = () => Promise.all([P, Q].flatMap((p) => [db.query('DELETE FROM memories WHERE persona = $1', [p]), db.query('DELETE FROM memory_inputs WHERE persona = $1', [p])]));
   await clean();
   try {
-    // Mem0 mode by default; the copy fills.
-    assert.strictEqual(await ms.engine(), 'mem0');
-    mem0Facts = [
-      { id: 'a1', memory: 'He is hosting Thanksgiving dinner', metadata: { date: '2026-11-20' } },
-      { id: 'a2', memory: 'He wants gold stops at $10 or more', metadata: { date: '2026-11-18' } },
-      { id: 'a3', memory: 'His birthday trip is to Atlanta', metadata: { date: '2026-08-14' } },
-    ];
-    await ms.tick();
+    // Always the server's own memory.
+    assert.strictEqual(await ms.engine(), 'server');
+    assert(await ms.useServer());
+    const add = (id, memory, date) => db.query('INSERT INTO memories (persona, mem0_id, memory, date, meta, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $6)', [P, id, memory, date, JSON.stringify({ metadata: { date } }), Date.now()]);
+    await add('a1', 'He is hosting Thanksgiving dinner', '2026-11-20');
+    await add('a2', 'He wants gold stops at $10 or more', '2026-11-18');
+    await add('a3', 'His birthday trip is to Atlanta', '2026-08-14');
+    await ms.tick(); // search vectors
 
     // Search by meaning (pgvector when there, else in code).
     const hits = await ms.search(P, 'what time is thanksgiving dinner?', { topK: 2, threshold: 0.3 });
@@ -46,14 +43,10 @@ ms._set({
     assert.strictEqual(hits[0].metadata.date, '2026-11-20');
     assert.strictEqual((await ms.all(P)).length, 3);
 
-    // The check matches; the switch needs his own message.
-    { const c = await ms.check(); assert(c.ok, c.text); }
-    assert(/only on his own message/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', '')));
-    mem0Facts.push({ id: 'a4', memory: 'Not copied yet' });
-    assert(/not switched/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', 'switch memory to the server')));
-    mem0Facts.pop();
-    assert(/✓ every persona now uses/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', 'switch memory to the server')));
-    assert(await ms.useServer());
+    // The check reports the server's facts; there is no engine to switch.
+    { const c = await ms.check(); assert(c.ok && /3 facts/.test(c.text) && !/Mem0 [0-9]/.test(c.text), c.text); }
+    assert(/Nothing to switch/.test(await ms.memoryTag('MEMORY_ENGINE', 'mem0', 'go back to mem0')));
+    settings.memory_engine_since = String(Date.now() - 1000);
 
     // Inputs from before the switch were Mem0's to pull apart; newer ones are ours.
     await db.query('INSERT INTO memory_inputs (persona, text, meta, ts) VALUES ($1, $2, $3, $4)', [P, 'old one', '{}', 1]);
@@ -76,15 +69,7 @@ ms._set({
     const stuck = (await db.query("SELECT tries, extracted_at FROM memory_inputs WHERE persona = $1 AND text LIKE '%invoice%'", [P])).rows[0];
     assert.strictEqual(stuck.tries, 5); assert.strictEqual(stuck.extracted_at, null);
 
-    // In server mode the copy skips Mem0's version of the server's own adds.
-    mem0Facts = [{ id: 'b1', memory: 'Dup of a server add', metadata: { via: 'server' } }, { id: 'b2', memory: 'From the app directly', metadata: {} }];
-    who = Q;
-    await ms.mirrorPersona(Q);
-    assert.deepStrictEqual((await ms.all(Q)).map((f) => f.memory), ['From the app directly']);
-
-    // Back to Mem0.
-    assert(/back on Mem0/.test(await ms.memoryTag('MEMORY_ENGINE', 'mem0', 'go back to mem0')));
-    assert(!(await ms.useServer()));
+    assert(await ms.useServer(), 'still the server');
     console.log('server memory ok');
   } finally { await clean(); }
   process.exit(0);

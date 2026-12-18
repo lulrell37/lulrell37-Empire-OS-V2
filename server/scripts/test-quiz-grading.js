@@ -37,7 +37,7 @@ assert.strictEqual(q.breakdown(8, 47), '8 × 47 = 8 × 40 + 8 × 7 = 320 + 56 = 
   assert(/All right/.test(await q.quizBlock('161 376 168 228 390')));
   // Database not answering: no fresh set on top of the waiting one (2026-11-27).
   const sends = [];
-  q._setDeps({ send: async (t) => { sends.push(t); } });
+  q._setDeps({ send: async (t) => { sends.push(t); }, lastHeard: async () => 0, lessonDoneDay: async () => '' });
   dbDown = true;
   await assert.rejects(() => q.tick({ force: false, now: new Date('2026-11-27T15:00:00Z') }), /db timeout/);
   assert.strictEqual(sends.length, 0, 'nothing sent when the state cannot be read');

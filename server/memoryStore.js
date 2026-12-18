@@ -1,17 +1,11 @@
-// The server's own copy of every memory, alongside Mem0 (step 1 of moving memory onto
-// the server; owner, 2026-11-27: "push it and start step 1"). Nothing reads from it
-// yet, so Mem0 stays the memory every persona uses; this makes sure nothing in it
-// exists only at Mem0.
-//
-//   memory_inputs: everything the server hands Mem0 to remember (mem0Remember), word
-//     for word, saved first, even with no Mem0 key or when Mem0 refuses it. The app's
-//     own adds go from the phone straight to Mem0; the mirror below picks those up.
-//   memories: Mem0's extracted facts for every persona, copied every 6 h (:20,
-//     `MEMORY_MIRROR=off`, spoken switch `memory_mirror`) and kept up to date by Mem0's
-//     id, each with a 512-number search vector (OpenAI text-embedding-3-small,
-//     OPENAI_API_KEY; without it the facts are copied and vectors wait). Step 2 adds
-//     the search and switches the personas over.
-// A failure logs `memory mirror failed: …` for the sentinel (SCHEDULED).
+// Every persona's memory, on the server (owner, 2026-12-17: "let's cut Mem0 out of the code entirely since we are using
+// server memory now"; Mem0 was the hosted memory until 2026-11-27, the safety net until 2026-12-17).
+//   memory_inputs: everything handed to memory (memory.remember), word for word, saved first.
+//   memories: the facts pulled out of those inputs (extractTick, one AI call per input; the backfill made them from the
+//     saved conversations), each with a 512-number search vector (OpenAI text-embedding-3-small, OPENAI_API_KEY; without
+//     it search falls back to word matching). Facts are never deleted: a replaced one is kept, marked superseded.
+// The `mem0_id` column keeps its old name (the ids of facts copied from Mem0 before 2026-12-17); new facts use `s<id>`.
+// Failures log `server memory failed: …` / `memory backfill failed: …` for the sentinel.
 // node server/scripts/test-memory-store.js.
 const EMBED_MODEL = 'text-embedding-3-small';
 const EMBED_DIMS = 512;
@@ -19,7 +13,7 @@ const EMBED_BATCH = 100;
 
 let deps = null;
 const d = () => ({
-  db: require('./db'), mem0: require('./mem0'), roster: require('./personas').ROSTER,
+  db: require('./db'), roster: require('./personas').ROSTER,
   embedKey: () => process.env.OPENAI_API_KEY || '', fetch: (...a) => fetch(...a),
   getSetting: (...a) => require('./syncStore').getSetting(...a),
   setSetting: (...a) => require('./syncStore').setSetting(...a),
@@ -29,7 +23,7 @@ const d = () => ({
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
-// Saved before Mem0 ever sees it. Never throws.
+// Saved before facts are pulled out of it. Never throws.
 async function recordInput(persona, text, meta = {}) {
   const t = String(text || '').trim();
   if (!persona || !t) return;
@@ -40,7 +34,7 @@ async function recordInput(persona, text, meta = {}) {
         [persona, t, JSON.stringify({ date: today(), ...meta }), Date.now()]);
       return;
     } catch (e) {
-      console.error('memory mirror failed: saving an input:', e.message);
+      console.error('server memory failed: saving an input:', e.message);
       if (i === 0) await new Promise((r) => setTimeout(r, 1500));
     }
   }
@@ -65,45 +59,9 @@ const factDate = (f) => {
   return md || String((f && (f.created_at || f.updated_at)) || '').slice(0, 10) || null;
 };
 
-// One persona's Mem0 facts -> memories (new ones added, changed text updated; a
-// changed fact gets a fresh vector). -> { seen, added, changed }
-// With the server's memory on, facts Mem0 made from the server's own adds
-// (metadata.via 'server') are skipped: the server made its own from the same text.
-// The app's direct adds (an older APK) still come over.
-async function mirrorPersona(persona) {
-  // Everything, no cap: the copy has to be complete before step 2 can rely on it.
-  const serverOn = await useServer();
-  let added = 0, changed = 0, seen = 0;
-  // One page at a time: holding every fact of every persona at once ran the VM out
-  // of memory 5 min after boot (2026-11-27 9:45 AM ET).
-  const take = async (facts) => {
-    memoryRoom(); // throws when the server is short of memory: the copy stops, resumes next run
-    seen += facts.length;
-    for (const f of facts) {
-      const memory = String((f && f.memory) || '').trim();
-      if (!f || !f.id || !memory) continue;
-      if (serverOn && f.metadata && f.metadata.via === 'server') continue;
-      const { rows } = await d().db.query(
-        `INSERT INTO memories (persona, mem0_id, memory, date, meta, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $6)
-         ON CONFLICT (mem0_id) DO ${serverOn ? 'NOTHING' : `UPDATE SET memory = EXCLUDED.memory, date = EXCLUDED.date, meta = EXCLUDED.meta, updated_at = EXCLUDED.updated_at,
-           embedding = CASE WHEN memories.memory = EXCLUDED.memory THEN memories.embedding ELSE NULL END
-         WHERE memories.memory IS DISTINCT FROM EXCLUDED.memory OR memories.date IS DISTINCT FROM EXCLUDED.date`}
-         RETURNING (xmax = 0) AS inserted`,
-        [persona, String(f.id), memory, factDate(f), JSON.stringify({ categories: f.categories || [], metadata: f.metadata || {} }), Date.now()],
-      );
-      if (rows[0]) rows[0].inserted ? added++ : changed++;
-    }
-  };
-  const rest = await d().mem0.apiAll(persona, { max: Infinity, onPage: take });
-  if (rest && rest.length) await take(rest);
-  return { seen, added, changed };
-}
-
-// The copy never runs the server out of memory (2026-11-27: the VM went down 5 min
-// after boot, during the first copy). Under MEMORY_MIRROR_MIN_FREE_MB (400) free, or
-// the process past MEMORY_MIRROR_MAX_RSS_MB (900), the copy stops where it is; facts
-// are upserted, so the next run carries on.
+// Long work (the backfill, vectors) never runs the server out of memory (2026-11-27: the VM went down 5 min after boot).
+// Under MEMORY_MIRROR_MIN_FREE_MB (400) free, or the process past MEMORY_MIRROR_MAX_RSS_MB (900), it stops where it is
+// and the next run carries on.
 function memoryRoom() {
   const os = require('os');
   const freeMb = Math.round(os.freemem() / 1048576), rssMb = Math.round(process.memoryUsage().rss / 1048576);
@@ -127,28 +85,28 @@ async function embedMissing({ max = 2000 } = {}) {
   return done;
 }
 
-async function tick({ force = false, now = Date.now() } = {}) {
-  if (String(process.env.MEMORY_MIRROR || '').toLowerCase() === 'off') return { skipped: 'MEMORY_MIRROR=off' };
-  if (!d().mem0.mem0Enabled()) return { skipped: 'no MEM0_API_KEY: only the inputs are being saved' };
-  if (!force) { const g = await guardGate('mirror', now); if (g.blocked) return { skipped: g.why, paused: true }; }
-  const out = { personas: 0, seen: 0, added: 0, changed: 0, embedded: 0, failed: [] };
-  // Crash-loop breaker: marked while a copy runs, cleared when it ends. A mark left by
-  // a server that went down mid-copy is found at the next boot (bootCheck).
-  await d().setSetting('memory_mirror_running', String(Date.now())).catch(() => {});
-  try {
-  for (const id of Object.keys(d().roster)) {
-    try {
-      const r = await mirrorPersona(id);
-      out.personas++; out.seen += r.seen; out.added += r.added; out.changed += r.changed;
-    } catch (e) { out.failed.push(`${id}: ${e.message}`); }
-  }
-  // A fact whose text changed lost its vector above; clear its indexed copy too.
+// Every 6 h: search vectors for any fact that has none yet (a failed embed, no key at the time). No Mem0.
+async function tick() {
+  const out = { embedded: 0, failed: [] };
   if (await vectorReady()) await d().db.query('UPDATE memories SET vec = NULL WHERE embedding IS NULL AND vec IS NOT NULL').catch(() => {});
   try { out.embedded = await embedMissing(); } catch (e) { out.failed.push(`vectors: ${e.message}`); }
-  } finally { await d().setSetting('memory_mirror_running', '').catch(() => {}); }
-  await guardClean('mirror');
-  if (out.failed.length) console.error(`memory mirror failed: ${out.failed.join('; ').slice(0, 400)}`);
-  if (!d().embedKey()) out.note = 'no OPENAI_API_KEY: facts copied, search vectors wait';
+  if (out.failed.length) console.error(`server memory failed: ${out.failed.join('; ').slice(0, 400)}`);
+  if (!d().embedKey()) out.note = 'no OPENAI_API_KEY: search vectors wait';
+  return out;
+}
+
+// Long text is split at a line or sentence end, never cut.
+function splitText(t, max = 12000) {
+  const out = [];
+  let rest = String(t);
+  while (rest.length > max) {
+    const win = rest.slice(0, max);
+    let cut = Math.max(win.lastIndexOf('\n'), win.lastIndexOf('. '));
+    if (cut < max * 0.5) cut = max - 1;
+    out.push(rest.slice(0, cut + 1).trim());
+    rest = rest.slice(cut + 1);
+  }
+  if (rest.trim()) out.push(rest.trim());
   return out;
 }
 
@@ -159,42 +117,18 @@ async function status() {
       (SELECT count(*) FROM memories WHERE embedding IS NOT NULL) AS vectors,
       (SELECT max(updated_at) FROM memories) AS last`);
   const r = rows[0] || {};
-  return `Server memory copy: ${r.facts || 0} facts (${r.vectors || 0} searchable), ${r.inputs || 0} saved inputs${r.last ? `, last copied ${new Date(Number(r.last)).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET` : ''}.`;
+  return `Server memory: ${r.facts || 0} facts (${r.vectors || 0} searchable), ${r.inputs || 0} saved inputs${r.last ? `, last changed ${new Date(Number(r.last)).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET` : ''}.`;
 }
 
 
 // ---------------------------------------------------------------------------
-// Step 2: the server's own memory (owner, 2026-11-27: "yes start on step 2").
-// app_settings.memory_engine: 'mem0' (default, Mem0 answers every search) or
-// 'server' (this file does: search, the whole history, and pulling facts out of
-// each exchange). Mem0 still gets every add either way, as the safety net, until
-// its key is removed. [MEMORY_ENGINE: server|mem0] (J.A.R.V.I.S., his own message)
-// flips it; [MEMORY_CHECK] compares the copy with Mem0 before he does.
+// The memory engine is always the server's own since 2026-12-17 (Mem0 removed). engine() / useServer() stay for old
+// callers and the app (GET /memory/engine says 'server', so the app sends everything here).
 // Facts are never deleted: one that's replaced or contradicted is kept, marked
 // superseded (deleted = true, superseded_by), so nothing is ever lost.
-
-let engineCache = { at: 0, v: 'mem0' };
-async function engine() {
-  if (Date.now() - engineCache.at < 30000) return engineCache.v;
-  const env = String(process.env.MEMORY_ENGINE || '').toLowerCase();
-  let v = env === 'server' || env === 'mem0' ? env : String((await d().getSetting('memory_engine').catch(() => null)) || 'mem0').toLowerCase();
-  if (v !== 'server') v = 'mem0';
-  engineCache = { at: Date.now(), v };
-  return v;
-}
-async function useServer() { return (await engine()) === 'server'; }
-async function setEngine(v) {
-  const next = String(v || '').toLowerCase() === 'server' ? 'server' : 'mem0';
-  await d().setSetting('memory_engine', next);
-  if (next === 'server') {
-    // Exchanges before this moment were already turned into facts by Mem0 (and
-    // copied); only newer ones are pulled out here.
-    const prev = Number(await d().getSetting('memory_engine_since').catch(() => 0)) || 0;
-    if (!prev) await d().setSetting('memory_engine_since', String(Date.now()));
-  }
-  engineCache = { at: 0, v: next };
-  return next;
-}
+async function engine() { return 'server'; }
+async function useServer() { return true; }
+async function setEngine() { return 'server'; }
 
 // pgvector when the database has it (fast, indexed); otherwise vectors are compared
 // in code. Checked once per process.
@@ -226,7 +160,7 @@ const asFact = (r, score) => ({
 const cosine = (a, b) => { let x = 0, y = 0, z = 0; for (let i = 0; i < a.length; i++) { x += a[i] * b[i]; y += a[i] * a[i]; z += b[i] * b[i]; } return y && z ? x / Math.sqrt(y * z) : 0; };
 const STOPW = new Set('what when where which about that this with from have your were they them then than there their tell know does just like into over more some also been would could should'.split(' '));
 
-// Same shape as Mem0's search results.
+// Same shape the callers expect: { id, memory, score, metadata, created_at }.
 async function search(persona, query, { topK = 16, threshold = 0.05 } = {}) {
   const q = String(query || '').trim();
   if (!persona || !q) return [];
@@ -257,7 +191,7 @@ async function search(persona, query, { topK = 16, threshold = 0.05 } = {}) {
     .map((x) => asFact(x.r, x.n / words.length));
 }
 
-// Every current fact, newest first by date (same shape as Mem0's list). No cap by default.
+// Every current fact, newest first by date (same shape as search). No cap by default.
 async function all(persona, { max = Infinity } = {}) {
   const { rows } = await d().db.query(
     `SELECT id, mem0_id, memory, date, meta FROM memories WHERE persona = $1 AND NOT deleted ORDER BY date DESC NULLS LAST, id DESC${Number.isFinite(max) ? ` LIMIT ${Math.max(1, max | 0)}` : ''}`, [persona]);
@@ -324,8 +258,7 @@ async function extractText(row) {
   const related = (await search(row.persona, row.text, { topK: 12, threshold: 0.3 }).catch(() => []));
   const ids = new Map();
   const existing = related.map((f, i) => { ids.set(i + 1, f.id); return `${i + 1}. (${(f.metadata && f.metadata.date) || ''}) ${f.memory}`; }).join('\n');
-  const { splitForMem0 } = d().mem0;
-  const pieces = splitForMem0 ? splitForMem0(row.text, 30000) : [row.text];
+  const pieces = splitText(row.text, 30000);
   const out = { added: 0, updated: 0, removed: 0 };
   for (const piece of pieces) {
     const reply = await d().llm(EXTRACT_SYSTEM, `PERSONA: ${row.persona}\nDATE: ${date}\n\nEXISTING FACTS (ids for update/remove):\n${existing || '(none)'}\n\nNEW TEXT:\n${piece}`, { maxTokens: 4000 });
@@ -421,7 +354,7 @@ const personaName = (id) => (d().roster[id] && d().roster[id].name) || id;
 
 // rows (one persona, oldest first, already his conversation) -> chunks
 // [{ day, text, last: {ts, id}, n }]: one ET day each, split at a message boundary
-// when over the size; one huge message is split at lines by splitForMem0.
+// when over the size; one huge message is split at lines by splitText.
 function chunkChat(persona, rows, maxChars = CHUNK_CHARS()) {
   const name = personaName(persona);
   const out = [];
@@ -527,7 +460,7 @@ async function backfill({ maxUnits = MAX_UNITS(), budgetMs = BUDGET_MS() } = {})
       }
       if (Object.keys(d().roster).every((p) => st.chat[p] && st.chat[p].done)) st.complete = true;
     }
-    // 3. Search vectors for what this batch made (no Mem0).
+    // 3. Search vectors for what this batch made.
     try { out.embedded = await embedMissing({ max: 500 }); } catch (e) {
       if (/stopped to protect/.test(e.message)) out.stopped = e.message; else console.error(`memory backfill failed: vectors: ${e.message}`);
     }
@@ -592,51 +525,31 @@ async function backfillStatus() {
   const guard = await guardText();
   return {
     complete: !!st.complete, skipped: st.skipped, facts: facts.reduce((a, f) => a + Number(f.live), 0),
-    text: `Memory backfill (no Mem0): ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}${guard.backfill} It runs on its own 12-5 AM ET only (live conversations come first); [MEMORY_BACKFILL: run] starts a batch at any hour.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}${guard.log}`,
+    text: `Memory backfill: ${st.complete ? '✅ COMPLETE' : running ? 'working now' : 'in progress'}${guard.backfill} It runs on its own 12-5 AM ET only (live conversations come first); [MEMORY_BACKFILL: run] starts a batch at any hour.\nInputs: ${st.inputsDone ? inp.total : inp.done}/${inp.total}. Chat days: ${st.complete ? dayTotal : dayDone}/${dayTotal}.\n${lines.join('\n') || '(no facts yet)'}${st.skipped.length ? `\nGave up after 3 tries (still on record): ${st.skipped.slice(-10).join(', ')}` : ''}${guard.log}`,
   };
 }
 
-// Before switching: per persona, the server's own facts, and how many facts Mem0 has vs
-// the copy. Ready = the backfill is complete and the server has facts, and either Mem0
-// can't be read (it's out of reads: the old empty-vs-empty match no longer counts) or
-// what it holds is copied. Mem0 readable but not copied: not ready until the backfill is
-// complete (the server then made its own facts from the same conversations).
+// [MEMORY_CHECK]: per persona, the server's facts (live, searchable), the backfill and the crash guard.
 async function check() {
   const lines = [];
-  let mem0Ok = true, unreadable = 0;
   const bs = await backfillStatus().catch(() => ({ complete: false, facts: 0, text: '' }));
-  const mine = new Map((await d().db.query("SELECT persona, count(*) FILTER (WHERE NOT deleted) AS live, count(*) FILTER (WHERE origin = 'server' AND NOT deleted) AS own FROM memories GROUP BY persona")).rows.map((r) => [r.persona, r]));
+  const { rows } = await d().db.query('SELECT persona, count(*) FILTER (WHERE NOT deleted) AS live, count(*) FILTER (WHERE NOT deleted AND embedding IS NULL) AS novec FROM memories GROUP BY persona');
+  const by = new Map(rows.map((r) => [r.persona, r]));
+  let total = 0;
   for (const id of Object.keys(d().roster)) {
-    const own = mine.get(id);
-    const ownTxt = `server's own ${own ? own.own : 0} (${own ? own.live : 0} in all)`;
-    let m0 = null;
-    try {
-      m0 = [];
-      const keep = (fs) => { memoryRoom(); for (const f of fs) if (f && f.id && String(f.memory || '').trim()) m0.push({ id: f.id }); };
-      const rest = await d().mem0.apiAll(id, { max: Infinity, onPage: keep });
-      if (rest && rest.length) keep(rest);
-    }
-    catch (e) { lines.push(`${id}: couldn't read Mem0 (${String(e.message).slice(0, 80)}); ${ownTxt}`); unreadable++; continue; }
-    const { rows } = await d().db.query("SELECT mem0_id, embedding IS NOT NULL AS v FROM memories WHERE persona = $1 AND origin = 'mem0'", [id]);
-    const have = new Set(rows.map((r) => r.mem0_id));
-    const missing = m0.filter((f) => !have.has(String(f.id))).length;
-    const noVec = rows.filter((r) => !r.v).length;
-    if (!m0.length && !rows.length && !own) continue;
-    if (missing || noVec) mem0Ok = false;
-    lines.push(`${id}: Mem0 ${m0.length}, copied ${rows.length}${missing ? `, ${missing} NOT copied yet` : ''}${noVec ? `, ${noVec} without search vectors` : ''}; ${ownTxt}`);
+    const r = by.get(id);
+    if (!r || !Number(r.live)) continue;
+    total += Number(r.live);
+    lines.push(`${id}: ${r.live} facts${Number(r.novec) ? `, ${r.novec} without search vectors yet` : ''}`);
   }
   const gt = await guardText();
-  const hasFacts = bs.facts > 0;
-  // Needs real facts and a finished backfill when Mem0 can't be read; never empty-vs-empty.
-  const ok = hasFacts && ((mem0Ok && unreadable === 0) || bs.complete);
-  const head = ok ? '✅ The server\'s own memory is ready'
-    + (unreadable ? ` (Mem0 can't be read, the backfill is complete: ${bs.facts} facts).` : '.')
-    : `⚠️ The server's memory isn't ready: ${!hasFacts ? 'it has no facts yet' : !bs.complete && unreadable ? 'Mem0 can\'t be read and the backfill isn\'t complete' : 'it doesn\'t match Mem0 yet'}.`;
-  return { ok, backfillComplete: bs.complete, text: `${head}\n${lines.join('\n') || '(no memories anywhere yet)'}\nBackfill: ${bs.complete ? 'complete' : 'not complete (say [MEMORY_BACKFILL] for progress)'}.${gt.lines.length ? `\nGuard: ${gt.lines.join('; ')}.` : ''}${gt.log}\nMemory engine now: ${await engine()}.` };
+  const ok = total > 0;
+  const head = ok ? `✅ Memory is the server's own: ${total} facts.` : '⚠️ The server\'s memory has no facts yet.';
+  return { ok, backfillComplete: bs.complete, text: `${head}\n${lines.join('\n') || '(no memories yet)'}\nBackfill: ${bs.complete ? 'complete' : 'not complete (say [MEMORY_BACKFILL] for progress)'}.${gt.lines.length ? `\nGuard: ${gt.lines.join('; ')}.` : ''}${gt.log}` };
 }
 
-// [MEMORY_ENGINE: server|mem0] / [MEMORY_CHECK] (J.A.R.V.I.S.; A.R.A. can check).
-const MEMORY_TOOLS = ` - MEMORY ENGINE: [MEMORY_CHECK] compares the server's own copy of memory with Mem0, persona by persona. [MEMORY_ENGINE: server] switches every persona to the server's own memory (search, history, and pulling facts out of each conversation itself; Mem0 still gets every add as a safety net); [MEMORY_ENGINE: mem0] switches back. [MEMORY_BACKFILL] shows how far the server's own memory has been built from its saved inputs and conversations (no Mem0 reads); [MEMORY_BACKFILL: run] starts a batch now at any hour (on its own it runs every 5 min between 12 and 5 AM ET until complete). Switch only on his own message asking for it, and run [MEMORY_CHECK] first: if it doesn't match, tell him what's missing instead of switching.`;
+// [MEMORY_CHECK] / [MEMORY_BACKFILL] (J.A.R.V.I.S.; A.R.A. too).
+const MEMORY_TOOLS = ` - MEMORY: every persona's memory is the server's own (Mem0 is gone). [MEMORY_CHECK] shows how many facts each persona has and the backfill and guard state. [MEMORY_BACKFILL] shows how far the server's memory has been built from its saved inputs and conversations; [MEMORY_BACKFILL: run] starts a batch now at any hour (on its own it runs every 5 min between 12 and 5 AM ET until complete).`;
 async function memoryTag(name, arg, asked = '') {
   if (name === 'MEMORY_CHECK') return (await check()).text;
   if (name === 'MEMORY_BACKFILL') {
@@ -649,18 +562,7 @@ async function memoryTag(name, arg, asked = '') {
     }
     return head + (await backfillStatus()).text;
   }
-  if (name === 'MEMORY_ENGINE') {
-    if (!String(asked || '').trim()) return 'not done — only on his own message';
-    const want = String(arg || '').trim().toLowerCase();
-    if (!['server', 'mem0'].includes(want)) return 'say server or mem0';
-    if (want === 'server') {
-      const c = await check();
-      if (!c.ok && !/\bforce\b|anyway/i.test(asked)) return `not switched — the server's memory isn't ready:\n${c.text}\n(He can say to switch anyway.)`;
-    }
-    const v = await setEngine(want);
-    if (v === 'server') kick();
-    return v === 'server' ? '✓ every persona now uses the server\'s own memory (Mem0 still gets every add as the safety net)' : '✓ back on Mem0 for memory (the server keeps its copy)';
-  }
+  if (name === 'MEMORY_ENGINE') return 'Memory is always the server\'s own now; Mem0 was removed from Empire OS (2026-12-17). Nothing to switch.';
   return '';
 }
 const MEMORY_TAGS = new Set(['MEMORY_CHECK', 'MEMORY_ENGINE', 'MEMORY_BACKFILL']);
@@ -676,7 +578,6 @@ const MEMORY_TAGS = new Set(['MEMORY_CHECK', 'MEMORY_ENGINE', 'MEMORY_BACKFILL']
 // pause / resume / give-up goes through loud.tellAra, a server line, and `memory_guard_log`.
 const GUARDS = {
   backfill: { flag: 'memory_backfill_running', pause: 'memory_backfill_pause', sw: 'memory_backfill', what: 'building the server\'s memory from its saved conversations', label: 'memory backfill', log: 'memory backfill', key: 'memory-backfill' },
-  mirror: { flag: 'memory_mirror_running', pause: 'memory_mirror_pause', sw: 'memory_mirror', what: 'copying memory from Mem0', label: 'memory copy', log: 'memory mirror', key: 'memory-mirror' },
 };
 const CRASH_MAX = () => Math.max(1, Number(process.env.MEMORY_CRASH_MAX) || 3);
 const LOG_KEEP = 20;
@@ -739,12 +640,12 @@ async function bootCheck({ now = Date.now() } = {}) {
       await writeJson(g.pause, { at: now, until: now, crashes, why, gaveUp: true, lastRemind: today() });
       await d().setSetting(`switch_${g.sw}`, 'off').catch(() => {});
       await d().setSetting(`switch_${g.sw}_by`, 'guard').catch(() => {});
-      await guardNote(kind, 'gave up', `${crashes} crashes in a row, the last: ${why}`, `The server went down ${crashes} times in a row while ${g.what} (the last one started ${when}), so I've switched the ${g.label} off and it will stay off. I'll remind you once a day until you say "turn the ${g.label} back on" or a fix ships. Mem0 is untouched and every persona's memory works as before.`, now);
+      await guardNote(kind, 'gave up', `${crashes} crashes in a row, the last: ${why}`, `The server went down ${crashes} times in a row while ${g.what} (the last one started ${when}), so I've switched the ${g.label} off and it will stay off. I'll remind you once a day until you say "turn the ${g.label} back on" or a fix ships. Every persona's memory works as before.`, now);
       continue;
     }
     const until = kind === 'backfill' ? now + msToNextWindow(now) : now + 6 * 3600e3;
     await writeJson(g.pause, { at: now, until, crashes, why });
-    await guardNote(kind, 'paused', `${why}; crash ${crashes} of ${CRASH_MAX()}, resumes ${kind === 'backfill' ? 'in its next 12-5 AM ET window' : 'at its next scheduled run'}`, `The server went down while it was ${g.what} (started ${when}), so I've paused the ${g.label} (crash ${crashes} of ${CRASH_MAX()}). It turns itself back on ${kind === 'backfill' ? 'tonight at midnight ET' : 'at its next run'} and carries on from where it was. Mem0 is untouched and every persona's memory works as before.`, now);
+    await guardNote(kind, 'paused', `${why}; crash ${crashes} of ${CRASH_MAX()}, resumes ${kind === 'backfill' ? 'in its next 12-5 AM ET window' : 'at its next scheduled run'}`, `The server went down while it was ${g.what} (started ${when}), so I've paused the ${g.label} (crash ${crashes} of ${CRASH_MAX()}). It turns itself back on ${kind === 'backfill' ? 'tonight at midnight ET' : 'at its next run'} and carries on from where it was. Every persona's memory works as before.`, now);
   }
   return out;
 }
@@ -791,8 +692,8 @@ async function guardText() {
 
 module.exports = {
   bootCheck, guardReminders, guardGate, guardText, memoryRoom,
-  recordInput, embed, mirrorPersona, embedMissing, tick, status, EMBED_DIMS,
+  recordInput, embed, embedMissing, tick, status, EMBED_DIMS, splitText,
   engine, useServer, setEngine, search, all, extractOne, extractText, extractTick, backfill, scheduledBackfill, inBackfillWindow, msToWindowEnd, backfillStatus, chunkChat, kick, check, parseOps,
   MEMORY_TOOLS, MEMORY_TAGS, memoryTag, EXTRACT_SYSTEM,
-  _set: (x) => { deps = x; vecReady = null; engineCache = { at: 0, v: 'mem0' }; },
+  _set: (x) => { deps = x; vecReady = null; },
 };

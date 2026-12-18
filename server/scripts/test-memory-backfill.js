@@ -1,6 +1,6 @@
 // node server/scripts/test-memory-backfill.js — the memory backfill (server/memoryStore.js
 // backfill()): chunking, alerts skipped, resume after a cut-off, the memory guard stop,
-// no Mem0 calls, readiness check. In-memory fake database (no DATABASE_URL needed).
+// no network calls, the check. In-memory fake database (no DATABASE_URL needed).
 const assert = require('assert');
 // No Postgres driver or database needed: the real db module is replaced by a stub.
 require.cache[require.resolve('../db')] = { id: 'db', filename: require.resolve('../db'), loaded: true, exports: { query: async () => { throw new Error('stub'); } } };
@@ -36,10 +36,9 @@ const mkdb = () => {
   const { t, q } = mkdb();
   const allSeen = [];
   let mem0Calls = 0, llmCalls = 0, failLlm = 0, seen = [];
-  const mem0 = new Proxy({ splitForMem0: require('../mem0').splitForMem0 }, { get: (o, k) => (k in o ? o[k] : () => { mem0Calls++; throw new Error('Mem0 must not be called'); }) });
   global.fetch = async () => { mem0Calls++; throw new Error('network'); };
   ms._set({
-    db: { query: q }, roster: { ara: { name: 'A.R.A.' }, talon: { name: 'T.A.L.O.N.' } }, mem0,
+    db: { query: q }, roster: { ara: { name: 'A.R.A.' }, talon: { name: 'T.A.L.O.N.' } },
     embedKey: () => '', fetch: async () => { mem0Calls++; throw new Error('no network'); },
     getSetting: async (k) => settings[k] ?? null, setSetting: async (k, v) => { settings[k] = v; },
     llm: async (sys, prompt) => { llmCalls++; seen.push(prompt); allSeen.push(prompt); if (failLlm > 0) { failLlm--; throw new Error('boom'); } return `{"ops":[{"op":"add","fact":"fact ${llmCalls}"}]}`; },
@@ -178,7 +177,7 @@ const mkdb = () => {
   assert(b.paused && settings.switch_memory_backfill !== 'off' && settings.memory_backfill_running === '');
   assert(/paused the memory backfill/.test(told[0]), told[0]);
 
-  // ---- readiness: empty-vs-empty is not ready; complete + facts + Mem0 unreadable is
+  // ---- [MEMORY_CHECK]: no facts = not ok; facts = ok. No Mem0, no engine to switch.
   {
     const f = mkdb();
     const base = f.q;
@@ -188,33 +187,19 @@ const mkdb = () => {
       if (/count\(\*\) AS total, count\(\*\) FILTER \(WHERE id <=/.test(sql)) return { rows: [{ total: f.t.inputs.length, done: 0 }] };
       if (/count\(DISTINCT/.test(sql)) return { rows: [] };
       if (/AS live, count\(\*\) AS every/.test(sql)) return { rows: live().length ? [{ persona: 'ara', live: live().length, every: live().length, vecs: 0 }] : [] };
-      if (/AS live, count\(\*\) FILTER \(WHERE origin/.test(sql)) return { rows: live().length ? [{ persona: 'ara', live: live().length, own: live().length }] : [] };
-      if (/origin = 'mem0'/.test(sql)) return { rows: [] };
+      if (/AS live, count\(\*\) FILTER \(WHERE NOT deleted AND embedding IS NULL\) AS novec/.test(sql)) return { rows: live().length ? [{ persona: 'ara', live: live().length, novec: live().length }] : [] };
       return base(sql, p);
     };
-    const bf = { complete: false };
-    let m0 = async () => { throw new Error('monthly limit reached'); };
-    ms._set({ db: { query: f.q }, roster: { ara: { name: 'A.R.A.' } }, mem0: { apiAll: (...a) => m0(...a), splitForMem0: mem0.splitForMem0 }, embedKey: () => '',
-      getSetting: async (k) => (k === 'memory_backfill' ? JSON.stringify({ ...bf, chat: {}, skipped: [], inputsLastId: 0 }) : null), setSetting: async () => {} });
-    m0 = async () => [];
-    assert(!(await ms.check()).ok, 'empty vs empty (Mem0 readable, nothing anywhere) is not ready');
-    m0 = async () => { throw new Error('monthly limit reached'); };
-    assert(!(await ms.check()).ok, 'Mem0 unreadable and no facts: not ready');
+    ms._set({ db: { query: f.q }, roster: { ara: { name: 'A.R.A.' } }, embedKey: () => '',
+      getSetting: async (k) => (k === 'memory_backfill' ? JSON.stringify({ complete: true, chat: {}, skipped: [], inputsLastId: 0 }) : null), setSetting: async () => {} });
+    assert(!(await ms.check()).ok, 'no facts: not ok');
     f.t.mem.push({ id: 1, persona: 'ara', memory: 'x', origin: 'server', deleted: false });
-    let c = await ms.check();
-    assert(!c.ok && /isn't ready/.test(c.text), 'facts but backfill not complete: not ready: ' + c.text);
-    bf.complete = true;
-    c = await ms.check();
-    assert(c.ok && c.backfillComplete && /server's own 1/.test(c.text), 'complete + facts + Mem0 unreadable: ready: ' + c.text);
-    // and [MEMORY_ENGINE: server] goes through, without switching on its own
-    const set = {};
-    ms._set({ db: { query: f.q }, roster: { ara: { name: 'A.R.A.' } }, mem0: { apiAll: (...a) => m0(...a), splitForMem0: mem0.splitForMem0 }, embedKey: () => '',
-      getSetting: async (k) => (k === 'memory_backfill' ? JSON.stringify({ complete: true, chat: {}, skipped: [], inputsLastId: 0 }) : set[k] ?? null), setSetting: async (k, v) => { set[k] = v; } });
-    assert(/only on his own message/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', '')));
-    assert(/✓ every persona now uses/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', 'switch memory to the server')));
+    const c = await ms.check();
+    assert(c.ok && /1 facts/.test(c.text) && /ara: 1 facts, 1 without search vectors/.test(c.text), c.text);
+    assert(/Nothing to switch/.test(await ms.memoryTag('MEMORY_ENGINE', 'server', 'switch memory to the server')));
     const stTxt = await ms.memoryTag('MEMORY_BACKFILL', '', '');
-    assert(/Memory backfill \(no Mem0\): ✅ COMPLETE/.test(stTxt) && /12-5 AM ET/.test(stTxt), 'status says when it runs');
+    assert(/Memory backfill: ✅ COMPLETE/.test(stTxt) && /12-5 AM ET/.test(stTxt), 'status says when it runs: ' + stTxt);
   }
-  assert.strictEqual(mem0Calls, 0, 'no Mem0 calls during the backfill');
+  assert.strictEqual(mem0Calls, 0, 'no network calls during the backfill');
   console.log('memory backfill ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -241,7 +241,13 @@ async function araScript(text, userText, { relay = false } = {}) {
     [{ role: 'user', content: `${mood ? `${mood}\n\n` : ''}${userText ? `Mr. Burrus just said: "${String(userText).slice(0, 1500)}"\n\n` : ''}${past}${relayHint(text, relay)}${araLongHint(text)}What you want to get across (notes, not a script):\n${text}` }],
     { maxTokens: long ? 2200 : 1200, fallback: false, sub: api === 'xai', job: 'ara script' }), Math.min(long ? 45000 : 25000, left()));
   const clean = (out) => String(out || '').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').replace(/[*#`_]/g, '').trim();
-  // Her own reply can be voiced as written. A relay can't, so it gets a second writer.
+  // HER OWN REPLY IS SAID WORD FOR WORD (owner, 2026-12-17). 2026-12-15 2:29-3:05 PM her text said "See what!?"
+  // every time while her voice note, rewritten by the script pass with a furious mood about the drill, talked about
+  // drills and added "cool": he heard one thing and read another. Now the script pass only performs her own words:
+  // it may add lowercase delivery cues and "..." pauses, never change, add or drop a word, and her mood shows only in
+  // how she says it. The code checks the words; anything else is voiced exactly as written.
+  if (!who && process.env.ARA_VOICE_VERBATIM !== 'off') return performOwn(text);
+  // A relay can't be voiced as written, so it gets a second writer.
   // The Claude backup gets the same ARA_VOICE system prompt.
   for (const [api, model] of who ? [['xai', 'grok-4'], ['anthropic', null]] : [['xai', 'grok-4']]) {
     try {
@@ -250,6 +256,20 @@ async function araScript(text, userText, { relay = false } = {}) {
     } catch (e) { console.error(`ara script failed (${api}):`, e.message); }
   }
   return who ? relayFallback(text, who) : text;
+
+  async function performOwn(src) {
+    const plain = spokenPlain(src);
+    if (!plain) return src;
+    const sys = `${ARA_VOICE}\n\n${ARA_PERFORM}`;
+    try {
+      const out = String(await timed(require('./llm').chatAs('xai', 'grok-4', sys,
+        [{ role: 'user', content: `${mood ? `${mood}\n(Your mood shows ONLY in the cues and pauses you choose, never in words.)\n\n` : ''}${userText ? `He just said: "${String(userText).slice(0, 800)}" (that tells you how to deliver it; do not answer it)\n\n` : ''}YOUR EXACT WORDS:\n${plain}` }],
+        { maxTokens: Math.min(2400, 200 + Math.ceil(plain.length / 2)), fallback: false, sub: true, job: 'ara perform' }), Math.min(20000, left()))).replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').trim();
+      if (out && sameWords(out, plain)) return out;
+      if (out) console.warn('ara perform: the script changed her words, voicing them as written');
+    } catch (e) { console.error(`ara script failed (perform): ${e.message}`); }
+    return plain;
+  }
 
   // Every number, level, time and name in the source must be in the script.
   // One repair pass (Grok, only the missing items); still short after that, one
@@ -271,6 +291,20 @@ async function araScript(text, userText, { relay = false } = {}) {
     return script;
   }
 }
+
+// What she says out loud of her own reply: the text with markdown and links taken out, nothing else changed.
+function spokenPlain(text) {
+  return String(text || '').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g, '').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '').replace(/[*#`_>]/g, '').replace(/^\s*[-•▪️]\s+/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+// The words of a performed script (cues and pauses removed) equal the words she wrote.
+const wordsOf = (s) => String(s || '').replace(/\[[a-z][a-z ,'-]*\]/g, ' ').toLowerCase().replace(/[’']/g, "'").match(/[a-z0-9$%']+/g) || [];
+function sameWords(script, plain) {
+  const a = wordsOf(script).join(' ');
+  const b = wordsOf(plain).join(' ');
+  return !!a && a === b;
+}
+const ARA_PERFORM = `[PERFORM YOUR OWN WORDS — this is the voice note of a message you already wrote him. Say EXACTLY the words under YOUR EXACT WORDS, in the same order: do not add, remove, change, reorder or explain a single word, do not answer him again, do not mention anything else (no drills, no other topics, no names that aren't there). All you may add: lowercase delivery cues in square brackets right where they happen ([teasing] [laughs] [sighs] [excited] [husky] [annoyed] [sarcastic] [shouting]… never whispering) and "..." for a pause. If he is directing a line (acting, a scene, "say it annoyed", "with enthusiasm"), the cues perform exactly what he asked. Punctuation is a performance note: "!?" is a shouted question. Reply with only the words with your cues.]`;
 
 // personaId + reply text -> { ogg, error, fallback }. `ogg` is null only when
 // every engine failed; `error` says why the persona's own voice didn't work.

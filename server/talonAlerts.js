@@ -63,18 +63,18 @@ async function sendFromAra(text, spoken = text, opts = {}) {
 
 // Everything passed through A.R.A. goes into her long-term memory, and the owning
 // persona's (owner, 2026-11-27: "she should also have memory of what was passed to
-// her"; before this, routine traffic like trade alerts and news stayed out of Mem0,
+// her"; before this, routine traffic like trade alerts and news stayed out of memory,
 // his 2026-11-21 call). Labeled as whose it is and never his words. A message the
 // sender already asked to remember ({ remember: true }) isn't saved twice for her.
 function rememberPassed(owner, text, opts = {}) {
   try {
-    const { mem0Remember } = require('./mem0');
+    const { memRemember } = require('./memory');
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const who = owner ? ((require('./personas').ROSTER[owner] || {}).name || owner) : null;
     const body = String(text || '').replace(/\*\*/g, '').trim();
     if (!body) return;
-    if (!opts.remember) mem0Remember('ara', `[${who ? `${who}'s message, passed on by you (A.R.A.) to Mr. Burrus` : 'Sent by you (A.R.A.) to Mr. Burrus on your own'}, ${day} — NOT his words, not something he said or decided]\n${body}`, { source: 'passoff', from: owner || 'ara' });
-    if (owner) mem0Remember(owner, `[Your message, passed on to Mr. Burrus through A.R.A., ${day} — yours, NOT his words]\n${body}`, { source: 'passoff' });
+    if (!opts.remember) memRemember('ara', `[${who ? `${who}'s message, passed on by you (A.R.A.) to Mr. Burrus` : 'Sent by you (A.R.A.) to Mr. Burrus on your own'}, ${day} — NOT his words, not something he said or decided]\n${body}`, { source: 'passoff', from: owner || 'ara' });
+    if (owner) memRemember(owner, `[Your message, passed on to Mr. Burrus through A.R.A., ${day} — yours, NOT his words]\n${body}`, { source: 'passoff' });
   } catch (e) { console.error('passoff memory failed:', e.message); }
 }
 

@@ -19,7 +19,7 @@ llm.xSearch = async (sys, user, o) => { calls.push({ sys, user, o }); const r = 
 let claudeReplies = []; const claudeCalls = [];
 llm.claudeText = async (sys, user, o) => { claudeCalls.push({ sys, user, o }); const r = claudeReplies.shift(); if (r instanceof Error) throw r; return r; };
 const W = require('../wokeTheory');
-// S.T.E.P.H.A.N.I.E. delivers it from her bot (Build List #7), and W.O.K.E. keeps his copy.
+// A.R.A. delivers it from her bot as W.O.K.E.'s pass-off (owner, 2026-12-17; S.T.E.P.H.A.N.I.E. did 2026-12-11 to 12-17).
 const wokeLog = [];
 W._setDeps({ send: async (text, spoken) => { sent.push({ text, spoken }); return sendOk; }, logWoke: async (t) => { wokeLog.push(t); } });
 const away = require('../away');
@@ -79,15 +79,15 @@ const at = (hhmm, date = '2026-12-10') => { const [y, mo, d] = date.split('-').m
   replies = [good('MKUltra')];
   let r = await W.tick({ now: at('18:10') });
   assert.strictEqual(r.sent, true); assert.strictEqual(sent.length, 1);
-  assert(sent[0].text.includes('MKUltra') && /W\.O\.K\.E\. → S\.T\.E\.P\.H\.A\.N\.I\.E\./.test(sent[0].text), 'a pass-off S.T.E.P.H.A.N.I.E. delivers');
+  assert(sent[0].text.includes('MKUltra') && /W\.O\.K\.E\. → A\.R\.A\./.test(sent[0].text), 'a pass-off A.R.A. delivers');
   assert(/^W\.O\.K\.E\. passed me today's conspiracy theory/.test(sent[0].spoken), 'her voice catching him up');
-  assert(wokeLog.length === 1 && /passed on to Mr\. Burrus by S\.T\.E\.P\.H\.A\.N\.I\.E\./.test(wokeLog[0]), "W.O.K.E.'s own history has it");
+  assert(/sendFromAra\(text, spoken, \{ from: 'woke' \}\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'wokeTheory.js'), 'utf8')), "sent as W.O.K.E.'s pass-off, so his and her histories have it");
   assert(JSON.parse(settings.woke_theory_state).done === true);
   assert(calls[0].sys.includes('REAL: primary documents') && calls[0].sys.includes('DOCUMENTED'), 'WOKE_METHOD grades are in the prompt');
   assert(/never a theory about a private person|NEVER a theory about a private person/.test(calls[0].sys));
   assert(calls[0].o.web === true && calls[0].o.x === true);
   assert.deepStrictEqual(JSON.parse(settings.woke_theory_seen).map((x) => x.name), ['MKUltra']);
-  assert(mem.some(([p]) => p === 'woke') && mem.some(([p]) => p === 'stephanie') && !mem.some(([p]) => p === 'ara'));
+  assert(mem.some(([p]) => p === 'woke') && !mem.some(([p]) => p === 'stephanie'));
   assert.deepStrictEqual(await W.tick({ now: at('18:20') }), { quiet: true }, 'once a day');
   assert.strictEqual(sent.length, 1);
 
@@ -158,7 +158,7 @@ const at = (hhmm, date = '2026-12-10') => { const [y, mo, d] = date.split('-').m
 
   // 6. away: nothing sent and the day is NOT used up
   settings.woke_theory_state = '{}'; const sentBefore = sent.length;
-  settings.owner_away = JSON.stringify({ all: null, personas: { stephanie: { since: Date.now() } } });
+  settings.owner_away = JSON.stringify({ all: null, personas: { ara: { since: Date.now() } } });
   replies = [good('Roswell')];
   assert.deepStrictEqual(await W.tick({ now: at('18:30', '2026-12-13') }), { skipped: 'away' }); assert.strictEqual(sent.length, sentBefore);
   assert(!settings.woke_theory_state || !JSON.parse(settings.woke_theory_state).done);
@@ -182,7 +182,7 @@ const at = (hhmm, date = '2026-12-10') => { const [y, mo, d] = date.split('-').m
   assert(sw.SWITCHES ? sw.SWITCHES.woke_theory : true);
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert(/woke_theory: \[/.test(src('switches.js')));
-  assert(/woke_theory: 'stephanie'/.test(src('away.js')), "her bot delivers it, so 'I'm busy' to her holds it");
+  assert(/woke_theory: 'ara'/.test(src('away.js')), "A.R.A.'s bot delivers it, so 'I'm busy' to her holds it");
   assert(!/wokeTheory|theory of the day|THEORY_NOW/i.test(src('morningBrief.js')), "not part of A.R.A.'s morning brief");
   assert(/'woke theory'/.test(src('sentinel.js')));
   assert(/schedule\('woke_theory'/.test(src('index.js')) && /startWokeTheoryCron\(\);/.test(src('index.js')));

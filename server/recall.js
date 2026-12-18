@@ -3,7 +3,7 @@
 // we talked about she should have memory of our conversation instead of acting like
 // its something new. should pertain to brief as well").
 //
-// One lookup, no AI call: Mem0's facts on the topic (this persona's, plus whoever
+// One lookup, no AI call: memory's facts on the topic (this persona's, plus whoever
 // passed it on), his Telegram messages with this persona that share the topic's
 // words (older than the history the turn already loads), and optionally the last
 // few lines of his chat with them. Used by direct turns (memoryBlock), relays
@@ -11,7 +11,7 @@
 // morning brief's spoken script. Best-effort and time-capped: memory being slow or
 // down never holds a reply up.
 const { query } = require('./db');
-const { mem0Search, mem0Line } = require('./mem0');
+const { memorySearch, memoryLine } = require('./memory');
 
 const TZ = 'America/New_York';
 const STOP = new Set(('what when where which about that this with from have your were they them then than there their said tell '
@@ -81,16 +81,16 @@ async function recall(persona, text, { also = [], skipNewest = 0, recent = 0, fo
     if (!q) return empty;
     const others = [...new Set(also)].filter((id) => id && id !== persona);
     const [mine, theirs, matched, last] = await Promise.all([
-      mem0Search(persona, q, { topK: facts }).catch(() => []),
-      Promise.all(others.map((id) => mem0Search(id, q, { topK: 5 }).then((xs) => xs.map((x) => ({ id, x }))).catch(() => []))),
+      memorySearch(persona, q, { topK: facts }).catch(() => []),
+      Promise.all(others.map((id) => memorySearch(id, q, { topK: 5 }).then((xs) => xs.map((x) => ({ id, x }))).catch(() => []))),
       chatMatches(persona, words(q), { skipNewest, limit: chats }),
       recentChat(persona, recent),
     ]);
     const good = (f) => String((f && f.memory) || '').trim().length > 2;
     return {
       facts: [
-        ...mine.filter(good).map((f) => ({ who: persona, line: mem0Line(f) })),
-        ...theirs.flat().filter(({ x }) => good(x)).map(({ id, x }) => ({ who: id, line: mem0Line(x) })),
+        ...mine.filter(good).map((f) => ({ who: persona, line: memoryLine(f) })),
+        ...theirs.flat().filter(({ x }) => good(x)).map(({ id, x }) => ({ who: id, line: memoryLine(x) })),
       ],
       chats: matched,
       recent: last,

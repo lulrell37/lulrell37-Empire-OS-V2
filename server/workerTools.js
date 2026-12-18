@@ -276,6 +276,23 @@ async function runConfirmed(pl) {
 }
 
 // Express handler: POST /worker-tools/:id, body = raw text or JSON { tags }.
+// GET /worker-inbox/:id — the job's background poll: new messages as plain text ('' when none), marked read. No tool-log
+// entry (it runs every ~20 s); his tools token for that job only.
+async function inboxHandler(req, res) {
+  const id = String(req.params.id || '');
+  try {
+    if (!(await toolGrant(String(req.get('x-worker-token') || ''), id))) return res.status(403).json({ error: 'bad or expired token' });
+    const st = await inboxState(id);
+    if (!st.unread) return res.json({ text: '' });
+    const text = await readInbox(id);
+    console.log(`workers: #${id} picked up ${st.unread} message(s) from J.A.R.V.I.S.`);
+    res.json({ text });
+  } catch (e) {
+    console.error(`workers failed: inbox poll #${id}: ${e.message}`);
+    if (!res.headersSent) res.status(500).json({ error: e.message });
+  }
+}
+
 async function handler(req, res) {
   const id = String(req.params.id || '');
   try {
@@ -290,4 +307,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
+module.exports = { inboxHandler, askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };

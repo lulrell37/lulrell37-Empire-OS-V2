@@ -117,10 +117,51 @@ async function codeTree(dir = '') {
   return `${files.length} files${d ? ` under ${d}/` : ''}:\n${files.slice(0, 400).join('\n')}${files.length > 400 ? `\n… ${files.length - 400} more — narrow it with [CODE_TREE: folder]` : ''}`;
 }
 
+// Finished jobs wait on worker/* (and jarvis/*) branches until he pushes them, so "no file X" on main is not "it doesn't
+// exist" (2026-12-17 6:43 AM: [READ_CODE] couldn't find tools/characters/fix_rig.py and J.A.R.V.I.S. told him the
+// waistband fix might not be real; it was on four job branches). Newest branches first, at most BRANCH_LOOK of them.
+const BRANCH_LOOK = 15;
+async function onBranches(ref) {
+  const { REPO, gh } = require('./buildAgent');
+  const want = String(ref || '').replace(/^\.?\//, '').trim();
+  if (!want || DENY.test(want)) return null;
+  const all = [];
+  for (let page = 1; page <= 3; page++) {
+    const got = await gh(`/repos/${REPO.owner}/${REPO.repo}/branches?per_page=100&page=${page}`);
+    if (!Array.isArray(got) || !got.length) break;
+    all.push(...got.map((b) => b.name));
+    if (got.length < 100) break;
+  }
+  const num = (b) => Number((/^worker\/(\d+)/.exec(b) || [])[1]) || 0;
+  const branches = all.filter((b) => /^(worker|jarvis)\//.test(b)).sort((a, b) => num(b) - num(a) || (a < b ? 1 : -1)).slice(0, BRANCH_LOOK);
+  const hits = [];
+  for (const b of branches) {
+    let tree;
+    try { tree = await gh(`/repos/${REPO.owner}/${REPO.repo}/git/trees/${encodeURIComponent(b)}?recursive=1`); } catch { continue; }
+    const paths = ((tree && tree.tree) || []).filter((t) => t.type === 'blob').map((t) => t.path);
+    const p = paths.find((x) => x === want) || paths.find((x) => x.endsWith(`/${want}`));
+    if (p) hits.push({ branch: b, path: p });
+  }
+  if (!hits.length) return null;
+  const { branch, path: rel } = hits[0];
+  const r = await gh(`/repos/${REPO.owner}/${REPO.repo}/contents/${rel.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`);
+  const text = r && r.content ? Buffer.from(r.content, 'base64').toString('utf8') : '';
+  return { branch, rel, text, others: hits.slice(1).map((h) => h.branch) };
+}
+
 async function readCode(arg) {
   const [ref, pg] = String(arg || '').split('|').map((s) => s.trim());
-  const rel = await resolve(ref);
-  const text = await readRaw(rel);
+  let rel, text, note = '';
+  try {
+    rel = await resolve(ref);
+    text = await readRaw(rel);
+  } catch (e) {
+    if (!/^no file/.test(e.message)) throw e;
+    const b = await onBranches(ref).catch(() => null);
+    if (!b) throw new Error(`${e.message} — not on main, and not on the ${BRANCH_LOOK} newest job branches either`);
+    ({ rel, text } = b);
+    note = `NOT IN MAIN — this is unshipped work on branch ${b.branch}${b.others.length ? ` (also on ${b.others.join(', ')})` : ''}; it goes live only when he says push. `;
+  }
   const lines = text.split('\n');
   // Pages of whole lines, ~PAGE chars each.
   const pages = [];
@@ -133,9 +174,9 @@ async function readCode(arg) {
     size += row.length + 1;
   });
   if (cur.length) pages.push(cur.join('\n'));
-  if (/^all$/i.test(pg || '')) return `${rel} (${lines.length} lines):\n${pages.join('\n').slice(0, PAGE * 4)}`;
+  if (/^all$/i.test(pg || '')) return `${note}${rel} (${lines.length} lines):\n${pages.join('\n').slice(0, PAGE * 4)}`;
   const n = Math.min(pages.length, Math.max(1, parseInt(pg, 10) || 1));
-  return `${rel} (${lines.length} lines) — page ${n} of ${pages.length}${n < pages.length ? ` · next: [READ_CODE: ${rel} | ${n + 1}]` : ''}\n${pages[n - 1] || ''}`;
+  return `${note}${rel} (${lines.length} lines) — page ${n} of ${pages.length}${n < pages.length ? ` · next: [READ_CODE: ${rel} | ${n + 1}]` : ''}\n${pages[n - 1] || ''}`;
 }
 
 async function searchCode(q) {
@@ -180,4 +221,4 @@ async function codeTag(name, arg) {
   return '';
 }
 
-module.exports = { CODE_TAGS, codeTag, codeTree, readCode, searchCode, empireOsBrief };
+module.exports = { onBranches, CODE_TAGS, codeTag, codeTree, readCode, searchCode, empireOsBrief };

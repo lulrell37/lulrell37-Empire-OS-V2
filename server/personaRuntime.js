@@ -21,7 +21,7 @@ const { chatAs, claudeText, webResearch } = require('./llm');
 const { ROSTER, resolvePersonaId, relayAllowed, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, personaTgIdentity, genderLine } = require('./personas');
 const { saveDriveNote, googleStatus, gTaskComplete } = require('./google');
 const tools = require('./personaTools');
-const { mem0Remember, mem0Search, mem0All, mem0Line, mem0Health } = require('./mem0');
+const { memRemember, memorySearch, memoryAll, memoryLine: factLine, memoryHealth } = require('./memory');
 const { tlSnapshot, tlFormatSnapshot } = require('./tradeLocker');
 const { TRADING_KNOWLEDGE } = require('./marketStructure');
 const { formatTradeRecord } = require('./tradeJournal');
@@ -261,7 +261,7 @@ function contextBlock(ctx, { trading = false } = {}) {
 // persona_memory, so this is how "what we talked about earlier" carries over.
 async function memoryBlock(persona, userText = '', { also = [], skipNewest = HISTORY_TURNS, recent: lastDay = 0, followUp = true } = {}) {
   const now = Date.now();
-  // Look before talking (server/recall.js): Mem0's facts on what he just said (and
+  // Look before talking (server/recall.js): memory's facts on what he just said (and
   // what it follows, so a short "what about that?" still finds the topic), plus his
   // older Telegram messages with this persona on the same thing, beyond the history
   // the turn loads.
@@ -312,13 +312,13 @@ You have a live context block below — time, Empire Score, streak, Batman Proto
 // Google tags every persona carries — same set as the app's GOOGLE block. Whether
 // Google actually works right now is a separate per-turn line (googleLine).
 const GOOGLE_TOOLS = `GOOGLE (see the GOOGLE status line below for whether it's working right now):
- - NOTES (one tag per note — several notes means several tags in the same reply): [SAVE_NOTE: title | content] creates a Drive note (straight into his Drive, no folder), or overwrites the one with that title — a short "Saved that as '<title>'." is enough, don't paste the content back. [APPEND_NOTE: title | text] adds to the end of an existing note (creates it if there isn't one) — use it for "add this to my … note". [EDIT_NOTE: title or fileId | full new content] replaces a note's whole text — [READ_NOTE] it first so you keep what should stay. [READ_NOTE: title] (long notes page: [READ_NOTE: title | 2], [READ_NOTE: title | all]) · [LIST_NOTES] (30 newest, dated) · [LIST_NOTES: 200] · [LIST_NOTES: 2026-07-01] (every note since that date) · [SEARCH_DRIVE: keyword] (all of Drive, any age) · [READ_FILE_ID: id] · [DELETE_FILE: fileId] (he taps to confirm) · [MOVE_NOTE: note title | folder] — only when he asks to move or file a note: an existing folder by that name, or "Business/Plans" for nested folders (created if missing), "My Drive" for the top. Note text can be long and multi-line; brackets inside it are fine as long as they're balanced.
+ - NOTES (one tag per note — several notes means several tags in the same reply): [SAVE_NOTE: title | content] creates a Drive note (straight into his Drive, no folder), or overwrites the one with that title — a short "Saved that as '<title>'." is enough, don't paste the content back. [APPEND_NOTE: title | text] adds to the end of an existing note (creates it if there isn't one) — use it for "add this to my … note". [NOTE_REPLACE: title | exact text to change ==> new text] changes ONE part of a note and keeps everything else word for word: use it for every "change / fix / edit X in my note". [EDIT_NOTE: title or fileId | full new content] rewrites the note: [READ_NOTE: title | all] first and send the WHOLE note with the change in it (a much shorter text is refused so his note is never wiped); [REPLACE_NOTE_ALL: title | content] only when he says to replace the whole note. Several things into ONE note (he says "same note", "one note", "put them all together"): one note, [APPEND_NOTE] each piece with a separator line, never a new note per piece. [READ_NOTE: title] (long notes page: [READ_NOTE: title | 2], [READ_NOTE: title | all]) · [LIST_NOTES] (30 newest, dated) · [LIST_NOTES: 200] · [LIST_NOTES: 2026-07-01] (every note since that date) · [SEARCH_DRIVE: keyword] (all of Drive, any age) · [READ_FILE_ID: id] · [DELETE_FILE: fileId] (he taps to confirm) · [MOVE_NOTE: note title | folder] — only when he asks to move or file a note: an existing folder by that name, or "Business/Plans" for nested folders (created if missing), "My Drive" for the top. Note text can be long and multi-line; brackets inside it are fine as long as they're balanced.
  - EMAIL: [READ_EMAIL] (unread inbox) · [READ_EMAIL: any Gmail search, e.g. from:bank newer_than:7d] · [READ_EMAIL_ID: id] (one full message, every link kept as "text (url)" and listed at the end; a search also reads its newest match in full). A sign-in or magic link he asks for: read the newest email, give him the exact URL, or open it yourself with [BROWSE: open <url> and report the page] (a link that would buy, delete or send still needs his OK); a magic link only works in the browser that asked for it, so a browse run on a check-your-email screen fetches and opens it itself · [SEND_EMAIL: to | subject | body] — when he clearly tells you to send it, it sends at once and the ✓ receipt says so; if it isn't clear he means it, the server asks him one short question first. Never say it's sent until the receipt does.
  - CALENDAR: [READ_CALENDAR] (next 7 days) · [READ_CALENDAR: 30] · [READ_CALENDAR: 2026-08-01 | 30] · [CREATE_EVENT: title | when | minutes | location | notes] — when = 2026-06-01T14:00, or plainly "Friday 3pm" / "tomorrow 10:30am" / "Nov 6 2pm" (his Eastern time); a date with no time makes an all-day event; location and notes optional. Anything he wants "on my calendar" is this tag · [EDIT_EVENT: event title or id | title=new name; start=2026-06-01T15:30; minutes=90; location=…; notes=…] — change any of those on an existing event (move it, rename it, lengthen it, add a place or details); include only what changes, a bare date in start= makes it all-day · [DELETE_EVENT: id] (confirmed).
  - SHEETS: [CREATE_SHEET: title | col1,col2 | val1,val2].`;
 // Everyone but A.R.A.: Calendar and Gmail are hers alone (they hand those to her).
 const GOOGLE_TOOLS_OTHERS = `GOOGLE (see the GOOGLE status line below for whether it's working right now):
- - NOTES (one tag per note — several notes means several tags in the same reply): [SAVE_NOTE: title | content] creates a Drive note, or overwrites the one with that title — a short "Saved that as '<title>'." is enough, don't paste the content back. [APPEND_NOTE: title | text] adds to the end of an existing note (creates it if there isn't one) — use it for "add this to my … note". [EDIT_NOTE: title or fileId | full new content] replaces a note's whole text — [READ_NOTE] it first so you keep what should stay. [READ_NOTE: title] (long notes page: [READ_NOTE: title | 2], [READ_NOTE: title | all]) · [LIST_NOTES] (30 newest, dated) · [LIST_NOTES: 200] · [LIST_NOTES: 2026-07-01] (every note since that date) · [SEARCH_DRIVE: keyword] (all of Drive, any age) · [READ_FILE_ID: id] · [DELETE_FILE: fileId] (he taps to confirm). Note text can be long and multi-line; brackets inside it are fine as long as they're balanced.
+ - NOTES (one tag per note — several notes means several tags in the same reply): [SAVE_NOTE: title | content] creates a Drive note, or overwrites the one with that title — a short "Saved that as '<title>'." is enough, don't paste the content back. [APPEND_NOTE: title | text] adds to the end of an existing note (creates it if there isn't one) — use it for "add this to my … note". [NOTE_REPLACE: title | exact text to change ==> new text] changes ONE part of a note and keeps everything else word for word: use it for every "change / fix / edit X in my note". [EDIT_NOTE: title or fileId | full new content] rewrites the note: [READ_NOTE: title | all] first and send the WHOLE note with the change in it (a much shorter text is refused so his note is never wiped); [REPLACE_NOTE_ALL: title | content] only when he says to replace the whole note. Several things into ONE note (he says "same note", "one note", "put them all together"): one note, [APPEND_NOTE] each piece with a separator line, never a new note per piece. [READ_NOTE: title] (long notes page: [READ_NOTE: title | 2], [READ_NOTE: title | all]) · [LIST_NOTES] (30 newest, dated) · [LIST_NOTES: 200] · [LIST_NOTES: 2026-07-01] (every note since that date) · [SEARCH_DRIVE: keyword] (all of Drive, any age) · [READ_FILE_ID: id] · [DELETE_FILE: fileId] (he taps to confirm). Note text can be long and multi-line; brackets inside it are fine as long as they're balanced.
  - SHEETS: [CREATE_SHEET: title | col1,col2 | val1,val2].
  - CALENDAR AND EMAIL are A.R.A.'s alone — you can't read or change them. If he asks you for anything on his calendar or in his email, hand it to her: [RELAY_TO: ara | exactly what he wants done or found].`;
 
@@ -373,7 +373,7 @@ ${SHARED_OPS}
  - [PROJECT_START: short name | one-paragraph brief | new or empire] opens it; [PROJECT_DONE] closes it.
  - [DELEGATE: name | the specific scoped task] — one or several in a reply. Each specialist's work comes back to you this turn; then synthesize for him: what each delivered, how it fits, what's decided, what still needs his call. Roles: Selene = brand & visual; Rogue = copy & content; J.A.R.V.I.S. = architecture & build feasibility; Atlas = pricing & payments; Asia = legal & compliance; Stephanie = training content; Haven = health & wellness content; Sage = research.
  - [BUILD_REQUEST: full spec] — files it to Claude Code (GitHub) after his Confirm tap; J.A.R.V.I.S. owns the build loop ([BUILD_REPLY: #issue | answer], [BUILD_MERGE: #issue]).
- THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. His conspiracy theory of the day (6 PM ET, graded, with sources) goes to him through S.T.E.P.H.A.N.I.E., not you, and is never part of your morning brief ([THEORY_NOW] gets one now, [THEORY_TIME: 7pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
+ THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. His conspiracy theory of the day (6 PM ET, graded, with sources) goes to him through you, A.R.A., as his pass-off at that time on its own (never part of your morning brief) ([THEORY_NOW] gets one now, [THEORY_TIME: 7pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
  STOCKS AND SOCIAL — A.T.L.A.S. picks stocks and tells him through you; [STOCK_PICKS] shows her open calls, [STOCK_DESK] makes her run the desk now (when he asks what stock to get into). S.E.L.E.N.E. watches Instagram: [INSTAGRAM_WATCH] runs her brief now. S.C.R.I.B.E. files 7 video scripts every Monday at 8 AM ET and he's told they came in: [MONDAY_SCRIPTS] gets them now. Don't read scripts out unless he asks for one: [READ_NOTE: Script — title]. Those three send him the result themselves.
  T.A.L.O.N. — TRADING:
  - T.A.L.O.N. trades gold, Bitcoin and the Nasdaq 100 ON HIS OWN, from the server, app open or not — he places, manages and closes his own orders on whichever account he's on whenever auto-trade is ON. Never tell Mr. Burrus T.A.L.O.N. can't place trades himself; he does. The TRADING line in LIVE CONTEXT says whether he's running and what his last scan did.
@@ -512,10 +512,10 @@ function googleLine(gs) {
 // Drive is documents he asked for, not her memory. Mirrors MEMORY_SOURCE in
 // src/services/aiService.js.
 function memoryLine() {
-  const h = mem0Health();
-  const src = `[YOUR MEMORY is Mem0 — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole Mem0 history, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — go there when he asks about a note or document, AND whenever [MEMORY_QUERY] doesn't answer (lists, plans and research he wrote live in Drive notes): never tell him you don't have something, or ask him to clarify it, before memory, Drive and the web have all been tried.`;
+  const h = memoryHealth();
+  const src = `[YOUR MEMORY is the server's own memory — every conversation you've had with Mr. Burrus, in the app and here, dated. The WHAT YOU KNOW block above is the part relevant right now. Whenever he asks what you remember, what you talked about, what happened or when — or points back to anything not in view — emit [MEMORY_QUERY: precise question]: it searches your whole memory, any date. NEVER use [LIST_NOTES], [SEARCH_DRIVE] or [READ_NOTE] to recall a conversation: Drive holds notes and documents he asked you to write, not your memory — go there when he asks about a note or document, AND whenever [MEMORY_QUERY] doesn't answer (lists, plans and research he wrote live in Drive notes): never tell him you don't have something, or ask him to clarify it, before memory, Drive and the web have all been tried.`;
   if (h.ok) return `${src}]`;
-  return `${src}\nMEM0 IS NOT WORKING right now (${h.error}) — you only have the recent exchanges synced from the app. If he asks you to remember something older, tell him plainly your long-term memory is offline and why, instead of guessing or searching Drive.]`;
+  return `${src}\nYOUR LONG-TERM MEMORY IS NOT WORKING right now (${h.error}) — you only have the recent exchanges synced from the app. If he asks you to remember something older, tell him plainly your long-term memory is offline and why, instead of guessing or searching Drive.]`;
 }
 
 // Shared with every persona (A.R.A. and the rest) — see the matching block in
@@ -647,7 +647,7 @@ function scanTags(text) {
 const findTags = (text) => scanTags(text).map(({ name, arg }) => ({ name, arg }));
 // Tags in `text` that never closed (see scanTags) — their content may be cut short.
 const openTags = (text) => scanTags(text).filter((t) => t.open).map((t) => t.name);
-const NOTE_TAGS = new Set(['SAVE_NOTE', 'CREATE_NOTE', 'APPEND_NOTE', 'EDIT_NOTE']);
+const NOTE_TAGS = new Set(['SAVE_NOTE', 'CREATE_NOTE', 'APPEND_NOTE', 'EDIT_NOTE', 'NOTE_REPLACE', 'REPLACE_NOTE_ALL']);
 function stripTags(text) {
   const s = String(text || '');
   let out = '';
@@ -762,7 +762,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'TRANSCRIBE' && arg) {
         try {
           const out = await require('./transcribe').transcribeTag(arg, persona);
-          const m = /Saved to his Drive as "([^"]+)"/.exec(out);
+          const m = /Saved to his Drive as "([^"]+)"/.exec(out) || /Added to his Drive note "([^"]+)"/.exec(out);
           if (m && sink) sink.notes.push(`transcript note saved: ${m[1]}`);
           return out;
         }
@@ -1098,7 +1098,7 @@ const BUILD_WRITES = new Set(['BUILD_REQUEST', 'BUILD_REPLY', 'BUILD_MERGE', 'BU
 const ARA_ONLY_READS = new Set(['READ_EMAIL', 'READ_EMAIL_ID', 'READ_CALENDAR']);
 const ARA_ONLY_WRITES = new Set(['CREATE_EVENT', 'ADD_EVENT', 'EDIT_EVENT', 'UPDATE_EVENT', 'MOVE_EVENT', 'DELETE_EVENT', 'SEND_EMAIL']);
 const TALON_WRITES = new Set(['TRADE_ENTER', 'TRADE_RETEST', 'TRADE_RETEST_CANCEL', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT']);
-const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVENT', 'UPDATE_EVENT', 'MOVE_EVENT', 'CREATE_EVENT', 'CREATE_NOTE', 'EDIT_NOTE', 'APPEND_NOTE', 'CREATE_SHEET', 'SEND_EMAIL', 'DELETE_EVENT', 'DELETE_FILE']);
+const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVENT', 'UPDATE_EVENT', 'MOVE_EVENT', 'CREATE_EVENT', 'CREATE_NOTE', 'EDIT_NOTE', 'APPEND_NOTE', 'NOTE_REPLACE', 'REPLACE_NOTE_ALL', 'CREATE_SHEET', 'SEND_EMAIL', 'DELETE_EVENT', 'DELETE_FILE']);
 
 // Side-effect tags — apply after the persona's final reply. Returns
 // { notes, warnings, confirms }: receipts for what happened, what failed or
@@ -1173,7 +1173,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
           persona, content: 'PINNED: ' + thing, category: 'general', keywords: '[]',
           date: todayET(), created_at: now, pinned_until: now + d * 86400000,
         });
-        mem0Remember(persona, thing, { pinned: true, source: 'telegram' });
+        memRemember(persona, thing, { pinned: true, source: 'telegram' });
         notes.push(`pinned for ${d}d: ${thing}`);
       } else if (name === 'UNPIN_MEMORY' && arg) {
         const rows = await query("SELECT sync_id, data FROM sync_rows WHERE table_name = 'persona_memory' AND deleted = false");
@@ -1443,7 +1443,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     persona: id, content: relayMem,
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
-  mem0Remember(id, relayMem, { source: 'telegram' });
+  memRemember(id, relayMem, { source: 'telegram' });
   const said = clean || `(${p.name} came back empty — this ask is NOT answered; say so to Mr. Burrus and handle it another way, never assume it was handled)`;
   return receipts.length
     ? `${said}\n\nWHAT ${p.name.toUpperCase()}'S ACTIONS ACTUALLY DID (authoritative — report these, not the words above):\n${receipts.join('\n')}`
@@ -1474,7 +1474,7 @@ async function delegate(arg) {
     persona: id, content: delegMem,
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
-  mem0Remember(id, delegMem, { source: 'telegram' });
+  memRemember(id, delegMem, { source: 'telegram' });
   return `${p.name} (${tools.PROJECT_ROLES[id]}) delivered — synthesize this for Mr. Burrus:\n${out}`;
 }
 
@@ -1531,7 +1531,7 @@ function recallDays(question, now = Date.now()) {
 }
 
 // The full conversation on those days, word for word: his Telegram chat with this
-// persona (tg_messages) and the app exchanges synced into persona_memory. Mem0
+// persona (tg_messages) and the app exchanges synced into persona_memory. Memory
 // keeps only short facts, so this is what makes "what did we talk about on the
 // 17th" answerable in full.
 async function dayTranscript(persona, days, appRows) {
@@ -1551,7 +1551,7 @@ async function dayTranscript(persona, days, appRows) {
 }
 
 // His Telegram messages with this persona that contain the question's key words,
-// any date (Mem0 may have only a line on it, or nothing).
+// any date (memory may have only a line on it, or nothing).
 async function tgMatches(persona, question) {
   const words = [...new Set(String(question || '').toLowerCase().match(/[a-z0-9]{4,}/g) || [])].filter((w) => !RECALL_STOP.has(w) && !MONTHS.includes(w)).slice(0, 6);
   if (!words.length) return '';
@@ -1564,12 +1564,12 @@ async function tgMatches(persona, question) {
   return `TELEGRAM MESSAGES MATCHING THE QUESTION (newest first, full text):\n${rows.map((r) => `[${shortMomentET(Number(r.ts))}] ${r.role === 'user' ? 'Mr. Burrus' : who}: ${String(r.content).slice(0, 2500)}`).join('\n\n')}`;
 }
 
-// A persona's whole Mem0 history for a recall question, fitted to `budget` characters
+// A persona's whole memory for a recall question, fitted to `budget` characters
 // without losing the old ones that matter: facts from the dates or months the
 // question names and facts sharing its words go in first, then the rest newest
 // first. When all of it fits, all of it goes in.
 function factsFor(everything, question, days = [], budget = 60000) {
-  const lines = everything.map((h) => `- ${mem0Line(h)}`);
+  const lines = everything.map((h) => `- ${factLine(h)}`);
   if (lines.join('\n').length <= budget) return lines.join('\n');
   const q = String(question || '').toLowerCase();
   const months = MONTHS.map((m, i) => (q.includes(m) ? String(i + 1).padStart(2, '0') : null)).filter(Boolean);
@@ -1591,23 +1591,23 @@ async function memoryQuery(question, persona = 'ara') {
   const all = (await syncedRows('persona_memory').catch(() => []))
     .filter((r) => r.persona === persona)
     .sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
-  // Mem0 is the memory: its semantic matches first, then its WHOLE dated
+  // The server's memory: its semantic matches first, then its WHOLE dated
   // history for this persona so date questions ("in August", "when did I")
   // can be answered. The synced raw exchanges only fill in behind it.
   const days = recallDays(question);
   const [hits, everything, day, tgHits] = await Promise.all([
-    mem0Search(persona, question, { topK: 60, threshold: 0.01 }),
-    mem0All(persona, { max: Infinity }), // every fact, oldest included
+    memorySearch(persona, question, { topK: 60, threshold: 0.01 }),
+    memoryAll(persona, { max: Infinity }), // every fact, oldest included
     dayTranscript(persona, days, all),
     days.length ? '' : tgMatches(persona, question),
   ]);
   const rows = recallRows(all, question).slice(0, everything.length ? 40 : 200);
   if (!rows.length && !hits.length && !everything.length && !day && !tgHits) return 'No stored memories yet.';
-  const m0 = hits.map((h) => `- ${mem0Line(h)}`).join('\n');
-  const span = (xs) => (xs.length ? `${mem0Line(xs[xs.length - 1]).slice(1, 11)} → ${mem0Line(xs[0]).slice(1, 11)}` : 'none');
+  const m0 = hits.map((h) => `- ${factLine(h)}`).join('\n');
+  const span = (xs) => (xs.length ? `${factLine(xs[xs.length - 1]).slice(1, 11)} → ${factLine(xs[0]).slice(1, 11)}` : 'none');
   const history = factsFor(everything, question, days, 60000);
-  const corpus = ((day ? `${day}\n\n` : '') + (tgHits ? `${tgHits.slice(0, 30000)}\n\n` : '') + (m0 ? `MEM0 — BEST MATCHES FOR THE QUESTION (dated):\n${m0}\n\n` : '')
-    + (history ? `MEM0 — EVERYTHING YOU KNOW, newest first (${everything.length} memories, ${span(everything)}):\n${history.slice(0, 60000)}\n\n` : '')
+  const corpus = ((day ? `${day}\n\n` : '') + (tgHits ? `${tgHits.slice(0, 30000)}\n\n` : '') + (m0 ? `MEMORY — BEST MATCHES FOR THE QUESTION (dated):\n${m0}\n\n` : '')
+    + (history ? `MEMORY — EVERYTHING YOU KNOW, newest first (${everything.length} memories, ${span(everything)}):\n${history.slice(0, 60000)}\n\n` : '')
     + (rows.length ? `RAW EXCHANGES (synced from the app):\n` + rows.map((r) => `[${r.created_at ? shortMomentET(Number(r.created_at)) : r.date || ''}${r.category ? ' · ' + r.category : ''}]\n${r.content}`).join('\n\n') : '')).slice(0, 140000);
   const who = (ROSTER[persona] && ROSTER[persona].name) || persona;
   return claudeText(
@@ -2079,7 +2079,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (dg.countsAsHis(userText)) {
         const o = dg.orderedTo(dg.userBody(userText), names, persona);
         ordered = ordered.concat(o.ids);
-        if (o.pronoun) { const who = await dg.lastPassedFrom(); if (who) ordered.push(who); }
+        if (o.pronoun) { const who = (await dg.lastPassedFrom()) || dg.lastNamed(history, names, persona); if (who) ordered.push(who); }
       }
       ordered = [...new Set(ordered)].filter((x) => x !== persona && ROSTER[x]);
     } catch (e) { console.error(`delegation failed: ${e.message}`); }
@@ -2293,6 +2293,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
               tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
             }) : '';
             claimNotice = cc.noticeLine(aud.empty, dx.cause, filed);
+            // NOBODY LEAVES HIM HANGING (owner, 2026-12-17: "if they say they will do something or check something I should
+            // not have to guess if they are coming back"): the persona comes back on its own in 2 minutes and does it, or
+            // says plainly what's stopping it. Its own follow-ups never schedule another (FOLLOW_PREFIX).
+            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) claimNotice += ' Coming back on it in 2 minutes.';
           }
         }
       } catch (e) { console.error(`claim check failed: ${e.message}`); }
@@ -2407,7 +2411,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     persona, content: `[on Telegram] YOU: ${userText}\n${p.name}: ${clean}`, source: 'telegram',
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
-  mem0Remember(persona, `YOU: ${userText}\n${p.name}: ${clean}`, { source: 'telegram' });
+  memRemember(persona, `YOU: ${userText}\n${p.name}: ${clean}`, { source: 'telegram' });
 
   return { text: clean, spoken, footer, confirms: fx.confirms, media };
 }

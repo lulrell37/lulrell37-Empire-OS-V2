@@ -54,7 +54,9 @@ const VERBS = "(?:tell|ask|have|get|let|remind|message|ping|notify|loop in|(?:re
 const LEADS = "(?:(?:hey|ok|okay|so|and|then|also|now|please|just|go ahead and|go|ara|a\\.?r\\.?a\\.?)\\W+)*(?:(?:(?:can|could|will|would) you|i need you to|i want you to|you need to|make sure you|make sure to|you should)\\W+(?:please\\W+)?)?";
 const ORDER_VERB = new RegExp(`^\\W*${LEADS}${VERBS}\\s*$`, 'i');
 const POLITE_Q = /^\W*(?:(?:ara|a\.?r\.?a\.?|hey|please)\W+){0,2}(?:can|could|will|would) you\b/i;
-const PRONOUN_ORDER = /(?:^|[\s,;:])(?:tell|ask|have|get|let|remind|message|notify)\s+(?:him|her|them)\s+(?:to|that|i|we|about|know|it|he|she|they|the|my|our)\b/i;
+// "tell him to …", "have him make another one", "get her to redo it" (2026-12-14: "have him make another one" about
+// S.C.R.I.B.E. wasn't seen as an order, so she wrote the script herself and said Scribe did).
+const PRONOUN_ORDER = /(?:^|[\s,;:])(?:(?:tell|ask|let|remind|message|notify)\s+(?:him|her|them)\s+(?:to|that|i|we|about|know|it|he|she|they|the|my|our)\b|(?:have|get)\s+(?:him|her|them)\s+(?:to\s+)?(?:re-?)?(?:do|make|write|redo|rewrite|try|read|model|create|draft|fix|change|add|send|put|start|finish|look|use|base|go|pull|save|edit|update)\w*\b)/i;
 function orderedTo(text, names, self) {
   const ids = new Set(); let pronoun = false;
   const s = tagNames(stripQuoted(text), names);
@@ -88,6 +90,17 @@ async function lastPassedFrom(deps = {}) {
   return null;
 }
 
+// "Tell him to do the other one" right after she talked about a teammate's work: "him" is the teammate last named in
+// her recent replies (newest first), when no pass-off answers it.
+function lastNamed(history, names, self) {
+  const mine = (history || []).filter((m) => m && m.role === 'assistant').slice(-3).reverse();
+  for (const m of mine) {
+    const ids = [...tagNames(String(m.content || ''), names).matchAll(/@@(\w+)@@/g)].map((x) => x[1]).filter((id) => id !== self);
+    if (ids.length) return ids[ids.length - 1];
+  }
+  return null;
+}
+
 // His own words only: the "[HE IS REPLYING TO …]" lead-in is stripped (it quotes HER message); bot-sent turns,
 // restarts, replays and pasted documents are never his orders.
 const REPLY_LEAD = /^\[HE IS REPLYING TO[\s\S]*?(?:not whatever came in after it\.|\])\s*\]?\s*/;
@@ -96,4 +109,4 @@ const countsAsHis = (userText) => { const t = userBody(userText); return !!t && 
 
 const ORDER_ROUND = (who, asked) => `[He told you to pass something to ${who}, and no [RELAY_TO] went out this turn, so nothing reached them. His words: "${String(asked).slice(0, 600)}". Saying you'll tell them isn't telling them. Do it now: emit [RELAY_TO: id | his instruction, complete, with his exact words and every detail they need] for each one, and nothing else. Never mention this note.]`;
 
-module.exports = { enabled, userBody, delegations, orderedTo, lastPassedFrom, countsAsHis, ORDER_ROUND, tagNames };
+module.exports = { lastNamed, enabled, userBody, delegations, orderedTo, lastPassedFrom, countsAsHis, ORDER_ROUND, tagNames };

@@ -19,7 +19,7 @@ stub('telegram', {
   }),
 });
 stub('personaVoice', { voiceNote: async () => ({ ogg: Buffer.from('x') }), relayFrom: () => null });
-stub('mem0', { mem0Remember: () => {} });
+stub('memory', { memRemember: () => {} });
 stub('db', { query: async () => ({ rows: [] }) });
 let build = async (arg) => ({ png: Buffer.from('png'), symbol: arg.split('|')[0].trim(), tf: arg.split('|')[1].trim() });
 const asked = [];

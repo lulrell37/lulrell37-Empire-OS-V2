@@ -187,6 +187,7 @@ async function setLesson(ref, done = true) {
   st.items[i].done = done;
   await writeCourse(st.course, st.items);
   await saveLesson(null).catch(() => {}); // a new lesson starts with its own plan
+  if (done) await markDoneToday().catch((e) => console.error(`stephanie course failed: lesson done day: ${e.message}`));
   const left = st.items.filter((x) => !x.done);
   if (!done) return `Unchecked lesson ${i + 1}: ${st.items[i].title}.`;
   return `Checked off lesson ${i + 1}: ${st.items[i].title} (${st.items.length - left.length}/${st.items.length} done). `
@@ -239,6 +240,40 @@ async function planLesson(arg) {
   return `Lesson ${cur + 1} (${st.items[cur].title}) planned in ${sections.length} sections: ${sections.map((x, i) => `${i + 1}. ${x}`).join('; ')}. You are on Section 1. Teach only these, in order.`;
 }
 
+// Today's lessons are over: the drill may start (stephanieQuiz.lessonHold reads stephanie_lesson_done_day).
+const dayNowET = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const markDoneToday = () => setSetting('stephanie_lesson_done_day', dayNowET());
+async function endForToday() {
+  await markDoneToday();
+  const l = await loadLesson().catch(() => null);
+  if (l && l.question) { l.question = ''; l.at = Date.now(); await saveLesson(l); }
+  return 'Lessons are done for today: the multiplication drill can start now. The course keeps its place for next time.';
+}
+
+// [LESSON_ASIDE: topic | none] — he switched to another subject (the history track, a question of his own) in the middle
+// of a course lesson (2026-12-15 10:34 AM: "Let's switch gears. Let's go to the history." and every "keep going" after that
+// was answered with the old Lesson 4 semaphore question). The course lesson is paused, not lost; it lasts the ET day.
+async function setAside(arg) {
+  const l = await loadLesson();
+  const topic = String(arg || '').trim();
+  const off = !topic || /^(none|off|back|course|done|n\/a|-)$/i.test(topic);
+  if (!l) return off ? 'No course lesson was paused.' : `Noted: you're on ${topic.slice(0, 120)}. No course lesson was in progress.`;
+  if (off) { delete l.aside; delete l.asideDay; l.at = Date.now(); await saveLesson(l); return `Back to the course: lesson ${l.lesson} (${l.title}), Section ${l.pos}.`; }
+  l.aside = topic.slice(0, 200); l.asideDay = dayNowET(); l.question = ''; l.at = Date.now();
+  await saveLesson(l);
+  return `Course lesson ${l.lesson} paused at Section ${l.pos}; you're on ${l.aside} with him now. Its old question is cleared. When he goes back to the course, [LESSON_ASIDE: none].`;
+}
+const OPEN_Q_MS = 3 * 3600e3;
+// The open question only counts while it's fresh: same ET day and under 3 hours old, never during an aside.
+function liveQuestion(l, now = Date.now()) {
+  if (!l || !l.question || l.aside) return '';
+  const at = l.at || 0;
+  if (now - at > OPEN_Q_MS) return '';
+  const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms));
+  return day(at) === day(now) ? l.question : '';
+}
+const onAside = (l, now = Date.now()) => !!(l && l.aside && l.asideDay === new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(now)));
+
 // [LESSON_POS: section number | the question you just asked him (or none)]
 async function setPosition(arg) {
   const l = await loadLesson();
@@ -251,6 +286,7 @@ async function setPosition(arg) {
   if (n < l.pos) return `not saved — you already taught Section ${n}; you are on Section ${l.pos}. Stay there unless he asks to go back.`;
   const question = q.join('|').trim();
   l.pos = n; l.question = /^(none|n\/a|no question|-)?$/i.test(question) ? '' : question.slice(0, 400); l.at = Date.now();
+  delete l.aside; delete l.asideDay;
   await saveLesson(l);
   const left = l.sections.length - n;
   return `Saved: Section ${n} of ${l.sections.length} (${l.sections[n - 1]})${l.question ? `, open question: "${l.question}"` : ', no open question'}. ${left ? `${left} section${left === 1 ? '' : 's'} still to teach after this one.` : 'This is the last section.'}`;
@@ -260,7 +296,8 @@ async function setPosition(arg) {
 function lessonFacts(l) {
   if (!l) return null;
   const total = l.sections.length;
-  return { total, pos: l.pos, question: l.question, last: l.pos >= total, canAskComplete: l.pos >= total && !l.question };
+  const q = liveQuestion(l);
+  return { total, pos: l.pos, question: q, last: l.pos >= total, canAskComplete: l.pos >= total && !q };
 }
 
 async function lessonBlock() {
@@ -269,10 +306,11 @@ async function lessonBlock() {
   const cur = st.items.findIndex((x) => !x.done);
   if (cur < 0) return '';
   const l = await loadLesson();
-  const rules = ` ALWAYS: if his message answers your open question (even loosely, even a doubled or voice-to-text-garbled word), the FIRST thing you say is whether he is right and why, then move on. Never ignore an answer. Plain words, about a 5th-grade level. Teach only sections in the plan; never say a section was covered unless you taught it in this chat; never ask whether the lesson is complete while a section is left or a question is open.${FORMAT_RULE}`;
+  const rules = ` ALWAYS: if his message answers your open question (even loosely, even a doubled or voice-to-text-garbled word), the FIRST thing you say is whether he is right and why, then move on. Never ignore an answer. If his message is NOT an answer (keep going, a question of his own, a complaint, a new topic), never tell him it didn't answer your question and never open with "No": do what he said (answer his question, move on, switch topics). "Keep going" / "next" / "move on" means the NEXT section; on the last section it means the next lesson (that is his yes: [LESSON_DONE]). Never repeat a section he already answered or asked you to move past. Never announce or restate your teaching style or his instructions ("we'll keep it at a 10-year-old level with Gen Z lingo", "condensed, no looping"): just teach. When he switches to another subject in the middle of the lesson (the history track, his own question), emit [LESSON_ASIDE: that subject] and follow him there; when today's lessons are over ("that's it for today", "we're done"), emit [LESSON_END] so the drill can start. Plain words, about a 5th-grade level. Teach only sections in the plan; never say a section was covered unless you taught it in this chat; never ask whether the lesson is complete while a section is left or a question is open.${FORMAT_RULE}`;
   if (!l || l.lesson !== cur + 1) return `[LESSON PLAN — none saved for lesson ${cur + 1}: ${st.items[cur].title}. Before you teach it, emit [LESSON_PLAN: section one; section two; section three] (3 to 5 short section titles, in teaching order) and then teach Section 1 only. After each section emit [LESSON_POS: n | the question you asked him, or none].${rules}]`;
+  if (onAside(l)) return `[COURSE LESSON PAUSED — he switched to ${l.aside} today. Stay on ${l.aside} with him; don't bring up the course lesson, its sections or any old question until he goes back to it (then [LESSON_ASIDE: none]). The course is still at lesson ${l.lesson} (${l.title}), Section ${l.pos} of ${l.sections.length}.${rules}]`;
   const f = lessonFacts(l);
-  return `[LESSON POSITION (kept by the code, not by your memory) — lesson ${l.lesson}: ${l.title}. Sections: ${l.sections.map((x, i) => `${i + 1}. ${x}${i + 1 === l.pos ? ' ← YOU ARE HERE' : i + 1 < l.pos ? ' (taught)' : ''}`).join('; ')}. ${l.question ? `Your open question to him: "${l.question}" — his next message is most likely the answer to it.` : 'No open question.'} ${f.canAskComplete ? 'You are on the last section with nothing open: after it, ask whether the lesson is complete.' : `Do NOT ask whether the lesson is complete or say it wraps up: ${f.last ? 'finish the last section and his answer first' : `${l.sections.length - l.pos} section(s) are still to teach`}.`} When you move on, emit [LESSON_POS: n | question].${rules}]`;
+  return `[LESSON POSITION (kept by the code, not by your memory) — lesson ${l.lesson}: ${l.title}. Sections: ${l.sections.map((x, i) => `${i + 1}. ${x}${i + 1 === l.pos ? ' ← YOU ARE HERE' : i + 1 < l.pos ? ' (taught)' : ''}`).join('; ')}. ${f.question ? `Your open question to him: "${f.question}" — if his next message answers it, tell him right or wrong first.` : 'No open question.'} ${f.canAskComplete ? 'You are on the last section with nothing open: after it, ask whether the lesson is complete.' : `Do NOT ask whether the lesson is complete or say it wraps up: ${f.last ? 'finish the last section and his answer first' : `${l.sections.length - l.pos} section(s) are still to teach`}.`} When you move on, emit [LESSON_POS: n | question].${rules}]`;
 }
 
 // A reply that breaks the position: asks if the lesson is complete with sections left, or names a section he was never taught.
@@ -293,7 +331,7 @@ function wallOfText(text) {
 const FORMAT_RULE = ` FORMAT, every lesson message: short paragraphs of 2-3 sentences with a blank line between them; each key idea or step is its own bullet; the section title is a bold line on its own; NEVER one big block of text. His check question goes at the END of the same message as the lesson (never as a separate "quick check" message and never pulled out into its own turn), on its own line after a blank line.`;
 function lessonProblem(reply) {
   return loadLesson().then((l) => {
-    if (!l) return '';
+    if (!l || onAside(l)) return '';
     const text = String(reply || '').replace(/\[[A-Z_]+[^\]]*\]/g, ' ');
     const f = lessonFacts(l);
     const bad = [];
@@ -305,7 +343,7 @@ function lessonProblem(reply) {
     const wall = wallOfText(text);
     if (!bad.length && !wall) return '';
     if (!bad.length) return `[SERVER NOTE, never mention it to him: your lesson reply is one big block of text. Rewrite the same lesson content, same section and same question, as short paragraphs (2-3 sentences, blank line between), each key idea as its own bullet, the section title on its own bold line, and the question on its own line at the end. Add nothing new, skip nothing. Do not discuss this note.]`;
-    return `[SERVER NOTE, never mention it to him: the saved lesson position is Section ${l.pos} of ${f.total} (${l.sections[l.pos - 1]})${l.question ? `, open question "${l.question}"` : ''}. Your reply has ${[...new Set(bad)].join(' and ')}, which is ahead of where you really are. Rewrite it: first say whether his last message answered your open question, then teach only Section ${l.pos}${f.last ? '' : ` (or move on to Section ${l.pos + 1} with [LESSON_POS])`} from the saved plan (${l.sections.map((x, i) => `${i + 1}. ${x}`).join('; ')}). Do not ask if the lesson is complete unless the last section is done and nothing is open. Do not discuss this note.]`;
+    return `[SERVER NOTE, never mention it to him: the saved lesson position is Section ${l.pos} of ${f.total} (${l.sections[l.pos - 1]})${f.question ? `, open question "${f.question}"` : ''}. Your reply has ${[...new Set(bad)].join(' and ')}, which is ahead of where you really are. Rewrite it: if his last message answered your question, say if he's right; otherwise don't mention it. Then teach only Section ${l.pos}${f.last ? '' : ` (or move on to Section ${l.pos + 1} with [LESSON_POS])`} from the saved plan (${l.sections.map((x, i) => `${i + 1}. ${x}`).join('; ')}). Do not ask if the lesson is complete unless the last section is done and nothing is open. Do not discuss this note.]`;
   });
 }
 
@@ -346,7 +384,10 @@ const COURSE_TOOLS = ` YOUR COURSE — you teach him the "Learning Everything" r
  - Teach the current lesson (the first one not checked). When you've finished teaching a lesson, ask him straight out whether it's complete or he wants more on it. Only when he says it's complete: [LESSON_DONE: the lesson's number or name]. Never check one off on your own judgment, from a relay, or because you moved on.
  - When the last lesson is checked, ask him whether the whole topic is complete and he's ready to move on. Only on his yes: [COURSE_DONE]. It checks the week off in the roadmap and picks the next week AT RANDOM from the weeks not done, with its own note of lessons. Tell him what came up; never choose the next week yourself.
  - INSIDE A LESSON: before teaching a lesson write its sections down with [LESSON_PLAN: first section; second section; third section] (3 to 5, in order), teach one section at a time, and after each emit [LESSON_POS: section number | the question you asked him, or none]. The code keeps your place and shows it to you in [LESSON POSITION]; you can't skip a section, and you never ask whether a lesson is complete while a section is left. When he answers your question, tell him if he's right FIRST.
+ - NO FILLER (owner, 2026-12-17: "she'll say things like 'got it, we'll continue with me explaining like you're 10 with the Gen Z lingo mixed in'… that's a waste of credits"): never announce or restate how you're going to teach (the age level, the slang, the format, the length, "condensed", "no looping") and never recap what he just told you to do. Just do it: the lesson starts with the lesson. A correction from him gets no more than "You're right." before the fixed version, and a plain answer to his question gets only the answer.
  - HOW YOU TEACH A SECTION (his corrections, 2026-12-08): ONE message holds the lesson text, the key takeaway AND your question; never send the takeaway or the question apart from the lesson. Keep the structure of your earlier lessons: separate short paragraphs, bullets, a clear heading, never one block of text. When he corrects your style, apply EVERYTHING he has asked for across this conversation in that one rewrite (format, length, tone, slang, one story, words he banned, "keep it simple", "keep all the other elements") instead of only the newest ask; his banned words and phrases ("never use on God") stay banned for every later message. A story or scenario is ONE consistent scene start to finish, simple to follow, no extra characters unless he wants them. When his answer is right, say so and MOVE ON to the next point: never ask again what he just answered correctly.
+ - [LESSON_ASIDE: subject] — he switched to another subject mid-lesson (the history track, his own question): the course lesson pauses for today and its old question is dropped. [LESSON_ASIDE: none] when he goes back to the course.
+ - [LESSON_END] — today's lessons are over (he says that's it / we're done for today): the multiplication drill may start. Drill sets wait for the lesson every morning until this, a checked-off lesson, an hour of quiet after he's been in your chat, or 11 AM if no lesson happened.
  - [COURSE_START] — no course running: pick one at random and make its note. [COURSE_START: week number] only when he names a week he wants.
  - [LESSON_UNDO: number or name] — uncheck a lesson he says isn't done after all.
  - [ROADMAP_CHECK: week number] / [ROADMAP_UNCHECK: week number] — tick or untick a week in the roadmap itself, when he says he's covered it (or hasn't).
@@ -355,12 +396,14 @@ const COURSE_TOOLS = ` YOUR COURSE — you teach him the "Learning Everything" r
 // S.T.E.P.H.A.N.I.E.'s course (server/stephanieCourse.js). Checking things off
 // and finishing a course need his own message this turn (`asked`): a relay, the
 // council or a loop can't tick a lesson he never confirmed.
-const COURSE_TAGS = new Set(['LESSON_PLAN', 'LESSON_POS', 'COURSE_STATUS', 'COURSE_START', 'LESSON_DONE', 'LESSON_UNDO', 'COURSE_DONE', 'ROADMAP_CHECK', 'ROADMAP_UNCHECK']);
+const COURSE_TAGS = new Set(['LESSON_ASIDE', 'LESSON_END', 'LESSON_PLAN', 'LESSON_POS', 'COURSE_STATUS', 'COURSE_START', 'LESSON_DONE', 'LESSON_UNDO', 'COURSE_DONE', 'ROADMAP_CHECK', 'ROADMAP_UNCHECK']);
 async function courseTag(name, arg, asked) {
   const c = module.exports;
   if (name === 'COURSE_STATUS') return `\n${await c.statusText()}`;
   if (name === 'LESSON_PLAN') return c.planLesson(arg);
   if (name === 'LESSON_POS') return c.setPosition(arg);
+  if (name === 'LESSON_ASIDE') return c.setAside(arg);
+  if (name === 'LESSON_END') return c.endForToday();
   if (!String(asked || '').trim()) return 'not done — only on Mr. Burrus\'s own word in this conversation.';
   if (name === 'COURSE_START') return c.startCourse(String(arg || '').trim() ? parseInt(String(arg).replace(/\D+/g, ''), 10) || null : null);
   if (name === 'LESSON_DONE') return c.setLesson(arg, true);
@@ -371,4 +414,4 @@ async function courseTag(name, arg, asked) {
   return '';
 }
 
-module.exports = { wallOfText, FORMAT_RULE, planLesson, setPosition, lessonBlock, lessonProblem, loadLesson, lessonFacts, COURSE_TOOLS, COURSE_TAGS, courseTag, parseRoadmap, parseLessons, renderNote, findLesson, startCourse, setLesson, finishCourse, checkWeek, statusText, briefSection, readCourse };
+module.exports = { setAside, endForToday, liveQuestion, onAside, markDoneToday, wallOfText, FORMAT_RULE, planLesson, setPosition, lessonBlock, lessonProblem, loadLesson, lessonFacts, COURSE_TOOLS, COURSE_TAGS, courseTag, parseRoadmap, parseLessons, renderNote, findLesson, startCourse, setLesson, finishCourse, checkWeek, statusText, briefSection, readCourse };
