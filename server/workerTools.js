@@ -38,13 +38,31 @@ const tagText = ({ name, arg }) => `[${name}${arg ? `: ${arg}` : ''}]`;
 async function readGrants() {
   try { return JSON.parse(await sync().getSetting(GRANTS, '{}')) || {}; } catch { return {}; }
 }
+// Every change to the grants is one read-modify-write of one setting. Two at once (a job ending while another
+// starts) used to wipe each other's token, and a failed read wrote back an empty list: the auto-fix jobs of
+// 2026-12-13 got "403 bad or expired token" from their first call. Changes now run one at a time, and a read
+// that fails throws instead of being treated as "no grants".
+let grantChain = Promise.resolve();
+function changeGrants(fn) {
+  const run = grantChain.then(async () => {
+    const raw = await sync().getSetting(GRANTS, '{}');
+    let grants = {};
+    try { grants = JSON.parse(raw) || {}; } catch { grants = {}; } // unreadable JSON: nothing worth keeping
+    const out = await fn(grants);
+    if (out && out.write) await sync().setSetting(GRANTS, JSON.stringify(grants));
+    return out && out.value;
+  });
+  grantChain = run.catch(() => {});
+  return run;
+}
 async function grantTools(w) {
   const token = crypto.randomBytes(24).toString('hex');
-  const grants = await readGrants();
-  const now = Date.now();
-  for (const [k, g] of Object.entries(grants)) if (!g || g.exp < now) delete grants[k];
-  grants[token] = { worker: String(w.id), exp: now + TTL_MS() };
-  await sync().setSetting(GRANTS, JSON.stringify(grants));
+  await changeGrants((grants) => {
+    const now = Date.now();
+    for (const [k, g] of Object.entries(grants)) if (!g || g.exp < now) delete grants[k];
+    grants[token] = { worker: String(w.id), exp: now + TTL_MS() };
+    return { write: true };
+  });
   return token;
 }
 async function toolGrant(token, id) {
@@ -87,10 +105,11 @@ const idsFromReceipt = (t) => [...String(t || '').matchAll(DRIVE_ID_LINES)].map(
 
 async function revoke(id) {
   try { const all = await readExtra(); if (all[String(id)]) { delete all[String(id)]; await sync().setSetting(EXTRA, JSON.stringify(all)); } } catch { /* expiry clears it */ }
-  const grants = await readGrants();
-  let n = 0;
-  for (const [k, g] of Object.entries(grants)) if (!g || String(g.worker) === String(id) || g.exp < Date.now()) { delete grants[k]; n++; }
-  if (n) await sync().setSetting(GRANTS, JSON.stringify(grants));
+  await changeGrants((grants) => {
+    let n = 0;
+    for (const [k, g] of Object.entries(grants)) if (!g || String(g.worker) === String(id) || g.exp < Date.now()) { delete grants[k]; n++; }
+    return { write: n > 0 };
+  });
 }
 
 async function logCall(id, tags, outcome) {

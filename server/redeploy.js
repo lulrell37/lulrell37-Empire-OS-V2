@@ -94,8 +94,15 @@ async function headline(sha) {
 // reported by A.R.A. and handed to the auto-fix.
 const BOOT_AT = Date.now();
 const VANISHED_MS = 5 * 60000;
+// Each beat also carries the last MEM_KEEP memory readings (memWatch.snapshot), so a machine that dies
+// leaves its last RAM picture behind for the report and the auto-fix (2026-12-13: two outages, no evidence).
+const MEM_KEEP = 5;
+const memRing = [];
 function heartbeat() {
-  const beat = (clean = false) => setSetting('server_heartbeat', JSON.stringify({ at: Date.now(), boot: BOOT_AT, sha: process.env.EMPIRE_CODE_SHA || null, clean })).catch(() => {});
+  const beat = (clean = false) => {
+    try { memRing.push(require('./memWatch').snapshot()); if (memRing.length > MEM_KEEP) memRing.shift(); } catch { /* a reading never stops the beat */ }
+    return setSetting('server_heartbeat', JSON.stringify({ at: Date.now(), boot: BOOT_AT, sha: process.env.EMPIRE_CODE_SHA || null, clean, mem: memRing })).catch(() => {});
+  };
   setInterval(() => beat(), 60000).unref();
   process.once('SIGTERM', () => {
     Promise.race([beat(true), new Promise((r) => setTimeout(r, 3000))]).finally(() => process.exit(0));
@@ -107,7 +114,9 @@ function vanished(prev, now = Date.now()) {
   if (!prev || prev.clean || !prev.at || prev.boot === BOOT_AT) return null;
   const gap = now - prev.at;
   if (gap < VANISHED_MS) return null;
-  return `went down without warning — the whole machine, so the watchdog couldn't report it (usually it ran out of memory and Replit restarted it). Last sign of life ${etTime(prev.at)} ET; back after about ${Math.round(gap / 60000)} min.`;
+  let mem = '';
+  try { mem = require('./memWatch').lines(prev.mem); } catch { mem = ''; }
+  return `went down without warning — the whole machine, so the watchdog couldn't report it (usually it ran out of memory and Replit restarted it). Last sign of life ${etTime(prev.at)} ET; back after about ${Math.round(gap / 60000)} min.${mem ? `\nLast memory readings before it went down:\n${mem}` : '\nNo memory readings were saved before it went down.'}`;
 }
 
 // The memory guard in boot.js kills the biggest helper process when the machine
@@ -231,9 +240,10 @@ async function onBoot() {
   const running = `${info.source === 'github' ? 'main' : 'the bundled deploy'} @ ${info.sha || '?'}${what ? ` — "${what}"` : ''}`;
   if (restarted && !pending && !fellBack) {
     const froze = /^froze/.test(restarted);
-    araNote(`⚠️ **The server ${froze ? 'froze' : 'crashed'}, Mr. Burrus — it restarted itself and it's back up.**\nRunning: ${running}\n\nWhat happened:\n\`\`\`\n${String(restarted).slice(0, 1200)}\n\`\`\`\n${require('./autoFix').willTry() ? 'J.A.R.V.I.S. is looking into it now and will send you the fix to approve.' : 'J.A.R.V.I.S. can dig in with [SERVER_LOGS].'}`,
-      `Mr. Burrus, the server ${froze ? 'froze' : 'crashed'}, so it restarted itself. It's back up now.${require('./autoFix').willTry() ? ' Jarvis is finding out why.' : ' The details are below.'}`, { remember: true });
-    require('./autoFix').afterRestart(froze ? 'froze' : 'crashed', restarted).catch((e) => console.error('auto-fix failed:', e.message));
+    const oom = /^ran out of memory/.test(restarted);
+    araNote(`⚠️ **The server ${froze ? 'froze' : oom ? 'ran out of memory' : 'crashed'}, Mr. Burrus — it restarted itself and it's back up.**\nRunning: ${running}\n\nWhat happened:\n\`\`\`\n${String(restarted).slice(0, 1200)}\n\`\`\`\n${require('./autoFix').willTry() ? 'J.A.R.V.I.S. is looking into it now and will send you the fix to approve.' : 'J.A.R.V.I.S. can dig in with [SERVER_LOGS].'}`,
+      `Mr. Burrus, the server ${froze ? 'froze' : oom ? 'ran out of memory' : 'crashed'}, so it restarted itself. It's back up now.${require('./autoFix').willTry() ? ' Jarvis is finding out why.' : ' The details are below.'}`, { remember: true });
+    require('./autoFix').afterRestart(froze ? 'froze' : oom ? 'ran out of memory' : 'crashed', restarted).catch((e) => console.error('auto-fix failed:', e.message));
     return;
   }
   if (fellBack) {

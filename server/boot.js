@@ -19,6 +19,9 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { pickShareSource, npmCrashed, crashReason } = require('./depsCheck');
+// Never let a missing helper file stop the supervisor itself: the old helper-only rule is the fallback.
+let memPick;
+try { memPick = require('./memWatch').pick; } catch { memPick = ({ helpers = [] } = {}) => (helpers[0] && helpers[0].kb >= 50 * 1024 ? { kill: 'helper', proc: helpers[0] } : null); }
 const { spawn, spawnSync, execFileSync } = require('child_process');
 
 const REPO = 'lulrell37/lulrell37-Empire-OS-V2';
@@ -270,18 +273,36 @@ function groupProcs(leader) {
   }
   return out.sort((a, b) => b.kb - a.kb);
 }
+// No helper big enough to stop and still short two checks in a row → the server itself (its whole group) is
+// restarted, a 1-minute restart with a report instead of the whole machine going down (memWatch.pick, 2026-12-14).
 function memoryGuard(proc) {
   if (process.env.MEM_GUARD === 'off' || process.platform !== 'linux') return () => {};
   let lastKill = 0;
+  let low = 0;
   const t = setInterval(() => {
     if (proc.exitCode != null || proc.signalCode) return clearInterval(t);
     const avail = availableMb();
-    if (avail >= GUARD_MB() || Date.now() - lastKill < 10000) return; // give a kill time to free its memory
-    const [big] = groupProcs(proc.pid);
-    if (!big || big.kb < 50 * 1024) return;
-    try { process.kill(big.pid, 'SIGKILL'); } catch { return; }
+    if (avail >= GUARD_MB()) { low = 0; return; }
+    low++;
+    if (Date.now() - lastKill < 10000) return; // give a kill time to free its memory
+    let serverKb = 0;
+    try { serverKb = Number((/VmRSS:\s*(\d+)/.exec(fs.readFileSync(`/proc/${proc.pid}/status`, 'utf8')) || [])[1] || 0); } catch { /* gone */ }
+    const choice = memPick({ helpers: groupProcs(proc.pid), serverKb, lowCount: low });
+    if (!choice) return;
+    let line;
+    if (choice.kill === 'helper') {
+      const big = choice.proc;
+      try { process.kill(big.pid, 'SIGKILL'); } catch { return; }
+      line = `${new Date().toISOString()} killed ${big.cmd} (${Math.round(big.kb / 1024)} MB) — the machine had ${Math.round(avail)} MB left`;
+    } else {
+      const procs = topProcs();
+      restartReason = `ran out of memory — the machine had ${Math.round(avail)} MB left and the server itself was using ${Math.round(serverKb / 1024)} MB (no helper process big enough to stop), so it was restarted before the whole machine went down.${procs ? `\nBiggest processes:\n${procs}` : ''}`;
+      line = `${new Date().toISOString()} restarted the server (${Math.round(serverKb / 1024)} MB) — the machine had ${Math.round(avail)} MB left`;
+      killTree(proc, 'SIGKILL');
+      clearInterval(t);
+    }
     lastKill = Date.now();
-    const line = `${new Date().toISOString()} killed ${big.cmd} (${Math.round(big.kb / 1024)} MB) — the machine had ${Math.round(avail)} MB left`;
+    low = 0;
     log(`memory guard: ${line}`);
     try { fs.appendFileSync(GUARD_FILE, line + '\n'); } catch { /* best effort */ }
   }, GUARD_MS);
