@@ -76,7 +76,11 @@ const CARD_CLAIM = /\b(?:start card|confirm card|card)\b|\bwaiting on (?:your|hi
 
 const NOTHING_STATE = /\b(?:nothing|none of (?:it|that|them))\b(?:\s+(?:else|further|more|new|other|from\s+[^,.;—]{1,40}?))?\s+(?:\w+\s+){0,3}?(?:has|have|had|was|were|ran|lives?|moved|changed|happened|run|started|sent|written|saved)\b/i;
 const FIRST_DONE = new RegExp(`\\b(?:i|we)(?:'ve| have)?\\s+(?:just\\s+|now\\s+|already\\s+)?(?:${PAST})\\b`, 'i');
-const COND_LEAD = /^(?:if|unless|whenever|once|when)\b/i;
+const COND_LEAD = /^(?:(?:so|and|but|because)\s+)?(?:if|unless|whenever|once|when)\b/i;
+// Something done TO the persona ("I was told my memory was offline", "we were asked", "I got sent the file") is what it received,
+// not an action it took, so the passive "was told" is no claim (2026-12-13, J.A.R.V.I.S. explaining why his memory check misled him).
+// Only the received phrase is taken out: "I was told to send it, and I've sent it" still counts on "I've sent".
+const RECEIVED = /\b(?:i|we)\s+(?:was|were|had been|'d been|have been|'ve been|got|get|am|'m|are|'re|kept getting|keep getting)\s+(?:just\s+|already\s+|repeatedly\s+|wrongly\s+|then\s+)?(?:told|asked|sent|given|shown|messaged|pinged|flagged|handed|passed|warned|informed|notified)\b/gi;
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -111,7 +115,7 @@ function detect(text, { names = null, jobs = false } = {}) {
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
   let admitted = false;
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     if (ADMIT.test(s)) { admitted = true; continue; }
