@@ -61,7 +61,11 @@ const NOT_CLAIM = /\b(?:want me to|should i|shall i|would you like|do you want|i
 // not an action taken this turn, so no tag stands behind it (2026-12-10, J.A.R.V.I.S.). Only a code-ish subject + be-verb + done / live /
 // in place / fixed / built / shipped / merged; "the note is saved", "the email is sent" still count as claims.
 const CODE_STATE = /\b(?:(?:that|this|the|your|my|our)\s+(?:\w+\s+){0,2}?)?(?:fix(?:es)?|feature|ability|capability|patch|branch|code|guard)\s+(?:is|are|was|were|'s|has been|have been)\s+(?:all\s+|now\s+|already\s+|been\s+)*(?:done|live|in place|fixed|built|shipped|merged|deployed|in main|in the code)\b/i;
-const EARLIER = /\b(?:earlier(?: today)?|this morning|last night|yesterday|(?:\d+|a few|a couple of) (?:minutes?|hours?|days?) ago|(?:at|around|by) \d{1,2}(?::\d{2})?\s*(?:-\s*\d{1,2}(?::\d{2})?\s*)?(?:a\.?m\.?|p\.?m\.?)|(?:on|back on) (?:mon|tues?|wednes?|thurs?|fri|satur?|sun)[a-z]*\b)/i;
+const EARLIER = /\b(?:earlier(?: today)?|this morning|last night|yesterday|(?:\d+|a few|a couple of) (?:minutes?|hours?|days?) ago|(?:at|around|by) \d{1,2}(?::\d{2})?\s*(?:-\s*\d{1,2}(?::\d{2})?\s*)?(?:a\.?m\.?|p\.?m\.?)|(?:on|back on) (?:mon|tues?|wednes?|thurs?|fri|satur?|sun)[a-z]*\b|(?:on|back on|since) (?:the )?\d{1,2}(?:st|nd|rd|th)\b(?!\s+(?:floor|page|line|step|item|row|one|card|job|slot|time|try|attempt|round|run|level|leg|pass|draft|version|section|lesson|question|place|spot|position)s?\b)|(?:on|back on|since) (?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}\b|(?:on|back on|since) \d{1,2}\/\d{1,2}\b|last (?:week|month)\b(?!'s|’s)|the other day)/i;
+// Reported speech about an earlier claim ("I told you on the 11th that I'd built one", "I said I'd sent it"): it recounts what was
+// said before, often to admit it was wrong, not an action taken this turn (2026-12-13, J.A.R.V.I.S.). Only "told you / him / Mr. Burrus"
+// or "said / promised / claimed" followed by a pluperfect or would-form; "I told S.E.L.E.N.E. to …" is still a relay claim.
+const REPORTED = /\b(?:i|we)\s+(?:(?:told|promised|assured)\s+(?:you|him|mr\.? burrus|sir)|said|claimed|thought)\b[^.!?]{0,80}?\b(?:i|we)(?:'d|\s+had|\s+would|\s+was going to)\b/i;
 const WEAK_PAST = /^(?:checked|looked up|looked into|verified|confirmed|set|ran|run|pulled|fetched|opened|closed|noted|told|asked|messaged|pinged|loaded|put)$/i;
 const RELAY_VERB = /\b(?:sent|passed|handed|relayed|forwarded|asked|told|looped in|messaged|pinged|flagged|relaying|passing|handing|forwarding|asking|telling)\b/i;
 
@@ -130,6 +134,7 @@ function detect(text, { names = null, jobs = false } = {}) {
     // (2026-12-11, J.A.R.V.I.S.). Only when the main clause makes no first-person done-claim ("If it helps, I've saved it" still counts).
     if (COND_LEAD.test(s) && !FIRST_DONE.test(s.replace(/^[^,;—]*[,;—]/, ''))) continue;
     // Pointing back at something done at an earlier time ("the rule I saved right after, at 11:31 AM") is history, not this turn's action.
+    if (REPORTED.test(s)) { const rest = s.replace(REPORTED, ' '); if (!/\b(?:now|right now|just now)\b/i.test(rest) && !FIRST_DONE.test(rest)) continue; }
     if (EARLIER.test(s) && !/\b(?:now|right now|just now|at this (?:very )?second)\b/i.test(s)) continue;
     // A verified negative ("nothing further has run since", "nothing from that chain lives in this note") reports state, it claims no action (2026-12-10, DOOM). A sentence that opens with its own done-claim ("Saved it, and nothing has moved") still counts.
     if (NOTHING_STATE.test(s) && !/^(?:done|saved|sent|logged|recorded|added|created|updated|i(?:'ve| have)\b)/i.test(s)) continue;
