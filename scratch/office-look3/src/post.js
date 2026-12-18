@@ -46,13 +46,18 @@ export class Post{
     const want=q.get('post');this.on=want==='0'?false:want==='1'?true:!mobile;
     if(!this.on)return;
     try{
-      const s=renderer.getDrawingBufferSize(new THREE.Vector2());
-      const rt=new THREE.WebGLRenderTarget(s.x,s.y,{type:THREE.HalfFloatType,samples:4});rt.texture.colorSpace=THREE.LinearSRGBColorSpace;
+      this.k=1;const s=renderer.getDrawingBufferSize(new THREE.Vector2());
+      // a screen with 2-3 dots per point hides the stair-steps by itself: 2 samples there, 4 on a plain one
+      const rt=new THREE.WebGLRenderTarget(s.x,s.y,{type:THREE.HalfFloatType,samples:renderer.getPixelRatio()>=1.75?2:4});rt.texture.colorSpace=THREE.LinearSRGBColorSpace;
       const own=q.get('ao')!=='old';if(own)rt.depthTexture=new THREE.DepthTexture(s.x,s.y,THREE.UnsignedIntType);
       const c=this.composer=new EffectComposer(renderer,rt);
+      // only the picture itself needs the multisampling; the second buffer just carries finished pictures from pass to pass
+      if(own){const b=c.renderTarget1;b.samples=0;b.depthBuffer=false;b.depthTexture=null;}   // renderTarget2 keeps its own depth and samples
       c.addPass(new RenderPass(scene,camera));
       const ao=this.ao=new GTAOPass(scene,camera,s.x,s.y);ao.output=GTAOPass.OUTPUT.Default;ao.blendIntensity=.85;
       ao.updateGtaoMaterial({radius:.6,distanceExponent:1.4,thickness:1.2,scale:1,samples:16,distanceFallOff:1,screenSpaceRadius:false});
+      // contact shade is soft: worked out at half width and height (a quarter of the dots) and spread back over the full picture
+      const aoSize=ao.setSize.bind(ao);ao.setSize=(w,h)=>aoSize(Math.max(1,Math.round(w*.5)),Math.max(1,Math.round(h*.5)));if(own)ao.setSize(s.x,s.y);
       ao.updatePdMaterial({lumaPhi:10,depthPhi:2,normalPhi:3,radius:4,radiusExponent:1,rings:2,samples:16});
       // the AO pass redraws the scene with one normal material for its depth and normals: cut-out cards (palm fronds, foliage,
       // grilles), see-through glass and hidden-material meshes would come out solid and darken the sky as big slabs, so they sit
@@ -71,9 +76,11 @@ export class Post{
   }
   fail(e){if(!this.failed)console.warn('post effects off:',e&&e.message);this.failed=true;this.on=false;}
   // the AO pass reads the scene again for its normals; inside a building the city is hidden, so nothing extra is drawn
-  setSize(){if(!this.on)return;const s=this.r.getDrawingBufferSize(new THREE.Vector2());this.composer.setPixelRatio(1);this.composer.setSize(s.x,s.y);if(this.sharp)this.sharp.uniforms.px.value.set(1/s.x,1/s.y);}
+  // the scene and its passes run at k of the screen's size (smooth.js); the last pass spreads them over the whole screen
+  scale(k){if(!this.on||k===this.k)return;this.k=k;this.setSize();}
+  setSize(){if(!this.on)return;const s=this.r.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.k).round();this.composer.setPixelRatio(1);this.composer.setSize(s.x,s.y);if(this.sharp)this.sharp.uniforms.px.value.set(1/s.x,1/s.y);}
   render(){if(!this.on){this.r.render(this.scene,this.camera);return;}
     try{if(this.own){this.composer.readBuffer=this.composer.renderTarget2;this.composer.writeBuffer=this.composer.renderTarget1;}this.composer.render();}catch(e){this.fail(e);this.r.render(this.scene,this.camera);}}
   night(k){if(this.grade)this.grade.uniforms.night.value=k;}
-  stats(){return {on:this.on,failed:this.failed,grade:!!(this.on&&this.grade),passes:this.on?this.composer.passes.map(p=>p.constructor.name):[]};}
+  stats(){return {k:this.k,on:this.on,failed:this.failed,grade:!!(this.on&&this.grade),passes:this.on?this.composer.passes.map(p=>p.constructor.name):[]};}
 }

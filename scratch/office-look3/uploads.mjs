@@ -1,0 +1,9 @@
+// node uploads.mjs : how much 3D data goes to the graphics chip again, picture by picture, standing then walking down the street. Under a minute.
+import {launch,pageUrl} from './lib.mjs';const b=await launch({w:160,h:90,port:9476});
+if(!await b.open(pageUrl()+'?q=low&t=11'+(process.env.Q||'')))throw new Error(b.errors.join('|'));
+const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;${js}})().then(x=>JSON.stringify(x??null))`));
+await J(`g.pause(true);const gl=g.renderer.getContext(),bd=gl.bufferData,U=window.__U={mb:0,n:0,ms:0,why:{}};gl.bufferData=function(t,d,u){const t0=performance.now();bd.apply(this,arguments);const m=(d&&d.byteLength||+d||0)/1048576;U.mb+=m;U.n++;U.ms+=performance.now()-t0;if(m>.3){const k=(new Error().stack||'').split('\\n').slice(2,9).map(s=>(/at (\\S+)/.exec(s)||[])[1]).join('<');U.why[k]=(U.why[k]||0)+m;}};
+  const M=g.merge();window.__B=()=>{const o=[];g.scene.traverse(m=>{if(/^merged-/.test(m.name))o.push(m.uuid)});return o;};`);
+const run=async(name,n,move)=>{const r=await J(`const U=window.__U,rows=[];let big=0,tot=0,ms=0,names={};let prev=new Set(window.__B());for(let i=0;i<${n};i++){${move?`g.P.x+=${move[0]};g.P.z+=${move[1]};g.snapCam();`:''}U.mb=U.n=U.ms=0;g.step(.05);g.render(.05);tot+=U.mb;ms+=U.ms;if(U.mb>2){big++;rows.push([i,+U.mb.toFixed(1),U.n,U.ms|0]);}g.scene.traverse(m=>{if(/^merged-/.test(m.name)&&!prev.has(m.uuid)){prev.add(m.uuid);names[m.name]=(names[m.name]||0)+1;}});if(i%10===9)await new Promise(r=>setTimeout(r,60));}
+  const w=Object.entries(U.why).sort((a,b)=>b[1]-a[1]).slice(0,3);U.why={};return {tot:tot|0,ms:ms|0,big,rows:rows.slice(0,14),names:Object.entries(names).sort((a,b)=>b[1]-a[1]).slice(0,10),w}`);console.log('\n'+name,JSON.stringify(r).slice(0,1500));};
+await run('settling',60);await run('standing',100);await run('walking',120,[0,.25*1.2]);await run('back',120,[0,-.25*1.2]);b.close();process.exit(0);

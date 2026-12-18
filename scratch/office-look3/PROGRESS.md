@@ -314,6 +314,19 @@ guard; check interiors with `VIEWS='[...]' node preview-interior.mjs penthouse <
 - Checks: test-post, test-areas, test-street, test-health (+GAME), test-traffic-sim, test-traffic, test-office, test-penthouse: all pass.
 - Next: compressed GPU textures (KTX2) so true 4K fits a tablet, then the Savage Lands island (REQUESTS).
 
+## Done 2026-12-18 (night): the lag on his device ("Lagging like crazy tho"; he OK'd all 4 and publishing)
+Full quality had only ever been tested at q=low; on his device it drew up to 3x3 dots per point through every pass, every picture.
+1. `post.js`: only the scene buffer is multisampled (2 samples on dense screens, 4 on plain ones; the second buffer had 4 too), contact
+   shade at half size, no second antialiasing of the canvas on dense screens; sun shadows every other picture (`shadowEvery`, main.js).
+2. Smart sharpness (`smooth.js`, `?smooth=0` off): full while he stands still (down to .7 only if even that is under ~16 a second), as low
+   as .5 while moving, only as far as his device needs; learned value in localStorage `city-sharp`. He agreed to this trade-off.
+3. Streaming 130 m in / 220 m out (was 200 / 380). Downtown's buildings, roads and the Tower still stay loaded.
+4. Starting spot: a saved spot counts only with the current `MAP_V` (main.js; raise it whenever places move), and only if it's on open
+   ground; otherwise downtown. Likely cause of "a place that looks like a sunset", not reproduced on his device.
+Also: shader reports are only asked for at q=low (they made the chip wait at every new material).
+Checks: `test-smooth.mjs`, `test-sharp.mjs` (PART=picture|spot1|spot2|spot3), `shot-sharp.mjs`, `cpu.mjs`, `uploads.mjs`. test-areas' bridge
+sign walk missed 1 of 4 runs, passed the rest. NOT measured on a real phone or tablet: how smooth it is now is his to say; ask which device.
+
 ## Done 2026-12-18 (late): the slowness, A.R.A. finished
 - `src/merge.js`: everything sharing a material is drawn in one go (kits, street, cars, loose furniture, multi-material pieces; colour,
   wheels and fades ride along). Draws: suburbs 1,082 -> 237, downtown 775 -> 235-306, office inside 1,338 -> 446. `?merge=0` = the old way.

@@ -8,11 +8,11 @@
 //             the animation library, the office personas' light bodies, the city's facades / roads / ground and any material
 //             whose meshes are within STREAM_R of him
 //   later   - right after the start set: the office's photo skies (or at once if he rides up first)
-//   near    - whenever the player or the camera comes within STREAM_R (R_IN, 200 m) of them: the estates' furniture (every place()
+//   near    - whenever the player or the camera comes within STREAM_R (R_IN, 130 m) of them: the estates' furniture (every place()
 //             copy is its own zone), every photo material by the bounding boxes of the meshes that use it (Wayne Manor's
 //             ashlar, Doom's castle stone, the villa's travertine, the lab's epoxy...), and the city residents' light bodies
 //   close   - a persona's full-detail body within CHAR_PREFETCH (40 m, rigged.js); it shows inside LOD_NEAR (9 m) as before
-// ...and it all unloads again, GTA style, once both the player and the camera have been beyond R_OUT (380 m; a full body beyond
+// ...and it all unloads again, GTA style, once both the player and the camera have been beyond R_OUT (220 m; a full body beyond
 // CHAR_UNLOAD, 80 m) for UNLOAD_S (3 s): furniture leaves the scene and its geometries / materials / textures are disposed, a
 // streamed material goes back to its swatch, a full body back to the light one. The browser's HTTP cache keeps the files (the
 // server sends hashed files as immutable), so coming back reloads from the phone, not the network. Never unloaded: the office and
@@ -23,7 +23,7 @@ import * as THREE from 'three';
 const W=typeof window!=='undefined'?window:{};
 export const PACK=W.__PACK||{};const INFO=W.__PACKINFO||null;
 export const STREAMED=!!INFO;
-export const STREAM_R=200;
+export const STREAM_R=130;   // 200 until 2026-12-18: too much of downtown stayed loaded at once on his device
 const q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
 export const EAGER=!STREAMED||q.get('stream')==='all'||(q.has('capture')&&!q.has('stream'));
 // asset path ('assets/…' or '../../assets/…', as the code names it) -> URL
@@ -59,7 +59,7 @@ export async function ready(){let n;do{n=pending.length;await Promise.all(pendin
 // ---- zones, GTA style: load when the player or the camera comes within rIn of the box (x0,z0)-(x1,z1); unload once both have
 // been beyond rOut for UNLOAD_S seconds (hysteresis: walking back and forth along one edge never thrashes). load() may return a
 // promise; unload() runs only after the load finished and only if he is still away.
-export const R_IN=STREAM_R,R_OUT=380,UNLOAD_S=3;
+export const R_IN=STREAM_R,R_OUT=220,UNLOAD_S=3;
 const zones=[];
 export function whenNear(x0,z0,x1,z1,load,unload=null,rIn=R_IN,rOut=R_OUT){const z={x0:Math.min(x0,x1),z0:Math.min(z0,z1),x1:Math.max(x0,x1),z1:Math.max(z0,z1),rIn,rOut,load,unload,
     state:'out',loaded:false,outT:0,p:null};z.area=areaOfZone(z);

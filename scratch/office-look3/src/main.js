@@ -27,7 +27,7 @@ import {SimBody} from './simBody.js';
 import {Drive} from './drive.js';import {Side} from './side.js';import {reachNear} from './pick.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
 import {TalkHold,crowdKeeper,residentKeeper,walkerKeeper,actorKeeper,personaKeeper} from './talkhold.js';
 import {maskUrl} from './icons.js';
-import {Post} from './post.js';
+import {Post} from './post.js';import {Smooth} from './smooth.js';
 import {Merge,canMerge} from './merge.js';
 import {StreetKit} from './street.js';
 import {Marina} from './marina.js';
@@ -44,13 +44,16 @@ const mobile=q.get('q')==='low';
 const $=id=>document.getElementById(id);
 stream.showProgress($('loadMsg'));   // streamed build: "Loading the city… 37%" while the start set comes in
 const canvas=$('c');
-let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:q.has('capture')});}catch(e){document.getElementById('load').innerHTML='<div style="padding:24px;text-align:center">This preview needs WebGL, which this browser has turned off. Try Chrome or Safari with hardware acceleration on.</div>';throw e;}
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile&&!((devicePixelRatio||1)>=1.75),powerPreference:'high-performance',preserveDrawingBuffer:q.has('capture')});}catch(e){document.getElementById('load').innerHTML='<div style="padding:24px;text-align:center">This preview needs WebGL, which this browser has turned off. Try Chrome or Safari with hardware acceleration on.</div>';throw e;}
 let pr=Math.min(devicePixelRatio||1,mobile?1.5:3);if(q.get('pr'))pr=+q.get('pr');renderer.setPixelRatio(pr);
 // texture filtering at the device's best (owner, 2026-12-18: "make everything look 4k"): roads, floors and walls seen at a slant stay
 // sharp instead of smearing; every texture made from here on (GLBs included) takes it. ?q=low keeps 4.
 THREE.Texture.DEFAULT_ANISOTROPY=mobile&&!q.has('hitex')?4:q.get('aniso')?+q.get('aniso'):Math.max(4,renderer.capabilities.getMaxAnisotropy()||4);
 renderer.outputColorSpace=THREE.SRGBColorSpace;toneMap(renderer);renderer.toneMappingExposure=.95*TM_GAIN;
+renderer.debug.checkShaderErrors=mobile||q.has('gldebug');   // asking the graphics chip for its report on every new material makes it stop and wait (a hitch); only the test page asks
 renderer.shadowMap.enabled=SHADOWS;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+// the sun's shadows are redrawn every other picture (every third when his device is struggling), not every one
+const shadowEvery=(!mobile||q.get('smooth')==='1')&&!q.has('capture')&&!q.get('still')&&q.get('shadows')!=='all';let shadowN=0,sharp=null;
 const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(52,1,.5,4200);const post=new Post(renderer,scene,camera,{mobile,q});
 function resize(){const w=q.get('w')?+q.get('w'):innerWidth,h=q.get('h')?+q.get('h'):innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof post!=='undefined'&&post)post.setSize();}
 addEventListener('resize',resize);resize();
@@ -161,7 +164,10 @@ let play=null;   // the life sim in the world (made below, once the scene is rea
 const others=()=>['tarell','dion'].filter(id=>id!==life.s.player);
 const nameOf=id=>PLAYABLE[id]?PLAYABLE[id].name:((play&&play.sim.person(id))||{}).name||id;
 // where someone not yet played starts: at their household's door (homes not built yet start downtown, by Empire Tower)
-const posFor=id=>{const c=life.s.chars[id];if(c&&c.pos)return c.pos;if(DEFPOS[id])return DEFPOS[id];const h=((play&&play.sim.person(id))||{}).home;const base=h==='dion'?{...DEFPOS.dion,home:'dion'}:{...DEFPOS.tarell,home:'tarell'};
+// a saved spot counts only on the map it was saved on (owner, 2026-12-18: "standing in a place that looks like a sunset": his last spot
+// was from the old map). Raise MAP_V whenever places or rooms move: everyone then starts at their usual place once.
+const MAP_V=2,spotOk=p=>!!(p&&p.map===MAP_V&&Number.isFinite(p.x)&&Number.isFinite(p.z));
+const posFor=id=>{const c=life.s.chars[id];if(c&&spotOk(c.pos))return c.pos;if(DEFPOS[id])return DEFPOS[id];const h=((play&&play.sim.person(id))||{}).home;const base=h==='dion'?{...DEFPOS.dion,home:'dion'}:{...DEFPOS.tarell,home:'tarell'};
   // their own spot near it, never on top of Mr. Burrus or Dion: a few metres out on a circle, the angle from their id
   let k=0;for(const c of String(id))k=(k*31+c.charCodeAt(0))>>>0;const a=(k%360)*Math.PI/180,r=3.2+(k%5)*.6;
   const x=base.x+Math.cos(a)*r,z=base.z+Math.sin(a)*r,nn=world.nav&&world.nav.nearest(x,z,8);return {...base,x:nn?nn[0]:x,z:nn?nn[1]:z};};
@@ -782,7 +788,7 @@ function npcBody(n){if(!stand||stand.n!==n){dropStand();const f=makeFigure({shir
 function dropStand(){if(!stand)return;scene.remove(stand.fig);stand.n.hidden=false;stand=null;}
 function updateStand(dt){if(!stand)return;const n=stand.n;if(P.mode!=='city'||Math.hypot(n.x-P.x,n.z-P.z)>9||(n.talking<=0&&!dlgOpen&&!socialBusy&&!pie.open))return dropStand();
   stand.fig.position.set(n.x,groundY(n.x,n.z),n.z);stand.fig.rotation.y=n.yaw;stand.fig.userData.setPose({moving:false},dt);}
-function partnerPos(c){if(!c)return null;if(c.kind==='char'){const ch=life.s.chars[c.id];if(!ch)return null;if(!ch.pos)ch.pos={...posFor(c.id)};return ch.pos;}return c.ent;}
+function partnerPos(c){if(!c)return null;if(c.kind==='char'){const ch=life.s.chars[c.id];if(!ch)return null;if(!spotOk(ch.pos))ch.pos={...posFor(c.id),map:MAP_V};return ch.pos;}return c.ent;}
 // Who he is talking to stays in front of him, facing him, while the conversation lasts (owner, 2026-12-13: they walked away
 // while still "talking"): the dialogue, the pie menu, the chat window beside them or a social action still playing keep them;
 // when all of that is over (or he walks off) they go back to what they were doing.
@@ -819,7 +825,7 @@ function updateOther(dt){const me=life.s.player;figFor(me).visible=!(P.act&&P.ac
 function pickOther(h){for(const id of others()){const pos=posFor(id);if(figs[id].visible&&Math.hypot(pos.x-h.x,pos.z-h.z)<1.4)return id;}return null;}
 function talkToChar(id){const pos=posFor(id),nm=nameOf(id);walkTo(pos.x,pos.z,()=>{P.yaw=Math.atan2(pos.x-P.x,pos.z-P.z);
   const d={who:nm,text:id==='dion'?'Dion nods. "What\'s good?"':'"What\'s up?"',options:[{label:'💬 Social…',k:'social'},{label:'▶ Play as '+nm,k:'swap'},{label:'Goodbye',end:true}]};
-  openDialogue(d,withSocial({id,name:nm,ent:charG[id],kind:'char',body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{const ps=life.charOf(id).pos||(life.charOf(id).pos={...posFor(id)});ps.yaw=y;}}},op=>{if(op.k==='swap'){later(()=>{closeDialogue();switchPlayer(id);},10);return{text:'Switching…',opts:[]};}return{text:''};},d));},1.6);}
+  openDialogue(d,withSocial({id,name:nm,ent:charG[id],kind:'char',body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{const ch=life.charOf(id),ps=spotOk(ch.pos)?ch.pos:(ch.pos={...posFor(id),map:MAP_V});ps.yaw=y;}}},op=>{if(op.k==='swap'){later(()=>{closeDialogue();switchPlayer(id);},10);return{text:'Switching…',opts:[]};}return{text:''};},d));},1.6);}
 function placeAs(pos){home=homes[pos.home]||homes.tarell;P.home=homes[pos.home]?pos.home:'tarell';if(pos.mode==='home'&&home.furnishNow)home.furnishNow();if(home.setFloor)home.setFloor(pos.mode==='home'?pos.floor||0:0);setMode(pos.mode||'city');P.x=pos.x;P.z=pos.z;P.yaw=pos.yaw||0;P.path=null;const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}snapCam();}
 // a switch asked for while a loading screen or another switch is still going waits for it, then goes through (it used to be
 // dropped without a word: ▶ Play during a load did nothing)
@@ -828,9 +834,9 @@ function switchPlayer(to){to=to||otherId();if(busy){clearTimeout(switchWait);swi
   if(!PLAYABLE[to]&&!(play&&play.sim.canPlay(to))){status(nameOf(to)+" can't be played.");return;}
   const tp=posFor(to),nm=nameOf(to);life.charOf(to);
   // they're in another area: the loading screen, then play on as them where they are
-  if(areaOfPos(tp)!==area){life.charOf(from).pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};life.s.player=to;player=figFor(to);life.lastHour=null;life.touch();life.save(true);play.sim.save&&play.sim.save();
+  if(areaOfPos(tp)!==area){life.charOf(from).pos={map:MAP_V,mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};life.s.player=to;player=figFor(to);life.lastHour=null;life.touch();life.save(true);play.sim.save&&play.sim.save();
     return goArea({mode:tp.mode||'city',x:tp.x,z:tp.z,yaw:tp.yaw||0,home:tp.home,label:nm},{msg:'Now playing '+nm+'.'});}
-  busy=true;closeDialogue();if(selected)deselect();life.charOf(from).pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};
+  busy=true;closeDialogue();if(selected)deselect();life.charOf(from).pos={map:MAP_V,mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};
   fadeTo(1,450);later(()=>{life.s.player=to;player=figFor(to);placeAs(posFor(to));life.lastHour=null;life.touch();life.save(true);fadeTo(0,600);busy=false;status('Now playing '+nm+'.');},500);}
 const ui=new LifeUI({api,life,PERSONAS,ORDER:['jarvis',...ORDER],toast,status,onSwitch:()=>play.ui.show('house'),mount:document.body});uiRef=ui;if(early.length)ui.notify(early.splice(0));
 // the chat box beside a persona (talkbox.js); the phone's Messages opens it too, docked at the side
@@ -937,7 +943,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
   drive.update(dt);side.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
   streamT-=dt;if(streamT<=0){streamT=.25;if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};updatePlayer(dt);talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={map:MAP_V,mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};updatePlayer(dt);talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
     const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;if(drive.driving&&drive.car)T.blockers.push({x:drive.car.x,z:drive.car.z,r:1.1});else T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
     T.peds.length=0;const cx=camera.position.x,cz=camera.position.z;for(const p of crowd.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
     if(residents)for(const p of residents.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
@@ -974,11 +980,17 @@ function applyTouch(dt){applyReach(dt);if(touchScene&&touchScene.t>touchScene.se
 function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
   needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
+  if(shadowEvery&&!snap){const m=renderer.shadowMap;m.autoUpdate=false;if(shadowN--<=0){m.needsUpdate=true;shadowN=sharp&&sharp.move<=.6?2:1;}}else renderer.shadowMap.autoUpdate=true;
   post.render();talkTick();}
 function talkTick(){
   if(chatFocus){if(talkKeep)talkKeep();if(Math.hypot(chatFocus.x()-P.x,chatFocus.z()-P.z)>16){closeChat();chatFocus=null;chatFrac=0;camera.clearViewOffset();}return;}
   if(!talk.open){if(!chatFrac)talkKeep=null;return;}if(talkKeep)talkKeep();const n=talk.near&&talk.near();if(n&&Math.hypot(n[0]-P.x,n[1]-P.z)>16){talk.close();return;}talk.place();}
-function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(creator&&creator.open&&!window.__paused){creator.frame(dt,renderer);}else if(!window.__paused){step(dt);render(dt);
+// smart sharpness (smooth.js): full while he stands still, as much as his device keeps smooth while he or the view moves
+if(post.on&&(q.get('smooth')==='1'||!mobile&&!q.has('capture')&&!q.get('pr')&&q.get('smooth')!=='0')){let sv=null;try{sv=JSON.parse(localStorage.getItem('city-sharp')||'null');}catch(e){}sharp=new Smooth({ratio:pr,saved:sv});post.scale(sharp.k);}
+const _cp=new THREE.Vector3(),_cq=new THREE.Quaternion();let sharpSaved='';
+function sharpTick(ms){if(!sharp)return;const mv=P.moving||camera.position.distanceToSquared(_cp)>1e-5||1-Math.abs(camera.quaternion.dot(_cq))>1e-7;_cp.copy(camera.position);_cq.copy(camera.quaternion);
+  const k=sharp.tick(ms,mv);if(k){post.scale(k);const s=JSON.stringify(sharp.save());if(s!==sharpSaved){sharpSaved=s;try{localStorage.setItem('city-sharp',s);}catch(e){}}}}
+function frame(now){const ms=now-lastFrame,dt=Math.min(.05,ms/1000);lastFrame=now;if(creator&&creator.open&&!window.__paused){renderer.shadowMap.autoUpdate=true;creator.frame(dt,renderer);}else if(!window.__paused){step(dt);render(dt);sharpTick(ms);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);post.setSize();slow=.02;}}requestAnimationFrame(frame);}
 // ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
 const drive=new Drive({sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
@@ -1015,12 +1027,13 @@ await life.load().catch(e=>console.warn('life load failed',e&&e.message));
 play.loaded();
 // whoever he was playing last time (Mr. Burrus, Dion, or anyone in a household); someone no longer in the game falls back to him
 if(life.s.player!=='tarell'){if(PLAYABLE[life.s.player]||play.sim.canPlay(life.s.player))player=figFor(life.s.player);else life.s.player='tarell';}
-{const pos=life.me.pos;if(pos&&!q.has('capture'))placeAs(pos);else{setMode('city');snapCam();}}hint();cam.yaw=0;cam.pitch=.95;cam.dist=P.mode==='city'?34:cam.dist;ui.start();
+const START={x:P.x,z:P.z,yaw:P.yaw};function startDowntown(){home=homes.tarell;P.home='tarell';setMode('city');Object.assign(P,START);P.path=null;snapCam();}
+{const pos=life.me.pos;let ok=false;if(spotOk(pos)&&!q.has('capture')){try{placeAs(pos);const n=navFor();ok=!!(n&&n.at(P.x,P.z)&&Math.hypot(P.x-pos.x,P.z-pos.z)<8);}catch(e){console.warn('last spot',e&&e.message);}}if(!ok)startDowntown();}hint();cam.yaw=0;cam.pitch=.95;cam.dist=P.mode==='city'?34:cam.dist;ui.start();
 // the start set: every streamed material and the estates' furniture are zones now; whatever is near where he stands loads before
 // the city shows (with the progress bar), the rest streams in as he gets close
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
-window.__game={merge:()=>merge,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
