@@ -43,7 +43,7 @@ import{refreshNewsBrief}from '../services/newsWire';
 import{jobProgress}from '../services/jobEta';
 import{tlChartModel,tlSnapshot,tlFormatSnapshot,tlPlaceOrder,tlClosePosition,tlModifyPosition,tlPositions,MAX_QTY,MAX_OPEN_POSITIONS}from '../services/tradeLocker';
 import{recordTradeOpen,reconcileOpenTrades,traderJournalBlock,setStrategy,setTradeReview,TRADER_ID}from '../services/tradeJournal';
-import{loadKeys,loadGitHubToken}from '../services/keyStore';
+import{loadBackend,loadKeys,loadGitHubToken}from '../services/keyStore';
 import useEmpireStore from '../store/useEmpireStore';
 import{useIsFocused,useFocusEffect,CommonActions}from '@react-navigation/native';
 import OfficeScene from './command/OfficeScene';
@@ -1675,6 +1675,9 @@ export default function CommandScreen({navigation,route,embed}){
         vizRef.personaId=pid;vizRef.color=p.color;vizRef.speaking=true; // orb lights up the moment tokens start
         // When not voicing, type the reply into the bubble live as tokens arrive.
         // When voicing, hold the text hidden and let speakWithReveal sync it to speech.
+        // With his server linked, a typed reply is shown once it has been checked (followFinal below), never word by word before that:
+        // a line that turns out false must not flash by (owner, 2026-12-19: "I only want to see truth"). No server = live as before.
+        const held=!isGroup&&!willVoice&&!!(await loadBackend().catch(()=>null));
         let raw='',lastPatch=0;
         const onDelta=willVoice?null:(t)=>{
           raw+=t;
@@ -1682,7 +1685,7 @@ export default function CommandScreen({navigation,route,embed}){
           const now=Date.now();
           if(now-lastPatch<45)return; // throttle re-renders; the post-await patch flushes the tail
           lastPatch=now;
-          const shown=(stripCommands(raw)||'').replace(/\[[A-Z_]+:?[^\]]*$/,'').trimEnd();
+          const shown=held?'◇ writing…':(stripCommands(raw)||'').replace(/\[[A-Z_]+:?[^\]]*$/,'').trimEnd();
           patch(m=>({...m,content:shown,revealed:shown.length}));
         };
         // J.A.R.V.I.S. in his own chat runs on Claude Code; his bubble shows what it's doing until he answers.
@@ -2124,9 +2127,15 @@ export default function CommandScreen({navigation,route,embed}){
           const owed=promisedHandoffs(display,handoffNames(),pid).filter(id=>!sent.has(id));
           if(owed.length)pushSystemMsg(`— ⚠️ nothing was actually sent to ${owed.map(id=>getPersona(id)?.name||id).join(' or ')} this turn, although ${p.name} says so — ask again —`);
         }
+        // The last look before it's voiced or saved: words that aren't true come back rewritten (server/replyCheck.js) and take their
+        // place, so he never hears or keeps a false line. Still says it'll check: the server brings the answer back on Telegram.
+        if(display&&!isGroup&&!myAbort.signal.aborted){
+          const r=await followFinal(pid,display,text,scanTags(response||'').map(t=>t.name)).catch(()=>null);
+          if(r&&r.replace){display=(stripCommands(String(r.replace))||'').trim()||display;patch(m=>({...m,content:display,revealed:willVoice?0:display.length,streaming:false}));}
+          else if(r&&r.notice)pushSystemMsg(`— ⚠️ ${r.notice} —`);
+          if(r&&r.scheduled)pushSystemMsg(`— ${p.name} will come back with the answer on Telegram in a couple of minutes —`);
+        }
         if(display){replies.push({name:p.name,text:display});lastSpokenRef.current=display;}
-        // Still says it'll check: the server brings the answer back to him by itself (on Telegram).
-        if(display&&!isGroup)followFinal(pid,display,text,scanTags(response||'').map(t=>t.name)).then(r=>{if(r&&r.notice)pushSystemMsg(`— ⚠️ ${r.notice} —`);if(r&&r.scheduled)pushSystemMsg(`— ${p.name} will come back with the answer on Telegram in a couple of minutes —`);}).catch(()=>{});
         // A tag that fails must not cost the reply its voice: it used to throw out
         // of the turn here, before speakWithReveal, so the answer landed as one
         // silent block of text.

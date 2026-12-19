@@ -40,10 +40,10 @@ const START5 = Array.from({ length: 5 }, (_, i) => `[WORKER_START: code | job ${
   S.plainScript = ['They are all running now, sir.']; // still claims after the round
   let r = await turn('go put all five on it');
   assert.strictEqual(S.engine.length, 1, 'the engine is never re-entered for the claim round');
-  assert.strictEqual(S.plain.length, 1, 'one claim round on the plain model');
+  assert.ok(S.plain.length >= 1, 'the claim rounds run on the plain model');
   assert.match(S.plainPrompts[0], /nothing ran/);
   assert.match(S.plainPrompts[0], /Never mention this note, flags, alarms, tool results or server notes/, 'round never talks about checks or flags');
-  assert.match(warns(r), /did NOT happen/, 'still empty -> the reply says plainly it did not happen');
+  assert.ok(!/running now/i.test(r.text + warns(r)) && /not been done/.test(r.text), 'still empty -> only the truth goes out: ' + r.text);
   assert.doesNotMatch(warns(r), /Claude Code/, 'the plain model wrote the final reply: no engine tick');
   assert.strictEqual(S.filed.length, 1, 'repair filed on his own top-level message');
   assert.strictEqual(S.filed[0].purpose, 'claimfix');
@@ -61,7 +61,7 @@ const START5 = Array.from({ length: 5 }, (_, i) => `[WORKER_START: code | job ${
   reset();
   S.plainScript = ['Running them now, sir.'];
   r = await turn('[SENT ON YOUR OWN — an app job]', { reply: 'All five are running now, sir.', queue: true });
-  assert.match(warns(r), /did NOT happen/);
+  assert.ok(/not been done/.test(r.text) && !/did NOT happen/.test(warns(r)), 'only the truth goes out: ' + r.text);
   assert.strictEqual(S.filed.length, 0, 'no repair from a bot-sent / given turn');
   assert.strictEqual(S.engine.length, 0, 'the app job reply path never re-enters the engine either');
 
@@ -90,7 +90,7 @@ const START5 = Array.from({ length: 5 }, (_, i) => `[WORKER_START: code | job ${
   S.jobs = [{ id: '3', status: 'done', startedAt: Date.now() - 3 * 3600e3 }]; // long finished: does not
   S.engineScript = ['All five are running now, sir.']; S.plainScript = ['All five are running now.'];
   r = await turn('status?');
-  assert.match(warns(r), /did NOT happen/);
+  assert.ok(/not been done/.test(r.text) && !/did NOT happen/.test(warns(r)), 'only the truth goes out: ' + r.text);
 
   // 4. A Start card (his message wasn't a go) is NOT a "started / running" receipt, but is one for "I've put up a Start card".
   reset();
@@ -98,8 +98,8 @@ const START5 = Array.from({ length: 5 }, (_, i) => `[WORKER_START: code | job ${
   S.engineScript = ['[WORKER_START: code | fix | do it]', "I've started it, sir, and it's running now."];
   S.plainScript = ["I've started it and it's running now."];
   r = await turn('the chart is broken');
-  assert.strictEqual(S.plain.length, 1, 'a card is not a started job: claim round');
-  assert.match(warns(r), /did NOT happen/, 'started claim with only a card behind it is flagged');
+  assert.ok(S.plain.length >= 1, 'a card is not a started job: claim round');
+  assert.ok(/not been done/.test(r.text) && !/did NOT happen/.test(warns(r)), 'only the truth goes out: ' + r.text);
   reset();
   S.gate = { run: false, confirm: { id: 'c1', label: 'Start: fix?', detail: 'x' }, text: 'WORKER_START: NOT STARTED — card up.' };
   S.engineScript = ['[WORKER_START: code | fix | do it]', "I've put up a Start card for it, sir; it's waiting on your go."];
@@ -144,7 +144,7 @@ const START5 = Array.from({ length: 5 }, (_, i) => `[WORKER_START: code | job ${
   assert.strictEqual(out.claim, '', 'app: a running job covers it');
   S.jobs = []; S.filed = [];
   out = await sh.followClaims('jarvis', 'All five are running now, sir.', 'go start all five', true, []);
-  assert.match(out.notice, /did NOT happen/, 'app final: the notice');
+  assert.ok(/not been done/.test(out.replace) && /not been done/.test(out.notice), 'app final: the true text takes its place');
 
   // 7. The source says engine turns are audited and the engine isn't re-entered.
   const src = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8');

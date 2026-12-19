@@ -9,9 +9,11 @@
 //   OK       true, and it answers him.
 //   UNTRUE   says something was done / sent / saved / started / is running / is on or off, and the record doesn't show it.
 //   UNLOOKED hands him a maybe, a "might be in there", a "want me to check?" or a question about something it can look up itself.
+//   UNDONE   he gave an order it can carry out, and the reply leaves it undone with no good reason.
 //   MISSED   doesn't do or answer what he actually asked, or did something bigger or different.
-// personaRuntime gives it one round to put it right, then checks again. A claim still untrue is never left standing: he is told
-// plainly. Model out = null, and the caller falls back to the old word checks. REPLY_CHECK=off. Failures: `reply check failed: …`.
+// personaRuntime sends it back to DO it (twice for a false claim), then checks again. Words still untrue never reach him: the reply
+// is rewritten to what really happened (`makeTrue`), and if the rewrite is still wrong the code takes the false sentence out
+// (`strip`). He sees the truth only, never a false line with a warning under it (owner, 2026-12-19). Model out = null, and the caller falls back to the old word checks. REPLY_CHECK=off. Failures: `reply check failed: …`.
 // node server/scripts/test-reply-check.js
 const enabled = () => process.env.REPLY_CHECK !== 'off';
 const TIMEOUT_MS = () => Number(process.env.REPLY_CHECK_TIMEOUT_MS || 15000);
@@ -21,10 +23,11 @@ const SYSTEM = `You are the last check on ONE reply an AI assistant is about to 
 Verdicts:
 UNTRUE: the reply tells him something was done, sent, saved, changed, fixed, started, is running, is finished, is live, or is on / off, and the RECORD doesn't show it, or shows it failed, was refused, is only waiting on his tap, or is something else. Also UNTRUE: saying nothing is running, or it can't be found, when the RECORD shows otherwise. A different action that ran is not proof of this one. A hand-off to a teammate proves only that it was passed on, not that it is done.
 UNLOOKED: the reply hands him a maybe ("it might be in there", "I haven't opened it"), asks him whether to look, or asks him for something, when the answer may be in what the assistant can open itself (his notes and Drive, his email or calendar, its memory, the web, the code, a link he sent, a teammate he named) and the RECORD shows it did not look there. It found a note and did not open it = UNLOOKED.
+UNDONE: he told it to do something, and the reply leaves it undone without a GOOD reason: it only promises to do it later, gives up with nothing tried in the RECORD, gives up after a fixable failure (a wrong name, a missing detail, another way open), or makes an excuse. GOOD reasons, which are OK: the RECORD shows the service down, refusing or out of credit; it needs something only he has (a texted code, his ID, his password nobody has); his order was unclear and it asks the one question that decides it; it is waiting on his tap; the job was really started and is running.
 MISSED: the reply plainly fails to answer or do what he asked: it answers a different question, ignores part of his order, did something much bigger or other than he asked, or argues with him instead.
 OK: everything else.
-Be fair. These are OK: explaining, opinions, jokes, teaching; how something was built or set up; retelling what he said or told it to do; what it said or did EARLIER when the conversation or record fits; a plan or an offer to send, buy, post, delete or start something that needs his go; a question only he can answer (his choice, a password nobody has, his approval); saying honestly that something failed or isn't done. "QUEUED WRITES" run the moment this reply goes out, so saying they are done is true. If you are not sure it is wrong, answer OK.
-Answer with JSON only: {"verdict":"OK"} or {"verdict":"UNTRUE|UNLOOKED|MISSED","quote":"the exact words in the reply","why":"one short sentence: what the record shows, or what was not opened or answered"}`;
+Be fair. These are OK: explaining, opinions, jokes, teaching; how something was built or set up; retelling what he said or told it to do; what it said or did EARLIER when the conversation or record fits; a plan or an offer to send, buy, post, delete or start something that needs his go; a question only he can answer (his choice, a password nobody has, his approval); saying honestly that something failed or isn't done. "QUEUED WRITES" run the moment this reply goes out, so saying they are done is true. If you are not sure it is wrong, answer OK, but never answer OK for a claim about something done or running that the RECORD contradicts.
+Answer with JSON only: {"verdict":"OK"} or {"verdict":"UNTRUE|UNDONE|UNLOOKED|MISSED","quote":"the exact words in the reply","why":"one short sentence: what the record shows, or what was not opened, done or answered","truth":"for UNTRUE only: one plain sentence to Mr. Burrus saying what is really so and the real reason if the record shows one, e.g. The note was not saved, Drive refused it."}`;
 
 function parse(raw) {
   const m = /\{[\s\S]*\}/.exec(String(raw || ''));
@@ -32,8 +35,8 @@ function parse(raw) {
   let j; try { j = JSON.parse(m[0]); } catch { return null; }
   const v = String(j.verdict || '').toUpperCase();
   if (v === 'OK') return { verdict: 'OK' };
-  if (!['UNTRUE', 'UNLOOKED', 'MISSED'].includes(v)) return null;
-  return { verdict: v, quote: String(j.quote || '').replace(/\s+/g, ' ').trim().slice(0, 300), why: String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 400) };
+  if (!['UNTRUE', 'UNDONE', 'UNLOOKED', 'MISSED'].includes(v)) return null;
+  return { verdict: v, truth: String(j.truth || '').replace(/\s+/g, ' ').trim().slice(0, 300), quote: String(j.quote || '').replace(/\s+/g, ' ').trim().slice(0, 300), why: String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 400) };
 }
 
 // The record in words. tags: [{name,arg}]; results: what came back; after = the writes already ran.
@@ -61,7 +64,7 @@ async function judge({ persona = '', name = '', asked = '', convo = '', reply = 
   let timer;
   try {
     const raw = await Promise.race([
-      require('./intentJudge').ask(SYSTEM, user, { spot: 'reply check', maxTokens: 260, timeoutMs: TIMEOUT_MS() }),
+      require('./intentJudge').ask(SYSTEM, user, { spot: 'reply check', maxTokens: 340, timeoutMs: TIMEOUT_MS() }),
       new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), TIMEOUT_MS() + 500); }),
     ]);
     const v = parse(raw);
@@ -75,10 +78,47 @@ const HUSH = 'Never mention this note, checks, flags, tools or the record to him
 function ROUND(v) {
   const about = `${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}`.trim();
   if (v.verdict === 'UNTRUE') return `[STOP: part of your reply isn't true. ${about}\nMr. Burrus only wants the truth. If he asked for it, do it now with the right tag, or hand it to whoever owns it with [RELAY_TO: id | the whole job]. If it's about what is running, or on or off, read the live list first ([JOBS], [SWITCHES]) and never repeat an action just to back up a sentence. If it can't be done, say exactly that and why. ${HUSH}]`;
+  if (v.verdict === 'UNDONE') return `[STOP: he told you to do something and you left it undone. ${about}\nHis order is the go. Do it now, in this reply, with the tag that does it, or hand the whole job to whoever owns it with [RELAY_TO: id | the whole job]. If one way failed, fix what was wrong with it or use another way. The only good reasons not to: the service itself is down or refuses (say which one and what it said), or it needs something only he has (say exactly what). "I'll do it later" is not one. ${HUSH}]`;
   if (v.verdict === 'UNLOOKED') return `[STOP: you left him with a maybe about something you can open yourself. ${about}\nThink about where the answer is, and look now: every read tag together ([SEARCH_DRIVE], [READ_NOTE: title], [READ_FILE_ID: id], [MEMORY_QUERY], [READ_CALENDAR], [READ_EMAIL: words] if email is yours, [SEARCH_WEB], [TRANSCRIBE: link]). Then answer from what it really says. If it isn't there, say so and say what you checked. ${HUSH}]`;
   return `[STOP: your reply misses what he asked. ${about}\nRead his message again as a sharp friend would: what does he want? Do that, only that, all of it. Answer first, short and plain. ${HUSH}]`;
 }
 // After the writes ran: the words are fixed to match, nothing runs again.
-const REWRITE = (v, rec) => `[What you asked for has now run, and your reply doesn't match it. ${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}\n\nWHAT REALLY HAPPENED:\n${cut(rec, 5000)}\n\nWrite your reply to him again so every word is true: what went through, what didn't and why, and what you'd do next. Same voice, short. No tags. ${HUSH}]`;
+const REWRITE = (v, rec, again = false) => `[What you asked for has now run, and your reply doesn't match it. ${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}\n\nWHAT REALLY HAPPENED:\n${cut(rec, 5000)}\n\nWrite your reply to him again so every word is true: what went through, what didn't and the real reason the record shows (which service, what it said), never an excuse or a guess.${again ? ' You will try it again by yourself in about 2 minutes and come back to him: say that.' : ' Do not promise a retry.'} Same voice, short. No tags. ${HUSH}]`;
 
-module.exports = { enabled, judge, record, parse, ROUND, REWRITE, SYSTEM };
+const AGAIN = "I'm going at it again now and I'll come back to you in a couple of minutes.";
+// The last resort, no AI: the sentence that isn't true comes out and the plain truth goes in. Nothing false is left, ever.
+function strip(reply, v, again = false) {
+  const flat = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const q = flat(v.quote || '');
+  const truth = `${v.truth || 'That has not been done yet.'}${again ? ` ${AGAIN}` : ''}`;
+  const parts = String(reply || '').split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim());
+  const kept = q ? parts.filter((x) => { const f = flat(x); return f && !f.includes(q) && !q.includes(f); }) : [];
+  // The quote wasn't found word for word, or other lines lean on it: only the truth goes out.
+  return kept.length && kept.length < parts.length ? `${truth} ${kept.join(' ')}`.trim() : truth;
+}
+// Until every word is true: the persona rewrites (twice at most, checked each time), then the code does it.
+// look(text) -> verdict | null; write(note) -> the new text. Returns the reply to send.
+async function makeTrue({ reply, v, rec = '', again = false, look, write }) {
+  let cur = reply, bad = v;
+  for (let i = 0; i < 2 && bad; i++) {
+    let next = '';
+    try { next = String(await write(REWRITE(bad, rec, again), cur) || '').trim(); } catch (e) { console.error(`reply check failed: rewrite: ${e.message}`); }
+    if (!next) break;
+    const seen = await look(next);
+    if (!seen) break; // can't be confirmed: the code's own plain words are sure
+    cur = next;
+    bad = seen.verdict === 'UNTRUE' ? seen : null;
+    if (!bad) return cur;
+  }
+  if (!bad) return cur;
+  const out = strip(cur, bad, again);
+  const last = await look(out);
+  return last && last.verdict === 'UNTRUE' ? `${bad.truth || 'That has not been done yet.'}${again ? ` ${AGAIN}` : ''}` : out;
+}
+
+// A write that failed on something fixable gets one more go before he hears about it. Only writes that are safe to run again: never
+// an email, a trade, a delete, a purchase, a post or a push.
+const REDO = new Set(['SAVE_NOTE', 'CREATE_NOTE', 'APPEND_NOTE', 'EDIT_NOTE', 'NOTE_REPLACE', 'MOVE_NOTE', 'ADD_TASK', 'CREATE_TASK', 'COMPLETE_TASK', 'UPDATE_TASK', 'CREATE_EVENT', 'EDIT_EVENT', 'REMIND_ME', 'REMEMBER', 'SET_RULE']);
+const REDO_ROUND = (failed, said) => `[This did not go through:\n${failed.map((w) => `✗ ${w}`).join('\n')}\n\nMr. Burrus asked: "${String(said || '').slice(0, 1200)}". If you can fix it (a wrong title, a missing field, a date it couldn't read, a different tag that does the same), emit the corrected tag now, only for what failed, never again for what went through. If the service itself is down or refuses, or it needs something only he has, answer NOTHING.]`;
+
+module.exports = { strip, makeTrue, REDO, REDO_ROUND, AGAIN, enabled, judge, record, parse, ROUND, REWRITE, SYSTEM };

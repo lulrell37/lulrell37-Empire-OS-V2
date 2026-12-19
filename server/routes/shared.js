@@ -118,6 +118,13 @@ async function followLane(out, persona, reply, asked, final, tags) {
   } catch (e) { console.error(`lane check failed: app follow: ${e.message}`); }
 }
 
+// The app's final reply says something that isn't so: the same rewrite as Telegram, and the app shows this text instead.
+async function truthText({ persona, name, asked, reply, v, rec }) {
+  const RC = require('../replyCheck');
+  return RC.makeTrue({ reply, v, rec, look: (t) => RC.judge({ persona, name, asked, reply: t, rec }),
+    write: (note, cur) => require('../intentJudge').ask(`You are ${name}, writing to Mr. Burrus in your own voice. Fix your reply so every word is true. Answer with the new reply only, no tags.`, `He asked: "${String(asked).slice(0, 2000)}"\n\nYour reply:\n<<${cur}>>\n\n${note}`, { spot: 'true reply', maxTokens: 700, timeoutMs: 12000 }) });
+}
+
 async function followClaims(persona, reply, asked, final, tags) {
   const out = { claim: '', notice: '' };
   const cc = require('../claimCheck');
@@ -130,14 +137,16 @@ async function followClaims(persona, reply, asked, final, tags) {
     const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)` });
     if (v && v.verdict !== 'UNTRUE') { if (v.verdict === 'OK') await followLane(out, persona, reply, asked, final, tags); else if (!final) out.claim = RC.ROUND(v); return out; }
     if (v && !final) { out.claim = RC.ROUND(v); return out; }
-    if (v) { out.notice = `Not true yet: "${v.quote.slice(0, 120)}". ${v.why}`; return out; }
+    if (v) { out.replace = await truthText({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, v, rec: `${RC.record({ tags, running, after: true })}` }); out.notice = v.truth || 'That has not been done yet.'; return out; } // notice: an older app can't swap the text
     const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String), workerRecent: jobsToo ? await Promise.resolve().then(() => d().runtime.recentWorker()).catch(() => false) : false }), { jobs: jobsToo });
     if (!aud.empty.length) { await followLane(out, persona, reply, asked, final, tags); return out; }
     if (!final) { out.claim = cc.CLAIM_ROUND(aud.empty[0].said); return out; }
     const dx = cc.diagnose({ emitted: tags.map(String), finalReply: String(reply || '') });
     const name = (require('../personas').ROSTER[persona] || {}).name || persona;
     const filed = await cc.file({ persona, name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked, reply, at: Date.now(), tags: tags.map(String), relayed: '', notes: '', warnings: '' });
-    out.notice = cc.noticeLine(aud.empty, dx.cause, filed);
+    if (filed) console.log(`reply check: ${persona}: ${filed}`);
+    out.replace = await truthText({ persona, name, asked, reply, v: { verdict: 'UNTRUE', quote: aud.empty[0].said, why: 'nothing in the record shows it ran', truth: '' }, rec: RC.record({ tags, running, after: true }) });
+    out.notice = 'That has not been done yet.';
   } catch (e) { console.error(`claim check failed: app follow: ${e.message}`); }
   return out;
 }

@@ -66,7 +66,7 @@ export async function followNotes(pid,reply,asked,tags){
   catch{return{check:'',ask:'',claim:''};}
 }
 export async function followFinal(pid,reply,asked,tags){
-  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true,...(Array.isArray(tags)?{tags}:{})},timeoutMs:15000});}
+  try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true,...(Array.isArray(tags)?{tags}:{})},timeoutMs:25000});}
   catch{return{scheduled:false};}
 }
 

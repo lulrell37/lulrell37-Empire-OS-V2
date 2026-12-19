@@ -2224,7 +2224,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
-  let claimNotice = '';
+  let needTruth = null, comingBack = false; // still untrue after its chances: rewritten to the truth before he sees it
   let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
   const RC = require('./replyCheck');
   const recordNow = async (done = null) => RC.record({
@@ -2408,34 +2408,38 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         };
         const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0 || engineLooks > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr, started: sink.started || 0, startCards: sink.startCards || 0 });
         let aud = await look();
-        if (aud.v && ['UNLOOKED', 'MISSED'].includes(aud.v.verdict) && cantEligible) {
-          plainOnly = engineUsed; const before = reply;
-          try { await extraRound(RC.ROUND(aud.v), aud.v.verdict === 'UNLOOKED' ? 'Looking it up' : 'Getting it right'); }
+        for (let n = 0; n < 2 && aud.v && ['UNLOOKED', 'MISSED', 'UNDONE'].includes(aud.v.verdict) && cantEligible; n++) {
+          if (n && aud.v.verdict !== 'UNDONE') break; // an order left undone gets a second push; the rest one
+          plainOnly = !!engine; const before = reply;
+          try { await extraRound(RC.ROUND(aud.v), aud.v.verdict === 'UNLOOKED' ? 'Looking it up' : aud.v.verdict === 'UNDONE' ? 'Doing it' : 'Getting it right'); }
           finally { if (plainOnly && reply !== before) engineUsed = false; plainOnly = false; }
-          if (reply !== before) aud = await look();
+          if (reply === before) break;
+          aud = await look();
         }
-        if (aud.empty.length) {
+        for (let n = 0; n < 2 && aud.empty.length; n++) {
+          if (n && !(aud.v && cantEligible && budget.allow())) break;
           const said0 = aud.empty[0];
           // J.A.R.V.I.S.'s engine can't be re-entered mid-turn (it would run another long Claude Code turn and keep him waiting):
           // the round runs on his plain model with the same tags and the same persona prompt (2026-12-09).
-          plainOnly = engineUsed;
+          plainOnly = !!engine;
           const beforeRound = reply;
           try { await extraRound(aud.v ? RC.ROUND(aud.v) : cc.CLAIM_ROUND(said0.said), 'Doing what it said'); }
           catch (e) { console.error(`claim check failed: claim round: ${e.message}`); }
           finally { if (plainOnly && reply !== beforeRound) engineUsed = false; plainOnly = false; } // the plain model wrote the final reply: no "✓ Claude Code" on it
           aud = await look();
-          if (aud.empty.length) {
+          if (aud.empty.length && (n || !(aud.v && cantEligible && budget.allow()))) {
             const finalReply = stripCues(stripTags(reply));
             const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
             const filed = cantEligible ? await cc.file({
               persona, name: p.name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked: userText, reply: finalReply, at: Date.now(),
               tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
             }) : '';
-            claimNotice = aud.empty[0].why ? `Not true yet: "${String(aud.empty[0].said).slice(0, 120)}". ${aud.empty[0].why}${filed ? ` ${filed}` : ''}` : cc.noticeLine(aud.empty, dx.cause, filed);
+            if (filed) console.log(`reply check: ${persona}: ${filed}`);
+            needTruth = aud.v || { verdict: 'UNTRUE', quote: aud.empty[0].said, why: 'nothing in the record shows it ran', truth: '' };
             // NOBODY LEAVES HIM HANGING (owner, 2026-12-17: "if they say they will do something or check something I should
             // not have to guess if they are coming back"): the persona comes back on its own in 2 minutes and does it, or
             // says plainly what's stopping it. Its own follow-ups never schedule another (FOLLOW_PREFIX).
-            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) claimNotice += ' Coming back on it in 2 minutes.';
+            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) comingBack = true;
           }
         }
       } catch (e) { console.error(`claim check failed: ${e.message}`); }
@@ -2448,6 +2452,23 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // A fix-verify replay never acts: the write tags it emitted are listed, not run.
   const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
+  // Something he asked for failed on a thing it can fix (a wrong title, a missing field): one corrected go before he hears about it.
+  if (!replay && !inScene() && cantEligible && RC.enabled() && fx.warnings.length) {
+    const was = plainOnly; plainOnly = !!engine;
+    try {
+      const redo = await brain([...messages, { role: 'assistant', content: reply }, { role: 'user', content: RC.REDO_ROUND(fx.warnings, userText) }]);
+      const body = findTags(redo).filter((t) => RC.REDO.has(t.name)).map((t) => `[${t.name}${t.arg ? `: ${t.arg}` : ''}]`).filter((t) => !replies.join('\n').includes(t)).join('\n');
+      if (body) {
+        if (T) T.step('Trying again', 'fixing what failed');
+        const again = await applyEffects(body, deliver, persona, { ownerText: userText });
+        replies.push(body);
+        // Every failure fixed = the failures are history; otherwise they all stay in the record.
+        if (again.notes.length >= fx.warnings.length && !again.warnings.length) fx.warnings = [];
+        fx.notes.push(...again.notes); fx.warnings.push(...again.warnings); fx.confirms.push(...again.confirms);
+      }
+    } catch (e) { console.error(`reply check failed: ${persona}: second go: ${e.message}`); }
+    finally { plainOnly = was; }
+  }
   fx.notes.push(...sink.notes);
   fx.warnings.push(...sink.warnings);
   fx.confirms.push(...sink.confirms);
@@ -2460,20 +2481,22 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       fx.confirms = st.confirms; fx.notes.push(...st.notes); fx.warnings.push(...st.warnings); araAsk = st.ask;
     } catch (e) { console.error(`ara confirm failed: settle: ${e.message}`); fx.warnings.push(`couldn't settle her actions: ${e.message.slice(0, 120)}`); }
   }
-  // The reply was written before its writes ran. Something failed and the words still say it worked: the words are rewritten to
-  // what really happened, so neither the text nor her voice says "saved" over a failed save (2026-12-19).
-  if (!replay && !inScene() && RC.enabled() && fx.warnings.length && !claimNotice) {
+  // The reply was written before its writes ran. Whatever isn't true by now never reaches him: not the text, not the voice, and not
+  // as a false line with a warning under it (2026-12-19, server/replyCheck.js makeTrue).
+  const truthFor = async (v, look) => {
+    const rec = await recordNow(fx);
+    const was = plainOnly; plainOnly = !!engine;
     try {
-      const rec = await recordNow(fx);
-      const v = await RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(reply)), rec });
-      if (v && v.verdict === 'UNTRUE') {
-        const was = plainOnly; plainOnly = engineUsed;
-        try {
-          const fix = await brain([...messages, { role: 'assistant', content: reply }, { role: 'user', content: RC.REWRITE(v, rec) }]);
-          if (stripCues(stripTags(fix)).trim()) reply = stripTags(fix);
-        } finally { plainOnly = was; }
-      }
-    } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); }
+      reply = await RC.makeTrue({ reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(t)), rec })),
+        write: async (note, cur) => stripTags(await brain([...messages, { role: 'assistant', content: cur }, { role: 'user', content: note }])) });
+    } finally { plainOnly = was; }
+    judged = { verdict: 'OK' };
+  };
+  if (!replay && !inScene() && (needTruth || (RC.enabled() && fx.warnings.length))) {
+    try {
+      const v = needTruth || await RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(reply)), rec: await recordNow(fx) });
+      if (v && v.verdict === 'UNTRUE') await truthFor(v);
+    } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
   }
   const all = replies.join('\n');
   // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
@@ -2492,8 +2515,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (note) fx.notes.push(note);
   } catch (e) { console.error(`standing rule failed: ${e.message}`); }
   // The rule did not save but the reply says it did: he is told the truth (2026-12-10, BATMAN "Saved for good" after "over 600 characters").
-  if (sink && sink.ruleFailed && /\b(saved|locked in|locked it|permanent(?:ly)?|noted|stored|logged|it'?s (?:in|set)|written)\b/i.test(clean0(reply))) {
-    fx.warnings.push(`the standing rule did NOT save (${sink.ruleFailed}) — ignore any "saved" above; say it again shorter or in pieces`);
+  if (sink && sink.ruleFailed && !(judged && judged.verdict !== 'UNTRUE') && /\b(saved|locked in|locked it|permanent(?:ly)?|noted|stored|logged|it'?s (?:in|set)|written)\b/i.test(clean0(reply))) {
+    const t = `The rule did not save: ${sink.ruleFailed}. Say it again shorter or in pieces.`;
+    await truthFor({ verdict: 'UNTRUE', quote: '', why: t, truth: t }).catch(() => { reply = t; });
   }
   if (findTags(all).some((t) => /EVENT$/.test(t.name))) calendarFresh();
   for (const t of openTags(all)) {
@@ -2503,30 +2527,34 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // `clean` is what he reads and what history keeps.
   // Media (photos, generated images, diagrams, charts, files) from any round's
   // tags plus markdown images in the reply — the route sends them after the text.
-  const pulled = pullMarkdownImages(stripTags(reply));
+  let pulled = pullMarkdownImages(stripTags(reply));
   const media = [...mediaFromTags(findTags(all)), ...pulled.media, ...sink.media];
   let spoken = pulled.text;
   let clean = stripCues(spoken);
   // Said a note was saved without a note tag anywhere (hers or a relayed
   // persona's) — nothing was saved, and he should know.
   const noteRan = findTags(all).some((t) => NOTE_TAGS.has(t.name)) || [...fx.notes, ...fx.warnings].some((n) => /note/i.test(n));
+  const wrong = []; // the model check was out and the words claim something nothing did: only the truth goes out
   const trueAlready = judged && judged.verdict !== 'UNTRUE'; // read by meaning already: the word guesses below would only add a false alarm
   if (!trueAlready && !noteRan && !inScene() && require('./claimCheck').claimsNoteSaved(clean) && /\b(saved|created|made|wrote|added|put)\b[^.\n]{0,60}\bnotes?\b|\bnotes?\b[^.\n]{0,30}\b(saved|created)\b/i.test(clean)) {
-    fx.warnings.push('no note was actually saved this turn (no note tag ran) — tell me again and I\'ll save it');
+    wrong.push('No note was saved.');
   }
   // Same for T.A.L.O.N.'s account: real money rides on this one being true.
   const acctRan = findTags(all).some((t) => t.name === 'TRADE_ACCOUNT') || [...fx.notes, ...fx.warnings].some((n) => /\bTRADE_ACCOUNT\b|is now on the (LIVE|DEMO) account|LIVE trading is OFF/.test(n)) || (fx.confirms || []).some((c) => /switch to the LIVE/.test(c.label));
   if (!acctRan && /\b(moved|moving|switched|switching|put|putting|took|taken)\b[^.\n]{0,50}\b(demo|live account)\b/i.test(clean)) {
-    fx.warnings.push('T.A.L.O.N.\'s account did NOT change this turn (no switch ran) — tell me again');
+    wrong.push('T.A.L.O.N.\'s account has not changed.');
   }
   // Same for the calendar: "it's on your calendar" with no event tag behind it.
   const calRan = findTags(all).some((t) => /^(CREATE_EVENT|ADD_EVENT|EDIT_EVENT|UPDATE_EVENT|MOVE_EVENT)$/.test(t.name)) || fx.notes.some((n) => /^Calendar:|Calendar:/.test(n));
   if (!trueAlready && !calRan && /\b(added|put|set|scheduled|booked|moved|updated|blocked)\b[^.\n]{0,50}\b(calendar|schedule)\b|\b(calendar|schedule)\b[^.\n]{0,30}\b(added|updated|set)\b/i.test(clean)) {
-    fx.warnings.push('nothing actually went on your Google Calendar this turn (no calendar tag ran) — tell me again and I\'ll add it');
+    wrong.push('Nothing was put on your calendar.');
   }
-  if (claimNotice) fx.warnings.push(claimNotice);
   if (laneNotice) fx.warnings.push(laneNotice);
-  if (owed.length && !trueAlready) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
+  if (owed.length && !trueAlready) wrong.push(`Nothing has been sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} yet.`);
+  if (wrong.length && !replay) {
+    await truthFor({ verdict: 'UNTRUE', quote: '', why: wrong.join(' '), truth: wrong.join(' ') }).catch((e) => { console.error(`reply check failed: ${persona}: ${e.message}`); reply = wrong.join(' '); });
+    const p2 = pullMarkdownImages(stripTags(reply)); media.push(...p2.media.filter((m) => !media.some((x) => x.url && x.url === m.url))); spoken = p2.text; clean = stripCues(spoken);
+  }
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (cantEligible && clean) {
     const noYes = ft.stripStrayYes(userText, clean);

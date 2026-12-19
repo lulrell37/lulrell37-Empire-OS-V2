@@ -10,7 +10,7 @@ assert.ok(!O.parseRule('all | Always answer first in plain words.').error, 'ordi
 assert.ok(/did NOT save|not saved/.test(O.SET_RULE_TOOLS) && /narrate/.test(O.SET_RULE_TOOLS));
 assert.ok(O.PINNED.some((l) => /Tell me about yourself/.test(l) && /first person/.test(l)));
 const src = fs.readFileSync(path.join(__dirname, '../personaRuntime.js'), 'utf8');
-assert.ok(/sink\.ruleFailed = /.test(src) && /standing rule did NOT save/.test(src), 'failed save guard wired');
+assert.ok(/sink\.ruleFailed = /.test(src) && /The rule did not save/.test(src), 'failed save guard wired');
 // the claim pattern: fires on "saved" claims, not on an honest reply
 const re = /\b(saved|locked in|locked it|permanent(?:ly)?|noted|stored|logged|it'?s (?:in|set)|written)\b/i;
 assert.ok(re.test('Locked in, Mr. Burrus. Saved for good this time.'));
