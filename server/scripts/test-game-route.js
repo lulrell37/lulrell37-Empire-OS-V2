@@ -63,18 +63,13 @@ const call = async (path, opts = {}) => { const r = await fetch(base + path, { h
   r = await call('/state');
   assert.strictEqual(r.body.state.relationships.ara.friend, 10, 'money set kept the rest of the save');
 
-  // Talk: quick reply inline; the exchange also goes out on Telegram.
+  // Talk: quick reply inline; what is said in the game is not copied to Telegram (owner, 2026-12-19).
   assert.strictEqual((await call('/talk/nobody', { method: 'POST', body: { text: 'hi' } })).status, 404);
   assert.strictEqual((await call('/talk/ara', { method: 'POST', body: { text: '  ' } })).status, 400);
   r = await call('/talk/haven', { method: 'POST', body: { text: 'how much water today?' } });
   assert.strictEqual(r.body.reply, 'haven heard: how much water today?');
   await new Promise((x) => setTimeout(x, 30));
-  assert(/🎮 You, in Empire City: "how much water today\?"/.test(sent[0].t) && sent[1].t === 'haven heard: how much water today?', JSON.stringify(sent));
-  // A persona with no bot goes out on A.R.A.'s, named.
-  sent.length = 0;
-  await call('/talk/talon', { method: 'POST', body: { text: 'gold?' } });
-  await new Promise((x) => setTimeout(x, 30));
-  assert(sent.every((s) => s.id === 'ara') && /\(to T\.A\.L\.O\.N\.\)/.test(sent[0].t));
+  assert.deepStrictEqual(sent, [], 'no copy on Telegram');
   // A long turn: pending, then the result.
   process.env.GAME_TALK_WAIT_MS = '20'; turnDelay = 80;
   r = await call('/talk/ara', { method: 'POST', body: { text: 'long one' } });

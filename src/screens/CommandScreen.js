@@ -526,6 +526,18 @@ export default function CommandScreen({navigation,route,embed}){
       });
     }catch{}
   }
+  // What this persona remembers going into a turn: the server's thread (2.5 s at most), plus anything here it doesn't have yet.
+  async function freshThread(pid,text,here){
+    try{
+      const{fetchThread}=await import('../services/sharedChat');
+      const t=await Promise.race([fetchThread(pid,40),new Promise(r=>setTimeout(()=>r(null),2500))]);
+      if(!t||!t.length)return here;
+      if(t[t.length-1].role==='user'&&t[t.length-1].content===text)t.pop();   // the message being answered is added after
+      const known=new Set(t.map(m=>m.role+'|'+m.content));
+      const extra=here.slice(-4).filter(m=>!String(m.id).startsWith('s')&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string'&&m.content&&m.content!==text&&!known.has(m.role+'|'+m.content));
+      return[...t,...extra];
+    }catch{return here;}
+  }
   // Live thread (owner, 2026-11-27: "I see the Telegram coming in but nothing on the app
   // for a while"): while a direct chat is open, the shared thread is checked every 15 s
   // and when the app comes back to the front. Skipped while a reply is in flight; only
@@ -549,6 +561,7 @@ export default function CommandScreen({navigation,route,embed}){
   }
   useEffect(()=>{
     if(!isFocused||mode!=='direct')return;
+    refreshThread();   // at once: he may have just been talking to them on Telegram or on a call
     const t=setInterval(refreshThread,15000);
     const sub=AppState.addEventListener('change',st=>{if(st==='active')refreshThread();});
     return()=>{clearInterval(t);sub.remove();};
@@ -1638,7 +1651,9 @@ export default function CommandScreen({navigation,route,embed}){
       for(const pid of targets){
         if(myAbort.signal.aborted)break;
         const p=getPersona(pid);
-        const hist=(isGroup?groupMessages:messages).slice(-20).map(m=>({role:m.role==='user'||m.role==='assistant'?m.role:'user',content:m.content}));
+        // The newest of the shared thread, read now: what they remember includes the Telegram message or call from a minute ago.
+        const past=isGroup?groupMessages.slice(-20):(await freshThread(pid,text,messages)).slice(-40);
+        const hist=past.map(m=>({role:m.role==='user'||m.role==='assistant'?m.role:'user',content:m.content}));
         hist.push({role:'user',content:modelText});
         if(isGroup&&replies.length>0)hist.push({role:'user',content:`[PRIOR:\n${replies.map(r=>`${r.name}: ${r.text}`).join('\n\n')}\nAcknowledge and be brief.]`});
         const willVoice=voiceOn&&!voiceMuted;

@@ -68,16 +68,16 @@ async function runTalk(persona, text, { call = false } = {}) {
   // Anything the turn sends on its own later (deep research landing, a job's result) goes to Telegram as usual.
   const deliver = live ? (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`game failed: tg ${botId} send: ${e.message}`)) : async () => {};
   // call: he is on the in-game phone with them and hears the answer there (game's call.js), so it's short and spoken, and
-  // the Telegram copy is text only: the same words aren't paid for and played twice.
+  // nothing is copied to Telegram (below).
   const go = () => d().runTurn(persona, text, deliver, ...(call ? [{ call: true }] : []));
   const result = ['ara', 'jarvis'].includes(persona) ? await go() : await d().serialize(persona, go);
-  // The same exchange on his Telegram: bots can't post as him, so a short line says what he asked in the game.
-  if (live) {
-    (async () => {
-      const quoted = text.length > 500 ? `${text.slice(0, 500)}…` : text;
-      await bot.sendMessage(chatId, `${call ? '📞 You, on a call in Empire City' : '🎮 You, in Empire City'}${botId !== persona ? ` (to ${pname(persona)})` : ''}: "${quoted}"`, { log: false, ...(call ? { voice: false } : {}) });
-      await d().sendTurnResult(persona, bot, chatId, result, text, deliver, ...(call ? [{ voice: false }] : []));
-    })().catch((e) => console.error(`game failed: telegram copy: ${e.message}`));
+  // What is said in the game stays in the game (owner, 2026-12-19: "if i text ara in game it shoulnt show up in er tekegram messages"):
+  // the turn saved it to their one thread, so they remember it everywhere, and no copy of the words goes to Telegram. Only what the
+  // game has no screen for still goes there: a picture or file they made, and a card that needs his Confirm tap.
+  const extra = { media: (result && result.media) || [], confirms: (result && result.confirms) || [] };
+  if (live && (extra.media.length || extra.confirms.length)) {
+    d().sendTurnResult(persona, bot, chatId, { text: '', footer: '', ...extra }, text, deliver, { voice: false, words: false })
+      .catch((e) => console.error(`game failed: telegram extras: ${e.message}`));
   }
   return { reply: String((result && result.text) || ''), footer: (result && result.footer) || '', confirms: ((result && result.confirms) || []).length };
 }

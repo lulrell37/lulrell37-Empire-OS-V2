@@ -33,7 +33,9 @@ const serverLog = require('./serverLog');
 const TZ = 'America/New_York';
 // Telegram messages loaded per turn (both roles) — ~20 exchanges. 16 left her
 // unsure whether "that" meant the last message or something a few back.
-const HISTORY_TURNS = 40;
+const HISTORY_TURNS = 40; // of his conversation with them
+const SIDE_TURNS = 14;    // alerts, briefs, hand-offs and group lines beside it
+const SIDE_ROWS = ['[SENT ON YOUR OWN%', '[YOU SENT THIS TO MR. BURRUS THROUGH%', '[IN THE EMPIRE GROUP CHAT%', '[A HAND-OFF%', '[sent him a %'];
 
 // --- sync store helpers (mirror councilMeeting.js) --------------------------
 
@@ -296,7 +298,7 @@ ${pinned.map((r) => `  • ${String(r.content).replace(/^PINNED:\s*/, '').replac
 
 // How to read the thread — without this she'd ask "do you mean what we were
 // just talking about, or something from earlier?" on any short follow-up.
-const CONTINUITY = `[CONTINUITY: the messages before his latest one are your real, ongoing conversation with him — you remember all of it. Read his newest message as the next line of that conversation: "it", "that", "do it", "what about…", a one-word answer or a bare follow-up refers to the most recent exchange unless he clearly says otherwise. Messages marked [SENT ON YOUR OWN …] are ones you (or a desk through you) sent him unprompted: an alert, a clip result, a brief, an error. When one of those is the newest thing in the chat, his next BARE follow-up ("what happened?", "why?", "fix it") is about it. A message that states its own request ("read me Scribe's scripts", "what actually needs me", "log my expenses") is about THAT request, whatever alert came last: do it first and never answer it with a recap of alerts or pass-offs he didn't ask about (2026-12-07 7:51 PM: asked to read Scribe's scripts, she summarised a Bible-tracker pass-off instead). Don't ask which conversation he means, and don't say his message is vague — make the obvious read and act on it. Only ask a clarifying question when two readings would lead to genuinely different actions, and then name both specifically.]`;
+const CONTINUITY = `[CONTINUITY: the messages before his latest one are your real, ongoing conversation with him — you remember all of it. It is ONE conversation wherever it happens: Telegram, the app's chat, face to face in Empire City and phone calls there all land in this same thread, so never treat him as someone you are only now meeting or a topic as new because he came to you a different way. Read his newest message as the next line of that conversation: "it", "that", "do it", "what about…", a one-word answer or a bare follow-up refers to the most recent exchange unless he clearly says otherwise. Messages marked [SENT ON YOUR OWN …] are ones you (or a desk through you) sent him unprompted: an alert, a clip result, a brief, an error. When one of those is the newest thing in the chat, his next BARE follow-up ("what happened?", "why?", "fix it") is about it. A message that states its own request ("read me Scribe's scripts", "what actually needs me", "log my expenses") is about THAT request, whatever alert came last: do it first and never answer it with a recap of alerts or pass-offs he didn't ask about (2026-12-07 7:51 PM: asked to read Scribe's scripts, she summarised a Bible-tracker pass-off instead). Don't ask which conversation he means, and don't say his message is vague — make the obvious read and act on it. Only ask a clarifying question when two readings would lead to genuinely different actions, and then name both specifically.]`;
 
 // Mr. Burrus is the boss: personas may disagree, question and warn, but never
 // refuse. Every persona, every path (his own chat, a relay, a delegation).
@@ -1821,10 +1823,15 @@ async function weatherBlock() {
 // --- history ---------------------------------------------------------
 
 async function loadHistory(persona = 'ara') {
-  const { rows } = await query(
-    'SELECT role, content, ts FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT $2',
-    [persona, HISTORY_TURNS],
-  );
+  // His conversation and what the bot sent on its own are read apart (owner, 2026-12-19: "i want when i talk to persona in person
+  // they have memory, its not starting fresh"): one newest-40 window let alerts and drills push the real talk out (36 of
+  // S.T.E.P.H.A.N.I.E.'s 40, 20 of J.A.R.V.I.S.'s). Now 40 of the conversation, wherever it happened, plus the newest few others.
+  const pull = (side, n) => query(
+    `SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 AND ${side ? '' : 'NOT '}(content LIKE ANY($3)) ORDER BY ts DESC, id DESC LIMIT $2`,
+    [persona, n, SIDE_ROWS],
+  ).then((r) => r.rows);
+  const rows = (await Promise.all([pull(false, HISTORY_TURNS), pull(true, SIDE_TURNS)])).flat()
+    .sort((a, b) => Number(b.ts) - Number(a.ts) || Number(b.id) - Number(a.id));
   // His messages carry when they were sent (the live one already does), so she
   // can tell "just now" from "this morning". Older turns are trimmed — the last
   // few stay whole, since that's what "it"/"that" usually points at.
@@ -2096,7 +2103,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const brainRaw = async (msgs) => {
     if (given != null) { const out = String(given); given = null; engineUsed = !!engine; return out; }
     if (engine && !engineNote && !plainOnly) {
-      try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, onTool: () => { engineLooks++; }, recent: convoLines(history.slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
+      try { const out = await engine.turn(String(msgs[msgs.length - 1].content), { persona: sys, source: 'telegram', ownerText: userText, resumes, onTool: () => { engineLooks++; }, recent: convoLines(history.filter((m) => !/^(\[[^\]]*ET[^\]]*\] )?\[(SENT ON YOUR OWN|YOU SENT THIS TO MR|IN THE EMPIRE GROUP|A HAND-OFF|sent him a )/.test(m.content)).slice(-12), '', persona).split('\n').slice(0, -1).join('\n') }); engineUsed = true; return out; }
       catch (e) {
         if (e.deskTimeout) {
           try { const out = await engine.handToWorker(userText, e.partial); engineUsed = true; return out; }

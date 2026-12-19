@@ -16,7 +16,7 @@ async function npc(id,body){
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||`server ${r.status}`);return j;
 }
 async function recent(pid){
-  try{const list=(await Promise.race([fetchThread(pid,12),new Promise(r=>setTimeout(()=>r(null),4000))]))||[];
+  try{const list=(await Promise.race([fetchThread(pid,30),new Promise(r=>setTimeout(()=>r(null),4000))]))||[];
     const t=list.map(m=>`${m.role==='user'?'Mr. Burrus':'You'}: ${String(m.content||'').slice(0,500)}`).join('\n');
     return t?`\n\n[YOUR LAST MESSAGES WITH HIM, oldest first. This call carries on from them:]\n${t}`:'';}catch{return '';}
 }

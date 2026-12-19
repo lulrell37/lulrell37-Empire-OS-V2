@@ -29,7 +29,7 @@ function validPersona(id) {
 
 // Newest `limit` conversation rows (alerts left out), oldest first.
 async function thread(persona, limit = 40) {
-  const { rows } = await q('SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT $2', [persona, limit * 3]);
+  const { rows } = await q(`SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 AND content NOT LIKE '[SENT ON YOUR OWN%' AND content NOT LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A.%' ORDER BY ts DESC, id DESC LIMIT $2`, [persona, limit]);   // left out in the query, so a run of alerts never leaves the chat empty
   return rows.filter((r) => !isAlert(r.content)).slice(0, limit).reverse()
     .map((r) => ({ id: Number(r.id), role: r.role === 'user' ? 'user' : 'assistant', content: String(r.content || ''), ts: Number(r.ts) || 0 }));
 }
