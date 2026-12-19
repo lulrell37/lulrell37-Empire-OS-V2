@@ -41,7 +41,7 @@ const IM_ING = new RegExp(`\\b(?:i'?m|i am|we'?re|am)\\s+(?:now\\s+|just\\s+|cur
 // An action word anywhere in a "now" sentence: "Shortening to X and retrying now." (2026-11-29: opened with a word not on the list).
 const MID_ING = new RegExp(`\\b(?:and|then|,)\\s*(?:i'?m\\s+)?(?:re-?)?(?:${ING})\\b[^.!?\\n]*\\b(?:now|right now|at this (?:very )?second)\\b`, 'i');
 const HAVE = new RegExp(`\\b(?:i'?ve|i have|i|just|already)\\s+(?:just\\s+|already\\s+|now\\s+|also\\s+|successfully\\s+|gone ahead and\\s+)?(${PAST})\\b`, 'i');
-const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(?!(?:built|made|set|put|run)\\s+(?:on|around|upon|of|from|into|for|with|by|up of)\\b)(${PAST}|done|live|in place|handled|taken care of|ready)\\b(?!\\s+(?:right|well|properly|correctly|the way|like that)\\b)`, 'i');
+const PASSIVE = new RegExp(`\\b(?:it'?s|that'?s|they'?re|this is|everything'?s|all|has|have|is|are|was|were)\\s+(?:all\\s+|now\\s+|already\\s+|been\\s+|just\\s+)*(?!(?:built|made|set|put|run)\\s+(?:on|around|upon|of|from|into|for|with|by|up of)\\b)(${PAST}|done|live|in place|handled|taken care of|ready)\\b(?!\\s+(?:up\\s+)?(?:right|well|properly|correctly|wrong|wrongly|badly|poorly|incorrectly|improperly|backwards|the (?:wrong|right) way|the way|like that)\\b)`, 'i');
 // A subordinate clause about how things work ("phones handle that look well when it's done right", "if it's saved first") is a description, not a claim (2026-12-11, J.A.R.V.I.S.).
 // Also a named subject ("It reaches your phone when the city is published", 2026-12-13, J.A.R.V.I.S.: "is published" read as a publish claim).
 const SUB_CLAUSE = /,?\s*\b(?:when|if|once|whenever|after|until|unless|as soon as|so long as|provided)\s+(?:it|that|this|they|everything|all of it|(?:the|your|my|our|his|her|their|a|an|each|every|this|that|these|those)\s+(?:[\w-]+\s+){0,2}?[\w-]+)(?:'s|'re|\s+is|\s+are|\s+was|\s+were|\s+gets?|\s+get|\s+has been|\s+have been)\b[^.!?\n,;—]*/gi;
@@ -95,6 +95,11 @@ const stripQuoted = (t) => String(t || '')
 // (2026-12-10: S.T.E.P.H.A.N.I.E.'s "not something I made up to sound nice" read as an empty write claim).
 const NOT_ACTION = new RegExp(`\\b(?:(?:something|anything|nothing|everything|stuff|things?|what|whatever|which|all|whoever)\\s+(?:i|we)(?:'ve| have)?\\s+(?:just\\s+|already\\s+)?(?:${PAST})\\b|(?:i|we)\\s+(?:just\\s+)?(?:made|make)\\s+(?:(?:it|that|this|them|things?|stuff)\\s+)?up\\b|(?:made|make)\\s+up\\s+(?:my|his|her|your|our|their)\\s+mind)`, 'gi');
 
+// How something was made or set up, judged ("that's on how she was set up", "the way it was built"), describes it; it claims no
+// action this turn (2026-12-18, A.R.A. on why S.C.O.U.T. aims at the wrong people: "She's aimed wrong, and that's on how she was
+// set up, not on her." was flagged as an empty claim). Only the how/why/the-way clause is taken out: "…, and I've fixed it" still counts.
+const DESCRIBED = new RegExp(`\\b(?:how|why|the way)\\s+(?:(?:she|he|it|they|this|that|these|those|we|you|the|her|his|its|their|our|your|my)\\s+)?(?:[\\w.-]+\\s+){0,2}?(?:was|were|is|are|'s|'re|got|gets|had been|has been|have been)\\s+(?:originally\\s+|first\\s+|all\\s+)?(?:${PAST})\\b`, 'gi');
+
 const personaNames = () => {
   try {
     const { ROSTER } = require('./personas');
@@ -133,10 +138,12 @@ function claimsNoteSaved(text) {
 function detect(text, { names = null, jobs = false } = {}) {
   const out = [];
   const nameRe = namesRe(names);
-  const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
+  // A dotted name ends no sentence when lowercase follows ("how S.C.O.U.T. was set up" left "was set up." alone, read as a claim),
+  // and "Mr. / Dr." never do; "…to A.R.A. Then I saved it" still splits.
+  const sentences = stripQuoted(text).split(/(?<=[.!?\n])(?<!(?:^|[\s.(])[A-Z]\.|\b(?:Mr|Mrs|Ms|Dr)\.)\s+|(?<=(?:^|[\s.(])[A-Z]\.)\s+(?![a-z])|\n+/);
   let admitted = false;
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(DESCRIBED, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     if (ADMIT.test(s)) { admitted = true; continue; }
