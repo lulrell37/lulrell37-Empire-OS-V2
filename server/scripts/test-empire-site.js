@@ -19,7 +19,7 @@ for (const f of pages) {
   for (const [, m] of html.matchAll(/media\/([A-Za-z0-9_.-]+)/g)) assert.ok(media[m], `${f} uses media/${m}, which isn't in media.json (upload it to the release)`);
   assert.ok(html.includes('id="formdlg"') && html.includes('app.js'), `${f} has the form`);
 }
-// Job #489 (owner, 2026-12-19): contact email, no phone, socials, nav, church QR, tour map, Empire OS.
+// Job #489 (owner, 2026-12-19): contact email, no phone, socials, nav.
 const EMAIL = 'tarellburrus@gmail.com';
 const IG = 'https://www.instagram.com/tarellb01';
 for (const f of pages) {
@@ -44,28 +44,48 @@ assert.ok(fs.existsSync(path.join(ROOT, 'marketplace.html')), 'the Marketplace p
   assert.strictEqual(hits.trim(), '', `the misheard email shows up in: ${hits}`);
 }
 {
+  // Job #490 (owner, 2026-12-19): the Church page's QR code is gone (he never gave one); the link stays.
   const church = fs.readFileSync(path.join(ROOT, 'church.html'), 'utf8');
   assert.ok(!/bible study[^<]*<br>\s*coming soon/i.test(church), 'the Bible study is no longer "coming soon"');
   assert.strictEqual((church.match(/https:\/\/t\.me\/placeholder-empire-bible-study/g) || []).length, 1, 'the placeholder link is in one place (one edit swaps it)');
   assert.ok(/<!-- BIBLE STUDY TELEGRAM LINK: PLACEHOLDER/.test(church), 'the placeholder is labelled');
-  assert.ok(church.includes('data-qr-for="bible-study-link"') && church.includes('id="bible-study-link"') && church.includes('src="qrcode.js"'), 'the QR is drawn from the link');
-  const qrcode = require(path.join(ROOT, 'qrcode.js'));
-  const qr = qrcode(0, 'M'); qr.addData('https://t.me/placeholder-empire-bible-study'); qr.make();
-  assert.ok(qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).startsWith('<svg'), 'the QR library draws an SVG');
-  const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  assert.ok(app.includes('data-qr-for') && app.includes('data-tour'), 'app.js wires the QR and the tour');
+  assert.ok(church.includes('id="bible-study-link"'), 'the Bible study link stays');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'qrcode.js')), 'the QR library is gone');
+  for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|css)$/.test(x))) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(!/qrcode|data-qr|class="qr"|\.qr\b|scan the code|QR code/i.test(t), `${f} has no QR code left`);
+  }
 }
 {
+  // Job #490: no "Empire OS" anywhere in the site he shows the public (every page, script, style and list).
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of walk(ROOT).filter((x) => !/README\.md$|THREE-LICENSE/.test(x))) {
+    const t = fs.readFileSync(f, 'utf8');
+    assert.ok(!/empire[\s_-]*os\b/i.test(t), `${path.relative(ROOT, f)} still mentions Empire OS`);
+  }
+}
+{
+  // Job #490: Tour the Empire is a real 3D city (Three.js, served from the site itself), with a plain list of the same places.
   const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(/<button[^>]*data-tour[^>]*>Tour the Empire<\/button>/.test(home), 'home has the Tour the Empire button');
   const tour = home.match(/<dialog id="tourdlg"[\s\S]*?<\/dialog>/);
-  assert.ok(tour, 'the tour map is on the home page');
-  for (const p of ['charity.html', 'church.html', 'invest.html', 'empire-merch.html']) assert.ok(tour[0].includes(`href="${p}"`), `the map has a building for ${p}`);
-  const links = [...tour[0].matchAll(/<a href="([^"]+)" class="bld"><title>([^<]+)<\/title>/g)];
-  assert.ok(links.length >= 8, 'every building is labelled and clickable');
-  const eos = home.match(/<section class="eos"[\s\S]*?<\/section>/);
-  assert.ok(eos && /Empire OS/.test(eos[0]), 'home has the Empire OS section');
-  assert.ok(!/claude|anthropic|openai|grok|gpt|gemini|j\.a\.r\.v\.i\.s|a\.r\.a\.|persona|telegram|agent/i.test(eos[0]), 'Empire OS copy names no providers, agents or tools');
+  assert.ok(tour, 'the tour is on the home page');
+  assert.ok(/<canvas class="tour3d"/.test(tour[0]) && tour[0].includes('class="tourlabels"') && tour[0].includes('class="tourpanel"'), 'the tour has its 3D canvas, labels and place card');
+  assert.ok(!/<svg class="tourmap"/.test(tour[0]), 'the old flat SVG map is gone');
+  const chips = [...tour[0].matchAll(/<a href="([^"]+)" class="bld" data-b="([a-z]+)">([^<]+)<\/a>/g)].map((m) => ({ href: m[1], id: m[2], name: m[3] }));
+  assert.ok(chips.length >= 8, 'every place is in the list under the map');
+  for (const p of ['charity.html', 'church.html', 'invest.html', 'empire-merch.html']) assert.ok(chips.some((c) => c.href === p), `the map has ${p}`);
+  const src = fs.readFileSync(path.join(ROOT, 'tour3d.js'), 'utf8');
+  const places = [...src.matchAll(/\{ id: '(\w+)', name: '([^']+)', href: '([^']+)'/g)].map((m) => ({ id: m[1], name: m[2], href: m[3] }));
+  assert.deepStrictEqual(places, chips, 'the 3D buildings and the list are the same places');
+  for (const p of places) assert.ok(fs.existsSync(path.join(ROOT, p.href)), `${p.name} goes to a real page`);
+  for (const p of places) assert.ok(new RegExp(`case '${p.id}':`).test(src), `${p.name} has its own 3D building`);
+  assert.ok(src.includes("from './vendor/three.module.min.js'") && fs.existsSync(path.join(ROOT, 'vendor', 'three.module.min.js')), 'Three.js is served from the site itself');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'vendor', 'RoomEnvironment.js'), 'utf8').includes("from './three.module.min.js'"), 'the vendored helper imports the local Three.js (no bare "three")');
+  assert.ok(!/from 'three'|https?:\/\//.test(src.replace(/\/\/[^\n]*/g, '')), 'tour3d.js loads nothing from outside the site');
+  const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  assert.ok(app.includes('data-tour') && app.includes('tour3d.js') && app.includes("classList.add('flat')"), 'app.js opens the 3D tour and falls back to the list');
+  assert.ok(!/(^|[^.\w])import\s*\(/.test(app.replace("'return import(u)'", '')), 'app.js has no bare import() an old browser would choke on (forms must keep working)');
 }
 const sent = [];
 const load = Module._load;
