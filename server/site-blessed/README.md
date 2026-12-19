@@ -14,13 +14,19 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
   shirt's `match` words. Prices, sizes, colors and mockups come live from Printify (10-min cache).
 - Descriptions are read live from the Drive note "Blessed Visionary — Shirt Descriptions" (S.C.R.I.B.E.'s);
   the copy in `shirts.json` is used only when the note can't be read.
-- HIDDEN until `app_settings.blessed_shop` = `on` (his photos go in first).
+- SHOWN by default since job #494 (his order 2026-12-19: "take it from draft status and turn it into showing
+  on the site"); `app_settings.blessed_shop` = `off` hides it. `[BLESSED_SHOP]` (J.A.R.V.I.S., A.R.A.) says
+  what's on it and which colorways he named aren't in Printify yet; `[BLESSED_SHOP: off|on]` on his words.
+  Only live (visible) Printify products show: a draft stays off. Read from shop 27648841 (his Etsy-connected
+  one, where the shirts already are); no new shop, no new products. Doves Fly Black is the Printify product
+  titled "Copy of Unisex Heavy Cotton Tee", listed by id. No "Also on Etsy" link unless
+  `app_settings.blessed_etsy_links` = `on` (the old Etsy connection may be dead).
 - Checkout (Stripe → one Printify order, held for his approval in Printify, never sent to production)
   opens only with a Stripe secret key (`STRIPE_SECRET_KEY` / `app_settings.stripe_secret_key`), a webhook
   secret (`STRIPE_WEBHOOK_SECRET` / `app_settings.stripe_webhook_secret`, endpoint
   `<server>/blessed/api/stripe-webhook`, event `checkout.session.completed`) and
   `app_settings.blessed_checkout` = `live`. Printify shop: `app_settings.blessed_printify_shop`, else one
-  named Blessed Visionary, else his Etsy-connected one. Orders are recorded in `app_settings.blessed_orders`.
+  27648841 (where his shirts are), else one named Blessed Visionary, else his Etsy-connected one. Orders are recorded in `app_settings.blessed_orders`.
 
 ## Placeholders still to swap
 - `logo.svg` (also the tab icon) and the five colors at the top of `styles.css`.

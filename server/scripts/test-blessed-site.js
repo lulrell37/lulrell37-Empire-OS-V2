@@ -30,12 +30,13 @@ const svg = fs.readFileSync(path.join(ROOT, 'case-mark-11-24.svg'), 'utf8');
 assert.match(svg, /MARK 11:24/); assert.ok(!/<script|on\w+=/i.test(svg), 'the case picture has no script');
 
 const sent = [];
+const siteSettings = {};
 const mails = [];
 let failMail = false;
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === '../syncStore') return { upsertSyncRow: async (t, id, d) => { sent.push({ t, d }); }, newId: () => 'x' };
-  if (req === './syncStore') return { getSetting: async (k, d) => d, setSetting: async () => {} };
+  if (req === './syncStore') return { getSetting: async (k, d) => (k in siteSettings ? siteSettings[k] : d), setSetting: async () => {} };
   if (req === './printify') return { api: async () => { throw new Error('no Printify in this test'); } };
   if (req === './google') return { readDriveNote: async () => null };
   if (req === '../google') return { gmailSend: async (m) => { mails.push(m); if (failMail) throw new Error('gmail down'); } };
@@ -87,9 +88,15 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(sent.length, n, 'the hidden field drops bots quietly');
     for (let i = 0; i < 6; i++) await post({ kind: 'newsletter', email: `a${i}@x.co` });
     assert.strictEqual((await post({ kind: 'newsletter', email: 'z@x.co' })).status, 429, 'rate limited');
-    // The shop: hidden until he turns it on (nothing listed), checkout closed, the webhook needs Stripe's signature.
-    r = await fetch(`${base}/blessed/api/products`); assert.strictEqual(r.status, 200);
+    // The shop shows by default (job #494): Printify unreadable = a plain 502 with no items (the page stands
+    // without the shop, no server error text); switched off = nothing listed; checkout closed; the webhook
+    // needs Stripe's signature.
+    r = await fetch(`${base}/blessed/api/products`); assert.strictEqual(r.status, 502);
     let j = await r.json(); assert.deepStrictEqual(j.items, []); assert.strictEqual(j.checkout, false);
+    assert.ok(!/Printify in this test/.test(JSON.stringify(j)), 'the server\'s error never reaches the page');
+    siteSettings.blessed_shop = 'off';
+    r = await fetch(`${base}/blessed/api/products`); assert.strictEqual(r.status, 200);
+    j = await r.json(); assert.deepStrictEqual(j.items, []); assert.strictEqual(j.checkout, false);
     r = await fetch(`${base}/blessed/api/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"product":"doves-fly","variant":1}' });
     assert.strictEqual(r.status, 503, 'checkout closed');
     r = await fetch(`${base}/blessed/api/stripe-webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=00' }, body: '{"type":"checkout.session.completed"}' });

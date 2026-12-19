@@ -24,6 +24,9 @@ const PAGE = 50;
 const MAX_PAGES = 4;
 const MAX_QTY = 10;
 const STRIPE = 'https://api.stripe.com/v1';
+// The Printify shop his shirts already live in (Etsy channel). Job #494, J.A.R.V.I.S. 2026-12-19: pull from
+// shop 27648841, never a new shop, never new products.
+const DEFAULT_SHOP = '27648841';
 
 let httpFetch = (...a) => fetch(...a);
 const _setFetch = (f) => { httpFetch = f; };
@@ -183,8 +186,9 @@ async function pickShop() {
     if (!hit) throw new Error(`the saved Blessed Visionary shop (${saved}) isn't on the Printify account any more`);
     return hit;
   }
-  // No choice saved: a shop named Blessed Visionary, else the one his products are in (his Etsy-connected one).
-  return list.find((s) => /blessed/i.test(String(s.title || ''))) || list.find((s) => /etsy/i.test(String(s.sales_channel || ''))) || list[0];
+  // No choice saved: the shop his Blessed Visionary products are in (DEFAULT_SHOP, his order 2026-12-19:
+  // "they're on Printify… don't recreate them"), else one named Blessed Visionary, else his Etsy-connected one.
+  return list.find((s) => String(s.id) === DEFAULT_SHOP) || list.find((s) => /blessed/i.test(String(s.title || ''))) || list.find((s) => /etsy/i.test(String(s.sales_channel || ''))) || list[0];
 }
 async function fetchAll(shopId) {
   const out = [];
@@ -220,9 +224,19 @@ async function load() {
     throw e;
   }
 }
-// The public list: nothing until he switches the shop on (his photos go in first, owner 2026-12-19).
-async function shopOn() { return String(await store().getSetting('blessed_shop', '') || '').trim().toLowerCase() === 'on'; }
-async function publicProducts() { return (await shopOn()) ? products() : []; }
+// The public list. Shown by default since job #494 (owner 2026-12-19: "take it from draft status and turn it
+// into showing on the site"); app_settings.blessed_shop = 'off' hides it ([BLESSED_SHOP: off]). Only
+// Printify products that are live (visible) show; a draft in Printify stays off the site.
+async function shopOn() { return String(await store().getSetting('blessed_shop', '') || '').trim().toLowerCase() !== 'off'; }
+// "Also on Etsy" only when he says his Etsy listings are live (app_settings.blessed_etsy_links = 'on'): the
+// Etsy link on his Printify products comes from the old Etsy connection, which may be dead (2026-12-19),
+// and a dead link on his own store is worse than none.
+async function publicProducts() {
+  if (!(await shopOn())) return [];
+  const items = await products();
+  const etsyOn = String(await store().getSetting('blessed_etsy_links', '') || '').trim().toLowerCase() === 'on';
+  return etsyOn ? items : items.map((x) => ({ ...x, etsy: '' }));
+}
 const _reset = () => { cache = { at: 0, items: null, shop: null }; };
 
 // ---- checkout (scaffold) ----------------------------------------------------------------------
@@ -383,4 +397,42 @@ async function webhook(raw, header) {
   return { status: 200, body: { received: true } };
 }
 
-module.exports = { readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };
+// ---- [BLESSED_SHOP] / [BLESSED_SHOP: on|off] -------------------------------------------------------
+// J.A.R.V.I.S. and A.R.A. Status reads Printify fresh and says, per shirt, which colors / back prints are
+// on the site and which of the ones he named aren't in Printify yet. on / off only on his own words.
+const SHOP_WHO = ['jarvis', 'ara'];
+async function statusText() {
+  const on = await shopOn();
+  let items;
+  try { items = await products({ fresh: true }); } catch (e) { return `BLESSED_SHOP: the site's shop is ${on ? 'ON' : 'OFF (hidden)'}, but Printify couldn't be read: ${e.message}`; }
+  const shop = cache.shop ? `${cache.shop.title || 'shop'} ${cache.shop.id}` : 'his Printify shop';
+  const cat = catalog();
+  const lines = cat.map((sh) => {
+    const it = items.find((x) => x.id === sh.key);
+    if (!it) return `- ${sh.title}: NOT on the site (no live Printify product found for it)`;
+    const lc = (a) => (a || []).map((x) => String(x).toLowerCase());
+    const missC = (sh.colors || []).filter((c) => !lc(it.colors).includes(String(c).toLowerCase()));
+    const missB = (sh.backPrint || []).filter((c) => !lc(it.backs).includes(String(c).toLowerCase()));
+    const has = [it.colors.length ? `colors ${it.colors.join(', ')}` : '', it.backs.length ? `back prints ${it.backs.join(', ')}` : ''].filter(Boolean).join('; ');
+    const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print`)];
+    return `- ${sh.title}: on the site${has ? ` (${has})` : ''}${miss.length ? `; NOT in Printify yet: ${miss.join(', ')}` : ''}`;
+  });
+  const ck = await checkoutState().catch(() => ({ open: false, why: 'unknown' }));
+  return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open' : `closed (${ck.why}), so the shirts show with "Coming soon"`}.`;
+}
+async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) {
+  if (!SHOP_WHO.includes(persona)) return 'BLESSED_SHOP: not yours — ask J.A.R.V.I.S. or A.R.A.';
+  const a = String(arg || '').trim().toLowerCase();
+  if (!a || a === 'status') return statusText();
+  if (a !== 'on' && a !== 'off') return 'BLESSED_SHOP: use [BLESSED_SHOP] for status, or [BLESSED_SHOP: on] / [BLESSED_SHOP: off].';
+  const no = `BLESSED_SHOP: not changed — ${a === 'off' ? 'hiding' : 'showing'} the shop needs his own words this turn telling you to. Ask him once if he wants it.`;
+  if (depth > 1 || !require('./ownerWords').own(asked)) return no;
+  const action = a === 'off' ? 'hide (take down) the shirt shop on the Blessed Visionary website' : 'show (put up) the shirt shop on the Blessed Visionary website';
+  if (!(await require('./intentJudge').orders('blessed shop', asked, action))) return no;
+  await store().setSetting('blessed_shop', a);
+  _reset();
+  return `BLESSED_SHOP: ✓ the shop on the Blessed Visionary site is now ${a === 'on' ? 'ON (showing)' : 'OFF (hidden)'}.`;
+}
+const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it.';
+
+module.exports = { shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };

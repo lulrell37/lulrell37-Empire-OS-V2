@@ -17,6 +17,7 @@ let noteText = null;
 let noteThrows = false;
 let printifyOrderFails = false;
 const SHOP = { id: 27648841, title: 'Noir Zodiac Co.', sales_channel: 'etsy' };
+let SHOPS = [SHOP];
 const v = (id, price, opts, extra = {}) => ({ id, price, options: opts, is_enabled: true, is_available: true, title: '', cost: 7777, ...extra });
 const OPTS = [{ name: 'Colors', type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { name: 'Sizes', type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }] }];
 const img = (pid, label, extra = {}) => ({ src: `https://images.printify.com/mockup/${pid}/1/2/x.jpg?camera_label=${label}`, variant_ids: [], ...extra });
@@ -27,6 +28,8 @@ const PRODUCTS = [
   { id: 'bw', title: 'Blessed Visionary White Basic', options: OPTS, variants: [v(101, 2499, [1, 10])], images: [img('bw', 'front-2')], visible: true },
   { id: 'bb', title: 'Blessed Visionary Black Tee', options: OPTS, variants: [v(401, 2499, [2, 10])], images: [], visible: true },
   { id: 'copy', title: 'Copy of Unisex Heavy Cotton Tee', options: OPTS, variants: [v(1, 100, [1, 10])], images: [], visible: true },
+  // The real Doves Fly Black (job #494): titled "Copy of…" in Printify, listed by id in shirts.json.
+  { id: '6b244991d86520eb000e64ff', title: 'Copy of Unisex Heavy Cotton Tee', options: OPTS, variants: [v(601, 2999, [2, 10]), v(602, 2999, [2, 11])], images: [img('6b244991d86520eb000e64ff', 'front-2')], visible: true },
   { id: 'aries', title: 'Aries Phone Case | Noir Zodiac Co.', options: OPTS, variants: [v(1, 100, [1, 10])], images: [], visible: true },
   { id: 'hid', title: 'Blessed Visionary Doves Fly Black Tee', options: OPTS, variants: [v(501, 2999, [2, 10])], images: [], visible: false },
 ];
@@ -35,7 +38,7 @@ const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === './printify') return { api: async (method, p, body) => {
     printifyCalls.push({ method, p, body });
-    if (p === '/shops.json') return [SHOP];
+    if (p === '/shops.json') return SHOPS;
     if (/\/products\.json/.test(p)) return { data: PRODUCTS, last_page: 1 };
     if (/\/orders\.json$/.test(p)) { if (printifyOrderFails) throw new Error('Printify 400 on POST /orders: address invalid'); return { id: 'po_1' }; }
     throw new Error(`unexpected ${p}`);
@@ -89,9 +92,22 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   // Two sections that both fit one shirt: nothing attached rather than a guess.
   assert.strictEqual(shop.attach(cat, [{ head: 'BLESSED VISIONARY BASIC TEE', text: 'a' }, { head: 'BLESSED VISIONARY BASIC TEE (v2)', text: 'b' }]).get('basic-tee'), undefined);
 
-  // ---- shop OFF (his photos aren't in): the public list is empty, checkout closed
+  // ---- the shop SHOWS by default (his order, job #494); 'off' hides it
   noteText = NOTE;
-  assert.deepStrictEqual(await shop.publicProducts(), []);
+  assert.strictEqual(await shop.shopOn(), true, 'nothing saved = showing');
+  settings.blessed_shop = 'off';
+  assert.deepStrictEqual(await shop.publicProducts(), [], "'off' = hidden");
+  settings.blessed_shop = 'OFF ';
+  assert.strictEqual(await shop.shopOn(), false, 'any case / spacing of off hides it');
+  settings.blessed_shop = 'on';
+  assert.strictEqual(await shop.shopOn(), true);
+  delete settings.blessed_shop;
+  shop._reset();
+  assert.strictEqual((await shop.publicProducts()).length, 4, 'shown by default');
+  assert.ok((await shop.publicProducts()).every((x) => x.etsy === ''), 'no Etsy link on the site unless he turns them on (the old Etsy connection may be dead)');
+  settings.blessed_etsy_links = 'on';
+  assert.strictEqual((await shop.publicProducts())[0].etsy, 'https://www.etsy.com/listing/123/doves');
+  delete settings.blessed_etsy_links;
   // ---- the full list
   const items = await shop.products({ fresh: true });
   assert.deepStrictEqual(items.map((i) => i.id), ['doves-fly', 'mark-11-24', 'dove-logo', 'basic-tee']);
@@ -99,7 +115,10 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.strictEqual(df.title, 'Blessed Visionary Doves Fly', 'his title, not Printify\'s');
   assert.strictEqual(df.description, 'Two doves in flight, one shirt, one mission.', 'live note copy');
   assert.ok(!df.variants.some((x) => x.product === 'hid'), 'a hidden Printify product never shows');
-  assert.strictEqual(df.images[0], PRODUCTS[0].images[1].src, 'front mockup first');
+  assert.deepStrictEqual(df.colors, ['Black', 'White'], 'Doves Fly Black (the "Copy of…" product) joins by id, White by title');
+  assert.ok(df.variants.some((x) => x.product === '6b244991d86520eb000e64ff' && x.color === 'Black'));
+  assert.ok(!df.variants.some((x) => x.product === 'copy'), 'an unlisted "Copy of…" product is never pulled in');
+  assert.ok(df.images.includes(PRODUCTS[0].images[1].src) && df.images.every((u) => /front/.test(u)), 'front mockups, size chart never');
   assert.ok(!df.images.some((u) => /size-chart/.test(u)), 'no size chart as a product picture');
   assert.strictEqual(df.etsy, 'https://www.etsy.com/listing/123/doves');
   const mk = items[1];
@@ -147,7 +166,8 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   settings.blessed_checkout = 'live';
   assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' })).e.status, 503, 'no webhook secret = closed (a paid order could not be confirmed)');
   settings.stripe_webhook_secret = 'whsec_test';
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' })).e.status, 503, 'shop still hidden = closed');
+  settings.blessed_shop = 'off';
+  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' })).e.status, 503, 'shop hidden = closed');
   settings.blessed_shop = 'on';
   assert.ok((await shop.checkoutState()).open);
   assert.strictEqual((await shop.publicProducts()).length, 4, 'shop on = shown');
@@ -213,6 +233,60 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.strictEqual((await shop.webhook(evb, sign(evb))).status, 200);
   await new Promise((ok) => setTimeout(ok, 30));
   assert.ok(JSON.parse(settings.blessed_orders).cs_hook, 'webhook placed the order');
+
+  // ---- the shop: shop 27648841 by default, even when the account has others
+  shop._reset();
+  SHOPS = [{ id: 1, title: 'Some Other Shop', sales_channel: 'shopify' }, SHOP];
+  assert.strictEqual(String((await shop.pickShop()).id), '27648841');
+  SHOPS = [{ id: 2, title: 'Blessed Visionary Test', sales_channel: 'custom' }, SHOP];
+  assert.strictEqual(String((await shop.pickShop()).id), '27648841', 'a new shop named Blessed never takes over from where his products are');
+  settings.blessed_printify_shop = '2';
+  assert.strictEqual(String((await shop.pickShop()).id), '2', 'a saved choice still wins');
+  delete settings.blessed_printify_shop;
+  SHOPS = [SHOP];
+
+  // ---- [BLESSED_SHOP]: status, and on / off only on his own words judged by meaning
+  const fake = require('./fake-intent').install({ 'blessed shop': { 'Take the shirts off the Blessed Visionary site for now': 'YES', 'Put the shop back up': 'YES', 'Why is the shop showing?': 'NO' } });
+  settings.blessed_shop = 'on'; shop._reset();
+  let st = await shop.shopTag('', { persona: 'ara', asked: 'is the shop up?' });
+  assert.match(st, /ON \(showing\)/);
+  assert.match(st, /27648841/);
+  assert.match(st, /Doves Fly: on the site \(colors Black, White\)/);
+  assert.match(st, /Basic Tee: on the site[^\n]*NOT in Printify yet: Black, Pink back print, Green back print, Gray back print/, 'missing colorways named');
+  assert.match(st, /Checkout: open/);
+  delete settings.blessed_checkout;
+  assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /closed \(checkout not switched on[^\n]*Coming soon/, 'checkout closed is said');
+  settings.blessed_checkout = 'live';
+  assert.match(await shop.shopTag('', { persona: 'selene' }), /not yours/);
+  assert.match(await shop.shopTag('maybe', { persona: 'jarvis' }), /use \[BLESSED_SHOP\]/);
+  // Not his words: nothing changes, no model call
+  let calls = fake.calls.length;
+  assert.match(await shop.shopTag('off', { persona: 'ara', asked: '' }), /not changed/);
+  assert.match(await shop.shopTag('off', { persona: 'ara', asked: '[SENT ON YOUR OWN, 9:00 AM ET — not a reply to him] shop report' }), /not changed/, 'a bot-sent turn never hides it');
+  assert.match(await shop.shopTag('off', { persona: 'jarvis', asked: 'Take the shirts off the Blessed Visionary site for now', depth: 2 }), /not changed/, 'a deep relay never hides it');
+  assert.strictEqual(fake.calls.length, calls, 'no model call for those');
+  assert.strictEqual(settings.blessed_shop, 'on');
+  // His words, but a question: NO = nothing changes
+  assert.match(await shop.shopTag('off', { persona: 'ara', asked: 'Why is the shop showing?' }), /not changed/);
+  assert.strictEqual(settings.blessed_shop, 'on');
+  // Model down = nothing changes
+  fake.down = true;
+  assert.match(await shop.shopTag('off', { persona: 'ara', asked: 'Hide it now please' }), /not changed/);
+  fake.down = false;
+  assert.strictEqual(settings.blessed_shop, 'on');
+  // His order: hidden, then back
+  assert.match(await shop.shopTag('off', { persona: 'ara', asked: 'Take the shirts off the Blessed Visionary site for now' }), /now OFF/);
+  assert.strictEqual(settings.blessed_shop, 'off');
+  assert.deepStrictEqual(await shop.publicProducts(), []);
+  assert.match(await shop.shopTag('on', { persona: 'jarvis', asked: 'Put the shop back up', depth: 1 }), /now ON/);
+  assert.strictEqual((await shop.publicProducts()).length, 4);
+  // Printify unreadable: status says so, never claims a list
+  shop._reset(); const keepP = PRODUCTS.slice(); PRODUCTS.length = 0;
+  // (empty shop = no shirts on the site, each named)
+  st = await shop.shopTag('status', { persona: 'jarvis' });
+  assert.match(st, /Doves Fly: NOT on the site/);
+  PRODUCTS.push(...keepP); shop._reset();
+  assert.match(shop.BLESSED_SHOP_TOOLS, /never create new ones/);
 
   // ---- the page script never puts server text in as HTML
   const js = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
