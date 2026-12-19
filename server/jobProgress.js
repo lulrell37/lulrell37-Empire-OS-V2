@@ -255,7 +255,7 @@ const jobLine = (j) => `#${j.id} · ${personaName(j.persona)} · "${j.title}" ·
 async function listText() {
   await load();
   const l = live();
-  if (!l.length) return 'JOBS: nothing is running right now.';
+  if (!l.length) return 'JOBS: nothing is running this second. This list only shows jobs running right now: a job that already finished is not in it, so it never means nothing ran. What was started or finished today is in THE JOB RECORD / [ARA_JOB_STATUS] / [WORKER_STATUS].';
   return `JOBS RUNNING (${l.length}):\n${l.map(jobLine).join('\n')}`;
 }
 

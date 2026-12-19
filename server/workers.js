@@ -110,9 +110,10 @@ function d() {
 
 async function load() {
   if (list) return list;
-  try { list = JSON.parse(await getSetting(KEY, '{}')) || {}; } catch { list = {}; }
+  try { list = JSON.parse(await getSetting(KEY, '{}')) || {}; loadError = ''; } catch (e) { list = {}; loadError = e.message; }
   return list;
 }
+let loadError = ''; // jobRecord: an unreadable list must never read as "nothing ran"
 let saving = Promise.resolve();
 function save() {
   const now = Date.now();
@@ -1441,6 +1442,35 @@ async function statusText(owner = '') {
   return `${shared}\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
 }
 
+// THE JOB RECORD in A.R.A.'s prompt every turn (owner, 2026-12-19: "Never tell me something and then have to go back on
+// your word"). At 9:25 she read [JOBS] (running only), saw nothing because her background job #487 had just finished,
+// told him her own true "I started it" was false, and at 9:30 answered "No one" built the page from memory. Both
+// owners' jobs from the last day, running and finished, with what each finished one reported. Local only (no GitHub
+// call), so it never slows a turn; a failed read says so instead of looking empty.
+const oneLine = (t, n) => { const s = String(t || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+async function jobRecord({ now = Date.now(), max = 3500 } = {}) {
+  let all;
+  try { await load(); if (loadError && !Object.keys(list || {}).length) throw new Error(loadError); all = Object.values(list || {}); }
+  catch (e) { return `[THE JOB RECORD couldn't be read (${e.message}). You do NOT know what was or wasn't started, built or finished: say that, emit [ARA_JOB_STATUS] and answer from its result.]`; }
+  const recent = all.filter((w) => ['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < KEEP_MS))
+    .sort((a, b) => (b.endedAt || b.createdAt || 0) - (a.endedAt || a.createdAt || 0));
+  const head = `[THE JOB RECORD — live from the job list, every background job of yours and J.A.R.V.I.S.'s in the last day, running AND finished. This is the truth about what was started, built or done; your memory, your old replies and [JOBS] are not. [JOBS] shows only what is running this second: a job that just finished is not in it, so "nothing running" never means "nothing ran". A job that a turn of yours handed to the background is YOUR job and counts as you starting it. Before you say anything was or wasn't started, built, finished or running, or who did it, check this record. Never take back something you told him without checking it here first, and never state as fact what this record and your receipts don't show: say you're not sure and check. "Done" here means finished on its branch; it is live only when the line says shipped.]`;
+  if (!recent.length) return `${head}\nNothing started or finished in the last day.`;
+  const lines = [];
+  let used = head.length;
+  for (const w of recent) {
+    const who = isAra(w) ? 'YOURS' : "J.A.R.V.I.S.'s";
+    const when = w.endedAt ? `finished ${fmtAt(w.endedAt)}` : `started ${fmtAt(w.startedAt || w.createdAt || now)}`;
+    const state = w.status === 'done' ? (w.partial ? 'partly done' : 'done') : w.status;
+    const shipped = w.shipped ? ', shipped (in main)' : (w.kind === 'code' && w.status === 'done' && w.branch ? ', not shipped yet' : '');
+    const said = w.endedAt && w.result ? ` — it reported: "${oneLine(stripRunHeader(String(w.result)), 260)}"` : (w.status === 'running' ? ` — now: ${oneLine(w.current || w.progress || 'working', 80)}` : '');
+    const l = `- #${w.id} (${who}, ${w.kind}) "${oneLine(w.title, 70)}" — ${state}${shipped}, ${when}${said}`;
+    if (used + l.length > max) { lines.push(`- …and ${recent.length - lines.length} older ones: [ARA_JOB_STATUS] / [WORKER_STATUS] list them.`); break; }
+    lines.push(l); used += l.length + 1;
+  }
+  return `${head}\n${lines.join('\n')}`;
+}
+
 // For the app's strip: what's working and what just finished.
 // What earlier workers did on the same problem (owner, 2026-12-12: each worker started blank, so the next one guessed the
 // same way). Past workers whose title or task shares 2+ words with `q`, newest first, with their report. GET /workers/history.
@@ -2228,5 +2258,5 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

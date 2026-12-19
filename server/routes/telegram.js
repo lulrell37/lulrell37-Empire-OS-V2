@@ -356,7 +356,9 @@ async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, quer
   if (busy) return turnFn(personaId, text, deliver, { group: false, voice, frontDesk: busy });
   const id = AD.begin(text);
   const cap = AD.capMs();
-  const turnP = turnFn(personaId, text, deliver, { group: false, voice }).finally(() => AD.end(id));
+  const turnStart = Date.now();
+  const capped = {}; // set the moment it is handed off, so the late reply is saved as NOT sent (personaRuntime.unsentNote)
+  const turnP = turnFn(personaId, text, deliver, { group: false, voice, capped }).finally(() => AD.end(id));
   if (!cap) return turnP;
   const CAP = Symbol('cap');
   let timer;
@@ -367,12 +369,18 @@ async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, quer
   // background job carries the request; AD.end runs when the turn ends, so she is free for the next message at once.
   AD.end(id);
   turnP.catch((e) => console.error(`ara desk: capped turn ended with an error: ${e.message}`));
+  Object.assign(capped, { handed: true, mins: Math.round(cap / 60000) });
   let said;
-  try { said = await AD.handToJob(text); }
+  try { said = await AD.handToJob(text, '', capped); }
   catch (e) {
     console.error(`ara desk failed: hand-off to a background job: ${e.message}`);
+    capped.handed = false; // no job: the late reply IS what he gets
     const late = await turnP.catch(() => null); // couldn't start a job: wait for the turn itself rather than go silent
-    if (late) return late;
+    if (late) {
+      // Saved as unsent while the hand-off was still being tried: it went out after all, so the marker comes off.
+      if (capped.saved) await (q || require('../db').query)("UPDATE tg_messages SET content = regexp_replace(content, '^\\[NOT SENT TO HIM[^\\n]*\\n', '') WHERE persona = 'ara' AND role = 'assistant' AND ts >= $1 AND content LIKE '[NOT SENT TO HIM%'", [turnStart]).catch((e) => console.error(`ara desk failed: unmarking the late reply: ${e.message}`));
+      return late;
+    }
     throw e;
   }
   await (q || require('../db').query)('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', ['ara', 'assistant', said, Date.now()]).catch(() => {});
