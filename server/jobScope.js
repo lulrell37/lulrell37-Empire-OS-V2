@@ -3,7 +3,7 @@
 // follow-up fixes, reruns or extra steps don't").
 //
 // 2026-12-18 7:24 PM ET: he asked A.R.A. only to look in two Drive notes for his X password. She read them (no password),
-// then in the same turn emitted [BROWSE: Go to x.com and sign up for a new account using lulrell37@gmail.com…] and the
+// then in the same turn emitted [BROWSE: Go to x.com and sign up for a new account…] and the
 // browser ran for ~10 minutes filling in a brand-new account until X's bot check stopped it. Nothing gated it: [BROWSE] had
 // no approval check at all, and the go gate on [ARA_JOB_START] / [WORKER_START] only asked "is his message a go?" — his
 // message WAS an order (to read the notes), so any job would have passed.
