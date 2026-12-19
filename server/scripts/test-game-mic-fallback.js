@@ -72,7 +72,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   assert.ok(/if\(discard==='leave'\)discard=!t\.long;/.test(gv), 'leaving the game sends a long take instead of dropping it');
   assert.ok(/numberOfChannels:1,bitRate:32000/.test(gv), 'a long take is small enough for Whisper (an hour ~14 MB)');
   const gs = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'screens', 'GameScreen.js'), 'utf8');
-  assert.ok(/listen\(\{long:!!m\.long\}\)/.test(gs) && /stopListening\('leave'\)/.test(gs), 'GameScreen passes long and leave through');
+  assert.ok(/listen\(\{long:!!m\.long,call:!!m\.call\}\)/.test(gs) && /stopListening\('leave'\)/.test(gs), 'GameScreen passes long and leave through');
   // 7) cancel with no page recording hands over to the fallback's cancel
   global.navigator = {};
   let cancelled = 0; ({ c, mic } = comp());
