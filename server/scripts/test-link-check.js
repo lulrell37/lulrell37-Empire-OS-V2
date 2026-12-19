@@ -37,6 +37,13 @@ const fake = (map) => async (u) => {
   const out = RC.strip(reply, { verdict: 'UNTRUE', quote: 'the link I gave you was real, not false', truth: "The link I had for you doesn't open." }, true);
   ok(!/real, not false/.test(out) && !/x\.test/.test(out) && /doesn't open/.test(out) && out.includes(RC.AGAIN), 'the last-resort rewrite is the truth only, nothing of the false reply spliced back in');
 
+  // No guessing (owner, 2026-12-19): a guess is handled exactly like a false claim.
+  const g = RC.parse('{"verdict":"GUESSED","quote":"worker/496-blessed-visionary-combined-branch-preview","why":"rebuilt from the job title"}');
+  ok(g && g.verdict === 'UNTRUE' && g.guessed && /haven't checked/.test(g.truth), 'a GUESSED verdict is treated as untrue, with a plain "I haven\'t checked" truth');
+  ok(/never checked/.test(RC.ROUND(g)) && /\[READ_CODE\]/.test(RC.ROUND(g)), 'a guess is sent back to look it up');
+  ok(/GUESSED/.test(RC.SYSTEM) && /A likely cause stated as the cause/.test(RC.SYSTEM), 'the check knows what a guess is');
+  ok(/NO GUESSING/.test(require('../ownerRules').PINNED ? require('../ownerRules').PINNED.join('\n') : require('fs').readFileSync(require('path').join(__dirname, '../ownerRules.js'), 'utf8')), 'every persona carries the no-guessing rule');
+
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');
   process.exit(fails ? 1 : 0);
 })();
