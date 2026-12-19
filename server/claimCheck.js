@@ -52,7 +52,14 @@ const BARE_SENT = /^(?:the\s+)?(?:confirm(?:ation)?\s+)?(?:card|photo|image|imag
 // "Here you go." with nothing after it: unsure, so the classifier looks at whether anything was really delivered.
 // A switch-state claim ("everything's back on", "I've turned the brief off", "it's all switched off now")
 // needs a [SWITCHES] / [SWITCH_ON|OFF] / [TRADING_*] receipt in the same turn (owner, 2026-12-04).
-const SWITCH_CLAIM = /\b(?:(?:everything|all of (?:it|them)|all (?:the )?(?:briefs?|alerts?|updates?|switches|desks|loops))(?:'s| is| are)?\s+(?:now\s+|all\s+)?(?:back\s+)?(?:on|off|switched|turned)\b|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+)?(?:turned|switched|flipped)\b.*\b(?:on|off)\b|(?:turned|switched)\s+(?:everything|it all|them all|it|them)\s+(?:back\s+)?(?:on|off)\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:back\s+)?(?:switched|turned)\s+(?:on|off)\b|(?:is|are)\s+(?:now\s+)?back on\b)/i;
+// "on / off" followed by its own object ("everything ON the progress board", "all of it OFF your list") is a preposition, not a
+// switch state (2026-12-18 7:31 PM, A.R.A.: "You told me to stop everything on the progress board" was read as "everything on").
+const NOT_STATE = String.raw`(?!\s+(?:the|your|my|his|her|our|their|a|an|this|that|these|those|it|them|you|me|him|us|each|every|any|some|board|list|screen|plate|table|track|hold|record)\b)`;
+// "it's all off now" / "they're all back on": a bare state answer, only when the clause ends there (not "it's all on you").
+const ALL_STATE = String.raw`(?:it'?s|it is|they'?re|they are|that'?s|that is|those are|everything'?s)\s+(?:now\s+)?all\s+(?:now\s+)?(?:back\s+)?(?:on|off|switched (?:on|off)|turned (?:on|off))(?=\s*(?:now|again|right now|for (?:now|today|the day|tonight))?\s*(?:[.!,;—]|$))`;
+const SWITCH_CLAIM = new RegExp(String.raw`\b(?:${ALL_STATE}|`
+  + String.raw`(?:everything|all of (?:it|them)|all (?:the )?(?:briefs?|alerts?|updates?|switches|desks|loops))(?:'s| is| are)?\s+(?:now\s+|all\s+)?(?:back\s+)?(?:(?:on|off)${NOT_STATE}|switched|turned)\b|`
+  + String.raw`(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+)?(?:turned|switched|flipped)\b.*\b(?:on|off)\b|(?:turned|switched)\s+(?:everything|it all|them all|it|them)\s+(?:back\s+)?(?:on|off)\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:back\s+)?(?:switched|turned)\s+(?:on|off)\b|(?:is|are)\s+(?:now\s+)?back on\b)`, 'i');
 // "That's locked in now" / "That's captured" / "folded into the same request" / "I've locked that in": the spec or a decision
 // was recorded. Needs a write receipt (a BUILD_REQUEST, a note, a rule) in the same turn (2026-12-10: said four times, nothing was filed).
 const SPEC_CLAIM = /\b(?:(?:that|it|this|everything|all of (?:that|it))(?:'s|\s+is|\s+has been)|(?:i(?:'ve| have)?|we(?:'ve| have)?)\s+(?:just\s+|now\s+|already\s+)?(?:got\s+)?)\s*(?:now\s+|all\s+|already\s+|been\s+)*(?:locked(?:\s+(?:in|down))?|captured|folded\s+(?:in|into)|recorded|written\s+(?:in|into|down))\b(?!\s+(?:out|up)\b)/i;
@@ -86,6 +93,9 @@ const COND_LEAD = /^(?:(?:so|and|but|because)\s+)?(?:if|unless|whenever|once|whe
 // not an action it took, so the passive "was told" is no claim (2026-12-13, J.A.R.V.I.S. explaining why his memory check misled him).
 // Only the received phrase is taken out: "I was told to send it, and I've sent it" still counts on "I've sent".
 const RECEIVED = /\b(?:i|we)\s+(?:was|were|had been|'d been|have been|'ve been|got|get|am|'m|are|'re|kept getting|keep getting)\s+(?:just\s+|already\s+|repeatedly\s+|wrongly\s+|then\s+)?(?:told|asked|sent|given|shown|messaged|pinged|flagged|handed|passed|warned|informed|notified)\b/gi;
+// His own order, recounted ("You told me to stop everything on the progress board, so it's all off now."): what HE said, not an
+// action the persona claims. Only the recounted clause is taken out; "…, so I've turned it off" is still judged on its own.
+const HIS_ORDER = /\b(?:you|mr\.? burrus|he)\s+(?:just\s+|already\s+)?(?:told|asked|wanted|ordered|said for)\s+(?:me|us)\s+to\b(?:(?!\b(?:and|so|then|but|which|now)\b)[^,.;:!?—])*/gi;
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -136,7 +146,7 @@ function detect(text, { names = null, jobs = false } = {}) {
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
   let admitted = false;
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(HIS_ORDER, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     if (ADMIT.test(s)) { admitted = true; continue; }
@@ -249,7 +259,9 @@ async function classifyClaims(reply, unsure) {
 
 // ---- 2/3. the round and the notice --------------------------------------------------------
 
-const CLAIM_ROUND = (said) => `[You said "${said}" — but nothing ran: no tag went out behind it this turn, so it did NOT happen. Mr. Burrus's rule: you do it, or you find the way. Do it now with the tag (one per item, full content inside), or hand it to whoever owns it with [RELAY_TO: id | the complete job, every detail]. If a tag or tool you need doesn't exist, or something blocks it, say exactly that and who has it — never say it's done, running or sent unless a receipt shows it. Never mention this note, flags, alarms, tool results or server notes to him.]`;
+// A switch-state answer ("it's all off now") is checked by reading the live state, not by switching again (2026-12-18).
+const SWITCH_HINT = ' If it is an on/off state, emit [SWITCHES] to read what is really on and off right now and answer from that receipt; never switch anything again just to back it up.';
+const CLAIM_ROUND = (said, kind = '') => `[You said "${said}" — but nothing ran: no tag went out behind it this turn, so it did NOT happen.${kind === 'switch' ? SWITCH_HINT : ''} Mr. Burrus's rule: you do it, or you find the way. Do it now with the tag (one per item, full content inside), or hand it to whoever owns it with [RELAY_TO: id | the complete job, every detail]. If a tag or tool you need doesn't exist, or something blocks it, say exactly that and who has it — never say it's done, running or sent unless a receipt shows it. Never mention this note, flags, alarms, tool results or server notes to him.]`;
 
 // A missing tool isn't fixed by trying again in 2 minutes; everything else (it just didn't act, a tag errored) is.
 const CAN_FOLLOW_UP = (cause) => cause !== 'capability';

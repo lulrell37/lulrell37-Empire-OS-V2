@@ -2351,7 +2351,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           // the round runs on his plain model with the same tags and the same persona prompt (2026-12-09).
           plainOnly = engineUsed;
           const beforeRound = reply;
-          try { await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said'); }
+          try { await extraRound(cc.CLAIM_ROUND(said0.said, said0.kind), 'Doing what it said'); }
           catch (e) { console.error(`claim check failed: claim round: ${e.message}`); }
           finally { if (plainOnly && reply !== beforeRound) engineUsed = false; plainOnly = false; } // the plain model wrote the final reply: no "✓ Claude Code" on it
           aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
