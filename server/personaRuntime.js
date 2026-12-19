@@ -2537,11 +2537,25 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     } finally { plainOnly = was; }
     judged = { verdict: 'OK' };
   };
+  // Every link in the reply is opened first (server/linkCheck.js): a dead one is a false claim, never handed to him as working.
+  const LC = require('./linkCheck');
+  let dead = [];
+  if (!replay && !inScene()) {
+    try { dead = await LC.deadLinks(stripTags(reply)); } catch (e) { console.error(`link check failed: ${e.message}`); }
+    if (dead.length) {
+      fx.warnings.push(...dead.map((d) => `the link ${d.url} does not open: ${d.why}. It is NOT a working link`));
+      needTruth = needTruth || { verdict: 'UNTRUE', quote: dead[0].url, why: `that link ${dead[0].why}`, truth: `The link I had for you doesn't open: ${dead[0].why}, so I don't have a working link yet.` };
+    }
+  }
   if (!replay && !inScene() && (needTruth || (RC.enabled() && fx.warnings.length))) {
     try {
       const v = needTruth || await RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(reply)), rec: await recordNow(fx) });
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
+  }
+  // The rewrite can't put a dead link back in.
+  if (!replay && !inScene() && LC.linksIn(reply).length) {
+    try { const still = await LC.deadLinks(reply); if (still.length) reply = LC.removeDead(reply, still); } catch (e) { console.error(`link check failed: ${e.message}`); }
   }
   const all = replies.join('\n');
   // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
