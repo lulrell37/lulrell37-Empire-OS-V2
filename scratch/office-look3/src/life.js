@@ -3,6 +3,7 @@
 // One state object, saved on the server (PUT /game/state, the `city_state` row the app and A.R.A./A.T.L.A.S. see) and in
 // this browser as a fallback. Money is a mirror of real life: the game never spends it; only he (or A.R.A./A.T.L.A.S. on
 // his word) changes it.
+import { CREW, CREW_FRIEND, crewId } from './crew.js';
 import {mergeSims,normalizeSpec} from './simSpec.js';
 export const NEEDS = [
   { k: 'hunger', label: 'Hunger', icon: '🍔', perHour: 5.5 },
@@ -80,6 +81,8 @@ export function mergeRel(a, b) {
   return out;
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const crewStart = (r, crew) => ({ crew, friend: clamp(CREW_FRIEND + (Number(r.friend) || 0), -100, 100) });
 
 export class Life {
   constructor(api, toast) { this.api = api; this.toast = toast || (() => {}); this.s = blank(); this.dirty = false; this.saveT = 0; this.listeners = new Set(); this.lastHour = null; this.serverOk = null; }
@@ -268,13 +271,20 @@ export class Life {
   }
 
   // ---- relationships: friendship -100..100, romance 0..100, per person, per playable character
+  // His own team (crew.js) never starts from nothing: CREW_FRIEND the first time, added once to what an older save had.
   rel(id) {
+    const crew = this.s.player === 'tarell' && crewId(id); if (crew) id = crew;
     const key = `${this.s.player}:${id}`;
     if (!this.s.rel || typeof this.s.rel !== 'object') this.s.rel = {};
-    return this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [], t: 0 });
+    const r = this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [], t: 0 });
+    if (crew && !r.crew) Object.assign(r, crewStart(r, crew));
+    return r;
   }
   // Read-only: what he has with someone, or null. Looking (the People list, a person's card) never makes or changes an entry.
-  peekRel(id, player = this.s.player) { const r = this.s.rel && this.s.rel[`${player}:${id}`]; return r && typeof r === 'object' ? r : null; }
+  peekRel(id, player = this.s.player) {
+    const crew = player === 'tarell' && crewId(id), r = this.s.rel && this.s.rel[`${player}:${crew || id}`], ok = r && typeof r === 'object' ? r : null;
+    return crew && !(ok && ok.crew) ? { romance: 0, family: false, last: 0, count: 0, notes: [], t: 0, ...ok, ...crewStart(ok || {}, crew) } : ok;
+  }
   // Marking someone as family (or not) only on his explicit say-so; romance is kept, not wiped: family just hides it and
   // rules out romantic moves, and unmarking brings it back as it was.
   setFamily(id, on) {
@@ -286,6 +296,7 @@ export class Life {
     const f = r.friend;
     const fl = f >= 80 ? 'Best friends' : f >= 50 ? 'Good friends' : f >= 20 ? 'Friends' : f > -20 ? 'Acquaintances' : f > -60 ? 'Disliked' : 'Enemies';
     const rl = r.family ? 'Family' : r.engaged ? 'Engaged' : r.partner || r.romance >= 70 ? 'Partner' : r.romance >= 40 ? 'Dating' : r.romance >= 15 ? 'Crush' : '';
+    if (r.crew && CREW[r.crew]) return [CREW[r.crew].work, f >= 85 ? 'Close' : f <= -20 ? fl : '', rl].filter(Boolean).join(' · ');
     return rl ? `${fl} · ${rl}` : fl;
   }
 }

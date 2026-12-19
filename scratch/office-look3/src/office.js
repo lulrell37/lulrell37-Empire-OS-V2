@@ -318,19 +318,20 @@ function talonRoom(rg,Wd,Dp,r){ const bz=-Dp/2; const dsz=inst('desk').userData.
   return out;}
 
 // ---- live job board
-export function drawBoard(b,jobs){const g=b.ctx,W=b.w,H=b.h;g.fillStyle='#070b12';g.fillRect(0,0,W,H);g.strokeStyle='#d4a017';g.lineWidth=5;g.strokeRect(8,8,W-16,H-16);
-  g.fillStyle='#d4a017';g.font='bold 44px system-ui,sans-serif';g.textAlign='left';g.fillText('EMPIRE OS · LIVE JOBS',34,66);g.fillStyle='#7fa0c4';g.font='28px system-ui,sans-serif';g.textAlign='right';g.fillText(`${jobs.length} running`,W-34,62);g.textAlign='left';
+// `note`: why there is nothing true to show yet (not linked, can't reach the server). The board never shows made-up jobs.
+export function drawBoard(b,jobs,note='',names={}){const g=b.ctx,W=b.w,H=b.h;g.fillStyle='#070b12';g.fillRect(0,0,W,H);g.strokeStyle='#d4a017';g.lineWidth=5;g.strokeRect(8,8,W-16,H-16);
+  g.fillStyle='#d4a017';g.font='bold 44px system-ui,sans-serif';g.textAlign='left';g.fillText('EMPIRE OS · LIVE JOBS',34,66);g.fillStyle='#7fa0c4';g.font='28px system-ui,sans-serif';g.textAlign='right';g.fillText(note?'':`${jobs.length} running`,W-34,62);g.textAlign='left';
   g.strokeStyle='#1d2a3b';g.lineWidth=2;g.beginPath();g.moveTo(30,84);g.lineTo(W-30,84);g.stroke();
-  if(!jobs.length){g.fillStyle='#7fa0c4';g.font='36px system-ui,sans-serif';g.fillText('Nothing running right now.',40,200);}
+  if(!jobs.length){g.fillStyle='#7fa0c4';g.font='36px system-ui,sans-serif';g.fillText(note||'Nothing running right now.',40,200);}
   jobs.slice(0,6).forEach((j,i)=>{const y=108+i*66,p=PERSONAS[j.persona],c=p?p.color:'#8fb4d8';g.fillStyle=c;g.beginPath();g.arc(52,y+14,12,0,7);g.fill();
-    g.fillStyle='#e8f4ff';g.font='bold 30px system-ui,sans-serif';g.fillText(`${p?p.name:j.persona}  ·  ${j.title}`.slice(0,46),80,y+8);g.fillStyle='#7fa0c4';g.font='22px system-ui,sans-serif';g.fillText((j.step||'').slice(0,60),80,y+36);
-    const bx=640,bw=270;g.fillStyle='#16202e';g.fillRect(bx,y+2,bw,24);g.fillStyle=c;g.fillRect(bx,y+2,bw*Math.max(.02,j.percent/100),24);g.fillStyle='#fff';g.font='bold 26px system-ui,sans-serif';g.textAlign='right';g.fillText(Math.round(j.percent)+'%',W-34,y+24);g.textAlign='left';});
+    g.fillStyle='#e8f4ff';g.font='bold 30px system-ui,sans-serif';g.fillText(`${p?p.name:names[j.persona]||j.persona}  ·  ${j.title}`.slice(0,46),80,y+8);g.fillStyle='#7fa0c4';g.font='22px system-ui,sans-serif';g.fillText((j.step||'').slice(0,60),80,y+36);
+    const bx=640,bw=270;g.fillStyle='#16202e';g.fillRect(bx,y+2,bw,24);g.fillStyle=c;g.fillRect(bx,y+2,bw*Math.max(.02,j.percent/100),24);g.fillStyle='#fff';g.font='bold 26px system-ui,sans-serif';g.textAlign='right';g.fillText(j.planning?'…':Math.round(j.percent)+'%',W-34,y+24);g.textAlign='left';});
   b.tex.needsUpdate=true;}
 
 // ---- simulated live jobs (same shape the server's GET /jobs would feed: persona, title, percent, current step)
 const STEPS=['Reading sources','Working','Checking results','Writing it up','Finishing'];
 export class JobSim{
-  constructor(){this.r=rng(4);this.jobs=[];for(let i=0;i<5;i++)this.spawn(i);this.url=null;}
+  constructor(pretend=false){this.r=rng(4);this.jobs=[];this.note='';this.ext=!pretend;if(pretend)for(let i=0;i<5;i++)this.spawn(i);this.url=null;}
   spawn(i){const id=ORDER[Math.floor(this.r()*ORDER.length)],p=PERSONAS[id];const j={id:Math.random(),persona:id,title:p.jobs[Math.floor(this.r()*p.jobs.length)],percent:this.r()*60,step:STEPS[0],v:1.2+this.r()*2.2};if(i!=null&&this.jobs[i])this.jobs[i]=j;else this.jobs.push(j);}
   tick(dt){if(this.ext)return;this.jobs.forEach((j,i)=>{j.percent+=j.v*dt;j.step=STEPS[Math.min(4,Math.floor(j.percent/20))];if(j.percent>=100){j.percent=100;j.hold=(j.hold||0)+dt;if(j.hold>2)this.spawn(i);}});}
   setExternal(arr){this.ext=true;this.jobs=arr;}

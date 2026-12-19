@@ -13,6 +13,9 @@ function fromHash() {
 }
 
 export class Api {
+  // A.R.A. is doing it and free to talk meanwhile: her answer, when it's ready (null = it never came back here; it's in the chat).
+  async later(id) { for (let i = 0, bad = 0; i < 900 && bad < 20; i++) { await new Promise((r) => setTimeout(r, 4000)); try { const j = await this.get(`/game/talk/result/${encodeURIComponent(id)}`, 20000); bad = 0; if (j.done) return j; } catch (e) { if (/404|no such/.test(e.message)) return null; bad++; } } return null; }
+
   constructor(q) {
     fromHash();
     const served = /^https?:$/.test(location.protocol) && location.pathname.startsWith('/city');

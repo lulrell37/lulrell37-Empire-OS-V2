@@ -2,7 +2,7 @@
 // now it's in a chat box beside the persona"). Tap a persona (or Messages on the phone) and a box opens next to them and follows
 // them on screen: your real conversation with them (the same thread as Telegram and the app's chat, GET /chat/:persona), a
 // message field, and a mic. Each message is that persona's real turn on your server (POST /game/talk/:persona: tags, memory,
-// hand-offs, the exchange also lands on Telegram). Inside the Empire OS app the mic is the app's (record → Whisper, stops when
+// hand-offs; it joins their one thread, with no copy posted to Telegram). Inside the Empire OS app the mic is the app's (record → Whisper, stops when
 // you go quiet) and replies are spoken in the persona's own voice (A.R.A. with her script pass), as in the app's chat before
 // the game; ⤢ opens that full chat screen (GO LIVE, attachments). In a plain browser it's text only and says so.
 import {inApp,listen,stopListening,say,hush,openRoute} from './app.js';
@@ -95,15 +95,20 @@ export class TalkBox{
   async send(text){const id=this.p;text=String(text||'').trim();if(!id||!text)return;if(this.busy[id]){this.hintMsg('Still waiting on the last reply…');return;}
     const ta=this.el.querySelector('textarea');if(ta)ta.value='';hush();
     this.busy[id]=true;this.add('me',text);const dots=this.add('them','…');this.status('');
-    try{let j=await this.api.post(`/game/talk/${id}`,{text},60000);
+    try{let j=await this.api.post(`/game/talk/${id}`,{text,later:true},60000);
       for(let i=0;j.pending&&i<90;i++){await new Promise((r)=>setTimeout(r,4000));j=await this.api.get(`/game/talk/result/${encodeURIComponent(j.pending)}`,20000);}
       if(j.pending)throw new Error('still working on it; the answer will be in the chat and on Telegram');
       const reply=clean(j.reply||'');
       if(this.p===id){if(dots)dots.textContent=reply||'(no words)';}else this.toast(reply.slice(0,600),6000,{title:this.names(id).name,source:'persona',persona:id});
       if(reply&&this.onReply)this.onReply(id,reply);
-      if(reply&&this.voice&&inApp())say(id,j.reply,text);}
+      if(reply&&this.voice&&inApp())say(id,j.reply,text);
+      if(j.later)this.later(id,j.later,text);}
     catch(err){if(this.p===id&&dots){dots.className='err';dots.textContent='Not sent: '+err.message;}else this.toast('Message failed: '+err.message,5000);}
     finally{delete this.busy[id];}}
+  // what she went off to do: it lands here, spoken, or as a note if he has walked away
+  async later(id,key,text){const j=await this.api.later(key);if(!j)return;const r=clean(j.reply||j.error||'');if(!r)return;
+    if(this.p===id)this.add('them',r);else this.toast(r.slice(0,600),8000,{title:this.names(id).name,source:'persona',persona:id});
+    if(this.onReply)this.onReply(id,r);if(this.p===id&&this.voice&&inApp())say(id,j.reply,text);}
   // tap: listen until he stops talking (or tap again), then send what he said
   async mic(){const b=this.el.querySelector('[data-k="mic"]');
     if(this.listening){stopListening();return;}

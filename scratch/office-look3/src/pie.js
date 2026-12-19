@@ -37,6 +37,9 @@ export class Pie {
   }
   // show({x, y, title, items:[{label, hint?, color?, items?, ...}]}, onPick(item)) — x, y = screen point (clamped on screen)
   show(menu, onPick) { this.onPick = onPick; this.stack = [menu]; this.open = true; this.el.style.display = 'block'; this._draw(); }
+  // a choice that was still loading got its list: redraw it if he's looking at it, or at the ring it is on
+  update(key, change) { const it = this.open && this.stack[0].items.find((x) => x.key === key); if (!it) return; Object.assign(it, change);
+    if (this.stack.length === 1) this._draw(); else if (this.stack[1].key === key) { this.stack[1].items = it.items || []; this._draw(); } }
   close() { this.open = false; this.el.style.display = 'none'; this.el.textContent = ''; this.stack = []; if (this.onClose) { const f = this.onClose; this.onClose = null; f(); } }
   // where each choice sits (exported for the tests through the instance): evenly round a circle that fits on screen
   layout(n, x, y, W = innerWidth, H = innerHeight) {
@@ -60,7 +63,7 @@ export class Pie {
       if (it.hint) { const s = document.createElement('small'); s.textContent = it.hint; b.appendChild(s); }
       if (it.color) b.style.setProperty('--ac', it.color); if (it.items) b.classList.add('sub'); b.dataset.key = it.key || it.label;
       b.style.left = L.at[i][0] + 'px'; b.style.top = L.at[i][1] + 'px'; b.style.animationDelay = (i * .02) + 's';
-      b.onclick = (e) => { e.stopPropagation(); if (it.items) { this.stack.push({ title: it.label, items: it.items }); this._draw(); return; }
+      b.onclick = (e) => { e.stopPropagation(); if (it.items) { this.stack.push({ title: it.label, key: it.key, items: it.items }); this._draw(); return; }
         const f = this.onPick; this.onClose = null; this.close(); if (f) f(it); };
       this.el.appendChild(b);
     });

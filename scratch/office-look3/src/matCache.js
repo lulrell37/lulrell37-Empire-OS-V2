@@ -30,7 +30,7 @@ export function shareTex(t){const k=texKey(t);if(!k)return t;const have=TEX.get(
 // ?q=low (weak devices, the 8 GB build machine's checks): model textures at most 512 px, as the old exports were (owner, 2026-12-18:
 // houses now export at full 1024 for "make everything look 4k"). Done once per image, before it reaches the GPU.
 const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='1',SHRUNK=new WeakSet();
-function lowCap(t){const im=t.image;if(!LOW||!im||SHRUNK.has(t.source)||!(im.width>512)||typeof document==='undefined')return;
+function lowCap(t){const im=t.image;if(!LOW||t.isCompressedTexture||!im||SHRUNK.has(t.source)||!(im.width>512)||typeof document==='undefined')return;
   const k=512/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
   try{c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();t.image=c;SHRUNK.add(t.source);t.needsUpdate=true;}catch(e){}}
 export function shareTextures(root){if(!root)return root;

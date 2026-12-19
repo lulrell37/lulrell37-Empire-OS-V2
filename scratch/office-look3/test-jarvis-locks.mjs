@@ -11,6 +11,7 @@ ok(!r.ai.includes('jarvis'),'no J.A.R.V.I.S. body walking the office ('+r.ai.joi
 ok(r.btn,'the J.A.R.V.I.S. button is on screen');
 ok(r.office.includes('jarvis'),'his room stays (the machine room)');
 await E(`document.getElementById('bJarvis').click();1`);
+const pj=await J(`return g.pie.labels()`);ok(pj[0]==='🗣 Speak'&&pj.some(x=>/talked about/.test(x))&&pj.some(x=>/Updates/.test(x)),'his button opens his menu: '+pj.join(', '));await E(`window.__game.pie.pick('speak');1`);
 const t=await J(`const el=[...document.querySelectorAll('div')].find(d=>/J\\.A\\.R\\.V\\.I\\.S\\./.test(d.textContent)&&d.querySelector('textarea,input'));return {open:!!el}`);
 ok(t.open,'tapping it opens his chat box');
 await E(`document.getElementById('bJarvis').click();1`);
