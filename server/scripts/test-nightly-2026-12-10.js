@@ -16,7 +16,7 @@ assert.strictEqual(P.relayAllowed(hq + ' Ask Jarvis too.', 'jarvis', 'ara', 'x')
 // since 2026-12-11 a task alone no longer pulls a teammate in: the code says no and his meaning decides (server/teamIntent.js)
 assert.strictEqual(P.relayAllowed('Make the listing for the shop', 'selene', 'ara', 'x'), false, 'a task alone is not a team ask');
 assert.strictEqual(P.relayNeedsJudgment('Make the listing for the shop', 'selene', 'ara'), true, 'his meaning decides');
-assert.strictEqual(P.relayAllowed('Automate this, go.', 'jarvis', 'ara', 'x'), false);
+assert.strictEqual(P.relayAllowed('Automate this, go.', 'jarvis', 'haven', 'x'), false);
 assert.strictEqual(P.relayNeedsJudgment(hq, 'jarvis', 'ara'), false, 'a hypothetical is never judged into a hand-off');
 // a hypothetical question is never a Start card: since 2026-12-11 that is the go judgment's call (by meaning, W.INTENT_SYSTEM)
 assert.ok(/a hypothetical \("if I wanted X, how would you do it\?"\)/.test(W.INTENT_SYSTEM), 'hypotheticals are not a go');

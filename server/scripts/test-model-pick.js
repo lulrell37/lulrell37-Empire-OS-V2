@@ -56,7 +56,7 @@ delete process.env.MODEL_PICK_OPUS;
   assert.ok(typeof llm.chatAs === 'function');
   const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
   assert.ok(/claudeModel: MP\.forPersona\(persona, userText/.test(rt), 'direct turns');
-  assert.ok(/const relayModel = require\('\.\/modelPick'\)\.forPersona\(id, message\)/.test(rt) && (rt.match(/claudeModel: relayModel/g) || []).length >= 8, 'every relay call');
+  assert.ok(/const relayModel = require\('\.\/modelPick'\)\.forPersona\(id, message\)/.test(rt) && (rt.match(/claudeModel: relayModel/g) || []).length >= 4 && !/await chatAs\(p\.api, p\.model, sys, messages, \{(?![^}]*claudeModel)/.test(rt), 'every relay call');
   assert.ok(/AD_DEEP\.answer\(sys, msgs, \{ model: MP\.pickModel\(userText, \{ deep: true/.test(rt) && /AD_DEEP\.answerAssistant\(sys, msgs, \{ model: MP\.pickModel\(userText/.test(rt), 'A.R.A.\'s Claude lanes');
   // araDeep uses the model it is handed; its env pins still win
   const D = require('../araDeep');

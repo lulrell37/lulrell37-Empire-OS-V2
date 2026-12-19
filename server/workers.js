@@ -174,6 +174,13 @@ function researchOnly(title, task) {
   return RESEARCH_WORK.test(t) && !CODE_WORK.test(t);
 }
 let decidedChain = Promise.resolve();
+// Corrections to a job that is finished but not in main yet ("fix the map on #489"): the new one has to start from that work.
+function buildsOn(task, title) {
+  const t = `${title || ''}\n${task}`, out = [];
+  for (const m of t.matchAll(/#(\d{2,5})\b/g)) { const w = list[m[1]]; if (w && w.branch && w.status === 'done' && !w.shipped && !out.includes(w)) out.push(w); }
+  if (!out.length || /git merge origin\//.test(t)) return '';
+  return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
+}
 async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '' }) {
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
@@ -195,6 +202,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   // A GitHub issue body holds 65,536 characters; a longer task would be refused or cut, so say so up front.
   if (kind === 'code' && (require('./fixVerify').withWrongCheck(task).length + (photosIn(task).length ? PHOTO_HOW(photosIn(task)).length : 0) + JOB_FILES_HOW.length) > ISSUE_BODY_MAX) throw new Error(`the task is too long for a job's issue (${require('./fixVerify').withWrongCheck(task).length} characters, limit ${ISSUE_BODY_MAX}): save the long part as a Drive note and put its link in the task`);
   await load();
+  if (kind === 'code' && !purpose && !branch) task = `${task}${buildsOn(task, title)}`;
   const id = await nextId();
   list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
   await save();

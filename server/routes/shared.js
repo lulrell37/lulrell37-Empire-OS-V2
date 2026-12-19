@@ -180,7 +180,7 @@ async function runLive(persona, command, asked) {
     if (bot && bot.isConfigured()) await bot.sendMessage(tg.OWNER_ID, said, { asked: true });
     else throw new Error('her bot is not set up');
   })().catch((e) => { console.error(`ara desk failed: the call's result: ${e.message}`); return require('../loud').tellAra('ara-call-result', `I finished "${what}" but couldn't send you the answer: ${e.message}`).catch(() => {}); });
-  return 'STARTED, NOT DONE: you are doing this in the background now, so stay with him and keep talking. Tell him in a few words that you\'re on it. The result comes to you as a note during this call and to him as your message; never say it is done before then.';
+  return 'STARTED, NOT DONE, AND NOTHING HAS REACHED ANYONE YET: never say it went to J.A.R.V.I.S. or that he has it; say you\'re getting it to him now. You are doing this in the background now, so stay with him and keep talking. Tell him in a few words that you\'re on it. The result comes to you as a note during this call and to him as your message; never say it is done before then.';
 }
 async function liveRun(persona, command, asked, T = null) {
   const rt = d().runtime;
@@ -198,7 +198,10 @@ async function liveRun(persona, command, asked, T = null) {
     if (yes.ran.length) return `WHAT RAN (authoritative):\n${yesLines.join('\n')}`;
     return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
   }
-  const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink, track: T }).catch((e) => `lookups failed: ${e.message}`);
+  // what they said on this call and before it, so a hand-off ("tell him to take his time") carries who and what it is about
+  const convo = await require('../db').query('SELECT role, content FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT 14', [persona])
+    .then((x) => (x.rows || []).reverse().map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'A.R.A.'}: ${String(m.content || '').replace(/\s+/g, ' ').slice(0, 700)}`).join('\n')).catch(() => '');
+  const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink, track: T, convo: `${convo}\nMr. Burrus: ${String(asked || '')}` }).catch((e) => `lookups failed: ${e.message}`);
   if (T) T.check();
   const fx = await rt.applyEffects(text, deliver, persona, { ownerText: String(asked || '') })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));

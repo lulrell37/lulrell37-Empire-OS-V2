@@ -183,6 +183,7 @@ export default function CommandScreen({navigation,route,embed}){
   const inputRef=useRef('');       // mirrors `input` so send() never misses a pending keystroke
   const textInputRef=useRef(null);
   const flatRef=useRef(null);
+  const openedRef=useRef(0);
   const atBottomRef=useRef(true);   // is the chat scrolled to (near) the bottom?
   // Only HIS scrolling decides whether the chat follows new text. The list's own
   // animated scrollToEnd fires onScroll too, and mid-animation it looks "not at
@@ -206,8 +207,10 @@ export default function CommandScreen({navigation,route,embed}){
     atBottomRef.current=true;
     const t1=setTimeout(()=>followToEnd(false),60);
     const t2=setTimeout(()=>followToEnd(false),400);
-    return()=>{clearTimeout(t1);clearTimeout(t2);};
-  },[view,activePersona,mode]);
+    const t3=setTimeout(()=>followToEnd(false),1200),t4=setTimeout(()=>followToEnd(false),2600);   // the thread comes from the server after the first paint
+    openedRef.current=Date.now();
+    return()=>{clearTimeout(t1);clearTimeout(t2);clearTimeout(t3);clearTimeout(t4);};
+  },[view,activePersona,mode,embed?.open]);   // the game's chat window opened again: the newest message, not where he left it
   const abortRef=useRef(null);
   const contRef=useRef(false);
   const soundRef=useRef(null);
@@ -2881,7 +2884,7 @@ export default function CommandScreen({navigation,route,embed}){
           // The list shrinks when the "is responding…" / "Listening…" bar or
           // the keyboard appears — re-pin the last line above it.
           onLayout={()=>followToEnd(false)}
-          onContentSizeChange={()=>followToEnd(true)}/>
+          onContentSizeChange={()=>followToEnd(Date.now()-openedRef.current>3000)}/>
       )}
 
       {loading&&(<View style={s.thinking}>

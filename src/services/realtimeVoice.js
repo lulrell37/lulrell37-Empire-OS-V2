@@ -275,8 +275,12 @@ async function playUri(item,onStateChange,my){
   if(snd.native!=null){
     nativePlaying=true;playedAny=true;
     onStateChange?.('speaking');
-    try{await callAudio.play(snd.native);}catch{}
-    nativePlaying=false;
+    // A clip that is stopped (he talks over them, he hangs up) never reports an end on older builds: without this race the player
+    // stayed "playing" for good and every later answer, on every later call, was text with no voice (owner, 2026-12-19).
+    let iv;const over=new Promise(r=>{iv=setInterval(()=>{if(my!==gen)r();},120);});
+    try{await Promise.race([callAudio.play(snd.native),over]);}catch{}
+    clearInterval(iv);
+    if(my===gen)nativePlaying=false;
     return;
   }
   try{await snd.playAsync();}catch{}
@@ -296,7 +300,8 @@ async function speakPhone(text,onStateChange,my){
   if(my!==gen)return;
   playedAny=true;phoneTalking=true;
   onStateChange?.('speaking');
-  await new Promise(res=>{
+  await new Promise(done=>{
+    const iv=setInterval(()=>{if(my!==gen)res();},150);const res=()=>{clearInterval(iv);done();};
     try{Speech.speak(say.slice(0,900),{...(line.who?voiceForGender(line.who.gender==='female'?'f':'m'):phoneVoiceOpts(line.persona)),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
     catch{res();}
   });
@@ -659,7 +664,9 @@ export async function sayLive(text){
   const socket=ws,my=gen;if(!socket||!text)return;
   noteHerWords(text);
   if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'assistant',content:[{type:'text',text}]}}));
-  enqueue(text,stateCb);answerDone=true;
+  // a long one (they called him with an answer) goes in pieces, so it starts at once and nothing is cut at the voice's length limit
+  if(text.length>PIECE_CHARS){feed(String(text)+' ',stateCb);if((pending+sentBuf).trim())enqueue(pending+sentBuf,stateCb);pending='';sentBuf='';}else enqueue(text,stateCb);
+  answerDone=true;
   await new Promise(r=>setTimeout(r,50));
   while(playing&&my===gen)await new Promise(r=>setTimeout(r,80));
   if(my===gen)resetAnswer();

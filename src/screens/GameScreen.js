@@ -20,6 +20,7 @@ import{readBackend}from '../services/keyStore';
 import{startCall,endCall}from '../services/gameCall';
 import{liveReady,muteLive,cutLive}from '../services/realtimeVoice';
 import{listen,stopListening,speakAs,hush}from '../services/gameVoice';
+import{markPersonaRead}from '../services/database';
 import CommandScreen from './CommandScreen';
 const EMBED_ROUTE={params:{}};
 
@@ -64,6 +65,7 @@ export default function GameScreen({navigation}){
     if(m&&m.type==='callMute'){muteLive(!!m.on);return;}
     if(m&&m.type==='callCut'){cutLive();return;}
     if(m&&m.type==='callEnd'){endCall();return;}
+    if(m&&m.type==='heard'&&m.persona){markPersonaRead(String(m.persona)).catch(()=>{});return;}   // they told him on a call: the chat doesn't read it out again
     if(m&&m.type==='hush'){hush();return;}
     if(m&&m.type==='chat'&&m.persona){hush();setChat({persona:String(m.persona),open:true,say:m.say?{text:String(m.say).slice(0,1000),at:Date.now()}:null});inject('__appEvent',{type:'chatOpened',frac:(cw+margin*2)/W});return;}
     if(m&&m.type==='chatClose'){closeChat();return;}

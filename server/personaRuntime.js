@@ -1090,7 +1090,9 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Inside a job he started (depth 1+), the next step goes to whoever can do it.
         if (depth === 0 && !relayAllowed(asked, id, persona, msg)
           && !(require('./personas').relayNeedsJudgment(asked, id, persona)
-            && await require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: String(convo || '').split('\n').slice(0, -1).join('\n') }))) return `RELAY_TO "${ref}": not sent — Mr. Burrus didn't ask you to bring ${ROSTER[id].name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`;
+            && await require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: String(convo || '').split('\n').slice(0, -1).join('\n') }))) {
+          console.log(`relay gate: ${persona} -> ${id} held: "${String(asked).replace(/\s+/g, ' ').slice(0, 120)}"`);
+          return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. If he plainly did order something from ${ROSTER[id].name}, say it has not gone yet and ask him for one word to send it.`; }
         // Shown in the Empire group chat as it happens (nothing when no group is set).
         const gc = require('./groupChat');
         await gc.relayAsked(persona, id, msg);
@@ -1442,13 +1444,23 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // Room for a long note or several in one go.
   let reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
   const replies = [reply];
-  const inj = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
-  if (inj) {
-    messages.push({ role: 'assistant', content: reply });
-    messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat the read tags; write tags you already emitted will run — emit only ones you still need.]\n\n${inj}` });
-    reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
-    replies.push(reply);
-  }
+  // EVERY reply's tags run, not only the first one's (2026-12-19: J.A.R.V.I.S. looked something up, filed the job in his next reply,
+  // "Filed and started", and that second tag was never run, so three corrections he gave A.R.A. went nowhere). A tag runs once.
+  const ranTags = new Set(), say = () => chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
+  const work = async (rep, ask) => {
+    for (let n = 0; n < 6; n++) {
+      const fresh = findTags(rep).map((t) => `[${t.name}${t.arg ? `: ${t.arg}` : ''}]`).filter((t) => !ranTags.has(t));
+      if (!fresh.length) return rep;
+      for (const t of fresh) ranTags.add(t);
+      const out = await runInjections(fresh.join('\n'), id, { convo, depth, sink, asked, chain, track: T });
+      if (!out) return rep;
+      messages.push({ role: 'assistant', content: rep });
+      messages.push({ role: 'user', content: `[tool results — ${ask || "now answer using these. Don't repeat tags you already emitted; emit only ones you still need, and they run too."}${n === 5 ? ' This is the last round: no more tags run.' : ''}]\n\n${out}` });
+      rep = await say(); replies.push(rep);
+    }
+    return rep;
+  };
+  reply = await work(reply);
   // Said it will do the work but emitted no tag at all: one do-it-now round, like a direct
   // turn's follow-through (owner, 2026-11-29: S.E.L.E.N.E. answered A.R.A.'s mockup hand-off
   // with "let me proceed" and nothing ran). Never more than one extra round.
@@ -1463,13 +1475,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
         messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp, message) });
         reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
         replies.push(reply);
-        const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
-        if (inj2) {
-          messages.push({ role: 'assistant', content: reply });
-          messages.push({ role: 'user', content: `[tool results — now answer using these. Write tags you already emitted will run; don't repeat them.]\n\n${inj2}` });
-          reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
-          replies.push(reply);
-        }
+        reply = await work(reply);
       }
     }
   } catch (e) { console.error(`follow through failed: relay do-it-now round: ${e.message}`); }
@@ -1488,13 +1494,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       messages.push({ role: 'user', content: `[You said you are handing a piece to ${owed.map((x) => (ROSTER[x] || {}).name || x).join(', ')} but sent no [RELAY_TO]. A job is not done while a promised next step hasn't run. Emit [RELAY_TO: id | the task, with everything they need from your work] now, once per person. If they truly can't start until someone else finishes, send it to the one who finishes first. Then say what you sent.]` });
       reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
       replies.push(reply);
-      const inj3 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
-      if (inj3) {
-        messages.push({ role: 'assistant', content: reply });
-        messages.push({ role: 'user', content: `[tool results — now answer using these. Don't repeat tags you already emitted.]\n\n${inj3}` });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
-        replies.push(reply);
-      }
+      reply = await work(reply);
       owed = pending();
     }
     unsentPieces = owed;
@@ -1508,15 +1508,13 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
       messages.push({ role: 'user', content: `[Your reply had no words in it, so ${from === 'ara' ? 'A.R.A.' : 'the asker'} got nothing back on: "${String(message).slice(0, 500)}". Answer it now in plain words: what you found, what you did, or exactly what blocked you and what you tried. If you need a lookup first, emit the read tags. Never say you'll look into it later without doing it now; an urgent ask (money at risk, a position without a stop) gets the cause, not a promise.]` });
       const w1 = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
       replies.push(w1);
-      const injW = await runInjections(w1, id, { convo, depth, sink, asked, chain, track: T });
-      if (injW) {
-        messages.push({ role: 'assistant', content: w1 });
-        messages.push({ role: 'user', content: `[tool results — now answer in words using these. No tags.]\n\n${injW}` });
-        reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
-        replies.push(reply);
-      } else reply = w1;
+      reply = await work(w1, 'now answer in words using these.');
     }
   } catch (e) { console.error(`follow through failed: relay words round: ${e.message}`); }
+  // His order to build something never ends as words (owner, 2026-12-19, three times in one day): J.A.R.V.I.S. was handed work, nothing
+  // was started and nothing like it is running, so the server starts it itself. The gate still reads Mr. Burrus's own words.
+  let started = '';
+  if (id === 'jarvis' && !(sink && (sink.started || sink.replay))) started = await require('./orderedWork').startIfOwed({ message, reply: stripCues(stripTags(reply)), from, asked, receipts: messages.filter((m) => m.role === 'user').slice(1).map((m) => String(m.content)).join('\n').slice(-6000), start: (arg) => buildAsJarvis(arg, { asked, depth, sink }) }).catch((e) => { console.error(`ordered work failed: ${e.message}`); return `THE BUILD IS NOT RUNNING: starting it failed (${e.message}).`; });
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -1543,6 +1541,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
   memRemember(id, relayMem, { source: 'telegram' });
+  if (started) return `${clean}\n\nWHAT REALLY HAPPENED (authoritative — report this, not the words above):\n${started}${receipts.length ? `\n${receipts.join('\n')}` : ''}`;
   const said = clean || `(${p.name} came back empty — this ask is NOT answered; say so to Mr. Burrus and handle it another way, never assume it was handled)`;
   return receipts.length
     ? `${said}\n\nWHAT ${p.name.toUpperCase()}'S ACTIONS ACTUALLY DID (authoritative — report these, not the words above):\n${receipts.join('\n')}`

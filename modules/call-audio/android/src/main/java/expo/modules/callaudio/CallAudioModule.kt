@@ -26,6 +26,7 @@ class CallAudioModule : Module() {
     get() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
   private val players = mutableMapOf<Int, MediaPlayer>()
+  private val ends = mutableMapOf<Int, () -> Unit>()   // a playing clip's promise: stopping it settles it too
   private var nextId = 1
   private var savedMode = AudioManager.MODE_NORMAL
 
@@ -34,6 +35,7 @@ class CallAudioModule : Module() {
       try { mp.stop() } catch (_: Throwable) {}
       try { mp.release() } catch (_: Throwable) {}
     }
+    ends.remove(id)?.invoke()
   }
 
   override fun definition() = ModuleDefinition {
@@ -97,6 +99,7 @@ class CallAudioModule : Module() {
       val mp = players[id]
       if (mp == null) { promise.resolve(false); return@AsyncFunction }
       var settled = false
+      ends[id] = { if (!settled) { settled = true; promise.resolve(false) } }
       mp.setOnCompletionListener {
         if (!settled) { settled = true; release(id); promise.resolve(true) }
       }
