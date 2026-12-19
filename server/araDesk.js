@@ -46,7 +46,7 @@ function frontDeskBlock(onJob, now = Date.now()) {
 }
 
 // A turn that ran past the cap becomes a background job; returns the first-person line he is told.
-async function handToJob(ownerText, partial = '') {
+async function handToJob(ownerText, partial = '', info = {}) {
   const W = require('./workers');
   const ask = String(ownerText || '').replace(/^\[[^\]]*\]\s*/, '').trim();
   const title = ask.replace(/\s+/g, ' ').slice(0, 60) || 'Task from Mr. Burrus';
@@ -55,6 +55,7 @@ async function handToJob(ownerText, partial = '') {
     (go ? 'Do the whole task. Report what you did and what he needs to decide.'
       : 'He has NOT agreed on a fix yet. Investigate only: find the real answer with evidence, and propose the next step. Do not change or commit code. Your report ends with the question of whether to go ahead.');
   const w = await W.start({ kind: W.researchOnly(title, ask) ? 'research' : 'code', title: go ? title : `Look into: ${title}`.slice(0, 60), task, owner: 'ara' });
+  info.id = w.id; // the capped turn's saved reply names it (personaRuntime.unsentNote)
   const going = w.slot && w.status === 'running';
   const lines = go
     ? (going

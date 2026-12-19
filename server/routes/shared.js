@@ -58,6 +58,7 @@ async function context(persona, asked = '') {
     parts.push(await d().runtime.newsBlock().catch((e) => `[W.I.R.E.'s latest brief couldn't be read: ${e.message}. For news questions emit [NEWS_NOW].]`));
   }
   // A.R.A.'s own background jobs (server/araDesk.js): same machinery and cap as J.A.R.V.I.S.'s, reports from her bot.
+  if (persona === 'ara') parts.push(await require('../workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)); // same record as Telegram
   if (persona === 'ara') parts.push(require('../workers').ARA_JOB_TOOLS + '\n - If a job tag in the app gets no receipt back, it did NOT start: say so plainly and offer to start it from Telegram.');
   if (persona === 'ara') parts.push(await Promise.resolve().then(() => d().runtime.etsyBlock()).catch((e) => `[HIS ETSY SHOP couldn't be read: ${e.message}. Emit [ETSY_LISTINGS] before answering shop questions.]`));
   if (persona === 'stephanie') {

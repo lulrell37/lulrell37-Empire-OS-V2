@@ -1368,6 +1368,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
+    id === 'ara' ? await require('./workers').jobRecord().catch(() => '') : '', // what ran comes from the record (2026-12-19)
     emotionFor(id),
     id === 'ara' ? araToolsFor(require('./araToolGroups').pick(`${asked || ''}\n${message}`)) : genericTools(id),
     id === 'jarvis' ? await empireOsBrief() : '',
@@ -1933,7 +1934,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, capped = null } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -1965,6 +1966,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   // A.R.A.'s front desk (server/araDesk.js): one of her turns is already running, this message gets a quick answer now.
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
+  if (persona === 'ara') sys = `${sys}\n\n${await require('./workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)}`; // 2026-12-19: what ran, from the record, never from memory
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   if (!replay && given == null && !resumes && !queue && !/^\[/.test(String(userText || '').trim()) && require('./personas').pureHypothetical(userText)) sys = `${sys}\n\n${require('./personas').PURE_HYPO_BLOCK}`; // 2026-12-10: a thought experiment never pulls his real ledger
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
@@ -2475,23 +2477,33 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // message was being read back later as something he'd said.
   if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
   await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
-  await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
+  // A turn that ran past A.R.A.'s desk cap was handed to a background job (routes/telegram.js araAwareTurn): this reply is
+  // NOT sent to him. Saved marked as unsent, so her next turn doesn't think he has it (2026-12-19: the website list
+  // was "given" at 9:20, he never saw it, asked for it at 9:21 and got it "again").
+  const notSent = capped && capped.handed ? unsentNote(capped) : '';
+  await saveMessage(persona, 'assistant', `${notSent}${footer ? `${clean}\n\n${footer}` : clean}`);
+  if (capped) capped.saved = true;
   // "[on Telegram]" lets the app pick these out (its local table has no
   // `source` column) for its RECENT ON TELEGRAM block — the mirror of the
   // RECENT CONVERSATIONS IN THE APP block in memoryBlock above.
   await upsertSyncRow('persona_memory', newId(), {
-    persona, content: `[on Telegram] YOU: ${userText}\n${p.name}: ${clean}`, source: 'telegram',
+    persona, content: `[on Telegram] YOU: ${userText}\n${p.name}: ${notSent}${clean}`, source: 'telegram',
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
-  memRemember(persona, `YOU: ${userText}\n${p.name}: ${clean}`, { source: 'telegram' });
+  memRemember(persona, `YOU: ${userText}\n${p.name}${notSent ? ' (NOT sent to him: handed to a background job instead)' : ''}: ${clean}`, { source: 'telegram' });
 
   return { text: clean, spoken, footer, confirms: fx.confirms, media };
+}
+
+// The marker on a capped turn's reply that never reached him (see araAwareTurn).
+function unsentNote(capped) {
+  return `[NOT SENT TO HIM — this turn ran past ${capped.mins || 4} min, so he was told it moved to a background job of yours instead${capped.id ? ` (#${capped.id}, in THE JOB RECORD)` : ''}, and he never saw the reply below. Whatever he needed from it (a list, an answer) has NOT reached him: give it to him in full when it comes up, never "again" or "as I said". What it says ran or didn't run was written before that job started; THE JOB RECORD is what's true now.]\n`;
 }
 
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
 module.exports = {
-  runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
+  runVentureConfirmed, recentWorker, unsentNote, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

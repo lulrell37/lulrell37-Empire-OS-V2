@@ -16,6 +16,7 @@ const express = require('express');
 
 const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.)[^\]]*\]\s*/;
 const isAlert = (c) => OWN.test(String(c || ''));
+const UNSENT = /^\[NOT SENT TO HIM/; // a capped A.R.A. turn's reply he never got (personaRuntime.unsentNote): not in his thread
 const unmark = (c) => String(c || '').replace(OWN, '').trim();
 const DUP_MS = 2 * 60 * 1000;
 
@@ -30,7 +31,7 @@ function validPersona(id) {
 // Newest `limit` conversation rows (alerts left out), oldest first.
 async function thread(persona, limit = 40) {
   const { rows } = await q('SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT $2', [persona, limit * 3]);
-  return rows.filter((r) => !isAlert(r.content)).slice(0, limit).reverse()
+  return rows.filter((r) => !isAlert(r.content) && !UNSENT.test(String(r.content || ''))).slice(0, limit).reverse()
     .map((r) => ({ id: Number(r.id), role: r.role === 'user' ? 'user' : 'assistant', content: String(r.content || ''), ts: Number(r.ts) || 0 }));
 }
 
