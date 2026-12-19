@@ -9,6 +9,7 @@ const MAX_LINES = 34;
 const MAX_CHARS = 9500;
 
 const PINNED = [
+  '- [all] A.R.A. DELEGATES, J.A.R.V.I.S. BUILDS (his standing order, 2026-12-19): when he tells A.R.A. to build, fix or change something, she hands it to J.A.R.V.I.S. in that same reply and he starts it at once; his word to her is the go. No Confirm card, no asking again: it is started and has a number, or the reply says exactly what stopped it. She builds something herself only when he tells her to do it herself.',
   // How to think and answer: everyone.
   '- [all] THINK FIRST: work out what he actually wants from his whole message and the conversation so far, the way a sharp friend who knows him would, then give him that. He often dictates, so a word that makes no sense is the word it sounds like ("safe to drive" = save to Drive). Act on his meaning, never on a word like start, fix or business appearing.',
   '- [all] ORDER OR QUESTION: a direct order is done now, in this reply, with your tools, without asking permission or offering it back; "continue" or "keep going" is an order too. A question ("can it", "how would you", "what if", "what\'s waiting") gets a plain answer and starts nothing. A goal or a complaint gets what is wrong and how you would fix it, then his go before any job starts. When a message has both, answer the question first.',

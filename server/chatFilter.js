@@ -13,13 +13,12 @@
 //   [IN THE EMPIRE GROUP CHAT …] / [A HAND-OFF …]    groupChat.groupLine (relay exchanges)
 //   [sent him a <kind>…]            telegram.js media sends
 //   [<label> — confirmed and done|confirmed but failed: …]   routes/telegram.js Confirm taps
-//   [NOT SENT TO HIM …]             personaRuntime.unsentNote: a capped A.R.A. turn's reply he never got
 //   [The server restarted …], [Sent by the Empire OS persona …], other bracketed system
 //   notes in capitals = out-of-band turns; the persona's reply to one is dropped too.
 // Appended inside a real exchange and stripped, not dropped:
 //   "\n\n[NOT Mr. Burrus's words — …]" lookup block under his message (personaRuntime),
 //   ✓ / ⚠️ receipt lines under a reply.
-const SYSTEM_HEAD = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.|IN THE EMPIRE GROUP CHAT|A HAND-OFF|sent him a |The server restarted|Sent by the Empire OS persona|NEW VENTURE RESULT|NOT Mr\. Burrus|NOT SENT TO HIM)/;
+const SYSTEM_HEAD = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.|IN THE EMPIRE GROUP CHAT|A HAND-OFF|sent him a |The server restarted|Sent by the Empire OS persona|NEW VENTURE RESULT|NOT Mr\. Burrus)/;
 const CONFIRM_RECEIPT = /^\[[^\]\n]{1,120} — (confirmed and done|confirmed but failed)/;
 const LOOKUP = /\n*\[NOT Mr\. Burrus's words[\s\S]*$/;
 

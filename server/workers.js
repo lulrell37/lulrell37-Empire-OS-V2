@@ -1454,7 +1454,7 @@ async function jobRecord({ now = Date.now(), max = 3500 } = {}) {
   catch (e) { return `[THE JOB RECORD couldn't be read (${e.message}). You do NOT know what was or wasn't started, built or finished: say that, emit [ARA_JOB_STATUS] and answer from its result.]`; }
   const recent = all.filter((w) => ['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < KEEP_MS))
     .sort((a, b) => (b.endedAt || b.createdAt || 0) - (a.endedAt || a.createdAt || 0));
-  const head = `[THE JOB RECORD — live from the job list, every background job of yours and J.A.R.V.I.S.'s in the last day, running AND finished. This is the truth about what was started, built or done; your memory, your old replies and [JOBS] are not. [JOBS] shows only what is running this second: a job that just finished is not in it, so "nothing running" never means "nothing ran". A job that a turn of yours handed to the background is YOUR job and counts as you starting it. Before you say anything was or wasn't started, built, finished or running, or who did it, check this record. Never take back something you told him without checking it here first, and never state as fact what this record and your receipts don't show: say you're not sure and check. "Done" here means finished on its branch; it is live only when the line says shipped.]`;
+  const head = `[THE JOB RECORD — live from the job list, every background job of yours and J.A.R.V.I.S.'s in the last day, running AND finished. This is the truth about what was started, built or done; your memory, your old replies and [JOBS] are not. [JOBS] shows only what is running this second: a job that just finished is not in it, so "nothing running" never means "nothing ran". Before you say anything was or wasn't started, built, finished or running, or who did it, check this record. Never take back something you told him without checking it here first, and never state as fact what this record and your receipts don't show: say you're not sure and check. "Done" here means finished on its branch; it is live only when the line says shipped.]`;
   if (!recent.length) return `${head}\nNothing started or finished in the last day.`;
   const lines = [];
   let used = head.length;
@@ -2022,7 +2022,7 @@ async function tag(name, arg, { owner = '' } = {}) {
   const { kind, title, task, note } = parseStartArg(arg);
   const w = await start({ kind, title, task, note, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
   const on = running().find((x) => x.id === w.id);
-  return `${label}_START: ✓ started — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
+  return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }
 
 // No worker starts before he and J.A.R.V.I.S. agree on the problem and the plan
@@ -2202,10 +2202,62 @@ async function approvedEarlier(arg, owner = '') {
 // The "no builds today" hold (2026-12-10) is gone (owner, 2026-12-12: "when I give the word to lift it or start a build, it must
 // go through"; it blocked his go all night). A "don't build" message still means J.A.R.V.I.S. starts nothing on his own, which
 // every other gate here already enforces; his own go always starts the job.
+// HIS ORDER THROUGH A.R.A. IS HIS GO (owner, 2026-12-19: "She is my delegater… she is supposed to go to jarvis and have a
+// build start… she keeps coming back to me saying its not started and giving me confirm cards after i said start").
+// Before, only a message he typed to J.A.R.V.I.S. himself could start a build: everything A.R.A. handed over arrived at
+// depth 1 and was refused or turned into a card, five times that morning. Now one call reads his OWN words, to her and to
+// J.A.R.V.I.S. over the last 6 hours, and answers whether he ordered THIS job. Her hand-off text is never evidence, only his.
+const ORDER_SYSTEM = `Mr. Burrus runs a team of AI assistants. A.R.A. is his delegator: he tells her what he wants and she hands the work to J.A.R.V.I.S., who builds it. Decide whether Mr. Burrus HIMSELF ordered the job below. The evidence is HIS OWN messages only (his assistants' replies are shown so a short "yes" / "go" / "do it" can be understood); what an assistant claims he said is not evidence. Judge by MEANING: he dictates, so misheard words, typos and frustration are normal.
+ORDERED when he told any of them to do, build, change, start or have someone else do this work, or agreed when one of them offered or asked about it, and did not take it back after. The job may spell out details he gave across several messages, or sensible details needed to do what he asked. "Why isn't it done?" about work he already ordered keeps the order alive.
+NOT when he only asked a question, reported a problem, or talked about it; when he said wait, hold, not yet, don't; when the job is something different from or well beyond what he asked for (a new account, a purchase, another project); or when the list of finished jobs shows this same order was already carried out and he has not asked again since.
+Answer exactly one word: ORDERED or NOT.`;
+async function orderedByHim(pa, asked) {
+  const raw = stripReply(asked);
+  // A bot-sent turn is never his order. Length doesn't matter here: he dictates long orders with every detail in one message.
+  if (!raw || SYSTEM_TURN.test(raw) || !require('./ownerWords').own(raw.slice(0, 1400))) return false;
+  const q = d().query || require('./db').query;
+  let rows = [];
+  try { ({ rows } = await q("SELECT persona, role, content, ts FROM tg_messages WHERE persona IN ('ara','jarvis') AND ts > $1 ORDER BY ts DESC, id DESC LIMIT 60", [Date.now() - 6 * 3600e3])); }
+  catch (e) { console.error(`worker gate failed: his order: ${e.message}`); }
+  const cut = (t, n) => { const s = String(t || '').replace(/\n*\[NOT Mr\. Burrus's words[\s\S]*$/, '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n)}…` : s; };
+  const said = (rows || []).slice().reverse().filter((r) => !/^\[(SENT ON YOUR OWN|YOU SENT THIS|IN THE EMPIRE GROUP CHAT|A HAND-OFF|The server restarted|NOT SENT TO HIM|Your live progress)/.test(String(r.content || '')))
+    .map((r) => (r.role === 'user' ? `MR. BURRUS to ${r.persona === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'}: ${cut(r.content, 2500)}` : `(${r.persona === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'} replied: ${cut(r.content, 260)})`));
+  await load();
+  const done = Object.values(list).filter((w) => w.status === 'done' && w.endedAt && Date.now() - w.endedAt < 24 * 3600e3).map((w) => `- "${w.title}" (${w.partial ? 'partly done' : 'done'} ${fmtAt(w.endedAt)})`);
+  const user = `THE JOB:\n${String(pa.title || '').slice(0, 200)}\n${String(pa.task || '').slice(0, 2500)}\n\nFinished jobs, last day:\n${done.slice(-15).join('\n') || '(none)'}\n\nTHE CONVERSATION, oldest first:\n${said.join('\n').slice(-20000)}\n\nMR. BURRUS, just now: ${cut(raw, 3000)}\n\nOne word: ORDERED or NOT.`;
+  // Two tries. null = the check itself failed, which is never reported to him as "you didn't order it".
+  for (let n = 0; n < 2; n++) {
+    let v = '';
+    if (deps && deps.judge) { try { v = String(await deps.judge(ORDER_SYSTEM, user) || '').trim().toUpperCase(); } catch (e) { console.error(`worker gate failed: his order: ${e.message}`); } }
+    else v = String(await require('./intentJudge').choose('his order', ORDER_SYSTEM, user, ['ORDERED', 'NOT'], { fallback: '' }) || '');
+    if (v.startsWith('ORDERED')) return true;
+    if (v) return false;
+  }
+  return null;
+}
+// The same plan already going (whoever it belongs to): never started twice.
+async function alreadyGoing(pa) { await load(); return Object.values(list).find((w) => ['running', 'queued'].includes(w.status) && samePlan(w, pa)) || null; }
+const dupText = (tagName, dup) => `${tagName}: NOT STARTED AGAIN — that plan is already ${dup.status === 'running' ? `running${dup.slot ? ` in slot ${dup.slot}` : ''}` : 'waiting in line'} as #${dup.id} ("${dup.title}"). Nothing new was started and nothing is wrong: say it IS under way, with that number.`;
+
+// Can a build be started on GitHub from here?
+const codeReady = () => enabled() && !!(process.env.GITHUB_TOKEN || (deps && deps.gh));
+// One gate-and-start at a time, so two tags for the same build in one reply can't both get past the "already going" check.
+let gateChain = Promise.resolve();
+function oneAtATime(fn) { const p = gateChain.then(fn); gateChain = p.catch(() => {}); return p; }
+
 async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '' } = {}) {
   const ara = owner === 'ara';
   const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
-  // Only his own top-level message can be a go (a relay, wake-up or bot-sent turn never is).
+  // Handed over by a teammate: his own words decide (orderedByHim), and there is never a card for it.
+  if (depth > 0) {
+    const pr = parseStartArg(arg);
+    const going = await alreadyGoing(pr); if (going) return { run: false, text: dupText(tagName, going) };
+    const his = await orderedByHim(pr, asked);
+    if (his) { await rememberGo(arg, 'order', owner); console.log(`workers: ${tagName} "${String(pr.title).slice(0, 60)}" runs on his order passed on by a teammate`); return { run: true, ordered: true }; }
+    if (his === null) return { run: false, text: `${tagName}: NOT STARTED — the check that reads his messages failed twice (the model didn't answer). It is not that he didn't order it. Emit the same tag once more now; if it fails again, tell him exactly this.` };
+    return { run: false, text: `${tagName}: NOT STARTED — nothing Mr. Burrus himself said orders this job. No card was made. Tell the teammate who asked exactly that, and what he would have to say.` };
+  }
+  // A message he sent can be a go (a wake-up or bot-sent turn never is).
   const verdict = depth === 0 && stripReply(asked)
     ? await intentVerdict(asked, await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis'))
     : 'no';
@@ -2229,6 +2281,11 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   void replay; // a replay is judged like a live turn (the verdict is what's being checked)
   const pa = parseStartArg(arg);
   const title = (pa.title || 'a task').slice(0, 80);
+  // He may have ordered it already, to A.R.A. ("why is it not getting done?", 2026-12-19): then it runs, no card.
+  if (!ara && stripReply(asked)) {
+    const going = await alreadyGoing(pa); if (going) return { run: false, text: dupText(tagName, going) };
+    if (await orderedByHim(pa, asked)) { await rememberGo(arg, 'order', owner); return { run: true, ordered: true }; }
+  }
   // A.R.A. has no Confirm cards (server/araConfirm.js): not a go means no card and nothing started; his next clear go starts it.
   if (ara) return { run: false, text: `${tagName}: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first). Then tell him in plain words what you think the problem or the job is and how you'd go about it, and ask once if he wants you to get on it. It starts when he says go. Speak as yourself, in the first person.` };
   const q = (d().query || require('./db').query);
@@ -2251,12 +2308,12 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the
 
 // A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'): the same hard cap and
 // queue as J.A.R.V.I.S., reports from HER bot in her voice, shown on her own board and GET /jobs.
-const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. It is the same machinery J.A.R.V.I.S. uses, but it is YOURS: code = your own Claude Code on a GitHub runner, committing to its own branch (never main); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, builds, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
- - YOU ARE ALWAYS FREE (his order, 2026-12-07: "I can't wait for her to do something. I need her here at all times"): while a long turn or job of yours runs, a new message from him is answered at once and the running work is never cancelled. A turn that runs past a few minutes is handed to a background job by itself and you tell him so.
+const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. BUILDS ARE NOT YOURS (his standing order, 2026-12-19: "She is my delegater"): anything to build, fix, change or code goes to J.A.R.V.I.S. with [RELAY_TO: jarvis | his order, in full, with every detail he gave], and J.A.R.V.I.S. starts it in that same moment and gives you its number; his word to you IS the go, so never ask him to confirm it, never mention a card, and report only what J.A.R.V.I.S.'s receipt says. code = only when he tells YOU, by name or "yourself", to build it (the server checks, and otherwise starts it as J.A.R.V.I.S.'s); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
+ - YOU ARE ALWAYS FREE (his order, 2026-12-07: "I can't wait for her to do something. I need her here at all times"): while a long turn or job of yours runs, a new message from him is answered at once and the running work is never cancelled. A turn that runs past a few minutes carries on by itself: he is told you are still on it, and its answer goes to him when it is ready.
  - ${FIRST_PERSON}`;
 
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

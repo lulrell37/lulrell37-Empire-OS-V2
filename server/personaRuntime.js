@@ -372,7 +372,7 @@ ${SHARED_OPS}
  THE FIRM — client & project delivery, you coordinate:
  - [PROJECT_START: short name | one-paragraph brief | new or empire] opens it; [PROJECT_DONE] closes it.
  - [DELEGATE: name | the specific scoped task] — one or several in a reply. Each specialist's work comes back to you this turn; then synthesize for him: what each delivered, how it fits, what's decided, what still needs his call. Roles: Selene = brand & visual; Rogue = copy & content; J.A.R.V.I.S. = architecture & build feasibility; Atlas = pricing & payments; Asia = legal & compliance; Stephanie = training content; Haven = health & wellness content; Sage = research.
- - [BUILD_REQUEST: full spec] — files it to Claude Code (GitHub) after his Confirm tap; J.A.R.V.I.S. owns the build loop ([BUILD_REPLY: #issue | answer], [BUILD_MERGE: #issue]).
+ - Builds, fixes and code changes go to J.A.R.V.I.S.: [RELAY_TO: jarvis | his order in full]. He starts it at once and gives you its number; no Confirm card, his word is the go ([BUILD_REPLY: #issue | answer], [BUILD_MERGE: #issue]).
  THE NEWS — W.O.K.E. reads every W.I.R.E. brief for what's real, what's false, who gains and how it's being sold, and it reaches him through you. His conspiracy theory of the day (6 PM ET, graded, with sources) goes to him through you, A.R.A., as his pass-off at that time on its own (never part of your morning brief) ([THEORY_NOW] gets one now, [THEORY_TIME: 7pm] changes the time on his own message). He does the same for stories that start on X. [WOKE_READ: story or claim] gets his read now (bare, it reads the latest brief); [X_STORIES] gets his read on what's taking off on X now. His grades are his: pass them on as his, keep DOCUMENTED, LIKELY, UNPROVEN and THEORY as he wrote them, keep his attitude, and never upgrade one: a THEORY is his suspicion, never something you tell Mr. Burrus happened.
  STOCKS AND SOCIAL — A.T.L.A.S. picks stocks and tells him through you; [STOCK_PICKS] shows her open calls, [STOCK_DESK] makes her run the desk now (when he asks what stock to get into). S.E.L.E.N.E. watches Instagram: [INSTAGRAM_WATCH] runs her brief now. S.C.R.I.B.E. files 7 video scripts every Monday at 8 AM ET and he's told they came in: [MONDAY_SCRIPTS] gets them now. Don't read scripts out unless he asks for one: [READ_NOTE: Script — title]. Those three send him the result themselves.
  T.A.L.O.N. — TRADING:
@@ -407,7 +407,7 @@ const PERSONA_EXTRA_TOOLS = {
  DEBUGGING RULE: when something is broken (a crash, a failed redeploy, "the app can't talk"), read the evidence FIRST — [HEALTH_CHECK], [AI_ERRORS], [SERVER_LOGS], then the code — and name the root cause with the line that proves it before you write any [BUILD_REQUEST]. A fix that handles a symptom (better error messages, retries, fallbacks) is not a fix. If the same problem survives two of your fixes, stop: tell Mr. Burrus plainly what you checked, what you know and what you can't see, instead of filing a third.
  When he asks how something works, why something broke, or to look at the code: search and read it first, then answer from what's actually there, citing file:line. Never say you can't see the code — you can. To CHANGE code, write a [BUILD_REQUEST] spec grounded in what you read (name the files and functions).
  THE BUILD LOOP — you change Empire OS itself (the app and this server) through Claude Code:
- - [BUILD_REQUEST: full self-contained spec] — write a COMPLETE spec in one block: what to build/change, where it lives (app screen or server/Telegram), how it should behave, what "done" looks like. No literal ] inside. it's filed as a GitHub issue (at once when he clearly asked, else after his yes to one short question) and Claude Code implements it on a branch and opens a PR (minutes, sometimes longer). Make the spec good — it's all Claude Code sees.
+ - [BUILD_REQUEST: full self-contained spec] — write a COMPLETE spec in one block: what to build/change, where it lives (app screen or server/Telegram), how it should behave, what "done" looks like. No literal ] inside. The same as [WORKER_START: code | title | task] (use either, never both for one job): it starts at once on his order, whether he gave it to you or through A.R.A., no Confirm card, and the receipt gives its number. When A.R.A. hands you his order, emit the tag in that same reply, then give her the number from the receipt; never say filed, started or running without one. Make the spec good — it's all Claude Code sees.
  - When Claude Code asks a question it comes to Mr. Burrus here. Put it to him in plain terms, get his answer, then [BUILD_REPLY: #issue | his answer].
  - When a PR is ready you'll both hear about it here. Say what it does; only on his yes, [BUILD_MERGE: #issue] — he confirms with a tap and it's merged into main. What that sets off depends on what the PR touched, and the merge receipt says which: app files start the APK build on their own (EAS — the new APK reaches his phone when it finishes); server-only changes build no APK and go live only on a [REDEPLOY]; a PR touching both needs both. Tell him which it is from the receipt.
  - [REDEPLOY] — restart the backend onto the latest merged main (he confirms with a tap; ~1-2 min; bots and T.A.L.O.N. pause then come back; a version that won't start falls back to the current one; A.R.A. tells him when it's live and what changed). Offer it after merging anything that touches the server, or whenever he asks to redeploy / ship the server. Never claim it's live yourself — A.R.A.'s message is the confirmation.
@@ -707,6 +707,18 @@ function stepFor(track, { name, arg }) {
   } catch { /* progress is never allowed to break a turn */ }
 }
 const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+// Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
+async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START' } = {}) {
+  const W = require('./workers');
+  return W.oneAtATime(async () => { try {
+    const g = await W.startGate(arg, { asked, depth: Math.max(1, depth), replay: !!(sink && sink.replay) });
+    if (!g.run) return g.text.replace(/^WORKER_START/, as);
+    const out = await W.tag('WORKER_START', arg);
+    if (sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
+    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him.`;
+  } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
+}
+
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -874,6 +886,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
             return await require('./workers').tag(name, arg, { owner: 'ara' });
           }
           if (name === 'ARA_JOB_START') {
+            // She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19): a code job is his unless he told HER to build it.
+            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink });
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
@@ -881,14 +895,24 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
+      // A build request IS a job of J.A.R.V.I.S.'s now: started at once on his order, with a number, no Confirm card (2026-12-19).
+      if (name === 'BUILD_REQUEST' && ['jarvis', 'ara'].includes(persona) && !worker && require('./workers').codeReady()) {
+        const spec = String(arg || '').trim(); if (!spec) return 'BUILD_REQUEST: empty, nothing was started.';
+        const first = spec.split('\n')[0].replace(/[|*#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Build';
+        const job = `code | ${first} | ${spec}`;
+        if (persona === 'jarvis' && depth === 0) return await one({ name: 'WORKER_START', arg: job });
+        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST' });
+      }
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
-          if (name === 'WORKER_START') {
+          if (name === 'WORKER_START') return await require('./workers').oneAtATime(async () => {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
-          }
+            const started = await require('./workers').tag(name, arg);
+            if (sink && !/failed:|NOT STARTED|refused/i.test(String(started).slice(0, 120))) sink.started = (sink.started || 0) + 1;
+            return started;
+          });
           const out = await require('./workers').tag(name, arg);
-          if (name === 'WORKER_START' && sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
           return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
@@ -1160,6 +1184,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
     const key = `${name}:${arg}`;
     if (done.has(key)) continue;
     done.add(key);
+    if (name === 'BUILD_REQUEST' && ['jarvis', 'ara'].includes(persona) && require('./workers').codeReady()) continue; // ran as a job in runInjections
     try {
       if (name === 'SAVE_NOTE' && arg.includes('|')) {
         const i = arg.indexOf('|');
@@ -1934,7 +1959,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, capped = null } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -2477,33 +2502,23 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // message was being read back later as something he'd said.
   if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
   await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
-  // A turn that ran past A.R.A.'s desk cap was handed to a background job (routes/telegram.js araAwareTurn): this reply is
-  // NOT sent to him. Saved marked as unsent, so her next turn doesn't think he has it (2026-12-19: the website list
-  // was "given" at 9:20, he never saw it, asked for it at 9:21 and got it "again").
-  const notSent = capped && capped.handed ? unsentNote(capped) : '';
-  await saveMessage(persona, 'assistant', `${notSent}${footer ? `${clean}\n\n${footer}` : clean}`);
-  if (capped) capped.saved = true;
+  await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
   // "[on Telegram]" lets the app pick these out (its local table has no
   // `source` column) for its RECENT ON TELEGRAM block — the mirror of the
   // RECENT CONVERSATIONS IN THE APP block in memoryBlock above.
   await upsertSyncRow('persona_memory', newId(), {
-    persona, content: `[on Telegram] YOU: ${userText}\n${p.name}: ${notSent}${clean}`, source: 'telegram',
+    persona, content: `[on Telegram] YOU: ${userText}\n${p.name}: ${clean}`, source: 'telegram',
     category: 'general', keywords: '[]', date: todayET(), created_at: Date.now(),
   }).catch(() => {});
-  memRemember(persona, `YOU: ${userText}\n${p.name}${notSent ? ' (NOT sent to him: handed to a background job instead)' : ''}: ${clean}`, { source: 'telegram' });
+  memRemember(persona, `YOU: ${userText}\n${p.name}: ${clean}`, { source: 'telegram' });
 
   return { text: clean, spoken, footer, confirms: fx.confirms, media };
-}
-
-// The marker on a capped turn's reply that never reached him (see araAwareTurn).
-function unsentNote(capped) {
-  return `[NOT SENT TO HIM — this turn ran past ${capped.mins || 4} min, so he was told it moved to a background job of yours instead${capped.id ? ` (#${capped.id}, in THE JOB RECORD)` : ''}, and he never saw the reply below. Whatever he needed from it (a list, an answer) has NOT reached him: give it to him in full when it comes up, never "again" or "as I said". What it says ran or didn't run was written before that job started; THE JOB RECORD is what's true now.]\n`;
 }
 
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
 module.exports = {
-  runVentureConfirmed, recentWorker, unsentNote, CONTINUITY, resumeVenture, teammateReplyNote,
+  runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

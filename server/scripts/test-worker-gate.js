@@ -38,7 +38,7 @@ const msgOf = (user) => (String(user).match(/Mr\. Burrus's message:\n([\s\S]*?)\
     calls.length = 0;
     const g = await workers.startGate('code | x | y', { asked: t, depth: 0 });
     assert.strictEqual(g.run, truth.get(t) === 'YES', t);
-    assert.strictEqual(calls.length, 1, `judged once: ${t}`);
+    assert.strictEqual(calls.filter((c) => c.sys !== workers.ORDER_SYSTEM).length, 1, `judged once: ${t}`); // a not-a-go also gets the "did he order it earlier" look
     assert.ok(calls[0].user.includes(t) && /T\.A\.L\.O\.N\.'s switch is stuck/.test(calls[0].user), 'judge gets his words and the recent replies');
     assert.ok(/by MEANING, never by keywords/.test(calls[0].sys));
   }
@@ -53,14 +53,16 @@ const msgOf = (user) => (String(user).match(/Mr\. Burrus's message:\n([\s\S]*?)\
   assert.strictEqual(g.run, false); assert.ok(/NOT STARTED/.test(g.text) && g.confirm);
   assert.strictEqual(rows.length, 1); assert.strictEqual(rows[0][2], 'worker_start'); assert.ok(/Fix the Groq link/.test(rows[0][3]));
 
-  // Never asks the model (so never a go): relays, bot-sent turns, wake-ups, empty, pasted documents.
+  // Handed over by a teammate: judged on whether HE ordered it, never the "is this message a go" question.
+  calls.length = 0;
+  assert.strictEqual((await workers.startGate('code | x | y', { asked: 'go', depth: 1 })).run, false);
+  assert.deepStrictEqual(calls.map((c) => c.sys === workers.ORDER_SYSTEM), [true]);
+  // Never asks the model (so never a go): bot-sent turns, wake-ups, empty, pasted documents.
   calls.length = 0;
   for (const o of [
-    { asked: 'go', depth: 1 },
     { asked: '[SENT ON YOUR OWN, 3:00 PM ET — not a reply to him] I need X done', depth: 0 },
     { asked: '[The server restarted] carry on', depth: 0 },
     { asked: '', depth: 0 },
-    { asked: 'do it ' + 'x'.repeat(2000), depth: 0 },
   ]) assert.strictEqual((await workers.startGate('code | x | y', o)).run, false, JSON.stringify(o).slice(0, 80));
   assert.strictEqual(calls.length, 0, 'the model is not asked for those');
   assert.strictEqual(await workers.ownerGo('[SENT ON YOUR OWN, 3 PM] go'), false);

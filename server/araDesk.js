@@ -7,8 +7,9 @@
 //      machinery, the same 5-slot hard cap and queue as J.A.R.V.I.S., reports from HER bot, shown on her own
 //      persona board and GET /jobs. Same agree-first gate as his (workers.startGate): a clear order starts it, a
 //      question or a problem report does not; she has no Confirm cards (araConfirm.js), so there is no Start card.
-//   3. DESK CAP: a turn that runs past ARA_DESK_MIN (4) minutes is handed to a background job (handToJob) so she
-//      never goes silent; she says so in the first person.
+//   3. DESK CAP: a turn past ARA_DESK_MIN (4) minutes tells him she's still on it, keeps going, and its answer goes out when
+//      it's ready (2026-12-19; it used to be handed to a build job of hers).
+//   4. BUILDS ARE J.A.R.V.I.S.'S (sheBuilds): a code job of hers starts as his unless he told HER to build it.
 // Everything he reads or hears is first person ("I'm on it"), never "worker" (workers.FIRST_PERSON).
 // ARA_FRONT_DESK=off puts her back in the one-at-a-time queue. node server/scripts/test-ara-desk.js
 const enabled = () => process.env.ARA_FRONT_DESK !== 'off';
@@ -45,28 +46,25 @@ function frontDeskBlock(onJob, now = Date.now()) {
   return `[FRONT DESK — you are already in the middle of something for him: "${onJob.what}" (${mins} min in). It keeps going; you do NOT stop or redo it. This new message from him gets a quick, short answer from you right now (a few sentences, in your own voice, no research or tools beyond a lookup that takes seconds). Say briefly what you're on if it helps. If he gives you a new task, start it in the background with [ARA_JOB_START: …] when it is a clear order (agree first otherwise) and tell him in one line that you've started it. A change to what you're already doing → tell him you'll fold it in when that finishes. Never say you're unavailable, and never say you're stuck behind anything.]`;
 }
 
-// A turn that ran past the cap becomes a background job; returns the first-person line he is told.
-async function handToJob(ownerText, partial = '', info = {}) {
-  const W = require('./workers');
-  const ask = String(ownerText || '').replace(/^\[[^\]]*\]\s*/, '').trim();
-  const title = ask.replace(/\s+/g, ' ').slice(0, 60) || 'Task from Mr. Burrus';
-  const go = await W.ownerGo(ownerText);
-  const task = `Mr. Burrus asked A.R.A.:\n${ask}${partial ? `\n\nWhat she had so far (a start, not the answer):\n${String(partial).slice(0, 3000)}` : ''}\n\nHer own turn was still running after ${Math.round(capMs() / 60000)} minutes, so this was handed to a background job. Her turn may already have done part of it (a receipt, a note, a relay): check before redoing any of it, and never redo something that sends, posts, buys, deletes or trades.\n\n` +
-    (go ? 'Do the whole task. Report what you did and what he needs to decide.'
-      : 'He has NOT agreed on a fix yet. Investigate only: find the real answer with evidence, and propose the next step. Do not change or commit code. Your report ends with the question of whether to go ahead.');
-  const w = await W.start({ kind: W.researchOnly(title, ask) ? 'research' : 'code', title: go ? title : `Look into: ${title}`.slice(0, 60), task, owner: 'ara' });
-  info.id = w.id; // the capped turn's saved reply names it (personaRuntime.unsentNote)
-  const going = w.slot && w.status === 'running';
-  const lines = go
-    ? (going
-      ? [`That's more than a quick answer, so I've moved it to the background (slot ${w.slot} of 5) and I'm still right here. I'll bring you the result when it's done.`,
-        `This one needs real time, so I've got it going on the side and I'm free to talk. I'll come back with the result.`]
-      : [`That's more than a quick answer, so I've lined it up in the background; it starts the moment one of my five slots frees. I'm still right here.`])
-    : [`That needs a proper look, so I'm digging into it on the side (investigating only). I'll come back with what I find, and nothing changes until you say go.`];
-  return lines[Math.floor(Math.random() * lines.length)];
+// A turn past the cap keeps running and its real answer goes out when it's ready; meanwhile he is told she's still on it.
+// (Until 2026-12-19 it became a build under her name: "get the list from Jarvis and have him build the site" turned into
+// job #487, which built the site herself while her real answer, the list, was never sent.)
+const STILL = [
+  "This one's taking me a minute. I'm still on it, and I'm right here if you need anything else. You'll get the full answer as soon as it's ready.",
+  "Still working on that for you. Keep talking to me if you want, I'll send the answer the second I have it.",
+];
+const stillOnIt = () => STILL[Math.floor(Math.random() * STILL.length)];
+
+// She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19: "I tell ara to build something she is to go to jarvis always unless i
+// tell her i need her to build something"). True only when his own message tells HER to do the building herself.
+const HER_SYSTEM = `Mr. Burrus is talking to A.R.A., his assistant and delegator. Building work (websites, code, app changes, fixes) goes to J.A.R.V.I.S. by default, even when he says it to her as "build me…" or "fix…". Decide whether in THIS message he clearly wants A.R.A. HERSELF to do the building, not J.A.R.V.I.S. or anyone else: "you build it", "A.R.A., I need YOU to build this", "do it yourself, don't give it to Jarvis". A plain order to build, or telling her to have someone else do it, is NOT that. Judge by meaning. Answer exactly one word: HER or JARVIS.`;
+async function sheBuilds(asked) {
+  const IJ = require('./intentJudge'), t = IJ.his(asked);
+  if (!t) return false;
+  return (await IJ.choose('who builds', HER_SYSTEM, `His message:\n"${t.slice(0, 1500)}"\n\nHER or JARVIS?`, ['HER', 'JARVIS'], { fallback: 'JARVIS' })) === 'HER';
 }
 
 // Her tag names → workers.tag with owner 'ara'.
 const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
-module.exports = { STALE_MS, enabled, capMs, begin, end, current, frontDeskBlock, handToJob, short, NAMES, _reset: () => { turns.clear(); }, _setDeps: (d) => { deps = d; } };
+module.exports = { STALE_MS, enabled, capMs, begin, end, current, frontDeskBlock, stillOnIt, sheBuilds, short, NAMES, _reset: () => { turns.clear(); }, _setDeps: (d) => { deps = d; } };

@@ -331,7 +331,7 @@ async function handleMessages(personaId, bot, msgs) {
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
     // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
-    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, query });
+    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, query, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver) });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {
@@ -344,10 +344,10 @@ async function handleMessages(personaId, bot, msgs) {
 
 // A.R.A. is always free to talk (server/araDesk.js, owner 2026-12-07). Her turn is never queued: if one of her turns is
 // already running, this message is answered at once as a short front-desk reply (the running turn keeps going, never
-// cancelled); otherwise the turn runs, and past the desk cap (ARA_DESK_MIN) it is handed to a background job and she
-// says so. Every other persona (and A.R.A. in the group chat) keeps the one-turn-at-a-time queue.
+// cancelled); otherwise the turn runs, and past the desk cap (ARA_DESK_MIN) she says she's still on it and
+// the real answer follows when it's ready. Every other persona (and A.R.A. in the group chat) keeps the one-turn-at-a-time queue.
 let turnFn = runPersonaTurn; // tests swap it
-async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, query: q }) {
+async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, query: q, late = async () => {} }) {
   const AD = require('../araDesk');
   if (personaId !== 'ara' || inGroupChat || !AD.enabled()) {
     return require('../turnQueue').serialize(personaId, async () => turnFn(personaId, text, deliver, { group: inGroupChat, voice }));
@@ -356,33 +356,18 @@ async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, quer
   if (busy) return turnFn(personaId, text, deliver, { group: false, voice, frontDesk: busy });
   const id = AD.begin(text);
   const cap = AD.capMs();
-  const turnStart = Date.now();
-  const capped = {}; // set the moment it is handed off, so the late reply is saved as NOT sent (personaRuntime.unsentNote)
-  const turnP = turnFn(personaId, text, deliver, { group: false, voice, capped }).finally(() => AD.end(id));
+  const turnP = turnFn(personaId, text, deliver, { group: false, voice }).finally(() => AD.end(id));
   if (!cap) return turnP;
   const CAP = Symbol('cap');
   let timer;
   const first = await Promise.race([turnP, new Promise((r) => { timer = setTimeout(() => r(CAP), cap); if (timer.unref) timer.unref(); })]);
   clearTimeout(timer);
   if (first !== CAP) return first;
-  // Past the cap: the running turn finishes quietly (its work and history are kept, its reply is not sent twice) and a
-  // background job carries the request; AD.end runs when the turn ends, so she is free for the next message at once.
-  AD.end(id);
-  turnP.catch((e) => console.error(`ara desk: capped turn ended with an error: ${e.message}`));
-  Object.assign(capped, { handed: true, mins: Math.round(cap / 60000) });
-  let said;
-  try { said = await AD.handToJob(text, '', capped); }
-  catch (e) {
-    console.error(`ara desk failed: hand-off to a background job: ${e.message}`);
-    capped.handed = false; // no job: the late reply IS what he gets
-    const late = await turnP.catch(() => null); // couldn't start a job: wait for the turn itself rather than go silent
-    if (late) {
-      // Saved as unsent while the hand-off was still being tried: it went out after all, so the marker comes off.
-      if (capped.saved) await (q || require('../db').query)("UPDATE tg_messages SET content = regexp_replace(content, '^\\[NOT SENT TO HIM[^\\n]*\\n', '') WHERE persona = 'ara' AND role = 'assistant' AND ts >= $1 AND content LIKE '[NOT SENT TO HIM%'", [turnStart]).catch((e) => console.error(`ara desk failed: unmarking the late reply: ${e.message}`));
-      return late;
-    }
-    throw e;
-  }
+  // Past the cap the turn keeps running (she's free meanwhile: a new message gets a front-desk reply) and its own answer goes
+  // out the moment it's ready. Never a second job for the same request (2026-12-19).
+  const said = AD.stillOnIt();
+  turnP.then((r) => late(r), (e) => { console.error(`ara turn failed: after the desk cap: ${e.message}`); return late({ text: `That one didn't finish, Mr. Burrus: ${e.message}. I don't have the answer you asked for.`, spoken: '' }); })
+    .catch((e) => { console.error(`ara desk failed: the late answer: ${e.message}`); return require('../loud').tellAra('ara-late-answer', `A.R.A. finished "${String(text).slice(0, 80)}" but her answer couldn't be sent: ${e.message}`); });
   await (q || require('../db').query)('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', ['ara', 'assistant', said, Date.now()]).catch(() => {});
   return { text: said, spoken: said };
 }

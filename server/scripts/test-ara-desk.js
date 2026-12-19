@@ -62,7 +62,7 @@ function fakeGitHub() {
 
   // ── 1 + 2: shared cap, owners, reports from her bot ──
   const r1 = await W.tag('ARA_JOB_START', 'code | group chat fix | fix the group chat thing, @claude');
-  assert.match(r1, /^ARA_JOB_START: ✓ started — slot 1 of 8/); noWorker(r1, 'start receipt');
+  assert.match(r1, /^ARA_JOB_START: ✓ started as #\d+ — slot 1 of 8/); noWorker(r1, 'start receipt');
   for (let i = 1; i <= 6; i++) await W.tag('WORKER_START', `code | his job ${i} | do ${i}`);
   await W.tag('ARA_JOB_START', 'code | hers two | two');
   await W.tag('ARA_JOB_START', 'code | hers three | three'); // ninth in all: waits
@@ -160,13 +160,19 @@ function fakeGitHub() {
   let release2; const gate2 = new Promise((r) => { release2 = r; });
   TG._setTurnFn(async () => { await gate2; return { text: 'too late', spoken: 'x' }; });
   const before = Object.keys(W._list()).length;
-  const capped = await TG._araAwareTurn('ara', 'go and research the whole market for me', async () => {}, { inGroupChat: false, voice: false, query: async (a, v) => { inserted.push(v); return { rows: [] }; } });
-  assert.match(capped.text, /background|on the side|digging/); noWorker(capped.text, 'hand-off line');
-  assert.ok(Object.keys(W._list()).length > before, 'a background job was started');
-  assert.ok(Object.values(W._list()).some((w) => w.owner === 'ara' && /market/.test(w.title)), 'owned by A.R.A.');
-  assert.ok(inserted.some((v) => v && v[1] === 'assistant' && /background|on the side|digging/.test(v[2])), 'the hand-off line is saved in her history');
-  assert.strictEqual(AD.current(), null, 'she is free for the next message at once');
-  release2();
+  const lateOut = [];
+  const capped = await TG._araAwareTurn('ara', 'go and research the whole market for me', async () => {}, { inGroupChat: false, voice: false, late: async (r) => { lateOut.push(r); }, query: async (a, v) => { inserted.push(v); return { rows: [] }; } });
+  assert.match(capped.text, /still on it|Still working on that/); noWorker(capped.text, 'still-on-it line');
+  assert.strictEqual(Object.keys(W._list()).length, before, 'no second job for the same request (2026-12-19)');
+  assert.ok(inserted.some((v) => v && v[1] === 'assistant' && /still on it|Still working/i.test(v[2])), 'the line is saved in her history');
+  assert.strictEqual(lateOut.length, 0);
+  release2(); await sleep(10);
+  assert.deepStrictEqual(lateOut.map((r) => r.text), ['too late'], 'the real answer is sent when it is ready');
+  assert.strictEqual(AD.current(), null, 'free again');
+  TG._setTurnFn(async () => { await sleep(50); throw new Error('brain down'); });
+  await TG._araAwareTurn('ara', 'go and do it', async () => {}, { inGroupChat: false, voice: false, late: async (r) => { lateOut.push(r); }, query: async () => ({ rows: [] }) });
+  await sleep(50);
+  assert.match(lateOut[1].text, /didn't finish.*brain down/, 'a late failure is told, never silent');
   AD._setDeps(null);
   // group chat: she is still queued one at a time
   const og = [];
@@ -259,8 +265,9 @@ function fakeGitHub() {
   assert.deepStrictEqual(bad, [], `the canned phrase must not be a fixed string anywhere: ${bad}`);
   // and the confirmation lines vary
   const lines = new Set();
-  for (let i = 0; i < 40; i++) { const v = await AD.handToJob('go research x', ''); lines.add(v.replace(/slot \d of 8/, 'slot')); }
-  assert.ok(lines.size >= 2, 'her hand-off line is varied');
+  for (let i = 0; i < 40; i++) { lines.add(AD.stillOnIt()); }
+  assert.ok(lines.size >= 2, 'her still-on-it line is varied');
+  await W.start({ kind: 'research', title: 'the whole market', task: 'research the whole market', owner: 'ara' });
   await sleep(150);
   for (const x of told) noWorker(x.t, 'every report sent in this run');
   for (const x of voiced) noWorker(x.s, 'every voiced line sent in this run');
