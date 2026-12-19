@@ -730,6 +730,7 @@ async function meanwhile(persona, sink) {
   return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
 }
 
+const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE']);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -748,6 +749,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     }
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
+      // A question starts nothing: no job, push, build, browse, switch, stop, trade or redeploy (owner, 2026-12-19). Code, no AI.
+      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked)) {
+        return `${name} refused: NOT STARTED, NOT RUN — his message is a question, and a question never starts or changes anything (his standing rule). No card was made. Answer his question plainly. If something needs doing, say what in one line; it happens when he tells you to do it.`;
+      }
       if (name === 'TOOLS' && persona === 'ara') {
         const g = require('./araToolGroups').named(arg);
         if (!g.length) return `TOOLS "${arg || ''}": no such group. Pick from: ${Object.keys(require('./araToolGroups').GROUPS).join(', ')}.`;

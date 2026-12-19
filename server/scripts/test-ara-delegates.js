@@ -65,8 +65,11 @@ const T = now => [{ persona: 'ara', role: 'user', content: ORDER, ts: now - 5000
   for (const asked of ['[SENT ON YOUR OWN — wake-up] build it', '', '[The server restarted]']) { r = await run('[WORKER_START: code | X site | build it]', 'jarvis', { depth: 1, asked }); assert.strictEqual(jobs().length, 0, asked); }
   const err = console.error; console.error = () => {}; down = true;
   r = await run('[WORKER_START: code | X site | build it]', 'jarvis', { depth: 1 }); assert.match(r.out, /the check that reads his messages failed/); assert.strictEqual(jobs().length, 0); down = false; console.error = err;
-  // 7 — he asks J.A.R.V.I.S. why it isn't done: the order he gave A.R.A. counts, no card
+  // 7 — he asks J.A.R.V.I.S. why it isn't done: a question starts nothing (owner, 2026-12-19: "If I ask a question, it shouldn't
+  // trigger anything. Answer my question. But if I say fix it, then they fix it"), and no card either
   clear(); r = await run('[WORKER_START: code | Empire website list | build every item]', 'jarvis', { asked: 'why is it not getting done?' });
+  assert.match(r.out, /his message is a question/); assert.strictEqual(jobs().length + pending.length + r.sink.confirms.length, 0);
+  clear(); r = await run('[WORKER_START: code | Empire website list | build every item]', 'jarvis', { asked: 'Why is it not getting done? Get it done.' });
   assert.match(r.out, /✓ started/); assert.strictEqual(pending.length + r.sink.confirms.length, 0);
   // 8 — a plain question with no order anywhere, to J.A.R.V.I.S. himself: still his Start card, as before
   clear(); ordered = 'NOT'; r = await run('[WORKER_START: code | Fix login | fix it]', 'jarvis', { asked: 'the login keeps failing' });

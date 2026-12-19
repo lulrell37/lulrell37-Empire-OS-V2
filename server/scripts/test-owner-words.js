@@ -49,8 +49,9 @@ require('./fake-intent').install({
   const ship = (asked, depth = 0) => pr.runInjections('[WORKER_SHIP: 5]', 'jarvis', { asked, depth });
   assert.match(await ship('push it'), /shipped/);
   for (const a of ["don't push yet", 'what is waiting to push?', REPLY('Say push to ship worker #5') + 'looks good', '']) assert.match(await ship(a), /refused/, a);
-  assert.match(await ship('push it', 1), /refused/);
-  assert.strictEqual(shipped, 1);
+  assert.match(await ship('push it', 1), /shipped/); // his push passed on by A.R.A. is his go (2026-12-19)
+  assert.match(await ship('push it', 2), /refused/);
+  assert.strictEqual(shipped, 2); // "push it" direct + passed on by A.R.A.
   w.tag = rt;
 
   // AWAY / BACK only on his own words

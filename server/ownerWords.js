@@ -65,4 +65,24 @@ function says(text, verb) {
   return false;
 }
 
-module.exports = { own, says, BOT, MAX };
+// A QUESTION STARTS NOTHING (owner, 2026-12-19: "If I ask a question, it shouldn't trigger anything. Answer my question. But if I
+// say fix it, then they fix it"). Pure code, no AI, so it can't be misread: true only when EVERY sentence of his message is a
+// question: it ends with "?" or opens with a question word (he dictates, so "?" is often missing). "Can you / could you / will
+// you / would you / please …" is a request, not a question (his ruling, kept in `POLITE`). One order anywhere ("Why is it broken?
+// Fix it.") and it's not only a question.
+// Wh-words always ask; a helper verb asks only when a subject follows it ("Do you…", "Is it…"), so "Do all three" and
+// "Have A.R.A. send it" stay orders.
+const ASK = /^(?:(?:why|what|what's|whats|how|how's|when|where|where's|who|who's|which|whose)\b|(?:is|isn't|are|aren't|was|wasn't|were|weren't|do|does|did|didn't|doesn't|have|has|had|hasn't|haven't|can|can't|could|couldn't|would|wouldn't|will|won't|should|shouldn't|shall|may|might|am)\s+(?:you|i|we|they|he|she|it|that|this|there|the|my|our|your|his|her|their|a|an|any|anything|everything|something|ara|a\.r\.a\.?|jarvis|j\.a\.r\.v\.i\.s\.?)\b)/i;
+function onlyQuestion(text) {
+  const t = own(text);
+  if (!t) return false;
+  const parts = t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => /[a-z0-9]/i.test(x));
+  if (!parts.length) return false;
+  return parts.every((s) => {
+    const body = s.replace(FILLER, '');
+    if (POLITE.test(s) || POLITE.test(body)) return false;
+    return /\?\s*$/.test(s) || ASK.test(body);
+  });
+}
+
+module.exports = { own, says, onlyQuestion, BOT, MAX };
