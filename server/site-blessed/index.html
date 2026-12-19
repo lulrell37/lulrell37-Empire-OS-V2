@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blessed Visionary — Faith-Inspired Streetwear</title>
+<meta name="description" content="Blessed Visionary: faith-inspired streetwear, phone cases and accessories, made for people with a vision. Join the list for the first drop.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blessed Visionary — Faith-Inspired Streetwear">
+<meta property="og:description" content="Wear the vision. Faith-inspired streetwear, phone cases and accessories. Join the list for the first drop.">
+<meta name="theme-color" content="#0e0d0b">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- PLACEHOLDERS: the logo (logo.svg), brand colors (top of styles.css) and the product
+     pictures are stand-ins until Mr. Burrus sends the real ones. See README.md. -->
+<header class="nav" id="top">
+  <a class="brand" href="#top" aria-label="Blessed Visionary home">
+    <img src="logo.svg" alt="" width="34" height="34" data-placeholder="logo">
+    <span>Blessed&nbsp;Visionary</span>
+  </a>
+  <button class="menu" aria-label="Menu" aria-expanded="false">☰</button>
+  <nav>
+    <a href="#collections">Shop</a>
+    <a href="#story">Our Story</a>
+    <a href="#drop">First Drop</a>
+    <a href="#contact">Contact</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Faith-inspired streetwear</p>
+      <h1>Wear the <em>vision.</em></h1>
+      <p class="lead">Clothing, phone cases and accessories for people who walk by faith and build with purpose.</p>
+      <div class="cta">
+        <a class="btn" href="#drop">Get first access</a>
+        <a class="btn ghost" href="#collections">See the collections</a>
+      </div>
+    </div>
+    <blockquote class="verse">
+      “Where there is no vision, the people perish.”
+      <cite>Proverbs 29:18 (KJV)</cite>
+    </blockquote>
+  </section>
+
+  <section class="band" aria-label="What we stand for">
+    <span>Faith</span><span>Vision</span><span>Discipline</span><span>Purpose</span><span>Faith</span><span>Vision</span><span>Discipline</span><span>Purpose</span>
+  </section>
+
+  <section id="collections" class="section">
+    <div class="head">
+      <p class="eyebrow">Collections</p>
+      <h2>Made to be worn with intention</h2>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <div class="ph ph1" data-placeholder="product photo"><span>Tees</span></div>
+        <h3>Tees</h3><p>Heavyweight cotton. Scripture and statements that start conversations.</p><span class="soon">Coming soon</span>
+      </article>
+      <article class="card">
+        <div class="ph ph2" data-placeholder="product photo"><span>Hoodies</span></div>
+        <h3>Hoodies</h3><p>Built for early mornings, late nights and everything you're building in between.</p><span class="soon">Coming soon</span>
+      </article>
+      <article class="card">
+        <div class="ph ph3" data-placeholder="product photo"><span>Phone Cases</span></div>
+        <h3>Phone Cases</h3><p>Protection that carries the message everywhere you go.</p><span class="soon">Coming soon</span>
+      </article>
+      <article class="card">
+        <div class="ph ph4" data-placeholder="product photo"><span>Accessories</span></div>
+        <h3>Accessories</h3><p>Mugs, hats and everyday pieces that keep the vision in front of you.</p><span class="soon">Coming soon</span>
+      </article>
+    </div>
+  </section>
+
+  <section id="story" class="section split">
+    <div class="art" data-placeholder="brand photo">
+      <img src="logo.svg" alt="" data-placeholder="logo">
+    </div>
+    <div>
+      <p class="eyebrow">Our Story</p>
+      <h2>Blessed to see it. Bold enough to build it.</h2>
+      <p>Blessed Visionary started with a simple belief: the vision God puts in you is worth the work. Every piece is designed to remind you who you are and where you're going, on the hard days most of all.</p>
+      <p>No filler, no generic slogans. Just clean design, real scripture and a message you're proud to wear.</p>
+      <ul class="pillars">
+        <li><strong>Scripture first.</strong> Every verse is quoted from the King James Version.</li>
+        <li><strong>Made on demand.</strong> Each order is printed for you, so nothing goes to waste.</li>
+        <li><strong>Built to last.</strong> Quality blanks and prints that hold up wash after wash.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="drop" class="section drop">
+    <p class="eyebrow">The First Drop</p>
+    <h2>Be first in line.</h2>
+    <p>Join the list and hear about the first collection before anyone else.</p>
+    <form class="signup" data-kind="newsletter">
+      <label class="hp">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+      <input type="email" name="email" placeholder="Your email" required aria-label="Your email">
+      <button class="btn" type="submit">Notify me</button>
+      <p class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section id="contact" class="section contact">
+    <div class="head">
+      <p class="eyebrow">Contact</p>
+      <h2>Questions, wholesale or collabs</h2>
+    </div>
+    <form class="contact-form" data-kind="contact">
+      <label class="hp">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+      <input type="hidden" name="topic" value="Contact — Blessed Visionary">
+      <div class="row">
+        <input name="name" placeholder="Name" required aria-label="Name">
+        <input type="email" name="email" placeholder="Email" aria-label="Email">
+      </div>
+      <input name="phone" placeholder="Phone (optional)" aria-label="Phone">
+      <textarea name="message" rows="4" placeholder="How can we help?" aria-label="Message"></textarea>
+      <button class="btn" type="submit">Send</button>
+      <p class="msg" role="status"></p>
+    </form>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="brand"><img src="logo.svg" alt="" width="28" height="28" data-placeholder="logo"><span>Blessed&nbsp;Visionary™</span></div>
+  <p>Wear the vision.</p>
+  <p class="small">© <span id="yr">2026</span> Blessed Visionary. All rights reserved.</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
