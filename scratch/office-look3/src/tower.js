@@ -41,8 +41,9 @@ export function towerFacade(scene, T, mobile) {
     gp.applyMatrix4(t); glass.push(gp);
     for (const g of part) { g.applyMatrix4(t); frames.push(g); }
   }
-  const fm = new THREE.Mesh(mergeGeometries(frames), frameMat); fm.castShadow = !mobile; fm.receiveShadow = true; fm.name = 'towerFrames';
+  const fm = new THREE.Mesh(mergeGeometries(frames), frameMat); fm.castShadow = false; fm.receiveShadow = true; fm.name = 'towerFrames';
   const gm = new THREE.Mesh(mergeGeometries(glass), glassMat); gm.receiveShadow = true; gm.name = 'towerGlass';
+  gm.castShadow = true; glassMat.shadowSide = THREE.DoubleSide;   // a solid tower shades the street (before, only the office's furniture up top did)
   scene.add(fm, gm);
   return [fm, gm];
 }

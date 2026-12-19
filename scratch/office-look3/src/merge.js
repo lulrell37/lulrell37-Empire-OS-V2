@@ -52,6 +52,7 @@ ${C.color_vertex}
   return true;}
 
 const _f=new THREE.Frustum(),_pm=new THREE.Matrix4(),_s=new THREE.Sphere();
+const LOW_Y=-12;   // below the lowest ground (the river beds)
 export class Many extends THREE.Mesh{
   constructor(maxN,maxV,maxI,mat){super(new THREE.BufferGeometry(),mat);this.isBatchedMesh=true;this.frustumCulled=false;this.maxN=maxN;this.maxV=maxV;this.maxI=maxI;this.n=this.v=this.i=0;
     const w=Math.max(4,Math.ceil(Math.sqrt(maxN*4)/4)*4);this.data=new Float32Array(w*w*4);this._matricesTexture=new THREE.DataTexture(this.data,w,w,THREE.RGBAFormat,THREE.FloatType);
@@ -75,9 +76,19 @@ export class Many extends THREE.Mesh{
     for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){c=this.shapes[this.of[q]].ni;const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3];for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
       this._multiDrawCounts[q]=c;if(c)last=q+1;}this._multiDrawCount=last;}
   onBeforeRender(r,s,cam){this.cull(cam);}
-  onBeforeShadow(r,o,cam,shadowCam){this.cull(shadowCam);}
+  onBeforeShadow(r,o,cam,shadowCam){this.cull(shadowCam);if(Many.sweep)this.unseen(cam,shadowCam);}
+  // of what the sun can reach: the copies whose shadow can't be in the picture are left out. A copy's shadow lies somewhere along its ball
+  // pushed down the light to below the lowest ground; if all of that is past one edge of the view, or too small to make a dot, it's skipped
+  // (owner, 2026-12-19: "look for more ways to cut the lag": shadows were 3.7 of a downtown picture's 5.1 million triangles)
+  unseen(cam,sun){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,e=sun.matrixWorld.elements,lx=-e[8],ly=-e[9],lz=-e[10],I=Many.inside,C=cam.matrixWorld.elements,cx=C[12],cy=C[13],cz=C[14];let last=0;
+    for(let q=0;q<this._multiDrawCount;q++){if(!this._multiDrawCounts[q])continue;const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=b[q*4+3],T=ly<-.02?Math.min(260,Math.max(0,(y+r-LOW_Y)/-ly)):260;let out=false;
+      for(let i=0;i<6&&!out;i++){const p=P[i],n=p.normal,d=n.x*x+n.y*y+n.z*z+p.constant,m=(n.x*lx+n.y*ly+n.z*lz)*T;if(d+Math.max(0,m)<-r)out=!(Many.skip&1);}
+      if(!out&&I&&!(Many.skip&2)&&r<3&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1&&cam.matrixWorld.elements[13]<I.y0)out=true;
+      if(!out&&!(Many.skip&4)&&r<.5){const t=Math.max(0,Math.min(T,(cx-x)*lx+(cy-y)*ly+(cz-z)*lz)),D=Math.hypot(x+lx*t-cx,y+ly*t-cy,z+lz*t-cz);if(r<D*.0016)out=true;}
+      if(out)this._multiDrawCounts[q]=0;else last=q+1;}this._multiDrawCount=last;}
   raycast(){}
   dispose(){this.geometry.dispose();this._matricesTexture.dispose();}}
+Many.sweep=true;Many.skip=0;Many.inside=null;   // inside: a furnished floor high in a building; seen from below it, its furniture casts no shadow anyone sees
 // the same material, live (what the game changes on the real one shows here), with room for a colour per copy
 function tinted(m){const t=Object.create(m);if(!m.vertexColors)t.defines={...m.defines,BATCH_PLAIN:''};t.vertexColors=true;t.uuid=THREE.MathUtils.generateUUID();return t;}
 

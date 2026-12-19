@@ -1,0 +1,8 @@
+// node shadow-diff.mjs : the same downtown moment with and without the shadow cull (merge.js unseen): triangles, and how many dots differ. T=hour
+import {launch,pageUrl} from './lib.mjs';const b=await launch({w:320,h:180,port:9481});
+try{await b.open(pageUrl()+'?q=low&shadows=1&still=1&t='+(process.env.T||11));
+console.log(await b.ev(`(async()=>{const g=window.__game,r=g.renderer,M=g.Many,wait=ms=>new Promise(s=>setTimeout(s,ms)),gl=r.getContext(),out=[];g.pause(true);for(let i=0;i<24;i++){g.step(.05);g.placeCam(.05);if(i%3===2)await wait(30);}g.render(.02);await wait(300);
+const px=()=>{r.setRenderTarget(null);r.shadowMap.needsUpdate=true;r.info.autoReset=false;r.info.reset();r.render(g.scene,g.camera);const a=new Uint8Array(320*180*4);gl.readPixels(0,0,320,180,gl.RGBA,gl.UNSIGNED_BYTE,a);return {a,t:r.info.render.triangles,c:r.info.render.calls,w:gl.drawingBufferWidth};};
+const diff=(A,B)=>{let n=0,m=0;for(let i=0;i<A.a.length;i+=4){const d=Math.max(...[0,1,2].map(k=>Math.abs(A.a[i+k]-B.a[i+k])));if(d>6)n++;m=Math.max(m,d);}return [n,m];};
+for(const [yaw,p,d] of [[0,.6,34],[1.6,.3,20],[3.1,.9,70]]){g.cam.yaw=yaw;g.cam.pitch=p;g.cam.dist=d;for(let i=0;i<20;i++)g.placeCam(.05);M.sweep=false;px();const off=px(),off2=px();M.sweep=true;const each={};for(const [k,v] of [['view',6],['office',5],['small',3]]){M.skip=v;const e=px();each[k]=[e.t,...diff(off,e)];}M.skip=0;const on=px();let lit=0;for(let i=0;i<on.a.length;i+=4)if(on.a[i])lit++;out.push({yaw,off:off.t,on:on.t,same:diff(off,off2),each,cull:diff(off,on),lit});}
+return JSON.stringify(out);})()`));console.log(b.errors.slice(0,2));}finally{b.close();}process.exit(0);
