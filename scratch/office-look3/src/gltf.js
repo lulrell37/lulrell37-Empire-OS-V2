@@ -6,22 +6,27 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {manager,url} from './stream.js';
+import {hasKtx,loadKtx,wear} from './ktx.js';
 const FILTER={9728:THREE.NearestFilter,9729:THREE.LinearFilter,9984:THREE.NearestMipmapNearestFilter,9985:THREE.LinearMipmapNearestFilter,9986:THREE.NearestMipmapLinearFilter,9987:THREE.LinearMipmapLinearFilter};
 const WRAP={33071:THREE.ClampToEdgeWrapping,33648:THREE.MirroredRepeatWrapping,10497:THREE.RepeatWrapping};
 // address -> {p: the load in flight, ref: WeakRef to its Source}. Weak, so a picture nothing on the map uses any more leaves memory;
 // coming back loads it again from the browser's cache.
 const sources=new Map();export const pictureStats={loads:0,shared:0};
 const bitmaps=typeof createImageBitmap!=='undefined';
-function source(u){const have=sources.get(u),alive=have&&(have.p||have.ref.deref());if(alive){pictureStats.shared++;return Promise.resolve(alive);}
+function source(u,key){const have=sources.get(u),alive=have&&(have.p||have.ref.deref());if(alive){pictureStats.shared++;return Promise.resolve(alive);}
   pictureStats.loads++;const e={ref:null,p:null};sources.set(u,e);
   const L=bitmaps?new THREE.ImageBitmapLoader(manager):new THREE.ImageLoader(manager);   // the same decode settings GLTFLoader uses
-  e.p=L.loadAsync(u).then(img=>{const s=new THREE.Source(img);s.needsUpdate=true;s.shared=true;e.ref=new WeakRef(s);e.p=null;return s;});
+  const plain=()=>L.loadAsync(u).then(img=>new THREE.Source(img));
+  e.p=(hasKtx(key)?loadKtx(key).then(d=>{if(!d)return plain();const s=new THREE.Source({width:d.width,height:d.height});s.ktx=d;return s;}):plain()).then(s=>{s.needsUpdate=true;s.shared=true;e.ref=new WeakRef(s);e.p=null;return s;});
   e.p.catch(()=>sources.delete(u));return e.p;}
 class SharedPictures{constructor(parser){this.parser=parser;this.name='EMPIRE_shared_pictures';}
   loadTexture(i){const P=this.parser,J=P.json,def=J.textures[i],im=def.source!=null&&J.images[def.source];
-    const u=im&&im.uri&&/^assets\/tex\//.test(im.uri)&&url(im.uri);if(!u)return null;   // embedded or ordinary pictures: three's own way
-    return source(u).then(src=>{const t=new THREE.Texture();t.source=src;t.version=1;   // not needsUpdate: that would re-upload the shared picture
-      t.flipY=false;t.name=def.name||im.name||im.uri;const s=(J.samplers||[])[def.sampler]||{};
+    if(!im||!im.uri||/^(data|blob):/.test(im.uri))return null;   // embedded pictures: three's own way
+    // a model's own files (assets/city/ph/…/textures/x.jpg) are shared the same way once the build holds them compressed
+    const key=/^assets\//.test(im.uri)?im.uri:(P.options.path||'').replace(/^.*?(?=assets\/)/,'')+decodeURI(im.uri),u=url(key);
+    if(!u||!(/^assets\/tex\//.test(key)||hasKtx(key)))return null;
+    return source(u,key).then(src=>{const t=new THREE.Texture();t.source=src;t.version=1;   // not needsUpdate: that would re-upload the shared picture
+      t.flipY=false;if(src.ktx)wear(t,src.ktx);t.name=def.name||im.name||im.uri;const s=(J.samplers||[])[def.sampler]||{};
       t.magFilter=FILTER[s.magFilter]||THREE.LinearFilter;t.minFilter=FILTER[s.minFilter]||THREE.LinearMipmapLinearFilter;
       t.wrapS=WRAP[s.wrapS]||THREE.RepeatWrapping;t.wrapT=WRAP[s.wrapT]||THREE.RepeatWrapping;P.associations.set(t,{textures:i});return t;})
       .catch(e=>{console.warn('model picture failed',im.uri,e&&e.message);return null;});}}

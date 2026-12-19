@@ -58,11 +58,11 @@ export const SOCIAL = {
 
   job: { g: 'other', label: '💼 Ask for a job', stat: 'friend', need: 30, base: .5, slope: .15, show: (r, t) => !t.real,
     ok: { friend: 3, moodlet: 'hired', job: true }, no: { friend: -1, moodlet: 'rejected' }, me: 'talk', them: { ok: 'nod', no: 'no' }, dist: 1.3, secs: 3 },
-  life: { g: 'other', label: '📖 Ask about their life', stat: 'friend', need: -20, base: .85, slope: .1,
+  life: { g: 'other', label: '📖 Ask about their life', stat: 'friend', need: -20, base: .85, slope: .1, show: (r) => !r.crew,
     ok: { friend: 5, social: 15, moodlet: 'talked', knowsLife: true }, no: { friend: 0, social: 5 }, me: 'listen', them: { ok: 'talk', no: 'foldarms' }, dist: 1.3, secs: 3.6 },
   invite: { g: 'other', label: '🏡 Invite over', stat: 'friend', need: 25, base: .65, slope: .15,
     ok: { friend: 5, social: 10, moodlet: 'talked', invited: true }, no: { friend: -1 }, me: 'offer', them: { ok: 'nod', no: 'no' }, dist: 1.2, secs: 3 },
-  numbers: { g: 'other', label: '📱 Exchange numbers', stat: 'mix', need: 5, base: .75, slope: .15, show: (r) => !r.hasNumber,
+  numbers: { g: 'other', label: '📱 Exchange numbers', stat: 'mix', need: 5, base: .75, slope: .15, show: (r) => !r.hasNumber && !r.crew,
     ok: { friend: 3, social: 5, hasNumber: true }, no: { friend: -1, moodlet: 'rejected' }, me: 'phone', them: { ok: 'phone', no: 'no' }, dist: 1.2, secs: 3 },
   // the rest of job #441's list (kept when #441 and #446 were combined), each with its clips from anim.js
   wave: { g: 'friendly', label: '👋 Wave', stat: 'friend', need: -60, base: .95, slope: .05,

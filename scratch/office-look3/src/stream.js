@@ -46,7 +46,7 @@ export const manager=counted(new THREE.LoadingManager());manager.setURLModifier(
 export async function fetchBuf(k){const u=url(k)||k;itemStart(u);try{const r=await fetch(u);if(!r.ok)throw new Error(r.status+' '+k);return await r.arrayBuffer();}finally{itemEnd(u);}}
 // rough size of the start set before anything has asked for it, so the bar doesn't sit at 90% while the office is still coming
 const START_GUESS=/^(assets\/(kenney|kaykit|ph\/(?!hdri))|\.\.\/\.\.\/assets\/models\/(officeWorker|characters\/(haven|ara|selene|stephanie|aisha)_lod)|assets\/city\/facade)/;
-const guess=INFO?Object.entries(INFO).reduce((s,[k,v])=>s+(START_GUESS.test(k)?v[0]:0),0):0;
+const guess=INFO?Object.entries(INFO).reduce((s,[k,v])=>s+(START_GUESS.test(k)&&!k.includes('@')?v[0]:0),0):0;
 export function percent(){if(!prog.total&&!guess)return 0;const p=Math.min(99,Math.floor(100*prog.done/Math.max(prog.total,guess,1)));prog.shown=Math.max(prog.shown,p);return prog.shown;}
 let bar=null;
 export function showProgress(el){if(!el||!STREAMED)return;bar=setInterval(()=>{el.textContent=`Loading the city… ${percent()}%`;},200);}

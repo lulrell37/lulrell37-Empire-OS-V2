@@ -41,7 +41,7 @@ r=await J(`g.ui.openPhone('home');const home=document.querySelector('#phone .scr
   g.ui.contactCard('persona:ara');const pb=document.querySelector('#cCall');return {home,t,npc,persona:{dis:pb.disabled,txt:pb.textContent}}`);
 ok(/Contacts/.test(r.home),'Contacts app is on the phone');
 ok(/Tomás/.test(r.t)&&/Dee/.test(r.t)&&/A\.R\.A\./.test(r.t),'Contacts lists Tomás, Dee and the office personas');
-ok(r.npc.dis&&/No voice yet/.test(r.npc.txt)&&/Man, \d+/.test(r.npc.card),'NPC card: gender/age shown, call button off ("No voice yet")');
+ok(!r.npc.dis&&/Call/.test(r.npc.txt)&&/Man, \d+/.test(r.npc.card),'NPC card: gender/age shown, call button on');
 ok(!r.persona.dis&&/Call/.test(r.persona.txt),'persona card: call button on');
 // ---- texting: one Grok reply per text, in character, kept on the server
 const before=grokCalls.length;

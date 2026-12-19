@@ -33,3 +33,5 @@ else{const out='dist/city',A=out+'/a';fs.rmSync(out,{recursive:true,force:true})
   const html=page.replace(SRC,()=>'<script>window.__PACK='+JSON.stringify(pack)+';window.__PACKINFO='+JSON.stringify(info)+';</script><script type="module" src="'+js+'"></script>');
   fs.writeFileSync(out+'/index.html',html);
   console.log(`${out}/index.html ${(html.length/1024|0)} KB + ${js} ${(code.length/1024|0)} KB + ${Object.keys(pack).length} assets ${(total/1048576).toFixed(1)} MB in ${A}`);}
+// the big photos in the graphics chip's own compressed form (ktx-pack.mjs): without them the city runs his device out of memory
+if(!SINGLE&&!process.env.NOKTX){const {ktxPack}=await import('./ktx-pack.mjs');await ktxPack('dist/city');}

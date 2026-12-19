@@ -29,7 +29,32 @@ export const CSS = `
 .vb{display:flex;align-items:center;gap:8px;min-width:170px}.vb button{width:34px;height:34px;min-width:34px;border-radius:50%;border:0;padding:0;font-size:14px;background:#fff;color:#1f6feb;cursor:pointer}
 .mg.them .vb button{background:#3a8ee6;color:#fff}.vb .wv{flex:1;height:22px;display:flex;align-items:center;gap:2px;position:relative}.vb .wv b{flex:1;background:currentColor;opacity:.45;border-radius:1px}
 .vb .wv b.on{opacity:1}.vb em{font-style:normal;font-size:11px;opacity:.8;min-width:30px;text-align:right}
+.mg[data-mid]{cursor:pointer}.rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.rx button{border:0;border-radius:11px;padding:2px 8px;font-size:13px;background:rgba(255,255,255,.14);color:inherit;cursor:pointer}.rx button.mine{background:#ffd24a;color:#1a1a1a}
+.rxbar{display:flex;flex-wrap:wrap;gap:2px;background:#22303f;border-radius:20px;padding:4px 8px;max-width:270px;box-shadow:0 6px 18px rgba(0,0,0,.45)}.rxbar.me{align-self:flex-end}.rxbar.them{align-self:flex-start}.rxbar button{border:0;background:none;font-size:21px;padding:4px 5px;cursor:pointer;border-radius:10px}.rxbar button.mine{background:rgba(255,210,74,.35)}
 `;
+
+// ---- reactions (owner, 2026-12-19: "telegram in the game should be able to react to messages") --------------------
+// Emoji every Telegram account may use. One reaction of his per message, as in the real app; the same one again takes it off.
+export const REACTIONS = ['👍', '❤', '🔥', '🤣', '😁', '👏', '🙏', '💯', '🎉', '🤔', '😢', '👎'];
+export const reactHtml = (rs) => (rs && rs.length ? `<div class="rx">${rs.map((r) => `<button data-rx="${esc(r.emoji)}" class="${r.mine ? 'mine' : ''}">${esc(r.emoji)}${r.count > 1 ? ' ' + esc(r.count) : ''}</button>`).join('')}</div>` : '');
+export function reacted(rs, emoji) {
+  const had = (rs || []).find((r) => r.mine), out = (rs || []).map((r) => (r.mine ? { ...r, mine: false, count: r.count - 1 } : { ...r })).filter((r) => r.count > 0);
+  if (had && had.emoji === emoji) return out;
+  const r = out.find((x) => x.emoji === emoji); if (r) { r.count++; r.mine = true; } else out.push({ emoji, count: 1, mine: true });
+  return out;
+}
+export function wireReactions(box, msgs, pick) {
+  const by = (el) => msgs.find((m) => String(m.id) === el.dataset.mid);
+  box.querySelectorAll('.mg[data-mid]').forEach((el) => { el.onclick = (e) => {
+    const m = by(el); if (!m) return;
+    const chip = e.target.closest('[data-rx]'); if (chip) { e.stopPropagation(); return pick(m, chip.dataset.rx); }
+    if (e.target.closest('button') || String(getSelection && getSelection() || '')) return;
+    const open = box.querySelector('.rxbar'), same = open && open.previousElementSibling === el; if (open) open.remove(); if (same) return;
+    const bar = document.createElement('div'); bar.className = 'rxbar ' + (m.out ? 'me' : 'them'); const mine = ((m.reactions || []).find((r) => r.mine) || {}).emoji;
+    bar.innerHTML = REACTIONS.map((x) => `<button data-e="${x}" class="${x === mine ? 'mine' : ''}">${x}</button>`).join('');
+    el.after(bar); bar.scrollIntoView({ block: 'nearest' }); bar.querySelectorAll('button').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); bar.remove(); pick(m, b.dataset.e); }; });
+  }; });
+}
 
 // ---- avatars -----------------------------------------------------------------------------------------------------
 export class Avatars {

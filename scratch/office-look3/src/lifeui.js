@@ -18,8 +18,9 @@
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
 import {NEEDS, PLAYABLE} from './life.js';
 import {inApp, openRoute, openUrl, SITE, listen, stopListening} from './app.js';
-import {Avatars, VoicePlayer, tapToRecord, uploadVoice, newUploadId, fmtDur, voiceHtml, CSS as TG_CSS} from './tgmedia.js';
+import {Avatars, VoicePlayer, tapToRecord, uploadVoice, newUploadId, fmtDur, voiceHtml, reactHtml, reacted, wireReactions, CSS as TG_CSS} from './tgmedia.js';
 import {ROSTER} from './talkbox.js';
+import {PhoneCall, CSS as CALL_CSS} from './call.js';
 import {svg} from './skin.js';   // the game's look (owner, 2026-12-17); also moves these buttons into the dock
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -104,12 +105,13 @@ export class LifeUI {
     this.tasks = []; this.hud = null; this.timers = {}; this.chatPending = {}; this.opts = LS.get('empire-ui', {}); this.firstNext = LS.get('empire-first-next', {});
     if (!this.status) this.status = this.toast;
     this.avatars = new Avatars(this.api); this.player = new VoicePlayer(this.api, (m, ms) => this.toast(m, ms));
-    const st = document.createElement('style'); st.textContent = CSS + TG_CSS; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = CSS + TG_CSS + CALL_CSS; document.head.appendChild(st);
     const el = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.innerHTML = html; this.mount.appendChild(e); return e; };
     this.$needs = el('needs', 'hud pill'); this.$hud = el('hudP', 'hud pill');
     this.$web = el('webfull', ''); this.$phone = el('phone', '');
     // the bottom bar is the phone's own navigation, the same in every app (class homebar: compose boxes go just above it)
     this.$phone.innerHTML = '<div class="bar"><span class="pt"></span><span>📶 🔋</span></div><div class="scr"></div><div class="homebar nav"><button data-nav="back" title="Back" aria-label="Back">◀</button><button data-nav="home" title="Home" aria-label="Home">●</button><button data-nav="close" title="Put the phone away" aria-label="Put the phone away">✕</button></div>';
+    this.call = new PhoneCall(this, this.callOpts);
     this.$phone.querySelector('[data-nav="back"]').onclick = () => this.back();
     this.$phone.querySelector('[data-nav="home"]').onclick = () => this.home();
     this.$phone.querySelector('[data-nav="close"]').onclick = () => this.closePhone();
@@ -410,11 +412,12 @@ export class LifeUI {
   // ---- Contacts (owner, 2026-12-13): only people from the game. Someone he talks to in the city is added on the spot
   // (main.js meetPerson); the Empire personas in the office are always here, and the ones he meets out in the world too.
   metPeople() { return Object.values(this.life.contacts()).filter((c) => c && c.id && !c.persona && c.gender); }
+  // Mr. Burrus has his whole team's numbers (they work for him); Dion has the office and whoever he met.
   personaContacts() {
-    const ids = [...(this.ORDER || []).filter((id) => this.PERSONAS[id]), ...Object.values(this.life.contacts()).filter((c) => c && c.persona).map((c) => c.persona)];
+    const ids = [...(this.ORDER || []).filter((id) => this.PERSONAS[id]), ...Object.values(this.life.contacts()).filter((c) => c && c.persona).map((c) => c.persona), ...(this.life.s.player === 'tarell' ? CHAT_PERSONAS : [])];
     return [...new Set(ids)].filter((id) => CHAT_PERSONAS.includes(id) || this.PERSONAS[id]).map((id) => {
       const p = this.PERSONAS[id], met = this.life.contacts()['persona:' + id];
-      return { id: 'persona:' + id, persona: id, name: p ? p.name : NAMES[id] || (met && met.name) || id, role: p ? p.role : (met && met.role) || '', color: p ? p.color : '#9fc3e6', met: met && met.met };
+      return { id: 'persona:' + id, persona: id, name: p ? p.name : NAMES[id] || (met && met.name) || id, role: p ? p.role : (met && met.role) || (ROSTER[id] && ROSTER[id].role) || '', color: p ? p.color : (ROSTER[id] && ROSTER[id].color) || '#9fc3e6', met: met && met.met };
     });
   }
   aboutLine(c) { return [c.gender === 'female' ? 'Woman' : c.gender === 'male' ? 'Man' : '', c.age ? c.age : '', c.job].filter(Boolean).join(', ') + (c.met && c.met.where ? ' · met in ' + c.met.where : ''); }
@@ -431,15 +434,19 @@ export class LifeUI {
     const c = id.startsWith('persona:') ? this.personaContacts().find((x) => x.id === id) : this.life.contacts()[id];
     if (!c) return this.show('contacts');
     const when = c.met && c.met.at ? new Date(c.met.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
-    // Calls only for people who have a voice: the personas (their talk window; inside the app, their voice). NPCs are text only for now.
-    const call = c.persona ? '<button id="cCall">📞 Call</button>' : '<button id="cCall" disabled title="No voice yet" style="opacity:.45">📞 No voice yet</button>';
+    const call = '<button id="cCall">📞 Call</button>';   // a real call, voice and hands-free on by itself (call.js)
     scr.innerHTML = this.head(c.name, 'contacts') + `<div style="text-align:center;font-size:44px;margin:6px 0">${c.persona ? `<span style="color:${c.color}">●</span>` : '👤'}</div>` +
       `<div class="note" style="text-align:center">${esc(c.persona ? c.role : this.aboutLine(c))}</div>` + (!c.persona && c.role ? `<div class="note">${esc(c.role)}</div>` : '') + (!c.persona && c.look ? `<div class="note">Looks: ${esc(c.look)}</div>` : '') +
       (when || (c.met && c.met.where) ? `<div class="note">Met ${c.met && c.met.where ? 'in ' + esc(c.met.where) + ' ' : ''}${when ? 'on ' + esc(when) : ''}</div>` : '') +
-      `<div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button id="cText">💬 Text</button>${call}</div>`;
+      `<div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button id="cText">💬 Text</button>${call}${c.persona && this.onCatch ? '<button id="cCatch">📋 Catch up</button>' : ''}</div>`;
     this.wire(scr);
+    if (scr.querySelector('#cCatch')) scr.querySelector('#cCatch').onclick = () => this.onCatch(c.persona);   // what you two talked about and what they have for you
     scr.querySelector('#cText').onclick = () => (c.persona ? this.chat(c.persona) : this.npcChat(c.id, 'contacts'));
-    if (c.persona) scr.querySelector('#cCall').onclick = () => { if (this.onTalk) { this.closePhone(); this.onTalk(c.persona); } else this.chat(c.persona); };
+    scr.querySelector('#cCall').onclick = () => {
+      if (!this.api.linked) return this.needLink(scr, c.name);
+      if (!inApp()) { this.toast('Voice calls work in the Empire OS app. Here you can text.', 5000); return c.persona ? this.chat(c.persona) : this.npcChat(c.id, 'contacts'); }
+      this.call.start(c);
+    };
   }
   // A thread with someone he met: their replies are one Grok call each, only when he sends a text.
   async npcChat(id, back = 'msgs') {
@@ -508,13 +515,19 @@ export class LifeUI {
     box.innerHTML = msgs.map((m) => `<div class="mg ${m.role === 'user' ? 'me' : 'them'}">${esc(m.content)}<small>${m.ts ? ago(m.ts) : ''}</small></div>`).join('') + (pend ? `<div class="mg me">${esc(pend)}</div><div class="mg them">…</div>` : '');
     const scr = this.$phone.querySelector('.scr'); scr.scrollTop = scr.scrollHeight;
   }
+  // what A.R.A. went off to do is ready
+  async lateReply(persona, text) {
+    if (this.app === 'chat:' + persona) { const t = await this.api.get(`/chat/${persona}?limit=40`).catch(() => null); if (t) this.drawThread(persona, t.messages || []); }
+    else this.notify({ title: (this.PERSONAS[persona] || {}).name || persona, text, source: 'persona', persona });
+  }
   async sendChat(persona, text) {
     this.chatPending[persona] = text; const box = this.$phone.querySelector('.msgs'); if (box) { box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); const s = this.$phone.querySelector('.scr'); s.scrollTop = s.scrollHeight; }
     this.life.fill({ social: 8 }, 'talked'); this.life.save();
     try {
-      let j = await this.api.post(`/game/talk/${persona}`, { text }, 60000);
+      let j = await this.api.post(`/game/talk/${persona}`, { text, later: true }, 60000);
       for (let i = 0; j.pending && i < 60; i++) { await new Promise((r) => setTimeout(r, 4000)); j = await this.api.get(`/game/talk/result/${encodeURIComponent(j.pending)}`, 20000); }
       delete this.chatPending[persona];
+      if (j.later) this.api.later(j.later).then((x) => { if (x && (x.reply || x.error)) this.lateReply(persona, x.reply || x.error); });
       if (this.app === 'chat:' + persona) { const t = await this.api.get(`/chat/${persona}?limit=40`); this.drawThread(persona, t.messages || []); }
       else this.notify({ title: (this.PERSONAS[persona] || {}).name || persona, text: j.reply || 'Replied.', source: 'persona', persona });
     } catch (e) { delete this.chatPending[persona]; this.toast('Message failed: ' + e.message, 5000); if (this.app === 'chat:' + persona) this.chat(persona); }
@@ -561,18 +574,24 @@ export class LifeUI {
     // voice messages on their way up / that didn't go, per chat, kept while the game runs (leaving the chat keeps them)
     this.tgOut = this.tgOut || {}; const out = (this.tgOut[id] = this.tgOut[id] || []);
     let sig = '', fastUntil = 0;
-    const bubble = (m) => `<div class="mg ${m.out ? 'me' : 'them'}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${m.audio ? voiceHtml(id, m) + (m.text ? `<div style="margin-top:4px">${esc(m.text)}</div>` : '') : esc(m.text)}<small>${m.t ? ago(m.t) : ''}</small></div>`;
+    const bubble = (m) => `<div class="mg ${m.out ? 'me' : 'them'}" data-mid="${esc(m.id)}">${m.out ? '' : `<b style="font-size:11px;color:#ffd24a">${esc(m.from || '')}</b><br>`}${m.audio ? voiceHtml(id, m) + (m.text ? `<div style="margin-top:4px">${esc(m.text)}</div>` : '') : esc(m.text)}${reactHtml(m.reactions)}<small>${m.t ? ago(m.t) : ''}</small></div>`;
     const outBubble = (x) => x.err
       ? `<div class="mg me vfail" data-up="${esc(x.up)}">⚠️ Voice message (${fmtDur(x.secs)}) didn't send: ${esc(x.err)}<br><button class="vretry">↻ Retry</button> <button class="vdrop">Delete</button></div>`
       : `<div class="mg me">🎤 Sending voice message (${fmtDur(x.secs)})… ${Math.round((x.pct || 0) * 100)}%</div>`;
     const draw = (msgs) => {
       if (!here()) return;
       const box = scr.querySelector('.msgs'); if (!box) return;
-      const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio])) + JSON.stringify(out.map((x) => [x.up, x.err, Math.round((x.pct || 0) * 100)]));
+      const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio, m.reactions])) + JSON.stringify(out.map((x) => [x.up, x.err, Math.round((x.pct || 0) * 100)]));
       if (s2 === sig) return; sig = s2;
       const atEnd = scr.scrollHeight - scr.scrollTop - scr.clientHeight < 60;
       box.innerHTML = msgs.map(bubble).join('') + out.map(outBubble).join('');
       this.player.wire(box);
+      // tap a message (or a reaction already on it) to react, like the real app
+      wireReactions(box, msgs, async (m, emoji) => {
+        const before = m.reactions; m.reactions = reacted(m.reactions, emoji); sig = ''; draw(last);
+        try { const r = await this.api.post('/game/tg/react', { peerId: id, msgId: m.id, emoji: (m.reactions.find((x) => x.mine) || {}).emoji || '' }); if (r && r.reactions) { m.reactions = r.reactions; sig = ''; draw(last); } }
+        catch (e) { m.reactions = before; sig = ''; draw(last); this.toast("Reaction didn't go: " + e.message, 4000); }
+      });
       box.querySelectorAll('.vfail').forEach((el) => {
         const x = out.find((o) => o.up === el.dataset.up); if (!x) return;
         el.querySelector('.vretry').onclick = (e) => { e.stopPropagation(); sendVoice(x); };

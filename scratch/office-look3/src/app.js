@@ -27,8 +27,20 @@ export function listen(opts = {}) { const long = !!(opts && opts.long); return i
 export function stopListening(discard = false) { if (inApp()) post({ type: 'listenStop', discard }); }
 // a reply out loud in that persona's own voice (userText = what he said, for A.R.A.'s script pass)
 export function say(persona, text, userText = '') { if (inApp()) post({ type: 'speak', persona, text, userText }); }
+// Phone calls (call.js). What this app can do: {call} tells when a voice has finished, {people} has voices for people he met.
+export function callCaps() { return inApp() ? ask('voiceCaps', {}, 1500).then((r) => (r && r.call ? r : {})) : Promise.resolve({}); }
+// the live line (an app with {live}): the app runs the whole call and reports back through window.__appEvent {type:'call', …}
+export function callLive(m) { post({ type: 'callStart', ...m }); }
+export function callLiveDo(type, on) { if (inApp()) post({ type, on: !!on }); }
+export function callListen() { return ask('listen', { call: true }, 150e3); }
+// resolves when the reply has been heard (an older app never says so: wait about as long as it takes to say)
+export function callSay(persona, text, { userText = '', who = null, raw = false, caps = {} } = {}) {
+  if (caps && caps.call) return ask('speak', { persona, text, userText, who, raw }, 10e3 + text.length * 200 + 60e3);
+  post({ type: 'speak', persona, text, userText }); return new Promise((r) => setTimeout(r, 3500 + text.length * (persona === 'ara' ? 85 : 72)));
+}
 export function hush() { if (inApp()) post({ type: 'hush' }); }
 // Speak: the app's own chat screen with that persona in a window beside them (GameScreen); it answers with
 // window.__appEvent({type:'chatOpened', frac}) / ({type:'chatClosed'}).
-export function openChat(persona) { if (inApp()) post({ type: 'chat', persona }); }
+// say: something he tapped in the pie menu (a topic, an update): it goes out as his message in that window
+export function openChat(persona, say) { if (inApp()) post({ type: 'chat', persona, ...(say ? { say } : {}) }); }
 export function closeChat() { if (inApp()) post({ type: 'chatClose' }); }
