@@ -38,6 +38,10 @@ Tests: `node server/scripts/test-blessed-site.js`, `node server/scripts/test-ble
 ## Preview link (before it ships)
 `node scripts/blessed-preview.js` (needs `PRINTIFY_TOKEN`, or `--products file.json`; `--note` = S.C.R.I.B.E.'s
 description note text) writes `preview/blessed-visionary/`: these page files plus a snapshot of `api/products`
-made with `blessedShop.js`'s own code, a "Preview" ribbon, forms that send nothing. Commit it, push the branch,
-and open `https://raw.githack.com/lulrell37/lulrell37-Empire-OS-V2/<commit sha>/preview/blessed-visionary/index.html`.
+made with `blessedShop.js`'s own code, a "Preview" ribbon, forms that send nothing, and ONE self-contained page,
+`preview/blessed-visionary.html` (styles, script, pictures and the shirts inside; `--single` rebuilds just it).
+Commit, push the branch, and open
+`https://htmlpreview.github.io/?https://github.com/lulrell37/lulrell37-Empire-OS-V2/blob/<commit sha>/preview/blessed-visionary.html`.
+Not raw.githack: it puts an ad page ("One more step") in front of the site in a browser, and its shop file
+redirected to another site.
 Prices in the snapshot are as of when it was made. `node server/scripts/test-blessed-preview.js`.
