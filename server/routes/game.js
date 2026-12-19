@@ -7,6 +7,8 @@
 //   POST /game/money { field, amount, note } -> { money }  his pocket / bank, set from the game's phone
 //   POST /game/talk/:persona { text, call? } -> { reply, footer } | { pending: id }   a real persona turn
 //   GET  /game/talk/result/:id       -> { done, reply?, footer?, error? }
+//   GET  /game/talkabout/:persona    -> { topics, items }   what you two talked about, what they sent you (server/cityTalk.js)
+//   GET  /game/reacts?after=<id>     -> { last, acts }   he wrote to a persona somewhere: their figure reacts
 //   GET  /game/feed?since=<ms>       -> { items, serverTime }  every notification: personas, his Telegram, his phone, the sentinel
 //   GET  /game/hud                   -> the in-game HUD in one call; a failing section is { error } alone
 //   POST /game/phone-notify { app, title, text, t, key } -> { ok, dup }  his phone's notifications (modules/notify-forward)
@@ -40,6 +42,7 @@ const d = () => deps || {
   tgUser: () => require('../tgUser'),
   game: () => require('../cityGame'),
   texts: () => require('../cityTexts'),
+  cityTalk: () => require('../cityTalk'),
   roster: () => require('../personas').ROSTER,
   syncedRows: (t) => require('../syncStore').syncedRows(t),
   getSetting: (k, f) => require('../syncStore').getSetting(k, f),
@@ -273,6 +276,16 @@ router.get('/talk/result/:id', (req, res) => {
   if (!job) return res.status(404).json({ error: 'no such reply (it expired after an hour)' });
   if (!job.done) return res.json({ done: false });
   res.json({ done: true, reply: job.reply, footer: job.footer, confirms: job.confirms, error: job.error });
+});
+
+router.get('/talkabout/:persona', async (req, res) => {
+  const persona = String(req.params.persona || '');
+  if (!Object.prototype.hasOwnProperty.call(d().roster(), persona)) return res.status(404).json({ error: 'unknown persona' });
+  try { res.json(await d().cityTalk().menu(persona)); } catch (e) { fail(res, e, `talkabout ${persona}`); }
+});
+router.get('/reacts', async (req, res) => {
+  const after = Number(req.query.after);
+  try { res.json(await d().cityTalk().reacts(Number.isFinite(after) ? after : -1)); } catch (e) { fail(res, e, 'reacts'); }
 });
 
 router.get('/feed', async (req, res) => {

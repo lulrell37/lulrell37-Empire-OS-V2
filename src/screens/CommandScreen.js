@@ -1575,6 +1575,15 @@ export default function CommandScreen({navigation,route,embed}){
     return()=>sub.remove();
   },[view,artifact]));// eslint-disable-line react-hooks/exhaustive-deps
 
+  // The game opened this window with something to say (a topic he tapped in the pie menu): it goes out as his own message once
+  // the window is on that persona and free. Closing the window first drops it.
+  const sendRef=useRef(null);sendRef.current=send;
+  useEffect(()=>{
+    const say=embed&&embed.open&&embed.say;if(!say||activePersona!==embed.persona)return;
+    let left=120;const t=setInterval(()=>{if(loadingRef.current){if(--left<0)clearInterval(t);return;}clearInterval(t);inputRef.current=say.text;sendRef.current();},700);
+    return()=>clearInterval(t);
+  },[embed?.say?.at,embed?.open,embed?.persona,activePersona]);// eslint-disable-line react-hooks/exhaustive-deps
+
   async function send(){
     // The input is uncontrolled (no `value` prop) so Android never drops the last
     // keystroke to a state/native race. inputRef holds the live text; blur once to

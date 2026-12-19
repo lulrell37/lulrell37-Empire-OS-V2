@@ -65,7 +65,7 @@ export default function GameScreen({navigation}){
     if(m&&m.type==='callCut'){cutLive();return;}
     if(m&&m.type==='callEnd'){endCall();return;}
     if(m&&m.type==='hush'){hush();return;}
-    if(m&&m.type==='chat'&&m.persona){hush();setChat({persona:String(m.persona),open:true});inject('__appEvent',{type:'chatOpened',frac:(cw+margin*2)/W});return;}
+    if(m&&m.type==='chat'&&m.persona){hush();setChat({persona:String(m.persona),open:true,say:m.say?{text:String(m.say).slice(0,1000),at:Date.now()}:null});inject('__appEvent',{type:'chatOpened',frac:(cw+margin*2)/W});return;}
     if(m&&m.type==='chatClose'){closeChat();return;}
     if(m&&m.type==='open'&&ROUTES.has(m.route)){hush();navigation.navigate(m.route,m.params||undefined);}
     else if(m&&m.type==='openUrl'&&/^https?:\/\//i.test(String(m.url||'')))WebBrowser.openBrowserAsync(m.url).catch(()=>{});},[navigation,reply,inject,closeChat,cw,W]);
@@ -90,7 +90,7 @@ export default function GameScreen({navigation}){
         onRenderProcessGone={()=>{const now=Date.now();if(now-gone.current>60000){gone.current=now;setLoading(true);setKey(k=>k+1);}   // Android took its memory: back by itself, where he was (the game saves his spot)
           else setFailed('The city stopped (the phone ran out of memory). Tap to reload.');}}/>
       {chat&&<View pointerEvents={chat.open?'auto':'none'} style={[s.win,{width:cw,height:ch,right:margin,top:Math.round((H-ch)/2),opacity:chat.open?1:0}]}>
-        <CommandScreen navigation={navigation} route={EMBED_ROUTE} embed={{persona:chat.persona,open:chat.open,onClose:closeChat}}/>
+        <CommandScreen navigation={navigation} route={EMBED_ROUTE} embed={{persona:chat.persona,open:chat.open,say:chat.say,onClose:closeChat}}/>
       </View>}
       {loading&&!failed&&<View style={[s.root,s.cover]} pointerEvents="none"><Text style={s.brand}>EMPIRE OS</Text><ActivityIndicator color="#ffd24a" style={{marginTop:14}}/></View>}
       {failed&&<View style={[s.root,s.cover]}>
