@@ -389,6 +389,12 @@ so the code was checked against the real models, but **it is not published**. To
 - Penthouse stairs, Sims-style level switcher in the right tools, J.A.R.V.I.S. button fixed above them (`test-levels.mjs`).
 - **Voice needing an app restart** is app code (dead 'orb' screen level): fixed on main, needs a new paid APK; ask him first.
 
+## Done 2026-12-19 (morning): traffic round his parked car, garage door (NOT published, NOT pushed)
+- Drivers go round his standing car from where it really is (`seen`, `goRound`), the next lane lets a stuck one in (`ask` / `letin`), the
+  inside lane passes through the lane beside it, and someone boxed in squeezes by the kerb. `test-go-round.mjs` (PART=0/4 … 3/4 side by side).
+- Nobody parks or queues across his garage door (`keepClear`, `test-garage-clear.mjs`, PART=0/2, 1/2); cars never appear on him or his car.
+- Tests: run in-game (browser) tests ONE at a time; two at once trip the memory guard.
+
 ## Next step (current, 2026-12-18 night)
 **2026-12-19:** (a)-(c) below are done and live. NOW: (d) the new places to travel to (REQUESTS section 4, NOT STARTED ones).
 The originals are in his PRIVATE repo `lulrell37/empire-city-assets`; 60 of 759 files in assets/models are still missing from it and from

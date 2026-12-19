@@ -94,8 +94,8 @@ await J(`g.closeDialogue&&g.closeDialogue();if(g.pie.open)g.pie.close();return 1
 
 // ---- 3 a persona in the office (she used to go back to her desk after 45 s while still "talking")
 await J(`g.setMode('office');const a=g.AI.selene;g.P.x=a.x+1.6;g.P.z=a.z+1.6;g.P.path=null;g.snapCam();return 1`);
-{const r=await J(`const a=g.AI.selene;g.talkToPersona('selene');for(let i=0;i<120&&!g.dlg;i++)g.step(.1);const x0=a.x,z0=a.z;let maxMove=0,st=new Set();
-    for(let i=0;i<900;i++){g.step(.1);maxMove=Math.max(maxMove,Math.hypot(a.x-x0,a.z-z0));st.add(a.state);}const v={dlg:g.dlg,maxMove,st:[...st],sit:a.sit,hp:g.P.hp,down:g.P.downT,ko:g.P.ko};return v`);
+{const r=await J(`const a=g.AI.selene;g.talkToPersona('selene');for(let i=0;i<120&&!g.dlg;i++)g.step(.1);const opened=!!g.dlg,x0=a.x,z0=a.z,from=[g.P.x,g.P.z,a.x,a.z];let closed=-1,maxMove=0,st=new Set();
+    for(let i=0;i<900;i++){g.step(.1);maxMove=Math.max(maxMove,Math.hypot(a.x-x0,a.z-z0));st.add(a.state);if(opened&&closed<0&&!g.dlg)closed=i;}const v={opened,closed,from,mode:g.P.mode,hour:g.sky&&g.sky.hour,dlg:g.dlg,maxMove,st:[...st],sit:a.sit,hp:g.P.hp,down:g.P.downT,ko:g.P.ko};return v`);
   ok(r.dlg&&r.maxMove<.05&&!r.st.includes('go'),`S.E.L.E.N.E. stays with him for 90 s of conversation, standing (moved ${r.maxMove.toFixed(2)} m, states ${r.st.join(',')}, seated ${r.sit}, ${JSON.stringify(r)})`);}
 
 ok(!b.errors.length,'no page errors'+(b.errors.length?': '+b.errors.slice(0,3).join(' | '):''));

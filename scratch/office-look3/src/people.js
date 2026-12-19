@@ -190,7 +190,7 @@ export class Cars{
       return {id,len:g.size[2],kind:VKIND[id]||(fam==='taxi'?'taxi':fam==='police'?'police':fam==='motorbike'?'bike':(fam==='stepvan'||fam==='cargovan'||fam==='boxtruck')?'delivery':'car'),family:fam||id,
         weight:fw!=null?fw/nFam:(VWEIGHT[id]||1)*(Object.values(VEH_GLB).some(x=>x.family)?.15:1)};});
     this.POOL=Math.min(this.all.length,mobile?16:28);
-    this.sim=new Traffic(NET,{rng:rng(5),types:[],max:count,radius:mobile?170:230,allow:(x,z)=>!this.areaOf||this.areaOf(x,z)===this.area});
+    this.sim=new Traffic(NET,{rng:rng(5),types:[],max:count,radius:mobile?170:230,allow:(x,z)=>!this.areaOf||this.areaOf(x,z)===this.area});this.sim.hwOf=c=>c.hwT===c.type?c.hwV:(c.hwT=c.type,c.hwV=this.size(c).hw);
     this.types={};this.pool=[];this.fillPool();this.tRot=0;this.tFree=0;this.swaps=0;this.freed=0;
     this.T=new THREE.Matrix4();this.q=new THREE.Quaternion();this.p=new THREE.Vector3();this.cs=new THREE.Sphere();this.frustum=null;this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.cam=null;this.paused=false;}
   get cars(){return this.sim.cars.concat(this.sim.parked);}
