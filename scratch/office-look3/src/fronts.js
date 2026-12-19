@@ -16,9 +16,20 @@ export const STANDS={
   food:{id:'food_cart',x:41.2,z:-13.6,w:3.2,d:1.5,use:'food',label:'Hot dog cart',sign:'🌭 FOOD'},
   restroom_park:{id:'restroom_park',x:-75.3,z:109.2,w:5.6,d:3.5,use:'restroom',label:'Park restroom',sign:'🚻 RESTROOM'},
   truck:{id:'food_truck',x:-64.4,z:127.2,w:5.8,d:2.2,use:'food',label:'Taco truck',sign:'🌮 FOOD'}};
-export function frontItems(){const out=[{id:'studio_front',x:-25,y:LAND_Y-.02,z:-11.62,yaw:0},{id:'tower_front',x:25,y:LAND_Y-.02,z:-16.9,yaw:0}];
+export function frontItems(){const out=[{id:'studio_front',x:-25,y:LAND_Y-.02,z:-11.62,yaw:0},{id:'tower_front',x:25,y:LAND_Y-.02,z:-16.9,yaw:0},
+    // his own tower (world.js PENT) had no entrance at all, only glass, so there was no door to see or tap (owner, 2026-12-19: "i cant
+    // get into my house"): the same bronze elevator portal, lobby doors and glass canopy, on its south face at PENT.door
+    {id:'tower_front',x:75,y:LAND_Y-.02,z:-63.9,yaw:0,noSign:true}];
   for(const s of Object.values(STANDS))out.push({id:s.id,x:s.x,y:s.z<90?LAND_Y-.01:0,z:s.z,yaw:0});
   return out;}
+// noSign: the copy on his own tower leaves out the canopy's EMPIRE TOWER letters (that name is the office's tower). The letters are the
+// only gold / warm-light triangles above the canopy line (tools/city/fronts.py: canopy at 4.55 m, letters stand on its beam), so
+// those two materials get a second instanced mesh, without them, for such copies.
+const SIGN_MATS=new Set(['brushed_gold','warm_light']),SIGN_Y=4.62;
+function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,v=new THREE.Vector3(),n=idx?idx.count:pos.count,keep=[];
+  const y=i=>v.fromBufferAttribute(pos,i).applyMatrix4(local).y;
+  for(let t=0;t<n;t+=3){const a=idx?idx.getX(t):t,b=idx?idx.getX(t+1):t+1,c=idx?idx.getX(t+2):t+2;if(Math.min(y(a),y(b),y(c))>SIGN_Y)continue;keep.push(a,b,c);}
+  const g=geo.clone();g.setIndex(keep);return g;}
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
@@ -35,7 +46,10 @@ export class FrontsKit{
         if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;}
         if(/canvas_|dune_blade/.test(n))p.mat.side=THREE.DoubleSide;
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!GLOW[n]&&n!=='clear_pane'&&!(thin&&kind==='far');m.receiveShadow=true;m.frustumCulled=false;
-        m.userData.local=p.local;m.name=`front-${id}-${kind}-${n}`;this.group.add(m);return m;});this.dirty=true;})
+        m.userData.local=p.local;m.name=`front-${id}-${kind}-${n}`;this.group.add(m);
+        if(SIGN_MATS.has(n)&&this.items[id].some(it=>it.noSign)){const a=new THREE.InstancedMesh(withoutSign(p.geo,p.local),p.mat,cap);a.count=0;a.castShadow=m.castShadow;a.receiveShadow=true;a.frustumCulled=false;
+          a.userData.local=p.local;a.name=m.name+'-nosign';this.group.add(a);m.userData.alt=a;}
+        return m;});this.dirty=true;})
       .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);});}
   matrixOf(id,it){const a=FRONTS_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);const s=it.s||1;
     this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);return this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s)).multiply(this.O);}
@@ -45,7 +59,8 @@ export class FrontsKit{
       const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
       const ok=!!d.near,sets={near:ok?near:[],far:ok?vis.filter(it=>!isNear(it)):vis};
       for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
-        for(const m of ms){m.count=L.length;m.visible=L.length>0;L.forEach((it,i)=>m.setMatrixAt(i,this.T.copy(this.matrixOf(id,it)).multiply(m.userData.local)));m.instanceMatrix.needsUpdate=true;}}}}
+        for(const m0 of ms){const A=m0.userData.alt;for(const [m,Lm] of A?[[m0,L.filter(it=>!it.noSign)],[A,L.filter(it=>it.noSign)]]:[[m0,L]]){
+          m.count=Lm.length;m.visible=Lm.length>0;Lm.forEach((it,i)=>m.setMatrixAt(i,this.T.copy(this.matrixOf(id,it)).multiply(m.userData.local)));m.instanceMatrix.needsUpdate=true;}}}}}
   night(k){this.k=k;for(const [m,[day,n]] of this.glow)m.emissiveIntensity=day+k*n;}
   stats(){const o={counts:this.counts(),loaded:{}};for(const [id,d] of Object.entries(this.models))o.loaded[id]={near:d.near?d.near[0].count:'-',far:d.far?d.far[0].count:'-'};return o;}
 }

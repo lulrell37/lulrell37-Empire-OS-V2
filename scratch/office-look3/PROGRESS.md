@@ -339,6 +339,23 @@ sign walk missed 1 of 4 runs, passed the rest. NOT measured on a real phone or t
 - The checks stop at 1,500 MB free: run one at a time with a pause between.
 - A push to main now would start the paid APK build (src/screens/*, src/services/* changed on this branch) unless it is held back.
 
+## Done 2026-12-19: "i cant get into my house or garage", and more lag work (cloud session; NOT published yet)
+Done in a cloud session with no Replit workspace: the live release (empire-city.tar.gz) was unpacked and rebuilt with `js-build.mjs`,
+so the code was checked against the real models, but **it is not published**. To ship: from his workspace, pull the branch, then
+`server/scripts/publish-city.sh` (models are only there).
+- Why he couldn't get in: his tower (world.js PENT) was a plain glass box with **no entrance**, so there was nothing to see or tap.
+  The game's tap spot for it sat in the air by a palm at the corner. The garage's tap area was a 0.6 m strip behind the bus-shelter glass.
+  (The door logic itself worked: test-garage and test-penthouse passed before the fix too.)
+- His tower now has a real entrance: the Empire Tower entrance model (bronze elevator, lobby doors, glass canopy, planters) on its
+  south face (fronts.js, `noSign`: his copy drops the canopy's EMPIRE TOWER letters, the gold / warm-light triangles above 4.62 m).
+- Signs: "🏠 YOUR PENTHOUSE" over it and "🅿️ YOUR GARAGE" at the garage door. Tap areas: the whole entrance (17 x 3.4 m, 4.4 m tall)
+  and a bigger garage door; a tap on the ground where he'd stand at any door counts as the door (`DOOR_KS`, main.js).
+- Lag (no picture change): office personas are posed 4x a second instead of every frame while he isn't in the office (they're inside
+  the tower); street cars out of the camera's view (14 m margin, for shadows) aren't placed or drawn (people.js `frustum`); all shaders
+  are built behind the start and area loading screens (`warmShaders`, main.js; `?warm=0` off) instead of the first time each thing
+  shows, which stalled a tablet a frame or more each time.
+- Checks: see the commit message; probes (taps on doors, canopy, pavement, garage from several spots) in the session's scratchpad.
+
 ## Next step (current, 2026-12-18 night)
 **NEW ORDER (owner, 2026-12-18 evening; replaces "finish everything, then publish"):** "only places that matter. Lets finish what was running and fix
 the slowness so we can do a demo launch to see everythig so far, while im checking out the next thing is to start on the rest of the places

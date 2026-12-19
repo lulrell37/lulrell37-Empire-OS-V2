@@ -222,7 +222,7 @@ function openCreator(spec){if(!creator)return toast('The character creator needs
 const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.07,8,24),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.renderOrder=15;scene.add(ring);
 const selRing=new THREE.Mesh(new THREE.TorusGeometry(.8,.07,8,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false,fog:false}));selRing.rotation.x=Math.PI/2;selRing.visible=false;selRing.renderOrder=15;scene.add(selRing);
 const tag=(txt,x,y,z,c='#ffd24a',s=1)=>{const l=labelSprite(txt,c,'',s);l.position.set(x,y,z);tagsG.add(l);return l;};
-tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🎬 THE STUDIO',-25,11.2,-10,'#ff69b4',1.6);tag("🏠 DION'S HOUSE",DION_HOUSE.x,9.6,DION_HOUSE.z-8.5,'#7fd3ff',1.1);for(const [t,x,y,z] of amen.signs)tag(t,x,y,z,'#ffffff',.8);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);
+tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🎬 THE STUDIO',-25,11.2,-10,'#ff69b4',1.6);tag("🏠 DION'S HOUSE",DION_HOUSE.x,9.6,DION_HOUSE.z-8.5,'#7fd3ff',1.1);for(const [t,x,y,z] of amen.signs)tag(t,x,y,z,'#ffffff',.8);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);tag('🏠 YOUR PENTHOUSE',PENT.door[0],7.4,PENT.door[1]+1.6,'#ffd24a',1.15);tag('🅿️ YOUR GARAGE',GARAGE.door[0]+1.2,4.6,GARAGE.door[1],'#ffd24a',1);
 for(const e of EXITS)tag(e.label,e.x,4.2,e.z,AREAS[e.to].color,1.15);
 split.split(tagsG);
 const homeTags=[];
@@ -267,7 +267,7 @@ function recenter(){const t=selected&&P.mode==='office'?FIG[selected]:null;if(t)
 let toastT=0,uiRef=null;const early=[];
 function toast(t,ms,o){if(!t)return;const n={title:'Empire City',source:'game',text:String(t),...(o||{})};if(uiRef)uiRef.notify(n);else early.push(n);}
 function status(t,ms=2600){const e=$('toast'),h=$('hint');clearTimeout(toastT);const off=()=>{e.style.opacity=0;h.style.visibility='';};if(!t)return off();e.textContent=t;e.style.opacity=1;h.style.visibility='hidden';toastT=setTimeout(off,ms);}
-function hint(){const e=$('hint');e.textContent=P.mode==='city'?(area==='city'?'Tap the ground to walk · tap people to chat · gold door = elevator to the office · pink marquee = The Studio · 🧭 Places to travel':'Tap the ground to walk · tap people to chat · signs at the edge lead on · 🧭 Places to travel'):P.mode==='office'?'Tap a persona for info · drag them around · tap the wall board · tap the elevator to go down':P.mode==='home'?(P.home==='garage'?'Your garage · 🚗 Car drives it out · tap the elevator to go up to the penthouse · tap the lobby door to walk out':P.home==='tarell'?'Tap the bed to sleep · tap the elevator to go down (the street or your garage)':'Tap the bed to sleep · tap the door to leave'):P.mode==='cave'?'The Batcave · tap Batman to talk · tap the glowing pad to go back up':'The lab · tap people and robots · tap the pink pad to go back up to the mansion';$('where').textContent=P.mode==='city'?(AREAS[area]||AREAS.city).name.toUpperCase():P.mode==='office'?'EMPIRE TOWER · OFFICE':P.mode==='home'?(P.home==='garage'?'GARAGE · EMPIRE CITY':P.home==='tarell'?'PENTHOUSE · EMPIRE CITY':P.home==='dion'?"DION'S HOUSE · SUBURBS":'HOME · SUBURBS'):P.mode==='cave'?'BATCAVE · BELOW WAYNE MANOR':'LAB · UNDER THE MANSION';}
+function hint(){const e=$('hint');e.textContent=P.mode==='city'?(area==='city'?'Tap the ground to walk · tap people to chat · gold door = elevator to the office · YOUR PENTHOUSE sign = home · pink marquee = The Studio · 🧭 Places to travel':'Tap the ground to walk · tap people to chat · signs at the edge lead on · 🧭 Places to travel'):P.mode==='office'?'Tap a persona for info · drag them around · tap the wall board · tap the elevator to go down':P.mode==='home'?(P.home==='garage'?'Your garage · 🚗 Car drives it out · tap the elevator to go up to the penthouse · tap the lobby door to walk out':P.home==='tarell'?'Tap the bed to sleep · tap the elevator to go down (the street or your garage)':'Tap the bed to sleep · tap the door to leave'):P.mode==='cave'?'The Batcave · tap Batman to talk · tap the glowing pad to go back up':'The lab · tap people and robots · tap the pink pad to go back up to the mansion';$('where').textContent=P.mode==='city'?(AREAS[area]||AREAS.city).name.toUpperCase():P.mode==='office'?'EMPIRE TOWER · OFFICE':P.mode==='home'?(P.home==='garage'?'GARAGE · EMPIRE CITY':P.home==='tarell'?'PENTHOUSE · EMPIRE CITY':P.home==='dion'?"DION'S HOUSE · SUBURBS":'HOME · SUBURBS'):P.mode==='cave'?'BATCAVE · BELOW WAYNE MANOR':'LAB · UNDER THE MANSION';}
 function fmtClock(){const h=sky.hour,hh=Math.floor(h),mm=Math.floor((h-hh)*60);const ap=hh>=12?'PM':'AM';return `${((hh+11)%12)+1}:${String(mm).padStart(2,'0')} ${ap}`;}
 const fade=$('fade');if(q.has('capture'))fade.style.transition='none';function fadeTo(a,ms=450){fade.style.transitionDuration=ms+'ms';fade.style.opacity=a;}
 
@@ -366,7 +366,8 @@ function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
     else if(a.state==='idle'){a.wait-=dt;if(a.wait<=0)sendDesk(a);}
     const moving=a.state==='go'&&a.path&&a.path.length>0,held=a.state==='held';if(id==='ara')araBoard.visible=!!a.rounds;
     f.position.set(a.x,OFFY+(held?.45:0),a.z);f.rotation.y=a.yaw+(held?Math.sin(performance.now()*.01)*.2:0);
-    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:(id===selected||isPartner(a))&&a.state!=='go'&&!gestureLive(a),gesture:moving||held?null:gesturePose(a.gesture)},dt);}}
+    let pd=dt;if(P.mode!=='office'){a.poseT=(a.poseT||0)+dt;if(a.poseT<.25)continue;pd=Math.min(a.poseT,.25);a.poseT=0;}
+    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:(id===selected||isPartner(a))&&a.state!=='go'&&!gestureLive(a),gesture:moving||held?null:gesturePose(a.gesture)},pd);}}
 
 // ---- clicks / picking
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -390,7 +391,7 @@ function interactables1(){const L=interactables0();if(P.mode==='city'){L.push({k
   // outdoors only what stands in the area he is in (the others aren't drawn and can't be walked to)
   return P.mode==='city'?all.filter(it=>areaAt(it.x,it.z)===area):all;}
 function interactables0(){if(P.mode==='cave'||P.mode==='lab')return places.interactables(P.mode);
-  if(P.mode==='city')return[...places.interactables('city'),{k:'tower',x:25,z:-12.6,r:3.8,go:[25,-10.6]},{k:'pent',x:PENT.door[0],z:PENT.door[1]+.4,r:3.4,go:[PENT.door[0],PENT.door[1]+2.2]},{k:'studio',x:-25,z:-10.6,r:4.2,go:[-25,-7.6]},{k:'house',x:HOUSE.door[0],z:HOUSE.door[1],r:3.2,go:[HOUSE.door[0],HOUSE.door[1]+2.2]},{k:'garage',x:GARAGE.door[0]+.6,z:GARAGE.door[1],r:3.2,go:[GARAGE.door[0]+2.6,GARAGE.door[1]],box:[GARAGE.door[0],0,GARAGE.door[1]-1.7,GARAGE.door[0]+.6,2.6,GARAGE.door[1]+1.7]}];
+  if(P.mode==='city')return[...places.interactables('city'),{k:'tower',x:25,z:-12.6,r:3.8,go:[25,-10.6]},{k:'pent',x:PENT.door[0],z:PENT.door[1]+.4,r:3.4,go:[PENT.door[0],PENT.door[1]+2.2],box:[PENT.door[0]-8.5,0,PENT.door[1]-.2,PENT.door[0]+8.5,4.4,PENT.door[1]+3.2]},{k:'studio',x:-25,z:-10.6,r:4.2,go:[-25,-7.6]},{k:'house',x:HOUSE.door[0],z:HOUSE.door[1],r:3.2,go:[HOUSE.door[0],HOUSE.door[1]+2.2]},{k:'garage',x:GARAGE.door[0]+.6,z:GARAGE.door[1],r:3.2,go:[GARAGE.door[0]+2.6,GARAGE.door[1]],box:[GARAGE.door[0]-.4,0,GARAGE.door[1]-2.5,GARAGE.door[0]+1.6,3.6,GARAGE.door[1]+2.5]}];
   if(P.mode==='office')return[{k:'elev',x:office.elev.x,z:office.elev.z,r:2.4,go:office.elev.go},{k:'board',x:office.boardPos.x,z:office.boardPos.z,r:3.4,go:office.boardPos.go}];
   const fl=home.floor||0,on=o=>o&&(o.floor==null||o.floor===fl);
   const out=[on(home.pc)&&{k:'pc',x:home.pc.x,z:home.pc.z,r:1.6,go:home.pc.go,box:home.pc.box},on(home.door)&&{k:'hdoor',x:home.door.x,z:home.door.z,r:2.2,go:home.door.go||[home.door.x,home.door.z-.7],box:home.door.box},on(home.bed)&&{k:'bed',x:home.bed.x,z:home.bed.z,r:2.2,go:home.bed.go,box:home.bed.box}].filter(Boolean);
@@ -510,6 +511,7 @@ function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;i
   if(P.mode==='city'){const n=crowd.nearest(h.x,h.z+.0,1.9);if(n){talkToNpc(n);return;}}
   // (a thing with its own hit box is matched by the ray only; these looser matches are for the ones without, and tighter than they were)
   for(const it of interactables()){if(!it.box&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it,px,py);return;}}
+  for(const it of interactables())if(DOOR_KS.has(it.k)&&it.go&&Math.hypot(h.x-it.go[0],h.z-it.go[1])<1.8){hitThing(it,px,py);return;}
   if(selected){deselect();}
   if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
 // People walking about, by the ray through their whole body (pick.js): the photo residents (who were never looked for),
@@ -523,6 +525,7 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
   if(!P.moving&&!P.act&&!busy&&player.visible)L.push({k:'me',p:P,x:P.x,z:P.z,y:baseY(),r:.45,h:1.9});
   if(simPeople)for(const e of simPeople.list.values())if(e.fig.visible&&near(e.fig.position.x,e.fig.position.z)){const h=(e.spec.body.height||1);L.push({k:'sim',p:e.spec.id,x:e.fig.position.x,z:e.fig.position.z,y:e.fig.position.y,r:.5*(e.spec.body.build||1)*h,h:2*h});}
   return pickPeople(ray,L,undefined,res);}
+const DOOR_KS=new Set(['pent','garage','house','dion','tower','studio','gelev','gdoor','hdoor','elev']);
 function hitThing(it,px,py){if(it.k==='cake')return cakeMenu(it,px,py);if(it.k==='use'||it.k==='bed'||it.k==='pc')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return status("Can't find a way there from here.");status(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible||(a.mode==='city'&&areaAt(a.x,a.z)!==area))continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
@@ -575,7 +578,7 @@ function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();endSo
     setArea(to);placeCamera(0,true);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);
     const bar=areaEl.querySelector('.ab i');let k=0;tick=setInterval(()=>{k=Math.min(.95,k+.06);bar.style.width=(k*100|0)+'%';},120);
     await Promise.race([(window.__areaWait||stream.ready)(),new Promise(r=>setTimeout(r,q.has('capture')?3000:9000))]);
-    const wait=Math.max(0,(q.has('capture')?0:1100)-(performance.now()-t0));await new Promise(r=>setTimeout(r,wait));
+    await warmShaders();const wait=Math.max(0,(q.has('capture')?0:1100)-(performance.now()-t0));await new Promise(r=>setTimeout(r,wait));
     clearInterval(tick);bar.style.width='100%';areaEl.style.opacity=0;setTimeout(()=>{areaEl.style.display='none';},q.has('capture')?0:450);
     hint();status(msg||('Welcome to '+(t.label||A.name)+'.'),2600);res(true);}
     catch(e){console.warn('travel failed',e&&e.message);areaEl.style.opacity=0;areaEl.style.display='none';res(false);}
@@ -937,6 +940,8 @@ const gamepad=new Gamepad({toast:status,layers:padLayers,menuOpen:()=>pie.open||
   selfMenu:()=>selfPie(innerWidth/2,innerHeight/2),phone:()=>{if(player)playAct(player,'phone',2.2);ui.openPhone('home');},places:()=>$('bPlaces').click(),
   recentre:()=>follow0(),look:(dy,dp)=>{cam.yaw-=dy;cam.pitch=clamp(cam.pitch+dp,.15,1.45);},zoom:f=>{cam.dist=clamp(cam.dist*f,cam.min,cam.max);},
   driving:()=>drive.driving,drive:(th,st)=>{drive.pad.throttle=th;drive.pad.steer=st;}});
+// the street cars are only placed and drawn where the camera can see them (people.js update): a third of them, most of the time
+const _carM=new THREE.Matrix4(),_carF=new THREE.Frustum();
 function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[])]);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
@@ -947,6 +952,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
     const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;if(drive.driving&&drive.car)T.blockers.push({x:drive.car.x,z:drive.car.z,r:1.1});else T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
     T.peds.length=0;const cx=camera.position.x,cz=camera.position.z;for(const p of crowd.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
     if(residents)for(const p of residents.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
+    _carM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_carF.setFromProjectionMatrix(_carM);cars.frustum=window.__shotCam?null:_carF;
     cars.update(dt);for(const e of T.events.splice(0))if(e.kind==='honk')honk(Math.hypot(e.x-cx,e.z-cz),{long:e.long,pitch:.9+(e.id%5)*.05});}
   healthStep(dt);marina.update(dt);fronts.update();jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
@@ -977,6 +983,14 @@ function applyTouch(dt){applyReach(dt);if(touchScene&&touchScene.t>touchScene.se
   const m=contact(player,s.fig,s.kind,w,1.2*Math.max(dt,.016));
   if(m){P.x+=m.x;P.z+=m.z;player.position.x+=m.x;player.position.z+=m.z;}
   contact(s.fig,player,s.kind,w,0);}   // their arms reach for me too (they don't move)
+// Shaders are built before they're needed (2026-12-19, the lag): a material's first picture used to build its shader right then, a
+// stall of a frame or more on a tablet each time something new came into view. Behind the loading screens (start, every area) the
+// whole scene's shaders are built at once, in parallel on the graphics chip where it can, with the picture buffer the scene is really
+// drawn into (post.js), so they match the ones drawing will ask for. Never holds a screen up more than a few seconds.
+function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.get('warm')==='0')return Promise.resolve();
+  try{const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
+    if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}
+    return Promise.race([p,new Promise(r=>setTimeout(r,maxMs))]).catch(()=>{});}catch(e){console.warn('shader warm-up',e&&e.message);return Promise.resolve();}}
 function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
   needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
@@ -1039,4 +1053,4 @@ window.__game={merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
 Object.assign(window.__game,{setMode,drive,side,enterHome,leaveHome,garageOut:()=>garageOut(),garageMenu:()=>garageMenu(),GARAGE,climb,interactables0,act:(k,it)=>act(k,it),hitThing,cakeDo,cake:()=>cake,interactables});
 requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
-setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);
+await warmShaders(5000);setTimeout(()=>{$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);

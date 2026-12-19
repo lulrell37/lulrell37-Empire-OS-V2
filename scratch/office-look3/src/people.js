@@ -137,6 +137,9 @@ export class Crowd{
 //  - a model out of the pool with no car left is freed (GPU and memory).
 // Every car keeps its own paint (taxis yellow, police black-and-white, ambulances white from the catalog).
 const VNEAR=45,VHYST=6;
+// a car out of the camera's view isn't placed or drawn (main.js sets frustum each picture); CAR_VIEW_R is generous so a car just
+// outside the edge still throws its shadow into the picture and one picture of camera lag never shows a gap
+const CAR_VIEW_R=14;
 const VKIND={bus:'bus',taxi:'taxi',police:'police'};
 const VWEIGHT={sedan:3,suv:3,taxi:2,pickup:2,van:2,police:1,bus:3};
 // how common each family is on the road (fleet.py families)
@@ -189,7 +192,7 @@ export class Cars{
     this.POOL=Math.min(this.all.length,mobile?16:28);
     this.sim=new Traffic(NET,{rng:rng(5),types:[],max:count,radius:mobile?170:230,allow:(x,z)=>!this.areaOf||this.areaOf(x,z)===this.area});
     this.types={};this.pool=[];this.fillPool();this.tRot=0;this.tFree=0;this.swaps=0;this.freed=0;
-    this.T=new THREE.Matrix4();this.q=new THREE.Quaternion();this.p=new THREE.Vector3();this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.cam=null;this.paused=false;}
+    this.T=new THREE.Matrix4();this.q=new THREE.Quaternion();this.p=new THREE.Vector3();this.cs=new THREE.Sphere();this.frustum=null;this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.cam=null;this.paused=false;}
   get cars(){return this.sim.cars.concat(this.sim.parked);}
   // ---- the pool
   drawOne(exclude){const cand=this.all.filter(t=>!exclude.has(t.id));const W=cand.reduce((a,t)=>a+t.weight,0);let x=this.R()*W;
@@ -239,7 +242,7 @@ export class Cars{
     const cam=this.cam,all=this.cars;const by=new Map();
     for(const c of all){if(!c.m)c.m=new THREE.Matrix4();this.e.set(0,c.yaw,0);this.q.setFromEuler(this.e);this.p.set(c.x,groundY(c.x,c.z)+.02,c.z);c.m.compose(this.p,this.q,this.sc);
       if(!c.parked)rollCar(c,(VEH_GLB[c.type]||{}).axles,dt);
-      c.vis=!this.areaOf||this.areaOf(c.x,c.z)===this.area;
+      c.vis=(!this.areaOf||this.areaOf(c.x,c.z)===this.area)&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
       if(!this.types[c.type]){this.types[c.type]={};this.build(c.type,'far');}
       if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');}
       if(c.vis){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
