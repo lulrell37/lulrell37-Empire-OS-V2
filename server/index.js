@@ -34,6 +34,10 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', true);
 
+// blessedvisionary.com, once its domain points here, is Blessed Visionary's website at its root
+// (routes/blessedSite.js); every other host goes on to the routes below untouched.
+app.use(require('./routes/blessedSite').byHost);
+
 // Replit's deployment healthcheck hits / — answer it, or the deployment is
 // reported unhealthy (it was getting a 500).
 app.get('/', (req, res) => res.status(200).send('ok'));
@@ -164,6 +168,8 @@ require('./workerApi').mount(app);
 app.use('/etsy', require('./routes/etsy'));
 app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
+// Blessed Visionary's website (server/site-blessed): public, also at the root of blessedvisionary.com.
+app.use('/blessed', require('./routes/blessedSite').router);
 // Empire City, the game and the app's home screen (routes/city.js): public page + its streamed files, from the `empire-city`
 // release; its data calls need the key.
 app.use('/city', require('./routes/city').router);
