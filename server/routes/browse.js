@@ -25,13 +25,18 @@ async function sendShot(persona, media) {
   } catch (e) { console.error('browse screenshot send failed:', e.message); }
 }
 
-r.post('/', (req, res) => {
+r.post('/', async (req, res) => {
   const { persona = '', task = '', ownerText = '' } = req.body || {};
   const b = require('../browserAgent');
   if (!b.BROWSE_PERSONAS.has(String(persona))) return res.status(403).json({ error: "the browser is J.A.R.V.I.S.'s and A.R.A.'s only" });
   if (!String(task).trim()) return res.status(400).json({ error: 'needs a task' });
   sweep();
   const id = crypto.randomBytes(8).toString('hex');
+  // Only a browse he asked for runs (server/jobScope.js); held = a finished job whose text tells the persona to ask him.
+  let g;
+  try { g = await require('../jobScope').check({ persona: String(persona), tag: 'BROWSE', kind: 'browse', task: String(task), asked: String(ownerText) }); }
+  catch (e) { console.error(`job scope failed: app browse: ${e.message}`); g = { run: false, text: 'BROWSE: NOT STARTED, I couldn\'t confirm he asked for it. Nothing is running. Ask him in one short sentence.' }; }
+  if (!g.run) { jobs.set(id, { status: 'done', text: g.text, at: Date.now() }); return res.status(202).json({ id }); }
   const job = { status: 'running', text: '', at: Date.now() };
   jobs.set(id, job);
   b.browseTag(String(persona), String(task), { ownerText: String(ownerText) })

@@ -2261,7 +2261,14 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   const verdict = depth === 0 && stripReply(asked)
     ? await intentVerdict(asked, await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis'))
     : 'no';
-  if (verdict === 'yes') { await rememberGo(arg, 'go', owner); return { run: true }; }
+  if (verdict === 'yes') {
+    // His message is a go, but is THIS job the thing he ordered? Her own extra step is not (2026-12-18: "check my notes" became a
+    // sign-up for a new account). A second look at his own words before anything is held, so a real order is never refused by one check.
+    const pa = parseStartArg(arg);
+    const sc = deps && deps.scope === undefined ? { run: true } : await require('./jobScope').check({ persona: ara ? 'ara' : 'jarvis', tag: tagName, kind: pa.kind || 'code', task: `${pa.title || ''}\n${pa.task || ''}`, asked, judge: deps && typeof deps.scope === 'function' ? deps.scope : null });
+    if (sc.run || (await orderedByHim(pa, asked)) !== false) { await rememberGo(arg, 'go', owner); return { run: true }; }
+    return { run: false, text: sc.text };
+  }
   if (verdict === 'answered') return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   // His go on this same plan, given earlier (a tapped Start card or his go in the chat): no second card (build list item 17).
   if (depth === 0) {

@@ -11,6 +11,7 @@ const told = [];
 ts._setDeps({ ...fake, cancelQuickLimits: async () => { cancelled++; return 2; }, trades: async () => journal, tell: async (t) => { told.push(t); } });
 // His intent is judged by meaning (server/intentJudge.js, 2026-12-11); the model is faked with the answers it should give.
 const judged = require('./fake-intent').install({
+  'switch scope': (m) => /turn every single thing off|turn everything off|shut down the whole team|everything.*\bon\b|everything on|on again|bring everything/i.test(m) && !/don't turn|^i said/i.test(m) ? 'EVERYTHING' : 'PART',
   'all or one': { 'turn every single thing off': 'YES', 'turn everything off': 'YES', 'shut down the whole team': 'YES' },
   'talon switch': (m) => (['ok start trading again', 'start trading gold again', 'start trading again', 'let talon trade, start trading'].includes(m) ? '{"intent":"on","sure":true}' : '{"intent":"other","sure":true}'),
   'talon switch everything on': { 'turn everything back on': 'YES', "Turn everything back on. When I said stop, I didn't mean stop everything...": 'YES' },

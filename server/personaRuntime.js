@@ -445,10 +445,10 @@ PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('.
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./jarvisEngine').ENGINE_MODEL_TOOL;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
-PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./jobProgress').JOB_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS;
-PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./jobProgress').JOB_TOOLS + '\n' + require('./workers').ARA_JOB_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
+PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./transcribeUsage').USAGE_TOOLS;
+PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./workers').ARA_JOB_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
 for (const p of ['jarvis', 'ara']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./grokSub').GROK_TOOLS + '\n' + require('./botToken').BOT_TOKEN_TOOLS;
 for (const p of ['jarvis', 'ara', 'selene', 'scribe', 'atlas']) PERSONA_EXTRA_TOOLS[p] = (PERSONA_EXTRA_TOOLS[p] ? PERSONA_EXTRA_TOOLS[p] + '\n' : '') + require('./etsy').ETSY_TOOLS + '\n' + require('./etsyEdit').ETSY_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.scout = (PERSONA_EXTRA_TOOLS.scout ? PERSONA_EXTRA_TOOLS.scout + '\n' : '') + require('./siteDesk').SITE_TOOLS;
@@ -562,7 +562,7 @@ function araToolsFor(groups) {
   const g = require('./araToolGroups');
   const core = ARA_TOOLS.replace(section(FIRM[0], TRADING[1]), '');
   return [core, lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES, false), require('./transcribe').TRANSCRIBE_TOOLS, require('./briefIntent').TOOL, require('./araScene').TOOLS,
-    require('./jobProgress').JOB_TOOLS, require('./workers').ARA_JOB_TOOLS,
+    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS,
     require('./openThreads').OPEN_THREADS_TOOLS, require('./ownerProfile').SET_RULE_TOOLS, require('./moneyWatch').MONEY_TOOLS, require('./chatHistory').CHAT_HISTORY_TOOLS,
     ...groups.map(araGroupText), g.index(groups)].filter(Boolean).join('\n');
 }
@@ -607,6 +607,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     OBEY,
     require('./away').AWAY_TOOLS,
     require('./holds').HOLD_TOOLS,
+    personaId === 'ara' ? '' : require('./stopWork').TOOLS, // hers is in araTools
     require('./pinTags').PIN_TOOLS,
     personaId === 'jarvis' ? require('./tgUser').TOOLS : '',
     personaId === 'atlas' ? `${require('./cityGame').MONEY_TOOLS}\n${(ctx && ctx.wallet) || ''}` : '',
@@ -788,6 +789,9 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'BROWSE' && arg && ['jarvis', 'ara'].includes(persona)) {
         try {
+          // Only a browse he asked for runs; her own extra step (a new account, a sign-up) waits for his yes (server/jobScope.js).
+          const g = await require('./jobScope').check({ persona, tag: 'BROWSE', kind: 'browse', task: arg, asked, worker });
+          if (!g.run) return g.text;
           const r = await require('./browserAgent').browseTag(persona, arg, { ownerText: asked });
           if (sink && sink.media) sink.media.push(...r.media);
           return r.text;
@@ -863,7 +867,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         }
         catch (e) { console.error(`feature requests failed: ${e.message}`); return `NEED_FEATURE failed: ${e.message} — tell him plainly you can't do it yet.`; }
       }
-      if ((name === 'JOBS' || name === 'JOB_CANCEL') && ['jarvis', 'ara', 'rogue'].includes(persona)) {
+      if (require('./stopWork').NAMES.has(name)) { // every persona (2026-12-19)
+        try { return await require('./stopWork').tag(name, arg, { asked, persona, exclude: track && track.id, context: convo }); }
+        catch (e) { console.error(`stop jobs failed: ${e.message}`); return `${name} failed: ${e.message}. Nothing was stopped.`; }
+      }
+      if (name === 'JOB_CANCEL' && ['jarvis', 'ara', 'rogue'].includes(persona)) {
         // Cancels exactly one job, only by his words (server/jobProgress.js); never from a wake-up or a resumed turn.
         if (name === 'JOB_CANCEL' && !require('./ownerWords').own(asked)) return 'JOB_CANCEL refused: it only runs on his own message (not a bot-sent turn, a pasted document, a background job or a wake-up). Nothing cancelled.';
         // A plain cancel / stop / kill order in HIS words, not a question or a "don't cancel" (worker #204); a relay carries his words through.
@@ -1370,7 +1378,7 @@ function talkingTo(id, from, message = '') {
 async function relayToPersona(id, message, opts = {}) {
   const T = require('./personaBoards').handoff(id, opts.from || 'ara', message);
   try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
-  catch (e) { T.fail(e); throw e; }
+  catch (e) { if (require('./jobProgress').isCancel(e)) return `(Mr. Burrus stopped this: ${(ROSTER[id] || {}).name || id} did not finish it and changed nothing more. It is NOT done.)`; T.fail(e); throw e; }
 }
 async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}, T = null) {
   const p = ROSTER[id];
@@ -1389,6 +1397,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     await require('./rejection').block(id).catch(() => ''),
     OBEY,
     require('./away').AWAY_TOOLS,
+    id === 'ara' ? '' : require('./stopWork').TOOLS,
     require('./holds').HOLD_TOOLS,
     require('./pinTags').PIN_TOOLS,
     ['ara', 'atlas'].includes(id) ? `${require('./cityGame').MONEY_TOOLS}\n${(ctx && ctx.wallet) || ''}` : '',
@@ -1495,6 +1504,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
+  if (T) T.check(); // he stopped this hand-off: its writes never run
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
   const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
@@ -1964,7 +1974,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
   if (T === null) return runPersonaTurnRun(personaId, userText, deliver, opts, null); // a replay (server/fixVerify.js): no board
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
-  catch (e) { T.fail(e); throw e; }
+  catch (e) { if (require('./jobProgress').isCancel(e)) return { text: 'Stopped. I didn\'t finish that one, and nothing more from it will run.', spoken: 'Stopped.', footer: '', confirms: [], media: [], stopped: true }; T.fail(e); throw e; }
 }
 const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
 async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false } = {}, T = null) {
@@ -2148,6 +2158,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // calendar and email" often comes back as one tag at a time, and telling her
   // "now reply, no more tags" after the first one answered just the weather.
   for (let round = 0; round < 3; round++) {
+    if (T) T.check();
     if (T && round) T.note(`lookup round ${round + 1}`);
     const inj = await runInjections(reply, persona, { convo, sink, asked: userText, track: T });
     if (!inj) break;
@@ -2214,6 +2225,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
   let claimNotice = '';
+  let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
+  const RC = require('./replyCheck');
+  const recordNow = async (done = null) => RC.record({
+    tags: findTags(replies.join('\n')), results: looked.join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
+    relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
+    confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
+    running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'WEATHER', 'READ_HUD'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {
@@ -2379,19 +2398,32 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (cc.enabled()) {
       try {
         const wr = await recentWorker();
+        const plainReply = () => stripCues(stripTags(reply));
+        // Truth and thinking, judged by meaning against the record (server/replyCheck.js); the word lists only when it can't answer.
+        const look = async () => {
+          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo, reply: plainReply(), rec: await recordNow() });
+          judged = v;
+          if (!v) return cc.audit(plainReply(), receiptsNow(), { jobs: persona === 'jarvis' || persona === 'ara' });
+          return { empty: v.verdict === 'UNTRUE' ? [{ said: v.quote || plainReply().slice(0, 120), kind: 'claim', strong: true, why: v.why }] : [], v };
+        };
         const receiptsNow = () => cc.receiptsOf({ tags: findTags(replies.join('\n')), relayed: sink.relayed || [], looked: looked.length > 0 || engineLooks > 0, notes: [...sink.notes], media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length, confirms: sink.confirms.length, workerRecent: wr, started: sink.started || 0, startCards: sink.startCards || 0 });
-        const jobsToo = persona === 'jarvis' || persona === 'ara';
-        let aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
+        let aud = await look();
+        if (aud.v && ['UNLOOKED', 'MISSED'].includes(aud.v.verdict) && cantEligible) {
+          plainOnly = engineUsed; const before = reply;
+          try { await extraRound(RC.ROUND(aud.v), aud.v.verdict === 'UNLOOKED' ? 'Looking it up' : 'Getting it right'); }
+          finally { if (plainOnly && reply !== before) engineUsed = false; plainOnly = false; }
+          if (reply !== before) aud = await look();
+        }
         if (aud.empty.length) {
           const said0 = aud.empty[0];
           // J.A.R.V.I.S.'s engine can't be re-entered mid-turn (it would run another long Claude Code turn and keep him waiting):
           // the round runs on his plain model with the same tags and the same persona prompt (2026-12-09).
           plainOnly = engineUsed;
           const beforeRound = reply;
-          try { await extraRound(cc.CLAIM_ROUND(said0.said), 'Doing what it said'); }
+          try { await extraRound(aud.v ? RC.ROUND(aud.v) : cc.CLAIM_ROUND(said0.said), 'Doing what it said'); }
           catch (e) { console.error(`claim check failed: claim round: ${e.message}`); }
           finally { if (plainOnly && reply !== beforeRound) engineUsed = false; plainOnly = false; } // the plain model wrote the final reply: no "✓ Claude Code" on it
-          aud = await cc.audit(stripCues(stripTags(reply)), receiptsNow(), { jobs: jobsToo });
+          aud = await look();
           if (aud.empty.length) {
             const finalReply = stripCues(stripTags(reply));
             const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
@@ -2399,7 +2431,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
               persona, name: p.name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked: userText, reply: finalReply, at: Date.now(),
               tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
             }) : '';
-            claimNotice = cc.noticeLine(aud.empty, dx.cause, filed);
+            claimNotice = aud.empty[0].why ? `Not true yet: "${String(aud.empty[0].said).slice(0, 120)}". ${aud.empty[0].why}${filed ? ` ${filed}` : ''}` : cc.noticeLine(aud.empty, dx.cause, filed);
             // NOBODY LEAVES HIM HANGING (owner, 2026-12-17: "if they say they will do something or check something I should
             // not have to guess if they are coming back"): the persona comes back on its own in 2 minutes and does it, or
             // says plainly what's stopping it. Its own follow-ups never schedule another (FOLLOW_PREFIX).
@@ -2410,6 +2442,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     }
   }
 
+  if (T) T.check();
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
   // A fix-verify replay never acts: the write tags it emitted are listed, not run.
@@ -2426,6 +2459,21 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const st = await AC.settle(fx.confirms, acx);
       fx.confirms = st.confirms; fx.notes.push(...st.notes); fx.warnings.push(...st.warnings); araAsk = st.ask;
     } catch (e) { console.error(`ara confirm failed: settle: ${e.message}`); fx.warnings.push(`couldn't settle her actions: ${e.message.slice(0, 120)}`); }
+  }
+  // The reply was written before its writes ran. Something failed and the words still say it worked: the words are rewritten to
+  // what really happened, so neither the text nor her voice says "saved" over a failed save (2026-12-19).
+  if (!replay && !inScene() && RC.enabled() && fx.warnings.length && !claimNotice) {
+    try {
+      const rec = await recordNow(fx);
+      const v = await RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(reply)), rec });
+      if (v && v.verdict === 'UNTRUE') {
+        const was = plainOnly; plainOnly = engineUsed;
+        try {
+          const fix = await brain([...messages, { role: 'assistant', content: reply }, { role: 'user', content: RC.REWRITE(v, rec) }]);
+          if (stripCues(stripTags(fix)).trim()) reply = stripTags(fix);
+        } finally { plainOnly = was; }
+      }
+    } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); }
   }
   const all = replies.join('\n');
   // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
@@ -2462,7 +2510,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Said a note was saved without a note tag anywhere (hers or a relayed
   // persona's) — nothing was saved, and he should know.
   const noteRan = findTags(all).some((t) => NOTE_TAGS.has(t.name)) || [...fx.notes, ...fx.warnings].some((n) => /note/i.test(n));
-  if (!noteRan && !inScene() && require('./claimCheck').claimsNoteSaved(clean) && /\b(saved|created|made|wrote|added|put)\b[^.\n]{0,60}\bnotes?\b|\bnotes?\b[^.\n]{0,30}\b(saved|created)\b/i.test(clean)) {
+  const trueAlready = judged && judged.verdict !== 'UNTRUE'; // read by meaning already: the word guesses below would only add a false alarm
+  if (!trueAlready && !noteRan && !inScene() && require('./claimCheck').claimsNoteSaved(clean) && /\b(saved|created|made|wrote|added|put)\b[^.\n]{0,60}\bnotes?\b|\bnotes?\b[^.\n]{0,30}\b(saved|created)\b/i.test(clean)) {
     fx.warnings.push('no note was actually saved this turn (no note tag ran) — tell me again and I\'ll save it');
   }
   // Same for T.A.L.O.N.'s account: real money rides on this one being true.
@@ -2472,12 +2521,12 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   // Same for the calendar: "it's on your calendar" with no event tag behind it.
   const calRan = findTags(all).some((t) => /^(CREATE_EVENT|ADD_EVENT|EDIT_EVENT|UPDATE_EVENT|MOVE_EVENT)$/.test(t.name)) || fx.notes.some((n) => /^Calendar:|Calendar:/.test(n));
-  if (!calRan && /\b(added|put|set|scheduled|booked|moved|updated|blocked)\b[^.\n]{0,50}\b(calendar|schedule)\b|\b(calendar|schedule)\b[^.\n]{0,30}\b(added|updated|set)\b/i.test(clean)) {
+  if (!trueAlready && !calRan && /\b(added|put|set|scheduled|booked|moved|updated|blocked)\b[^.\n]{0,50}\b(calendar|schedule)\b|\b(calendar|schedule)\b[^.\n]{0,30}\b(added|updated|set)\b/i.test(clean)) {
     fx.warnings.push('nothing actually went on your Google Calendar this turn (no calendar tag ran) — tell me again and I\'ll add it');
   }
   if (claimNotice) fx.warnings.push(claimNotice);
   if (laneNotice) fx.warnings.push(laneNotice);
-  if (owed.length) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
+  if (owed.length && !trueAlready) fx.warnings.push(`nothing was actually sent to ${owed.map((id) => ROSTER[id].name).join(' or ')} this turn, although the reply says so — tell me again and I'll send it`);
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (cantEligible && clean) {
     const noYes = ft.stripStrayYes(userText, clean);

@@ -92,6 +92,14 @@ function textFor(bot, now = Date.now()) {
   const head = `${nameOf(bot)}: ${run ? `${run} running` : 'all done ✓'}`;
   return `${head}\n\n${lines.join('\n')}\n\n${run ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
+// A Stop button per running job on this board (owner, 2026-12-19: "every persona's Telegram board should have a stop task button like
+// J.A.R.V.I.S."), by job id, so it stops exactly the one it names (routes/telegram.js handleBoardTap -> workers.boardTap).
+function markupFor(bot, now = Date.now()) {
+  const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 34 ? `${t.slice(0, 33)}…` : t; };
+  const seen = new Set();
+  return { inline_keyboard: activeFor(bot, now).filter((j) => !seen.has(j.id) && seen.add(j.id)).slice(0, 20)
+    .map((j) => [{ text: `✖ Stop${nameOf(j.persona) === nameOf(bot) ? '' : ` ${nameOf(j.persona)}`}: ${cut(j.title)}`, callback_data: `bx:j:${j.id}` }]) };
+}
 const activeFor = (bot, now = Date.now()) => { const { mine, waiting } = jobsFor(bot, now); return [...mine, ...waiting].filter(isActive); };
 // The board's last edit once nothing it lists is running: finished jobs leave the board the
 // moment they end (owner, 2026-12-16), so the closing edit has no job lines, only "all done".
@@ -132,8 +140,8 @@ const tgApi = () => {
   const tg = require('./telegram');
   const b = (bot) => { const x = tg.botFor(bot); if (!x || !x.isConfigured()) throw new Error(`no Telegram bot for ${bot}`); return x; };
   return {
-    send: async (bot, text) => { const m = await b(bot).tg('sendMessage', { chat_id: tg.OWNER_ID, text, disable_notification: true }); return m.message_id; },
-    edit: async (bot, id, text) => { await b(bot).editMessageText(tg.OWNER_ID, id, text); },
+    send: async (bot, text, markup) => { const m = await b(bot).tg('sendMessage', { chat_id: tg.OWNER_ID, text, disable_notification: true, ...(markup ? { reply_markup: markup } : {}) }); return m.message_id; },
+    edit: async (bot, id, text, markup) => { await b(bot).editMessageText(tg.OWNER_ID, id, text, { reply_markup: markup || { inline_keyboard: [] } }); },
     pin: async (bot, id) => { await b(bot).pinChatMessage(tg.OWNER_ID, id); },
     unpin: async (bot, id) => { await b(bot).unpinChatMessage(tg.OWNER_ID, id); },
     log: async (bot, text) => { await tg.logOwn(bot, tg.OWNER_ID, text); },
@@ -219,13 +227,13 @@ async function tick(bot) {
     const A = api();
     s.last = Date.now();
     if (!B) {
-      const messageId = await A.send(bot, text);
+      const messageId = await A.send(bot, text, markupFor(bot, now));
       state[bot] = { messageId, text, openedAt: Date.now() };
       if (act.length) await pin(A, bot, state[bot]); else delete state[bot]; // (opens only for a running job)
       await saveState();
       Promise.resolve(A.log ? A.log(bot, `[${nameOf(bot)}'s live progress board posted; it updates in place as they work]`) : null).catch(() => {});
     } else {
-      try { await A.edit(bot, B.messageId, text); } catch (e) {
+      try { await A.edit(bot, B.messageId, text, markupFor(bot, now)); } catch (e) {
         if (/not found|can't be edited|cannot be edited/i.test(e.message)) { const old = B; delete state[bot]; await unpin(A, bot, old); await saveState(); s.again = true; return; } // deleted by him: a fresh one next time
         if (/not modified/i.test(e.message)) { B.text = text; return; }
         throw e;
@@ -246,7 +254,7 @@ async function tick(bot) {
 }
 
 // ── tracking: a hand-off or a long turn as a job ────────────────────────────
-const NOOP = { id: null, step() {}, done() {}, fail() {}, note() {} };
+const NOOP = { id: null, cancelled: false, check() {}, step() {}, done() {}, fail() {}, note() {} };
 const short = (t, n = 40) => { const w = String(t || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim(); return w.length > n ? `${w.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : w; };
 
 // track(persona, title, { from, kind, afterMs }) → { step(label), note(text), done(result), fail(reason) }.
@@ -268,6 +276,8 @@ function track(persona, title, { from = '', kind = 'handoff', afterMs = 0, first
   if (afterMs > 0) { timer = setTimeout(begin, afterMs); if (timer.unref) timer.unref(); } else begin();
   return {
     get id() { return id; },
+    get cancelled() { const j = id && J().get(id); return !!j && j.status === 'cancelled'; },
+    check() { if (this.cancelled) throw new (J().JobCancelled)(); }, // he stopped it: nothing more runs (2026-12-19)
     step(label, detail) {
       if (ended) return;
       label = String(label).slice(0, 60);
@@ -285,4 +295,4 @@ function track(persona, title, { from = '', kind = 'handoff', afterMs = 0, first
 const handoff = (to, from, task) => track(to, `${nameOf(from)} → ${short(task) || 'a task'}`, { from, kind: 'handoff' });
 const turn = (persona, userText) => track(persona, `Answering: ${short(userText, 40) || 'his message'}`, { kind: 'turn', afterMs: deps && deps.turnAfterMs != null ? deps.turnAfterMs : TURN_AFTER_MS, first: 'Reading it' });
 
-module.exports = { KEY, TURN_AFTER_MS, FAIL_NOTE_MS, failuresFor, closingText, enabled, workerLines, boardBot, jobsFor, forWorkers, textFor, activeFor, kick, tick, track, handoff, turn, short, _setDeps: (d) => { deps = d; state = null; per.clear(); switchCache = true; if (d && d.boot != null) BOOT = d.boot; }, _state: () => state };
+module.exports = { markupFor, KEY, TURN_AFTER_MS, FAIL_NOTE_MS, failuresFor, closingText, enabled, workerLines, boardBot, jobsFor, forWorkers, textFor, activeFor, kick, tick, track, handoff, turn, short, _setDeps: (d) => { deps = d; state = null; per.clear(); switchCache = true; if (d && d.boot != null) BOOT = d.boot; }, _state: () => state };

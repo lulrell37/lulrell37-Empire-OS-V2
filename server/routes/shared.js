@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS']);
+const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -51,6 +51,7 @@ async function context(persona, asked = '') {
   const ts = require('../talonSwitch');
   if (persona === 'ara' || persona === 'jarvis') parts.push(sw.SWITCH_TOOLS, ts.SWITCH_TOOLS);
   else parts.push(sw.SWITCH_ASK);
+  parts.push(require('../stopWork').TOOLS);
   if (persona === 'ara') {
     parts.push(await require('../araMood').moodLine().catch(() => ''));
     parts.push(require('../briefIntent').TOOL);
@@ -123,6 +124,13 @@ async function followClaims(persona, reply, asked, final, tags) {
   if (!cc.enabled() || !Array.isArray(tags) || !d().ft.enabled()) return out;
   try {
     const jobsToo = persona === 'jarvis' || persona === 'ara';
+    // By meaning first (server/replyCheck.js); the app sends tag names only, so the live job list is the rest of the record.
+    const RC = require('../replyCheck');
+    const running = await require('../workers').jobRecord().catch(() => '');
+    const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)` });
+    if (v && v.verdict !== 'UNTRUE') { if (v.verdict === 'OK') await followLane(out, persona, reply, asked, final, tags); else if (!final) out.claim = RC.ROUND(v); return out; }
+    if (v && !final) { out.claim = RC.ROUND(v); return out; }
+    if (v) { out.notice = `Not true yet: "${v.quote.slice(0, 120)}". ${v.why}`; return out; }
     const aud = await cc.audit(String(reply || ''), cc.receiptsOf({ tags: tags.map(String), workerRecent: jobsToo ? await Promise.resolve().then(() => d().runtime.recentWorker()).catch(() => false) : false }), { jobs: jobsToo });
     if (!aud.empty.length) { await followLane(out, persona, reply, asked, final, tags); return out; }
     if (!final) { out.claim = cc.CLAIM_ROUND(aud.empty[0].said); return out; }

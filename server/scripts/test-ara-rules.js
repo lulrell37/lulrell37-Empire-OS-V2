@@ -28,7 +28,7 @@ assert.ok(!/filmable|backstory|4 GB/.test(ara), 'A.R.A. does not carry other des
 // 3. Tools: her everyday ones always, the rest only when they matter, and every tag within reach.
 const tags = (s) => new Set([...String(s).matchAll(/\[([A-Z][A-Z0-9_]{2,})(?=[:\]])/g)].map((m) => m[1]));
 const full = rt.araTools(); const core = rt.araToolsFor([]);
-for (const t of ['SAVE_NOTE', 'READ_NOTE', 'READ_CALENDAR', 'CREATE_EVENT', 'READ_EMAIL', 'SEND_EMAIL', 'ADD_TASK', 'REMIND_ME', 'RELAY_TO', 'SEARCH_WEB', 'MEMORY_QUERY', 'TRANSCRIBE', 'ARA_JOB_START', 'JOB_CANCEL', 'MORNING_BRIEF', 'SCENE', 'SET_RULE', 'EXPENSES', 'CHAT_HISTORY', 'BROWSE', 'WEATHER', 'GENERATE_IMAGE']) assert.ok(tags(core).has(t), `everyday tool missing: ${t}`);
+for (const t of ['SAVE_NOTE', 'READ_NOTE', 'READ_CALENDAR', 'CREATE_EVENT', 'READ_EMAIL', 'SEND_EMAIL', 'ADD_TASK', 'REMIND_ME', 'RELAY_TO', 'SEARCH_WEB', 'MEMORY_QUERY', 'TRANSCRIBE', 'ARA_JOB_START', 'STOP_JOBS', 'MORNING_BRIEF', 'SCENE', 'SET_RULE', 'EXPENSES', 'CHAT_HISTORY', 'BROWSE', 'WEATHER', 'GENERATE_IMAGE']) assert.ok(tags(core).has(t), `everyday tool missing: ${t}`);
 assert.ok(core.length < full.length * 0.65, `everyday tools ${core.length} of ${full.length}`);
 for (const k of Object.keys(G.GROUPS)) { assert.ok(rt.araGroupText(k).length > 200, `group ${k} is empty`); assert.ok(core.includes(` - ${k}: `), `index lists ${k}`); }
 for (const t of tags(full)) assert.ok(tags(core).has(t) || Object.keys(G.GROUPS).some((k) => tags(rt.araGroupText(k)).has(t)), `unreachable: ${t}`);

@@ -153,7 +153,7 @@ const send = (bot, text, o = {}) => telegram.botFor(bot).sendMessage('42', text,
   assert.ok(sw.match('everything').includes('voice_all'), '"turn everything off" covers it too');
 
   // 8. Every sendMessage in server/ voices by default unless it is on the silent list below.
-  const silent = { 'routes/telegram.js': 5 /* private notice, group welcome, 🎙 echo, /talon status, the text copy of a phone call in the game (he heard it there) */, 'routes/game.js': 2 /* the same phone call: his line, and asking for that text copy */, 'groupChat.js': 2 /* has its own voices */ };
+  const silent = { 'routes/telegram.js': 5 /* private notice, group welcome, 🎙 echo, /talon status, the text copy of a phone call in the game (he heard it there) */, 'routes/game.js': 1 /* the same phone call: his line, and asking for that text copy */, 'groupChat.js': 2 /* has its own voices */ };
   const bad = [];
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? (['scripts', 'node_modules', 'site-empire'].includes(e.name) ? [] : walk(path.join(d, e.name))) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []);
   const counts = {};

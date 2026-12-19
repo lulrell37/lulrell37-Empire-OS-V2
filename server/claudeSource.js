@@ -30,7 +30,7 @@ const FILE_SOURCES = {
   'seleneTrends.js': 'instagram watch', 'scoutOutreach.js': 'scout outreach',
   'araDeep.js': 'ara deep / router', 'teamIntent.js': 'team intent', 'bookReports.js': 'stephanie book report', 'ideaCards.js': 'stephanie idea cards', 'standingRule.js': 'standing rule',
   'intentJudge.js': 'owner intent judge',
-  'cityTalk.js': 'city talk',
+  'cityTalk.js': 'city talk', 'replyCheck.js': 'reply check', 'stopWork.js': 'stop jobs', 'jobScope.js': 'job scope',
 };
 // First stack frame outside llm.js / claudeSub.js / this file: { file, label|null }.
 function fromStack(stack = new Error().stack) {
