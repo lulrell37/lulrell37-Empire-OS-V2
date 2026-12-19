@@ -774,6 +774,9 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'BROWSE' && arg && ['jarvis', 'ara'].includes(persona)) {
         try {
+          // Only a browse that IS what he asked for runs; her own extra step (a new account, a sign-up…) waits for his yes (server/jobScope.js).
+          const g = await require('./jobScope').check({ persona, tag: 'BROWSE', kind: 'browse', task: arg, asked, worker });
+          if (!g.run) { if (sink) sink.scopeHeld = (sink.scopeHeld || 0) + 1; return g.text; }
           const r = await require('./browserAgent').browseTag(persona, arg, { ownerText: asked });
           if (sink && sink.media) sink.media.push(...r.media);
           return r.text;

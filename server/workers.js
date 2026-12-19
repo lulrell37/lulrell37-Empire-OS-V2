@@ -2176,10 +2176,19 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   const ara = owner === 'ara';
   const tagName = ara ? 'ARA_JOB_START' : 'WORKER_START';
   // Only his own top-level message can be a go (a relay, wake-up or bot-sent turn never is).
-  const verdict = depth === 0 && stripReply(asked)
-    ? await intentVerdict(asked, await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis'))
-    : 'no';
-  if (verdict === 'yes') { await rememberGo(arg, 'go', owner); return { run: true }; }
+  const recent = depth === 0 && stripReply(asked) ? await recentJarvisReplies(d().query || require('./db').query, ara ? 'ara' : 'jarvis') : '';
+  const verdict = depth === 0 && stripReply(asked) ? await intentVerdict(asked, recent) : 'no';
+  if (verdict === 'yes') {
+    // His message is an order, but is THIS job the thing he ordered? Her own extra step (a sign-up as a means to "check the
+    // notes", 2026-12-18) is not approved by it (server/jobScope.js, his rule of 2026-11-23).
+    // (Tests that swap in deps check this only when they pass `scope`: a judge function, or true for the shared intentJudge.)
+    const pa = parseStartArg(arg);
+    const sc = deps && deps.scope === undefined ? { run: true }
+      : await require('./jobScope').check({ persona: ara ? 'ara' : 'jarvis', tag: tagName, kind: pa.kind || 'code', task: `${pa.title || ''}\n${pa.task || ''}`, asked, prev: recent.split(/--- reply \d+ of \d+ ---\n/).pop() || '', judge: deps && typeof deps.scope === 'function' ? deps.scope : null });
+    if (sc.run) { await rememberGo(arg, 'go', owner); return { run: true }; }
+    if (ara) return { run: false, text: sc.text };
+    return startCard(arg, pa, sc.text.replace(/^WORKER_START: NOT STARTED — /, 'WORKER_START: NOT STARTED (Start card made) — '));
+  }
   if (verdict === 'answered') return { run: false, text: `${tagName}: NOT STARTED — his "yes" answered your LAST question (you asked him for something: a resend, a forward, a choice), not an earlier offer to build. Do not start anything for an older offer. Answer what he said to that last question: if "yes" doesn't tell you which option he meant, ask him once, briefly.` };
   // His go on this same plan, given earlier (a tapped Start card or his go in the chat): no second card (build list item 17).
   if (depth === 0) {
@@ -2198,17 +2207,20 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   if (verdict === 'possible') return { run: false, text: `${tagName}: NOT STARTED — he only asked whether something is possible, not for it to be built. Answer his question plainly (yes / no / partly, and why in a sentence or two). Do not write a plan or offer a Start card; at most ask if he wants it built.` };
   void replay; // a replay is judged like a live turn (the verdict is what's being checked)
   const pa = parseStartArg(arg);
-  const title = (pa.title || 'a task').slice(0, 80);
   // A.R.A. has no Confirm cards (server/araConfirm.js): not a go means no card and nothing started; his next clear go starts it.
   if (ara) return { run: false, text: `${tagName}: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first). Then tell him in plain words what you think the problem or the job is and how you'd go about it, and ask once if he wants you to get on it. It starts when he says go. Speak as yourself, in the first person.` };
+  return startCard(arg, pa, `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants you to get on it. It starts when he taps Start on the card or says go. Speak as yourself, in the first person.`);
+}
+// J.A.R.V.I.S.'s Start card (tg_pending worker_start): nothing runs until his tap or his next go.
+async function startCard(arg, pa, text) {
+  const title = (pa.title || 'a task').slice(0, 80);
   const q = (d().query || require('./db').query);
   const id = require('./syncStore').newId().slice(0, 12);
   const label = `Start: ${title}?`;
   const detail = `${String(pa.task || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants to take this on (${pa.kind === 'browse' ? 'browse' : pa.kind === 'research' ? 'research' : 'code'}). Nothing starts until you tap Confirm (or tell him "go").`;
   await q('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg }), Date.now()]);
-  return { run: false, confirm: { id, label, detail },
-    text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants you to get on it. It starts when he taps Start on the card or says go. Speak as yourself, in the first person.` };
+  return { run: false, confirm: { id, label, detail }, text };
 }
 
 // ONE PERSON, SEVERAL THINGS AT ONCE (owner, 2026-12-07 7:55 PM ET: "I don't want you guys to refer to workers as
@@ -2221,7 +2233,7 @@ const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the
 
 // A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'): the same hard cap and
 // queue as J.A.R.V.I.S., reports from HER bot in her voice, shown on her own board and GET /jobs.
-const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. It is the same machinery J.A.R.V.I.S. uses, but it is YOURS: code = your own Claude Code on a GitHub runner, committing to its own branch (never main); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, builds, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
+const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. It is the same machinery J.A.R.V.I.S. uses, but it is YOURS: code = your own Claude Code on a GitHub runner, committing to its own branch (never main); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, builds, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. The job must BE what he asked for: a step you decide on yourself as a means or a next step (a new account, a sign-up, a different task) is held and you ask him first. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
  - YOU ARE ALWAYS FREE (his order, 2026-12-07: "I can't wait for her to do something. I need her here at all times"): while a long turn or job of yours runs, a new message from him is answered at once and the running work is never cancelled. A turn that runs past a few minutes is handed to a background job by itself and you tell him so.
  - ${FIRST_PERSON}`;
 
