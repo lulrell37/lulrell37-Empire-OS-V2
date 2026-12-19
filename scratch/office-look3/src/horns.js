@@ -10,6 +10,9 @@ export function honk(dist,{long=false,pitch=1}={}){const c=ctx;if(!c||c.state!==
   g.gain.setValueAtTime(vol,t+dur);g.gain.linearRampToValueAtTime(0,t+dur+.05);f.connect(g);g.connect(master);
   for(const hz of [415*pitch,500*pitch]){const o=c.createOscillator();o.type='square';o.frequency.value=hz;o.detune.value=(Math.random()-.5)*12;o.connect(f);o.start(t);o.stop(t+dur+.06);}
   playing++;setTimeout(()=>playing--,(dur+.1)*1000);return true;}
+// his phone ringing: two soft double chimes
+export function ringTone(){const c=ctx;if(!c||c.state!=='running')return false;const t=c.currentTime;
+  for(const [dt,hz] of [[0,784],[.16,988],[.6,784],[.76,988]]){const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(0,t+dt);g.gain.linearRampToValueAtTime(.35,t+dt+.02);g.gain.exponentialRampToValueAtTime(.001,t+dt+.38);o.connect(g);g.connect(master);o.start(t+dt);o.stop(t+dt+.4);}return true;}
 // a crash: the thump of the bodies meeting, the crunch of metal, and above a fair speed glass. v = m/s they met at
 export function crunch(dist,v){const c=ctx;if(!c||c.state!=='running'||dist>110)return false;const t=c.currentTime,vol=Math.min(.9,(.15+v*.045)*10/(dist+10));
   const noise=(dur,type,hz,q,g0,at=0)=>{const n=Math.floor(c.sampleRate*dur),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.4)*(.55+.45*Math.sin(i*.013+Math.sin(i*.0031)*4));

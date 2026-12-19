@@ -172,7 +172,7 @@ function bathroom(k, r, withShower) {
 }
 
 export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, LY }) {
-  const groups = { city: new THREE.Group(), cave: new THREE.Group(), lab: new THREE.Group() };
+  const groups = { city: new THREE.Group(), cave: new THREE.Group(), lab: new THREE.Group(), office: new THREE.Group() };   // office: its own group, so it stays when the city is put away while he is inside
   for (const id of Object.keys(homes)) groups['home:' + id] = new THREE.Group();
   for (const g of Object.values(groups)) scene.add(g);
   const spots = [];
@@ -194,7 +194,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     });
   }
   // ---- the office (local frame centred on OC, floor at OFFY): restroom in the south-west corner; the coffee bar is the kitchen
-  area('office', office.nav, groups.city, OFFY, (k) => {
+  area('office', office.nav, groups.office, OFFY, (k) => {
     const X = OC.x, Z = OC.z;
     bathroom(k, { x0: X - 13.9, z0: Z + 4.6, x1: X - 10, z1: Z + 8.9, door: { side: 'e', at: Z + 5.6 }, open: ['w', 's'] });
     k.toilet(X - 13.3, Z + 8.2, 'e'); k.toilet(X - 11.2, Z + 8.2, 'w'); k.sink(X - 13.4, Z + 5.4, 'e');
@@ -254,7 +254,7 @@ signs: Object.values(STANDS).map((s) => [s.sign, s.x, s.id === 'food_truck' ? 4.
         : mode === 'office' ? s.area === 'office' : s.area === want && (s.floor == null || !homes[homeId] || (floor ?? (homes[homeId].floor || 0)) === s.floor));
     },
     setMode(mode, homeId) {
-      groups.city.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave'; groups.lab.visible = mode === 'lab';
+      groups.city.visible = groups.office.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave'; groups.lab.visible = mode === 'lab';
       for (const id of Object.keys(homes)) groups['home:' + id].visible = mode === 'home' && homeId === id;
     },
   };

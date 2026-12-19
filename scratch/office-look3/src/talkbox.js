@@ -5,6 +5,7 @@
 // hand-offs; it joins their one thread, with no copy posted to Telegram). Inside the Empire OS app the mic is the app's (record → Whisper, stops when
 // you go quiet) and replies are spoken in the persona's own voice (A.R.A. with her script pass), as in the app's chat before
 // the game; ⤢ opens that full chat screen (GO LIVE, attachments). In a plain browser it's text only and says so.
+import {stick} from './stick.js';
 import {inApp,listen,stopListening,say,hush,openRoute} from './app.js';
 
 // Every persona on his server (src/personas/personas.js: name, role, colour): all of them can be talked to from the game.
@@ -90,8 +91,9 @@ export class TalkBox{
     try{const j=await this.api.get(`/chat/${id}?limit=24`);if(this.p!==id||this.busy[id])return;this.draw(j.messages||[]);}
     catch(err){if(this.p===id&&!this.drawn)this.log().innerHTML=`<div class="err">${esc(err.message)}</div>`;}}
   draw(msgs){this.drawn=true;const l=this.log();if(!l)return;
-    l.innerHTML=msgs.length?msgs.map((m)=>`<div class="m ${m.role==='user'?'me':'them'}">${esc(clean(m.content))}</div>`).join(''):'<div class="note">Say something.</div>';l.scrollTop=l.scrollHeight;}
-  add(cls,t){const l=this.log();if(!l)return null;const n=l.querySelector('.note');if(n)n.remove();l.insertAdjacentHTML('beforeend',`<div class="m ${cls}">${esc(t)}</div>`);l.scrollTop=l.scrollHeight;return l.lastElementChild;}
+    l.innerHTML=msgs.length?msgs.map((m)=>`<div class="m ${m.role==='user'?'me':'them'}">${esc(clean(m.content))}</div>`).join(''):'<div class="note">Say something.</div>';this.stickEnd();}
+  stickEnd(force){const l=this.log();if(!l)return;if(!this._stick||this._stick.l!==l){if(this._stick)this._stick.s.stop();this._stick={l,s:stick(l,null)};}else this._stick.s.end(force);}
+  add(cls,t){const l=this.log();if(!l)return null;const n=l.querySelector('.note');if(n)n.remove();l.insertAdjacentHTML('beforeend',`<div class="m ${cls}">${esc(t)}</div>`);this.stickEnd(cls==='me');return l.lastElementChild;}
   async send(text){const id=this.p;text=String(text||'').trim();if(!id||!text)return;if(this.busy[id]){this.hintMsg('Still waiting on the last reply…');return;}
     const ta=this.el.querySelector('textarea');if(ta)ta.value='';hush();
     this.busy[id]=true;this.add('me',text);const dots=this.add('them','…');this.status('');

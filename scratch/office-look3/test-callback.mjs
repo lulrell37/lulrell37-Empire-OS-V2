@@ -1,0 +1,14 @@
+// node test-callback.mjs : he walks off before the answer comes, they call him with it (owner, 2026-12-19). No browser.
+import {CallBack} from './src/callback.js';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),U=(id,c)=>({id,role:'user',content:c,ts:Date.now()}),A=(id,c)=>({id,role:'assistant',content:c,ts:Date.now()});
+function world(ms,jobs=[]){const w={ms,jobs,rang:[],asks:0};w.cb=new CallBack({every:20,forMs:600,workMs:900,ring:(p,t)=>w.rang.push([p,t]),api:{get:async(p)=>{w.asks++;if(w.down)throw new Error('x');return p==='/jobs'?{items:w.jobs}:{messages:w.ms.slice()};}}});return w;}
+{const w=world([A(1,'hi'),U(2,'any news on Dion?')]);w.cb.left('ara');await wait(70);ok(!w.rang.length,'no call while there is no answer');w.ms.push(A(3,'Dion confirmed for seven.'));await wait(90);ok(JSON.stringify(w.rang)==='[["ara","Dion confirmed for seven."]]','the answer lands: she calls with it, once');const n=w.asks;await wait(80);ok(w.asks===n,'and stops watching');}
+{const w=world([U(1,'hi'),A(2,'Hello.')]);w.cb.seen('ara',w.ms[1]);w.cb.left('ara');await wait(120);ok(!w.rang.length&&w.asks<4,'he already had the answer: no call');}
+{const w=world([U(1,'hi'),A(2,'Hello.')]);w.cb.seen('jarvis','old');w.cb.left('jarvis');await wait(80);ok(w.rang.length===1,'it landed just as he left: a call');}
+{const w=world([U(1,'find me hotels'),A(2,"I'm on it.")],[{persona:'ara',status:'running'}]);w.cb.seen('ara',w.ms[1]);w.cb.left('ara');await wait(80);w.ms.push(A(3,'The hotels: three under $200.'));w.jobs=[];await wait(90);ok(w.rang.length===1&&/three/.test(w.rang[0][1]),'work she went off to do: she calls when it is done');}
+{const w=world([U(1,'find me hotels')]);w.cb.left('ara');await wait(50);w.jobs=[{persona:'ara',status:'running'}];w.ms.push(A(2,"I'm on it."));await wait(80);ok(!w.rang.length,'"I\'m on it" is not the answer: no call yet');w.ms.push(A(3,'Three under $200.'));await wait(80);ok(w.rang.length===1&&/Three/.test(w.rang[0][1]),'the real answer is');}
+{const w=world([U(1,'x')]);w.cb.left('ara');await wait(50);w.cb.back('ara');w.ms.push(A(2,'y'));await wait(80);ok(!w.rang.length,'he walked back and talks to her again: no call');}
+{const w=world([U(1,'x')]);w.cb.left('ara');await wait(50);w.ms.push(A(2,'y'),U(3,'on telegram now'));await wait(80);ok(!w.rang.length,'he went on talking on Telegram: no call');}
+{const w=world([U(1,'x')]);w.down=true;w.cb.left('ara');await wait(70);w.down=false;await wait(40);w.ms.push(A(2,'y'));await wait(80);ok(w.rang.length===1,'a server hiccup does not lose it');}
+{const w=world([U(1,'x')]);w.cb.left('ara');await wait(800);const n=w.asks;await wait(80);ok(w.asks===n&&!w.rang.length,'no answer for a long time: stops looking');}
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

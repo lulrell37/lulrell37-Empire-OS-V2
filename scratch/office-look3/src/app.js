@@ -33,14 +33,16 @@ export function callCaps() { return inApp() ? ask('voiceCaps', {}, 1500).then((r
 export function callLive(m) { post({ type: 'callStart', ...m }); }
 export function callLiveDo(type, on) { if (inApp()) post({ type, on: !!on }); }
 export function callListen() { return ask('listen', { call: true }, 150e3); }
-// resolves when the reply has been heard (an older app never says so: wait about as long as it takes to say)
+// resolves when the reply has been heard (an older app never says so: wait for the voice to be made and said; opening the mic too soon cuts it off)
 export function callSay(persona, text, { userText = '', who = null, raw = false, caps = {} } = {}) {
   if (caps && caps.call) return ask('speak', { persona, text, userText, who, raw }, 10e3 + text.length * 200 + 60e3);
-  post({ type: 'speak', persona, text, userText }); return new Promise((r) => setTimeout(r, 3500 + text.length * (persona === 'ara' ? 85 : 72)));
+  post({ type: 'speak', persona, text, userText }); return new Promise((r) => setTimeout(r, (persona === 'ara' && !raw ? 11000 : 5500) + text.length * 88));
 }
 export function hush() { if (inApp()) post({ type: 'hush' }); }
 // Speak: the app's own chat screen with that persona in a window beside them (GameScreen); it answers with
 // window.__appEvent({type:'chatOpened', frac}) / ({type:'chatClosed'}).
 // say: something he tapped in the pie menu (a topic, an update): it goes out as his message in that window
 export function openChat(persona, say) { if (inApp()) post({ type: 'chat', persona, ...(say ? { say } : {}) }); }
+// he is being told their answer on a call: the app's chat doesn't read it out again when he opens it
+export function heard(persona) { if (inApp()) post({ type: 'heard', persona }); }
 export function closeChat() { if (inApp()) post({ type: 'chatClose' }); }

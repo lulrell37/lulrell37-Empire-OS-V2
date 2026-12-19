@@ -12,13 +12,13 @@ import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
-import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars,runSocial,socialGroups} from './social.js';import {Pie} from './pie.js';import {play as playAct,stop as stopAct} from './anim.js';import {startGesture,gesturePose,gestureLive,SELF_ACTS,clock} from './gestures.js';
+import {CallBack} from './callback.js';import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars,runSocial,socialGroups} from './social.js';import {Pie} from './pie.js';import {play as playAct,stop as stopAct} from './anim.js';import {startGesture,gesturePose,gestureLive,SELF_ACTS,clock} from './gestures.js';
 import {calendarOn} from './seasons.js';
 import {HoloTable} from './holotable.js';
 import * as Locks from './locks.js';
 import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {FrontsKit,STANDS} from './fronts.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';import {startKtx} from './ktx.js';import {startKeep} from './keep.js';startKeep(window.__PACK);
-import {openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
+import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
@@ -82,7 +82,7 @@ const GARAGE={ox:2300,oz:2000,door:[90,-75],walk:[92.6,-71.8],out:{x:97,z:-75,ya
 homes.garage=buildInterior(scene,PENT_GARAGE,{ox:GARAGE.ox,oz:GARAGE.oz,area:'city',exit:{x:GARAGE.walk[0],z:GARAGE.walk[1],yaw:Math.PI/2}});HOME_AREA.garage='city';
 furnishGarage(homes.garage,GARAGE_BAYS);
 furnishPenthouse(homes.tarell,{lazy:true});   // his furniture and fixtures (furnish.js), before the amenities lay the fixtures out
-const amen=buildAmenities(scene,{world,office,homes,places,OC,OFFY,LY});
+const amen=buildAmenities(scene,{world,office,homes,places,OC,OFFY,LY});OFFICE_ROOTS.push(amen.groups.office);   // the restroom and the fridge are part of the office (they vanished with the city, 2026-12-19)
 // the real trees every place above planted (trees.js): one instanced card set per species
 // first, no crown through a building: the tallest blocks' outlines with their kit fronts, the houses' walls, the places, the canopies
 const TREE_LOTS=(()=>{const box=(x0,z0,x1,z1,pad=.5)=>({x0,z0,x1,z1,pad}),out=[];const homes=new Set(world.houseLots||[]);
@@ -142,16 +142,20 @@ function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&
 // of day moves on (day / evening / night). ?indoor=0 = the live city through the glass, as before.
 const indoor={on:false,mode:null,gen:0,hidden:null,rt:null,cc:null,phase:null,bg:null,dome:true};
 const dayPhase=()=>{const h=sky.hour;return h<6||h>=20?'night':h<17?'day':'evening';};
-function indoorKeep(m){return m==='office'?OFFICE_ROOTS:m==='home'&&home&&home.physical?[home.root]:null;}
+function indoorKeep(m){return m==='office'?[...OFFICE_ROOTS,...WALKER_ROOTS]:m==='home'&&home&&home.physical?[home.root]:null;}
 function indoorOutside(keep){const L=[worldG,lifeG];if(amen.groups.city&&amen.groups.city.isObject3D)L.push(amen.groups.city);const w=split.wraps[0];
   if(w)for(const c of w.children)if(!keep.includes(c))L.push(c);return L;}
 function indoorCapture(keep){const size=q.has('capture')?256:1024;
   if(!indoor.rt){indoor.rt=new THREE.WebGLCubeRenderTarget(size,{type:THREE.HalfFloatType,generateMipmaps:false});indoor.cc=new THREE.CubeCamera(camera.near,camera.far,indoor.rt);}
   const kv=keep.map(o=>o.visible),pv=player.visible,bg=scene.background,dv=sky.dome.visible;
   for(const o of keep)o.visible=false;player.visible=false;scene.background=null;sky.dome.visible=true;
+  const tm=[...new Set((world.towerMeshes||[]).map(o=>o.material))];if(P.mode==='office')for(const m of tm)m.visible=false;   // the tower's own frame isn't part of its view
   const prev=renderer.getRenderTarget();
-  try{indoor.cc.position.set(P.x,baseY()+1.6,P.z);indoor.cc.updateMatrixWorld();sky.dome.position.copy(indoor.cc.position);indoor.cc.update(renderer,scene);}
-  finally{renderer.setRenderTarget(prev);keep.forEach((o,i)=>o.visible=kv[i]);player.visible=pv;scene.background=bg;sky.dome.visible=dv;}
+  // Taken from above the room, with everything down to its own roof cut away (the near planes): from his eye height the tower's own
+  // roof filled the picture and, spread out to the horizon, looked like a giant copy of the building around the room (owner, 2026-12-19).
+  const O=P.mode==='office',top=O?OFFY:PENT.h,near=13.6;for(const c of indoor.cc.children)if(c.isCamera&&c.near!==near){c.near=near;c.updateProjectionMatrix();}
+  try{indoor.cc.position.set(O?OC.x:(PENT.x0+PENT.x1)/2,top+12.5,O?OC.z:(PENT.z0+PENT.z1)/2);indoor.cc.updateMatrixWorld();sky.dome.position.copy(indoor.cc.position);indoor.cc.update(renderer,scene);}
+  finally{renderer.setRenderTarget(prev);keep.forEach((o,i)=>o.visible=kv[i]);player.visible=pv;scene.background=bg;sky.dome.visible=dv;for(const m of tm)m.visible=true;}
   indoor.phase=dayPhase();}
 function indoorHide(keep){if(indoor.hidden)return;indoor.hidden=indoorOutside(keep).map(o=>[o,o.visible]);
   indoor.bg=scene.background;indoor.dome=sky.dome.visible;scene.background=indoor.rt.texture;sky.dome.visible=false;
@@ -1011,10 +1015,12 @@ ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note
 // their mouth moves with the words here too (until the app sends 'talking' with the voice itself, below)
 let chatHear=null;
 function hearReplies(id){clearInterval(chatHear);let seen=null;const look=async()=>{if(!chatFocus)return clearInterval(chatHear);
-    try{const j=await api.get(`/chat/${id}?limit=4`);const m=(j.messages||[]).filter(x=>x.role!=='user').pop();const k=m?String(m.id||m.ts||'')+String(m.content).slice(0,80):'';if(seen!==null&&k&&k!==seen)speaks(id,m.content);seen=k;}catch(e){/* the next look tries again */}};
+    try{const j=await api.get(`/chat/${id}?limit=4`);const m=(j.messages||[]).filter(x=>x.role!=='user').pop();const k=m?String(m.id||m.ts||'')+String(m.content).slice(0,80):'';if(seen!==null&&k&&k!==seen)speaks(id,m.content);seen=k;if(chatFocus)callBack.seen(id,k);}catch(e){/* the next look tries again */}};
   look();chatHear=setInterval(look,2500);}
-function speakWith(id,at=null,line=''){if(ui.call&&ui.call.on)ui.call.end();talkKeep=at&&at.keep||null;
-  if(inApp()){chatFocus=at;openChat(id,line);if(at)hearReplies(id);return;}
+// he walked off (or closed the window) before the answer came: they call him with it
+let chatWho=null;const callBack=new CallBack({api,ring:(id,text)=>{const c=ui.personaContacts().find(x=>x.persona===id);if(!c)return;if(inApp())heard(id);ui.call.incoming(c,text);}});
+function speakWith(id,at=null,line=''){callBack.back(id);ui.call&&ui.call.stopRing&&ui.call.stopRing();if(ui.call&&ui.call.on)ui.call.end();talkKeep=at&&at.keep||null;
+  if(inApp()){chatFocus=at;chatWho=id;openChat(id,line);if(at)hearReplies(id);return;}
   talk.show(id,at?{anchor:()=>[at.x(),at.y,at.z()],near:()=>[at.x(),at.z()]}:{});if(line)talk.send(line);}
 let chatFrac=0;   // how much of the screen's width the app's chat window covers (it tells us)
 window.__appEvent=(m)=>{if(!m)return;if(m.type==='chatOpened'){chatFrac=Math.max(0,Math.min(.7,+m.frac||0));}
@@ -1022,7 +1028,7 @@ window.__appEvent=(m)=>{if(!m)return;if(m.type==='chatOpened'){chatFrac=Math.max
   if(m.type==='talking'){const b=bodyOf(FIG[m.persona])||bodyOf(figs[m.persona]);if(b)b.voice(!!m.on,m.level);}
   if(m.type==='call'&&ui.call){ui.call.onApp(m);return;}
   if(m.type==='left'&&ui.call&&ui.call.on)ui.call.end('The call ended when you left the game.');   // another app screen took the mic
-  if(m.type==='chatClosed'){chatFrac=0;chatFocus=null;talkKeep=null;camera.clearViewOffset();}};
+  if(m.type==='chatClosed'){{const w=chatWho;chatWho=null;if(w)callBack.left(w);}chatFrac=0;chatFocus=null;talkKeep=null;camera.clearViewOffset();}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&talk.open)talk.close();});
 // the hologram table in Stephanie's lab: his newest Blender hologram (holotable.js), fetched when he walks into the lab
 const holoTable=new HoloTable({api,lab:places.places.lab&&places.places.lab.holo,labelSprite,group:places.gLab});
@@ -1175,7 +1181,16 @@ function reachTo(x,z,then,stop=1.9){const nav=navFor();if(!nav)return false;cons
 {const ta=talkToActor;talkToActor=a=>{if(!a||a.resident||a.speed)return ta(a);const nav=navFor(),pa=nav&&nav.path(P.x,P.z,a.x,a.z),end=pa&&pa[pa.length-1];
   if(nav&&!(end&&Math.hypot(end[0]-a.x,end[1]-a.z)<2.5)){closeDialogue();status('Walking over to '+a.name+'…');if(reachTo(a.x,a.z,()=>actorMenu(a)))return;}return ta(a);};}
 // while driving a tap on the ground drives there (people and doors are for when he's on foot)
-{const tap0=handleTap;handleTap=(px,py)=>{if(drive.driving&&!busy){closeDialogue(false);drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
+// A tap on a chat or any other screen is for that screen (owner, 2026-12-19: "when i click a chat screen or any screen the game
+// shouldn't think i want my character to walk there"): not on it, not on its edge, not the second half of a double tap on its ✕, and
+// not the strip under the app's own chat window.
+const SCREENS='#phone,#tbox,#dlg,#panel,#simP,#hudP,#places,#help,#cas .pan,#callPill,#needs,#lifePill,#top .pill,#dock,#side,#levels,.sheet';
+let uiTap=null;addEventListener('pointerdown',e=>{if(e.target!==canvas)uiTap={x:e.clientX,y:e.clientY,t:performance.now()};},true);
+function onScreen(x,y){if(chatFrac&&x>innerWidth*(1-chatFrac))return true;
+  if(uiTap&&performance.now()-uiTap.t<600&&Math.hypot(uiTap.x-x,uiTap.y-y)<48)return true;
+  for(const e of document.querySelectorAll(SCREENS)){const r=e.getBoundingClientRect();if(!r.width||!r.height||x<r.left-10||x>r.right+10||y<r.top-10||y>r.bottom+10)continue;
+    const c=getComputedStyle(e);if(c.display!=='none'&&c.visibility!=='hidden'&&+c.opacity>.05)return true;}return false;}
+{const tap0=handleTap;handleTap=(px,py)=>{if(onScreen(px,py))return;if(drive.driving&&!busy){closeDialogue(false);drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
 // Batman's and S.T.E.P.H.A.N.I.E.'s dialogues carry the activity; its pick is handled by side.js
 {const od=openDialogue;openDialogue=(d,onPick)=>od(side.dress(d),op=>side.pick(op)?{text:'',opts:[]}:onPick(op));}
 let resumeRef=null;
@@ -1191,7 +1206,7 @@ const back=q.has('capture')?null:readResume();if(back&&back.who===life.s.player&
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={callBack:()=>callBack,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

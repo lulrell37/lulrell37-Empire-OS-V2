@@ -9,6 +9,7 @@
 // turn-by-turn way below takes over.
 // An app build from before calls can still do it: it can't say when a voice has finished, so the mic waits out the reply's length.
 // node test-call.mjs
+import {ringTone} from './horns.js';
 import {inApp, callCaps, callListen, callSay, callLive, callLiveDo, stopListening, hush, closeChat} from './app.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,11 +36,18 @@ export const CSS = `
 #callS .bt{display:flex;gap:26px;margin-top:10px}#callS .bt div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:#cfdcea}
 #callS .bt button{width:58px;height:58px;border-radius:50%;border:0;font-size:23px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;padding:0}
 #callS .bt button.on{background:#fff;color:#111}#callS .bt .end button{background:#e5342b}
+#callIn{position:fixed;z-index:40;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:12px;min-width:270px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px;border-radius:20px;color:#fff;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--cc) 45%,#0b1220),#0b1220);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 34px rgba(0,0,0,.5);animation:cring 1.5s infinite}
+@keyframes cring{0%,60%,100%{margin-left:0}65%,75%{margin-left:-3px}70%,80%{margin-left:3px}}#callIn .t{flex:1}#callIn b{display:block;font-size:15px}#callIn small{font-size:12px;color:#cfdcea}
+#callIn button{width:46px;height:46px;border-radius:50%;border:0;font-size:19px;color:#fff;cursor:pointer;padding:0;background:#e5342b}#callIn button[data-a="yes"]{background:#1fa855}
 #callPill{position:fixed;z-index:29;right:max(12px,env(safe-area-inset-right));top:max(58px,env(safe-area-inset-top));display:none;background:#1fa855;color:#fff;border-radius:18px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}`;
 
+let noVoice = false;   // this app's live line went silent: not used again until the app restarts
 export class PhoneCall {
   // ui: the phone (lifeui.js). ring/pause times are options so the test doesn't wait.
-  constructor(ui, { ringMs = 1600 } = {}) {
+  constructor(ui, { ringMs = 1600, silentMs = 5000, rings = 30000 } = {}) {
+    this.rings = rings; this.ring = null;
+    this.silentMs = silentMs;
     this.ui = ui; this.ringMs = ringMs; this.c = null; this.n = 0;
     this.$ = document.createElement('div'); this.$.id = 'callS'; ui.$phone.appendChild(this.$);
     this.$pill = document.createElement('div'); this.$pill.id = 'callPill'; ui.mount.appendChild(this.$pill);
@@ -47,25 +55,40 @@ export class PhoneCall {
   }
   get on() { return !!this.c; }
   // c: a contact from lifeui (persona id, or someone he met)
-  async start(c) {
+  async start(c, opening = '') {
+    this.stopRing();
     if (this.c) { if (this.c.id === c.id) return this.draw(); this.end(); }
     const my = ++this.n, live = () => this.n === my;
     closeChat();   // the chat window beside a persona would want the same mic
     this.c = c; this.state = 'calling'; this.muted = false; this.note = ''; this.lines = []; this.t0 = 0; this.caps = null;
     this.build();
     clearInterval(this.tick); this.tick = setInterval(() => this.clock(), 500);
-    const hello = c.persona ? HELLO[c.persona] || 'Hello, Mr. Burrus.' : NPC_HELLO[Math.floor(Math.random() * NPC_HELLO.length)];
-    const rung = wait(this.ringMs), caps = await callCaps(); if (!live()) return; this.caps = caps;
-    if (caps.live) {
+    const hello = opening || (c.persona ? HELLO[c.persona] || 'Hello, Mr. Burrus.' : NPC_HELLO[Math.floor(Math.random() * NPC_HELLO.length)]);
+    const rung = wait(opening ? 200 : this.ringMs), caps = await callCaps(); if (!live()) return; this.caps = caps;
+    this.opening = hello;
+    if (caps.live && !noVoice) {
       const up = await this.line(c, hello, my); if (!live()) return; if (up) return;   // it's running: onApp() takes it from here
       console.warn('live line did not open, turn by turn instead', this.lineErr);
     }
     await rung; if (!live()) return;
     if (!c.persona && !caps.people) { this.fail('Voice calls with people you met need the new Empire OS app. Texting works now.'); return; }
     this.t0 = Date.now();
-    await this.speak(hello, '', live, true);
+    await this.speak(hello, '', live, !opening || opening.length < 400);
     this.loop(live).catch((e) => { console.warn('call failed', e); if (live()) this.fail('The call dropped: ' + e.message); });
   }
+  // ---- they ring him (callback.js): Answer = the call opens with what they have to tell him; Decline or no answer = it's a message
+  incoming(c, text) {
+    const msg = clean(text), note = () => this.ui.notify({ title: c.name, text: msg, source: 'persona', persona: c.persona });
+    if (!msg) return; if (this.on || this.ring || !inApp()) return note();
+    const e = document.createElement('div'); e.id = 'callIn'; e.style.setProperty('--cc', c.color || '#4a7fb5');
+    e.innerHTML = `${this.ui.avatars.html('p:' + c.persona, c.name, c.color || null, '', false)}<div class="t"><b>${esc(c.name)}</b><small>is calling you</small></div><button data-a="no" aria-label="Decline">✕</button><button data-a="yes" aria-label="Answer">📞</button>`;
+    this.ui.mount.appendChild(e); this.ui.avatars.fill(e);
+    const buzz = () => { ringTone(); try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (x) { /* no motor */ } };
+    buzz(); this.ring = { e, iv: setInterval(buzz, 3000), t: setTimeout(() => { this.stopRing(); note(); }, this.rings) };
+    e.querySelector('[data-a="no"]').onclick = () => { this.stopRing(); note(); };
+    e.querySelector('[data-a="yes"]').onclick = () => { this.stopRing(); if (!this.ui.phoneOpen()) this.ui.openPhone('contacts'); this.start(c, msg); };
+  }
+  stopRing() { const r = this.ring; if (!r) return; this.ring = null; clearInterval(r.iv); clearTimeout(r.t); r.e.remove(); }
   // ---- the live line. Resolves true once it's up, false when it couldn't open.
   line(c, hello, my) {
     return new Promise((res) => {
@@ -80,10 +103,23 @@ export class PhoneCall {
     if (!this.c || m.call !== this.n) return;
     if (m.failed) { if (this.lineUp) this.lineUp(false, m.failed); else this.fail(m.failed); return; }
     if (m.note) { this.note = m.note; this.clock(); return; }
-    if (m.state === 'up') { this.t0 = Date.now(); if (this.lineUp) this.lineUp(true); return; }
+    if (m.state === 'up') { this.t0 = Date.now(); this.heard = false; if (this.lineUp) this.lineUp(true); if (this.opening) { this.say(this.c.name, this.opening); this.voiceCheck(this.opening, 3000); } return; }
+    if (m.state === 'speaking') this.heard = true;
     if (m.state && this.t0) { const s = { speaking: 'talking', listening: 'listening', thinking: 'thinking' }[m.state]; if (s) { this.mouth(s === 'talking'); this.note = ''; this.set(this.muted && s === 'listening' ? 'muted' : s); if (s === 'listening' && this.bye) this.end(); } return; }
-    if (m.you) { this.put('You', m.you, !m.final); if (m.final) this.bye = BYE.test(m.you.trim()); return; }
-    if (m.them) { this.put(this.c.name, clean(m.them), !m.final); if (m.final) { this.ui.life.fill({ social: 5 }, 'talked'); if (!this.c.persona) this.ui.applyDelta(this.c, { friend: 1 }); this.ui.life.save(); } }
+    if (m.you) { this.heard = false; clearTimeout(this.silent); this.put('You', m.you, !m.final); if (m.final) this.bye = BYE.test(m.you.trim()); return; }
+    if (m.them) { this.put(this.c.name, clean(m.them), !m.final); if (m.final) { this.voiceCheck(m.them); this.ui.life.fill({ social: 5 }, 'talked'); if (!this.c.persona) this.ui.applyDelta(this.c, { friend: 1 }); this.ui.life.save(); } }
+  }
+  // Words with no voice (owner, 2026-12-19: "she responds but doesn't say it out loud but i can see the text"): an app built before the fix
+  // could lose the live line's player after being talked over, and every answer after that was silent, on every call until the app was
+  // restarted. Nothing heard a few seconds after the words are done = this call carries on turn by turn, which has its own player,
+  // starting with the answer he missed.
+  voiceCheck(text, more = 0) {
+    clearTimeout(this.silent); const my = this.n, live = () => this.n === my;
+    if (this.heard) { this.heard = false; return; }
+    this.silent = setTimeout(() => { if (!live() || !this.live || this.heard) return;
+      console.warn('live line has no voice, turn by turn instead'); this.live = false; callLiveDo('callEnd'); noVoice = true;
+      (async () => { await wait(500); if (!live()) return; await this.speak(text, '', live, true); await this.loop(live); })().catch((e) => { if (live()) this.fail('The call dropped: ' + e.message); });
+    }, this.silentMs + more);
   }
   mouth(on) { if (this.c && this.c.persona && this.saying !== on) { this.saying = on; if (window.__appEvent) window.__appEvent({ type: 'talking', persona: this.c.persona, on }); } }
   // a caption that grows while it's being said
@@ -119,7 +155,7 @@ export class PhoneCall {
       if (j.pending) throw new Error('they are still working on it; the answer will be on Telegram');
       // She's on it and still on the line: the answer is said at the next quiet moment, or is a note if he has hung up.
       if (j.later) api.later(j.later).then((x) => { const t = x && (x.reply || x.error); if (!t) return; if (live()) this.late.push(t); else ui.lateReply(c.persona, t); });
-      return j.reply || '';
+      return j.spoken || j.reply || '';   // spoken = with the feeling cues their voice performs
     }
     const player = ui.life.s.player, path = `/game/npc/${encodeURIComponent(c.id)}`;
     let j = await api.post(path, { player, contact: ui.life.contacts()[c.id] || c, text: text.slice(0, 1000), rel: ui.relSnapshot(c), call: true }, 90000);
@@ -132,7 +168,7 @@ export class PhoneCall {
     const say = clean(text); if (!say) return;
     this.say(this.c.name, say); this.set('talking'); this.cutIn = false;
     const c = this.c, who = c.persona ? null : { name: c.name, gender: c.gender };
-    const p = callSay(c.persona || '', text, { userText, who, raw: short, caps: this.caps });
+    const p = callSay(c.persona || '', text, { userText, who, raw: true, caps: this.caps });   // said as written: a call's answer is already worded for speech, and a rewrite first cost seconds
     while (live() && !this.cutIn) { if (await Promise.race([p.then(() => true), wait(150)])) break; }
     if (live()) await wait(150);
   }
@@ -143,7 +179,7 @@ export class PhoneCall {
   say(who, text) { this.lines.push([who, text]); this.lines = this.lines.slice(-2); const e = this.$.querySelector('.cap'); if (e) { e.innerHTML = this.lines.map(([w, t]) => `<div style="margin-bottom:6px">${w ? `<b>${esc(w)}:</b> ` : ''}${esc(t)}</div>`).join(''); e.scrollTop = e.scrollHeight; } }
   fail(msg) { this.hang(); this.n++; this.note = msg; this.state = 'over'; this.clock(); const my = this.n; setTimeout(() => { if (this.n === my) this.end(); }, 6000); }
   // whatever is running in the app stops
-  hang() { this.mouth(false); if (this.live || this.lineUp) callLiveDo('callEnd'); this.live = false; this.lineUp = null; this.bye = false; stopListening(true); hush(); }
+  hang() { clearTimeout(this.silent); this.heard = false; this.mouth(false); if (this.live || this.lineUp) callLiveDo('callEnd'); this.live = false; this.lineUp = null; this.bye = false; stopListening(true); hush(); }
   end(msg) {
     if (!this.c) return; const c = this.c, took = this.t0 ? ` · ${mmss(Date.now() - this.t0)}` : '';
     this.hang(); this.n++; this.c = null; clearInterval(this.tick);

@@ -16,6 +16,7 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
+import { stick } from './stick.js';
 import {NEEDS, PLAYABLE} from './life.js';
 import {inApp, openRoute, openUrl, SITE, listen, stopListening} from './app.js';
 import {Avatars, VoicePlayer, tapToRecord, uploadVoice, newUploadId, fmtDur, voiceHtml, reactHtml, reacted, wireReactions, CSS as TG_CSS} from './tgmedia.js';
@@ -473,7 +474,7 @@ export class LifeUI {
   async sendNpc(id, text) {
     const c = this.life.contacts()[id]; if (!c) return;
     this.chatPending[id] = text; const box = this.$phone.querySelector('.msgs');
-    if (box && this.app === 'npc:' + id) { if (box.querySelector('.note')) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); const s = this.$phone.querySelector('.scr'); s.scrollTop = s.scrollHeight; }
+    if (box && this.app === 'npc:' + id) { if (box.querySelector('.note')) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); this.stickEnd(true); }
     this.life.fill({ social: 5 }, 'talked'); this.life.textedNow(id); this.life.save();
     const player = this.life.s.player;
     try {
@@ -513,7 +514,12 @@ export class LifeUI {
     const box = this.$phone.querySelector('.msgs'); if (!box) return;
     const pend = this.chatPending[persona];
     box.innerHTML = msgs.map((m) => `<div class="mg ${m.role === 'user' ? 'me' : 'them'}">${esc(m.content)}<small>${m.ts ? ago(m.ts) : ''}</small></div>`).join('') + (pend ? `<div class="mg me">${esc(pend)}</div><div class="mg them">…</div>` : '');
-    const scr = this.$phone.querySelector('.scr'); scr.scrollTop = scr.scrollHeight;
+    this.stickEnd();
+  }
+  // the open chat follows its newest message until he scrolls up (stick.js)
+  stickEnd(force) {
+    const scr = this.$phone.querySelector('.scr'), box = scr && scr.querySelector('.msgs'); if (!box) return;
+    if (!this._stick || this._stick.box !== box) { if (this._stick) this._stick.s.stop(); this._stick = { box, s: stick(scr, box) }; } else this._stick.s.end(force);
   }
   // what A.R.A. went off to do is ready
   async lateReply(persona, text) {
@@ -521,7 +527,7 @@ export class LifeUI {
     else this.notify({ title: (this.PERSONAS[persona] || {}).name || persona, text, source: 'persona', persona });
   }
   async sendChat(persona, text) {
-    this.chatPending[persona] = text; const box = this.$phone.querySelector('.msgs'); if (box) { box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); const s = this.$phone.querySelector('.scr'); s.scrollTop = s.scrollHeight; }
+    this.chatPending[persona] = text; const box = this.$phone.querySelector('.msgs'); if (box) { box.insertAdjacentHTML('beforeend', `<div class="mg me">${esc(text)}</div><div class="mg them">…</div>`); this.stickEnd(true); }
     this.life.fill({ social: 8 }, 'talked'); this.life.save();
     try {
       let j = await this.api.post(`/game/talk/${persona}`, { text, later: true }, 60000);
@@ -583,7 +589,6 @@ export class LifeUI {
       const box = scr.querySelector('.msgs'); if (!box) return;
       const s2 = JSON.stringify(msgs.map((m) => [m.id, m.text, !!m.audio, m.reactions])) + JSON.stringify(out.map((x) => [x.up, x.err, Math.round((x.pct || 0) * 100)]));
       if (s2 === sig) return; sig = s2;
-      const atEnd = scr.scrollHeight - scr.scrollTop - scr.clientHeight < 60;
       box.innerHTML = msgs.map(bubble).join('') + out.map(outBubble).join('');
       this.player.wire(box);
       // tap a message (or a reaction already on it) to react, like the real app
@@ -597,7 +602,7 @@ export class LifeUI {
         el.querySelector('.vretry').onclick = (e) => { e.stopPropagation(); sendVoice(x); };
         el.querySelector('.vdrop').onclick = (e) => { e.stopPropagation(); out.splice(out.indexOf(x), 1); sig = ''; draw(last); };
       });
-      if (atEnd || this._tgFirst) scr.scrollTop = scr.scrollHeight; this._tgFirst = false;
+      this.stickEnd(this._tgFirst); this._tgFirst = false;
     };
     let last = [];
     const load = async () => { try { const j = await this.api.get(`/game/tg/messages/${encodeURIComponent(id)}?limit=40`); if (!here()) return; last = j.messages || []; draw(last); } catch (e) { if (!here()) return; const box = scr.querySelector('.msgs'); if (box && !last.length) box.innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
