@@ -86,6 +86,10 @@ const COND_LEAD = /^(?:(?:so|and|but|because)\s+)?(?:if|unless|whenever|once|whe
 // not an action it took, so the passive "was told" is no claim (2026-12-13, J.A.R.V.I.S. explaining why his memory check misled him).
 // Only the received phrase is taken out: "I was told to send it, and I've sent it" still counts on "I've sent".
 const RECEIVED = /\b(?:i|we)\s+(?:was|were|had been|'d been|have been|'ve been|got|get|am|'m|are|'re|kept getting|keep getting)\s+(?:just\s+|already\s+|repeatedly\s+|wrongly\s+|then\s+)?(?:told|asked|sent|given|shown|messaged|pinged|flagged|handed|passed|warned|informed|notified)\b/gi;
+// Asking or telling HIM something ("That's why I asked you for it instead of guessing", "I told you the notes only list Steel.dev")
+// happens in the chat itself; no tool stands behind it, so it is no claim (claim fix #481, 2026-12-18, A.R.A.). Only the reader as
+// the object ("you", Mr. Burrus, sir); "I asked S.E.L.E.N.E.", "I've texted you the link", "I sent you the file" still count.
+const TOLD_YOU = /\b(?:i|we)(?:'ve|\s+have|'d|\s+had)?\s+(?:just\s+|already\s+|also\s+|only\s+)?(?:asked|told|reminded|warned|explained to|mentioned to)\s+(?:(?:you|sir)\b|mr\.(?:\s*burrus\b)?|mr\s+burrus\b)/gi;
 const stripQuoted = (t) => String(t || '')
   .replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ')
   .replace(/^\s*>.*$/gm, ' ')
@@ -136,7 +140,7 @@ function detect(text, { names = null, jobs = false } = {}) {
   const sentences = stripQuoted(text).split(/(?<=[.!?\n])\s+|\n+/);
   let admitted = false;
   for (let s of sentences) {
-    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
+    s = s.trim().replace(/^[-*•\d.)\s]+/, '').replace(NOT_ACTION, ' ').replace(RECEIVED, ' ').replace(TOLD_YOU, (m) => (CARD_CLAIM.test(s) ? m : ' ')).replace(SUB_CLAUSE, ' ').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 4) continue;
     if (/\?\s*$/.test(s) || LEAD_IN.test(s) || CODE_STATE.test(s)) continue;
     if (ADMIT.test(s)) { admitted = true; continue; }
