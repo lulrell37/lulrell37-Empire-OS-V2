@@ -355,6 +355,11 @@ so the code was checked against the real models, but **it is not published**. To
   are built behind the start and area loading screens (`warmShaders`, main.js; `?warm=0` off) instead of the first time each thing
   shows, which stalled a tablet a frame or more each time.
 - Checks: see the commit message; probes (taps on doors, canopy, pavement, garage from several spots) in the session's scratchpad.
+- "The cars drive on the wrong side of the street": traffic.js `pose` put lane offsets to the LEFT of travel (`+t[1]` / `-t[0]`), so
+  every lane car drove on the left (measured in the running game: 172 left, 0 right). Now it's the right of travel (`-t[1]*off*dir`,
+  `+t[0]*off*dir`): 163 right, 0 left; cars wait at the stop lines, which were already on the US side. street.js `right()` had the same
+  flip, so signal poles and bus stops move to the true right kerb. Turns, lane choice, roadmesh stop lines and `driveCore` were already right.
+  test-traffic, traffic-sim, street, health, drive-side, drive-side-game, drive-across, garage pass.
 
 ## Next step (current, 2026-12-18 night)
 **NEW ORDER (owner, 2026-12-18 evening; replaces "finish everything, then publish"):** "only places that matter. Lets finish what was running and fix

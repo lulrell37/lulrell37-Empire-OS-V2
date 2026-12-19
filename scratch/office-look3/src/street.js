@@ -20,7 +20,7 @@ function patchLens(m){if(m.userData.lensPatched)return;m.userData.lensPatched=tr
     #if defined(USE_INSTANCING_COLOR)||defined(USE_COLOR)
     totalEmissiveRadiance*=vColor;
     #endif`);};m.customProgramCacheKey=()=>'lens';m.needsUpdate=true;}
-const right=t=>[t[1],-t[0]];   // the right-hand side of travel along t (traffic.js lane offsets)
+const right=t=>[-t[1],t[0]];   // the right-hand side of travel along t (traffic.js lane offsets; was the left until 2026-12-19)
 
 export class StreetKit{
   constructor(scene,{world,net,traffic,areaOf=null}){this.group=new THREE.Group();this.group.name='street-kit';this.group.userData.areaShared=true;scene.add(this.group);

@@ -62,7 +62,9 @@ export class Traffic{
   legOf(nodeId,e,atA){const k=this.node[nodeId];if(!k||!k.legs)return -1;return k.legs.findIndex(g=>g.e===e&&g.atA===atA);}
   // ---- geometry
   laneOff(e,lane){return e.t.median/2+e.t.lw*(lane+.5);}
-  pose(e,dir,s,off){const p=e.line.at(s),t=e.line.tan(s);return {x:p[0]+t[1]*off*dir,z:p[1]-t[0]*off*dir,yaw:Math.atan2(t[0]*dir,t[1]*dir),t:mul(t,dir)};}
+  // off is measured to the RIGHT of the way the car drives (heading h: right = (-h.z, h.x) on this map; +x is east, +z south).
+  // Until 2026-12-19 it was (h.z, -h.x), the left, so every car drove on the left like the UK (owner: "the cars drive on the wrong side").
+  pose(e,dir,s,off){const p=e.line.at(s),t=e.line.tan(s);return {x:p[0]-t[1]*off*dir,z:p[1]+t[0]*off*dir,yaw:Math.atan2(t[0]*dir,t[1]*dir),t:mul(t,dir)};}
   endS(e,dir){return dir>0?e.s1:e.s0;}startS(e,dir){return dir>0?e.s0:e.s1;}endNode(e,dir){return dir>0?e.b:e.a;}
   // the vehicle models in use (people.js Cars' rotating pool): new cars and new parked rows come from these
   setTypes(types){this.types=types;this.typeW=types.reduce((a,t)=>a+(t.weight||1),0);}
