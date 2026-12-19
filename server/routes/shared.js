@@ -93,7 +93,10 @@ function follow(persona, reply, asked, final = false, tags = null) {
   const gave = ft.deadEnd(reply) || ft.givesUpOnInfo(reply);
   const left = Array.isArray(tags) ? ft.untriedSources(tags.map(String)) : null;
   const search = gave && (!left || left.length) ? (left ? ft.REMAINING_ROUND(gave, left, asked) : ft.SEARCH_ROUND(gave, asked)) : '';
-  const out = { check: said ? ft.CHECK_ROUND(said) : search, ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
+  // A maybe about a note / email it could open itself (worker #484): the app gets the look-first round. The app sends tag names
+  // only, so any READ_NOTE in its reply counts as the notes being read.
+  const look = !said && !search && Array.isArray(tags) ? ft.unopenedLook(reply, asked, { tags: tags.map(String), persona }) : null;
+  const out = { check: said ? ft.CHECK_ROUND(said) : search || (look ? ft.LOOK_FIRST_ROUND(look) : ''), ask: asks ? ft.ASK_ROUND(asks) : '', scheduled: false };
   if (search) out.search = search;
   return out;
 }

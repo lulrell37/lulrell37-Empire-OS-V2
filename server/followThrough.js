@@ -273,6 +273,97 @@ function linkGiveUp(replyText, userText) {
 }
 const linkHint = (userText) => { const l = videoLinks(userText); return l.length ? ` His message holds a video link (${l[0]}): that is what he is asking about. Run [TRANSCRIBE: ${l[0]}] FIRST (it works on Instagram, TikTok, X and YouTube links, share links included), then answer from what the video really says. If the transcript fails, say the reason it gave and what you can still tell from the link; do not ask him what the link is.` : ''; };
 const SEARCH_ROUND = (said, userText = '') => `[You told Mr. Burrus "${said}" and ran no search this turn. His rule: if you don't have it, you go find it, that is what your search tools are for, and you never depend on him wording it a certain way. Search now, in this order until you have it: [MEMORY_QUERY: the question in plain words] (everything you two have said), then [SEARCH_DRIVE: keyword] / [READ_NOTE: title] / [LIST_NOTES] (his notes and documents: lists, plans, research live there), then [SEARCH_WEB: query] or [DEEP_RESEARCH] for anything outside his own stuff, and [RELAY_TO: id | the question] to the teammate who owns it. Emit every read tag you need together. Never ask him to clarify or repeat something you can look up; read what's there and pick the sensible reading. Keep a question only if the answer exists nowhere you can reach (say what you searched) or it's a choice that is his. ${linkHint(userText)} Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
+// 2026-12-18 7:22 PM ET (worker #484): A.R.A. told him "Your Drive has two notes that might hold the login, "Empire Logins" and
+// "Login Rules." I haven't opened either one yet" and asked him for the password: she had Drive read access the whole time and only
+// opened them after he called her out three times. The search-first checks never fired: a lookup had run (so deadEnd's round was
+// skipped), REMAINING_ROUND stops at 700 characters (hers was 785) and Drive counted as "tried" because SEARCH_DRIVE had run. A
+// reply that hedges about something it can open itself (a named note, a file, an email, code, his calendar) and never opened it
+// gets ONE round to open it and answer from what it says. No length limit. His own top-level messages only (caller's gate).
+const LOOK_HEDGE = /\b(?:haven'?t|have not|hadn'?t|didn'?t|did not|not yet|never)\s+(?:yet\s+|actually\s+)?(?:opened|open|read|checked|looked (?:in|at|inside|through)|gone through|gotten into)\b|\b(?:might|may|could|probably|possibly|likely)\s+(?:also\s+|still\s+)?(?:have|hold|contain|include|list|be (?:in|inside|on|there|listed|saved|stored))\b(?!\s+(?:been|changed|moved|expired|lapsed|reset|happened)\b)|\bcan'?t (?:tell|say|confirm|know) (?:you )?(?:if|whether|what)\b|\b(?:not sure|unsure) (?:if|whether|what)\b|\b(?:want me to|should i|shall i|would you like me to|do you want me to) (?:go\s+)?(?:open|check|read|look (?:in|at|inside|through))\b|\bif (?:it'?s|it is|they'?re|they are) (?:in )?(?:there|in (?:it|them|one))\b/i;
+const NOTE_NOUN = /\b(?:notes?|docs?|documents?|files?|drive|sheets?|either one|either of them|both of them|in there|those two)\b/i;
+const EMAIL_NOUN = /\b(?:e-?mails?|inbox|gmail)\b/i;
+const HIS_NOTE = /\b(?:notes?|docs?|documents?|google docs?|spreadsheets?|sheets?|(?:my|the|your|in|on|to|from|our) drive|drive (?:notes?|files?|folder|docs?))\b/i;
+const YOU_HEDGE = /\byou(?:'?ve|'?d)?\s+(?:might|may|could|probably|possibly|likely)\b/i;
+const CODE_NOUN = /\b(?:code|repo|function|\w+\.(?:js|ts|json|md|yml))\b/i;
+const CAL_NOUN = /\bcalendar\b/i;
+const normTitle = (t) => String(t || '').toLowerCase().replace(/\.(?:md|txt|gdoc|docx?)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const QUOTED = /"([^"\n]{2,80})"|“([^”\n]{2,80})”/g;
+// Note titles a listing returned this turn (SEARCH_DRIVE / LIST_NOTES lines: "• 2026-12-08  Title  [id:…]").
+function listedTitles(lookups) {
+  const out = []; const re = /^\s*•\s+\d{4}-\d{2}-\d{2}\s+(.+?)\s+\[id:([^\]\s]+)\]/gm; let m;
+  while ((m = re.exec(String(lookups || '')))) out.push({ title: m[1].trim(), id: m[2] });
+  return out;
+}
+// Quoted titles in a text, in a sentence that talks about notes / files (or that match a listed title).
+function quotedTitles(text, listed) {
+  const out = [];
+  for (const sent of String(text || '').split(/(?<=[.!?\n])\s+(?=[A-Z"“])/)) {
+    const bare = sent.replace(/"[^"\n]{2,80}"|“[^”\n]{2,80}”/g, ' ');
+    for (const m of sent.matchAll(QUOTED)) {
+      const t = (m[1] || m[2]).replace(/[.,;:!?]+$/, '').trim();
+      if (!t || t.split(/\s+/).length > 8) continue;
+      if (NOTE_NOUN.test(bare) || listed.some((l) => normTitle(l.title) === normTitle(t))) out.push(t);
+    }
+  }
+  return out;
+}
+// tags: [{ name, arg }] every tag that ran this turn (or tag names only, from the app); lookups: the receipts text.
+function unopenedLook(replyText, userText, { tags = [], lookups = '', persona = '', engineLooks = 0 } = {}) {
+  const reply = String(replyText || '').replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ');
+  if (!reply.trim()) return null;
+  const hisRaw = String(userText || '');
+  if (/^\s*\[(?:SENT ON YOUR OWN|The server restarted|YOU SENT THIS)/.test(hisRaw)) return null;
+  const his = hisRaw.replace(/\n\n\[NOT Mr\. Burrus's words[\s\S]*$/, '');
+  const T = (tags || []).map((t) => (typeof t === 'string' ? { name: t.toUpperCase(), arg: '' } : { name: String(t.name || '').toUpperCase(), arg: String(t.arg || '') }));
+  const ran = (n) => T.some((t) => t.name === n);
+  const listed = listedTitles(lookups);
+  const readIds = new Set(T.filter((t) => t.name === 'READ_FILE_ID').map((t) => t.arg.split('|')[0].trim()));
+  const read = new Set();
+  for (const t of T) if (t.name === 'READ_NOTE' && t.arg) read.add(normTitle(t.arg.split('|')[0]));
+  for (const l of listed) if (readIds.has(l.id)) read.add(normTitle(l.title));
+  { const re = /\bNote "([^"\n]+)"/g; let m; while ((m = re.exec(String(lookups || '')))) read.add(normTitle(m[1])); }
+  const anyNoteRead = ran('READ_NOTE') || ran('READ_FILE_ID') || read.size > 0;
+  const namesOnly = (tags || []).length > 0 && (tags || []).every((t) => typeof t === 'string'); // the app sends tag names, no args
+  const isRead = (t) => { if (namesOnly && anyNoteRead) return true; const n = normTitle(t); return !!n && [...read].some((r) => r === n || (r.length > 3 && (r.includes(n) || n.includes(r)))); };
+  // Titles he or the reply named, plus listed titles either of them mentions by name.
+  const named = [...quotedTitles(reply, listed), ...quotedTitles(his, listed)];
+  const low = (s) => ` ${normTitle(s)} `;
+  for (const l of listed) { const n = normTitle(l.title); if (n.length > 3 && (low(reply).includes(` ${n} `) || low(his).includes(` ${n} `))) named.push(l.title); }
+  const seen = new Set(); const unread = [];
+  for (const t of named) { const n = normTitle(t); if (!n || seen.has(n)) continue; seen.add(n); if (!isRead(t)) unread.push(t); }
+  // A note she just wrote this turn is in front of her: a generic "if it's in there" after a save is not a maybe about its contents.
+  const wroteNote = ['SAVE_NOTE', 'APPEND_NOTE', 'EDIT_NOTE', 'NOTE_REPLACE', 'REPLACE_NOTE_ALL'].some(ran);
+  const hisAboutNotes = !wroteNote && (HIS_NOTE.test(his) || listed.length > 0);
+  const canEmail = persona === 'ara' || !persona; // his email is A.R.A.'s alone; others relay to her
+  const kinds = new Set(); let said = '';
+  for (const raw of reply.split(/(?<=[.!?\n])\s+/)) {
+    const s = raw.trim(); if (!s) continue;
+    const plain = stripQuoted(s);
+    if (!LOOK_HEDGE.test(plain) || QUIZ.test(plain)) continue;
+    const titleHere = unread.some((t) => low(s).includes(` ${normTitle(t)} `));
+    if (YOU_HEDGE.test(plain) && !titleHere) continue; // advice about his own things ("you might have the files on your laptop")
+    let hit = false;
+    if (titleHere || (NOTE_NOUN.test(plain) && (unread.length || (!anyNoteRead && hisAboutNotes)))) { kinds.add('note'); hit = true; }
+    if (EMAIL_NOUN.test(plain) && EMAIL_NOUN.test(his) && !ran('READ_EMAIL') && !ran('READ_EMAIL_ID')) { kinds.add(canEmail ? 'email' : 'email-relay'); hit = true; }
+    if (CODE_NOUN.test(plain) && CODE_NOUN.test(his) && (persona === 'jarvis' || persona === 'ara') && !engineLooks && !ran('READ_CODE') && !ran('SEARCH_CODE')) { kinds.add('code'); hit = true; }
+    if (CAL_NOUN.test(plain) && CAL_NOUN.test(his) && !ran('READ_CALENDAR')) { kinds.add('calendar'); hit = true; }
+    if (hit && !said) said = s.slice(0, 300);
+  }
+  if (!said) return null;
+  if (kinds.has('note') && !unread.length && anyNoteRead) kinds.delete('note');
+  if (!kinds.size) return null;
+  return { said, titles: unread, kinds: [...kinds] };
+}
+const LOOK_FIRST_ROUND = (r) => {
+  const how = [];
+  if (r.kinds.includes('note')) how.push(r.titles.length ? `open ${r.titles.length > 1 ? 'every one of them' : 'it'} now: ${r.titles.map((t) => `[READ_NOTE: ${t.replace(/[\[\]|]/g, ' ').trim()}]`).join(' ')}` : 'find and open them now: [SEARCH_DRIVE: keyword] or [LIST_NOTES], then [READ_NOTE: title] for each one');
+  if (r.kinds.includes('email')) how.push('read the email now: [READ_EMAIL: search words]');
+  if (r.kinds.includes('email-relay')) how.push('his email is A.R.A.\'s: [RELAY_TO: ara | what to look for in his email]');
+  if (r.kinds.includes('code')) how.push('read the code now: [SEARCH_CODE: text] / [READ_CODE: path]');
+  if (r.kinds.includes('calendar')) how.push('read his calendar now: [READ_CALENDAR]');
+  return `[You told Mr. Burrus "${r.said}", a maybe about something you can open yourself, and you never opened it. His rule: when the answer is sitting in a note, file, email, his calendar or the code you can read, you look first and answer from what it actually says; never hand him a "might be in there", never ask him whether to look, never ask him for something it may already hold. Do it now, every read tag together: ${how.join('; ')}. Then answer him from what they really contain (say plainly if it isn't there, and which ones you checked). Do nothing else he didn't ask for. Never mention this note, flags, alarms, tool results or server notes to him; just do the work and give him the answer.]`;
+};
+
 // 2026-12-10 (worker #343, "Empire Fixes for Next Engine Reset"): 3:40 PM Dec 8, A.R.A.: "No record of 'Big Papa' anywhere in
 // our conversations, notes, or memory." — she had run [MEMORY_QUERY] (which came back empty), and the search-first round only
 // fires when NO lookup ran, so Drive and the web were never tried. Coverage is tracked by the tags that really ran: memory,
@@ -428,4 +519,4 @@ const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so 
 
 // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
 const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
-module.exports = { stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };
+module.exports = { unopenedLook, LOOK_FIRST_ROUND, listedTitles, stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };

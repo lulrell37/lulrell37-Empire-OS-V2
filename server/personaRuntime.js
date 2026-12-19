@@ -1404,10 +1404,12 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     if (ft.enabled() && !findTags(replies.join('\n')).length) {
       const said = ft.promisedWork(stripCues(stripTags(reply))) || ft.offersToDo(stripCues(stripTags(reply)));
       const gaveUp = !said && ft.givesUpOnInfo(stripCues(stripTags(reply)));
-      if (said || gaveUp) {
+      // A maybe about a note / email it could open itself (worker #484): open it and answer from it.
+      const look = !said && !gaveUp && ft.unopenedLook(stripCues(stripTags(reply)), message, { persona: id });
+      if (said || gaveUp || look) {
         if (T) T.step('Doing it now');
         messages.push({ role: 'assistant', content: reply });
-        messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : ft.SEARCH_ROUND(gaveUp, message) });
+        messages.push({ role: 'user', content: said ? ft.DO_NOW_ROUND(said) : gaveUp ? ft.SEARCH_ROUND(gaveUp, message) : ft.LOOK_FIRST_ROUND(look) });
         reply = await chatAs(p.api, p.model, sys, messages, { maxTokens: 2500, fallback: id !== 'ara', sub: id === 'ara', job: 'ara turn', claudeModel: relayModel });
         replies.push(reply);
         const inj2 = await runInjections(reply, id, { convo, depth, sink, asked, chain, track: T });
@@ -2236,6 +2238,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         const lg = ft.linkGiveUp(stripCues(stripTags(reply)), userText);
         if (lg) await extraRound(ft.SEARCH_ROUND(lg, userText), 'Reading the link');
       } catch (e) { console.error(`follow through failed: link round: ${e.message}`); }
+    }
+    // A maybe about something she can open herself ("two notes that might hold the login… I haven't opened either one yet",
+    // 2026-12-18 7:22 PM ET, worker #484): open it and answer from it. Any reply length; a lookup earlier this turn doesn't excuse it.
+    if (cantEligible) {
+      try {
+        const lk = ft.unopenedLook(reply, userText, { tags: findTags(replies.join('\n')), lookups: looked.join('\n\n'), persona, engineLooks });
+        if (lk) await extraRound(ft.LOOK_FIRST_ROUND(lk), 'Opening it to check');
+      } catch (e) { console.error(`follow through failed: look-first round: ${e.message}`); }
     }
     // A dead end ("I don't have that", "which one do you mean?") with no search behind it: search first (2026-12-02).
     if (cantEligible && !looked.length && !findTags(reply).length) {
