@@ -339,7 +339,7 @@ sign walk missed 1 of 4 runs, passed the rest. NOT measured on a real phone or t
 - The checks stop at 1,500 MB free: run one at a time with a pause between.
 - A push to main now would start the paid APK build (src/screens/*, src/services/* changed on this branch) unless it is held back.
 
-## Done 2026-12-19: "i cant get into my house or garage", and more lag work (cloud session; NOT published yet)
+## Done 2026-12-19: "i cant get into my house or garage", and more lag work (cloud session; PUBLISHED from Replit 2026-12-19 01:34 UTC, live code a/84e5332464d0869d.js)
 Done in a cloud session with no Replit workspace: the live release (empire-city.tar.gz) was unpacked and rebuilt with `js-build.mjs`,
 so the code was checked against the real models, but **it is not published**. To ship: from his workspace, pull the branch, then
 `server/scripts/publish-city.sh` (models are only there).
@@ -378,6 +378,11 @@ so the code was checked against the real models, but **it is not published**. To
 - test-mobile: cars stopped in the tap test (he starts in a live lane; a car ran him over since traffic drives on the right).
 
 ## Next step (current, 2026-12-18 night)
+**2026-12-19:** (a)-(c) below are done and live. NOW: (d) the new places to travel to (REQUESTS section 4, NOT STARTED ones).
+The originals are in his PRIVATE repo `lulrell37/empire-city-assets`; 60 of 759 files in assets/models are still missing from it and from
+main (21 character files incl. the current ara / atlas, 38 interior mk_* / potted_*, socialAnims.glb; compared by git hash). Offered, he said
+"i dont have time for that right now": upload those 60, then a GitHub workflow that builds and publishes the city on a push to main, so the
+Claude app can ship game updates without Replit. The main repo is PUBLIC: never put originals there. Ask him before doing either.
 **NEW ORDER (owner, 2026-12-18 evening; replaces "finish everything, then publish"):** "only places that matter. Lets finish what was running and fix
 the slowness so we can do a demo launch to see everythig so far, while im checking out the next thing is to start on the rest of the places
 to travel to. The rest of the people can wait". So: (a) A.R.A.'s sleeve + the Create-A-Sim sliders; (b) the slowness (draw calls ~710 vs 260);
