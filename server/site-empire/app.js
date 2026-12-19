@@ -30,6 +30,24 @@
       send(f).then(function () { if (f.closest('dialog')) setTimeout(function () { dlg.close(); }, 1400); });
     });
   });
+  // Home: "Tour the Empire" opens the map of buildings (also at #tour).
+  var tour = document.getElementById('tourdlg');
+  function openTour() { if (!tour) return; if (tour.showModal) tour.showModal(); else tour.setAttribute('open', ''); }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-tour]')) { e.preventDefault(); openTour(); }
+  });
+  if (location.hash === '#tour') openTour();
+  // Church: the QR code is drawn from the link it sits under, so changing the link changes the code.
+  document.querySelectorAll('[data-qr-for]').forEach(function (box) {
+    var link = document.getElementById(box.getAttribute('data-qr-for'));
+    if (!link || typeof qrcode !== 'function') return;
+    try {
+      var qr = qrcode(0, 'M');
+      qr.addData(link.href);
+      qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    } catch (err) { box.textContent = link.href; }
+  });
   // Pause the motivation clips that aren't on screen.
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (es) {
