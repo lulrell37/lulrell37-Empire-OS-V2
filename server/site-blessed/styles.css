@@ -134,3 +134,4 @@ a.soon:hover { text-decoration: underline; }
 .shop-note:empty { display: none; }
 [hidden] { display: none !important; }
 .product-card .desc { color: var(--muted); font-size: .92rem; margin: 0 0 .8rem; }
+.product-card .colors { color: var(--cream); font-size: .9rem; font-weight: 600; margin: 0 0 .5rem; letter-spacing: .02em; }

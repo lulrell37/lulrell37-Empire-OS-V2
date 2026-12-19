@@ -50,6 +50,11 @@
     c.appendChild(pic);
     c.appendChild(el('h3', null, String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title));
     if (p.description) String(p.description).split(/\n\s*\n/).forEach(function (t) { c.appendChild(el('p', 'desc', t.trim())); });
+    // Every colorway in plain sight, not only inside a dropdown (a one-color shirt has no dropdown at all).
+    var named = function (a) { return (a || []).map(function (x) { return String(x || '').trim(); }).filter(Boolean); };
+    var cols = named(p.colors), bks = named(p.backs);
+    if (cols.length) c.appendChild(el('p', 'colors', (cols.length > 1 ? 'Colors: ' : 'Color: ') + cols.join(' · ')));
+    if (bks.length) c.appendChild(el('p', 'colors', 'Back print: ' + bks.join(' · ')));
     var price = el('p', 'price', p.priceMax > p.price ? 'From ' + money(p.price) : money(p.price));
     c.appendChild(price);
     var vs = p.variants || [];

@@ -41,4 +41,19 @@ assert.throws(() => P.singleFile(out, { ...files, 'site.js': '' }, { items: [{}]
 assert.throws(() => P.singleFile(out, files, { items: [] }), /no shirts/, 'an empty shop is refused');
 assert.throws(() => P.singleFile('<html><body></body></html>', files, { items: [{}] }), /changed shape/, 'a changed page is refused');
 assert(!P.SINGLE.includes(`${path.sep}server${path.sep}`), 'single page lives outside server/');
+
+// The committed preview carries his 4 named shirts and their 7 colorways, each shown in plain text on the card
+// (not only inside a dropdown: the one-color Dove Logo has no dropdown at all).
+const shipped = JSON.parse(fs.readFileSync(path.join(P.OUT, 'api', 'products'), 'utf8')).items;
+const want = { 'Blessed Visionary Doves Fly': ['Black', 'White'], 'Blessed Visionary Mark 11:24': ['Black', 'White'],
+  'Blessed Visionary Dove Logo': ['White'], 'Blessed Visionary Basic Tee': ['White', 'Black'] };
+assert.deepStrictEqual(shipped.map((x) => x.title).sort(), Object.keys(want).sort(), 'exactly his four titles, as he named them');
+for (const it of shipped) assert.deepStrictEqual([...it.colors].sort(), [...want[it.title]].sort(), `${it.title} colorways`);
+assert.strictEqual(shipped.reduce((n, x) => n + x.colors.length, 0), 7, '7 colorways in all');
+const siteJs = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
+assert(/'Colors: ' : 'Color: '/.test(siteJs) && /'Back print: '/.test(siteJs), 'colors and back prints are written on the card');
+assert(/filter\(Boolean\)/.test(siteJs.slice(siteJs.indexOf('var named'), siteJs.indexOf('var cols'))), 'a blank color never shows as an empty name');
+assert(!/innerHTML/.test(siteJs), 'shop text goes in with textContent only');
+const single = fs.readFileSync(P.SINGLE, 'utf8');
+assert(single.includes("'Colors: ' : 'Color: '"), 'the single preview page is rebuilt with the colors line');
 console.log('test-blessed-preview: ok');
