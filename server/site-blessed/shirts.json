@@ -1,0 +1,77 @@
+{
+  "_note": "Blessed Visionary shirts on the website (owner, 2026-12-19). Titles exactly as Mr. Burrus named them; descriptions are S.C.R.I.B.E.'s locked copy, verbatim. 'match' = words a Printify product title must contain (all of them) to belong to the shirt; 'printify' = exact Printify product ids instead (use it when a title doesn't say which shirt it is). Two more shirts are coming from him. The shop stays hidden until app_settings.blessed_shop = 'on' (his photos go in first). A 'printify' entry can carry 'back' (the back-print color that product is printed with); title-matched products get it from a back-print color named in their title. Basic Tee ids checked against the Printify mockups 2026-12-19: White Basic = white/pink head, the two 'Black Tee' products = black/pink head and black/green head; no gray-head product yet. Doves Fly Black is the Printify product titled 'Copy of Unisex Heavy Cotton Tee' (6b244991d86520eb000e64ff; its front mockup checked 2026-12-19 by job #494: the Doves Fly design on a black tee), so it is listed by id and keeps his title on the site. The shop SHOWS by default since job #494 (his order 2026-12-19: 'take it from draft status and turn it into showing on the site'); app_settings.blessed_shop = 'off' (or [BLESSED_SHOP: off]) hides it.",
+  "shirts": [
+    {
+      "key": "doves-fly",
+      "title": "Blessed Visionary Doves Fly",
+      "colors": [
+        "White",
+        "Black"
+      ],
+      "match": [
+        "doves fly"
+      ],
+      "description": "Some things you carry. This one carries you. The Doves Fly tee is a quiet reminder that peace isn't something you wait for — it's something you walk in. Clean print, soft against the chest, built for the days you need to remember you're covered before you even step outside. Available in White and Black.",
+      "printify": [
+        {
+          "id": "6b244991d86520eb000e64ff",
+          "color": "Black"
+        }
+      ]
+    },
+    {
+      "key": "mark-11-24",
+      "title": "Blessed Visionary Mark 11:24",
+      "colors": [
+        "Black",
+        "White"
+      ],
+      "match": [
+        "mark 11:24"
+      ],
+      "description": "\"Therefore I say unto you, What things soever ye desire, when ye pray, believe that ye receive them, and ye shall have them.\" — Mark 11:24 (KJV). Faith isn't a feeling, it's a decision you wear. This tee puts the verse that built the whole Blessed Visionary mindset right on your chest — so every time you look down, you remember what you already believed before it showed up. Available in Black and White."
+    },
+    {
+      "key": "dove-logo",
+      "title": "Blessed Visionary Dove Logo",
+      "colors": [
+        "White"
+      ],
+      "match": [
+        "dove logo"
+      ],
+      "description": "The mark of the brand. Simple, clean, no noise — just the dove that says you see where you're going before anyone else does. This is the one you wear when you don't need to say anything else. Currently available in White."
+    },
+    {
+      "key": "basic-tee",
+      "title": "Blessed Visionary Basic Tee",
+      "colors": [
+        "Black",
+        "White"
+      ],
+      "backPrint": [
+        "Pink",
+        "Green",
+        "Gray"
+      ],
+      "match": [
+        "basic"
+      ],
+      "description": "Sometimes the plainest piece says the most. The Basic Tee is your everyday — built to move with you, train with you, grind with you — with a line-drawn head on the back in Pink, Green, or Gray, a small signature that says the vision is personal, even when the shirt is simple. Available in Black or White, with your choice of back print color.",
+      "printify": [
+        {
+          "id": "6b24675929c8cd23cb0fff92",
+          "back": "Pink"
+        },
+        {
+          "id": "6b2468947521aeec0e0e2252",
+          "back": "Pink"
+        },
+        {
+          "id": "6b246f67df0a4e984902be41",
+          "back": "Green"
+        }
+      ]
+    }
+  ]
+}

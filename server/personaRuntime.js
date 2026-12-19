@@ -417,7 +417,7 @@ const PERSONA_EXTRA_TOOLS = {
  - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key.`,
 };
 
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./blessedShop').BLESSED_SHOP_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.woke = require('./wokeTheory').THEORY_TOOLS + `\n - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
@@ -544,7 +544,7 @@ const KEY_LINES = /^ - \[(GROQ_KEY|BROWSER_KEY)/;
 function araGroupText(k) {
   switch (k) {
     case 'trading': return section(...TRADING) + '\n' + require('./talonStrategies').TOOLS.replace('Only on his own message.', 'Only on his own message; you can set it yourself or pass it to T.A.L.O.N.');
-    case 'shops': return [require('./etsy').ETSY_TOOLS, require('./etsyEdit').ETSY_EDIT_TOOLS, require('./printify').PRINTIFY_TOOLS, require('./shopify').SHOPIFY_TOOLS].join('\n');
+    case 'shops': return [require('./etsy').ETSY_TOOLS, require('./etsyEdit').ETSY_EDIT_TOOLS, require('./printify').PRINTIFY_TOOLS, require('./blessedShop').BLESSED_SHOP_TOOLS, require('./shopify').SHOPIFY_TOOLS].join('\n');
     case 'ads': return require('./elevenCreative').ELEVEN_TOOLS_TEXT;
     case 'video': return [require('./autoClip').AUTO_CLIP_TOOLS, require('./rawEdit').RAW_EDIT_TOOLS, require('./scribeVoice').VOICE_TOOLS].join('\n');
     case 'websites': return require('./siteDesk').SITE_TOOLS;
@@ -1007,6 +1007,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'GROQ_KEY' && arg && ['jarvis', 'ara'].includes(persona)) {
         try { return (await require('./llm').saveGroqKey(arg)).text; }
         catch (e) { console.error(`groq key failed: ${e.message}`); return `GROQ_KEY failed: ${e.message}`; }
+      }
+      if (name === 'BLESSED_SHOP') {
+        // The shirt shop on the Blessed Visionary site (server/blessedShop.js): status, or on / off on his own words.
+        try { return await require('./blessedShop').shopTag(arg, { persona, asked, depth }); }
+        catch (e) { console.error(`blessed shop failed: tag: ${e.message}`); return `BLESSED_SHOP failed: ${e.message}`; }
       }
       if (require('./printify').NAMES.has(name) && (arg || name !== 'PRINTIFY_KEY')) {
         // Print on demand (server/printify.js). Publishing waits on his Confirm tap; drafts never go live.
