@@ -1,0 +1,386 @@
+// Blessed Visionary's shop on its own website (owner, 2026-12-19, through J.A.R.V.I.S.: "wire the
+// Printify print-on-demand integration into this Blessed Visionary build… use that same Printify
+// account… Seven shirts are going on the site" and "checkout scaffolding that will call Printify's
+// create-order API on a sale… Checkout needs a payment processor (Stripe)… build the scaffold and flag
+// that as the real go-live dependency").
+//
+// PRODUCTS: read live from his Printify account (the same token as everything else, server/printify.js),
+// so a shirt created or changed in Printify shows on the site within CACHE_MS with no code change.
+// Only the shirts in server/site-blessed/shirts.json show, each made of the Printify products whose
+// title names it (or its listed ids); nothing zodiac, no "Copy of…", nothing hidden. The whole shop stays
+// hidden until app_settings.blessed_shop = 'on'. Costs never leave the server: only Printify's retail price.
+//
+// CHECKOUT (scaffold, OFF until he turns it on): a Stripe Checkout Session priced from the server's own
+// copy of the product (never the browser's numbers). It opens only when BOTH a Stripe secret key is saved
+// (STRIPE_SECRET_KEY or app_settings.stripe_secret_key) AND app_settings.blessed_checkout = 'live'. On a
+// paid session (Stripe's webhook, signature checked with STRIPE_WEBHOOK_SECRET / app_settings
+// .stripe_webhook_secret) one Printify order is created in the Blessed Visionary shop, once per session.
+// It is NOT sent to production: Printify holds it until he approves it in Printify, so no money is spent
+// on fulfillment without his tap. He's told on A.R.A.'s bot either way; nothing fails in silence.
+const crypto = require('crypto');
+
+const CACHE_MS = 10 * 60e3;
+const PAGE = 50;
+const MAX_PAGES = 4;
+const MAX_QTY = 10;
+const STRIPE = 'https://api.stripe.com/v1';
+
+let httpFetch = (...a) => fetch(...a);
+const _setFetch = (f) => { httpFetch = f; };
+const pf = () => require('./printify');
+const store = () => require('./syncStore');
+
+// ---- which products ---------------------------------------------------------------------------
+const stripHtml = (s) => String(s || '').replace(/<\s*(br|\/p|\/li)\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+function isBlessed(p) {
+  const t = String(p && p.title || '').trim();
+  if (!/^blessed\s+visionary\b/i.test(t)) return false;
+  if (/zodiac|noir/i.test(t)) return false;
+  if (p.visible === false || p.is_deleted) return false;
+  return true;
+}
+const httpsImg = (u) => /^https:\/\/images(-api)?\.printify\.com\//i.test(String(u || ''));
+// Printify's mockups come with a camera label: fronts first, the size chart last.
+function rankImg(src) {
+  const l = (String(src).match(/camera_label=([^&]+)/) || [])[1] || '';
+  if (/^front/.test(l)) return 0;
+  if (/^back/.test(l)) return 1;
+  if (/folded|lifestyle|person|model/.test(l)) return 2;
+  if (/size-chart/.test(l)) return 9;
+  return 5;
+}
+
+// Printify product → what the page may see. No cost, no blueprint or provider ids.
+function shape(p) {
+  const opts = Array.isArray(p.options) ? p.options : [];
+  const valueName = new Map();
+  const optOf = new Map();
+  for (const o of opts) for (const v of (o.values || [])) { valueName.set(v.id, v.title); optOf.set(v.id, String(o.type || o.name || '').toLowerCase()); }
+  const variants = (Array.isArray(p.variants) ? p.variants : [])
+    .filter((v) => v && v.is_enabled !== false && v.is_available !== false && Number(v.price) > 0)
+    .map((v) => {
+      const o = { id: Number(v.id), price: Math.round(Number(v.price)), title: String(v.title || '') };
+      for (const id of (v.options || [])) {
+        const kind = optOf.get(id) || '';
+        if (/color|colour/.test(kind)) o.color = valueName.get(id);
+        else if (/size/.test(kind)) o.size = valueName.get(id);
+      }
+      return o;
+    });
+  if (!variants.length) return null;
+  const enabled = new Set(variants.map((v) => v.id));
+  const imgs = (Array.isArray(p.images) ? p.images : [])
+    .filter((i) => i && httpsImg(i.src) && (!Array.isArray(i.variant_ids) || !i.variant_ids.length || i.variant_ids.some((id) => enabled.has(Number(id)))))
+    .map((i) => ({ src: String(i.src), def: !!i.is_default, rank: rankImg(i.src) }))
+    .sort((a, b) => (b.def - a.def) || (a.rank - b.rank));
+  const images = [...new Set(imgs.filter((i) => i.rank < 9).map((i) => i.src))].slice(0, 4);
+  const prices = variants.map((v) => v.price);
+  const colors = [...new Set(variants.map((v) => v.color).filter(Boolean))];
+  const sizes = [...new Set(variants.map((v) => v.size).filter(Boolean))];
+  const handle = p.external && String(p.external.handle || '');
+  return {
+    id: String(p.id), title: String(p.title).trim(), description: stripHtml(p.description).slice(0, 1200),
+    images, price: Math.min(...prices), priceMax: Math.max(...prices), colors, sizes, variants,
+    etsy: /^https:\/\/(www\.)?etsy\.com\/listing\/\d+/i.test(handle) ? handle : '',
+  };
+}
+
+// ---- the catalog: his named shirts, S.C.R.I.B.E.'s copy ------------------------------------------
+// server/site-blessed/shirts.json holds the shirts (titles exactly as he named them, which Printify
+// products belong to each). The words are read live from the Drive note NOTE_TITLE (S.C.R.I.B.E.'s,
+// "read it live", owner 2026-12-19), section by section; when the note can't be read the copy saved in
+// shirts.json is used, and when neither has one the shirt shows no description (never made-up words).
+const NOTE_TITLE = 'Blessed Visionary — Shirt Descriptions';
+const path = require('path');
+const fs = require('fs');
+const CATALOG = path.join(__dirname, 'site-blessed', 'shirts.json');
+function catalog() {
+  try {
+    const c = JSON.parse(fs.readFileSync(CATALOG, 'utf8'));
+    return (Array.isArray(c.shirts) ? c.shirts : []).filter((x) => x && x.key && x.title);
+  } catch (e) { console.error('blessed shop failed: shirts.json:', e.message); return []; }
+}
+const norm = (t) => String(t || '').toLowerCase().replace(/[‐-―]/g, '-').replace(/\s+/g, ' ');
+const hasAll = (text, words) => Array.isArray(words) && words.length > 0 && words.every((w) => norm(text).includes(norm(w)));
+
+// The note: "1) BLESSED VISIONARY DOVES FLY — White, Black" then the paragraph(s), up to the next
+// numbered heading or a "Colorway count" / "Written by" line. Returns [{ head, text }].
+function parseNote(text) {
+  const out = [];
+  let cur = null;
+  for (const line of String(text || '').replace(/\r/g, '').split('\n')) {
+    const h = line.match(/^\s*(\d{1,2})[).]\s+(.+)$/);
+    if (h && /blessed\s+visionary/i.test(h[2])) { cur = { head: h[2].trim(), lines: [] }; out.push(cur); continue; }
+    if (/^\s*(colorway count|written by)\b/i.test(line)) { cur = null; continue; }
+    if (cur) cur.lines.push(line);
+  }
+  return out.map((x) => ({ head: x.head, text: x.lines.join('\n').trim().replace(/\n{3,}/g, '\n\n') })).filter((x) => x.text);
+}
+async function noteCopy() {
+  try {
+    const t = await require('./google').readDriveNote(NOTE_TITLE, { cap: 50000 });
+    if (!t) return null;
+    if (/\[brief truncated at/.test(t)) throw new Error('the note was cut short');
+    return parseNote(t);
+  } catch (e) { console.error('blessed shop failed: reading the description note:', e.message); return null; }
+}
+// Which note section is this shirt's: its heading holds every match word. Two shirts claiming one
+// section, or one shirt two sections, = nothing attached for those (wrong copy is worse than none).
+function attach(shirts, sections) {
+  const map = new Map();
+  if (!Array.isArray(sections)) return map;
+  for (const sh of shirts) {
+    const hits = sections.filter((s) => hasAll(s.head, sh.match));
+    if (hits.length === 1 && shirts.filter((o) => hasAll(hits[0].head, o.match)).length === 1) map.set(sh.key, hits[0].text);
+  }
+  return map;
+}
+
+// Printify products belonging to a shirt: its exact ids if listed, else titles holding every match word.
+// Listed ids (with the back print each carries) plus any product whose title names the shirt, so a new
+// colorway made in Printify later joins by itself. Returns [{ p, back }].
+function productsFor(sh, all) {
+  const out = new Map();
+  const live = (p) => p && p.visible !== false && !p.is_deleted;
+  for (const e of (Array.isArray(sh.printify) ? sh.printify : [])) {
+    const id = String(e && typeof e === 'object' ? e.id : e);
+    const p = all.find((x) => String(x.id) === id);
+    if (live(p)) out.set(id, { p, back: e && typeof e === 'object' && e.back ? String(e.back) : '' });
+  }
+  for (const p of all) {
+    if (out.has(String(p.id)) || !isBlessed(p) || !hasAll(p.title, sh.match)) continue;
+    const back = (Array.isArray(sh.backPrint) ? sh.backPrint : []).find((c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title)) || '';
+    out.set(String(p.id), { p, back });
+  }
+  return [...out.values()];
+}
+// Several Printify products (a white one, a black one) make one shirt card; each variant remembers its product.
+function merge(sh, prods, copy) {
+  const parts = prods.map(({ p, back }) => ({ p, back, s: shape(p) })).filter((x) => x.s);
+  if (!parts.length) return null;
+  const variants = [];
+  for (const { p, s, back } of parts) for (const v of s.variants) variants.push({ ...v, product: String(p.id), ...(back ? { back } : {}) });
+  const prices = variants.map((v) => v.price);
+  return {
+    id: String(sh.key), title: String(sh.title), description: copy || '',
+    images: [...new Set(parts.flatMap((x) => x.s.images))].slice(0, 6),
+    price: Math.min(...prices), priceMax: Math.max(...prices),
+    colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: [...new Set(variants.map((v) => v.size).filter(Boolean))],
+    variants, etsy: (parts.find((x) => x.s.etsy) || { s: {} }).s.etsy || '',
+  };
+}
+
+let cache = { at: 0, items: null, shop: null };
+async function pickShop() {
+  const saved = String(await store().getSetting('blessed_printify_shop', '') || '').trim();
+  const shops = await pf().api('GET', '/shops.json');
+  const list = Array.isArray(shops) ? shops : [];
+  if (!list.length) throw new Error('no Printify shop on the account');
+  if (saved) {
+    const hit = list.find((s) => String(s.id) === saved);
+    if (!hit) throw new Error(`the saved Blessed Visionary shop (${saved}) isn't on the Printify account any more`);
+    return hit;
+  }
+  // No choice saved: a shop named Blessed Visionary, else the one his products are in (his Etsy-connected one).
+  return list.find((s) => /blessed/i.test(String(s.title || ''))) || list.find((s) => /etsy/i.test(String(s.sales_channel || ''))) || list[0];
+}
+async function fetchAll(shopId) {
+  const out = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const r = await pf().api('GET', `/shops/${shopId}/products.json?limit=${PAGE}&page=${page}`);
+    const data = Array.isArray(r) ? r : (r && Array.isArray(r.data) ? r.data : []);
+    out.push(...data);
+    if (data.length < PAGE || (r && r.last_page && page >= r.last_page)) break;
+  }
+  return out;
+}
+// Every shirt in the catalog that has a Printify product, in catalog order (built whether or not the
+// shop is switched on: checkout and the preview use it).
+let loading = null; // one Printify read at a time: a rush of visitors on a cold cache shares it
+async function products({ fresh = false } = {}) {
+  if (!fresh && cache.items && Date.now() - cache.at < CACHE_MS) return cache.items;
+  if (loading) return loading;
+  loading = load().finally(() => { loading = null; });
+  return loading;
+}
+async function load() {
+  try {
+    const shirts = catalog();
+    const [shop, sections] = await Promise.all([pickShop(), noteCopy()]);
+    const all = await fetchAll(shop.id);
+    const copy = attach(shirts, sections);
+    const items = shirts.map((sh) => merge(sh, productsFor(sh, all), copy.get(sh.key) || String(sh.description || ''))).filter(Boolean);
+    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size };
+    return items;
+  } catch (e) {
+    console.error('blessed shop failed: reading Printify:', e.message);
+    if (cache.items) return cache.items; // the last good list beats an empty shop
+    throw e;
+  }
+}
+// The public list: nothing until he switches the shop on (his photos go in first, owner 2026-12-19).
+async function shopOn() { return String(await store().getSetting('blessed_shop', '') || '').trim().toLowerCase() === 'on'; }
+async function publicProducts() { return (await shopOn()) ? products() : []; }
+const _reset = () => { cache = { at: 0, items: null, shop: null }; };
+
+// ---- checkout (scaffold) ----------------------------------------------------------------------
+async function stripeKey() { return process.env.STRIPE_SECRET_KEY || String(await store().getSetting('stripe_secret_key', '') || ''); }
+async function webhookSecret() { return process.env.STRIPE_WEBHOOK_SECRET || String(await store().getSetting('stripe_webhook_secret', '') || ''); }
+async function checkoutState() {
+  const key = await stripeKey();
+  const on = String(await store().getSetting('blessed_checkout', '') || '') === 'live';
+  if (!key) return { open: false, why: 'no Stripe key saved yet' };
+  if (!on) return { open: false, why: 'checkout not switched on (blessed_checkout)' };
+  if (!(await webhookSecret())) return { open: false, why: 'no Stripe webhook secret saved, so a paid order could not be confirmed' };
+  return { open: true };
+}
+
+function form(obj, prefix = '', out = []) {
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (v && typeof v === 'object') form(v, key, out);
+    else if (v !== undefined && v !== null) out.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(v))}`);
+  }
+  return out.join('&');
+}
+async function stripe(path, body) {
+  const key = await stripeKey();
+  const res = await httpFetch(STRIPE + path, {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/x-www-form-urlencoded' },
+    body: form(body), signal: AbortSignal.timeout(30000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Stripe ${res.status}: ${String((data.error && data.error.message) || 'refused').slice(0, 200)}`);
+  return data;
+}
+
+// Browser says which product / variant / how many; everything else (price, name, picture) is ours.
+async function startCheckout({ product, variant, from, qty }, base) {
+  const st = await checkoutState();
+  if (!st.open) { const e = new Error("checkout isn't open yet"); e.status = 503; throw e; }
+  if (!(await shopOn())) { const e = new Error("checkout isn't open yet"); e.status = 503; throw e; }
+  const items = await products();
+  const p = items.find((x) => x.id === String(product || ''));
+  if (!p) { const e = new Error('that product isn\'t in the shop'); e.status = 400; throw e; }
+  const hits = p.variants.filter((x) => x.id === Number(variant) && (!from || x.product === String(from)));
+  const v = hits.length === 1 ? hits[0] : null; // ambiguous (same variant in two products, no product named) = refuse
+  if (!v) { const e = new Error('that size / color isn\'t available'); e.status = 400; throw e; }
+  const n = (qty === undefined || qty === null || qty === '') ? 1 : Math.floor(Number(qty));
+  if (!(n >= 1 && n <= MAX_QTY)) { const e = new Error(`quantity 1-${MAX_QTY}`); e.status = 400; throw e; }
+  const name = [p.title, v.color, v.size].filter(Boolean).join(' — ');
+  const s = await stripe('/checkout/sessions', {
+    mode: 'payment',
+    success_url: `${base}?order=thanks#shop`,
+    cancel_url: `${base}#shop`,
+    'shipping_address_collection[allowed_countries][0]': 'US',
+    line_items: { 0: { quantity: n, price_data: { currency: 'usd', unit_amount: v.price, product_data: { name: name.slice(0, 250), ...(p.images[0] ? { images: { 0: p.images[0] } } : {}) } } } },
+    metadata: { site: 'blessed', product: v.product, variant: v.id, qty: n },
+  });
+  if (!s || !/^https:\/\/checkout\.stripe\.com\//.test(String(s.url || ''))) throw new Error('Stripe gave no checkout page');
+  return s.url;
+}
+
+// Stripe-Signature: t=<unix>,v1=<hex hmac of "t.rawBody">. 5-minute tolerance; constant-time compare.
+function verifyStripe(raw, header, secret, now = Date.now()) {
+  if (!secret || !header || !Buffer.isBuffer(raw)) return false;
+  const parts = String(header).split(',').map((x) => x.split('='));
+  const t = Number((parts.find((x) => x[0] === 't') || [])[1]);
+  const sigs = parts.filter((x) => x[0] === 'v1').map((x) => x[1]).filter(Boolean);
+  if (!t || !sigs.length || Math.abs(now / 1000 - t) > 300) return false;
+  const want = crypto.createHmac('sha256', secret).update(`${t}.`).update(raw).digest('hex');
+  return sigs.some((s) => s.length === want.length && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(want)));
+}
+
+const clean = (v, n = 120) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+function addressFrom(s) {
+  const ship = (s.shipping_details || (s.collected_information && s.collected_information.shipping_details) || {});
+  const a = ship.address || (s.customer_details && s.customer_details.address) || {};
+  const name = clean(ship.name || (s.customer_details && s.customer_details.name) || '');
+  const [first, ...rest] = name.split(/\s+/);
+  return {
+    first_name: first || 'Customer', last_name: rest.join(' ') || '-', email: clean(s.customer_details && s.customer_details.email, 160),
+    phone: clean(s.customer_details && s.customer_details.phone, 40), country: clean(a.country, 2), region: clean(a.state, 40),
+    address1: clean(a.line1), address2: clean(a.line2), city: clean(a.city, 60), zip: clean(a.postal_code, 20),
+  };
+}
+
+async function tell(text) {
+  try {
+    const tg = require('./telegram');
+    const bot = tg.botFor('ara');
+    if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error("A.R.A.'s bot isn't set up");
+    await bot.sendMessage(tg.OWNER_ID, text);
+  } catch (e) {
+    console.error('blessed shop failed: telling him:', e.message);
+    require('./loud').tellAra(`blessed-shop-${Date.now()}`, text);
+  }
+}
+
+// One Printify order per paid session, ever: the session id is claimed in app_settings before the call.
+// app_settings values are strings: the order list is kept as JSON. An unreadable list throws (never
+// read as empty, which could place a second order for a session already done).
+async function readOrders() {
+  const raw = await store().getSetting('blessed_orders', '');
+  if (raw && typeof raw === 'object') return raw;
+  if (!raw) return {};
+  const v = JSON.parse(String(raw));
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('blessed_orders is not an object');
+  return v;
+}
+const writeOrders = (o) => store().setSetting('blessed_orders', JSON.stringify(o));
+const inFlight = new Set();
+async function onPaid(session) {
+  const id = clean(session.id, 200);
+  const md = session.metadata || {};
+  if (!id || md.site !== 'blessed' || session.payment_status !== 'paid') return 'ignored';
+  if (inFlight.has(id)) return 'duplicate';
+  inFlight.add(id);
+  try {
+    let orders;
+    try { orders = await readOrders(); } catch (e) {
+      console.error('blessed shop failed: reading the order list:', e.message);
+      await tell(`⚠️ Blessed Visionary sale on your website (Stripe ${id.slice(-8)}), but I couldn't read the order list, so I did NOT place the Printify order (to never place it twice). It needs checking by hand.`);
+      return 'failed';
+    }
+    if (orders[id]) return 'duplicate';
+    orders[id] = { at: Date.now(), state: 'creating', product: clean(md.product, 40), variant: Number(md.variant), qty: Number(md.qty) || 1, paid: session.amount_total };
+    await writeOrders(orders);
+    const save = async (patch) => {
+      try { const cur = await readOrders(); cur[id] = { ...(cur[id] || orders[id]), ...patch }; await writeOrders(cur); }
+      catch (e) { console.error('blessed shop failed: saving order state:', e.message); }
+    };
+    const paid = `$${(Number(session.amount_total || 0) / 100).toFixed(2)}`;
+    try {
+      const shop = cache.shop || await pickShop();
+      const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(Number(md.qty) || 1)));
+      const r = await pf().api('POST', `/shops/${shop.id}/orders.json`, {
+        external_id: id, label: `Blessed Visionary site ${id.slice(-8)}`,
+        line_items: [{ product_id: clean(md.product, 40), variant_id: Number(md.variant), quantity: qty }],
+        shipping_method: 1, send_shipping_notification: true, address_to: addressFrom(session),
+      });
+      await save({ state: 'on hold in Printify', printify: r && r.id });
+      await tell(`👕 Blessed Visionary sale on your website: ${paid} paid.\nPrintify order ${r && r.id ? r.id : '(no id returned)'} is waiting ON HOLD for you to approve in Printify; nothing is printed or charged by Printify until you do.`);
+      return 'ordered';
+    } catch (e) {
+      await save({ state: 'failed', error: clean(e.message, 300) });
+      console.error('blessed shop failed: creating the Printify order:', e.message);
+      await tell(`⚠️ Blessed Visionary sale on your website (${paid} paid, Stripe ${id.slice(-8)}), but the Printify order did NOT go in: ${clean(e.message, 300)}. It needs placing by hand in Printify.`);
+      return 'failed';
+    }
+  } finally { inFlight.delete(id); }
+}
+
+async function webhook(raw, header) {
+  const secret = await webhookSecret();
+  if (!verifyStripe(raw, header, secret)) return { status: 400, body: { error: 'bad signature' } };
+  let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch { return { status: 400, body: { error: 'bad body' } }; }
+  if (ev && ev.type === 'checkout.session.completed' && ev.data && ev.data.object) {
+    // Stripe retries until it hears 200: answer at once, place the order after.
+    onPaid(ev.data.object).catch((e) => console.error('blessed shop failed:', e.message));
+  }
+  return { status: 200, body: { received: true } };
+}
+
+module.exports = { readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };

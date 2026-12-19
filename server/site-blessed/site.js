@@ -27,3 +27,66 @@
     });
   });
 })();
+
+// The shop: shirts read live from Printify through api/products. Built with textContent only (no
+// HTML from the server is ever put on the page) and Printify's own https image addresses only.
+(function () {
+  var sec = document.getElementById('shop');
+  if (!sec || !window.fetch) return;
+  var grid = sec.querySelector('.shop-grid');
+  var note = sec.querySelector('.shop-note');
+  var money = function (c) { return '$' + (Number(c) / 100).toFixed(2); };
+  var okImg = function (u) { return /^https:\/\/images(-api)?\.printify\.com\//i.test(String(u || '')); };
+  if (/[?&]order=thanks/.test(location.search)) {
+    note.textContent = "Thank you! Your order is in. You'll get an email when it ships.";
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function card(p, checkoutOpen) {
+    var c = el('article', 'card product-card');
+    var pic = el('div', 'shot');
+    var imgs = (p.images || []).filter(okImg);
+    if (imgs[0]) { var im = el('img'); im.src = imgs[0]; im.alt = p.title; im.loading = 'lazy'; pic.appendChild(im);
+      if (imgs[1]) { pic.addEventListener('mouseenter', function () { im.src = imgs[1]; }); pic.addEventListener('mouseleave', function () { im.src = imgs[0]; }); } }
+    c.appendChild(pic);
+    c.appendChild(el('h3', null, String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title));
+    if (p.description) String(p.description).split(/\n\s*\n/).forEach(function (t) { c.appendChild(el('p', 'desc', t.trim())); });
+    var price = el('p', 'price', p.priceMax > p.price ? 'From ' + money(p.price) : money(p.price));
+    c.appendChild(price);
+    var vs = p.variants || [];
+    var pick = function (color, size, back) { return vs.filter(function (v) { return (!color || v.color === color) && (!size || v.size === size) && (!back || v.back === back); })[0]; };
+    var colorSel, sizeSel, backSel;
+    var row = el('div', 'choose');
+    if ((p.colors || []).length > 1) { colorSel = el('select'); colorSel.setAttribute('aria-label', 'Color'); p.colors.forEach(function (x) { var o = el('option', null, x); o.value = x; colorSel.appendChild(o); }); row.appendChild(colorSel); }
+    if ((p.backs || []).length > 1) { backSel = el('select'); backSel.setAttribute('aria-label', 'Back print'); p.backs.forEach(function (x) { var o = el('option', null, 'Back: ' + x); o.value = x; backSel.appendChild(o); }); row.appendChild(backSel); }
+    if ((p.sizes || []).length) { sizeSel = el('select'); sizeSel.setAttribute('aria-label', 'Size'); p.sizes.forEach(function (x) { var o = el('option', null, x); o.value = x; sizeSel.appendChild(o); }); row.appendChild(sizeSel); }
+    if (row.children.length) c.appendChild(row);
+    var msg = el('p', 'msg');
+    var current = function () { return pick(colorSel ? colorSel.value : null, sizeSel ? sizeSel.value : null, backSel ? backSel.value : null); };
+    var sync = function () { var v = current(); price.textContent = v ? money(v.price) : 'Not available in that combination'; buy.disabled = !v || !checkoutOpen; };
+    var buy = el('button', 'btn', checkoutOpen ? 'Buy now' : 'Coming soon');
+    buy.type = 'button';
+    buy.addEventListener('click', function () {
+      var v = current(); if (!v) return;
+      buy.disabled = true; msg.textContent = 'Opening checkout…';
+      fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: p.id, variant: v.id, from: v.product, qty: 1 }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !/^https:\/\/checkout\.stripe\.com\//.test(String(j.url || ''))) throw new Error(j.error || 'failed'); location.href = j.url; }); })
+        .catch(function (e) { msg.textContent = "Couldn't open checkout (" + e.message + ').'; buy.disabled = false; });
+    });
+    if (colorSel) colorSel.addEventListener('change', sync);
+    if (sizeSel) sizeSel.addEventListener('change', sync);
+    if (backSel) backSel.addEventListener('change', sync);
+    c.appendChild(buy);
+    if (!checkoutOpen) { var join = el('a', 'soon', 'Join the list to hear when it opens'); join.href = '#drop'; c.appendChild(join); }
+    if (/^https:\/\/(www\.)?etsy\.com\/listing\/\d+/i.test(String(p.etsy || ''))) { var e = el('a', 'soon', 'Also on Etsy'); e.href = p.etsy; e.target = '_blank'; e.rel = 'noopener'; c.appendChild(e); }
+    c.appendChild(msg);
+    sync();
+    return c;
+  }
+  fetch('api/products').then(function (r) { return r.json(); }).then(function (j) {
+    var items = (j && j.items) || [];
+    if (!items.length) return;
+    items.forEach(function (p) { grid.appendChild(card(p, !!j.checkout)); });
+    sec.hidden = false;
+    var link = document.querySelector('.nav-shop'); if (link) link.hidden = false;
+  }).catch(function () { /* no shop yet: the page stands without it */ });
+})();

@@ -9,21 +9,40 @@ const Module = require('module');
 const ROOT = path.join(__dirname, '..', 'site-blessed');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-  if (/^https?:/.test(href)) continue;
+  if (/^(https?:|mailto:)/.test(href)) continue;
   if (href.startsWith('#')) { assert.ok(href === '#top' ? html.includes('id="top"') : html.includes(`id="${href.slice(1)}"`), `anchor ${href} has a section`); continue; }
   assert.ok(fs.existsSync(path.join(ROOT, href)), `index.html uses ${href}, which isn't in site-blessed`);
 }
 assert.ok(!/empire os|\bai\b|artificial intelligence/i.test(html), 'the brand site never mentions Empire OS or AI (his rule)');
-assert.ok(/KJV/.test(html), 'scripture is quoted from the KJV');
+assert.ok(/KJV/.test(html), 'the hero verse is labelled KJV');
+assert.ok(!/Every verse is quoted from the King James/.test(html), 'no claim that every verse is KJV: the case carries his chosen wording of Mark 11:24');
+// The current stuff (2026-12-19, job #493): the first drop, his real contact and Instagram, S.C.R.I.B.E.'s copy.
+assert.match(html, /id="first-drop"[\s\S]*Mark 11:24 Mountain Case[\s\S]*\$29\.99[\s\S]*Tough magnetic silicone/);
+assert.match(html, /Faith you can hold in your hand\./);
+assert.match(html, /Wear the vision before the world sees it\./);
+assert.ok(/href="https:\/\/www\.instagram\.com\/tarellb01"/.test(html), 'Instagram link');
+assert.ok(/mailto:tarellburrus@gmail\.com/.test(html), 'his business email');
+assert.ok(!/tarotbursts/i.test(html), 'never the misheard email');
+assert.ok(!/etsy\.com\/listing\/4628223731/.test(html), 'no link to the Etsy draft (a draft is a dead page to the public)');
+assert.ok(!/zodiac/i.test(html), 'one God-focused brand, no zodiac');
+assert.ok(!/\$\d+\.00\b/.test(html), 'no round-number pricing');
+const svg = fs.readFileSync(path.join(ROOT, 'case-mark-11-24.svg'), 'utf8');
+assert.match(svg, /MARK 11:24/); assert.ok(!/<script|on\w+=/i.test(svg), 'the case picture has no script');
 
 const sent = [];
+const mails = [];
+let failMail = false;
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === '../syncStore') return { upsertSyncRow: async (t, id, d) => { sent.push({ t, d }); }, newId: () => 'x' };
+  if (req === './syncStore') return { getSetting: async (k, d) => d, setSetting: async () => {} };
+  if (req === './printify') return { api: async () => { throw new Error('no Printify in this test'); } };
+  if (req === './google') return { readDriveNote: async () => null };
+  if (req === '../google') return { gmailSend: async (m) => { mails.push(m); if (failMail) throw new Error('gmail down'); } };
   if (req === '../telegram') return { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t) => { sent.push({ t }); } }) };
   return load.call(this, req, parent, ...rest);
 };
-const { router, byHost } = require('../routes/blessedSite');
+const { router, byHost, sendConfirmation, confirmationFor } = require('../routes/blessedSite');
 const express = require('express');
 const app = express();
 app.set('trust proxy', true);
@@ -40,6 +59,7 @@ const srv = app.listen(0, async () => {
     let r = await fetch(`${base}/blessed/`); assert.strictEqual(r.status, 200); assert.match(await r.text(), /Wear the <em>vision/);
     r = await fetch(`${base}/blessed`, { redirect: 'manual' }); assert.strictEqual(r.status, 301); assert.strictEqual(r.headers.get('location'), '/blessed/');
     r = await fetch(`${base}/blessed/styles.css`); assert.strictEqual(r.status, 200);
+    r = await fetch(`${base}/blessed/case-mark-11-24.svg`); assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /svg/);
     r = await fetch(`${base}/blessed/README.md`); assert.strictEqual(r.status, 404, 'README not served');
     r = await fetch(`${base}/blessed/..%2Froutes%2FblessedSite.js`); assert.strictEqual(r.status, 404, 'no way out of the folder');
     // The domain gets the site at its root, www too, any case.
@@ -67,6 +87,30 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(sent.length, n, 'the hidden field drops bots quietly');
     for (let i = 0; i < 6; i++) await post({ kind: 'newsletter', email: `a${i}@x.co` });
     assert.strictEqual((await post({ kind: 'newsletter', email: 'z@x.co' })).status, 429, 'rate limited');
+    // The shop: hidden until he turns it on (nothing listed), checkout closed, the webhook needs Stripe's signature.
+    r = await fetch(`${base}/blessed/api/products`); assert.strictEqual(r.status, 200);
+    let j = await r.json(); assert.deepStrictEqual(j.items, []); assert.strictEqual(j.checkout, false);
+    r = await fetch(`${base}/blessed/api/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"product":"doves-fly","variant":1}' });
+    assert.strictEqual(r.status, 503, 'checkout closed');
+    r = await fetch(`${base}/blessed/api/stripe-webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=00' }, body: '{"type":"checkout.session.completed"}' });
+    assert.strictEqual(r.status, 400, 'an unsigned webhook is refused');
+    r = await fetch(`${base}/blessed/shirts.json`); assert.strictEqual(r.status, 404, 'the catalog file isn\'t served');
+    // Confirmation emails: fixed text, never the visitor's words, once per address a day.
+    await new Promise((ok) => setTimeout(ok, 50));
+    assert.ok(mails.some((m) => m.to === 'jay@x.co' && /We got your message/.test(m.subject)), 'contact form confirmation sent');
+    assert.ok(mails.some((m) => m.to === 'fan@x.co' && /on the Blessed Visionary list/.test(m.subject)), 'newsletter confirmation sent');
+    assert.ok(!mails.some((m) => /Wholesale/.test(m.body)), 'the visitor\'s message never goes in the email');
+    assert.ok(!mails.some((m) => m.to === 'b@x.co'), 'a bot gets no email');
+    const evil = confirmationFor({ kind: 'contact', name: '<a href=x>click</a>', message: 'buy pills' });
+    assert.ok(!/click|pills/.test(evil.body + evil.subject));
+    assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'jay@x.co' }), 'already');
+    assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'not an email' }), 'skipped');
+    assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'x@y.co, z@w.co' }), 'skipped', 'one address only');
+    assert.strictEqual(await sendConfirmation({ kind: 'contact', phone: '555' }), 'skipped');
+    failMail = true;
+    assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'retry@x.co' }), 'failed');
+    failMail = false;
+    assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'retry@x.co' }), 'sent', 'a failed send can be tried again');
     console.log('blessed site: all checks passed');
     srv.close(); process.exit(0);
   } catch (e) { console.error(e); srv.close(); process.exit(1); }

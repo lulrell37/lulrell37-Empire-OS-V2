@@ -93,3 +93,44 @@ input:focus, textarea:focus { outline: none; border-color: var(--gold); }
   .contact-form .row { grid-template-columns: 1fr; }
   .hero { min-height: min(80vh, 720px); }
 }
+
+/* The first drop (Mark 11:24 Mountain Case). The picture is a drawn stand-in until the real product photo. */
+.product { display: grid; grid-template-columns: minmax(220px, .8fr) 1.2fr; gap: clamp(2rem, 6vw, 5rem); align-items: center;
+  background: radial-gradient(ellipse at 25% 40%, rgba(216,180,106,.16), transparent 60%); }
+.product-art { display: grid; place-items: center; }
+.product-art img { width: min(300px, 70vw); filter: drop-shadow(0 30px 50px rgba(0,0,0,.6)); transform: rotate(-4deg); transition: transform .4s; }
+.product-art img:hover { transform: rotate(0deg) translateY(-6px); }
+.product p { color: var(--muted); max-width: 560px; }
+.product .tag { font-family: var(--serif); font-style: italic; font-size: 1.4rem; color: var(--cream); margin-top: -.2rem; }
+.specs { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; max-width: 520px; }
+.specs li { background: var(--ink2); border: 1px solid rgba(243,237,226,.08); border-radius: 14px; padding: .8rem 1rem; }
+.specs span { display: block; font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.specs strong { font-size: 1.05rem; }
+a.soon { text-decoration: none; }
+a.soon:hover { text-decoration: underline; }
+.ph-case { position: relative; overflow: hidden; text-decoration: none; background: radial-gradient(circle at 50% 35%, rgba(216,180,106,.22), transparent 65%), #14120f; }
+.ph-case img { position: absolute; left: 50%; top: 8%; width: 46%; transform: translateX(-50%) rotate(-4deg); }
+.ph-case span { position: relative; }
+.reach { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: 2rem; }
+.reach a, .foot .social a { color: var(--gold); text-decoration: none; }
+.reach a:hover, .foot .social a:hover { text-decoration: underline; }
+.foot .social { display: flex; justify-content: center; flex-wrap: wrap; gap: 1.4rem; }
+@media (max-width: 760px) {
+  .product { grid-template-columns: 1fr; }
+  .specs { grid-template-columns: 1fr 1fr; }
+}
+
+/* The shop (live from Printify) */
+.shop .sub { color: var(--muted); margin: 0; }
+.shop-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.product-card .shot { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #f4f1ec; }
+.product-card .shot img { width: 100%; height: 100%; object-fit: cover; }
+.product-card .price { color: var(--cream); font-weight: 600; margin: 0 0 .8rem; }
+.product-card .choose { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .9rem; }
+.product-card select { flex: 1 1 5.5rem; min-width: 0; font: inherit; color: var(--cream); background: var(--ink); border: 1px solid rgba(243,237,226,.18); border-radius: 10px; padding: .55rem .6rem; }
+.product-card .btn { width: 100%; text-align: center; }
+.product-card .btn:disabled { opacity: .55; cursor: default; transform: none; }
+.product-card a.soon { display: block; margin-top: .7rem; }
+.shop-note:empty { display: none; }
+[hidden] { display: none !important; }
+.product-card .desc { color: var(--muted); font-size: .92rem; margin: 0 0 .8rem; }

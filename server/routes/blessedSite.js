@@ -12,16 +12,64 @@ const ROOT = path.join(__dirname, '..', 'site-blessed');
 const HOST = /^(www\.)?blessedvisionary\.com$/i;
 const router = express.Router();
 
+// Per IP, per kind: the forms (6 per 10 min) and checkout (20 per 10 min, someone buying several
+// shirts) never use up each other's tries.
 const hits = new Map();
-function limited(ip) {
+function limited(ip, kind = 'form', max = 6) {
   const now = Date.now();
-  const list = (hits.get(ip) || []).filter((t) => now - t < 10 * 60e3);
+  const key = `${kind}|${ip}`;
+  const list = (hits.get(key) || []).filter((t) => now - t < 10 * 60e3);
   list.push(now);
-  hits.set(ip, list);
+  hits.set(key, list);
   if (hits.size > 5000) hits.clear();
-  return list.length > 6;
+  return list.length > max;
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+
+// Every form a visitor sends gets a "we got it" email from his linked Gmail, like the Empire
+// site's (owner, 2026-12-19: confirmation email on form submissions). The text is fixed (nothing
+// the visitor typed goes in it), so the form can't be used to send spam through his account; one
+// confirmation per address a day and CONFIRM_PER_DAY in all keep it that way.
+const CONFIRM_PER_DAY = Number(process.env.BLESSED_CONFIRM_PER_DAY) || 150;
+const confirmed = { day: '', count: 0, sent: new Set() };
+const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+function confirmationFor(lead) {
+  if (lead.kind === 'newsletter') {
+    return { subject: "You're on the Blessed Visionary list", body: [
+      'Hi,', '',
+      "You're on the list. You'll hear the moment the first drop, the Mark 11:24 Mountain Case, goes live.", '',
+      'Wear the vision before the world sees it.', '',
+      'Blessed Visionary',
+      "If you didn't sign up, ignore this email and nothing more will be sent.",
+    ].join('\n') };
+  }
+  return { subject: 'We got your message — Blessed Visionary', body: [
+    'Hi,', '',
+    "Thanks for reaching out to Blessed Visionary. Your message came through and we'll be in touch soon.", '',
+    'Wear the vision before the world sees it.', '',
+    'Blessed Visionary',
+    "If you didn't fill out a form on our site, you can ignore this email.",
+  ].join('\n') };
+}
+async function sendConfirmation(lead, deps = {}) {
+  const to = String(lead.email || '').toLowerCase();
+  if (!to || !PLAIN_EMAIL.test(to)) return 'skipped';
+  const day = new Date().toISOString().slice(0, 10);
+  if (confirmed.day !== day) { confirmed.day = day; confirmed.count = 0; confirmed.sent = new Set(); }
+  if (confirmed.sent.has(to)) return 'already';
+  if (confirmed.count >= CONFIRM_PER_DAY) { console.error('blessed site failed: confirmation email: daily cap reached'); return 'cap'; }
+  confirmed.sent.add(to); confirmed.count++;
+  try {
+    const send = deps.gmailSend || require('../google').gmailSend;
+    await send({ to, ...confirmationFor(lead) });
+    return 'sent';
+  } catch (e) {
+    confirmed.sent.delete(to);
+    confirmed.count--;
+    console.error('blessed site failed: confirmation email:', e.message);
+    return 'failed';
+  }
+}
 
 router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
   const b = req.body || {};
@@ -55,6 +103,47 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     require('../loud').tellAra(`blessed-form-${lead.created_at}`, text);
   }
   res.json({ ok: true });
+  sendConfirmation(lead).catch(() => {});
+});
+
+// The shop (server/blessedShop.js): shirts read live from his Printify account; checkout stays closed
+// until he saves a Stripe key and turns it on.
+router.get('/api/products', async (req, res) => {
+  const shop = require('../blessedShop');
+  try {
+    const items = await shop.publicProducts();
+    const checkout = await shop.checkoutState().catch(() => ({ open: false }));
+    res.set('Cache-Control', 'public, max-age=120');
+    res.json({ items, checkout: !!checkout.open });
+  } catch (e) {
+    res.status(502).json({ items: [], checkout: false, error: 'the shop is being updated, check back soon' });
+  }
+});
+// Where Stripe sends the buyer back: the brand domain when the request came in on it, else this server's /blessed/.
+function siteBase(req) {
+  if (HOST.test(String(req.hostname || ''))) return 'https://blessedvisionary.com/';
+  const u = (process.env.PUBLIC_URL || (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS.split(',')[0]}` : '')).replace(/\/$/, '');
+  return u ? `${u}/blessed/` : `${req.protocol}://${req.get('host')}/blessed/`;
+}
+router.post('/api/checkout', express.json({ limit: '5kb' }), async (req, res) => {
+  if (limited(req.ip, 'checkout', 20)) return res.status(429).json({ error: 'too many tries — wait a few minutes' });
+  const b = req.body || {};
+  try {
+    const url = await require('../blessedShop').startCheckout({ product: b.product, variant: b.variant, from: b.from, qty: b.qty }, siteBase(req));
+    res.json({ url });
+  } catch (e) {
+    if (!e.status) console.error('blessed shop failed: checkout:', e.message);
+    res.status(e.status || 502).json({ error: e.status ? e.message : "checkout couldn't start, try again in a minute" });
+  }
+});
+router.post('/api/stripe-webhook', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
+  try {
+    const r = await require('../blessedShop').webhook(req.body, req.get('stripe-signature'));
+    res.status(r.status).json(r.body);
+  } catch (e) {
+    console.error('blessed shop failed: stripe webhook:', e.message);
+    res.status(500).json({ error: 'failed' });
+  }
 });
 
 router.get('/', (req, res, next) => {
@@ -75,4 +164,4 @@ function byHost(req, res, next) {
   return router(req, res, next);
 }
 
-module.exports = { router, byHost, HOST, ROOT };
+module.exports = { router, byHost, HOST, ROOT, sendConfirmation, confirmationFor };
