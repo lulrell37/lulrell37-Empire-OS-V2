@@ -235,11 +235,11 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   assert.deepStrictEqual(Object.keys(r.body.state.contacts.tarell).sort(), ['npc:1', 'npc:4'], 'a save without contacts keeps them');
 
   // a live phone call with someone he met: their prompt (no hidden MOOD line: it would be said out loud), then what was said goes in the thread
-  const call = async (body) => (await fetch(`http://127.0.0.1:${srv.address().port}/game/npc/npc:77/call`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ player: 'tarell', contact: { name: 'Nia', gender: 'female', age: 28 }, ...body }) })).json();
-  let c = await call({ rel: { friend: 60 } }); const before = grokCalls.length;
-  assert.ok(/You are Nia, a 28-year-old woman/.test(c.instructions) && /on the phone/.test(c.instructions) && /good friends/.test(c.instructions) && !/MOOD:/.test(c.instructions));
-  assert.deepStrictEqual(await call({ you: 'You free tonight?', them: 'Yeah, come through.' }), { ok: true });
-  c = await call({}); assert.ok(/You free tonight\?\nNia: Yeah, come through\./.test(c.instructions), 'the next call remembers this one'); assert.strictEqual(grokCalls.length, before, "no server Grok call");
+  const liveCall = async (body) => (await fetch(`http://127.0.0.1:${srv.address().port}/game/npc/npc:77/call`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ player: 'tarell', contact: { name: 'Nia', gender: 'female', age: 28 }, ...body }) })).json();
+  let lc = await liveCall({ rel: { friend: 60 } }); const liveStart = grokCalls.length;
+  assert.ok(/You are Nia, a 28-year-old woman/.test(lc.instructions) && /on the phone/.test(lc.instructions) && /good friends/.test(lc.instructions) && !/MOOD:/.test(lc.instructions));
+  assert.deepStrictEqual(await liveCall({ you: 'You free tonight?', them: 'Yeah, come through.' }), { ok: true });
+  lc = await liveCall({}); assert.ok(/You free tonight\?\nNia: Yeah, come through\./.test(lc.instructions), 'the next call remembers this one'); assert.strictEqual(grokCalls.length, liveStart, "no server Grok call");
 
   srv.close();
   console.error = origErr;
