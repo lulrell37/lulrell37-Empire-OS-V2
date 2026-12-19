@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// Builds a static preview of the Blessed Visionary site (server/site-blessed) into
+// preview/blessed-visionary/, so Mr. Burrus can open the site in a browser before it ships
+// (owner, 2026-12-19: "give me a link so I can just look at it instead of photos").
+//
+// The page files are copied as they are. The shop's api/products is a snapshot made with the
+// SAME code the server uses (server/blessedShop.js: catalog, productsFor, merge, attach), from his
+// live Printify products and S.C.R.I.B.E.'s description note, so the shirts look exactly as they
+// will once the site is live. Checkout stays closed and no Etsy links (as on the server's default).
+// The preview page carries a "Preview" ribbon and its forms say they are a preview (nothing is sent).
+// preview/ is outside server/, so the live server never serves or downloads it.
+//
+// Usage: PRINTIFY_TOKEN=… node scripts/blessed-preview.js [--products file.json] [--note note.txt]
+//   --products: Printify products JSON (an array) instead of reading Printify
+//   --note: the description note's text instead of none (shirts.json's copy is used then)
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const SRC = path.join(ROOT, 'server', 'site-blessed');
+const OUT = path.join(ROOT, 'preview', 'blessed-visionary');
+const SHOP = require(path.join(ROOT, 'server', 'blessedShop.js'));
+const COPY = ['index.html', 'styles.css', 'site.js', 'logo.svg', 'case-mark-11-24.svg'];
+
+const RIBBON = '<div class="bv-preview" style="position:fixed;z-index:9999;left:0;right:0;bottom:0;padding:6px 10px;'
+  + 'background:#111;color:#f5f0e6;font:500 12px/1.4 Inter,system-ui,sans-serif;text-align:center;opacity:.92">'
+  + 'Preview of the Blessed Visionary site, not live yet. Forms here don\'t send anything.</div>';
+// The forms post to api/form, which a static preview doesn't have: answer "preview" instead of failing.
+const FORM_STUB = '<script>(function(){var f=window.fetch;window.fetch=function(u,o){if(String(u)===\'api/form\')'
+  + '{return Promise.resolve(new Response(JSON.stringify({error:\'this is only a preview, nothing was sent\'}),{status:400}));}'
+  + 'return f.apply(this,arguments);};})();</script>';
+
+function arg(name) { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : ''; }
+
+async function printifyProducts(shopId) {
+  const tok = String(process.env.PRINTIFY_TOKEN || '').trim();
+  if (!tok) throw new Error('no PRINTIFY_TOKEN (or pass --products)');
+  const out = [];
+  for (let page = 1; page <= 4; page++) {
+    const res = await fetch(`https://api.printify.com/v1/shops/${shopId}/products.json?limit=50&page=${page}`, {
+      headers: { authorization: `Bearer ${tok}`, 'user-agent': 'EmpireOS-preview' }, signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) throw new Error(`Printify ${res.status}`);
+    const r = await res.json();
+    const data = Array.isArray(r) ? r : (Array.isArray(r.data) ? r.data : []);
+    out.push(...data);
+    if (data.length < 50 || (r.last_page && page >= r.last_page)) break;
+  }
+  return out;
+}
+
+// The page the browser gets: same as the server's, plus the ribbon and the form stub.
+function previewHtml(html) {
+  if (!/<\/body>/i.test(html) || !/<script src="site\.js"><\/script>/.test(html)) throw new Error('index.html changed shape: no </body> or site.js script');
+  return html
+    .replace('<script src="site.js"></script>', `${FORM_STUB}\n<script src="site.js"></script>`)
+    .replace(/<\/body>/i, `${RIBBON}\n</body>`)
+    .replace(/<head>/i, '<head>\n<meta name="robots" content="noindex, nofollow">');
+}
+
+function snapshot(all, noteText) {
+  const shirts = SHOP.catalog();
+  const copy = SHOP.attach(shirts, noteText ? SHOP.parseNote(noteText) : null);
+  const items = shirts
+    .map((sh) => SHOP.merge(sh, SHOP.productsFor(sh, all), copy.get(sh.key) || String(sh.description || '')))
+    .filter(Boolean)
+    .map((x) => ({ ...x, etsy: '' }));
+  return { items, checkout: false, fromNote: copy.size };
+}
+
+async function main() {
+  const all = arg('--products') ? JSON.parse(fs.readFileSync(arg('--products'), 'utf8')) : await printifyProducts(SHOP.DEFAULT_SHOP);
+  const note = arg('--note') ? fs.readFileSync(arg('--note'), 'utf8') : '';
+  const snap = snapshot(all, note);
+  if (!snap.items.length) throw new Error('no shirt matched a Printify product: the shop would be empty');
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(path.join(OUT, 'api'), { recursive: true });
+  for (const f of COPY) {
+    const src = path.join(SRC, f);
+    const body = fs.readFileSync(src, 'utf8');
+    fs.writeFileSync(path.join(OUT, f), f === 'index.html' ? previewHtml(body) : body);
+  }
+  fs.writeFileSync(path.join(OUT, 'api', 'products'), JSON.stringify({ items: snap.items, checkout: false }, null, 1));
+  console.log(`preview: ${snap.items.length} shirts (${snap.items.map((x) => x.title).join(', ')}); descriptions from the note: ${snap.fromNote}`);
+}
+
+if (require.main === module) main().catch((e) => { console.error('blessed preview failed:', e.message); process.exit(1); });
+module.exports = { previewHtml, snapshot, RIBBON, FORM_STUB, OUT };

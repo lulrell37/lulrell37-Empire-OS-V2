@@ -34,3 +34,10 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
 - Tees / Hoodies / Accessories collection boxes.
 
 Tests: `node server/scripts/test-blessed-site.js`, `node server/scripts/test-blessed-shop.js`.
+
+## Preview link (before it ships)
+`node scripts/blessed-preview.js` (needs `PRINTIFY_TOKEN`, or `--products file.json`; `--note` = S.C.R.I.B.E.'s
+description note text) writes `preview/blessed-visionary/`: these page files plus a snapshot of `api/products`
+made with `blessedShop.js`'s own code, a "Preview" ribbon, forms that send nothing. Commit it, push the branch,
+and open `https://raw.githack.com/lulrell37/lulrell37-Empire-OS-V2/<commit sha>/preview/blessed-visionary/index.html`.
+Prices in the snapshot are as of when it was made. `node server/scripts/test-blessed-preview.js`.
