@@ -85,7 +85,7 @@ require('../syncStore').setSetting = async (k, v) => { store[k] = v; };
   assert.strictEqual(dg.pronounTarget('Tell him to do it.', 'S.A.G.E. found it and Scribe wrote it.', names, 'ara'), '', 'two named = unsure');
   assert.strictEqual(dg.pronounTarget('Tell him to do it.', 'Scribe has it.', names, 'ara'), 'scribe', 'her last reply when no reply-to');
   assert.strictEqual(dg.pronounTarget('Tell him to do it.', 'Here you go.', names, 'ara'), '', 'none named → caller falls back');
-  assert(/o\.pronoun && !\(sink\.relayed && sink\.relayed\.size\)/.test(rt) && /dg\.pronounTarget\(userText/.test(rt));
+  assert(/if \(!\(sink\.relayed && sink\.relayed\.size\)/.test(rt) && /dg\.pronounTarget\(userText/.test(rt));
 
   // ---- 5. Claim check: "already saved" is state; an honest "no note was saved" gets no warning ----
   const cc = require('../claimCheck');
