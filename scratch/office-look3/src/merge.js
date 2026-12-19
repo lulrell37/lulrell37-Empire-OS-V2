@@ -97,6 +97,10 @@ function cuts(g){let c=CUTS.get(g);if(c)return c;c=g.groups.map(gr=>{const ids=[
     o.setIndex(out);return {g:o,mi:gr.materialIndex||0};});CUTS.set(g,c);return c;}
 
 const white=(m)=>{const w=m.clone();w.onBeforeCompile=m.onBeforeCompile;w.customProgramCacheKey=m.customProgramCacheKey;w.color.setRGB(1,1,1);const t=tinted(w);t.name='plain';return t;};
+// a stand-in with what the renderer keys a batch's shader on (its material as the batch paints it, drawn as a batch), so the shader
+// can be built in the background before the batch is first drawn (Merge.warm)
+export function batchTwin(s){const p=s.isInstancedMesh?null:look(s.material);const m=p?white(s.material):s.instanceColor?tinted(s.material):s.material;
+  const t=new THREE.Mesh(s.geometry,m);t.isBatchedMesh=true;t.castShadow=s.castShadow;t.receiveShadow=s.receiveShadow;return t;}
 class Batch{
   constructor(scene,key,like){this.scene=scene;this.key=key;this.src=new Set();this.mesh=null;this.look=!!like.userData.mgP;this.mat=this.look?white(like.material):like.instanceColor?tinted(like.material):like.material;this.cast=like.castShadow;this.recv=like.receiveShadow;}
   // room for everything in it now plus a quarter, so a building coming into range usually fits without starting over
@@ -127,12 +131,15 @@ class Batch{
       const ro=s.userData.roll;if(ro&&u.rv!==ro.version){u.rv=ro.version;for(let k=0;k<n;k++)b.setRoll(u.slots[k],ro.getX(k),ro.getY(k));}}
     if(!any){this.drop();return;}   // nothing of it in this area: all its memory goes back
     // behind the camera (and nothing of it casts a shadow): not drawn, and its pictures aren't loaded until he turns round
-    b.visible=(b.castShadow||!cam||(b.cull(cam),b._multiDrawCount>0));}
+    b.visible=!this.warming&&(b.castShadow||!cam||(b.cull(cam),b._multiDrawCount>0));}   // warming: its shader is still being built (Merge.warm)
 }
 
 export class Merge{
   constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();}
-  watch(...gs){for(const g of gs)if(g&&!this.groups.includes(g))this.groups.push(g);}
+  // a piece added to a watched group doesn't draw itself in the meantime: before the next scan (up to a quarter second) it would, and
+  // the phone would build a shader for it alone, then another for its batch, each a freeze (owner, 2026-12-19: "still laggy")
+  watch(...gs){for(const g of gs)if(g&&!this.groups.includes(g)){this.groups.push(g);const add=g.add.bind(g),me=this;
+    g.add=function(...os){for(const o of os)if(me.on&&o&&me.ok(o)&&!o.userData.mg)o.layers.mask=0;return add(...os);};}}
   // places whose furniture is ordinary meshes (the office, Wayne Manor…): pieces of one material are drawn together when there are 2 or more
   watchLoose(...gs){for(const g of gs)if(g&&!this.loose.includes(g))this.loose.push(g);}
   okLoose(m){const t=m.material,g=m.geometry;if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.isBatchedMesh||Array.isArray(t)||t.transparent||!t.visible||this.failed.has(m))return false;
@@ -155,7 +162,10 @@ export class Merge{
     for(const b of this.by.values())for(const s of b.src)if(!seen.has(s))b.take(s);
     const grow=new Set();
     for(const s of seen){if(s.userData.mg)continue;const key=this.key(s);
-      let b=this.by.get(key);if(!b)this.by.set(key,b=new Batch(this.scene,key,s));
+      let b=this.by.get(key);if(!b){this.by.set(key,b=new Batch(this.scene,key,s));
+        // a material never drawn as a batch before: its shader is built in the background and the batch stays hidden until it's ready
+        // (a few frames) instead of the picture freezing while the phone builds it at first sight (owner, 2026-12-19: "still laggy")
+        if(this.warm){const w=this.warm([batchTwin(s)]);if(w){b.warming=true;const done=()=>{b.warming=false;};Promise.resolve(w).then(done,done);}}}
       s.updateWorldMatrix(true,false);if(s.isInstancedMesh)s.userData.mgW=!s.matrixWorld.equals(I);
       b.src.add(s);if(b.gone)b.hold(s);else if(b.mesh&&!grow.has(b)&&b.fits(s))this.safe(b,()=>b.put(s));else grow.add(b);}
     for(const b of grow)this.safe(b,()=>b.make());

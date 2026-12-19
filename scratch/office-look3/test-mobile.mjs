@@ -1,3 +1,4 @@
+// (cars are stopped: he starts in the road, and since traffic drives on the right a car runs him over and cancels the walk)
 // Phone check: portrait touch viewport, low-quality path (no shadows), tap-to-move, pinch zoom, panels fit the screen.
 import {launch,pageUrl} from './lib.mjs';import path from 'path';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
@@ -5,7 +6,7 @@ const b=await launch({w:390,h:844,mobile:true,port:9442});const E=b.ev;
 await b.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
 ok(await b.open(pageUrl()+'?capture=1&t=10&still=1&q=low'),'loads on a phone-size screen');
 ok(await E('window.__game.mobile'),'phone profile: shadows off, thinner far city, capped pixel ratio');
-await E('window.__game.pause(true);window.__game.crowd.list.forEach(n=>{n.x+=400;n.path=null});window.__game.P.x=25;window.__game.P.z=-3;window.__game.snapCam();window.__game.render(.1,true);1');
+await E('window.__game.pause(true);window.__game.crowd.list.forEach(n=>{n.x+=400;n.path=null});window.__game.cars.paused=true;window.__game.cars.sim.cars.forEach(c=>c.v=0);window.__game.P.x=25;window.__game.P.z=-3;window.__game.snapCam();window.__game.render(.1,true);1');
 const gp=JSON.parse(await E('JSON.stringify(window.__game.project(28.5,0,-4))'));
 await b.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:gp.x,y:gp.y,id:1}]});await b.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
 await E('(()=>{const g=window.__game;for(let i=0;i<200&&g.P.path;i++)g.step(.05);})()');const x=await E('window.__game.P.x');ok(Math.abs(x-28.5)<1.5,`tap-to-move with a finger (x=${x.toFixed(1)})`);

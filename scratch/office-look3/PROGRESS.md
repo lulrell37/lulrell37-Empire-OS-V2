@@ -361,6 +361,22 @@ so the code was checked against the real models, but **it is not published**. To
   flip, so signal poles and bus stops move to the true right kerb. Turns, lane choice, roadmesh stop lines and `driveCore` were already right.
   test-traffic, traffic-sim, street, health, drive-side, drive-side-game, drive-across, garage pass.
 
+## Done 2026-12-19 (evening): camera, more lag work, inside view (cloud session; NOT published)
+- Camera: dragging to look around keeps the look point at HIS height (main.js, `cam.loose`); it used to jump to the roof of whatever
+  building it was over (`heightAt`), so the camera rode up and down over buildings.
+- Shader freezes while playing: walking into a new block built ~26 shaders mid-frame (a freeze each on a phone). Now 0 on the same walk:
+  merge.js builds a new batch's shader in the background and keeps it hidden until ready (`Merge.warm`, `batchTwin`), and a piece added
+  to a watched group no longer draws itself before the merge picks it up (`watch` wraps `add`); his own car's model waits for its
+  shaders (drive.js `WARM`); without merging, cars and street furniture wait the same way (`warmObjs`, main.js).
+- Post: output + Miami grade + sharpen are one pass (post.js `FinishPass`, same maths per pixel; checked against the old three passes:
+  within run-to-run noise). 6 passes -> 4 (`?finish=0` = old).
+- Inside the office / his penthouse (owner chose: a picture of the city in the windows, and the city freed while inside): one 360° picture
+  (1024 cube, half float) from where he stands once the city near him has loaded, as the background; the sky dome, buildings, street,
+  amenities and walkers hidden and their GPU memory freed (`indoor*`, main.js; `?indoor=0` = live city). Retaken when day/evening/night
+  changes. Office: 713 -> 594 draws, 4.7M -> 2.7M triangles. Leaving puts it back (re-uploaded behind the fade). Known: the outside
+  is still while he's in; neighbouring towers no longer shade the room; the window view picture wasn't checked by eye from inside yet.
+- test-mobile: cars stopped in the tap test (he starts in a live lane; a car ran him over since traffic drives on the right).
+
 ## Next step (current, 2026-12-18 night)
 **NEW ORDER (owner, 2026-12-18 evening; replaces "finish everything, then publish"):** "only places that matter. Lets finish what was running and fix
 the slowness so we can do a demo launch to see everythig so far, while im checking out the next thing is to start on the rest of the places

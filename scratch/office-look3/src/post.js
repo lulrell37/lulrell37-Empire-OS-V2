@@ -40,6 +40,54 @@ export const SHARPEN={uniforms:{tDiffuse:{value:null},px:{value:new THREE.Vector
       vec3 o=c.rgb+(4.*c.rgb-n-s-e-w)*k*.25;
       gl_FragColor=vec4(clamp(o,mn,mx),c.a);}`};
 
+// Output + grade + sharpen in ONE full-screen pass (owner, 2026-12-19: "still laggy… keep finding a fix", nothing cut). They were three
+// passes, each reading and writing the whole high-density screen; on a phone that traffic is most of the cost. Same maths per pixel:
+// each of the five sharpen taps is tone-mapped, sRGB-encoded and graded exactly as OutputPass + GRADE did, then sharpened as SHARPEN did.
+// ?finish=0 = the old three passes.
+const FINISH_FRAG=`precision highp float;
+uniform sampler2D tDiffuse;uniform float amount,night,sharp;uniform vec4 tile;uniform vec2 px;varying vec2 vUv;
+#include <tonemapping_pars_fragment>
+#include <colorspace_pars_fragment>
+vec4 outp(vec2 uv){vec4 o=texture2D(tDiffuse,uv);
+  #ifdef LINEAR_TONE_MAPPING
+  o.rgb=LinearToneMapping(o.rgb);
+  #elif defined(REINHARD_TONE_MAPPING)
+  o.rgb=ReinhardToneMapping(o.rgb);
+  #elif defined(CINEON_TONE_MAPPING)
+  o.rgb=OptimizedCineonToneMapping(o.rgb);
+  #elif defined(ACES_FILMIC_TONE_MAPPING)
+  o.rgb=ACESFilmicToneMapping(o.rgb);
+  #elif defined(AGX_TONE_MAPPING)
+  o.rgb=AgXToneMapping(o.rgb);
+  #endif
+  #ifdef SRGB_TRANSFER
+  o=sRGBTransferOETF(o);
+  #endif
+  return o;}
+vec3 graded(vec2 uv,vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));
+  vec3 g=mix(vec3(l),c,1.14+.06*night);
+  g+=vec3(-.012,.018,.03)*pow(1.-l,2.)*(1.+night);
+  g+=vec3(.035,.012,-.025)*l*l*(1.-.6*night);
+  g=mix(g,g*g*(3.-2.*g),.18);
+  vec2 v=tile.xy+uv*tile.zw-.5;g*=1.-.28*dot(v,v)*(1.+night);
+  return mix(c,clamp(g,0.,1.),amount);}
+vec3 at(vec2 uv){return graded(uv,outp(uv).rgb);}
+void main(){vec4 t=outp(vUv);vec3 c=graded(vUv,t.rgb);
+  if(sharp>0.){vec2 un=vUv+vec2(0.,px.y),us=vUv-vec2(0.,px.y),ue=vUv+vec2(px.x,0.),uw=vUv-vec2(px.x,0.);
+    vec3 n=at(un),s=at(us),e=at(ue),w=at(uw);
+    vec3 mn=min(c,min(min(n,s),min(e,w))),mx=max(c,max(max(n,s),max(e,w)));
+    vec3 k=sqrt(clamp(min(mn,1.-mx)/max(mx,1e-4),0.,1.))*sharp;
+    c=clamp(c+(4.*c-n-s-e-w)*k*.25,mn,mx);}
+  gl_FragColor=vec4(c,t.a);}`;
+class FinishPass extends OutputPass{
+  constructor(sharp){super();
+    this.uniforms=THREE.UniformsUtils.merge([this.uniforms,{amount:{value:1},night:{value:0},tile:{value:new THREE.Vector4(0,0,1,1)},px:{value:new THREE.Vector2(1,1)},sharp:{value:sharp}}]);
+    this.material.dispose();this.material=new THREE.RawShaderMaterial({name:'FinishShader',uniforms:this.uniforms,
+      vertexShader:'precision highp float;uniform mat4 modelViewMatrix,projectionMatrix;attribute vec3 position;attribute vec2 uv;varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:FINISH_FRAG});
+    this.fsQuad.material=this.material;}
+}
+
 export class Post{
   constructor(renderer,scene,camera,{mobile=false,q=new URLSearchParams()}={}){
     this.r=renderer;this.scene=scene;this.camera=camera;this.failed=false;
@@ -69,9 +117,11 @@ export class Post{
       if(own&&c.renderTarget2.depthTexture){ao.setGBuffer(c.renderTarget2.depthTexture);this.own=true;}
       c.addPass(ao);
       const bloom=this.bloom=new UnrealBloomPass(new THREE.Vector2(s.x,s.y),.32,.45,1.0);c.addPass(bloom);
-      c.addPass(new OutputPass());
-      const grade=this.grade=new ShaderPass(GRADE);c.addPass(grade);
-      const sa=q.get('sharp')!=null?+q.get('sharp'):.3;if(sa>0){const sh=this.sharp=new ShaderPass(SHARPEN);sh.uniforms.amount.value=sa;sh.uniforms.px.value.set(1/s.x,1/s.y);c.addPass(sh);}
+      const sa=q.get('sharp')!=null?+q.get('sharp'):.3;
+      if(q.get('finish')!=='0'){const f=this.grade=new FinishPass(Math.max(0,sa));f.uniforms.px.value.set(1/s.x,1/s.y);if(sa>0)this.sharp=f;c.addPass(f);}
+      else{c.addPass(new OutputPass());
+        const grade=this.grade=new ShaderPass(GRADE);c.addPass(grade);
+        if(sa>0){const sh=this.sharp=new ShaderPass(SHARPEN);sh.uniforms.amount.value=sa;sh.uniforms.px.value.set(1/s.x,1/s.y);c.addPass(sh);}}
     }catch(e){this.fail(e);}
   }
   fail(e){if(!this.failed)console.warn('post effects off:',e&&e.message);this.failed=true;this.on=false;}

@@ -19,7 +19,7 @@ import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {on
 import * as stream from './stream.js';
 import {openRoute,ROUTES,SITE} from './app.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
-import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA} from './areas.js';
+import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
@@ -88,7 +88,7 @@ const TREE_LOTS=(()=>{const box=(x0,z0,x1,z1,pad=.5)=>({x0,z0,x1,z1,pad}),out=[]
 const treeFit=fitTrees(TREE_LOTS,(x,z)=>!onRoad(NET,x,z));
 const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:SHADOWS,areaOf:areaAt});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
-const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const neon=new NeonKit(scene,{world});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);
+const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});cars.warm=street.warm=warmObjs;const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const neon=new NeonKit(scene,{world});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);merge.warm=l=>warmObjs(l,4000,true);
 // S.C.O.U.T. and P.U.L.S.E. with laptops, walking the office floor (owner, 2026-12-13: "put Scout and Pulse back in the office")
 const _nW=scene.children.length;const walkers=new Walkers(scene,office.nav,makeFigure,{y:OFFY,mode:'office',spots:[[14,-20],[20,-24],[26,-20],[32,-24],[36,-20],[14,-31],[22,-28],[30,-31],[36,-28],[25,-26]]});
 const WALKER_ROOTS=scene.children.slice(_nW);const jobs=new JobSim();
@@ -127,7 +127,42 @@ stream.setAreas(areaAt);split.ms=Math.round(performance.now()-_t0);
 crowd.areaOf=cars.areaOf=street.areaOf=marina.areaOf=fronts.areaOf=neon.areaOf=bridges.areaOf=areaAt;if(residents)residents.areaOf=areaAt;
 let area=null;
 function setArea(a){if(!a||a===area)return;area=a;split.set(a);stream.setArea(a);crowd.area=cars.area=a;street.setArea(a);marina.setArea(a);fronts.setArea(a);neon.setArea(a);bridges.setArea(a);if(residents)residents.area=a;split.sweep();}
-function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;}
+function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;indoorSet(m);}
+// ---- inside the office or his penthouse (owner, 2026-12-19: "If I go inside the office or the penthouse, nothing else needs to be
+// loaded"; he chose a picture of the city outside the windows, and the city freed while he's in, coming back when he leaves). Once the
+// city near him has loaded, one 360° picture is taken from where he stands, with the room itself left out; it becomes the view out of
+// every window (it replaces the sky dome too). Then everything outside (buildings, street, cars, people, amenities, the walkers) is
+// hidden and its graphics memory freed; leaving puts it all back, uploaded again behind the fade. The picture is retaken when the time
+// of day moves on (day / evening / night). ?indoor=0 = the live city through the glass, as before.
+const indoor={on:false,mode:null,gen:0,hidden:null,rt:null,cc:null,phase:null,bg:null,dome:true};
+const dayPhase=()=>{const h=sky.hour;return h<6||h>=20?'night':h<17?'day':'evening';};
+function indoorKeep(m){return m==='office'?OFFICE_ROOTS:m==='home'&&home&&home.physical?[home.root]:null;}
+function indoorOutside(keep){const L=[worldG,lifeG];if(amen.groups.city&&amen.groups.city.isObject3D)L.push(amen.groups.city);const w=split.wraps[0];
+  if(w)for(const c of w.children)if(!keep.includes(c))L.push(c);return L;}
+function indoorCapture(keep){const size=q.has('capture')?256:1024;
+  if(!indoor.rt){indoor.rt=new THREE.WebGLCubeRenderTarget(size,{type:THREE.HalfFloatType,generateMipmaps:false});indoor.cc=new THREE.CubeCamera(camera.near,camera.far,indoor.rt);}
+  const kv=keep.map(o=>o.visible),pv=player.visible,bg=scene.background,dv=sky.dome.visible;
+  for(const o of keep)o.visible=false;player.visible=false;scene.background=null;sky.dome.visible=true;
+  const prev=renderer.getRenderTarget();
+  try{indoor.cc.position.set(P.x,baseY()+1.6,P.z);indoor.cc.updateMatrixWorld();sky.dome.position.copy(indoor.cc.position);indoor.cc.update(renderer,scene);}
+  finally{renderer.setRenderTarget(prev);keep.forEach((o,i)=>o.visible=kv[i]);player.visible=pv;scene.background=bg;sky.dome.visible=dv;}
+  indoor.phase=dayPhase();}
+function indoorHide(keep){if(indoor.hidden)return;indoor.hidden=indoorOutside(keep).map(o=>[o,o.visible]);
+  indoor.bg=scene.background;indoor.dome=sky.dome.visible;scene.background=indoor.rt.texture;sky.dome.visible=false;
+  const keepTex=new Set();const tex=r=>r.traverse(o=>{for(const mt of [].concat(o.material||[]))for(const v of Object.values(mt))if(v&&v.isTexture)keepTex.add(v);});
+  for(const r of keep)tex(r);tex(player);
+  for(const [o] of indoor.hidden){o.visible=false;freeGPU(o,keepTex);}}
+function indoorShow(){if(!indoor.hidden)return;for(const [o,v] of indoor.hidden)o.visible=v;indoor.hidden=null;scene.background=indoor.bg;sky.dome.visible=indoor.dome;}
+function indoorSet(m){const keep=q.get('indoor')==='0'?null:indoorKeep(m);
+  if(!keep){if(indoor.on){indoor.on=false;indoor.gen++;if(indoor.hidden)indoorShow();}lifeG.visible=m==='city';worldG.visible=m==='city'||m==='office'||(m==='home'&&home&&home.physical);return;}
+  if(indoor.on&&indoor.mode===m&&indoor.keep&&indoor.keep.length===keep.length&&keep.every((o,i)=>o===indoor.keep[i]))return;
+  if(indoor.hidden)indoorShow();indoor.on=true;indoor.mode=m;indoor.keep=keep;const g=++indoor.gen;
+  // the picture waits for the city near him to finish loading (straight away when he walks in; longer when the game starts in here)
+  Promise.race([stream.ready(),new Promise(r=>setTimeout(r,8000))]).then(()=>{if(g!==indoor.gen||!indoor.on)return;
+    try{indoorCapture(keep);indoorHide(keep);}catch(e){console.warn('inside view failed',e&&e.message);indoorShow();}});}
+// the time of day moved on while he's inside: the picture is taken again (the city is shown for that one picture, then freed again)
+function indoorTick(){if(!indoor.on||!indoor.hidden||dayPhase()===indoor.phase)return;const keep=indoor.keep;
+  try{indoorShow();indoorCapture(keep);indoorHide(keep);}catch(e){console.warn('inside view failed',e&&e.message);indoorShow();}}
 const lodFigures=()=>{for(const id of RIGGED){const b=office.figs[id].userData.rigged;if(b)b.lod(camera.position.distanceTo(office.figs[id].position));}
   for(const [a] of PLACE_RIGGED){const b=a.fig.userData.rigged;if(b&&a.group.visible)b.lod(camera.position.distanceTo(a.fig.getWorldPosition(_lodV)));}};const _lodV=new THREE.Vector3();
 // ---- player: Mr. Burrus
@@ -947,7 +982,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
   drive.update(dt);side.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
-  streamT-=dt;if(streamT<=0){streamT=.25;if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
+  streamT-=dt;if(streamT<=0){streamT=.25;indoorTick();if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
   $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={map:MAP_V,mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};updatePlayer(dt);talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
     const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;if(drive.driving&&drive.car)T.blockers.push({x:drive.car.x,z:drive.car.z,r:1.1});else T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
     T.peds.length=0;const cx=camera.position.x,cz=camera.position.z;for(const p of crowd.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
@@ -956,7 +991,9 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
     cars.update(dt);for(const e of T.events.splice(0))if(e.kind==='honk')honk(Math.hypot(e.x-cx,e.z-cz),{long:e.long,pitch:.9+(e.id%5)*.05});}
   healthStep(dt);marina.update(dt);fronts.update();jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
-  else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?heightAt(cam.px,cam.pz):baseY())+1;}   // he moved the camera: it stays put
+  // he moved the camera: it stays put, at HIS height (owner, 2026-12-19: "buildings should never have my camera going up and down…
+  // it needs to stay at my character level"; it used to jump to the roof of whatever building it was over, heightAt)
+  else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?P.y:baseY())+1;}
   else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
   if(selected&&(P.mode==='office'||AI[selected].state==='follow')){const a=AI[selected];selRing.position.set(a.x,(a.state==='follow'?a.y:OFFY)+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
@@ -987,6 +1024,15 @@ function applyTouch(dt){applyReach(dt);if(touchScene&&touchScene.t>touchScene.se
 // stall of a frame or more on a tablet each time something new came into view. Behind the loading screens (start, every area) the
 // whole scene's shaders are built at once, in parallel on the graphics chip where it can, with the picture buffer the scene is really
 // drawn into (post.js), so they match the ones drawing will ask for. Never holds a screen up more than a few seconds.
+// new models that stream in while he plays (a car's close-up model, street furniture): their shaders are built in the background
+// before they're shown (owner, 2026-12-19: "still laggy"); walking into a new block built ~19 at first sight, a freeze each on a phone.
+// Resolves when they're ready or after maxMs, whichever is first; never throws. ?warm=0 off.
+function warmObjs(list,maxMs=4000,all=false){if(list&&!all&&merge.on)list=list.filter(o=>!merge.ok(o));   // merged pieces are drawn by their batch: Merge warms that
+  if(!renderer.compileAsync||q.get('warm')==='0'||!list||!list.length)return null;
+  try{const g=new THREE.Group();const parents=list.map(o=>o.parent);for(const o of list)g.children.push(o);   // a holder that doesn't re-parent them
+    const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
+    if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(g,camera,scene);}finally{renderer.setRenderTarget(prev);g.children.length=0;list.forEach((o,i)=>o.parent=parents[i]);}
+    return Promise.race([p,new Promise(r=>setTimeout(r,maxMs))]).catch(()=>{});}catch(e){console.warn('shader warm-up',e&&e.message);return null;}}
 function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.get('warm')==='0')return Promise.resolve();
   try{const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
     if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}
@@ -1007,7 +1053,7 @@ function sharpTick(ms){if(!sharp)return;const mv=P.moving||camera.position.dista
 function frame(now){const ms=now-lastFrame,dt=Math.min(.05,ms/1000);lastFrame=now;if(creator&&creator.open&&!window.__paused){renderer.shadowMap.autoUpdate=true;creator.frame(dt,renderer);}else if(!window.__paused){step(dt);render(dt);sharpTick(ms);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);post.setSize();slow=.02;}}requestAnimationFrame(frame);}
 // ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
-const drive=new Drive({sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
+const drive=new Drive({warm:l=>warmObjs(l,4000,true),sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
 if(play)play.car.driveRef=()=>drive;   // one car: the life sim's tap menu drives drive.js's car
 // ---- the garage door, from the car and on foot
 // driving slowly up to the door, heading in: the door rolls up and the car goes into its bay (his first bay; Dion's the second)

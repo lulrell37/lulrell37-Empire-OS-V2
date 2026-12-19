@@ -9,7 +9,7 @@ for(const mode of ['1','0']){const b=await launch({w:640,h:360});
     g.P.x=x+4;g.P.z=z+4;g.cam.dist=8;g.cam.pitch=.28;g.cam.yaw=Math.atan2(4,4)+.5;C.view(x,z);C.update(0);await C.types[c.type].nearP;C.update(0);
     for(let i=0;i<4;i++)g.step(.02);g.render(.016,true);await new Promise(r=>setTimeout(r,1500));g.render(.016,true);return g.post()`);
   console.log('  post='+mode,JSON.stringify(r));
-  if(mode==='1')ok(r.on&&!r.failed&&r.passes.length===6&&r.grade,'post stack on: render, ambient occlusion, bloom, output, Miami grade, sharpening ('+r.passes.length+' passes)');
+  if(mode==='1')ok(r.on&&!r.failed&&r.passes.length===4&&r.grade,'post stack on: render, ambient occlusion, bloom, finish (output + Miami grade + sharpening in one) ('+r.passes.length+' passes)');
   else ok(!r.on,'post=0 renders plain');
   if(process.env.SHOTS){fs.mkdirSync('out/city',{recursive:true});await b.shot(`out/city/post-${mode==='1'?'on':'off'}.png`);}
   ok(!b.errors.length,'no page errors'+(b.errors.length?': '+b.errors.slice(0,3).join(' | '):''));b.close();}

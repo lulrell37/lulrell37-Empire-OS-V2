@@ -222,7 +222,7 @@ export class Cars{
         const t=like[Math.floor(hash01(c.id)*like.length)%like.length];c.type=t.id;c.len=t.len;c.pal=null;}}
     const used=new Set(this.cars.map(c=>c.type));
     for(const [id,d] of Object.entries(this.types)){if(inPool.has(id)||used.has(id))continue;
-      for(const k of ['near','far'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far')m.geometry.dispose();}
+      for(const k of ['near','far','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far')m.geometry.dispose();}d.nearWait=null;
       const gl=VEH_GLB[id];if(gl){if(d.nearP)unloadParts(gl.url);unloadParts(gl.lod);}delete this.types[id];this.freed++;}}
   build(t,kind){const d=this.types[t],gl=VEH_GLB[t];if(!d||!gl||d[kind+'P'])return;const cap=this.cap;
     d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{if(this.types[t]!==d)return;
@@ -230,10 +230,14 @@ export class Cars{
         const m=new THREE.InstancedMesh(geo,farMat,cap);m.count=0;m.castShadow=false;m.receiveShadow=true;m.userData.paint='body';m.userData.local=new THREE.Matrix4();
         m.userData.roll=roll;m.userData.areaShared=true;m.name=`car-${t}-far`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
         this.group.add(m);d.far=[m];return;}
-      d.near=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0;
+      // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
+      // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")
+      const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0;
         const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):turns?wheelMat(p.mat):p.mat,cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
         m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
-        m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
+        m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
+      const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
+      if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
   // camera position (main.js, every quarter second): traffic is kept full around it; full models near, LODs far
   view(cx,cz){this.cam=[cx,cz];this.sim.setFocus(cx,cz);}
   pal(c){if(!c.pal){const gl=VEH_GLB[c.type];c.pal={body:new THREE.Color(gl&&gl.tint||PAINTS[Math.floor(c.paint*PAINTS.length)%PAINTS.length]),acc:new THREE.Color('#f4f4f2')};}return c.pal;}

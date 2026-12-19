@@ -28,15 +28,18 @@ function turnWheels(g,c,dt){const W=g.userData.wheels;if(!W||!W.length)return;co
 const PAINT={tarell:'#0d0f14',dion:'#3a2a6a'};   // only without a life sim (no car model to read)
 // the car is the real model (car.js: Khronos "Car Concept", CC-BY 4.0; owner 2026-12-17: "no blocks"), painted in each
 // household's colour; it loads the first time it has to be seen (11 MB), so a game that never drives never fetches it
+let WARM=null;   // (list) => promise: build the shaders first (set by Drive from main.js)
 function carMesh(paint){const g=new THREE.Group();g.userData.paint=paint;g.userData.load=()=>{if(g.userData.loading)return;g.userData.loading=true;
     loadProto().then(base=>{const m=base.clone(true);m.scale.setScalar(CAR.len/CAR_LEN);const c=new THREE.Color(paint);
       m.traverse(o=>{if(!o.isMesh)return;const ms=[].concat(o.material).map(x=>{if(x&&/^Paint/.test(x.name||'')){const y=x.clone();y.color=c.clone();return y;}return x;});o.material=Array.isArray(o.material)?ms:ms[0];});
-      g.userData.wheels=carWheels(m);g.add(m);g.userData.ready=true;}).catch(e=>{g.userData.loading=false;console.warn('car model failed',e&&e.message);});};
+      // its shaders are built in the background before it's added (WARM, main.js): added straight away, the phone built 9 of them
+      // the moment it first showed, a freeze (owner, 2026-12-19: "still laggy")
+      g.userData.wheels=carWheels(m);const put=()=>{g.add(m);g.userData.ready=true;};const w=WARM&&WARM([m]);if(w)Promise.resolve(w).then(put,put);else put();}).catch(e=>{g.userData.loading=false;console.warn('car model failed',e&&e.message);});};
   return g;}
 
 export class Drive{
   // h: {scene, world, groundY, areaAt, area(), P, cam, life, toast, walkTo, onExit(exit), exits, busy(), mobile}
-  constructor(h){this.h=h;this.driving=false;this.car=null;this.path=null;this.keys={};this.pad={throttle:0,steer:0};this.stuck=0;this.honked=0;
+  constructor(h){this.h=h;WARM=h.warm||null;this.driving=false;this.car=null;this.path=null;this.keys={};this.pad={throttle:0,steer:0};this.stuck=0;this.honked=0;
     this.meshes={};
     if(typeof document!=='undefined')this.ui();
     if(typeof addEventListener==='function'){

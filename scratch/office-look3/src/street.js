@@ -58,12 +58,14 @@ export class StreetKit{
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
   setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=STREET_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
+    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
         if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;}
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
         m.userData.local=p.local;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
-        if(lens)m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});this.dirty=true;})
+        if(lens)m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
+        // shaders built in the background before the model is used (this.warm, main.js): building them on first sight froze the picture
+        const show=()=>{d[kind]=ms;this.dirty=true;};if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();})
       .catch(e=>console.warn('street model',id,kind,e&&e.message));}
   matrixOf(id,it){const a=STREET_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);this.S.makeScale(it.sx,1,1);
     this.R.makeRotationY(it.yaw);this.Tm.makeTranslation(it.x,it.y,it.z);return this.M.copy(this.Tm).multiply(this.R).multiply(this.S).multiply(this.O);}
