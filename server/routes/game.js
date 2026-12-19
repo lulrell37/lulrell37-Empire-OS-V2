@@ -299,6 +299,11 @@ router.post('/npc/:id', async (req, res) => {
   try { res.json(await d().texts().send(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc text'); }
 });
 // Someone he has a relationship with texts him first (the game picks when; every rule is in cityTexts.first).
+// a live phone call with someone he met: their prompt, then each exchange into their thread
+router.post('/npc/:id/call', async (req, res) => {
+  const b = req.body || {}, t = d().texts();
+  try { res.json(await (b.you || b.them ? t.callLog(req.params.id, b) : t.callPrompt(req.params.id, b))); } catch (e) { textErr(res, e, 'npc call'); }
+});
 router.post('/npc/:id/first', async (req, res) => {
   try { res.json(await d().texts().first(req.params.id, req.body || {})); } catch (e) { textErr(res, e, 'npc first text'); }
 });

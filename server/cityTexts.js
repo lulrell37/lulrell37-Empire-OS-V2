@@ -247,4 +247,21 @@ async function first(rawId, { player: rawPlayer, contact, rel } = {}) {
   }));
 }
 
-module.exports = { PLAYERS, ID_RE, MAX_TEXT, FIRST_PER_DAY, GAP_H, TONES, relKind, splitMood, etHour, checkId, cleanPerson, pinPerson, systemPrompt, cleanReply, thread, send, first, messages, _setDeps: (x) => { deps = x; } };
+// A live phone call (the app's realtime line talks to Grok itself): who they are and what was said before, as one prompt; and
+// what is said on the call, kept in the same thread as their texts.
+async function callPrompt(rawId, { player: rawPlayer, contact, rel } = {}) {
+  const id = checkId(rawId), player = checkPlayer(rawPlayer), person = asData(await pinPerson(id, contact));
+  const hist = await messages(player, id, HISTORY);
+  const sys = systemPrompt(person, player, rel, true).replace(/ After your text, on its own last line, write MOOD:.*$/, '');
+  const said = hist.map((m) => `${m.role === 'user' ? PLAYERS[player] : person.name}: ${m.content}`).join('\n');
+  return { person, instructions: said ? `${sys}\n\nWhat you two said before (texts and calls), oldest first:\n${said}` : sys };
+}
+async function callLog(rawId, { player: rawPlayer, contact, you, them } = {}) {
+  const id = checkId(rawId), player = checkPlayer(rawPlayer); await pinPerson(id, contact);
+  return locked(threadKey(player, id), async () => {
+    for (const [role, t] of [['user', you], ['assistant', them]]) { const s = String(t || '').trim().slice(0, REPLY_MAX * 2); if (s) await add(player, id, role, s); }
+    return { ok: true };
+  });
+}
+
+module.exports = { callPrompt, callLog, PLAYERS, ID_RE, MAX_TEXT, FIRST_PER_DAY, GAP_H, TONES, relKind, splitMood, etHour, checkId, cleanPerson, pinPerson, systemPrompt, cleanReply, thread, send, first, messages, _setDeps: (x) => { deps = x; } };

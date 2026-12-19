@@ -33,8 +33,8 @@ async function call(path,{method='GET',body,timeoutMs=45000}={}){
 
 // `asked`: his message this turn (S.T.E.P.H.A.N.I.E.'s drill grades his answers from it).
 // GO LIVE's run_command: her command tag(s), run on the server like a Telegram turn.
-export async function liveCommand(command,asked){
-  try{const{result}=await call('/shared/run',{method:'POST',body:{persona:'ara',command,asked},timeoutMs:300000});return result||'Nothing came back.';}
+export async function liveCommand(command,asked,persona='ara'){
+  try{const{result}=await call('/shared/run',{method:'POST',body:{persona,command,asked},timeoutMs:300000});return result||'Nothing came back.';}
   catch(e){return `That didn't run: ${e.message}`;}
 }
 

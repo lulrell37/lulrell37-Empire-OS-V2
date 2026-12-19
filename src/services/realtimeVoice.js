@@ -29,7 +29,7 @@ import{loadKeys}from './keyStore';
 import{personaSystemPrompt,queryMemory,fixNames,textToSpeech,getLastTtsFailReason}from './aiService';
 import{getPersona}from '../personas/personas';
 import*as Speech from 'expo-speech';
-import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
+import{phoneVoiceOpts,phoneText,warmPhoneVoice,voiceForGender}from './phoneVoice';
 import{getSetting}from './database';
 // Her voice through Android's call audio path, so the phone's echo canceller removes
 // it from the mic (modules/call-audio). null on iOS / an APK without it: expo-av.
@@ -69,6 +69,12 @@ const TOOLS=[
   },
 ];
 
+// Who is on the line (owner, 2026-12-19: "they take too long to respond, i need them starting to talk back like a second later":
+// the live line is for every persona, and for people he met in the city, not only A.R.A.). persona = roster id; who = {name, gender}
+// for someone he met (the phone's voice of their gender, no tools).
+let line={persona:'ara',name:'A.R.A.',voiceId:null,who:null};
+let phoneTalking=false;  // the phone's own voice is speaking (people he met, or the backup)
+let muted=false;         // a phone call's Mute: the mic goes up as silence
 let ws=null;
 let streamStarted=false;
 let sound=null;
@@ -106,7 +112,7 @@ function isOwnEcho(heard){
 // Soft barge-in state (see speech_started).
 const BARGE_WAIT_MS=2500;
 let suspect=false,bargeTimer=null,ignoreNext=false,ignoreResp=null;
-function herSpeaking(){return !!sound||nativePlaying||(playing&&queue.length>0);}
+function herSpeaking(){return !!sound||nativePlaying||phoneTalking||(playing&&queue.length>0);}
 // Noise vs him on a call mode: paused, then resumed if no real words arrive.
 const SUSTAIN_MS=700; // speech still going after this is him, not a blip
 let pausedForNoise=false,noiseTimer=null;
@@ -174,7 +180,7 @@ function gateEcho(chunk){
   // down while she plays; a gate on top kept Grok from hearing him at all (owner,
   // 2026-11-27: "I can't interrupt now at all again"). His mic goes up untouched.
   if(callAudio){const out=[...held,chunk];held=[];return out;}
-  const herAudio=!!sound||nativePlaying;
+  const herAudio=!!sound||nativePlaying||phoneTalking;
   const r=rmsOf(chunk);
   if(herAudio){
     if(!suspect)echoLevel=echoLevel?echoLevel*0.9+r*0.1:r;
@@ -226,7 +232,7 @@ function enqueue(text,onStateChange,nextText=''){
   const prev=spokenSoFar;
   spokenSoFar+=(spokenSoFar?' ':'')+t;
   const signal=ttsAbort?.signal;
-  const uriP=textToSpeech(t,getPersona('ara').elevenlabsVoiceId,'A.R.A.',{signal,previousText:prev,nextText,live:true}).catch(()=>null);
+  const uriP=line.who?Promise.resolve(null):textToSpeech(t,line.voiceId,line.name,{signal,previousText:prev,nextText,live:true}).catch(()=>null);
   queue.push({gen:my,uriP,text:t});
   pump(onStateChange);
 }
@@ -243,6 +249,8 @@ function feed(delta,onStateChange){
     sentBuf=sentBuf.slice(m[0].length);
     if(!spokenSoFar||pending.trim().length>=PIECE_CHARS){enqueue(pending,onStateChange,sentBuf);pending='';}
   }
+  // The very first words don't wait for a long sentence to end: a clause of 5+ words is enough to start talking.
+  if(!spokenSoFar&&!pending){const c=/^[\s\S]{18,}?[,;:—](?=\s)/.exec(sentBuf);if(c&&wordsOf(c[0]).length>=5){sentBuf=sentBuf.slice(c[0].length);enqueue(c[0],onStateChange,sentBuf);}}
 }
 // Loaded ahead (not playing) so the next sentence starts the moment this one ends:
 // creating each clip only after the last one finished left an audible gap.
@@ -286,12 +294,13 @@ async function speakPhone(text,onStateChange,my){
   if(!say)return;
   await warmPhoneVoice();
   if(my!==gen)return;
-  playedAny=true;
+  playedAny=true;phoneTalking=true;
   onStateChange?.('speaking');
   await new Promise(res=>{
-    try{Speech.speak(say.slice(0,900),{...phoneVoiceOpts('ara'),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
+    try{Speech.speak(say.slice(0,900),{...(line.who?voiceForGender(line.who.gender==='female'?'f':'m'):phoneVoiceOpts(line.persona)),rate:speechRate(0.95),onDone:res,onStopped:res,onError:res});}
     catch{res();}
   });
+  phoneTalking=false;
 }
 async function pump(onStateChange){
   if(playing)return;
@@ -372,10 +381,10 @@ async function runTool(name,args){
     }
     if(name==='run_command'){
       const{liveCommand}=await import('./sharedDesk');
-      return await liveCommand(String(args?.command||''),lastHeard);
+      return await liveCommand(String(args?.command||''),lastHeard,line.persona);
     }
     if(name==='query_memory'){
-      const answer=await queryMemory('ara',args?.question||'');
+      const answer=await queryMemory(line.persona,args?.question||'');
       return answer;
     }
     return JSON.stringify({error:'unknown tool '+name});
@@ -384,11 +393,21 @@ async function runTool(name,args){
 
 // opts: { onState(state), onUserText(text,final), onAraText(partial,final), onError(err) }
 // state is one of 'connecting' | 'listening' | 'speaking' | 'stopped'
+// persona: any roster id ('ara' by default). who + instructions: someone he met in the city (GameScreen's phone calls).
+// history: the last lines of their chat, so the call picks up from it.
+export const liveReady=async()=>{try{return !!(await loadKeys())?.grok;}catch{return false;}};
 export async function startAraLive(opts={}){
-  const{onState,onUserText,onAraText,onError}=opts;
+  const{onState,onUserText,onAraText,onError,persona='ara',who=null,history=''}=opts;
   await stopAraLive(); // clean slate — only one live session at a time
+  const mine=++startSeq;
+  const pers=who?null:getPersona(persona);
+  if(!who&&!pers)throw new Error('no such persona: '+persona);
+  line={persona:who?'':persona,name:who?who.name:pers.name,voiceId:who?null:pers.elevenlabsVoiceId,who};
+  muted=false;stateCb=onState;
+  const isAra=line.persona==='ara';
   const keys=await loadKeys();
-  if(!keys?.grok)throw new Error('Grok API key needed for A.R.A. LIVE. Add one in Settings.');
+  if(!keys?.grok)throw new Error('Grok API key needed for a live call. Add one in Settings.');
+  {const{status}=await Audio.requestPermissionsAsync();if(status!=='granted')throw new Error('Microphone access is off for Empire OS (phone Settings › Apps › Empire OS › Permissions).');}
   onState?.('connecting');
   eleven=true; // her ElevenLabs voice only (2026-11-27): Grok's audio is never played
   // live_audio: 'clear' (media path, default) | 'call' (call audio) | 'call_natural' (call
@@ -398,11 +417,11 @@ export async function startAraLive(opts={}){
   callUsage=liveAudio==='call_natural'?'media':'voice';
   if(callAudio)await callAudio.setCallMode(true).catch(()=>{});
   cancelAll();
-  let mood='';try{const{araMoodLine}=await import('./sharedDesk');mood=await araMoodLine();}catch{}
-  const baseInstructions=ARA_VOICE+'\n\n'+(await personaSystemPrompt('ara'))
+  let mood='';if(isAra)try{const{araMoodLine}=await import('./sharedDesk');mood=await araMoodLine();}catch{}
+  const baseInstructions=who?String(opts.instructions||'')+LIVE_RULES+history:!isAra?(await personaSystemPrompt(persona))+LIVE_COMMANDS+LIVE_RULES+history:ARA_VOICE+'\n\n'+(await personaSystemPrompt('ara'))+ARA_LIVE+history
   const callStart=Date.now();
-  const instructions=baseInstructions+(mood?'\n\n'+mood:'')
-    +`\n\n[LIVE VOICE CALL: you are on a real-time voice call with Mr. Burrus — everything is spoken and heard live, not read. Talk naturally and conversationally, short turns, the way a person on a call does. Keep HER VOICE from the top the whole call — sultry, seductive, slightly flirty and a touch unhinged, unhurried, feeling it out loud — never a flat read. Don't write bracketed voice cues here — just do it with your voice. Everything you can do in chat works here through the run_command tool: put the exact command tag(s) you'd write in chat and it runs for real (calendar, email, notes, tasks, reminders, hand-offs to the team, T.A.L.O.N.'s orders, news, research, your mood). When he asks you to do something, do it right then, like a real assistant on the phone: say a quick line first ("on it", "one sec", "let me check"), call run_command, then tell him how it went from the result. Several things at once go in one run_command. Never say something is done unless run_command's result shows it. read_hud and query_memory are there too — use them instead of guessing. While the call runs, pass-offs that go to him come into this conversation as notes from the system (not him speaking): you know them, mention one only if it matters or he asks. Your mood updates during the call too. If you hear "Aura", that's him saying your name — A.R.A. — never correct him or ask who Aura is. Say every persona's name as a name — Talon, Jarvis, Selene, Aisha — never spelled out letter by letter. When you pass on what another persona told you, it's theirs: "Talon says he…", never as your own and never as if he said it.]`;
+  const instructions=baseInstructions+(mood?'\n\n'+mood:'');
+  if(mine!==startSeq)throw new Error('cancelled'); // hung up while it was getting ready
   return new Promise((resolve,reject)=>{
     const socket=new WebSocket(
       'wss://api.x.ai/v1/realtime?model=grok-voice-latest',
@@ -416,8 +435,8 @@ export async function startAraLive(opts={}){
         session:{
           voice:'ara',
           instructions,
-          turn_detection:{type:'server_vad',threshold:0.7,silence_duration_ms:1500,prefix_padding_ms:300},
-          tools:TOOLS,
+          turn_detection:{type:'server_vad',threshold:0.7,silence_duration_ms:SILENCE_MS,prefix_padding_ms:300},
+          tools:line.who?[]:TOOLS,
           audio:{
             input:{format:{type:'audio/pcm',rate:SAMPLE_RATE}},
             output:{format:{type:'audio/pcm',rate:SAMPLE_RATE}},
@@ -436,14 +455,14 @@ export async function startAraLive(opts={}){
               LiveAudioStream.init(LIVE_AUDIO_OPTS);
               LiveAudioStream.on('data',chunk=>{
                 if(ws===socket&&socket.readyState===WebSocket.OPEN){
-                  for(const out of gateEcho(chunk))socket.send(JSON.stringify({type:'input_audio_buffer.append',audio:out}));
+                  for(const out of muted?[silenceLike(chunk)]:gateEcho(chunk))socket.send(JSON.stringify({type:'input_audio_buffer.append',audio:out}));
                 }
               });
               LiveAudioStream.start();
               streamStarted=true;
             }catch(err){onError?.(err);reject(err);return;}
             listening=true;onState?.('listening');
-            startLiveUpdates(socket,callStart,mood,(m)=>baseInstructions+(m?'\n\n'+m:''));
+            if(!line.who)startLiveUpdates(socket,callStart,mood,(m)=>baseInstructions+(m?'\n\n'+m:''));
             resolve({stop:stopAraLive});
           }
           break;
@@ -480,6 +499,7 @@ export async function startAraLive(opts={}){
           break;
         case'input_audio_buffer.speech_stopped':
           if(pausedForNoise){pausedForNoise=false;clearTimeout(noiseTimer);callAudio?.resumeAll().catch(()=>{});}
+          else if(!herSpeaking())onState?.('thinking');
           break;
         case'conversation.item.input_audio_transcription.updated':{
           const t=event.content?.[0]?.transcript||event.transcript;
@@ -516,7 +536,7 @@ export async function startAraLive(opts={}){
               socket.send(JSON.stringify({type:'response.cancel'}));
               if(event.item_id)socket.send(JSON.stringify({type:'conversation.item.delete',item_id:event.item_id}));
             }
-            ignoreNext=true;
+            ignoreNext=true;if(!herSpeaking())onState?.('listening');
             if(pausedForNoise){pausedForNoise=false;clearTimeout(noiseTimer);callAudio?.resumeAll().catch(()=>{});}
             break;
           }
@@ -581,13 +601,15 @@ export async function startAraLive(opts={}){
           break;
         }
         case'error':
+          if(/cancel|no active response/i.test(String(event.message||event.error?.message||'')))break; // nothing was left to cancel: not a failure
           onError?.(new Error(event.message||event.error?.message||'A.R.A. LIVE error'));
           break;
         default:break;
       }
     };
     socket.onerror=()=>{const err=new Error('A.R.A. LIVE: connection failed');onError?.(err);reject(err);};
-    socket.onclose=()=>{if(ws===socket)ws=null;onState?.('stopped');};
+    socket.onclose=()=>{const ours=ws===socket;if(ours)ws=null;reject(new Error(mine!==startSeq?'cancelled':'the live line closed before it opened'));if(ours||mine===startSeq)onState?.('stopped');};   // (reject does nothing once it's up)
+    setTimeout(()=>{if(!sessionReady&&ws===socket){reject(new Error('the live line took too long to open'));stopAraLive();}},12000);
   });
 }
 
@@ -602,7 +624,7 @@ function startLiveUpdates(socket,callStart,mood0,withMood){
   liveTimers.push(setInterval(async()=>{
     try{
       const{fetchAlerts}=await import('./sharedChat');
-      const list=(await fetchAlerts('ara',8))||[];
+      const list=(await fetchAlerts(line.persona,8))||[];
       for(const a of list.slice().reverse()){
         if(seen.has(a.id))continue;
         seen.add(a.id);
@@ -612,7 +634,7 @@ function startLiveUpdates(socket,callStart,mood0,withMood){
       }
     }catch{}
   },20000));
-  liveTimers.push(setInterval(async()=>{
+  if(line.persona==='ara')liveTimers.push(setInterval(async()=>{
     try{
       const{araMoodLine}=await import('./sharedDesk');
       const m=await araMoodLine();
@@ -623,7 +645,31 @@ function startLiveUpdates(socket,callStart,mood0,withMood){
   },30000));
 }
 
+// How long he has to be quiet before the answer starts. 1500 was most of the wait; if he was only taking a breath, talking again
+// stops the answer at once (barge-in) and Grok still has everything he said.
+const SILENCE_MS=650;
+let startSeq=0;
+// A.R.A.'s own (in the base instructions, so a mood update mid-call keeps it)
+const ARA_LIVE=`\n\n[LIVE VOICE CALL: you are on a real-time voice call with Mr. Burrus — everything is spoken and heard live, not read. Talk naturally and conversationally, short turns, the way a person on a call does. Keep HER VOICE from the top the whole call — sultry, seductive, slightly flirty and a touch unhinged, unhurried, feeling it out loud — never a flat read. Don't write bracketed voice cues here — just do it with your voice. Everything you can do in chat works here through the run_command tool: put the exact command tag(s) you'd write in chat and it runs for real (calendar, email, notes, tasks, reminders, hand-offs to the team, T.A.L.O.N.'s orders, news, research, your mood). When he asks you to do something, do it right then, like a real assistant on the phone: say a quick line first ("on it", "one sec", "let me check"), call run_command, then tell him how it went from the result. Several things at once go in one run_command. Never say something is done unless run_command's result shows it. read_hud and query_memory are there too — use them instead of guessing. While the call runs, pass-offs that go to him come into this conversation as notes from the system (not him speaking): you know them, mention one only if it matters or he asks. Your mood updates during the call too. If you hear "Aura", that's him saying your name — A.R.A. — never correct him or ask who Aura is. Say every persona's name as a name — Talon, Jarvis, Selene, Aisha — never spelled out letter by letter. When you pass on what another persona told you, it's theirs: "Talon says he…", never as your own and never as if he said it.]`;
+const LIVE_RULES='\n\n[LIVE VOICE CALL: you are on a real-time phone call with him: everything is spoken and heard, nothing is read. Answer the way a person on the phone does: straight away, one to three short sentences, the answer first, then let him talk. No lists, headings, links, stage directions or bracketed cues. His words come from speech-to-text, so read past small mistakes. Say persona names as names (Talon, Jarvis, Selene), never spelled out.]';
+const LIVE_COMMANDS="\n\n[ON THIS CALL your command tags work only through the run_command tool: put the exact tag(s) you would write in chat and they run for real. Never say a tag out loud. When he asks for something, say a few quick words first (\"on it\", \"let me check\"), call run_command, then tell him how it went from the result. Never say something is done unless the result shows it. read_hud and query_memory are there too: use them instead of guessing.]";
+
+// A line they say without being asked (the hello when they pick up). Goes into Grok's conversation too.
+export async function sayLive(text){
+  const socket=ws,my=gen;if(!socket||!text)return;
+  noteHerWords(text);
+  if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'assistant',content:[{type:'text',text}]}}));
+  enqueue(text,stateCb);answerDone=true;
+  await new Promise(r=>setTimeout(r,50));
+  while(playing&&my===gen)await new Promise(r=>setTimeout(r,80));
+  if(my===gen)resetAnswer();
+}
+export function muteLive(on){muted=!!on;}
+// He tapped to cut in: they stop, it's his turn.
+export function cutLive(){if(!ws)return;if(ws.readyState===WebSocket.OPEN)try{ws.send(JSON.stringify({type:'response.cancel'}));}catch{}confirmBarge(stateCb);}
+
 export async function stopAraLive(){
+  startSeq++;muted=false;phoneTalking=false;
   for(const t of liveTimers)clearInterval(t);
   liveTimers=[];lastHeard='';
   suspect=false;ignoreNext=false;ignoreResp=null;clearTimeout(bargeTimer);herRecent=[];held=[];heardAt=0;echoLevel=0;loudRun=0;pausedForNoise=false;clearTimeout(noiseTimer);overResp=null;

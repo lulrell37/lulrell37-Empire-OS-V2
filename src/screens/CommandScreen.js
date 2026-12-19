@@ -11,7 +11,7 @@ import{Camera}from 'expo-camera';
 import*as FileSystem from 'expo-file-system';
 import{PERSONA_LIST,getPersona,resolveSpecialist,relayAllowed,relayNeedsJudgment,promisedHandoffs,handoffNames}from '../personas/personas';
 import{callPersona,textToSpeech,transcribeAudio,queryMemory,webSearch,getLastTtsFailReason,araSpokenScript}from '../services/aiService';
-import{startAraLive,stopAraLive}from '../services/realtimeVoice';
+import{startAraLive,stopAraLive,liveReady}from '../services/realtimeVoice';
 import{reportError}from '../../ErrorBanner';
 import{drStart,drGetActive,drTick,drDismiss,drDeliverPending,DR_POLL_MS}from '../services/deepResearch';
 import{autoTraderBusy}from '../services/autoTrader';
@@ -128,6 +128,7 @@ export default function CommandScreen({navigation,route,embed}){
   const[handsFree,setHandsFree]=useState(false);
   const[araLiveOn,setAraLiveOn]=useState(false);
   const[araLiveState,setAraLiveState]=useState('stopped'); // 'connecting'|'listening'|'speaking'|'stopped'
+  const liveForRef=useRef('ara'); // the persona on the live line
   const araLiveMsgIdRef=useRef(null); // the assistant bubble currently being filled by A.R.A. LIVE's streamed transcript
   const araLiveUserMsgIdRef=useRef(null); // the user bubble currently being filled by A.R.A. LIVE's live transcript of you
   const[customPersonas,setCustomPersonas]=useState([]);
@@ -489,7 +490,7 @@ export default function CommandScreen({navigation,route,embed}){
   // chat — leaving her orb, switching persona/mode, or leaving the screen ends
   // the call rather than leaving it running silently in the background.
   useEffect(()=>{
-    if(araLiveOn&&!(activePersona==='ara'&&mode==='direct'&&isFocused)){
+    if(araLiveOn&&!(activePersona===liveForRef.current&&mode==='direct'&&isFocused)){
       setAraLiveOn(false);setAraLiveState('stopped');
       araLiveMsgIdRef.current=null;araLiveUserMsgIdRef.current=null;
       stopAraLive();
@@ -1188,7 +1189,9 @@ export default function CommandScreen({navigation,route,embed}){
 
   // A.R.A.'s realtime duplex mode — see src/services/realtimeVoice.js. Owns the
   // mic exclusively while on, so it can't run alongside the turn-based loop.
-  async function toggleAraLive(){
+  // Any persona since 2026-12-19. orLoop: AUTO asked for it, so if the live line can't open the turn-based loop takes over.
+  async function toggleAraLive(orLoop=false){
+    orLoop=orLoop===true;const pid=activePersona,pname=getPersona(pid)?.name||pid;
     if(araLiveOn){
       setAraLiveOn(false);setAraLiveState('stopped');
       araLiveMsgIdRef.current=null;araLiveUserMsgIdRef.current=null;
@@ -1198,10 +1201,10 @@ export default function CommandScreen({navigation,route,embed}){
     if(handsFreeRef.current){setHandsFree(false);handsFreeRef.current=false;clearSilenceTimer();}
     if(recordingRef.current)stopRecording();
     await clearSound();
-    setAraLiveOn(true);setAraLiveState('connecting');
+    liveForRef.current=pid;setAraLiveOn(true);setAraLiveState('connecting');
     let liveUserText=''; // his last finished line, paired with her reply into memory
     try{
-      await startAraLive({
+      await startAraLive({persona:pid,
         onState:(st)=>setAraLiveState(st),
         onUserText:(text,final)=>{
           if(!text?.trim())return;
@@ -1215,7 +1218,7 @@ export default function CommandScreen({navigation,route,embed}){
             setMessages(prev=>prev.map(m=>m.id===id?{...m,content}:m));
           }
           if(final){
-            saveMessage('ara','user',content,'direct').catch(()=>{});
+            saveMessage(pid,'user',content,'direct').catch(()=>{});
             liveUserText=content;
             araLiveUserMsgIdRef.current=null;
             araLiveMsgIdRef.current=null; // her reply to this turn starts a fresh bubble
@@ -1226,31 +1229,38 @@ export default function CommandScreen({navigation,route,embed}){
           if(!araLiveMsgIdRef.current){
             const id=`aralive-a-${Date.now()}`;
             araLiveMsgIdRef.current=id;
-            setMessages(prev=>[...prev,{id,role:'assistant',content:text,persona:'ara',streaming:!final}]);
+            setMessages(prev=>[...prev,{id,role:'assistant',content:text,persona:pid,streaming:!final}]);
           }else{
             const id=araLiveMsgIdRef.current;
             setMessages(prev=>prev.map(m=>m.id===id?{...m,content:text,streaming:!final}:m));
           }
           if(final){
-            saveMessage('ara','assistant',text,'direct').catch(()=>{});
+            saveMessage(pid,'assistant',text,'direct').catch(()=>{});
             // Into persona_memory (and Mem0) like every text turn, so a live call isn't forgotten.
-            savePersonaMemory('ara',`YOU: [live call] ${liveUserText}\nA.R.A.: ${text}`).catch(()=>{});
+            savePersonaMemory(pid,`YOU: [live call] ${liveUserText}\n${pname}: ${text}`).catch(()=>{});
             liveUserText='';
             araLiveMsgIdRef.current=null;
           }
         },
         onError:(err)=>{
-          notify('A.R.A. LIVE: '+err.message,{severity:'error'});
+          notify(pname+' LIVE: '+err.message,{severity:'error'});
           setAraLiveOn(false);setAraLiveState('stopped');
         },
       });
     }catch(e){
-      notify('A.R.A. LIVE failed to start: '+e.message,{severity:'error'});
       setAraLiveOn(false);setAraLiveState('stopped');
+      if(e.message==='cancelled')return;
+      if(orLoop)startLoop();else notify(pname+' LIVE failed to start: '+e.message,{severity:'error'});
     }
   }
 
-  function toggleHandsFree(){
+  // AUTO = the live line (answers in about a second or two); the old record-then-answer loop only when it can't open.
+  async function toggleHandsFree(){
+    if(araLiveOn){toggleAraLive();return;}
+    if(!handsFreeRef.current&&mode==='direct'&&await liveReady()){toggleAraLive(true);return;}
+    startLoop();
+  }
+  function startLoop(){
     setHandsFree(v=>{
       const next=!v;
       handsFreeRef.current=next;
@@ -2885,15 +2895,15 @@ export default function CommandScreen({navigation,route,embed}){
               <View style={[s.iactDot,recording&&{backgroundColor:'#E05555'}]}/>
               <Text style={[s.iactT,recording&&{color:'#E05555'}]}>{recording?'STOP REC':'SPEAK'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[s.iact,handsFree&&{borderColor:'#4CAF50',backgroundColor:'#4CAF5011'}]} onPress={toggleHandsFree}>
-              <View style={[s.iactDot,handsFree&&{backgroundColor:'#4CAF50'}]}/>
-              <Text style={[s.iactT,handsFree&&{color:'#4CAF50'}]}>{handsFree?'AUTO ON':'AUTO OFF'}</Text>
+            <TouchableOpacity style={[s.iact,(handsFree||araLiveOn)&&{borderColor:'#4CAF50',backgroundColor:'#4CAF5011'}]} onPress={toggleHandsFree}>
+              <View style={[s.iactDot,(handsFree||araLiveOn)&&{backgroundColor:'#4CAF50'}]}/>
+              <Text style={[s.iactT,(handsFree||araLiveOn)&&{color:'#4CAF50'}]}>{handsFree||araLiveOn?'AUTO ON':'AUTO OFF'}</Text>
             </TouchableOpacity>
-            {activePersona==='ara'&&mode==='direct'&&(
+            {mode==='direct'&&(
               <TouchableOpacity style={[s.iact,araLiveOn&&{borderColor:'#00CED1',backgroundColor:'#00CED111'}]} onPress={toggleAraLive}>
                 <View style={[s.iactDot,araLiveOn&&{backgroundColor:'#00CED1'}]}/>
                 <Text style={[s.iactT,araLiveOn&&{color:'#00CED1'}]}>
-                  {araLiveOn?(araLiveState==='connecting'?'LIVE — CONNECTING':araLiveState==='speaking'?'LIVE — SPEAKING':'LIVE — LISTENING'):'GO LIVE'}
+                  {araLiveOn?(araLiveState==='connecting'?'LIVE — CONNECTING':araLiveState==='speaking'?'LIVE — SPEAKING':araLiveState==='thinking'?'LIVE — THINKING':'LIVE — LISTENING'):'GO LIVE'}
                 </Text>
               </TouchableOpacity>
             )}
