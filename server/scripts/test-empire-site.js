@@ -83,6 +83,18 @@ assert.ok(fs.existsSync(path.join(ROOT, 'marketplace.html')), 'the Marketplace p
   assert.ok(src.includes("from './vendor/three.module.min.js'") && fs.existsSync(path.join(ROOT, 'vendor', 'three.module.min.js')), 'Three.js is served from the site itself');
   assert.ok(fs.readFileSync(path.join(ROOT, 'vendor', 'RoomEnvironment.js'), 'utf8').includes("from './three.module.min.js'"), 'the vendored helper imports the local Three.js (no bare "three")');
   assert.ok(!/from 'three'|https?:\/\//.test(src.replace(/\/\/[^\n]*/g, '')), 'tour3d.js loads nothing from outside the site');
+  // Job #491: the city is modelled, never built from stock shapes (no boxes, cylinders, circles, rings, spheres…).
+  assert.ok(/export const PRIMITIVES = \[[^\]]*'BoxGeometry'[^\]]*'CylinderGeometry'[^\]]*'CircleGeometry'/.test(src) && src.includes('audit()'), 'the tour lists the banned stock shapes and can audit its own scene');
+  const BANNED = /THREE\.(Box|Cylinder|Circle|Ring|Sphere|Cone|Torus|TorusKnot|Plane|Capsule|Icosahedron|Octahedron|Dodecahedron|Tetrahedron|Polyhedron|Tube)(Buffer)?Geometry\b/;
+  for (const f of ['tour3d.js', 'tourkit.js', 'tourcity.js']) {
+    const code = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    const hit = code.match(BANNED);
+    assert.ok(!hit, `${f} builds a stock primitive shape (${hit && hit[0]})`);
+    for (const m of code.matchAll(/from\s+'([^']+)'/g)) assert.ok(/^\.\/[\w./-]+\.js$/.test(m[1]), `${f} imports ${m[1]} from outside the site`);
+    assert.ok(!/https?:\/\//.test(code), `${f} loads nothing from outside the site`);
+  }
+  // the check itself: a banned shape is caught, the names in the PRIMITIVES list are not
+  assert.ok(BANNED.test('new THREE.CylinderGeometry(1, 1, 2)') && BANNED.test('new THREE.CircleGeometry(4)') && !BANNED.test("['BoxGeometry', 'CylinderGeometry']") && !BANNED.test('new THREE.ExtrudeGeometry(s)'), 'the primitive check catches stock shapes only');
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   assert.ok(app.includes('data-tour') && app.includes('tour3d.js') && app.includes("classList.add('flat')"), 'app.js opens the 3D tour and falls back to the list');
   assert.ok(!/(^|[^.\w])import\s*\(/.test(app.replace("'return import(u)'", '')), 'app.js has no bare import() an old browser would choke on (forms must keep working)');

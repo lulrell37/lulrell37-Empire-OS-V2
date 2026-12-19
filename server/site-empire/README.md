@@ -40,3 +40,15 @@ the middle, low gold sun with soft shadows, lit windows, labels that are real li
 a building to fly to it, tap again or "Go inside" to open the page; `index.html#tour=church` opens on a building. To add a
 place: an entry in `PLACES` and a `case` in `build()` in `tour3d.js`, plus its chip in the list under the map in
 `index.html` (the test checks they match). No WebGL (or the script fails) = that list is the whole tour.
+
+**2026-12-19, job #491:** the tour was rebuilt from scratch as a real city, because he rejected the first one ("no cylinders,
+no boxes, no circles"). **No stock Three.js shapes anywhere**: every piece is modelled from a footprint or a profile
+(`ExtrudeGeometry`, `ShapeGeometry`, `LatheGeometry`, custom lofts); the test fails on any `THREE.BoxGeometry`,
+`CylinderGeometry`, `CircleGeometry`, `RingGeometry`, `SphereGeometry`… in the three files, and `__tour.audit()` in the browser
+lists every geometry type in the scene (`banned` must be empty). `tourkit.js` is the modelling kit (footprints, extrusions,
+cornices, hip and gable roofs, arches, columns, lathe-turned pieces, tree crowns, painted facade textures in metres, merging by
+material). `tourcity.js` is the city (street grid, kerbs, markings, crosswalks, cars, lamps, trees, the coastline with its
+seawall, and `building()` / `fillBlock()` for the ordinary blocks: shopfronts, setbacks, rowhouses, mansards, rooftop plant).
+`tour3d.js` places the 13 landmarks (each its own architecture: Art Deco tower, Gothic church, Greek-temple invest, corner
+bank, triumphal arch…), the plaza, mall, square, park and greens, the waterfront park and piers, and runs the camera (a close-up
+looks at a building's front from whichever side keeps the Empire Tower out of the way). Never add a stock shape: model it.
