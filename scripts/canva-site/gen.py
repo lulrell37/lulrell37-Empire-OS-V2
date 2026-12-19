@@ -26,7 +26,7 @@ NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': "Let's Do Bus
 
 
 def slugify(t):
-    return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')
+    return re.sub(r'[^a-z0-9]+', '-', re.sub(r"['’]", '', t.lower())).strip('-')
 
 
 seen = {}
