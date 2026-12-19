@@ -19,8 +19,10 @@ export function boxOf(it, floorY = 0) {
 // counts when the ray reaches it before the floor (so a box behind the camera's floor hit, or under the floor, never wins).
 export function pickByRay(ray, items, floorOf = () => 0, maxT = Infinity, res = null) {
   let best = null, bt = maxT; const v = new THREE.Vector3();
-  for (const it of items) { const b = boxOf(it, floorOf(it)); const p = ray.intersectBox(b, v); if (!p) continue;
-    const t = p.distanceTo(ray.origin); if (t < bt) { bt = t; best = it; } }
+  for (const it of items) { const fy = floorOf(it);
+    // it.boxes: a thing one box can't follow (a flight of stairs is a row of boxes, one per few treads)
+    for (const bx of it.boxes || [it.box]) { const b = boxOf(bx ? { box: bx } : it, fy); const p = ray.intersectBox(b, v); if (!p) continue;
+      const t = p.distanceTo(ray.origin); if (t < bt) { bt = t; best = it; } } }
   if (res) res.t = best ? bt : Infinity; return best;
 }
 // Same for people: a standing body is a box ~0.9 m wide and `h` tall around (x, y, z). Used for the walking residents and

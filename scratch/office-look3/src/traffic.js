@@ -123,7 +123,8 @@ export class Traffic{
     for(const id of [...this.parkedOn.keys()])if(!keep.has(id))this.parkedOn.delete(id);
     this.parked=[...this.parkedOn.values()].flat();}
   // ---- one step
-  place(c){if(c.path){const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.pose(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0));c.x=q.x;c.z=q.z;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0);}}   // drifting over: nose a little into the move
+  place(c){if(c.path){const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.pose(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0);}
+    if(c.ko){c.x+=c.ko.x;c.z+=c.ko.z;c.yaw+=c.ko.yaw;}}   // knocked off its line by a crash (crashCore.js)   // drifting over: nose a little into the move
   key(e,dir,lane){return `${e.id}|${dir}|${lane}`;}
   step(dt){if(!dt)return;dt=Math.min(dt,.1);this.time+=dt;if(this.events.length>40)this.events.splice(0,this.events.length-40);
     // lanes, front to back
@@ -136,7 +137,7 @@ export class Traffic{
     for(const c of this.cars){const obs=[];let p,vmax;
       if(c.path){const to=c.path.to;p=this.startS(to.e,to.dir)*to.dir-(c.path.L-c.path.u);const L=leaderIn(this.key(to.e,to.dir,to.lane),p);
         if(L)obs.push([L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c]);vmax=to.turn==='s'?10:6.5;}
-      else{p=c.s*c.dir;const e=c.e,rem=(this.endS(e,c.dir)-c.s)*c.dir;vmax=e.t.speed*c.f;
+      else{p=c.s*c.dir;const e=c.e,rem=(this.endS(e,c.dir)-c.s)*c.dir;vmax=e.t.speed*c.f*(c.limp||1);
         if(!c.next&&rem<45)c.next=this.choose(c);
         const L=leaderIn(this.key(e,c.dir,c.lane),p);
         if(L)obs.push([L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c]);
@@ -178,7 +179,8 @@ export class Traffic{
       for(const b of this.blockers){const dx=b.x-c.x,dz=b.z-c.z,f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
         // someone on foot (walk): seen from the kerb edge, not only once dead ahead, and stopped for a body-length short (owner,
         // 2026-12-18: dense traffic was knocking him down at junctions he crossed)
-        const side=(b.r||1)+(b.walk?2.1:1.1);if(f>0&&f<40&&Math.abs(l)<side)obs.push([f-c.len/2-(b.r||1)-(b.walk?1.5:0),0,'blocker']);}
+        const side=(b.r||1)+(b.walk?2.1:1.1);if(b.car&&c.round>.9*c.roundTo&&c.roundTo)continue;if(f>0&&f<40&&Math.abs(l)<side)obs.push([f-c.len/2-(b.r||1)-(b.walk?1.5:0),0,'blocker']);}
+      this.goRound(c,dt);
       // people on foot in the lane ahead (the crowd crossing): stop well short of them
       for(const b of this.peds){const dx=b.x-c.x,dz=b.z-c.z;if(dx*dx+dz*dz>900)continue;const f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
         if(f>0&&f<28&&Math.abs(l)<1.5)obs.push([f-c.len/2-1.4,0,'ped']);}
@@ -214,6 +216,13 @@ export class Traffic{
       if(gf<Math.max(12,gapA+8)||(front&&front.c.v<ahead.c.v+1.5&&gf<40))continue;          // no better
       if(gb<Math.max(6,(back?back.c.v:0)*1.1+2))continue;                                    // the car behind there would have to brake hard
       c.shift=this.laneOff(e,c.lane)-this.laneOff(e,lane);c.shiftLeft=SHIFT_T;c.blink=Math.sign(lane-c.lane)*c.dir;c.lane=lane;this.laneChanges=(this.laneChanges||0)+1;return;}}
+  // a car left standing in the lane (his, or a wreck's): after a few seconds the driver checks nobody is coming and eases round it on the left
+  goRound(c,dt){const std=this.blockers.find(b=>b.car&&b.still&&(()=>{const dx=b.x-c.x,dz=b.z-c.z,f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);return f>-(c.len/2+3.2)&&f<c.len/2+9&&Math.abs(l)<4.2;})());
+    if(!std||c.path){c.waitT=0;if(c.round){c.round=Math.max(0,c.round-dt*(.2+c.v*.3));if(!c.round)c.roundTo=0;}return;}
+    if(!c.roundTo){if(c.v<.4&&c.why==='blocker'&&!(c.hitStop>0))c.waitT=(c.waitT||0)+dt;if(!(c.waitT>4))return;const sx=Math.sin(c.yaw),sz=Math.cos(c.yaw);
+      for(const o of this.cars){if(o===c)continue;const dx=o.x-c.x,dz=o.z-c.z,f=dx*sx+dz*sz,l=dx*sz-dz*sx;if(f>-6&&f<32&&l>.8&&l<5.5&&(o.v>.5||f<14))return;}
+      c.roundTo=2.7;c.round=c.round||0;}
+    c.round=Math.min(c.roundTo,c.round+dt*(.9+c.v*.25));}
   // held up for no good reason: honk (green light and the car ahead not moving, or someone standing in the road)
   honk(c,dt){const stuck=c.v<.3&&(c.why==='blocker'||c.why==='ped'||(c.why==='lead'&&c.blocker&&c.blocker.v<.3&&((c.blocker.why==='lead'&&this.greenAhead(c.blocker)&&c.blocker.blocker&&c.blocker.blocker.v>2)||c.blocker.why==='deliver')));
     c.held=stuck?(c.held||0)+dt:0;c.honkT=Math.max(0,(c.honkT||0)-dt);

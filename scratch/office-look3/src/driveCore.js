@@ -25,7 +25,7 @@ export function stepCar(car,inp,dt,free,c=CAR){dt=Math.min(dt,.1);const th=clamp
   if(fits(nx,nz,yaw,free,c)){car.x=nx;car.z=nz;car.yaw=yaw;return {hit:false};}
   // blocked: try turning on the spot of the step (scraping along a wall), else stop with a small bounce
   if(fits(car.x,car.z,yaw,free,c))car.yaw=yaw;
-  const hard=Math.abs(car.v)>8;car.v=-car.v*.2;return {hit:true,hard};}
+  const speed=Math.abs(car.v),hard=speed>8,back=car.v<0;car.v=-car.v*.2;return {hit:true,hard,speed,back};}
 // Autopilot (a tap on the ground while driving): follow a walk-grid path by steering at a point a few metres ahead.
 export function pursue(car,path,c=CAR){
   while(path.length>1&&Math.hypot(path[0][0]-car.x,path[0][1]-car.z)<4)path.shift();

@@ -204,19 +204,22 @@ export function buildInterior(scene,plan,o={}){
     for(const [[xa,za],[xb,zb]] of edges)rg.sweep('bronze',[X(xa),ry+.2,Z(za)],[X(xb),ry+.2,Z(zb)],[0,1,0],[ -(zb-za)/(Math.hypot(xb-xa,zb-za)), 0, (xb-xa)/Math.hypot(xb-xa,zb-za)],PAR,{closed:true,caps:true});
     for(const m of rg.meshes(matFor))roof.add(m);}
   // ---- the home object
-  let cur=0,inside=true;
+  let cur=0,vf=null,inside=true;   // vf = the floor being LOOKED at when it isn't his own (the level switcher)
   const at=(p,f)=>({x:X(p[0]),z:Z(p[1]),floor:f??p[2]??0});
   const home={name:plan.name,ox:OX,oz:OZ,y0:Y0,physical:!!o.physical,cutaway:true,area:o.area,floors,root,roof,
     get floor(){return cur;},get nav(){return floors[cur].nav;},get floorY(){return floors[cur].y;},
+    // the level switcher (owner, 2026-12-19: "a level switcher like sims"): which floor is shown, apart from the one he stands on
+    get viewFloor(){return vf??cur;},get viewY(){return floors[vf??cur].y;},
+    setView(i){const n=i==null?cur:Math.max(0,Math.min(floors.length-1,i));vf=n===cur?null:n;return this.refresh();},
     meshes:o.physical?[]:[root],lights:o.physical?[]:floors.flatMap(f=>f.lights),furniture:floors[0].furniture,
-    setFloor(i){cur=Math.max(0,Math.min(floors.length-1,i));return this.refresh();},
+    setFloor(i){cur=Math.max(0,Math.min(floors.length-1,i));vf=null;return this.refresh();},
     // inside: the floors above his are hidden and the roof is off; outside (a physical home seen from the street): every floor's
     // shell shows, no furniture, no room lights, the roof on
     inside(v){inside=!!v;return this.refresh();},
     get isInside(){return inside;},
-    refresh(){floors.forEach((f,j)=>{f.group.visible=inside?j<=cur:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===cur||j===cur-1);});roof.visible=!inside;return floors[cur];},
+    refresh(){const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
     // the stairs on his floor stay whole when the walls drop: their xz boxes (world), at most 4
-    keepBoxes(){const f=floors[cur],out=[];for(const S of f.stairs){const e=stairEnds(S),w=(S.w||1.1)/2+.15;
+    keepBoxes(){const f=floors[vf??cur],out=[];for(const S of f.stairs){const e=stairEnds(S),w=(S.w||1.1)/2+.15;
       const xs=[e.bottom[0],e.top[0]],zs=[e.bottom[1],e.top[1]];out.push([X(Math.min(...xs))-w,Z(Math.min(...zs))-w,X(Math.max(...xs))+w,Z(Math.max(...zs))+w]);}return out.slice(0,4);},
     // ceilings only when the camera is under them (called every frame)
     // swing the doors: people = [[x,z], ...] on this floor (him, the household)

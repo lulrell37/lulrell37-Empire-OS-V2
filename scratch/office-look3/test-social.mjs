@@ -70,7 +70,8 @@ for(const key of ['hug','kiss','highfive','fight','propose','insult']){
   const t={id,name:id,real:true,persona:id,body:{fig:f,x:()=>a.x,z:()=>a.z,face:y=>{a.yaw=y;},hold:s=>{a.state='idle';a.wait=Math.max(a.wait||0,s);}}};
   g.playSocial(t,'highfive',null);let rig=null;for(let k=0;k<60;k++){g.step(.1);const r=f.userData.rigged.active;if(r&&r.actKey)rig=r.actKey;}
   for(let k=0;k<200&&g.socialBusy;k++)g.step(.1);return {id,rig,me:g.figs[g.life.s.player].userData.puppeted}`);
-  if(r.err)console.log('SKIP '+r.err);else ok(r.rig==='highfive'||r.rig==='listen',`${r.id} (a rigged body, seated at her desk) stands and plays the clip on her own skeleton (${r.rig})`);}
+  if(r.err)console.log('SKIP '+r.err);else ok(r.rig==='highfive'||r.rig==='listen'||r.rig==='foldarms'   /* she turned it down: social.js highfive `no` */
+    ,`${r.id} (a rigged body, seated at her desk) stands and plays the clip on her own skeleton (${r.rig})`);}
 
 
 // ---- kept from job #441's test when #441 and #446 were combined: the conversation partner stays put, facing him

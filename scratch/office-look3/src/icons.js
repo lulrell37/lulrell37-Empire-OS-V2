@@ -16,6 +16,8 @@ const P = {
   wallsup: '<path d="M3.5 20.5h17"/><path d="M6 20.5V5h12v15.5"/><path d="M6 9.5h12M6 14h12M12 5v4.5M9 9.5V14M15 9.5V14M12 14v6.5"/>',
   wallscut: '<path d="M3.5 20.5h17"/><path d="M6 20.5V5h5.5v15.5"/><path d="M13.5 20.5v-4.5H18v4.5"/><path d="M6 9.5h5.5M6 14h5.5"/>',
   wallsdown: '<path d="M3.5 20.5h17"/><path d="M6 20.5V16h12v4.5"/><path d="M12 16v4.5"/><path d="M9 8l3 3 3-3M12 4v7"/>',
+  levelup: '<path d="m5 14.5 7-7 7 7"/>',
+  leveldown: '<path d="m5 9.5 7 7 7-7"/>',
   zoomin: '<path d="M12 5v14M5 12h14"/>',
   zoomout: '<path d="M5 12h14"/>',
   rotl: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M3.5 3.5V8h4.5"/>',

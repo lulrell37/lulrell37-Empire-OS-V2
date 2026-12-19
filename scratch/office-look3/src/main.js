@@ -23,6 +23,7 @@ import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGP
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
+import {VEH_GLB} from './vehicleCatalog.js';
 import {SimBody} from './simBody.js';
 import {Drive} from './drive.js';import {Side} from './side.js';import {reachNear} from './pick.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
 import {TalkHold,crowdKeeper,residentKeeper,walkerKeeper,actorKeeper,personaKeeper} from './talkhold.js';
@@ -33,7 +34,10 @@ import {StreetKit} from './street.js';
 import {Marina} from './marina.js';
 import {NeonKit} from './neon.js';
 import {Bridges} from './bridges.js';
-import {honk} from './horns.js';
+import {honk,crunch} from './horns.js';
+import {Crash,whiplash} from './crashCore.js';
+import {Wrecks} from './wrecks.js';
+import {CamClear,TwoFingers} from './camClear.js';
 import {SimPeople} from './simBody.js';import {SimCreator} from './simCreator.js';import {newId as newSimId,blankSpec} from './simSpec.js';
 let talk=null,talkKeep=null,chatFocus=null;   // speaking with a persona: the app's chat window (or talkbox.js in a browser)
 
@@ -241,6 +245,8 @@ function shoot(f,scale){const W=192,H=240;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=((H-1-y)*W+x)*4,o=(y*W+x)*4;for(let k=0;k<3;k++)img.data[o+k]=Math.round(srgb(aces(half(px[i+k])))*255);img.data[o+3]=Math.round(Math.min(1,Math.max(0,half(px[i+3])))*255);}
   cx2.putImageData(img,0,0);return c.toDataURL('image/png');}
 const homeY=()=>home&&home.floorY||0;
+// the floor he is LOOKING at inside a home (the level switcher), and its height; his own floor unless he switched
+const viewFl=()=>home?home.viewFloor??home.floor??0:0,viewY=()=>home&&home.viewY!=null?home.viewY:homeY();
 const yFor=(m,x,z)=>m==='office'?OFFY:(m==='cave'||m==='lab')?LY:m==='home'?homeY():groundY(x,z);
 // ---- Create-A-Empire SIM (owner, 2026-12-14 / 12-16; simSpec.js, simBody.js, simCreator.js): the characters he makes in the phone's
 // 🧬 app, saved in the game's save. The ones he placed stand where he put them; like every other character they are drawn only
@@ -265,7 +271,9 @@ const homeTags=[];
 // ---- camera orbit
 const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:7,max:150,sx:25,sy:1,sz:-3};
 // the estates' buildings too (chapel, Wayne Manor, the mansion, the keep), roofs included: the camera keeps clear of them
-function heightAt(x,z){let h=0;for(const l of [...world.lots,...PLACE_LOTS]){if(x>l.x0-1&&x<l.x1+1&&z>l.z0-1&&z<l.z1+1&&l.h>h)h=l.h;}return h;}
+const camClear=new CamClear();let camLots=null;const CAM_LOTS=()=>camLots&&camLots.n===world.lots.length?camLots:(camLots=[...world.lots,...PLACE_LOTS],camLots.n=world.lots.length,camLots);
+// every zoom goes through here. Held in by a building, zooming in starts from where the camera really is, not from where it would like to be
+function zoomBy(f){const at=f<1&&cam.shown!=null&&cam.shown<cam.dist-.3?cam.shown:cam.dist;if(at!==cam.dist)cam.zd=at;cam.dist=clamp(at*f,cam.min,cam.max);camClear.release();}
 function placeCamera(dt,snap){if(window.__shotCam){const c=window.__shotCam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5]);return;}   // pictures only (photo scripts)
 const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
   // zoom eases to cam.dist instead of jumping a step per wheel notch (owner, 2026-12-13: "zoom… kind of buggy going in and out")
@@ -279,11 +287,12 @@ const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.s
   // Wayne Manor's upper storeys, raised hall, turrets and roofs (the *_hi meshes, estates.js) lift off while he is inside it
   // (and the villa's upper storey _hv, the chapel's roof _hc); one suffix per building so the others stay whole in the distance
   { const zn=inside?places.zone('city',P.x,P.z):null,suf={wayne:'_hi',mansion:'_hv',chapel:'_hc'}[zn]||'';if(suf!==cam.hiOff){cam.hiOff=suf;scene.traverse(o=>{if(o.isMesh&&/^place-.*_h[ivc]$/.test(o.name))o.visible=!suf||!o.name.endsWith(suf);});}}
-  if(P.mode==='city'&&!inside){let free=dist;for(let s=1.2;s<dist;s+=.8){const f=s/dist,x=cam.sx+(cx-cam.sx)*f,y=cam.sy+(cy-cam.sy)*f,z=cam.sz+(cz-cam.sz)*f;if(y<heightAt(x,z)+.4){free=Math.max(3.5,s-1.2);break;}}
-    cam.free=snap||cam.free==null?free:cam.free+(free-cam.free)*Math.min(1,(free<cam.free?14:3)*dt);if(cam.free<dist-.01){dist=cam.free;calc();}}else cam.free=null;
+  // camClear.js: smooth all the way round, and turning never moves it back out by itself
+  if(P.mode==='city'&&!inside){const ox=cam.tx-(cam.px0??cam.tx),oz=cam.tz-(cam.pz0??cam.tz),mv=P.moving||!!(drive&&drive.driving&&drive.car&&Math.abs(drive.car.v)>.5)||ox*ox+oz*oz>1e-6;cam.px0=cam.tx;cam.pz0=cam.tz;
+    const r=camClear.step(dt,CAM_LOTS(),cam.sx,cam.sy,cam.sz,cam.yaw,pitch,dist,{snap,moving:mv});cam.shown=r.dist;if(r.dist<dist-.001||r.pitch>pitch+.001){dist=r.dist;pitch=r.pitch;calc();}}else{camClear.reset();cam.shown=null;}
   camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=(P.mode==='home'&&!home.cutaway)||(P.mode==='city'&&!inside)?0:1;if(P.mode==='home'&&home.view)home.view(camera.position.y);
   // inside a home the walls follow the walls button (Sims up / cutaway / down) and nothing else is dithered away
-  if(P.mode==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=WALLS?WALLS.mode:1;CUT.uFloor.value=home.floorY;const kb=home.keepBoxes?home.keepBoxes():[];
+  if(P.mode==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=WALLS?WALLS.mode:1;CUT.uFloor.value=viewY();const kb=home.keepBoxes?home.keepBoxes():[];
     CUT.uKeep.value.forEach((v,i)=>{const b=kb[i];if(b)v.set(b[0],b[1],b[2],b[3]);else v.set(0,0,0,0);});}else CUT.uWall.value=0;}
 // Sims-style walls (owner, 2026-12-17: "lets add a drop walls feature like sims"): the button by the camera controls, shown inside
 // a home, goes walls up → cutaway → walls down (PageUp / PageDown on a keyboard too); remembered on this device.
@@ -309,11 +318,11 @@ const fade=$('fade');if(q.has('capture'))fade.style.transition='none';function f
 // ---- walking
 function walkTo(x,z,onArrive,stopShort=0){const nav=navFor();if(!nav)return false;P.gesture=null;let pa=nav.path(P.x,P.z,x,z);if(!pa)return false;
   if(stopShort>0&&pa.length){const l=pa[pa.length-1],pr=pa.length>1?pa[pa.length-2]:[P.x,P.z];const dx=l[0]-pr[0],dz=l[1]-pr[1],d=Math.hypot(dx,dz);if(d>stopShort+.2){pa[pa.length-1]=[l[0]-dx/d*stopShort,l[1]-dz/d*stopShort];}else if(pa.length>1)pa.pop();else pa=[];}
-  P.path=pa;P.onArrive=onArrive||null;P.arrived=false;if(!pa.length&&onArrive){const f=onArrive;P.onArrive=null;f();}return true;}
+  P.trip=null;P.path=pa;P.onArrive=onArrive||null;P.arrived=false;if(!pa.length&&onArrive){const f=onArrive;P.onArrive=null;f();}return true;}
 function navFor(){return P.mode==='city'?world.nav:P.mode==='office'?office.nav:P.mode==='home'?home.nav:places.navFor(P.mode);}
 const under=()=>P.mode==='cave'||P.mode==='lab';
 const baseY=()=>P.mode==='office'?OFFY:under()?LY:P.mode==='home'?homeY():groundY(P.x,P.z);
-function showRing(x,z){ring.position.set(x,(P.mode==='office'?OFFY:under()?LY:P.mode==='home'?homeY():groundY(x,z))+.12,z);ring.material.opacity=1;ring.scale.setScalar(1);}
+function showRing(x,z){ring.position.set(x,(P.mode==='office'?OFFY:under()?LY:P.mode==='home'?viewY():groundY(x,z))+.12,z);ring.material.opacity=1;ring.scale.setScalar(1);}
 // ---- getting hurt (health.js; owner, 2026-12-18: "you should be able to get hit by cars and run over, characters and npcs should take
 // damage from anything that should hurt"). Every frame: the traffic and his car against him, the crowd and the residents near the
 // camera. What it reports is played here: a hit throws them and knocks them down (knockback, then lying, then getting up), a crowd
@@ -323,6 +332,9 @@ function victimFig(p){let v=victims.get(p);if(v)return v.fig;if(stand&&stand.n==
   const f=makeFigure({shirt:p.shirt,skin:p.skin,pants:'#2a2a33',hair:'#2b2018'});scene.add(f);p.hidden=true;victims.set(p,{fig:f,end:0});return f;}
 function dropVictim(p){const v=victims.get(p);if(!v)return;scene.remove(v.fig);victims.delete(p);p.hidden=false;}
 const HURT_SAY={knocked:'Hit by a car',struck:'Clipped by a car',runover:'Run over'};
+// knocked down on his way somewhere (his car, a person, a door): once he's up he carries on there, unless he has been told something else
+function dropTrip(){if(P.path&&P.path.length)P.trip={to:P.path[P.path.length-1],then:P.onArrive,mode:P.mode,at:[P.x,P.z]};P.path=null;P.onArrive=null;}
+function resumeTrip(){const t=P.trip;P.trip=null;if(!t||P.path||P.onArrive||busy||P.act||P.downT>0||P.ko||P.mode!==t.mode||Math.hypot(P.x-t.at[0],P.z-t.at[1])>15)return;walkTo(t.to[0],t.to[1],t.then);}
 function healthStep(dt){
   const city=P.mode==='city',T=cars.sim,cx=camera.position.x,cz=camera.position.z,people=[],list=[];
   if(life.me){if(life.me.hp==null)life.me.hp=100;P.hp=life.me.hp;}
@@ -336,14 +348,25 @@ function healthStep(dt){
   for(const e of health.events.splice(0)){const p=e.p,k=e.who.kind,fig=k==='player'?player:k==='resident'?p.fig:(Math.hypot(p.x-cx,p.z-cz)<45?victimFig(p):null);
     if(e.car&&e.car.ref)e.car.ref.hitStop=Math.max(e.car.ref.hitStop||0,6+Math.random()*4);
     if(e.kind==='knocked'||e.kind==='runover'){if(fig){playAct(fig,'knockback',.7);later(()=>{if(p.downT>0)playAct(fig,'lie',60);},650);}
-      if(k==='player'){P.path=null;life.addMoodlet(e.kind==='runover'?'runover':'hitbycar');toast(`${HURT_SAY[e.kind]}! −${e.dmg} health${P.ko?' — you\'re out.':''}`,3500,{title:'Ouch'});}}
+      if(k==='player'){dropTrip();life.addMoodlet(e.kind==='runover'?'runover':'hitbycar');toast(`${HURT_SAY[e.kind]}! −${e.dmg} health${P.ko?' — you\'re out.':''}`,3500,{title:'Ouch'});}}
     else if(e.kind==='struck'){if(fig)playAct(fig,'hit',1.1);if(k==='player'){life.addMoodlet('sore');toast(`${HURT_SAY.struck}. −${e.dmg} health`,2500,{title:'Ouch'});}}
-    else if(e.kind==='getup'){if(fig){playAct(fig,'getup',2.4);if(k==='player')later(()=>playAct(player,'tired',3),2400);}if(k==='npc')later(()=>dropVictim(p),2500);}
-    else if(e.kind==='hospital'){life.hospitalize('was hit and rushed to Empire General');P.hp=life.me?life.me.hp:60;}
+    else if(e.kind==='getup'){if(fig){playAct(fig,'getup',2.4);if(k==='player'){later(()=>playAct(player,'tired',3),2400);later(resumeTrip,2600);}}if(k==='npc')later(()=>dropVictim(p),2500);}
+    else if(e.kind==='hospital'){P.trip=null;life.hospitalize('was hit and rushed to Empire General');P.hp=life.me?life.me.hp:60;}
     else if(e.kind==='ambulance'){if(k==='npc')dropVictim(p);if(Math.hypot(p.x-cx,p.z-cz)<60)toast(`An ambulance took ${p.name||'them'} to Empire General.`,3000,{title:'Empire City'});}
     else if(e.kind==='back'){if(p.sx!=null){p.x=p.sx;p.z=p.sz;}p.hidden=false;}}
   for(const [p,v] of victims){v.fig.position.set(p.x,groundY(p.x,p.z),p.z);v.fig.rotation.y=p.yaw;if(P.mode!=='city')dropVictim(p);}}
-function updatePlayer(dt){let moving=false;if(P.downT>0||P.fly||P.gone>0)P.path=null;   /* knocked down (health.js) */if(P.climb){if(P.climbY==null)P.climbY=P.climb.pts[0][2];climbStep(dt);if(P.climb){player.position.set(P.x,P.climbY,P.z);player.rotation.y=P.yaw;P.y=P.climbY;P.moving=true;player.userData.setPose({moving:true,speed:3.2},dt);return;}}
+// ---- crashes (crashCore.js; owner, 2026-12-19: "cars need to be able to collide and take damage"): his car, driven or parked, against
+// the traffic and the parked cars, and whatever they are knocked into; sparks, glass, smoke and dents (wrecks.js); the bill is in the car's menu
+const crash=new Crash({size:c=>cars.size(c),free:(x,z)=>world.nav.at(x,z)&&!places.zone('city',x,z)});
+const wrecks=new Wrecks({scene,groundY,catalog:VEH_GLB,parts:t=>cars.nearParts(t),pal:c=>cars.pal(c),warm:l=>warmObjs(l,4000,true)});cars.wrecks=wrecks;
+function crashStep(dt){const T=cars.sim,hb=drive.body();const at=hb&&[hb.o.x,hb.o.z,hb.o.yaw];crash.step(dt,hb,T.cars,T.parked);if(hb&&(at[0]!==hb.o.x||at[1]!==hb.o.z||at[2]!==hb.o.yaw))drive.place();const cx=camera.position.x,cz=camera.position.z;
+  for(const e of crash.events.splice(0)){crunch(Math.hypot(e.x-cx,e.z-cz),e.v);wrecks.burst(e.x,groundY(e.x,e.z)+.6,e.z,e.v);
+    if(!e.his)continue;const who=hb.driving?drive.owner||drive.who:drive.who,d=e.his.dmg;drive.setDamage(d,who);if(!hb.driving){if(play&&play.sim)play.sim.save();continue;}
+    drive.path=null;const hp=Math.round(d.hp),hurt=whiplash(e.dv);let say=`${e.kind==='wall'?'You hit something':'Crash'}! Your car is at ${hp}%.`;
+    if(hurt&&life.me){health.hurt(P,Math.min(hurt,Math.max(0,(P.hp||100)-5)));life.me.hp=P.hp;life.addMoodlet('sore');say+=` −${hurt} health.`;}
+    if(hp<60)say+=' It runs rough now: get out and tap it to repair it.';if(e.v>3)toast(say,3200,{title:'Your car'});}
+  const near=[];if(hb)near.push({x:hb.o.x,z:hb.o.z,yaw:hb.o.yaw,hl:hb.hl,dmg:hb.o.dmg});for(const c of cars.cars)if(c.dmg&&c.dmg.hp<45&&Math.hypot(c.x-cx,c.z-cz)<90)near.push({x:c.x,z:c.z,yaw:c.yaw,hl:cars.size(c).hl,dmg:c.dmg});wrecks.effects(dt,near);return hb;}
+function updatePlayer(dt){let moving=false;if(P.downT>0||P.fly||P.gone>0)dropTrip();   /* knocked down (health.js) */if(P.climb){if(P.climbY==null)P.climbY=P.climb.pts[0][2];climbStep(dt);if(P.climb){player.position.set(P.x,P.climbY,P.z);player.rotation.y=P.yaw;P.y=P.climbY;P.moving=true;player.userData.setPose({moving:true,speed:3.2},dt);return;}}
   if(P.path&&P.path.length){const t=P.path[0],dx=t[0]-P.x,dz=t[1]-P.z,d=Math.hypot(dx,dz);const run=P.path.length>2||d>14;const sp=P.speed*(run?1.45:1);
     const look=P.mode==='city'&&cars.sim&&d>=.25&&carComing(P.x,P.z,P.x+dx/d*1.4,P.z+dz/d*1.4,cars.sim.cars);   // wait at the kerb for a car (health.js)
     if(look&&(P.kerbT=(P.kerbT||0)+dt)<12){P.yaw=Math.atan2(dx,dz);}else{if(!look)P.kerbT=0;
@@ -408,34 +431,40 @@ function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 function rayAt(px,py){const r=canvas.getBoundingClientRect();ndc.set(((px-r.left)/r.width)*2-1,-((py-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);return ray.ray;}
 function planeHit(px,py,y){const r=rayAt(px,py);if(Math.abs(r.direction.y)<1e-4)return null;const t=(y-r.origin.y)/r.direction.y;if(t<0)return null;return{x:r.origin.x+r.direction.x*t,z:r.origin.z+r.direction.z*t};}
-const floorY=()=>baseY();
+const floorY=()=>P.mode==='home'?viewY():baseY();   // taps land on the floor he is looking at
 // the floor under one thing (the city's ground rises and falls; the office, cave, lab and homes are flat)
-const itemFloor=it=>yFor(P.mode,it.x,it.z);
+const itemFloor=it=>P.mode==='home'?viewY():yFor(P.mode,it.x,it.z);
 // rooms inside the estates are in the city's list too: their boxes only count when he is near (a tap on Wayne Manor's roof from the street must not send him to its bathroom)
-const rayItems=()=>interactables().filter(it=>P.mode!=='city'||!it.area||it.area==='city'||Math.hypot(it.x-P.x,it.z-P.z)<25);
+const rayItems=()=>interactables(viewFl()).filter(it=>P.mode!=='city'||!it.area||it.area==='city'||Math.hypot(it.x-P.x,it.z-P.z)<25);
 function pickPersona(px,py){let best=null,bd=1.25;
   // whoever is following him can be tapped anywhere (at her own height); the rest only in the office
   for(const id of followingNow()){const a=AI[id],h=planeHit(px,py,a.y+.95);if(!h)continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=id;}}
   if(best||P.mode!=='office')return best;const h=planeHit(px,py,OFFY+.95);if(!h)return null;for(const id of ORDER){const a=AI[id];if(a.state==='follow')continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=id;}}return best;}
 // boxes for things defined elsewhere: the lab hatch is a 2.6 m disc on the floor (a tall box would catch taps on the floor around it)
 const BOX={hatch:it=>[it.x-2.7,0,it.z-2.7,it.x+2.7,.4,it.z+2.7],clock:it=>[it.x-.9,0,it.z-.9,it.x+.9,2.6,it.z+.9]};
-function interactables(){return interactables1().map(it=>it.box||!BOX[it.k]?it:{...it,box:BOX[it.k](it)});}
-function interactables1(){const L=interactables0();if(P.mode==='city'){L.push({k:'dion',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1],r:3.2,go:[DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4]});
+function interactables(fl=home&&home.floor||0){return interactables1(fl).map(it=>it.box||!BOX[it.k]?it:{...it,box:BOX[it.k](it)});}
+function interactables1(fl){const L=interactables0(fl);if(P.mode==='home')for(const it of L)it.fl=fl;if(P.mode==='city'){L.push({k:'dion',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1],r:3.2,go:[DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4]});
     for(const e of EXITS)if(e.area===area)L.push({k:'exit',to:e.to,x:e.x,z:e.z,r:3.6,go:e.go});}
-  const all=[...L,...amen.here(P.mode,P.home)];if(cakeHere())all.push(cakeItem());
+  const all=[...L,...amen.here(P.mode,P.home,fl)];if(cakeHere()&&(P.mode!=='home'||cake.floor===fl))all.push(cakeItem());
   // outdoors only what stands in the area he is in (the others aren't drawn and can't be walked to)
   return P.mode==='city'?all.filter(it=>areaAt(it.x,it.z)===area):all;}
-function interactables0(){if(P.mode==='cave'||P.mode==='lab')return places.interactables(P.mode);
+function interactables0(fl=home&&home.floor||0){if(P.mode==='cave'||P.mode==='lab')return places.interactables(P.mode);
   if(P.mode==='city')return[...places.interactables('city'),{k:'tower',x:25,z:-12.6,r:3.8,go:[25,-10.6]},{k:'pent',x:PENT.door[0],z:PENT.door[1]+.4,r:3.4,go:[PENT.door[0],PENT.door[1]+2.2],box:[PENT.door[0]-8.5,0,PENT.door[1]-.2,PENT.door[0]+8.5,4.4,PENT.door[1]+3.2]},{k:'studio',x:-25,z:-10.6,r:4.2,go:[-25,-7.6]},{k:'house',x:HOUSE.door[0],z:HOUSE.door[1],r:3.2,go:[HOUSE.door[0],HOUSE.door[1]+2.2]},{k:'garage',x:GARAGE.door[0]+.6,z:GARAGE.door[1],r:3.2,go:[GARAGE.door[0]+2.6,GARAGE.door[1]],box:[GARAGE.door[0]-.4,0,GARAGE.door[1]-2.5,GARAGE.door[0]+1.6,3.6,GARAGE.door[1]+2.5]}];
   if(P.mode==='office')return[{k:'elev',x:office.elev.x,z:office.elev.z,r:2.4,go:office.elev.go},{k:'board',x:office.boardPos.x,z:office.boardPos.z,r:3.4,go:office.boardPos.go}];
-  const fl=home.floor||0,on=o=>o&&(o.floor==null||o.floor===fl);
+  const on=o=>o&&(o.floor==null||o.floor===fl);
   const out=[on(home.pc)&&{k:'pc',x:home.pc.x,z:home.pc.z,r:1.6,go:home.pc.go,box:home.pc.box},on(home.door)&&{k:'hdoor',x:home.door.x,z:home.door.z,r:2.2,go:home.door.go||[home.door.x,home.door.z-.7],box:home.door.box},on(home.bed)&&{k:'bed',x:home.bed.x,z:home.bed.z,r:2.2,go:home.bed.go,box:home.bed.box}].filter(Boolean);
   // the garage: his elevator up, the car door out to the street, his car in its bay
   if(P.home==='garage'){const X=x=>GARAGE.ox+x,Z=z=>GARAGE.oz+z,[ex,ez]=GARAGE_ELEV;out.push({k:'gelev',x:X(ex),z:Z(ez),r:1.8,go:[X(ex+.85),Z(ez)],box:[X(ex)-.15,0,Z(ez)-.7,X(ex)+.3,2.4,Z(ez)+.7]});
     out.push({k:'gdoor',x:X(13.8),z:Z(0),r:2.6,go:[X(12.6),Z(0)],box:[X(13.5),0,Z(-1.6),X(14),2.6,Z(1.6)]});
     const c=drive.garaged(),b=c&&GARAGE_BAYS[c.slot||0];if(b)out.push({k:'gcar',x:X(b[0]),z:Z(b[1]),r:3,go:[X(b[0]+1.6),Z(b[1]+1.2)],box:[X(b[0]-.95),0,Z(b[1]-2.15),X(b[0]+.95),1.45,Z(b[1]+2.15)]});}
-  // the stairs: a tap point at the foot and the head of each flight (interior.js stairPoints)
-  if(home.stairPoints)for(const s of home.stairPoints())if(s.floor===fl){out.push({k:'stairs',x:s.x,z:s.z,r:1.4,go:s.go,to:s.to,land:s.land,flight:s.flight,box:[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]});}
+  // the stairs: the whole flight takes the tap, from either floor (owner, 2026-12-19: he couldn't get upstairs; only a small box at
+  // the foot counted, and a tap on the treads went to the floor behind them)
+  if(home.stairPoints)for(const s of home.stairPoints())if(s.floor===fl){out.push({k:'stairs',x:s.x,z:s.z,r:1.4,go:s.go,to:s.to,land:s.land,flight:s.flight,box:[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7],boxes:stairBoxes(s)});}
+  return out;}
+// the foot (or head) of the flight and eight stepped boxes up its treads, heights from the floor s belongs to
+function stairBoxes(s){const out=[[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]];if(!s.flight)return out;const [a,b]=s.flight,n=8;
+  for(let i=0;i<n;i++){const u=i/n,v=(i+1)/n,x0=a[0]+(b[0]-a[0])*u,x1=a[0]+(b[0]-a[0])*v,z0=a[1]+(b[1]-a[1])*u,z1=a[1]+(b[1]-a[1])*v,y0=(b[2]-a[2])*u,y1=(b[2]-a[2])*v,
+      wx=Math.abs(b[0]-a[0])<.01?.6:0,wz=wx?0:.6;out.push([Math.min(x0,x1)-wx,Math.min(y0,y1)-.15,Math.min(z0,z1)-wz,Math.max(x0,x1)+wx,Math.max(y0,y1)+.35,Math.max(z0,z1)+wz]);}
   return out;}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
@@ -506,7 +535,7 @@ function fixtureMenu(it){const keys=actionsFor(objKind(it));if(!keys.length)retu
   if(keys.length===1)return goUse(it,keys[0]);
   const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);
   pie.onClose=null;pie.show({x:sp.x,y:sp.y,title:it.name||USES[keys[0]].name,items:keys.map(k=>({key:k,label:USES[k].menu||USES[k].verb}))},op=>goUse(it,op.key));}
-function goUse(it,key){if(it.k==='use')return walkToFixture(it,key);if(!walkTo(it.go[0],it.go[1],()=>useFixture(it,key)))return status("Can't find a way there from here.");status('Heading to the '+(it.k==='pc'?'computer':it.k)+'…');}
+function goUse(it,key){if(offFloor(it.fl??it.floor))return goFloor(it.fl??it.floor,()=>goUse(it,key));if(it.k==='use')return walkToFixture(it,key);if(!walkTo(it.go[0],it.go[1],()=>useFixture(it,key)))return status("Can't find a way there from here.");status('Heading to the '+(it.k==='pc'?'computer':it.k)+'…');}
 function screenOf(x,y,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}
 // the walk there goes through the room's doorway even where the area's walking grid is too coarse to show it (pick.js routeTo)
 function walkToFixture(s,key=s.use){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){status("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
@@ -533,11 +562,11 @@ function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;i
   // a door all count; and against each person walking about (residents, the crowd, the laptop walkers, the other playable
   // character). Whichever is in front wins. The screen-distance match below is only the fallback for things with no box.
   {const ray=rayAt(px,py),A={},B={};const who=pickWalker(ray,A),it=pickByRay(ray,rayItems(),itemFloor,Infinity,B);
-    if(who&&A.t<=B.t){if(who.k==='car'||who.k==='spot'){play.tap(who);return;}if(who.k==='me')selfPie(px,py);else if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else if(who.k==='sim')talkToSim(who.p);else talkToActor(who.p);return;}if(it){hitThing(it,px,py);return;}}
+    if(who&&A.t<=B.t){if(who.k!=='me'&&offFloor(viewFl())){goFloor(viewFl());return;}if(who.k==='car'||who.k==='spot'){play.tap(who);return;}if(who.k==='me')selfPie(px,py);else if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else if(who.k==='sim')talkToSim(who.p);else talkToActor(who.p);return;}if(it){hitThing(it,px,py);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
-    for(const it of interactables()){if(it.box)continue;v.set(it.x,floorY()+1.3,it.z).project(camera);if(v.z>1)continue;
+    for(const it of interactables(viewFl())){if(it.box)continue;v.set(it.x,floorY()+1.3,it.z).project(camera);if(v.z>1)continue;
       const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top,d=Math.hypot(sx-px,sy-py),
         reach=Math.max(24,Math.min(44,it.r*450/Math.max(6,cam.dist)));if(d<reach&&d<bd){bd=d;best=it;}}
     if(best){hitThing(best,px,py);return;}}
@@ -545,9 +574,10 @@ function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;i
   {const oc=pickOther(h);if(oc){talkToChar(oc);return;}}
   if(P.mode==='city'){const n=crowd.nearest(h.x,h.z+.0,1.9);if(n){talkToNpc(n);return;}}
   // (a thing with its own hit box is matched by the ray only; these looser matches are for the ones without, and tighter than they were)
-  for(const it of interactables()){if(!it.box&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it,px,py);return;}}
-  for(const it of interactables())if(DOOR_KS.has(it.k)&&it.go&&Math.hypot(h.x-it.go[0],h.z-it.go[1])<1.8){hitThing(it,px,py);return;}
+  for(const it of interactables()){if(!it.box&&!offFloor(viewFl())&&Math.hypot(h.x-it.x,h.z-it.z)<it.r*.6){hitThing(it,px,py);return;}}
+  for(const it of interactables(viewFl()))if(DOOR_KS.has(it.k)&&it.go&&Math.hypot(h.x-it.go[0],h.z-it.go[1])<1.8){hitThing(it,px,py);return;}
   if(selected){deselect();}
+  if(offFloor(viewFl())){const fv=viewFl(),nn=home.floors[fv].nav.nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);goFloor(fv,()=>walkTo(h.x,h.z));return;}
   if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
 // People walking about, by the ray through their whole body (pick.js): the photo residents (who were never looked for),
 // the instanced street crowd and the laptop walkers. The nearest along the ray wins, so whoever is in front gets the tap.
@@ -561,7 +591,9 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
   if(simPeople)for(const e of simPeople.list.values())if(e.fig.visible&&near(e.fig.position.x,e.fig.position.z)){const h=(e.spec.body.height||1);L.push({k:'sim',p:e.spec.id,x:e.fig.position.x,z:e.fig.position.z,y:e.fig.position.y,r:.5*(e.spec.body.build||1)*h,h:2*h});}
   return pickPeople(ray,L,undefined,res);}
 const DOOR_KS=new Set(['pent','garage','house','dion','tower','studio','gelev','gdoor','hdoor','elev']);
-function hitThing(it,px,py){if(it.k==='cake')return cakeMenu(it,px,py);if(it.k==='use'||it.k==='bed'||it.k==='pc')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return status("Can't find a way there from here.");status(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
+function hitThing(it,px,py){if(it.k==='stairs'&&offFloor(it.fl))return goFloor(it.fl);   // the flight seen from the other floor: take it
+  if(it.k!=='use'&&it.k!=='bed'&&it.k!=='pc'&&offFloor(it.fl))return goFloor(it.fl,()=>hitThing(it,px,py));
+  if(it.k==='cake')return cakeMenu(it,px,py);if(it.k==='use'||it.k==='bed'||it.k==='pc')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return status("Can't find a way there from here.");status(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible||(a.mode==='city'&&areaAt(a.x,a.z)!==area))continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
 // residents, laptop walkers and the people at places: their own figure, position and heading
@@ -682,22 +714,29 @@ function leaveMenu(){const id=P.home||'tarell',mine=myHomeId()===id,lk=()=>Locks
 function enterHome(id='tarell',at){if(busy)return;busy=true;if(homes[id]&&homes[id].furnishNow)homes[id].furnishNow();status(id==='dion'?"Dion's house.":id==='garage'?'Your garage.':homes[id].physical?'Up to the penthouse.':'Welcome home.');fadeTo(1,500);later(()=>{home=homes[id];P.home=id;if(home.setFloor)home.setFloor(home.spawn.floor||0);setMode('home');P.x=at?at[0]:home.spawn.x;P.z=at?at[1]:home.spawn.z;P.yaw=at?-Math.PI/2:Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
 // up and down the stairs (owner, 2026-12-17: "animation for everything possible"): he walks the flight, a tread at a time, his height
 // following the steps from one floor to the other; the upper floor shows as he starts up and the lower one takes over when he's down
-function climb(it){if(busy||!home.setFloor)return;const fl=it.flight;
-  if(!fl){busy=true;fadeTo(1,350);later(()=>{home.setFloor(it.to);P.x=it.land[0];P.z=it.land[1];P.path=null;snapCam();fadeTo(0,450);busy=false;},380);return;}
+// go to another floor of this home by the stairs (one flight at a time), then do `then`: what a tap on a floor he isn't on does
+const offFloor=fl=>P.mode==='home'&&fl!=null&&!!(home&&home.floors)&&fl!==home.floor;
+function goFloor(to,then){if(!offFloor(to)){if(then)then();return true;}const ps=home.stairPoints(),from=home.floor,prev=new Map([[from,null]]),Q=[from];
+  while(Q.length&&!prev.has(to)){const f=Q.shift();for(const s of ps)if(s.floor===f&&!prev.has(s.to)){prev.set(s.to,s);Q.push(s.to);}}
+  let s=prev.get(to);while(s&&s.floor!==from)s=prev.get(s.floor);
+  if(!s||!walkTo(s.go[0],s.go[1],()=>climb(s,()=>goFloor(to,then)))){status("Can't find a way there from here.");return false;}
+  status(s.flight&&s.flight[1][2]>s.flight[0][2]?'Heading upstairs…':'Heading downstairs…',1600);return true;}
+function climb(it,then){if(busy||!home.setFloor)return;const fl=it.flight;
+  if(!fl){busy=true;fadeTo(1,350);later(()=>{home.setFloor(it.to);P.x=it.land[0];P.z=it.land[1];P.path=null;snapCam();fadeTo(0,450);busy=false;if(then)then();},380);return;}
   const y0=home.floorY,up=fl[1][2]>fl[0][2];busy=true;P.path=null;if(up)home.setFloor(it.to);
-  P.climb={pts:[[P.x,P.z,y0],fl[0],fl[1],[it.land[0],it.land[1],fl[1][2]]],i:0,to:it.to,up};status(up?'Upstairs…':'Downstairs…',1400);}
+  P.climb={pts:[[P.x,P.z,y0],fl[0],fl[1],[it.land[0],it.land[1],fl[1][2]]],i:0,to:it.to,up,then};status(up?'Upstairs…':'Downstairs…',1400);}
 function climbStep(dt){const C=P.climb;let left=(C.i<2&&C.i>0?1.25:2.6)*dt;
   while(left>0&&C.i<C.pts.length-1){const a=[P.x,P.z,P.climbY],b=C.pts[C.i+1],dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz);
     if(d<1e-4){C.i++;P.climbY=b[2];continue;}const s=Math.min(left,d),k=s/d;P.x+=dx*k;P.z+=dz*k;
     const A=C.pts[C.i],tot=Math.hypot(b[0]-A[0],b[1]-A[1])||1,f=1-Math.hypot(b[0]-P.x,b[1]-P.z)/tot;P.climbY=A[2]+(b[2]-A[2])*f;
     let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*10);left-=s;if(s>=d-1e-6){C.i++;P.climbY=b[2];}}
-  if(C.i>=C.pts.length-1){P.climb=null;P.climbY=null;home.setFloor(C.to);const nn=home.nav.nearest(P.x,P.z,6);if(nn){P.x=nn[0];P.z=nn[1];}busy=false;status(C.up?'Upstairs.':'Downstairs.',1400);}}
+  if(C.i>=C.pts.length-1){const then=C.then;P.climb=null;P.climbY=null;home.setFloor(C.to);const nn=home.nav.nearest(P.x,P.z,6);if(nn){P.x=nn[0];P.z=nn[1];}busy=false;status(C.up?'Upstairs.':'Downstairs.',1400);if(then)then();}}
 function leaveHome(){if(busy)return;if(home.exit){busy=true;fadeTo(1,500);later(()=>{setMode('city');const e=home.exit;P.x=e.x;P.z=e.z;P.yaw=e.yaw||0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);return;}
   busy=true;fadeTo(1,500);later(()=>{setMode('city');const dn=P.home==='dion';P.x=dn?DION_HOUSE.door[0]:HOUSE.door[0];P.z=dn?DION_HOUSE.door[1]-2.6:HOUSE.door[1]+2.4;P.yaw=dn?Math.PI:0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
 function snapCam(){cam.loose=false;const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
 
 // ---- input
-const ptrs=new Map();let drag=null,pinch0=0,twist0=null,mid0=null,downAt=0,prevDown=null;
+const ptrs=new Map();let drag=null,downAt=0,prevDown=null;const two=new TwoFingers();
 // Free camera (owner, 2026-12-13: "I don't like how the camera is locked on me, I should be able to go wherever with the
 // camera"): one finger drags the view around (the camera stops following him until ◎ or a new place), two fingers pinch to
 // zoom, twist to turn and slide up/down to tilt; with a mouse, left-drag moves, right-drag turns. cam.px/pz = where it looks.
@@ -705,31 +744,37 @@ function panBy(dx,dy){if(!cam.loose){cam.loose=true;cam.px=cam.tx;cam.pz=cam.tz;
   const k=cam.dist*.0021,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
   cam.px+=(-cy*dx-sy*dy)*k;cam.pz+=(sy*dx-cy*dy)*k;
   const lim=P.mode==='city'?160:P.mode==='office'?22:14,ox=cam.px-P.x,oz=cam.pz-P.z,d=Math.hypot(ox,oz);if(d>lim){cam.px=P.x+ox/d*lim;cam.pz=P.z+oz/d*lim;}}
-function follow0(){cam.loose=false;}
+function follow0(){cam.loose=false;camClear.release();if(P.mode==='home'&&home.setView)home.setView(null);}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
   if(ptrs.size===1){// owner, 2026-12-13: "1 click hold to drag, double click hold to rotate camera" (mouse or finger); right / middle / shift-drag turn too
   const now=performance.now(),dbl=prevDown&&now-prevDown.t<380&&Math.hypot(e.clientX-prevDown.x,e.clientY-prevDown.y)<36;prevDown=dbl?null:{t:now,x:e.clientX,y:e.clientY};
-  const turn=dbl||(e.pointerType==='mouse'&&(e.button===1||e.button===2||e.shiftKey));const pid=turn?null:pickPersona(e.clientX,e.clientY);drag={pid,turn};if(e.button===1)e.preventDefault();}else{drag=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);twist0=Math.atan2(b.y-a.y,b.x-a.x);mid0=(a.y+b.y)/2;}});
+  const turn=dbl||(e.pointerType==='mouse'&&(e.button===1||e.button===2||e.shiftKey));const pid=turn?null:pickPersona(e.clientX,e.clientY);drag={pid,turn};if(e.button===1)e.preventDefault();}else{drag=null;const [a,b]=[...ptrs.values()];two.start(Math.hypot(a.x-b.x,a.y-b.y),Math.atan2(b.y-a.y,b.x-a.x),(a.y+b.y)/2);}});
 canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;
-    if(pinch0>0){cam.dist=clamp(cam.dist*pinch0/d,cam.min,cam.max);}pinch0=d;
-    if(twist0!=null){let da=an-twist0;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;cam.yaw+=da;}twist0=an;
-    if(mid0!=null)cam.pitch=clamp(cam.pitch+(my-mid0)*.0045,.2,1.38);mid0=my;return;}
+    const r=two.move(d,an,my);if(r.zoom!==1)zoomBy(r.zoom);cam.yaw+=r.turn;if(r.tilt)cam.pitch=clamp(cam.pitch+r.tilt*.0045,.2,1.38);return;}
   if(!p.moved||!drag)return;
   if(drag.pid&&P.mode==='office'&&AI[drag.pid].state!=='follow'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){a.x=clamp(h.x,11.6,38.4);a.z=clamp(h.z,-34.4,-17.6);}}
   else if(drag.turn){cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}
   else panBy(dx,dy);});
 const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
   if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;status(PERSONAS[a.id].name+' dropped. They will head back soon.');}
-  else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0){drag=null;pinch0=0;}if(ptrs.size<2){twist0=null;mid0=null;}};
+  else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0)drag=null;if(ptrs.size<2)two.end();};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);if(e.ctrlKey)d*=3;
-  d=clamp(d,-120,120);cam.dist=clamp(cam.dist*Math.exp(d*.0012),cam.min,cam.max);},{passive:false});
+  d=clamp(d,-120,120);zoomBy(Math.exp(d*.0012));},{passive:false});
+// the level switcher (owner, 2026-12-19: "the tools on the right side of screen should have a level switcher like sims"): up / down show
+// another floor of the home while he stays where he is; the number is the floor on screen, gold when it isn't his. Tap something on
+// that floor and he takes the stairs to it. The target button goes back to his floor.
+function setLevel(d){if(P.mode!=='home'||!home.setView)return;const n=home.floors.length,v=Math.max(0,Math.min(n-1,viewFl()+d));if(v===viewFl())return;home.setView(v);lvSync();
+  status('Level '+(v+1)+(v===home.floor?' · your floor':' · tap anywhere to go there'),1600);}
+let lvKey=null;function lvSync(){const on=P.mode==='home'&&!!home&&!!home.floors&&home.floors.length>1,v=on?viewFl():0,k=on?v+'/'+home.floor+'/'+home.floors.length:'';if(k===lvKey)return;lvKey=k;
+  $('levels').hidden=!on;if(!on)return;$('lvN').textContent=v+1;$('levels').classList.toggle('away',v!==home.floor);$('lvUp').disabled=v>=home.floors.length-1;$('lvDn').disabled=v<=0;}
+$('lvUp').onclick=()=>setLevel(1);$('lvDn').onclick=()=>setLevel(-1);
 $('bWalls').onclick=()=>WALLS.set(WALLS.mode+1);WALLS.set(WALLS.mode,true);
 addEventListener('keydown',e=>{if(P.mode!=='home'||/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||''))return;if(e.key==='PageUp'){WALLS.set(Math.max(0,WALLS.mode-1));e.preventDefault();}else if(e.key==='PageDown'){WALLS.set(Math.min(2,WALLS.mode+1));e.preventDefault();}});
-$('zIn').onclick=()=>cam.dist=clamp(cam.dist*.8,cam.min,cam.max);$('zOut').onclick=()=>cam.dist=clamp(cam.dist*1.25,cam.min,cam.max);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();status('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
+$('zIn').onclick=()=>zoomBy(.8);$('zOut').onclick=()=>zoomBy(1.25);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();status('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
 $('bTime').onclick=()=>{if(sky.real){const w=sky.wx;status(fmtClock()+' Eastern'+(w.temp!=null?' · '+w.temp+'°F':'')+(w.label?' · '+w.label:'')+' in Waldorf, MD',3600);return;}const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);status('Time: '+fmtClock());};
 // Tower: in the city he walks to the elevator as before; from anywhere else it's the loading screen to the tower's doors.
 $('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'&&area==='city'){walkTo(25,-10.6,()=>act('tower'));status('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else travel('tower');};
@@ -853,7 +898,7 @@ function selfPie(px,py){closeDialogue();const nm=life.who.name;pie.onClose=null;
   pie.show({x:px,y:py,title:nm,items:[...SELF_ACTS.map(a=>({key:'self:'+a.key,label:a.label})),{key:'myphone',label:'📱 Open my phone'}]},op=>{
     if(op.key==='myphone'){if(player)playAct(player,'phone',2.2);ui.openPhone('home');return;}const a=SELF_ACTS.find(x=>'self:'+x.key===op.key);if(!a)return;
     P.path=null;P.onArrive=null;if(SELF_CLIP[a.g])playAct(player,SELF_CLIP[a.g],3.5);else startGesture(P,a.g);life.fill(a.fx,a.moodlet);life.save();status(nm+': '+a.label.replace(/^\S+\s/,'').toLowerCase()+'…',2000);});}
-function updateOther(dt){const me=life.s.player;figFor(me).visible=!(P.act&&P.act.hide);
+function updateOther(dt){const me=life.s.player;figFor(me).visible=!(P.act&&P.act.hide)&&!(offFloor(viewFl())&&P.y>viewY()+home.floors[viewFl()].h-.5);   // not drawn while he's upstairs and looking at the floor below
   // a household member he played before is the life sim's again: their own body is put away
   for(const id in figs)if(id!==me&&id!=='tarell'&&id!=='dion')figs[id].visible=false;
   // full detail up close, the light copy far away, for every played body (photo-built or Create-A-SIM)
@@ -932,26 +977,15 @@ const holoTable=new HoloTable({api,lab:places.places.lab&&places.places.lab.holo
 // same real turn as Telegram) and closes it again; he is also in the phone's Messages.
 const jarvisBtn=document.createElement('button');jarvisBtn.id='bJarvis';jarvisBtn.title='Talk to J.A.R.V.I.S.';jarvisBtn.setAttribute('aria-label','Talk to J.A.R.V.I.S.');
 jarvisBtn.innerHTML='<span>J</span>';
-jarvisBtn.style.cssText='position:fixed;left:14px;top:78px;z-index:40;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,122,0,.65);padding:0;'+
+jarvisBtn.style.cssText='position:relative;flex:none;pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,122,0,.65);padding:0;'+
   'background:radial-gradient(circle at 50% 38%,rgba(255,150,40,.55),rgba(255,122,0,.16) 62%,rgba(20,12,4,.55));color:#ffd9b0;font:800 17px/1 system-ui,sans-serif;'+
   'letter-spacing:.02em;box-shadow:0 0 14px rgba(255,122,0,.55),inset 0 0 10px rgba(255,170,80,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;animation:jarvisPulse 3.2s ease-in-out infinite';
 document.head.insertAdjacentHTML('beforeend','<style>@keyframes jarvisPulse{0%,100%{box-shadow:0 0 10px rgba(255,122,0,.45),inset 0 0 10px rgba(255,170,80,.3)}50%{box-shadow:0 0 22px rgba(255,122,0,.8),inset 0 0 14px rgba(255,190,110,.5)}}#bJarvis:active{transform:scale(.94)}</style>');
 jarvisBtn.style.touchAction='none';
-jarvisBtn.onclick=e=>{if(jarvisBtn.dataset.dragged==='1'){jarvisBtn.dataset.dragged='';e.preventDefault();return;}if(inApp()&&chatFrac>0){closeChat();return;}if(!inApp()&&talk.open&&talk.p==='jarvis'){talk.close();return;}speakWith('jarvis');};
-document.body.appendChild(jarvisBtn);
-// movable (owner, 2026-12-17: "is the jarvis thing moveable?"): hold and drag it anywhere on screen; it stays where he leaves it
-// (saved on this device) and always stays fully on screen. A tap (moved under 8 px) still opens him.
-{const KEY='ec.jarvisBtn',fit=(x,y)=>[Math.max(4,Math.min(innerWidth-50,x)),Math.max(4,Math.min(innerHeight-50,y))],
-  put=(x,y)=>{[x,y]=fit(x,y);jarvisBtn.style.left=x+'px';jarvisBtn.style.top=y+'px';return [x,y];};
-  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)put(s[0],s[1]);}catch(_){}
-  let d=null;
-  jarvisBtn.addEventListener('pointerdown',e=>{const r=jarvisBtn.getBoundingClientRect();d={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:r.left,oy:r.top,moved:false};});
-  jarvisBtn.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.sx,dy=e.clientY-d.sy;
-    if(!d.moved&&Math.hypot(dx,dy)<8)return;if(!d.moved){d.moved=true;try{jarvisBtn.setPointerCapture(e.pointerId);}catch(_){}jarvisBtn.style.animationPlayState='paused';}
-    put(d.ox+dx,d.oy+dy);e.preventDefault();});
-  const end=e=>{if(!d||e.pointerId!==d.id)return;if(d.moved){jarvisBtn.dataset.dragged='1';setTimeout(()=>{jarvisBtn.dataset.dragged='';},60);const r=jarvisBtn.getBoundingClientRect();try{localStorage.setItem(KEY,JSON.stringify([r.left,r.top]));}catch(_){}jarvisBtn.style.animationPlayState='';}d=null;};
-  jarvisBtn.addEventListener('pointerup',end);jarvisBtn.addEventListener('pointercancel',end);
-  addEventListener('resize',()=>{const r=jarvisBtn.getBoundingClientRect();put(r.left,r.top);});}
+jarvisBtn.onclick=()=>{if(inApp()&&chatFrac>0){closeChat();return;}if(!inApp()&&talk.open&&talk.p==='jarvis'){talk.close();return;}speakWith('jarvis');};
+// fixed above the camera controls (owner, 2026-12-19: "move the jarvis … fixed point maybe above the side controls on the right");
+// #sideWrap hangs from the top, so it keeps its spot whichever controls show under it
+$('sideWrap').prepend(jarvisBtn);try{localStorage.removeItem('ec.jarvisBtn');}catch(_){}
 
 // ---- main loop
 let boardT=0,lastFrame=performance.now(),slow=0,streamT=0,sweepT=0;
@@ -959,7 +993,7 @@ let boardT=0,lastFrame=performance.now(),slow=0,streamT=0,sweepT=0;
 const LAYERS=['pie','dlg','webfull','phone','places','help','simPanel','lifePanel','households','panel'];
 const padLayers=()=>[...LAYERS.map(id=>document.getElementById(id)).filter(Boolean),...document.querySelectorAll('.modal,.sheet,[data-layer]')];
 const shown=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
-function padWalk(lx,ly,run,dt){if(busy||P.climb||(P.act&&!P.act.drive&&P.act.use))return;P.path=null;P.onArrive=null;if(P.act&&!P.act.drive)P.act=null;
+function padWalk(lx,ly,run,dt){if(busy||P.climb||(P.act&&!P.act.drive&&P.act.use))return;if(offFloor(viewFl()))home.setView(null);P.path=null;P.onArrive=null;if(P.act&&!P.act.drive)P.act=null;
   const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),rx=-fz,rz=fx,mx=fx*-ly+rx*lx,mz=fz*-ly+rz*lx,m=Math.hypot(mx,mz);if(m<.01)return;
   const sp=P.speed*(run?1.45:1)*Math.min(1,m)*dt,dx=mx/m*sp,dz=mz/m*sp,nav=navFor(),ok=(x,z)=>!nav||nav.at(x,z);
   if(ok(P.x+dx,P.z+dz)){P.x+=dx;P.z+=dz;}else if(ok(P.x+dx,P.z)){P.x+=dx;}else if(ok(P.x,P.z+dz)){P.z+=dz;}
@@ -973,7 +1007,7 @@ function padBack(){if(pie.open){const c=document.querySelector('#pie .pc');if(c)
 const gamepad=new Gamepad({toast:status,layers:padLayers,menuOpen:()=>pie.open||dlgOpen||padLayers().some(el=>el.id!=='panel'&&shown(el)),
   back:padBack,scroll:dy=>{const L=padLayers().filter(shown).pop();if(L)L.scrollTop+=dy;},walk:padWalk,use:padUse,
   selfMenu:()=>selfPie(innerWidth/2,innerHeight/2),phone:()=>{if(player)playAct(player,'phone',2.2);ui.openPhone('home');},places:()=>$('bPlaces').click(),
-  recentre:()=>follow0(),look:(dy,dp)=>{cam.yaw-=dy;cam.pitch=clamp(cam.pitch+dp,.15,1.45);},zoom:f=>{cam.dist=clamp(cam.dist*f,cam.min,cam.max);},
+  recentre:()=>follow0(),look:(dy,dp)=>{cam.yaw-=dy;cam.pitch=clamp(cam.pitch+dp,.15,1.45);},zoom:f=>{if(f!==1)zoomBy(f);},
   driving:()=>drive.driving,drive:(th,st)=>{drive.pad.throttle=th;drive.pad.steer=st;}});
 // the street cars are only placed and drawn where the camera can see them (people.js update): a third of them, most of the time
 const _carM=new THREE.Matrix4(),_carF=new THREE.Frustum();
@@ -984,7 +1018,8 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   drive.update(dt);side.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
   streamT-=dt;if(streamT<=0){streamT=.25;indoorTick();if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
   $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos={map:MAP_V,mode:P.mode,x:P.x,z:P.z,yaw:P.yaw,home:P.home,floor:home.floor||0};updatePlayer(dt);talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
-    const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;if(drive.driving&&drive.car)T.blockers.push({x:drive.car.x,z:drive.car.z,r:1.1});else T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
+    const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;const hb=crashStep(dt);if(!drive.driving)T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
+    if(hb){const o=hb.o,still=Math.abs(o.v||0)<.4;for(const k of[-1.25,0,1.25])T.blockers.push({x:o.x+Math.sin(o.yaw)*k,z:o.z+Math.cos(o.yaw)*k,r:.85,car:true,still});}
     T.peds.length=0;const cx=camera.position.x,cz=camera.position.z;for(const p of crowd.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
     if(residents)for(const p of residents.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
     _carM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_carF.setFromProjectionMatrix(_carM);cars.frustum=window.__shotCam?null:_carF;
@@ -993,8 +1028,8 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   // he moved the camera: it stays put, at HIS height (owner, 2026-12-19: "buildings should never have my camera going up and down…
   // it needs to stay at my character level"; it used to jump to the roof of whatever building it was over, heightAt)
-  else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?P.y:baseY())+1;}
-  else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=P.y+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
+  else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?P.y:floorY())+1;}
+  else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=(offFloor(viewFl())?viewY():P.y)+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
   if(selected&&(P.mode==='office'||AI[selected].state==='follow')){const a=AI[selected];selRing.position.set(a.x,(a.state==='follow'?a.y:OFFY)+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
   if(cam.rise){const u=clamp((t-cam.rise.t0)/cam.rise.dur,0,1),e=smooth(0,1,u);if(P.mode==='city'){cam.ty=lerp(cam.rise.from.ty,OFFY+1.5,smooth(0,.5,u));cam.dist=lerp(cam.rise.from.dist,22,smooth(0,.5,u));cam.pitch=lerp(cam.rise.from.pitch,.72,e);cam.tx=25;cam.tz=-18;}}
@@ -1005,7 +1040,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   if(selected&&Math.floor(t*4)!==Math.floor((t-dt)*4))renderPanel();
   // day/night
   sky.update(dt,{x:cam.sx,y:cam.sy,z:cam.sz},camera);places.update(dt,P.mode,P);walkers.update(dt,P,P.mode===walkers.mode);places.light(sky,P.mode,P);if(world.shopMat)world.shopMat.emissiveIntensity=sky.s.night*.55;
-  const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;street.night(sky.s.night);neon.night(sky.s.night);fronts.night(sky.s.night);bridges.night(sky.s.night);post.night(sky.s.night);cars.nightK=sky.s.night;
+  lvSync();const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;street.night(sky.s.night);neon.night(sky.s.night);fronts.night(sky.s.night);bridges.night(sky.s.night);post.night(sky.s.night);cars.nightK=sky.s.night;
   const lit=Math.min(1,.15+sky.s.night)*(P.mode==='office'?1:0);office.lights.forEach(l=>l.intensity=lit*(mobile?130:90));
   for(const m of office.holoMeshes)m.rotation.y+=dt*.8;
   world.water.offset.x+=dt*.004;world.water.offset.y+=dt*.002;
@@ -1053,7 +1088,7 @@ function sharpTick(ms){if(!sharp)return;const mv=P.moving||camera.position.dista
 function frame(now){const ms=now-lastFrame,dt=Math.min(.05,ms/1000);lastFrame=now;if(creator&&creator.open&&!window.__paused){renderer.shadowMap.autoUpdate=true;creator.frame(dt,renderer);}else if(!window.__paused){step(dt);render(dt);sharpTick(ms);
   slow=slow*.95+dt*.05;if(mobile&&slow>.034&&pr>.7&&!q.get('pr')){pr=Math.max(.7,pr-.15);renderer.setPixelRatio(pr);post.setSize();slow=.02;}}requestAnimationFrame(frame);}
 // ---- his car and the side activities (owner, 2026-12-13: "Have a car, drive." / "fight crime with Batman… experiments in the lab with Stephanie")
-const drive=new Drive({warm:l=>warmObjs(l,4000,true),sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
+const drive=new Drive({warm:l=>warmObjs(l,4000,true),sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,onWall:(c,r)=>{const b=drive.body();if(b&&r.speed>1.5){const s=r.back?-1:1;crash.wall(crash.body(c,b),r.speed,Math.sin(c.yaw)*s,Math.cos(c.yaw)*s);}},inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
 if(play)play.car.driveRef=()=>drive;   // one car: the life sim's tap menu drives drive.js's car
 // ---- the garage door, from the car and on foot
 // driving slowly up to the door, heading in: the door rolls up and the car goes into its bay (his first bay; Dion's the second)
@@ -1093,7 +1128,7 @@ const START={x:P.x,z:P.z,yaw:P.yaw};function startDowntown(){home=homes.tarell;P
 // the city shows (with the progress bar), the rest streams in as he gets close
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
-window.__game={merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

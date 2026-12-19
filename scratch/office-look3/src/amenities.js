@@ -248,10 +248,10 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     groups, spots,
 signs: Object.values(STANDS).map((s) => [s.sign, s.x, s.id === 'food_truck' ? 4.4 : 3.9, s.z]),
     // spots usable where the player is now
-    here(mode, homeId) {
+    here(mode, homeId, floor) {
       const want = mode === 'home' ? 'home:' + homeId : mode;
       return spots.filter((s) => mode === 'city' ? !s.area.startsWith('home') && s.area !== 'cave' && s.area !== 'lab' && s.area !== 'office'
-        : mode === 'office' ? s.area === 'office' : s.area === want && (s.floor == null || !homes[homeId] || (homes[homeId].floor || 0) === s.floor));
+        : mode === 'office' ? s.area === 'office' : s.area === want && (s.floor == null || !homes[homeId] || (floor ?? (homes[homeId].floor || 0)) === s.floor));
     },
     setMode(mode, homeId) {
       groups.city.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave'; groups.lab.visible = mode === 'lab';

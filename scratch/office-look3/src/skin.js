@@ -12,7 +12,7 @@
 import { maskUrl, svg } from './icons.js';
 
 const ICON_OF = { bTime: 'time', bTower: 'tower', bHome: 'home', bPlaces: 'places', bHelp: 'help', bPhone: 'phone', bEmpire: 'empire', bSwap: 'households', bLife: 'life', bCar: 'car',
-  zIn: 'zoomin', zOut: 'zoomout', rL: 'rotl', rR: 'rotr', rC: 'center', bWalls: 'wallscut' };
+  zIn: 'zoomin', zOut: 'zoomout', rL: 'rotl', rR: 'rotr', rC: 'center', bWalls: 'wallscut', lvUp: 'levelup', lvDn: 'leveldown' };
 const icVars = Object.entries(ICON_OF).map(([id, n]) => `#${id}{--ic:${maskUrl(n)}}`).join('\n');
 
 const CSS = `
@@ -106,17 +106,26 @@ body:has(#pie[style*="block"]) #top,body:has(#pie[style*="block"]) #lifePill,bod
 
 #hint,#toast{pointer-events:none!important}
 /* ---------- camera cluster */
-#side{right:max(10px,var(--sar));top:50%;transform:translateY(-50%);margin-top:30px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:26px;
- background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--sh),var(--hi);pointer-events:auto;transition:opacity .2s}
-#side button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;font-size:0;color:#d9e0ea;display:flex;align-items:center;justify-content:center}
-#side button::before{content:'';width:20px;height:20px;background:currentColor;-webkit-mask:var(--ic) center/20px no-repeat;mask:var(--ic) center/20px no-repeat}
+/* one column hanging from under the top bar: J.A.R.V.I.S., the camera, the level switcher */
+#sideWrap{position:fixed;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 64px);z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;transition:opacity .2s}
+#side,#levels{position:static;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:26px;
+ background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--sh),var(--hi);pointer-events:auto}
+#levels[hidden],#side button[hidden]{display:none}#levels{align-items:center;gap:0}
+#lvN{min-width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+#levels.away #lvN{background:var(--gold2);color:#161005}
+#levels button:disabled{opacity:.28}
+#side button,#levels button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;font-size:0;color:#d9e0ea;display:flex;align-items:center;justify-content:center}
+#side button::before,#levels button::before{content:'';width:20px;height:20px;background:currentColor;-webkit-mask:var(--ic) center/20px no-repeat;mask:var(--ic) center/20px no-repeat}
 #side #zOut{margin-bottom:5px}#side #zOut::after,#side #rR::after{content:'';position:absolute}
 #side #rL{position:relative;margin-top:5px}#side #rL::after{content:'';position:absolute;top:-6px;left:10px;right:10px;height:1px;background:rgba(255,255,255,.12)}
 #side #rC{color:var(--gold2)}
-@media (hover:hover){#side button:hover{background:rgba(255,255,255,.1)}}
-body:has(#phone[style*="flex"]) #side,body:has(#simP[style*="flex"]) #side,body:has(#dlg[style*="block"]) #side,body:has(#panel[style*="block"]) #side,body:has(#hudP[style*="block"]) #side,body:has(#pie[style*="block"]) #side{opacity:0;pointer-events:none}
+@media (hover:hover){#side button:hover,#levels button:hover:enabled{background:rgba(255,255,255,.1)}}
+body:has(#phone[style*="flex"]) #sideWrap,body:has(#simP[style*="flex"]) #sideWrap,body:has(#dlg[style*="block"]) #sideWrap,body:has(#panel[style*="block"]) #sideWrap,body:has(#hudP[style*="block"]) #sideWrap,body:has(#pie[style*="block"]) #sideWrap{opacity:0;visibility:hidden}
 body:has(#simP[style*="flex"]) #lifePill,body:has(#simP[style*="flex"]) #needs{opacity:0;pointer-events:none}
-@media (max-height:420px){#side{margin-top:32px;padding:3px}#side button{width:42px;height:40px}#side #zOut{margin-bottom:3px}#side #rL{margin-top:3px}}
+@media (min-width:900px) and (min-height:480px){#sideWrap{top:calc(max(10px,var(--sat)) + 80px)}}
+/* short screens (a phone on its side, a small tablet): two buttons across, the levels in one row, so nothing runs off the bottom */
+@media (max-height:620px){#sideWrap{gap:6px;align-items:flex-end}#side{display:grid;grid-template-columns:auto auto;border-radius:22px;padding:3px}#side button{width:42px;height:38px}
+ #side #zOut,#side #rL{margin:0}#side #rL::after{display:none}#levels{flex-direction:row-reverse;padding:3px;border-radius:22px}#lvN{min-width:20px;height:24px;font-size:13px}#levels button{width:32px;height:38px}}
 
 /* ---------- modal sheets: places, help */
 .sheet{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);z-index:30!important;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-sizing:border-box;

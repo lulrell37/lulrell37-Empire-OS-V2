@@ -2,8 +2,9 @@
 // built rigged bodies, sized by life stage), the Life panel and its top-bar button, the social menu's relationship path and
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
+import {repairCost} from './crashCore.js';
 import * as THREE from 'three';
-import {Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
+import {CARS, Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
 import {makeFigure} from './people.js';
 import {deco} from './kit.js';
 import {SimUI, simOptions} from './simui.js';
@@ -112,13 +113,16 @@ export class LifePlay {
   carMenu() {
     const owner = this.car.who(), st = this.life.s;
     if (!this.dialog) { Locks.setCar(st, owner, false); return this.car.enter(); }
+    const D = () => this.car.D, fix = () => D() ? repairCost(D().damage(owner), (CARS[(this.sim.car(owner) || {}).model] || {}).price) : 0;
     const view = (line) => { const lk = Locks.carLocked(st, owner);
-      return { text: (line ? line + '<br>' : '') + (lk ? '🔒 Locked.' : '🔓 Unlocked. Parked out here, an unlocked car can be broken into.'),
-        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, { label: 'Leave it', end: true }] }; };
+      return { text: (line ? line + '<br>' : '') + (lk ? '🔒 Locked.' : '🔓 Unlocked. Parked out here, an unlocked car can be broken into.') + (fix() ? `<br>🔧 Condition ${Math.round(D().damage(owner).hp)}%.` : ''),
+        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [{ label: `🔧 Repair it ($${fix().toLocaleString()})`, k: 'fix' }] : []), { label: 'Leave it', end: true }] }; };
     const v = view('');
     this.dialog({ who: 'Your car', text: v.text, options: v.opts }, (op) => {
       if (op.k === 'drive') { if (Locks.carLocked(st, owner)) Locks.setCar(st, owner, false); this.life.save(); this.closeDialog && this.closeDialog(); this.later(() => this.car.enter(), 10); return { text: '', opts: [] }; }
       if (op.k === 'lock') { const on = Locks.toggleCar(st, owner); this.life.save(); this.act && this.act('use', .8); return view(on ? '*beep beep* The lights flash.' : '*chirp* Unlocked.'); }
+      if (op.k === 'fix') { const $ = fix(); if (!$) return view(''); if (!this.sim.spend(owner, $)) return view(`The repair is $${$.toLocaleString()}; you have $${this.sim.cash(owner).toLocaleString()}.`);
+        D().setDamage(null, owner); this.sim.save(); this.act && this.act('use', 2); return view('Good as new.'); }
       return { text: '' };
     });
   }

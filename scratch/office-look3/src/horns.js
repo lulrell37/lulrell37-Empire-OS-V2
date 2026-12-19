@@ -10,4 +10,10 @@ export function honk(dist,{long=false,pitch=1}={}){const c=ctx;if(!c||c.state!==
   g.gain.setValueAtTime(vol,t+dur);g.gain.linearRampToValueAtTime(0,t+dur+.05);f.connect(g);g.connect(master);
   for(const hz of [415*pitch,500*pitch]){const o=c.createOscillator();o.type='square';o.frequency.value=hz;o.detune.value=(Math.random()-.5)*12;o.connect(f);o.start(t);o.stop(t+dur+.06);}
   playing++;setTimeout(()=>playing--,(dur+.1)*1000);return true;}
+// a crash: the thump of the bodies meeting, the crunch of metal, and above a fair speed glass. v = m/s they met at
+export function crunch(dist,v){const c=ctx;if(!c||c.state!=='running'||dist>110)return false;const t=c.currentTime,vol=Math.min(.9,(.15+v*.045)*10/(dist+10));
+  const noise=(dur,type,hz,q,g0,at=0)=>{const n=Math.floor(c.sampleRate*dur),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.4)*(.55+.45*Math.sin(i*.013+Math.sin(i*.0031)*4));
+    const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=g0*vol;s.connect(f);f.connect(g);g.connect(master);s.start(t+at);};
+  noise(.28,'lowpass',160,.8,2.2);noise(.45+Math.min(.5,v*.03),'bandpass',900,.6,1.1,.01);if(v>6){noise(.7,'highpass',4200,.5,.5,.06);noise(.35,'highpass',6500,.6,.35,.22);}
+  return true;}
 export function hornStats(){return {ready:!!ctx&&ctx.state==='running',playing};}

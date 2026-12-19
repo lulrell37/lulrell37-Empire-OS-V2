@@ -1,0 +1,15 @@
+// node test-cam-game.mjs : in the real city, real finger touches turn the camera without it zooming, beside buildings. ?q=low, 640x360
+import {launch,pageUrl} from './lib.mjs';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const b=await launch({w:640,h:360,port:9499});const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,cam=g.cam,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms));const cv=document.querySelector('canvas');const pe=(t,id,x,y)=>{const e=new PointerEvent(t,{pointerId:id,clientX:x,clientY:y,bubbles:true,pointerType:'touch',isPrimary:id===11});cv.dispatchEvent(e);};cv.setPointerCapture=()=>{};
+const at=()=>Math.hypot(g.camera.position.x-cam.sx,g.camera.position.y-cam.sy,g.camera.position.z-cam.sz);
+const out=await(async()=>{${js}})();return JSON.stringify(out);})()`));
+try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=14'),'page loads '+b.errors.slice(0,1));await b.ev('window.__game.pause(true);1');
+const spots=[[25,-9],[68,-54.4],[9.2,-11.8],[-25,-9]];
+for(const s of spots){const r=await J(`const n=g.world.nav.nearest(${s[0]},${s[1]},20);P.x=n[0];P.z=n[1];P.path=null;cam.loose=false;cam.dist=34;cam.pitch=.6;for(let i=0;i<40;i++)g.step(1/30);
+  g.placeCam(1/30,true);let last=at(),dir=0,flips=0,y0=cam.yaw,out=0,d0=cam.dist;const pt=u=>{const a=u*6,R=70+5*Math.sin(u*40);return [320+Math.cos(a)*R,180+Math.sin(a)*R,320-Math.cos(a)*R,180-Math.sin(a)*R];};
+  let q=pt(0);pe('pointerdown',11,q[0],q[1]);pe('pointerdown',12,q[2],q[3]);for(let i=1;i<=150;i++){q=pt(i/150);pe('pointermove',11,q[0],q[1]);pe('pointermove',12,q[2],q[3]);g.placeCam(1/30);const d=at(),dd=d-last;if(Math.abs(dd)>.03){if(dd>0)out+=dd;const s=Math.sign(dd);if(dir&&s!==dir)flips++;dir=s;}last=d;if(i%15===0)await wait(1);}
+  pe('pointerup',11,q[0],q[1]);pe('pointerup',12,q[2],q[3]);return {turned:+(cam.yaw-y0).toFixed(1),flips,out:+out.toFixed(2),end:+last.toFixed(1),want:d0===cam.dist}`);
+  ok(Math.abs(r.turned)>4&&r.flips===0&&r.out<.2&&r.want&&r.end>22,`at ${s}: two-finger turn, never back out, his zoom untouched ${JSON.stringify(r)}`);}
+let r=await J(`const before=at();pe('pointerdown',11,250,180);pe('pointerdown',12,390,180);for(let i=1;i<=20;i++){pe('pointermove',11,250+i*2.5,180);pe('pointermove',12,390-i*2.5,180);g.placeCam(1/30);}pe('pointerup',11,300,180);pe('pointerup',12,340,180);for(let i=0;i<60;i++)g.placeCam(1/30);const out=at();const a=cam.dist;pe('pointerdown',11,310,180);pe('pointerdown',12,330,180);for(let i=1;i<=20;i++){pe('pointermove',11,310-i*3,180);pe('pointermove',12,330+i*3,180);g.placeCam(1/30);}pe('pointerup',11,250,180);pe('pointerup',12,390,180);for(let i=0;i<60;i++)g.placeCam(1/30);return {before,out,a,inn:at(),dist:cam.dist}`);
+ok(r.a>35&&r.inn<r.out-3&&r.inn<25,'pinching still zooms, and in is felt at once '+JSON.stringify(r));
+ok(!b.errors.length,'no page errors '+b.errors.slice(0,2));}catch(e){ok(false,'threw '+e);}finally{b.close();}console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);
