@@ -104,6 +104,15 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   delete settings.blessed_shop;
   shop._reset();
   assert.strictEqual((await shop.publicProducts()).length, 4, 'shown by default');
+  // A shirt that's in Printify but not in shirts.json shows by itself; one whose title names no design is listed for him, never guessed.
+  {
+    const all = [...PRODUCTS, { id: 'faith', title: 'Blessed Visionary Walk By Faith Tee - Black', options: OPTS, variants: [v(901, 2999, [2, 10])], images: [img('faith', 'front-2')], visible: true, description: '<p>Walk by faith.</p>' }];
+    const auto = shop.unlisted(shop.catalog(), all);
+    assert.strictEqual(auto.length, 1, 'only the shirt missing from shirts.json is added');
+    assert.strictEqual(auto[0].sh.title, 'Blessed Visionary Walk By Faith Tee', 'it keeps his Printify title, without the color');
+    const hid = shop.notShown(shop.catalog(), all).map((p) => p.title);
+    assert.ok(hid.includes('Blessed Visionary Black Tee') && hid.includes('Copy of Unisex Heavy Cotton Tee') && !hid.some((t) => /Zodiac/.test(t)), 'unnamed products are listed for him to check, zodiac never');
+  }
   assert.ok((await shop.publicProducts()).every((x) => x.etsy === ''), 'no Etsy link on the site unless he turns them on (the old Etsy connection may be dead)');
   settings.blessed_etsy_links = 'on';
   assert.strictEqual((await shop.publicProducts())[0].etsy, 'https://www.etsy.com/listing/123/doves');

@@ -175,6 +175,40 @@ function merge(sh, prods, copy) {
   };
 }
 
+// Every live Blessed Visionary product in Printify shows, listed in shirts.json or not (owner, 2026-12-19: "there are seven
+// shirts… They are all on Printify. I don't know why you don't have all of them on the site"; "He has the Printify connected.
+// He should be able to see which one is missing and fix it"). The site showed only the 4 shirts written into shirts.json,
+// so a shirt made in Printify but not in that file never appeared. Now the products no listed shirt claims are grouped by
+// design (their title without color / tee words) and each group is its own card, with Printify's own title and description.
+const COLOR_WORDS = /\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|heather|tee|t-?shirt|shirt|unisex|heavy|cotton|version|edition|back|front|print)\b/gi;
+const designKey = (t) => String(t || '').toLowerCase().replace(/^blessed\s+visionary\b/i, '').replace(COLOR_WORDS, ' ').replace(/[^a-z0-9:]+/g, ' ').trim();
+const cleanTitle = (t) => String(t || '').replace(/\s*[-–—|(]\s*(white|black|gr[ae]y|pink|green)\b[^)]*\)?\s*$/i, '').replace(/\s+(white|black|gr[ae]y)\s+tee$/i, '').trim();
+function unlisted(shirts, all) {
+  const used = new Set();
+  for (const sh of shirts) for (const { p } of productsFor(sh, all)) used.add(String(p.id));
+  const groups = new Map();
+  for (const p of all) {
+    if (used.has(String(p.id)) || !isBlessed(p)) continue;
+    const k = designKey(p.title);
+    if (!k) continue; // the title names no design ("Blessed Visionary Black Tee"): never guessed, listed for him in notShown
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
+  }
+  return [...groups.entries()].map(([k, ps]) => ({
+    sh: { key: `auto-${k.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ps[0].id}`, title: cleanTitle(ps[0].title) },
+    prods: ps.map((p) => ({ p, back: '' })),
+    copy: stripHtml(ps[0].description).slice(0, 1200),
+  }));
+}
+// Live products in the shop that the site doesn't show because their title doesn't name a Blessed Visionary design (like "Copy of Unisex
+// Heavy Cotton Tee", which was Doves Fly Black). Listed for J.A.R.V.I.S. so he can check them and add them by id.
+function notShown(shirts, all) {
+  const used = new Set();
+  for (const sh of shirts) for (const { p } of productsFor(sh, all)) used.add(String(p.id));
+  return all.filter((p) => p && p.visible !== false && !p.is_deleted && !used.has(String(p.id)) && !/zodiac|noir/i.test(String(p.title || ''))
+    && (!isBlessed(p) || !designKey(p.title)));
+}
+
 let cache = { at: 0, items: null, shop: null };
 async function pickShop() {
   const saved = String(await store().getSetting('blessed_printify_shop', '') || '').trim();
@@ -216,7 +250,8 @@ async function load() {
     const all = await fetchAll(shop.id);
     const copy = attach(shirts, sections);
     const items = shirts.map((sh) => merge(sh, productsFor(sh, all), copy.get(sh.key) || String(sh.description || ''))).filter(Boolean);
-    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size };
+    for (const u of unlisted(shirts, all)) { const it = merge(u.sh, u.prods, u.copy); if (it) items.push({ ...it, auto: true }); }
+    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })) };
     return items;
   } catch (e) {
     console.error('blessed shop failed: reading Printify:', e.message);
@@ -417,6 +452,10 @@ async function statusText() {
     const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print`)];
     return `- ${sh.title}: on the site${has ? ` (${has})` : ''}${miss.length ? `; NOT in Printify yet: ${miss.join(', ')}` : ''}`;
   });
+  for (const it of items.filter((x) => x.auto)) lines.push(`- ${it.title}: on the site, found in Printify by itself (not in shirts.json; colors ${it.colors.join(', ') || 'none'})`);
+  const hidden = cache.hidden || [];
+  if (hidden.length) lines.push(`Live in Printify but NOT on the site, because the title doesn't say which Blessed Visionary design it is (look at each one's mockup; if it is one of his shirts, add its id under that shirt's "printify" in server/site-blessed/shirts.json or rename it in Printify):\n${hidden.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
+  lines.push(`Shirts on the site: ${items.length}.`);
   const ck = await checkoutState().catch(() => ({ open: false, why: 'unknown' }));
   return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open' : `closed (${ck.why}), so the shirts show with "Coming soon"`}.`;
 }
@@ -435,4 +474,4 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
 }
 const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it.';
 
-module.exports = { shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };
+module.exports = { unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };
