@@ -6,7 +6,8 @@
 // served from there (Range requests work, so the videos stream).
 // POST /empire/api/form takes every "Contact me / Apply / RSVP / Reserve your seat"
 // form and the newsletter sign-up: saved in the synced `site_leads` table and sent to
-// him from A.R.A.'s bot right away (nothing dies in silence: if that fails, loud.tellAra).
+// him from A.R.A.'s bot right away (nothing dies in silence: if that fails, loud.tellAra),
+// and the visitor gets a fixed confirmation email from his Gmail (sendConfirmation).
 const express = require('express');
 const fs = require('fs');
 const os = require('os');
@@ -83,6 +84,50 @@ function limited(ip) {
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 
+// Every form a visitor sends gets an automatic "we got it" email (owner, 2026-12-19),
+// sent from his linked Gmail. The text is fixed (nothing the visitor typed goes in it),
+// so the form can't be used to send someone else spam through his account; one
+// confirmation per address a day and CONFIRM_PER_DAY in all keep it that way.
+const CONFIRM_PER_DAY = Number(process.env.EMPIRE_CONFIRM_PER_DAY) || 150;
+const confirmed = { day: '', count: 0, sent: new Set() };
+const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+function confirmationFor(lead) {
+  if (lead.kind === 'newsletter') {
+    return { subject: 'Welcome to The Empire', body: [
+      'Hi,', '',
+      "You're subscribed to The Empire's weekly newsletter. News and updates will land in this inbox.", '',
+      'Praise God | Get Money | Knowledge is Everything', '',
+      'Tarell Burrus — The Empire',
+      "If you didn't sign up, ignore this email and nothing more will be sent.",
+    ].join('\n') };
+  }
+  return { subject: 'We got your message — The Empire', body: [
+    'Hi,', '',
+    "Thanks for reaching out through The Empire's website. Your submission came through and we'll be in touch soon.", '',
+    'Praise God | Get Money | Knowledge is Everything', '',
+    'Tarell Burrus — The Empire',
+    "If you didn't fill out a form on our site, you can ignore this email.",
+  ].join('\n') };
+}
+async function sendConfirmation(lead, deps = {}) {
+  const to = String(lead.email || '').toLowerCase();
+  if (!to || !PLAIN_EMAIL.test(to)) return 'skipped';
+  const day = new Date().toISOString().slice(0, 10);
+  if (confirmed.day !== day) { confirmed.day = day; confirmed.count = 0; confirmed.sent = new Set(); }
+  if (confirmed.sent.has(to)) return 'already';
+  if (confirmed.count >= CONFIRM_PER_DAY) { console.error('empire site failed: confirmation email: daily cap reached'); return 'cap'; }
+  confirmed.sent.add(to); confirmed.count++;
+  try {
+    const send = deps.gmailSend || require('../google').gmailSend;
+    await send({ to, ...confirmationFor(lead) });
+    return 'sent';
+  } catch (e) {
+    confirmed.sent.delete(to);
+    console.error('empire site failed: confirmation email:', e.message);
+    return 'failed';
+  }
+}
+
 router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ ok: true }); // the hidden field: a bot filled it
@@ -115,6 +160,7 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     require('../loud').tellAra(`empire-form-${lead.created_at}`, text);
   }
   res.json({ ok: true });
+  sendConfirmation(lead).catch(() => {});
 });
 
 router.get('/', (req, res, next) => {
@@ -155,4 +201,4 @@ router.get(/^\/(?:([a-z0-9-]+?)(?:\.html)?)?$/, (req, res, next) => {
 });
 router.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: '10m' }));
 
-module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl };
+module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl, sendConfirmation, confirmationFor };
