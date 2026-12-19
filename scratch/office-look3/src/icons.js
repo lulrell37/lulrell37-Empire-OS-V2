@@ -12,6 +12,7 @@ const P = {
   empire: '<path d="M3.5 8.5 7.8 12 12 5.5l4.2 6.5 4.3-3.5L19 18.5H5z"/><path d="M5.5 21h13"/>',
   households: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20.5c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.2" cy="9" r="2.5"/><path d="M16.6 14.2c2.6.3 4.4 2.5 4.4 5.3"/>',
   life: '<path d="m12 3.2 2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.5l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z"/>',
+  build: '<path d="M13.5 7.5 4.6 16.4a2 2 0 0 0 0 2.8l.2.2a2 2 0 0 0 2.8 0l8.9-8.9"/><path d="M11.5 5.5 14 3h3.5L21 6.5 18.5 13l-7-7.5z"/>',
   car: '<path d="M4.5 15.5V12l2-4.7A2 2 0 0 1 8.3 6h7.4a2 2 0 0 1 1.8 1.3l2 4.7v3.5"/><rect x="3" y="11.5" width="18" height="5.5" rx="1.6"/><path d="M5.5 17v2.2M18.5 17v2.2"/><circle cx="7.3" cy="14.2" r=".9" fill="currentColor" stroke="none"/><circle cx="16.7" cy="14.2" r=".9" fill="currentColor" stroke="none"/>',
   wallsup: '<path d="M3.5 20.5h17"/><path d="M6 20.5V5h12v15.5"/><path d="M6 9.5h12M6 14h12M12 5v4.5M9 9.5V14M15 9.5V14M12 14v6.5"/>',
   wallscut: '<path d="M3.5 20.5h17"/><path d="M6 20.5V5h5.5v15.5"/><path d="M13.5 20.5v-4.5H18v4.5"/><path d="M6 9.5h5.5M6 14h5.5"/>',

@@ -11,7 +11,7 @@
 // that rewrites a label never loses the icon. A leading emoji in a dock label is dropped (the icon replaces it).
 import { maskUrl, svg } from './icons.js';
 
-const ICON_OF = { bTime: 'time', bTower: 'tower', bHome: 'home', bPlaces: 'places', bHelp: 'help', bPhone: 'phone', bEmpire: 'empire', bSwap: 'households', bLife: 'life', bCar: 'car',
+const ICON_OF = { bTime: 'time', bTower: 'tower', bHome: 'home', bPlaces: 'places', bHelp: 'help', bPhone: 'phone', bEmpire: 'empire', bSwap: 'households', bLife: 'life', bCar: 'car', bBuild: 'build',
   zIn: 'zoomin', zOut: 'zoomout', rL: 'rotl', rR: 'rotr', rC: 'center', bWalls: 'wallscut', lvUp: 'levelup', lvDn: 'leveldown' };
 const icVars = Object.entries(ICON_OF).map(([id, n]) => `#${id}{--ic:${maskUrl(n)}}`).join('\n');
 
@@ -54,7 +54,7 @@ button.on{background:linear-gradient(180deg,rgba(242,201,76,.32),rgba(212,160,23
 #dock button.on{background:linear-gradient(180deg,rgba(242,201,76,.3),rgba(212,160,23,.12));color:var(--gold2);box-shadow:inset 0 0 0 1px rgba(242,201,76,.55)}
 #dock button.open{color:var(--gold2)}
 #dock button.open::after{content:'';position:absolute;bottom:3px;left:50%;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:var(--gold2);box-shadow:0 0 8px rgba(242,201,76,.8)}
-#bPhone{order:1}#bEmpire{order:2}#bSwap{order:3}#bLife{order:4}#dock .s1{order:5}#bHome{order:6}#bTower{order:7}#bPlaces{order:8}#bCar{order:9}#dock .s2{order:10}#bHelp{order:11}
+#bPhone{order:1}#bEmpire{order:2}#bSwap{order:3}#bLife{order:4}#dock .s1{order:5}#bHome{order:6}#bTower{order:7}#bPlaces{order:8}#bCar{order:9}#bBuild{order:10}#dock .s2{order:11}#bHelp{order:12}
 #dock>button:not([id]){order:20}
 #bHelp{color:var(--mut)!important}
 #bPhone .pbd{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#ff3b30;color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;box-sizing:border-box;box-shadow:0 0 0 2px rgba(10,13,20,.9);font-variant-numeric:tabular-nums}

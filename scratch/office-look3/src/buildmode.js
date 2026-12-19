@@ -37,8 +37,8 @@ export class BuildMode{
   //     onRebuilt() (split.sweep), dock (element to put the Build button in)}
   constructor(o){Object.assign(this,o);this.active=false;this.sel=null;this.pickId=null;this.thumbs={};this.applied=null;
     const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
-    const btn=this.btn=document.createElement('button');btn.id='bBuild';btn.title='Build: place or bulldoze homes';btn.textContent='Build';btn.style.display='none';
-    btn.onclick=()=>this.toggle();(this.dock.querySelector('#bPlaces')||this.dock.lastChild).after(btn);
+    const btn=this.btn=document.createElement('button');btn.id='bBuild';btn.title='Build: place or bulldoze homes';btn.textContent='Build';
+    btn.onclick=()=>this.press();(this.dock.querySelector('#bPlaces')||this.dock.lastChild).after(btn);
     const bar=this.bar=document.createElement('div');bar.id='buildBar';bar.className='hud';
     bar.innerHTML='<span><b>Build mode</b> · tap a lot to place a home or bulldoze it</span><button data-x>Done</button>';bar.querySelector('[data-x]').onclick=()=>this.toggle(false);
     document.body.appendChild(bar);
@@ -51,8 +51,11 @@ export class BuildMode{
   // apply the saved lots (after load, or a save merged from another device)
   sync(){const s=this.sim.s.lots||{},j=JSON.stringify(s);if(j===this.applied)return;this.applied=j;this.homes.load(JSON.parse(j));}
   save(){this.sim.s.lots=JSON.parse(JSON.stringify(this.homes.state));this.applied=JSON.stringify(this.sim.s.lots);this.sim.save();}
-  // the Build button shows in the Suburbs, outside any building
-  tick(){const show=this.area()==='suburbs'&&this.mode()==='city';this.btn.style.display=show?'':'none';if(!show&&this.active)this.toggle(false);}
+  // the Build button is always there (owner, 2026-12-19: "i dont want none of my functions to leave based on where i am"): building happens on
+  // the Suburbs' lots, so from anywhere else it takes him there and starts
+  get here(){return this.area()==='suburbs'&&this.mode()==='city';}
+  tick(){if(!this.here){if(this.active)this.toggle(false);}else if(this.want){this.want=false;this.toggle(true);}}
+  press(){if(this.here)return this.toggle();this.want=false;if(this.goThere&&this.goThere()){this.want=true;this.toast('Off to the Suburbs to build…');}}
   toggle(on=!this.active){this.active=on;this.btn.classList.toggle('on',on);this.bar.style.display=on?'flex':'none';if(on)this.drawLots();else{this.clearLots();this.closeSheet();}}
   // lot outlines: gold = a home stands there, white = empty, blue = the one picked
   drawLots(){this.clearLots();const pos=[],colr=[];const add=(l,c)=>{const C=Math.cos(l.yaw),S=Math.sin(l.yaw),W=l.w/2-.15,D=l.d/2-.15,y=.32;

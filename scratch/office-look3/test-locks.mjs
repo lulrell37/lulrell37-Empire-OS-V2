@@ -9,7 +9,8 @@ ok(L.tryDoor(s, 'tarell', { resident: true }).ok && L.tryDoor(s, 'tarell', { res
 const k = L.tryDoor(s, 'tarell', { resident: false, someoneHome: true });
 ok(!k.ok && k.knock, 'someone else at a locked door with people home: knock');
 ok(!L.tryDoor(s, 'tarell', { resident: false }).ok && !L.tryDoor(s, 'tarell', {}).knock, 'nobody home: stays shut');
-ok(L.tryDoor(s, 'dion', { resident: false }).ok, 'an unlocked door opens for anyone');
+{ const u = L.tryDoor(s, 'dion', { resident: false, someoneHome: true }); ok(!u.ok && u.knock, "someone else's unlocked door with people home: he still knocks first"); }
+ok(L.tryDoor(s, 'dion', { resident: true }).ok, 'his own unlocked door just opens');
 L.toggleCar(s, 'tarell');
 ok(L.breakInRisk({ locked: true, area: 'gotham', hour: 2 }) === 0, 'a locked car is never broken into');
 ok(L.breakInRisk({ locked: false, inGarage: true, area: 'gotham', hour: 2 }) === 0, 'a car in a garage is safe');

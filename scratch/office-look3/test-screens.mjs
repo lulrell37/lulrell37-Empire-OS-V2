@@ -20,7 +20,7 @@ const tap=async(x,y)=>{for(const type of['mousePressed','mouseReleased'])await b
 const still=async(what,x,y)=>{await b.ev('window.__game.P.path=null;window.__game.P.moving=false;1');await tap(x,y);const r=await A('return {p:!!(g.P.path&&g.P.path.length)}');ok(!r.p,what);};
 await A(`g.setMode('city');g.P.x=25;g.P.z=-6;g.P.path=null;await w(25);return 1`);
 await b.ev('document.getElementById("bPhone").click();1');
-const ph=await A(`await new Promise(r=>setTimeout(r,400));const r=document.getElementById('phone').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]`);
+const ph=await A(`await new Promise(r=>setTimeout(r,1500));const r=document.getElementById('phone').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]`);
 await still('a tap inside the phone does not walk him',(ph[0]+ph[2])/2,(ph[1]+ph[3])/2);
 if(ph[0]>20)await still('a tap on the edge of the phone does not walk him',ph[0]-5,(ph[1]+ph[3])/2);
 await b.ev('window.__appEvent({type:"chatOpened",frac:.45});1');await still("the app's chat window strip does not walk him",820,300);await b.ev('window.__appEvent({type:"chatClosed"});1');

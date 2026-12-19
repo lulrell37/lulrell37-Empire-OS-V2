@@ -12,7 +12,7 @@ const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS
 try{
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'),'page loads '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-ok(await JA(`${run(2)}return document.getElementById('levels').hidden`),'no level switcher out in the city');
+ok(await JA(`${run(2)}return !document.getElementById('levels').hidden&&document.getElementById('lvUp').disabled&&document.getElementById('lvN').textContent==='1'`),'the level switcher is there out in the city too, at 1 with nowhere to switch to');
 await JA(`g.act('pent');${run(30)}`);
 const home=`g.home.setFloor(0);g.P.path=null;g.P.x=g.home.spawn.x;g.P.z=g.home.spawn.z;g.snapCam();`;
 // a tap on each part of the flight, from where the camera really stands (over him, at the foot of the stairs)
@@ -45,8 +45,8 @@ const spots={};for(const [w,h] of [[640,360],[780,360],[1280,800],[800,1280]]){a
   const q=await JA(`await new Promise(r=>setTimeout(r,250));const R=i=>{const r=document.getElementById(i).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)};return {j:R('bJarvis'),s:R('side'),l:R('levels'),top:R('dock')}`);
   ok(q.j[3]<=q.s[1]&&q.s[3]<=q.l[1]&&q.l[3]<=h&&q.j[1]>=q.top[3]&&q.j[0]>w*.7&&q.j[2]<=w,`${w}x${h}: J.A.R.V.I.S. above the controls, levels below, all on screen `+JSON.stringify(q));spots[w+'x'+h]=q.j;}
 await b.send('Emulation.setDeviceMetricsOverride',{width:640,height:360,deviceScaleFactor:1,mobile:false});await shot('upstairs');
-r=await JA(`g.leaveHome();${run(30)}const r=document.getElementById('bJarvis').getBoundingClientRect();return {h:document.getElementById('levels').hidden,j:[Math.round(r.left),Math.round(r.top)]}`);
-ok(r.h&&r.j[0]===spots['640x360'][0]&&r.j[1]===spots['640x360'][1],'outside: the switcher is gone and J.A.R.V.I.S. has not moved '+JSON.stringify(r));await shot('city');
+r=await JA(`g.leaveHome();${run(30)}const r=document.getElementById('bJarvis').getBoundingClientRect();return {h:!document.getElementById('levels').hidden&&document.getElementById('lvUp').disabled,j:[Math.round(r.left),Math.round(r.top)]}`);
+ok(r.h&&r.j[0]===spots['640x360'][0]&&r.j[1]===spots['640x360'][1],'outside: the switcher stays, at one level, and J.A.R.V.I.S. has not moved '+JSON.stringify(r));await shot('city');
 ok(b.errors.length===0,'no page errors '+b.errors.slice(0,2).join(' | '));
 }catch(e){ok(false,'test threw '+(e.stack||e));}finally{b.close();}
 console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

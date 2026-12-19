@@ -7,6 +7,7 @@ import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {Nav,col,cv,CT,rng,lerp,clamp} from './util.js';
 import {makeFigure} from './people.js';
 import {labelSprite} from './textures.js';
+import {cutaway} from './textures.js';
 import {CAT} from './officeCatalog.js';
 
 // Persona colours: read from src/personas/personas.js (`color:`) -- see test.mjs, which fails if these drift.
@@ -109,6 +110,8 @@ function globeTex(){ const [c,g]=cv(512,256); g.fillStyle='#2a6fb0'; g.fillRect(
   const glassMat=new THREE.MeshStandardMaterial({color:0xa8d4e8,transparent:true,opacity:.12,roughness:.05,metalness:.2,depthWrite:false});
   const frameMat=new THREE.MeshStandardMaterial({color:0x14181f,roughness:.4,metalness:.8});
   const glowMat=new THREE.MeshBasicMaterial({color:0xfff6e0});
+  // the office's own walls, glass partitions, their frames and what hangs on them drop with the walls button (textures.js)
+  const WL=m=>cutaway(m,{wall:true});const wallFrame=WL(frameMat.clone()),wallGlass=WL(glassMat.clone());WL(wallMat);
   const S=(c,r=.6,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
   const GOLD=S(0xd9ad3c,.3,.9), WOOD=S(0x8a5a32,.7), DARK=S(0x1a1d24,.5,.4), WHITE=S(0xeeeeee,.5), STEEL=S(0x8c939c,.35,.8);
   const box=(w,h,d,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.receiveShadow=true; return m;};
@@ -117,9 +120,9 @@ function globeTex(){ const [c,g]=cv(512,256); g.fillStyle='#2a6fb0'; g.fillRect(
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(FX*2,FZ*2),floorMat); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; root.add(floor);
   const walls=[];
   function curtain(x0,z0,x1,z1){ const len=Math.hypot(x1-x0,z1-z0), ang=Math.atan2(z1-z0,x1-x0); const g=new THREE.Group(); g.position.set((x0+x1)/2,0,(z0+z1)/2); g.rotation.y=-ang;
-    const gl=box(len,WALL+.6,.04,glassMat); gl.position.y=(WALL+.6)/2; g.add(gl); const n=Math.round(len/3.5);
-    for(let i=0;i<=n;i++) g.add(box(.12,WALL+.6,.14,frameMat,-len/2+i*len/n,(WALL+.6)/2,0));
-    g.add(box(len,.18,.3,frameMat,0,.09,0)); g.add(box(len,.18,.3,frameMat,0,WALL+.55,0)); root.add(g); }
+    const gl=box(len,WALL+.6,.04,wallGlass); gl.position.y=(WALL+.6)/2; g.add(gl); const n=Math.round(len/3.5);
+    for(let i=0;i<=n;i++) g.add(box(.12,WALL+.6,.14,wallFrame,-len/2+i*len/n,(WALL+.6)/2,0));
+    g.add(box(len,.18,.3,wallFrame,0,.09,0)); g.add(box(len,.18,.3,wallFrame,0,WALL+.55,0)); root.add(g); }
   curtain(-FX,-FZ,FX,-FZ); curtain(-FX,-FZ,-FX,FZ); curtain(FX,-FZ,FX,FZ); curtain(-FX,FZ,FX,FZ);
   // ---------- helpers ----------
 function put(o,x,y,z,ry=0){ if(!o) return null; o.position.set(x,y,z); o.rotation.y=ry; root.add(o); if(y<.3) solids.push(o); return o; }
@@ -129,12 +132,12 @@ function glowLight(x,y,z,color,intensity,dist){ if(!NIGHT) return; const l=new T
 function monitor(parent,x,y,z,tex,w=.62,ry=0){ const g=new THREE.Group(); const fr=box(w,w*.58,.03,S(0x0e1218,.4)); fr.position.y=w*.29+.12; fr.castShadow=true; g.add(fr);
   const sc=new THREE.Mesh(new THREE.PlaneGeometry(w-.04,w*.58-.04),new THREE.MeshBasicMaterial({map:tex})); sc.position.set(0,w*.29+.12,.017); g.add(sc);
   g.add(cyl(.03,.05,.14,DARK,12,0,.07,0)); g.add(box(.22,.015,.14,frameMat,0,.01,0)); g.position.set(x,y,z); g.rotation.y=ry; parent.add(g); return g; }
-function wallScreen(parent,x,y,z,tex,w,h,ry=0){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex})); m.position.set(x,y,z); m.rotation.y=ry; parent.add(m); const f=box(w+.08,h+.08,.04,frameMat,x,y,z-.025*Math.cos(ry)); f.rotation.y=ry; parent.add(f); return m; }
+function wallScreen(parent,x,y,z,tex,w,h,ry=0){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),WL(new THREE.MeshBasicMaterial({map:tex}))); m.position.set(x,y,z); m.rotation.y=ry; parent.add(m); const f=box(w+.08,h+.08,.04,wallFrame,x,y,z-.025*Math.cos(ry)); f.rotation.y=ry; parent.add(f); return m; }
 function deskSet(g,o){ const d=inst('desk'), ds=d.userData.size, dz=o.dz, dx=o.dx||0; put2(g,d,dx,0,dz,0); const top=ds.y;
   const ch=inst('chair'); put2(g,ch,dx,0,dz+ds.z/2+.55,(o.chairRot||0)); g.userData.seat=[dx,dz+ds.z/2+.55]; g.userData.desk=[dx,dz]; g.userData.chair=ch;
   const n=o.screens||1; for(let i=0;i<n;i++){ const sx=dx+(n===1?0:(i-(n-1)/2)*.64); monitor(g,sx,top,dz-.12,screenTex(o.kind||'hud',(o.seed||1)+i,o.label),o.w||.62); }
   if(o.kb!==false) put2(g,inst('kb'),dx,top,dz+.3,Math.PI); return {top,ds}; }
-function featureWall(rg,Wd,Dp,side,frac,col=0xd9d4cc){ const w=Wd*frac; const m=box(w,WALL,.1,new THREE.MeshStandardMaterial({color:col,roughness:.9}),side*(Wd/2-w/2-.05),WALL/2,-Dp/2+.08); m.castShadow=false; rg.add(m); return {cx:side*(Wd/2-w/2-.05),w,z:-Dp/2+.14}; }
+function featureWall(rg,Wd,Dp,side,frac,col=0xd9d4cc){ const w=Wd*frac; const m=box(w,WALL,.1,WL(new THREE.MeshStandardMaterial({color:col,roughness:.9})),side*(Wd/2-w/2-.05),WALL/2,-Dp/2+.08); m.castShadow=false; rg.add(m); return {cx:side*(Wd/2-w/2-.05),w,z:-Dp/2+.14}; }
 function pot(g,x,z,s=1){ put2(g,inst(rnd()>.5?'plant':'plant2'),x,0,z); }
 
 // ---------- custom props ----------
@@ -182,7 +185,7 @@ const ROOMS=[
  {id:'aisha',pid:'aisha',n:'A.I.S.H.A.',s:'legal counsel',x0:10,x1:14,z0:-4.5,z1:-0.5,face:'-x'},
  {id:'talon',pid:'talon',n:'T.A.L.O.N.',s:'trading desk',x0:10,x1:14,z0:-0.5,z1:5.5,face:'-x',talon:true}];
 const roomGroups={};
-function wallSeg(g,len,x,solid){ const m=solid?box(len,WALL,.1,wallMat):box(len,WALL,.04,glassMat); m.position.set(x,WALL/2,0); g.add(m); g.add(box(len,.08,.14,frameMat,x,WALL,0)); }
+function wallSeg(g,len,x,solid){ const m=solid?box(len,WALL,.1,wallMat):box(len,WALL,.04,wallGlass); m.position.set(x,WALL/2,0); g.add(m); g.add(box(len,.08,.14,wallFrame,x,WALL,0)); }
 function buildRoom(r){
   const rg=new THREE.Group(); const cx=(r.x0+r.x1)/2, cz=(r.z0+r.z1)/2; rg.position.set(cx,0,cz); let Wd,Dp;
   if(r.face==='z'){Wd=r.x1-r.x0;Dp=r.z1-r.z0;} else if(r.face==='x'){rg.rotation.y=Math.PI/2;Wd=r.z1-r.z0;Dp=r.x1-r.x0;} else {rg.rotation.y=-Math.PI/2;Wd=r.z1-r.z0;Dp=r.x1-r.x0;}
@@ -190,12 +193,12 @@ function buildRoom(r){
   const cp=new THREE.Mesh(new THREE.PlaneGeometry(Wd-.2,Dp-.2),carpetMat); cp.rotation.x=-Math.PI/2; cp.position.y=.01; cp.receiveShadow=true; rg.add(cp);
   const dg=1.2, half=(Wd-dg)/2; const f=new THREE.Group(); f.position.z=Dp/2-.02; rg.add(f);
   wallSeg(f,half,-(dg/2+half/2),false); wallSeg(f,half,(dg/2+half/2),false);
-  f.add(box(dg+.2,.12,.14,frameMat,0,2.4,0)); [-dg/2,dg/2].forEach(x=>f.add(box(.1,2.4,.14,frameMat,x,1.2,0))); f.add(box(dg,WALL-2.4,.04,glassMat,0,2.4+(WALL-2.4)/2,0));
+  f.add(box(dg+.2,.12,.14,wallFrame,0,2.4,0)); [-dg/2,dg/2].forEach(x=>f.add(box(.1,2.4,.14,wallFrame,x,1.2,0))); f.add(box(dg,WALL-2.4,.04,wallGlass,0,2.4+(WALL-2.4)/2,0));
   [-1,1].forEach(s=>{ const sw=new THREE.Group(); sw.position.set(s*(Wd/2-.02),0,0); sw.rotation.y=Math.PI/2; rg.add(sw); wallSeg(sw,Dp,0,!!r.big); });
   // door nameplates: sign over the door + brass plaque at eye height beside it
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.375),new THREE.MeshBasicMaterial({map:labelTex(r.n,r.s,PERSONAS[r.pid].color),transparent:true})); sign.position.set(0,2.8,Dp/2+.05); rg.add(sign); signs.push({id:r.pid,mesh:sign});
-  const pl=new THREE.Mesh(new THREE.PlaneGeometry(.5,.25),new THREE.MeshBasicMaterial({map:plaqueTex(r.n,r.s,PERSONAS[r.pid].color)})); pl.position.set(dg/2+.3,1.45,Dp/2+.085); rg.add(pl); plaques.push({id:r.pid,mesh:pl});
-  const pl2=box(.54,.29,.02,frameMat,dg/2+.3,1.45,Dp/2+.065); rg.add(pl2);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.375),WL(new THREE.MeshBasicMaterial({map:labelTex(r.n,r.s,PERSONAS[r.pid].color),transparent:true}))); sign.position.set(0,2.8,Dp/2+.05); rg.add(sign); signs.push({id:r.pid,mesh:sign});
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(.5,.25),WL(new THREE.MeshBasicMaterial({map:plaqueTex(r.n,r.s,PERSONAS[r.pid].color)}))); pl.position.set(dg/2+.3,1.45,Dp/2+.085); rg.add(pl); plaques.push({id:r.pid,mesh:pl});
+  const pl2=box(.54,.29,.02,wallFrame,dg/2+.3,1.45,Dp/2+.065); rg.add(pl2);
   ({talon:talonRoom,ara:araRoom,haven:havenRoom,jarvis:jarvisRoom,selene:seleneRoom,steph:stephRoom,atlas:atlasRoom,rogue:rogueRoom,aisha:aishaRoom}[r.id])(rg,Wd,Dp,r);
   glowLight(cx,2.6,cz,r.talon?0x58ffb0:0xffe2b8,r.big?22:9,r.big?12:7); return rg; }
 

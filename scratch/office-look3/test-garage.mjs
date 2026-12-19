@@ -23,8 +23,8 @@ ok(r.mode==='home'&&r.home==='garage'&&!r.driving,'driving up to the door, he pa
 ok(r.garaged&&r.shown&&Math.abs(r.mx-2300+7.6)<.1,'the car is stored in bay 1 and shown there');
 ok(r.nav,'he stands on open floor beside the car');
 ok(['gelev','gdoor','gcar','hdoor'].every(k=>r.items.includes(k)),'the garage has the elevator, the car door, his car and the lobby door to tap');
-const safe=await J(`return {risk:g.Locks.breakInRisk({locked:false,inGarage:g.drive.inGarage(),hour:2}),toggle:(g.setMode('city'),g.P.x=60,g.P.z=-40,g.drive.toggle())}`);
-ok(safe.risk===0&&safe.toggle===false,'a car in the garage is safe, and 🚗 out in the city does not pull it out of the garage ('+JSON.stringify(safe)+')');
+const safe=await J(`return {risk:g.Locks.breakInRisk({locked:false,inGarage:g.drive.inGarage(),hour:2}),toggle:(g.setMode('city'),g.P.x=60,g.P.z=-40,g.drive.toggle()),driving:g.drive.driving}`);await J(`await settle();return 1`);
+ok(safe.risk===0&&safe.toggle===true&&!safe.driving,'a car in the garage is safe, and 🚗 out in the city takes him down to it instead of pulling it out ('+JSON.stringify(safe)+')');
 const up=await J(`g.enterHome('garage');await settle();g.act('gelev',g.interactables().find(i=>i.k==='gelev'));await settle();const a={mode:g.P.mode,home:g.P.home};
   g.leaveMenu();await steps(2);const opts=[...document.querySelectorAll('#dlg button, .dlg button, button')].map(b=>b.textContent).filter(t=>/garage|street/i.test(t));
   return {...a,opts}`);
@@ -40,11 +40,11 @@ const foot=await J(`const d=g.drive;if(d.driving)d.toggle();await steps(3);g.P.x
   g.leaveHome();await settle();a.after={mode:g.P.mode,x:g.P.x,z:g.P.z,nav:g.world.nav.at(g.P.x,g.P.z)};return a;`);
 ok(foot.mode==='home'&&foot.home==='garage'&&foot.nav,'on foot, the garage door lets him in ('+JSON.stringify(foot)+')');
 ok(foot.after.mode==='city'&&foot.after.nav,'the lobby door puts him back on the pavement');
-// Sims walls (owner, 2026-12-17): the walls button shows only inside a home and cycles up / cutaway / down
+// Sims walls (owner, 2026-12-17): the walls button shows everywhere (2026-12-19) and cycles up / cutaway / down
 const w=await J(`const b=document.getElementById('bWalls');const r={city:b.hidden};g.act('garage',g.interactables().find(i=>i.k==='garage'))||0;await settle();
   if(g.P.mode!=='home'){g.P.x=93;g.P.z=-75;await steps(2);g.act('garage',g.interactables().find(i=>i.k==='garage'));await settle();}
   r.home=!b.hidden;r.titles=[];for(let i=0;i<3;i++){b.click();r.titles.push(b.title);}r.stored=localStorage.getItem('ec.walls');g.leaveHome();await settle();r.back=b.hidden;return r;`);
-ok(w.city&&w.home&&w.back,'the walls button shows only inside a home ('+JSON.stringify(w)+')');
+ok(!w.city&&w.home&&!w.back,'the walls button shows in a home and out of it ('+JSON.stringify(w)+')');
 ok(new Set(w.titles).size===3&&w.titles.some(t=>/down/.test(t))&&w.titles.some(t=>/up/.test(t))&&w.titles.some(t=>/cutaway/.test(t)),'it cycles walls up / cutaway / walls down');
 }catch(e){console.log('FAIL error',e.message);fails++;}
 await b.close();console.log(fails?`${fails} FAILED`:'ALL PASS');process.exit(fails?1:0);

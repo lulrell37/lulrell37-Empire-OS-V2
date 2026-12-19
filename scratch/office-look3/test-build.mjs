@@ -8,7 +8,7 @@ await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1');
 const go=a=>b.ev(`(async()=>{const g=window.__game;g.travel('${a}');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}for(let i=0;i<12;i++)g.step(.1);return g.area})()`);
 await go('city');
 let r=await b.ev(`(()=>{const g=window.__game,B=g.build();for(let i=0;i<3;i++)g.step(.1);return {has:!!B,shown:B&&B.btn.style.display!=='none'}})()`);
-ok(r.has,'build mode exists');ok(!r.shown,'no Build button downtown');
+ok(r.has,'build mode exists');ok(r.shown,'the Build button is there downtown too');
 await go('suburbs');
 r=await b.ev(`(()=>{const g=window.__game,B=g.build(),H=B.homes;for(let i=0;i<3;i++)g.step(.1);
   const ds=H.placed.map(p=>p.design);let same=0;for(let i=1;i<ds.length;i++)if(ds[i]===ds[i-1])same++;

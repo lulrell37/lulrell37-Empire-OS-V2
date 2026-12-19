@@ -4,13 +4,15 @@
 // Every fixture is a place you can walk to and use (life.js needs). Built from simple boxes, merged per material.
 import {STANDS} from './fronts.js';
 import * as THREE from 'three';
+import { cutaway } from './textures.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
+const W = (m) => cutaway(m, { wall: true });   // a restroom's partitions drop with the walls button wherever it stands
 const MAT = {
   porcelain: () => new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: .25, metalness: .05 }),
   steel: () => new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: .3, metalness: .8 }),
   dark: () => new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: .5, metalness: .3 }),
-  wall: () => new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: .85 }),
+  wall: () => W(new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: .85 })),
   tile: () => new THREE.MeshStandardMaterial({ color: 0xcfe0e6, roughness: .4 }),
   wood: () => new THREE.MeshStandardMaterial({ color: 0x8a5a35, roughness: .7 }),
   counter: () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: .5 }),
@@ -177,7 +179,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
   for (const g of Object.values(groups)) scene.add(g);
   const spots = [];
   // rooms inside the estates match them (2026-12-12): dark oak in Wayne Manor, grey stone in Castle Doom
-  const OVER = { wayne: { wall: () => new THREE.MeshStandardMaterial({ color: 0x6e4a30, roughness: .55 }) }, keep: { wall: () => new THREE.MeshStandardMaterial({ color: 0x9a9892, roughness: .95 }) }, chapel: { wall: () => new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 }) } };
+  const OVER = { wayne: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0x6e4a30, roughness: .55 })) }, keep: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0x9a9892, roughness: .95 })) }, chapel: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 })) } };
   const area = (name, nav, group, y = 0, fn) => { const P = new Parts(); const k = kit(P, nav, spots, name, { inst: office.inst, group, y }); fn(k); P.flush(group, y, OVER[name]); };
 
   // ---- homes: bathroom in the front-left corner (toilet, sink, shower); the kitchen gets a fridge and a stove

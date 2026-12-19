@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {SHADOWS} from './quality.js';
 import {Batch,sideBox,gable,cyl,Nav,rng,clamp,smooth,col,cv,CT} from './util.js';
-import {wallMaterials,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
+import {wallMaterials,cutaway,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
 import {towerFacade} from './tower.js';
 import {facade,surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
@@ -308,11 +308,11 @@ export function buildWorld(scene,mobile,quality=1){
   const SM={paving:surface('paving',{envMapIntensity:.4}),lawn:surface('lawn',{color:0xe2ecd2}),gravel:surface('gravel'),siding:surface('siding'),shingles:surface('shingles')};
   for(const k in SM)mk(S[k],SM[k],!mobile&&k!=='paving'&&k!=='lawn','s-'+k);
   mk(S.trim,mats.roof,!mobile,'s-trim');
-  const winGlass=new THREE.MeshStandardMaterial({color:0x2a3642,roughness:.08,metalness:.6,emissive:0xffcf8a,emissiveIntensity:0,envMapIntensity:1.3});mk(S.glass,winGlass,false,'s-glass');
-  mk(flat,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95}),false,'flat');
+  const winGlass=cutaway(new THREE.MeshStandardMaterial({color:0x2a3642,roughness:.08,metalness:.6,emissive:0xffcf8a,emissiveIntensity:0,envMapIntensity:1.3}),{lot:true});mk(S.glass,winGlass,false,'s-glass');
+  mk(flat,cutaway(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95}),{lot:true}),false,'flat');
   for(const k of ['glass','brick','concrete'])mk(B[k],mats[k],!mobile,'near-'+k);mk(B.roof,mats.roof,!mobile,'near-roof');
   for(const k of ['glass','brick','concrete'])mk(FAR[k],mats[k],false,'far-'+k);mk(FAR.roof,mats.roof,false,'far-roof');
-  const sm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.08,metalness:.7,emissive:0xd89a50,emissiveIntensity:0,envMapIntensity:1.4});mk(shop,sm,false,'shop');out.shopMat=sm;out.ground=ground;
+  const sm=cutaway(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.08,metalness:.7,emissive:0xd89a50,emissiveIntensity:0,envMapIntensity:1.4}),{lot:true});mk(shop,sm,false,'shop');out.shopMat=sm;out.ground=ground;
   mk(lamps,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}));
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
   out.winMats=[mats.glass,mats.brick,mats.concrete,...FAC.map(id=>facade(id)),winGlass];

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import {cutaway} from './textures.js';
 // One copy of each Blender material (owner's tablet memory): the house designs (homeModels.js) and the downtown facade kit
 // (facadeKit.js) are separate glTF files that each embed the same photo materials (paint_trim, glass, brick, the roof tiles…).
 // share(m) returns the first material loaded under that name and frees the duplicate's textures, so a texture is in memory once.
 const MATS=new Map();
 function freeMaps(m){for(const k of Object.keys(m)){const v=m[k];if(v&&v.isTexture){v.dispose();if(v.image&&v.image.close&&!v.source.shared)try{v.image.close();}catch{}}}m.dispose();}
-export function share(m){if(!m||!m.name)return m;const have=MATS.get(m.name);if(have&&have!==m){freeMaps(m);return have;}MATS.set(m.name,m);return m;}
+export function share(m){if(!m||!m.name)return m;const have=MATS.get(m.name);if(have&&have!==m){freeMaps(m);return have;}MATS.set(m.name,m);if(!m.userData.cutaway)cutaway(m,{lot:true});return m;}   // the kit's and the houses' walls drop with the walls button
 export function shareAll(mat){return Array.isArray(mat)?mat.map(share):share(mat);}
 export const materialCount=()=>MATS.size;
 // A quantized glTF (KHR_mesh_quantization: 16-bit normalized positions, 10-bit normals) keeps its scale on the node. Baking the

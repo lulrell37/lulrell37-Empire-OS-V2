@@ -22,8 +22,8 @@ export function materials(winMats){const t=textures(),m={};
   const mk=(map,rough=.85)=>cutaway(new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:rough}));
   m.solid=cutaway(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));
   m.stone=mk(t.stone,.95);m.plaster=mk(t.plaster);m.wood=mk(t.wood,.6);m.marble=mk(t.marble,.35);m.cobble=mk(t.cobble,.95);m.tile=mk(t.tile,.4);m.rock=mk(t.rock,1);m.dark=mk(t.dark,.5);
-  m.emit=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
-  m.glass=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.34,roughness:.08,metalness:.3,depthWrite:false});
+  m.emit=cutaway(new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}),{lot:true});
+  m.glass=cutaway(new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.34,roughness:.08,metalness:.3,depthWrite:false}),{lot:true});
   m.wglass=winMats[0];m.wbrick=winMats[1];m.wconc=winMats[2];
   // the estates' photo materials (2026-12-12): Wayne Manor's limestone, Castle Doom's grey ashlar, copper-patina scale tiles, crag rock,
   // courtyard setts, clipped yew hedges, gravel; and a window glass that lights up at night (main.js drives everything in winMats)
@@ -32,7 +32,7 @@ export function materials(winMats){const t=textures(),m={};
   m.checker=surface('checker',{roughness:.25});m.parquet=surface('parquet');m.panel=surface('panel',{color:0x8a5a3a});m.velvet=surface('velvet');
   m.flags=surface('flags',{color:0xb4b0a6,envMapIntensity:.3});m.blackmarble=surface('blackmarble',{roughness:.2});m.cloth=surface('cloth',{color:0x8fd6a6});
   m.hedge=surface('lawn',{color:0x9ab08a});m.gravel=surface('gravel');m.slate=surface('slate');
-  m.winglass=new THREE.MeshStandardMaterial({color:0x2c3440,roughness:.06,metalness:.65,emissive:0xffc070,emissiveIntensity:0,envMapIntensity:1.4,vertexColors:true});
+  m.winglass=cutaway(new THREE.MeshStandardMaterial({color:0x2c3440,roughness:.06,metalness:.65,emissive:0xffc070,emissiveIntensity:0,envMapIntensity:1.4,vertexColors:true}),{lot:true});
   // Stephanie's villa: white render, walnut cladding, travertine, terrazzo; the lab: white wall panels, epoxy floor, steel plate; the chapel's dark oak
   m.render=surface('render',{color:0xf4f1ec});m.walnut=surface('walnut');m.travertine=surface('travertine',{roughness:.8,envMapIntensity:.35});m.terrazzo=surface('terrazzo',{roughness:.3});
   m.labwall=surface('labwall',{roughness:.35});m.epoxy=surface('epoxy',{color:0xd8dde2,roughness:.22});m.steelplate=surface('steelplate',{metalness:.6,roughness:.45});m.darkoak=surface('darkoak');
@@ -40,7 +40,7 @@ export function materials(winMats){const t=textures(),m={};
   for(const k of['ashlar','winglass','render','walnut','castle','slate'])for(const s of['_hi','_hv','_hc'])m[k+s]=m[k];
   for(const s of['_hi','_hv','_hc'])m['solid'+s]=m.solid;
   // leaded stained glass (the chapel): jewel-coloured quarries in a lead lattice round a gilt medallion; lit from behind, both faces drawn
-  m.stained=new THREE.MeshBasicMaterial({map:stainedTex(),vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
+  m.stained=new THREE.MeshBasicMaterial({map:stainedTex(),vertexColors:true,side:THREE.DoubleSide,toneMapped:false});cutaway(m.stained,{lot:true});
   if(!winMats.includes(m.winglass))winMats.push(m.winglass);return m;}
 function stainedTex(){const W=128,H=256,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');let sd=7;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;
   const P=['#a8202c','#1f4fa8','#c8901c','#2a7a44','#6a2c96','#b8402a','#2a68b8','#d8b048'];g.fillStyle='#1a1816';g.fillRect(0,0,W,H);

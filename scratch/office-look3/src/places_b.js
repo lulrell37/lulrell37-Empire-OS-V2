@@ -53,7 +53,7 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   for(const dx of[-4.5,4.5]){const d=makeRobot('#4a5a52',{labelSprite:c.labelSprite,label:'DOOMBOT'});d.scale.setScalar(1.15);d.position.set(gate+dx,0,Z1-3);d.rotation.y=0;c.gCity.add(d);c.guards.push(d);}
   // the town: cobbled main street, half-timbered houses, plaza with Doom's statue
   floorQ(Cb,gate-6,Z1,gate+6,-10,.03,'#ffffff',3);floorQ(Cb,gate-18,-76,gate+18,-52,.035,'#ffffff',3);
-  const house=(cx,cz,w,d,h,roof,face)=>{const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;tbox(Pl,x0,0,z0,x1,h,z1,'#f2e8d2',4);
+  const boxes=[];const house=(cx,cz,w,d,h,roof,face)=>{const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;boxes.push({x0,x1,z0,z1,h:h+5.2});tbox(Pl,x0,0,z0,x1,h,z1,'#f2e8d2',4);
     for(const x of[x0,x1-.4,cx-.2]){box(Wd,x,0,z1,x+.4,h,z1+.12,'#3a2616');box(Wd,x,0,z0-.12,x+.4,h,z0,'#3a2616');}box(Wd,x0,h*.5,z1,x1,h*.5+.35,z1+.12,'#3a2616');box(Wd,x0,h*.5,z0-.12,x1,h*.5+.35,z0,'#3a2616');
     roofZ(Sd,x0-.2,z0-.5,x1+.2,z1+.5,h,5.2,roof,roof,.5);box(Sd,x1-2,h,z0+1,x1-1.2,h+6.3,z0+1.8,'#5a4a42');
     box(Wd,cx-.8,0,face>0?z1:z0-.1,cx+.8,2.2,face>0?z1+.1:z0,'#4a2a16');pane(E,'z',face>0?z1:z0,x0+1.2,x0+2.6,1.6,3,'#ffd890',.1);pane(E,'z',face>0?z1:z0,x1-2.6,x1-1.2,1.6,3,'#ffd890',.1);
@@ -68,7 +68,7 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);
   actor({id:'doom',name:'DOOM',role:'Monarch of Latveria',place:'latveria',mode:'city',fig:dm,x:540,z:-144.6,yaw:0,color:'#3F6B3A',
     lines:{hi:'You stand before Doom. Speak, Mr. Burrus, and be brief.',a:'Latveria does not ask. It decides. So should you.',b:'Every kingdom is built on one man who refused to be small.'}});
-  return {doorstep:{x:540,z:-88},inside:{x:540,z:-136},gate:{x:540,z:-98}};}
+  return {boxes,doorstep:{x:540,z:-88},inside:{x:540,z:-136},gate:{x:540,z:-98}};}
 
 // ---------------- the underground lab ----------------
 export function buildLab(c){const {K,sprite,person,actor,mkNav,labelSprite}=c;const nav=mkNav(LAB.x0,LAB.z0,100,72,1); /* 1 m cells: the 2 m grid closed the 2 m aisles between the benches and the core and sealed rooms off */const R=rng(808);

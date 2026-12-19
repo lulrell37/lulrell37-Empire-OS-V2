@@ -81,7 +81,8 @@ export class Drive{
   toggle(){const {P,toast}=this.h;if(this.driving)return this.getOut();
     if(this.h.busy())return false;
     // his car is in his garage: from inside the garage 🚗 drives it out; anywhere else it stays put, safe (no magic pull-up)
-    if(this.inGarage()){if(this.h.garageOut&&this.h.garageOut())return true;toast('Your car is in your garage under the tower (the door on its east side, or the elevator down).',3800);return false;}
+    if(this.inGarage()){if(this.h.garageOut&&this.h.garageOut())return true;if(this.h.toCar)return this.h.toCar(null);toast('Your car is in your garage under the tower (the door on its east side, or the elevator down).',3800);return false;}
+    if(P.mode!=='city'&&this.h.toCar&&this.parked())return this.h.toCar(this.parked());   // indoors: out to where it stands
     if(P.mode!=='city'){toast('The car is outside. Head out to the street first.');return false;}
     const c=this.parked(),free=this.free();
     if(c&&c.area===this.h.area()&&Math.hypot(c.x-P.x,c.z-P.z)<70&&fits(c.x,c.z,c.yaw,free)){

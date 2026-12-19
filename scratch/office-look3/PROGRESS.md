@@ -809,3 +809,9 @@ quickly talk or type to him. not an actual persona in game"
 - Car customization (owner, same day): a garage / tuner shop: paint (any colour, matte / gloss / metallic / chrome), wheels,
   tint, body kits, spoilers, lowering, interior colour, plates, horn, underglow, performance upgrades (engine, brakes, tyres),
   all our own designs; saved with the car.
+
+## 2026-12-19: the walls button works everywhere, and he knocks before going in
+- **Walls** (`src/wallsOff.js`, `textures.js` LOTCUT, `setLots`): walls up / cutaway / walls down in every place. Homes and the office cut the materials marked `{wall:true}`; everywhere else a wall is WHERE it stands (turned boxes): the estates' wall lines and roof, the cave's rock ring, the lab's walls, and out on the street the nearest buildings within 42 m (walls down only; cutaway keeps the street solid, his call of 2026-12-12). The camera stops keeping clear of what is dropped. New material kinds: `prop` (furniture: never cut by an estate wall line), `lot` (drops, never fades).
+- **No button goes away by place:** walls and levels always show (levels greyed at 1 on a one-level place); Build from anywhere takes him to the Suburbs and starts; Car from indoors takes him out to his car or down to his garage.
+- **Knocking** (`src/knock.js`): the mansion, Wayne Manor and Doom's keep have real shut doors. He is stopped however he gets there, Knock / Leave, the person who lives there walks over and opens, he carries on in. Open to him until he is 16 m away. Dion's house asks for a knock too, locked or not (`locks.js` tryDoor). The chapel is open to everyone. His own places just open.
+- `node test-walls.mjs` (three browsers one after another, or `1|2|3` for one part), `test-locks.mjs`.

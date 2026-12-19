@@ -4,6 +4,7 @@
 // so every line lines up with the office's. The glass down here is solid (a reflective tinted pane that mirrors the sky),
 // so you can't see in; only the office floor at the top is see-through.
 import * as THREE from 'three';
+import {cutaway} from './textures.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const FLOOR_H = 3.8;   // office.js: WALL (3.2) + 0.6
@@ -11,8 +12,8 @@ export const BAY = 3.5;       // office.js curtain(): n = round(len / 3.5)
 
 // T: {x0,x1,z0,z1,h}. Returns the meshes it added.
 export function towerFacade(scene, T, mobile) {
-  const frameMat = new THREE.MeshStandardMaterial({color: 0x14181f, roughness: .4, metalness: .8});             // office.js frameMat
-  const glassMat = new THREE.MeshStandardMaterial({color: 0x7fa6ba, roughness: .06, metalness: .85, envMapIntensity: 1.1}); // solid: mirrors the sky
+  const frameMat = cutaway(new THREE.MeshStandardMaterial({color: 0x14181f, roughness: .4, metalness: .8}), {lot: true});             // office.js frameMat
+  const glassMat = cutaway(new THREE.MeshStandardMaterial({color: 0x7fa6ba, roughness: .06, metalness: .85, envMapIntensity: 1.1}), {lot: true}); // solid: mirrors the sky
   const frames = [], glass = [];
   const sides = [
     [[T.x0, T.z1], [T.x1, T.z1]], [[T.x1, T.z0], [T.x0, T.z0]],
