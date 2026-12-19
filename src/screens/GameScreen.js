@@ -15,7 +15,7 @@ import{View,Text,StyleSheet,TouchableOpacity,ActivityIndicator,StatusBar,BackHan
 import{WebView}from 'react-native-webview';
 import{useFocusEffect}from '@react-navigation/native';
 import*as WebBrowser from 'expo-web-browser';
-import{loadBackend}from '../services/keyStore';
+import{readBackend}from '../services/keyStore';
 import{listen,stopListening,speakAs,hush}from '../services/gameVoice';
 import CommandScreen from './CommandScreen';
 const EMBED_ROUTE={params:{}};
@@ -30,13 +30,14 @@ export default function GameScreen({navigation}){
   const [loading,setLoading]=useState(true);
   const [failed,setFailed]=useState(null);
   const [key,setKey]=useState(0);
-  const web=useRef(null);
+  const web=useRef(null),gone=useRef(0);
   const[chat,setChat]=useState(null);   // {persona, open}: the chat window
   const chatOpen=useRef(false);chatOpen.current=!!(chat&&chat.open);
   const{width:W,height:H}=useWindowDimensions();const land=W>H;
   // a window, not a side panel: rounded, margins all round, most of the height, on the right; the game frames the persona left of it
   const cw=land?Math.min(Math.round(W*.42),480):Math.round(W*.68),ch=Math.round(H*(land?.82:.64)),margin=14;
-  const read=useCallback(async()=>{const b=await loadBackend();setBackend(prev=>prev&&b&&prev.url===b.url&&prev.token===b.token?prev:b);},[]);
+  const read=useCallback(async()=>{let b;try{b=await readBackend();}catch{setBackend(prev=>prev===undefined?null:prev);return;}   // couldn't read it this time: a running game stays up
+    setBackend(prev=>prev&&b&&prev.url===b.url&&prev.token===b.token?prev:b);},[]);
   useEffect(()=>{read();},[read]);
   const inject=useCallback((fn,m)=>{try{web.current&&web.current.injectJavaScript(`window.${fn}&&window.${fn}(${JSON.stringify(m)});true;`);}catch{}},[]);
   const reply=useCallback((m)=>inject('__fromApp',m),[inject]);
@@ -75,7 +76,8 @@ export default function GameScreen({navigation}){
         onLoadStart={()=>{setFailed(null);}} onLoadEnd={()=>setLoading(false)}
         onError={(e)=>{setLoading(false);setFailed(e.nativeEvent.description||'The city did not load.');}}
         onHttpError={(e)=>{if(e.nativeEvent.statusCode>=500){setLoading(false);setFailed(`Your server answered ${e.nativeEvent.statusCode}. The city may not be published yet.`);}}}
-        onRenderProcessGone={()=>{setFailed('The city stopped (the phone ran out of memory). Tap to reload.');}}/>
+        onRenderProcessGone={()=>{const now=Date.now();if(now-gone.current>60000){gone.current=now;setLoading(true);setKey(k=>k+1);}   // Android took its memory: back by itself, where he was (the game saves his spot)
+          else setFailed('The city stopped (the phone ran out of memory). Tap to reload.');}}/>
       {chat&&<View pointerEvents={chat.open?'auto':'none'} style={[s.win,{width:cw,height:ch,right:margin,top:Math.round((H-ch)/2),opacity:chat.open?1:0}]}>
         <CommandScreen navigation={navigation} route={EMBED_ROUTE} embed={{persona:chat.persona,open:chat.open,onClose:closeChat}}/>
       </View>}

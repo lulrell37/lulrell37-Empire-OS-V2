@@ -33,4 +33,6 @@ export async function saveBackend({url,token}){
   return clean;
 }
 export async function loadBackend(){try{const v=await SecureStore.getItemAsync(BACKEND_KEY);const b=v?JSON.parse(v):null;return b?.url&&b?.token?b:null;}catch{return null;}}
+// the same, but a failed read throws instead of looking like "no server linked" (GameScreen: that closed the running game)
+export async function readBackend(){const v=await SecureStore.getItemAsync(BACKEND_KEY);const b=v?JSON.parse(v):null;return b?.url&&b?.token?b:null;}
 export async function clearBackend(){await SecureStore.deleteItemAsync(BACKEND_KEY);}

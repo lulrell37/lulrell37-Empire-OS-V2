@@ -32,7 +32,8 @@
           }
         }
       ],
-      "./plugins/withHealthConnect"
+      "./plugins/withHealthConnect",
+      "./plugins/withStayAlive"
     ],
     "extra": {
       "eas": {
