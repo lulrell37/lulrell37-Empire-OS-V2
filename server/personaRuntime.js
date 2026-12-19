@@ -888,8 +888,16 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         catch (e) { console.error(`jobs failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'WORKER_SHIP' && persona === 'jarvis') {
-        // Only on his own "push / ship / merge" (not a relay, a wake-up or a resumed turn).
-        if (depth > 0 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live'))) {
+        // Only on his own push order. A.R.A. passing his order on counts (his standing order 2026-12-19: "A.R.A. DELEGATES,
+        // J.A.R.V.I.S. BUILDS… his word to her is the go"; a relay carries his own words in `asked`), deeper hand-offs don't.
+        // The judge sees the last thing said to him, so "yes" / "do it" / "then push it" after "say push and I'll ship it" is a
+        // push; if the judge can't be reached, a plain push / ship / merge in his words still ships (2026-12-19: he said "then
+        // push it" and nothing went out).
+        const before = String(convo || '').split('\n').slice(-6).join('\n').slice(-1500);
+        if (depth > 1 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live (a yes to an offer to push counts)', {
+          context: before ? `What was said just before (the assistant's offer may be in it):\n${before}` : '',
+          fallback: (t) => require('./ownerWords').says(t, /\b(push|ship|merge)\b/i),
+        }))) {
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
         try { return await require('./workers').tag(name, arg); }
