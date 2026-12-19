@@ -4,6 +4,13 @@ import json, re, os, html, shutil, difflib
 OUT = os.environ.get('OUT', 'site')
 W = 1366.0
 pages = json.load(open('pages.json'))
+# Each page's own search / share description (worker #486): kept in the live site's pages.json.
+_DESC_FILE = os.environ.get('DESC_FILE', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'site-empire', 'pages.json'))
+try:
+    DESCS = {d['slug']: d.get('description') for d in json.load(open(_DESC_FILE))}
+except Exception:
+    DESCS = {}
+DEFAULT_DESC = 'Welcome to The Empire — Tarell Burrus. Praise God | Get Money | Knowledge is Everything.'
 plan = json.load(open('media_plan.json'))
 HAVE = {os.path.splitext(f)[0]: f for f in os.listdir('web')}
 HAVE.update({os.path.splitext(f)[0]: f for f in os.listdir('vid')})
@@ -332,9 +339,10 @@ def page_html(p):
     else:
         body = ''.join(section_html(s, p, i == 0) for i, s in enumerate(secs))
     title = 'The Empire — Tarell Burrus' if p['slug'] == 'index' else f"{p['name']} — The Empire"
+    desc = DESCS.get(p['slug']) or DEFAULT_DESC
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><meta name="description" content="Welcome to The Empire — Tarell Burrus. Praise God | Get Money | Knowledge is Everything.">
-<link rel="icon" href="media/MAG_nndPcYQ.webp"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="The Empire"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="__SITE__/{'' if p['slug'] == 'index' else p['slug']}"><meta property="og:image" content="__SITE__/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Empire — Tarell Burrus"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?{GFONTS}&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head>
 <body class="pg-{p['slug']}">{nav_html(p)}<main>{body}</main>{FOOT}<script src="app.js"></script></body></html>'''
 
@@ -384,5 +392,5 @@ for p in pages:
     open(f"{OUT}/{p['slug']}.html", 'w').write(page_html(p))
 shutil.copy('style.css', f'{OUT}/style.css')
 shutil.copy('app.js', f'{OUT}/app.js')
-json.dump([{'name': p['name'], 'slug': p['slug'], 'canva_page': p['canva_page']} for p in pages], open(f'{OUT}/pages.json', 'w'), indent=1)
+json.dump([{'name': p['name'], 'slug': p['slug'], 'canva_page': p['canva_page'], 'description': DESCS.get(p['slug']) or DEFAULT_DESC} for p in pages], open(f'{OUT}/pages.json', 'w'), indent=1)
 print('wrote', len(pages), 'pages to', OUT)
