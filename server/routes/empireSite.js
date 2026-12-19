@@ -121,6 +121,38 @@ router.get('/', (req, res, next) => {
   if (!req.originalUrl.endsWith('/') && !req.originalUrl.includes('?')) return res.redirect(301, `${req.originalUrl}/`);
   next();
 });
+// The old "Let's Do Business" address had a stray hyphen (let-s-do-business); keep it working.
+router.get(/^\/let-s-do-business(?:\.html)?\/?$/, (req, res) => res.redirect(301, `${req.baseUrl}/lets-do-business`));
+
+// Pages carry share tags (og:url, og:image) that must be full addresses; the HTML holds
+// __SITE__ and it is filled in here with this site's own address.
+const HOST_OK = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
+function siteUrl(req) {
+  if (process.env.EMPIRE_SITE_URL) return process.env.EMPIRE_SITE_URL.replace(/\/+$/, '');
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim() === 'http' ? 'http' : 'https';
+  if (HOST_OK.test(host)) return `${proto}://${host}${req.baseUrl}`;
+  if (process.env.PUBLIC_URL) return `${process.env.PUBLIC_URL.replace(/\/+$/, '')}${req.baseUrl}`;
+  return req.baseUrl;
+}
+const pageCache = new Map();
+function readPage(file) {
+  const st = fs.statSync(file);
+  const hit = pageCache.get(file);
+  if (hit && hit.mtime === st.mtimeMs) return hit.html;
+  const html = fs.readFileSync(file, 'utf8');
+  pageCache.set(file, { mtime: st.mtimeMs, html });
+  return html;
+}
+router.get(/^\/(?:([a-z0-9-]+?)(?:\.html)?)?$/, (req, res, next) => {
+  const slug = req.params[0] || 'index';
+  const file = path.join(ROOT, `${slug}.html`);
+  if (!fs.existsSync(file)) return next();
+  let html;
+  try { html = readPage(file); } catch (e) { return next(); }
+  res.set('Cache-Control', 'private, max-age=600'); // the address inside comes from the request
+  res.type('html').send(html.split('__SITE__').join(siteUrl(req)));
+});
 router.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: '10m' }));
 
-module.exports = { router, prewarm, ensureMedia, SAFE };
+module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl };
