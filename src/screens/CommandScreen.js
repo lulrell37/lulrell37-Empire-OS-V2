@@ -58,12 +58,12 @@ import{parseChartSpec}from '../services/chartSpec';
 import{extractUrls,fetchLinkContext,linkContextToBlock}from '../services/mediaContext';
 import{prepareImage}from '../services/imagePrep';
 import{presentFor,OPEN_LEVEL}from '../services/chatPresence';
+import{mic,endpointer}from '../services/mic';
+import{playClip,keepAlive}from '../services/clipPlayer';
 
 const TEAM_PHOTO=require('../../assets/teamphoto.png');
 const HANDS_FREE_SILENCE_MS=2500;      // quiet for this long AFTER a normal utterance -> stop (room to breathe mid-thought)
 const HANDS_FREE_SILENCE_SLOW_MS=3500; // longer grace when barely anything has been said yet (slow starter)
-const HANDS_FREE_SPOKE_ENOUGH_MS=1500; // spoke at least this long -> use the snappy endpoint
-const HANDS_FREE_VOICE_DB=-47;      // metering above this counts as "talking"
 const HANDS_FREE_MAX_MS=90000;      // hard cap on one hands-free take
 const HANDS_FREE_NOMETER_MS=8000;   // devices that don't report metering -> fixed take
 const HANDS_FREE_NOVOICE_MS=7000;   // mic open this long with no voice at all -> give up, discard the take
@@ -242,6 +242,7 @@ export default function CommandScreen({navigation,route,embed}){
   const ttsPlayedCountRef=useRef(0); // audio segments actually played this reply
   const voiceFastRef=useRef('1');
   const recordingRef=useRef(null);
+  const endRef=useRef(null); // this take's end-of-speech judge (mic.js)
   const araWsRef=useRef(null);
   const araChunksRef=useRef([]);
   const handsFreeRef=useRef(false);
@@ -249,8 +250,6 @@ export default function CommandScreen({navigation,route,embed}){
   const passoffDoneRef=useRef(null); // releases a ▶ pass-off that was stopped
   const voicePausedRef=useRef(false);
   const silenceTimerRef=useRef(null);
-  const hasVoicedRef=useRef(false);
-  const voicedCountRef=useRef(0);   // metering polls that crossed the voice threshold
   const emptyTakeRef=useRef(false); // hands-free take that never heard a voice — discard, don't transcribe
   const recBusyRef=useRef(false); // true while a recorder is preparing OR being torn down
   const recFailStreakRef=useRef(0); // consecutive "recorder wedged" failures — stop retrying after a few
@@ -269,6 +268,8 @@ export default function CommandScreen({navigation,route,embed}){
   useEffect(()=>{if(!vizRef.speaking){vizRef.personaId=activePersona;vizRef.color=getPersona(activePersona).color;}},[activePersona]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{loadingRef.current=loading;},[loading]);
   useEffect(()=>{voicePausedRef.current=voicePaused;},[voicePaused]);
+  // VOICE ON is remembered (it went back to OFF every time this screen loaded); the game's talk window starts with it on
+  useEffect(()=>{getSetting('voice_replies',embed?'1':'0').then(v=>setVoiceOn(v==='1')).catch(()=>{});},[]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{getSetting('voice_fast_model','1').then(v=>{voiceFastRef.current=v;}).catch(()=>{});},[]);
   useEffect(()=>{projectRef.current=project;},[project]);
   useEffect(()=>{activePersonaRef.current=activePersona;},[activePersona]);
@@ -411,7 +412,7 @@ export default function CommandScreen({navigation,route,embed}){
     }
   },[route?.params?.persona,embed?.persona,embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
   // the side window closing (✕, back, or the game: he walked away) ends the mic, hands-free and any voice
-  useEffect(()=>{if(embed&&!embed.open){setHandsFree(false);handsFreeRef.current=false;clearSilenceTimer();if(recordingRef.current)stopRecording();stopAudio();}},[embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{if(embed&&!embed.open){setHandsFree(false);handsFreeRef.current=false;clearSilenceTimer();if(recordingRef.current){if(!manualRef.current)emptyTakeRef.current=true;stopRecording();}stopAudio();}},[embed?.open]);// eslint-disable-line react-hooks/exhaustive-deps
   // THE FIRM: hydrate the active client project (persisted in app_settings) so it
   // survives an app restart and A.R.A. picks up where she left off.
   useEffect(()=>{
@@ -477,7 +478,7 @@ export default function CommandScreen({navigation,route,embed}){
       manualRef.current=false;
       try{abortRef.current?.abort();}catch{}
       try{speakCancelRef.current?.();}catch{}
-      if(recordingRef.current){try{recordingRef.current.stopAndUnloadAsync();}catch{}recordingRef.current=null;}
+      if(recordingRef.current){mic.stop(recordingRef.current).catch(()=>{});recordingRef.current=null;}
       clearSound();
       if(araWsRef.current){try{araWsRef.current.close();}catch{}araWsRef.current=null;}
       stopAraLive();
@@ -606,41 +607,10 @@ export default function CommandScreen({navigation,route,embed}){
     // is hands-free only.
     if(manualRef.current)return;
 
-    // Device reports no metering → fall back to a fixed-length take.
-    if(m===null){
-      if(elapsed>HANDS_FREE_NOMETER_MS)stopRecording();
-      return;
-    }
-
-    // Only real audio counts as speech — needs a couple of polls above the
-    // threshold so a single click/pop doesn't register. Mic-open time is NOT
-    // speech (that was sending silence to the transcriber).
-    const talking=m>HANDS_FREE_VOICE_DB;
-    if(talking){
-      voicedCountRef.current+=1;
-      hasVoicedRef.current=true; // one real poll above threshold is enough at -47 dB
-    }
-
-    // Never actually heard the user — don't ship silence to Whisper (it
-    // hallucinates phantom phrases). Give up and drop the take.
-    if(!hasVoicedRef.current){
-      if(elapsed>HANDS_FREE_NOVOICE_MS){emptyTakeRef.current=true;stopRecording();}
-      return;
-    }
-
-    if(talking){
-      clearSilenceTimer();
-    }else if(!silenceTimerRef.current){
-      // Adaptive endpoint: end the take ~2.5s after a normal utterance (room for a
-      // breath mid-thought), and hold longer when almost nothing has been
-      // said yet so a slow start isn't chopped mid-thought.
-      const spokeMs=voicedCountRef.current*250;
-      const graceMs=spokeMs<HANDS_FREE_SPOKE_ENOUGH_MS?HANDS_FREE_SILENCE_SLOW_MS:HANDS_FREE_SILENCE_MS;
-      silenceTimerRef.current=setTimeout(()=>{
-        silenceTimerRef.current=null;
-        if(recordingRef.current)stopRecording();
-      },graceMs);
-    }
+    // He's done talking (or never said anything): judged against how loud the room itself is (services/mic.js).
+    const end=endRef.current&&endRef.current.feed(m,elapsed);
+    if(end==='empty')emptyTakeRef.current=true; // never ship silence to Whisper: it makes up words
+    if(end)stopRecording();
   }
 
   // Options for callPersona on a voice turn: a faster model + tighter length so
@@ -681,9 +651,7 @@ export default function CommandScreen({navigation,route,embed}){
     const base64=btoa(binary);
     const uri=FileSystem.cacheDirectory+'ara_'+Date.now()+'.wav';
     await FileSystem.writeAsStringAsync(uri,base64,{encoding:FileSystem.EncodingType.Base64});
-    await Audio.setAudioModeAsync({playsInSilentModeIOS:true,allowsRecordingIOS:false});
-    const{sound}=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:true,progressUpdateIntervalMillis:80}));
-    return sound;
+    return playClip(uri,{opts:{progressUpdateIntervalMillis:80}});
   }
 
   // Build the conversation anchor for Ara's voice turn — the recent dialogue and
@@ -796,8 +764,7 @@ export default function CommandScreen({navigation,route,embed}){
     const script=(await araSpokenScript(text,{userText,convo})).replace(/\[(?:breathy|breathily)\]\s*/gi,''); // not in her voice, though the shared EMOTION block offers it
     const uri=await textToSpeech(script,getPersona('ara').elevenlabsVoiceId,'A.R.A.',{maxChars:4000}); // room for a long message's detailed summary
     if(!uri)throw new Error(getLastTtsFailReason()||'Ara voice failed');
-    await audioModeForPlayback();
-    const{sound}=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:true}));
+    const sound=await playClip(uri,{opts:{progressUpdateIntervalMillis:80}}); // checked to be really playing (clipPlayer.js)
     return{sound,transcript:script,timeline:null};
   }
 
@@ -814,6 +781,7 @@ export default function CommandScreen({navigation,route,embed}){
       await audioModeForPlayback();
       if(pid==='ara'){
         const{sound}=await araElevenVoice(text,{userText:'Catch me up on this one.'});
+        if(!sound)throw new Error('the clip would not play');
         soundRef.current=sound;
         await new Promise(res=>{passoffDoneRef.current=res;sound.setOnPlaybackStatusUpdate(st=>{if(!st.isLoaded||st.didJustFinish)res();});});
         passoffDoneRef.current=null;
@@ -863,8 +831,8 @@ export default function CommandScreen({navigation,route,embed}){
       }else if(persona.elevenlabsVoiceId){
         const uri=await textToSpeech(text,persona.elevenlabsVoiceId,persona.name);
         if(uri){
-          await audioModeForPlayback();
-          const{sound}=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:true}));
+          const sound=await playClip(uri);
+          if(!sound)throw new Error('the clip would not play');
           soundRef.current=sound;
           sound.setOnPlaybackStatusUpdate(st=>{if(st.didJustFinish){clearSound();maybeAutoListen();}});
         }else{
@@ -930,6 +898,7 @@ export default function CommandScreen({navigation,route,embed}){
       const startTimer=(sound,timeline)=>{
         vizRef.speaking=true;
         lastPos=-1;lastPosAt=Date.now();failCount=0;
+        const alive=keepAlive(sound); // something else took the speaker mid-reply: take it back and carry on
         // Pre-duration ceiling: only covers a Sound that never loads / never
         // starts. Replaced by dur+3s once the real length is known (uncapped —
         // a long reply must be allowed to finish). Mid-playback wedges are
@@ -944,6 +913,7 @@ export default function CommandScreen({navigation,route,embed}){
           catch{if(++failCount>=10){done(true);}return;}
           if(!st?.isLoaded)return;
           if(st.isPlaying)vizRef.amplitude=synthAmp();
+          if(await alive(st))lastPosAt=Date.now();
           const pos=st.positionMillis||0,dur=st.durationMillis||0;
           if(dur>0&&!durKnown){durKnown=true;if(safety)clearTimeout(safety);safety=setTimeout(()=>done(true),dur+3000);}
           // Position-stall watchdog: if playback claims to be running but the
@@ -1037,14 +1007,7 @@ export default function CommandScreen({navigation,route,embed}){
           }else if(persona.elevenlabsVoiceId){
             const uri=await textToSpeech(fullText,persona.elevenlabsVoiceId,persona.name);
             if(uri){
-              const created=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:false,progressUpdateIntervalMillis:80}));
-              sound=created.sound;
-              try{
-                await sound.playAsync();
-                await sleep(250);
-                const st=await sound.getStatusAsync();
-                if(st.isLoaded&&!st.isPlaying&&!st.didJustFinish){await sound.setPositionAsync(0);await sound.playAsync();}
-              }catch{}
+              sound=await playClip(uri,{opts:{progressUpdateIntervalMillis:80},cancelled:()=>cancelled||settled});
             }
           }
           if(cancelled||settled){if(sound){try{await sound.stopAsync();await sound.unloadAsync();}catch{}}return;}
@@ -1311,16 +1274,16 @@ export default function CommandScreen({navigation,route,embed}){
     try{
       const{status}=await Audio.requestPermissionsAsync();
       if(status!=='granted'){notify('Microphone access needed — grant it in Settings',{severity:'error'});recBusyRef.current=false;return;}
-      await audioModeForRecording();
-      rec=new Audio.Recording();
-      hasVoicedRef.current=false;
-      voicedCountRef.current=0;
       emptyTakeRef.current=false;
       clearSilenceTimer();
-      await rec.prepareToRecordAsync({...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true});
-      try{rec.setProgressUpdateInterval(150);}catch{}
-      await rec.startAsync();
+      // the one shared mic (services/mic.js): always released, clears a stuck recorder by itself, and closes again if he left
+      // this chat while it was opening
+      rec=await mic.start({...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true},{
+        wanted:()=>isFocusedRef.current&&(!!opts.manual||handsFreeRef.current),
+        onLost:()=>{recordingRef.current=null;clearRecPoll();clearSilenceTimer();setRecording(false);}});
+      if(!rec){recBusyRef.current=false;return;}
       recordingRef.current=rec;
+      endRef.current=endpointer({silenceMs:HANDS_FREE_SILENCE_MS,slowMs:HANDS_FREE_SILENCE_SLOW_MS,noVoiceMs:HANDS_FREE_NOVOICE_MS,maxMs:HANDS_FREE_MAX_MS,noMeterMs:HANDS_FREE_NOMETER_MS});
       recStartRef.current=Date.now();
       manualRef.current=!!opts.manual;
       recFailStreakRef.current=0;
@@ -1334,28 +1297,12 @@ export default function CommandScreen({navigation,route,embed}){
         try{onRecordingStatus(await recordingRef.current.getStatusAsync());}catch{}
       },250);
     }catch(e){
-      // ALWAYS tear down a half-created recorder. A prepared-but-not-started (or
-      // failed) Audio.Recording keeps the native recorder allocated, and then
-      // every later attempt throws "Only one Recording object can be prepared
-      // at a given time" until the app is force-killed — which is exactly the
-      // "voice stops working, have to close the app" bug.
-      if(rec){try{await rec.stopAndUnloadAsync();}catch{}}
+      // mic.js already released it and tried three times
       recordingRef.current=null;
       recBusyRef.current=false;
-      try{await Audio.setAudioModeAsync({allowsRecordingIOS:false,playsInSilentModeIOS:true});}catch{}
-      const wedged=/only one recording object|already prepared|prepared at a given time/i.test(String(e&&e.message));
-      if(!wedged){
-        recFailStreakRef.current=0;
-        notify('Could not start recording: '+e.message,{severity:'error'});
-      }else{
-        recFailStreakRef.current+=1;
-        if(recFailStreakRef.current>=3){
-          recFailStreakRef.current=0;
-          pushSystemMsg('— voice input stalled — turn hands-free off and on again, or reopen the app —');
-        }else if(handsFreeRef.current){
-          setTimeout(()=>maybeAutoListen(),900);
-        }
-      }
+      recFailStreakRef.current+=1;
+      if(handsFreeRef.current&&recFailStreakRef.current<6)setTimeout(()=>maybeAutoListen(),1500*recFailStreakRef.current);
+      else{recFailStreakRef.current=0;notify('The microphone would not open: '+e.message,{severity:'error'});}
     }
   }
 
@@ -1376,17 +1323,7 @@ export default function CommandScreen({navigation,route,embed}){
       // Tail so the last word isn't clipped. Hands-free already recorded
       // HANDS_FREE_SILENCE_MS of trailing audio; a manual take has none.
       await sleep(wasManual?800:400);
-      try{uri=rec.getURI();}catch{}
-      const unloaded=await Promise.race([
-        rec.stopAndUnloadAsync().then(()=>true).catch(()=>true),
-        sleep(6000).then(()=>false),
-      ]);
-      // If the unload hung, keep retrying it in the background — a recorder that
-      // never releases wedges the mic for the rest of the session.
-      if(!unloaded){
-        (async()=>{for(let i=0;i<5;i++){await sleep(2000);try{await rec.stopAndUnloadAsync();return;}catch{}}})();
-      }
-      if(!uri){try{uri=rec.getURI();}catch{}}
+      uri=await mic.stop(rec);
     }catch(e){/* recorder already gone */}
     await sleep(120); // let iOS settle the audio session category before playback
     recBusyRef.current=false;
@@ -2960,7 +2897,7 @@ export default function CommandScreen({navigation,route,embed}){
                 </Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={[s.iact,voiceOn&&!voiceMuted&&{borderColor:'#E8C98A',backgroundColor:'#E8C98A11'}]} onPress={()=>{if(voiceOn)stopAudio();setVoiceOn(v=>!v);setVoicePaused(false);}}>
+            <TouchableOpacity style={[s.iact,voiceOn&&!voiceMuted&&{borderColor:'#E8C98A',backgroundColor:'#E8C98A11'}]} onPress={()=>{if(voiceOn)stopAudio();setVoiceOn(!voiceOn);setSetting('voice_replies',voiceOn?'0':'1').catch(()=>{});setVoicePaused(false);}}>
               <View style={[s.iactDot,voiceOn&&!voiceMuted&&{backgroundColor:'#E8C98A'}]}/>
               <Text style={[s.iactT,voiceOn&&!voiceMuted&&{color:'#E8C98A'}]}>{voiceOn?'VOICE ON':'VOICE OFF'}</Text>
             </TouchableOpacity>

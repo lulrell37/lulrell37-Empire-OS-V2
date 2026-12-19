@@ -13,7 +13,7 @@ assert.ok(T.ownLine('x'.repeat(9000)).endsWith('x'.repeat(9000)), 'long ones kep
 // Turn replies are saved by the turn, so they must not be saved twice; the
 // senders that used to save their own copy now rely on the bot.
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-assert.ok(/deliver\(tail \? `\$\{reply\}\\n\\n\$\{tail\}` : reply, \{ log: false \}\)/.test(src('routes/telegram.js')), 'turn reply not double-saved');
+assert.ok(/deliver\(tail \? `\$\{reply\}\\n\\n\$\{tail\}` : reply, \{ log: false[ ,}]/.test(src('routes/telegram.js')), 'turn reply not double-saved');
 assert.ok(!/sendFile\(chatId, [^\n]*\{ (?!log: false)/.test(src('telegramMedia.js')), 'turn media not double-saved');
 for (const f of ['morningBrief.js', 'buildAgent.js', 'seleneTrends.js']) assert.ok(!/INSERT INTO tg_messages/.test(src(f)), `${f} doesn't save a second copy`);
 // talonAlerts.js saves one copy on purpose, into the SENDING persona's own history

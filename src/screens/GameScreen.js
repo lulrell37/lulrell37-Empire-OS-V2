@@ -9,7 +9,8 @@
 // voice (services/gameVoice.js): {type:'listen', id} records until he goes quiet and answers {id, text} through window.__fromApp;
 // {type:'chat', persona} (Speak) opens the app's own chat screen with that persona in a floating window beside them (every chat
 // feature: history, mic, voice, pause, mute, hands-free auto, GO LIVE); {type:'chatClose'} closes it (he walked away).
-// {type:'listenStop'} ends it early; {type:'speak', persona, text} says a reply in that persona's voice; {type:'hush'} stops it.
+// {type:'listenStop'} ends it early; {type:'speak', id, persona, text, who} says a reply in that persona's voice (or the phone's voice for
+// someone he met, who = {name, gender}) and answers {id} when it has been heard; {type:'hush'} stops it. The game's phone calls run on these.
 import React,{useCallback,useEffect,useRef,useState}from 'react';
 import{View,Text,StyleSheet,TouchableOpacity,ActivityIndicator,StatusBar,BackHandler,useWindowDimensions}from 'react-native';
 import{WebView}from 'react-native-webview';
@@ -48,11 +49,14 @@ export default function GameScreen({navigation}){
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(chatOpen.current)closeChat();return true;});return()=>sub.remove();},[read,closeChat]));
 
   // leaving the game (another screen on top) stops the mic and any voice
-  useFocusEffect(useCallback(()=>()=>{stopListening('leave');hush();},[]));
+  useFocusEffect(useCallback(()=>()=>{stopListening('leave');hush();inject('__appEvent',{type:'left'});},[inject]));   // ('left' also ends a phone call in the game)
   const onMessage=useCallback((e)=>{let m;try{m=JSON.parse(e.nativeEvent.data);}catch{return;}
-    if(m&&m.type==='listen'){listen({long:!!m.long}).then(r=>reply({id:m.id,...r}),err=>reply({id:m.id,error:String(err&&err.message||err)}));return;}
+    if(m&&m.type==='listen'){listen({long:!!m.long,call:!!m.call}).then(r=>reply({id:m.id,...r}),err=>reply({id:m.id,error:String(err&&err.message||err)}));return;}
     if(m&&m.type==='listenStop'){stopListening(!!m.discard);return;}
-    if(m&&m.type==='speak'){speakAs(String(m.persona||''),String(m.text||''),String(m.userText||'')).catch(()=>{});return;}
+    if(m&&m.type==='speak'){const pid=String(m.persona||''),back=x=>{if(m.id)reply({id:m.id,...x});};
+      speakAs(pid,String(m.text||''),String(m.userText||''),{who:m.who&&typeof m.who==='object'?{name:String(m.who.name||''),gender:m.who.gender==='female'?'female':'male'}:null,raw:!!m.raw,onStart:()=>inject('__appEvent',{type:'talking',persona:pid,on:true})})
+        .then(back,e=>back({error:String(e&&e.message||e)})).finally(()=>inject('__appEvent',{type:'talking',persona:pid,on:false}));return;}
+    if(m&&m.type==='voiceCaps'){reply({id:m.id,call:1,people:1});return;}   // what this app can do for the game's phone calls
     if(m&&m.type==='hush'){hush();return;}
     if(m&&m.type==='chat'&&m.persona){hush();setChat({persona:String(m.persona),open:true});inject('__appEvent',{type:'chatOpened',frac:(cw+margin*2)/W});return;}
     if(m&&m.type==='chatClose'){closeChat();return;}

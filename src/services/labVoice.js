@@ -13,7 +13,9 @@ import*as Speech from 'expo-speech';
 import*as FileSystem from 'expo-file-system';
 import{transcribeAudio,textToSpeech}from './aiService';
 import{loadKeys}from './keyStore';
-import{playOpts,speechRate}from './voiceSpeed';
+import{speechRate}from './voiceSpeed';
+import{mic}from './mic';
+import{playClip,playThrough}from './clipPlayer';
 import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
 import{getPersona}from '../personas/personas';
 import{getSetting}from './database';
@@ -31,17 +33,9 @@ let poll=null;
 let sound=null;
 let grokWs=null;
 let cancelListen=null;
+let asked=0;
 
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
-
-async function teardownRecorder(r){
-  if(!r)return null;
-  let uri=null;
-  try{uri=r.getURI();}catch{}
-  await Promise.race([r.stopAndUnloadAsync().catch(()=>{}),sleep(5000)]);
-  if(!uri){try{uri=r.getURI();}catch{}}
-  return uri;
-}
 
 // Record one utterance. Resolves to the transcript, or null when nothing was
 // said (or it was cancelled). Only one listen at a time.
@@ -49,15 +43,9 @@ export async function listen({onLevel}={}){
   await stopListening();
   const{status}=await Audio.requestPermissionsAsync();
   if(status!=='granted')throw new Error('Microphone access needed — grant it in Settings');
-  await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true});
-  const r=new Audio.Recording();
-  try{
-    await r.prepareToRecordAsync({...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true});
-    await r.startAsync();
-  }catch(e){
-    await r.stopAndUnloadAsync().catch(()=>{});
-    throw e;
-  }
+  const want=++asked;   // closed while the mic was opening: mic.js closes it again
+  const r=await mic.start({...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true},{wanted:()=>want===asked,onLost:()=>{if(cancelListen)cancelListen();}});
+  if(!r)return null;
   rec=r;
   const started=Date.now();
   let voiced=0,heard=false,silenceAt=0,cancelled=false;
@@ -83,8 +71,7 @@ export async function listen({onLevel}={}){
   clearInterval(poll);poll=null;cancelListen=null;
   if(rec===r)rec=null;
   await sleep(250); // tail so the last word isn't clipped
-  const uri=await teardownRecorder(r);
-  await Audio.setAudioModeAsync({allowsRecordingIOS:false,playsInSilentModeIOS:true}).catch(()=>{});
+  const uri=await mic.stop(r);
   if(cancelled||done!=='end'||!uri)return null;
   const text=(await transcribeAudio(uri)).trim();
   // Whisper's stock hallucinations on near-silence.
@@ -93,23 +80,24 @@ export async function listen({onLevel}={}){
 }
 
 export async function stopListening(){
+  asked++;
   if(cancelListen)cancelListen();
   if(poll){clearInterval(poll);poll=null;}
   const r=rec;rec=null;
-  if(r)await teardownRecorder(r);
+  if(r)await mic.stop(r);
 }
 
-function playUri(uri,signal){
-  return new Promise(async(resolve)=>{
-    try{
-      await Audio.setAudioModeAsync({playsInSilentModeIOS:true,allowsRecordingIOS:false});
-      const{sound:snd}=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:true}));
-      sound=snd;
-      const finish=()=>{snd.setOnPlaybackStatusUpdate(null);snd.unloadAsync().catch(()=>{});if(sound===snd)sound=null;resolve();};
-      snd.setOnPlaybackStatusUpdate(st=>{if(st.didJustFinish||(!st.isLoaded&&st.error))finish();});
-      signal?.addEventListener?.('abort',()=>{snd.stopAsync().catch(()=>{});finish();});
-    }catch{resolve();}
-  });
+// Resolves true when it was heard (or cut off by him), false when the clip would not play at all.
+async function playUri(uri,signal){
+  const cancelled=()=>!!signal?.aborted;
+  const snd=await playClip(uri,{cancelled});
+  if(!snd)return cancelled();
+  sound=snd;
+  await playThrough(snd,{cancelled:()=>cancelled()||sound!==snd});
+  try{await snd.stopAsync();}catch{}
+  try{await snd.unloadAsync();}catch{}
+  if(sound===snd)sound=null;
+  return true;
 }
 
 // A.R.A.'s Grok voice: deliver this exact text in her voice -> WAV file uri.
@@ -170,7 +158,7 @@ export async function speakAs(personaId,text,{signal}={}){
     if(p?.elevenlabsVoiceId)uri=await textToSpeech(clean,p.elevenlabsVoiceId,p.name,{signal});
   }catch{}
   if(signal?.aborted)return;
-  if(uri)return playUri(uri,signal);
+  if(uri&&await playUri(uri,signal))return;
   await warmPhoneVoice();
   const say=phoneText(clean);
   if(!say)return;

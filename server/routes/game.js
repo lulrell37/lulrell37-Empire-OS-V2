@@ -5,7 +5,7 @@
 //   GET  /game/state                 -> { state, updated_at }   the game's save (sync_rows city_state/main)
 //   PUT  /game/state { state }       -> same, after saving; money history is merged (server/cityGame.js)
 //   POST /game/money { field, amount, note } -> { money }  his pocket / bank, set from the game's phone
-//   POST /game/talk/:persona { text } -> { reply, footer } | { pending: id }   a real persona turn
+//   POST /game/talk/:persona { text, call? } -> { reply, footer } | { pending: id }   a real persona turn
 //   GET  /game/talk/result/:id       -> { done, reply?, footer?, error? }
 //   GET  /game/feed?since=<ms>       -> { items, serverTime }  every notification: personas, his Telegram, his phone, the sentinel
 //   GET  /game/hud                   -> the in-game HUD in one call; a failing section is { error } alone
@@ -59,7 +59,7 @@ const pname = (id) => { const r = d().roster()[id]; return (r && (r.name || r.di
 const talks = new Map(); // id -> { done, reply, footer, error, at }
 function sweepTalks() { const old = Date.now() - 60 * 60e3; for (const [k, v] of talks) if (v.at < old) talks.delete(k); }
 
-async function runTalk(persona, text) {
+async function runTalk(persona, text, { call = false } = {}) {
   const tg = d().tg();
   const botId = tg.botFor(persona) && tg.botFor(persona).isConfigured() ? persona : 'ara';
   const bot = tg.botFor(botId);
@@ -67,14 +67,16 @@ async function runTalk(persona, text) {
   const live = !!(bot && bot.isConfigured() && chatId);
   // Anything the turn sends on its own later (deep research landing, a job's result) goes to Telegram as usual.
   const deliver = live ? (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`game failed: tg ${botId} send: ${e.message}`)) : async () => {};
-  const go = () => d().runTurn(persona, text, deliver);
+  // call: he is on the in-game phone with them and hears the answer there (game's call.js), so it's short and spoken, and
+  // the Telegram copy is text only: the same words aren't paid for and played twice.
+  const go = () => d().runTurn(persona, text, deliver, ...(call ? [{ call: true }] : []));
   const result = ['ara', 'jarvis'].includes(persona) ? await go() : await d().serialize(persona, go);
   // The same exchange on his Telegram: bots can't post as him, so a short line says what he asked in the game.
   if (live) {
     (async () => {
       const quoted = text.length > 500 ? `${text.slice(0, 500)}…` : text;
-      await bot.sendMessage(chatId, `🎮 You, in Empire City${botId !== persona ? ` (to ${pname(persona)})` : ''}: "${quoted}"`, { log: false });
-      await d().sendTurnResult(persona, bot, chatId, result, text, deliver);
+      await bot.sendMessage(chatId, `${call ? '📞 You, on a call in Empire City' : '🎮 You, in Empire City'}${botId !== persona ? ` (to ${pname(persona)})` : ''}: "${quoted}"`, { log: false, ...(call ? { voice: false } : {}) });
+      await d().sendTurnResult(persona, bot, chatId, result, text, deliver, ...(call ? [{ voice: false }] : []));
     })().catch((e) => console.error(`game failed: telegram copy: ${e.message}`));
   }
   return { reply: String((result && result.text) || ''), footer: (result && result.footer) || '', confirms: ((result && result.confirms) || []).length };
@@ -255,7 +257,7 @@ router.post('/talk/:persona', async (req, res) => {
   const id = crypto.randomBytes(8).toString('hex');
   const job = { done: false, at: Date.now() };
   talks.set(id, job);
-  const p = runTalk(persona, text).then((r) => Object.assign(job, r, { done: true }), (e) => {
+  const p = runTalk(persona, text, { call: !!(req.body || {}).call }).then((r) => Object.assign(job, r, { done: true }), (e) => {
     console.error(`game failed: talk ${persona}: ${e.message}`);
     Object.assign(job, { done: true, error: e.message });
   });
@@ -313,6 +315,8 @@ tgr.post('/logout', tgCall(() => d().tgUser().logout()));
 tgr.get('/dialogs', tgCall(async (req) => ({ dialogs: await d().tgUser().dialogs(Number(req.query.limit) || 30) })));
 tgr.get('/messages/:peerId', tgCall(async (req) => ({ messages: await d().tgUser().messages(req.params.peerId, Number(req.query.limit) || 40) })));
 tgr.post('/send', tgCall((req) => d().tgUser().send((req.body || {}).peerId, (req.body || {}).text)));
+// his tap on a message in the game's Telegram: an emoji on it from his account ('' = take his off)
+tgr.post('/react', tgCall((req) => d().tgUser().react((req.body || {}).peerId, (req.body || {}).msgId, (req.body || {}).emoji)));
 tgr.post('/read', tgCall((req) => d().tgUser().read((req.body || {}).peerId)));
 // raw audio from the page's MediaRecorder (index.js's JSON parser leaves non-JSON bodies alone)
 const rawAudio = express.raw({ type: () => true, limit: '16mb' });

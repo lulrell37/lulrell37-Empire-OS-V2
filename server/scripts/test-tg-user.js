@@ -19,6 +19,7 @@ class FakeClient {
   async invoke(req) {
     invoked.push(req.kind);
     if (req.kind === 'SignIn') { if (req.phoneCode === '11111') throw Object.assign(new Error('x'), { errorMessage: 'PHONE_CODE_INVALID' }); throw Object.assign(new Error('x'), { errorMessage: 'SESSION_PASSWORD_NEEDED' }); }
+    if (req.kind === 'SendReaction') { const e = (req.reaction[0] || {}).emoticon; if (e === '🦖') throw Object.assign(new Error('x'), { errorMessage: 'REACTION_INVALID' }); this.rx = e ? [{ reaction: { emoticon: e }, count: 1, chosenOrder: 0 }] : []; return {}; }
     if (req.kind === 'GetPassword') return { srp: 1 };
     if (req.kind === 'CheckPassword') { if (req.password !== 'hashed:right') throw Object.assign(new Error('x'), { errorMessage: 'PASSWORD_HASH_INVALID' }); return {}; }
     return {};
@@ -31,11 +32,12 @@ class FakeClient {
       { id: -100777, title: 'Family', isGroup: true, unreadCount: 0, dialog: { notifySettings: { muteUntil: 2147483647 } }, message: { out: true, media: { className: 'MessageMediaPhoto' }, date: 1700000100 } },
     ];
   }
-  async getMessages(peer, { limit }) { this.peer = String(peer); return [{ id: 2, out: true, message: 'ok', date: 1700000200 }, { id: 1, out: false, message: 'hey', date: 1700000100, getSender: async () => ({ firstName: 'Mom' }) }].slice(0, limit); }
+  async getMessages(peer, { limit, ids }) { if (ids) return [{ id: ids[0], reactions: { results: this.rx || [] } }]; this.peer = String(peer); return [{ id: 2, out: true, message: 'ok', date: 1700000200 }, { id: 1, out: false, message: 'hey', date: 1700000100, getSender: async () => ({ firstName: 'Mom' }) }].slice(0, limit); }
   async sendMessage(peer, { message }) { this.sentTo = [String(peer), message]; return { id: 3 }; }
+  async getInputEntity(p) { return p; }
   async markAsRead(peer) { this.read = String(peer); }
 }
-const Api = { auth: { SignIn: function (o) { Object.assign(this, o, { kind: 'SignIn' }); }, CheckPassword: function (o) { Object.assign(this, o, { kind: 'CheckPassword' }); }, LogOut: function () { this.kind = 'LogOut'; } }, account: { GetPassword: function () { this.kind = 'GetPassword'; } } };
+const Api = { messages: { SendReaction: function (o) { Object.assign(this, o, { kind: 'SendReaction' }); } }, ReactionEmoji: function (o) { Object.assign(this, o); }, auth: { SignIn: function (o) { Object.assign(this, o, { kind: 'SignIn' }); }, CheckPassword: function (o) { Object.assign(this, o, { kind: 'CheckPassword' }); }, LogOut: function () { this.kind = 'LogOut'; } }, account: { GetPassword: function () { this.kind = 'GetPassword'; } } };
 
 t._setDeps({
   query: async (sql, p) => {
@@ -99,6 +101,12 @@ t._setDeps({
   await assert.rejects(t.messages('drop table'), /bad chat id/);
   assert.deepStrictEqual(await t.send('55', 'On my way'), { ok: true, id: 3 });
   await assert.rejects(t.send('55', '  '), /empty/);
+  // reactions: his one emoji on a message, changed, taken off, and read back
+  assert.deepStrictEqual(ms[0].reactions, []);
+  assert.deepStrictEqual(await t.react('55', 2, '❤\uFE0F'), { ok: true, reactions: [{ emoji: '❤', count: 1, mine: true }] });
+  assert.deepStrictEqual((await t.react('55', 2, '')).reactions, [], 'taken off');
+  await assert.rejects(t.react('55', 2, '🦖'), /doesn't allow that reaction/);
+  await assert.rejects(t.react('55', 'x', '👍'), /no such message/);
   assert.deepStrictEqual(await t.read('55'), { ok: true });
 
   // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.

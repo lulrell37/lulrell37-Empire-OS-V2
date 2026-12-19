@@ -2,10 +2,10 @@
 // proactive nudges, …). ElevenLabs when a key + voiceId are available, native
 // TTS otherwise. Item 2 builds the streaming voice-synced pipeline; this is the
 // simple fire-and-forget path.
-import{Audio}from 'expo-av';
 import{speakNames}from './voiceCues';
 import{phoneVoiceOpts,phoneText,warmPhoneVoice}from './phoneVoice';
-import{playOpts,speechRate}from './voiceSpeed';
+import{speechRate}from './voiceSpeed';
+import{playClip}from './clipPlayer';
 import*as Speech from 'expo-speech';
 import{textToSpeech}from './aiService';
 import{loadKeys}from './keyStore';
@@ -31,11 +31,12 @@ export async function speak(text,voiceId,personaName){
   }catch{}
   if(uri){
     try{
-      await Audio.setAudioModeAsync({playsInSilentModeIOS:true,allowsRecordingIOS:false});
-      const{sound}=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:true}));
-      current=sound;
-      sound.setOnPlaybackStatusUpdate(s=>{if(s.didJustFinish){current=null;}});
-      return;
+      const sound=await playClip(uri);
+      if(sound){
+        current=sound;
+        sound.setOnPlaybackStatusUpdate(s=>{if(s.didJustFinish&&current===sound){current=null;sound.unloadAsync().catch(()=>{});}});
+        return;
+      }
     }catch{}
   }
   // A.R.A.'s backup is the phone's female voice (2026-11-30), cues and whispers stripped.

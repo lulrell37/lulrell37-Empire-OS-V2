@@ -1959,7 +1959,8 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
   catch (e) { T.fail(e); throw e; }
 }
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null } = {}, T = null) {
+const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -1976,7 +1977,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
   // repo itself, so the code brief is only for the plain-model fallback.
-  let engine = persona === 'jarvis' && !replay && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
+  let engine = persona === 'jarvis' && !replay && !call && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
   // FRONT DESK (owner, 2026-11-23: "he's never supposed to be gone and yet he still
   // leaves"): the engine runs one turn at a time, so a new message used to wait
   // behind whatever he was working on, sometimes half an hour. While a turn is
@@ -1990,6 +1991,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     sys = `${sys}\n\n[FRONT DESK — your Claude Code engine is busy right now on "${onJob.what}" (${mins} min in, now: ${onJob.step}). That job keeps going; you answer him yourself, right now, from here. Say briefly what you're on if it helps. A new task → [WORKER_START] so it runs in the background while you keep talking (say it as yourself — "I've started that" — never mention a worker). Something about the running job (a change, an addition) → tell him you'll pick it up the moment that turn ends and write [FOR_ENGINE: exactly what to tell the running job]; it goes to the engine as soon as the turn ends. Never say you're unavailable, and never say "worker".]`;
   }
   // A.R.A.'s front desk (server/araDesk.js): one of her turns is already running, this message gets a quick answer now.
+  // On the phone with him in the game: answered at once (J.A.R.V.I.S. on his plain model, with every tag; a job still goes to the background).
+  if (call) sys = `${sys}\n\n${CALL_BLOCK}`;
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
   if (persona === 'ara') sys = `${sys}\n\n${await require('./workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)}`; // 2026-12-19: what ran, from the record, never from memory
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;

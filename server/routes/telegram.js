@@ -153,10 +153,10 @@ async function seeMedia(bot, msgs) {
 
 // A finished turn out to the chat: voice note, text + receipts, media, then any
 // Confirm cards (so the buttons land last).
-async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media }, userText, deliver) {
-  const muted = await sendSpoken(personaId, bot, chatId, spoken || reply, userText);
+async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media }, userText, deliver, { voice = true } = {}) {
+  const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText) : '';
   const tail = [footer, muted].filter(Boolean).join('\n\n');
-  await deliver(tail ? `${reply}\n\n${tail}` : reply, { log: false }); // the turn saved it
+  await deliver(tail ? `${reply}\n\n${tail}` : reply, { log: false, ...(voice ? {} : { voice: false }) }); // the turn saved it
   // Generated images, diagrams, charts, photos and files — after the text.
   // (These were built every turn but never sent, so [GENERATE_IMAGE] did nothing.)
   if (media && media.length) {

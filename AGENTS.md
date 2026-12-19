@@ -112,6 +112,14 @@ models (about 610 MB of `assets/models/**/*.glb`: cars, houses, fronts, street, 
 main holds the code only. `publish-city.sh` refuses to build where they are missing. The release before the demo launch is saved in
 `/home/runner/workspace/.tools/city-backup/`. Never commit models: the server downloads main at every restart.
 
+## Phone calls in the game, the app's voice loop, Telegram reactions (owner, 2026-12-19)
+
+**Call is a call** ("when i press call on the phone it ahould call the persona or person, not pull up the chat logs. so voice and auto speak should automatically turn on"): `scratch/office-look3/src/call.js` (`PhoneCall`, an overlay on the in-game phone, green pill when the phone is put away). Rings, they say hello, then hands-free: mic → answer → voice → mic, until End, "bye", 8 silent takes or leaving the game. Personas: `POST /game/talk/:persona {text, call:true}` (`runPersonaTurn(…, { call: true })`: `CALL_BLOCK`, short spoken answers, every tag still works, J.A.R.V.I.S. on his plain model so nobody waits on the engine; the Telegram copy is text only). People he met: `POST /game/npc/:id {call:true}`, phone voice by gender. The app does mic and voices through messages (`GameScreen.js`: `voiceCaps`, `listen {call}`, `speak` with an id answers when it has been heard). An APK from before this has no "heard" answer: the game waits out the reply's length, and people he met can't be called. `node test-call.mjs` (`SHOTS=dir`).
+
+**The app's mic and speaker** (`src/services/mic.js`, `clipPlayer.js`): the only way to record or play a clip. `mic` runs one start / stop at a time and always releases the recorder (expo-av refuses every later recording after one is left open, which was the voice bug: works once, then dead); `endpointer` finds the end of his sentence against the room's own noise; `playClip` checks the clip really advances and retries. New code never calls `new Audio.Recording()` itself. `node server/scripts/test-app-voice-loop.js`.
+
+**Reactions in the game's Telegram:** tap a message → emoji bar, tap your own again to take it off (`tgmedia.js` `wireReactions`; `POST /game/tg/react` → `tgUser.react`, from his own account, his taps only). `messages` carries `reactions: [{emoji, count, mine}]`.
+
 ## "Aura" is always A.R.A.
 
 Speech-to-text hears "Ara" as "Aura". Whisper gets the persona names as its

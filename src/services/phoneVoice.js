@@ -53,6 +53,9 @@ export function phoneVoiceOpts(idOrName){
   return{language:'en-US',...(voice?{voice}:{}),pitch};
 }
 
+// Someone he met in the city: a man or a woman, in the phone's own voice.
+export function voiceForGender(g){const voice=cached[g];return{language:'en-US',...(voice?{voice}:{}),pitch:g==='f'?(voice?1.05:1.1):1};}
+
 // What the phone voice says: names spoken as names, no cue brackets, no whispering.
 export function phoneText(text){
   return speakNames(noWhisper(stripCues(String(text||'')))).replace(/\[[^\]]*\]/g,'').replace(/[*#`_]/g,'').trim();

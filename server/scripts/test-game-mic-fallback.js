@@ -69,7 +69,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
   assert.ok(/long \? 24 \* 3600e3 : 150e3/.test(appjs), 'a long listen waits as long as he talks');
   const gv = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'services', 'gameVoice.js'), 'utf8');
   assert.ok(/if\(long\)return done;/.test(gv), 'a long take has no time limit and no silence stop');
-  assert.ok(/if\(discard==='leave'\)discard=!longTake;/.test(gv), 'leaving the game sends a long take instead of dropping it');
+  assert.ok(/if\(discard==='leave'\)discard=!t\.long;/.test(gv), 'leaving the game sends a long take instead of dropping it');
   assert.ok(/numberOfChannels:1,bitRate:32000/.test(gv), 'a long take is small enough for Whisper (an hour ~14 MB)');
   const gs = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'screens', 'GameScreen.js'), 'utf8');
   assert.ok(/listen\(\{long:!!m\.long\}\)/.test(gs) && /stopListening\('leave'\)/.test(gs), 'GameScreen passes long and leave through');

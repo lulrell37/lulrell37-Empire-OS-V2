@@ -313,9 +313,28 @@ async function messages(peerId, limit = 40) {
     const sender = m.out ? null : await m.getSender().catch(() => null);
     const audio = audioOf(m);
     const text = String((m && m.message) || '').trim();
-    out.push({ id: m.id, out: !!m.out, from: m.out ? 'You' : name(sender), text: audio ? text : bodyOf(m), t: (Number(m.date) || 0) * 1000, ...(audio ? { audio } : {}) });
+    out.push({ id: m.id, out: !!m.out, from: m.out ? 'You' : name(sender), text: audio ? text : bodyOf(m), t: (Number(m.date) || 0) * 1000, ...(audio ? { audio } : {}), reactions: reactionsOf(m) });
   }
   return out.reverse(); // oldest first
+}
+// The emoji on a message: [{ emoji, count, mine }]. (A custom sticker reaction has no plain emoji: shown as ⭐.)
+function reactionsOf(m) {
+  const rs = (m && m.reactions && m.reactions.results) || [];
+  return rs.map((r) => ({ emoji: (r.reaction && r.reaction.emoticon) || '⭐', count: Number(r.count) || 0, mine: r.chosenOrder != null || !!r.chosen })).filter((r) => r.count > 0);
+}
+// React from HIS account, his own tap in the game only. emoji '' takes his reaction off.
+async function react(peerId, msgId, emoji) {
+  const id = Number(msgId), e = String(emoji || '').replace(/\uFE0F/g, '').trim();
+  if (!Number.isInteger(id) || id <= 0) throw new Error('no such message');
+  if (e.length > 12) throw new Error('not an emoji');
+  const cl = need(), { Api } = d().lib(), peer = peerKey(peerId);
+  try { await cl.invoke(new Api.messages.SendReaction({ peer: await cl.getInputEntity(peer), msgId: id, reaction: e ? [new Api.ReactionEmoji({ emoticon: e })] : [] })); }
+  catch (err) {
+    const why = String(err.errorMessage || err.message || err);
+    if (!/MESSAGE_NOT_MODIFIED/.test(why)) throw new Error(/REACTION_INVALID|REACTIONS?_(TOO_MANY|NOT_ALLOWED)|REACTION_EMPTY/.test(why) ? "this chat doesn't allow that reaction" : why);
+  }
+  const [m] = await cl.getMessages(peer, { ids: [id] }).catch(() => []);
+  return { ok: true, ...(m ? { reactions: reactionsOf(m) } : {}) };
 }
 
 const peerKey = (p) => { const s = String(p || ''); if (!/^-?\d+$/.test(s)) throw new Error('bad chat id'); return require('telegram/Helpers').returnBigInt(s); };
@@ -433,4 +452,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   return `✓ Saved his Telegram API id ${id} (hash saved, not shown). Next: in Empire City, open the phone › Telegram › Sign in with his number; Telegram sends him a code.`;
 }
 
-module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, start, stop, connect, login, code, logout, dialogs, messages, send, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
+module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, start, stop, connect, login, code, logout, dialogs, messages, send, react, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };

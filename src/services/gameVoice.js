@@ -1,65 +1,84 @@
-// Voice for the game's chat box (owner, 2026-12-13: "I need to be able to speak to all personas same as before the game, only
-// now it's in a chat box beside the persona"). The game runs in GameScreen's WebView and asks the app for the two things a web
-// page does badly on a phone: the mic and the personas' real voices. Same stack as the chat screen: expo-av recording → Whisper
-// (transcribeAudio, "Aura" fixed to Ara) in; A.R.A.'s script pass + ElevenLabs, every other persona's own ElevenLabs voice, the
-// gender-matched phone voice when ElevenLabs fails, out.
+// Voice for the game (owner, 2026-12-13: "I need to be able to speak to all personas same as before the game"). The game runs in
+// GameScreen's WebView and asks the app for the two things a web page does badly on a phone: the mic and real voices. Recording →
+// Whisper (transcribeAudio, "Aura" fixed to Ara) in; A.R.A.'s script pass + ElevenLabs, every other persona's own ElevenLabs voice,
+// the gender-matched phone voice when ElevenLabs fails, out. The people he meets in the city speak in the phone's voice of their gender.
+// Phone calls in the game (its call.js) are listen({call:true}) and speakAs(), which comes back when the voice has finished.
 import{Audio}from 'expo-av';
+import*as Speech from 'expo-speech';
 import{transcribeAudio,textToSpeech,araSpokenScript}from './aiService';
 import{PERSONAS}from '../personas/personas';
-import{speak as phoneSpeak,stopSpeaking}from './voice';
-import{playOpts}from './voiceSpeed';
+import{stopSpeaking}from './voice';
+import{speechRate}from './voiceSpeed';
+import{phoneVoiceOpts,phoneText,warmPhoneVoice,voiceForGender}from './phoneVoice';
+import{mic,endpointer,phantom}from './mic';
+import{playClip,playThrough}from './clipPlayer';
 
-const MAX_MS=90e3,SILENCE_MS=1500,VOICED_DB=-38,QUIET_DB=-48;
+const HQ={...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true};
 // A long take (the game's Telegram when the page can't record: owner, 2026-12-13 "There should be no limit to how long I
 // talk"): no time limit and no silence stop; he ends it with ➤ (send) or ✕ (cancel). Small mono AAC so an hour (~14 MB)
 // stays under Whisper's 25 MB upload.
-const LONG_OPTS={...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true,
-  android:{...Audio.RecordingOptionsPresets.HIGH_QUALITY.android,sampleRate:16000,numberOfChannels:1,bitRate:32000},
-  ios:{...Audio.RecordingOptionsPresets.HIGH_QUALITY.ios,sampleRate:16000,numberOfChannels:1,bitRate:32000}};
-let rec=null,poll=null,finish=null,sound=null,gen=0,longTake=false;
-
-const playback=()=>Audio.setAudioModeAsync({allowsRecordingIOS:false,playsInSilentModeIOS:true,staysActiveInBackground:false}).catch(()=>{});
+const LONG_OPTS={...HQ,android:{...HQ.android,sampleRate:16000,numberOfChannels:1,bitRate:32000},ios:{...HQ.ios,sampleRate:16000,numberOfChannels:1,bitRate:32000}};
+let take=null,sound=null,gen=0;   // take = {rec, poll, finish, long, over}
 
 export async function hush(){gen++;const s=sound;sound=null;if(s){try{await s.stopAsync();}catch{}try{await s.unloadAsync();}catch{}}await stopSpeaking();}
 
-// Record until he stops talking (SILENCE_MS of quiet after some speech), MAX_MS, or stopListening(); resolves the transcript.
+// Record until he stops talking, the limit, or stopListening(); resolves {text} (or {text:'',empty:true} when he said nothing).
 export async function listen(opts={}){
-  await hush();if(rec)await stopListening(true);
-  const long=!!(opts&&opts.long);
-  const{status}=await Audio.requestPermissionsAsync();
-  if(status!=='granted')throw new Error('Microphone access is off for Empire OS (phone Settings › Apps › Empire OS › Permissions).');
-  await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true});
-  const r=new Audio.Recording();
-  try{await r.prepareToRecordAsync(long?LONG_OPTS:{...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true});await r.startAsync();}
-  catch(e){try{await r.stopAndUnloadAsync();}catch{}await playback();throw e;}   // a half-made recorder wedges every later one
-  rec=r;longTake=long;const t0=Date.now();let voiced=false,quietSince=0;
-  const done=new Promise(res=>{finish=res;});
+  await hush();if(take)await stopListening(true);
+  const long=!!(opts&&opts.long),call=!!(opts&&opts.call);
+  const t={rec:null,poll:null,finish:null,long,over:false};take=t;   // set before the mic opens, so a stop while it opens counts
+  const done=new Promise(res=>{t.finish=res;});
+  try{
+    const{status}=await Audio.requestPermissionsAsync();
+    if(status!=='granted')throw new Error('Microphone access is off for Empire OS (phone Settings › Apps › Empire OS › Permissions).');
+    const rec=await mic.start(long?LONG_OPTS:HQ,{wanted:()=>take===t&&!t.over,onLost:()=>{clearInterval(t.poll);if(take===t)take=null;t.finish({text:''});}});
+    if(!rec)return{text:'',cancelled:true};
+    t.rec=rec;
+  }catch(e){if(take===t)take=null;throw e;}
   if(long)return done;   // only his ➤ / ✕ ends it
-  poll=setInterval(async()=>{if(rec!==r)return;let st;try{st=await r.getStatusAsync();}catch{return;}const db=typeof st.metering==='number'?st.metering:-160,now=Date.now();
-    if(db>VOICED_DB){voiced=true;quietSince=0;}else if(voiced&&db<QUIET_DB){quietSince=quietSince||now;if(now-quietSince>SILENCE_MS)stopListening();}
-    if(now-t0>MAX_MS)stopListening();},200);
+  const t0=Date.now(),ep=endpointer(call?{silenceMs:1300,slowMs:2000,noVoiceMs:20000,maxMs:90000}:{silenceMs:1500,slowMs:2200,noVoiceMs:30000,maxMs:90000});
+  t.poll=setInterval(async()=>{if(take!==t)return;let st;try{st=await t.rec.getStatusAsync();}catch{return;}if(take!==t)return;
+    const r=ep.feed(typeof st.metering==='number'?st.metering:null,Date.now()-t0);
+    if(r==='end')stopListening();else if(r==='empty')stopListening(true);},200);
   return done;}
 
 // End the recording now (tap on the mic again, or the silence timer) and resolve listen() with what he said.
 // discard: true (his ✕), false (send), 'leave' (he left the game: a long take is still sent, never dropped).
 export async function stopListening(discard=false){
-  if(discard==='leave')discard=!longTake;
-  const r=rec,f=finish;rec=null;finish=null;longTake=false;clearInterval(poll);poll=null;if(!r)return;
-  let uri=null;try{await r.stopAndUnloadAsync();uri=r.getURI();}catch{}
-  await playback();
-  if(!f)return;if(discard||!uri)return f({text:''});
-  try{f({text:(await transcribeAudio(uri)||'').trim()});}catch(e){f({error:'Could not hear that: '+(e.message||e)});}}
+  const t=take;if(!t)return;take=null;t.over=true;clearInterval(t.poll);
+  if(discard==='leave')discard=!t.long;
+  if(!t.rec)return t.finish({text:'',cancelled:true});   // still opening: mic.start sees t.over and closes it
+  const uri=await mic.stop(t.rec);
+  if(discard||!uri)return t.finish({text:'',empty:true});
+  try{const text=(await transcribeAudio(uri)||'').trim();t.finish(!t.long&&phantom(text)?{text:'',empty:true}:{text});}
+  catch(e){t.finish({error:'Could not hear that: '+(e.message||e)});}}
 
-// A reply out loud in that persona's own voice. A newer reply or hush() cuts this one off.
-export async function speakAs(personaId,text,userText=''){
-  const my=++gen;const p=PERSONAS[personaId];if(!p||!String(text||'').trim())return;
-  let script=text;
-  if(personaId==='ara'){try{script=(await araSpokenScript(text,{userText})).replace(/\[(?:breathy|breathily)\]\s*/gi,'');}catch{}}
-  if(my!==gen)return;
-  let uri=null;try{uri=await textToSpeech(script,p.elevenlabsVoiceId,p.name,{maxChars:4000});}catch{}
-  if(my!==gen)return;
-  if(uri){try{const old=sound;sound=null;if(old){try{await old.unloadAsync();}catch{}}await playback();
-    const{sound:s}=await Audio.Sound.createAsync({uri},playOpts({shouldPlay:true}));
-    if(my!==gen){try{await s.unloadAsync();}catch{}return;}
-    sound=s;s.setOnPlaybackStatusUpdate(st=>{if(st.didJustFinish&&sound===s){sound=null;s.unloadAsync().catch(()=>{});}});return;}catch{}}
-  await phoneSpeak(text,null,p.name);}   // no ElevenLabs: the phone's voice matching the persona's gender
+const sayPhone=(text,opts)=>new Promise(res=>{const t=setTimeout(res,Math.min(90000,text.length*90+6000));const end=()=>{clearTimeout(t);res();};
+  try{Speech.speak(text.slice(0,3000),{...opts,rate:speechRate(0.96),onDone:end,onStopped:end,onError:end});}catch{end();}});
+
+// A reply out loud in that persona's own voice. Comes back when it has been heard: {ok:true}, or {cut:true} when a newer reply or
+// hush() ended it. onStart runs at the first sound. raw = say it as written (a hello on a call). who = {name, gender:'male'|'female'}: someone he met in the city.
+export async function speakAs(personaId,text,userText='',{who=null,raw=false,onStart=null}={}){
+  const my=++gen,cut=()=>my!==gen;const p=PERSONAS[personaId];text=String(text||'').trim();
+  if((!p&&!who)||!text)return{ok:false};
+  try{Speech.stop();}catch{}
+  const old=sound;sound=null;if(old){try{await old.stopAsync();}catch{}try{await old.unloadAsync();}catch{}}
+  if(p){
+    let script=text;
+    if(personaId==='ara'&&!raw){try{script=(await araSpokenScript(text,{userText})).replace(/\[(?:breathy|breathily)\]\s*/gi,'');}catch{}}
+    if(cut())return{cut:true};
+    let uri=null;try{uri=await textToSpeech(script,p.elevenlabsVoiceId,p.name,{maxChars:4000});}catch{}
+    if(cut())return{cut:true};
+    if(uri){const s=await playClip(uri,{cancelled:cut});
+      if(cut()){if(s)s.unloadAsync().catch(()=>{});return{cut:true};}
+      if(s){sound=s;try{onStart&&onStart();}catch{}
+        await playThrough(s,{cancelled:()=>cut()||sound!==s});
+        if(sound===s){sound=null;try{await s.unloadAsync();}catch{}}
+        return cut()?{cut:true}:{ok:true};}}
+  }
+  // the phone's own voice, of the right gender: people he met, and any persona whose ElevenLabs voice didn't come
+  await warmPhoneVoice();if(cut())return{cut:true};
+  const say=phoneText(text);if(!say)return{ok:false};
+  try{onStart&&onStart();}catch{}
+  await sayPhone(say,p?phoneVoiceOpts(p.name):voiceForGender(who.gender==='female'?'f':'m'));
+  return cut()?{cut:true}:{ok:true,phone:true};}
