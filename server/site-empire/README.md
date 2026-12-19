@@ -23,3 +23,13 @@ pages 2, 5, 16, 20, 25, 29 and 46-53).
   Hand edits made here would be overwritten, so prefer editing the HTML.
 
 `node server/scripts/test-empire-site.js` checks links, media and the form.
+
+**2026-12-19 updates (job #489):** contact email `tarellburrus@gmail.com` and Instagram in every page's footer (X is shown but
+not linked: no handle on file yet, link it in the footer's `.x` span); no phone number or phone field anywhere; Charity,
+Church and Invest are in the top nav; Marketplace is out of the navigation (the page stays); the Church page's Bible study
+links a Telegram group with a QR code drawn from that same link (`#bible-study-link` in `church.html`, a labelled placeholder:
+change the href and the QR follows; `qrcode.js` is Kazuhiko Arase's MIT QR generator); Home has "Tour the Empire" (a map of
+clickable buildings, `#tourdlg`, also opens at `index.html#tour`) and an Empire OS section. Every form sends the visitor a
+fixed "we got it" email from his linked Gmail (`sendConfirmation` in `routes/empireSite.js`: nothing the visitor typed goes in
+it, one per address a day, `EMPIRE_CONFIRM_PER_DAY` 150 in all; a failure logs `empire site failed: confirmation email: …`).
+The home page's Typeform newsletter embed is Typeform's own form and sends no confirmation from here.
