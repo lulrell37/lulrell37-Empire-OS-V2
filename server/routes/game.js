@@ -83,7 +83,7 @@ async function runTalk(persona, text, { call = false, onLate = null } = {}) {
         .catch((e) => console.error(`game failed: telegram extras: ${e.message}`));
     }
   };
-  const shape = (r) => ({ reply: String((r && r.text) || ''), footer: (r && r.footer) || '', confirms: ((r && r.confirms) || []).length });
+  const shape = (r) => ({ reply: String((r && r.text) || ''), ...(call && r && r.spoken ? { spoken: String(r.spoken) } : {}), footer: (r && r.footer) || '', confirms: ((r && r.confirms) || []).length });
   // A.R.A. is always free (server/araDesk.js): work goes to the background and its answer comes back through `later`.
   const AD = require('../araDesk');
   const result = persona === 'ara' && onLate && AD.enabled() ? await AD.converse({ text, late: async (r) => { extras(r); onLate(shape(r)); }, turn: go }) : ['ara', 'jarvis'].includes(persona) ? await go() : await d().serialize(persona, go);

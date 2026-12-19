@@ -2016,6 +2016,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const history = await loadHistory(persona);
   // Who "him" / "her" is, read while she answers so it adds no wait (used after her reply if nothing went out).
   const meantSoon = persona === 'ara' ? require('./delegation').whoFor(userText, history).catch(() => null) : null;
+  // On a call every second counts: which brain answers is decided while the rest of her context loads, not after it.
+  const laneOf = () => { const last = [...history].reverse().find((m) => m.role === 'assistant'); return require('./araDeep').route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven: given !== undefined && given !== null, lastReply: last ? String(last.content || '') : '' }); };
+  const laneSoon = call && persona === 'ara' && !given ? laneOf() : null;
   if (savedAsk && history.length && history[history.length - 1].role === 'user' && String(history[history.length - 1].content).includes(String(userText).trim())) history.pop(); // it's already in the thread
   const toolGroups = persona === 'ara' ? require('./araToolGroups').pick(userText, history) : [];
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
@@ -2136,7 +2139,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const MP = require('./modelPick');
   // ONE router (araDeep.route): deep | assistant | casual by meaning; casual (and any failure) is her normal Grok turn.
   const lastAra = [...history].reverse().find((m) => m.role === 'assistant');
-  const lane = await AD_DEEP.route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven, lastReply: lastAra ? String(lastAra.content || '') : '' });
+  // (a call never waits on the long-thinking answer: it's spoken in a few sentences)
+  const lane = laneSoon && !wasGiven ? (await laneSoon).replace('deep', 'assistant') : await AD_DEEP.route({ persona, userText, given, resumes, group, queue: queue || !!frontDesk, replay, wasGiven, lastReply: lastAra ? String(lastAra.content || '') : '' });
   let deepOn = lane === 'deep';
   let asstOn = lane === 'assistant';
   let plainOnly = false; // the claim round on an engine turn runs on the plain model (the engine is never re-entered mid-turn)

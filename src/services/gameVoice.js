@@ -12,6 +12,7 @@ import{speechRate}from './voiceSpeed';
 import{phoneVoiceOpts,phoneText,warmPhoneVoice,voiceForGender}from './phoneVoice';
 import{mic,endpointer,phantom}from './mic';
 import{playClip,playThrough}from './clipPlayer';
+import{voicePieces}from './voicePieces';
 
 const HQ={...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true};
 // A long take (the game's Telegram when the page can't record: owner, 2026-12-13 "There should be no limit to how long I
@@ -36,10 +37,10 @@ export async function listen(opts={}){
     t.rec=rec;
   }catch(e){if(take===t)take=null;throw e;}
   if(long)return done;   // only his ➤ / ✕ ends it
-  const t0=Date.now(),ep=endpointer(call?{silenceMs:1300,slowMs:2000,noVoiceMs:20000,maxMs:90000}:{silenceMs:1500,slowMs:2200,noVoiceMs:30000,maxMs:90000});
+  const t0=Date.now(),ep=endpointer(call?{silenceMs:850,slowMs:1300,noVoiceMs:20000,maxMs:90000}:{silenceMs:1500,slowMs:2200,noVoiceMs:30000,maxMs:90000});
   t.poll=setInterval(async()=>{if(take!==t)return;let st;try{st=await t.rec.getStatusAsync();}catch{return;}if(take!==t)return;
     const r=ep.feed(typeof st.metering==='number'?st.metering:null,Date.now()-t0);
-    if(r==='end')stopListening();else if(r==='empty')stopListening(true);},200);
+    if(r==='end')stopListening();else if(r==='empty')stopListening(true);},call?100:200);
   return done;}
 
 // End the recording now (tap on the mic again, or the silence timer) and resolve listen() with what he said.
@@ -67,14 +68,25 @@ export async function speakAs(personaId,text,userText='',{who=null,raw=false,onS
     let script=text;
     if(personaId==='ara'&&!raw){try{script=(await araSpokenScript(text,{userText})).replace(/\[(?:breathy|breathily)\]\s*/gi,'');}catch{}}
     if(cut())return{cut:true};
-    let uri=null;try{uri=await textToSpeech(script,p.elevenlabsVoiceId,p.name,{maxChars:4000});}catch{}
-    if(cut())return{cut:true};
-    if(uri){const s=await playClip(uri,{cancelled:cut});
+    // Piece by piece: the first sentence plays as soon as its voice is made, the next two are made meanwhile.
+    const parts=voicePieces(script.slice(0,4000)),made=[];
+    const make=i=>made[i]||(made[i]=(async()=>{for(let n=0;n<2&&!cut();n++){
+      try{const u=await textToSpeech(parts[i],p.elevenlabsVoiceId,p.name,{maxChars:4000,previousText:parts[i-1]||'',nextText:parts[i+1]||''});if(u)return u;}catch{}}return null;})());
+    let i=0,begun=false;
+    for(;i<parts.length;i++){
+      const uri=await make(i);for(let k=i+1;k<=i+2&&k<parts.length;k++)make(k);
+      if(cut())return{cut:true};
+      if(!uri)break;
+      const s=await playClip(uri,{cancelled:cut});
       if(cut()){if(s)s.unloadAsync().catch(()=>{});return{cut:true};}
-      if(s){sound=s;try{onStart&&onStart();}catch{}
-        await playThrough(s,{cancelled:()=>cut()||sound!==s});
-        if(sound===s){sound=null;try{await s.unloadAsync();}catch{}}
-        return cut()?{cut:true}:{ok:true};}}
+      if(!s)break;
+      sound=s;if(!begun){begun=true;try{onStart&&onStart();}catch{}}
+      await playThrough(s,{cancelled:()=>cut()||sound!==s});
+      if(sound===s){sound=null;try{await s.unloadAsync();}catch{}}
+      if(cut())return{cut:true};
+    }
+    if(parts.length&&i>=parts.length)return{ok:true};
+    if(i)text=parts.slice(i).join(' ');   // the voice stopped coming half way: only what he hasn't heard, in the phone's voice
   }
   // the phone's own voice, of the right gender: people he met, and any persona whose ElevenLabs voice didn't come
   await warmPhoneVoice();if(cut())return{cut:true};
