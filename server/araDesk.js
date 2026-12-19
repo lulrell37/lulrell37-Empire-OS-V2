@@ -7,20 +7,24 @@
 //      machinery, the same 5-slot hard cap and queue as J.A.R.V.I.S., reports from HER bot, shown on her own
 //      persona board and GET /jobs. Same agree-first gate as his (workers.startGate): a clear order starts it, a
 //      question or a problem report does not; she has no Confirm cards (araConfirm.js), so there is no Start card.
-//   3. DESK CAP: a turn past ARA_DESK_MIN (4) minutes tells him she's still on it, keeps going, and its answer goes out when
-//      it's ready (2026-12-19; it used to be handed to a build job of hers).
+//   3. THE DOING GOES TO HER BACKGROUND SELF AT ONCE, no time limit (owner, 2026-12-19: "take off the time limit, then she passes
+//      it to her worker… the main ara is for talking, her workers are for doing. main ara is always free. but to her and everyone
+//      else she's one person doing it"). `converse` runs her turn; the moment it needs real work (`needsDoing`: a hand-off, the
+//      browser, research, several searches, a second round of lookups) he gets "I'm on it" and THAT SAME turn carries on in the
+//      background with everything it already knows, on her board with a Stop button, as many side by side as he gives her. Its
+//      answer goes to him when it's ready. Never a second copy of the work. What he adds meanwhile reaches it ([ARA_TASK_NOTE]);
+//      a restart picks it back up once (`recover`). Telegram, the game, its calls and the app all come through here.
 //   4. BUILDS ARE J.A.R.V.I.S.'S (sheBuilds): a code job of hers starts as his unless he told HER to build it.
 // Everything he reads or hears is first person ("I'm on it"), never "worker" (workers.FIRST_PERSON).
 // ARA_FRONT_DESK=off puts her back in the one-at-a-time queue. node server/scripts/test-ara-desk.js
 const enabled = () => process.env.ARA_FRONT_DESK !== 'off';
 let deps = null;
-const capMs = () => (deps && deps.capMs != null ? deps.capMs : Math.max(0, Number(process.env.ARA_DESK_MIN == null ? 4 : process.env.ARA_DESK_MIN)) * 60e3);
 
 const turns = new Map(); // id -> { what, startedAt }
 let seq = 0;
 function begin(text, now = Date.now()) {
   const id = ++seq;
-  turns.set(id, { what: short(text), startedAt: now });
+  turns.set(id, { id, what: short(text), startedAt: now, doing: false, notes: [] });
   return id;
 }
 const end = (id) => { turns.delete(id); };
@@ -40,20 +44,114 @@ function short(t, n = 90) {
   return w.length > n ? `${w.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : w;
 }
 
-// The block a front-desk turn carries.
+const others = (not) => [...turns.values()].filter((t) => t.id !== not && Date.now() - t.startedAt <= STALE_MS);
+
+// The block a turn carries while other things of hers are running.
 function frontDeskBlock(onJob, now = Date.now()) {
-  const mins = Math.max(1, Math.round((now - onJob.startedAt) / 60000));
-  return `[FRONT DESK — you are already in the middle of something for him: "${onJob.what}" (${mins} min in). It keeps going; you do NOT stop or redo it. This new message from him gets a quick, short answer from you right now (a few sentences, in your own voice, no research or tools beyond a lookup that takes seconds). Say briefly what you're on if it helps. If he gives you a new task, start it in the background with [ARA_JOB_START: …] when it is a clear order (agree first otherwise) and tell him in one line that you've started it. A change to what you're already doing → tell him you'll fold it in when that finishes. Never say you're unavailable, and never say you're stuck behind anything.]`;
+  const all = (onJob.all && onJob.all.length ? onJob.all : [onJob]).map((t) => `${t.doing ? `#${t.id} ` : ''}"${t.what}" (${Math.max(1, Math.round((now - t.startedAt) / 60000))} min in)`);
+  return `[FRONT DESK — you are already doing this for him in the background: ${all.join('; ')}. It keeps going by itself and its answer goes to him when it's ready: you do NOT stop it, redo it, or answer it now. This new message is the one you answer, right now. Something new he wants done → do it as you always would, with its real tag: it runs alongside and you stay free. He adds to or changes something you're already doing → [ARA_TASK_NOTE: number | what he said], and say it's in. He wants it stopped → [STOP_JOBS: his words]. You are one person doing several things at once: never say you're unavailable, stuck behind anything, or that someone else is doing it.]`;
 }
 
-// A turn past the cap keeps running and its real answer goes out when it's ready; meanwhile he is told she's still on it.
-// (Until 2026-12-19 it became a build under her name: "get the list from Jarvis and have him build the site" turned into
-// job #487, which built the site herself while her real answer, the list, was never sent.)
-const STILL = [
-  "This one's taking me a minute. I'm still on it, and I'm right here if you need anything else. You'll get the full answer as soon as it's ready.",
-  "Still working on that for you. Keep talking to me if you want, I'll send the answer the second I have it.",
+// What counts as doing, not talking.
+const DOING = new Set(['RELAY_TO', 'BROWSE', 'DEEP_RESEARCH', 'TRANSCRIBE', 'CLIP_SCAN', 'RAW_EDIT', 'STYLE_LEARN', 'NEWS_NOW', 'BREAKING_NOW', 'WOKE_READ', 'THEORY_NOW', 'TALON_RUN', 'TALON_UPDATE', 'STOCK_DESK', 'MORNING_BRIEF', 'MONDAY_SCRIPTS', 'DELEGATE', 'PROJECT_START', 'SITE_LOGIN', 'ARTWORK', 'DESIGN', 'PRINTIFY_PRODUCT', 'PRINTIFY_SAMPLES', 'PRINTIFY_MOCKUPS']);
+const FREE = new Set(['TOOLS', 'ARA_TASK_NOTE', 'STOP_JOBS', 'JOBS']); // opening a tool list or steering work isn't a round of work
+// names: the tags of this round; round: how many rounds of lookups this turn has had, this one included.
+function needsDoing(names, round = 1) {
+  const real = names.filter((n) => !FREE.has(n));
+  if (!real.length) return false;
+  return real.some((n) => DOING.has(n)) || real.filter((n) => n === 'SEARCH_WEB').length > 1 || real.length > 3 || round > 1;
+}
+
+// Only what is true at that second: it has started and the answer will come.
+const ON_IT = [
+  "I'm on it. Keep talking to me, I'll tell you the second it's done.",
+  "On it now. I'm still right here if you need anything else.",
+  "Already working on it. I'll come back to you with it.",
+  "I've got it, working on it now. What else is on your mind?",
+  "Give me a little bit on that one. I'm doing it now, and I'm still here.",
+  "Doing it now. You'll hear from me as soon as I have it.",
+  "That's in motion. Go ahead and talk to me while I handle it.",
 ];
-const stillOnIt = () => STILL[Math.floor(Math.random() * STILL.length)];
+let lastLine = -1;
+function onIt() { let i; do i = Math.floor(Math.random() * ON_IT.length); while (i === lastLine); lastLine = i; return ON_IT[i]; }
+
+// ── what is being done, saved so a restart can't lose it ──────────────────
+const KEY = 'ara_doing';
+const store = () => (deps && deps.store) || { get: () => require('./syncStore').getSetting(KEY, '[]'), set: (v) => require('./syncStore').setSetting(KEY, v) };
+let chain = Promise.resolve();
+function saved(fn) { // one write at a time
+  chain = chain.then(async () => { const l = JSON.parse((await store().get()) || '[]') || []; await store().set(JSON.stringify(fn(l).slice(-30))); }).catch((e) => console.error(`ara desk failed: saving what she's on: ${e.message}`));
+  return chain;
+}
+const BOOT = `${Date.now()}`;
+
+// Her turn, for every place he talks to her.
+//   turn(opts)  runs it: opts = { frontDesk, onDoing, savedAsk, doingNow }
+//   late(result) sends the answer of work that went to the background
+// Returns the turn's own result, or { text: "I'm on it…", passed: id } the moment it became work.
+async function converse({ text, turn, late, doingNow = false, savedAsk = false }) {
+  const busy = others(0);
+  const id = begin(text), me = turns.get(id);
+  let pass; const passed = new Promise((r) => { pass = r; });
+  const onDoing = () => {
+    if (me.doing) return null;
+    me.doing = true;
+    const said = onIt();
+    saved((l) => [...l, { id, boot: BOOT, text: String(text), at: me.startedAt }]);
+    pass(said);
+    return { said, id };
+  };
+  const p = Promise.resolve().then(() => turn({ frontDesk: busy.length ? { ...busy[0], all: busy } : null, onDoing, savedAsk, doingNow }));
+  const first = await Promise.race([p.then((r) => ({ r })), passed.then((said) => ({ said }))]).catch((e) => { end(id); throw e; });
+  if (first.r && !me.doing) { end(id); return first.r; }
+  (async () => {
+    let r;
+    try { r = await p; } catch (e) { console.error(`ara turn failed: in the background: ${e.message}`); r = { text: `I couldn't finish "${me.what}", Mr. Burrus. What stopped it: ${e.message}`, spoken: '', footer: '', confirms: [], media: [] }; }
+    const notes = me.notes.splice(0);
+    end(id);
+    // He stopped it: he was already told so, nothing else goes out.
+    if (!r.stopped) {
+      try { await late(r); }
+      catch (e) { console.error(`ara desk failed: sending the answer: ${e.message}`); await require('./loud').tellAra(`ara-late-${id}`, `I finished "${me.what}" but couldn't send you the answer: ${e.message}`).catch(() => {}); }
+    }
+    await saved((l) => l.filter((x) => !(x.id === id && x.boot === BOOT)));
+    // Something he added after its last step: done now, on his own words.
+    if (notes.length && !r.stopped) await converse({ text: notes.join('\n'), turn, late, savedAsk: true, doingNow: true }).catch((e) => console.error(`ara desk failed: what he added: ${e.message}`));
+  })().catch((e) => console.error(`ara desk failed: ${e.message}`));
+  const said = first.said || onIt();
+  return { text: said, spoken: said, footer: '', confirms: [], media: [], passed: id };
+}
+
+// [ARA_TASK_NOTE: number | what he said]: his own words go to the work that is running.
+function note(arg, asked) {
+  const t = /^\s*#?(\d+)?\s*\|?\s*([\s\S]*)$/.exec(String(arg || '')) || [];
+  const doing = [...turns.values()].filter((x) => x.doing);
+  const it = t[1] ? doing.find((x) => x.id === Number(t[1])) : doing.length === 1 ? doing[0] : null;
+  if (!it) return `ARA_TASK_NOTE: NOT passed on. ${doing.length ? `Which one? Running: ${doing.map((x) => `#${x.id} "${x.what}"`).join('; ')}` : 'Nothing of yours is running, so it already finished: do what he wants now, yourself, with the tag that does it'}.`;
+  it.notes.push(String(asked || t[2] || '').trim());
+  return `ARA_TASK_NOTE: ✓ it's in: "${it.what}" picks it up at its next step.`;
+}
+const takeNotes = (id) => { const t = turns.get(id); return t ? t.notes.splice(0) : []; };
+
+// After a restart: what was cut off is picked back up once, told to check first what already went through.
+async function recover({ run = (text) => require('./routes/telegram').personaOutOfBand('ara', text), now = Date.now() } = {}) {
+  let list = [];
+  try { list = JSON.parse((await store().get()) || '[]') || []; } catch (e) { console.error(`ara desk failed: reading what she was on: ${e.message}`); return 0; }
+  const cut = list.filter((x) => x && x.text && x.boot !== BOOT);
+  if (!cut.length) return 0;
+  await saved((l) => l.filter((x) => x.boot === BOOT)); // taken before it runs: never twice
+  let n = 0;
+  for (const x of cut) {
+    const what = short(x.text);
+    try {
+      if (now - x.at > 6 * 3600e3) throw new Error('it was cut off more than 6 hours ago');
+      const ok = await run(`[The server restarted while you were in the middle of this for him, and you told him you were on it. First check what already went through (the job record, your sent mail, the note or calendar itself) and do only what is left; then give him the answer, opening with what it's about. His message was:]\n${x.text}`);
+      if (ok === false) throw new Error('her Telegram bot isn\'t set up');
+      n++;
+    } catch (e) { console.error(`ara desk failed: picking up "${what}": ${e.message}`); await ((deps && deps.tell) || require('./loud').tellAra)(`ara-cut-${x.id}-${x.boot}`, `The server restarted while I was on "${what}" and I couldn't pick it back up: ${e.message}. Tell me again and I'll do it.`).catch(() => {}); }
+  }
+  return n;
+}
 
 // She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19: "I tell ara to build something she is to go to jarvis always unless i
 // tell her i need her to build something"). True only when his own message tells HER to do the building herself.
@@ -67,4 +165,4 @@ async function sheBuilds(asked) {
 // Her tag names → workers.tag with owner 'ara'.
 const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
-module.exports = { STALE_MS, enabled, capMs, begin, end, current, frontDeskBlock, stillOnIt, sheBuilds, short, NAMES, _reset: () => { turns.clear(); }, _setDeps: (d) => { deps = d; } };
+module.exports = { STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); }, _setDeps: (d) => { deps = d; } };

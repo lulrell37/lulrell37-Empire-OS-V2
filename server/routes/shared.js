@@ -157,6 +157,32 @@ async function followClaims(persona, reply, asked, final, tags) {
 // him on her Telegram bot. `asked` is his last words on the call (the same gate as a
 // turn: writes that need his own message get it only from what he said).
 async function runLive(persona, command, asked) {
+  const text = String(command || '').slice(0, 20000);
+  const AD = require('../araDesk');
+  const names = d().runtime.findTags(text).map((t) => t.name);
+  if (persona !== 'ara' || !AD.enabled() || !AD.needsDoing(names)) return liveRun(persona, text, asked);
+  // Real work on a call: she keeps talking, her background self does it, and the answer comes as her own message (the call picks
+  // it up within seconds as a note, and it's on Telegram if he has hung up).
+  const what = AD.short(asked || text);
+  const T = require('../personaBoards').track('ara', `On the call: ${what}`, { kind: 'turn', first: 'Starting' });
+  (async () => {
+    let said;
+    try {
+      const out = await liveRun(persona, text, asked, T);
+      T.done('answer sent');
+      said = await require('../intentJudge').ask('You are A.R.A., Mr. Burrus\'s assistant, texting him the result of something he asked for while you two were on a call. Use ONLY what the results say. Open with what it is about, then the answer. Anything that failed, say so and the real reason. Never say something was done unless a ✓ line or the result shows it. Short, natural, no tags.',
+        `He said: "${String(asked || '').slice(0, 1500)}"\n\nWhat ran and what came back:\n${out}`, { spot: 'call result', maxTokens: 900, timeoutMs: 30000 }).catch(() => out);
+    } catch (e) {
+      if (require('../jobProgress').isCancel(e)) return; // he stopped it
+      T.fail(e); console.error(`ara desk failed: on a call: ${e.message}`); said = `I couldn't finish "${what}". What stopped it: ${e.message}`;
+    }
+    const tg = require('../telegram'), bot = tg.botFor('ara');
+    if (bot && bot.isConfigured()) await bot.sendMessage(tg.OWNER_ID, said, { asked: true });
+    else throw new Error('her bot is not set up');
+  })().catch((e) => { console.error(`ara desk failed: the call's result: ${e.message}`); return require('../loud').tellAra('ara-call-result', `I finished "${what}" but couldn't send you the answer: ${e.message}`).catch(() => {}); });
+  return 'STARTED, NOT DONE: you are doing this in the background now, so stay with him and keep talking. Tell him in a few words that you\'re on it. The result comes to you as a note during this call and to him as your message; never say it is done before then.';
+}
+async function liveRun(persona, command, asked, T = null) {
   const rt = d().runtime;
   const tg = require('../telegram');
   const bot = tg.botFor(persona) && tg.botFor(persona).isConfigured() ? tg.botFor(persona) : tg.botFor('ara');
@@ -172,7 +198,8 @@ async function runLive(persona, command, asked) {
     if (yes.ran.length) return `WHAT RAN (authoritative):\n${yesLines.join('\n')}`;
     return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
   }
-  const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink }).catch((e) => `lookups failed: ${e.message}`);
+  const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink, track: T }).catch((e) => `lookups failed: ${e.message}`);
+  if (T) T.check();
   const fx = await rt.applyEffects(text, deliver, persona, { ownerText: String(asked || '') })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   const st = await AC.settle([...(fx.confirms || []), ...sink.confirms], acx).catch((e) => ({ notes: [], warnings: [`couldn't settle her actions: ${e.message}`], confirms: [...(fx.confirms || []), ...sink.confirms], ask: '' }));
@@ -205,6 +232,15 @@ r.post('/tags', async (req, res) => {
   const { persona = '', text = '', asked = '' } = req.body || {};
   try { res.json({ results: await tags(String(persona), String(text), String(asked)) }); }
   catch (e) { console.error(`shared route failed: tags: ${e.message}`); res.status(500).json({ error: e.message }); }
+});
+// The app's A.R.A. chat: her reply turned out to be real work. The server does it (the same background turn as Telegram's,
+// server/araDesk.js), she tells him she's on it, and the answer lands in their thread and on her bot.
+r.post('/doing', async (req, res) => {
+  const text = String((req.body || {}).asked || '').trim(), tags = (req.body || {}).tags;
+  const AD = require('../araDesk');
+  if (!text || !Array.isArray(tags) || !AD.enabled() || !AD.needsDoing(tags.map(String))) return res.json({ said: '' });
+  try { res.json({ said: (await require('./telegram').araFromApp(text)) || '' }); }
+  catch (e) { console.error(`ara desk failed: from the app: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 r.post('/follow', async (req, res) => {
   const { persona = '', reply = '', asked = '', final = false, tags } = req.body || {};

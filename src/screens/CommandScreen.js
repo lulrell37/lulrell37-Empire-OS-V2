@@ -23,7 +23,7 @@ import{reportIssue,clearIssueKey,notify}from '../services/report';
 import{logCrash}from '../services/crashLog';
 import{googleReadInjections,googleWriteCommands}from '../services/googleCommands';
 import{courseInjections}from '../services/stephanieCourse';
-import{sharedInjections,followNotes,followFinal,teamIntent}from '../services/sharedDesk';
+import{sharedInjections,followNotes,followFinal,teamIntent,araDoing}from '../services/sharedDesk';
 import{startClipScan,startTranscribe,runBrowse}from '../services/clipScan';
 import{scanTags}from '../services/noteCommands';
 import{allMatches}from '../matchAllFix';
@@ -1691,6 +1691,9 @@ export default function CommandScreen({navigation,route,embed}){
         // J.A.R.V.I.S. in his own chat runs on Claude Code; his bubble shows what it's doing until he answers.
         const engineOpts=(pid==='jarvis'&&!isGroup)?{engine:true,onEngine:()=>patch(m=>({...m,engine:true})),onStatus:(line)=>patch(m=>m.revealed&&m.content&&!m.content.startsWith('◇')?m:{...m,content:line,revealed:line.length})}:{};
         let response=await callPersona(pid,hist,myAbort.signal,onDelta,{...voiceModelOpts(p),images,saveUserText:text,...engineOpts});
+        // Real work (a hand-off, the browser, research): A.R.A. does it in the background and stays free to talk (2026-12-19).
+        let onIt='';
+        if(pid==='ara'&&!isGroup&&!images?.length&&!myAbort.signal.aborted){const tg=scanTags(response||'').map(t=>t.name);if(tg.length)onIt=await araDoing(text,tg);if(onIt)response=onIt;}
         // Kept so a failure in any step after this still shows her answer (see the catch below).
         inFlight.raw=response;inFlight.rtype=Object.prototype.toString.call(response);inFlight.pid=pid;
         // Which step after the reply is running, so a crash entry names it.
@@ -1699,7 +1702,7 @@ export default function CommandScreen({navigation,route,embed}){
         // sharedDesk): "I'll check" gets done now, and nobody asks him for what the team
         // can get. One more call; its tags join this reply's so the lookups below run them.
         inFlight.step='follow-through';
-        if(!isGroup&&!myAbort.signal.aborted){
+        if(!isGroup&&!onIt&&!myAbort.signal.aborted){
           try{
             const fn=await followNotes(pid,stripCommands(response)||'',text,scanTags(response).map(t=>t.name));
             const note=[fn&&fn.ask,fn&&fn.check,fn&&fn.claim].filter(Boolean).join('\n\n');
@@ -2129,7 +2132,7 @@ export default function CommandScreen({navigation,route,embed}){
         }
         // The last look before it's voiced or saved: words that aren't true come back rewritten (server/replyCheck.js) and take their
         // place, so he never hears or keeps a false line. Still says it'll check: the server brings the answer back on Telegram.
-        if(display&&!isGroup&&!myAbort.signal.aborted){
+        if(display&&!isGroup&&!onIt&&!myAbort.signal.aborted){
           const r=await followFinal(pid,display,text,scanTags(response||'').map(t=>t.name)).catch(()=>null);
           if(r&&r.replace){display=(stripCommands(String(r.replace))||'').trim()||display;patch(m=>({...m,content:display,revealed:willVoice?0:display.length,streaming:false}));}
           else if(r&&r.notice)pushSystemMsg(`— ⚠️ ${r.notice} —`);

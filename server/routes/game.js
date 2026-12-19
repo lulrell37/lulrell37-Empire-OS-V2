@@ -62,7 +62,7 @@ const pname = (id) => { const r = d().roster()[id]; return (r && (r.name || r.di
 const talks = new Map(); // id -> { done, reply, footer, error, at }
 function sweepTalks() { const old = Date.now() - 60 * 60e3; for (const [k, v] of talks) if (v.at < old) talks.delete(k); }
 
-async function runTalk(persona, text, { call = false } = {}) {
+async function runTalk(persona, text, { call = false, onLate = null } = {}) {
   const tg = d().tg();
   const botId = tg.botFor(persona) && tg.botFor(persona).isConfigured() ? persona : 'ara';
   const bot = tg.botFor(botId);
@@ -72,17 +72,23 @@ async function runTalk(persona, text, { call = false } = {}) {
   const deliver = live ? (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error(`game failed: tg ${botId} send: ${e.message}`)) : async () => {};
   // call: he is on the in-game phone with them and hears the answer there (game's call.js), so it's short and spoken, and
   // nothing is copied to Telegram (below).
-  const go = () => d().runTurn(persona, text, deliver, ...(call ? [{ call: true }] : []));
-  const result = ['ara', 'jarvis'].includes(persona) ? await go() : await d().serialize(persona, go);
+  const go = (o = null) => d().runTurn(persona, text, deliver, ...(call || o ? [{ ...(call ? { call: true } : {}), ...(o || {}) }] : []));
   // What is said in the game stays in the game (owner, 2026-12-19: "if i text ara in game it shoulnt show up in er tekegram messages"):
   // the turn saved it to their one thread, so they remember it everywhere, and no copy of the words goes to Telegram. Only what the
   // game has no screen for still goes there: a picture or file they made, and a card that needs his Confirm tap.
-  const extra = { media: (result && result.media) || [], confirms: (result && result.confirms) || [] };
-  if (live && (extra.media.length || extra.confirms.length)) {
-    d().sendTurnResult(persona, bot, chatId, { text: '', footer: '', ...extra }, text, deliver, { voice: false, words: false })
-      .catch((e) => console.error(`game failed: telegram extras: ${e.message}`));
-  }
-  return { reply: String((result && result.text) || ''), footer: (result && result.footer) || '', confirms: ((result && result.confirms) || []).length };
+  const extras = (result) => {
+    const extra = { media: (result && result.media) || [], confirms: (result && result.confirms) || [] };
+    if (live && (extra.media.length || extra.confirms.length)) {
+      d().sendTurnResult(persona, bot, chatId, { text: '', footer: '', ...extra }, text, deliver, { voice: false, words: false })
+        .catch((e) => console.error(`game failed: telegram extras: ${e.message}`));
+    }
+  };
+  const shape = (r) => ({ reply: String((r && r.text) || ''), footer: (r && r.footer) || '', confirms: ((r && r.confirms) || []).length });
+  // A.R.A. is always free (server/araDesk.js): work goes to the background and its answer comes back through `later`.
+  const AD = require('../araDesk');
+  const result = persona === 'ara' && onLate && AD.enabled() ? await AD.converse({ text, late: async (r) => { extras(r); onLate(shape(r)); }, turn: go }) : ['ara', 'jarvis'].includes(persona) ? await go() : await d().serialize(persona, go);
+  extras(result);
+  return { ...shape(result), ...(result && result.passed ? { passed: true } : {}) };
 }
 
 // --- feed ------------------------------------------------------------------
@@ -260,7 +266,13 @@ router.post('/talk/:persona', async (req, res) => {
   const id = crypto.randomBytes(8).toString('hex');
   const job = { done: false, at: Date.now() };
   talks.set(id, job);
-  const p = runTalk(persona, text, { call: !!(req.body || {}).call }).then((r) => Object.assign(job, r, { done: true }), (e) => {
+  // `later`: she's on it and free to talk; the answer is collected from /talk/result/<later> when it's ready.
+  const laterId = crypto.randomBytes(8).toString('hex'), laterJob = { done: false, at: Date.now() };
+  const canLater = !!(req.body || {}).later; // a game page from before this can't collect it, so it waits as it always did
+  const p = runTalk(persona, text, { call: !!(req.body || {}).call, onLate: canLater ? (r) => Object.assign(laterJob, r, { done: true, at: Date.now() }) : null }).then((r) => {
+    if (r.passed) { talks.set(laterId, laterJob); r = { ...r, later: laterId }; }
+    return Object.assign(job, r, { done: true });
+  }, (e) => {
     console.error(`game failed: talk ${persona}: ${e.message}`);
     Object.assign(job, { done: true, error: e.message });
   });
@@ -269,13 +281,13 @@ router.post('/talk/:persona', async (req, res) => {
   if (!job.done) return res.json({ pending: id });
   talks.delete(id);
   if (job.error) return res.status(500).json({ error: job.error });
-  res.json({ reply: job.reply, footer: job.footer, confirms: job.confirms });
+  res.json({ reply: job.reply, footer: job.footer, confirms: job.confirms, ...(job.later ? { later: job.later } : {}) });
 });
 router.get('/talk/result/:id', (req, res) => {
   const job = talks.get(String(req.params.id));
   if (!job) return res.status(404).json({ error: 'no such reply (it expired after an hour)' });
   if (!job.done) return res.json({ done: false });
-  res.json({ done: true, reply: job.reply, footer: job.footer, confirms: job.confirms, error: job.error });
+  res.json({ done: true, reply: job.reply, footer: job.footer, confirms: job.confirms, error: job.error, ...(job.later ? { later: job.later } : {}) });
 });
 
 router.get('/talkabout/:persona', async (req, res) => {

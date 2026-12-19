@@ -332,7 +332,7 @@ async function handleMessages(personaId, bot, msgs) {
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
     // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
-    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, query, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver) });
+    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver) });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {
@@ -343,34 +343,16 @@ async function handleMessages(personaId, bot, msgs) {
   }
 }
 
-// A.R.A. is always free to talk (server/araDesk.js, owner 2026-12-07). Her turn is never queued: if one of her turns is
-// already running, this message is answered at once as a short front-desk reply (the running turn keeps going, never
-// cancelled); otherwise the turn runs, and past the desk cap (ARA_DESK_MIN) she says she's still on it and
-// the real answer follows when it's ready. Every other persona (and A.R.A. in the group chat) keeps the one-turn-at-a-time queue.
+// A.R.A. is always free to talk (server/araDesk.js). Her turn is never queued, and the moment it needs real work he hears "I'm on
+// it" while that same turn finishes in the background; `late` sends its answer. No time limit. Every other persona (and A.R.A. in
+// the group chat) keeps the one-turn-at-a-time queue.
 let turnFn = runPersonaTurn; // tests swap it
-async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, query: q, late = async () => {} }) {
+async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, late = async () => {} }) {
   const AD = require('../araDesk');
   if (personaId !== 'ara' || inGroupChat || !AD.enabled()) {
     return require('../turnQueue').serialize(personaId, async () => turnFn(personaId, text, deliver, { group: inGroupChat, voice }));
   }
-  const busy = AD.current();
-  if (busy) return turnFn(personaId, text, deliver, { group: false, voice, frontDesk: busy });
-  const id = AD.begin(text);
-  const cap = AD.capMs();
-  const turnP = turnFn(personaId, text, deliver, { group: false, voice }).finally(() => AD.end(id));
-  if (!cap) return turnP;
-  const CAP = Symbol('cap');
-  let timer;
-  const first = await Promise.race([turnP, new Promise((r) => { timer = setTimeout(() => r(CAP), cap); if (timer.unref) timer.unref(); })]);
-  clearTimeout(timer);
-  if (first !== CAP) return first;
-  // Past the cap the turn keeps running (she's free meanwhile: a new message gets a front-desk reply) and its own answer goes
-  // out the moment it's ready. Never a second job for the same request (2026-12-19).
-  const said = AD.stillOnIt();
-  turnP.then((r) => late(r), (e) => { console.error(`ara turn failed: after the desk cap: ${e.message}`); return late({ text: `That one didn't finish, Mr. Burrus: ${e.message}. I don't have the answer you asked for.`, spoken: '' }); })
-    .catch((e) => { console.error(`ara desk failed: the late answer: ${e.message}`); return require('../loud').tellAra('ara-late-answer', `A.R.A. finished "${String(text).slice(0, 80)}" but her answer couldn't be sent: ${e.message}`); });
-  await (q || require('../db').query)('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)', ['ara', 'assistant', said, Date.now()]).catch(() => {});
-  return { text: said, spoken: said };
+  return AD.converse({ text, late, turn: (o) => turnFn(personaId, text, deliver, { group: false, voice, ...o }) });
 }
 
 // A Stop button on J.A.R.V.I.S.'s live progress board (server/workers.js boardTap): the first tap asks
@@ -462,5 +444,15 @@ async function personaOutOfBand(personaId, text) {
   return true;
 }
 module.exports.personaOutOfBand = personaOutOfBand;
+// From the app's chat: straight to the background, his message is already in the thread. Returns her "I'm on it" line.
+async function araFromApp(text) {
+  const bot = tg.botFor('ara');
+  if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return ''; // nowhere to send the answer: the app does it itself
+  const chatId = tg.OWNER_ID, deliver = (t, o) => bot.sendMessage(chatId, t, o).catch((e) => console.error('tg ara send:', e.message));
+  const r = await require('../araDesk').converse({ text, doingNow: true, savedAsk: true,
+    late: (x) => sendTurnResult('ara', bot, chatId, x, text, deliver), turn: (o) => turnFn('ara', text, deliver, { group: false, ...o }) });
+  return r.text;
+}
+module.exports.araFromApp = araFromApp;
 module.exports._araAwareTurn = araAwareTurn;
 module.exports._setTurnFn = (f) => { turnFn = f || runPersonaTurn; };

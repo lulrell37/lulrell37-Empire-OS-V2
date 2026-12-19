@@ -722,6 +722,14 @@ async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WO
   } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
 }
 
+// Work she carried on in the background while he kept talking to her: what was said since, and what he added to this.
+async function meanwhile(persona, sink) {
+  const added = require('./araDesk').takeNotes(sink.passed.id);
+  const since = await query('SELECT role, content FROM tg_messages WHERE persona = $1 AND ts > $2 ORDER BY ts DESC, id DESC LIMIT 8', [persona, sink.passed.at + 1500]).then((r) => (r.rows || []).reverse()).catch(() => []);
+  const said = since.filter((m) => !/^\s*\[(SENT ON YOUR OWN|YOU SENT THIS)/.test(m.content)).map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'You'}: ${String(m.content).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
+  return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
+}
+
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
@@ -887,6 +895,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try { return await require('./workers').tag(name, arg); }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
+      if (name === 'ARA_TASK_NOTE') return persona === 'ara' ? require('./araDesk').note(arg, depth === 0 ? require('./ownerWords').own(asked) : '') : 'ARA_TASK_NOTE: not yours.';
       if (require('./araDesk').NAMES.has(name)) {
         // A.R.A.'s own background jobs (server/araDesk.js): same machinery and 5-slot cap as J.A.R.V.I.S.'s, owner 'ara'.
         if (persona !== 'ara') return `${name}: not yours — those are A.R.A.'s own jobs. Use [WORKER_START] if you are J.A.R.V.I.S., or hand it to A.R.A. with [RELAY_TO: ara | …].`;
@@ -1110,7 +1119,14 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     tags.splice(tags.indexOf(ships[0]), 1, merged);
     for (const t of ships.slice(1)) tags.splice(tags.indexOf(t), 1);
   }
-  if (!(sink && sink.group)) return (await Promise.all(tags.map(one))).filter(Boolean).join('\n\n');
+  if (sink && sink.onDoing && depth === 0 && tags.length) {
+    if (!tags.every((t) => t.name === 'TOOLS')) sink.rounds = (sink.rounds || 0) + 1;
+    if (!sink.passed && require('./araDesk').needsDoing(tags.map((t) => t.name), sink.rounds || 1)) await sink.onDoing();
+  }
+  if (!(sink && sink.group)) {
+    const got = (await Promise.all(tags.map(one))).filter(Boolean).join('\n\n');
+    return got && depth === 0 && sink && sink.passed ? `${got}\n\n${await meanwhile(persona, sink)}` : got;
+  }
   // In the group chat the hand-offs go one at a time, each hearing the ones before.
   const out = await Promise.all(tags.filter((t) => t.name !== 'RELAY_TO').map(one));
   for (const t of tags.filter((x) => x.name === 'RELAY_TO')) {
@@ -1977,7 +1993,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   catch (e) { if (require('./jobProgress').isCancel(e)) return { text: 'Stopped. I didn\'t finish that one, and nothing more from it will run.', spoken: 'Stopped.', footer: '', confirms: [], media: [], stopped: true }; T.fail(e); throw e; }
 }
 const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -1990,6 +2006,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   ]);
   // Only the tool groups this message (or the last few) is about; she opens any other with [TOOLS: name] (server/araToolGroups.js).
   const history = await loadHistory(persona);
+  if (savedAsk && history.length && history[history.length - 1].role === 'user' && String(history[history.length - 1].content).includes(String(userText).trim())) history.pop(); // it's already in the thread
   const toolGroups = persona === 'ara' ? require('./araToolGroups').pick(userText, history) : [];
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
@@ -2080,6 +2097,18 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay };
+  // Work goes to her background self (server/araDesk.js converse): he is told she's on it, the thread keeps his ask and her word
+  // in order, and this same turn carries on. Its answer is saved when it's ready.
+  if (onDoing && !replay) sink.onDoing = async () => {
+    if (sink.passed) return;
+    sink.passed = { at: Date.now(), id: 0 };
+    if (T && T.open) T.open();
+    const o = onDoing(); if (!o) return;
+    sink.passed.id = o.id;
+    if (!savedAsk) await saveMessage(persona, 'user', userText).catch((e) => console.error(`ara desk failed: saving his message: ${e.message}`));
+    await saveMessage(persona, 'assistant', o.said).catch((e) => console.error(`ara desk failed: saving her word: ${e.message}`));
+  };
+  if (doingNow && sink.onDoing) await sink.onDoing();
 
   // 4000: a long note lives inside the reply's tag — at 1200 it was cut off
   // mid-note, the tag never closed, and nothing was saved.
@@ -2588,7 +2617,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
   if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
-  await saveMessage(persona, 'user', lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText);
+  const askRow = lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText;
+  // Already in the thread (he was told she's on it, or the app saved it): the row gets what was looked up, never a second copy.
+  if (sink.passed || savedAsk) {
+    if (lookedUp) await query("UPDATE tg_messages SET content = $1 WHERE id = (SELECT id FROM tg_messages WHERE persona = $2 AND role = 'user' AND content = $3 ORDER BY ts DESC, id DESC LIMIT 1)", [require('./botToken').scrub(askRow), persona, require('./botToken').scrub(userText)]).catch((e) => console.error(`ara desk failed: the lookups on his message: ${e.message}`));
+  } else await saveMessage(persona, 'user', askRow);
   await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
   // "[on Telegram]" lets the app pick these out (its local table has no
   // `source` column) for its RECENT ON TELEGRAM block — the mirror of the

@@ -254,7 +254,7 @@ async function tick(bot) {
 }
 
 // ── tracking: a hand-off or a long turn as a job ────────────────────────────
-const NOOP = { id: null, cancelled: false, check() {}, step() {}, done() {}, fail() {}, note() {} };
+const NOOP = { id: null, cancelled: false, check() {}, open() {}, step() {}, done() {}, fail() {}, note() {} };
 const short = (t, n = 40) => { const w = String(t || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim(); return w.length > n ? `${w.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : w; };
 
 // track(persona, title, { from, kind, afterMs }) → { step(label), note(text), done(result), fail(reason) }.
@@ -276,6 +276,7 @@ function track(persona, title, { from = '', kind = 'handoff', afterMs = 0, first
   if (afterMs > 0) { timer = setTimeout(begin, afterMs); if (timer.unref) timer.unref(); } else begin();
   return {
     get id() { return id; },
+    open() { clearTimeout(timer); begin(); }, // on the board now, not after the wait
     get cancelled() { const j = id && J().get(id); return !!j && j.status === 'cancelled'; },
     check() { if (this.cancelled) throw new (J().JobCancelled)(); }, // he stopped it: nothing more runs (2026-12-19)
     step(label, detail) {

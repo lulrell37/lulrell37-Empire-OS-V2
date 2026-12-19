@@ -149,30 +149,44 @@ function fakeGitHub() {
   const quick = await TG._araAwareTurn('ara', 'hey what time is it', async () => {}, { inGroupChat: false, voice: false, query: async () => ({ rows: [] }) });
   assert.strictEqual(quick.text, 'quick: hey what time is it', 'answered at once while the long turn runs');
   assert.ok(seen[1].front && /long research/.test(seen[1].front.what), 'the quick reply knows what she is on');
-  assert.match(AD.frontDeskBlock(seen[1].front), /does NOT stop or redo|do NOT stop or redo/); noWorker(AD.frontDeskBlock(seen[1].front), 'front desk block');
+  assert.match(AD.frontDeskBlock(seen[1].front), /do NOT stop it, redo it/); noWorker(AD.frontDeskBlock(seen[1].front), 'front desk block');
   release();
   const longRes = await longP;
   assert.strictEqual(longRes.text, 'long answer', 'the running turn was never cancelled');
   assert.strictEqual(AD.current(), null, 'free again');
-  // past the cap: handed to a background job, first person, she is free
-  AD._setDeps({ capMs: 30 });
-  const inserted = [];
+  // The moment it's real work he hears she's on it; the same turn carries on and its answer comes when ready. No time limit.
+  let db = '[]'; AD._setDeps({ store: { get: async () => db, set: async (v) => { db = v; } } });
   let release2; const gate2 = new Promise((r) => { release2 = r; });
-  TG._setTurnFn(async () => { await gate2; return { text: 'too late', spoken: 'x' }; });
-  const before = Object.keys(W._list()).length;
-  const lateOut = [];
-  const capped = await TG._araAwareTurn('ara', 'go and research the whole market for me', async () => {}, { inGroupChat: false, voice: false, late: async (r) => { lateOut.push(r); }, query: async (a, v) => { inserted.push(v); return { rows: [] }; } });
-  assert.match(capped.text, /still on it|Still working on that/); noWorker(capped.text, 'still-on-it line');
-  assert.strictEqual(Object.keys(W._list()).length, before, 'no second job for the same request (2026-12-19)');
-  assert.ok(inserted.some((v) => v && v[1] === 'assistant' && /still on it|Still working/i.test(v[2])), 'the line is saved in her history');
+  TG._setTurnFn(async (id, text, deliver, o) => { if (/market/.test(text)) { o.onDoing(); await gate2; return { text: `market done${AD.takeNotes(AD.current() ? AD.current().id : 0).map((n) => ` + ${n}`).join('')}`, spoken: 'x' }; } return { text: 'hi', front: o.frontDesk }; });
+  const before = Object.keys(W._list()).length, lateOut = [], late = async (r) => { lateOut.push(r); };
+  const t0 = Date.now(), up = await TG._araAwareTurn('ara', 'go and research the whole market for me', async () => {}, { inGroupChat: false, voice: false, late });
+  assert.ok(up.passed && Date.now() - t0 < 500 && /on it|working on it|doing it|in motion/i.test(up.text), 'he is answered at once: ' + up.text); noWorker(up.text, 'on-it line');
+  for (let k = 0; k < 40; k++) noWorker(AD.onIt(), 'on-it line');
+  await AD._saved(); assert.match(db, /whole market/, 'saved, so a restart cannot lose it');
+  assert.strictEqual(Object.keys(W._list()).length, before, 'no second job for the same request');
+  const hi = await TG._araAwareTurn('ara', 'hey', async () => {}, { inGroupChat: false, voice: false, late });
+  assert.ok(hi.text === 'hi' && /whole market/.test(AD.frontDeskBlock(hi.front)), 'she is free, and knows what she is on');
+  assert.match(AD.note(`${up.passed} | x`, 'only gold though'), /✓ it's in/, 'what he adds reaches it');
   assert.strictEqual(lateOut.length, 0);
-  release2(); await sleep(10);
-  assert.deepStrictEqual(lateOut.map((r) => r.text), ['too late'], 'the real answer is sent when it is ready');
-  assert.strictEqual(AD.current(), null, 'free again');
-  TG._setTurnFn(async () => { await sleep(50); throw new Error('brain down'); });
-  await TG._araAwareTurn('ara', 'go and do it', async () => {}, { inGroupChat: false, voice: false, late: async (r) => { lateOut.push(r); }, query: async () => ({ rows: [] }) });
+  release2(); await sleep(10); await AD._saved();
+  assert.deepStrictEqual(lateOut.map((r) => r.text), ['market done + only gold though'], 'the answer goes out when ready');
+  assert.ok(AD.current() === null && db === '[]', 'free again, nothing left over');
+  assert.match(AD.note('1 | x', 'y'), /NOT passed on/, 'a finished one is never said to have taken a change');
+  TG._setTurnFn(async (id, text, deliver, o) => { o.onDoing(); await sleep(20); throw new Error('brain down'); });
+  await TG._araAwareTurn('ara', 'go and do it', async () => {}, { inGroupChat: false, voice: false, late });
   await sleep(50);
-  assert.match(lateOut[1].text, /didn't finish.*brain down/, 'a late failure is told, never silent');
+  assert.match(lateOut[1].text, /couldn't finish.*brain down/, 'a failure says what stopped it');
+  TG._setTurnFn(async (id, text, deliver, o) => { o.onDoing(); await sleep(5); return { text: 'Stopped.', stopped: true }; });
+  await TG._araAwareTurn('ara', 'go', async () => {}, { inGroupChat: false, voice: false, late }); await sleep(30);
+  assert.strictEqual(lateOut.length, 2, 'stopped: nothing more comes out of it');
+  // quick things she answers herself; work goes
+  for (const [n, r, w] of [[['READ_CALENDAR'], 1, false], [['TOOLS'], 3, false], [['SAVE_NOTE'], 1, false], [['SEARCH_WEB'], 1, false], [['RELAY_TO'], 1, true], [['BROWSE'], 1, true], [['SEARCH_WEB', 'SEARCH_WEB'], 1, true], [['READ_NOTE'], 2, true]]) assert.strictEqual(AD.needsDoing(n, r), w, n.join());
+  // a restart: picked up once, with his own words; too old or failing = he is told
+  const ran = [], toldCut = [], mk = (x) => JSON.stringify([{ id: 4, boot: 'old', text: 'find me a hotel', at: Date.now() - 6e4, ...x }]);
+  AD._setDeps({ store: { get: async () => db, set: async (v) => { db = v; } }, tell: async (k, t) => { toldCut.push(t); } });
+  db = mk(); await AD.recover({ run: async (t) => { ran.push(t); } }); await AD.recover({ run: async (t) => { ran.push(t); } });
+  assert.ok(ran.length === 1 && require('../ownerWords').own(ran[0]) === 'find me a hotel', 'picked up once, still his order');
+  db = mk({ at: Date.now() - 9 * 3600e3 }); await AD.recover({ run: async () => { throw new Error('no'); } }); assert.match(toldCut[0], /find me a hotel.*6 hours/);
   AD._setDeps(null);
   // group chat: she is still queued one at a time
   const og = [];
@@ -265,7 +279,7 @@ function fakeGitHub() {
   assert.deepStrictEqual(bad, [], `the canned phrase must not be a fixed string anywhere: ${bad}`);
   // and the confirmation lines vary
   const lines = new Set();
-  for (let i = 0; i < 40; i++) { lines.add(AD.stillOnIt()); }
+  for (let i = 0; i < 40; i++) { lines.add(AD.onIt()); }
   assert.ok(lines.size >= 2, 'her still-on-it line is varied');
   await W.start({ kind: 'research', title: 'the whole market', task: 'research the whole market', owner: 'ara' });
   await sleep(150);

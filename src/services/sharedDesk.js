@@ -65,6 +65,12 @@ export async function followNotes(pid,reply,asked,tags){
   try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),...(Array.isArray(tags)?{tags}:{})},timeoutMs:12000});}
   catch{return{check:'',ask:'',claim:''};}
 }
+// A.R.A.: her reply turned out to be real work, so the server does it in the background and she's free (server/araDesk.js).
+// Returns her "I'm on it" line, or '' = carry on here.
+export async function araDoing(asked,tags){
+  try{const r=await call('/shared/doing',{method:'POST',body:{asked:String(asked||''),tags},timeoutMs:20000});return (r&&r.said)||'';}
+  catch{return'';}
+}
 export async function followFinal(pid,reply,asked,tags){
   try{return await call('/shared/follow',{method:'POST',body:{persona:pid,reply:String(reply||''),asked:String(asked||''),final:true,...(Array.isArray(tags)?{tags}:{})},timeoutMs:25000});}
   catch{return{scheduled:false};}
