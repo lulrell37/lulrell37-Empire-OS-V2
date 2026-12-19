@@ -288,6 +288,11 @@ function relayAllowed(userText, id, from, relayText) {
   if (from === 'ara' && id === 'jarvis') return true;
   return HANDOFF_ASK.test(said) || WHOLE_TEAM.test(said);
 }
+// "Tell him to…" where nobody is named before it: who "him" is has to be worked out (delegation.whoFor).
+function unnamedOrder(userText) {
+  const said = String(userText || '').toLowerCase().replace(/\./g, ''), at = said.search(TELL_THEM);
+  return at >= 0 && !namedOthers(said.slice(0, at)).size;
+}
 // The gate said no: is this a message whose MEANING should decide (no persona picked, not a hypothetical, not "keep it between us")?
 function relayNeedsJudgment(userText, id, from) {
   const said = String(userText || '').toLowerCase().replace(/\./g, '');
@@ -452,6 +457,6 @@ const handoffNames = () => Object.fromEntries(Object.entries(ROSTER).map(([id, r
 module.exports = {
   detectVenture, LANES_FOR_VENTURE: LANES, LANES,
   promisedHandoffs, handoffNames,
-  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, relayNeedsJudgment, ONLY_WHEN_NAMED, NO_TEAM, hypotheticalAsk, storyAsk, pureHypothetical, PURE_HYPO_BLOCK, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
+  INITIATIVE, ARA_TEAM_TONE, WOKE_METHOD, ROSTER, resolvePersonaId, relayAllowed, relayNeedsJudgment, unnamedOrder, genderOf: (id) => GENDER[id] || '', ONLY_WHEN_NAMED, NO_TEAM, hypotheticalAsk, storyAsk, pureHypothetical, PURE_HYPO_BLOCK, voiceToggleAllowed, ARA_ROUTE, rosterLines, personaSystem, genderLine, pronouns,
   personaTgIdentity, personaVoiceId,
 };

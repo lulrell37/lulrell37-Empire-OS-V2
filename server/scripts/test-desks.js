@@ -142,7 +142,7 @@ assert(validatePick(raw({ horizon: 'long', exitBy: date(900) }), snap({ atr: 4 }
   const nv = INITIATIVE.slice(INITIATIVE.indexOf(' NEW VENTURE FIXED ORDER'), INITIATIVE.indexOf(' THE TEAM WHEN HE ASKS'));
   assert.ok(nv.length > 200 && app.includes(nv), 'NEW VENTURE FIXED ORDER missing or drifted in app copy');
   const rt = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8');
-  assert.ok(/MAX_RELAY_DEPTH = 3/.test(rt) && /chain\.includes\(id\)/.test(rt) && /depth === 0 && !relayAllowed/.test(rt), 'hand-offs inside a job must go through');
+  assert.ok(/MAX_RELAY_DEPTH = 3/.test(rt) && /chain\.includes\(id\)/.test(rt) && /depth === 0 && id !== meant && !relayAllowed/.test(rt), 'hand-offs inside a job must go through');
 }
 
 // W.O.K.E.'s spoken line.

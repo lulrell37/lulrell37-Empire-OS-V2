@@ -40,5 +40,16 @@ const go = async (asked = HIS) => { const sink = { confirms: [], media: [], note
   // 5 — corrections to finished work that is not in main start from that work
   clear(); W._list()['489'] = { id: '489', kind: 'code', status: 'done', title: 'Empire website', branch: 'worker/489-x', endedAt: Date.now() };
   script = ['Filed.', 'Filed.', 'Filed.']; await go(); const j = jobs().find((x) => x.id !== '489'); assert.match(j.task, /git merge origin\/worker\/489-x/);
+  // 6 — "also tell him…": still the persona he last passed something to, though the topic suits another; she picks wrong, it is moved
+  clear(); owed = 'ASKED'; const D = require('../delegation'); let who = '';
+  const send = async (tag, asked, meant) => { who = ''; script = ['Got it.', 'Got it.', 'Got it.']; const sink = { confirms: [], media: [], notes: [], warnings: [], meant: Promise.resolve(meant) }; const out = String(await R.runInjections(tag, 'ara', { asked, depth: 0, sink })); who = [...(sink.relayed || [])].join(); return out; };
+  let out = await send('[RELAY_TO: selene | make the logo bigger]', 'also tell him to make the logo bigger', 'jarvis'); assert.strictEqual(who, 'jarvis'); assert.match(out, /went to J\.A\.R\.V\.I\.S\./);
+  await send('[RELAY_TO: selene | make the logo bigger]', 'have Selene make the logo bigger and tell her no rush', 'jarvis'); assert.strictEqual(who, 'selene', 'he named her');
+  await send('[RELAY_TO: selene | make the logo bigger]', 'tell her to make the logo bigger', null); assert.strictEqual(who, 'selene', 'a failed read changes nothing');
+  await send('[RELAY_TO: doom | and the rest]', 'tell him the rest too', 'doom'); assert.strictEqual(who, 'doom', 'Doom, once he was already talking to him');
+  await send('[RELAY_TO: sage | find prices]\n[RELAY_TO: jarvis | put them on the site]', 'tell him to put prices on the site', 'jarvis'); assert.ok(/sage/.test(who) && /jarvis/.test(who), 'his part is already going: the other hand-off stays where it is');
+  // a hand-off still being worked on counts at once, and the saved ones are read back
+  const rec = await D.recentHandoffs(async () => ({ rows: [{ persona: 'scribe', content: '[A HAND-OFF, Sat 1:00 PM ET — A.R.A. asked you this for Mr. Burrus, not in this chat]\nA.R.A.: write the caption\nYou answered: done', ts: Date.now() + 1 }] }));
+  assert.ok(rec.some((x) => x.id === 'scribe' && x.message === 'write the caption')); assert.ok(rec.some((x) => x.id === 'doom'));
   console.log = log; console.log('test-ordered-work: all passed'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

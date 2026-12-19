@@ -200,8 +200,9 @@ async function liveRun(persona, command, asked, T = null) {
     return 'No command tag in that. Put the exact tag you would write in chat, e.g. [READ_CALENDAR] or [ADD_TASK: title | notes].';
   }
   // what they said on this call and before it, so a hand-off ("tell him to take his time") carries who and what it is about
-  const convo = await require('../db').query('SELECT role, content FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT 14', [persona])
-    .then((x) => (x.rows || []).reverse().map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'A.R.A.'}: ${String(m.content || '').replace(/\s+/g, ' ').slice(0, 700)}`).join('\n')).catch(() => '');
+  const said = await require('../db').query('SELECT role, content FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT 14', [persona]).then((x) => (x.rows || []).reverse()).catch(() => []);
+  const convo = said.map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'A.R.A.'}: ${String(m.content || '').replace(/\s+/g, ' ').slice(0, 700)}`).join('\n');
+  if (rt.findTags(text).some((t) => t.name === 'RELAY_TO')) sink.meant = require('../delegation').whoFor(String(asked || ''), said).catch(() => null);
   const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink, track: T, convo: `${convo}\nMr. Burrus: ${String(asked || '')}` }).catch((e) => `lookups failed: ${e.message}`);
   if (T) T.check();
   const fx = await rt.applyEffects(text, deliver, persona, { ownerText: String(asked || '') })

@@ -1080,7 +1080,15 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'RELAY_TO' && arg) {
         const [ref, ...rest] = arg.split('|');
         const msg = rest.join('|').trim();
-        const id = resolvePersonaId(ref);
+        let id = resolvePersonaId(ref), moved = '';
+        // "Tell him…" with no name: who he means was read from his hand-offs and the talk (delegation.whoFor). She picked someone else
+        // because the topic suits them: it goes to the one he means (owner, 2026-12-19: "smart enough to know im still talking about that persona").
+        const meant = depth === 0 && persona === 'ara' && id && msg && sink && sink.meant ? await sink.meant : '';
+        if (meant && meant !== id && !(sink.relayed && sink.relayed.has(meant)) && require('./personas').unnamedOrder(asked)
+          && !findTags(text).some((t) => t.name === 'RELAY_TO' && resolvePersonaId(String(t.arg || '').split('|')[0]) === meant)) { // she's already sending him his part: leave the rest alone
+          console.log(`relay gate: ara -> ${id} moved to ${meant}: he still means ${meant}`);
+          moved = `(You addressed this to ${ROSTER[id].name}, but he is still talking about ${ROSTER[meant].name}, so it went to ${ROSTER[meant].name}. Tell him ${ROSTER[meant].name} has it.)\n`; id = meant;
+        }
         if (!id || !msg) return `RELAY_TO "${arg}": couldn't route that.`;
         if (id === persona) return `RELAY_TO "${ref}": that's you — just answer him directly.`;
         if (depth >= MAX_RELAY_DEPTH) return `RELAY_TO "${ref}": this job is already ${depth} hand-offs deep — finish it with what you have and say what's still open.`;
@@ -1088,18 +1096,19 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Top level: the conversation stays in this chat unless he made clear he wants the team (owner, 2026-12-11): named them,
         // asked for a hand-off or the team (code, relayAllowed), or meant it (one cheap model read, server/teamIntent.js).
         // Inside a job he started (depth 1+), the next step goes to whoever can do it.
-        if (depth === 0 && !relayAllowed(asked, id, persona, msg)
+        if (depth === 0 && id !== meant && !relayAllowed(asked, id, persona, msg)
           && !(require('./personas').relayNeedsJudgment(asked, id, persona)
             && await require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: String(convo || '').split('\n').slice(0, -1).join('\n') }))) {
           console.log(`relay gate: ${persona} -> ${id} held: "${String(asked).replace(/\s+/g, ' ').slice(0, 120)}"`);
           return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. If he plainly did order something from ${ROSTER[id].name}, say it has not gone yet and ask him for one word to send it.`; }
         // Shown in the Empire group chat as it happens (nothing when no group is set).
         const gc = require('./groupChat');
+        if (persona === 'ara' && depth === 0) require('./delegation').noteSent(id, msg);
         await gc.relayAsked(persona, id, msg);
         const answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] });
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
         await gc.relayAnswered(id, answer, { from: persona, message: msg });
-        return `YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
+        return `${moved}YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
       }
       return '';
     } catch (e) {
@@ -2097,7 +2106,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
-  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay };
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, meant: meantSoon };
   // Work goes to her background self (server/araDesk.js converse): he is told she's on it, the thread keeps his ask and her word
   // in order, and this same turn carries on. Its answer is saved when it's ready.
   if (onDoing && !replay) sink.onDoing = async () => {
