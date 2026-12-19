@@ -377,6 +377,18 @@ so the code was checked against the real models, but **it is not published**. To
   is still while he's in; neighbouring towers no longer shade the room; the window view picture wasn't checked by eye from inside yet.
 - test-mobile: cars stopped in the tap test (he starts in a live lane; a car ran him over since traffic drives on the right).
 
+## Done 2026-12-19 (night): car crashes, camera again, shadows, levels, J button (NOT published, NOT pushed)
+- **Cars collide and take damage**: `crashCore.js` (rules), `wrecks.js` (dents, sparks, glass, smoke), `drive.js` (damage slows his car, HUD
+  wrench %), `traffic.js` (drivers go round a wreck), Repair in the car's menu. He carries on to his car after being knocked down.
+- **Camera zoomed by itself while turning**, two causes: (1) the old per-direction check bounced off buildings, now `camClear.js` looks ahead
+  in both directions, keeps at least 70% of his chosen distance, rises over near walls and never moves back out while only turning;
+  (2) two turning fingers also counted as a pinch, now `TwoFingers` tells turn / pinch / tilt apart. `test-cam.mjs`, `test-cam-game.mjs`.
+- **Lag**: shadows were 3.7 of downtown's 5.1 M triangles a picture. `merge.js` `unseen` skips casters whose shadow can't be in the picture
+  (picture identical to the dot, `shadow-diff.mjs`) and the office floor's furniture when he's in the street; the Tower now casts its own
+  shadow. 5.1 -> 2.9 M triangles, 562 -> 464 draws. Tools: `nodes.mjs`, `tris.mjs` (SH=1 = with shadows), `shaders.mjs`.
+- Penthouse stairs, Sims-style level switcher in the right tools, J.A.R.V.I.S. button fixed above them (`test-levels.mjs`).
+- **Voice needing an app restart** is app code (dead 'orb' screen level): fixed on main, needs a new paid APK; ask him first.
+
 ## Next step (current, 2026-12-18 night)
 **2026-12-19:** (a)-(c) below are done and live. NOW: (d) the new places to travel to (REQUESTS section 4, NOT STARTED ones).
 The originals are in his PRIVATE repo `lulrell37/empire-city-assets`; 60 of 759 files in assets/models are still missing from it and from

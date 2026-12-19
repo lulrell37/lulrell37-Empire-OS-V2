@@ -296,6 +296,7 @@ Status format: `[DONE]`, `[PARTLY]`, `[NOT STARTED]`.
   end of the picture (`post.js`, `?sharp=`); the houses' own textures kept at 1024 (the export had shrunk them to 512 / 256).
   Pictures shared between models are now stored and loaded once (`split-glb.mjs`, `src/gltf.js`; 2026-12-18, done). Next: compressed GPU textures (KTX2; the tool is installed) so 4K textures fit a tablet's memory, then 4K on the
   surfaces seen closest.
+- [DONE] Cars collide and take damage, his and the street's: dents, smoke, slower when damaged, repair (2026-12-19).
 - [DONE] His car to drive: real Car Concept model, chase camera, on-screen pad, stays on roads (`drive.js`, `driveCore.js`).
 - [DONE] **One car system** ("unify the cars"): drive.js drives the life sim's car (model colour, top speed, parked spot in
   `sim.cars`) (`drive.js`, `lifeplay.js`; `test-life.mjs`, `test-drive-side-game.mjs`).
@@ -480,6 +481,10 @@ hospital, schools). Counted there.
 
 - [DONE] **Modern game UI** (dark glass + gold skin, dock, location and character cards, sheets for Places / Help, new pie,
   loading screens, own line icons) (commit 7d0b32c; `lifeui.js`, `pie.js`, `icons.js`; `out/ui/`).
+- [DONE] Level switcher like The Sims in the right-side tools; stairs in the penthouse work (2026-12-19).
+- [DONE] J.A.R.V.I.S. button at a fixed point above the right-side controls (2026-12-19).
+- [DONE] Camera doesn't zoom by itself while turning (2026-12-19).
+- [PARTLY] Voice works without closing the app: fixed in the app's code, needs a new APK.
 - [DONE] **PS5 controller**: sticks walk / camera, ✕ use, ○ back, △ phone, □ actions, R2/L2 drive, L1/R1 zoom, d-pad focus ring
   (`gamepad.js`, `test-gamepad.mjs`). [PARTLY] Whether his tablet's WebView exposes `navigator.getGamepads()` is unchecked; a
   native bridge would need an APK (ask first).
