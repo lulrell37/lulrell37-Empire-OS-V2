@@ -613,7 +613,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     personaId === 'atlas' ? `${require('./cityGame').MONEY_TOOLS}\n${(ctx && ctx.wallet) || ''}` : '',
     personaId === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((personaId === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
-    personaId === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
+    personaId === 'ara' ? `${require('./personas').ARA_TEAM_TONE}\n\n${require('./delegation').HIM_HER}` : '',
     emotionFor(personaId),
     CONTINUITY,
     mem,
@@ -2005,6 +2005,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   ]);
   // Only the tool groups this message (or the last few) is about; she opens any other with [TOOLS: name] (server/araToolGroups.js).
   const history = await loadHistory(persona);
+  // Who "him" / "her" is, read while she answers so it adds no wait (used after her reply if nothing went out).
+  const meantSoon = persona === 'ara' ? require('./delegation').whoFor(userText, history).catch(() => null) : null;
   if (savedAsk && history.length && history[history.length - 1].role === 'user' && String(history[history.length - 1].content).includes(String(userText).trim())) history.pop(); // it's already in the thread
   const toolGroups = persona === 'ara' ? require('./araToolGroups').pick(userText, history) : [];
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
@@ -2221,9 +2223,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         ordered = ordered.concat(o.ids);
         // "tell him …": the persona the message he replied to (or her last reply) names; the last pass-off only when neither names one,
         // and never when a hand-off already went out this turn (that was "him").
-        if (o.pronoun && !(sink.relayed && sink.relayed.size)) {
+        // A.R.A.: read by meaning, whoever fits (delegation.whoFor); the guesses below only when that read fails, or for another persona.
+        if (!(sink.relayed && sink.relayed.size) && !o.ids.length) {
           const lastAra = [...history].reverse().find((m) => m.role === 'assistant');
-          const who = dg.pronounTarget(userText, lastAra ? String(lastAra.content || '') : '', names, persona) || await dg.lastPassedFrom() || dg.lastNamed(history, names, persona);
+          const meant = meantSoon ? await meantSoon : null;
+          const who = meant !== null ? meant : o.pronoun ? dg.pronounTarget(userText, lastAra ? String(lastAra.content || '') : '', names, persona) || await dg.lastPassedFrom() || dg.lastNamed(history, names, persona) : '';
           if (who) ordered.push(who);
         }
       }

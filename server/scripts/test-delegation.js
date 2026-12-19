@@ -55,6 +55,19 @@ assert.deepStrictEqual(ord(dg.userBody(lead.replace('Okay.', 'Tell Haven I ate.'
   console.log('delegation tests passed');
 })();
 
+// "tell him / her", no name: read by meaning (owner, 2026-12-19)
+(async () => {
+  const J = require('../intentJudge'), P = require('../personas'); let say = 'SCRIBE', n = 0, seen = '';
+  J._setAsk(async (sys, user) => { n++; seen = user; if (say === 'down') throw new Error('down'); return say; });
+  const h = [{ role: 'assistant', content: 'The new script is in.' }];
+  assert.strictEqual(await dg.whoFor('tel him to make it shorter', h), 'scribe'); assert.ok(seen.includes('The new script is in.') && seen.includes('tel him'));
+  say = 'NONE'; assert.strictEqual(await dg.whoFor('tell her I love her', h), '');
+  say = 'down'; const e = console.error; console.error = () => {}; assert.strictEqual(await dg.whoFor('tell him to redo that', h), null, 'failed read = the old guess'); console.error = e;
+  n = 0; assert.strictEqual(await dg.whoFor('what time is it', h), ''); assert.strictEqual(await dg.whoFor('[SENT ON YOUR OWN — x] tell him', h), ''); assert.strictEqual(n, 0, 'no call without him / her, or for a bot turn');
+  assert.ok(P.relayAllowed('Tell him to use what Sage found', 'scribe', 'ara', 'x'), 'a name inside the order does not block it');
+  assert.ok(!P.relayAllowed("all I asked for is Sage's research", 'atlas', 'ara', 'x')); assert.ok(!P.relayAllowed("don't tell him yet", 'scribe', 'ara', 'x'));
+})().catch((e) => { console.error(e); process.exit(1); });
+
 // prompt rules
 (async () => {
   const { CONTINUITY } = require('../personaRuntime');

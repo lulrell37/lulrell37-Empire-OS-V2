@@ -209,6 +209,7 @@ const ALIASES = {
 // src/screens/CommandScreen.js.
 const NAMES_FOR = (id) => [id, ...Object.keys(ALIASES).filter((k) => ALIASES[k] === id),
   String((ROSTER[id] && ROSTER[id].name) || '').toLowerCase().replace(/\./g, '')].filter(Boolean);
+const TELL_THEM = /\b(?:tell?|have|let|get|remind|message|text|ask) (?:him|her|them)\b/;
 const HANDOFF_ASK = /\b(check with|run (it|this|that) by|loop in|relay|pass (it|this|that) (on|to|along)|hand (it|this|that) (off|to)|ask (him|her|them|the (team|desk|others)|someone|around|whoever)|get (a|their|his|her) (take|input|read|opinion)|consult|have (him|her|them) |(tell|let|get|remind|message|text) (him|her|them) )/i;
 // A trade order ("close the gold trade", "move the stop to 4010", "go live")
 // is T.A.L.O.N.'s to carry out even when he isn't named.
@@ -278,6 +279,9 @@ function relayAllowed(userText, id, from, relayText) {
   if (id === 'talon' && TRADE_ORDER.test(said)) return true;
   if (id === 'ara' && (CAL_MAIL.test(said) || SWITCH_WORDS.test(said))) return true;
   // He named who does the job and this isn't them (2026-12-08: "all I asked for is Sage's research"): only a whole-team ask adds more.
+  // \"Tell him to use what Sage found\": him is the target, the name is only part of the order (2026-12-19).
+  const them = said.search(TELL_THEM);
+  if (them >= 0 && !namedOthers(said.slice(0, them)).size) return true; // a name BEFORE it is who "her" is ("Have Sage research it. Tell her…")
   const others = namedOthers(said); others.delete(from); others.delete(id);
   if (others.size) return WHOLE_TEAM.test(said);
   // She is his delegator (owner, 2026-12-19): what she hands J.A.R.V.I.S. is never held at the door. Starting a job still needs his own words (workers.js).

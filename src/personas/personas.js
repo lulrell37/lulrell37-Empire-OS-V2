@@ -310,6 +310,7 @@ export function getPersona(id){return PERSONAS[id]||PERSONAS.jarvis;}
 // Personas only consult each other when Mr. Burrus asks: his message names the
 // target or plainly asks for a hand-off. Mirrors relayAllowed() in server/personas.js.
 const RELAY_NICKS={steph:'stephanie',asia:'aisha',aura:'ara'};
+const TELL_THEM = /\b(?:tell?|have|let|get|remind|message|text|ask) (?:him|her|them)\b/;
 const HANDOFF_ASK=/\b(check with|run (it|this|that) by|loop in|relay|pass (it|this|that) (on|to|along)|hand (it|this|that) (off|to)|ask (him|her|them|the (team|desk|others)|someone|around|whoever)|get (a|their|his|her) (take|input|read|opinion)|consult|have (him|her|them) |(tell|let|get|remind|message|text) (him|her|them) )/i;
 // A trade order ("close the gold trade", "go live") is T.A.L.O.N.'s even unnamed. Mirrors server/personas.js.
 const TRADE_ORDER=/\b(close|exit|enter|buy|sell|long|short|move (the |my |his )?(stop|sl|tp|target)|stop to|break ?even|take profit|go live|switch (to|him to) (live|demo)|live account|demo account)\b/i;
@@ -403,6 +404,9 @@ export function relayAllowed(userText,id,from,relayText){
   if(hypotheticalAsk(userText)||storyAsk(userText))return HANDOFF_ASK.test(said);
   if(id==='talon'&&TRADE_ORDER.test(said))return true;
   if(id==='ara'&&(CAL_MAIL.test(said)||SWITCH_WORDS.test(said)))return true; // calendar + email + switches are hers alone
+  // \"Tell him to use what Sage found\": him is the target, the name is only part of the order (2026-12-19).
+  const them = said.search(TELL_THEM);
+  if (them >= 0 && !namedOthers(said.slice(0, them)).size) return true; // a name BEFORE it is who "her" is ("Have Sage research it. Tell her…")
   const others=namedOthers(said);others.delete(from);others.delete(id);
   if(others.size)return WHOLE_TEAM.test(said);
   // She is his delegator (owner, 2026-12-19): what she hands J.A.R.V.I.S. is never held at the door. Starting a job still needs his own words (workers.js).
