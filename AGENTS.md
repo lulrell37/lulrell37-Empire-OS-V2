@@ -136,6 +136,7 @@ His shirt brand's site: `server/site-blessed` (pages), `server/routes/blessedSit
 - **Stop buttons** on every persona's Telegram board (`personaBoards.markupFor`), same taps as J.A.R.V.I.S.'s.
 - **`server/jobScope.js`**: A.R.A.'s `[BROWSE]` and started jobs must be what he asked for, not her own extra step. "Sign me up for X" / "go make a Pinterest account" IS the order to sign up.
 - **The office board in the game** showed made-up jobs; it now shows `/workers` + `/jobs` every 5 s in the office, and says so when it can't reach the server.
+- **Switches aren't jobs** (worker #511, 2026-12-20: J.A.R.V.I.S.'s true "the other scheduled jobs are still live and will fire on their normal schedule" was judged a false claim): `[SWITCHES]` now lists both OFF now and ON now (live, runs on its schedule), the record calls the job list work in progress only, and the judge's SWITCHES ARE NOT JOBS rule says a switch the receipt shows ON is live. `test-switches-are-not-jobs.js`.
 `node server/scripts/test-reply-check.js`, `test-stop-work.js`; in the game `test-crew.mjs`.
 
 ## The personas are his team in the game too: what you talked about, updates, and figures that react (owner, 2026-12-19)
