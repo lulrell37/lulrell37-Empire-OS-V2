@@ -19,7 +19,7 @@ const GOLD = 0xd4af37;
 
 // The places. Lines describe what each page already has; nothing invented.
 export const PLACES = [
-  { id: 'tower', name: 'Empire Tower', href: 'let-s-do-business.html', line: "Let's do business." },
+  { id: 'tower', name: 'Empire Tower', href: 'lets-do-business.html', line: "Let's do business." },
   { id: 'church', name: 'Church', href: 'church.html', line: 'Daily prayer and the weekly Bible study.' },
   { id: 'charity', name: 'Charity', href: 'charity.html', line: 'Give to the causes The Empire supports.' },
   { id: 'invest', name: 'Invest', href: 'invest.html', line: 'Invest with The Empire.' },

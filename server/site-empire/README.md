@@ -22,7 +22,18 @@ pages 2, 5, 16, 20, 25, 29 and 46-53).
   reads the design JSON from the Canva view page's `window['bootstrap']`, `gen.py` writes the pages.
   Hand edits made here would be overwritten, so prefer editing the HTML.
 
-`node server/scripts/test-empire-site.js` checks links, media and the form.
+- **Share tags and icons** (worker #486, 2026-12-19): every page has its own `<meta name="description">`
+  (kept in `pages.json` too) plus og:title / og:description / og:url / og:image. og:url and og:image hold
+  `__SITE__`, which `empireSite.js` fills in with the site's own address when it serves the page
+  (`EMPIRE_SITE_URL` overrides). `og.jpg` is the share picture; `favicon.ico`, `icon-192.png` and
+  `apple-touch-icon.png` are the site icon. These few small files live here, not in the release.
+- **Charity heading**: the "t" in Resurrection is `cross-t.svg`, his cross-carrying figure traced to a
+  white shape, sized off the font (`img.cross-t` in `style.css`).
+- "Let's Do Business" is `lets-do-business`; the old `let-s-do-business` address redirects there.
+- A new page with `--fs2` lines or a video tile running off its section gets cut off at the section edge:
+  keep `top + height` of every tile within 100%.
+
+`node server/scripts/test-empire-site.js` checks links, media, the form, the share tags and these fixes.
 
 **2026-12-19 updates (job #489):** contact email `tarellburrus@gmail.com` and Instagram in every page's footer (X is shown but
 not linked: no handle on file yet, link it in the footer's `.x` span); no phone number or phone field anywhere; Charity,

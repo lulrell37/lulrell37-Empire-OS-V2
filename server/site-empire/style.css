@@ -17,7 +17,7 @@ img, video { max-width: 100%; display: block; }
 .top nav a:hover, .top nav a[aria-current] { color: var(--gold); opacity: 1; }
 .burger { display: none; background: none; border: 0; padding: 8px; cursor: pointer; }
 .burger i { display: block; width: 24px; height: 2px; background: #fff; margin: 5px 0; }
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .burger { display: block; }
   .top nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch;
     background: #0b0b0b; padding: 12px 20px 20px; border-bottom: 1px solid var(--line); gap: 4px; }
@@ -105,6 +105,22 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 .lead h3 { margin: 0 0 6px; font-family: 'Cinzel', serif; color: var(--gold); }
 .btns { display: flex; justify-content: flex-end; gap: 8px; }
 .hp { position: absolute; left: -9999px; }
+
+/* Charity: the cross-carrying figure stands in for the "t" in "Resurrection".
+   An <img> sits on the text baseline; sized off the font so it scales with the word. */
+.el.tx img.cross-t { display: inline-block; height: .92em; width: auto; max-width: none; vertical-align: baseline; margin: 0 .02em 0 .04em; }
+.res-word { white-space: nowrap !important; }
+@media (max-width: 700px) { .cv > .el.tx.res-word { font-size: min(46px, 10vw); } }
+
+/* "Tarell Burrus" stays on one line next to the logo at every width; on laptop widths the
+   menu tightens up instead of pushing the name onto two lines. */
+.brand { flex-shrink: 0; }
+.brand span { white-space: nowrap; }
+.top nav { min-width: 0; }
+@media (min-width: 1181px) and (max-width: 1320px) {
+  .top nav { gap: 6px 12px; }
+  .top nav a { font-size: 12.5px; letter-spacing: .03em; }
+}
 
 /* footer: email + socials (every page) */
 .fwrap .social { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: center;
