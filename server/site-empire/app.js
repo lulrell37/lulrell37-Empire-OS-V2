@@ -30,6 +30,52 @@
       send(f).then(function () { if (f.closest('dialog')) setTimeout(function () { dlg.close(); }, 1400); });
     });
   });
+  // Home: "Tour the Empire" opens the map of buildings (also at #tour).
+  // The 3D city (tour3d.js + Three.js) loads only the first time the tour opens. No WebGL or a
+  // failed load = the place list under it is the tour (class "flat"), never a blank box.
+  var tour = document.getElementById('tourdlg');
+  var city = null, loading = false;
+  function flat(why) {
+    if (!tour) return;
+    tour.classList.add('flat');
+    var l = tour.querySelector('.tourload'); if (l) l.textContent = 'The 3D map can\'t run on this device. Pick a place below.';
+    if (window.console && why) console.warn('tour 3d:', why);
+  }
+  function webgl() {
+    try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; }
+  }
+  function startCity() {
+    if (city) { city.play(); return; }
+    if (loading || tour.classList.contains('flat')) return;
+    if (!webgl()) { flat('no webgl'); return; }
+    loading = true;
+    var load;
+    try { load = new Function('u', 'return import(u)'); } catch (e) { loading = false; flat('no module support'); return; }
+    load(new URL('tour3d.js', document.baseURI).href).then(function (m) {
+      city = m.start({ canvas: tour.querySelector('.tour3d'), labels: tour.querySelector('.tourlabels'), panel: tour.querySelector('.tourpanel'), onError: flat });
+      if (!city) { flat('renderer failed'); return; }
+      tour.classList.add('ready'); window.__tour = city;
+      if (tour.open) city.play();
+      var want = /^#tour=([a-z]+)$/.exec(location.hash); // #tour=church opens on that building
+      if (want) city.focus(want[1]);
+    }).catch(flat).then(function () { loading = false; });
+  }
+  function openTour() {
+    if (!tour) return;
+    if (tour.showModal) { if (!tour.open) tour.showModal(); } else tour.setAttribute('open', '');
+    startCity();
+  }
+  if (tour) {
+    tour.addEventListener('close', function () { if (city) city.pause(); });
+    tour.querySelectorAll('.tourlist a[data-b]').forEach(function (a) {
+      a.addEventListener('mouseenter', function () { if (city) city.hover(a.getAttribute('data-b')); });
+      a.addEventListener('mouseleave', function () { if (city) city.hover(null); });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-tour]')) { e.preventDefault(); openTour(); }
+  });
+  if (/^#tour(=[a-z]+)?$/.test(location.hash)) openTour();
   // Pause the motivation clips that aren't on screen.
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (es) {

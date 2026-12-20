@@ -23,3 +23,32 @@ pages 2, 5, 16, 20, 25, 29 and 46-53).
   Hand edits made here would be overwritten, so prefer editing the HTML.
 
 `node server/scripts/test-empire-site.js` checks links, media and the form.
+
+**2026-12-19 updates (job #489):** contact email `tarellburrus@gmail.com` and Instagram in every page's footer (X is shown but
+not linked: no handle on file yet, link it in the footer's `.x` span); no phone number or phone field anywhere; Charity,
+Church and Invest are in the top nav; Marketplace is out of the navigation (the page stays); the Church page's Bible study
+links a Telegram group (`#bible-study-link` in `church.html`, a labelled placeholder: change the href); Home has "Tour the
+Empire" (`#tourdlg`, also opens at `index.html#tour`). Every form sends the visitor a
+fixed "we got it" email from his linked Gmail (`sendConfirmation` in `routes/empireSite.js`: nothing the visitor typed goes in
+it, one per address a day, `EMPIRE_CONFIRM_PER_DAY` 150 in all; a failure logs `empire site failed: confirmation email: …`).
+The home page's Typeform newsletter embed is Typeform's own form and sends no confirmation from here.
+
+**2026-12-19, job #490:** the Church page's QR code is gone (he never supplied one; the Telegram link stays, still a
+placeholder) and the Empire OS section is gone from the site. "Tour the Empire" is now a real 3D city (`tour3d.js`, Three.js
+r170 vendored in `vendor/` under its MIT licence, loaded only when the tour opens): one building per place, the Empire Tower in
+the middle, low gold sun with soft shadows, lit windows, labels that are real links. Drag to turn, pinch or scroll to zoom, tap
+a building to fly to it, tap again or "Go inside" to open the page; `index.html#tour=church` opens on a building. To add a
+place: an entry in `PLACES` and a `case` in `build()` in `tour3d.js`, plus its chip in the list under the map in
+`index.html` (the test checks they match). No WebGL (or the script fails) = that list is the whole tour.
+
+**2026-12-19, job #491:** the tour was rebuilt from scratch as a real city, because he rejected the first one ("no cylinders,
+no boxes, no circles"). **No stock Three.js shapes anywhere**: every piece is modelled from a footprint or a profile
+(`ExtrudeGeometry`, `ShapeGeometry`, `LatheGeometry`, custom lofts); the test fails on any `THREE.BoxGeometry`,
+`CylinderGeometry`, `CircleGeometry`, `RingGeometry`, `SphereGeometry`… in the three files, and `__tour.audit()` in the browser
+lists every geometry type in the scene (`banned` must be empty). `tourkit.js` is the modelling kit (footprints, extrusions,
+cornices, hip and gable roofs, arches, columns, lathe-turned pieces, tree crowns, painted facade textures in metres, merging by
+material). `tourcity.js` is the city (street grid, kerbs, markings, crosswalks, cars, lamps, trees, the coastline with its
+seawall, and `building()` / `fillBlock()` for the ordinary blocks: shopfronts, setbacks, rowhouses, mansards, rooftop plant).
+`tour3d.js` places the 13 landmarks (each its own architecture: Art Deco tower, Gothic church, Greek-temple invest, corner
+bank, triumphal arch…), the plaza, mall, square, park and greens, the waterfront park and piers, and runs the camera (a close-up
+looks at a building's front from whichever side keeps the Empire Tower out of the way). Never add a stock shape: model it.
