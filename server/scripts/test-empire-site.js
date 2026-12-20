@@ -132,6 +132,12 @@ assert.ok(fs.existsSync(path.join(ROOT, 'marketplace.html')), 'the Marketplace p
   }
   // the check itself: a banned shape is caught, the names in the PRIMITIVES list are not
   assert.ok(BANNED.test('new THREE.CylinderGeometry(1, 1, 2)') && BANNED.test('new THREE.CircleGeometry(4)') && !BANNED.test("['BoxGeometry', 'CylinderGeometry']") && !BANNED.test('new THREE.ExtrudeGeometry(s)'), 'the primitive check catches stock shapes only');
+  // Job #497 (owner, 2026-12-19): he approved the SECOND city (#491, commit 49bff67, built in
+  // tourkit.js / tourcity.js) and rejected the third (#492's Poly Haven kit loaded as a .glb). The
+  // approved one stays until he says otherwise: merging #492 or its kit loader back fails here.
+  assert.ok(fs.existsSync(path.join(ROOT, 'tourkit.js')) && src.includes("from './tourkit.js'"), 'the approved city (#491) is built from tourkit.js');
+  assert.ok(!/KIT_FILE|GLTFLoader|\.glb\b/.test(src.replace(/\/\/[^\n]*/g, '')), 'the rejected third city (#492, .glb kit) is not back in tour3d.js');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'vendor', 'GLTFLoader.js')), 'the rejected third city\'s GLTF loader is not back');
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   assert.ok(app.includes('data-tour') && app.includes('tour3d.js') && app.includes("classList.add('flat')"), 'app.js opens the 3D tour and falls back to the list');
   assert.ok(!/(^|[^.\w])import\s*\(/.test(app.replace("'return import(u)'", '')), 'app.js has no bare import() an old browser would choke on (forms must keep working)');
