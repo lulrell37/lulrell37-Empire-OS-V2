@@ -29,7 +29,8 @@ assert(!P.OUT.includes(`${path.sep}server${path.sep}`), 'preview lives outside s
 
 // The single page: everything inside, nothing linked, the shop answered from the snapshot.
 const files = { 'styles.css': 'body{color:red}', 'site.js': "var x='</script>';fetch('api/products')", 'case-mark-11-24.svg': '<svg id="c"/>',
-  'logo.jpg': Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]), 'favicon.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]) };
+  'logo.jpg': Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]), 'logo-square.jpg': Buffer.from([0xff, 0xd8, 0xff, 4]),
+  'favicon.ico': Buffer.from([0, 0, 1, 0]), 'favicon-32.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]), 'favicon-192.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 2]), 'apple-touch-icon.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 3]) };
 const one = P.singleFile(out, files, { items: [{ title: 'Dove </script> Logo' }] });
 assert(!/(src|href)="(?!https?:|data:|#|mailto:)/.test(one), 'no page file is linked');
 assert(!one.includes('href="styles.css"') && !one.includes('src="site.js"'), 'styles and script are inside');
@@ -38,7 +39,7 @@ assert(one.indexOf("String(u)==='api/products'") < one.indexOf("var x="), 'the s
 assert(one.indexOf(P.FORM_STUB) > -1, 'forms still answer that it is a preview');
 assert(one.includes(P.RIBBON), 'preview ribbon kept');
 assert(/data:image\/svg\+xml;base64,/.test(one) && /data:image\/jpeg;base64,/.test(one) && /data:image\/png;base64,/.test(one), 'pictures are inside');
-assert(!one.includes('"logo.jpg"') && !one.includes('"favicon.png"') && !one.includes('"logo.svg"'), 'his logo and tab icon are inside, not linked');
+for (const f of [...Object.keys(P.PICS), 'logo.svg']) assert(!one.includes(`"${f}"`), `${f} is inside, not linked`);
 assert.throws(() => P.singleFile(out, { ...files, 'logo.jpg': undefined }, { items: [{}] }), /logo\.jpg missing/, 'a missing logo is refused, never a broken picture');
 assert(/pointer-events:none/.test(P.RIBBON), 'the preview ribbon never takes a tap meant for a button under it');
 assert.throws(() => P.singleFile(out, { ...files, 'site.js': '' }, { items: [{}] }), /missing/, 'a missing piece is refused');

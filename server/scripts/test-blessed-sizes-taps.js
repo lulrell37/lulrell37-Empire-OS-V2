@@ -63,14 +63,18 @@ assert.match(P.RIBBON, /pointer-events:none/, 'the preview ribbon never swallows
 // 5. His logo: header, story and footer, tab icon; the placeholder is gone; the files are real and servable.
 const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
 assert.ok(!html.includes('logo.svg') && !fs.existsSync(path.join(SITE, 'logo.svg')), 'placeholder logo gone');
-assert.strictEqual((html.match(/src="logo\.jpg"/g) || []).length, 3, 'logo in header, story and footer');
-assert.match(html, /<link rel="icon" href="favicon\.png" type="image\/png">/);
+assert.strictEqual((html.match(/src="logo\.jpg"/g) || []).length, 2, 'logo in header and footer');
+assert.strictEqual((html.match(/src="logo-square\.jpg"/g) || []).length, 1, 'logo in the story');
+assert.match(html, /<link rel="icon" href="favicon-32\.png" type="image\/png" sizes="32x32">/);
+// His second photo (the B and the words readable) replaced the one on black, where the lettering vanished: never back.
+assert.ok(!html.includes('"favicon.png"') && !fs.existsSync(path.join(SITE, 'favicon.png')), 'the older black-background icon is gone');
+assert.ok(!/\.logo[^}]*background: #000/.test(fs.readFileSync(path.join(SITE, 'styles.css'), 'utf8')), 'the logo sits on white, not black');
 const jpg = fs.readFileSync(path.join(SITE, 'logo.jpg'));
-const png = fs.readFileSync(path.join(SITE, 'favicon.png'));
+const png = fs.readFileSync(path.join(SITE, 'favicon-32.png'));
 assert.ok(jpg[0] === 0xff && jpg[1] === 0xd8 && jpg.length < 120 * 1024, 'logo.jpg is a small real JPEG');
-assert.ok(png.slice(1, 4).toString() === 'PNG' && png.length < 60 * 1024, 'favicon.png is a small real PNG');
+assert.ok(png.slice(1, 4).toString() === 'PNG' && png.length < 60 * 1024, 'favicon-32.png is a small real PNG');
 const route = fs.readFileSync(path.join(__dirname, '..', 'routes', 'blessedSite.js'), 'utf8');
 const PUBLIC = new RegExp(route.match(/const PUBLIC = \/(.+)\/;/)[1]);
-assert.ok(PUBLIC.test('/logo.jpg') && PUBLIC.test('/favicon.png'), 'the server serves both');
+assert.ok(PUBLIC.test('/logo.jpg') && PUBLIC.test('/logo-square.jpg') && PUBLIC.test('/favicon-32.png') && PUBLIC.test('/favicon.ico'), 'the server serves them all');
 assert.ok(single.includes('data:image/jpeg;base64,') && single.includes('data:image/png;base64,'), 'the single preview page carries the logo and tab icon inside');
 console.log('test-blessed-sizes-taps: ok');

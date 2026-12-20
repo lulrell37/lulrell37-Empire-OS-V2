@@ -139,10 +139,13 @@ a.soon:hover { text-decoration: underline; }
 .product-card .look { flex: 0 0 auto; width: 4.2rem; padding: .25rem; border: 1px solid rgba(243,237,226,.18); border-radius: 10px; background: var(--ink); color: var(--muted); font: inherit; font-size: .68rem; line-height: 1.2; cursor: pointer; text-align: center; }
 .product-card .look img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; background: #f4f1ec; margin-bottom: .2rem; }
 .product-card .look.on { border-color: var(--gold, #c9a45c); color: var(--cream); }
-/* His logo (2026-12-20): a square picture on black, shown rounded. */
-.brand img.logo { border-radius: 8px; object-fit: cover; background: #000; }
-.art img.logo-big { width: 78%; border-radius: 18px; }
 /* Every shop control is a real, tappable button / picker with a finger-sized target (owner, 2026-12-20: "not clickable"). */
 .product-card .btn, .product-card select, .product-card .look { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: rgba(216,180,106,.25); }
 .product-card .btn:disabled { cursor: not-allowed; }
 .card a.soon { display: inline-block; padding: .35rem 0; }
+
+/* His real logo (white base): shown on its own white tile so it reads on the dark pages. */
+.brand img.logo { height: 56px; width: auto; background: #fff; border-radius: 8px; padding: 2px 4px; }
+.foot .brand img.logo { height: 38px; }
+.art img.logo-square { width: 70%; height: auto; border-radius: 18px; background: #fff; }
+@media (max-width: 760px) { .brand img.logo { height: 40px; } }

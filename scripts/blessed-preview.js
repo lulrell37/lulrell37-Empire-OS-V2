@@ -26,7 +26,8 @@ const SHOP = require(path.join(ROOT, 'server', 'blessedShop.js'));
 const SINGLE = path.join(ROOT, 'preview', 'blessed-visionary.html');
 const COPY = ['index.html', 'styles.css', 'site.js', 'case-mark-11-24.svg'];
 // His logo and tab icon are pictures (owner, 2026-12-20): copied as bytes, put inside the single page as data: addresses.
-const PICS = { 'logo.jpg': 'image/jpeg', 'favicon.png': 'image/png' };
+const PICS = { 'logo.jpg': 'image/jpeg', 'logo-square.jpg': 'image/jpeg', 'favicon.ico': 'image/x-icon', 'favicon-32.png': 'image/png',
+  'favicon-192.png': 'image/png', 'apple-touch-icon.png': 'image/png' };
 
 // pointer-events:none: the ribbon sits over the bottom of the screen and must never take a tap meant for a button under it.
 const RIBBON = '<div class="bv-preview" style="position:fixed;z-index:9999;left:0;right:0;bottom:0;padding:6px 10px;pointer-events:none;'

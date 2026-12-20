@@ -26,6 +26,14 @@ assert.ok(!/tarotbursts/i.test(html), 'never the misheard email');
 assert.ok(!/etsy\.com\/listing\/4628223731/.test(html), 'no link to the Etsy draft (a draft is a dead page to the public)');
 assert.ok(!/zodiac/i.test(html), 'one God-focused brand, no zodiac');
 assert.ok(!/\$\d+\.00\b/.test(html), 'no round-number pricing');
+// His real logo (2026-12-20, the B + dove photo): header, footer, Our Story and the tab / home-screen icon; the old star placeholder is gone.
+assert.ok(!/logo\.svg|data-placeholder="logo"/.test(html), 'no placeholder logo left on the page');
+assert.match(html, /<header[\s\S]*?<img class="logo" src="logo\.jpg"[\s\S]*?<\/header>/, 'header shows his logo');
+assert.match(html, /<link rel="icon" href="favicon\.ico"/); assert.match(html, /<link rel="icon" href="favicon-32\.png"/); assert.match(html, /<link rel="apple-touch-icon" href="apple-touch-icon\.png"/);
+for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png']) {
+  const b = fs.readFileSync(path.join(ROOT, f));
+  assert.ok(b.length > 500 && b.length < 120000, `${f} is a real, small image (${b.length} bytes)`);
+}
 const svg = fs.readFileSync(path.join(ROOT, 'case-mark-11-24.svg'), 'utf8');
 assert.match(svg, /MARK 11:24/); assert.ok(!/<script|on\w+=/i.test(svg), 'the case picture has no script');
 
@@ -61,6 +69,8 @@ const srv = app.listen(0, async () => {
     r = await fetch(`${base}/blessed`, { redirect: 'manual' }); assert.strictEqual(r.status, 301); assert.strictEqual(r.headers.get('location'), '/blessed/');
     r = await fetch(`${base}/blessed/styles.css`); assert.strictEqual(r.status, 200);
     r = await fetch(`${base}/blessed/case-mark-11-24.svg`); assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /svg/);
+    for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png']) { r = await fetch(`${base}/blessed/${f}`); assert.strictEqual(r.status, 200, f); assert.match(r.headers.get('content-type'), /image/, f); }
+    r = await asHost('/favicon.ico', 'blessedvisionary.com'); assert.strictEqual(r.status, 200, 'the tab icon is at the brand domain root too'); assert.match(r.headers.get('content-type'), /icon/);
     r = await fetch(`${base}/blessed/README.md`); assert.strictEqual(r.status, 404, 'README not served');
     r = await fetch(`${base}/blessed/..%2Froutes%2FblessedSite.js`); assert.strictEqual(r.status, 404, 'no way out of the folder');
     // The domain gets the site at its root, www too, any case.
