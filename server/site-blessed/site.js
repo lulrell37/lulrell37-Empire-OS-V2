@@ -45,8 +45,12 @@
     var c = el('article', 'card product-card');
     var pic = el('div', 'shot');
     var imgs = (p.images || []).filter(okImg);
-    if (imgs[0]) { var im = el('img'); im.src = imgs[0]; im.alt = p.title; im.loading = 'lazy'; pic.appendChild(im);
-      if (imgs[1]) { pic.addEventListener('mouseenter', function () { im.src = imgs[1]; }); pic.addEventListener('mouseleave', function () { im.src = imgs[0]; }); } }
+    // The photo follows the color (and back print) picked: each variant carries its own Printify mockup.
+    var shown = imgs[0] || '';
+    var im = el('img'); im.alt = p.title; im.loading = 'lazy';
+    if (shown) { im.src = shown; pic.appendChild(im); }
+    var show = function (u) { if (!okImg(u)) return; shown = u; im.src = u; if (!im.parentNode) pic.appendChild(im); };
+    if (imgs[1]) { pic.addEventListener('mouseenter', function () { if (shown === imgs[0]) im.src = imgs[1]; }); pic.addEventListener('mouseleave', function () { if (shown) im.src = shown; }); }
     c.appendChild(pic);
     c.appendChild(el('h3', null, String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title));
     if (p.description) String(p.description).split(/\n\s*\n/).forEach(function (t) { c.appendChild(el('p', 'desc', t.trim())); });
@@ -55,6 +59,31 @@
     var cols = named(p.colors), bks = named(p.backs);
     if (cols.length) c.appendChild(el('p', 'colors', (cols.length > 1 ? 'Colors: ' : 'Color: ') + cols.join(' · ')));
     if (bks.length) c.appendChild(el('p', 'colors', 'Back print: ' + bks.join(' · ')));
+    // Every colorway as a small picture, so each one is seen without opening a dropdown (owner, 2026-12-20).
+    var looks = [];
+    (p.variants || []).forEach(function (v) {
+      if (!okImg(v.image)) return;
+      var k = (v.color || '') + '|' + (v.back || '');
+      if (!looks.some(function (l) { return l.k === k; })) looks.push({ k: k, color: v.color || '', back: v.back || '', src: v.image });
+    });
+    var thumbs = null;
+    if (looks.length > 1) {
+      thumbs = el('div', 'looks');
+      looks.forEach(function (l) {
+        var b = el('button', 'look'); b.type = 'button';
+        var name = [l.color, l.back ? l.back + ' back' : ''].filter(Boolean).join(' · ');
+        b.setAttribute('aria-label', name); b.title = name;
+        var t = el('img'); t.src = l.src; t.alt = name; t.loading = 'lazy'; b.appendChild(t);
+        b.appendChild(el('span', null, name));
+        b.addEventListener('click', function () {
+          if (colorSel && l.color) colorSel.value = l.color;
+          if (backSel && l.back) backSel.value = l.back;
+          sync(); show(l.src);
+        });
+        l.btn = b; thumbs.appendChild(b);
+      });
+      c.appendChild(thumbs);
+    }
     var price = el('p', 'price', p.priceMax > p.price ? 'From ' + money(p.price) : money(p.price));
     c.appendChild(price);
     var vs = p.variants || [];
@@ -67,7 +96,14 @@
     if (row.children.length) c.appendChild(row);
     var msg = el('p', 'msg');
     var current = function () { return pick(colorSel ? colorSel.value : null, sizeSel ? sizeSel.value : null, backSel ? backSel.value : null); };
-    var sync = function () { var v = current(); price.textContent = v ? money(v.price) : 'Not available in that combination'; buy.disabled = !v || !checkoutOpen; };
+    var sync = function () {
+      var v = current(); price.textContent = v ? money(v.price) : 'Not available in that combination'; buy.disabled = !v || !checkoutOpen;
+      // The picture of the color / back picked, whatever the size (a size can be missing a photo).
+      var look = pick(colorSel ? colorSel.value : null, null, backSel ? backSel.value : null);
+      var src = (v && okImg(v.image)) ? v.image : (look && okImg(look.image) ? look.image : '');
+      if (src) show(src);
+      looks.forEach(function (l) { if (l.btn) l.btn.classList.toggle('on', l.src === shown); });
+    };
     var buy = el('button', 'btn', checkoutOpen ? 'Buy now' : 'Coming soon');
     buy.type = 'button';
     buy.addEventListener('click', function () {

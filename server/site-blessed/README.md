@@ -12,6 +12,10 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
 - Shirts are in `shirts.json` (titles exactly as he named them). Each is made of his Printify products:
   the listed `printify` ids (with the back print each carries) plus any product whose title holds the
   shirt's `match` words. Prices, sizes, colors and mockups come live from Printify (10-min cache).
+- Every colorway shows its own photo (owner, 2026-12-20: "I need all the shirts on there"): each variant carries the
+  Printify mockup tagged with its id (`shape`; a back-print colorway like the Basic Tee's pink / green head shows its
+  back mockup; no tag = read from the mockup address, `fillVariantImages`), the card's photo follows the color picked,
+  and a row of small pictures under the description shows every colorway at once.
 - Descriptions are read live from the Drive note "Blessed Visionary — Shirt Descriptions" (S.C.R.I.B.E.'s);
   the copy in `shirts.json` is used only when the note can't be read.
 - SHOWN by default since job #494 (his order 2026-12-19: "take it from draft status and turn it into showing
@@ -33,10 +37,11 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
 - `case-mark-11-24.svg` is a drawn stand-in for the case photo.
 - Tees / Hoodies / Accessories collection boxes.
 
-Tests: `node server/scripts/test-blessed-site.js`, `node server/scripts/test-blessed-shop.js`.
+Tests: `node server/scripts/test-blessed-site.js`, `node server/scripts/test-blessed-shop.js`, `node server/scripts/test-blessed-colorway-photos.js`.
 
 ## Preview link (before it ships)
-`node scripts/blessed-preview.js` (needs `PRINTIFY_TOKEN`, or `--products file.json`; `--note` = S.C.R.I.B.E.'s
+`node scripts/blessed-preview.js` (needs `PRINTIFY_TOKEN`, or `--products file.json`, or `--live file.json` = the live
+server's own `/blessed/api/products` answer, e.g. `node scripts/empire-api.js GET /blessed/api/products > f.json` from a job; `--note` = S.C.R.I.B.E.'s
 description note text) writes `preview/blessed-visionary/`: these page files plus a snapshot of `api/products`
 made with `blessedShop.js`'s own code, a "Preview" ribbon, forms that send nothing, and ONE self-contained page,
 `preview/blessed-visionary.html` (styles, script, pictures and the shirts inside; `--single` rebuilds just it).
