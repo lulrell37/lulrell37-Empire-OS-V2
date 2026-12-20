@@ -55,6 +55,28 @@ function rankImg(src) {
   return 5;
 }
 
+// Sizes stop at XL (owner, 2026-12-20: "only offer sizes up through XL"): 2XL, XXL, 3XL, 4XL, 5XL and every
+// bigger size (and its tall cut) is taken off every shirt, read from Printify's own size names, so a shirt added later
+// gets the same. A product with no size (a phone case) and sizes up to XL (XS, S, M, L, XL, XL Tall) are untouched.
+const sizeKey = (s) => String(s || '').toLowerCase().replace(/[\s._-]+/g, '');
+function sizeAllowed(size) {
+  const k = sizeKey(size);
+  if (!k) return true;
+  // 2XL / 2X / XXL / XXXL / 2XLarge / "extra extra large" / "double XL", and their tall cuts (2XLT, XXL Tall).
+  return !/^(?:[2-9]x(?!s)|x{2,}l|extraextra|doublex|triplex)/.test(k);
+}
+const SIZE_ORDER = ['xxs', '2xs', 'xs', 's', 'm', 'l', 'xl'];
+const sizeRank = (s) => {
+  const k = sizeKey(s).replace(/tall$|t$/, '');
+  const named = { small: 's', medium: 'm', large: 'l', xlarge: 'xl', extralarge: 'xl', xsmall: 'xs', extrasmall: 'xs' };
+  const i = SIZE_ORDER.indexOf(named[k] || k);
+  return i < 0 ? 99 : i;
+};
+// XS, S, M, L, XL in that order (Printify lists them as the variants come: "M, S, L, XL"); unknown names keep their place after.
+function sortSizes(list) {
+  return list.map((s, i) => ({ s, i, r: sizeRank(s) })).sort((a, b) => (a.r - b.r) || (a.i - b.i)).map((x) => x.s);
+}
+
 // Printify product → what the page may see. No cost, no blueprint or provider ids.
 function shape(p) {
   const opts = Array.isArray(p.options) ? p.options : [];
@@ -71,7 +93,8 @@ function shape(p) {
         else if (/size/.test(kind)) o.size = valueName.get(id);
       }
       return o;
-    });
+    })
+    .filter((v) => sizeAllowed(v.size));
   if (!variants.length) return null;
   const enabled = new Set(variants.map((v) => v.id));
   const imgs = (Array.isArray(p.images) ? p.images : [])
@@ -99,7 +122,7 @@ function shape(p) {
   for (const v of variants) { const o = ownImg.get(v.id); if (o) v.image = o.src; if (ownBack.has(v.id)) v.imageBack = ownBack.get(v.id); }
   const prices = variants.map((v) => v.price);
   const colors = [...new Set(variants.map((v) => v.color).filter(Boolean))];
-  const sizes = [...new Set(variants.map((v) => v.size).filter(Boolean))];
+  const sizes = sortSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]);
   const handle = p.external && String(p.external.handle || '');
   return {
     id: String(p.id), title: String(p.title).trim(), description: stripHtml(p.description).slice(0, 1200),
@@ -213,7 +236,7 @@ function merge(sh, prods, copy) {
     id: String(sh.key), title: String(sh.title), description: copy || '',
     images: [...new Set(parts.flatMap((x) => x.s.images))].slice(0, 6),
     price: Math.min(...prices), priceMax: Math.max(...prices),
-    colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: [...new Set(variants.map((v) => v.size).filter(Boolean))],
+    colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: sortSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]),
     variants, etsy: (parts.find((x) => x.s.etsy) || { s: {} }).s.etsy || '',
   });
 }
@@ -517,4 +540,4 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
 }
 const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it.';
 
-module.exports = { fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };
+module.exports = { sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };

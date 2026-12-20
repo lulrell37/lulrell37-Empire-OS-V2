@@ -97,17 +97,32 @@
     var msg = el('p', 'msg');
     var current = function () { return pick(colorSel ? colorSel.value : null, sizeSel ? sizeSel.value : null, backSel ? backSel.value : null); };
     var sync = function () {
-      var v = current(); price.textContent = v ? money(v.price) : 'Not available in that combination'; buy.disabled = !v || !checkoutOpen;
+      // Never a dead button (owner, 2026-12-20: "not clickable"): with checkout closed it still answers a tap (see below).
+      var v = current(); price.textContent = v ? money(v.price) : 'Not available in that combination'; buy.disabled = !v;
       // The picture of the color / back picked, whatever the size (a size can be missing a photo).
       var look = pick(colorSel ? colorSel.value : null, null, backSel ? backSel.value : null);
       var src = (v && okImg(v.image)) ? v.image : (look && okImg(look.image) ? look.image : '');
       if (src) show(src);
       looks.forEach(function (l) { if (l.btn) l.btn.classList.toggle('on', l.src === shown); });
     };
-    var buy = el('button', 'btn', checkoutOpen ? 'Buy now' : 'Coming soon');
+    var buy = el('button', 'btn', checkoutOpen ? 'Buy now' : 'Coming soon · Notify me');
     buy.type = 'button';
     buy.addEventListener('click', function () {
       var v = current(); if (!v) return;
+      if (!checkoutOpen) {
+        // Checkout isn't open yet: say so and take them to the email list, so the tap always does something.
+        var what = [v.color, v.back ? v.back + ' back' : '', v.size].filter(Boolean).join(', ');
+        msg.textContent = "Checkout isn't open yet. Add your email below and we'll tell you the moment "
+          + (String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title) + (what ? ' (' + what + ')' : '') + ' is ready.';
+        var drop = document.getElementById('drop');
+        if (drop) {
+          drop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          var dm = drop.querySelector('.msg'); if (dm) dm.textContent = msg.textContent;
+          var mail = drop.querySelector('input[type="email"]');
+          if (mail) setTimeout(function () { try { mail.focus({ preventScroll: true }); } catch (e) { mail.focus(); } }, 600);
+        }
+        return;
+      }
       buy.disabled = true; msg.textContent = 'Opening checkout…';
       fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: p.id, variant: v.id, from: v.product, qty: 1 }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !/^https:\/\/checkout\.stripe\.com\//.test(String(j.url || ''))) throw new Error(j.error || 'failed'); location.href = j.url; }); })
@@ -117,7 +132,6 @@
     if (sizeSel) sizeSel.addEventListener('change', sync);
     if (backSel) backSel.addEventListener('change', sync);
     c.appendChild(buy);
-    if (!checkoutOpen) { var join = el('a', 'soon', 'Join the list to hear when it opens'); join.href = '#drop'; c.appendChild(join); }
     if (/^https:\/\/(www\.)?etsy\.com\/listing\/\d+/i.test(String(p.etsy || ''))) { var e = el('a', 'soon', 'Also on Etsy'); e.href = p.etsy; e.target = '_blank'; e.rel = 'noopener'; c.appendChild(e); }
     c.appendChild(msg);
     sync();

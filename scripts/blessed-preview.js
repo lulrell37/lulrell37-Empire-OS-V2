@@ -24,9 +24,12 @@ const SRC = path.join(ROOT, 'server', 'site-blessed');
 const OUT = path.join(ROOT, 'preview', 'blessed-visionary');
 const SHOP = require(path.join(ROOT, 'server', 'blessedShop.js'));
 const SINGLE = path.join(ROOT, 'preview', 'blessed-visionary.html');
-const COPY = ['index.html', 'styles.css', 'site.js', 'logo.svg', 'case-mark-11-24.svg'];
+const COPY = ['index.html', 'styles.css', 'site.js', 'case-mark-11-24.svg'];
+// His logo and tab icon are pictures (owner, 2026-12-20): copied as bytes, put inside the single page as data: addresses.
+const PICS = { 'logo.jpg': 'image/jpeg', 'favicon.png': 'image/png' };
 
-const RIBBON = '<div class="bv-preview" style="position:fixed;z-index:9999;left:0;right:0;bottom:0;padding:6px 10px;'
+// pointer-events:none: the ribbon sits over the bottom of the screen and must never take a tap meant for a button under it.
+const RIBBON = '<div class="bv-preview" style="position:fixed;z-index:9999;left:0;right:0;bottom:0;padding:6px 10px;pointer-events:none;'
   + 'background:#111;color:#f5f0e6;font:500 12px/1.4 Inter,system-ui,sans-serif;text-align:center;opacity:.92">'
   + 'Preview of the Blessed Visionary site, not live yet. Forms here don\'t send anything.</div>';
 // The forms post to api/form, which a static preview doesn't have: answer "preview" instead of failing.
@@ -65,9 +68,11 @@ function previewHtml(html) {
 // One self-contained page (styles, script, pictures and the shirt snapshot all inside), so any host
 // that serves a single HTML file shows the whole site: no other file to fetch, nothing cross-origin.
 function dataUri(svg) { return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`; }
+function picUri(buf, type) { return `data:${type};base64,${Buffer.from(buf).toString('base64')}`; }
 function singleFile(html, files, products) {
-  const need = ['styles.css', 'site.js', 'logo.svg', 'case-mark-11-24.svg'];
+  const need = ['styles.css', 'site.js', 'case-mark-11-24.svg'];
   for (const f of need) if (typeof files[f] !== 'string' || !files[f]) throw new Error(`single file: ${f} missing`);
+  for (const f of Object.keys(PICS)) if (html.includes(`"${f}"`) && !(Buffer.isBuffer(files[f]) && files[f].length)) throw new Error(`single file: ${f} missing`);
   if (!products || !Array.isArray(products.items) || !products.items.length) throw new Error('single file: no shirts in the snapshot');
   if (!html.includes('<link rel="stylesheet" href="styles.css">') || !html.includes('<script src="site.js"></script>')) {
     throw new Error('index.html changed shape: no styles.css link or site.js script');
@@ -80,7 +85,8 @@ function singleFile(html, files, products) {
   let out = html
     .replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${safe(files['styles.css'])}\n</style>`)
     .replace('<script src="site.js"></script>', () => `${shop}\n<script>\n${safe(files['site.js'])}\n</script>`);
-  for (const f of ['logo.svg', 'case-mark-11-24.svg']) out = out.split(`"${f}"`).join(`"${dataUri(files[f])}"`);
+  for (const f of ['logo.svg', 'case-mark-11-24.svg']) if (typeof files[f] === 'string') out = out.split(`"${f}"`).join(`"${dataUri(files[f])}"`);
+  for (const [f, type] of Object.entries(PICS)) if (Buffer.isBuffer(files[f])) out = out.split(`"${f}"`).join(`"${picUri(files[f], type)}"`);
   if (/(src|href)="(?!https?:|data:|#|mailto:)[^"]+"/.test(out)) throw new Error('single file: a page file is still linked');
   return out;
 }
@@ -99,14 +105,23 @@ function snapshot(all, noteText) {
 // never a cost; checkout closed and no Etsy link, as in every preview.
 const okImg = (u) => /^https:\/\/images(-api)?\.printify\.com\//i.test(String(u || ''));
 function fromLive(body) {
-  const items = (body && Array.isArray(body.items) ? body.items : []).map((x) => SHOP.fillVariantImages({
-    id: String(x.id), title: String(x.title), description: String(x.description || ''),
-    images: (x.images || []).filter(okImg), price: x.price, priceMax: x.priceMax,
-    colors: x.colors || [], backs: x.backs || [], sizes: x.sizes || [],
-    variants: (x.variants || []).map((v) => ({ id: v.id, price: v.price, title: v.title, color: v.color, size: v.size, product: v.product,
-      ...(v.back ? { back: v.back } : {}), ...(okImg(v.image) ? { image: v.image } : {}) })),
-    etsy: '',
-  }));
+  // Sizes stop at XL here too (the live server may still be on code from before the cap): the variants, sizes, colors
+  // and prices are worked out again from the variants that are left, with the server's own rule (SHOP.sizeAllowed).
+  const items = (body && Array.isArray(body.items) ? body.items : []).map((x) => {
+    const variants = (x.variants || []).filter((v) => SHOP.sizeAllowed(v.size))
+      .map((v) => ({ id: v.id, price: v.price, title: v.title, color: v.color, size: v.size, product: v.product,
+        ...(v.back ? { back: v.back } : {}), ...(okImg(v.image) ? { image: v.image } : {}) }));
+    if (!variants.length) return null;
+    const prices = variants.map((v) => Number(v.price)).filter((n) => n > 0);
+    const uniq = (k) => [...new Set(variants.map((v) => v[k]).filter(Boolean))];
+    const keep = (list, have) => (list || []).filter((c) => have.includes(c)).concat(have.filter((c) => !(list || []).includes(c)));
+    return SHOP.fillVariantImages({
+      id: String(x.id), title: String(x.title), description: String(x.description || ''),
+      images: (x.images || []).filter(okImg), price: Math.min(...prices), priceMax: Math.max(...prices),
+      colors: keep(x.colors, uniq('color')), backs: keep(x.backs, uniq('back')), sizes: SHOP.sortSizes(uniq('size')),
+      variants, etsy: '',
+    });
+  }).filter(Boolean);
   return { items, checkout: false, fromNote: 0 };
 }
 
@@ -114,6 +129,7 @@ function fromLive(body) {
 function writeSingle() {
   const files = {};
   for (const f of COPY) files[f] = fs.readFileSync(path.join(OUT, f), 'utf8');
+  for (const f of Object.keys(PICS)) if (fs.existsSync(path.join(OUT, f))) files[f] = fs.readFileSync(path.join(OUT, f));
   const products = JSON.parse(fs.readFileSync(path.join(OUT, 'api', 'products'), 'utf8'));
   fs.writeFileSync(SINGLE, singleFile(files['index.html'], files, products));
   console.log(`single page: ${path.relative(ROOT, SINGLE)} (${products.items.length} shirts inside)`);
@@ -136,10 +152,11 @@ async function main() {
     const body = fs.readFileSync(src, 'utf8');
     fs.writeFileSync(path.join(OUT, f), f === 'index.html' ? previewHtml(body) : body);
   }
+  for (const f of Object.keys(PICS)) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
   fs.writeFileSync(path.join(OUT, 'api', 'products'), JSON.stringify({ items: snap.items, checkout: false }, null, 1));
   writeSingle();
   console.log(`preview: ${snap.items.length} shirts (${snap.items.map((x) => x.title).join(', ')}); descriptions from the note: ${snap.fromNote}`);
 }
 
 if (require.main === module) main().catch((e) => { console.error('blessed preview failed:', e.message); process.exit(1); });
-module.exports = { fromLive, previewHtml, snapshot, singleFile, SINGLE, RIBBON, FORM_STUB, OUT };
+module.exports = { PICS, fromLive, previewHtml, snapshot, singleFile, SINGLE, RIBBON, FORM_STUB, OUT };

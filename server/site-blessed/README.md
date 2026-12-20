@@ -33,7 +33,7 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
   27648841 (where his shirts are), else one named Blessed Visionary, else his Etsy-connected one. Orders are recorded in `app_settings.blessed_orders`.
 
 ## Placeholders still to swap
-- `logo.svg` (also the tab icon) and the five colors at the top of `styles.css`.
+- (his real logo is in now: `logo.jpg`, tab icon `favicon.png`, from his photo 2026-12-20) and the five colors at the top of `styles.css`.
 - `case-mark-11-24.svg` is a drawn stand-in for the case photo.
 - Tees / Hoodies / Accessories collection boxes.
 

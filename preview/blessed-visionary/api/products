@@ -10,7 +10,7 @@
     "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/102001/blessed-visionary-doves-fly-white-tee.jpg?camera_label=folded",
     "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/127735/blessed-visionary-doves-fly-white-tee.jpg?camera_label=folded-2"
    ],
-   "price": 1793,
+   "price": 2499,
    "priceMax": 2499,
    "colors": [
     "Black",
@@ -18,14 +18,10 @@
    ],
    "backs": [],
    "sizes": [
-    "M",
     "S",
+    "M",
     "L",
-    "XL",
-    "2XL",
-    "3XL",
-    "4XL",
-    "5XL"
+    "XL"
    ],
    "variants": [
     {
@@ -65,42 +61,6 @@
      "image": "https://images.printify.com/mockup/6b244991d86520eb000e64ff/12124/102005/copy-of-unisex-heavy-cotton-tee.jpg?camera_label=front-2"
     },
     {
-     "id": 12128,
-     "price": 1793,
-     "title": "Black / 2XL",
-     "color": "Black",
-     "size": "2XL",
-     "product": "6b244991d86520eb000e64ff",
-     "image": "https://images.printify.com/mockup/6b244991d86520eb000e64ff/12124/102005/copy-of-unisex-heavy-cotton-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12129,
-     "price": 1954,
-     "title": "Black / 3XL",
-     "color": "Black",
-     "size": "3XL",
-     "product": "6b244991d86520eb000e64ff",
-     "image": "https://images.printify.com/mockup/6b244991d86520eb000e64ff/12124/102005/copy-of-unisex-heavy-cotton-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24039,
-     "price": 2034,
-     "title": "Black / 4XL",
-     "color": "Black",
-     "size": "4XL",
-     "product": "6b244991d86520eb000e64ff",
-     "image": "https://images.printify.com/mockup/6b244991d86520eb000e64ff/12124/102005/copy-of-unisex-heavy-cotton-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24171,
-     "price": 2031,
-     "title": "Black / 5XL",
-     "color": "Black",
-     "size": "5XL",
-     "product": "6b244991d86520eb000e64ff",
-     "image": "https://images.printify.com/mockup/6b244991d86520eb000e64ff/12124/102005/copy-of-unisex-heavy-cotton-tee.jpg?camera_label=front-2"
-    },
-    {
      "id": 12102,
      "price": 2499,
      "title": "White / S",
@@ -133,42 +93,6 @@
      "title": "White / M",
      "color": "White",
      "size": "M",
-     "product": "6b19d8ef7ff30dba390090bf",
-     "image": "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/102005/blessed-visionary-doves-fly-white-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12104,
-     "price": 2499,
-     "title": "White / 2XL",
-     "color": "White",
-     "size": "2XL",
-     "product": "6b19d8ef7ff30dba390090bf",
-     "image": "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/102005/blessed-visionary-doves-fly-white-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12105,
-     "price": 2499,
-     "title": "White / 3XL",
-     "color": "White",
-     "size": "3XL",
-     "product": "6b19d8ef7ff30dba390090bf",
-     "image": "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/102005/blessed-visionary-doves-fly-white-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24031,
-     "price": 2499,
-     "title": "White / 4XL",
-     "color": "White",
-     "size": "4XL",
-     "product": "6b19d8ef7ff30dba390090bf",
-     "image": "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/102005/blessed-visionary-doves-fly-white-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24164,
-     "price": 2499,
-     "title": "White / 5XL",
-     "color": "White",
-     "size": "5XL",
      "product": "6b19d8ef7ff30dba390090bf",
      "image": "https://images.printify.com/mockup/6b19d8ef7ff30dba390090bf/12100/102005/blessed-visionary-doves-fly-white-tee.jpg?camera_label=front-2"
     }
@@ -191,14 +115,10 @@
    ],
    "backs": [],
    "sizes": [
-    "M",
     "S",
-    "XL",
+    "M",
     "L",
-    "2XL",
-    "3XL",
-    "4XL",
-    "5XL"
+    "XL"
    ],
    "variants": [
     {
@@ -272,78 +192,6 @@
      "size": "M",
      "product": "6b244cf7d86520eb000e6873",
      "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12100/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12104,
-     "price": 2499,
-     "title": "White / 2XL",
-     "color": "White",
-     "size": "2XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12100/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12128,
-     "price": 2499,
-     "title": "Black / 2XL",
-     "color": "Black",
-     "size": "2XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12124/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12129,
-     "price": 2499,
-     "title": "Black / 3XL",
-     "color": "Black",
-     "size": "3XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12124/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12105,
-     "price": 2499,
-     "title": "White / 3XL",
-     "color": "White",
-     "size": "3XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12100/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24039,
-     "price": 2499,
-     "title": "Black / 4XL",
-     "color": "Black",
-     "size": "4XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12124/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24031,
-     "price": 2499,
-     "title": "White / 4XL",
-     "color": "White",
-     "size": "4XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12100/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24171,
-     "price": 2499,
-     "title": "Black / 5XL",
-     "color": "Black",
-     "size": "5XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12124/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24164,
-     "price": 2499,
-     "title": "White / 5XL",
-     "color": "White",
-     "size": "5XL",
-     "product": "6b244cf7d86520eb000e6873",
-     "image": "https://images.printify.com/mockup/6b244cf7d86520eb000e6873/12100/102005/blessed-visionary-mark-1124-tee.jpg?camera_label=front-2"
     }
    ],
    "etsy": ""
@@ -363,13 +211,9 @@
    "backs": [],
    "sizes": [
     "S",
-    "XL",
-    "L",
     "M",
-    "2XL",
-    "3XL",
-    "4XL",
-    "5XL"
+    "L",
+    "XL"
    ],
    "variants": [
     {
@@ -405,42 +249,6 @@
      "title": "White / M",
      "color": "White",
      "size": "M",
-     "product": "6b2465ad5e9c8d3aed00c2c2",
-     "image": "https://images.printify.com/mockup/6b2465ad5e9c8d3aed00c2c2/12100/102005/blessed-visionary-dove-logo-white.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12104,
-     "price": 2499,
-     "title": "White / 2XL",
-     "color": "White",
-     "size": "2XL",
-     "product": "6b2465ad5e9c8d3aed00c2c2",
-     "image": "https://images.printify.com/mockup/6b2465ad5e9c8d3aed00c2c2/12100/102005/blessed-visionary-dove-logo-white.jpg?camera_label=front-2"
-    },
-    {
-     "id": 12105,
-     "price": 2499,
-     "title": "White / 3XL",
-     "color": "White",
-     "size": "3XL",
-     "product": "6b2465ad5e9c8d3aed00c2c2",
-     "image": "https://images.printify.com/mockup/6b2465ad5e9c8d3aed00c2c2/12100/102005/blessed-visionary-dove-logo-white.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24031,
-     "price": 2499,
-     "title": "White / 4XL",
-     "color": "White",
-     "size": "4XL",
-     "product": "6b2465ad5e9c8d3aed00c2c2",
-     "image": "https://images.printify.com/mockup/6b2465ad5e9c8d3aed00c2c2/12100/102005/blessed-visionary-dove-logo-white.jpg?camera_label=front-2"
-    },
-    {
-     "id": 24164,
-     "price": 2499,
-     "title": "White / 5XL",
-     "color": "White",
-     "size": "5XL",
      "product": "6b2465ad5e9c8d3aed00c2c2",
      "image": "https://images.printify.com/mockup/6b2465ad5e9c8d3aed00c2c2/12100/102005/blessed-visionary-dove-logo-white.jpg?camera_label=front-2"
     }
@@ -471,9 +279,9 @@
    ],
    "sizes": [
     "S",
-    "XL",
+    "M",
     "L",
-    "M"
+    "XL"
    ],
    "variants": [
     {
