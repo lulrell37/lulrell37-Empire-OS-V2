@@ -11,6 +11,7 @@
 //   [PRINTIFY_PRODUCT: shop | blueprint id | provider id | title | design image | description | colors/sizes filter]
 //        J.A.R.V.I.S., A.R.A., S.E.L.E.N.E. — uploads the design and creates a DRAFT product (never published)
 //   [PRINTIFY_SAMPLES: search | ids]  numbered sample photos sent to him; [PRINTIFY_PROVIDERS: id|pick N]; [PRINTIFY_MOCKUPS: shop | product]
+//   [PRINTIFY_COLORWAY: shop | source product | new title | color | variant colors | position]  a recolored DRAFT copy
 //   [PRINTIFY_PUBLISH: shop | product id]   Confirm tap first (tg_pending `printify_publish`), then publishes
 //   [PRINTIFY_WEBHOOKS: shop]               registers order:created / order:updated / order:shipment:created
 // There is no order-placing tag: Printify fulfils orders that arrive from a connected sales channel.
@@ -330,6 +331,133 @@ async function createDraft(arg) {
   return `PRINTIFY_PRODUCT: ✓ DRAFT created in ${shop.title}: "${title}" (product ${made.id}), ${vs.length} variants${total > vs.length ? ` (first ${MAX_VARIANTS} of ${total})` : ''}, design on ${position}.${pricing} It is NOT published. To go live: [PRINTIFY_PUBLISH: ${shop.id} | ${made.id}] (needs his Confirm tap).`;
 }
 
+// ---- a new colorway of an existing product (draft) ---------------------------------------------
+// [PRINTIFY_COLORWAY: shop | source product id | new title | color | variant colors | position]
+// Owner, 2026-12-20: the gray-head Blessed Visionary Basic Tee is the green-head one (6b246f67…, Black) with the head
+// in gray. Copies the source exactly (blueprint, print provider, every placement's x / y / scale / angle, the variants
+// he picks with their same prices, description, tags), recolors the design on `position` (default back) with
+// pngRecolor, uploads it and creates a DRAFT. Never published here: the id goes into app_settings.printify_drafts, which
+// keeps it off the Blessed Visionary site until [PRINTIFY_PUBLISH] (his tap) puts it live. The same title twice is refused.
+const DRAFTS_KEY = 'printify_drafts';
+const normTitle = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function draftIds() {
+  const v = JSON.parse(String(await getSetting(DRAFTS_KEY, '') || '[]'));
+  return Array.isArray(v) ? v.filter((x) => x && (x.id || x.title)) : [];
+}
+async function markDraft(entry) {
+  const list = (await draftIds()).filter((x) => !(entry.id && String(x.id) === String(entry.id)) && !(entry.title && x.title && normTitle(x.title) === normTitle(entry.title)));
+  list.push(entry);
+  await setSetting(DRAFTS_KEY, JSON.stringify(list.slice(-200)));
+}
+async function clearDraft(id, title = '') {
+  const list = await draftIds();
+  const next = list.filter((x) => String(x.id) !== String(id) && !(title && x.title && normTitle(x.title) === normTitle(title)));
+  if (next.length !== list.length) await setSetting(DRAFTS_KEY, JSON.stringify(next));
+}
+const MAX_DESIGN_BYTES = 80 * 1024 * 1024;
+async function download(url) {
+  if (!/^https:\/\//i.test(String(url || ''))) throw new Error('the design has no https address to download');
+  const res = await httpFetch(url, { signal: AbortSignal.timeout(120000) });
+  if (!res.ok) throw new Error(`downloading the design: ${res.status}`);
+  const len = Number(res.headers && res.headers.get && res.headers.get('content-length'));
+  if (len > MAX_DESIGN_BYTES) throw new Error('the design file is over 80 MB');
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_DESIGN_BYTES) throw new Error('the design file is over 80 MB');
+  return buf;
+}
+// The original upload (its full size, from Printify's upload record), never a smaller preview: a print file that
+// came back at another size than Printify recorded is refused, so the gray print is never lower quality.
+async function designFile(img) {
+  const up = await api('GET', `/uploads/${img.id}.json`).catch(() => null);
+  const url = (img && /^https:\/\//i.test(String(img.src || '')) && img.src) || (up && (up.preview_url || up.src)) || '';
+  return { url, width: Number(up && up.width) || 0, height: Number(up && up.height) || 0, mime: String(up && up.mime_type || '') };
+}
+async function listAll(shopId) {
+  const out = [];
+  for (let page = 1; page <= 20; page++) {
+    const r = await api('GET', `/shops/${shopId}/products.json?limit=50&page=${page}`);
+    const data = Array.isArray(r) ? r : (r && Array.isArray(r.data) ? r.data : []);
+    out.push(...data);
+    if (data.length < 50 || (r && r.last_page && page >= r.last_page)) break;
+  }
+  return out;
+}
+let colorwayBusy = false; // one at a time: two at once could both pass the same-title check
+async function createColorway(arg) {
+  if (colorwayBusy) return 'PRINTIFY_COLORWAY: another colorway is being made right now; nothing new was started. Try again in a minute.';
+  colorwayBusy = true;
+  try { return await makeColorway(arg); } finally { colorwayBusy = false; }
+}
+async function makeColorway(arg) {
+  const [shopRef, srcId, title, color, filter = '', position = 'back'] = String(arg || '').split('|').map((x) => x.trim());
+  if (!srcId || !title || !color) return 'PRINTIFY_COLORWAY needs: shop | source product id | new title | color (gray, light gray, dark gray or #rrggbb) | optional variant colors (e.g. Black) | optional print position (default back)';
+  const PR = require('./pngRecolor');
+  if (!PR.parseColor(color)) return `PRINTIFY_COLORWAY: "${color}" isn't a color I know: use gray, light gray, dark gray or #rrggbb. Nothing was made.`;
+  const shop = await resolveShop(shopRef);
+  const src = await api('GET', `/shops/${shop.id}/products/${srcId}.json`);
+  if (!src || !src.id || src.is_deleted) return `PRINTIFY_COLORWAY: product ${srcId} isn't in ${shop.title}. Nothing was made.`;
+  const same = (await listAll(shop.id)).find((p) => p && !p.is_deleted && normTitle(p.title) === normTitle(title));
+  if (same) return `PRINTIFY_COLORWAY: "${same.title}" already exists in ${shop.title} (product ${same.id}). Nothing new was made; use that one.`;
+  const want = filter.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const optName = new Map();
+  for (const o of (src.options || [])) for (const v of (o.values || [])) optName.set(v.id, String(v.title || '').toLowerCase());
+  const variantColors = (v) => [String(v.title || '').toLowerCase().split('/')[0].trim(), ...(v.options || []).map((id) => optName.get(id)).filter(Boolean)];
+  const chosen = (src.variants || []).filter((v) => v && v.is_enabled !== false && (!want.length || want.some((w) => variantColors(v).includes(w))));
+  if (!chosen.length) return `PRINTIFY_COLORWAY: no enabled variant of "${src.title}" is ${want.join(' or ')}. Nothing was made.`;
+  const ids = new Set(chosen.map((v) => Number(v.id)));
+  const done = new Map(); // source image id → recolored upload
+  let recolored = null;
+  const areas = [];
+  for (const a of (src.print_areas || [])) {
+    const vids = (a.variant_ids || []).map(Number).filter((id) => ids.has(id));
+    if (!vids.length) continue;
+    const placeholders = [];
+    for (const ph of (a.placeholders || [])) {
+      const images = [];
+      for (const im of (ph.images || [])) {
+        let id = im.id;
+        if (String(ph.position) === position) {
+          if (!done.has(im.id)) {
+            const f = await designFile(im);
+            if (f.mime && !/png/i.test(f.mime)) throw new Error(`the ${position} design is a ${f.mime} file; only a PNG can be recolored`);
+            const r = PR.recolor(await download(f.url), color);
+            if (f.width && f.height && (r.width !== f.width || r.height !== f.height)) throw new Error(`Printify gave the ${position} design at ${r.width}x${r.height}, not its original ${f.width}x${f.height}; refusing to print a smaller copy`);
+            const up = await api('POST', '/uploads/images.json', { file_name: `${String(title).replace(/[^\w.-]+/g, '-').slice(0, 60)}.png`, contents: r.png.toString('base64') });
+            if (!up || !up.id) throw new Error('Printify took the recolored design but gave back no image id');
+            done.set(im.id, up.id);
+            recolored = recolored || r;
+          }
+          id = done.get(im.id);
+        }
+        const keep = { id, x: im.x, y: im.y, scale: im.scale, angle: im.angle || 0 };
+        if (im.pattern) keep.pattern = im.pattern;
+        images.push(keep);
+      }
+      placeholders.push({ position: ph.position, images });
+    }
+    areas.push({ variant_ids: vids, placeholders });
+  }
+  if (!recolored) return `PRINTIFY_COLORWAY: "${src.title}" has no design on its ${position} for those variants, so there is nothing to recolor. Nothing was made.`;
+  const body = {
+    title, description: src.description || title, blueprint_id: Number(src.blueprint_id), print_provider_id: Number(src.print_provider_id),
+    variants: chosen.map((v) => ({ id: Number(v.id), price: Number(v.price), is_enabled: true })),
+    print_areas: areas,
+  };
+  if (Array.isArray(src.tags) && src.tags.length) body.tags = src.tags;
+  if (src.print_details && typeof src.print_details === 'object') body.print_details = src.print_details;
+  // Marked a draft by its title BEFORE it exists, so the site can never show it even if saving its id fails later.
+  await markDraft({ title, shop: String(shop.id), from: String(src.id), at: Date.now() });
+  let made;
+  try { made = await api('POST', `/shops/${shop.id}/products.json`, body); } catch (e) { await clearDraft('', title).catch(() => {}); throw e; }
+  if (!made || !made.id) { await clearDraft('', title).catch(() => {}); throw new Error('Printify made no product (no id came back)'); }
+  let idNote = '';
+  try { await markDraft({ id: String(made.id), shop: String(shop.id), title, from: String(src.id), at: Date.now() }); }
+  catch (e) { console.error(`printify failed: PRINTIFY_COLORWAY: saving draft id ${made.id}: ${e.message}`); idNote = ' (Its id could not be saved to the draft list, but it is held off the site by its title.)'; }
+  const prices = chosen.map((v) => Number(v.price));
+  const lo = Math.min(...prices); const hi = Math.max(...prices);
+  return `PRINTIFY_COLORWAY: ✓ DRAFT created in ${shop.title}: "${title}" (product ${made.id}), a copy of "${src.title}" (${src.id}): same blueprint ${src.blueprint_id}, print provider ${src.print_provider_id} and placement, ${chosen.length} variant(s) (${[...new Set(chosen.map((v) => String(v.title || '').split('/')[0].trim()))].join(', ')}) at the same prices (${money(lo)}${hi !== lo ? `–${money(hi)}` : ''}), the ${position} design recolored ${recolored.from} → ${recolored.to} (${recolored.width}x${recolored.height}). It is NOT published and stays off the Blessed Visionary site until it is.${idNote} Mockups take a minute: [PRINTIFY_MOCKUPS: ${shop.id} | ${made.id}]. To go live: [PRINTIFY_PUBLISH: ${shop.id} | ${made.id}] (his Confirm tap).`;
+}
+
 // ---- publish (gated) -------------------------------------------------------------------------
 async function proposePublish(arg, persona = 'jarvis') {
   const [shopRef, pid] = String(arg || '').split('|').map((x) => x.trim());
@@ -340,11 +468,12 @@ async function proposePublish(arg, persona = 'jarvis') {
   const label = `Publish "${String(prod.title).slice(0, 60)}" live on ${shop.title}?`;
   const detail = `Publishes Printify product ${pid} ("${prod.title}", ${(prod.variants || []).filter((v) => v.is_enabled).length} variants) to the connected storefront in ${shop.title}. Customers can buy it as soon as it syncs.`;
   await require('./db').query('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [id, persona, 'printify_publish', label, detail, JSON.stringify({ shop: shop.id, product: pid }), Date.now()]);
+    [id, persona, 'printify_publish', label, detail, JSON.stringify({ shop: shop.id, product: pid, title: String(prod.title || '') }), Date.now()]);
   return { confirm: { id, label, detail }, text: `PRINTIFY_PUBLISH: NOT published — waiting on his Confirm tap for "${prod.title}". Tell him it's waiting.` };
 }
 async function runPublish(pl) {
   await api('POST', `/shops/${pl.shop}/products/${pl.product}/publish.json`, { title: true, description: true, images: true, variants: true, tags: true, keyFeatures: true, shipping_template: true });
+  await clearDraft(pl.product, pl.title || '').catch((e) => console.error(`printify failed: clearing draft ${pl.product}: ${e.message}`));
   return `Printify product ${pl.product} is publishing to the storefront.`;
 }
 
@@ -421,7 +550,7 @@ async function defaultSend(text) {
 }
 
 // ---- tag entry point -------------------------------------------------------------------------
-const WHO = { PRINTIFY_KEY: ['jarvis', 'ara'], PRINTIFY_PRODUCT: ['jarvis', 'ara', 'selene'], PRINTIFY_PUBLISH: ['jarvis', 'ara', 'selene'] };
+const WHO = { PRINTIFY_KEY: ['jarvis', 'ara'], PRINTIFY_PRODUCT: ['jarvis', 'ara', 'selene'], PRINTIFY_COLORWAY: ['jarvis', 'ara', 'selene'], PRINTIFY_PUBLISH: ['jarvis', 'ara', 'selene'] };
 async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
   const allowed = WHO[name] || ['jarvis', 'ara', 'selene', 'atlas'];
   if (!allowed.includes(persona)) return `${name}: not yours — ask J.A.R.V.I.S. or A.R.A.`;
@@ -436,6 +565,7 @@ async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
       case 'PRINTIFY_PRODUCTS': return await productsText(arg);
       case 'PRINTIFY_ORDERS': return await ordersText(arg);
       case 'PRINTIFY_PRODUCT': return await createDraft(arg);
+      case 'PRINTIFY_COLORWAY': return await createColorway(arg);
       case 'PRINTIFY_WEBHOOKS': return await registerWebhooks(arg);
       case 'PRINTIFY_PUBLISH': {
         const r = await proposePublish(arg, persona);
@@ -450,14 +580,15 @@ async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
     return `${name} failed: ${msg}`;
   }
 }
-const NAMES = new Set(['PRINTIFY_KEY', 'PRINTIFY_SHOPS', 'PRINTIFY_CATALOG', 'PRINTIFY_PRODUCTS', 'PRINTIFY_ORDERS', 'PRINTIFY_PRODUCT', 'PRINTIFY_PUBLISH', 'PRINTIFY_WEBHOOKS', 'PRINTIFY_SAMPLES', 'PRINTIFY_PROVIDERS', 'PRINTIFY_MOCKUPS']);
+const NAMES = new Set(['PRINTIFY_KEY', 'PRINTIFY_SHOPS', 'PRINTIFY_CATALOG', 'PRINTIFY_PRODUCTS', 'PRINTIFY_ORDERS', 'PRINTIFY_PRODUCT', 'PRINTIFY_COLORWAY', 'PRINTIFY_PUBLISH', 'PRINTIFY_WEBHOOKS', 'PRINTIFY_SAMPLES', 'PRINTIFY_PROVIDERS', 'PRINTIFY_MOCKUPS']);
 
 const PRINTIFY_TOOLS = ` PRINT ON DEMAND (Printify, for Blessed Visionary Clothing shirts and Noir Zodiac Co. phone cases):
  - [PRINTIFY_SHOPS] — his Printify shops. [PRINTIFY_CATALOG: search] — blueprints (before saying a search found nothing, try several terms: e.g. "iPhone case", "iphone", "phone case", "tough case", "snap case", "clear case"; one empty search proves nothing) (products Printify can print); [PRINTIFY_CATALOG: blueprint id] — its print providers; [PRINTIFY_CATALOG: blueprint id | provider id] — variants and shipping.
  - WHEN HE ASKS TO SEE, COMPARE OR CHOOSE cases or products: send the PHOTOS, never just a list of names. [PRINTIFY_SAMPLES: search words or blueprint ids, up to 10] sends Printify's real sample photos on Telegram, each numbered with its blueprint id and name, and remembers the numbers for the day. When he picks a number ("number 3"), run [PRINTIFY_PROVIDERS: pick 3] (or a blueprint id): each provider's price, shipping and the phone models it covers, then tell him the cost in plain words. If a search finds nothing, try other words before saying so. If you truly can't show something, say so once and emit [NEED_FEATURE: …]; never answer "here you go" with nothing attached, and never resend a list of names after he asked for pictures.
  - [PRINTIFY_PRODUCTS: shop] — lists products with their mockup image links; [PRINTIFY_MOCKUPS: shop | product id] sends a product's mockups as photos. [PRINTIFY_PRODUCTS: shop] and [PRINTIFY_ORDERS: shop] — what's in the shop and its orders (read only; orders come from a connected sales channel and Printify fulfils them, you place none).
  - [PRINTIFY_PRODUCT: shop | blueprint id | provider id | title | design image URL | description | optional colors/sizes filter] — uploads the design and creates a DRAFT (priced from the base cost × his markup). Never published by this. DESIGN IMAGE: a photo he sent shows a SAVED FILE path in his message: pass that path as the design image (a server file works, no URL needed). Look up the shop, blueprint and provider ids yourself with [PRINTIFY_SHOPS] / [PRINTIFY_CATALOG] (several lookups in one reply are fine); never answer "no URL" or "ids aren't in context", and never write "pulling it now" without the tag in the same reply.
+ - [PRINTIFY_COLORWAY: shop | source product id | new title | color | variant colors | position] — a new colorway of a product he already has: copies it exactly (blueprint, provider, placement, the same prices), recolors its design on that position (default back) to gray / light gray / dark gray / #rrggbb, and makes a DRAFT (e.g. the gray-head Basic Tee: [PRINTIFY_COLORWAY: 27648841 | 6b246f67df0a4e984902be41 | Blessed Visionary Basic Tee Gray Head | gray | Black]). Only on his ask. A draft stays off the Blessed Visionary site until it is published.
  - [PRINTIFY_PUBLISH: shop | product id] — puts a draft live; he confirms with a tap first. [PRINTIFY_WEBHOOKS: shop] — has Printify tell A.R.A. about new and shipped orders.
  - [PRINTIFY_KEY: token] (J.A.R.V.I.S., A.R.A.) — saves a Printify token after checking it.`;
 
-module.exports = { tag, NAMES, saveKey, checkExpiry, jwtExp, mask, api, webhook, verifySignature, runPublish, proposePublish, createDraft, catalogText, samplesTag, providersText, mockupsTag, resolveBlueprint, searchBlueprints, sampleImages, registerWebhooks, eventText, priceFor, token, PRINTIFY_TOOLS, WEBHOOK_TOPICS, _setFetch };
+module.exports = { tag, NAMES, createColorway, draftIds, clearDraft, markDraft, DRAFTS_KEY, saveKey, checkExpiry, jwtExp, mask, api, webhook, verifySignature, runPublish, proposePublish, createDraft, catalogText, samplesTag, providersText, mockupsTag, resolveBlueprint, searchBlueprints, sampleImages, registerWebhooks, eventText, priceFor, token, PRINTIFY_TOOLS, WEBHOOK_TOPICS, _setFetch };

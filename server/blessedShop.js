@@ -276,6 +276,7 @@ function notShown(shirts, all) {
 }
 
 let cache = { at: 0, items: null, shop: null };
+let lastDrafts = [];
 async function pickShop() {
   const saved = String(await store().getSetting('blessed_printify_shop', '') || '').trim();
   const shops = await pf().api('GET', '/shops.json');
@@ -313,11 +314,21 @@ async function load() {
   try {
     const shirts = catalog();
     const [shop, sections] = await Promise.all([pickShop(), noteCopy()]);
-    const all = await fetchAll(shop.id);
+    const every = await fetchAll(shop.id);
+    // A draft made by [PRINTIFY_COLORWAY] (app_settings.printify_drafts) stays off the site until it is published:
+    // [PRINTIFY_PUBLISH] takes it off the list, and one published another way (Printify gives it a sales-channel
+    // `external` id) shows by itself. The site never offers a shirt that can't be ordered yet.
+    // Unreadable now = the last list that was read (a draft must never slip onto the site because a read failed).
+    const draftList = await (async () => pf().draftIds())().then((d) => { lastDrafts = d; return d; }).catch((e) => { console.error('blessed shop failed: reading drafts:', e.message); return lastDrafts; });
+    const nt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const drafts = new Set(draftList.filter((d) => d.id).map((d) => String(d.id)));
+    const draftTitles = new Set(draftList.filter((d) => d.title).map((d) => nt(d.title)));
+    const isDraft = (p) => p && (drafts.has(String(p.id)) || draftTitles.has(nt(p.title))) && !(p.external && p.external.id);
+    const all = every.filter((p) => !isDraft(p));
     const copy = attach(shirts, sections);
     const items = shirts.map((sh) => merge(sh, productsFor(sh, all), copy.get(sh.key) || String(sh.description || ''))).filter(Boolean);
     for (const u of unlisted(shirts, all)) { const it = merge(u.sh, u.prods, u.copy); if (it) items.push({ ...it, auto: true }); }
-    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })) };
+    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })), drafts: every.filter(isDraft).map((p) => ({ id: String(p.id), title: String(p.title || '') })) };
     return items;
   } catch (e) {
     console.error('blessed shop failed: reading Printify:', e.message);
@@ -515,12 +526,15 @@ async function statusText() {
     const missC = (sh.colors || []).filter((c) => !lc(it.colors).includes(String(c).toLowerCase()));
     const missB = (sh.backPrint || []).filter((c) => !lc(it.backs).includes(String(c).toLowerCase()));
     const has = [it.colors.length ? `colors ${it.colors.join(', ')}` : '', it.backs.length ? `back prints ${it.backs.join(', ')}` : ''].filter(Boolean).join('; ');
-    const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print`)];
+    const drafted = (c) => (cache.drafts || []).some((p) => hasAll(p.title, sh.match) && new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title));
+    const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print${drafted(c) ? ' (made as a draft, not published yet)' : ''}`)];
     return `- ${sh.title}: on the site${has ? ` (${has})` : ''}${miss.length ? `; NOT in Printify yet: ${miss.join(', ')}` : ''}`;
   });
   for (const it of items.filter((x) => x.auto)) lines.push(`- ${it.title}: on the site, found in Printify by itself (not in shirts.json; colors ${it.colors.join(', ') || 'none'})`);
   const hidden = cache.hidden || [];
   if (hidden.length) lines.push(`Live in Printify but NOT on the site, because the title doesn't say which Blessed Visionary design it is (look at each one's mockup; if it is one of his shirts, add its id under that shirt's "printify" in server/site-blessed/shirts.json or rename it in Printify):\n${hidden.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
+  const drafts = cache.drafts || [];
+  if (drafts.length) lines.push(`Made in Printify as DRAFTS, kept off the site until they're published ([PRINTIFY_PUBLISH: shop | id], his tap):\n${drafts.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
   lines.push(`Shirts on the site: ${items.length}.`);
   const ck = await checkoutState().catch(() => ({ open: false, why: 'unknown' }));
   return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open' : `closed (${ck.why}), so the shirts show with "Coming soon"`}.`;
@@ -538,6 +552,6 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
   _reset();
   return `BLESSED_SHOP: ✓ the shop on the Blessed Visionary site is now ${a === 'on' ? 'ON (showing)' : 'OFF (hidden)'}.`;
 }
-const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it.';
+const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
 
 module.exports = { sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };

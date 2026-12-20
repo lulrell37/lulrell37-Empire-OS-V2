@@ -18,6 +18,7 @@ let noteThrows = false;
 let printifyOrderFails = false;
 const SHOP = { id: 27648841, title: 'Noir Zodiac Co.', sales_channel: 'etsy' };
 let SHOPS = [SHOP];
+let DRAFTS = []; let draftsThrow = false;
 const v = (id, price, opts, extra = {}) => ({ id, price, options: opts, is_enabled: true, is_available: true, title: '', cost: 7777, ...extra });
 const OPTS = [{ name: 'Colors', type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { name: 'Sizes', type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }, { id: 12, title: '2XL' }, { id: 13, title: '3XL' }] }];
 const img = (pid, label, extra = {}) => ({ src: `https://images.printify.com/mockup/${pid}/1/2/x.jpg?camera_label=${label}`, variant_ids: [], ...extra });
@@ -42,7 +43,7 @@ Module._load = function (req, parent, ...rest) {
     if (/\/products\.json/.test(p)) return { data: PRODUCTS, last_page: 1 };
     if (/\/orders\.json$/.test(p)) { if (printifyOrderFails) throw new Error('Printify 400 on POST /orders: address invalid'); return { id: 'po_1' }; }
     throw new Error(`unexpected ${p}`);
-  } };
+  }, draftIds: async () => { if (draftsThrow) throw new Error('db down'); return DRAFTS; } };
   if (req === './syncStore') return { getSetting: async (k, d) => (k in settings ? settings[k] : d), setSetting: async (k, val) => { settings[k] = String(val); } };
   if (req === './google') return { readDriveNote: async () => { if (noteThrows) throw new Error('drive down'); return noteText; } };
   if (req === './telegram') return { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t) => { told.push(t); } }) };
@@ -302,6 +303,34 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(st, /Doves Fly: NOT on the site/);
   PRODUCTS.push(...keepP); shop._reset();
   assert.match(shop.BLESSED_SHOP_TOOLS, /never create new ones/);
+
+  // ---- a gray-head draft made by [PRINTIFY_COLORWAY] stays off the site until it is published
+  const GRAY = { id: 'gray1', title: 'Blessed Visionary Basic Tee Gray Head', options: OPTS, variants: [v(701, 2499, [2, 10])], images: [img('gray1', 'back-2')], visible: true };
+  PRODUCTS.push(GRAY); DRAFTS = [{ id: 'gray1', title: GRAY.title }]; shop._reset();
+  let gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(!gb.variants.some((x) => x.product === 'gray1') && !gb.backs.includes('Gray'), 'a draft is never offered on the site');
+  st = await shop.shopTag('status', { persona: 'jarvis' });
+  assert.match(st, /DRAFTS, kept off the site[\s\S]*Gray Head" \(gray1\)/);
+  assert.match(st, /NOT in Printify yet:[^\n]*Gray back print \(made as a draft, not published yet\)/);
+  assert.ok(!/Pink back print \(made as a draft/.test(st), 'only the drafted color is marked');
+  // published another way (Printify gives it a sales-channel id): shows by itself, with its Gray back print
+  GRAY.external = { id: 'etsy-9' }; shop._reset();
+  gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(gb.variants.some((x) => x.product === 'gray1' && x.back === 'Gray'));
+  delete GRAY.external;
+  // published with [PRINTIFY_PUBLISH] (the draft list no longer has it): shows
+  DRAFTS = []; shop._reset();
+  gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(gb.backs.includes('Gray'));
+  // held by its title only (its id never got saved): still off the site
+  DRAFTS = [{ title: 'blessed visionary basic tee  GRAY head' }]; shop._reset();
+  gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(!gb.backs.includes('Gray'), 'held off by its title');
+  // the draft list unreadable: the site still loads, and the last list read still holds the draft back
+  draftsThrow = true; shop._reset();
+  const still = await shop.products({ fresh: true });
+  assert.ok(still.length >= 4 && !still.find((x) => x.id === 'basic-tee').backs.includes('Gray'));
+  draftsThrow = false; PRODUCTS.pop(); shop._reset();
 
   // ---- the page script never puts server text in as HTML
   const js = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
