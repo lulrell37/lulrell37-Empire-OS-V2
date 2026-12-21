@@ -71,7 +71,7 @@ const CSS = `
 // the home screen's grid, then the dock along the bottom (like a real phone)
 const APPS = [
   ['contacts', 'Contacts', '👥', '#0b7285'], ['people', 'People', '❤️', '#c2255c'], ['notes', 'Notes', '📝', '#f2c230'], ['tasks', 'Tasks', '✅', '#1971c2'],
-  ['money', 'Money', '💵', '#2b8a3e'], ['map', 'Map', '🗺️', '#0b7285'], ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'],
+  ['money', 'Money', '💵', '#2b8a3e'], ['map', 'Map', '🗺️', '#0b7285'], ['hud', 'Empire', '📊', '#7a5c10'], ['site', 'Tarell B.', '👑', '#b8892b'], ['logins', 'Logins', '🔐', '#364fc7'],
   ['youtube', 'YouTube', '▶️', '#ff0000'], ['capcut', 'CapCut', '✂️', '#111111'], ['photos', 'Photos', '🖼️', '#4285f4'], ['email', 'Email', '✉️', '#ea4335'],
   ['settings', 'Settings', '⚙️', '#495057'],
 ];
@@ -757,6 +757,8 @@ export class LifeUI {
     const bm = w.querySelector('#wB'); if (bm) bm.onclick = () => { const n = prompt('Name') || new URL(u).hostname; marks.push([n, u]); LS.set('empire-marks', marks); this.toast('Bookmarked.'); };
   }
   // tarellbempire.com is its own app on his phone
+  // he signs the personas' browser in himself, on any site (server/liveLogin.js)
+  app_logins() { if (!this.api.linked) { this.toast('Connect to your server first (Settings).'); return; } this.openWeb(this.api.base + '/logins', 'Logins'); }
   app_site() { this.openWeb(SITE, 'Tarell B. Empire'); }
   // A page full screen over the game (the browser, the website app). With `marks` it's the browser: the address bar stays on
   // top. Sites that refuse to be shown inside another page (Google, Instagram, banks…) open in the app's own browser instead.

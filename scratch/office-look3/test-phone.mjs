@@ -62,7 +62,7 @@ ok(r.app==='home'&&r.open,'the game\'s phone stays on its home screen');
 
 // ---- 1: Back and Home in every app
 r=await J(`const s=()=>${scr};const nav=[...document.querySelectorAll('#phone .nav button')].map(b=>b.dataset.nav);const out=[];
-  const apps=[...s().querySelectorAll('.app')].map(a=>a.dataset.app).filter(k=>!['youtube','capcut','photos','email','web','site','hud'].includes(k));
+  const apps=[...s().querySelectorAll('.app')].map(a=>a.dataset.app).filter(k=>!['youtube','capcut','photos','email','web','site','logins','hud'].includes(k));
   for(const k of apps){g.ui.show('home');s().querySelector('[data-app="'+k+'"]').click();await new Promise(r=>setTimeout(r,60));const at=g.ui.app;const hasNav=!!document.querySelector('#phone .nav [data-nav="back"]');
     document.querySelector('#phone [data-nav="back"]').click();const back=g.ui.app;s();g.ui.show(k);await new Promise(r=>setTimeout(r,60));document.querySelector('#phone [data-nav="home"]').click();out.push({k,at,hasNav,back,home:g.ui.app});}
   return {nav,out}`);

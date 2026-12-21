@@ -86,6 +86,7 @@ app.use('/game', auth, json, require('./routes/game')); // Empire City: save, mo
 app.use('/jarvis', auth, json, require('./routes/jarvis'));
 app.use('/clips', auth, json, require('./routes/clips'));
 app.use('/browse', auth, json, require('./routes/browse'));
+app.use('/logins', require('./liveLogin').router(auth)); // he signs the personas' browser in himself, live
 // Is the server's memory answering — a live probe, plus how many facts each persona has (?counts=ara,jarvis).
 const memoryStatus = async (req, res) => {
   const { memorySearch, memoryAll, memoryHealth } = require('./memory');
