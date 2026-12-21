@@ -619,7 +619,7 @@ const cook=makeCooking({life,P,kscene,doer,status:(t,ms)=>status(t,ms),later,pla
   surface:(()=>{const rc=new THREE.Raycaster(),dn=new THREE.Vector3(0,-1,0),o=new THREE.Vector3();return(x,z,fl)=>{o.set(x,fl+1.5,z);rc.set(o,dn);rc.far=1.45;
     const hits=[];scene.traverseVisible(m=>{if(m===player){return;}if(!m.isMesh||m.isSprite||m.isInstancedMesh&&!m.count)return;for(let k=m;k;k=k.parent)if(k===player||k.userData.prop&&/^kw_/.test(k.userData.prop))return;try{m.raycast(rc,hits);}catch(e){}});
     hits.sort((a,b)=>a.distance-b.distance);for(const h of hits){const y=h.point.y-fl;if(y>.6&&y<1.15)return h.point.y;}return null;};})(),   // the first worktop-height surface (shelves above skipped)
-  advance:m=>{if(!sky.real)sky.set(sky.hour+m/60);},reach:()=>{},
+  hour:()=>sky.hour,advance:m=>{if(!sky.real)sky.set(sky.hour+m/60);},reach:()=>{},
   playAct:(f,k,s)=>playAct(f,k,s),stopAct:f=>stopAct(f),pickGroceries:cb=>groceries.open(cb)});
 function kitchenMenu(it){const fr=objKind(it)==='fridge',items=fr?cook.fridgeItems(it):cook.stoveItems(it);
   const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);pie.onClose=null;

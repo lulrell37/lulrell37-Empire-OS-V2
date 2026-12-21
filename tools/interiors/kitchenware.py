@@ -627,10 +627,553 @@ MORE = {'kw_potato': b_potato, 'kw_pasta_box': b_pasta_box, 'kw_rice_bag': b_ric
         'kw_serving_pasta': b_serving_pasta, 'kw_serving_stirfry': b_serving_stirfry, 'kw_serving_steak': b_serving_steak,
         'kw_container_full': b_container_full}
 
+# ============================================================ breakfast, lunch and dinner (owner, 2026-12-21: "make sure theres
+# breakfast lunch and dinner foods"): the groceries, what's in the pan, the plate and the family dish for each new recipe.
+
+# ---- shared food materials
+def m_bread():
+    return food_mat('kw_bread_crust2', (0.56, 0.36, 0.18), speck=(0.42, 0.26, 0.12), rough=0.7, scale=12, seed=301, gain=0.5)
+def m_crumb():
+    return food_mat('kw_bread_crumb', (0.95, 0.86, 0.66), speck=(0.85, 0.72, 0.5), rough=0.85, scale=60, seed=302, gain=0.5, bump=5.0)
+def m_toast():
+    return food_mat('kw_toast_gold', (0.66, 0.44, 0.22), speck=(0.86, 0.68, 0.42), rough=0.75, scale=40, seed=105, gain=0.6, bump=4.0)
+def m_bacon(raw=False):
+    if raw:
+        return food_mat('kw_bacon_raw', (0.86, 0.42, 0.4), speck=(0.98, 0.9, 0.86), rough=0.4, scale=10, seed=311, stripes=(9,), gain=0.8, coat=0.3)
+    return food_mat('kw_bacon2', (0.52, 0.22, 0.11), speck=(0.78, 0.52, 0.32), rough=0.4, scale=14, seed=312, gain=0.45, coat=0.4)
+def m_cheese():
+    return food_mat('kw_cheese', (0.98, 0.72, 0.18), rough=0.35, scale=30, seed=321, gain=0.25, coat=0.3)
+def m_lettuce():
+    return food_mat('kw_lettuce', (0.42, 0.68, 0.22), rough=0.4, scale=20, seed=111, gain=0.6)
+def m_tomato():
+    return food_mat('kw_tomato_slice', (0.86, 0.16, 0.08), speck=(0.98, 0.7, 0.4), rough=0.2, scale=10, seed=331, coat=0.6, gain=0.6)
+def m_pancake():
+    return food_mat('kw_pancake', (0.82, 0.55, 0.24), speck=(0.95, 0.82, 0.55), rough=0.55, scale=26, seed=341, gain=0.8, bump=4.0)
+def m_syrup():
+    return pbr('kw_syrup', color=(0.42, 0.18, 0.04), rough=0.05, rough_tex=False, coat=1.0, alpha=0.85)
+def m_butter():
+    return food_mat('kw_butter', (0.99, 0.92, 0.6), rough=0.3, scale=20, seed=342, gain=0.2)
+def m_oat():
+    return food_mat('kw_oatmeal', (0.86, 0.76, 0.58), speck=(0.66, 0.54, 0.36), rough=0.6, scale=70, seed=351, gain=0.5, bump=6.0)
+def m_banana_in():
+    return food_mat('kw_banana_in', (0.98, 0.93, 0.72), speck=(0.6, 0.5, 0.3), rough=0.4, scale=40, seed=352, gain=0.3)
+def m_banana_skin():
+    return food_mat('kw_banana_skin', (0.95, 0.8, 0.18), speck=(0.42, 0.3, 0.1), rough=0.45, scale=8, seed=353, gain=0.5, coat=0.2)
+def m_beef(cooked=True):
+    if cooked:
+        return food_mat('kw_patty', (0.3, 0.16, 0.08), speck=(0.5, 0.3, 0.16), rough=0.6, scale=40, seed=361, gain=1.0, bump=6.0)
+    return food_mat('kw_beef_raw', (0.72, 0.2, 0.18), speck=(0.95, 0.75, 0.7), rough=0.5, scale=60, seed=362, gain=0.8, bump=6.0)
+def m_bun():
+    return food_mat('kw_bun', (0.78, 0.48, 0.18), rough=0.35, scale=12, seed=371, gain=0.5, coat=0.4)
+def m_seed():
+    return pbr('kw_sesame', color=(0.96, 0.9, 0.74), rough=0.5, rough_tex=False)
+def m_fries():
+    return food_mat('kw_fries', (0.96, 0.76, 0.32), speck=(0.8, 0.5, 0.16), rough=0.45, scale=20, seed=381, gain=0.6)
+def m_tortilla():
+    return food_mat('kw_tortilla', (0.94, 0.84, 0.62), speck=(0.62, 0.42, 0.2), rough=0.6, scale=18, seed=391, gain=0.6)
+def m_chick():
+    return food_mat('kw_chick_cooked', (0.86, 0.66, 0.42), rough=0.4, scale=16, seed=42, gain=0.5)
+def m_salmon(cooked=True):
+    if cooked:
+        return food_mat('kw_salmon', (0.95, 0.52, 0.36), speck=(0.98, 0.84, 0.72), rough=0.35, scale=14, seed=401, stripes=(18,), gain=0.6, coat=0.3)
+    return food_mat('kw_salmon_raw', (0.98, 0.45, 0.3), speck=(1.0, 0.86, 0.8), rough=0.25, scale=14, seed=402, stripes=(18,), gain=0.6, coat=0.5)
+def m_sear():
+    return food_mat('kw_salmon_sear', (0.66, 0.34, 0.16), rough=0.4, scale=16, seed=403, gain=0.8, coat=0.3)
+def m_rice():
+    return food_mat('kw_rice', (0.95, 0.93, 0.86), speck=(0.82, 0.8, 0.72), rough=0.6, scale=90, seed=41, gain=0.25, bump=6.0)
+def m_bean():
+    return food_mat('kw_bean', (0.2, 0.5, 0.15), rough=0.35, scale=20, seed=33)
+def m_lemon():
+    return food_mat('kw_lemon', (0.98, 0.86, 0.2), speck=(1.0, 0.96, 0.7), rough=0.3, scale=20, seed=404, gain=0.4, coat=0.3)
+
+# ---- shaped pieces (each returns objects at the origin; callers place them)
+def slice_bread(name, toast=False, z=0.0, size=0.095, depth=None):
+    """A sandwich-loaf slice: crust all round, crumb on top and bottom (size x depth, a rectangle when cut in half)."""
+    a, b = size / 2, (depth or size) / 2
+    crust = sweep_se(name + '_c', a, b, [(0.0, 0.0), (0.002, 0.003), (0.002, 0.011), (0.0, 0.014)], 3.2, 40, m_toast() if toast else m_bread(), cap_start=False, cap_end=False)
+    top = rbox(name + '_t', (2 * a - 0.005, 2 * b - 0.005, 0.0016), (0, 0, 0.0128), m_toast() if toast else m_crumb(), bev=0.0007, uv=0.1)
+    bot = rbox(name + '_b', (2 * a - 0.005, 2 * b - 0.005, 0.0016), (0, 0, 0.0008), m_crumb(), bev=0.0007, uv=0.1)
+    for ob in (crust, top, bot): place(ob, (0, 0, z))
+    return [crust, top, bot]
+
+def bacon_strip(name, length=0.13, seed=0, mat=None, z=0.0):
+    """A wavy strip of bacon: a thin ribbon that ripples along its length."""
+    rnd = random.Random(seed); pts = []
+    for i in range(14):
+        t = i / 13
+        pts.append((-length / 2 + length * t, 0.004 * math.sin(t * TAU * 2.3 + rnd.uniform(0, 1)), z + 0.003 + 0.003 * abs(math.sin(t * TAU * 1.7 + seed))))
+    prof = bpy.data.curves.new(name + 'p', 'CURVE'); prof.dimensions = '2D'
+    sp = prof.splines.new('POLY'); ps = superellipse(0.012, 0.0014, 4.0, 16)
+    sp.points.add(len(ps) - 1)
+    for p, q in zip(sp.points, ps): p.co = (q[0], q[1], 0, 1)
+    sp.use_cyclic_u = True
+    po = link(bpy.data.objects.new(name + 'p', prof))
+    return tube(name, pts, mat=mat or m_bacon(), res=6, profile=po)
+
+def egg_fried(name, z=0.0, seed=0):
+    white = food_mat('kw_egg_white', (0.98, 0.97, 0.93), speck=(0.86, 0.7, 0.46), rough=0.25, scale=18, seed=411, gain=0.3, coat=0.5)
+    yolk = food_mat('kw_yolk', (0.99, 0.62, 0.06), rough=0.1, scale=10, seed=412, gain=0.15, coat=1.0)
+    rnd = random.Random(seed)
+    rings = []
+    for k in range(3):
+        z0 = z + (0.0 if k == 0 else 0.002 if k == 1 else 0.003)
+        rr = [0.05, 0.048, 0.04][k]
+        pts = []
+        for i in range(36):
+            a = i / 36 * TAU; r = rr * (1 + 0.12 * math.sin(a * 3 + seed) + rnd.uniform(-0.03, 0.03))
+            pts.append((math.cos(a) * r, math.sin(a) * r * 0.85, z0))
+        rings.append(pts)
+    w = loft(name + 'w', rings, white, cap_start=True, cap_end=True)
+    y = lathe(name + 'y', [(0, z + 0.016), (0.01, z + 0.014), (0.017, z + 0.008), (0.019, z + 0.003), (0, z + 0.003)], 24, yolk)
+    place(y, (0.008, 0.004, 0))
+    return [w, y]
+
+def pancake(name, r=0.055, z=0.0, seed=0):
+    p = bumpy(lathe(name, [(0, z + 0.011), (r * 0.8, z + 0.0105), (r * 0.97, z + 0.008), (r, z + 0.004), (r * 0.97, z + 0.0005), (0, z)], 40, m_pancake()), 0.0008, 40, seed)
+    return p
+
+def patty(name, r=0.048, z=0.0, seed=0, raw=False):
+    return bumpy(lathe(name, [(0, z + 0.014), (r * 0.85, z + 0.013), (r, z + 0.008), (r * 0.95, z + 0.001), (0, z)], 32, m_beef(not raw)), 0.0018, 60, seed)
+
+def cheese_slice(name, z=0.0, droop=True, size=0.085):
+    c = rbox(name, (size, size, 0.002), (0, 0, z + 0.001), m_cheese(), bev=0.0008, segs=2, uv=0.1)
+    if droop:   # the corners melt down over what's under it
+        bpy.context.view_layer.objects.active = c
+        for v in c.data.vertices:
+            d = max(abs(v.co.x), abs(v.co.y)) / (size / 2)
+            if d > 0.7: v.co.z -= (d - 0.7) * 0.02
+    return c
+
+def lettuce_leaf(name, seed=0, a=0.045, b=0.04):
+    return bumpy(sweep_se(name, a, b, [(0.0, 0.0), (-0.002, 0.002), (-0.02, 0.003)], 2.0, 24, m_lettuce(), cap_start=True, cap_end=True), 0.003, 70, seed)
+
+def tomato_slice(name, r=0.032):
+    s = lathe(name, [(0, 0.004), (r * 0.9, 0.004), (r, 0.002), (r * 0.9, 0.0), (0, 0.0)], 28, m_tomato())
+    return s
+
+def burger(name, z=0.0, seed=0):
+    """A cheeseburger: bun bottom, lettuce, patty, melted cheese, tomato, sesame bun top."""
+    o = [lathe(name + 'bb', [(0, z), (0.05, z), (0.054, z + 0.006), (0.052, z + 0.016), (0, z + 0.017)], 32, m_bun())]
+    lf = lettuce_leaf(name + 'lf', seed, 0.056, 0.05); place(lf, (0, 0, z + 0.016)); o.append(lf)
+    o.append(patty(name + 'pt', 0.054, z + 0.02, seed))
+    ch = cheese_slice(name + 'ch', z + 0.033, True, 0.08); place(ch, (0, 0, 0), (0, 0, 0.6)); o.append(ch)
+    ts = tomato_slice(name + 'ts', 0.03); place(ts, (0.006, 0, z + 0.036)); o.append(ts)
+    top = lathe(name + 'bt', [(0, z + 0.074), (0.025, z + 0.072), (0.045, z + 0.062), (0.055, z + 0.048), (0.055, z + 0.042), (0, z + 0.041)], 36, m_bun())
+    o.append(top)
+    rnd = random.Random(seed); sm = m_seed()
+    for i in range(22):
+        a, r = rnd.uniform(0, TAU), 0.04 * math.sqrt(rnd.uniform(0, 1))
+        zz = z + 0.074 - (r / 0.055) ** 2 * 0.022
+        sd = lathe(name + f's{i}', [(0, 0.0012), (0.0016, 0.0008), (0.0016, 0.0), (0, 0.0)], 6, sm, uv=None)
+        place(sd, (math.cos(a) * r, math.sin(a) * r, zz), (0.4, 0, a)); o.append(sd)
+    return o
+
+def fries(name, n=16, seed=0, cx=0.0, cy=0.0, z=0.0):
+    rnd = random.Random(seed); o = []
+    for i in range(n):
+        f = rbox(name + f'{i}', (0.0075, 0.0075, rnd.uniform(0.055, 0.075)), (0, 0, 0), m_fries(), bev=0.0018, segs=2, uv=None)
+        place(f, (cx + rnd.uniform(-0.03, 0.03), cy + rnd.uniform(-0.022, 0.022), z + 0.006 + (i % 4) * 0.006), (math.pi / 2 + rnd.uniform(-0.2, 0.2), 0, rnd.uniform(0, TAU))); o.append(f)
+    return o
+
+def salmon_fillet(name, z=0.0, seed=0, cooked=True):
+    """A salmon fillet: a long flat wedge (thick along the back, thin at the belly), rounded ends, flake lines across it."""
+    mat = m_salmon(cooked)
+    rings = []
+    for k in range(13):
+        t = k / 12; x = -0.065 + 0.13 * t
+        w = 0.036 * (0.55 + 0.45 * math.sin(math.pi * (0.15 + 0.7 * t)))   # narrower at the tail end
+        hb = 0.02 * (0.5 + 0.5 * math.sin(math.pi * (0.1 + 0.8 * t)))      # height along the back
+        ring = []
+        for a in range(20):
+            q = a / 20 * TAU; cy, sy = math.cos(q), math.sin(q)
+            h = hb * (0.35 + 0.65 * (1 - cy) / 2) if sy > 0 else 0.0            # the back side (y-) stands taller than the belly (y+)
+            ring.append((x, cy * w, z + max(0.0, sy) * h + 0.001))
+        rings.append(ring)
+    f = loft(name, rings, mat, cap_start=True, cap_end=True)
+    bumpy(f, 0.0008, 40, seed)
+    o = [f]
+    if cooked:   # the pale lines of fat across the top
+        fat = food_mat('kw_salmon_fat', (0.99, 0.86, 0.76), rough=0.4, scale=10, seed=405, gain=0.2)
+        for k in range(7):
+            x = -0.045 + k * 0.015
+            o.append(tube(f'{name}fl{k}', [(x - 0.006, -0.026, z + 0.012), (x, -0.006, z + 0.0185), (x + 0.007, 0.018, z + 0.008)], radius=0.0009, mat=fat, res=3, bevel_res=0))
+    return o
+
+def wrap_roll(name, z=0.0, seed=0, cut=True):
+    """A rolled chicken wrap: the tortilla tube with the filling showing at its cut end."""
+    w = lathe(name, [(0.0, 0.0), (0.027, 0.0), (0.029, 0.006), (0.029, 0.11), (0.027, 0.116), (0.0, 0.116)], 32, m_tortilla())
+    bumpy(w, 0.0012, 40, seed)
+    o = [w]
+    if cut:
+        fill = food_mat('kw_wrap_fill', (0.86, 0.66, 0.42), speck=(0.36, 0.62, 0.2), rough=0.45, scale=30, seed=393, gain=1.0)
+        f = lathe(name + 'f', [(0, 0.118), (0.025, 0.118), (0.025, 0.115), (0, 0.115)], 28, fill); o.append(f)
+    for ob in o: place(ob, (0, 0, z + 0.029), (math.pi / 2, 0, 0))
+    return o
+
+def oatmeal_top(name, r, z, seed):
+    o = [bumpy(lathe(name, [(0, z + 0.006), (r * 0.7, z + 0.005), (r, z), (0, z)], 40, m_oat()), 0.0015, 80, seed)]
+    rnd = random.Random(seed); bi = m_banana_in()
+    for i in range(5):
+        a = i / 5 * TAU + 0.3
+        s = lathe(name + f'b{i}', [(0, 0.004), (0.011, 0.004), (0.012, 0.002), (0.011, 0.0), (0, 0.0)], 16, bi)
+        place(s, (math.cos(a) * r * 0.45, math.sin(a) * r * 0.45, z + 0.005)); o.append(s)
+    return o
+
+# ---- groceries
+def b_bread():
+    """A sliced sandwich loaf in a clear bag: 12 slices standing in a row (you see every cut), heel ends of crust, a twist tie."""
+    bag = pbr('kw_bread_bag3', color=(0.98, 0.98, 1.0), rough=0.06, rough_tex=False, alpha=0.12)
+    tie = pbr('kw_tie', color=(0.12, 0.32, 0.72), rough=0.4, rough_tex=False)
+    o = []
+    crumb, crust = m_crumb(), m_bread()
+    for i in range(12):   # each slice: a soft crumb middle with its crust round the edge, standing on end
+        x = -0.11 + i * 0.0195
+        cr = rbox(f'crumb{i}', (0.0178, 0.094, 0.094), (x, 0, 0.05), crumb, bev=0.003, uv=0.1); o.append(cr)
+        rim = sweep_se(f'crust{i}', 0.05, 0.05, [(0.0, -0.0089), (0.0016, -0.0075), (0.0016, 0.0075), (0.0, 0.0089)], 3.2, 40, crust)
+        place(rim, (x, 0, 0.05), (0, math.pi / 2, 0)); o.append(rim)
+    for side in (-1, 1):
+        heel = bumpy(lathe(f'heel{side}', [(0, 0.0), (0.05, 0.0), (0.052, 0.006), (0.05, 0.012), (0, 0.013)], 32, m_bread()), 0.001, 30, side + 2)
+        heel.scale = (1.0, 1.0, 1.0); place(heel, (side * 0.122, 0, 0.05), (0, side * math.pi / 2, 0)); o.append(heel)
+    o.append(rbox('bag', (0.27, 0.108, 0.108), (0.0, 0, 0.054), bag, bev=0.03, uv=None))
+    neck = lathe('neck', [(0.0, 0.0), (0.03, 0.0), (0.008, 0.02), (0.022, 0.05), (0.0, 0.05)], 20, bag)
+    place(neck, (0.135, 0, 0.054), (0, math.pi / 2, 0)); o.append(neck)
+    o.append(rbox('tie', (0.004, 0.026, 0.012), (0.157, 0, 0.054), tie, bev=0.001, uv=None))
+    return o, 'A sliced sandwich loaf in a clear bag, blue twist tie (12 slices).', {}
+
+def b_bacon():
+    tray = pbr('kw_bacon_card', color=(0.94, 0.92, 0.86), rough=0.6, rough_tex=False)
+    film = pbr('kw_film', color=(0.98, 0.98, 1.0), rough=0.05, rough_tex=False, alpha=0.25, coat=0.8)
+    lab = label_tex('kw_bacon_label', (0.62, 0.12, 0.1), (0.98, 0.94, 0.86), [(0.44, 0.6, 0.15, 0.85, (0.5, 0.08, 0.06))])
+    o = [rbox('card', (0.27, 0.11, 0.004), (0, 0, 0.002), tray, bev=0.001, uv=None)]
+    for i in range(6):
+        o.append(bacon_strip(f'raw{i}', 0.25, i, m_bacon(True), 0.003 + i * 0.0012)); place(o[-1], (0, -0.04 + i * 0.016, 0))
+    o.append(rbox('film', (0.275, 0.115, 0.016), (0, 0, 0.008), film, bev=0.004, uv=None))
+    o.append(rbox('lab', (0.08, 0.05, 0.001), (0.07, 0.0, 0.0165), lab, bev=0.0005, uv=0.08))
+    return o, 'A pack of thick-cut bacon under film (8 strips).', {}
+
+def b_milk():
+    lab = label_tex('kw_milk_label', (0.97, 0.97, 0.97), (0.18, 0.42, 0.85), [(0.44, 0.62, 0.15, 0.85, (0.98, 0.98, 1.0)), (0.12, 0.18, 0.2, 0.8, (0.3, 0.3, 0.32))])
+    cap = pbr('kw_milk_cap', color=(0.18, 0.42, 0.85), rough=0.4, rough_tex=False)
+    body = rbox('jug', (0.1, 0.1, 0.2), (0, 0, 0.1), lab, bev=0.012, uv=0.2)
+    sh = lathe('shoulder', [(0.0, 0.2), (0.05, 0.2), (0.03, 0.235), (0.018, 0.245), (0.0, 0.245)], 32, lab)
+    c = lathe('cap', [(0, 0.262), (0.018, 0.262), (0.019, 0.245), (0, 0.245)], 24, cap)
+    hd = tube('handle', [(0.05, -0.02, 0.19), (0.075, 0.0, 0.17), (0.075, 0.0, 0.1), (0.05, 0.02, 0.08)], radius=0.009, mat=lab, res=10)
+    return [body, sh, c, hd], 'A half-gallon jug of milk (8 cups).', {}
+
+def b_pancake_mix():
+    m = label_tex('kw_pancake_label', (0.98, 0.86, 0.36), (0.62, 0.28, 0.08), [(0.44, 0.6, 0.15, 0.85, (0.98, 0.95, 0.86)), (0.72, 0.8, 0.25, 0.75, (0.5, 0.2, 0.06))])
+    return [rbox('box', (0.14, 0.05, 0.22), (0, 0, 0.11), m, bev=0.002, uv=0.22)], 'A box of pancake mix (8 servings).', {}
+
+def b_oats():
+    m = label_tex('kw_oats_label', (0.9, 0.84, 0.66), (0.14, 0.32, 0.58), [(0.44, 0.6, 0.15, 0.85, (0.96, 0.94, 0.88)), (0.2, 0.3, 0.3, 0.7, (0.6, 0.4, 0.2))])
+    lid = pbr('kw_oats_lid', color=(0.14, 0.32, 0.58), rough=0.4, rough_tex=False)
+    o = [lathe('can', [(0, 0), (0.06, 0), (0.062, 0.004), (0.062, 0.2), (0, 0.2)], 40, m)]
+    o.append(lathe('lid', [(0, 0.212), (0.06, 0.212), (0.064, 0.208), (0.064, 0.196), (0, 0.196)], 40, lid))
+    return o, 'A round canister of old-fashioned oats (10 bowls).', {}
+
+def b_cheese():
+    film = pbr('kw_film', color=(0.98, 0.98, 1.0), rough=0.05, rough_tex=False, alpha=0.25, coat=0.8)
+    o = []
+    for i in range(6):
+        c = cheese_slice(f'sl{i}', i * 0.0024, False, 0.085); place(c, (i * 0.0015, i * 0.001, 0), (0, 0, 0.02 * i)); o.append(c)
+    o.append(rbox('film', (0.095, 0.095, 0.018), (0, 0, 0.009), film, bev=0.004, uv=None))
+    return o, 'A stack of sliced cheddar in its wrapper (12 slices).', {}
+
+def b_lettuce():
+    o = []; rnd = random.Random(500)
+    o.append(bumpy(lathe('heart', [(0, 0.0), (0.04, 0.005), (0.06, 0.04), (0.05, 0.08), (0.02, 0.1), (0, 0.1)], 32, m_lettuce()), 0.004, 30, 1))
+    for i in range(10):
+        lf = lettuce_leaf(f'lf{i}', i, 0.05, 0.06)
+        a = i / 10 * TAU
+        place(lf, (math.cos(a) * 0.035, math.sin(a) * 0.035, 0.03 + rnd.uniform(0, 0.03)), (1.1, 0, a + math.pi / 2)); o.append(lf)
+    return o, 'A head of romaine-style lettuce (4 servings).', {}
+
+def b_beef():
+    tray = pbr('kw_foam', color=(0.96, 0.96, 0.95), rough=0.6, rough_tex=False)
+    film = pbr('kw_film', color=(0.98, 0.98, 1.0), rough=0.05, rough_tex=False, alpha=0.25, coat=0.8)
+    o = [sweep_se('tray', 0.11, 0.08, [(-0.012, 0.0), (0.0, 0.004), (0.004, 0.025), (0.008, 0.027), (0.005, 0.024), (-0.002, 0.006), (-0.014, 0.004)], 5.0, 40, tray, cap_start=True, cap_end=True)]
+    for i, x in enumerate((-0.05, 0.05)):
+        p = patty(f'p{i}', 0.045, 0.006, i, raw=True); place(p, (x, 0, 0)); o.append(p)
+    o.append(sweep_se('film', 0.112, 0.082, [(0.0, 0.028), (-0.04, 0.03)], 5.0, 40, film, cap_end=True))
+    return o, 'Ground beef shaped into patties on a foam tray (4 burgers).', {}
+
+def b_buns():
+    bag = pbr('kw_bread_bag', color=(0.96, 0.96, 0.98), rough=0.15, rough_tex=False, alpha=0.35, coat=0.6)
+    o = []
+    for i in range(4):
+        x, y = (-0.058 if i % 2 else 0.058), (-0.058 if i < 2 else 0.058)
+        b = lathe(f'bun{i}', [(0, 0.0), (0.05, 0.0), (0.055, 0.012), (0.05, 0.036), (0.03, 0.05), (0, 0.054)], 32, m_bun()); place(b, (x, y, 0)); o.append(b)
+    o.append(rbox('bag', (0.235, 0.235, 0.06), (0, 0, 0.03), bag, bev=0.02, uv=None))
+    return o, 'A bag of sesame hamburger buns (8 buns).', {}
+
+def b_tortillas():
+    pk = pbr('kw_tort_pack', color=(0.98, 0.98, 1.0), rough=0.1, rough_tex=False, alpha=0.3, coat=0.6)
+    lab = label_tex('kw_tort_label', (0.12, 0.5, 0.2), (0.98, 0.86, 0.2), [(0.44, 0.6, 0.15, 0.85, (0.7, 0.12, 0.08))])
+    o = []
+    for i in range(8):
+        t = bumpy(lathe(f't{i}', [(0, 0.002), (0.098, 0.002), (0.1, 0.001), (0.098, 0.0), (0, 0.0)], 48, m_tortilla()), 0.0006, 30, i); place(t, (0, 0, i * 0.0025)); o.append(t)
+    o.append(lathe('pack', [(0, -0.002), (0.106, -0.002), (0.108, 0.01), (0.106, 0.024), (0, 0.024)], 48, pk))
+    o.append(rbox('lab', (0.09, 0.06, 0.001), (0, 0, 0.0245), lab, bev=0.0005, uv=0.09))
+    return o, 'A pack of flour tortillas (8 wraps).', {}
+
+def b_bananas():
+    sk = food_mat('kw_banana_skin2', (0.96, 0.8, 0.2), speck=(0.5, 0.36, 0.12), rough=0.45, scale=5, seed=353, gain=0.2, coat=0.2)
+    stem = food_mat('kw_banana_stem', (0.36, 0.32, 0.12), rough=0.7, scale=20, seed=354)
+    o = []
+    for i in range(5):
+        off = (i - 2) * 0.034; pts = []
+        for k in range(14):
+            t = k / 13
+            spread = math.sqrt(t)                       # the fingers meet at the crown and fan out
+            pts.append((-0.1 + 0.2 * t, off * spread, 0.018 + 0.045 * t * t + (2 - abs(i - 2)) * 0.006 * spread))
+        o.append(tube(f'ban{i}', pts, radius=0.0175, mat=sk, res=7, taper=[0.5, 0.75]))
+        tip = lathe(f'tip{i}', [(0, 0.0), (0.006, 0.0), (0.004, 0.008), (0, 0.01)], 8, stem); place(tip, pts[-1], (0, 1.2, 0)); o.append(tip)
+    o.append(tube('crown', [(-0.095, 0.0, 0.022), (-0.115, 0.0, 0.03), (-0.13, 0.0, 0.045)], radius=0.011, mat=stem, res=8))
+    return o, 'A bunch of five ripe bananas.', {}
+
+def b_salmon():
+    tray = pbr('kw_foam_black', color=(0.05, 0.05, 0.05), rough=0.5, rough_tex=False)
+    film = pbr('kw_film', color=(0.98, 0.98, 1.0), rough=0.05, rough_tex=False, alpha=0.25, coat=0.8)
+    o = [sweep_se('tray', 0.11, 0.07, [(-0.012, 0.0), (0.0, 0.004), (0.004, 0.022), (0.008, 0.024), (0.005, 0.021), (-0.002, 0.006), (-0.014, 0.004)], 5.0, 40, tray, cap_start=True, cap_end=True)]
+    for i, y in enumerate((-0.03, 0.03)):
+        for ob in salmon_fillet(f'f{i}', 0.006, i, cooked=False): place(ob, (0, y, ob.location.z), (0, 0, 0.1 * (-1) ** i)); o.append(ob)
+    o.append(sweep_se('film', 0.112, 0.072, [(0.0, 0.035), (-0.04, 0.037)], 5.0, 40, film, cap_end=True))
+    return o, 'Two salmon fillets on a black tray under film.', {}
+
+# ---- in the pan
+def b_pan_pancakes():
+    o = []
+    for i, (x, y) in enumerate([(-0.045, -0.02), (0.04, -0.035), (0.0, 0.045)]):
+        p = pancake(f'pc{i}', 0.042, 0.0, i); place(p, (x, y, 0)); o.append(p)
+    return o, 'Three pancakes cooking in the skillet.', {}
+
+def b_pan_bacon():
+    o = []
+    for i in range(4):
+        s = bacon_strip(f'bs{i}', 0.15, i + 10); place(s, (0, -0.045 + i * 0.03, 0)); o.append(s)
+    return o, 'Bacon frying in the skillet.', {}
+
+def b_pot_oatmeal():
+    o = [bumpy(lathe('oats', [(0, 0.03), (0.07, 0.028), (0.078, 0.024), (0.078, 0.0), (0, 0.0)], 40, m_oat()), 0.0015, 80, 3)]
+    return o, 'Oatmeal simmering in the pot.', {}
+
+def b_pan_grilledcheese():
+    o = []
+    for i, x in enumerate((-0.05, 0.05)):
+        for ob in slice_bread(f'b{i}', True, 0.0, 0.09): place(ob, (x, 0, ob.location.z)); o.append(ob)
+        c = cheese_slice(f'c{i}', 0.0145, True, 0.082); place(c, (x, 0, 0)); o.append(c)
+        for ob in slice_bread(f't{i}', True, 0.017, 0.09): place(ob, (x, 0, ob.location.z)); o.append(ob)
+    return o, 'Two grilled cheese sandwiches toasting in the skillet.', {}
+
+def b_pan_chicken():
+    o = []; rnd = random.Random(420); ch = m_chick()
+    for i in range(14):
+        s = rbox(f'st{i}', (0.012, 0.05, 0.01), (0, 0, 0), ch, bev=0.004, segs=2, uv=None); bumpy(s, 0.001, 40, i)
+        place(s, (rnd.uniform(-0.07, 0.07), rnd.uniform(-0.07, 0.07), 0.006 + rnd.uniform(0, 0.006)), (0, 0, rnd.uniform(0, TAU))); o.append(s)
+    pep = food_mat('kw_pepper_red', (0.82, 0.12, 0.06), rough=0.18, scale=8, seed=43, coat=0.6, bump=0.5)
+    for i in range(8):
+        s = rbox(f'pp{i}', (0.008, 0.04, 0.004), (0, 0, 0), pep, bev=0.002, uv=None)
+        place(s, (rnd.uniform(-0.07, 0.07), rnd.uniform(-0.07, 0.07), 0.012), (0, 0, rnd.uniform(0, TAU))); o.append(s)
+    return o, 'Chicken strips and peppers in the skillet, for wraps.', {}
+
+def b_pan_burger():
+    o = []
+    for i, (x, y) in enumerate([(-0.05, -0.03), (0.05, -0.03), (0.0, 0.05)]):
+        p = patty(f'p{i}', 0.045, 0.0, i); place(p, (x, y, 0)); o.append(p)
+        if i < 2:
+            c = cheese_slice(f'c{i}', 0.0135, True, 0.07); place(c, (x, y, 0), (0, 0, 0.5)); o.append(c)
+    return o, 'Burger patties searing, cheese melting on two.', {}
+
+def b_pan_salmon():
+    o = []
+    for i, y in enumerate((-0.035, 0.035)):
+        for ob in salmon_fillet(f'f{i}', 0.0, i): place(ob, (0, y, ob.location.z), (0, 0, 0.15 * (-1) ** i)); o.append(ob)
+    return o, 'Two salmon fillets searing skin-side up.', {}
+
+# ---- on the plate
+def b_plate_pancakes():
+    o, _, _ = b_plate()
+    for i in range(3):
+        p = pancake(f'pc{i}', 0.06, 0.005 + i * 0.011, i); place(p, (0.004 * i, -0.003 * i, 0)); o.append(p)
+    o.append(bumpy(sweep_se('syrup', 0.05, 0.05, [(0.0, 0.0365), (0.004, 0.035), (0.0, 0.0365), (-0.05, 0.0375)], 2.0, 32, m_syrup(), cap_end=True), 0.001, 30, 2))
+    b = rbox('butter', (0.022, 0.016, 0.009), (0.004, 0.0, 0.043), m_butter(), bev=0.002, uv=None); o.append(b)
+    for i in range(4):
+        s = lathe(f'sb{i}', [(0, 0.004), (0.011, 0.004), (0.012, 0.002), (0.011, 0.0), (0, 0.0)], 16, m_banana_in())
+        place(s, (0.08, -0.04 + i * 0.024, 0.005)); o.append(s)
+    return o, 'A stack of three pancakes with butter and syrup, banana on the side.', {}
+
+def b_plate_bacon():
+    o, _, _ = b_plate()
+    for i in range(2):
+        for ob in egg_fried(f'e{i}', 0.006, i): place(ob, (-0.035 + i * 0.03, -0.035 + i * 0.065, ob.location.z)); o.append(ob)
+    for i in range(3):
+        s = bacon_strip(f'b{i}', 0.12, i + 20, None, 0.006); place(s, (0.065, -0.03 + i * 0.024, 0), (0, 0, 1.4)); o.append(s)
+    for ob in slice_bread('t', True, 0.006, 0.075): place(ob, (-0.07, 0.06, ob.location.z), (0, 0, 0.3)); o.append(ob)
+    return o, 'Two fried eggs, three strips of bacon and toast.', {}
+
+def b_bowl_oatmeal():
+    o, _, _ = b_bowl()
+    o += oatmeal_top('oat', 0.072, 0.05, 5)
+    return o, 'A bowl of oatmeal with sliced banana.', {}
+
+def blt(name, z=0.0, seed=0, cut=True):
+    """A toasted BLT cut in half: two stacks (toast, lettuce, tomato, bacon, toast); the second leans on the first, layers out."""
+    o = []
+    for half in range(2 if cut else 1):
+        g = []
+        w, d = 0.095, (0.047 if cut else 0.095)
+        g += slice_bread(f'{name}b{half}', True, 0.0, w, d)
+        lf = lettuce_leaf(f'{name}l{half}', seed + half, 0.05, d / 2 + 0.006); place(lf, (0, 0, 0.0145)); g.append(lf)
+        for k in range(2):
+            ts = tomato_slice(f'{name}t{half}{k}', min(0.026, d / 2)); place(ts, (-0.022 + k * 0.044, 0.0, 0.017)); g.append(ts)
+        for k in range(2):
+            s_ = bacon_strip(f'{name}c{half}{k}', 0.1, seed + k + half * 3, None, 0.0); place(s_, (0, -d / 4 + k * d / 2, 0.021)); g.append(s_)
+        g += slice_bread(f'{name}u{half}', True, 0.028, w, d)
+        par = bpy.data.objects.new(f'{name}h{half}', None); link(par)
+        for ob in g: ob.parent = par
+        if half == 0: place(par, (0, -0.03, z))
+        else: place(par, (0.0, 0.03, z + 0.012), (-0.5, 0, 0.0))
+        bpy.context.view_layer.update()
+        for ob in g:
+            mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
+        bpy.data.objects.remove(par)
+        o += g
+    return o
+
+def b_plate_blt():
+    o, _, _ = b_plate()
+    for ob in blt('blt', 0.006, 1): place(ob, (ob.location.x - 0.02, ob.location.y, ob.location.z)); o.append(ob)
+    o += fries('fr', 10, 3, 0.075, 0.0, 0.004)
+    return o, 'A toasted BLT cut on the diagonal, fries on the side.', {}
+
+def b_plate_grilledcheese():
+    o, _, _ = b_plate()
+    for ob in slice_bread('gb', True, 0.006, 0.1): o.append(ob)
+    c = cheese_slice('gc', 0.0205, True, 0.092); o.append(c)
+    for ob in slice_bread('gt', True, 0.023, 0.1): o.append(ob)
+    for ob in o[-7:]: place(ob, (ob.location.x - 0.025, ob.location.y, ob.location.z), (0, 0, 0.3))
+    soup = food_mat('kw_soup', (0.82, 0.22, 0.08), rough=0.15, scale=14, seed=431, coat=0.8, gain=0.4)
+    cup = lathe('cup', [(0, 0.004), (0.03, 0.004), (0.042, 0.04), (0.045, 0.05), (0.047, 0.05), (0.044, 0.038), (0.032, 0.0), (0, 0.0)], 32, ceramic('kw_cup', (0.95, 0.94, 0.9)))
+    s = lathe('soup', [(0, 0.044), (0.041, 0.044), (0.04, 0.042), (0, 0.042)], 32, soup)
+    for ob in (cup, s): place(ob, (0.07, 0.035, 0.004)); o.append(ob)
+    return o, 'A grilled cheese sandwich with a cup of tomato soup.', {}
+
+def b_plate_wrap():
+    o, _, _ = b_plate()
+    for i in range(2):
+        for ob in wrap_roll(f'w{i}', 0.004, i): place(ob, (-0.04 + i * 0.06, -0.05 + i * 0.012, ob.location.z), (math.pi / 2, 0, 0.25 * (-1) ** i)); o.append(ob)
+    for i in range(3):
+        lf = lettuce_leaf(f'lf{i}', 30 + i, 0.03, 0.028); place(lf, (0.07, -0.02 + i * 0.03, 0.006)); o.append(lf)
+    return o, 'A chicken wrap cut in two, greens on the side.', {}
+
+def b_plate_burger():
+    o, _, _ = b_plate()
+    for ob in burger('bg', 0.005, 1): place(ob, (ob.location.x - 0.035, ob.location.y + 0.005, ob.location.z)); o.append(ob)
+    o += fries('fr', 18, 7, 0.065, -0.01, 0.004)
+    return o, 'A cheeseburger with fries.', {}
+
+def b_plate_salmon():
+    o, _, _ = b_plate()
+    for ob in salmon_fillet('sf', 0.03, 2): place(ob, (-0.01, 0.03, ob.location.z), (0, 0, 0.3)); o.append(ob)
+    o.append(bumpy(lathe('rice', [(0, 0.03), (0.03, 0.028), (0.048, 0.015), (0.055, 0.005), (0, 0.005)], 32, m_rice()), 0.0012, 35, 4)); place(o[-1], (0.0, -0.04, 0.0))
+    for i in range(7):
+        x = 0.07 + i * 0.006
+        o.append(tube(f'bn{i}', [(x, -0.05, 0.008 + (i % 3) * 0.003), (x + 0.004, 0.0, 0.009 + (i % 3) * 0.003), (x, 0.05, 0.008 + (i % 3) * 0.003)], radius=0.0032, mat=m_bean(), res=4))
+    lm = lathe('lemon', [(0, 0.0), (0.02, 0.0), (0.02, 0.004), (0, 0.004)], 20, m_lemon()); place(lm, (-0.06, 0.07, 0.008), (1.2, 0, 0.4)); o.append(lm)
+    return o, 'Pan-seared salmon on rice with green beans and lemon.', {}
+
+# ---- for the table (the baking dish, 2-8)
+def b_serving_pancakes():
+    def pile():
+        r = []
+        for s, x in enumerate((-0.075, 0.0, 0.075)):
+            for i in range(4):
+                p = pancake(f'p{s}{i}', 0.05, 0.012 + i * 0.01, s * 4 + i); place(p, (x, 0, 0)); r.append(p)
+        b = rbox('butter', (0.02, 0.014, 0.009), (0.0, 0.0, 0.056), m_butter(), bev=0.002, uv=None); r.append(b)
+        return r
+    return serving_with(pile, 'Stacks of pancakes for the table.', 4)
+
+def b_serving_bacon():
+    def pile():
+        r = []
+        for i in range(4):
+            for ob in egg_fried(f'e{i}', 0.012, i): place(ob, (-0.1 + i * 0.055, -0.04, ob.location.z)); r.append(ob)
+        for i in range(6):
+            s = bacon_strip(f'b{i}', 0.12, i + 40, None, 0.013); place(s, (-0.09 + i * 0.036, 0.045, 0), (0, 0, 1.5)); r.append(s)
+        return r
+    return serving_with(pile, 'Fried eggs and bacon for the table.', 5)
+
+def b_serving_oatmeal():
+    def pile():
+        return oatmeal_top('oat', 0.12, 0.03, 9)
+    return serving_with(pile, 'A dish of oatmeal with banana for the table.', 6)
+
+def b_serving_blt():
+    def pile():
+        r = []
+        for i, x in enumerate((-0.08, 0.07)):
+            for ob in blt(f's{i}', 0.012, 10 + i): place(ob, (ob.location.x + x, ob.location.y, ob.location.z)); r.append(ob)
+        return r
+    return serving_with(pile, 'BLTs cut in halves for the table.', 7)
+
+def b_serving_grilledcheese():
+    def pile():
+        r = []
+        for i, x in enumerate((-0.075, 0.03)):
+            g = slice_bread(f'b{i}', True, 0.012, 0.09) + [cheese_slice(f'c{i}', 0.0265, True, 0.084)] + slice_bread(f't{i}', True, 0.029, 0.09)
+            for ob in g: place(ob, (x, 0.01 * (-1) ** i, ob.location.z), (0, 0, 0.2 * i)); r.append(ob)
+        return r
+    return serving_with(pile, 'Grilled cheese sandwiches for the table.', 8)
+
+def b_serving_wraps():
+    def pile():
+        r = []
+        for i in range(4):
+            for ob in wrap_roll(f'w{i}', 0.012, i): place(ob, (-0.09 + i * 0.06, 0.0, ob.location.z), (math.pi / 2, 0, 0.1)); r.append(ob)
+        return r
+    return serving_with(pile, 'Chicken wraps for the table.', 9)
+
+def b_serving_burgers():
+    def pile():
+        r = []
+        for i, (x, y) in enumerate([(-0.07, -0.035), (0.05, -0.035), (-0.01, 0.05)]):
+            for ob in burger(f'bg{i}', 0.012, i): place(ob, (ob.location.x + x, ob.location.y + y, ob.location.z)); r.append(ob)
+        r += fries('fr', 14, 11, 0.12, 0.04, 0.012)
+        return r
+    return serving_with(pile, 'Cheeseburgers and fries for the table.', 10)
+
+def b_serving_salmon():
+    def pile():
+        r = []
+        r.append(bumpy(lathe('rice', [(0, 0.04), (0.06, 0.035), (0.1, 0.02), (0.13, 0.012), (0, 0.012)], 40, m_rice()), 0.0012, 35, 5))
+        r[-1].scale = (1.15, 0.8, 1.0)
+        for i in range(3):
+            for ob in salmon_fillet(f'sf{i}', 0.034, i): place(ob, (-0.08 + i * 0.08, 0.0, ob.location.z), (0, 0, 1.4 + 0.1 * i)); r.append(ob)
+        return r
+    return serving_with(pile, 'Salmon fillets on rice for the table.', 11)
+
+def b_serving_salad():
+    o, desc, _ = b_bowl_salad()
+    # the family salad bowl: the same salad, scaled to a 30 cm wooden bowl
+    for ob in o: ob.scale = (1.9, 1.9, 1.4)
+    o[0].data.materials[0] = wood('kw_salad_wood')
+    return o, 'A big wooden bowl of garden salad for the table.', {}
+
+MEALS = {'kw_bread': b_bread, 'kw_bacon': b_bacon, 'kw_milk': b_milk, 'kw_pancake_mix': b_pancake_mix, 'kw_oats': b_oats, 'kw_cheese': b_cheese,
+         'kw_lettuce': b_lettuce, 'kw_beef': b_beef, 'kw_buns': b_buns, 'kw_tortillas': b_tortillas, 'kw_bananas': b_bananas, 'kw_salmon_raw': b_salmon,
+         'kw_pan_pancakes': b_pan_pancakes, 'kw_pan_bacon': b_pan_bacon, 'kw_pot_oatmeal': b_pot_oatmeal, 'kw_pan_grilledcheese': b_pan_grilledcheese,
+         'kw_pan_chicken': b_pan_chicken, 'kw_pan_burger': b_pan_burger, 'kw_pan_salmon': b_pan_salmon,
+         'kw_plate_pancakes': b_plate_pancakes, 'kw_plate_bacon': b_plate_bacon, 'kw_bowl_oatmeal': b_bowl_oatmeal, 'kw_plate_blt': b_plate_blt,
+         'kw_plate_grilledcheese': b_plate_grilledcheese, 'kw_plate_wrap': b_plate_wrap, 'kw_plate_burger': b_plate_burger, 'kw_plate_salmon': b_plate_salmon,
+         'kw_serving_pancakes': b_serving_pancakes, 'kw_serving_bacon': b_serving_bacon, 'kw_serving_oatmeal': b_serving_oatmeal, 'kw_serving_blt': b_serving_blt,
+         'kw_serving_grilledcheese': b_serving_grilledcheese, 'kw_serving_wraps': b_serving_wraps, 'kw_serving_burgers': b_serving_burgers,
+         'kw_serving_salmon': b_serving_salmon, 'kw_serving_salad': b_serving_salad}
+
+
 if __name__ == '__main__':
     run({'kw_skillet': b_skillet, 'kw_saucepan': b_saucepan, 'kw_stockpot': b_stockpot, 'kw_lid': b_lid, 'kw_knife': b_knife,
          'kw_board': b_board, 'kw_plate': b_plate, 'kw_bowl': b_bowl, 'kw_serving': b_serving, 'kw_container': b_container,
          'kw_spoon': b_spoon, 'kw_spatula': b_spatula, 'kw_tomato': b_tomato, 'kw_onion': b_onion, 'kw_pepper': b_pepper,
          'kw_carrot': b_carrot, 'kw_steak_raw': b_steak_raw, 'kw_chicken_raw': b_chicken_raw, 'kw_eggs': b_eggs,
          'kw_plate_pasta': b_plate_pasta, 'kw_plate_steak': b_plate_steak, 'kw_plate_stirfry': b_plate_stirfry,
-         'kw_pan_stirfry': b_pan_stirfry, 'kw_pot_pasta': b_pot_pasta, 'kw_board_chopped': b_board_chopped, 'kw_grocery_bag': b_grocery_bag, **MORE})
+         'kw_pan_stirfry': b_pan_stirfry, 'kw_pot_pasta': b_pot_pasta, 'kw_board_chopped': b_board_chopped, 'kw_grocery_bag': b_grocery_bag, **MORE, **MEALS})

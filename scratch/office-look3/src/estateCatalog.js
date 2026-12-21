@@ -67,7 +67,7 @@ const DOOR = (n) => ({...LIB(n), part: true});   // part of the building: it is 
 export const KW = ['kw_skillet','kw_saucepan','kw_stockpot','kw_lid','kw_knife','kw_board','kw_plate','kw_bowl','kw_serving','kw_container','kw_spoon',
   'kw_spatula','kw_tomato','kw_onion','kw_pepper','kw_carrot','kw_steak_raw','kw_chicken_raw','kw_eggs','kw_plate_pasta','kw_plate_steak','kw_plate_stirfry',
   'kw_pan_stirfry','kw_pot_pasta','kw_board_chopped','kw_grocery_bag','kw_potato','kw_pasta_box','kw_rice_bag','kw_beans_bag','kw_plate_eggs','kw_bowl_salad',
-  'kw_pan_steak','kw_pan_eggs','kw_serving_pasta','kw_serving_stirfry','kw_serving_steak','kw_container_full'];
+  'kw_pan_steak','kw_pan_eggs','kw_serving_pasta','kw_serving_stirfry','kw_serving_steak','kw_container_full','kw_bread','kw_bacon','kw_milk','kw_pancake_mix','kw_oats','kw_cheese','kw_lettuce','kw_beef','kw_buns','kw_tortillas','kw_bananas','kw_salmon_raw','kw_pan_pancakes','kw_pan_bacon','kw_pot_oatmeal','kw_pan_grilledcheese','kw_pan_chicken','kw_pan_burger','kw_pan_salmon','kw_plate_pancakes','kw_plate_bacon','kw_bowl_oatmeal','kw_plate_blt','kw_plate_grilledcheese','kw_plate_wrap','kw_plate_burger','kw_plate_salmon','kw_serving_pancakes','kw_serving_bacon','kw_serving_oatmeal','kw_serving_blt','kw_serving_grilledcheese','kw_serving_wraps','kw_serving_burgers','kw_serving_salmon','kw_serving_salad'];
 Object.assign(ECAT, {
   bedK: LIB('bed_king_modern', {w: 2.45}), bedQ: LIB('bed_queen_modern', {w: 2.06}), crib: LIB('crib_modern', {h: 1.0}),
   night: LIB('nightstand_modern', {h: .58}), dresser: LIB('dresser_modern', {h: .82}),

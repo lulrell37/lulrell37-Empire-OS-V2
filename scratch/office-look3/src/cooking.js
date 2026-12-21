@@ -81,7 +81,7 @@ export function makeCooking(c) {
         if (fridge) { yield* walkTo(fridge.go, fridge.fl ?? fridge.floor); yield* openFridge(fridge); }
         used = K.takeFor(k, recipe, n); if (!used) { yield { say: 'Something got used up. Check the fridge.' }; return; } save();
         const first = Object.keys(R.need)[0], firstM = K.ITEMS[first].model;
-        kscene.carry(me(), firstM, ['steak', 'chicken', 'eggs', 'pasta', 'rice', 'beans'].includes(first) ? 'both' : 'r');
+        kscene.carry(me(), firstM, K.ITEMS[first].group === 'Produce' && first !== 'lettuce' && first !== 'bananas' ? 'r' : 'both');
         yield { say: `${life.who.name}: making ${R.name.toLowerCase()}${n > 1 ? ' for ' + n : ''}.` };
         // 2. to the counter: the food down, the board and knife out, the rest of the food beside it
         yield* walkTo(S.prep.stand, fl);
@@ -97,19 +97,24 @@ export function makeCooking(c) {
           kscene.drop(me()); knife = null; keep(kscene.put('kw_knife', S.prep.x - S.sx * .12, S.prep.y + .024, S.prep.z - S.fx * .06, S.yaw + Math.PI / 2));
           for (const h of things.slice(0, -2)) if (h !== board) kscene.remove(h);   // the whole veg are now chopped on the board
         } else if (R.prep === 'crack') { gest('crack', 3); yield { wait: 3 }; kscene.remove(a); }
+        else if (R.prep === 'mix') {   // batter: the bowl out, crack an egg in, whisk
+          const bowl = keep(kscene.put('kw_bowl', S.prep.x, S.prep.y + .024, S.prep.z, S.yaw)); gest('crack', 2); yield { wait: 2 };
+          const spoon = kscene.carry(me(), 'kw_spoon', 'r'); const secs = Math.min(8, 3 + n * .6); gest('stir', secs); yield { wait: secs }; kscene.drop(me()); kscene.remove(spoon);
+          kscene.remove(a); void bowl;
+        } else if (R.prep === 'season') { gest('season', 2.6); yield { wait: 2.6 }; }
         // 4. the stove: pan on the burner, food in, cook with steam; the salad skips it
         let pan = null, inPan = null, steam = null;
         if (!R.cold) {
           yield* walkTo(S.burner.stand, fl); yield { face: [S.burner.x, S.burner.z] };
-          const tool = n >= 4 && R.tool === 'kw_skillet' ? 'kw_stockpot' : R.tool;
+          const tool = n >= 4 && R.tool === 'kw_saucepan' ? 'kw_stockpot' : R.tool, deep = tool !== 'kw_skillet';
           pan = keep(kscene.put(tool, S.burner.x, S.burner.y, S.burner.z, S.yaw)); c.playAct(me(), 'use', 1.2); yield { wait: 1.1 };
           // the food from the board into the pan
           yield* walkTo(S.prep.stand, fl); yield { face: [S.prep.x, S.prep.z] }; c.playAct(me(), 'use', .9); yield { wait: .8 };
-          const chopped = things.find((h) => h.key === 'kw_board_chopped'); if (chopped) kscene.carry(me(), chopped, 'both');
-          yield* walkTo(S.burner.stand, fl); yield { face: [S.burner.x, S.burner.z] }; gest('plate', 1.6); yield { wait: 1.2 }; if (chopped) kscene.drop(me());
-          inPan = keep(kscene.put(R.pan, S.burner.x, S.burner.y + (tool === 'kw_stockpot' ? .012 : .008), S.burner.z, S.yaw));
-          steam = kscene.steam(S.burner.x, S.burner.y + (tool === 'kw_stockpot' ? .25 : .06), S.burner.z, tool === 'kw_stockpot' ? .12 : .13);
-          const spoon = kscene.carry(me(), tool === 'kw_stockpot' ? 'kw_spoon' : 'kw_spatula', 'r');
+          const chopped = things.find((h) => h.key === 'kw_board_chopped' || h.key === 'kw_bowl') || (R.prep === 'season' ? a : null); if (chopped) kscene.carry(me(), chopped, 'both');
+          yield* walkTo(S.burner.stand, fl); yield { face: [S.burner.x, S.burner.z] }; gest('plate', 1.6); yield { wait: 1.2 }; if (chopped) { kscene.drop(me()); if (chopped.key === 'kw_bowl' || chopped === a) kscene.remove(chopped); }
+          inPan = keep(kscene.put(R.pan, S.burner.x, S.burner.y + (deep ? .012 : .008), S.burner.z, S.yaw));
+          steam = kscene.steam(S.burner.x, S.burner.y + (tool === 'kw_stockpot' ? .25 : deep ? .14 : .06), S.burner.z, deep ? .11 : .13);
+          const spoon = kscene.carry(me(), deep ? 'kw_spoon' : 'kw_spatula', 'r');
           const mins = K.cookMins(recipe, n), secs = Math.max(6, Math.min(22, mins / 2.2)); let t = 0;
           while (t < secs) { const s = Math.min(5, secs - t); gest(t > secs * .6 && t < secs * .6 + 5 ? 'season' : 'stir', s); yield { wait: s }; t += s; }
           c.advance(mins); kscene.drop(me()); steam.stop(); steam = null;
@@ -130,11 +135,11 @@ export function makeCooking(c) {
           yield* eatPlate(meal, R, plateM, S);
           for (let i = 1; i < n; i++) K.addLeftover(kit(), recipe, 0);   // (n === 1 here, kept for clarity)
         } else {
-          yield* walkTo(S.burner.stand, fl); yield { face: [S.burner.x, S.burner.z] };
-          kscene.remove(inPan); kscene.carry(me(), pan, 'both'); yield { wait: .5 };
+          if (pan) { yield* walkTo(S.burner.stand, fl); yield { face: [S.burner.x, S.burner.z] }; kscene.remove(inPan); kscene.carry(me(), pan, 'both'); yield { wait: .5 }; }
+          else { const ch = things.find((h) => h.key === 'kw_board_chopped'); if (ch) kscene.carry(me(), ch, 'both'); }
           yield* walkTo(S.plate.stand, fl); yield { face: [S.plate.x, S.plate.z] };
           const dish = kscene.put(R.dish, S.plate.x, S.plate.y, S.plate.z, S.yaw); gest('plate', 2.6); yield { wait: 2.6 };
-          kscene.setDown(me(), S.burner.x, S.burner.y, S.burner.z, S.yaw);
+          if (pan) kscene.setDown(me(), S.burner.x, S.burner.y, S.burner.z, S.yaw); else kscene.drop(me());
           for (const h of things) if (h.key !== 'kw_skillet' && h.key !== 'kw_stockpot' && h.key !== 'kw_saucepan') kscene.remove(h);
           if (out.dish) out.dish.h.remove();
           out.dish = { h: dish, recipe, servings: n, stove, made: Date.now(), home: homeId(), x: S.plate.x, y: S.plate.y, z: S.plate.z, go: S.plate.stand, fl };
@@ -256,22 +261,26 @@ export function makeCooking(c) {
     items.push({ key: 'getcake', label: '🎂 Get out a birthday cake' });
     return items;
   }
+  function stoveItems(stove) {
+    const k = kit(), now = K.mealAt(c.hour ? c.hour() : 12);
+    const order = [...K.MEALS].sort((a, b) => (b.id === now) - (a.id === now));
+    const solo = (r) => { const R = K.RECIPES[r], ok = K.canCook(k, r, 1); return { key: 'cook:' + r + ':1', label: R.icon + ' ' + R.name, hint: ok ? (R.mins ? R.mins + ' min' : 'no cooking') : K.shortLine(k, r, 1), dim: !ok }; };
+    const big = (r) => { const R = K.RECIPES[r], most = K.maxServings(k, r);
+      return { key: 'meal:' + r, label: R.icon + ' ' + R.name, hint: most >= 2 ? 'up to ' + most + ' servings' : 'not enough food',
+        items: K.SERVINGS.map((n) => { const ok = K.canCook(k, r, n); return { key: 'cook:' + r + ':' + n, label: n + ' servings', hint: ok ? K.cookMins(r, n) + ' min' : K.shortLine(k, r, n), dim: !ok }; }) }; };
+    const section = (M, list, fn) => ({ key: 'm:' + M.id, label: M.icon + ' ' + M.name, hint: M.id === now ? 'now' : '', items: list.map(fn) });
+    return [{ key: 'self', label: '🍳 Make something for yourself', items: order.map((M) => section(M, K.recipesFor(M.id), solo)) },
+      { key: 'meal', label: '🍽 Cook a meal', items: order.map((M) => section(M, K.recipesFor(M.id).filter((r) => K.RECIPES[r].dish), big)) },
+      { key: 'bakecake', label: '🎂 Bake a birthday cake' }];
+  }
   // a grocery list: a basket per kind, or the whole week's shop
   function groceryItems() {
     const bundle = (label, hint, order) => ({ key: 'g:' + JSON.stringify(order), label, hint });
-    return [bundle('🧺 A week\'s groceries', 'enough for every recipe', { tomato: 6, onion: 3, pepper: 4, carrot: 4, potato: 6, beans: 2, steak: 4, chicken: 2, eggs: 1, pasta: 2, rice: 1 }),
-      bundle('🥬 Produce', 'tomatoes, onions, peppers, carrots, potatoes, beans', { tomato: 4, onion: 2, pepper: 3, carrot: 3, potato: 4, beans: 1 }),
-      bundle('🥩 Meat & eggs', 'steaks, chicken, a dozen eggs', { steak: 2, chicken: 2, eggs: 1 }),
-      bundle('🍝 Pantry', 'spaghetti and rice', { pasta: 2, rice: 1 }),
+    return [bundle('🧺 A week\'s groceries', 'enough for every recipe', { tomato: 8, onion: 3, pepper: 4, carrot: 4, potato: 8, beans: 2, lettuce: 2, bananas: 1, steak: 2, chicken: 2, eggs: 1, bacon: 1, beef: 1, salmon: 1, milk: 1, cheese: 1, bread: 1, buns: 1, tortillas: 1, pasta: 2, rice: 1, pancake: 1, oats: 1 }),
+      bundle('🌅 Breakfast', 'eggs, bacon, bread, milk, pancake mix, oats, bananas', { eggs: 1, bacon: 1, bread: 1, milk: 1, pancake: 1, oats: 1, bananas: 1 }),
+      bundle('☀️ Lunch', 'bread, cheese, lettuce, tomatoes, tortillas, chicken, bacon', { bread: 1, cheese: 1, lettuce: 1, tomato: 4, tortillas: 1, chicken: 1, bacon: 1, potato: 2 }),
+      bundle('🌙 Dinner', 'steak, salmon, beef, buns, pasta, rice, veg', { steak: 2, salmon: 1, beef: 1, buns: 1, cheese: 1, pasta: 1, rice: 1, potato: 4, beans: 2, tomato: 3, onion: 2, pepper: 2, carrot: 2, chicken: 1 }),
       { key: 'gpick', label: '📝 Pick items…' }];
-  }
-  function stoveItems(stove) {
-    const k = kit(), names = Object.keys(K.RECIPES);
-    const solo = names.map((r) => { const R = K.RECIPES[r], ok = K.canCook(k, r, 1); return { key: 'cook:' + r + ':1', label: R.icon + ' ' + R.name, hint: ok ? '1 serving' : K.shortLine(k, r, 1), dim: !ok }; });
-    const meals = names.filter((r) => K.RECIPES[r].dish).map((r) => { const R = K.RECIPES[r];
-      return { key: 'meal:' + r, label: R.icon + ' ' + R.name, hint: K.maxServings(k, r) >= 2 ? 'up to ' + K.maxServings(k, r) + ' servings' : 'not enough food',
-        items: K.SERVINGS.map((n) => { const ok = K.canCook(k, r, n); return { key: 'cook:' + r + ':' + n, label: n + ' servings', hint: ok ? K.cookMins(r, n) + ' min' : K.shortLine(k, r, n), dim: !ok }; }) }; });
-    return [{ key: 'self', label: '🍳 Make something for yourself', items: solo }, { key: 'meal', label: '🍽 Cook a meal', items: meals }, { key: 'bakecake', label: '🎂 Bake a birthday cake' }];
   }
   // the pick from either menu; false = not ours (the caller runs the old use)
   function pick(it, key) {

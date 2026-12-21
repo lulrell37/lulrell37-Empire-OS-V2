@@ -33,7 +33,7 @@ export class GroceryList {
       if (it.group !== aisle) { aisle = it.group; const a = document.createElement('div'); a.className = 'aisle'; a.textContent = aisle; p.appendChild(a); }
       const r = document.createElement('div'); r.className = 'row';
       const ic = document.createElement('div'); ic.className = 'ic'; ic.textContent = it.icon;
-      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name; const sm = document.createElement('small'); sm.textContent = it.pack > 1 ? `${it.pack} ${it.unit}s each` : 'each'; nm.appendChild(sm);
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name; const sm = document.createElement('small'); sm.textContent = it.pack > 1 ? `${it.pack} ${it.units || it.unit + 's'} each` : 'each'; nm.appendChild(sm);
       const minus = document.createElement('button'); minus.textContent = '−'; const n = document.createElement('div'); n.className = 'n'; n.textContent = String(this.q[k] || 0);
       const plus = document.createElement('button'); plus.textContent = '+';
       minus.onclick = () => { this.q[k] = Math.max(0, (this.q[k] || 0) - 1); n.textContent = String(this.q[k]); };

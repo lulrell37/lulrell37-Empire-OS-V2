@@ -14,17 +14,20 @@ await E("(()=>{const g=__game;g.life.s.kitchen={};return 1})()");
 const F=await J("JSON.stringify(__game.interactables().filter(i=>i.k==='use'&&(i.use==='fridge'||i.use==='stove')).map(i=>({use:i.use,x:i.x,z:i.z})))");
 ok(F.some(f=>f.use==='fridge')&&F.some(f=>f.use==='stove'),'his kitchen has a fridge and a stove',JSON.stringify(F));
 const fr="__game.interactables().find(i=>i.k==='use'&&i.use==='fridge')",sv="__game.interactables().find(i=>i.k==='use'&&i.use==='stove')";
-const menu=await J(`JSON.stringify(__game.cook.stoveItems(${sv}).map(i=>({k:i.key,n:(i.items||[]).map(x=>({k:x.key,dim:!!x.dim,h:x.hint}))})))`);
-ok(menu[0].n.every(x=>x.dim),'an empty fridge: every recipe greyed with what it needs',JSON.stringify(menu[0].n[2]));
+const menu=await J(`JSON.stringify(__game.cook.stoveItems(${sv})[0].items.flatMap(m=>m.items).map(x=>({k:x.key,dim:!!x.dim,h:x.hint})))`);
+ok(menu.length>=13&&menu.every(x=>x.dim&&/needs/.test(x.h)),'an empty fridge: all '+menu.length+' recipes greyed with what each needs',JSON.stringify(menu[3]));
 const PART=process.env.PART||'all';let shotSb=false;
 if(PART!=='2'){
 // groceries
-await E(`(()=>{const f=${fr};__game.cook.pick(f,'g:'+JSON.stringify({tomato:6,onion:3,pepper:4,carrot:4,potato:6,beans:2,steak:4,chicken:2,eggs:1,pasta:2,rice:1}));return 1})()`);
+await E(`(()=>{const f=${fr};__game.cook.pick(f,'g:'+JSON.stringify({tomato:6,onion:3,pepper:4,carrot:4,potato:6,beans:2,steak:4,chicken:2,eggs:1,pasta:2,rice:1,beef:1,buns:1,cheese:1,lettuce:1}));return 1})()`);
 let bag=null;for(let k=0;k<30;k++){await run(.5);const s=await J("JSON.stringify({h:!!__game.kscene.holding(__game.player||__game.me),q:__game.doer.list().map(j=>j.label),bag:[...__game.kscene.items].map(h=>h.key)})");if(s.h&&!bag){bag=s;}if(!s.q.length)break;}
 ok(bag&&bag.bag.includes('kw_grocery_bag'),'the delivery bag is in his hands on the way to the fridge',JSON.stringify(bag));
 const st=await J("JSON.stringify(__game.cook.kit().stock)");ok(st.eggs===12&&st.pasta===8&&st.tomato===6,'the groceries are in the fridge',JSON.stringify(st));
-// cook for himself: steak
-await E(`(()=>{__game.cook.pick(${sv},'cook:steak:1');return 1})()`);
+// the stove menu: Breakfast / Lunch / Dinner, the meal of the hour first
+{const m=await J(`(()=>{const g=__game,h=g.sky.hour;g.sky.hour=8;const a=g.cook.stoveItems(${sv});g.sky.hour=19;const b=g.cook.stoveItems(${sv});g.sky.hour=h;return JSON.stringify({a:a[0].items.map(x=>x.label+'|'+x.hint),b:b[1].items.map(x=>x.label+'|'+x.hint),n:a[0].items.map(x=>x.items.length)})})()`);
+ ok(/Breakfast\|now/.test(m.a[0])&&m.a.length===3,'at 8 AM the menu opens on breakfast',JSON.stringify(m.a));ok(/Dinner\|now/.test(m.b[0]),'at 7 PM on dinner',JSON.stringify(m.b));ok(m.n.every(x=>x>=4),'4+ dishes for each meal',JSON.stringify(m.n));}
+// cook for himself: a cheeseburger
+await E(`(()=>{__game.cook.pick(${sv},'cook:burger:1');return 1})()`);
 const seen=new Set(),poses=new Set();let held=new Set(),steam=0,sat=false,ate=false;
 for(let k=0;k<160;k++){await run(.5);const s=await J("JSON.stringify({items:[...__game.kscene.items].map(h=>h.key),h:(()=>{const x=__game.kscene.holding(__game.player);return x&&x.key})(),g:__game.P.gesture&&__game.P.gesture.kind,st:__game.kscene.steams.size,sit:!!(__game.P.act&&__game.P.act.sit),q:__game.doer.list().map(j=>j.label),hunger:__game.life.me.needs.hunger})");
   s.items.forEach(i=>seen.add(i));if(s.h)held.add(s.h);if(s.g)poses.add(s.g);if(s.st)steam=1;if(s.sit)sat=true;
@@ -32,15 +35,15 @@ for(let k=0;k<160;k++){await run(.5);const s=await J("JSON.stringify({items:[...
   if(SH&&s.st&&!seen.has('_shotpan')){seen.add('_shotpan');await shot('cook-stove',"g.cam.yaw=g.P.yaw+1.25;g.cam.dist=2.4;g.cam.pitch=.45");}
   if(SH&&s.sit&&!seen.has('_shoteat')){seen.add('_shoteat');await shot('cook-eat',"g.cam.yaw=g.P.yaw+1.1;g.cam.dist=2.8;g.cam.pitch=.4");}
   if(!s.q.length)break;}
-ok(held.has('kw_steak_raw'),'he takes the steak out of the fridge in his hands',[...held].join(','));
+ok(held.has('kw_beef'),'he takes the ground beef out of the fridge in his hands',[...held].join(','));
 ok(seen.has('kw_board')&&seen.has('kw_board_chopped')&&poses.has('chop'),'board out, he chops (the chopped veg appear)',[...poses].join(','));
 ok(held.has('kw_knife')&&(held.has('kw_spatula')||held.has('kw_spoon')),'knife in hand for the prep, the spatula at the stove');
-ok(seen.has('kw_skillet')&&seen.has('kw_pan_steak')&&steam,'the pan goes on the stove, the steak in it, steam rising');
+ok(seen.has('kw_skillet')&&seen.has('kw_pan_burger')&&steam,'the pan goes on the stove, the patties in it, steam rising');
 ok(poses.has('stir')&&poses.has('plate'),'stirring, then plating',[...poses].join(','));
-ok(seen.has('kw_plate_steak'),'a plate of steak, mash and beans');
+ok(seen.has('kw_plate_burger'),'a cheeseburger and fries on the plate');
 ok(sat,'he sat at the dining table to eat');
 const after=await J("JSON.stringify({stock:__game.cook.kit().stock,dirty:__game.cook.out.dirty.length,hunger:__game.life.me.needs.hunger})");
-ok(after.stock.steak===3&&after.stock.potato===5,'the steak and potato came out of the fridge',JSON.stringify(after.stock));
+ok(after.stock.beef===3&&after.stock.buns===7&&after.stock.potato===5,'a patty, a bun and a potato came out of the fridge',JSON.stringify(after.stock));
 ok(after.dirty===1,'the dirty plate is left on the table');
 }else{await E(`(()=>{const g=__game;g.cook.kit().stock={tomato:6,onion:3,pepper:4,carrot:4,potato:6,beans:8,steak:4,chicken:4,eggs:12,pasta:8,rice:8};return 1})()`);}
 if(PART!=='1'){
