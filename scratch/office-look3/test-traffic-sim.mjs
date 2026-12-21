@@ -55,4 +55,7 @@ ok(st.laneChanges>=5,`drivers stuck behind slower cars change lanes: ${st.laneCh
   T.peds=[];T.blockers=[{x:pt.x,z:pt.z,r:.5}];const h0=T.honks||0;for(let i=0;i<200;i++)T.step(.05);
   ok((T.honks||0)>h0&&T.events.some(e=>e.kind==='honk'),'held up by him standing in the road, the driver honks');T.blockers=[];}}
 T.setFocus(64,142.6);T.step(.05);ok(T.cars.every(c=>Math.hypot(c.x-64,c.z-142.6)<230*1.25),'moving far away rebuilds traffic around the new spot');
+// the suburbs are quiet (owner, 2026-12-21: "too much traffic in the suburbs, lower that a lot"): downtown's streets don't count toward them
+{const S=new Traffic(T.net,{rng:T.R,types:T.types,max:560,radius:230,allow:(x,z)=>z>100});S.hour=17;S.setFocus(30,150);for(let i=0;i<600;i++)S.step(.05);
+  ok(S.cars.length>=2&&S.cars.length<=10,`rush hour in the suburbs: ${S.cars.length} cars moving (was 170)`);ok(S.parked.length<=30,`${S.parked.length} parked at the kerbs`);S.hour=3;ok(S.target()<=3,`3 AM: ${S.target()}`);}
 console.log(fail?'FAILED '+fail:'ALL PASS');process.exit(fail?1:0);

@@ -28,7 +28,10 @@ const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h
 export const LIGHT={G:20,Y:3.5,AR:1.5};export const CYCLE=2*(LIGHT.G+LIGHT.Y+LIGHT.AR);
 // city 12 m (owner, 2026-12-18: "make the traffic much more dense in the city"; was 24): about double the cars at rush hour. That density
 // jammed the grid until drivers avoid a backed-up road out (backedUp, choose) and change their mind after 6 s waiting at the line for room.
-const SPACING={city:12,suburb:55,country:90};
+// suburbs (owner, 2026-12-21: "too much traffic in the suburbs, lower that a lot"): a neighbour's car now and then. Empire Avenue is a city
+// street up to the bridge and a neighbourhood road past it; it carried downtown's traffic through the middle of the houses.
+const SPACING={city:12,suburb:260,country:90},AVENUE_SOUTH=170,SOUTH_Z=100;   // south of the river
+const suburban=e=>e.t.style==='suburb'||e.mid[1]>SOUTH_Z;
 const STOP_BACK=4.6;   // the painted stop line, metres back from the junction mouth (roadmesh.js)
 const IDM={a:1.8,b:3.2,T:1.25,s0:2.2};
 // share of the full traffic by hour (0-24): rush 7:00-9:30 and 16:00-19:00, quiet 1:00-5:00
@@ -42,13 +45,13 @@ export class Traffic{
     this.cars=[];this.parked=[];this.blockers=[];this.peds=[];this.events=[];this.hour=12;this.time=0;this.focus=null;this.uid=0;this.parkedOn=new Map();this.keepClear=[];
     this.edges=net.edges.filter(e=>e.t.lanes>0);this.node={};for(const k of net.nodes)this.node[k.id]=k;
     this.out={};for(const e of this.edges){(this.out[e.a]=this.out[e.a]||[]).push({e,dir:1});(this.out[e.b]=this.out[e.b]||[]).push({e,dir:-1});}
-    for(const e of this.edges){const m=e.line.at(e.line.len/2);e.mid=m;e.spacing=SPACING[e.t.style]||40;}
+    for(const e of this.edges){const m=e.line.at(e.line.len/2);e.mid=m;e.quiet=suburban(e);e.spacing=e.t.style==='suburb'?SPACING.suburb:e.quiet?AVENUE_SOUTH:SPACING[e.t.style]||40;}
     // signals: legs grouped into two axes
     this.sig={};for(const k of net.nodes){if(!k.signal)continue;const ref=k.legs[0].ang,off=hash(k.id)*CYCLE;
       const grp=k.legs.map(g=>{let d=Math.abs(((g.ang-ref)%Math.PI+Math.PI)%Math.PI);d=Math.min(d,Math.PI-d);return d<Math.PI/4?0:1;});
       this.sig[k.id]={off,grp,legs:k.legs};}
     // bus stops: kerbside on longer city streets, both directions (seeded, so the same every time)
-    this.busStops=[];for(const e of this.edges){if(e.t.style!=='city'||e.s1-e.s0<34||hash('bus'+e.id)>.5)continue;
+    this.busStops=[];for(const e of this.edges){if(e.t.style!=='city'||e.quiet||e.s1-e.s0<34||hash('bus'+e.id)>.5)continue;
       for(const dir of [1,-1]){const s=(e.s0+e.s1)/2+dir*Math.min(8,(e.s1-e.s0)/2-12);this.busStops.push({e,dir,s,id:`${e.id}${dir>0?'+':'-'}`});}}
     this.stopOn=new Map();for(const b of this.busStops)this.stopOn.set(`${b.e.id}|${b.dir}`,b);
     this.typeW=types.reduce((a,t)=>a+(t.weight||1),0);
@@ -98,7 +101,9 @@ export class Traffic{
   // ---- spawning around the camera
   setFocus(x,z){const jump=!this.focus||Math.hypot(x-this.focus[0],z-this.focus[1])>this.radius*.8;this.focus=[x,z];
     if(jump){this.cars.length=0;this.parkedOn.clear();this.parked.length=0;this.fill(true);this.parkAround();}}
-  nearEdges(r){const [fx,fz]=this.focus;return this.edges.filter(e=>{const bb=e.bb2||(e.bb2=bbox(e.line.p));return fx>bb[0]-r&&fx<bb[2]+r&&fz>bb[1]-r&&fz<bb[3]+r;});}
+  // only streets cars may use right now: downtown's, across the river, used to count toward how many cars the suburbs got, and all of them
+  // were squeezed in between the houses (170 at rush hour; measured 2026-12-21)
+  nearEdges(r){const [fx,fz]=this.focus;return this.edges.filter(e=>{if(this.allow&&!this.allow(e.mid[0],e.mid[1]))return false;const bb=e.bb2||(e.bb2=bbox(e.line.p));return fx>bb[0]-r&&fx<bb[2]+r&&fz>bb[1]-r&&fz<bb[3]+r;});}
   target(){let lane=0;for(const e of this.nearEdges(this.radius)){const L=e.s1-e.s0;lane+=L*e.t.lanes*2/e.spacing;}return Math.min(this.max,Math.round(lane*.55*flowAt(this.hour)));}
   // him and his car, wherever they are right now (main.js): nothing may appear on top of them when the streets fill after a jump
   clearOf(x,z,r){const L=this.where?this.where():[];return !L.some(q=>q&&Math.hypot(q.x-x,q.z-z)<r);}
@@ -124,7 +129,7 @@ export class Traffic{
     if(!v.length)v=null;L.set(e.id,v);return v;}
   parkAround(){if(!this.useParked||!this.focus)return;const keep=new Set();
     for(const e of this.nearEdges(this.radius)){if(!(e.t.park>0))continue;keep.add(e.id);if(this.parkedOn.has(e.id))continue;const list=[];
-      for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>.5)continue;
+      for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>(e.quiet?.14:.5))continue;   // suburb families park in their drives
         const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police')continue;
         const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if(!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
         list.push({id:`p${e.id}.${side}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw,paint:hash(`pc${e.id}|${side}|${i}`),parked:true,brake:false});}
