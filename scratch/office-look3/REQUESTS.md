@@ -48,19 +48,23 @@ stackable so they dont cancel what they do to go do another thing. This is suppo
 how sims 4 actually functions."
 
 - [NOT STARTED] **Every item has a pie menu** (today only beds, toilets, showers, sinks, fridges, stoves, TVs, couches, computers do).
-- [NOT STARTED] **Request queue**: what he taps stacks up and runs in order, icons on screen, tap one to cancel just that one.
+- [DONE for him, 2026-12-21] **Request queue** (`src/doing.js`): what he taps stacks up and runs in order, icons bottom left, a tap
+  cancels just that one; an open-ended action (TV, games, sitting, a nap) runs until stopped or until something waits behind it, then
+  wraps up properly (gets up, TV off). A ground tap joins the queue as "Go here". NOT YET: household members' own queues (they still
+  run the older household routine), a pause/stop-all button. `node test-doing.mjs`, `test-tv.mjs`.
 - [NOT STARTED] **Groceries**: bought food goes in that home's fridge; recipes only cook from what is there.
 - [NOT STARTED] **Cooking you can see**: fetch the food and the pan, prep by dish (chop, mix...), cook on the stove or in the oven, plate it.
 - [NOT STARTED] **Servings**: something for yourself, or a meal for 2, 4 or 8; others come and take a plate.
 - [NOT STARTED] **Leftovers**: put away in the fridge (seen doing it), eaten later, they spoil; dirty dishes get washed.
 - [NOT STARTED] **Autonomy switch** in the game settings: off / household acts on its own / his own character too.
-- [NOT STARTED] **Household bar** ("all members should be at the bottom just like sims, and i can switch between them when clicked. It
+- [DONE, 2026-12-21] **Household bar** (`src/householdBar.js`; NOT YET: each member keeping their own queue after a switch) ("all members should be at the bottom just like sims, and i can switch between them when clicked. It
   should just switch the camera to that person not take me to a black screen, they are in the same house. The only reason that should
   happen is if they are in different places away from the house"): portraits with mood along the bottom, a tap glides the camera to
   them and he is playing them, each keeps their own queue; the loading screen only when that person is in another place.
 - [NOT STARTED] **Everything at that depth** ("the cooking and kitchen example was just an example. Basically everything done in game needs
   that level of depth"): every action is real steps with the real things in hand, at the real spot, and lasts as long as it should.
-- [NOT STARTED] **TV and games**: "the tv should actually turn on if i watch tv and my character should actually sit on couch to watch.
+- [DONE, 2026-12-21] **TV and games** (`src/tv.js`: six channels + a racing game drawn live on the glass; he finds the couch facing the
+  TV, sits on a real seat, watches or games until stopped; channel changes are instant; checked in the penthouse, `test-tv.mjs`): "the tv should actually turn on if i watch tv and my character should actually sit on couch to watch.
   right now he sits in the middle of the room on the coffee table. They need to be able to actually locate the couch and sit and watch
   or play games until i tell them to stop. tv should turn on and have channels".
 - The neighbours, Dion's house, the penthouse and every place get the same objects and menus.
