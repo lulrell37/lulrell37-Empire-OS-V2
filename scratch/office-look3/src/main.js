@@ -23,7 +23,7 @@ import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,rout
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
-import {propDetail,propStats} from './estateProps.js';import {Neighbors,yard} from './neighbors.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
+import {propDetail,propStats} from './estateProps.js';import {Neighbors,yard} from './neighbors.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
 import {VEH_GLB} from './vehicleCatalog.js';
 import {SimBody} from './simBody.js';
@@ -392,7 +392,7 @@ function updatePlayer(dt){let moving=false;if(P.downT>0||P.fly||P.gone>0)dropTri
     if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}}
   if(!moving&&P.padMove&&P.padMove.t>0){moving=true;P.run=P.padMove.run;P.padMove.t-=dt;}
   P.moving=moving;P.y=baseY();
-  player.position.set(P.x,P.y+(P.lift||0),P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),emote:!moving&&P.act?P.act.emote:null,gesture:moving||P.act?null:gesturePose(P.gesture)},dt);
+  player.position.set(P.x,P.y+(P.lift||0),P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),typing:!moving&&!!(P.act&&P.act.game),emote:!moving&&P.act?P.act.emote:null,gesture:moving||P.act?null:gesturePose(P.gesture)},dt);
   if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.8);ring.scale.setScalar(1+(1-ring.material.opacity)*.6);}}
 
 // ---- personas
@@ -580,11 +580,88 @@ function cakeDo(key){if(!cake||busy)return;const c=cake.c;P.yaw=Math.atan2(cake.
     later(()=>{if(cake)cake.c.blowOut();},1500);
     later(()=>{const msg=s.ageUp(id);s.save&&s.save();if(f){playAct(f,'cheer',2.6);}if(player&&!me)playAct(player,'cheer',2.2);
       status((msg&&msg.text)||msg||'🎂 Happy birthday!',4200);ui&&ui.refresh&&ui.refresh();busy=false;},2300);return;}}
-function fixtureMenu(it){const keys=actionsFor(objKind(it));if(!keys.length)return;
+function fixtureMenu(it){if(objKind(it)==='tv')return tvMenu(it);const keys=actionsFor(objKind(it));if(!keys.length)return;
   if(keys.length===1)return goUse(it,keys[0]);
   const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);
   pie.onClose=null;pie.show({x:sp.x,y:sp.y,title:it.name||USES[keys[0]].name,items:keys.map(k=>({key:k,label:USES[k].menu||USES[k].verb}))},op=>goUse(it,op.key));}
-function goUse(it,key){if(offFloor(it.fl??it.floor))return goFloor(it.fl??it.floor,()=>goUse(it,key));if(it.k==='use')return walkToFixture(it,key);if(!walkTo(it.go[0],it.go[1],()=>useFixture(it,key)))return status("Can't find a way there from here.");status('Heading to the '+(it.k==='pc'?'computer':it.k)+'…');}
+// ---- doing things, Sims style (doing.js, tv.js; owner 2026-12-21): a queue of real jobs for whoever he plays. The TV turns on and
+// shows a channel; he finds the couch that faces it, sits on a real seat and watches (or games) until he stops it or queues
+// something else; the couch is for sitting or napping until stopped. Other things he picks queue too, so a new pick never cuts off
+// what he's doing.
+const tvs=new TVs(scene);
+const spotFloorY=s=>P.mode==='home'&&home&&home.floors?home.floors[s.floor??s.fl??0].y:baseY();
+const meAct={got:false,seated:null,
+  walk(x,z,near,st){meAct.got=false;const done=()=>{meAct.got=true;};const fl=st&&st.floor;
+    const go=()=>st&&st.fix?(()=>{const pa=routeTo(navFor(),P.x,P.z,st.fix);if(!pa)return false;P.path=pa;P.arrived=false;P.onArrive=done;return true;})():walkTo(x,z,done,near);
+    if(fl!=null&&offFloor(fl))return goFloor(fl,()=>{if(!go())meAct.got=true;});return go();},
+  arrived:()=>meAct.arrivedFlag(),
+  face(x,z){P.yaw=Math.atan2(x-P.x,z-P.z);},
+  sit(seat){P.path=null;P.onArrive=null;P.x=seat.x;P.z=seat.z;P.yaw=seat.yaw;P.lift=0;P.act={sit:true,use:'job',game:!!seat.game};meAct.seated=seat;},
+  stand(){const s=meAct.seated;P.act=null;P.lift=0;stopAct(player);if(s&&s.front){P.x=s.front[0];P.z=s.front[1];}meAct.seated=null;},
+  seated:()=>!!meAct.seated,
+  lie(sp){P.path=null;P.onArrive=null;P.x=sp.x;P.z=sp.z;P.yaw=sp.yaw;P.lift=sp.lift||.42;P.act={use:'job'};playAct(player,'lie',9999);meAct.seated={front:sp.front};},
+  act(k,secs){playAct(player,k,secs||3);},stopAct(){stopAct(player);},
+  fill(rates,h){const d={};for(const k in rates)d[k]=rates[k]*h;life.fill(d,null);},
+  say(t){status(t,2600);},
+  busy:()=>busy||socialBusy||!!P.climb};
+meAct.arrivedFlag=()=>{if(meAct.got)return true;if(!P.path&&!P.onArrive&&!P.climb){meAct.got=true;return true;}return false;};
+const doer=new Doer(meAct,{onChange:()=>drawQueue()});
+// the queue, bottom left (like The Sims): what he's doing first, then what's lined up; a tap cancels that one
+const qEl=document.createElement('div');qEl.id='queue';document.body.appendChild(qEl);
+{const st=document.createElement('style');st.textContent=`#queue{position:fixed;left:max(10px,var(--sal,0px));bottom:calc(max(10px,var(--sab,0px)) + 58px);display:flex;gap:6px;z-index:30;pointer-events:none}
+#queue .q{pointer-events:auto;position:relative;width:44px;height:44px;border-radius:12px;background:rgba(14,18,27,.82);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#queue .q.run{width:54px;height:54px;font-size:27px;border:2px solid #f2c94c}
+#queue .q.stopping{opacity:.45}
+#queue .q::after{content:'✕';position:absolute;top:-6px;right:-6px;width:17px;height:17px;border-radius:50%;background:#c0392b;color:#fff;font:700 10px/17px system-ui;text-align:center;opacity:0;transition:opacity .15s}
+#queue .q:hover::after{opacity:1}
+#queue .q small{position:absolute;bottom:-15px;left:0;font:600 9.5px/1 system-ui;color:#eef;white-space:nowrap;text-shadow:0 1px 2px #000}`;document.head.appendChild(st);}
+function drawQueue(){const L=doer.list();qEl.textContent='';for(const j of L){const b=document.createElement('div');b.className='q'+(j.running?' run':'')+(j.stopping?' stopping':'');b.textContent=j.icon||'•';b.title=j.label+' — tap to cancel';
+    if(j.running){const sm=document.createElement('small');sm.textContent=j.key==='tv'&&doer.cur&&doer.cur.watching?(()=>{const c=tvs.channelOf(doer.cur.watching);return c==='game'?'Video games':'TV: '+((CHANNELS.find(q=>q.id===c)||{}).name||'');})():j.label;b.appendChild(sm);}
+    b.addEventListener('pointerdown',e=>{e.stopPropagation();doer.cancel(j.id);});qEl.appendChild(b);}}
+// the couch that faces a TV, and its free seat
+function couchSpots(){return interactables().filter(i=>i.k==='use'&&(i.use==='nap'||i.use==='relax'));}
+function seatFor(tv){const sp=couchSpots().map(s=>({...s,floor:s.floor??s.fl??0}));return seatForTv({x:tv.x,z:tv.z,floor:tv.floor??tv.fl??0},sp,st=>householdSeated(st));}
+function householdSeated(st){return false;}
+// Watch TV / play games: to the TV's couch, sit, remote, on, watch until stopped or something else is lined up
+function tvJob(it,ch){const game=ch==='game',info=game?GAME:CHANNELS.find(c=>c.id===ch)||CHANNELS[0];
+  return{key:'tv',label:game?'Video games':'TV: '+info.name,icon:game?'🎮':'📺',endless:true,tv:it,
+    run:function*(J){const p=seatFor(it);
+      if(p){const st=p.seat;yield {walk:st.front,floor:it.floor??it.fl};yield {face:[it.x,it.z]};
+        try{yield {sit:{x:st.x,z:st.z,yaw:st.yaw,front:st.front,game}};
+          if(!tvs.isOn(it)){yield {wait:.6};tvs.turnOn(it,game?'game':info.id,spotFloorY(it));}else tvs.setChannel(it,game?'game':info.id);
+          J.watching=it;yield {say:life.who.name+(game?': playing video games.':': watching '+info.name+'.')};
+          yield {fill:game?{fun:55,energy:-4}:{fun:40,energy:3}};yield {until:()=>J.more||J.stopping};}
+        finally{J.watching=null;yield {fill:null};if(!game||true){tvs.turnOff(it);}yield {stand:true};life.addMoodlet&&life.addMoodlet(game?'gamed':'tv');life.save();}}
+      else{// no couch faces this TV: he stands and watches from where you watch it
+        yield {walk:it.go,floor:it.floor??it.fl};yield {face:[it.x,it.z]};try{tvs.turnOn(it,game?'game':info.id,spotFloorY(it));J.watching=it;yield {fill:{fun:30}};yield {until:()=>J.more||J.stopping};}finally{J.watching=null;yield {fill:null};tvs.turnOff(it);}}}};}
+// the couch: sit (relax) or nap, until stopped
+function couchJob(it,key){const nap=key==='nap';return{key:'couch',label:nap?'Nap on the couch':'Sitting on the couch',icon:nap?'😴':'🛋',endless:true,
+  run:function*(J){const S=seatsOf({...it,box:it.box});if(!S.length){yield {walk:it.go};return;}
+    const st=S[Math.floor(S.length/2)];yield {walk:st.front,floor:it.floor??it.fl};yield {face:[st.x+Math.sin(st.yaw),st.z+Math.cos(st.yaw)]};
+    try{if(nap){const b=it.box,len=Math.abs(b[3]-b[0])>Math.abs(b[5]-b[2]);yield {lie:{x:(b[0]+b[3])/2,z:(b[2]+b[5])/2,yaw:len?Math.PI/2:0,lift:.42,front:st.front}};yield {fill:{energy:35}};
+        yield {until:()=>J.more||J.stopping||life.me.needs.energy>=99};}
+      else{yield {sit:{x:st.x,z:st.z,yaw:st.yaw,front:st.front}};yield {fill:{energy:10,fun:10}};yield {until:()=>J.more||J.stopping};}}
+    finally{yield {fill:null};yield {stand:true};life.addMoodlet&&life.addMoodlet(nap?'napped':'relaxed');life.save();}}};}
+// anything else (toilet, shower, sink, fridge, stove, bed…): walks there and does it as before, queued
+function fixtureJob(it,key){const u=USES[key]||{};return{key,label:u.verb||u.name||key,icon:(u.menu||'').match(/^\p{Extended_Pictographic}/u)?.[0]||'✋',
+  run:function*(){if(offFloor(it.fl??it.floor)){yield {go:d=>goFloor(it.fl??it.floor,d)};}
+    if(it.k==='use')yield {walk:it.go,fix:it};else yield {walk:it.go};
+    yield {go:d=>{useFixture(it,key);const w=()=>{if(!busy)d();else later(w,200);};later(w,200);return true;},max:600};}};}
+function queueUse(it,key){const u=USES[key]||{};if(u.web)return useFixture(it,key);
+  const job=(key==='tv'||key==='tvnews'||key==='tvgames')?tvJob(it,key==='tvgames'?'game':key==='tvnews'?'news':'news'):(key==='relax'||key==='nap')&&it.box?couchJob(it,key):fixtureJob(it,key);
+  doer.push(job);}
+// the TV's own menu: what's on, channels, games, off; while he's watching it, changing channel happens at once (not queued)
+function tvMenu(it,px,py){const on=tvs.isOn(it),cur=doer.cur&&doer.cur.watching===it,items=[];
+  const chans=CHANNELS.map(c=>({key:'ch:'+c.id,label:c.menu}));
+  if(cur){items.push({key:'chg',label:'📡 Change channel',items:chans});items.push({key:'stop',label:'⏹ Stop watching'});if(doer.cur.key==='tv'&&tvs.channelOf(it)!=='game')items.push({key:'game',label:'🎮 Play video games'});}
+  else{items.push({key:'watch',label:'📺 Watch TV',items:chans});items.push({key:'game',label:'🎮 Play video games'});if(on)items.push({key:'off',label:'⏻ Turn off'});}
+  const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);pie.onClose=null;
+  pie.show({x:sp.x,y:sp.y,title:on?'TV · '+((CHANNELS.find(c=>c.id===tvs.channelOf(it))||GAME).name):'TV',items},op=>{
+    if(op.key.startsWith('ch:')){const ch=op.key.slice(3);if(cur){tvs.setChannel(it,ch);drawQueue();status('Channel: '+CHANNELS.find(c=>c.id===ch).name,1800);}else doer.push(tvJob(it,ch));return;}
+    if(op.key==='stop')return doer.cancel(doer.cur.id);
+    if(op.key==='off'){if(!walkTo(it.go[0],it.go[1],()=>{P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1.1);later(()=>tvs.turnOff(it),600);}))tvs.turnOff(it);return;}
+    if(op.key==='game')return doer.push(tvJob(it,'game'));});}
+function goUse(it,key){if(USES[key]&&(key==='tv'||key==='tvnews'||key==='tvgames'||key==='relax'||key==='nap'||!USES[key].web))return queueUse(it,key);if(offFloor(it.fl??it.floor))return goFloor(it.fl??it.floor,()=>goUse(it,key));if(it.k==='use')return walkToFixture(it,key);if(!walkTo(it.go[0],it.go[1],()=>useFixture(it,key)))return status("Can't find a way there from here.");status('Heading to the '+(it.k==='pc'?'computer':it.k)+'…');}
 function screenOf(x,y,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top};}
 // the walk there goes through the room's doorway even where the area's walking grid is too coarse to show it (pick.js routeTo)
 function walkToFixture(s,key=s.use){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){status("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
@@ -627,6 +704,8 @@ function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;i
   for(const it of interactables(viewFl()))if(DOOR_KS.has(it.k)&&it.go&&Math.hypot(h.x-it.go[0],h.z-it.go[1])<1.8){hitThing(it,px,py);return;}
   if(selected){deselect();}
   if(offFloor(viewFl())){const fv=viewFl(),nn=home.floors[fv].nav.nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);goFloor(fv,()=>walkTo(h.x,h.z));return;}
+  // something is going on (watching TV, a queue): "go here" joins the queue, and whatever is open-ended wraps up first (The Sims)
+  if(doer.busy){const nn=navFor().nearest(h.x,h.z,60);if(nn){showRing(nn[0],nn[1]);doer.push({key:'walk',label:'Go here',icon:'👣',run:function*(){yield {walk:nn};}});}return;}
   if(walkTo(h.x,h.z)){const nn=navFor().nearest(h.x,h.z,60);if(nn)showRing(nn[0],nn[1]);}}
 // People walking about, by the ray through their whole body (pick.js): the photo residents (who were never looked for),
 // the instanced street crowd and the laptop walkers. The nearest along the ray wins, so whoever is in front gets the tap.
@@ -1019,8 +1098,20 @@ function switchPlayer(to){to=to||otherId();if(busy){clearTimeout(switchWait);swi
   // they're in another area: the loading screen, then play on as them where they are
   if(areaOfPos(tp)!==area){life.charOf(from).pos=herePos();life.s.player=to;player=figFor(to);life.lastHour=null;life.touch();life.save(true);play.sim.save&&play.sim.save();
     return goArea({mode:tp.mode||'city',x:tp.x,z:tp.z,yaw:tp.yaw||0,home:tp.home,label:nm},{msg:'Now playing '+nm+'.'});}
+  // the same place (the same house, the same floor plan, or the same part of the city): no black screen, the camera glides over to
+  // them (placeCamera eases toward whoever he plays). What he was doing as the last one wraps up (doing.js: up off the couch, TV off).
+  const same=(tp.mode||'city')===P.mode&&(P.mode!=='home'||tp.home===P.home)&&(P.mode!=='city'||Math.hypot(tp.x-P.x,tp.z-P.z)<120);
+  if(same){closeDialogue();if(selected)deselect();doer.clear();for(let i=0;i<40&&doer.busy;i++)doer.tick(.1);life.charOf(from).pos=herePos();
+    life.s.player=to;player=figFor(to);P.x=tp.x;P.z=tp.z;P.yaw=tp.yaw||0;P.path=null;P.onArrive=null;P.act=null;P.lift=0;
+    if(P.mode==='home'&&home.setFloor&&(tp.floor||0)!==(home.floor||0))home.setFloor(tp.floor||0);{const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}}
+    life.lastHour=null;life.touch();life.save(true);status('Now playing '+nm+'.');return;}
   busy=true;closeDialogue();if(selected)deselect();life.charOf(from).pos=herePos();
   fadeTo(1,450);later(()=>{life.s.player=to;player=figFor(to);placeAs(posFor(to));life.lastHour=null;life.touch();life.save(true);fadeTo(0,600);busy=false;status('Now playing '+nm+'.');},500);}
+// the household along the bottom (householdBar.js): a tap plays that person
+const hhBar=new HouseholdBar({portrait:(id,done)=>portraitOf(id,done),onPick:id=>switchPlayer(id),members:()=>{if(!play||!play.sim)return[];const s=play.sim,me=life.s.player,hm=(s.person(me)||{}).home;
+  const h=s.households().find(x=>x.id===hm);const ids=h?h.members.filter(id=>id===me||s.canPlay(id)):[me];if(!ids.includes(me))ids.unshift(me);
+  return ids.map(id=>{const tp=id===me?null:posFor(id);let mood=null;try{const c=life.s.chars[id];mood=c?life.mood(id===me?undefined:id).look[1]||null:null;}catch(e){}
+    return{id,name:nameOf(id),me:id===me,away:!!tp&&!((tp.mode||'city')===P.mode&&(P.mode!=='home'||tp.home===P.home)),mood};});}});
 const ui=new LifeUI({api,life,PERSONAS,ORDER:['jarvis',...ORDER],toast,status,onSwitch:()=>play.ui.show('house'),mount:document.body});uiRef=ui;if(early.length)ui.notify(early.splice(0));
 // the chat box beside a persona (talkbox.js); the phone's Messages opens it too, docked at the side
 talk=new TalkBox({onReply:(id,t)=>speaks(id,t),api,toast,status,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
@@ -1115,7 +1206,7 @@ const gamepad=new Gamepad({toast:status,layers:padLayers,menuOpen:()=>pie.open||
   driving:()=>drive.driving,drive:(th,st)=>{drive.pad.throttle=th;drive.pad.steer=st;}});
 // the street cars are only placed and drawn where the camera can see them (people.js update): a third of them, most of the time
 const _carM=new THREE.Matrix4(),_carF=new THREE.Frustum();
-function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy)neighbors.update(dt);
+function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy)neighbors.update(dt);doer.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
@@ -1254,7 +1345,7 @@ const back=q.has('capture')?null:readResume();if(back&&back.who===life.s.player&
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={hhBar,posFor:(id)=>posFor(id),switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,interactables:(f)=>interactables(f),propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
