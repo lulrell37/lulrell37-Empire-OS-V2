@@ -53,6 +53,9 @@ export const ACTS = {
   sit: { clip: 'Sitting_Idle_Loop', loop: true },
   sittalk: { clip: 'Sitting_Talking_Loop', loop: true },
   dance: { clip: 'Dance_Loop', loop: true },
+  // carrying a pan, a dish, a bag with both hands (kitchenScene.js holds it, the hands are brought onto it): walking and standing
+  carry: { clip: 'Walk_Carry_Loop', loop: true },
+  holdout: { clip: 'Idle_Loop', upper: 'Walk_Carry_Loop', loop: true },
 };
 // every clip the acts need: the packer keeps these (test-social.mjs checks they are all in the pack or officeWorker.glb)
 export const ACT_CLIPS = [...new Set(Object.values(ACTS).flatMap((a) => [a.clip, a.upper].filter(Boolean)))];

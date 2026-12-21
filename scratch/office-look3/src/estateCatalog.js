@@ -62,6 +62,12 @@ export const INTERIOR=[...new Set(Object.values(ECAT).filter(d=>d.url.startsWith
 // the Blender fixture library (tools/interiors, catalog.json): beds, nightstands, dressers, crib… (a LOD copy beside each)
 const LIB = (n, fit) => ({url: `assets/models/interior/${n}.glb`, lod: `assets/models/interior/${n}_lod.glb`, fit});
 const DOOR = (n) => ({...LIB(n), part: true});   // part of the building: it is cut away with the house's walls, at its own size
+// the kitchenware library (tools/interiors/kitchenware.py; owner, 2026-12-21: cooking you can see): pans, food, plates, bags.
+// Real size as modelled (fit: none), placed and carried by kitchenScene.js.
+export const KW = ['kw_skillet','kw_saucepan','kw_stockpot','kw_lid','kw_knife','kw_board','kw_plate','kw_bowl','kw_serving','kw_container','kw_spoon',
+  'kw_spatula','kw_tomato','kw_onion','kw_pepper','kw_carrot','kw_steak_raw','kw_chicken_raw','kw_eggs','kw_plate_pasta','kw_plate_steak','kw_plate_stirfry',
+  'kw_pan_stirfry','kw_pot_pasta','kw_board_chopped','kw_grocery_bag','kw_potato','kw_pasta_box','kw_rice_bag','kw_beans_bag','kw_plate_eggs','kw_bowl_salad',
+  'kw_pan_steak','kw_pan_eggs','kw_serving_pasta','kw_serving_stirfry','kw_serving_steak','kw_container_full'];
 Object.assign(ECAT, {
   bedK: LIB('bed_king_modern', {w: 2.45}), bedQ: LIB('bed_queen_modern', {w: 2.06}), crib: LIB('crib_modern', {h: 1.0}),
   night: LIB('nightstand_modern', {h: .58}), dresser: LIB('dresser_modern', {h: .82}),
@@ -118,3 +124,4 @@ Object.assign(ECAT, {
 // hung on a wall: these drop with the walls inside a home (Sims walls cutaway / down) instead of floating
 for (const k of ['gLetters', 'gEV', 'gReel', 'gPeg', 'gTyres', 'xMirR', 'xMirO', 'mkHood', 'mkShelf', 'mkUp50', 'mkUp60', 'mkUp80', 'xTowel', 'xmasWreath'])
   if (ECAT[k]) ECAT[k].wall = true;
+for (const k of KW) ECAT[k] = {url: `assets/models/interior/${k}.glb`, fit: {scale: 1}};

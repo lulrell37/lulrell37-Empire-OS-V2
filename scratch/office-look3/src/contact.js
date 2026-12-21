@@ -22,7 +22,7 @@ function markersOf(fig) {
     upperarm_r: P.armL.top, lowerarm_r: P.armL.knee, hand_r: mk(P.armL.knee, 0, -.33, 0), simple: true };
   return (fig.userData.cmark = B);
 }
-function bonesOf(fig) {
+export function bonesOf(fig) {
   const r = fig && fig.userData.rigged, m = r && r.active; if (!m) return fig ? markersOf(fig) : null;
   if (!m.cbones) { const B = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r']) B[n] = m.root.getObjectByName(n); m.cbones = B; }
   const B = m.cbones; return B.spine_03 && B.upperarm_l && B.hand_r ? B : null;

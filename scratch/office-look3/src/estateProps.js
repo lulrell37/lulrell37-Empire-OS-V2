@@ -36,14 +36,22 @@ function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
 // place(group, key, x, y, z, yaw, {h|w|d}): bottom-centre at (x, y, z), front (+z in the model) turned by yaw
 // Leaving its area (areas.js) takes the copy out of the scene; coming back puts the same object back (references held elsewhere stay good).
-export function place(group,key,x,y,z,yaw=0,fit){let o=null,p=null;return new Promise(res=>whenNear(x,z,x,z,()=>{if(o){group.add(o);return o;}
-    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
+// every piece placed, for the things you can use (main.js: dining chairs and tables for meals; later every item's pie menu)
+export const PLACED=[];
+export function place(group,key,x,y,z,yaw=0,fit){const rec={group,key,x,y,z,yaw,o:null};PLACED.push(rec);let o=null,p=null;return new Promise(res=>whenNear(x,z,x,z,()=>{if(o){group.add(o);return o;}
+    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
 function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
     const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);
     if(two){o.userData.light=inner;o.userData.r=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2;live.add(o);}return o;})
   .catch(e=>{console.warn('estate prop',key,e&&e.message);});}
+// instance(key): a fresh copy of a catalog model at its own modelled size, bottom-centre on its origin (kitchenScene.js: pans, food,
+// plates that move about the kitchen and sit in his hands). Not streamed: whoever asks for it is near it.
+// origin: keep the model's own x/z origin (a skillet's middle, not the middle of pan + long handle), only stand it on the ground
+export function instance(key,{origin=false}={}){if(!ECAT[key])return Promise.resolve(null);return template(key,false).then(({s})=>{const inner=s.clone(true);
+    const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(origin?0:-c.x,-b.min.y,origin?0:-c.z);
+    const o=new THREE.Group();o.userData.prop=key;o.userData.size=b.getSize(new THREE.Vector3());o.add(inner);return o;}).catch(e=>{console.warn('kitchen model',key,e&&e.message);return null;});}
 // hang(parent, key, wx, wz, {hinge, mirror}): a building part put into a parent that is already turned and placed (knock.js doors), streamed by
 // the parent's place in the world. hinge: the model's -x edge sits at the parent's origin (a leaf on its pivot); mirror: the other half
 export function hang(parent,key,wx,wz,{hinge=false,mirror=false}={}){let o=null;whenNear(wx,wz,wx,wz,()=>{if(o){parent.add(o);return o;}

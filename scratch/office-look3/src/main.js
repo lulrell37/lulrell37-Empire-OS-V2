@@ -23,7 +23,7 @@ import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,rout
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
-import {propDetail,propStats} from './estateProps.js';import {Neighbors,yard} from './neighbors.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
+import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
 import {VEH_GLB} from './vehicleCatalog.js';
 import {SimBody} from './simBody.js';
@@ -392,7 +392,7 @@ function updatePlayer(dt){let moving=false;if(P.downT>0||P.fly||P.gone>0)dropTri
     if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}}
   if(!moving&&P.padMove&&P.padMove.t>0){moving=true;P.run=P.padMove.run;P.padMove.t-=dt;}
   P.moving=moving;P.y=baseY();
-  player.position.set(P.x,P.y+(P.lift||0),P.z);player.rotation.y=P.yaw;player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),typing:!moving&&!!(P.act&&P.act.game),emote:!moving&&P.act?P.act.emote:null,gesture:moving||P.act?null:gesturePose(P.gesture)},dt);
+  player.position.set(P.x,P.y+(P.lift||0),P.z);player.rotation.y=P.yaw;carryPose(moving);player.userData.setPose({moving,speed:P.run?7:4.6,sit:!moving&&!!(P.act&&P.act.sit),typing:!moving&&!!(P.act&&P.act.game),emote:!moving&&P.act?P.act.emote:null,gesture:moving||P.act?null:gesturePose(P.gesture)},dt);
   if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.8);ring.scale.setScalar(1+(1-ring.material.opacity)*.6);}}
 
 // ---- personas
@@ -495,6 +495,7 @@ function interactables1(fl){const L=interactables0(fl);if(P.mode==='home')for(co
     if(area==='suburbs')L.push(...neighbors.houses());
     for(const e of EXITS)if(e.area===area)L.push({k:'exit',to:e.to,x:e.x,z:e.z,r:3.6,go:e.go});}
   const all=[...L,...amen.here(P.mode,P.home,fl)];if(cakeHere()&&(P.mode!=='home'||cake.floor===fl))all.push(cakeItem());
+  {const d=cook.dishItem();if(d&&(d.fl==null||d.fl===fl))all.push(d);for(const x of cook.dirtyItems())if(x.fl==null||x.fl===fl)all.push(x);}
   // outdoors only what stands in the area he is in (the others aren't drawn and can't be walked to)
   return P.mode==='city'?all.filter(it=>areaAt(it.x,it.z)===area):all;}
 function interactables0(fl=home&&home.floor||0){if(P.mode==='cave'||P.mode==='lab')return places.interactables(P.mode);
@@ -580,7 +581,7 @@ function cakeDo(key){if(!cake||busy)return;const c=cake.c;P.yaw=Math.atan2(cake.
     later(()=>{if(cake)cake.c.blowOut();},1500);
     later(()=>{const msg=s.ageUp(id);s.save&&s.save();if(f){playAct(f,'cheer',2.6);}if(player&&!me)playAct(player,'cheer',2.2);
       status((msg&&msg.text)||msg||'🎂 Happy birthday!',4200);ui&&ui.refresh&&ui.refresh();busy=false;},2300);return;}}
-function fixtureMenu(it){if(objKind(it)==='tv')return tvMenu(it);const keys=actionsFor(objKind(it));if(!keys.length)return;
+function fixtureMenu(it){if(objKind(it)==='tv')return tvMenu(it);if(objKind(it)==='fridge'||objKind(it)==='stove')return kitchenMenu(it);const keys=actionsFor(objKind(it));if(!keys.length)return;
   if(keys.length===1)return goUse(it,keys[0]);
   const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);
   pie.onClose=null;pie.show({x:sp.x,y:sp.y,title:it.name||USES[keys[0]].name,items:keys.map(k=>({key:k,label:USES[k].menu||USES[k].verb}))},op=>goUse(it,op.key));}
@@ -589,7 +590,7 @@ function fixtureMenu(it){if(objKind(it)==='tv')return tvMenu(it);const keys=acti
 // something else; the couch is for sitting or napping until stopped. Other things he picks queue too, so a new pick never cuts off
 // what he's doing.
 const tvs=new TVs(scene);
-const spotFloorY=s=>P.mode==='home'&&home&&home.floors?home.floors[s.floor??s.fl??0].y:baseY();
+const spotFloorY=s=>{const f=P.mode==='home'&&home&&home.floors?home.floors[s.floor??s.fl??0]:null;return f?f.y:baseY();};
 const meAct={got:false,seated:null,
   walk(x,z,near,st){meAct.got=false;const done=()=>{meAct.got=true;};const fl=st&&st.floor;
     const go=()=>st&&st.fix?(()=>{const pa=routeTo(navFor(),P.x,P.z,st.fix);if(!pa)return false;P.path=pa;P.arrived=false;P.onArrive=done;return true;})():walkTo(x,z,done,near);
@@ -606,6 +607,28 @@ const meAct={got:false,seated:null,
   busy:()=>busy||socialBusy||!!P.climb};
 meAct.arrivedFlag=()=>{if(meAct.got)return true;if(!P.path&&!P.onArrive&&!P.climb){meAct.got=true;return true;}return false;};
 const doer=new Doer(meAct,{onChange:()=>drawQueue()});
+// ---- the kitchen (kitchen.js books, kitchenScene.js things, cooking.js jobs; owner 2026-12-21): groceries into the fridge, only
+// cook what's there, see every step, meals for 1-8, leftovers into the fridge, dirty plates to the sink
+const kscene=new KitchenScene(scene),groceries=new GroceryList();
+const cook=makeCooking({life,P,kscene,doer,status:(t,ms)=>status(t,ms),later,player:()=>player,area:()=>area,
+  floorY:o=>o&&o.y!=null&&o.fl==null&&o.floor==null&&!o.go?o.y:spotFloorY(o||{}),placed:()=>PLACED,
+  near:(it,use,r)=>{let b=null,bd=r;for(const f of amen.here(P.mode,P.home,it.fl??it.floor??((home&&home.floor)||0))){if(f.use!==use)continue;const d=Math.hypot(f.x-it.x,f.z-it.z);if(d<bd){bd=d;b=f;}}return b;},
+  nearPoint:(p,use,r)=>{let b=null,bd=r;for(const f of amen.here(P.mode,P.home,home&&home.floor||0)){if(f.use!==use)continue;const d=Math.hypot(f.x-p.x,f.z-p.z);if(d<bd){bd=d;b=f;}}return b;},
+  topOf:o=>{if(!o)return null;const b=new THREE.Box3().setFromObject(o);return isFinite(b.max.y)?b.max.y:null;},
+  standNear:(x,z)=>{const n=navFor();if(!n)return null;for(const r of [.55,.7,.9])for(let k=0;k<8;k++){const a=k/8*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(n.at(px,pz))return[px,pz];}const q=n.nearest(x,z,3);return q?[q[0],q[1]]:null;},
+  surface:(()=>{const rc=new THREE.Raycaster(),dn=new THREE.Vector3(0,-1,0),o=new THREE.Vector3();return(x,z,fl)=>{o.set(x,fl+1.5,z);rc.set(o,dn);rc.far=1.45;
+    const hits=[];scene.traverseVisible(m=>{if(m===player){return;}if(!m.isMesh||m.isSprite||m.isInstancedMesh&&!m.count)return;for(let k=m;k;k=k.parent)if(k===player||k.userData.prop&&/^kw_/.test(k.userData.prop))return;try{m.raycast(rc,hits);}catch(e){}});
+    hits.sort((a,b)=>a.distance-b.distance);for(const h of hits){const y=h.point.y-fl;if(y>.6&&y<1.15)return h.point.y;}return null;};})(),   // the first worktop-height surface (shelves above skipped)
+  advance:m=>{if(!sky.real)sky.set(sky.hour+m/60);},reach:()=>{},
+  playAct:(f,k,s)=>playAct(f,k,s),stopAct:f=>stopAct(f),pickGroceries:cb=>groceries.open(cb)});
+function kitchenMenu(it){const fr=objKind(it)==='fridge',items=fr?cook.fridgeItems(it):cook.stoveItems(it);
+  const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);pie.onClose=null;
+  pie.show({x:sp.x,y:sp.y,title:fr?'Fridge':'Stove',items},op=>{if(op.dim){status(op.hint?('Not enough food: '+op.hint+'. Order groceries from the fridge.'):'Not enough food.',3400);return;}if(!cook.pick(it,op.key))goUse(it,op.key);});}
+function dishTap(it){const m=it.k==='dish'?cook.dishMenu(it):{title:'Dirty plate',items:[{key:'clean',label:'🧽 Clean up the dishes'}],pick:()=>doer.push(cook.cleanJob())};if(!m)return;
+  const sp=screenOf(it.x,(it.box?it.box[4]:.9)+itemFloor(it)+.2,it.z);pie.onClose=null;pie.show({x:sp.x,y:sp.y,title:m.title,items:m.items},op=>m.pick(op));}
+// carrying with both hands: the carry walk while he moves, arms out while he stands (kitchenScene puts the hands on it)
+function carryPose(moving){const h=kscene.holding(player);const want=h&&h.hands==='both'?(moving?'carry':'holdout'):null,cur=player.userData.act;
+  if(want){if(!cur||cur.key!==want)playAct(player,want,9999);}else if(cur&&(cur.key==='carry'||cur.key==='holdout'))stopAct(player);}
 // the queue, bottom left (like The Sims): what he's doing first, then what's lined up; a tap cancels that one
 const qEl=document.createElement('div');qEl.id='queue';document.body.appendChild(qEl);
 {const st=document.createElement('style');st.textContent=`#queue{position:fixed;left:max(10px,var(--sal,0px));bottom:calc(max(10px,var(--sab,0px)) + 58px);display:flex;gap:6px;z-index:30;pointer-events:none}
@@ -723,7 +746,7 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
 const DOOR_KS=new Set(['pent','garage','house','dion','tower','studio','gelev','gdoor','hdoor','elev']);
 function hitThing(it,px,py){if(it.k==='stairs'&&offFloor(it.fl))return goFloor(it.fl);   // the flight seen from the other floor: take it
   if(it.k!=='use'&&it.k!=='bed'&&it.k!=='pc'&&offFloor(it.fl))return goFloor(it.fl,()=>hitThing(it,px,py));
-  if(it.k==='cake')return cakeMenu(it,px,py);if(it.k==='use'||it.k==='bed'||it.k==='pc')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return status("Can't find a way there from here.");status(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='knock'||it.k==='nb'?'To '+it.name+'…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
+  if(it.k==='cake')return cakeMenu(it,px,py);if(it.k==='dish'||it.k==='dirty')return dishTap(it);if(it.k==='use'||it.k==='bed'||it.k==='pc')return fixtureMenu(it);{if(!walkTo(it.go[0],it.go[1],()=>act(it.k,it)))return status("Can't find a way there from here.");status(it.k==='exit'?'Heading to '+AREAS[it.to].name+'…':it.k==='use'?'Heading to the '+it.name.toLowerCase()+'…':it.k==='dion'?"Heading to Dion's house…":it.k==='tower'?'Heading to the elevator…':it.k==='studio'?'Heading into The Studio…':it.k==='pc'?'To the computer…':it.k==='house'?'Heading home…':it.k==='knock'||it.k==='nb'?'To '+it.name+'…':it.k==='elev'?'Heading to the elevator…':it.k==='clock'?'To the grandfather clock…':it.k==='hatch'?'To the lab hatch…':'');}}
 // people outside the office: Batman, Abraham, Doom, Stephanie's household, the lab crew
 function pickActor(px,py){const h=planeHit(px,py,floorY()+.95);if(!h)return null;let best=null,bd=1.4;for(const a of places.actors){if(a.mode!==P.mode||!a.group.visible||(a.mode==='city'&&areaAt(a.x,a.z)!==area))continue;const d=Math.hypot(a.x-h.x,a.z-h.z);if(d<bd){bd=d;best=a;}}return best;}
 // residents, laptop walkers and the people at places: their own figure, position and heading
@@ -1275,7 +1298,7 @@ function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.
   try{const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
     if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}
     return Promise.race([p,new Promise(r=>setTimeout(r,maxMs))]).catch(()=>{});}catch(e){console.warn('shader warm-up',e&&e.message);return Promise.resolve();}}
-function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
+function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);kscene.afterPose(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
   needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
   if(shadowEvery&&!snap){const m=renderer.shadowMap;m.autoUpdate=false;if(shadowN--<=0){m.needsUpdate=true;shadowN=sharp&&sharp.move<=.6?2:1;}}else renderer.shadowMap.autoUpdate=true;
@@ -1347,7 +1370,7 @@ const back=q.has('capture')?null:readResume();if(back&&back.who===life.s.player&
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={hhBar,posFor:(id)=>posFor(id),switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,interactables:(f)=>interactables(f),propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={hhBar,cook,kscene,groceries,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,interactables:(f)=>interactables(f),propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

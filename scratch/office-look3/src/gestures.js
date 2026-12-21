@@ -75,6 +75,16 @@ export const GESTURES = {
   phone: { secs: 4, f: (t) => ({ R: A.ear, headRoll: 0.18, headPitch: 0.05, sway: 0.06 * S(t * 1.4) }) },
   stretch: { secs: 3, f: (t) => ({ R: A.up, L: A.up, lean: -0.12 * S(Math.min(1, t / 1.5) * Math.PI), headPitch: -0.3 }) },
   pushups: { secs: 4, f: (t) => ({ kneel: 1, clip: 'kneel', lean: 0.5, R: A.shove, L: A.shove, bob: -0.05 * Math.abs(S(t * 4)) }) },
+  // the kitchen (kitchenScene.js / main.js cookJob; owner, 2026-12-21: "doing the animations like prepping depending on the food"):
+  // eyes on the work, leaning over the counter. chop = the knife hand rocking down on the board while the other holds the food;
+  // crack = both hands together over the pan; stir = one hand circling the spoon in the pan, the other on the handle;
+  // plate = serving onto the plate with a spoon; wash = both hands scrubbing in the sink; season = a shaker over the pan.
+  chop: { secs: 4, f: (t) => ({ lean: 0.18, headPitch: 0.42, R: { u: [0.12, -0.55, 0.82], l: [-0.32, -0.15 - 0.55 * Math.abs(S(t * 7.5)), 0.85] }, L: { u: [0.1, -0.62, 0.78], l: [0.42, -0.32, 0.86] } }) },
+  crack: { secs: 3, f: (t) => ({ lean: 0.14, headPitch: 0.38, R: { u: [0.1, -0.5, 0.86], l: [-0.55, 0.05 + 0.25 * Math.max(0, S(t * 4)), 0.8] }, L: { u: [0.1, -0.5, 0.86], l: [-0.55, 0.05 + 0.25 * Math.max(0, S(t * 4)), 0.8] } }) },
+  stir: { secs: 5, f: (t) => ({ lean: 0.1, headPitch: 0.34, R: { u: [0.14, -0.55, 0.8], l: [-0.3 + 0.22 * C(t * 4.2), -0.35, 0.85 + 0.2 * S(t * 4.2)] }, L: { u: [0.2, -0.65, 0.7], l: [-0.1, -0.3, 0.95] } }) },
+  plate: { secs: 4, f: (t) => ({ lean: 0.14, headPitch: 0.4, R: { u: [0.1, -0.5, 0.85], l: [-0.35, -0.2 + 0.25 * Math.max(0, S(t * 3)), 0.9] }, L: { u: [0.14, -0.6, 0.76], l: [0.25, -0.3, 0.92] } }) },
+  wash: { secs: 4, f: (t) => ({ lean: 0.16, headPitch: 0.4, R: { u: [0.1, -0.6, 0.78], l: [-0.4 + 0.12 * C(t * 6), -0.45, 0.8 + 0.1 * S(t * 6)] }, L: { u: [0.1, -0.6, 0.78], l: [-0.4 + 0.12 * C(t * 6 + 2), -0.45, 0.8 + 0.1 * S(t * 6 + 2)] } }) },
+  season: { secs: 2.4, f: (t) => ({ lean: 0.06, headPitch: 0.3, R: { u: [0.2, -0.3, 0.9], l: [-0.2, 0.3 + 0.25 * S(t * 14), 0.9] }, L: { u: [0.2, -0.65, 0.7], l: [-0.1, -0.3, 0.95] } }) },
   meditate: { secs: 4, f: (t) => ({ kneel: 1, clip: 'kneel', R: A.waist, L: A.waist, headPitch: 0.2 }) },
 };
 export const gestureSecs = (k) => (GESTURES[k] && GESTURES[k].secs) || 0;
