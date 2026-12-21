@@ -8,7 +8,7 @@ ok(JSON.stringify(s.locks) === '{"doors":{"tarell":true},"cars":{}}', 'saved in 
 ok(L.tryDoor(s, 'tarell', { resident: true }).ok && L.tryDoor(s, 'tarell', { resident: true }).unlocked, 'his own locked door: his key opens it');
 const k = L.tryDoor(s, 'tarell', { resident: false, someoneHome: true });
 ok(!k.ok && k.knock, 'someone else at a locked door with people home: knock');
-ok(!L.tryDoor(s, 'tarell', { resident: false }).ok && !L.tryDoor(s, 'tarell', {}).knock, 'nobody home: stays shut');
+ok(!L.tryDoor(s, 'tarell', { resident: false }).ok && L.tryDoor(s, 'tarell', {}).knock, 'nobody home: he still knocks first');
 { const u = L.tryDoor(s, 'dion', { resident: false, someoneHome: true }); ok(!u.ok && u.knock, "someone else's unlocked door with people home: he still knocks first"); }
 ok(L.tryDoor(s, 'dion', { resident: true }).ok, 'his own unlocked door just opens');
 L.toggleCar(s, 'tarell');

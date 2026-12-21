@@ -28,8 +28,7 @@ export function tryDoor(s, home, { resident, someoneHome = false } = {}) {
   if (resident) return doorLocked(s, home) ? { ok: true, unlocked: true } : { ok: true };   // his key: the door is unlocked behind him as he goes in
   // someone else's home, locked or not: he knocks and is let in (owner, 2026-12-19: "I should have to knock first then go in")
   if (someoneHome) return { ok: false, knock: true, why: (doorLocked(s, home) ? 'The door is locked. ' : '') + 'Knock and someone will let you in.' };
-  if (!doorLocked(s, home)) return { ok: true };
-  return { ok: false, why: "The door is locked and nobody's home." };
+  return { ok: false, knock: true, why: doorLocked(s, home) ? 'The door is locked.' : 'The door is shut.' };   // locked or not, nobody walks into an empty house
 }
 
 // The chance an unlocked car is broken into during one in-game hour, for the crime system. Locked = 0 for a break-in (a

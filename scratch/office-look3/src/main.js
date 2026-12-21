@@ -20,7 +20,7 @@ import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {on
 import * as stream from './stream.js';import {startKtx} from './ktx.js';import {startKeep} from './keep.js';startKeep(window.__PACK);
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
-import {Knock,DOORS} from './knock.js';import {wallsFor} from './wallsOff.js';
+import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
@@ -77,6 +77,7 @@ const homes={tarell:buildInterior(scene,PENTHOUSE,{ox:(PENT.x0+PENT.x1)/2,oz:(PE
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 // other people's front doors (knock.js): shut until he has knocked and been let in
 let knock=null;const makeKnock=()=>new Knock({scene:places.gCity,get P(){return P;},player:()=>life.s.player,actor:id=>places.byId(id),send:(...a)=>places.send(...a),say:(m,ms)=>status(m,ms),walkTo:(x,z,f)=>walkTo(x,z,f),later:(f,ms)=>later(f,ms),sound:()=>knockSound(),
+  hour:()=>sky.hour,person:id=>doorPerson(id),
   act:()=>playAct(player,'use',1.2),busy:()=>busy||dlgOpen,talking:()=>dlgOpen,view:d=>doorView(d),open:d=>openDialogue({who:d.name,text:'The door is shut.',options:[{label:'✊ Knock',k:'knock'},{label:'Leave',k:'leave'}]},op=>{closeDialogue();if(op.k==='knock')knock.knock(d.id);else doorView(null);return{text:'',opts:[]};})});
 // bathrooms everywhere, kitchens where real life has them, city restrooms + food (amenities.js)
 // HIS PRIVATE GARAGE (owner, 2026-12-17): at street level in the tower's base, its sectional door on the east face (x 90) onto the
@@ -743,10 +744,15 @@ function rideDown(){if(busy)return;closeDialogue();busy=true;status('Elevator go
 // Locked front doors (locks.js; owner, 2026-12-17: "You should be able to lock doors to house also"): his own door opens with his
 // key (and is unlocked as he goes in); someone else's locked door means knocking, and family at home let him in.
 function myHomeId(){const dn=life.s.player==='dion'||((play&&play.sim.person(life.s.player))||{}).home==='dion';return dn?'dion':'tarell';}
-function doorIn(id,go){const r=Locks.tryDoor(life.s,id,{resident:myHomeId()===id,someoneHome:true});
+// who someone is to him, for the door (visit.js)
+function doorPerson(id){const p=play&&play.sim.person(id),r=life.rel(id);return {id,name:(p&&p.name)||r.name||id,stage:p?p.stage:'adult',rel:r};}
+function doorIn(id,go){const mine=myHomeId()===id,r=Locks.tryDoor(life.s,id,{resident:mine});
   if(r.ok){if(r.unlocked){Locks.setDoor(life.s,id,false);life.save();status('🔑 You unlock the door.',1800);}return go();}
-  openDialogue({who:'Front door',text:(Locks.doorLocked(life.s,id)?'🔒 ':'')+r.why,options:[...(r.knock?[{label:'✊ Knock',k:'knock'}]:[]),{label:'Leave',end:true}]},op=>{
-    if(op.k==='knock'){closeDialogue();playAct(player,'use',1.2);knockSound();status(id==='dion'?'You knock… Dion lets you in.':'You knock… someone lets you in.',2400);later(go,1700);return{text:'',opts:[]};}return{text:''};});}
+  openDialogue({who:'Front door',text:(Locks.doorLocked(life.s,id)?'🔒 ':'')+'The door is shut.',options:[{label:'✊ Knock',k:'knock'},{label:'Leave',end:true}]},op=>{
+    if(op.k==='knock'){closeDialogue();playAct(player,'use',1.2);knockSound();status('You knock…',1600);const hour=sky.hour;
+      const M=Object.values(play.sim.s.people).filter(p=>p.home===id&&p.id!==life.s.player).map(p=>({...doorPerson(p.id),home:!p.missing}));
+      later(()=>{const w=answers(M);status((w?w.name+': ':'')+doorLine(w,hour),3200);later(go,1300);},1500);
+      return{text:'',opts:[]};}return{text:''};});}
 // at his own front door, inside: leave, leave and lock up behind him, or lock / unlock it and stay in
 function leaveMenu(){const id=P.home||'tarell',mine=myHomeId()===id,lk=()=>Locks.doorLocked(life.s,id);
   if(!mine)return leaveHome();

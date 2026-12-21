@@ -15,7 +15,7 @@ function template(key){if(cache[key])return cache[key];const d=ECAT[key];
       .then(m=>{m.preload();return new OBJLoader(mgr).setMaterials(m).loadAsync(d.url);}).then(s=>({scene:s}))
     :gltfLoader(mgr).loadAsync(d.url);
   return cache[key]=load.then(g=>{const s=g.scene;
-    s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,d.wall?{wall:true}:{prop:true});}});
+    s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,d.part?{}:d.wall?{wall:true}:{prop:true});}});
     shareTextures(s);   // one copy of each photo texture across every fixture file
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
 // place(group, key, x, y, z, yaw, {h|w|d}): bottom-centre at (x, y, z), front (+z in the model) turned by yaw
@@ -27,6 +27,10 @@ function put(group,key,x,y,z,yaw,fit){return template(key).then(({s,size})=>{con
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
     const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);return o;})
   .catch(e=>{console.warn('estate prop',key,e&&e.message);});}
+// hang(parent, key, wx, wz, {hinge, mirror}): a building part put into a parent that is already turned and placed (knock.js doors), streamed by
+// the parent's place in the world. hinge: the model's -x edge sits at the parent's origin (a leaf on its pivot); mirror: the other half
+export function hang(parent,key,wx,wz,{hinge=false,mirror=false}={}){let o=null;whenNear(wx,wz,wx,wz,()=>{if(o){parent.add(o);return o;}
+  return template(key).then(({s})=>{const m=s.clone(true),b=new THREE.Box3().setFromObject(m);o=new THREE.Group();if(hinge)m.position.x-=b.min.x;m.position.y-=b.min.y;o.add(m);if(mirror)o.scale.x=-1;parent.add(o);return o;});},()=>{if(o)o.removeFromParent();});}
 // tint(place(...), {materialName: colour}): recolour some of a copy's materials (Kenney's 'carpet' fabric, say) on a copy of each material,
 // so other copies of the same model keep their colours. Resolves with the copy.
 export function tint(pr,map){return Promise.resolve(pr).then(ob=>{if(!ob)return ob;ob.traverse(m=>{if(!m.isMesh)return;

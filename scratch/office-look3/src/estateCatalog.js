@@ -61,6 +61,7 @@ export const INTERIOR=[...new Set(Object.values(ECAT).filter(d=>d.url.startsWith
 
 // the Blender fixture library (tools/interiors, catalog.json): beds, nightstands, dressers, crib… (a LOD copy beside each)
 const LIB = (n, fit) => ({url: `assets/models/interior/${n}.glb`, lod: `assets/models/interior/${n}_lod.glb`, fit});
+const DOOR = (n) => ({...LIB(n), part: true});   // part of the building: it is cut away with the house's walls, at its own size
 Object.assign(ECAT, {
   bedK: LIB('bed_king_modern', {w: 2.45}), bedQ: LIB('bed_queen_modern', {w: 2.06}), crib: LIB('crib_modern', {h: 1.0}),
   night: LIB('nightstand_modern', {h: .58}), dresser: LIB('dresser_modern', {h: .82}),
@@ -109,6 +110,9 @@ Object.assign(ECAT, {
   gPeg: LIB('pegboard_tools', {w: 2.44}), gReel: LIB('hose_reel', {w: .4}), gBench: LIB('workbench_run', {w: 2.42}),
   gDrain: LIB('trench_drain', {w: 2.42}), gLetters: LIB('empire_letters', {w: 1.251}),
   gPortal: LIB('garage_portal', {w: 4.6}), gBollard: LIB('bollard_steel', {h: .985}), gBatten: LIB('led_batten', {w: 1.5}),
+  // the front doors he knocks at (tools/interiors/estate_doors.py; knock.js hangs them): a frame with its transom, and one leaf, mirrored
+  dMansionL: DOOR('door_mansion_leaf'), dMansionF: DOOR('door_mansion_frame'), dWayneL: DOOR('door_wayne_leaf'), dWayneF: DOOR('door_wayne_frame'),
+  dKeepL: DOOR('door_keep_leaf'), dKeepF: DOOR('door_keep_frame'),
   mkWine: LIB('mk_wine_50', {w: .5}), mkShelf: LIB('mk_shelves_120', {w: 1.2}), mkIsland: LIB('mk_island_300', {w: 3.0}), mkSet: LIB('mk_counter_set', {w: 2.38}),
 });
 // hung on a wall: these drop with the walls inside a home (Sims walls cutaway / down) instead of floating
