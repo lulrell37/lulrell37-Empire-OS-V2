@@ -124,6 +124,7 @@ async function send(text, confirm) {
 
 async function run(kind, reason) {
   if (!process.env.GITHUB_TOKEN) return console.log('auto-fix: no GITHUB_TOKEN, so no worker can be started — skipping');
+  if (!(await require('./switches').isOn('auto_builds').catch(() => true))) return console.log('auto-fix: held, he stopped jobs that start by themselves');
   const sha = process.env.EMPIRE_CODE_SHA || '';
   const w = await require('./workers').start({ kind: 'code', title: `Auto-fix: server ${kind}`, task: prompt(kind, reason, sha), purpose: 'autofix' });
   console.log(`auto-fix: job #${w.id} is looking into the restart`);

@@ -22,7 +22,9 @@ const isFlat = (idOrName) => FLAT.has(String(idOrName || '').toLowerCase().repla
 
 const STEADY = `[DELIVERY — measured, composed and even, every reply. No emotional performance: no excitement, sighs, laughter, teasing or exclamation marks. Never write voice cues in square brackets.]`;
 
-const emotionFor = (personaId) => (isFlat(personaId) ? STEADY : EMOTION);
+const NO_CUES = EMOTION.replace(/- Voice cues: [^\n]*\n/,'- Never write a stage direction, feeling or tone as a label ([annoyed], [cool], *sighs*): your voice reads it out loud. Let the words carry it.\n');
+const isAraId = (id) => String(id || '').toLowerCase().replace(/[^a-z]/g, '') === 'ara';
+const emotionFor = (personaId) => (isFlat(personaId) ? STEADY : isAraId(personaId) ? NO_CUES : EMOTION);
 
 function stripCues(text) {
   return String(text || '').replace(CUE_RE, '')

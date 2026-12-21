@@ -1,5 +1,5 @@
-// A.R.A.'s Grok subscription (server/grokSub.js + llm.js): device-code login, refresh, subscription-first with the
-// API key as the automatic backup, measurement, masking, and that every other Grok caller is untouched. All HTTP mocked.
+// A.R.A.'s Grok subscription (server/grokSub.js + llm.js): device-code login, refresh, subscription ONLY (the paid
+// key is never used, 2026-12-21), measurement, masking. All HTTP mocked.
 const assert = require('assert');
 const path = require('path');
 const root = path.join(__dirname, '..');
@@ -26,13 +26,14 @@ const reset = () => { calls.length = 0; errs.length = 0; };
 const msgs = [{ role: 'user', content: 'hello' }];
 
 (async () => {
-  // 1. not logged in: silent, straight to the key, nothing logged as a failure
+  // 1. not logged in: nothing goes out at all (the paid key is set in the env and must never be used), and it says why
   handler = () => ok('from key');
-  assert.strictEqual(await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true, job: 'ara turn' }), 'from key');
-  assert.ok(calls.every(isKey) && calls.length === 1);
-  assert.ok(!errs.some((e) => /grok sub failed/.test(e)));
+  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true, job: 'ara turn' }), /not logged in/);
+  assert.strictEqual(calls.length, 0);
+  assert.ok(errs.some((e) => /grok sub failed: .*not logged in/.test(e)));
   await G._flush();
-  assert.strictEqual(today().key.ok, 1);
+  assert.ok(!today().key, 'no paid call');
+  G._setSleep(async () => {}); // the capacity wait
 
   // 2. device-code login: request goes to auth.x.ai with the Grok CLI client, link + code to him as text, tokens saved, confirmation sent
   reset();
@@ -79,27 +80,30 @@ const msgs = [{ role: 'user', content: 'hello' }];
   await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true });
   assert.strictEqual(calls[0].url, G.TOKEN_URL);
 
-  // 6. 403 on the subscription: SAME call finishes on the key, logged for the sentinel, refusal kept word for word, token masked
+  // 6. 403 on the subscription: the call fails (never the key), logged for the sentinel, refusal kept word for word, token masked
   reset();
-  handler = (url, opt) => (isSub({ h: opt.headers }) || /ACC3_/.test(opt.headers.authorization)
-    ? resp(403, { error: 'The caller does not have permission to execute the specified operation. Bearer ACC3_0123456789abcdef' }) : ok('key backup'));
-  assert.strictEqual(await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true, job: 'ara turn' }), 'key backup');
+  handler = () => resp(403, { error: 'The caller does not have permission to execute the specified operation. Bearer ACC3_0123456789abcdef' });
+  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true, job: 'ara turn' }), (e) => e.status === 403 && !/ACC3_/.test(e.message));
+  assert.ok(calls.length === 1 && !calls.some(isKey));
   assert.ok(errs.some((e) => /^grok sub failed: 403 .*The caller does not have permission/.test(e)), errs.join('|'));
   assert.ok(!errs.join('').includes('ACC3_0123456789abcdef'));
   await G._flush();
-  assert.strictEqual(today().subscription.failed, 1); assert.strictEqual(usage().lastRefusal.status, 403);
+  assert.strictEqual(usage().lastRefusal.status, 403);
   assert.ok(!JSON.stringify(usage()).includes('ACC3_0123456789abcdef'));
 
-  // 7. 429 and a network error also fall back; subscription and key both failing throws the key's error
-  for (const h of [() => resp(429, { error: 'weekly pool' }), () => { throw new Error('fetch failed'); }]) {
-    reset();
-    handler = (url, opt) => (/ACC/.test(opt.headers.authorization) ? h() : ok('k'));
-    assert.strictEqual(await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true }), 'k');
-  }
-  reset(); handler = () => resp(403, { error: 'no' });
-  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true }), /xai 403/);
+  // 7. xAI at capacity (429 / 503): one more try on the subscription; still full, a timeout or no network = it fails, no key
+  let k = 0;
+  reset(); handler = () => (k++ ? ok('second try') : resp(429, { error: 'at capacity' }));
+  assert.strictEqual(await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false }), 'second try');
+  assert.ok(calls.length === 2 && calls.every(isSub));
+  reset(); handler = () => resp(503, { error: 'full' });
+  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false }), /xai 503/);
+  assert.ok(calls.length === 2 && !calls.some(isKey));
+  reset(); handler = () => { throw new Error('The operation was aborted due to timeout'); };
+  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false }), /timeout/);
+  assert.strictEqual(calls.length, 1, 'a timeout is not run again');
 
-  // 8. EVERY xAI CALLER now tries the subscription first (owner, 2026-12-05), flag or not; other providers never do
+  // 8. EVERY xAI CALLER uses the subscription, flag or not; other providers never do
   reset(); handler = () => ok('plain');
   await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false });          // W.O.K.E. / ANDREW / council-style, no flag
   await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: true });
@@ -110,13 +114,7 @@ const msgs = [{ role: 'user', content: 'hello' }];
   await llm.openaiCompatText('openai', 'gpt-4o', msgs, 100, { sub: true });
   assert.ok(/api\.openai\.com/.test(calls[0].url) && !/ACC/.test(calls[0].h.authorization));
   delete process.env.OPENAI_API_KEY;
-  // refusal without the flag falls back to the key and is recorded with its job
-  reset(); handler = (u, o) => (isSub({ h: o.headers }) ? resp(403, { error: 'nope' }) : ok('key2'));
-  assert.strictEqual(await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, job: 'woke' }), 'key2');
-  assert.ok(errs.some((e) => /grok sub failed: 403/.test(e)));
-  await G._flush(); assert.strictEqual(usage().lastRefusal.job, 'woke');
-
-  // 8b. /responses searches (xSearch, grokFallback with search): subscription first, key backup, both measured
+  // 8b. /responses searches (xSearch, grokFallback with search): subscription only
   const rok = (t) => resp(200, { output: [{ type: 'message', content: [{ type: 'output_text', text: t }] }], usage: { input_tokens: 7, output_tokens: 3 } });
   const prevN = Object.values(usage().days)[0].subscription.ok;
   reset(); handler = (u, o) => rok(isSub({ h: o.headers }) ? 'x from sub' : 'x from key');
@@ -124,35 +122,36 @@ const msgs = [{ role: 'user', content: 'hello' }];
   assert.ok(/\/v1\/responses$/.test(calls[0].url) && calls.length === 1 && isSub(calls[0]));
   const sent1 = JSON.parse(calls[0].body); assert.ok(sent1.tools.some((t) => t.type === 'x_search') && sent1.tools.some((t) => t.type === 'web_search'));
   await G._flush(); assert.strictEqual(usage().lastOk.job, 'woke read');
-  reset(); handler = (u, o) => (isSub({ h: o.headers }) ? resp(403, { error: 'no x_search on this plan' }) : rok('x from key'));
-  assert.strictEqual(await llm.xSearch('sys', 'q'), 'x from key');
-  assert.ok(calls.length === 2 && isSub(calls[0]) && isKey(calls[1]));
-  assert.ok(errs.some((e) => /grok sub failed: 403 .*no x_search/.test(e)));
-  await G._flush(); assert.ok(Object.values(usage().days)[0].key.ok >= 1);
-  // a 400 (model gone) on both paths moves to the backup model, still subscription first each time
-  reset(); handler = (u, o) => (JSON.parse(o.body).model === 'grok-4' ? rok(isSub({ h: o.headers }) ? 'b sub' : 'b key') : resp(400, { error: 'model' }));
+  reset(); handler = () => resp(403, { error: 'no x_search on this plan' });
+  await assert.rejects(llm.xSearch('sys', 'q'), /403 .*no x_search/);
+  assert.ok(calls.length === 1 && isSub(calls[0]));
+  // 2026-12-21: six timed-out X searches were run again on the paid key (1.2M tokens). Never again.
+  reset(); handler = () => { throw new Error('The operation was aborted due to timeout'); };
+  await assert.rejects(llm.xSearch('sys', 'q'), /timeout/);
+  assert.ok(calls.length === 1 && !calls.some(isKey));
+  // a 400 (model gone) moves to the backup model, on the subscription
+  reset(); handler = (u, o) => (JSON.parse(o.body).model === 'grok-4' ? rok('b sub') : resp(400, { error: 'model' }));
   assert.strictEqual(await llm.xSearch('sys', 'q'), 'b sub');
-  assert.ok(isSub(calls[0]) && isKey(calls[1]) && isSub(calls[2]));
+  assert.ok(calls.length === 2 && calls.every(isSub));
   // the Grok last resort of claudeText / T.A.L.O.N.: the search path goes on /responses via the subscription too
   const mod = require('fs').readFileSync(path.join(root, 'llm.js'), 'utf8');
   assert.ok(/responsesText\(body, \{ job: 'grok fallback search' \}\)/.test(mod));
-  // empty subscription reply -> key
-  reset(); handler = (u, o) => rok(isSub({ h: o.headers }) ? '' : 'filled');
-  assert.strictEqual(await llm.xSearch('sys', 'q'), 'filled');
-  // key with no subscription login and no key -> clear error
+  reset(); handler = () => rok('');
+  await assert.rejects(llm.xSearch('sys', 'q'), /empty reply/);
   // 8c. vision (xai) and the council use the subscription first
   reset(); handler = (u, o) => ok(isSub({ h: o.headers }) ? 'sees sub' : 'sees key');
   const vision = require('../vision');
   assert.strictEqual(await vision.lookAtImages([{ mime: 'image/png', data: Buffer.from('x') }], 'what'), 'sees sub');
   assert.ok(isSub(calls[0]) && /chat\/completions/.test(calls[0].url));
-  reset(); handler = (u, o) => (isSub({ h: o.headers }) ? resp(429, { error: 'pool' }) : ok('sees key'));
-  assert.strictEqual(await vision.lookAtImages([{ mime: 'image/png', data: Buffer.from('x') }], 'what'), 'sees key');
+  reset(); handler = () => resp(429, { error: 'pool' });
+  await assert.rejects(vision.lookAtImages([{ mime: 'image/png', data: Buffer.from('x') }], 'what'));
+  assert.ok(calls.length && !calls.some(isKey));
   try {
     const council = require('../councilMeeting');
     if (council._openaiCompatText) { reset(); handler = () => ok('council sub'); assert.strictEqual(await council._openaiCompatText('xai', 'grok-4', 's', 'u', 50), 'council sub'); assert.ok(isSub(calls[0])); }
   } catch (e) { if (e.code === 'ERR_ASSERTION') throw e; }
   // source-level: council, proxy and voice socket go through grokSub
-  for (const [f, re] of [['councilMeeting.js', /subThenKey/], ['routes/ai.js', /xaiViaSubscription/], ['araVoice.js', /G\.accessToken/]]) assert.ok(re.test(require('fs').readFileSync(path.join(root, f), 'utf8')), f);
+  for (const [f, re] of [['councilMeeting.js', /subChat/], ['routes/ai.js', /xaiViaSubscription/], ['araVoice.js', /G\.accessToken/]]) assert.ok(re.test(require('fs').readFileSync(path.join(root, f), 'utf8')), f);
   // the realtime probe / status text lists the right thing
   assert.ok(G.TAGS.has('GROK_PROBE'));
   const probeOut = await (handler = (u, o) => (/responses/.test(u) ? resp(403, { error: 'Grok CLI tokens cannot use x_search' }) : ok('ok')), G.tag('GROK_PROBE', '', { persona: 'ara' }));
@@ -161,24 +160,36 @@ const msgs = [{ role: 'user', content: 'hello' }];
 
   // 9. kill switch
   process.env.GROK_SUB = 'off'; reset(); handler = () => ok('k');
-  await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true });
-  assert.ok(calls.every(isKey)); delete process.env.GROK_SUB;
+  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true }), /GROK_SUB=off/);
+  assert.strictEqual(calls.length, 0); delete process.env.GROK_SUB;
 
   // 10. tags: only J.A.R.V.I.S. / A.R.A.; status never shows a token; quoted talk about it triggers nothing (tags only)
   assert.ok(/only J\.A\.R\.V\.I\.S\. and A\.R\.A\./.test(await G.tag('GROK_LOGIN', '', { persona: 'selene' })));
   const st = await G.tag('GROK_STATUS', '', { persona: 'jarvis' });
   assert.ok(/Logged in/.test(st) && /Last subscription refusal/.test(st) && /403/.test(st) && !/ACC\d_|REF1_/.test(st));
-  assert.ok(/Every xAI call tries the subscription first/.test(st) && !/Not on the subscription/.test(st), 'status says what uses the key');
+  assert.ok(/subscription only/.test(st) && /not used by the server/.test(st), 'status says the key is gone');
   assert.ok(G.TAGS.has('GROK_LOGIN') && G.TAGS.has('GROK_STATUS') && !G.TAGS.has('GROK'));
   // scrub
   assert.ok(!G.scrub('Authorization: Bearer abcdefghijklmnop1234 and access_token=zzzzzzzzzzzzzzzz9').match(/abcdefghijklmnop|zzzzzzzzzz/));
 
-  // 11. a dead refresh token (400) is reported, key still answers
+  // 11. a dead refresh token (400) is reported, and no key answers for it
   settings.grok_sub = JSON.stringify({ access: 'x', refresh: 'DEADREFRESH123456', expires_at: 1 });
   reset(); handler = (url) => (url === G.TOKEN_URL ? resp(400, { error: 'invalid_grant' }) : ok('key again'));
-  assert.strictEqual(await llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true }), 'key again');
+  await assert.rejects(llm.chatAs('xai', 'grok-4', 'sys', msgs, { fallback: false, sub: true }), /refresh 400/);
+  assert.ok(!calls.some(isKey));
   assert.ok(errs.some((e) => /grok sub failed: 400/.test(e)));
   assert.ok(/invalid_grant/.test(await G.tag('GROK_STATUS', '', { persona: 'ara' })));
+
+  // 12. source: nothing on the server or in the phone's call code can reach Grok with a paid key
+  const fs = require('fs'); const strip = (x) => x.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (/node_modules|scripts|site-/.test(e.name) ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : /\.js$/.test(e.name) ? [path.join(dir, e.name)] : []));
+  for (const file of walk(root)) assert.ok(!/XAI_API_KEY/.test(strip(fs.readFileSync(file, 'utf8'))), `${file} still reads the paid Grok key`);
+  const app = path.join(root, '..', 'src');
+  for (const file of ['services/realtimeVoice.js', 'services/labVoice.js', 'screens/CommandScreen.js']) {
+    const src = fs.readFileSync(path.join(app, file), 'utf8');
+    assert.ok(/grokLiveToken/.test(src) && !/keys\??\.grok/.test(src), `${file} opens the call on the subscription`);
+  }
+  assert.ok(/if\(be\)routes\.push[^\n]*\n\s*else if\(localKey\)/.test(fs.readFileSync(path.join(app, 'services/aiService.js'), 'utf8')), 'server linked = no key route');
 
   console.error = origErr;
   console.log('test-grok-sub: ok');

@@ -504,7 +504,7 @@ function startBuildPollCron() {
 
 function startTalonAutoTradeCron() {
   if (process.env.TALON_AUTOTRADE === 'off') return console.log('T.A.L.O.N. auto-trade cron disabled (TALON_AUTOTRADE=off)');
-  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or XAI_API_KEY)');
+  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or Grok subscription)');
   talonAutoTrade.enableOnce().catch((e) => console.error('talon switch-on failed:', e.message));
   // T.A.L.O.N.'s old Nasdaq desk (1m triggers, server/talonNasdaq.js): retired 2026-11-26,
   // Nasdaq now trades on the gold/Bitcoin playbook. TALON_NASDAQ=on brings the desk back.

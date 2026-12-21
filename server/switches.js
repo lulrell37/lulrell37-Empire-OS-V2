@@ -55,6 +55,7 @@ const SWITCHES = {
   tg_user: ['his personal Telegram in Empire City (messages coming into the game)', 'personal telegram my telegram telegram in the game telegram account'],
   voice_all: ['voice notes on everything a persona sends (not only replies)', 'voice voices voice notes speech spoken speak audio'],
   chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
+  auto_builds: ['jobs J.A.R.V.I.S. starts by himself (claim fixes, auto fixes, reruns, reviews, gap audits)', 'auto builds automatic builds automatic jobs own builds claim fixes self started jobs'],
   auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
 
   annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
@@ -86,8 +87,11 @@ const d = () => deps || { getSetting, setSetting };
 // One market of T.A.L.O.N.'s (server/talonSwitch.js talon_halt_markets).
 const MARKET_KEYS = { gold: 'XAUUSD', bitcoin: 'BTCUSD', nasdaq: 'NAS100', eurusd: 'EURUSD', gbpusd: 'GBPUSD', usdjpy: 'USDJPY' };
 // Off until he says so (an opt-in, not a loop that runs by default).
+const NEEDS_AUTO = new Set(['nightly_review', 'gap_audit', 'annoyance_review', 'worker_auto_rerun', 'auto_fix_live']);
 const DEFAULT_OFF = new Set(['auto_fix_live']);
 async function isOn(key) {
+  // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
+  if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
   if (MARKET_KEYS[key]) return !(await require('./talonSwitch').marketHalted(MARKET_KEYS[key]));
   try {

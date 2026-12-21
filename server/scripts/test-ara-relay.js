@@ -25,7 +25,11 @@ const { ARA_SCRIPT, ARA_VOICE } = require('../araVoice');
   assert.doesNotMatch(`${ARA_VOICE}${ARA_SCRIPT.replace('[softly]', '')}`, /soft/i);
   // Not breathy: husky. Whispers is the last cue.
   assert.doesNotMatch(`${ARA_VOICE}${ARA_SCRIPT}${read('server/morningBrief.js')}`, /breathy/i);
-  assert.match(ARA_SCRIPT, /\[husky\] \[teasing\] \[softly\] \[laughs\] \[giggles\] \[sighs\] \[excited\]\. Never whisper/);
+  // No cues at all (owner, 2026-12-21: "she say something and then say strict, or annoyed"): the voice read them out loud.
+  assert.match(ARA_SCRIPT, /NO CUES OR LABELS/);
+  const { wordsOnly } = require('../araVoice');
+  assert.strictEqual(wordsOnly('[annoyed] You did it. [cool] Now *sighs* go, [strict] today!'), 'You did it. Now go, today!');
+  assert.strictEqual(wordsOnly('3 * 4 is 12, and that is cool'), '3 * 4 is 12, and that is cool', 'her own words are never touched');
   // She never whispers (owner, 2026-11-26): not offered, and stripped if written anyway.
   assert.doesNotMatch(ARA_SCRIPT.replace(/Never whisper[^.]*\./, ''), /\[whispers\]/);
   assert.strictEqual(require('../araVoice').noWhisper('come here [whispers] now [softly whispering] [laughs]'), 'come here now [laughs]');
@@ -89,7 +93,7 @@ const { ARA_SCRIPT, ARA_VOICE } = require('../araVoice');
     calls.length = 0;
     llm.chatAs = async (api) => { calls.push(api); throw new Error('down'); };
     assert.strictEqual(await araScript('Your 3pm moved to 4.', ''), 'Your 3pm moved to 4.');
-    assert.deepStrictEqual(calls, ['xai']);
+    assert.deepStrictEqual(calls, [], 'her own words are never rewritten: no AI call');
 
     // The extractor: numbers, levels, times, percents, markets, personas.
     const src = 'Talon → Ara: Gold XAUUSD at 4,215.50, stop 4,195, target 4,260 at 9:30 AM. Risk $40, up 0.8%. Wire says 3 PM. 2026-11-23, 2 of 3.';
@@ -116,7 +120,7 @@ const { ARA_SCRIPT, ARA_VOICE } = require('../araVoice');
     llm.chatAs = async () => { n++; return 'Talon says gold is in, target forty two sixty, stop 4195.'; };
     const closed = await araScript(rep, '');
     assert.strictEqual(n, 2, 'one repair call, never more');
-    assert.match(closed, /oh, and before I forget\.\.\. 4,215\.$/);
+    assert.match(closed, /oh, and before I forget\.\.\. 4,215\.$/i);
     n = 0;
     llm.chatAs = async () => { n++; return 'Talon says gold is in at 4,215, target 4,260, stop 4,195.'; };
     await araScript(rep, '');

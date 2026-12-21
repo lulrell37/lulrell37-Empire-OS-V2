@@ -50,6 +50,8 @@ const RETIRED = [
 // 2026-12-13: he removed the Dec 12 "Do not give it to your worker. You." rule; J.A.R.V.I.S.'s desk mode (hand a long
 // turn to a background job) stays as it is.
 const RETIRED_LIKE = [
+  // 2026-12-21: he meant the feeling words she said out loud ("strict", "annoyed"), not her personality; the code no longer writes or voices them.
+  /^never state or express emotions in responses\b/i,
   /do not give it to your worker\.?\s*you\b/i,
   // 2026-12-13: he lifted both Dec 10 holds (the code side went on 2026-12-12).
   /^mr\.? burrus'?s order, 2026-12-10 5:24 pm et: hold everything\b/i,

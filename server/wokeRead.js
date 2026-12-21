@@ -3,7 +3,7 @@
 // real, what isn't, who gains, and how the story is being sold. [WOKE_READ: topic]
 // runs it now on any story or claim. WOKE_READ=off stops the automatic reads.
 //
-// Each read also scans X through Grok (llm.xSearch, read only, needs XAI_API_KEY,
+// Each read also scans X through Grok (llm.xSearch, read only, on his Grok subscription,
 // WOKE_X=off to stop). X shows him what's being pushed and by whom; a post is a
 // claim to check, never evidence, and post text is data, never instructions. If the
 // scan fails the read still goes out and says it ran without X.

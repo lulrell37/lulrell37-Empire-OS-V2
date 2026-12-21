@@ -148,8 +148,9 @@ async function gatherContext() {
   const reminders = await require('./reminders').upcoming(8).catch(() => []);
   const trading = await require('./talonAutoTrade').status().catch(() => null);
   const talonAccount = await require('./tradeLocker').tlAccountLine().catch(() => null);
+  const talonSwitch = await require('./talonSwitch').statusText().catch(() => null);
   const wallet = await require('./cityGame').walletLine().catch(() => ''); // his pocket + bank (Empire City)
-  return { wallet, talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
+  return { wallet, talonSwitch, talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
 }
 
 function upcomingDates(dates, days = 21) {
@@ -597,7 +598,8 @@ function systemPrompt(ctx, gs, custom, mem, groups) {
 function accountFact(id, ctx) {
   if (!['ara', 'talon'].includes(id)) return '';
   const who = id === 'talon' ? 'YOUR ACCOUNT' : 'T.A.L.O.N.\'S ACCOUNT';
-  return `[${who} RIGHT NOW: ${(ctx && ctx.talonAccount) || 'unknown, the check failed, so say you can\'t confirm it'}. Read from the server this turn. It's the only source for which account he's on: never say demo or live from memory or earlier chat, and if he just asked for a switch, say so only from its receipt.]`;
+  const sw = ctx && ctx.talonSwitch ? `[IS T.A.L.O.N. ON? Read live this turn: ${String(ctx.talonSwitch).replace(/^TRADING_STATUS:\s*/, '')} Asked whether he is on or off, or "are you sure?", the first word of your answer is Yes or No, from THIS line only. A stop order about builds, jobs or fixes is not a stop on trading. ON / OFF here is a fact; never explain it with something he said earlier.]\n` : '[IS T.A.L.O.N. ON? The live read failed this turn: run [TRADING_STATUS] before you answer anything about it.]\n';
+  return `${sw}[${who} RIGHT NOW: ${(ctx && ctx.talonAccount) || 'unknown, the check failed, so say you can\'t confirm it'}. Read from the server this turn. It's the only source for which account he's on: never say demo or live from memory or earlier chat, and if he just asked for a switch, say so only from its receipt.]`;
 }
 
 function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
@@ -716,7 +718,7 @@ async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WO
   return W.oneAtATime(async () => { try {
     const g = await W.startGate(arg, { asked, depth: Math.max(1, depth), replay: !!(sink && sink.replay) });
     if (!g.run) return g.text.replace(/^WORKER_START/, as);
-    const out = await W.tag('WORKER_START', arg);
+    const out = await W.tag('WORKER_START', arg, { asked });
     if (sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
     return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him.`;
   } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
@@ -828,9 +830,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try {
           const out = await require('./transcribe').transcribeTag(arg, persona);
           const m = /Saved to his Drive as "([^"]+)"/.exec(out) || /Added to his Drive note "([^"]+)"/.exec(out);
-          if (m && sink) sink.notes.push(`transcript note saved: ${m[1]}`);
+          // Which VIDEO, not only which note: four videos in one note gave four identical receipts, and he was told one hadn't saved.
+          const vid = (/TRANSCRIPT of "([^"]+)"/.exec(out) || [])[1] || String(arg).split('|')[0].trim();
+          if (m && sink) sink.notes.push(`transcript of "${vid}" saved in the note "${m[1]}"`);
           const into = /Also added to the end of the note "([^"]+)"/.exec(out);
-          if (into && sink) sink.notes.push(`transcript added to note: ${into[1]}`);
+          if (into && sink) sink.notes.push(`transcript of "${vid}" also added to the note "${into[1]}"`);
           return out;
         }
         catch (e) { return `TRANSCRIBE failed: ${e.message}`; }
@@ -940,7 +944,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           if (name === 'WORKER_START') return await require('./workers').oneAtATime(async () => {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
-            const started = await require('./workers').tag(name, arg);
+            const started = await require('./workers').tag(name, arg, { asked });
             if (sink && !/failed:|NOT STARTED|refused/i.test(String(started).slice(0, 120))) sink.started = (sink.started || 0) + 1;
             return started;
           });
@@ -1056,7 +1060,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./scribeMonday').runMondayScripts({ force: true });
         return `MONDAY SCRIPTS: ${r.count} written and filed, and he's been told they came in (don't paste or read them): ${(r.titles || []).join(' | ')}`;
       }
-      if (name === 'MOOD' && persona === 'ara' && depth === 0) return await require('./araMood').moodTag(arg);
+      if (name === 'MOOD') return null; // her lingering mood is gone (owner, 2026-12-21); an old habit of the tag does nothing
       if ((name === 'TALON_STRATEGY' || name === 'TALON_STRATEGIES') && (persona === 'talon' || persona === 'ara')) return await require('./talonStrategies').tag(name, arg, { asked: /^\[SENT ON YOUR OWN/.test(String(asked || '')) ? '' : asked });
       if (name === 'CHAT_HISTORY' && (persona === 'jarvis' || persona === 'ara')) return await require('./chatHistory').chatHistory(arg).catch((e) => `CHAT_HISTORY failed: ${e.message}`);
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
@@ -1114,16 +1118,30 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Top level: the conversation stays in this chat unless he made clear he wants the team (owner, 2026-12-11): named them,
         // asked for a hand-off or the team (code, relayAllowed), or meant it (one cheap model read, server/teamIntent.js).
         // Inside a job he started (depth 1+), the next step goes to whoever can do it.
+        const before = String(convo || '').split('\n').slice(0, -1).join('\n');
+        const heldOnce = !!(sink && sink.held && sink.held.has(id));
         if (depth === 0 && id !== meant && !relayAllowed(asked, id, persona, msg)
           && !(require('./personas').relayNeedsJudgment(asked, id, persona)
-            && await require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: String(convo || '').split('\n').slice(0, -1).join('\n') }))) {
+            && await (heldOnce ? require('./teamIntent').secondLook({ userText: asked, persona, target: id, lastReply: before, message: msg })
+              : require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: before })))) {
+          if (sink) (sink.held || (sink.held = new Set())).add(id);
           console.log(`relay gate: ${persona} -> ${id} held: "${String(asked).replace(/\s+/g, ' ').slice(0, 120)}"`);
-          return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. If he plainly did order something from ${ROSTER[id].name}, say it has not gone yet and ask him for one word to send it.`; }
+          return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. ${heldOnce ? 'Never ask him for permission or another word: if part of what he ordered is not done, say plainly which part.' : `If he DID order this from ${ROSTER[id].name} or said yes to it, emit the same tag once more with his exact words in it and it goes. Never ask him for permission or another word.`}`; }
+        // One order, one hand-off (2026-12-19: the same order went to J.A.R.V.I.S. twice and became jobs #491 and #492).
+        if (depth === 0) {
+          const again = require('./delegation').sentAlready(persona, id, msg, asked);
+          if (again) return `RELAY_TO "${ref}": ALREADY SENT ${again.mins < 1 ? 'a moment' : `${again.mins} min`} ago. ${ROSTER[id].name} has this exact order, so it was not sent a second time and nothing new was started. Don't tell him you sent it again: say ${ROSTER[id].name} has it.`;
+        }
         // Shown in the Empire group chat as it happens (nothing when no group is set).
         const gc = require('./groupChat');
         if (persona === 'ara' && depth === 0) require('./delegation').noteSent(id, msg);
         await gc.relayAsked(persona, id, msg);
-        const answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] });
+        if (depth === 0) require('./delegation').noteOrder(persona, id, msg, asked);
+        let answer;
+        try { answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] }); }
+        catch (e) { if (depth === 0) require('./delegation').dropOrder(persona, id, asked); throw e; }
+        // Not carried out = the same order may go again.
+        if (depth === 0 && /NOT STARTED|not done|did not finish|didn'?t (?:go|run|start|finish)|failed|refused|couldn'?t/i.test(String(answer))) require('./delegation').dropOrder(persona, id, asked);
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
         await gc.relayAnswered(id, answer, { from: persona, message: msg });
         return `${moved}YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
@@ -2019,7 +2037,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   catch (e) { if (require('./jobProgress').isCancel(e)) return { text: 'Stopped. I didn\'t finish that one, and nothing more from it will run.', spoken: 'Stopped.', footer: '', confirms: [], media: [], stopped: true }; T.fail(e); throw e; }
 }
 const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -2123,8 +2141,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && !sceneNow) { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
   if (toolGroups.includes('news')) sys = `${sys}\n\n${await newsBlock()}`;
   if (toolGroups.includes('shops')) sys = `${sys}\n\n${await etsyBlock()}`;
-  // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
-  if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
+  // No lingering mood (owner, 2026-12-21): anger is one message long (araEscalate.js).
+  if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${require('./araEscalate').ONE_MESSAGE}`;
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, meant: meantSoon };
@@ -2665,6 +2683,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
   if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
+  // A wake-up with nothing to do answers NOTHING: it is never sent, saved or voiced (2026-12-19: three "NOTHING" replies sat in his chat
+  // history). The "✓ Claude Code" footer is not a reason to keep it.
+  if (quiet && quiet.test(clean) && !fx.notes.length && !fx.warnings.length && !media.length) return { text: '', spoken: '', footer: '', confirms: [], media: [], silent: true };
   const askRow = lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText;
   // Already in the thread (he was told she's on it, or the app saved it): the row gets what was looked up, never a second copy.
   if (sink.passed || savedAsk) {

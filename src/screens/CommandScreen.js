@@ -691,8 +691,8 @@ export default function CommandScreen({navigation,route,embed}){
   // The old voice, kept whole: Grok's realtime "ara" voice delivers the reply
   // itself. Used when Settings › Voice › A.R.A.'s voice is set to Grok.
   async function araGrokRealtimeVoice(text,ctx){
-    const keys=await loadKeys();
-    if(!keys?.grok)throw new Error('Grok API key needed for Ara voice. Add in Settings.');
+    const{grokLiveToken}=await import('../services/sharedDesk');
+    const grokToken=await grokLiveToken(); // his subscription, never a saved key
     araChunksRef.current=[];
     // Voice character only — your Settings prompt for Ara if you've set one,
     // otherwise her built-in personality. NOT the full agent prompt: seeding the
@@ -713,7 +713,7 @@ export default function CommandScreen({navigation,route,embed}){
     return new Promise((resolve,reject)=>{
       const ws=new WebSocket(
         'wss://api.x.ai/v1/realtime?model=grok-voice-latest',
-        ['realtime','openai-insecure-api-key.'+keys.grok,'openai-beta.realtime-v1']
+        ['realtime','openai-insecure-api-key.'+grokToken,'openai-beta.realtime-v1']
       );
       araWsRef.current=ws;
       let sessionReady=false;

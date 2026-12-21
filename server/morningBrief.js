@@ -510,7 +510,7 @@ async function sendBrief(ara, telegram, today, mark) {
   const text = await (buildImpl || buildBrief)();
   // Voice note first, then the full text — same order as her normal replies.
   // A voice failure never holds up the text.
-  const past = [await briefMemory(text).catch(() => ''), await require('./araMood').moodLine().catch(() => '')].filter(Boolean).join('\n\n');
+  const past = await briefMemory(text).catch(() => '');
   const script = await spokenScript(text, past).catch((e) => { console.error('morning brief script failed:', e.message); return ''; });
   const voiced = await sendVoice(ara, telegram.OWNER_ID, script || fallbackScript(text), 'Give me my morning brief.', !!script);
   // Only a delivered TEXT counts as "reached him": a voice note whose text failed gives the day back so the retry sends it (2026-12-07).

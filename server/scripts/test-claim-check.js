@@ -13,7 +13,7 @@ Module._load = function (req, parent, ...rest) {
   if (req === './buildAgent') return { REPO: { owner: 'o', repo: 'r' }, gh: async (p) => { if (/\/files/.test(p)) return files.map((filename) => ({ filename })); if (/\/merge$/.test(p)) { merged.push(p); return { merged: true }; } throw new Error(p); } };
   if (req === './redeploy') return { requestRedeploy: async (b) => { redeploys.push(b); return 'ok'; } };
   if (req === './routes/telegram') return { personaOutOfBand: async (id, text) => { outOfBand.push({ id, text }); return true; } };
-  if (req === './switches') return { isOn: async (k) => settings[`switch_${k}`] === 'on' };
+  if (req === './switches') return { isOn: async (k) => (k === 'auto_builds' ? settings.switch_auto_builds !== 'off' : settings[`switch_${k}`] === 'on') };
   return load.call(this, req, parent, ...rest);
 };
 process.env.GITHUB_TOKEN = 'x'; process.env.EMPIRE_SUPERVISED = '1'; process.env.CLAIM_FIX_PER_DAY = '3';

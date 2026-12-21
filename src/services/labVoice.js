@@ -12,7 +12,6 @@ import{speakNames,noWhisper}from './voiceCues';
 import*as Speech from 'expo-speech';
 import*as FileSystem from 'expo-file-system';
 import{transcribeAudio,textToSpeech}from './aiService';
-import{loadKeys}from './keyStore';
 import{speechRate}from './voiceSpeed';
 import{mic}from './mic';
 import{playClip,playThrough}from './clipPlayer';
@@ -103,11 +102,12 @@ async function playUri(uri,signal){
 // A.R.A.'s Grok voice: deliver this exact text in her voice -> WAV file uri.
 async function grokVoiceUri(text,signal){
   text=noWhisper(text); // A.R.A. never whispers (owner, 2026-11-26)
-  const keys=await loadKeys();
-  if(!keys?.grok)return null;
+  const{grokLiveToken}=await import('./sharedDesk');
+  const token=await grokLiveToken().catch(()=>null);
+  if(!token)return null;
   return new Promise((resolve)=>{
     const chunks=[];
-    const ws=new WebSocket('wss://api.x.ai/v1/realtime?model=grok-voice-latest',['realtime','openai-insecure-api-key.'+keys.grok,'openai-beta.realtime-v1']);
+    const ws=new WebSocket('wss://api.x.ai/v1/realtime?model=grok-voice-latest',['realtime','openai-insecure-api-key.'+token,'openai-beta.realtime-v1']);
     grokWs=ws;
     let ready=false;
     const end=(v)=>{try{ws.close();}catch{}if(grokWs===ws)grokWs=null;resolve(v);};

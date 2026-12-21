@@ -17,7 +17,8 @@ W._setDeps({ gh: async (p) => (/\/issues$/.test(p) ? { number: 501, html_url: 'h
 const jobs = () => Object.values(W._list()), clear = () => { for (const k of Object.keys(W._list())) delete W._list()[k]; seen.length = 0; };
 const HIS = "About the church part, the QR code is there. I didn't give him one. And then he has the Empire OS on the website. I told him no Empire OS. And the map is 2D. I need 3D and I need it to look good. Tell him to take his time.";
 const ASK = '[RELAY_TO: jarvis | Three corrections on the website build (#489): remove the QR code, take Empire OS off, make the map real 3D]';
-const go = async (asked = HIS) => { const sink = { confirms: [], media: [], notes: [], warnings: [] }; return { out: String(await R.runInjections(ASK, 'ara', { asked, depth: 0, sink })), sink }; };
+const go = async (asked = HIS) => { require('../delegation').dropOrder('ara', 'jarvis', asked); // each scene is a new day: the same order twice in 10 minutes is sent once (test-heavy-hitters.js)
+  const sink = { confirms: [], media: [], notes: [], warnings: [] }; return { out: String(await R.runInjections(ASK, 'ara', { asked, depth: 0, sink })), sink }; };
 (async () => {
   const log = console.log; console.log = () => {};
   // the door: "him" is enough, for her and for anyone; keep-it-here still holds

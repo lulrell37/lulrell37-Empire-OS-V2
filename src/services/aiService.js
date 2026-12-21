@@ -1,4 +1,4 @@
-import{emotionFor,isFlat,stripCues,cuedFor,ARA_VOICE,ARA_SCRIPT,ARA_LONG_CHARS,araLongHint,speakNames,noWhisper}from './voiceCues';
+import{emotionFor,isFlat,stripCues,cuedFor,ARA_VOICE,ARA_SCRIPT,ARA_LONG_CHARS,araLongHint,speakNames,noWhisper,wordsOnly}from './voiceCues';
 import{loadKeys,loadBackend,loadGoogleToken}from './keyStore';
 import{getPersonaMemory,getMemoriesByPersona,savePersonaMemory,getHudState,getTasks,trackApiUsage,getCustomPrompt,getUpcomingDates,getSetting}from './database';
 import*as FileSystem from 'expo-file-system';
@@ -28,18 +28,14 @@ async function aiRoute(provider,localKey,label){
   if(!localKey)throw new Error(`No ${label} API key. Add one in Settings → KEYS, or connect a backend in Settings → BACKEND.`);
   return{base:AI_BASE[provider],auth:AI_KEYHDR[provider](localKey)};
 }
-// The Grok routes to try, in order. With a backend linked, text turns go
-// through the server's own XAI_API_KEY (a Replit Secret) — a DIFFERENT key from
-// the one in Settings → KEYS, which the realtime voice socket always uses. If
-// those two keys belong to different xAI teams, voice works while text says
-// the team is out of credits. So: every error names which key it came from,
-// and a billing/credit refusal on the server key retries once on the app key.
+// Where Grok calls go: the linked server, on his Grok subscription. A key saved in Settings is only used with no server linked at all.
 const XAI_BILLING_ERR=/credit|spending limit|billing|balance|payment|insufficient|exhausted/i;
 async function grokRoutes(localKey){
   const be=await loadBackend();
   const routes=[];
-  if(be)routes.push({base:be.url+'/ai/xai',auth:{Authorization:'Bearer '+be.token},via:'server key (backend XAI_API_KEY)'});
-  if(localKey)routes.push({base:AI_BASE.grok,auth:AI_KEYHDR.grok(localKey),via:'app key (Settings → KEYS)'});
+  // With the server linked, Grok is his subscription there and nothing else (owner, 2026-12-21: "take out the grok api").
+  if(be)routes.push({base:be.url+'/ai/xai',auth:{Authorization:'Bearer '+be.token},via:'your Grok subscription'});
+  else if(localKey)routes.push({base:AI_BASE.grok,auth:AI_KEYHDR.grok(localKey),via:'app key (Settings → KEYS)'});
   if(!routes.length)throw new Error('No Grok API key. Add one in Settings → KEYS, or connect a backend in Settings → BACKEND.');
   return routes;
 }
@@ -885,34 +881,9 @@ export async function deepResearchPoll(id){
 let lastTtsFailReason=null;
 export function getLastTtsFailReason(){return lastTtsFailReason;}
 
-// A.R.A.'s reply -> what she'll actually say out loud: her Grok brain writes it
-// in her voice (flirty, emotion cues in) for ElevenLabs to perform. Falls back
-// to the reply itself. Server twin: araScript() in server/personaVoice.js.
-export async function araSpokenScript(text,{userText='',convo=''}={},signal=null){
-  try{
-    const k=await ensureKeys();
-    const{getPersona,PERSONA_LIST,pronounsOf}=await import('../personas/personas');
-    let base=getPersona('ara').system;
-    try{base=(await getCustomPrompt('ara'))||base;}catch{}
-    // Who's who: a report she's passing on belongs to whoever it opens with.
-    const team=PERSONA_LIST.filter(x=>x.id!=='ara').map(x=>` - ${x.name} (${x.id}) — ${x.role}${pronounsOf(x.id)?` · ${pronounsOf(x.id)}`:''}`).join('\n');
-    const sys=`${ARA_VOICE}\n\n${base}\n\n[THE TEAM, for who's who and their pronouns:\n${team}\n]\n\n${ARA_SCRIPT}`;
-    // Her mood, faded to now (server/araMood.js): it colors her voice too.
-    let mood='';try{const{araMoodLine}=await import('./sharedDesk');mood=await araMoodLine();}catch{}
-    const user=(mood?`${mood}\n\n`:'')+(convo?`Recent conversation:\n${convo}\n\n`:'')+(userText?`Mr. Burrus just said: "${userText}"\n\n`:'')+araLongHint(text)+`What you want to get across (notes, not a script):\n${cuedFor(text)}`;
-    const out=await withGrokRoutes(k?.grok,async({base:url,auth})=>{
-      const res=await fetch(url+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...auth},signal,
-        body:JSON.stringify({model:'grok-4',max_tokens:String(text||'').length>ARA_LONG_CHARS?2200:1200,messages:[{role:'system',content:sys},{role:'user',content:user}]})});
-      if(!res.ok)throw new Error(`Grok error: ${(await res.text()).substring(0,100)}`);
-      const d=await res.json();
-      if(d.usage)trackApiUsage('grok',d.usage.prompt_tokens||0,d.usage.completion_tokens||0).catch(()=>{});
-      return d.choices?.[0]?.message?.content||'';
-    });
-    const script=String(out||'').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g,'').replace(/[*#`_]/g,'').trim();
-    if(script)return script;
-  }catch(e){if(e?.name==='AbortError')throw e;console.warn('ara script failed:',e?.message);}
-  return text;
-}
+// A.R.A.'s reply -> what she says out loud: exactly what she wrote (owner, 2026-12-21: "I want her to read the text how it is"). No AI pass:
+// it added cues the voice read out loud ("strict", "annoyed", "cool"). Server twin: araScript() in server/personaVoice.js.
+export async function araSpokenScript(text){return wordsOnly(noWhisper(String(text||'').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*#`_>]/g,'')));}
 
 // Voice ladder: ElevenLabs' expressive real-time v4 first — it performs the
 // [laughs]/[sighs] cues personas write (voiceCues.js) and runs at lower
@@ -934,7 +905,7 @@ export async function textToSpeech(text,voiceId,personaName,opts={}){
   if(!voiceId){lastTtsFailReason='persona has no voice id configured';return null;}
   // Command tags out (always UPPERCASE); lowercase voice cues stay for v4.
   const isAra=/^a\.?r\.?a\.?$/i.test(String(personaName||''));
-  const withCues=(isAra?noWhisper:(x)=>x)(speakNames(cuedFor(text))).replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g,'').replace(/[*#`]/g,'').trim().substring(0,opts.maxChars||2000);
+  const withCues=(isAra?(x)=>wordsOnly(noWhisper(x)):(x)=>x)(speakNames(cuedFor(text))).replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g,'').replace(/[*#`]/g,'').trim().substring(0,opts.maxChars||2000);
   if(!stripCues(withCues))return null;
   const flat=isFlat(personaName);
   // opts.live (GO LIVE): the fast model with stitching only, steadier, so pieces of one

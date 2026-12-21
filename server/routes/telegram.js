@@ -50,6 +50,9 @@ async function handleUpdate(personaId, bot, update) {
   const cb = update && update.callback_query;
   const msg = update && update.message;
   if (!cb && (!msg || !msg.chat)) return;
+  // Telegram reports a bot's own pin (and other service events) as a message FROM that bot; it was answered "This bot is
+  // private." in his own chat every time a board or brief was pinned (seen 2026-12-20). Nobody said anything: ignore it.
+  if (!cb && (msg.pinned_message || (msg.from && msg.from.is_bot))) return;
 
   const from = cb ? cb.from : msg.from;
   // The Empire group chat: only A.R.A.'s bot answers there (the others only post
@@ -227,8 +230,8 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
   if (notice) await deliver(notice);
   if (!String(text || '').trim() && reply == null) return true; // just the notice
   if (personaId !== 'jarvis') { if (reply) await deliver(`J.A.R.V.I.S.:\n${reply}`); return true; }
-  const result = await runPersonaTurn('jarvis', text, deliver, { reply, resumes, queue: true });
-  if (quiet && quiet.test(String(result.text || ''))) return true;
+  const result = await runPersonaTurn('jarvis', text, deliver, { reply, resumes, queue: true, quiet });
+  if (quiet && (result.silent || quiet.test(String(result.text || '')))) return true;
   await sendTurnResult('jarvis', bot, chatId, result, text, deliver);
   return true;
 }

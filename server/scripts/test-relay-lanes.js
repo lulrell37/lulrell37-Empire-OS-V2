@@ -52,7 +52,7 @@ assert.ok(/BATMAN.*speaks only when/.test(P.rosterLines()) && /DOOM.*speaks only
 const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
 assert.ok(/MAX_RELAY_DEPTH = 3/.test(rt) && /chain\.includes\(id\)/.test(rt), 'depth + chain limits');
 assert.ok(/depth === 0 && id !== meant && !relayAllowed\(asked, id, persona, msg\)/.test(rt), 'gate at depth 0 only');
-assert.ok(/relayNeedsJudgment\(asked, id, persona\)[\s\S]{0,80}teamIntent'\)\.wantsTeam/.test(rt), 'meaning read only when the code says no');
+assert.ok(/relayNeedsJudgment\(asked, id, persona\)[\s\S]{0,260}teamIntent'\)\.wantsTeam/.test(rt), 'meaning read only when the code says no');
 delete process.env.LANE_CHECK;
 assert.ok(!require('../laneCheck').enabled(), 'lane check retired by default');
 

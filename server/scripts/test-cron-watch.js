@@ -71,7 +71,7 @@ const sentinel = require(S('sentinel'));
   cw.notScheduled('morning_brief', "A.R.A.'s Telegram bot not configured");
   assert.ok((await cw.findings(T)).some((x) => x.key === 'notscheduled:morning_brief'));
   assert.match(await cw.summary(T + 1000), /not scheduled at boot/);
-  assert.match(await cw.summary(T + 1000), /morning_brief: skipped because its switch is off/);
+  assert.match(await cw.summary(T + 1000), /morning_brief \(switch is OFF right now\): skipped because its switch was off/);
   cw._reset();
 
   // 6. sentinel tells him once for a loop left off, and reads "crashed" lines

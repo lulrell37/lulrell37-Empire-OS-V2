@@ -213,7 +213,7 @@ console.error = (...a) => { errors.push(a.join(' ')); };
   assert.strictEqual(r.body.reply, 'from llm');
   assert.deepStrictEqual([llmCalls[0].provider, llmCalls[0].model, llmCalls[0].opts.job], ['xai', 'grok-4', 'city npc']);
   const llmSrc = require('fs').readFileSync(path.join(__dirname, '..', 'llm.js'), 'utf8');
-  assert(/if \(provider === 'xai'\) return require\('\.\/grokSub'\)\.subThenKey/.test(llmSrc), 'xai goes subscription first');
+  assert(/if \(provider === 'xai'\) return require\('\.\/grokSub'\)\.(?:subChat|subOnly)/.test(llmSrc), 'xai runs on the subscription only');
 
   // Nothing in the module runs on a timer: first texts happen only when the game asks.
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'cityTexts.js'), 'utf8');

@@ -38,9 +38,11 @@ export async function liveCommand(command,asked,persona='ara'){
   catch(e){return `That didn't run: ${e.message}`;}
 }
 
-// A.R.A.'s mood right now (server/araMood.js), for her voice script. '' when unreachable.
-export async function araMoodLine(){
-  try{const{line}=await call('/shared/mood',{timeoutMs:5000});return line||'';}catch{return '';}
+// The sign-in for a live voice call: his Grok subscription, from the server (GET /shared/grok-live). Never a saved API key (owner, 2026-12-21).
+export async function grokLiveToken(){
+  const{token}=await call('/shared/grok-live',{timeoutMs:15000});
+  if(!token)throw new Error('the server gave no Grok sign-in for the call');
+  return token;
 }
 
 // Did he mean to bring the team in? (owner, 2026-12-11: personas never pull teammates in on their own; server/teamIntent.js).

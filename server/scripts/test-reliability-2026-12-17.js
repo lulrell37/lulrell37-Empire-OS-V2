@@ -37,32 +37,17 @@ const llm = require('../llm');
   const { araScript } = require('../personaVoice');
   const real = llm.chatAs;
   try {
-    // The Dec 15 failure: the line is "See what!?" and the script pass talks about drills.
-    llm.chatAs = async () => "[annoyed] Ugh, the drills again... fine. See what!?";
-    assert.strictEqual(await araScript('See what!?', 'Say it with enthusiasm'), 'See what!?', 'extra words: her text is voiced as written');
-    // Cues and pauses only: the performance is kept.
-    llm.chatAs = async () => '[shouting] See... what!?';
-    assert.strictEqual(await araScript('See what!?', 'Say it with enthusiasm'), '[shouting] See... what!?');
-    // A changed word ("cool") is refused too.
-    llm.chatAs = async () => '[excited] Cool, see what!?';
-    assert.strictEqual(await araScript('See what!?', ''), 'See what!?');
-    // Markdown and links never reach her voice; the words stay.
-    llm.chatAs = async () => { throw new Error('down'); };
+    // Her own reply is her text, word for word: no AI pass, no feeling words, no cues (owner, 2026-12-21).
+    let calls = 0;
+    llm.chatAs = async () => { calls++; return '[annoyed] Cool, see what!?'; };
+    assert.strictEqual(await araScript('See what!?', 'Say it with enthusiasm'), 'See what!?');
     assert.strictEqual(await araScript('**Saved** it: [the note](https://x.y/z)', ''), 'Saved it: the note');
-    // The prompt is the perform direction with her exact words.
-    let seen = null;
-    llm.chatAs = async (api, model, sys, msgs) => { seen = { sys, user: msgs[0].content }; return 'Here we go.'; };
-    await araScript('Here we go.', 'You need to sound annoyed');
-    assert.match(seen.sys, /PERFORM YOUR OWN WORDS/);
-    assert.match(seen.user, /YOUR EXACT WORDS:\nHere we go\./);
+    assert.strictEqual(calls, 0);
+    const { wordsOnly } = require('../araVoice');
+    assert.strictEqual(wordsOnly('[strict] Eat something. *sighs* [annoyed] Now.').replace(/\s+/g, ' ').trim(), 'Eat something. Now.');
     // A relay is still retold in her words (not verbatim).
-    llm.chatAs = async () => '[warmly] Talon just pinged me...';
-    assert.strictEqual(await araScript('Talon → Ara: my gold call was wrong.', ''), '[warmly] Talon just pinged me...');
-    // Switch back to the old script pass.
-    process.env.ARA_VOICE_VERBATIM = 'off';
-    llm.chatAs = async () => 'Totally new words.';
-    assert.strictEqual(await araScript('See what!?', ''), 'Totally new words.');
-    delete process.env.ARA_VOICE_VERBATIM;
+    llm.chatAs = async () => 'Talon just pinged me...';
+    assert.strictEqual(await araScript('Talon → Ara: my gold call was wrong.', ''), 'Talon just pinged me...');
   } finally { llm.chatAs = real; }
 
   // ---------------- 2. notes ----------------

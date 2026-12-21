@@ -8,7 +8,7 @@ const CLAUDE_MODEL = 'claude-sonnet-5';
 
 const PROVIDER = {
   anthropic: { base: 'https://api.anthropic.com', env: 'ANTHROPIC_API_KEY' },
-  xai: { base: 'https://api.x.ai', env: 'XAI_API_KEY' },
+  xai: { base: 'https://api.x.ai', env: '' }, // no key: his subscription only (server/grokSub.js)
   openai: { base: 'https://api.openai.com', env: 'OPENAI_API_KEY' },
   google: { base: 'https://generativelanguage.googleapis.com', env: 'GEMINI_API_KEY' },
 };
@@ -43,7 +43,7 @@ function markOutOfCredit(provider, err) {
 const creditOk = (provider) => !!keyFor(provider) && !(outOfCredit[provider] > Date.now());
 function creditStatus() {
   const now = Date.now();
-  return Object.fromEntries(Object.keys(PROVIDER).map((p) => [p, outOfCredit[p] > now ? { outOfCreditUntil: outOfCredit[p] } : { ok: !!keyFor(p) }]));
+  return Object.fromEntries(Object.keys(PROVIDER).map((p) => [p, outOfCredit[p] > now ? { outOfCreditUntil: outOfCredit[p] } : p === 'xai' ? { ok: require('./grokSub').enabled() && require('./grokSub').known() !== false, via: 'subscription' } : { ok: !!keyFor(p) }]));
 }
 
 // Anthropic messages call. `tools` optional (web search). `system` may be a
@@ -84,7 +84,7 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
   // answer on Grok instead of failing every persona turn, cron and search.
   if (noGrok) throw new Error(noCreditMessage(errs)); // a caller that wants Claude or nothing (A.R.A.'s deep mode)
   const G = require('./grokSub');
-  if (creditOk('xai') || (G.enabled() && await G.loggedIn().catch(() => false))) {
+  if ((G.enabled() && await G.loggedIn().catch(() => false))) {
     try {
       return await grokFallback(system, msgs, { maxTokens, search: !!tools });
     } catch (e) {
@@ -139,28 +139,10 @@ async function grokFallback(system, msgs, { maxTokens, search }) {
   return (await responsesText(body, { job: 'grok fallback search' })).text;
 }
 
-// POST /v1/responses: his Grok subscription first (server/grokSub.js), the metered XAI_API_KEY in the same call when
-// the subscription refuses, fails or isn't logged in. Every call is measured (path, job). Returns the text.
+// POST /v1/responses on his Grok subscription (server/grokSub.js), never the metered key (owner, 2026-12-21). Measured (job).
 async function responsesText(body, { job = 'responses', timeoutMs = 180000 } = {}) {
   const G = require('./grokSub');
-  const textOf = (d) => (d.output || []).filter((o) => o.type === 'message')
-    .flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('\n').trim();
-  const viaKey = async () => {
-    if (!keyFor('xai')) throw new Error('no XAI_API_KEY');
-    const res = await fetch(`${PROVIDER.xai.base}/v1/responses`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor('xai')}` },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) {
-      G.record({ path: 'key', ok: false, status: res.status, model: body.model, job });
-      throw Object.assign(new Error(`xai ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status });
-    }
-    const d = await res.json();
-    G.record({ path: 'key', ok: true, status: 200, model: body.model, job, inTok: (d.usage || {}).input_tokens || 0, outTok: (d.usage || {}).output_tokens || 0 });
-    return { text: textOf(d), raw: d };
-  };
-  return G.tryFirst(() => G.responses(body, { job, timeoutMs }).then((r) => (r.text ? r : null)), viaKey, { model: body.model, job });
+  return G.subOnly(() => G.responses(body, { job, timeoutMs }).then((r) => (r.text ? r : null)), { model: body.model, job });
 }
 
 // Live X (Twitter) search through Grok's x_search tool. Read only: nothing here can
@@ -170,7 +152,7 @@ async function responsesText(body, { job = 'responses', timeoutMs = 180000 } = {
 // `web` adds live web search; `x: false` drops X, for when that's switched off.
 async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000, job = 'x search' } = {}) {
   const G = require('./grokSub');
-  if (!keyFor('xai') && !(G.enabled() && await G.loggedIn())) throw new Error('no XAI_API_KEY');
+  if (!(G.enabled() && await G.loggedIn())) throw new Error('Grok subscription is not logged in ([GROK_LOGIN])');
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);
   const models = [process.env.X_SEARCH_MODEL || 'grok-4.7', 'grok-4'];
   let last;
@@ -196,28 +178,19 @@ async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 250
 
 // OpenAI-compatible chat endpoint (xAI + OpenAI). `messages` is the full array
 // (system message included by the caller).
-// xai calls (every persona, `sub` or not): his Grok subscription first (server/grokSub.js), the metered
-// XAI_API_KEY in the same call when it refuses or isn't logged in. Every xAI call is measured (path, tokens).
+// xai calls run on his Grok subscription only (server/grokSub.js): the metered key is gone (owner, 2026-12-21).
 async function openaiCompatText(provider, model, messages, maxTokens, { sub = false, job = 'other' } = {}) {
-  const viaKey = async () => {
-    const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
-    if (!keyFor(provider)) throw new Error(`${provider}: no API key on the server`);
-    const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-      body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
-    });
-    if (!res.ok) {
-      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job });
-      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    }
-    const d = await res.json();
-    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
-    return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
-  };
-  // Every xAI call tries his subscription first (owner, 2026-12-05); `sub` is kept for old callers and changes nothing.
-  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job });
-  return viaKey();
+  if (provider === 'xai') return require('./grokSub').subChat(model, messages, maxTokens, { job });
+  const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
+  if (!keyFor(provider)) throw new Error(`${provider}: no API key on the server`);
+  const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+    body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
+  });
+  if (!res.ok) throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const d = await res.json();
+  return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
 }
 
 async function geminiText(model, system, messages, maxTokens) {

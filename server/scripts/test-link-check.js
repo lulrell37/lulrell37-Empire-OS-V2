@@ -39,7 +39,7 @@ const fake = (map) => async (u) => {
 
   // No guessing (owner, 2026-12-19): a guess is handled exactly like a false claim.
   const g = RC.parse('{"verdict":"GUESSED","quote":"worker/496-blessed-visionary-combined-branch-preview","why":"rebuilt from the job title"}');
-  ok(g && g.verdict === 'UNTRUE' && g.guessed && /haven't checked/.test(g.truth), 'a GUESSED verdict is treated as untrue, with a plain "I haven\'t checked" truth');
+  ok(g && g.verdict === 'UNTRUE' && g.guessed && !/don't know|haven't checked/.test(RC.strip('x', g)), 'a GUESSED verdict is treated as untrue, never answered with a canned "I don\'t know"');
   ok(/never checked/.test(RC.ROUND(g)) && /\[READ_CODE\]/.test(RC.ROUND(g)), 'a guess is sent back to look it up');
   ok(/GUESSED/.test(RC.SYSTEM) && /A likely cause stated as the cause/.test(RC.SYSTEM), 'the check knows what a guess is');
   ok(/NO GUESSING/.test(require('../ownerRules').PINNED ? require('../ownerRules').PINNED.join('\n') : require('fs').readFileSync(require('path').join(__dirname, '../ownerRules.js'), 'utf8')), 'every persona carries the no-guessing rule');

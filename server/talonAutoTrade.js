@@ -473,7 +473,7 @@ async function status() {
 // them is enough to trade; ANTHROPIC_API_KEY alone used to be required.
 function cronEnabled() {
   if (process.env.TALON_AUTOTRADE === 'off') return false;
-  return !!(process.env.ANTHROPIC_API_KEY || process.env.XAI_API_KEY || require('./claudeSub').subscriptionEnabled());
+  return !!(process.env.ANTHROPIC_API_KEY || require('./grokSub').enabled() || require('./claudeSub').subscriptionEnabled());
 }
 
 module.exports = { tick, enableOnce, status, cronEnabled, fxOpen, enterSetup, ownBreakevenIds, openPairs };

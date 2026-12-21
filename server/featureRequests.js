@@ -73,6 +73,7 @@ async function load() {
 async function request(persona, arg, { asked = '', name, from = 'telegram' } = {}) {
   if (!enabled()) return 'NEED_FEATURE: build requests are switched off (FEATURE_REQUESTS=off) — tell him plainly you can\'t do it yet.';
   if (!asked) return 'NEED_FEATURE: not filed — only his own message can start a build request.';
+  if (!(await require('./switches').isOn('auto_builds').catch(() => true))) return 'NEED_FEATURE: not filed: he stopped jobs that start by themselves. Tell him what is missing in one line; J.A.R.V.I.S. builds it when he orders it.';
   const [need, why] = String(arg || '').split('|').map((x) => x.trim());
   if (!need) return 'NEED_FEATURE needs what you couldn\'t do: [NEED_FEATURE: what you couldn\'t do | what he asked]';
   const list = await load();

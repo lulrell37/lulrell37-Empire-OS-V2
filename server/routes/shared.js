@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['MOOD', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
+const SHARED = new Set(['SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -53,7 +53,7 @@ async function context(persona, asked = '') {
   else parts.push(sw.SWITCH_ASK);
   parts.push(require('../stopWork').TOOLS);
   if (persona === 'ara') {
-    parts.push(await require('../araMood').moodLine().catch(() => ''));
+    parts.push(require('../araEscalate').ONE_MESSAGE);
     parts.push(require('../briefIntent').TOOL);
     parts.push(' - [NEWS_NOW] — have W.I.R.E. pull a fresh news brief right now (it goes to him in full on Telegram; answer his question from it in a few lines).\n - [BREAKING_NOW] — only when he asks about breaking news: W.I.R.E. checks X and the web live for the last hour.');
     parts.push(await d().runtime.newsBlock().catch((e) => `[W.I.R.E.'s latest brief couldn't be read: ${e.message}. For news questions emit [NEWS_NOW].]`));
@@ -222,7 +222,21 @@ async function liveRun(persona, command, asked, T = null) {
 
 const r = express.Router();
 // Her mood line alone, for the app's voice script (araSpokenScript).
-r.get('/mood', async (req, res) => { res.json({ line: await require('../araMood').moodLine().catch(() => '') }); });
+r.get('/mood', async (req, res) => { res.json({ line: '' }); // no mood any more (2026-12-21); kept so older apps get an empty one
+ });
+// A live voice call from the phone runs on his Grok subscription (owner, 2026-12-21: "take out the grok api"). The phone used to open the
+// socket with the metered key saved in its Settings. Behind the server key like every route here; the token is short-lived, sent to his
+// own phone only, never logged.
+r.get('/grok-live', async (req, res) => {
+  const G = require('../grokSub');
+  res.set('cache-control', 'no-store');
+  try {
+    const token = G.enabled() ? await G.accessToken() : null;
+    if (!token) return res.status(503).json({ error: 'the Grok subscription is not logged in: say "log in to Grok" to A.R.A.' });
+    G.record({ path: 'subscription', ok: true, status: 200, model: 'grok-voice-latest', job: 'live call' });
+    res.json({ token });
+  } catch (e) { console.error(`grok sub failed: live call: ${G.scrub(e.message)}`); res.status(502).json({ error: `the Grok subscription refused: ${G.scrub(e.message).slice(0, 200)}` }); }
+});
 r.post('/run', async (req, res) => {
   const { persona = 'ara', command, asked } = req.body || {};
   if (persona !== 'ara') return res.status(400).json({ error: 'live commands are A.R.A.\'s' });

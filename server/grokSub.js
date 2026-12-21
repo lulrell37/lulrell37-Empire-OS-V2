@@ -1,6 +1,6 @@
 // A.R.A.'s Grok calls on his X / SuperGrok SUBSCRIPTION instead of the metered XAI_API_KEY (owner, 2026-12-04:
-// "go ahead and wire in the subscription. I just paid for it."). The XAI_API_KEY stays as the automatic backup, so
-// she never goes silent.
+// "go ahead and wire in the subscription. I just paid for it."). Since 2026-12-21 it is the ONLY way to Grok: the metered
+// XAI_API_KEY is not read anywhere in the server (see subOnly).
 //
 // Login = OAuth 2.0 device-code flow, the same one xAI's Grok CLI / Grok Build, Hermes Agent, OpenCode and pi-xai use.
 // Endpoints, client id and scope taken from the open-source ports (pi-xai xai-oauth.ts, which cites xai-org/grok-build
@@ -49,7 +49,8 @@ async function post(url, body) {
 }
 
 // ---- tokens ---------------------------------------------------------------------------------------------
-const load = () => getJ('grok_sub', null);
+let knownIn = null; // last known login state, for the sync status lines (null = not read yet)
+const load = async () => { const t = await getJ('grok_sub', null); knownIn = !!(t && (t.access || t.refresh)); return t; };
 async function save(t, prev = {}) {
   const rec = {
     access: t.access_token, refresh: t.refresh_token || prev.refresh || '',
@@ -125,7 +126,7 @@ function pollFor(deviceCode, interval, expires) {
       if (r.json && r.json.access_token) {
         await save(r.json, {});
         await setJ('grok_sub_refusal', null);
-        await tellText('✅ A.R.A. is logged in to your Grok subscription. Her Grok calls try it first and fall back to the API key if it refuses. [GROK_STATUS] shows how it is doing.');
+        await tellText('✅ A.R.A. is logged in to your Grok subscription. Every Grok call runs on it, and only on it: the paid API key is not used.');
         return;
       }
       const err = (r.json && r.json.error) || '';
@@ -201,27 +202,28 @@ async function responses(body, { job = 'responses', timeoutMs = 180000 } = {}) {
   return { text, raw: d };
 }
 
-// Generic: run `subFn()` (a subscription call returning text), and on a refusal / empty / network failure run `keyFn()`
-// (the metered XAI_API_KEY call) in the same call. A skip (not logged in / off) is silent; a refusal logs
-// `grok sub failed: <status> <message>` for the sentinel and is recorded with its job.
-async function tryFirst(subFn, keyFn, { model = '', job = 'other' } = {}) {
-  try {
-    const out = await subFn();
-    if (out) return out;
-    console.error(`grok sub failed: 200 empty reply (${job}) — using the API key`);
-    record({ path: 'subscription', ok: false, status: 200, model, job, error: 'empty reply' });
-  } catch (e) {
-    if (!e.skip) {
-      const status = e.status || 0;
-      console.error(`grok sub failed: ${status || 'network'} ${scrub(e.message).slice(0, 300)}`);
-      record({ path: 'subscription', ok: false, status, model, job, error: e.message });
-    }
+// Every Grok call, on his subscription and nothing else (owner, 2026-12-21: "take out the grok api, for some reason it's not using
+// subscription and using api"). Until then a refusal, a timeout or an empty reply re-ran the SAME call on the metered XAI_API_KEY: 6 calls
+// and 1.2M input tokens on 2026-12-21, all of them X searches that had timed out. The paid key is never read any more. xAI "at capacity"
+// (429 / 503) gets one more try on the subscription after a short wait; anything else throws, and the caller does what it always did when
+// Grok is out. Logged `grok sub failed: <status> <message>` for the sentinel and recorded with its job.
+const CAPACITY_WAIT_MS = 4000;
+async function subOnly(subFn, { model = '', job = 'other' } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    let status = 0; let why;
+    try {
+      const out = await subFn();
+      if (out) return out;
+      status = 200; why = 'empty reply';
+    } catch (e) { status = e.status || 0; why = e.skip ? `${e.message}: say "log in to Grok"` : scrub(e.message).slice(0, 300); }
+    console.error(`grok sub failed: ${status || 'network'} ${why} (${job})`);
+    record({ path: 'subscription', ok: false, status, model, job, error: why });
+    if (attempt || ![429, 503].includes(status)) throw Object.assign(new Error(`xai ${status || 'subscription'}: ${why}`), { status });
+    await sleepFn(CAPACITY_WAIT_MS);
   }
-  return keyFn();
 }
-
-const subThenKey = (model, messages, maxTokens, viaKey, { job = 'ara' } = {}) =>
-  tryFirst(() => chat(model, messages, maxTokens, { job }), viaKey, { model, job });
+const subChat = (model, messages, maxTokens, { job = 'ara' } = {}) =>
+  subOnly(() => chat(model, messages, maxTokens, { job }), { model, job });
 
 // Probe what xAI really accepts on the subscription bearer: chat, /responses with web_search, with x_search, and the
 // realtime socket handshake. Quotes each refusal word for word. Sends nothing to him; costs a few tokens.
@@ -251,8 +253,8 @@ const WHO = ['jarvis', 'ara'];
 async function statusText() {
   const t = await load(); const u = await getJ('grok_usage', { days: {} });
   const L = [];
-  if (!enabled()) L.push('GROK_SUB=off on the server: the subscription is not used.');
-  if (!t || !(t.access || t.refresh)) L.push('Not logged in to the Grok subscription — A.R.A.\'s Grok calls run on the API key. [GROK_LOGIN] starts the login.');
+  if (!enabled()) L.push('GROK_SUB=off on the server: Grok is off.');
+  if (!t || !(t.access || t.refresh)) L.push('Not logged in to the Grok subscription, so nothing can use Grok (the paid key is gone). [GROK_LOGIN] starts the login.');
   else {
     const left = t.expires_at - Date.now();
     L.push(`Logged in. Access token ${left > 0 ? `valid for ${Math.round(left / 60000)} more min (refreshes itself)` : 'expired (refreshes on the next call)'}; ${t.refresh ? 'has a refresh token' : 'NO refresh token (will need a new login when it expires)'}.`);
@@ -260,7 +262,7 @@ async function statusText() {
   const days = Object.keys(u.days || {}).sort().slice(-7);
   const tot = { subscription: { calls: 0, ok: 0, failed: 0, in: 0, out: 0 }, key: { calls: 0, ok: 0, failed: 0, in: 0, out: 0 } };
   for (const d of days) for (const p of ['subscription', 'key']) { const x = (u.days[d] || {})[p]; if (x) for (const k of Object.keys(tot[p])) tot[p][k] += x[k] || 0; }
-  for (const p of ['subscription', 'key']) L.push(`Last ${days.length || 0} day(s), ${p === 'key' ? 'API key (metered)' : 'subscription'}: ${tot[p].calls} calls, ${tot[p].ok} ok, ${tot[p].failed} failed, ${tot[p].in} tokens in / ${tot[p].out} out.`);
+  for (const p of ['subscription', 'key']) L.push(`Last ${days.length || 0} day(s), ${p === 'key' ? 'API key (metered, removed 2026-12-21)' : 'subscription'}: ${tot[p].calls} calls, ${tot[p].ok} ok, ${tot[p].failed} failed, ${tot[p].in} tokens in / ${tot[p].out} out.`);
   const stat = {}; for (const d of days) for (const [s, n] of Object.entries(((u.days[d] || {}).subscription || {}).status || {})) stat[s] = (stat[s] || 0) + n;
   if (Object.keys(stat).length) L.push(`Subscription refusals by status: ${Object.entries(stat).map(([s, n]) => `${s || 'network'} ×${n}`).join(', ')}.`);
   if (u.lastRefusal) L.push(`Last subscription refusal (${new Date(u.lastRefusal.at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET, ${u.lastRefusal.job}, ${u.lastRefusal.model}): ${u.lastRefusal.status || 'network'} ${u.lastRefusal.error}`);
@@ -268,7 +270,7 @@ async function statusText() {
   if (rf) L.push(`Last token refresh problem (${new Date(rf.at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET): ${rf.text}`);
   if (u.lastOk) L.push(`Last subscription call that worked: ${new Date(u.lastOk.at).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET (${u.lastOk.model}).`);
   else if (t) L.push('No subscription call has worked yet — whether it counts against the weekly pool is not known until one does.');
-  L.push('Every xAI call tries the subscription first and uses the API key only as the backup: chat (all personas, the council, the app\'s /ai/xai proxy), /responses searches (W.O.K.E.\'s X reads, W.I.R.E.\'s breaking search, T.A.L.O.N.\'s last-resort Grok), vision and the server-side voice socket. Anything xAI refuses on the subscription shows above as a refusal and is answered on the key. Still key only: nothing by design (the app\'s own GO LIVE socket, in the APK, is on hold). [GROK_PROBE] tests each path now.');
+  L.push('Every Grok call runs on the subscription only: chat, searches, vision, the council, the app, and live voice calls (from the next APK; an older app still opens its calls with the key saved on the phone). The paid API key is not used by the server. When xAI refuses, the call fails and the caller uses its normal backup. [GROK_PROBE] tests each path now.');
   return L.join('\n');
 }
 
@@ -285,8 +287,8 @@ async function tag(name, arg, { persona = 'ara' } = {}) {
 }
 const TAGS = new Set(['GROK_LOGIN', 'GROK_STATUS', 'GROK_PROBE']);
 
-const GROK_TOOLS = ` - [GROK_LOGIN] — log A.R.A.'s Grok brain in to his X / SuperGrok subscription (device-code login: the link and code go to him on Telegram as text, he approves, her bot confirms). Her Grok calls then try the subscription first and fall back to the API key by themselves. [GROK_PROBE] — tests now what xAI accepts on the subscription (chat, web search, X search, voice socket), refusals word for word. [GROK_STATUS] — logged in or not, token expiry, calls on each path, the last refusal word for word (J.A.R.V.I.S., A.R.A.). Never repeat a code or token.`;
+const GROK_TOOLS = ` - [GROK_LOGIN] — log A.R.A.'s Grok brain in to his X / SuperGrok subscription (device-code login: the link and code go to him on Telegram as text, he approves, her bot confirms). Every Grok call runs on the subscription only; the paid API key is not used anywhere. [GROK_PROBE] — tests now what xAI accepts on the subscription (chat, web search, X search, voice socket), refusals word for word. [GROK_STATUS] — logged in or not, token expiry, calls on each path, the last refusal word for word (J.A.R.V.I.S., A.R.A.). Never repeat a code or token.`;
 
-module.exports = { TAGS, tag, GROK_TOOLS, chat, responses, tryFirst, probe, subThenKey, accessToken, loggedIn, startLogin, statusText, record, scrub, enabled, load,
+module.exports = { TAGS, tag, GROK_TOOLS, chat, responses, subOnly, probe, subChat, known: () => knownIn, accessToken, loggedIn, startLogin, statusText, record, scrub, enabled, load,
   ISSUER, DEVICE_URL, TOKEN_URL, CLIENT_ID, SCOPE, API_BASE,
   _setFetch: (f) => { fetchFn = f || ((...a) => fetch(...a)); }, _setSleep: (f) => { sleepFn = f; }, _flush: () => usageChain, _stopPoll: () => { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; } };
