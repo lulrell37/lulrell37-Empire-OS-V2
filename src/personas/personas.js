@@ -394,12 +394,30 @@ const LANES = {
 // When this says no and relayNeedsJudgment() says yes, CommandScreen asks the server what he meant (POST /shared/team-intent).
 export const ONLY_WHEN_NAMED=new Set(['batman','doom']);
 const NO_TEAM=/\b(?:don'?t|do not|no need to|never|without)\s+(?:\w+\s+){0,2}?(?:loop(?:ing)? in|bring(?:ing)? in|involv\w*|check(?:ing)? with|ask(?:ing)?|tell(?:ing)?|relay\w*|hand\w*|pass\w*|anyone|anybody|the team|everyone)\b|\b(?:between (?:us|you and me)|just (?:you|us)|only you|keep (?:it|this) (?:to yourself|between))\b/;
+const namesOf=(id)=>{const p=PERSONAS[id];return [id,String(p?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);};
 function namesTarget(said,id){const p=PERSONAS[id];const nm=[id,String(p?.name||'').toLowerCase().replace(/\./g,''),...Object.keys(RELAY_NICKS).filter(k=>RELAY_NICKS[k]===id)].filter(n=>n&&n.length>2);return nm.some(n=>new RegExp(`\\b${n}\\b`).test(said));}
+// Talking with A.R.A. ABOUT a teammate is not asking for them (owner, 2026-12-21: "i want to be able to talk about other personas with
+// her too. Just keep it as if i ask for the team or another persona"). A plain ask passes here ("ask Atlas…", "have Selene…", "what does
+// Sage think"); any other message that just names them goes to the meaning read (teamIntent). A.R.A. only. Keep both copies in sync.
+const ANY_NAME=()=>Object.keys(PERSONAS).flatMap(namesOf).join('|');
+function asksForThem(said, names) {
+  const n = `(?:${names.join('|')})`, gap = '(?:(?:and|the|both|also|over|to|with|up|in|on|%ANY%)\\W+){0,4}';
+  const verb = `(?:ask|tell|have|get|let|loop in|bring in|bring|pull in|call|send (?:it|this|that|them)?|relay|pass (?:it|this|that)|hand (?:it|this|that)|give (?:it|this|that)|check|consult|remind|message|text|notify|talk to|speak to|put)`;
+  return said.split(/[.!?\n;]+|\b(?:but|then|and then)\b/).some((c) => {
+    const s = c.replace(/^\W*(?:(?:hey|ok|okay|so|and|also|now|please|just|go ahead and|ara|aura|yes|yeah|can you|could you|will you|would you|i need you to|i want you to|you should|you need to|let'?s|go)\W+)*/, '');
+    if (/^(?:don'?t|do not|never|no need)\b/.test(s)) return false;
+    return new RegExp(`(?:^|,\\s*|\\b(?:and|to|please)\\s+)${verb}\\W+${gap.replace('%ANY%', ANY_NAME())}${n}\\b(?!'s\\b)`).test(s) && !/^(?:did|didn'?t|do|does|have you|has|had|when|why|how|if|i (?:told|asked|had|don'?t|didn'?t)|you (?:told|asked|had))\b/.test(s)
+      || new RegExp(`^(?:what|how) (?:does|do|would|did) ${n} (?:think|say|want|suggest|feel|recommend)\\b`).test(s);
+  });
+}
 export function relayAllowed(userText,id,from,relayText){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(id==='ara'&&from==='jarvis'&&ARA_INBOX.test(String(relayText||'').toLowerCase()))return true;
   if(!said)return false;
-  if(namesTarget(said,id))return true;
+  if(namesTarget(said,id)){
+    if(from!=='ara')return true;
+    return asksForThem(said,namesOf(id))||(id==='talon'&&TRADE_ORDER.test(said)&&!/\?\s*$/.test(said))||(!ONLY_WHEN_NAMED.has(id)&&!NO_TEAM.test(said)&&WHOLE_TEAM.test(said));
+  }
   if(ONLY_WHEN_NAMED.has(id)||NO_TEAM.test(said))return false;
   if(hypotheticalAsk(userText)||storyAsk(userText))return HANDOFF_ASK.test(said);
   if(id==='talon'&&TRADE_ORDER.test(said))return true;
@@ -416,6 +434,7 @@ export function relayAllowed(userText,id,from,relayText){
 export function relayNeedsJudgment(userText,id,from){
   const said=String(userText||'').toLowerCase().replace(/\./g,'');
   if(!said.trim()||/^\s*\[(sent on your own|the server restarted)/.test(said))return false;
+  if(from==='ara'&&namesTarget(said,id))return !NO_TEAM.test(said)&&!hypotheticalAsk(userText); // he named them: did he ask for them, or is he talking about them?
   if(ONLY_WHEN_NAMED.has(id)||NO_TEAM.test(said)||hypotheticalAsk(userText)||storyAsk(userText))return false;
   const others=namedOthers(said);others.delete(from);others.delete(id);
   return others.size===0;

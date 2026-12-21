@@ -71,7 +71,8 @@ const A = (() => {
 const cases = [[said, 'sage', 'jarvis'], ['ask Atlas what I should charge', 'atlas', 'scribe'], ['run this by the team', 'selene', 'scribe'], ['close the gold trade', 'talon', 'ara'],
   ['put the meeting on my calendar', 'ara', 'scribe'], [m, 'woke', 'ara'], [m, 'sage', 'ara'], ["don't loop anyone in, just tell me", 'atlas', 'scribe'],
   ['what strategy should I use?', 'batman', 'ara'], ['ask batman', 'batman', 'ara'], ['ask doom', 'doom', 'jarvis'], ['Tell me about yourself.', 'atlas', 'batman'],
-  ['If I wanted to automate this, how would you go about it?', 'jarvis', 'ara'], ['Make the listing for the shop', 'selene', 'ara'], ['', 'ara', 'jarvis']];
+  ['If I wanted to automate this, how would you go about it?', 'jarvis', 'ara'], ['Make the listing for the shop', 'selene', 'ara'], ['', 'ara', 'jarvis'],
+  ['jarvis been slow lately', 'jarvis', 'ara'], ['what do you think of doom', 'doom', 'ara'], ['Ara can you tell Jarvis to fix the site', 'jarvis', 'ara'], ['get Sage and Atlas on it', 'atlas', 'ara'], ["don't tell Scribe", 'scribe', 'ara'], ['Atlas', 'atlas', 'scribe']];
 for (const [t, id, from] of cases) {
   assert.strictEqual(A.relayAllowed(t, id, from, ''), relayAllowed(t, id, from, ''), `app relayAllowed drifted: ${t} -> ${id}`);
   assert.strictEqual(A.relayNeedsJudgment(t, id, from), relayNeedsJudgment(t, id, from), `app relayNeedsJudgment drifted: ${t} -> ${id}`);
