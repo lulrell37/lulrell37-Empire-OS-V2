@@ -71,6 +71,7 @@ async function context(persona, asked = '') {
   if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   if (persona === 'ara' || persona === 'atlas') parts.push(require('../cityGame').MONEY_TOOLS, await require('../cityGame').walletLine()); // his pocket + bank, same as Telegram
   parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
+  if (persona === 'ara') parts.push(require('../araVoice').HIS_NAME);
   parts.push(await require('../execTeam').block(persona).catch(() => ''));
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');

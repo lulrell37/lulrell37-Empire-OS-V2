@@ -577,6 +577,7 @@ function systemPrompt(ctx, gs, custom, mem, groups) {
     custom ? `${custom}\n\n${TG_FRAME}` : ARA_IDENTITY,
     genderLine('ara'),
     OBEY,
+    require('./araVoice').HIS_NAME,
     require('./switches').SWITCH_TOOLS,
     EMOTION,
     CONTINUITY,

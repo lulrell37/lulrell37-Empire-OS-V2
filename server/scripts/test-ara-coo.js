@@ -13,6 +13,9 @@ const X = require('../execTeam'), P = require('../execProjects'), TI = require('
   // talking to her pulls nobody in: the same gate and judge as before
   assert(/just the two of you: you coordinate the team, but only when he wants it: you never pull a teammate in on your own/.test(rt) && /Never pull another persona into the conversation/.test(X.COO) && !TI.COO_SYSTEM);
   for (const [t, id] of [['the shirts are not selling, fix it', 'selene'], ['just you, keep it between us', 'selene'], ['make me a plan', 'batman'], ['have Sage research it', 'woke']]) assert(!PS.relayAllowed(t, id, 'ara', 'x'), t);
+  // she knows his first name (his word, 2026-12-21), on Telegram and in the app
+  const { HIS_NAME } = require('../araVoice'); assert(/may call him Tarell/.test(HIS_NAME) && /only his title/.test(HIS_NAME)); assert(rt.includes("require('./araVoice').HIS_NAME") && /'ara'\) parts\.push\(require\('\.\.\/araVoice'\)\.HIS_NAME/.test(fs.readFileSync(path.join(__dirname, '../routes/shared.js'), 'utf8')));
+  assert.strictEqual(require('../voiceCues').speakNames('Tarell, listen'), 'Tah-rell, listen');
   // opening a project
   const go = (a, o = {}) => X.tag('EXEC_START', a, { asked: 'get this going', persona: 'ara', ...o }), ok = 'Shirts | sell 10 | slow | $0, own designs | $300, 10 at $30 | selene: write the plan ;; scribe: write 3 posts | with links';
   assert(/only Mr\. Burrus/.test(await go(ok, { asked: '' }))); assert(/A\.R\.A\. opens/.test(await go(ok, { persona: 'atlas' }))); assert(/no teammate I know/.test(await go('A | b | c | $0 | $5 | bob: do it ;; sage: look'))); assert(/costs/.test(await go('A | b | c | free | lots | sage: look'))); assert(/no steps/.test(await go('A | b | c | $0 | $5')));
