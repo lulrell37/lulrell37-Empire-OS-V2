@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['LOGIN_LINK', 'LOGINS', 'MONEY_SOURCE', 'MONEY_SOURCES', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
+const SHARED = new Set(['LOGIN_LINK', 'LOGINS', 'MONEY_SOURCE', 'MONEY_SOURCES', 'EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;

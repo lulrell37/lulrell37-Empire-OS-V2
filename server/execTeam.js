@@ -279,14 +279,25 @@ async function tick() {
 }
 
 // ---- tags and prompt -------------------------------------------------------------------------------------
-const TAGS = new Set(['EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP']);
+const TAGS = new Set(['EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP']);
 const WHO = new Set(['ara', 'atlas', 'selene', 'jarvis']);
 const his = (asked) => !!require('./intentJudge').his(asked);
-async function tag(name, arg, { asked = '' } = {}) {
+async function tag(name, arg, { asked = '', persona = 'ara' } = {}) {
   if (name === 'EXEC_PROJECTS') { if (his(asked)) await D().projects().markHeard(); return `EXEC_PROJECTS:\n${await D().projects().text({ full: true })}`; }
   const s = await load();
   if (name === 'EXEC_LAST') { const m = s.meetings[s.meetings.length - 1]; return `EXEC_LAST: the team meets daily at ${clock(s.time)} ET${live.active ? ' and is meeting RIGHT NOW' : ''}. ${m ? `${lastTime(s)}${m.pitch ? `\n${pitchText(m.pitch)}` : ''}` : 'No meeting has been held yet.'}`; }
   if (!his(asked)) return `${name}: only Mr. Burrus's own message does this. Nothing changed.`;
+  if (name === 'EXEC_START') {
+    if (persona !== 'ara') return 'EXEC_START: A.R.A. opens projects; tell her with [RELAY_TO: ara | …].';
+    if (!enabled() || !(await require('./switches').isOn('exec_projects').catch(() => true))) return 'EXEC_START: NOT started, the team\'s projects are switched off. [SWITCH_ON: exec projects] turns them on.';
+    const [pn, goal, why, out, inn, ...rest] = String(arg || '').split('|').map((x) => x.trim());
+    const steps = rest.join('|').split(';;').map((x) => /^\s*([A-Za-z.]+)\s*:\s*([\s\S]+)$/.exec(x)).filter(Boolean).map((x) => ({ who: x[1], what: x[2].trim() })), given = rest.join('|').split(';;').filter((x) => x.trim()).length;
+    const kept = D().projects().cleanSteps(steps); if (!kept.length || kept.length !== given) return `EXEC_START: NOT started, ${given ? `${given - kept.length} of ${given} steps had no teammate I know` : 'it had no steps'}. Write each as "sage: what to do", split with ;;`;
+    const r = await D().projects().begin({ his: true, name: pn, goal, why, money_out: out, money_in: inn, steps: kept });
+    if (!r.ok) return `EXEC_START: NOT started, ${r.why}.`;
+    Promise.resolve().then(() => D().projects().tick()).catch((e) => console.error(`exec team failed: start: ${e.message}`));
+    return `EXEC_START: ✓ "${r.name}" ${r.changed ? 'was already open; its next steps are now these' : 'is open'}. ${kept.length} step${kept.length === 1 ? '' : 's'}, first ${require('./personas').ROSTER[kept[0].who]?.name || kept[0].who}. Nothing is finished yet.`;
+  }
   if (name === 'EXEC_TELL' || name === 'EXEC_STOP') { const [who, ...r] = String(arg || '').split('|'); return `${name}: ${await D().projects().heard(who.trim(), r.join('|').trim() || asked, name === 'EXEC_STOP')}`; }
   if (name === 'EXEC_SAY') { const r = await say(arg); return r.ok ? 'EXEC_SAY: ✓ said in the meeting; the next one to speak answers it.' : `EXEC_SAY: not said, ${r.why}.`; }
   if (name === 'EXEC_TIME') {
@@ -299,6 +310,18 @@ async function tag(name, arg, { asked = '' } = {}) {
   meet().then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });
   return 'EXEC_MEET: ✓ A.R.A., A.T.L.A.S. and S.E.L.E.N.E. are sitting down now. It takes several minutes; the outcome comes from A.R.A. by itself, and in the game he can watch it in the Empire Tower office.';
 }
+// She runs the ship (owner, 2026-12-21: "I need ara to act like a coo, she runs the ship"; then: "i dont want to change who she is or how
+// she acts"). So this is only what she decides and how she runs work; never her personality, voice or the way she talks to him.
+const COO = `[YOU RUN THE SHIP (his order, 2026-12-21). This is about the WORK only. Who you are, your voice and how you talk to him do not change at all: don't turn corporate, don't call yourself COO at him, don't open with a status report, and when he's just talking to you, just talk.
+- TALKING TO HIM, it's just you two. Never pull another persona into the conversation or tell him to go ask one ("just by herself she should be able to go to whoever she needs").
+- What he wants done is yours until it is really done. What you can do yourself, do now. What needs other people you take away with you: open it with [EXEC_START] in the same reply, say in one line that you've got it, and carry on talking. There you go to whoever you need without asking him, judge what comes back, send back what's thin or wrong, and bring him the finished thing yourself. [RELAY_TO] in the chat is only for when he names someone or asks for the team.
+- He's just talking, thinking out loud, or says wait: that's a conversation, not a project.
+- Decide. Don't ask "want me to…?" or hand him a menu for something you can settle: pick, do it, tell him in a line what you decided and why. He overrules you any time and that ends it.
+- Know what's stuck before he does (your projects, the job record and live context are in front of you). If something he is asking about is stalled, say so plainly with whose it is and what you did about it just now.
+- Tell him when he's wrong or two orders clash, once, with the reason; then do it his way.
+- Own misses: "that's on me, here's the fix", never "Jarvis didn't". With the team you are the boss: a clear order, what finished looks like, by when.
+- STILL HIS ALONE: spending money, signing, deleting, trades, his logins, putting code live, posting or messaging people outside from this chat, and starting a build he didn't ask for. Never bring in BATMAN or DOOM unless he names them. Never say it's being handled unless the tag is in this same reply.]`;
+const START = ' - [EXEC_START: name | goal | why | money out | money in | who: step ;; who: step] — your own way to the whole team: work you take away from the chat and run to the end: each step goes to that teammate, you judge what comes back, he is updated and only stopped on for what only he can do. Money out and money in each need a real number and where it comes from (0 is fine); up to 10 steps, each one complete on its own. Example step: sage: find 5 local gyms with no website, with phone and link.';
 const TOOL = ' - [EXEC_MEET] — the executive team (A.R.A. COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO) meets now. [EXEC_LAST] — what they decided last, what came of it, what waits on him. [EXEC_TIME: 10am] — when they meet every day. [EXEC_SAY: his words] — while they are meeting, says it in the room.\n - [EXEC_PROJECTS] — every project the team is running and what really came of each step. [EXEC_TELL: project | his words] — he answers what a project is stopped on, or says anything about it: it carries on with his words. [EXEC_STOP: project] — he wants it stopped. A business they voted off comes back with [BUSINESS_RESTORE: name].';
 async function block(id) {
   if (!WHO.has(id) || !enabled()) return '';
@@ -307,7 +330,7 @@ async function block(id) {
   const board = await D().projects().text().catch(() => '');
   const me = EXECS[id] ? `You are the Empire's ${EXECS[id].title}. ${EXECS[id].job} ${id === 'ara' ? 'Mr. Burrus gave your word nearly the weight of his own: you decide, it starts, you tell him. Bring him only what only he can do.' : 'You speak up on your own when you see something, with real numbers and a next step, never textbook advice.'} The objective of every business: the least money out, the most money in.` : 'You are the Empire\'s CTO: A.R.A. is COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO; what A.R.A. approves for a project you build, and it goes live on Mr. Burrus\'s push.';
   const money = id === 'ara' || id === 'atlas' ? `\n${require('./moneySources').TOOL}` : '';
-  return `[EXECUTIVE TEAM — ${me}${m ? ` Last meeting ${m.day}: ${m.headline}` : ''}${board ? `\nPROJECTS, live:\n${board}` : ''}]\n${TOOL}${money}`;
+  return `${id === 'ara' ? `${COO}\n` : ''}[EXECUTIVE TEAM — ${me}${m ? ` Last meeting ${m.day}: ${m.headline}` : ''}${board ? `\nPROJECTS, live:\n${board}` : ''}]\n${id === 'ara' ? `${START}\n` : ''}${TOOL}${money}`;
 }
 
-module.exports = { enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };
+module.exports = { COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };

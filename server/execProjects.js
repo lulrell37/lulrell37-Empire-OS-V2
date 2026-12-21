@@ -14,7 +14,7 @@
 // State app_settings.exec_projects. Failures log `exec team failed: why`. node server/scripts/test-exec-team.js
 const { getSetting, setSetting } = require('./syncStore');
 const KEY = 'exec_projects';
-const MAX_ACTIVE = 4, MAX_STEPS = 25, STEPS_PER_DAY = 16, EMAILS_PER_DAY = 10, UPDATE_MS = 24 * 3600e3, BUDGET_MS = 25 * 60e3;
+const MAX_ACTIVE = 4, MAX_HIS = 6, MAX_STEPS = 25, STEPS_PER_DAY = 16, EMAILS_PER_DAY = 10, UPDATE_MS = 24 * 3600e3, BUDGET_MS = 25 * 60e3;
 const NEEDS = { money: 'your OK to spend money', login: 'a login or code only you have', signature: 'your signature or your name on something legal', identity: 'you in person', push: 'your push to put it live' };
 const HERS = new Set(['send_email', 'lead_email', 'etsy_listing', 'shopify_edit']);
 
@@ -38,7 +38,7 @@ const dayET = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_Y
 const who = (id) => ({ ...require('./personas').ROSTER[id] }).name || id;
 
 // ---- state: one writer at a time in this process
-let chain = Promise.resolve(), running = false; const doing = new Set();
+let chain = Promise.resolve(), running = false, again = false; const doing = new Set();
 async function load() { const raw = await getSetting(KEY, '{}'); let s = {}; try { s = (typeof raw === 'string' ? JSON.parse(raw || '{}') : raw) || {}; } catch { s = {}; } return { seq: 0, list: [], unsent: [], ...s, day: s.day || {} }; }
 function update(fn) {
   const run = chain.then(async () => { const s = await load(); const r = await fn(s); const old = s.list.filter((p) => !open(p)).slice(-40); s.list = s.list.filter((p) => open(p) || old.includes(p)); await setSetting(KEY, JSON.stringify(s)); return r; });
@@ -63,14 +63,14 @@ function cleanSteps(steps) {
   return (Array.isArray(steps) ? steps : []).map((x) => ({ who: String((x && x.who) || '').toLowerCase().replace(/\./g, ''), what: String((x && x.what) || '').trim().slice(0, 1500), done: String((x && x.done) || '').slice(0, 400), build: !!(x && x.build && /jarvis/i.test(x.who)) }))
     .filter((x) => x.what && team().has(x.who)).map((x) => ({ ...x, status: 'todo', tries: 0 }));
 }
-async function begin({ name, goal, why = '', steps, business = '', money_out = '', money_in = '' }) {
+async function begin({ name, goal, why = '', steps, business = '', money_out = '', money_in = '', his = false }) {
   const st = cleanSteps(steps); if (!name || !st.length) return { ok: false, why: 'it had no real steps' };
   if (!/\d/.test(money_out) || !/\d/.test(money_in)) return { ok: false, why: 'it did not say what it costs and what it brings in' }; // his rule: least money out, most money in
   return update((s) => {
     const same = s.list.find((p) => open(p) && p.name.toLowerCase() === String(name).toLowerCase());
     if (same) { same.steps = same.steps.filter((x) => x.status !== 'todo').concat(st).slice(0, MAX_STEPS); if (goal) same.goal = String(goal).slice(0, 600); return { ok: true, id: same.id, changed: true, name: same.name }; }
-    if (s.list.filter(open).length >= MAX_ACTIVE) return { ok: false, why: `${MAX_ACTIVE} projects are already running` };
-    const p = { id: ++s.seq, name: String(name).slice(0, 80), goal: String(goal || '').slice(0, 600), why: String(why).slice(0, 600), business: String(business || '').slice(0, 80), money_out: String(money_out).slice(0, 200), money_in: String(money_in).slice(0, 200), status: 'active', at: D().now(), told: D().now(), heard: 0, steps: st.slice(0, 10), notes: [] };
+    const cap = his ? MAX_HIS : MAX_ACTIVE; if (s.list.filter((p) => open(p) && !!p.his === !!his).length >= cap) return { ok: false, why: `${cap} projects are already running` }; // what he gave her never waits behind the team's own ideas
+    const p = { id: ++s.seq, his: !!his, name: String(name).slice(0, 80), goal: String(goal || '').slice(0, 600), why: String(why).slice(0, 600), business: String(business || '').slice(0, 80), money_out: String(money_out).slice(0, 200), money_in: String(money_in).slice(0, 200), status: 'active', at: D().now(), told: D().now(), heard: 0, steps: st.slice(0, 10), notes: [] };
     s.list.push(p); return { ok: true, id: p.id, name: p.name };
   });
 }
@@ -105,7 +105,7 @@ async function runStep(pid) {
     const i = p.steps.findIndex((x) => x.status === 'doing' || x.status === 'todo'); if (i < 0) return { p, i };
     const st = p.steps[i];
     if (st.status === 'doing' && !st.job) st.cut = true;
-    if (!st.job) { if (today(s).steps >= STEPS_PER_DAY) return null; s.day.steps++; st.status = 'doing'; st.tries++; }
+    if (!st.job) { if (!p.his) { if (today(s).steps >= STEPS_PER_DAY) return null; s.day.steps++; } st.status = 'doing'; st.tries++; }
     return { p: JSON.parse(JSON.stringify(p)), i };
   });
   if (!c) return false;
@@ -168,16 +168,17 @@ async function digest() {
 }
 
 async function tick() {
-  if (running) return { skipped: true };
+  if (running) { again = true; return { skipped: true }; }
   running = true; const t0 = D().now(); let steps = 0;
   try {
     await flush(); await digest();
     for (const { id } of (await load()).list.filter((p) => p.status === 'active')) {
       if (D().now() - t0 > BUDGET_MS) break;
-      try { if (await runStep(id)) steps++; } catch (e) { console.error(`exec team failed: project ${id}: ${e.message}`); }
+      const mine = (await load()).list.find((p) => p.id === id && p.his); // his work doesn't wait 10 minutes between steps
+      try { for (let n = 0; n < (mine ? 5 : 1) && D().now() - t0 <= BUDGET_MS; n++) { if (!(await runStep(id))) break; steps++; } } catch (e) { console.error(`exec team failed: project ${id}: ${e.message}`); }
     }
     return { steps };
-  } finally { running = false; }
+  } finally { running = false; if (again) { again = false; setImmediate(() => tick().catch((e) => console.error(`exec team failed: ${e.message}`))); } }
 }
 
 // ---- him
