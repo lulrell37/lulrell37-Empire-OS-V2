@@ -44,7 +44,8 @@ export class Doer {
     if (this.queue.length + (this.cur ? 1 : 0) >= MAX) { this.a.say && this.a.say('Too many things lined up: cancel one first.'); return null; }
     const J = { id: ++seq, endless: false, ...job, t: 0, step: null };
     if (job.front) this.queue.unshift(J); else this.queue.push(J);
-    this.onChange(); return J.id;
+    this.onChange(); if (!this.cur) this.tick(0, 0);   // nothing going on: it starts now, not next frame
+    return J.id;
   }
   // cancel exactly one (by id); a running one finishes its put-away steps
   cancel(id) {
@@ -65,7 +66,7 @@ export class Doer {
       if (J.step && !this._wait(J.step, dt)) return;
       if (++guard > 50) return;
       let r; try { r = J.gen.next(); } catch (e) { console.warn('job failed', J.key, e && e.message); this._done(J); return; }
-      if (r.done) { this._done(J); return; }
+      if (r.done) { this._done(J); if (this.queue.length && !this._again) { this._again = true; try { this.tick(0, 0); } finally { this._again = false; } } return; }   // the next one starts at once
       J.step = this._start(J, r.value || {});
     }
   }

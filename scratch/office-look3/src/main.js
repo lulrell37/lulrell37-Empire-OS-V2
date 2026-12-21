@@ -517,7 +517,7 @@ function stairBoxes(s){const out=[[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]];if(!s.fli
   return out;}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
-function useFixture(it,key=it.use){const u=USES[key];if(!u||busy)return;
+function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();
   if(u.web){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);life.fill(u.fx,u.moodlet);playAct(player,'use',1.2);return ui.openBrowser('Computer');}
   busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
   P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
@@ -540,7 +540,7 @@ function useFixture(it,key=it.use){const u=USES[key];if(!u||busy)return;
   status(life.who.name+': '+u.verb+'…',2400);if(u.sleep){fadeTo(1,1400);}
   later(()=>{if(u.sleep){if(!sky.real)sky.set(7,true);}else sky.set(sky.hour+u.mins/60);life.lastHour=null;life.fill(u.fx,u.moodlet);life.save();P.act=null;P.lift=0;stopAct(player);P.x=sx;P.z=sz;if(u.cake)setCake(it);
     if(u.sleep){fadeTo(0,700);status('Good morning, '+life.who.name+'.'+(sky.real?'':' It is 7:00 AM.'));}
-    else status(key==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;},secs*1000);}
+    else status(key==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;if(onDone)onDone();},secs*1000);}
 // A tap on a thing (owner, 2026-12-13): one obvious action (the toilet, the shower, a restroom, a food stand) = he walks over
 // and does it, no menu; several (the bed, the computer, the fridge, the stove, the couch, the TV, the sink and its mirror) = the
 // pie menu round it, and he walks over and does the one picked. (amenities.js ACTIONS, USES)
@@ -644,9 +644,11 @@ function couchJob(it,key){const nap=key==='nap';return{key:'couch',label:nap?'Na
     finally{yield {fill:null};yield {stand:true};life.addMoodlet&&life.addMoodlet(nap?'napped':'relaxed');life.save();}}};}
 // anything else (toilet, shower, sink, fridge, stove, bed…): walks there and does it as before, queued
 function fixtureJob(it,key){const u=USES[key]||{};return{key,label:u.verb||u.name||key,icon:(u.menu||'').match(/^\p{Extended_Pictographic}/u)?.[0]||'✋',
+  // the walk and the use are one step: he starts it the moment he arrives (no idle frame between)
   run:function*(){if(offFloor(it.fl??it.floor)){yield {go:d=>goFloor(it.fl??it.floor,d)};}
-    if(it.k==='use')yield {walk:it.go,fix:it};else yield {walk:it.go};
-    yield {go:d=>{useFixture(it,key);const w=()=>{if(!busy)d();else later(w,200);};later(w,200);return true;},max:600};}};}
+    yield {go:d=>{const use=()=>{useFixture(it,key,()=>{d();doer.tick(0,0);});if(!busy){d();}};
+      if(it.k==='use'){const pa=routeTo(navFor(),P.x,P.z,it);if(!pa){status("Can't find a way to the "+(it.name||'it').toLowerCase()+' from here.');return false;}P.path=pa;P.arrived=false;P.onArrive=use;showRing(it.go[0],it.go[1]);return true;}
+      return walkTo(it.go[0],it.go[1],use)||(status("Can't find a way there from here."),false);},max:900};}};}
 function queueUse(it,key){const u=USES[key]||{};if(u.web)return useFixture(it,key);
   const job=(key==='tv'||key==='tvnews'||key==='tvgames')?tvJob(it,key==='tvgames'?'game':key==='tvnews'?'news':'news'):(key==='relax'||key==='nap')&&it.box?couchJob(it,key):fixtureJob(it,key);
   doer.push(job);}
