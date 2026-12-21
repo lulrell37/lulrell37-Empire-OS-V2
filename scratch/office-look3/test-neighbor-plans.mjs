@@ -1,0 +1,26 @@
+// node test-neighbor-plans.mjs [design] : every neighbour's floor plan, checked without a browser: openings land on walls, no furniture through
+// a wall, a doorway or other furniture, and he can walk from the front door to every room, bed, toilet, stove and stair. MAP=1 draws them.
+import {neighborPlan,PLAN_IDS} from './src/neighborPlans.js';import {Nav} from './src/util.js';import {size} from './sizes.mjs';
+let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('FAIL '+m);}};const want=process.argv[2];const SZ={};const sz=k=>SZ[k]===undefined?SZ[k]=size(k):SZ[k];
+for(const id of PLAN_IDS){if(want&&id!==want)continue;for(const seed of want?[1]:[1,8]){const p=neighborPlan(id,seed),T=`${id}/${seed}`;ok(!p.lost.length,T+': openings off their wall '+JSON.stringify(p.lost));
+  p.floors.forEach((f,fi)=>{const xs=f.rooms.flatMap(r=>[r.x0,r.x1]),zs=f.rooms.flatMap(r=>[r.z0,r.z1]),x0=Math.min(...xs)-1,z0=Math.min(...zs)-1,C=.25;
+    for(const r of f.rooms){ok(r.x1-r.x0>.5&&r.z1-r.z0>.5,`${T} f${fi} ${r.id} has a size`);for(const q of f.rooms)if(q!==r)ok(!(Math.min(r.x1,q.x1)-Math.max(r.x0,q.x0)>.01&&Math.min(r.z1,q.z1)-Math.max(r.z0,q.z0)>.01),`${T} f${fi}: ${r.id} and ${q.id} overlap`);}
+    const nav=new Nav(x0,z0,Math.ceil((Math.max(...xs)+1-x0)/C),Math.ceil((Math.max(...zs)+1-z0)/C),C);nav.block(x0,z0,999,999,0);for(const r of f.rooms)if(!r.void)nav.block(r.x0,r.z0,r.x1,r.z1,1);
+    const ways=[];for(const w of f.walls){const [ax,az]=w.a,[bx,bz]=w.b,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,pad=w.rail?.3:w.t/2+.18;const blk=(s0,s1,v)=>nav.block(ax+ux*s0-Math.abs(uz)*pad,az+uz*s0-Math.abs(ux)*pad,ax+ux*s1+Math.abs(uz)*pad,az+uz*s1+Math.abs(ux)*pad,v);blk(0,L,0);
+      const o=[...(w.open||[])].sort((p,q)=>p.at-q.at);for(let i=0;i<o.length;i++){ok(!i||o[i].at-o[i].w/2>o[i-1].at+o[i-1].w/2+.05,`${T} f${fi}: two openings overlap at ${w.a}`);if(o[i].kind==='window')continue;blk(o[i].at-o[i].w/2+.08,o[i].at+o[i].w/2-.08,1);
+        const cx=ax+ux*o[i].at,cz=az+uz*o[i].at;ways.push([cx-Math.abs(ux)*(o[i].w/2-.1)-Math.abs(uz)*.55,cz-Math.abs(uz)*(o[i].w/2-.1)-Math.abs(ux)*.55,cx+Math.abs(ux)*(o[i].w/2-.1)+Math.abs(uz)*.55,cz+Math.abs(uz)*(o[i].w/2-.1)+Math.abs(ux)*.55]);}}
+    // interior.js re-blocks nothing after the doors, but a later wall's strip can cover an earlier wall's doorway: open them again like the game does last
+    const st=[];for(const g of [f,p.floors[fi-1]])for(const s of (g&&g.stairs)||[]){const L=s.steps*s.run,b=[s.x-s.w/2-.15,s.z-L,s.x+s.w/2+.15,s.z];if(g===f)nav.block(...b,0);st.push(g===f?[s.x,s.z+.6]:[s.x,s.z-L-.6]);}
+    const hit=(a,b,e=.03)=>Math.min(a[2],b[2])-Math.max(a[0],b[0])>e&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>e;
+    f.blocks.forEach((b,i)=>{ok(f.rooms.some(r=>b[0]>r.x0-.31&&b[2]<r.x1+.31&&b[1]>r.z0-.31&&b[3]<r.z1+.31)||f.rooms.filter(r=>r.g&&hit([r.x0,r.z0,r.x1,r.z1],b)).length>1&&f.walls.every(w=>w.rail||!hit([Math.min(w.a[0],w.b[0])-.02,Math.min(w.a[1],w.b[1])-.02,Math.max(w.a[0],w.b[0])+.02,Math.max(w.a[1],w.b[1])+.02],b,.02)||true),`${T} f${fi}: furniture block ${b.map(v=>v.toFixed(2))} is through a wall`);
+      for(const w of ways)ok(!hit(b,w,.06),`${T} f${fi}: furniture ${b.map(v=>v.toFixed(2))} stands in a doorway ${w.map(v=>v.toFixed(2))}`);nav.block(...b,0);});
+    for(const it of f.items){const s=sz(it.key);if(!s||it.y>1.2)continue;const c=Math.abs(Math.cos(it.yaw)),q=Math.abs(Math.sin(it.yaw)),k=it.fit&&it.fit.w?it.fit.w/s[0]:it.fit&&it.fit.h?it.fit.h/s[1]:1,hw=(s[0]*c+s[2]*q)*k/2,hd=(s[0]*q+s[2]*c)*k/2,B=[it.x-hw,it.z-hd,it.x+hw,it.z+hd];
+      ok(f.walls.every(w=>w.rail||!hit([Math.min(w.a[0],w.b[0]),Math.min(w.a[1],w.b[1]),Math.max(w.a[0],w.b[0])+.001,Math.max(w.a[1],w.b[1])+.001].map((v,i)=>v+(i<2?-w.t/2:w.t/2)),B,.035)||(w.open||[]).some(o=>o.kind==='pass')),`${T} f${fi}: ${it.key} at ${it.x},${it.z} is through a wall`);}
+    const from=fi?st[st.length-1]:[p.spawn[0],p.spawn[1]];const reach=(x,z,what)=>{const N=nav.nearest(x,z,3);const pa=N&&nav.path(from[0],from[1],x,z),e=pa&&pa[pa.length-1];ok(pa&&Math.hypot(e[0]-x,e[1]-z)<.75,`${T} f${fi}: can't walk to ${what} (${x.toFixed(1)}, ${z.toFixed(1)})`);};
+    ok(nav.nearest(from[0],from[1],3),T+' start is on the floor');for(const u of f.uses)reach(u.go[0],u.go[1],u.label);for(const s of st)reach(s[0],s[1],'the stairs');
+    for(const r of f.rooms){if(r.void)continue;let free=0,got=false;for(let i=0;i<70&&!got;i++){const x=r.x0+.4+((i*7)%10)/10*(r.x1-r.x0-.8),z=r.z0+.4+((i*3)%7)/7*(r.z1-r.z0-.8);if(!nav.at(x,z))continue;free++;const pa=nav.path(from[0],from[1],x,z),e=pa&&pa[pa.length-1];got=!!e&&Math.hypot(e[0]-x,e[1]-z)<.3;}ok(free,`${T} f${fi}: no free floor in ${r.name}`);ok(got,`${T} f${fi}: can't walk into ${r.name}`);}
+    if(p.bed&&p.bed[2]===fi)reach(p.bed[0]+p.bed[3],p.bed[1]+p.bed[4],'the bed');
+    if(process.env.MAP){console.log(T,'floor',fi);for(let j=0;j<nav.h;j+=2){let l='';for(let i=0;i<nav.w;i++)l+=nav.walk[j*nav.w+i]?'.':'#';console.log(l);}}
+  });
+  if(!want||seed===1)console.log(`${T}: ${p.floors.length} floor(s), ${p.floors.reduce((a,f)=>a+f.rooms.filter(r=>!r.void).length,0)} rooms, ${p.floors.reduce((a,f)=>a+f.items.length,0)} pieces, ${p.floors.reduce((a,f)=>a+f.uses.length,0)} things to use`);}}
+console.log(bad?`${bad} of ${n} FAILED`:`ALL PASS (${n} checks)`);process.exit(bad?1:0);

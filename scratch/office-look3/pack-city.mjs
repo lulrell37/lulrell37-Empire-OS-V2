@@ -2,7 +2,7 @@
 // plain stand-in a streamed material shows until its photo arrives). Run `node fetch-city-assets.mjs` first.
 // Sizes (owner, 2026-12-18: "make everything look 4k"; were colour 1024, the rest 512, model textures 512): colour and normal maps 2048
 // (the surface's look and its relief), roughness / metal / night window emission 1024, the models' own textures 1024. LEAN=1: all 512.
-import {INTERIOR,ECAT} from './src/estateCatalog.js';
+import {INTERIOR,ECAT} from './src/estateCatalog.js';import {photoCaps} from './sizes.mjs';
 import {HOME_GLB} from './src/homeCatalog.js';
 import {VEH_GLB} from './src/vehicleCatalog.js';
 import {STREET_GLB} from './src/streetCatalog.js';
@@ -52,6 +52,7 @@ export function packCity(){const files=[];
     // a small copy for ?q=low (weak devices, the build machine's checks), so it never downloads or decodes the 2048 one: the old sizes
     if(!process.env.LEAN){const lo=/color\.jpg$/.test(f)?1024:512,pl=p+'.lo.jpg';execFileSync('magick',[p,'-resize',`${lo}x${lo}>`,'-quality','84',pl]);
       const bl=fs.readFileSync(pl);bytes+=bl.length;n++;pack[f+'@lo']={buf:bl,ext:'.jpg',mime:'image/jpeg',avg};}}
-  for(const f of models){let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const mp=process.env.LEAN?512:1024;execFileSync('magick',[f,'-resize',`${mp}x${mp}>`,'-quality','88',p]);}
+  const CAPS=photoCaps();   // small things need small photos (sizes.mjs)
+  for(const f of models){let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const mp=process.env.LEAN?512:CAPS[f]||1024;execFileSync('magick',[f,'-resize',`${mp}x${mp}>`,'-quality','88',p]);}
     const b=fs.readFileSync(p);bytes+=b.length;n++;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}
   fs.rmSync(tmp,{recursive:true,force:true});return{pack,files:n,bytes};}

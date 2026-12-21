@@ -1,0 +1,8 @@
+// node probe-nb.mjs [house…] : what one neighbour's house costs (memory, pieces, pictures drawn) and which doors are hard to stand at
+import {launch,availMB} from './lib.mjs';const b=await launch({w:480,h:300,port:9494}),E=b.ev,wait=ms=>new Promise(r=>setTimeout(r,ms));const mem=()=>availMB?availMB():0;
+await b.open('http://folder/?t=19&q=low');await E('__game.pause(true);1');console.log('city',mem());await E("__game.travel('suburbs');1");for(let i=0;i<8;i++){await E('for(let i=0;i<10;i++)__game.step(.05);1');await wait(250);}console.log('suburbs',mem());
+console.log(await E("JSON.stringify(__game.neighbors.houses().map((h,i)=>({i,x:+h.x.toFixed(1),z:+h.z.toFixed(1),go:h.go.map(v=>+v.toFixed(1)),yaw:+h.yaw.toFixed(2),d:Math.hypot(h.go[0]-h.x,h.go[1]-h.z)})).filter(h=>h.d>2))"));
+for(const i of (process.argv.slice(2).length?process.argv.slice(2):['0'])){await E(`(()=>{const g=__game,it=g.neighbors.houses()[${i}];g.neighbors.build(it,null);g.enterHome('nb');return 1})()`);for(let k=0;k<12;k++){await E('for(let i=0;i<5;i++)__game.step(.05);1');await wait(300);if(k%4===3)console.log(i,k,mem());}
+ await E('(()=>{const g=__game;g.cam.dist=15;g.cam.pitch=.95;g.placeCam(.1,true);g.render();return 1})()');await wait(500);console.log('drawn',mem(),await E('JSON.stringify(__game.renderer?{calls:__game.renderer.info.render.calls,tris:__game.renderer.info.render.triangles,tex:__game.renderer.info.memory.textures,geo:__game.renderer.info.memory.geometries}:0)'));
+ await E('__game.leaveHome();1');for(let k=0;k<8;k++){await E('for(let i=0;i<20;i++)__game.step(.05);1');await wait(200);}console.log('left',mem());}
+await b.close();process.exit(0);

@@ -36,6 +36,37 @@ Status format: `[DONE]`, `[PARTLY]`, `[NOT STARTED]`.
 
 ---
 
+## 0. How everything works: Sims 4 is the floor (owner, 2026-12-21)
+
+His words: "i need more to the pie menus and animations and how things are done. also every item should have a pie menu function. ...
+When you grocery shop the items go to your fridge. You should only be able to cook with the items you have. Making a meal i should
+actually see characters getting what they need to cook, pans etc, doing the animations like prepping depending on the food and putting
+food, cooking it and actually putting it on a plate. Depending on what you click in pie menu like make something for yourself or cook a
+meal, i should be able to choose how big a meal, 2 serving, 4 serving, eight serving, then what doesnt get ate i can put in the fridge
+and i should actually see him put it in the fridge. Also just like sims make them autonomous switchable in game setting, make requests
+stackable so they dont cancel what they do to go do another thing. This is supposed to be a better version of sims 4 so the floor is
+how sims 4 actually functions."
+
+- [NOT STARTED] **Every item has a pie menu** (today only beds, toilets, showers, sinks, fridges, stoves, TVs, couches, computers do).
+- [NOT STARTED] **Request queue**: what he taps stacks up and runs in order, icons on screen, tap one to cancel just that one.
+- [NOT STARTED] **Groceries**: bought food goes in that home's fridge; recipes only cook from what is there.
+- [NOT STARTED] **Cooking you can see**: fetch the food and the pan, prep by dish (chop, mix...), cook on the stove or in the oven, plate it.
+- [NOT STARTED] **Servings**: something for yourself, or a meal for 2, 4 or 8; others come and take a plate.
+- [NOT STARTED] **Leftovers**: put away in the fridge (seen doing it), eaten later, they spoil; dirty dishes get washed.
+- [NOT STARTED] **Autonomy switch** in the game settings: off / household acts on its own / his own character too.
+- [NOT STARTED] **Household bar** ("all members should be at the bottom just like sims, and i can switch between them when clicked. It
+  should just switch the camera to that person not take me to a black screen, they are in the same house. The only reason that should
+  happen is if they are in different places away from the house"): portraits with mood along the bottom, a tap glides the camera to
+  them and he is playing them, each keeps their own queue; the loading screen only when that person is in another place.
+- [NOT STARTED] **Everything at that depth** ("the cooking and kitchen example was just an example. Basically everything done in game needs
+  that level of depth"): every action is real steps with the real things in hand, at the real spot, and lasts as long as it should.
+- [NOT STARTED] **TV and games**: "the tv should actually turn on if i watch tv and my character should actually sit on couch to watch.
+  right now he sits in the middle of the room on the coffee table. They need to be able to actually locate the couch and sit and watch
+  or play games until i tell them to stop. tv should turn on and have channels".
+- The neighbours, Dion's house, the penthouse and every place get the same objects and menus.
+
+---
+
 ## 1. Characters and bodies
 
 - [IN PROGRESS] **EVERYONE in the game, personas and NPCs, has a real body at the level of the last A.R.A. Blender render** (owner,

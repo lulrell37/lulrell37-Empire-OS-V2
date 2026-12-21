@@ -63,7 +63,12 @@ export const R_IN=STREAM_R,R_OUT=220,UNLOAD_S=3;
 const zones=[];
 export function whenNear(x0,z0,x1,z1,load,unload=null,rIn=R_IN,rOut=R_OUT){const z={x0:Math.min(x0,x1),z0:Math.min(z0,z1),x1:Math.max(x0,x1),z1:Math.max(z0,z1),rIn,rOut,load,unload,
     state:'out',loaded:false,outT:0,p:null};z.area=areaOfZone(z);
-  if(EAGER)fire(z);else zones.push(z);return z;}
+  if(rec)rec.push(z);if(EAGER)fire(z);else zones.push(z);return z;}
+// scope(fn): the zones made while fn runs belong together (a neighbour's furnished house, built when he goes in); the function it returns
+// takes them all out again: loaded things leave the scene and the zones are forgotten, so a hundred visits leave nothing behind
+let rec=null;
+export function scope(fn){const old=rec,mine=rec=[];try{fn();}finally{rec=old;}
+  return()=>{for(const z of mine){const i=zones.indexOf(z);if(i>=0)zones.splice(i,1);if(z.state==='in')drop(z);}mine.length=0;};}
 // ---- areas (areas.js, owner 2026-12-13): a zone inside one area loads only while he is in that area, and unloads (photos released,
 // furniture out of the scene) once he has left it, however close the other area is. Zones spanning areas (or none) keep the distance rule.
 let areaOf=null,curArea=null;

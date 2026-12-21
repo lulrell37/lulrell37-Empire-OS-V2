@@ -7,14 +7,30 @@ import {gltfLoader} from './gltf.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {ECAT} from './estateCatalog.js';
 import {cutaway} from './textures.js';
-import {manager as mgr,whenNear} from './stream.js';
+import {manager as mgr,whenNear,EAGER,url as packed} from './stream.js';
 const cache={};
-function template(key){if(cache[key])return cache[key];const d=ECAT[key];
+// Light and full (owner, 2026-12-21: the lag): the Blender-made pieces (estateCatalog.js LIB) come in two versions, and the light one, about
+// a fifth of the triangles and a quarter of the photos, is what stands in a room. The full one is swapped in when the camera is within
+// NEAR_FULL of a piece and goes again past FAR_FULL, its geometry freed once nobody is close to any copy of it. ?props=full = always full.
+export const NEAR_FULL=6.5,FAR_FULL=8.5;const twoWay=k=>{const d=ECAT[k];return !!(d.lod&&/\.glb$/.test(d.url)&&packed(d.lod)&&!EAGER&&!FULL);};
+const FULL=typeof location!=='undefined'&&new URLSearchParams(location.search).get('props')==='full';
+const live=new Set(),used=new Map();export const propStats=()=>({two:live.size,full:[...live].filter(o=>o.userData.full).length});
+const _c=new THREE.Vector3();
+export function propDetail(camera){for(const o of live){if(!o.parent){if(o.userData.full)lighten(o);continue;}o.getWorldPosition(_c);const d=camera.position.distanceTo(_c)-(o.userData.r||0),u=o.userData;
+    if(!u.full&&!u.busy&&d<NEAR_FULL&&seen(o)){u.busy=true;const n=(used.get(u.prop)||0)+1;used.set(u.prop,n);template(u.prop).then(t=>{u.busy=false;u.full=true;const i=t.s.clone(true);i.scale.copy(u.light.scale);
+        const b=new THREE.Box3().setFromObject(i),c=b.getCenter(new THREE.Vector3());i.position.set(-c.x,-b.min.y,-c.z);u.fullO=i;u.light.removeFromParent();o.add(i);}).catch(()=>{u.busy=false;u.never=true;});}
+    else if(u.full&&d>FAR_FULL)lighten(o);}}
+const seen=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return !o.userData.never;};
+function lighten(o){const u=o.userData;u.fullO.removeFromParent();u.fullO=null;u.full=false;o.add(u.light);const n=used.get(u.prop)-1;used.set(u.prop,n);
+  if(!n){const p=cache[u.prop];delete cache[u.prop];p&&p.then(t=>t.s.traverse(m=>{if(m.isMesh)m.geometry.dispose();}));}}
+// a copy that is gone for good (a neighbour's house taken down)
+export function forget(root){root.traverse(o=>{if(live.has(o)){if(o.userData.full)lighten(o);live.delete(o);}});}
+function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])return cache[ck];const d=light?{...ECAT[key],url:ECAT[key].lod}:ECAT[key];
   // Kenney's pieces are OBJ + MTL (plain colours); everything else glTF
   const load=d.type==='obj'?new MTLLoader(mgr).setPath(d.url.replace(/[^/]+$/,'')).loadAsync(d.url.split('/').pop().replace(/\.obj$/,'.mtl'))
       .then(m=>{m.preload();return new OBJLoader(mgr).setMaterials(m).loadAsync(d.url);}).then(s=>({scene:s}))
     :gltfLoader(mgr).loadAsync(d.url);
-  return cache[key]=load.then(g=>{const s=g.scene;
+  return cache[ck]=load.then(g=>{const s=g.scene;
     s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,d.part?{}:d.wall?{wall:true}:{prop:true});}});
     shareTextures(s);   // one copy of each photo texture across every fixture file
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
@@ -22,10 +38,11 @@ function template(key){if(cache[key])return cache[key];const d=ECAT[key];
 // Leaving its area (areas.js) takes the copy out of the scene; coming back puts the same object back (references held elsewhere stay good).
 export function place(group,key,x,y,z,yaw=0,fit){let o=null,p=null;return new Promise(res=>whenNear(x,z,x,z,()=>{if(o){group.add(o);return o;}
     if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
-function put(group,key,x,y,z,yaw,fit){return template(key).then(({s,size})=>{const f=fit||ECAT[key].fit;
+function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
-    const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);return o;})
+    const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);
+    if(two){o.userData.light=inner;o.userData.r=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2;live.add(o);}return o;})
   .catch(e=>{console.warn('estate prop',key,e&&e.message);});}
 // hang(parent, key, wx, wz, {hinge, mirror}): a building part put into a parent that is already turned and placed (knock.js doors), streamed by
 // the parent's place in the world. hinge: the model's -x edge sits at the parent's origin (a leaf on its pivot); mirror: the other half
