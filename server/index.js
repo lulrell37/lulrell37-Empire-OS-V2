@@ -229,6 +229,7 @@ db.init()
     startMorningBriefCron();
     startWordReminderCron();
     startCouncilCron();
+    startExecTeamCron();
     startScoutSignalCron();
     startTalonAutoTradeCron();
     startBuildPollCron();
@@ -613,6 +614,17 @@ function startBookReportsCron() {
   schedule('book_reports', '*/10 * * * *', () => require('./bookReports').tick()
     .then((r) => { if (r && r.sent) console.log('book reports: sent', r.sent); }), { timezone: 'America/New_York' });
   console.log('Book reports cron scheduled (checks every 10m; 7:30 PM ET by default)');
+}
+
+// The executive team (server/execTeam.js): A.R.A. COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO meet once a day (default 10:00 ET) and
+// server/execProjects.js carries out what they started, a step per project every 10 min. EXEC_TEAM=off stops both; spoken
+// switches exec_team and exec_projects.
+function startExecTeamCron() {
+  if (process.env.EXEC_TEAM === 'off') return console.log('Executive team cron disabled (EXEC_TEAM=off)');
+  const log = (e) => console.error(`exec team failed: ${e.message}`);
+  schedule('exec_team', '*/5 * * * *', () => require('./execTeam').tick().then((r) => { if (r && r.met) console.log('exec team: met,', r.headline); }).catch(log), { timezone: 'America/New_York' });
+  schedule('exec_projects', '3-59/10 * * * *', () => require('./execProjects').tick().then((r) => { if (r && r.steps) console.log('exec team: project steps', r.steps); }).catch(log), { timezone: 'America/New_York' });
+  console.log('Executive team cron scheduled (daily meeting, projects every 10m)');
 }
 
 // S.T.E.P.H.A.N.I.E.'s idea cards (server/ideaCards.js): every 5 min the tick sends a key-idea card when one of

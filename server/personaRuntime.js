@@ -369,7 +369,7 @@ const ARA_TOOLS = `[WHAT YOU CAN DO FROM HERE — emit the tag in your reply; th
  - GIVING ORDERS: anything he could tell a persona to do himself, he can tell you to have them do — "tell J.A.R.V.I.S. to file a build for…", "have S.E.L.E.N.E. make a logo", "get Atlas to log that expense", "tell Scout to add this lead". Pass it as [RELAY_TO: id | the full instruction, with every detail he gave you]. They carry it out with their own tools (notes, email, calendar, tasks, money, HUD, leads, images, builds, their own lane's tools), and you get back their answer plus receipts for what actually ran — report those receipts, not their words. Several personas, several RELAY_TO tags in the same reply.
  - [MEMORY_QUERY: precise question] — search your full history with Mr. Burrus.
  - [REMEMBER: the thing | days] (1-30) / [UNPIN_MEMORY: a few words] — keep something time-sensitive in front of you.
- - [COUNCIL_IDEA: text] / [COUNCIL_NOTE: text] / [COUNCIL_CONVENE] — the nightly Empire Council's agenda, brief, or run it now.
+ - [COUNCIL_IDEA: text] / [COUNCIL_NOTE: text] / [COUNCIL_CONVENE] — put something on the executive team's agenda, add to its brief, or have the team meet now.
  ${GOOGLE_TOOLS}
 ${SHARED_OPS}
  THE FIRM — client & project delivery, you coordinate:
@@ -1067,6 +1067,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
       if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
+      if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
+      if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
       if (require('./ideaCards').IDEA_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./ideaCards').ARA_CAN.has(name)))) return `${name}: ${await require('./ideaCards').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`idea cards failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
@@ -1335,8 +1337,9 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         await setSetting('council_notes', JSON.stringify(list));
         notes.push('added to council brief');
       } else if (name === 'COUNCIL_CONVENE') {
-        notes.push('convening the Empire Council');
-        convokeCouncil(deliver);
+        // The daily council is the executive team now (owner, 2026-12-21; server/execTeam.js).
+        const said = await require('./execTeam').tag('EXEC_MEET', '', { asked: ownerText });
+        (/✓/.test(said) ? notes : warnings).push(said.replace(/^EXEC_MEET: ✓? ?/, ''));
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
         runDeepResearch(arg, deliver, persona);
@@ -1443,8 +1446,9 @@ async function relayToPersona(id, message, opts = {}) {
   try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
   catch (e) { if (require('./jobProgress').isCancel(e)) return `(Mr. Burrus stopped this: ${(ROSTER[id] || {}).name || id} did not finish it and changed nothing more. It is NOT done.)`; T.fail(e); throw e; }
 }
-async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}, T = null) {
-  const p = ROSTER[id];
+async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [], claude = false } = {}, T = null) {
+  // The executive team's work runs on Claude whoever does it (owner, 2026-12-21: "put everything on claude").
+  const p = claude ? { ...ROSTER[id], api: 'anthropic' } : ROSTER[id];
   // A hand-off looks at memory too (owner, 2026-11-27): what this persona and he
   // already said on it, the sender's memory of it, and the last day of their chat,
   // so something they've talked about isn't treated as new.
@@ -2116,6 +2120,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const nb = await require('./jarvisNightly').answer(userText).catch((e) => { console.error(`jarvis nightly failed: answer: ${e.message}`); return ''; });
     if (nb) sys = `${sys}\n\n${nb}`;
   }
+  { const xb = await require('./execTeam').block(persona).catch((e) => { console.error(`exec team failed: block: ${e.message}`); return ''; }); if (xb) sys = `${sys}\n\n${xb}`; }
   if (persona === 'haven') {
     const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
     if (ck) sys = `${sys}\n\n${ck}`;

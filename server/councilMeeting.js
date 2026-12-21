@@ -268,6 +268,7 @@ async function gatherContext() {
     revByBiz[r.business] = (revByBiz[r.business] || 0) + (Number(r.amount) || 0);
   }
   const businesses = targets
+    .filter((t) => t.active !== false && t.active !== 0) // a retired business is off the list
     .map((t) => ({
       name: t.business,
       target: Number(t.target) || 0,

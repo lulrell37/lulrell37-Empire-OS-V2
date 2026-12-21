@@ -300,6 +300,15 @@ router.get('/reacts', async (req, res) => {
   try { res.json(await d().cityTalk().reacts(Number.isFinite(after) ? after : -1)); } catch (e) { fail(res, e, 'reacts'); }
 });
 
+// The executive meeting, as it is said (server/execTeam.js): the office plays it, and he can speak up in the room.
+router.get('/meeting', async (req, res) => {
+  const after = Number(req.query.after);
+  try { res.json(await require('../execTeam').getLive(Number.isFinite(after) ? after : -1)); } catch (e) { fail(res, e, 'meeting'); }
+});
+router.post('/meeting/say', async (req, res) => {
+  try { res.json(await require('../execTeam').say(req.body && req.body.text)); } catch (e) { fail(res, e, 'meeting say'); }
+});
+
 router.get('/feed', async (req, res) => {
   try { res.json(await feed(Math.max(0, Number(req.query.since) || 0), Math.max(1, Math.min(100, Number(req.query.limit) || 100)))); }
   catch (e) { fail(res, e, 'feed'); }

@@ -1414,27 +1414,34 @@ function line(w) {
 // nothing of the branch is missing from main (compare ahead_by 0); false = commits
 // waiting; null = couldn't tell. Cached 60 s per branch.
 const mergedCache = new Map();
+async function branchGone(branch) {
+  const { owner, repo } = d().repo();
+  try { await ghRetry(`/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`); return false; } catch (e) { return /\b404\b|not found/i.test(e.message); }
+}
 async function mergedInMain(w) {
   if (!w || !w.branch) return null;
   const hit = mergedCache.get(w.branch);
   if (hit && Date.now() - hit.at < 60000) return hit.v;
-  let v = null;
+  let v = null, gone = false, looked = false;
   try {
     const { owner, repo } = d().repo();
     const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
     if (cmp && typeof cmp.ahead_by === 'number') v = cmp.ahead_by === 0;
-  } catch { /* branch gone or GitHub down: fall back to a merged PR from that branch */ }
+  } catch (e) { gone = /\b404\b|not found/i.test(e.message); /* branch gone or GitHub down: fall back to a merged PR from that branch */ }
   if (v === null) {
     try {
       const { owner, repo } = d().repo();
       const prs = await ghRetry(`/repos/${owner}/${repo}/pulls?state=closed&head=${encodeURIComponent(owner + ':' + w.branch)}`);
       if (Array.isArray(prs) && prs.some((x) => x && x.merged_at)) v = true;
+      looked = Array.isArray(prs);
     } catch { /* unknown */ }
   }
+  // Deleted without ever being merged (he had 20 dropped, 2026-12-21): nothing is waiting, and it is never offered again.
+  if (v === null && gone && looked && (await branchGone(w.branch))) { v = 'dropped'; w.dropped = true; if (list) await Promise.resolve(save()).catch(() => {}); }
   mergedCache.set(w.branch, { at: Date.now(), v });
   return v;
 }
-const shippable = (w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
+const shippable = (w) => !w.dropped && w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
 
 async function statusText(owner = '') {
   await load();
@@ -1447,6 +1454,7 @@ async function statusText(owner = '') {
     const m = w.shipped ? true : await mergedInMain(w);
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
     else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
+    else if (m === 'dropped') tags[w.id] = ' — dropped: its branch was deleted, nothing to ship';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
   const wt = require('./workerTools');

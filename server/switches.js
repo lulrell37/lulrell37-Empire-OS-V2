@@ -46,6 +46,8 @@ const SWITCHES = {
   auto_clip: ['R.O.G.U.E.\'s auto clips', 'auto clips auto clip clips'],
   morning_brief: ['A.R.A.\'s morning brief', 'morning brief'],
   daily_briefing: ['the 5:10 AM daily briefing', 'daily briefing'],
+  exec_team: ['the executive team\'s daily meeting (A.R.A., A.T.L.A.S., S.E.L.E.N.E.)', 'executive team executive meeting exec team exec meeting executives daily meeting'],
+  exec_projects: ['the projects the executive team is carrying out', 'executive projects exec projects team projects executive team projects'],
   council: ['the morning council meeting', 'council meeting'],
   server_memory: ['the server pulling facts out of conversations for its own memory', 'server memory fact extraction memory extraction'],
   memory_mirror: ['search vectors for new memories (every 6 h)', 'memory vectors memory mirror'],

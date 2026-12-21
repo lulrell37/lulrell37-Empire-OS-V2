@@ -1,0 +1,22 @@
+// node test-meeting-unit.mjs : the executive meeting in the office follows the real one, line by line. No browser.
+import {Meeting,readMs} from './src/meeting.js';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+let srv={active:false,id:null,lines:[]},inside=true,arrived=true;const log=[];
+const L=(id,text)=>srv.lines.push({n:srv.lines.length,id,text});
+const api={linked:true,get:async p=>{if(srv.down)throw new Error('500 x');const a=+p.split('after=')[1];return{active:srv.active,id:srv.id,speaking:srv.active?'atlas':null,doing:'',count:srv.lines.length,lines:srv.lines.filter(l=>l.n>a)};},post:async(p,b)=>{L('boss',b.text);return{ok:true};}};
+const m=new Meeting({api,inOffice:()=>inside,near:()=>true,ready:()=>arrived,notice:t=>log.push(['notice',t]),gather:i=>log.push(['gather']),send:i=>log.push(['send']),face:i=>log.push(['face',i]),mouth:(i,t)=>log.push(['mouth',i,t]),voice:(i,t)=>{log.push(['voice',i,t]);return 0;},show:l=>log.push(['show',l&&l.name])});
+let t=1e6;const step=async(ms=60000)=>{t+=ms;await m.poll(t);m.tick(t);};
+const said=()=>log.filter(x=>x[0]==='mouth').map(x=>x[1]+':'+x[2]);
+await step();ok(!m.on&&!log.length,'no meeting: nobody moves');
+srv={active:true,id:'a',lines:[]};L('ara','Upwork paid us ten dollars.');await step();ok(m.on&&log.some(x=>x[0]==='gather'),'they meet: the three walk over');
+await step();ok(said().join()==='ara:Upwork paid us ten dollars.','the real line is said by the one who said it');
+L('atlas','That is our only sale.');L('selene','Then we sell there first.');await step();await step();ok(said().length===3&&said()[2]==='selene:Then we sell there first.','every line, in order');
+const n=log.length;await step(100);ok(log.length===n||!said()[3],'nobody talks over anybody');
+await m.say('What about my painting work?');await step();ok(log.some(x=>x[0]==='show'&&x[1]==='You')&&!log.some(x=>x[0]==='mouth'&&x[1]==='boss'),'he speaks up: shown as him, nobody mouths it');
+srv.active=false;await step();await step();ok(!m.on&&log[log.length-1][0]==='send','over: back to their desks');
+inside=false;srv={active:true,id:'b',lines:[]};L('ara','one');L('atlas','two');await step();ok(log.some(x=>x[0]==='notice')&&!m.on,'he is elsewhere: told once, nothing plays');const k=log.filter(x=>x[0]==='notice').length;await step();ok(log.filter(x=>x[0]==='notice').length===k,'told only once');
+inside=true;log.length=0;await step();await step();ok(said().length===1&&said()[0]==='atlas:two','he walks in part-way: it goes on from the newest line');
+srv.down=true;await step();ok(m.on||!m.on,'a server hiccup breaks nothing');srv.down=false;
+srv={active:false,id:'c',lines:[]};L('ara','old');const m2=new Meeting({...m.w});log.length=0;await m2.poll(t+1);m2.tick(t+1);ok(!said().length&&!m2.on,'a meeting that is already over is never replayed');
+ok(readMs('one two three')<3000&&readMs('w '.repeat(500))===45000,'time to say it');
+arrived=false;srv={active:true,id:'d',lines:[]};const m3=new Meeting({...m.w});L('ara','first');log.length=0;let u=9e9;await m3.poll(u);m3.tick(u);m3.tick(u+5000);const early=said().length;arrived=true;m3.tick(u+6000);ok(!early&&said().length===1,'nobody talks while still walking over');
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

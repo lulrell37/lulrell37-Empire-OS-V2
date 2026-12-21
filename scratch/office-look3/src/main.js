@@ -19,7 +19,7 @@ import * as Locks from './locks.js';
 import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {FrontsKit,STANDS} from './fronts.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';import {startKtx} from './ktx.js';import {startKeep} from './keep.js';startKeep(window.__PACK);
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
-import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat} from './app.js';
+import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
@@ -35,7 +35,7 @@ import {StreetKit} from './street.js';
 import {Marina} from './marina.js';
 import {NeonKit} from './neon.js';
 import {Bridges} from './bridges.js';
-import {honk,crunch} from './horns.js';
+import {honk,crunch} from './horns.js';import {Meeting} from './meeting.js';
 import {Crash,whiplash} from './crashCore.js';
 import {Wrecks} from './wrecks.js';
 import {CamClear,TwoFingers} from './camClear.js';
@@ -435,6 +435,20 @@ async function pollReacts(){if(reactBusy||!api.linked||document.hidden)return;re
   try{const j=await api.get('/game/reacts?after='+reactAt,25000);if(j&&j.last>=0)reactAt=j.last;for(const x of(j&&j.acts)||[])crewAct(x.persona,x.act);}catch(e){if(/404/.test(e.message))reactAt=-1;}finally{reactBusy=false;}}
 if(!q.has('capture'))setInterval(pollReacts,6000);
 const followingNow=()=>ORDER.filter(id=>AI[id]&&AI[id].state==='follow');
+// ---- the executive meeting at the whiteboard (meeting.js): the three stand in a half circle in front of it and really talk
+const meetSpots=(()=>{const b=office.boardPos,[gx,gz]=b.go,dx=gx-b.x,dz=gz-b.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,at=(f,s)=>office.nav.nearest(gx+ux*f-uz*s,gz+uz*f+ux*s,3)||[gx,gz];return{ara:at(-.6,0),atlas:at(.8,1.15),selene:at(.8,-1.15)};})();
+let meetSay=null;const meetEl=document.createElement('div');meetEl.id='execMeet';meetEl.style.cssText='position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(560px,86vw);display:none;z-index:30;padding:10px 14px;border-radius:12px;background:rgba(7,11,18,.9);border:1px solid #d4a017;color:#e8f4ff;font:15px/1.4 system-ui,sans-serif';
+meetEl.innerHTML='<b style="color:#d4a017"></b><div style="max-height:30vh;overflow:auto;margin:3px 0 8px"></div><form style="display:flex;gap:6px"><input placeholder="Speak up in the meeting…" maxlength="1500" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid #2a3a50;background:#0d1522;color:#fff;font:16px system-ui"><button style="padding:8px 14px;border-radius:8px;border:0;background:#d4a017;color:#10131a;font-weight:700">Say it</button></form>';
+document.body.appendChild(meetEl);for(const ev of['pointerdown','keydown','keyup','wheel','touchstart'])meetEl.addEventListener(ev,e=>e.stopPropagation());
+const meeting=new Meeting({api,inOffice:()=>P.mode==='office',near:()=>{const a=AI.ara;return Math.hypot(a.x-P.x,a.z-P.z)<14;},notice:t=>toast(t,6000),
+  gather:ids=>{for(const id of ids){const a=AI[id];if(['meet','follow','held'].includes(a.state)||a.toMeet)continue;const[x,z]=meetSpots[id];a.rounds=false;a.onDone=null;a.toMeet=true;goTo(a,x,z,()=>{a.toMeet=false;a.state='meet';a.sit=false;a.yaw=Math.atan2((meetSpots.atlas[0]+meetSpots.selene[0]+meetSpots.ara[0])/3-a.x,(meetSpots.atlas[1]+meetSpots.selene[1]+meetSpots.ara[1])/3-a.z);});a.act='In the executive meeting 👑';}},
+  send:ids=>{meetSay=null;for(const id of ids){const a=AI[id];if(a.state==='meet'||a.toMeet){a.toMeet=false;sendDesk(a);}}},
+  ready:()=>['ara','atlas','selene'].every(id=>AI[id].state==='meet'||AI[id].state==='follow'||AI[id].state==='held'),
+  face:id=>{meetSay=id;const t=AI[id];for(const o of['ara','atlas','selene'])if(o!==id&&AI[o].state==='meet')AI[o].yaw=Math.atan2(t.x-AI[o].x,t.z-AI[o].z);},
+  mouth:(id,t)=>speaks(id,t),voice:(id,t)=>{if(!inApp())return 0;callSay(id,t,{raw:true});return 4000+t.length*88;},
+  show:l=>{meetEl.style.display=l&&!dlgOpen?'block':'none';if(l){meetEl.children[0].textContent=l.name;meetEl.children[1].textContent=l.text;if(!l.id)meetSay=null;}}});
+meetEl.querySelector('form').onsubmit=async e=>{e.preventDefault();const i=meetEl.querySelector('input'),t=i.value.trim();if(!t)return;i.disabled=true;try{const j=await meeting.say(t);if(j.ok)i.value='';else status('Not said: '+j.why+'.',3500);}catch(x){status('Not said: '+x.message,3500);}finally{i.disabled=false;}};
+if(!q.has('capture'))setInterval(()=>{if(document.hidden)return;meeting.poll();meeting.tick();},500);
 function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
     if(a.state==='follow'){followStep(a,f,dt);continue;}
     if(a.state==='held'){}
@@ -445,7 +459,7 @@ function updatePersonas(dt){for(const id of ORDER){const a=AI[id],f=FIG[id];
     const moving=a.state==='go'&&a.path&&a.path.length>0,held=a.state==='held';if(id==='ara')araBoard.visible=!!a.rounds;
     f.position.set(a.x,OFFY+(held?.45:0),a.z);f.rotation.y=a.yaw+(held?Math.sin(performance.now()*.01)*.2:0);
     let pd=dt;if(P.mode!=='office'){a.poseT=(a.poseT||0)+dt;if(a.poseT<.25)continue;pd=Math.min(a.poseT,.25);a.poseT=0;}
-    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:(id===selected||isPartner(a))&&a.state!=='go'&&!gestureLive(a),gesture:moving||held?null:gesturePose(a.gesture)},pd);}}
+    f.userData.setPose({moving:moving||held,speed:held?5:2.4,sit:a.sit&&!moving&&!held,typing:a.state==='work'&&a.sit,look:0,emote:a.state==='break'&&a.spot==='coffee'?'interact':null,talk:(id===selected||isPartner(a)||id===meetSay)&&a.state!=='go'&&!gestureLive(a),gesture:moving||held?null:gesturePose(a.gesture)},pd);}}
 
 // ---- clicks / picking
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -1206,7 +1220,7 @@ const back=q.has('capture')?null:readResume();if(back&&back.who===life.s.player&
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={callBack:()=>callBack,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
