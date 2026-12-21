@@ -1851,7 +1851,7 @@ export default function CommandScreen({navigation,route,embed}){
         }catch(e){/* never let the course break the turn */}
         // [BROWSE: task] — J.A.R.V.I.S.'s and A.R.A.'s browser, on the server; the
         // result comes back into this turn like a read (same as on Telegram).
-        if(pid==='jarvis'||pid==='ara'){
+        if(['jarvis','ara','selene','pulse'].includes(pid)){
           for(const m of allMatches(response,/\[BROWSE:\s*([^\]]+)\]/gi)){
             const task=m[1].trim();if(!task)continue;
             toolLabel='◇ using the browser…';

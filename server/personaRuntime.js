@@ -436,6 +436,8 @@ PERSONA_EXTRA_TOOLS.selene += '\n' + ` YOUR INSTAGRAM WATCH — runs itself Mond
 ${require('./designRender').DESIGN_TOOLS}
  - [ARTWORK: detailed prompt] — REAL finished artwork (illustration, concept art, a hero image): OpenAI's current image model only (chosen at runtime), high quality, no backup provider; if OpenAI fails it says what OpenAI said and you tell him plainly. Put widescreen (1536x1024) or portrait (1024x1536) in the prompt for those shapes, else square. Pick: [DESIGN] when words must be exact, [ARTWORK] for finished art, [GENERATE_IMAGE] only for a quick generic image.`;
 
+PERSONA_EXTRA_TOOLS.selene += '\n' + require('./browserAgent').BROWSE_TOOLS.split('\n').filter((l) => !/^ - \[(GROQ_KEY|BROWSER_KEY)/.test(l)).join('\n');
+PERSONA_EXTRA_TOOLS.pulse = (PERSONA_EXTRA_TOOLS.pulse ? PERSONA_EXTRA_TOOLS.pulse + '\n' : '') + require('./browserAgent').NUMBERS_TOOLS;
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 const ARA_CHECKUPS_LINE = ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ARA_CHECKUPS_LINE;
@@ -802,7 +804,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
       }
-      if (name === 'BROWSE' && arg && ['jarvis', 'ara'].includes(persona)) {
+      if (name === 'BROWSE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) {
         try {
           // Only a browse he asked for runs; her own extra step (a new account, a sign-up) waits for his yes (server/jobScope.js).
           const g = await require('./jobScope').check({ persona, tag: 'BROWSE', kind: 'browse', task: arg, asked, worker });
@@ -1067,7 +1069,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
       if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
-      if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
+      if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis', 'selene'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
       if (require('./ideaCards').IDEA_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./ideaCards').ARA_CAN.has(name)))) return `${name}: ${await require('./ideaCards').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`idea cards failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;

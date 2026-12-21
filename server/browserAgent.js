@@ -42,7 +42,21 @@ const VIEW = { width: 1280, height: 900 };
 function enabled() { return String(process.env.BROWSE || '').toLowerCase() !== 'off'; }
 
 // Who gets a browser: J.A.R.V.I.S. and A.R.A. only (owner's call, 2026-11-20).
-const BROWSE_PERSONAS = new Set(['jarvis', 'ara']);
+const BROWSE_PERSONAS = new Set(['jarvis', 'ara', 'selene', 'pulse']); // S.E.L.E.N.E. and P.U.L.S.E.: owner, 2026-12-21
+// "Pulse only job is to look at numbers": in code, not only in his prompt. He opens pages, scrolls and moves between tabs, dates and
+// filters; he can't type into anything but a search box, or press anything that changes the account, and no yes lifts it.
+const READ_ONLY = new Set(['pulse']);
+const WRITES = /\b(send|post|publish|share|submit|apply|buy|purchase|pay|checkout|order|book|reserve|schedule|connect|follow|unfollow|invite|delete|remove|cancel|confirm|accept|agree|transfer|withdraw|donate|(?:un)?subscribe|upgrade|message|reply|comment|like|unlike|save|edit|create|new|add|upload|boost|promote|advertise|turn (?:on|off)|enable|disable|switch to|block|report|archive|pin|repost|sign ?up|register|log ?out|sign ?out|log ?in|sign ?in|continue|allow|update|change|start|try|get started)\b/i;
+function readOnlyBlocks(a, target) {
+  if (['goto', 'scroll', 'back', 'wait', 'done', 'ask'].includes(a.type)) return '';
+  const t = target || {}, text = String(t.text || ''), field = /^(input|textarea)$/.test(t.tag || '') || t.type === 'contenteditable', search = /search|find|filter|date|from|to\b/i.test(text) && !/message|comment|caption|email|password/i.test(text);
+  if (a.type === 'press') return !/^(enter|space)$/i.test(a.key || '') || (field && search) ? '' : 'press Enter there';
+  if (a.type === 'type') return field && search ? '' : 'type there';
+  if (a.type === 'select') return search || /period|range|metric|time|days|sort|view|account/i.test(text) ? '' : 'change that setting';
+  if (!text) return 'press something with no name';
+  if (CONSENT.test(text) || /^(view|see|show)\b/i.test(text) || /^[\w ]{0,24}\b(insights|analytics|statistics|metrics)$/i.test(text) && !/\b(share|send|delete|turn)\b/i.test(text)) return '';
+  return WRITES.test(text) || (field && !search && !/^(checkbox|radio|date)$/.test(t.type || '')) ? `press "${text.slice(0, 40)}"` : '';
+}
 
 // --- getting Chrome ------------------------------------------------------------
 
@@ -802,7 +816,7 @@ const pageSig = (p) => `${p.url}|${p.title}|${String(p.text || '').slice(0, 600)
 // Returns { status: 'done'|'ask'|'stopped', text, url, steps, shot }.
 // allow: clicks that would normally stop to ask (consent buttons on a sign-in
 // he already authorized) and go through instead.
-async function runTask({ persona, personaName = persona, task, ownerText = '', brain, secrets = {}, allow = null, onStep = null, onPlan = null, plan: startPlan = null, planStep: startStep = 0, signal = null, noMail = false }) {
+async function runTask({ persona, personaName = persona, task, ownerText = '', brain, secrets = {}, allow = null, onStep = null, onPlan = null, plan: startPlan = null, planStep: startStep = 0, signal = null, noMail = false, readOnly = false }) {
   if (!enabled()) throw new Error('the browser is switched off (BROWSE=off)');
   const b = await browserFor(persona);
   if (b.busy) throw new Error(`${personaName} is already using the browser — one task at a time`);
@@ -818,7 +832,7 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
   const plan = planTracker(onPlan, startPlan, startStep);
   const guard = waitGuard();
   const keys = secretKeys(secrets);
-  const sys = AGENT_SYSTEM(personaName, !!onPlan, keys);
+  const sys = AGENT_SYSTEM(personaName, !!onPlan, keys) + (readOnly ? '\n\nYOU ONLY READ NUMBERS: views, followers, reach, engagement, sales, dates. Open pages, scroll, switch tabs, date ranges and filters. Never post, message, follow, like, edit, save, sign in or change anything; the browser refuses it. If a page wants a sign-in, "done" with success false saying which site he has to sign you in to. Copy every number exactly as the page shows it, with its label and date range; a number you did not see is "not shown", never an estimate.' : '');
   let reprompted = false;
   let nudge = '';
   console.warn(`browse: ${persona} using ${b.kind || 'local Chrome'}`);
@@ -861,6 +875,12 @@ async function runTask({ persona, personaName = persona, task, ownerText = '', b
         continue;
       }
       if (a.type === 'ask') { b.pending = { question: String(a.question), action: String(a.question) }; return finish(b, 'ask', String(a.question), log); }
+      if (readOnly) {
+        const t = a.type === 'press' ? await ev(b, `(() => { const e = document.activeElement; return e ? { tag: e.tagName.toLowerCase(), type: e.isContentEditable ? 'contenteditable' : '', text: (e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.name || '').slice(0, 80) } : null; })()`).catch(() => null)
+          : ['click', 'type', 'select'].includes(a.type) ? await ev(b, `(() => { const e = document.querySelector('[data-eid="${Number(a.id)}"]'); return e ? { tag: e.tagName.toLowerCase(), type: e.isContentEditable ? 'contenteditable' : (e.getAttribute('type') || ''), text: (e.getAttribute('aria-label') || e.innerText || e.getAttribute('placeholder') || e.value || e.name || '').trim().slice(0, 80) } : null; })()`).catch(() => null) : null;
+        const no = readOnlyBlocks(a, t);
+        if (no) { log.push(`(refused: ${personaName} only looks at numbers, so it can't ${no})`); if (++fails >= 4) return finish(b, 'stopped', 'kept trying to change something, and this browser only reads numbers', log); continue; }
+      }
       // Code-level gate on world-changing clicks / Enter.
       if (a.type === 'click' || a.type === 'press') {
         const target = a.type === 'click' ? await center(b, a.id).catch(() => null)
@@ -964,7 +984,7 @@ const CONSENT = /^(accept|allow|agree to|i agree|ok|got it)( all| all cookies| c
 const NAMES = () => { try { return Object.fromEntries(require('./personas').ROSTER.map((p) => [p.id, p.name])); } catch { return {}; } };
 
 async function browseTag(persona, arg, { ownerText = '' } = {}) {
-  if (!BROWSE_PERSONAS.has(persona)) throw new Error('the browser is J.A.R.V.I.S.\'s and A.R.A.\'s only — hand it to one of them');
+  if (!BROWSE_PERSONAS.has(persona)) throw new Error('only J.A.R.V.I.S., A.R.A., S.E.L.E.N.E. and P.U.L.S.E. have a browser — hand it to one of them');
   // A direct [BROWSE] gets a live progress chip (jobProgress); a worker's browse
   // goes through browseRun itself and is tracked as a worker, not twice.
   const jobs = require('./jobProgress');
@@ -1014,8 +1034,10 @@ async function browseRun(persona, name, arg, { ownerText = '', onStep = null, on
   // Anything on Instagram runs in the logged-in Instagram browser (site-instagram: the server's own Chrome, the same
   // address the login and the downloads use), so scrolling, searching, saving and liking work signed in (owner, 2026-12-12).
   // Posting, commenting, DMs and follows still stop for his yes (COMMIT), like every other browser task.
+  const asker = persona;
   if (INSTAGRAM_TASK.test(String(arg || '')) && !/^site-/.test(persona)) persona = 'site-instagram';
   // A worker's plan carries over into the emailed-code run below.
+  const readOnly = READ_ONLY.has(asker);
   let last = { plan: null, at: 0 };
   const plans = onPlan && ((names, at) => { last = { plan: names, at }; onPlan(names, at); });
   const { claudeText } = require('./llm');
@@ -1023,12 +1045,12 @@ async function browseRun(persona, name, arg, { ownerText = '', onStep = null, on
   // Cookie / consent banners are not acts in the world: let them through (Canva's
   // banner ignores Reject all, 2026-11-22).
   const runStart = Date.now();
-  let r = await runTask({ persona, personaName: name, task: String(arg || '').trim(), ownerText, brain, secrets, allow: CONSENT, onStep, onPlan: plans, signal, noMail });
+  let r = await runTask({ persona, personaName: name, task: String(arg || '').trim(), ownerText, brain, secrets, allow: CONSENT, onStep, onPlan: plans, signal, noMail, readOnly });
   // A site emailed a code: it's in his Gmail, so fetch it and carry on without him
   // (owner, 2026-11-22: "it's supposed to be automatic").
   const logins = require('./siteLogins');
   if (signal && signal.aborted) close(persona);
-  else if (needsEmailed(r, logins)) {
+  else if (!readOnly && needsEmailed(r, logins)) {
     // The email is sent at submit time, which can be many steps before the run stops
     // (a 'done' that says "a link was emailed" too): never older than this run's start.
     const reached = Math.min(Date.now() - LINK_SLACK_MS, runStart);
@@ -1064,6 +1086,6 @@ const BROWSE_TOOLS = `${require('./liveLogin').TOOL}\n - [BROWSE: the task, in f
  - [GROQ_KEY: gsk_…] — save a Groq API key on the server (checked with Groq first): all transcription then runs on Groq's free Whisper. A browse worker that ends with a gsk_ key saves it by itself.
  - [BROWSER_KEY: Steel API key or wss:// URL] — switch your browser to a hosted one (Steel) that gets past Cloudflare checks; saved on the server, no Replit secret needed.`;
 
-module.exports = { instagramReels, INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
+module.exports = { READ_ONLY, readOnlyBlocks, NUMBERS_TOOLS: ' - [BROWSE: which numbers, on which page or account] — your own real browser, to LOOK AT NUMBERS only: analytics pages, public profiles, store and channel dashboards, using the sites Mr. Burrus has signed the team in to. It opens pages, scrolls and switches tabs and dates; it can\'t post, message, follow, edit, save or sign in, even if told to. The result comes back to you this turn and he gets a screenshot. Give every number exactly as shown, with its date range, and say plainly which ones the page didn\'t show. A site that wants a sign-in: tell him which one, he signs it in himself with the Logins app in the game. One per turn.',instagramReels, INSTAGRAM_TASK, RATE_LIMITED, pacingMs, noteLoad, noteRateLimit, noteLoadedOk, HOST_COOL, secretKeys, asksForCredentials, _browsers: browsers, steelSession, steelRelease, _doAction: doAction, SPENT_LINKS, spent, oneTimeLink, SPENT, settleRedirects,
   closeBrowser: close,
   readJar, saveJar, loadJar, planTracker, AGENT_SYSTEM, browseRun, settleResult, fillSecrets, doneSuccess, emailedCode, emailedLink, needsEmailed, browserKeyTag, ensureSqlite, BROWSE_PERSONAS, runTask, browseTag, BROWSE_TOOLS, close, browserFor, snapshot, click, type, press, screenshot, unzip, chromePath, parseAction, waitGuard, MAX_IDLE_WAITS, firstJson, isCommit, approves, enabled };
