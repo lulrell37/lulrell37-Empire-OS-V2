@@ -395,7 +395,20 @@ so the code was checked against the real models, but **it is not published**. To
 - Nobody parks or queues across his garage door (`keepClear`, `test-garage-clear.mjs`, PART=0/2, 1/2); cars never appear on him or his car.
 - Tests: run in-game (browser) tests ONE at a time; two at once trip the memory guard.
 
-## Next step (current, 2026-12-18 night)
+## Next step (current, 2026-12-21) — HIS ORDER
+Owner, 2026-12-21: "okay go in this order, #1, #3, #2, Empire hills still needs work i believe its still just one road, then start
+Latveria, Gotham, then savage lands". Done before this: neighbour houses + knocking, the doer queue, TV + couch, household bar,
+cooking (groceries, 13 breakfast/lunch/dinner recipes, leftovers, dishes; `test-cook.mjs` PART=1/2, `test-kitchen.mjs`).
+Skipped by him: a pie menu on every item.
+1. **Lag**: draw calls at q=low ~670 vs 260 target; merge / instance the city buildings and street pieces; measure before/after.
+2. **New places, one at a time, full detail**: police precinct, Empire General hospital, Empire Hills (he says it's still one road:
+   real estate streets on hills, gatehouse, country club, Dion's and Jackie's mansions), industrial district, schools, airport,
+   military base, the income-level neighbourhoods.
+3. **Autonomy setting + each household member's own queue** (family comes to eat a meal for 4-8).
+4. **Latveria** (rebuild to full detail), then **Gotham**, then **the Savage Land** (new area).
+Queued from him too: R.O.G.U.E. and S.C.R.I.B.E. learn his likes/dislikes as they go (server side, when there's a chance).
+
+## Next step (older, 2026-12-18 night)
 **2026-12-19:** (a)-(c) below are done and live. NOW: (d) the new places to travel to (REQUESTS section 4, NOT STARTED ones).
 The originals are in his PRIVATE repo `lulrell37/empire-city-assets`; 60 of 759 files in assets/models are still missing from it and from
 main (21 character files incl. the current ara / atlas, 38 interior mk_* / potted_*, socialAnims.glb; compared by git hash). Offered, he said
