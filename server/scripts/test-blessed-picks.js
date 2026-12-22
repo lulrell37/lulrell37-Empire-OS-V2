@@ -14,7 +14,7 @@ function node(tag) {
     classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, v) => (v === undefined ? !cls.has(c) : v) ? (cls.add(c), true) : (cls.delete(c), false) },
     appendChild(c) { c.parentNode = n; n.children.push(c); if (tag === 'select' && n.children.length === 1) n.value = c.value; return c; },
     setAttribute(k, v) { n.attrs[k] = v; }, getAttribute: (k) => n.attrs[k],
-    addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e) { (on[e] || []).forEach((f) => f({ preventDefault() {} })); },
+    addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, o = {}) { (on[e] || []).forEach((f) => f({ preventDefault() {}, ...o })); },
     all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, querySelector: () => null, scrollIntoView() { n.scrolled = (n.scrolled || 0) + 1; } };
   return n;
 }
@@ -25,7 +25,7 @@ async function page(answer) {
   tile.attrs.href = '#shop'; word.attrs.href = '#shop'; word.textContent = 'See the shirts';
   const document = { createElement: node, querySelector: () => null, getElementById: (id) => ({ shop: sec, drop }[id] || null), querySelectorAll: (s) => (s === 'a.tees' ? [tile, word] : []) };
   const calls = [];
-  const fetch = async (u) => { calls.push(u); if (answer instanceof Error) throw answer; return { ok: true, json: async () => answer }; };
+  const fetch = async (u) => { calls.push(u); if (answer instanceof Error) throw answer; return { ok: true, json: async () => answer /* a never-ending promise = still loading */ }; };
   const window = { fetch };
   vm.runInNewContext(JS, { document, window, fetch, location: { search: '' }, setTimeout: () => 0, FormData: Map, Date, String, Number, Object });
   await new Promise((r) => setTimeout(r, 20));
@@ -57,11 +57,22 @@ async function page(answer) {
     }
     const before = p.drop.scrolled || 0; buy.fire('click');
     assert.strictEqual(p.drop.scrolled, before + 1, `${it.title}: the button goes to the list`); assert.match(msg.textContent, /Checkout isn't open yet/);
+    // The big photo: a finger changes nothing, a mouse only ever shows another side of the same shirt, and leaving puts it back.
+    const pic = c.all((x) => x.classList.contains('shot'))[0], im = pic.children[0], shirt = (u) => u.split('/').slice(0, 6).join('/');
+    for (const b of [null, ...c.all((x) => x.classList.contains('look'))]) {
+      if (b) b.fire('click'); const was = im.src;
+      pic.fire('pointerenter', { pointerType: 'touch' }); assert.strictEqual(im.src, was, `${it.title}: a tap on the photo keeps the picked color`);
+      pic.fire('pointerenter', { pointerType: 'mouse' }); assert.strictEqual(shirt(im.src), shirt(was), `${it.title}: never another color`);
+      pic.fire('pointerleave'); assert.strictEqual(im.src, was);
+    }
     // Every colorway picture.
     for (const b of c.all((x) => x.classList.contains('look'))) { b.fire('click'); assert.ok(made() && !buy.disabled); assert.ok(b.classList.contains('on'), 'the tapped picture is the one shown'); }
   });
   assert.ok(moved > 0, 'White + Green back was really tried'); assert.ok(!p.calls.includes('api/checkout'), 'no checkout call while it is closed');
   // No shirts, or the shop can't be read: Tees still goes somewhere real.
+  const slow = await page(new Promise(() => {})); slow.word.fire('click');
+  assert.strictEqual(slow.drop.scrolled, 1, 'shirts still loading: Tees goes to the list'); p.tile.fire('click');
+  assert.strictEqual(p.sec.hidden, false, 'shirts showing: the link does its own job');
   for (const a of [{ items: [] }, new Error('down')]) {
     const q = await page(a);
     assert.strictEqual(q.sec.hidden, true); assert.strictEqual(q.tile.attrs.href, '#drop'); assert.strictEqual(q.word.attrs.href, '#drop'); assert.match(q.word.textContent, /Coming soon/);

@@ -382,7 +382,15 @@ a.ph { text-decoration: none; }
     var im = el('img'); im.alt = p.title; im.loading = 'lazy';
     if (shown) { im.src = shown; pic.appendChild(im); }
     var show = function (u) { if (!okImg(u)) return; shown = u; im.src = u; if (!im.parentNode) pic.appendChild(im); };
-    if (imgs[1]) { pic.addEventListener('mouseenter', function () { if (shown === imgs[0]) im.src = imgs[1]; }); pic.addEventListener('mouseleave', function () { if (shown) im.src = shown; }); }
+    // A mouse over the photo shows another side of the SAME shirt (same Printify product and color), never another color;
+    // a finger tap (which also counts as "over") changes nothing (2026-12-22: tapping the black shirt showed the white one).
+    var shirtOf = function (u) { return (String(u).match(/\/mockup\/[^/]+\/[^/]+\//) || [''])[0]; };
+    pic.addEventListener('pointerenter', function (e) {
+      if (!e || e.pointerType !== 'mouse') return;
+      var k = shirtOf(shown), o = k && imgs.filter(function (u) { return u !== shown && shirtOf(u) === k; })[0];
+      if (o) im.src = o;
+    });
+    pic.addEventListener('pointerleave', function () { if (shown && im.src !== shown) im.src = shown; });
     c.appendChild(pic);
     c.appendChild(el('h3', null, String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title));
     if (p.description) String(p.description).split(/\n\s*\n/).forEach(function (t) { c.appendChild(el('p', 'desc', t.trim())); });
@@ -494,6 +502,13 @@ a.ph { text-decoration: none; }
   function noShop() {
     document.querySelectorAll('a.tees').forEach(function (a) { a.setAttribute('href', '#drop'); if (a.classList.contains('soon')) a.textContent = 'Coming soon · Notify me'; });
   }
+  // Still loading: a tap on Tees goes to the list too, never to a section that isn't showing yet.
+  document.querySelectorAll('a.tees').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var drop = document.getElementById('drop');
+      if (sec.hidden && drop) { e.preventDefault(); drop.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    });
+  });
   fetch('api/products').then(function (r) { return r.json(); }).then(function (j) {
     var items = (j && j.items) || [];
     if (!items.length) { noShop(); return; }

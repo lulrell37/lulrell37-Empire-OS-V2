@@ -8,10 +8,11 @@ const P = require(path.join(__dirname, 'blessed-preview.js'));
 const SITE = path.join(__dirname, '..', 'site-blessed');
 
 // 1. The size rule: up to XL stays, every bigger size goes, whatever Printify calls it.
-for (const z of ['XS', '2XS', 'XXS', 'S', 'M', 'L', 'XL', 'X-Large', 'XL Tall', 'XLT', 'Small', 'One size', 'S/M', 'L/XL', '2XS/XS', 'XS/S', '', undefined, null]) {
+for (const z of ['XS', '2XS', 'XXS', 'S', 'M', 'L', 'XL', 'X-Large', 'XL Tall', 'XLT', 'Small', 'One size', 'S/M', 'L/XL', '2XS/XS', 'XS/S', '2X-Small', '2 XS', 'XX-Small', 'Extra Extra Small', 'Extra Large', 'M to XL', '11x14', '8x10', '16 x 20', '11″ x 14″', "Women's XL", 'iPhone 17 Pro Max', '', undefined, null]) {
   assert.strictEqual(SHOP.sizeAllowed(z), true, `${z} stays`);
 }
-for (const z of ['2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL', '6XL', '2X', '3X', '2XL Tall', 'XXL Tall', '2 XL', '2-XL', 'xxl', 'Extra Extra Large', '2XLarge', '10XL', 'XL/2XL', 'L/2XL', 'XL-2XL', 'XL/XXL']) {
+for (const z of ['2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL', '6XL', '2X', '3X', '2XL Tall', 'XXL Tall', '2 XL', '2-XL', 'xxl', 'Extra Extra Large', '2XLarge', '10XL', 'XL/2XL', 'L/2XL', 'XL-2XL', 'XL/XXL', 'XLarge/2XLarge', 'Extra Large/2XL', 'Large/2XL', 'XL–2XL', 'XL, 2XL', 'XL to 2XL', 'M/L/XL/2XL',
+  "Women's 2XL", 'Unisex 2XL', 'Mens XXL', 'Tall 2XL', 'Double Extra Large', 'Triple XL', 'XX-Large', '2XLT', '2X-Large']) {
   assert.strictEqual(SHOP.sizeAllowed(z), false, `${z} goes`);
 }
 assert.deepStrictEqual(SHOP.sortSizes(['M', 'S', 'XL', 'L']), ['S', 'M', 'L', 'XL'], 'S M L XL order (Printify gave "M, S, XL, L")');

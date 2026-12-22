@@ -59,12 +59,16 @@ function rankImg(src) {
 // bigger size (and its tall cut) is taken off every shirt, read from Printify's own size names, so a shirt added later
 // gets the same. A product with no size (a phone case) and sizes up to XL (XS, S, M, L, XL, XL Tall) are untouched.
 const sizeKey = (s) => String(s || '').toLowerCase().replace(/[\s._-]+/g, '');
+// Past XL anywhere in the name: 2XL / 2X / 2-XL / 2XLarge / 10XL, XXL / XX-Large, extra extra / double extra / triple X large, and
+// a range or list that reaches there ("XL/2XL", "M to 2XL", "Women's 2XL"). Not: 2XS, "2X-Small", or a picture's 11x14.
+const PAST_XL = [
+  /(?:^|[^a-z0-9])(?:[2-9]|[1-9]\d+) ?x(?! ?(?:s|\d))/,
+  /(?:^|[^a-z0-9])x{2,}(?: ?l|$|[^a-z0-9](?!s))/,
+  /(?:^|[^a-z])(?:extra|double|triple|quadruple) ?(?:x|extra)(?! ?s)/,
+];
 function sizeAllowed(size) {
-  const k = sizeKey(size);
-  if (!k) return true;
-  // 2XL / 2X / XXL / XXXL / 2XLarge / "extra extra large" / "double XL", and their tall cuts (2XLT, XXL Tall).
-  // A range that reaches past XL ("XL/2XL") goes too; "2XS/XS" and "L/XL" stay.
-  return !/^(?:(?:xs|s|m|l|xl)\/?)?(?:(?:[2-9]|[1-9]\d+)x(?!s)|x{2,}l|extraextra|doublex|triplex)/.test(k);
+  const s = String(size || '').toLowerCase().replace(/[\s._‐-―-]+/g, ' ').trim();
+  return !PAST_XL.some((re) => re.test(s));
 }
 const SIZE_ORDER = ['xxs', '2xs', 'xs', 's', 'm', 'l', 'xl'];
 const sizeRank = (s) => {
