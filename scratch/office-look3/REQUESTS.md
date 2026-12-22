@@ -122,7 +122,7 @@ I need realism… give it some abstract architecture"; "the chapel space is way 
   homes facing the skyline (a distant skyline is drawn there); the chapel one small hilltop lot; Latveria beyond the northern range
   with a border checkpoint; Wayne Manor and the Batcave on the wooded hills above Gotham, across Empire Bay.
 - [AGREED] Between them: Empire University, Riverfront Park and Empire Stadium, Westgate (mall, auto row, truck stop), foothill farms and
-  winery, the airport close in beside the Airport Business Park; Lakeside round Lake Serene; Midtown and the hospital; Eastside;
+  winery, the airport right across the river from downtown (Airport Bridge to the terminal), the Airport Business Park beside it; Lakeside round Lake Serene; Midtown and the hospital; Eastside;
   the industrial district and port; Fort Empire; Empire Beach; the Savage Land out to sea.
 - [AGREED] A road network, never one road: the Empire Beltway loop, Riverside Drive, Canyon Road, College Avenue, Old Mill Road, Midtown
   Avenue, Airport Road, Shore Road, the Bay Bridge and Bay Tunnel, Wayne Estate Road; the Empire Metro rail line with stations.

@@ -22,7 +22,7 @@ export const WATER = {
     [-330, 40], [-150, 96], [0, 86], [160, 60], [320, 118], [470, 236], [600, 270], [760, 360], [900, 520], [1020, 620]],
   riverW: [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 32, 34, 38, 44, 52, 60, 70, 80],
   bay: blob(1260, 780, 460, 470, 3, .14, 18),                    // Empire Bay: the port on its west shore, Gotham across it
-  lake: blob(-640, 470, 230, 140, 7, .2, 14),                    // Lake Serene, with the Lakeside homes round it
+  lake: blob(-640, 590, 200, 115, 7, .2, 14),                    // Lake Serene, with the Lakeside homes round it
   // the coast: land is north of it, the ocean south
   coast: [[-2600, 1950], [-2000, 1820], [-1400, 1900], [-800, 1760], [-200, 1840], [400, 1700], [850, 1420], [1050, 1220],
     [1480, 1230], [1800, 1560], [2300, 1640], [2900, 1520], [3400, 1600]],
@@ -37,17 +37,17 @@ export const AREAS = [
   { id: 'city', name: 'Empire City', sub: 'downtown · Empire Tower · The Studio', state: 'built', color: '#d4a017', shape: [[-210, -205], [60, -215], [215, -190], [225, -40], [205, 70], [-60, 72], [-215, 66], [-230, -80]], streets: 'grid' },
   { id: 'midtown', name: 'Midtown', sub: 'Empire General Hospital · offices', state: 'planned', color: '#d4a017', shape: blob(60, -400, 210, 120, 2), streets: 'grid' },
   { id: 'suburbs', name: 'Riverside Heights', sub: 'the Suburbs · middle income · your house · Dion\'s old house · the park', state: 'built', color: '#7fd3ff', shape: [[-215, 110], [-40, 104], [205, 112], [250, 200], [215, 318], [0, 335], [-210, 320], [-240, 210]], streets: 'curvy' },
-  { id: 'lakeside', name: 'Lakeside', sub: 'upper-middle homes round Lake Serene', state: 'planned', color: '#9be3c7', shape: blob(-640, 470, 360, 250, 11, .16), streets: 'curvy' },
+  { id: 'lakeside', name: 'Lakeside', sub: 'upper-middle homes round Lake Serene', state: 'planned', color: '#9be3c7', shape: blob(-640, 580, 310, 200, 11, .16), streets: 'curvy' },
   { id: 'eastside', name: 'Eastside', sub: 'working-class blocks · row homes · corner stores', state: 'planned', color: '#e2a37a', shape: blob(500, -270, 240, 170, 5, .2), streets: 'grid' },
   { id: 'industrial', name: 'Industrial District & Port', sub: 'factories · warehouses · rail yard · container docks', state: 'planned', color: '#a3a7b3', shape: blob(700, 300, 300, 170, 13, .2), streets: 'grid' },
   { id: 'hills', name: 'Empire Hills', sub: 'the wealthy part: gated estates on the slopes', state: 'moved', color: '#ff69b4', shape: blob(-1030, -830, 430, 330, 17, .16, 16), streets: 'winding' },
   // the land between downtown, the hills and the airport is lived in, not just woods (owner, 2026-12-22: "there should be things there")
   { id: 'university', name: 'Empire University', sub: 'campus on the low hill: quad, library, dorms, stadium', state: 'planned', color: '#e6c86e', shape: blob(-440, -230, 170, 115, 41, .15), streets: 'curvy' },
-  { id: 'westgate', name: 'Westgate', sub: 'along the expressway: the mall, auto row, big-box stores, gas, diners', state: 'planned', color: '#f0a3c2', shape: blob(-930, 80, 250, 95, 43, .14), streets: 'grid' },
-  { id: 'aerotech', name: 'Airport Business Park', sub: 'hotels, offices, cargo and distribution by the airport', state: 'planned', color: '#b7b0ff', shape: blob(-1330, 170, 190, 85, 47, .15), streets: 'grid' },
-  { id: 'vineyards', name: 'Foothill Farms & Vineyards', sub: 'the countryside under the hills: farms, a winery, a farmers market', state: 'planned', color: '#c8d96a', shape: blob(-1250, -150, 270, 140, 53, .2), streets: 'curvy' },
+  { id: 'westgate', name: 'Westgate', sub: 'along the expressway: the mall, auto row, big-box stores, gas, diners', state: 'planned', color: '#f0a3c2', shape: blob(-1020, 20, 250, 95, 43, .14), streets: 'grid' },
+  { id: 'aerotech', name: 'Airport Business Park', sub: 'hotels, offices, cargo and distribution by the airport', state: 'planned', color: '#b7b0ff', shape: blob(-930, 250, 150, 85, 47, .15), streets: 'grid' },
+  { id: 'vineyards', name: 'Foothill Farms & Vineyards', sub: 'the countryside under the hills: farms, a winery, a farmers market', state: 'planned', color: '#c8d96a', shape: blob(-1380, -250, 260, 140, 53, .2), streets: 'curvy' },
   { id: 'riverfront', name: 'Riverfront Park', sub: 'trails, the amphitheater and Empire Stadium on the river', state: 'planned', color: '#8fdc8f', shape: blob(-560, 0, 150, 80, 59, .2), streets: 'curvy' },
-  { id: 'airport', name: 'Empire International Airport', sub: 'terminal · gates · two runways', state: 'planned', color: '#c9b8ff', shape: blob(-1430, 420, 360, 190, 19, .12), streets: 'runways' },
+  { id: 'airport', name: 'Empire International Airport', sub: 'right across the river from downtown, like Reagan National: terminal, gates, a runway along the water', state: 'planned', color: '#c9b8ff', shape: blob(-520, 200, 290, 110, 19, .1), streets: 'runways' },
   { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'planned', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
   { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'moved', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
   { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay; Wayne Manor on the hills above it', state: 'planned', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
@@ -58,12 +58,13 @@ export const AREAS = [
 // the core with its own river bridges, highways out, back roads so every place has more than one way in, and a rail line.
 // w: 3 highway, 2.2 avenue, 1.5 back road; `bridge` over water, `tunnel` under it (dashed)
 export const ROADS = [
-  { name: 'Empire Beltway', w: 3, loop: true, pts: [[-500, -340], [-150, -570], [300, -540], [700, -360], [840, -20], [760, 420], [430, 560], [0, 580], [-330, 520], [-330, 330], [-520, 190], [-700, 40], [-740, -100]] },
-  { name: 'Airport Expressway', w: 3.4, label: true, pts: [[-215, -40], [-560, 10], [-900, 60], [-1180, 150], [-1340, 300], [-1400, 390]] },
+  { name: 'Empire Beltway', w: 3, loop: true, pts: [[-500, -340], [-150, -570], [300, -540], [700, -360], [840, -20], [760, 420], [430, 560], [0, 600], [-330, 480], [-600, 390], [-830, 330], [-880, 100], [-790, -140]] },
+  { name: 'Airport Bridge', w: 3.4, label: true, bridge: true, pts: [[-215, 10], [-250, 55], [-290, 105], [-330, 140]] },
+  { name: 'Westgate Expressway', w: 3, pts: [[-215, 250], [-450, 335], [-800, 335], [-960, 160], [-1080, 20], [-1300, -110]] },
   { name: 'Northern Highway', w: 3, pts: [[20, -215], [50, -330], [110, -560], [260, -760], [600, -980], [930, -1130], [1080, -1380], [980, -1700], [920, -1950], [900, -2200]] },
   { name: 'Hills Parkway', w: 2.2, pts: [[-205, -190], [-360, -300], [-520, -400], [-640, -470], [-700, -560], [-760, -640], [-830, -720]] },
   { name: 'Canyon Road', w: 1.5, pts: [[-1180, -720], [-1260, -560], [-1300, -430], [-1270, -250], [-1180, -120], [-1180, 150]] },
-  { name: 'Riverside Drive', w: 2.2, pts: [[-215, 20], [-400, -30], [-560, -120], [-760, -290], [-1000, -440], [-1180, -520], [-1260, -560]] },
+  { name: 'Riverside Drive', w: 2.2, pts: [[-215, -60], [-400, -60], [-560, -120], [-760, -290], [-1000, -440], [-1180, -520], [-1260, -560]] },
   { name: 'College Avenue', w: 1.5, pts: [[-205, -110], [-330, -170], [-440, -230], [-560, -300], [-640, -470]] },
   { name: 'Harbor Boulevard', w: 2.2, pts: [[215, -40], [380, 40], [520, 160], [700, 250], [880, 330]] },
   { name: 'Eastside Avenue', w: 2.2, pts: [[215, -160], [330, -210], [470, -270], [700, -360]] },
@@ -73,20 +74,20 @@ export const ROADS = [
   { name: 'Fort Empire Road', w: 1.5, pts: [[930, -1130], [1110, -1180], [1200, -1230]] },
   { name: 'Empire Bay Bridge', w: 3, bridge: true, pts: [[880, 330], [1050, 380], [1300, 420], [1550, 470], [1760, 520]] },
   { name: 'Bay Tunnel', w: 2.2, tunnel: true, pts: [[760, 420], [1000, 700], [1350, 860], [1780, 800]] },
-  { name: 'Lakeshore Drive', w: 1.5, pts: [[-330, 330], [-420, 300], [-560, 290], [-780, 290], [-920, 450], [-810, 660], [-560, 680], [-380, 570], [-330, 520]] },
-  { name: 'Terminal Loop', w: 1.8, loop: true, pts: [[-1400, 390], [-1340, 350], [-1300, 400], [-1360, 450], [-1440, 440]] },
-  { name: 'Airport Road', w: 2.2, pts: [[-920, 450], [-1100, 480], [-1300, 450], [-1400, 400]] },
+  { name: 'Lakeshore Drive', w: 1.5, pts: [[-330, 480], [-420, 450], [-640, 420], [-840, 460], [-920, 600], [-820, 740], [-640, 770], [-450, 710], [-380, 600], [-330, 480]] },
+  { name: 'Terminal Loop', w: 1.8, loop: true, pts: [[-345, 130], [-300, 150], [-310, 190], [-360, 200], [-390, 165]] },
+  { name: 'Airport Road', w: 2.2, pts: [[-640, 420], [-620, 330], [-560, 300]] },
   { name: 'Shore Road', w: 2.2, pts: [[0, 580], [100, 900], [180, 1250], [330, 1560]] },
   { name: 'Suburb Connector', w: 1.5, pts: [[0, 335], [0, 580]] },
 ];
 // commuter rail: the airport through Westgate and downtown to Eastside and the port
-export const RAIL = [ { name: 'Empire Metro · Airport Express', pts: [[-1400, 380], [-1150, 230], [-900, 120], [-560, 60], [-215, 0], [0, -110], [215, -120], [480, -230], [700, -250], [840, 80], [900, 400]],
-  stops: [[-1400, 380], [-900, 120], [-215, 0], [215, -120], [480, -230], [900, 400]] } ];
+export const RAIL = [ { name: 'Empire Metro · Airport Express', pts: [[-1020, 40], [-900, 230], [-620, 320], [-360, 175], [-270, 80], [-215, 0], [0, -110], [215, -120], [480, -230], [700, -250], [840, 80], [900, 400]],
+  stops: [[-1020, 40], [-360, 175], [-215, 0], [215, -120], [480, -230], [900, 400]] } ];
 // interchanges: where highways meet, drawn as a ring
-export const JUNCTIONS = [[-215, -40], [-700, 40], [-1340, 300]];
+export const JUNCTIONS = [[-215, 250], [-880, 100], [-330, 480]];
 export const SEA_ROUTES = [   // dashed: ferry and flight lines
   { name: 'Ferry to the Savage Land', pts: [[980, 880], [1300, 1350], [1900, 1900], [2350, 2250]] },
-  { name: 'Flights', pts: [[-1400, 400], [-800, -1400], [700, -2500]], air: true },
+  { name: 'Flights', pts: [[-420, 190], [-800, -1400], [700, -2500]], air: true },
 ];
 
 // pins: what's there now (built), what moves (moved), what's coming (planned)
@@ -108,14 +109,14 @@ export const PINS = [
   { name: 'Wayne Manor', x: 2260, z: -170, state: 'moved', icon: '🦇', note: 'on the wooded hills above Gotham, the Batcave under it' },
   { name: 'The Batcave', x: 2330, z: -110, state: 'moved', icon: '🕳' },
   { name: "S.T.E.P.H.A.N.I.E.'s mansion", x: -880, z: -1040, state: 'moved', icon: '🔬' },
-  { name: 'Terminal', x: -1400, z: 400, state: 'planned', icon: '✈️' },
+  { name: 'Terminal', x: -360, z: 165, state: 'planned', icon: '✈️' },
   { name: 'Empire University', x: -440, z: -230, state: 'planned', icon: '🎓' },
-  { name: 'Westgate Mall', x: -900, z: 70, state: 'planned', icon: '🛍️' },
-  { name: 'Auto row', x: -1080, z: 110, state: 'planned', icon: '🚗' },
-  { name: 'Airport hotels', x: -1330, z: 160, state: 'planned', icon: '🏨' },
-  { name: 'Winery', x: -1300, z: -170, state: 'planned', icon: '🍇' },
+  { name: 'Westgate Mall', x: -1000, z: 10, state: 'planned', icon: '🛍️' },
+  { name: 'Auto row', x: -1160, z: 40, state: 'planned', icon: '🚗' },
+  { name: 'Airport hotels', x: -930, z: 250, state: 'planned', icon: '🏨' },
+  { name: 'Winery', x: -1400, z: -260, state: 'planned', icon: '🍇' },
   { name: 'Empire Stadium', x: -600, z: 20, state: 'planned', icon: '🏟️' },
-  { name: 'Truck stop', x: -720, z: 60, state: 'planned', icon: '⛽' },
+  { name: 'Truck stop', x: -1150, z: -60, state: 'planned', icon: '⛽' },
   { name: 'Container port', x: 900, z: 420, state: 'planned', icon: '⚓' },
   { name: 'Factories', x: 640, z: 280, state: 'planned', icon: '🏭' },
   { name: 'Fort Empire', x: 1320, z: -1260, state: 'planned', icon: '🎖️' },
