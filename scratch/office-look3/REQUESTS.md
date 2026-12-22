@@ -707,3 +707,28 @@ want it to be a cut scene, I want to actually go and do the activities. That's h
 
 - [NOT STARTED, with the people] `server/scripts/test-character-pbr.js` fails 50 checks here: the full-detail skin maps are missing on A.I.S.H.A., A.R.A., H.A.V.E.N., muse1,
   residents 1-4, S.E.L.E.N.E. and S.T.E.P.H.A.N.I.E. (5 each). Run the skin-map step on every body when they are rebuilt.
+
+## Crime, police, people and weapons, the GTA 6 way (his words, 2026-12-22)
+"I want robberies, NPC interaction, police, etc. to be like GTA 6, so look up how they do it. I'm not sure if you added guns and weapons yet but I want a
+weapon wheel like GTA." This is the design for "Robbing places and people" above and section "Guns" / "Police" / "Crime everywhere". NOTHING of it is
+built yet: today there are only police heat numbers and dialogue at the precinct, no weapon, no officer who responds. From fan guides read 2026-12-22 (they
+disagree on details, not Rockstar's own words): the idea is taken, every model, name, icon and layout here is our own.
+Build in this order, each finished and tested, all of it played by him, never a cut scene:
+1. [NOT STARTED] **Weapons + wheel.** Hold (touch button, PS5 L1) = the wheel, world slowed; tabs Weapons / Items (R1). Carries 2 handguns, 2 long guns (one on
+   the back, one in hand, both seen on the body), 1 melee, throwables, fists. Items tab: masks, hats, glasses, bags, food, med kits. The rest lives in the car's
+   trunk, home, or the gun shop's locker. Aim L2 / fire R2, reload, recoil, cover, holster, own sounds and flashes. Gun store + range (Empire Arms), ammo,
+   attachments. Real detailed models. Hangs on the inventory (build that first).
+2. [NOT STARTED] **People you face.** Look at anyone: Greet / Taunt / Calm down / Rob (gun or fist out). By who they are they chat, laugh, shove back, fight, freeze,
+   hand it over, run, or draw their own. A gun out or a mask on makes people nervous, a shop more so. They remember him, and talk.
+3. [NOT STARTED] **Witnesses.** No crime is known until somebody sees it or a camera / alarm catches it. A witness takes out the phone and calls: he sees it
+   happening and can talk them down, scare them or leave. Self-defence isn't a crime.
+4. [NOT STARTED] **Police.** Up to 6 stars, plus icons for what they KNOW: face, clothes, car, weapon, accomplice, camera. Stars show the state: chasing (seen),
+   searching (lost him), known but gone, unknown suspect. They search where he was last seen for that description, no dots on the map. 1-2 officers on foot and
+   tasers, "hands up" first; 3 cars and roadblocks; 4 helicopter and tactical; 5-6 the army base. Losing them = change what they know: clothes, mask off, other
+   car, split up, back door. Give up = cuffs, ride to the precinct, cells, bail. Then a hot zone stays on that block and a record grows.
+5. [NOT STARTED] **Robbing a place.** Case it, mask, walk in, aim, shout; the clerk fills the bag, stalls, reaches for the alarm or a gun, by nerve. Till, then the safe
+   (code found on a note or from staff, or blown open: burns some cash). Back-office alarm panel and camera recorder. Every stack and item is picked up by
+   hand into a bag seen on him. Shop shut for days after. Small shops, jeweller (Regalia), the mall, then the bank as a planned job with a crew.
+6. [NOT STARTED] **After.** Stolen goods sold to a fence, cash carried is lost if arrested, his household, friends and personas hear about it and react.
+- Game money only. His real pocket / bank numbers (life.js mirror) are never changed by a robbery, a fine or bail: crime cash is its own purse.
+- The six stars and icons are ours in look; nothing of Rockstar's art, names or music.
