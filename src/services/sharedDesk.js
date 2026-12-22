@@ -10,8 +10,8 @@
 //   SHARED_TAG_RE                    -> for stripCommands
 import{loadBackend}from './keyStore';
 
-export const SHARED_TAG_RE=/\[(MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|STOP_JOBS|JOBS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW|SET_MONEY|MONEY_STATUS)(?::\s*([^\]]*))?\]/gi;
-const HAS_TAG=/\[(MOOD|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|STOP_JOBS|JOBS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW|SET_MONEY|MONEY_STATUS)\b/i;
+export const SHARED_TAG_RE=/\[(MOOD|LOGIN_LINK|LOGINS|MONEY_SOURCES|MONEY_SOURCE|EXEC_START|EXEC_MEET|EXEC_TIME|EXEC_LAST|EXEC_SAY|EXEC_PROJECTS|EXEC_TELL|EXEC_STOP|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|STOP_JOBS|JOBS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW|SET_MONEY|MONEY_STATUS)(?::\s*([^\]]*))?\]/gi;
+const HAS_TAG=/\[(MOOD|LOGIN_LINK|LOGINS|MONEY_SOURCES|MONEY_SOURCE|EXEC_START|EXEC_MEET|EXEC_TIME|EXEC_LAST|EXEC_SAY|EXEC_PROJECTS|EXEC_TELL|EXEC_STOP|SWITCH_OFF|SWITCH_ON|SWITCHES|TRADING_OFF|TRADING_ON|TRADING_STATUS|BREAKING_NOW|NEWS_NOW|MORNING_BRIEF|AWAY|BACK|AWAY_STATUS|STOP_JOBS|JOBS|QUIZ_SCORE|QUIZ_OFF|QUIZ_ON|QUIZ_NOW|SET_MONEY|MONEY_STATUS)\b/i;
 
 async function call(path,{method='GET',body,timeoutMs=45000}={}){
   const be=await loadBackend();
@@ -38,16 +38,18 @@ export async function liveCommand(command,asked,persona='ara'){
   catch(e){return `That didn't run: ${e.message}`;}
 }
 
-// A.R.A.'s mood right now (server/araMood.js), for her voice script. '' when unreachable.
-export async function araMoodLine(){
-  try{const{line}=await call('/shared/mood',{timeoutMs:5000});return line||'';}catch{return '';}
+// The sign-in for a live voice call: his Grok subscription, from the server (GET /shared/grok-live). Never a saved API key (owner, 2026-12-21).
+export async function grokLiveToken(){
+  const{token}=await call('/shared/grok-live',{timeoutMs:15000});
+  if(!token)throw new Error('the server gave no Grok sign-in for the call');
+  return token;
 }
 
 // Did he mean to bring the team in? (owner, 2026-12-11: personas never pull teammates in on their own; server/teamIntent.js).
-// Asked only when the app's own relay gate said no. Unreachable or unsure = no: the conversation stays in this chat.
+// Asked only when the app's own relay gate said no. -> 'yes' | 'unsure' (ask him, owner 2026-12-22) | 'no' (unreachable too).
 export async function teamIntent(pid,target,asked,lastReply=''){
-  try{const{yes}=await call('/shared/team-intent',{method:'POST',body:{persona:pid,target,asked:String(asked||'').slice(0,4000),lastReply:String(lastReply||'').slice(-1500)},timeoutMs:20000});return !!yes;}
-  catch{return false;}
+  try{const{yes,unsure}=await call('/shared/team-intent',{method:'POST',body:{persona:pid,target,asked:String(asked||'').slice(0,4000),lastReply:String(lastReply||'').slice(-1500)},timeoutMs:20000});return yes?'yes':unsure?'unsure':'no';}
+  catch{return 'no';}
 }
 
 export async function sharedContext(pid,asked=''){

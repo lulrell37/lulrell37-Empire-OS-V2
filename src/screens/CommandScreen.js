@@ -691,8 +691,8 @@ export default function CommandScreen({navigation,route,embed}){
   // The old voice, kept whole: Grok's realtime "ara" voice delivers the reply
   // itself. Used when Settings › Voice › A.R.A.'s voice is set to Grok.
   async function araGrokRealtimeVoice(text,ctx){
-    const keys=await loadKeys();
-    if(!keys?.grok)throw new Error('Grok API key needed for Ara voice. Add in Settings.');
+    const{grokLiveToken}=await import('../services/sharedDesk');
+    const grokToken=await grokLiveToken(); // his subscription, never a saved key
     araChunksRef.current=[];
     // Voice character only — your Settings prompt for Ara if you've set one,
     // otherwise her built-in personality. NOT the full agent prompt: seeding the
@@ -713,7 +713,7 @@ export default function CommandScreen({navigation,route,embed}){
     return new Promise((resolve,reject)=>{
       const ws=new WebSocket(
         'wss://api.x.ai/v1/realtime?model=grok-voice-latest',
-        ['realtime','openai-insecure-api-key.'+keys.grok,'openai-beta.realtime-v1']
+        ['realtime','openai-insecure-api-key.'+grokToken,'openai-beta.realtime-v1']
       );
       araWsRef.current=ws;
       let sessionReady=false;
@@ -1851,7 +1851,7 @@ export default function CommandScreen({navigation,route,embed}){
         }catch(e){/* never let the course break the turn */}
         // [BROWSE: task] — J.A.R.V.I.S.'s and A.R.A.'s browser, on the server; the
         // result comes back into this turn like a read (same as on Telegram).
-        if(pid==='jarvis'||pid==='ara'){
+        if(['jarvis','ara','selene','pulse'].includes(pid)){
           for(const m of allMatches(response,/\[BROWSE:\s*([^\]]+)\]/gi)){
             const task=m[1].trim();if(!task)continue;
             toolLabel='◇ using the browser…';
@@ -1892,7 +1892,9 @@ export default function CommandScreen({navigation,route,embed}){
             if(!ask||!target||targetId===pid)continue;
             // Only when Mr. Burrus asked for them — otherwise she answers herself.
             // His team only when he made clear he wants it (owner, 2026-12-11): the code cases here, his meaning on the server.
-            if(!relayAllowed(text,targetId,pid,ask)&&!(relayNeedsJudgment(text,targetId,pid)&&await teamIntent(pid,targetId,text,String((hist.filter(m=>m.role==='assistant'&&typeof m.content==='string').slice(-1)[0]||{}).content||'')))){injections.push(`RELAY_TO "${targetId}": not sent — Mr. Burrus didn't ask you to bring ${target.name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`);continue;}
+            const wants=relayAllowed(text,targetId,pid,ask)?'yes':relayNeedsJudgment(text,targetId,pid)?await teamIntent(pid,targetId,text,String((hist.filter(m=>m.role==='assistant'&&typeof m.content==='string').slice(-1)[0]||{}).content||'')):'no';
+            if(wants==='unsure'){injections.push(`RELAY_TO "${targetId}": not sent yet — it isn't clear whether he wants ${target.name} brought in or is only talking about them. Answer what you can yourself, then ask him that one question in your own words, naming ${target.name}. Don't say anything was sent.`);continue;}
+            if(wants!=='yes'){injections.push(`RELAY_TO "${targetId}": not sent — Mr. Burrus didn't ask you to bring ${target.name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`);continue;}
             toolLabel=`◇ asking ${target.name}…`;
             setRelayBusy(s=>{const n=new Set(s);n.add(targetId);return n;});
             try{

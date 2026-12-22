@@ -1,4 +1,4 @@
-import{emotionFor,isFlat,stripCues,cuedFor,ARA_VOICE,ARA_SCRIPT,ARA_LONG_CHARS,araLongHint,speakNames,noWhisper}from './voiceCues';
+import{emotionFor,isFlat,stripCues,cuedFor,ARA_VOICE,ARA_SCRIPT,ARA_LONG_CHARS,araLongHint,speakNames,noWhisper,wordsOnly}from './voiceCues';
 import{loadKeys,loadBackend,loadGoogleToken}from './keyStore';
 import{getPersonaMemory,getMemoriesByPersona,savePersonaMemory,getHudState,getTasks,trackApiUsage,getCustomPrompt,getUpcomingDates,getSetting}from './database';
 import*as FileSystem from 'expo-file-system';
@@ -28,18 +28,14 @@ async function aiRoute(provider,localKey,label){
   if(!localKey)throw new Error(`No ${label} API key. Add one in Settings → KEYS, or connect a backend in Settings → BACKEND.`);
   return{base:AI_BASE[provider],auth:AI_KEYHDR[provider](localKey)};
 }
-// The Grok routes to try, in order. With a backend linked, text turns go
-// through the server's own XAI_API_KEY (a Replit Secret) — a DIFFERENT key from
-// the one in Settings → KEYS, which the realtime voice socket always uses. If
-// those two keys belong to different xAI teams, voice works while text says
-// the team is out of credits. So: every error names which key it came from,
-// and a billing/credit refusal on the server key retries once on the app key.
+// Where Grok calls go: the linked server, on his Grok subscription. A key saved in Settings is only used with no server linked at all.
 const XAI_BILLING_ERR=/credit|spending limit|billing|balance|payment|insufficient|exhausted/i;
 async function grokRoutes(localKey){
   const be=await loadBackend();
   const routes=[];
-  if(be)routes.push({base:be.url+'/ai/xai',auth:{Authorization:'Bearer '+be.token},via:'server key (backend XAI_API_KEY)'});
-  if(localKey)routes.push({base:AI_BASE.grok,auth:AI_KEYHDR.grok(localKey),via:'app key (Settings → KEYS)'});
+  // With the server linked, Grok is his subscription there and nothing else (owner, 2026-12-21: "take out the grok api").
+  if(be)routes.push({base:be.url+'/ai/xai',auth:{Authorization:'Bearer '+be.token},via:'your Grok subscription'});
+  else if(localKey)routes.push({base:AI_BASE.grok,auth:AI_KEYHDR.grok(localKey),via:'app key (Settings → KEYS)'});
   if(!routes.length)throw new Error('No Grok API key. Add one in Settings → KEYS, or connect a backend in Settings → BACKEND.');
   return routes;
 }
@@ -132,7 +128,8 @@ PINNING: when he tells you something that matters over the next few days — a t
 Only when seeing or editing the thing is the point — not for a passing mention. One surface per reply.]`;
   sys+=`\n\n[WEB: You can search the live web with [SEARCH_WEB: query] (max 1 per turn) — the result comes back before you reply. Use it only when the answer really turns on something current that you can't know: today's price, a recent event, a just-released product, a fast-moving number, current weather/forecast for a place. Never guess or answer from memory on any of those — search. For general knowledge, or in quick back-and-forth conversation, just answer directly — a search adds a noticeable delay before you can speak, so it must be worth it. Don't mention the mechanism; weave in what you find with source names.]`;
   sys+=`\n\n[DEEP RESEARCH: for a long, thorough, cited report on something in your lane — ONLY when Mr. Burrus explicitly asks you to "do deep research" / "a deep dive" / "the full research". Putting the literal tag [DEEP_RESEARCH: the question or topic] in your reply is the ONLY thing that starts a job — writing "I'll start deep research on that" without the tag does nothing and leaves him waiting, so when he asks, the tag goes in that same reply. It runs on Claude with live web search — around a dozen searches across angles, several minutes, one job at a time, keep the app open; the finished brief lands back in this chat and is saved as a Note. Not for quick facts — that's [SEARCH_WEB]. One [DEEP_RESEARCH] per turn.]`;
-  if(personaId==='jarvis'||personaId==='ara')sys+=`\n\n[YOUR BROWSER: emit [BROWSE: the task, in full] to use your own real web browser in the cloud — open sites, search, read, click, fill in forms, with your own saved logins. Use it when he says to go on a site, open a page or link, click through, or fill something in; a quick fact is [SEARCH_WEB] instead. The result comes back to you this turn and a screenshot goes to him on Telegram. Before anything that acts in the world (sending, posting, connecting, buying, booking, deleting) it stops and asks: put the question to him, and when he answers run [BROWSE] again with the same task — his reply is what approves it. A minute or several. One per turn. Report only what it found.]`;
+  if(personaId==='pulse')sys+=`\n\n[YOUR BROWSER: emit [BROWSE: which numbers, on which page or account] to look at numbers on a real web page (analytics, profiles, dashboards). It only reads: it can't post, message, follow, edit, save or sign in. Give each number exactly as shown with its date range, and say which ones weren't shown. One per turn.]`;
+  if(['jarvis','ara','selene'].includes(personaId))sys+=`\n\n[YOUR BROWSER: emit [BROWSE: the task, in full] to use your own real web browser in the cloud — open sites, search, read, click, fill in forms, with your own saved logins. Use it when he says to go on a site, open a page or link, click through, or fill something in; a quick fact is [SEARCH_WEB] instead. The result comes back to you this turn and a screenshot goes to him on Telegram. Before anything that acts in the world (sending, posting, connecting, buying, booking, deleting) it stops and asks: put the question to him, and when he answers run [BROWSE] again with the same task — his reply is what approves it. A minute or several. One per turn. Report only what it found.]`;
   sys+=`\n\n[TRANSCRIBE A VIDEO: emit [TRANSCRIBE: <link>] for the full transcript, with timestamps, of a YouTube, Instagram (reel, post, IGTV), TikTok or Google Drive video. It runs on the server in the background: the transcript is saved to his Drive as "Transcript — <title>" and sent to him on Telegram, usually within a minute or two for a short video. Tell him it's on its way, never what it says until you've read it ([READ_NOTE: Transcript — <title>] once it's in). One per turn.]`;
   sys+=`\n\n[WATCH A VIDEO: emit [WATCH_VIDEO: <url> | <what to look for>] to hand a video off to the watch agent — a YouTube / TikTok / Instagram / X / Facebook / Vimeo link, a Google Drive share link, or a direct file link. The second field is optional but nearly always worth giving: the specific question or angle — the hook, the structure, why it retains, how they'd do a competing version, a direct question. It runs async: the agent downloads the video, transcribes it, detects the cuts, and does a real vision pass over sampled frames, then brings back a written breakdown (hook, beat-by-beat structure, retention devices, strengths/weaknesses, what to steal, and a direct answer to the focus) plus a full report link. It does NOT come back instantly — a few minutes. Tell Mr. Burrus it's queued and that you'll bring him what it found. One [WATCH_VIDEO] per turn. This is a deeper read than the frames the app samples inline when he attaches a video to chat — use it when the video is worth actually studying.]`;
   if(personaId==='wire'){
@@ -219,8 +216,8 @@ ${personaId==='ara'?` EMAIL: [READ_EMAIL] | [SEND_EMAIL: to | subject | body] (M
     const g=PERSONA_GENDER[personaId];
     if(g)sys+=`\n\n[YOU: you are ${g==='f'?'a woman — she/her':'a man — he/him'}. The other personas' genders are in the roster below; always use the right pronouns for each of them.]`;
     const roster=PERSONA_LIST.filter(x=>x.id!==personaId).map(x=>` - ${x.name} (${x.id}) — ${x.role}${pronounsOf(x.id)?` · ${pronounsOf(x.id)}`:''}`).join('\n');
-    if(roster&&personaId==='ara')sys+=`\n\n[THE EMPIRE — you coordinate the team, but only when he wants it: you never pull a teammate in on your own (his standing order, 2026-12-11). When he names a persona, asks for the team or a hand-off, tells you to have someone do something, or says yes to your offer, send it with [RELAY_TO: id | the full instruction, every detail he gave]; when he clearly wants the team on it he doesn't have to name anyone (WHO OWNS WHAT: ${ARA_ROUTE}). Otherwise you do it yourself with your own tags (notes, tasks, calendar, email, reminders, the HUD) or answer it yourself; if it really needs a teammate's live tools, say so in one line and offer to ask them. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. To take T.A.L.O.N. off the live account, emit [TRADE_ACCOUNT: demo] yourself instead of relaying. Several jobs → several RELAY_TO tags in one reply. A relay is synchronous: the app asks them and hands you their real answer and receipts in this same turn — report what they actually did. This overrides any hand-off instruction elsewhere in your prompt.\n${roster}\n]`;
-    else if(roster)sys+=`\n\n[THE EMPIRE — the other personas who serve Mr. Burrus alongside you. Know them and refer to them by name. YOUR CHAT STAYS YOURS (his standing order, 2026-12-11): you never bring a teammate in on your own, and a topic touching someone's lane is not a reason to. Use [RELAY_TO: id | exactly what you need, every detail he gave] only when he makes clear he wants them (he names them, asks for the team or a hand-off, tells you to have someone do it, or says yes when you offered), or when you are carrying a step of a job he already put the team on. Otherwise answer from your own lane and tools; if a piece really belongs to someone else, say who in one line and offer to bring them in. His calendar and email are A.R.A.'s alone and only T.A.L.O.N. trades: when he asks you for those, passing it to them is doing what he asked. BATMAN and DOOM speak only when he speaks to them. WHO OWNS WHAT (for when he asks): ${ARA_ROUTE}. Anything that sends, posts, buys, deletes or trades still waits for his OK. This overrides any hand-off instruction elsewhere in your prompt. A relay is synchronous: the app actually asks them and hands you their real answer back in this same turn before you respond to Mr. Burrus — so ask a complete, specific question (not "I'll check with X and get back to you"), then use what they say. Don't guess at what another persona would say: when he wants their answer, relay and wait for it; when he hasn't asked for them, say it's theirs to answer and offer to ask.\n${roster}\n]`;
+    if(roster&&personaId==='ara')sys+=`\n\n[THE EMPIRE — you coordinate the team, but only when he wants it: you never pull a teammate in on your own (his standing order, 2026-12-11). When he asks for a persona or the team, tells you to have someone do something, or says yes to your offer, send it with [RELAY_TO: id | the full instruction, every detail he gave]; when he clearly wants the team on it he doesn't have to name anyone (WHO OWNS WHAT: ${ARA_ROUTE}). Otherwise you do it yourself with your own tags (notes, tasks, calendar, email, reminders, the HUD) or answer it yourself; if it really needs a teammate's live tools, say so in one line and offer to ask them. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. To take T.A.L.O.N. off the live account, emit [TRADE_ACCOUNT: demo] yourself instead of relaying. Several jobs → several RELAY_TO tags in one reply. Talking ABOUT a teammate is not asking for them (his order, 2026-12-21): when he brings one up, says how they are doing, praises or complains, you talk with him about them yourself, honestly, from what you know and the records; never message them, never answer as them, never offer to fetch them unless he wants something from them. A relay is synchronous: the app asks them and hands you their real answer and receipts in this same turn — report what they actually did. This overrides any hand-off instruction elsewhere in your prompt.\n${roster}\n]`;
+    else if(roster)sys+=`\n\n[THE EMPIRE — the other personas who serve Mr. Burrus alongside you. Know them and refer to them by name. YOUR CHAT STAYS YOURS (his standing order, 2026-12-11): you never bring a teammate in on your own, and a topic touching someone's lane is not a reason to. Use [RELAY_TO: id | exactly what you need, every detail he gave] only when he makes clear he wants them (he asks for them, the team or a hand-off, tells you to have someone do it, or says yes when you offered), or when you are carrying a step of a job he already put the team on. Talking ABOUT a teammate is not asking for them (his order, 2026-12-22, for every persona): when he brings one up, praises or complains, you talk with him about them yourself, honestly, from what you know and the records; you don't message them, answer as them or offer to fetch them. Otherwise answer from your own lane and tools; if a piece really belongs to someone else, say who in one line and offer to bring them in. His calendar and email are A.R.A.'s alone and only T.A.L.O.N. trades: when he asks you for those, passing it to them is doing what he asked. BATMAN and DOOM speak only when he speaks to them. WHO OWNS WHAT (for when he asks): ${ARA_ROUTE}. Anything that sends, posts, buys, deletes or trades still waits for his OK. This overrides any hand-off instruction elsewhere in your prompt. A relay is synchronous: the app actually asks them and hands you their real answer back in this same turn before you respond to Mr. Burrus — so ask a complete, specific question (not "I'll check with X and get back to you"), then use what they say. Don't guess at what another persona would say: when he wants their answer, relay and wait for it; when he hasn't asked for them, say it's theirs to answer and offer to ask.\n${roster}\n]`;
     if(personaId==='ara'){
       sys+=`\n\n[REMINDERS: when Mr. Burrus says "remind me…", emit [REMIND_ME: what to remind him | YYYY-MM-DD HH:MM] — a real notification on his phone at that time (24h clock, his Eastern time; "+20m" / "+2h" also work). Work out the exact time from the current time above. The tag is what sets it — never say a reminder is set without it.]`;
       sys+=`\n\n[THE FIRM — client & project delivery. When Mr. Burrus brings you a project (a client website, a launch, a course, a brand) you run it as coordinator: scope it, delegate it, pull the pieces together, keep him in the loop.
@@ -885,34 +882,9 @@ export async function deepResearchPoll(id){
 let lastTtsFailReason=null;
 export function getLastTtsFailReason(){return lastTtsFailReason;}
 
-// A.R.A.'s reply -> what she'll actually say out loud: her Grok brain writes it
-// in her voice (flirty, emotion cues in) for ElevenLabs to perform. Falls back
-// to the reply itself. Server twin: araScript() in server/personaVoice.js.
-export async function araSpokenScript(text,{userText='',convo=''}={},signal=null){
-  try{
-    const k=await ensureKeys();
-    const{getPersona,PERSONA_LIST,pronounsOf}=await import('../personas/personas');
-    let base=getPersona('ara').system;
-    try{base=(await getCustomPrompt('ara'))||base;}catch{}
-    // Who's who: a report she's passing on belongs to whoever it opens with.
-    const team=PERSONA_LIST.filter(x=>x.id!=='ara').map(x=>` - ${x.name} (${x.id}) — ${x.role}${pronounsOf(x.id)?` · ${pronounsOf(x.id)}`:''}`).join('\n');
-    const sys=`${ARA_VOICE}\n\n${base}\n\n[THE TEAM, for who's who and their pronouns:\n${team}\n]\n\n${ARA_SCRIPT}`;
-    // Her mood, faded to now (server/araMood.js): it colors her voice too.
-    let mood='';try{const{araMoodLine}=await import('./sharedDesk');mood=await araMoodLine();}catch{}
-    const user=(mood?`${mood}\n\n`:'')+(convo?`Recent conversation:\n${convo}\n\n`:'')+(userText?`Mr. Burrus just said: "${userText}"\n\n`:'')+araLongHint(text)+`What you want to get across (notes, not a script):\n${cuedFor(text)}`;
-    const out=await withGrokRoutes(k?.grok,async({base:url,auth})=>{
-      const res=await fetch(url+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...auth},signal,
-        body:JSON.stringify({model:'grok-4',max_tokens:String(text||'').length>ARA_LONG_CHARS?2200:1200,messages:[{role:'system',content:sys},{role:'user',content:user}]})});
-      if(!res.ok)throw new Error(`Grok error: ${(await res.text()).substring(0,100)}`);
-      const d=await res.json();
-      if(d.usage)trackApiUsage('grok',d.usage.prompt_tokens||0,d.usage.completion_tokens||0).catch(()=>{});
-      return d.choices?.[0]?.message?.content||'';
-    });
-    const script=String(out||'').replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g,'').replace(/[*#`_]/g,'').trim();
-    if(script)return script;
-  }catch(e){if(e?.name==='AbortError')throw e;console.warn('ara script failed:',e?.message);}
-  return text;
-}
+// A.R.A.'s reply -> what she says out loud: exactly what she wrote (owner, 2026-12-21: "I want her to read the text how it is"). No AI pass:
+// it added cues the voice read out loud ("strict", "annoyed", "cool"). Server twin: araScript() in server/personaVoice.js.
+export async function araSpokenScript(text){return wordsOnly(noWhisper(String(text||'').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*#`_>]/g,'')));}
 
 // Voice ladder: ElevenLabs' expressive real-time v4 first — it performs the
 // [laughs]/[sighs] cues personas write (voiceCues.js) and runs at lower
@@ -934,7 +906,7 @@ export async function textToSpeech(text,voiceId,personaName,opts={}){
   if(!voiceId){lastTtsFailReason='persona has no voice id configured';return null;}
   // Command tags out (always UPPERCASE); lowercase voice cues stay for v4.
   const isAra=/^a\.?r\.?a\.?$/i.test(String(personaName||''));
-  const withCues=(isAra?noWhisper:(x)=>x)(speakNames(cuedFor(text))).replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g,'').replace(/[*#`]/g,'').trim().substring(0,opts.maxChars||2000);
+  const withCues=(isAra?(x)=>wordsOnly(noWhisper(x)):(x)=>x)(speakNames(cuedFor(text))).replace(/\[[A-Z][A-Z0-9_]*(?::[^\]]*)?\]/g,'').replace(/[*#`]/g,'').trim().substring(0,opts.maxChars||2000);
   if(!stripCues(withCues))return null;
   const flat=isFlat(personaName);
   // opts.live (GO LIVE): the fast model with stitching only, steadier, so pieces of one

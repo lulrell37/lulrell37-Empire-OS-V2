@@ -25,7 +25,7 @@ import LiveAudioStream from 'react-native-live-audio-stream';
 import{playOpts,speechRate}from './voiceSpeed';
 import{Audio}from 'expo-av';
 import*as FileSystem from 'expo-file-system';
-import{loadKeys}from './keyStore';
+import{loadBackend}from './keyStore';
 import{personaSystemPrompt,queryMemory,fixNames,textToSpeech,getLastTtsFailReason}from './aiService';
 import{getPersona}from '../personas/personas';
 import*as Speech from 'expo-speech';
@@ -400,7 +400,7 @@ async function runTool(name,args){
 // state is one of 'connecting' | 'listening' | 'speaking' | 'stopped'
 // persona: any roster id ('ara' by default). who + instructions: someone he met in the city (GameScreen's phone calls).
 // history: the last lines of their chat, so the call picks up from it.
-export const liveReady=async()=>{try{return !!(await loadKeys())?.grok;}catch{return false;}};
+export const liveReady=async()=>{try{return !!(await loadBackend());}catch{return false;}};
 export async function startAraLive(opts={}){
   const{onState,onUserText,onAraText,onError,persona='ara',who=null,history=''}=opts;
   await stopAraLive(); // clean slate — only one live session at a time
@@ -410,8 +410,9 @@ export async function startAraLive(opts={}){
   line={persona:who?'':persona,name:who?who.name:pers.name,voiceId:who?null:pers.elevenlabsVoiceId,who};
   muted=false;stateCb=onState;
   const isAra=line.persona==='ara';
-  const keys=await loadKeys();
-  if(!keys?.grok)throw new Error('Grok API key needed for a live call. Add one in Settings.');
+  // His Grok subscription, signed in on the server: no API key on the phone is used (owner, 2026-12-21).
+  const{grokLiveToken}=await import('./sharedDesk');
+  const grokToken=await grokLiveToken();
   {const{status}=await Audio.requestPermissionsAsync();if(status!=='granted')throw new Error('Microphone access is off for Empire OS (phone Settings › Apps › Empire OS › Permissions).');}
   onState?.('connecting');
   eleven=true; // her ElevenLabs voice only (2026-11-27): Grok's audio is never played
@@ -422,15 +423,14 @@ export async function startAraLive(opts={}){
   callUsage=liveAudio==='call_natural'?'media':'voice';
   if(callAudio)await callAudio.setCallMode(true).catch(()=>{});
   cancelAll();
-  let mood='';if(isAra)try{const{araMoodLine}=await import('./sharedDesk');mood=await araMoodLine();}catch{}
   const baseInstructions=who?String(opts.instructions||'')+LIVE_RULES+history:!isAra?(await personaSystemPrompt(persona))+LIVE_COMMANDS+LIVE_RULES+history:ARA_VOICE+'\n\n'+(await personaSystemPrompt('ara'))+ARA_LIVE+history
   const callStart=Date.now();
-  const instructions=baseInstructions+(mood?'\n\n'+mood:'');
+  const instructions=baseInstructions;
   if(mine!==startSeq)throw new Error('cancelled'); // hung up while it was getting ready
   return new Promise((resolve,reject)=>{
     const socket=new WebSocket(
       'wss://api.x.ai/v1/realtime?model=grok-voice-latest',
-      ['realtime','openai-insecure-api-key.'+keys.grok,'openai-beta.realtime-v1'],
+      ['realtime','openai-insecure-api-key.'+grokToken,'openai-beta.realtime-v1'],
     );
     ws=socket;
     let sessionReady=false;
@@ -467,7 +467,7 @@ export async function startAraLive(opts={}){
               streamStarted=true;
             }catch(err){onError?.(err);reject(err);return;}
             listening=true;onState?.('listening');
-            if(!line.who)startLiveUpdates(socket,callStart,mood,(m)=>baseInstructions+(m?'\n\n'+m:''));
+            if(!line.who)startLiveUpdates(socket,callStart);
             resolve({stop:stopAraLive});
           }
           break;
@@ -619,12 +619,9 @@ export async function startAraLive(opts={}){
 }
 
 // While the call runs: new pass-offs come into the conversation as system notes (no
-// answer forced, so she never talks over him because of one), and a changed mood
-// updates her instructions (owner, 2026-11-27: "she has the memory of stuff passed to
-// her while on call updated in real time and also the mood thing?").
-function startLiveUpdates(socket,callStart,mood0,withMood){
+// answer forced, so she never talks over him because of one; owner, 2026-11-27).
+function startLiveUpdates(socket,callStart){
   const seen=new Set();
-  let mood=mood0;
   const send=(o)=>{if(ws===socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(o));};
   liveTimers.push(setInterval(async()=>{
     try{
@@ -639,23 +636,14 @@ function startLiveUpdates(socket,callStart,mood0,withMood){
       }
     }catch{}
   },20000));
-  if(line.persona==='ara')liveTimers.push(setInterval(async()=>{
-    try{
-      const{araMoodLine}=await import('./sharedDesk');
-      const m=await araMoodLine();
-      // Only a real change (mood or a whole point of level), not every tick of the fade.
-      const key=(x)=>{const r=/MOOD RIGHT NOW: (\w+)[^(]*\((\d+)/.exec(x||'');return r?`${r[1]}:${r[2]}`:'steady';};
-      if(m&&key(m)!==key(mood)){mood=m;send({type:'session.update',session:{instructions:withMood(m)}});}
-    }catch{}
-  },30000));
 }
 
 // How long he has to be quiet before the answer starts. 1500 was most of the wait; if he was only taking a breath, talking again
 // stops the answer at once (barge-in) and Grok still has everything he said.
 const SILENCE_MS=650;
 let startSeq=0;
-// A.R.A.'s own (in the base instructions, so a mood update mid-call keeps it)
-const ARA_LIVE=`\n\n[LIVE VOICE CALL: you are on a real-time voice call with Mr. Burrus — everything is spoken and heard live, not read. Talk naturally and conversationally, short turns, the way a person on a call does. Keep HER VOICE from the top the whole call — sultry, seductive, slightly flirty and a touch unhinged, unhurried, feeling it out loud — never a flat read. Don't write bracketed voice cues here — just do it with your voice. Everything you can do in chat works here through the run_command tool: put the exact command tag(s) you'd write in chat and it runs for real (calendar, email, notes, tasks, reminders, hand-offs to the team, T.A.L.O.N.'s orders, news, research, your mood). When he asks you to do something, do it right then, like a real assistant on the phone: say a quick line first ("on it", "one sec", "let me check"), call run_command, then tell him how it went from the result. Several things at once go in one run_command. Never say something is done unless run_command's result shows it. read_hud and query_memory are there too — use them instead of guessing. While the call runs, pass-offs that go to him come into this conversation as notes from the system (not him speaking): you know them, mention one only if it matters or he asks. Your mood updates during the call too. If you hear "Aura", that's him saying your name — A.R.A. — never correct him or ask who Aura is. Say every persona's name as a name — Talon, Jarvis, Selene, Aisha — never spelled out letter by letter. When you pass on what another persona told you, it's theirs: "Talon says he…", never as your own and never as if he said it.]`;
+// A.R.A.'s own
+const ARA_LIVE=`\n\n[LIVE VOICE CALL: you are on a real-time voice call with Mr. Burrus — everything is spoken and heard live, not read. Talk naturally and conversationally, short turns, the way a person on a call does. Keep HER VOICE from the top the whole call — sultry, seductive, slightly flirty and a touch unhinged, unhurried, feeling it out loud — never a flat read. Don't write bracketed voice cues here — just do it with your voice. Everything you can do in chat works here through the run_command tool: put the exact command tag(s) you'd write in chat and it runs for real (calendar, email, notes, tasks, reminders, hand-offs to the team, T.A.L.O.N.'s orders, news, research). When he asks you to do something, do it right then, like a real assistant on the phone: say a quick line first ("on it", "one sec", "let me check"), call run_command, then tell him how it went from the result. Several things at once go in one run_command. Never say something is done unless run_command's result shows it. read_hud and query_memory are there too — use them instead of guessing. While the call runs, pass-offs that go to him come into this conversation as notes from the system (not him speaking): you know them, mention one only if it matters or he asks. If you hear "Aura", that's him saying your name — A.R.A. — never correct him or ask who Aura is. Say every persona's name as a name — Talon, Jarvis, Selene, Aisha — never spelled out letter by letter. When you pass on what another persona told you, it's theirs: "Talon says he…", never as your own and never as if he said it.]`;
 const LIVE_RULES='\n\n[LIVE VOICE CALL: you are on a real-time phone call with him: everything is spoken and heard, nothing is read. Answer the way a person on the phone does: straight away, one to three short sentences, the answer first, then let him talk. No lists, headings, links, stage directions or bracketed cues. His words come from speech-to-text, so read past small mistakes. Say persona names as names (Talon, Jarvis, Selene), never spelled out.]';
 const LIVE_COMMANDS="\n\n[ON THIS CALL your command tags work only through the run_command tool: put the exact tag(s) you would write in chat and they run for real. Never say a tag out loud. When he asks for something, say a few quick words first (\"on it\", \"let me check\"), call run_command, then tell him how it went from the result. Never say something is done unless the result shows it. read_hud and query_memory are there too: use them instead of guessing.]";
 
