@@ -104,6 +104,12 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
   const dye = (p, name) => ({ ...p, options: [{ ...OPT[0], values: [{ id: 1, title: 'White' }, { id: 2, title: name }] }, OPT[1]] });
   const odd = (title, name) => S.productsFor(basic, [...shop.slice(0, 3), dye(product('new', title, ['Black'], cams), name)]).find((x) => x.p.id === 'new');
   assert.strictEqual(odd('Blessed Visionary Pink Tee Gray Head', 'Azalea').back, 'Gray'); assert.strictEqual(odd('Blessed Visionary Basic Tee Gray Head', 'Sport Grey').back, 'Gray'); assert.ok(!odd('Blessed Visionary Basic Gray Tee', 'Sport Grey'), 'a gray shirt is not a gray head');
+  // As Printify tags that blank ("Crew neck" and all), and with a hole in its list: still the Basic Tee, never a hoodie. A real sweatshirt still is one.
+  const TAGS = ['Cotton', 'Crew neck', 'DTG', "Men's Clothing", 'Regular fit', 'T-shirts', 'Unisex'];
+  for (const t of ['Blessed Visionary Basic Tee Gray Head', 'Blessed Visionary Black Tee Gray Head', 'Blessed Visionary Basic Tee Black Gray Head', 'Blessed Visionary Black T-Shirt - Gray Head', 'Blessed Visionary Black Tee (Gray Head Back Print)']) { const g = product('new', t, ['Black'], cams, { tags: TAGS }); assert.strictEqual((S.productsFor(basic, [...shop.slice(0, 3), g]).find((x) => x.p.id === 'new') || {}).back, 'Gray', t); }
+  assert.strictEqual(S.kindOf({ title: 'Blessed Visionary Faith', tags: ['Crew neck', 'Sweatshirts'] }), 'hoodie'); assert.strictEqual(S.kindOf({ title: 'Blessed Visionary Hoodie Gray Head', tags: TAGS }), 'hoodie'); assert.strictEqual(S.kindOf({ title: 'Blessed Visionary Lion Head Mug' }), 'accessory');
+  const hole = product('gg', 'Blessed Visionary Basic Tee Green Head', ['White', 'Black'], cams); hole.variants.unshift(null); assert.ok(with1(hole).variants.some((v) => v.color === 'White' && v.back === 'Green'));
+  const group = product('g', 'Blessed Visionary Faith Tee', ['White', 'Black'], []); group.images = [{ src: 'https://images.printify.com/custom/both.jpg', variant_ids: [100, 200] }]; assert.ok(S.shape(group).variants.every((v) => !v.image));
   const two = S.unlisted([basic], [...shop.slice(0, 3), product('r', 'Blessed Visionary Black Tee Red Head', ['Black'], cams), product('b', 'Blessed Visionary White Tee Blue Head', ['White'], cams)]); assert.deepStrictEqual(two.map((x) => x.sh.title.match(/Red|Blue/)[0]).sort(), ['Blue', 'Red']);
 
   // 3. Both colors in one product (Mark 11:24), photos tagged wrong, with both colors, or not at all: the address says what is drawn.

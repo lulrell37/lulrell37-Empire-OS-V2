@@ -76,13 +76,13 @@ const KIND_WORDS = [
   ['accessory', /\b(mugs?|cups?|tumblers?|bottles?|hats?|caps?|beanies?|totes?|bags?|backpacks?|stickers?|magnets?|journals?|notebooks?|posters?|canvas|pillows?|blankets?|socks|keychains?|mouse ?pads?|accessor(?:y|ies))\b/i],
 ];
 function kindOf(p) {
-  const title = String((p && p.title) || '').replace(/[\s,|(–—-]*\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown)\)?\s*$/i, '').trim();
+  const title = String((p && p.title) || '').replace(/[\s,|(–—-]*\b[a-z]+[ -]heads?(\s+(back\s+)?print)?\)?\s*$/i, '').replace(/[\s,|(–—-]*\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown)\)?\s*$/i, '').trim();
   // The LAST product word is what it is ("Hoodie Season Tee" is a tee, "Hooded Blanket" a blanket). One in the middle can be
   // part of the design ("In Case You Forgot", "My Cup Runneth Over"), so there Printify's own tags are asked first.
   let last = null;
   for (const [k, re] of KIND_WORDS) for (const m of title.matchAll(new RegExp(re.source, 'gi'))) { const end = m.index + m[0].length; if (!last || end > last.end) last = { k, end }; }
   if (last && last.end === title.length) return last.k;
-  const tags = (Array.isArray(p && p.tags) ? p.tags : []).map(String);
+  const tags = (Array.isArray(p && p.tags) ? p.tags : []).map(String).filter((t) => !/^\s*crew ?necks?\s*$/i.test(t)); // Printify tags its plain tee "Crew neck"; a sweatshirt is tagged as one too
   for (const [k, re] of KIND_WORDS) if (tags.some((t) => re.test(t))) return k;
   if (last) return last.k;
   const sizes = (Array.isArray(p && p.options) ? p.options : []).filter((o) => /size/i.test(String(o.type || o.name || ''))).flatMap((o) => o.values || []);
@@ -176,6 +176,7 @@ function shape(p) {
     const r = rankImg(i.src);
     if (r >= 9) continue;
     const drawn = drawnIn(i.src);
+    if (!drawn && new Set(i.variant_ids.map((id) => colorOf(Number(id))).filter(Boolean)).size > 1) continue; // both colors in one picture: neither's own
     for (const id of i.variant_ids) {
       const n = Number(id);
       if (!enabled.has(n) || (drawn && colorById.get(n) && drawn !== colorById.get(n))) continue;
@@ -274,7 +275,7 @@ const headColor = (t) => { const m = String(t || '').match(/\b(white|black|gr[ae
 // The product with only some of its colors for sale.
 function onlyColors(p, colors) {
   const off = new Set(shape(p).variants.filter((v) => !colors.includes(v.color)).map((v) => v.id));
-  return { ...p, variants: p.variants.map((v) => (off.has(Number(v.id)) ? { ...v, is_enabled: false } : v)) };
+  return { ...p, variants: p.variants.map((v) => (v && off.has(Number(v.id)) ? { ...v, is_enabled: false } : v)) };
 }
 // The looks a product brings to a card: one per color, with its back print.
 const looksOf = (p, back = '') => { const s = shape(p); return !s ? [] : (s.colors.length ? s.colors : ['']).map((c) => `${String(c).toLowerCase()}|${back}`); };
