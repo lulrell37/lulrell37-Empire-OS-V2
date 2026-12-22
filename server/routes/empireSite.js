@@ -91,7 +91,8 @@ const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]
 // so the form can't be used to send someone else spam through his account; one
 // confirmation per address a day and CONFIRM_PER_DAY in all keep it that way.
 const CONFIRM_PER_DAY = Number(process.env.EMPIRE_CONFIRM_PER_DAY) || 150;
-const confirmed = { day: '', count: 0, sent: new Set() };
+const NEWS_PER_DAY = Number(process.env.EMPIRE_NEWS_CONFIRM_PER_DAY) || 200; // its own, so a rush of sign-ups never uses up the contact form's (Gmail stops at 500 a day)
+const confirmed = { day: '', count: 0, news: 0, sent: new Set() };
 const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 function confirmationFor(lead) {
   if (lead.kind === 'newsletter') {
@@ -115,17 +116,18 @@ async function sendConfirmation(lead, deps = {}) {
   const to = String(lead.email || '').toLowerCase();
   if (!to || !PLAIN_EMAIL.test(to)) return 'skipped';
   const day = new Date().toISOString().slice(0, 10);
-  if (confirmed.day !== day) { confirmed.day = day; confirmed.count = 0; confirmed.sent = new Set(); }
-  const key = `${lead.kind === 'newsletter' ? 'newsletter' : 'contact'}:${to}`; // one of each a day
-  if (confirmed.sent.has(key)) return 'already';
-  if (confirmed.count >= CONFIRM_PER_DAY) { console.error('empire site failed: confirmation email: daily cap reached'); return 'cap'; }
-  confirmed.sent.add(key); confirmed.count++;
+  if (confirmed.day !== day) { confirmed.day = day; confirmed.count = 0; confirmed.news = 0; confirmed.sent = new Set(); }
+  // A contact form gets one a day; the newsletter's is one per sign-up, and the list itself knows who is still owed it.
+  const news = lead.kind === 'newsletter', key = `${news ? 'newsletter' : 'contact'}:${to}`, n = news ? 'news' : 'count';
+  if (!news && confirmed.sent.has(key)) return 'already';
+  if (confirmed[n] >= (news ? NEWS_PER_DAY : CONFIRM_PER_DAY)) { console.error('empire site failed: confirmation email: daily cap reached'); return 'cap'; }
+  confirmed.sent.add(key); confirmed[n]++;
   try {
     const send = deps.gmailSend || require('../google').gmailSend;
     await send({ to, ...confirmationFor(lead) });
     return 'sent';
   } catch (e) {
-    confirmed.sent.delete(key); confirmed.count--;
+    confirmed.sent.delete(key); confirmed[n]--;
     console.error('empire site failed: confirmation email:', e.message);
     return 'failed';
   }
@@ -150,9 +152,9 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     if (!list.clean(lead.email)) return res.status(400).json({ error: 'that email doesn\'t look right' });
     try { joined = await list.subscribe(lead.email, lead.page); } catch (e) {
       console.error('empire site failed: saving a newsletter sign-up:', e.message);
-      return res.status(503).json({ error: 'the list couldn\'t be reached just now' });
+      return res.status(503).json({ error: e.full ? 'a lot of people are signing up right now' : 'the list couldn\'t be reached just now' });
     }
-    if (!joined.isNew) return res.json({ ok: true }); // already on it: nothing to tell him, no second email
+    if (!joined.owed) return res.json({ ok: true }); // already on it, with its email: nothing to tell him, nothing to send
     lead.email = joined.email; lead.unsub = siteHome() ? `${siteHome()}/unsubscribe?t=${joined.token}` : '';
   } else try {
     const { upsertSyncRow, newId } = require('../syncStore');
@@ -164,8 +166,10 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     ? `📰 New daily newsletter sign-up on your Empire site: ${lead.email}`
     : `🏰 Someone filled out "${lead.topic || 'Contact me'}" on your Empire site:\n\nName: ${lead.name}${lead.email ? `\nEmail: ${lead.email}` : ''}${lead.phone ? `\nPhone: ${lead.phone}` : ''}${lead.message ? `\n\n"${lead.message}"` : ''}`;
   if (joined) { // what the page says next depends on whether the email really went
-    const how = await Promise.race([sendConfirmation(lead).catch(() => 'failed'), new Promise((ok) => setTimeout(ok, 10e3, 'slow').unref())]);
+    const going = sendConfirmation(lead).catch(() => 'failed').then(async (r) => { if (r === 'sent') await require('../newsletter').emailed(lead.email).catch((e) => console.error('empire site failed: noting a newsletter confirmation:', e.message)); return r; });
+    const how = await Promise.race([going, new Promise((ok) => setTimeout(ok, 10e3, 'slow').unref())]);
     res.json({ ok: true, ...(how === 'sent' ? { emailed: true } : how === 'failed' || how === 'cap' ? { emailed: false } : {}) });
+    if (!joined.isNew || !tellHim()) return;
   }
   try {
     const tg = require('../telegram');
@@ -181,6 +185,13 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
   sendConfirmation(lead).catch(() => {});
 });
 
+// One message to him per sign-up, but never a flood of them: past TELL_MAX in an hour the rest just go on the list.
+const TELL_MAX = 25;
+let told = { at: 0, n: 0 };
+function tellHim() {
+  if (Date.now() - told.at > 3600e3) told = { at: Date.now(), n: 0 };
+  return ++told.n <= TELL_MAX;
+}
 // This site's own address, from the server's settings only (a visitor's request can't choose what goes in an email).
 function siteHome() {
   if (process.env.EMPIRE_SITE_URL) return process.env.EMPIRE_SITE_URL.replace(/\/+$/, '');
@@ -246,4 +257,4 @@ router.get(/^\/(?:([a-z0-9-]+?)(?:\.html)?)?$/, (req, res, next) => {
 });
 router.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: '10m' }));
 
-module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl, sendConfirmation, confirmationFor, resetLimit: () => hits.clear() };
+module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl, sendConfirmation, confirmationFor, resetLimit: () => { hits.clear(); told = { at: 0, n: 0 }; } };

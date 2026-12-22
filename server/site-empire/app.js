@@ -62,6 +62,7 @@
   if (burger && menu) {
     burger.addEventListener('click', function () { setMenu(!document.body.classList.contains('open')); });
     document.addEventListener('click', function (e) { if (!e.target.closest('.burger') && (!e.target.closest('#topmenu') || e.target.closest('#topmenu a'))) setMenu(false); });
+    menu.addEventListener('focusout', function (e) { if (e.relatedTarget && !e.relatedTarget.closest('.top')) setMenu(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('open')) { setMenu(false); burger.focus(); } });
   }
   // The map ("Tour the Empire" on Home; Map in the menu and "Empire Map" in the footer of every page come here
@@ -69,11 +70,11 @@
   // (index.html), and the live 3D city (tour3d.js + Three.js) takes over when it is ready. If it can't run on
   // the device the picture simply stays, and works.
   var tour = document.getElementById('tourdlg');
-  var city = null, loading = false, waitingTap = null, modules = null;
+  var city = null, loading = false, modules = null;
   var smooth = function (e) { return e && typeof e.then === 'function'; };
   function flat(why) {
     if (!tour) return;
-    tour.classList.remove('ready'); tour.classList.add('flat'); waitingTap = null; city = null;
+    tour.classList.remove('ready'); tour.classList.add('flat'); city = null;
     var l = tour.querySelector('.tourlabels'); if (stillLabels && l && !l.querySelector('.st')) { l.innerHTML = stillLabels; if (tour.open) fitStill(); }
     if (window.console && why) console.warn('tour 3d:', why);
   }
@@ -119,6 +120,21 @@
     });
     return up;
   }
+  // Which building of the picture is at this point of the screen (tour-hit.js), or within a fingertip of it.
+  var hits = {};
+  function inPicture(x, y) {
+    var all = window.TOUR_HIT, s = tour.querySelector('.tourstage'); if (!all) return null;
+    var name = s.classList.contains('tall') ? 'tall' : 'wide', m = all[name], r = s.getBoundingClientRect();
+    if (!hits[name]) hits[name] = m.rows.split('/').map(function (row) { return row.replace(/(\D)(\d+)/g, function (_, c, n) { return new Array(+n + 1).join(c); }); });
+    var one = r.height / 100 * (parseFloat(s.style.getPropertyValue('--k')) || 1);
+    var cx = Math.floor((x - r.left - r.width / 2) / one + m.w / 2), cy = Math.floor((y - r.top - r.height / 2) / one + m.h / 2) - m.top;
+    var near = Math.max(1, Math.round(10 / one)), best = null, d = 1e9;
+    for (var j = -near; j <= near; j++) for (var i = -near; i <= near; i++) {
+      var c = (hits[name][cy + j] || '').charAt(cx + i), far = i * i + j * j;
+      if (c && c !== '.' && far < d && far <= near * near) { best = c; d = far; }
+    }
+    return best ? all.ids[best.charCodeAt(0) - 97] : null;
+  }
   function spreadStill() {
     var l = [].slice.call(tour.querySelectorAll('.tlabel.st')); if (!l.length) return;
     l.forEach(function (a) { a.style.removeProperty('--lift'); });
@@ -140,8 +156,6 @@
       city = c; window.__tour = city;
       tour.classList.add('ready');
       if (tour.open) city.play();
-      if (waitingTap && tour.open) city.tap(waitingTap.x, waitingTap.y); // tapped a building in the picture
-      waitingTap = null;
     }).catch(flat).then(function () { loading = false; });
   }
   function picture() { var i = new Image(); i.src = window.innerWidth < window.innerHeight ? 'tour-tall.webp' : 'tour-wide.webp'; return i; }
@@ -158,10 +172,12 @@
     if (img.decode) img.decode().then(begin, begin); else { img.onload = img.onerror = begin; }
   }
   if (tour) {
-    tour.addEventListener('close', function () { if (city) city.pause(); waitingTap = null; setHash(''); });
+    tour.addEventListener('close', function () { if (city) city.pause(); setHash(''); });
     window.addEventListener('resize', function () { if (tour.open) fitStill(); });
     tour.querySelector('.tourstage').addEventListener('click', function (e) {
-      if (!tour.classList.contains('ready') && !tour.classList.contains('flat') && !e.target.closest('a')) waitingTap = { x: e.clientX, y: e.clientY };
+      if (tour.classList.contains('ready') || e.target.closest('a')) return; // the live city takes its own taps
+      var id = inPicture(e.clientX, e.clientY), a = id && tour.querySelector('.tourlist a[data-b="' + id + '"]');
+      if (a) location.href = a.href;
     });
     tour.querySelectorAll('.tourlist a[data-b]').forEach(function (a) {
       a.addEventListener('mouseenter', function () { if (city) city.hover(a.getAttribute('data-b')); });

@@ -756,9 +756,11 @@ export async function start({ canvas, labels, onError, spread, go = (href) => { 
   };
   // a tap on a building goes straight to its page; true when there was one
   function tap(x, y) {
-    const rc = canvas.getBoundingClientRect();
-    mouse.set(((x - rc.left) / rc.width) * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1);
-    const id = pick();
+    const rc = canvas.getBoundingClientRect(); let id = null;
+    for (const [dx, dy] of [[0, 0], [0, -8], [0, 8], [-8, 0], [8, 0]]) { // a fingertip off a small building still means it
+      mouse.set(((x + dx - rc.left) / rc.width) * 2 - 1, -((y + dy - rc.top) / rc.height) * 2 + 1);
+      if ((id = pick())) break;
+    }
     if (id) go(PLACES.find((p) => p.id === id).href);
     return !!id;
   }

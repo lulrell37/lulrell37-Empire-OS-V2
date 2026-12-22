@@ -308,13 +308,13 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   assert.ok(app.includes('data-tour') && app.includes('tour3d.js') && app.includes("classList.add('flat')"), 'app.js opens the 3D tour and falls back to the list');
   assert.ok(!/(^|[^.\w])import\s*\(/.test(app.replace("'return import(u)'", '')), 'app.js has no bare import() an old browser would choke on (forms must keep working)');
 }
-const sent = [], list = new Set(); let listDown = false;
+const sent = [], list = new Set(), gotIt = new Set(); let listDown = false, mailDown = false;
 delete process.env.EMPIRE_SITE_URL; delete process.env.PUBLIC_URL; delete process.env.REPLIT_DOMAINS;
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === '../syncStore') return { upsertSyncRow: async (t, id, d) => { sent.push({ t, d }); }, newId: () => 'x' };
-  if (req === '../newsletter') return { ...load.call(this, req, parent, ...rest), subscribe: async (email) => { if (listDown) throw new Error('db down'); const isNew = !list.has(email); list.add(email); return { email: email.toLowerCase(), token: 'a'.repeat(40), isNew }; } };
-  if (req === '../google') return { gmailSend: async (m) => { sent.push({ mail: m }); } };
+  if (req === '../newsletter') return { ...load.call(this, req, parent, ...rest), subscribe: async (email) => { if (listDown) throw new Error('db down'); const isNew = !list.has(email); list.add(email); return { email: email.toLowerCase(), token: 'a'.repeat(40), isNew, owed: isNew || !gotIt.has(email) }; }, emailed: async (e) => { gotIt.add(e); } };
+  if (req === '../google') return { gmailSend: async (m) => { if (mailDown) throw new Error('google is out'); sent.push({ mail: m }); } };
   if (req === '../telegram') return { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t) => { sent.push({ t }); } }) };
   return load.call(this, req, parent, ...rest);
 };
@@ -398,6 +398,12 @@ const srv = app.listen(0, async () => {
     assert.deepStrictEqual([await r.json(), sent.length], [{ ok: true }, before], 'signing up twice: no second email, no second message to him');
     listDown = true; { const quiet = console.error; const said = []; console.error = (...a) => said.push(a.join(' ')); r = await post({ kind: 'newsletter', email: 'new@example.com' }); console.error = quiet;
       assert.ok(r.status === 503 && !(await r.json()).ok && sent.length === before && said.some((x) => /empire site failed: saving a newsletter sign-up/.test(x)), 'not saved = the visitor is told, no email claims otherwise, and it is logged'); } listDown = false;
+    { // the email couldn't go: the page says so, and the next try sends it, without a second message to him
+      const quiet = console.error; console.error = () => {}; mailDown = true; resetLimit();
+      r = await post({ kind: 'newsletter', email: 'later@example.com' }); assert.deepStrictEqual(await r.json(), { ok: true, emailed: false }); mailDown = false; console.error = quiet;
+      const n0 = sent.length; r = await post({ kind: 'newsletter', email: 'later@example.com' }); assert.deepStrictEqual(await r.json(), { ok: true, emailed: true });
+      assert.ok(sent.length === n0 + 1 && sent[n0].mail.to === 'later@example.com', 'the owed email went out, once');
+    }
     assert.ok(/daily newsletter/.test(confirmationFor({ kind: 'newsletter' }).body) && /Reply/.test(confirmationFor({ kind: 'newsletter' }).body), 'no address known: the email says to reply');
     r = await fetch(`${base}/unsubscribe?t=${'a'.repeat(40)}`); html = await r.text(); assert.ok(r.status === 200 && /<form method="post"/.test(html), 'opening the link asks first (mail scanners open every link)');
     r = await fetch(`${base}/unsubscribe?t="><script>`); assert.ok(r.status === 400 && !(await r.text()).includes('<script>'), 'a made-up link shows nothing of itself');

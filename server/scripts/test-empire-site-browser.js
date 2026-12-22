@@ -60,6 +60,11 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       // Map in the menu, from another page: the map is open, picture and links there before any 3D
       const mapUp = () => g.run(`const d=document.getElementById('tourdlg'); if(!d||!d.open) return false; const L=[...d.querySelectorAll('.tlabel')].filter(e=>e.getBoundingClientRect().width>0); return L.length===13 && !/building the|loading|please wait/i.test(d.innerText)`).catch(() => false);
       await g.tapOn('.burger'); await g.tapOn('#topmenu a[href="./#tour"]'); await until(mapUp, 6000, 'the map from the menu');
+      // a tap on the building itself, in the picture, goes there at once: no waiting for the 3D
+      if (await g.run(`return !document.getElementById('tourdlg').classList.contains('ready')`)) {
+        const gym = await g.run(`const a=[...document.querySelectorAll('.tlabel')].find(x=>x.textContent==='Gym').getBoundingClientRect(); return [a.left+a.width/2,a.bottom+16]`);
+        await g.tap(...gym); await until(() => g.run(`return location.pathname.endsWith('/gym.html')`).catch(() => false), 8000, `${where}: the gym from the picture`); await g.run('history.back()'); await until(mapUp, 8000, 'the map after Back');
+      }
       // one tap on a place = its page (the picture's own link, straight away); Back = the map again
       const label = (name) => g.run(`const e=[...document.querySelectorAll('.tlabel')].find(a=>a.textContent===${JSON.stringify(name)}), r=e.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]`);
       // no label is under another: a tap on the middle of each is that place (Church used to open Networking on a phone)
