@@ -30,16 +30,20 @@
       send(f).then(function () { if (f.closest('dialog')) setTimeout(function () { dlg.close(); }, 1400); });
     });
   });
-  // Charity: the Donate button goes to donationUrl in settings.js. With none set (or one that isn't a
-  // real https address) it stays the marked placeholder and can't be clicked.
+  // Charity: the Donate button goes to donationUrl in settings.js, in a new tab. With none set (or one that
+  // isn't a real https address) it is a marked placeholder that can't be clicked. Hidden until this has run.
   var donate = document.getElementById('donate-btn');
   if (donate) {
     var raw = String((window.EMPIRE_SETTINGS || {}).donationUrl || '').trim(), to = '';
-    try { var u = new URL(raw); if (u.protocol === 'https:' && u.hostname.indexOf('.') > 0 && !u.username) to = u.href; } catch (e) { /* not an address */ }
+    try { var u = new URL(raw); if (u.protocol === 'https:' && u.hostname.indexOf('.') > 0 && !u.username) to = raw; } catch (e) { /* not an address */ }
     if (to) {
-      donate.setAttribute('href', to); donate.setAttribute('target', '_blank'); donate.setAttribute('rel', 'noopener');
-      donate.removeAttribute('aria-disabled'); donate.classList.remove('pending'); donate.textContent = 'Donate';
-    } else if (raw && window.console) console.warn('donationUrl in settings.js is not a full https:// address:', raw);
+      donate.setAttribute('href', to); donate.setAttribute('target', '_blank'); donate.setAttribute('rel', 'noopener noreferrer');
+    } else {
+      donate.textContent = 'DONATION LINK PENDING — Mr. Burrus to provide';
+      donate.classList.add('pending'); donate.setAttribute('aria-disabled', 'true');
+      if (raw && window.console) console.warn('donationUrl in settings.js is not a full https:// address:', raw);
+    }
+    donate.removeAttribute('hidden');
   }
   // Home: "Tour the Empire" opens the map of buildings (also at #tour).
   // The 3D city (tour3d.js + Three.js) loads only the first time the tour opens. No WebGL or a

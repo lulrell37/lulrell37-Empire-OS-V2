@@ -71,6 +71,6 @@ the `noindex` line, add its link to the Shop group in `menu.html`, and change th
 different page and stays.
 
 **Donate button (job #517):** the Charity page's button (`#donate-btn`) takes its address from ONE place, `donationUrl` in
-`settings.js`. While that is empty, or isn't a full `https://` address, it reads "DONATION LINK PENDING — Mr. Burrus to provide"
-and can't be clicked. **Put the link in before the site goes live**, or visitors see that line. A Canva rebuild would drop the
+`settings.js` (his GoFundMe, given 2026-12-22), and opens it in a new tab. If that is ever emptied, or isn't a full `https://`
+address, the button reads "DONATION LINK PENDING — Mr. Burrus to provide" and can't be clicked. A Canva rebuild would drop the
 button (like every other hand edit).

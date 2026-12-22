@@ -101,7 +101,8 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   for (const f of pages.filter((x) => x !== 'marketplace.html')) assert.ok(!/name="robots"/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} can still be found by search engines`);
   for (const f of fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'))) assert.ok(!JS_REF.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} leads to the Marketplace page`);
   const menu = fs.readFileSync(path.join(ROOT, 'menu.html'), 'utf8');
-  assert.match(menu, /<h3>Shop<\/h3><a href="empire-merch\.html">Empire Merch<\/a><a href="deals\.html">Deals<\/a><\/div>/, 'the Shop group keeps its other two pages');
+  const shop = (menu.match(/<h3>Shop<\/h3>([\s\S]*?)<\/div>/) || [])[1] || '';
+  for (const p of ['empire-merch.html', 'deals.html']) assert.ok(shop.includes(`href="${p}"`), `the Shop group keeps ${p}`);
   // Every other page is still listed on "All pages": only Marketplace is missing.
   const listed = new Set([...menu.matchAll(/href="([^"]+)"/g)].map((m) => (m[1] === './' ? 'index.html' : m[1])));
   assert.deepStrictEqual(pages.filter((f) => !listed.has(f)), ['marketplace.html'], 'All pages lists everything except Marketplace');
@@ -151,30 +152,35 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const html = fs.readFileSync(path.join(ROOT, 'charity.html'), 'utf8');
   const btns = [...html.matchAll(/<a\b[^>]*id="donate-btn"[^>]*>([^<]*)<\/a>/g)];
   assert.strictEqual(btns.length, 1, 'one Donate button');
-  assert.ok(!/href=/.test(btns[0][0]) && /aria-disabled="true"/.test(btns[0][0]) && btns[0][1] === PENDING, 'as written it is the marked placeholder with no address');
+  assert.ok(!/href=/.test(btns[0][0]) && /\bhidden\b/.test(btns[0][0]) && btns[0][1] === 'Donate', 'the page holds no address, and the button stays hidden until its setting is read (no "pending" flash)');
+  assert.ok(!html.includes('DONATION LINK PENDING'), 'the pending line is only ever written by app.js');
   assert.ok(html.indexOf('src="settings.js"') > 0 && html.indexOf('src="settings.js"') < html.indexOf('src="app.js"'), 'the settings load before app.js');
   const settings = fs.readFileSync(path.join(ROOT, 'settings.js'), 'utf8');
   const box = { window: {} }; vm.runInNewContext(settings, box);
   const live = box.window.EMPIRE_SETTINGS.donationUrl;
   assert.strictEqual(typeof live, 'string');
-  assert.ok(live === '' || (/^https:\/\/[^\s/]+\.[^\s/]+/.test(live) && !/example|placeholder|your-?link/i.test(live)), 'donationUrl is empty or a real https address, never a made-up one');
+  assert.strictEqual(live, 'https://gofund.me/dd910adbf', 'the donation address is exactly the one he gave (2026-12-22)');
   const holders = fs.readdirSync(ROOT).filter((f) => /\.(html|js)$/.test(f) && /donationUrl\s*:/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
   assert.deepStrictEqual(holders, ['settings.js'], 'the address is set in one place');
-  for (const f of pages) assert.ok(!/href="[^"]*(gofundme|gofund\.me|paypal|cash\.app|donate)/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} has a donation address typed into it`);
+  // The Charity page has no giving address typed into it (other pages may link PayPal and the like for other things).
+  const TYPED = /href="https?:\/\/[^"]*(gofundme|gofund\.me|paypal|cash\.app|givebutter|donorbox|donate)/i;
+  assert.ok(!TYPED.test(html), 'charity.html has a donation address typed into it: it belongs in settings.js');
+  assert.ok(TYPED.test('<a href="https://gofund.me/x">') && !TYPED.test('<a href="charity.html#donate-btn">'), 'a link to the button itself is fine');
   const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   const button = (value, onPage = true) => { // run the real app.js against a stand-in page
-    const a = { textContent: PENDING, attrs: { 'aria-disabled': 'true' }, cls: new Set(['pending']) };
-    const el = { setAttribute: (k, v) => { a.attrs[k] = v; }, removeAttribute: (k) => { delete a.attrs[k]; }, classList: { remove: (c) => a.cls.delete(c) }, set textContent(t) { a.textContent = t; } };
+    const a = { textContent: 'Donate', attrs: { hidden: '' }, cls: new Set() };
+    const el = { setAttribute: (k, v) => { a.attrs[k] = v; }, removeAttribute: (k) => { delete a.attrs[k]; }, classList: { add: (c) => a.cls.add(c) }, set textContent(t) { a.textContent = t; } };
     const window = { console: { warn: () => { a.warned = true; } } }; if (value !== undefined) window.EMPIRE_SETTINGS = { donationUrl: value };
     const document = { getElementById: (id) => (id === 'donate-btn' && onPage ? el : null), addEventListener() {}, querySelectorAll: () => [] };
     vm.runInNewContext(appSrc, { window, document, location: { hash: '' }, URL, console: window.console });
     return a;
   };
-  for (const none of [undefined, '', '   ', null]) { const a = button(none); assert.ok(a.textContent === PENDING && !a.attrs.href && a.cls.has('pending') && !a.warned, `no address (${none}) = pending`); }
+  for (const none of [undefined, '', '   ', null]) { const a = button(none); assert.ok(a.textContent === PENDING && !a.attrs.href && a.attrs['aria-disabled'] === 'true' && !('hidden' in a.attrs) && a.cls.has('pending') && !a.warned, `no address (${none}) = pending`); }
   for (const bad of ['javascript:alert(1)', 'http://gofund.me/x', 'gofundme', 'DONATION LINK PENDING', 'data:text/html,x', 'https://user@evil.co/x']) { const a = button(bad); assert.ok(a.textContent === PENDING && !a.attrs.href && a.warned, `refused: ${bad}`); }
   const good = button(' https://www.gofundme.com/f/test-only?a=1&b=2 ');
   assert.strictEqual(good.attrs.href, 'https://www.gofundme.com/f/test-only?a=1&b=2');
-  assert.ok(good.textContent === 'Donate' && good.attrs.target === '_blank' && good.attrs.rel === 'noopener' && !good.cls.has('pending') && !('aria-disabled' in good.attrs), 'a real address makes it a working Donate button');
+  assert.ok(good.textContent === 'Donate' && good.attrs.target === '_blank' && good.attrs.rel === 'noopener noreferrer' && !('hidden' in good.attrs) && !good.cls.has('pending') && !('aria-disabled' in good.attrs), 'a real address makes it a working Donate button');
+  assert.strictEqual(button(live).attrs.href, live, 'the button goes to his address, unchanged');
   button('https://a.co', false); // the other 38 pages have no button: app.js must still run
 }
 // The mishearing must not exist anywhere in the repo.
