@@ -108,6 +108,8 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   school:['terrazzo',{roughness:.35,color:0xb9b3a4},2],schoolblue:['terrazzo',{roughness:.4,color:0x7f96ad},2],schoolgreen:['carpet',{roughness:1,color:0x6f8a6c},1.2],schoolred:['terrazzo',{roughness:.4,color:0xb08a72},2],court:['lightoak',{roughness:.22,color:0xf3e6d6},2],   // the schools
   // Westgate Mall (mallIn.js)
   epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],taupecarpet:['carpet',{roughness:1,color:0xa8977c},1.2],rosecarpet:['carpet',{roughness:1,color:0xb98d88},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
+  roofdeck:['concrete',{roughness:.9,color:0x55585d},2.4],   // a dark sealed roof
+  marblehome:['calacatta',{roughness:.2,color:0xa8a297},1.8],   // white marble indoors: real white marble gives back about half the light, so its veins show and it doesn't glare
   concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
   station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};

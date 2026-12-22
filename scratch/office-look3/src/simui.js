@@ -121,7 +121,7 @@ export class SimUI {
     const canRaise = kid && (p.parents.includes(me) || p.home === (my && my.home) || s.relation(me, id));
     return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.last && !p.name.includes(p.last) ? p.name + ' ' + p.last : p.name)}</h3>` +
       `<div class="row"><span>${esc(st.label)}, ${s.years(id)} years</span><span>${esc(id === me ? 'You' : rel || bd || 'Not family')}</span></div>` +
-      (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's house, The Suburbs", tarell: 'Your house, The Suburbs', mansion: "The mansion, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
+      (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's mansion, Empire Hills", tarell: 'Your house, The Suburbs', mansion: "The mansion, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
       `<h4>Family</h4>${fam.length ? fam.map(([q, r]) => `<div class="row"><span>${esc(q.name)}</span><span>${esc(r)}</span></div>`).join('') : '<div class="note">No family on record.</div>'}` +
       (s.ties(id).length ? `<h4>How they get along</h4>${s.ties(id).map((t) => `<div class="row"><span>${t.friend >= 85 ? '❤️' : t.friend >= 50 ? '🙂' : t.friend >= 0 ? '😐' : '💢'} ${esc(t.name)}${t.rel ? ` <small>${esc(t.rel)}</small>` : ''}</span><span style="text-align:right">${esc(t.how)}</span></div>`).join('')}` : '') +
       (s.s.study && s.s.study[id] && (s.s.study[id].degrees || []).length ? `<h4>Education</h4>${s.s.study[id].degrees.map((d) => `<div class="row"><span>🎓 ${esc(MAJORS[d.major] ? MAJORS[d.major].name : d.major)}${d.level ? ', ' + esc(d.level) : ''}</span><span>Empire University, ${esc(d.grade)}</span></div>`).join('')}` : '') +

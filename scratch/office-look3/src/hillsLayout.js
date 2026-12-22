@@ -16,6 +16,8 @@ export const DION={x:-1006,z:-836,yaw:-PI/2,T:1.5,floor:1.65,water:1.41,basin:.0
   court:{lz:54,rx:22,rz:17},gate:92,road:98.4,drive:6.2,garage:{lx:-38,lz:54},stalls:{lx0:22.5,lx1:30,lz:[44.4,49.2,54,58.8,63.6]},lot:[-55,-56,55,93]};
 export const dionLocal=(x,z)=>unspin(DION,x,z);
 const D=DION;
+// his front door, where he stands to use it, and the terrace doors at the back
+export const DION_DOOR={at:spin(D,0,13.2),go:spin(D,0,15),back:spin(D,-4,-15),yaw:D.yaw};
 export const inPool=(lx,lz,m=0)=>inset(lx,lz,D.pool,D.poolR)>m&&-inset(lx,lz,D.island,D.islandR)>m;
 export const onBridge=(lx,lz,m=0)=>D.bridges.some(([a,b,c,d])=>lx>a-m&&lx<c+m&&lz>b-m&&lz<d+m);
 // the ground under his feet; null off the terrace
@@ -28,7 +30,7 @@ export function dionY(x,z){const [lx,lz]=dionLocal(x,z);if(Math.abs(lx)>33||lz>3
 // ---- what stands on the lot
 let ITEMS=null;
 export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=0,obb,more)=>{const [x,z]=spin(D,lx,lz);o.push({id,x,y:0,z,yaw:D.yaw+yaw,...(obb?{obb}:{}),area:'empirewood',...more});};
-  put('dion_house',0,0);put('dion_terrace',0,0,0,[[-5.25,29.2,.7,2.2],[5.25,29.2,.7,2.2]]);
+  put('dion_house',0,0);put('dion_court',0,0);put('dion_terrace',0,0,0,[[-5.25,29.2,.7,2.2],[5.25,29.2,.7,2.2]]);
   put('dion_gate',0,D.gate,0,[[-3.6,0,.45,.45],[3.6,0,.45,.45],...[1,-1].flatMap(s=>[[s*5.2,.4,1,.5],[s*7,1.7,1,.9],[s*8.1,3.6,.6,1.4]])]);
   put('dion_garage',D.garage.lx,D.garage.lz,PI/2,[[0,0,13.7,4.6]]);
   put('dion_fountain',0,D.court.lz,0,[[0,0,6.2,4],[0,0,4,6.2]]);

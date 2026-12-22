@@ -16,7 +16,7 @@ import {CallBack} from './callback.js';import {Api} from './api.js';import {Life
 import {calendarOn} from './seasons.js';
 import {HoloTable} from './holotable.js';
 import * as Locks from './locks.js';
-import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {Swim} from './swim.js';import {SWIMS,hillsLights,dionStalls} from './hillsLayout.js';import {tickPools} from './hillsHomes.js';import {plantLandscape} from './landscape.js';import {AirTraffic} from './airport.js';import {airportLights,stalls} from './airportPlan.js';import {FLIGHTS_OUT} from './airportIn.js';import {SHOPS,FOODS,FILMS} from './mallIn.js';import {westgateLights,lotCars} from './westgatePlan.js';import {universityLights,uniCars} from './universityPlan.js';import {FrontsKit,STANDS} from './fronts.js';import {LampPools} from './lampPools.js';import {latveriaLights} from './latveriaTown.js';import {LifeUI} from './lifeui.js';
+import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {Swim} from './swim.js';import {SWIMS,hillsLights,dionStalls,DION,DION_DOOR} from './hillsLayout.js';import {buildDionHome} from './dionHome.js';import {HoopsPlay} from './hoopsPlay.js';import {Butler} from './butler.js';import * as Robots from './robots.js';import {tickPools} from './hillsHomes.js';import {plantLandscape} from './landscape.js';import {AirTraffic} from './airport.js';import {airportLights,stalls} from './airportPlan.js';import {FLIGHTS_OUT} from './airportIn.js';import {SHOPS,FOODS,FILMS} from './mallIn.js';import {westgateLights,lotCars} from './westgatePlan.js';import {universityLights,uniCars} from './universityPlan.js';import {FrontsKit,STANDS} from './fronts.js';import {LampPools} from './lampPools.js';import {latveriaLights} from './latveriaTown.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';import {startKtx} from './ktx.js';import {startKeep} from './keep.js';startKeep(window.__PACK);
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,tablet,tabletHold,holdTablet} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
@@ -38,7 +38,7 @@ import {StreetKit} from './street.js';
 import {Marina} from './marina.js';
 import {NeonKit} from './neon.js';
 import {Bridges} from './bridges.js';
-import {honk,crunch,knockSound} from './horns.js';import {Meeting} from './meeting.js';
+import {honk,crunch,knockSound,ballSound} from './horns.js';import {Meeting} from './meeting.js';
 import {Crash,whiplash} from './crashCore.js';
 import {Wrecks} from './wrecks.js';
 import {CamClear,TwoFingers} from './camClear.js';
@@ -75,7 +75,7 @@ const _nOff=scene.children.length;const office=await buildOffice(scene,mobile);c
 // built physically on the tower (interior.js), so its glass looks at the real city; Dion's household keeps its house until the mansion
 const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331+1904,x1:381+1904,z0:-89-96,z1:-59-96,h:15.4},{x0:401-1417,x1:453-1417,z0:19-760,z1:55-760,h:11.2},{x0:521+400,x1:559+400,z0:-151-2500,z1:-121-2500,h:27}];
 const homes={tarell:buildInterior(scene,PENTHOUSE,{ox:(PENT.x0+PENT.x1)/2,oz:(PENT.z0+PENT.z1)/2,y0:PENT.h,physical:true,area:'city',
-  exit:{x:PENT.door[0],z:PENT.door[1]+2.2,yaw:0}}),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;for(const [id,h] of Object.entries(homes))if(h.area)HOME_AREA[id]=h.area;
+  exit:{x:PENT.door[0],z:PENT.door[1]+2.2,yaw:0}}),dion:buildDionHome(scene)};let home=homes.tarell;for(const [id,h] of Object.entries(homes))if(h.area)HOME_AREA[id]=h.area;
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
 // other people's front doors (knock.js): shut until he has knocked and been let in
 let knock=null;const makeKnock=()=>new Knock({scene:places.gCity,get P(){return P;},player:()=>life.s.player,actor:id=>places.byId(id),send:(...a)=>places.send(...a),say:(m,ms)=>status(m,ms),walkTo:(x,z,f)=>walkTo(x,z,f),later:(f,ms)=>later(f,ms),sound:()=>knockSound(),
@@ -86,7 +86,6 @@ let knock=null;const makeKnock=()=>new Knock({scene:places.gCity,get P(){return 
 // road; inside (built off the map like Dion's house), the bays, the workshop and his private elevator up to the penthouse.
 // A car driven up to the door goes in (drive.js stow); 🚗 in the garage drives it back out; a car in the garage is safe.
 const GARAGE={ox:2300,oz:2000,door:[90,-75],walk:[92.6,-71.8],out:{x:97,z:-75,yaw:Math.PI/2}};
-scene.add(yard(2100,2000,{w:60,d:60}));   // Dion's house stands off the map too: a garden round it, not the sky
 homes.garage=buildInterior(scene,PENT_GARAGE,{ox:GARAGE.ox,oz:GARAGE.oz,area:'city',exit:{x:GARAGE.walk[0],z:GARAGE.walk[1],yaw:Math.PI/2}});HOME_AREA.garage='city';
 furnishGarage(homes.garage,GARAGE_BAYS);
 furnishPenthouse(homes.tarell,{lazy:true});   // his furniture and fixtures (furnish.js), before the amenities lay the fixtures out
@@ -175,7 +174,7 @@ let apronHid=null;function apronShown(m){const on=m==='home'&&home&&home===homes
 // of day moves on (day / evening / night). ?indoor=0 = the live city through the glass, as before.
 const indoor={on:false,mode:null,gen:0,hidden:null,rt:null,cc:null,phase:null,bg:null,dome:true};
 const dayPhase=()=>{const h=sky.hour;return h<6||h>=20?'night':h<17?'day':'evening';};
-function indoorKeep(m){return m==='office'?[...OFFICE_ROOTS,...WALKER_ROOTS]:m==='home'&&home&&home.physical?[home.root]:null;}
+function indoorKeep(m){return m==='office'?[...OFFICE_ROOTS,...WALKER_ROOTS]:m==='home'&&home&&home.physical&&!home.live?[home.root]:null;}
 function indoorOutside(keep){const L=[worldG,lifeG];if(amen.groups.city&&amen.groups.city.isObject3D)L.push(amen.groups.city);const w=split.wraps[0];
   if(w)for(const c of w.children)if(!keep.includes(c))L.push(c);return L;}
 function indoorCapture(keep){const size=q.has('capture')?256:1024;
@@ -234,7 +233,7 @@ function needFliesTick(t){if(!needFlyGroup)return;const c=life.me&&life.me.needs
   const y=yFor(P.mode,P.x,P.z)+1.75;needFlyGroup.children.forEach((f,i)=>{const a=t*3.1+f.userData.ph;f.position.set(P.x+.32*Math.cos(a)*(1+.3*Math.sin(t*5+i)),y+.15*Math.sin(t*4+i),P.z+.32*Math.sin(a*1.3));});}
 // Dion (owner 2026-12-12): heavyset, long hair up in a bun, skin a little darker than S.T.E.P.H.A.N.I.E.'s
 const figs={tarell:player,dion:makeFigure({heavy:true,bun:true,skin:'#9a6440',hair:'#140d09',shirt:'#2f3a2f',pants:'#23262c',label:'DION',labelColor:'#7fd3ff',big:true})};scene.add(figs.dion);
-const DEFPOS={tarell:{mode:'city',x:25,z:-9,yaw:Math.PI,home:'tarell'},dion:{mode:'city',x:64,z:158.6,yaw:0,home:'dion'}};
+const DEFPOS={tarell:{mode:'city',x:25,z:-9,yaw:Math.PI,home:'tarell'},dion:{mode:'city',x:DION_DOOR.go[0],z:DION_DOOR.go[1],yaw:DION_DOOR.yaw,home:'dion'}};
 // Anyone in a household can be played (owner, 2026-12-17, households like The Sims). Mr. Burrus and Dion are always drawn where they
 // were left; a household member being played gets a body of their own (their photo-built one where there is one), and is drawn by
 // the life sim again (lifeplay's household) once he plays someone else.
@@ -245,7 +244,7 @@ const nameOf=id=>PLAYABLE[id]?PLAYABLE[id].name:((play&&play.sim.person(id))||{}
 // where someone not yet played starts: at their household's door (homes not built yet start downtown, by Empire Tower)
 // a saved spot counts only on the map it was saved on (owner, 2026-12-18: "standing in a place that looks like a sunset": his last spot
 // was from the old map). Raise MAP_V whenever places or rooms move: everyone then starts at their usual place once.
-const MAP_V=2,spotOk=p=>!!(p&&p.map===MAP_V&&Number.isFinite(p.x)&&Number.isFinite(p.z));
+const MAP_V=3,spotOk=p=>!!(p&&p.map===MAP_V&&Number.isFinite(p.x)&&Number.isFinite(p.z));
 const posFor=id=>{const c=life.s.chars[id];if(c&&spotOk(c.pos))return c.pos;if(DEFPOS[id])return DEFPOS[id];const h=((play&&play.sim.person(id))||{}).home;const base=h==='dion'?{...DEFPOS.dion,home:'dion'}:{...DEFPOS.tarell,home:'tarell'};
   // their own spot near it, never on top of Mr. Burrus or Dion: a few metres out on a circle, the angle from their id
   let k=0;for(const c of String(id))k=(k*31+c.charCodeAt(0))>>>0;const a=(k%360)*Math.PI/180,r=3.2+(k%5)*.6;
@@ -306,7 +305,7 @@ function openCreator(spec){if(!creator)return toast('The character creator needs
 const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.07,8,24),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.renderOrder=15;scene.add(ring);
 const selRing=new THREE.Mesh(new THREE.TorusGeometry(.8,.07,8,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false,fog:false}));selRing.rotation.x=Math.PI/2;selRing.visible=false;selRing.renderOrder=15;scene.add(selRing);
 const tag=(txt,x,y,z,c='#ffd24a',s=1)=>{const l=labelSprite(txt,c,'',s);l.position.set(x,y,z);tagsG.add(l);return l;};
-tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🎬 THE STUDIO',-25,11.2,-10,'#ff69b4',1.6);tag("🏠 DION'S HOUSE",DION_HOUSE.x,9.6,DION_HOUSE.z-8.5,'#7fd3ff',1.1);for(const [t,x,y,z] of amen.signs)tag(t,x,y,z,'#ffffff',.8);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);tag('🏠 YOUR PENTHOUSE',PENT.door[0],7.4,PENT.door[1]+1.6,'#ffd24a',1.15);tag('🅿️ YOUR GARAGE',GARAGE.door[0]+1.2,4.6,GARAGE.door[1],'#ffd24a',1);
+tag('▲ ELEVATOR',25,6.4,-11,'#ffd24a',1.1);tag('🎬 THE STUDIO',-25,11.2,-10,'#ff69b4',1.6);tag("🏠 DION'S HOUSE",DION.x-19,7.4,DION.z,'#7fd3ff',1.1);for(const [t,x,y,z] of amen.signs)tag(t,x,y,z,'#ffffff',.8);tag('🏠 YOUR HOUSE',HOUSE.x,7.6,HOUSE.z+8.5,'#ffd24a',1.1);tag('🏠 YOUR PENTHOUSE',PENT.door[0],7.4,PENT.door[1]+1.6,'#ffd24a',1.15);tag('🅿️ YOUR GARAGE',GARAGE.door[0]+1.2,4.6,GARAGE.door[1],'#ffd24a',1);
 for(const e of EXITS)tag(e.label,e.x,4.2,e.z,AREAS[e.to].color,1.15);
 split.split(tagsG);
 const homeTags=[];
@@ -366,6 +365,26 @@ const fade=$('fade');if(q.has('capture'))fade.style.transition='none';function f
 // ---- walking
 // swimming (swim.js): tap the water and he walks to the edge and jumps in
 const swim=new Swim({scene,P,sites:SWIMS,nav:world.nav,player:()=>player,walk:(x,z,f)=>walkTo(x,z,f),status,ground:groundY,fill:(fx,m)=>life.fill(fx,m),skill:n=>{if(play&&play.sim&&play.sim.skill)play.sim.skill(life.s.player,'fitness',n);},save:()=>life.save()});
+// Dion's house (dionHome.js): the doors to the pool, the court on the roof (hoopsPlay.js), the robot butler (butler.js)
+let hoops=null,butler=null;const bots=new Map();let shopT=0;   // bots: every house robot, Dion's own and the ones people bought (robots.js)
+function dionAct(it,key){if(key==='dnback'){if(busy)return;busy=true;fadeTo(1,350);later(()=>{setMode('city');P.x=DION_DOOR.back[0];P.z=DION_DOOR.back[1];P.yaw=DION_DOOR.yaw+Math.PI;P.path=null;snapCam();fadeTo(0,450);busy=false;},380);return;}
+  if(key==='dncourt'){if(!hoops)hoops=new HoopsPlay({scene,home:homes.dion,P,player:()=>player,act:(k,s)=>playAct(player,k,s),hand:(v,w)=>handOn(player,v,Math.max(0,Math.min(1,w))),walk:(x,z,f)=>walkTo(x,z,f),status,sound:ballSound,fill:(fx,m)=>life.fill(fx,m),
+      skillOf:()=>{const p=play&&play.sim&&play.sim.person(life.s.player);return (p&&p.skills&&p.skills.fitness)||0;},learn:n=>{if(play&&play.sim&&play.sim.skill)play.sim.skill(life.s.player,'fitness',n);},save:()=>life.save(),name:()=>life.who.name});hoops.start();}}
+function butlerPie(b){const s=screenOf(b.x,b.home.floors[b.floor].y+1.9,b.z);pie.onClose=null;pie.show({x:s.x,y:s.y,title:b.id==='dion'&&b===butler?'The butler':'Your robot',items:b.menu},op=>b.tell(op.key));}
+function robotAt(id,start,opt){return new Butler({scene,homes,P,busy:()=>busy||!!P.act,status,fill:(fx,m)=>life.fill(fx,m),act:(k,s)=>playAct(player,k,s),dirty:()=>cook.dirtyItems(),wash:d=>cook.clear(d),
+    sink:f=>{const u=amen.spots.find(q=>q.area==='home:'+id&&q.floor===f&&(q.use==='fridge'||q.use==='dnbar'||q.use==='sink'));return u?u.go:null;}},id,start,opt);}
+function dionTick(dt){homes.dion.tick(dt);if(!cook||!play)return;if(!butler){butler=robotAt('dion',homes.dion.at('butler'));bots.set('dion',butler);}
+  if((shopT-=dt)<=0){shopT=2;for(const e of Robots.tickShop(play.sim))if(e.to===life.s.player)status(e.text,5200);
+    for(const id of ['tarell','dion'])for(const [i,o] of Robots.robotsIn(play.sim,id).entries())if(!bots.has(o.id)){const h=homes[id],d=h.spawn,q=h.floors[d.floor||0].nav.nearest(d.x+1.2+i*.9,d.z+.8,8)||[d.x,d.z],m=Robots.model(o.model);bots.set(o.id,robotAt(id,{x:q[0],z:q[1],floor:d.floor||0},{can:m&&m.can,finish:Robots.finish(o.finish)}));}}
+  for(const b of bots.values())b.tick(dt);}
+// buying one from her, face to face: which, what color, paid
+function robotShop(){const s=play.sim,me=life.s.player,list=()=>[...Robots.offers().map(m=>({label:'🤖 '+m.label,k:'m:'+m.id})),{label:'Not today',end:true}];let pick=null;
+  openDialogue({who:'S.T.E.P.H.A.N.I.E.',text:`"I build every one of them myself. Which one?" You have ${Robots.usd(s.cash(me))}.`,options:list()},op=>{const k=String(op.k||'');
+    if(k.startsWith('m:')){pick=Robots.model(k.slice(2));return{text:`"The ${pick.name.toLowerCase()}. ${pick.line} It is ${Robots.usd(pick.price)}. What color?"`,opts:[...Robots.FINISHES.map(f=>({label:f.name+' · pay '+Robots.usd(pick.price),k:'f:'+f.id})),{label:'Show me the others',k:'back'}]};}
+    if(k.startsWith('f:')&&pick){const r=Robots.buy(s,{who:me,home:myHomeId(),modelId:pick.id,finishId:k.slice(2)});if(r.ok)playAct(player,'show',1.4);return{text:r.text,opts:r.ok?[{label:'Thank you',end:true},{label:'One more',k:'back'}]:list()};}
+    return{text:'"Take your time."',opts:list()};});}
+homes.dion.onView=(inside,f)=>{if(!fronts||!fronts.items)return;const set=(id,v)=>{const L=fronts.items[id];if(L&&!!L[0].hidden!==v){L[0].hidden=v;fronts.dirty=true;}};if(inside&&f>1&&fronts.items.dion_court){fronts.build('dion_court','far');fronts.build('dion_court','near');}   // on its way up before he is
+  set('dion_house',inside);set('dion_court',inside&&f<3);};
 function swimPie(px,py){pie.onClose=null;pie.show({x:px,y:py,title:'In the pool',items:[{key:'lap',label:'🏊 Swim laps round the house'},{key:'dive',label:'🤿 Dive under'},{key:'rest',label:'🌊 Stay here and tread water'},{key:'out',label:'🪜 Get out'}]},op=>{
   if(op.key==='lap')swim.lap();else if(op.key==='dive')swim.dive();else if(op.key==='rest'){P.path=null;P.onArrive=null;}else swim.out(P.x,P.z,()=>{});});}
 function swimTap(px,py){const s=swim.s,h=planeHit(px,py,s.water);if(!h||swim.hop)return;if(Math.hypot(h.x-P.x,h.z-P.z)<1.1)return swimPie(px,py);P.path=null;P.onArrive=null;
@@ -546,7 +565,7 @@ function pickPersona(px,py){let best=null,bd=1.25;
 // boxes for things defined elsewhere: the lab hatch is a 2.6 m disc on the floor (a tall box would catch taps on the floor around it)
 const BOX={hatch:it=>[it.x-2.7,0,it.z-2.7,it.x+2.7,.4,it.z+2.7],clock:it=>[it.x-.9,0,it.z-.9,it.x+.9,2.6,it.z+.9]};
 function interactables(fl=home&&home.floor||0){return interactables1(fl).map(it=>it.box||!BOX[it.k]?it:{...it,box:BOX[it.k](it)});}
-function interactables1(fl){const L=interactables0(fl);if(P.mode==='home')for(const it of L)it.fl=fl;if(P.mode==='city'){L.push({k:'dion',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1],r:3.2,go:[DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4]});
+function interactables1(fl){const L=interactables0(fl);if(P.mode==='home')for(const it of L)it.fl=fl;if(P.mode==='city'){L.push({k:'dion',x:DION_DOOR.at[0],z:DION_DOOR.at[1],r:3.2,go:DION_DOOR.go,box:[DION_DOOR.at[0]-.5,1.5,DION_DOOR.at[1]-4.6,DION_DOOR.at[0]+.7,9.6,DION_DOOR.at[1]+4.6]},{k:'dionold',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1],r:3.2,go:[DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4]});
     if(knock)for(const d of DOORS)if(!knock.state(d.id).in&&!knock.mine(d))L.push({k:'knock',id:d.id,name:d.name,x:d.x,z:d.z,r:2.4,go:[d.x,d.z+d.out*2.2],box:[d.x-d.w/2,0,d.z-.3,d.x+d.w/2,d.h,d.z+.3]});
     if(area==='suburbs')L.push(...neighbors.houses());L.push(...venues.doors());
     for(const e of EXITS)if(e.area===area)L.push({k:'exit',to:e.to,x:e.x,z:e.z,r:3.6,go:e.go});}
@@ -574,7 +593,7 @@ function stairBoxes(s){const out=[[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]];if(!s.fli
   return out;}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
-function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();if(u.venue){(key[0]==='h'?hospitalAct:key.startsWith('sc')?schoolAct:key.startsWith('ap')?airportAct:key.startsWith('ml')?mallAct:key.startsWith('un')?uniAct:precinctAct)(it,key);return onDone&&onDone();}
+function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();if(u.venue){(key[0]==='h'?hospitalAct:key.startsWith('sc')?schoolAct:key.startsWith('ap')?airportAct:key.startsWith('ml')?mallAct:key.startsWith('un')?uniAct:key.startsWith('dn')?dionAct:precinctAct)(it,key);return onDone&&onDone();}
   if(u.web){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);life.fill(u.fx,u.moodlet);playAct(player,'use',1.2);return ui.openBrowser('Computer');}
   busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
   P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
@@ -747,7 +766,7 @@ function screenOf(x,y,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,
 // the walk there goes through the room's doorway even where the area's walking grid is too coarse to show it (pick.js routeTo)
 function walkToFixture(s,key=s.use){const pa=routeTo(navFor(),P.x,P.z,s);if(!pa){status("Can't find a way to the "+s.name.toLowerCase()+' from here.');return false;}
   if(selected)deselect();P.path=pa;P.arrived=false;P.onArrive=()=>useFixture(s,key);showRing(s.go[0],s.go[1]);status('Heading to the '+s.name.toLowerCase()+'…');return true;}
-function act(k,it){if(k==='nb')return visitNeighbor(it);if(k==='venue')return enterVenue(it.id);if(k==='knock'){const d=DOORS.find(q=>q.id===it.id);if(!knock.state(d.id).knocking){knock.face(d);knock.h.open(d);}return;}if(k==='use')return useFixture(it);if(k==='bed'||k==='pc'){it=it||interactables().filter(i=>i.k===k).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];return it?fixtureMenu(it):null;}if(k==='exit')return travel(it.to);if(k==='studio')return openPlace('studio');if(k==='pc'){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1.4);return ui.openBrowser('Computer');}if(k==='dion')return doorIn('dion',()=>enterHome('dion'));
+function act(k,it){if(k==='nb')return visitNeighbor(it);if(k==='venue')return enterVenue(it.id);if(k==='knock'){const d=DOORS.find(q=>q.id===it.id);if(!knock.state(d.id).knocking){knock.face(d);knock.h.open(d);}return;}if(k==='use')return useFixture(it);if(k==='bed'||k==='pc'){it=it||interactables().filter(i=>i.k===k).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];return it?fixtureMenu(it):null;}if(k==='exit')return travel(it.to);if(k==='studio')return openPlace('studio');if(k==='pc'){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1.4);return ui.openBrowser('Computer');}if(k==='dion')return doorIn('dion',()=>enterHome('dion'));if(k==='dionold')return status("Nobody home: Dion moved the family up to Empire Hills. This one is empty.",4200);
   // doors, the elevator button, the clock, the hatch: he turns to it and reaches for it as it opens (contact.js puts the hand on it)
   if(['clock','hatch','caveup','labup','tower','elev','house','pent','hdoor','dion','garage','gelev','gdoor'].includes(k)&&player&&it){const ix=it.x!=null?it.x:(it.go||[])[0],iz=it.z!=null?it.z:(it.go||[])[1];
     if(ix!=null){P.yaw=Math.atan2(ix-P.x,iz-P.z);playAct(player,'use',1.3);}}
@@ -760,7 +779,7 @@ function act(k,it){if(k==='nb')return visitNeighbor(it);if(k==='venue')return en
 const APP_OF={stephanie_lab:'lab'};
 function openPlace(key){const r=ROUTES[key];if(!r)return;if(openRoute(r.route,r.params))status('Opening '+r.what+'…',1800);else status(r.name+' opens '+r.what+' — that works inside the Empire OS app.',4200);}
 let boardFocus=0;
-function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;if(pie.open){pie.close();return;}closeDialogue(false);if(swim.on)return swimTap(px,py);
+function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;if(pie.open){pie.close();return;}closeDialogue(false);if(swim.on)return swimTap(px,py);if(hoops&&hoops.on&&hoops.bar)return;
   if(build&&build.tap(px,py))return;
   const pid=pickPersona(px,py);if(pid){selectPersona(pid);return;}
   const act0=pickActor(px,py);if(act0){talkToActor(act0);return;}
@@ -769,7 +788,7 @@ function handleTap(px,py){if(busy||socialBusy||(play&&play.car.driving))return;i
   // a door all count; and against each person walking about (residents, the crowd, the laptop walkers, the other playable
   // character). Whichever is in front wins. The screen-distance match below is only the fallback for things with no box.
   {const ray=rayAt(px,py),A={},B={};const who=pickWalker(ray,A),it=pickByRay(ray,rayItems(),itemFloor,Infinity,B);
-    if(who&&A.t<=B.t){if(who.k!=='me'&&offFloor(viewFl())){goFloor(viewFl());return;}if(who.k==='car'||who.k==='spot'){play.tap(who);return;}if(who.k==='me')selfPie(px,py);else if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else if(who.k==='sim')talkToSim(who.p);else talkToActor(who.p);return;}if(it){hitThing(it,px,py);return;}}
+    if(who&&A.t<=B.t){if(who.k!=='me'&&offFloor(viewFl())){goFloor(viewFl());return;}if(who.k==='butler')return butlerPie(who.p);if(who.k==='car'||who.k==='spot'){play.tap(who);return;}if(who.k==='me')selfPie(px,py);else if(who.k==='npc')talkToNpc(who.p);else if(who.k==='char')talkToChar(who.p);else if(who.k==='sim')talkToSim(who.p);else talkToActor(who.p);return;}if(it){hitThing(it,px,py);return;}}
   // A door, elevator or sign is matched where it shows on screen, not only where the tap lands on the floor: a tap on the
   // upper part of a door hit the ground behind it and missed, so it took a few tries.
   {const r=canvas.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=1e9;
@@ -795,7 +814,7 @@ function pickWalker(ray,res){const L=[],c=camera.position,near=(x,z)=>(x-c.x)**2
   if(P.mode==='city'){for(const n of crowd.list)if(near(n.x,n.z)&&areaAt(n.x,n.z)===area)L.push({k:'npc',p:n,x:n.x,z:n.z,y:groundY(n.x,n.z),r:.4,h:1.85});
     if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&r.y!=null&&near(r.x,r.z))L.push({k:'actor',p:r,x:r.x,z:r.z,y:r.y,r:.5,h:2});}
   if(P.mode===walkers.mode)for(const w of walkers.list)if(P.mode!=='city'||areaAt(w.x,w.z)===area)L.push({k:'actor',p:w,x:w.x,z:w.z,y:walkers.y,r:.5,h:2});
-  if(play)for(const f of play.pickables())L.push(f);if(P.mode==='home'&&P.home==='nb')L.push(...neighbors.pickables());
+  if(play)for(const f of play.pickables())L.push(f);for(const b of bots.values()){const q=b.pickable();if(q)L.push(q);}if(P.mode==='home'&&P.home==='nb')L.push(...neighbors.pickables());
   for(const id of others()){const f=figs[id],pos=posFor(id);if(f&&f.visible&&(pos.mode||'city')===P.mode)L.push({k:'char',p:id,x:pos.x,z:pos.z,y:yFor(P.mode,pos.x,pos.z),r:.5,h:2});}
   if(!P.moving&&!P.act&&!busy&&player.visible)L.push({k:'me',p:P,x:P.x,z:P.z,y:baseY(),r:.45,h:1.9});
   if(simPeople)for(const e of simPeople.list.values())if(e.fig.visible&&near(e.fig.position.x,e.fig.position.z)){const h=(e.spec.body.height||1);L.push({k:'sim',p:e.spec.id,x:e.fig.position.x,z:e.fig.position.z,y:e.fig.position.y,r:.5*(e.spec.body.build||1)*h,h:2*h});}
@@ -826,7 +845,7 @@ const TRAVEL={
   airport:{...atVenue('airport','Empire International')},mall:atVenue('mall','Westgate Mall'),westgate:{mode:'city',...AREAS.westgate.entry,label:'Westgate'},university:{mode:'city',...AREAS.university.entry,label:'Empire University'},library:atVenue('library','University Library'),science:atVenue('science','Science Hall'),founders:atVenue('founders','Founders Hall'),hallA:atVenue('hallA','Northstar Hall'),hallB:atVenue('hallB','Oakhurst Hall'),
   suburbs:{mode:'city',...AREAS.suburbs.entry,label:'The Suburbs'},
   home:{mode:'city',x:PENT.door[0],z:PENT.door[1]+2.4,yaw:0,label:'Your penthouse'},
-  dion:{mode:'city',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1]-2.4,yaw:0,label:"Dion's house"},
+  dion:{mode:'city',x:DION_DOOR.go[0]-1,z:DION_DOOR.go[1],yaw:DION_DOOR.yaw+Math.PI,label:"Dion's house"},
   park:{mode:'city',x:-57,z:110,yaw:0,label:'The park'},
   empirewood:{mode:'city',...AREAS.empirewood.entry,label:'Empire Hills'},
   wayne:{mode:'city',x:356+1904,z:-52-96,yaw:Math.PI,label:'Wayne Manor'},   // above Gotham (places_a.js WAYNE_SHIFT)
@@ -1042,7 +1061,7 @@ function toHospital(pick,msg,after){if(busy||P.mode==='cave'||P.mode==='lab')ret
 const toWard=()=>toHospital(o=>o.beds[Math.floor(Math.random()*o.beds.length)],'🏥 You wake up on the ward at Empire General.',()=>{playAct(player,'getup',2.5);later(()=>playAct(player,'tired',4),2600);});
 function toCell(hours){if(busy||P.mode==='cave'||P.mode==='lab')return;if(drive.driving)drive.toggle();const go=()=>{enterVenue('police',Math.floor(Math.random()*3));status(`🚔 Locked up for ${hours} hours. Tap the cell door: pay bail or do the time.`,5200);};
   if(area==='city')return go();goArea({...TRAVEL.police,label:'the precinct'},{msg:'🚔 Off to the precinct.'}).then(()=>later(go,300));}
-function enterHome(id='tarell',at){if(busy)return;busy=true;if(homes[id]&&homes[id].furnishNow)homes[id].furnishNow();status(id==='nb'||id==='vn'?homes[id].title+'.':id==='dion'?"Dion's house.":id==='garage'?'Your garage.':homes[id].physical?'Up to the penthouse.':'Welcome home.');fadeTo(1,500);later(()=>{home=homes[id];P.home=id;if(home.setFloor)home.setFloor((id==='vn'&&at&&at[2])||home.spawn.floor||0);setMode('home');P.x=at?at[0]:home.spawn.x;P.z=at?at[1]:home.spawn.z;P.yaw=id==='vn'?(at?0:Math.PI):at?-Math.PI/2:Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
+function enterHome(id='tarell',at){if(busy)return;busy=true;if(homes[id]&&homes[id].furnishNow)homes[id].furnishNow();status(id==='nb'||id==='vn'?homes[id].title+'.':id==='dion'?"Dion's house.":id==='garage'?'Your garage.':homes[id].physical?'Up to the penthouse.':'Welcome home.');fadeTo(1,500);later(()=>{home=homes[id];P.home=id;if(home.setFloor)home.setFloor((id==='vn'&&at&&at[2])||home.spawn.floor||0);setMode('home');P.x=at?at[0]:home.spawn.x;P.z=at?at[1]:home.spawn.z;P.yaw=home.spawn.yaw!=null&&!at?home.spawn.yaw:id==='vn'?(at?0:Math.PI):at?-Math.PI/2:Math.PI;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
 // up and down the stairs (owner, 2026-12-17: "animation for everything possible"): he walks the flight, a tread at a time, his height
 // following the steps from one floor to the other; the upper floor shows as he starts up and the lower one takes over when he's down
 // go to another floor of this home by the stairs (one flight at a time), then do `then`: what a tap on a floor he isn't on does
@@ -1114,7 +1133,7 @@ $('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'&&area==='city'){walkT
 // in the suburbs he walks the few steps in; at home it takes him out the door.
 // anyone in Dion's household goes home to Dion's
 $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&play.sim.person(life.s.player))||{}).home==='dion';if(P.mode==='home'){if(home.door.floor!=null&&home.door.floor!==home.floor)return leaveHome();const g=home.door.go||[home.door.x,home.door.z-.7];return walkTo(g[0],g[1],()=>act('hdoor'));}
-  if(P.mode==='city'&&area==='suburbs'&&dn){status("Heading in to Dion's…",2400);walkTo(DION_HOUSE.door[0],DION_HOUSE.door[1]-2.4,()=>act('dion'));return;}
+  if(P.mode==='city'&&area==='empirewood'&&dn&&Math.hypot(P.x-DION_DOOR.go[0],P.z-DION_DOOR.go[1])<60){status("Heading in to Dion's…",2400);if(walkTo(...DION_DOOR.go,()=>act('dion')))return;}
   // his penthouse: walk to the tower door if he's downtown near it, else the loading screen to it
   if(!dn&&P.mode==='city'&&area==='city'&&Math.hypot(P.x-PENT.door[0],P.z-PENT.door[1])<60){status('Heading home…',2400);if(walkTo(PENT.door[0],PENT.door[1]+2.2,()=>act('pent')))return;}
   travel(dn?'dion':'home');};
@@ -1122,7 +1141,7 @@ $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&
 // the map is the world plan he approved (2026-12-22). A built place's pin takes him there; a coming one says so.
 const PIN_GO={'Empire Tower':'tower','Police Precinct':'police','Empire General Hospital':'hospital','Empire International':'airport','Westgate Mall':'mall','Empire University':'university','Riverside Elementary':'elementary','Empire High':'high','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
   'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
-const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
+const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION.x,z:DION.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
 const MOVED_AT={};   // the chapel, Wayne Manor and Empire Hills are really on their spots now (2026-12-22)
 const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.midtown.box,AREAS.airport.box,AREAS.westgate.box,AREAS.university.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box,AREAS.latveria.box],go:id=>travel(id),
@@ -1220,11 +1239,12 @@ function socialPie(t,base,at=null){setPartner(t);const b=t.body,sp=b?screenOf(b.
   if(grp('flirt').length)items.push({label:'😘 Flirt'+(att?' · '+att.word:''),color:'#ff7ab0',key:'flirt',items:mk(grp('flirt'),'#ff7ab0')});
   if(grp('date').length)items.push({label:'🌆 Take on a date',color:'#c58bff',key:'dates',items:mk(grp('date'),'#c58bff')});
   if(rest.length)items.push({label:'💞 Life',color:'#ff9ac0',key:'life',items:mk(rest,'#ff9ac0')});
+  if(t.persona==='stephanie'&&play)items.push({key:'robots',label:'🤖 Buy a robot',color:'#7fd3ff'});
   if(t.real)items.push({key:'speak',label:'🗣 Speak',color:'#ffd24a'});
   const own=talkSections(t);items.unshift(...own);{const c=talkCache[t.persona];if(own.length&&c&&c.p)c.p.then(()=>{if(pie.open&&pie.who===t.id)for(const s of talkSections(t))pie.update(s.key,{items:s.items,hint:s.hint,none:s.none});});}
   pie.onClose=()=>{if(base)openDialogue({...base},withSocial(t,()=>({text:''}),base));};
   pie.who=t.id;if(at){const s=items.find(i=>i.key===at&&i.items);if(s)later(()=>pie.pick(at),0);}
-  pie.show({x:sp.x,y:sp.y,title:t.name,items},op=>{if(op.key==='speak'){speakWith(t.persona,t.at||null);return;}if(op.say){speakWith(t.persona,t.at||null,op.say);return;}if(op.item){showItem(t,op,base);return;}if(op.none){status(op.hint==='loading…'?'One second, still pulling it up…':`Nothing yet. Talk to ${t.name} here, in the app or on Telegram and it shows up here.`,3600);later(()=>socialPie(t,base),10);return;}if(op.lifeOp){lifeAnim(t,op.lifeOp);const v=socialView(t,escH(play.socialPick(t,op.lifeOp)));openDialogue({who:t.name,text:v.text,options:v.opts},withSocial(t,o=>({text:o.text||''}),base));return;}playSocial(t,op.key,base);});}
+  pie.show({x:sp.x,y:sp.y,title:t.name,items},op=>{if(op.key==='robots'){robotShop();return;}if(op.key==='speak'){speakWith(t.persona,t.at||null);return;}if(op.say){speakWith(t.persona,t.at||null,op.say);return;}if(op.item){showItem(t,op,base);return;}if(op.none){status(op.hint==='loading…'?'One second, still pulling it up…':`Nothing yet. Talk to ${t.name} here, in the app or on Telegram and it shows up here.`,3600);later(()=>socialPie(t,base),10);return;}if(op.lifeOp){lifeAnim(t,op.lifeOp);const v=socialView(t,escH(play.socialPick(t,op.lifeOp)));openDialogue({who:t.name,text:v.text,options:v.opts},withSocial(t,o=>({text:o.text||''}),base));return;}playSocial(t,op.key,base);});}
 function playSocial(t,key,base,roll){if(busy||socialBusy)return;setPartner(t);const b=t.body;
   const r=runSocial(life,t,key,roll===undefined?Math.random():roll);if(!r)return;
   if(key==='fight'||key==='shove'){health.fight(P,t.ent||{},r.ok,key==='shove');if(life.me)life.me.hp=P.hp;if(key==='fight')toast(`${r.ok?'You won':'You lost'} the fight. Health ${Math.round(P.hp)}`,2600,{title:'Ouch'});}   // fights hurt (health.js)
@@ -1332,6 +1352,14 @@ world.homes.scene=worldG;let build=null;try{build=new BuildMode({homes:world.hom
 play.ui.portrait=(id,done)=>portraitOf(id,done);   // the Households panel's pictures
 // the phone's 🧬 Create-A-Sim: every sim he made; new, edit, put next to him, take out of the world, copy, delete
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// the phone's Robots: the same shop, and how her business is doing
+ui.onRobots=(scr,msg='')=>{const s=play.sim,me=life.s.player,b=Robots.books(s),e=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),wait=Robots.shopState(s).orders.filter(o=>o.who===me&&!o.here);
+  scr.innerHTML=ui.head('Robots')+(msg?`<div class="li"><b>${e(msg)}</b></div>`:'')+`<div class="note">Built and sold by Stephanie. You have ${Robots.usd(s.cash(me))} in Empire City money.</div>`+
+    Robots.offers().map(m=>`<div class="li"><b>${e(m.label)}</b><small>${e(m.line)}</small><div style="display:flex;gap:6px;margin-top:7px"><select data-f="${m.id}" style="flex:1;padding:9px;border-radius:9px">${Robots.FINISHES.map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select><button data-buy="${m.id}">Buy</button></div></div>`).join('')+
+    (wait.length?`<div class="note">On the way to your house: ${wait.length}</div>`:'')+`<h4 style="margin:14px 0 4px;font-size:13px">Stephanie's sales</h4><div class="li"><b>${b.sold} sold, ${Robots.usd(b.income)}</b><small>${b.today} in the last day. She has ${Robots.usd(b.cash)} after what they cost to build.</small></div>`+
+    b.last.map(o=>`<div class="li">${e(o.name)} · ${Robots.usd(o.paid)}<small>${e(o.by)}</small></div>`).join('');
+  ui.wire(scr);scr.querySelectorAll('[data-buy]').forEach(B=>B.onclick=()=>{const m=Robots.model(B.dataset.buy);if(B.dataset.sure!=='1'){B.dataset.sure='1';B.textContent='Pay '+Robots.usd(m.price)+'?';return;}
+    const r=Robots.buy(s,{who:me,home:myHomeId(),modelId:m.id,finishId:scr.querySelector(`[data-f="${m.id}"]`).value});ui.onRobots(scr,r.text);});};
 ui.onSims=scr=>{const L=life.liveSims();scr.innerHTML=ui.head('Create-A-Sim')+`<button id="simNew" style="width:100%;margin:6px 0;padding:10px">➕ Create a new sim</button>`+
     (L.length?L.map(s=>`<div class="li"><b>${esc(s.name)}</b><small>${s.placed?(s.placed.mode==='home'?'At home':s.placed.mode==='office'?'In the office':AREAS[areaAt(s.placed.x,s.placed.z)]?.name||'Out in the world'):'Not in the world'}</small>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px"><button data-ed="${s.id}">✏️ Edit</button><button data-pl="${s.id}">📍 Next to me</button>${s.placed?`<button data-un="${s.id}">Take out</button>`:''}<button data-cp="${s.id}">Copy</button><button data-del="${s.id}">🗑</button></div></div>`).join(''):'<div class="note">No sims yet. Make one: body, face, skin, hair, clothes, no limit on how many.</div>');
@@ -1446,7 +1474,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   if(selected&&Math.floor(t*4)!==Math.floor((t-dt)*4))renderPanel();
   // day/night
   sky.update(dt,{x:cam.sx,y:cam.sy,z:cam.sz},camera);places.update(dt,P.mode,P);walkers.update(dt,P,P.mode===walkers.mode);places.light(sky,P.mode,P);if(world.shopMat)world.shopMat.emissiveIntensity=sky.s.night*.55;
-  lvSync();const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;street.night(sky.s.night);neon.night(sky.s.night);tickPools(t,sky.s.night,world.hillsHomes);swim.tick(dt);pools.night(sky.s.night);fronts.night(sky.s.night);bridges.night(sky.s.night);post.night(sky.s.night);cars.nightK=sky.s.night;
+  lvSync();const g=sky.win;for(const m of world.winMats)m.emissiveIntensity=.03+g*.8;world.lampMat.emissiveIntensity=sky.s.night*1.6;street.night(sky.s.night);neon.night(sky.s.night);tickPools(t,sky.s.night,world.hillsHomes);swim.tick(dt);dionTick(dt);pools.night(sky.s.night);fronts.night(sky.s.night);bridges.night(sky.s.night);post.night(sky.s.night);cars.nightK=sky.s.night;
   const lit=Math.min(1,.15+sky.s.night)*(P.mode==='office'?1:0);office.lights.forEach(l=>l.intensity=lit*(mobile?130:90));
   for(const m of office.holoMeshes)m.rotation.y+=dt*.8;
   world.water.offset.x+=dt*.004;world.water.offset.y+=dt*.002;if(world.river){world.river.tex.offset.x-=dt*.03;world.river.tex.offset.y+=dt*.002;}
@@ -1483,7 +1511,7 @@ function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.
   try{const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
     if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}
     return Promise.race([p,new Promise(r=>setTimeout(r,maxMs))]).catch(()=>{});}catch(e){console.warn('shader warm-up',e&&e.message);return Promise.resolve();}}
-function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);kscene.afterPose(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
+function render(dt=0.016,snap=false){placeCamera(dt,snap);applyTouch(dt);if(hoops&&hoops.on)hoops.update(dt);kscene.afterPose(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
   needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
   if(shadowEvery&&!snap){const m=renderer.shadowMap;m.autoUpdate=false;if(shadowN--<=0){m.needsUpdate=true;shadowN=sharp&&sharp.move<=.6?2:1;}}else renderer.shadowMap.autoUpdate=true;
@@ -1555,7 +1583,7 @@ const back=q.has('capture')?null:readResume();if(back&&back.who===life.s.player&
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={swim,air,navFor,figs,hhBar,cook,kscene,groceries,venues,enterVenue,toCell,toHospital,toWard,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={homeById:id=>homes[id],dionAct:k=>dionAct(null,k),playRef:()=>play,hoops:()=>hoops,butler:()=>butler,bots,Robots,robotShop,swim,air,navFor,figs,hhBar,cook,kscene,groceries,venues,enterVenue,toCell,toHospital,toWard,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

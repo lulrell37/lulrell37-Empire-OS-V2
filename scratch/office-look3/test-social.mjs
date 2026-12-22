@@ -4,10 +4,10 @@
 // SHOTS=1 saves pictures of the scenes into shots/social-*.png.
 import {launch,pageUrl} from './lib.mjs';import os from 'os';import fs from 'fs';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const W=640,H=360;const b=await launch({w:W,h:H,port:9483});
+const W=480,H=270;const b=await launch({w:W,h:H,port:9483});
 const dog=setInterval(()=>{if(os.freemem()<1.2e9){console.log('FAIL memory watchdog: under 1.2 GB free, stopping');b.close();process.exit(2);}},1000);dog.unref();
 const E=b.ev;const J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game;${js}})())`));
-ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=10&capture=1'),'page loads (q=low, 640x360), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
+ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=10&capture=1&stream=1'),'page loads (q=low, 480x270), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
 await E('window.__game.pause(true);localStorage.clear();1');
 const SHOTS=!!process.env.SHOTS;if(SHOTS)fs.mkdirSync('shots',{recursive:true});
 const shot=async name=>{if(!SHOTS)return;await E('window.__game.render(0,true);1');await b.shot(`shots/social-${name}.png`);};

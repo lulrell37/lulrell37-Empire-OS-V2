@@ -241,6 +241,8 @@ export function makeCooking(c) {
       yield { say: '🧽 The dishes are done.' }; life.fill({ hygiene: -2 }, null);
     } };
   }
+  // one plate gone (Dion's butler took it, butler.js)
+  function clear(p) { const d = out.dirty.find((q) => q.home === homeId() && q.x === p.x && q.z === p.z); if (!d) return; out.dirty = out.dirty.filter((q) => q !== d); kscene.remove(d.h); kit().dirty = out.dirty.filter((q) => q.home === homeId()).length; save(); }
   // the family dish's own menu (tap it on the counter)
   function dishItem() { const D = out.dish; if (!D || D.home !== homeId()) return null;
     return { k: 'dish', x: D.x, z: D.z, r: 1.1, go: D.go, name: K.RECIPES[D.recipe].name, fl: D.fl, floor: D.fl, box: [D.x - .25, D.y - c.floorY(D), D.z - .2, D.x + .25, D.y - c.floorY(D) + .14, D.z + .2] }; }
@@ -293,5 +295,5 @@ export function makeCooking(c) {
     if (key === 'inside') { const L = K.stockLines(kit()), F = K.freshLeftovers(kit()); status((L.length ? '🧊 ' + L.join(' · ') : '🧊 The fridge is empty. Order groceries.') + (F.length ? ' · 🥡 ' + F.map((l) => l.servings + '× ' + K.RECIPES[l.recipe].name).join(', ') : ''), 7000); return true; }
     return false;
   }
-  return { fridgeItems, stoveItems, pick, dishItem, dirtyItems, dishMenu, cleanJob, leftoversJob, cookJob, groceriesJob, servePlate, out, kit, spots, seat };
+  return { fridgeItems, stoveItems, pick, dishItem, dirtyItems, dishMenu, cleanJob, clear, leftoversJob, cookJob, groceriesJob, servePlate, out, kit, spots, seat };
 }

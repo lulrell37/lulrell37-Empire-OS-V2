@@ -8,12 +8,13 @@ import {gltfLoader} from './gltf.js';
 import {floatGeo} from './matCache.js';
 import {fetchBuf} from './stream.js';
 import {CARS} from './sim.js';
+import {dionStalls} from './hillsLayout.js';
 
 export const CAR_PATH = 'assets/city/car/CarConcept.glb';
 export const CAR_LEN = 4.6;   // metres, nose to tail
 // where each household's car waits when it has never been parked: the street in front of the house
 // (his car waits on the street in front of his penthouse tower downtown since 2026-12-17)
-export const HOME_SPOT = { tarell: { area: 'city', x: 68, z: -52.5, yaw: Math.PI / 2 }, dion: { area: 'suburbs', x: 70, z: 154, yaw: -Math.PI / 2 } };
+export const HOME_SPOT = { tarell: { area: 'city', x: 68, z: -52.5, yaw: Math.PI / 2 }, dion: { area: 'empirewood', ...dionStalls()[2] } };
 // The model is 109 loose parts (every pedal and door panel its own draw). Everything but the wheels is fixed to the body, so parts of one
 // material become one mesh: the same triangles in about 30 draws (owner, 2026-12-18: "fix the slowness").
 // Each wheel is fused on its own: what rolls together, and the brake caliper, which only steers (drive.js carWheels tells them by name).

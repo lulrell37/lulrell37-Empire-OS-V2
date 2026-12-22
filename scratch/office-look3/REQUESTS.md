@@ -157,7 +157,8 @@ dive, swim laps / tread / float with their own animations, wet look after, get o
 Same day: "4 levels huge, outdoor basketball court top floor. make a 3 person bed because he has 2 wives. they also have a
 robot butler, Stephanie is a manufacturer and sells them." Dion's mansion: 4 levels, a rooftop basketball court on the top
 level, a three-person bed in the main bedroom (Dion and his two wives), a robot butler who lives there and serves the household.
-S.T.E.P.H.A.N.I.E. manufactures and sells the robot butlers: her lab's robotics bay is where they are made. [TO DO]
+S.T.E.P.H.A.N.I.E. manufactures and sells the robot butlers: her lab's robotics bay is where they are made. [DONE 2026-12-22, not published;
+the robots' own models wait for the hold to lift]
 
 ## 1. Characters and bodies
 
@@ -282,7 +283,7 @@ S.T.E.P.H.A.N.I.E. manufactures and sells the robot butlers: her lab's robotics 
 - [DONE] Sims-style walls button: Walls up / Cutaway / Walls down inside homes (`textures.js` `WALLCUT`, `main.js` walls button,
   `test-garage.mjs`).
 - [DONE] Stairs walked tread by tread; interior doors swing on hinges (commit d749c9d, `interior.js`).
-- [NOT STARTED] **Dion's mansion in Empire Hills** (not the little house); no mansion plan in `homePlans.js` yet.
+- [DONE 2026-12-22, not published] **Dion's mansion in Empire Hills** (`src/dionIn.js`).
 - [NOT STARTED] **Jackie's mansion in Empire Hills** (owner, 2026-12-18: "Give her a mansion in Empire Hills"): modelled like the
   houses (no blocks), with real rooms and furniture, its own gate, drive and grounds.
 - [NOT STARTED] **Apartments in the city**, including DeAndre's (he, Kiara, Amara). `apt_deandre` is only a household id in
@@ -686,6 +687,28 @@ Characters (parked)") and the Dec 13-14 git log.
 10. **Missing life systems**: sickness and drug use, fame, guns, pets and wildlife, sports, clothes you buy, death, weddings,
     the base-Sims censor for showering / changing, and the new families (Koby's household, both crews, Kiara's twin and mom).
 
+## REMIND HIM AT 100%: Stephanie's business (his words, 2026-12-22)
+
+"stephanie's business, just remind me to do that when we reach 100% of build if we don't do it before."
+Minutes later: "well we're here and you remember, so we need a way people can purchase robots and pay stephanie." So it comes NOW, right after Dion's rooms.
+- [NEXT] **S.T.E.P.H.A.N.I.E.'s business**: she manufactures and sells the robot butlers (0d; Dion's household has one). When everything else on this list is done and
+  this isn't, TELL HIM before calling the build finished.
+
+## Build mode inside a home, the Sims 4 way (his words, 2026-12-22)
+
+"i want the ability to go into build mode and edit the houses if that's not already a thing. Use sims 4 build mode as the reference."
+What exists: whole homes only, Suburbs only (`buildmode.js`: place / new look / bulldoze a lot). NOT there yet, and what this asks for:
+- [NOT STARTED] **Inside any home**: time stops, the camera goes free over the floor he picks, and he edits the house itself. Tools as Sims 4 has them:
+  hand (pick up, move, turn in 45° / free, put back), catalogue by room and by kind with prices and search, eyedropper (copy), sledgehammer (sell),
+  design (every finish of a piece), paint walls and floors (one wall, one room), undo / redo.
+- [NOT STARTED] **Walls and rooms**: draw a wall, draw a room and pull its sides, take a wall out, doors / arches / windows put into a wall and slid along it,
+  stairs, fences and rails, levels up and down, roofs over a new room, terraces and pools.
+- Rules: nothing may shut a doorway or leave a room nobody can reach (red outline and why); a moved bed still sleeps, a moved stove still cooks; saved per
+  home in the game save; people walk by the new plan at once; works by touch, mouse and controller.
+- How: every inside is already a plan as data (rooms, walls, openings, items, uses: `neighborPlans.js` `Floor` / `walls`, `interior.js`), so build mode edits the plan and
+  redraws that floor. Dion's house (`dionIn.js`) is written that way. The older ask with buying, selling and several homes is in PROGRESS.md "Owner ask 2026-12-17".
+- ORDER: straight after the inside of Dion's house.
+
 ## Snow place, resort, hiking, and activities you really do (his words, 2026-12-22)
 "Before I forget, let's add a snow place to the map and have a resort there. And add hiking as something to do, solo or with people. I don't
 want it to be a cut scene, I want to actually go and do the activities. That's how all activities should work."
@@ -767,3 +790,29 @@ Build in this order, each finished and tested, all of it played by him, never a 
      about each other (`src/families.js`). Their faces, homes and bodies come with the people stage.
 - Game money only. His real pocket / bank numbers (life.js mirror) are never changed by a robbery, a fine or bail: crime cash is its own purse.
 - The six stars and icons are ours in look; nothing of Rockstar's art, names or music.
+
+
+## Stephanie's robots, stations and cyborgs (2026-12-22, his words) [IN PROGRESS]
+- "in sims there is a robot building station you can buy. Stephanie has 4 robot building stations and 4 robots that build the in the labm. I want you to look up how they operate the stations and the robots and implement it the same way The robots are the ones making the new robots to go out to the people. one the robots get built they are programed to go to the new owners hose and add themselves to the house hold. I also wan tyu to see how the robots function in the sims for a similar experiance on empire os. Also there are a few different robot skins, the base robots should look like the regular sims 2 robots i belive."
+- "actually i was in development of making the robots more human like and turning them to cyborgs so give me like a multi leveel tats to work on doing that i game as stephanie."
+- "let me see interior of deons house"
+
+**Added 2026-12-22 (his words):** "I think i got the pink robot from froma mod so see if you can find that to make it look likr the mod. also there are little cleaner bot you can make in sims i wnt to be able to make them ere also." and "all buildble items in sims should be buildble in empire os" [OPEN]
+- The pink robot: find the mod, match its look with our own model.
+- Little cleaner bots (and the other small bots) built at the station by him, not only by the lab's robots.
+- Everything a Sim can build / craft in The Sims is buildable here: list them all from the games first, then station by station.
+- CORRECTION (his words): "no sims 2 robot with the bow is the stepanies pink robot", then "i just said thats not the correct one": the Sims 2 Servo with the bow / pink dress is NOT Stephanie's pink robot. Still to be found; never assume one, show him pictures and let him pick.
+- PICKED (his words): "its the pink plumbot mod", "the one with a single screen on the face and 2 spiken ears" = the pink Plumbot with one dark screen across the face and a pointed ear each side ("Kayla" in the Plumbots from TS3 mod, number 2 in the line-up): hot pink shell, pale stripe down the chest, silver round waist, black hips, big flared thighs, knee cuffs, heeled boots. This is Stephanie's pink robot.
+- 2026-12-22, his words: "put the sism robot picture in drive so i can make sure it the right one, we dont have time ti work on people or robots right now". ROBOT AND PEOPLE MODELS ARE ON HOLD until he says so (first versions of pinky and servo are built by tools/characters/build_robots.py, not in the game). Carry on with the rest of Empire Hills.
+- CONFIRMED (his words, 2026-12-22): "the one that says kayla is the right one, but the silver robot isnt the right one. Dions house look beautiful". Stephanie's pink robot = Kayla. The silver base robot (`servo` in tools/characters/build_robots.py) is REJECTED: when robots come off hold, show him Sims pictures of base robots first and let him pick; build nothing before that.
+
+## STEPHANIE'S HOUSE: REDO FROM SCRATCH (owner, 2026-12-22) [TO DO, right after Dion's house is fully finished]
+His words: "finish dions hous fully first. When you get to stephanie house, redo hers from scartch. big big modern house witha  lot of tech. she has a puppy, make sure she ahs a gardern in the back that is gowing monwy trees. the lab should have a secret hidden elevator to go down. big lab with different rooms testing area, work station, debriefing chnaging arae, shower, food court. the clones, spok and alien should have bedrooms in the lab, only stephanie malaysia, and robot can come upstairs to house. reeber the clone are like the powerpuff girls, one like blue the other likes green, that should show in their bedrooms. also he house should be by some water"
+- [ ] New house from scratch: very big, modern, full of tech. By water (lake or shore), swimmable.
+- [ ] Her puppy lives there (own bed, bowls, toys).
+- [ ] Back garden growing MONEY TREES.
+- [ ] Secret hidden elevator from the house down to the lab.
+- [ ] Big lab with separate rooms: testing area, work station (the 4 robot stations go here), debriefing, changing area, showers, food court.
+- [ ] Bedrooms IN THE LAB for the two clones, Spock and the alien. Clones like the Powerpuff Girls: one blue bedroom, one green bedroom.
+- [ ] Access rule: only Stephanie, Malaysia and her robot (Kayla) may come up to the house; clones, Spock and the alien stay in the lab.
+- Order now: Dion's house fully -> Stephanie's house and lab -> Jackie's -> the rest of the Hills.

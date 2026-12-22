@@ -25,3 +25,7 @@ export function crunch(dist,v){const c=ctx;if(!c||c.state!=='running'||dist>110)
   noise(.28,'lowpass',160,.8,2.2);noise(.45+Math.min(.5,v*.03),'bandpass',900,.6,1.1,.01);if(v>6){noise(.7,'highpass',4200,.5,.5,.06);noise(.35,'highpass',6500,.6,.35,.22);}
   return true;}
 export function hornStats(){return {ready:!!ctx&&ctx.state==='running',playing};}
+// a ball: on the boards, off the iron, through the net. k = how hard, 0..1
+const tone=(type,f0,f1,dur,vol)=>{const c=ctx;if(!c||c.state!=='running')return false;const t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);return true;};
+export const ballSound={thump:k=>tone('sine',150,62,.13,.55*k+.06),rim:k=>{tone('triangle',620,560,.28,.22*k+.04);tone('sine',1460,1390,.2,.09*k);},
+  swish(){const c=ctx;if(!c||c.state!=='running')return;const t=c.currentTime,n=Math.floor(c.sampleRate*.3),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*Math.pow(i/n,.6));const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=3300;f.Q.value=.8;g.gain.value=.4;s.connect(f);f.connect(g);g.connect(master);s.start(t);}};

@@ -211,6 +211,27 @@
       ]
     }
   },
+  "dion_court": {
+    "file": "dion_court.glb",
+    "lod": "dion_court_lod.glb",
+    "size": [
+      40.4,
+      3.975,
+      23.177
+    ],
+    "triangles": 16952,
+    "lodTriangles": 3729,
+    "bytes": 1668676,
+    "lodBytes": 241096,
+    "description": "Dion's rooftop court: hoops, netting, benches, a glass parapet",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "dion_fountain": {
     "file": "dion_fountain.glb",
     "lod": "dion_fountain_lod.glb",
@@ -279,13 +300,13 @@
     "lod": "dion_house_lod.glb",
     "size": [
       43.5,
-      16.345,
+      16.02,
       33.8
     ],
-    "triangles": 220162,
-    "lodTriangles": 48435,
-    "bytes": 5493780,
-    "lodBytes": 1802064,
+    "triangles": 203210,
+    "lodTriangles": 44706,
+    "bytes": 5011288,
+    "lodBytes": 1616196,
     "description": "Dion's mansion: four levels, the roof a basketball court",
     "anchors": {
       "origin": [

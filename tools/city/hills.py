@@ -301,7 +301,30 @@ def dion_house():
     # ---- balconies
     P += balustrade(M, arcs(-21.35, -15.45, 19.45, 15.05, (4.35, 1.45, 3.35, 2.05), (3, 0, 1, 2)), LV[1])
     P += balustrade(M, arcs(-19.65, -16.25, 21.85, 14.45, (1.65, 4.85, 2.05, 3.35), (3, 0, 1, 2)), LV[2])
-    # ---- the roof: the court, the bar, a parapet of glass with tall netting frames behind each hoop
+    rt = LV[3]          # the court itself is dion_court
+    # the bar at the east end: glass on three sides under its own round-ended roof
+    P += slab(M, 'stucco', 11.2, -8.0, 20.2, 14.6, (1.6, 3, 3.4, 1.6), rt + 3.3, rt + 3.65, 'walnut')
+    P += turn(glazing(M, 12.2, 18, rt, rt + 3.31, 1.93, 0), (0, FY3, 0))
+    P += turn(glazing(M, -13, 6, rt, rt + 3.31, 2.1, 3), (12.2, 0, 0), -90)
+    P += turn(glazing(M, -6, 13, rt, rt + 3.31, 2.1), (18, 0, 0), 90)
+    P += turn(clad(M, 'trav', -18, -12.2, rt, rt + 3.31), (0, 13, 0), 180)
+    P += [bx(M, 'walnut', (0.7, 7, 1.08), (15.6, 3, rt + 0.54), 0.02), bx(M, 'basalt', (0.95, 7.3, 0.06), (15.55, 3, rt + 1.11), 0.012), bx(M, 'cove', (0.04, 6.8, 0.04), (15.23, 3, rt + 1.05), 0.004),
+          bx(M, 'roomdark', (0.12, 7, 2.6), (17.7, 3, rt + 1.35), 0.01), bx(M, 'roomwall', (5.6, 0.1, 3.2), (15.1, 9.2, rt + 1.6), 0.002)]
+    for z in (0.95, 1.4, 1.85, 2.3):
+        P += [bx(M, 'cove', (0.03, 6.6, 0.02), (17.62, 3, rt + z - 0.03), 0.002), bx(M, 'pane', (0.24, 6.8, 0.02), (17.5, 3, rt + z), 0.002)]
+        for k in range(22):
+            P.append(turned(M, ('glass', 'red', 'basalt', 'gold')[k * 7 % 4], [(0, 0), (0.036, 0), (0.038, 0.17), (0.014, 0.23), (0.014, 0.3), (0, 0.3)], (17.5, -0.2 + k * 0.3, rt + z + 0.01), segs=8))
+    for k in range(6):
+        P += [turned(M, 'chrome', [(0, 0), (0.2, 0), (0.2, 0.015), (0.025, 0.04), (0.025, 0.7), (0, 0.7)], (14.7, 0.4 + k * 1.05, rt), segs=16),
+              C.softbox('st', (0.4, 0.4, 0.08), radius=0.035, step=0.1, mat=M['sofa'], loc=(14.7, 0.4 + k * 1.05, rt + 0.74))]
+    P = bake(P)
+    return P, "Dion's mansion: four levels, the roof a basketball court", {'origin': (0, 0, 0)}, {'_keep_origin': True}, {'dir': (0.55, -1.0, 0.36), 'zoom': 0.9}
+
+
+def dion_court():
+    """The rooftop court on its own: it stays when the house is taken away to show the rooms, and he plays on it (src/hoops.js)."""
+    M, P = F.Lazy(), []
+    # ---- the roof: the court, a parapet of glass with tall netting frames behind each hoop
     rt = LV[3]
     ccx, ccy = -4.6, 3.4
     P.append(bx(M, 'courtkey', (30, 17.2, 0.03), (ccx + 0.2, ccy, rt + 0.015), 0.004, 2.0))
@@ -358,27 +381,12 @@ def dion_house():
                     continue
                 z0_, z1_ = rt + 0.1 + abs(a0 - y0), rt + 0.1 + abs(a1 - y0)
                 P.append(C.tube('nt', [(ex, ccy + a0, z0_), (ex, ccy + a1, z1_)], radius=0.004, mat=M['net'], res=1, bevel_res=0, smooth_path=False))
-    # the bar at the east end: glass on three sides under its own round-ended roof
-    P += slab(M, 'stucco', 11.2, -8.0, 20.2, 14.6, (1.6, 3, 3.4, 1.6), rt + 3.3, rt + 3.65, 'walnut')
-    P += turn(glazing(M, 12.2, 18, rt, rt + 3.31, 1.93, 0), (0, FY3, 0))
-    P += turn(glazing(M, -13, 6, rt, rt + 3.31, 2.1, 3), (12.2, 0, 0), -90)
-    P += turn(glazing(M, -6, 13, rt, rt + 3.31, 2.1), (18, 0, 0), 90)
-    P += turn(clad(M, 'trav', -18, -12.2, rt, rt + 3.31), (0, 13, 0), 180)
-    P += [bx(M, 'walnut', (0.7, 7, 1.08), (15.6, 3, rt + 0.54), 0.02), bx(M, 'basalt', (0.95, 7.3, 0.06), (15.55, 3, rt + 1.11), 0.012), bx(M, 'cove', (0.04, 6.8, 0.04), (15.23, 3, rt + 1.05), 0.004),
-          bx(M, 'roomdark', (0.12, 7, 2.6), (17.7, 3, rt + 1.35), 0.01), bx(M, 'roomwall', (5.6, 0.1, 3.2), (15.1, 9.2, rt + 1.6), 0.002)]
-    for z in (0.95, 1.4, 1.85, 2.3):
-        P += [bx(M, 'cove', (0.03, 6.6, 0.02), (17.62, 3, rt + z - 0.03), 0.002), bx(M, 'pane', (0.24, 6.8, 0.02), (17.5, 3, rt + z), 0.002)]
-        for k in range(22):
-            P.append(turned(M, ('glass', 'red', 'basalt', 'gold')[k * 7 % 4], [(0, 0), (0.036, 0), (0.038, 0.17), (0.014, 0.23), (0.014, 0.3), (0, 0.3)], (17.5, -0.2 + k * 0.3, rt + z + 0.01), segs=8))
-    for k in range(6):
-        P += [turned(M, 'chrome', [(0, 0), (0.2, 0), (0.2, 0.015), (0.025, 0.04), (0.025, 0.7), (0, 0.7)], (14.7, 0.4 + k * 1.05, rt), segs=16),
-              C.softbox('st', (0.4, 0.4, 0.08), radius=0.035, step=0.1, mat=M['sofa'], loc=(14.7, 0.4 + k * 1.05, rt + 0.74))]
     P += balustrade(M, arcs(-20.85, -8.25, 19.45, 14.85, (3.85, 1.65, 3.65, 1.85), (3, 0, 1, 2)), rt)
     # courtside benches and planters along the front
     for x in (-13, -4.6, 3.8):
         P += [bx(M, 'walnut', (2.8, 0.45, 0.07), (x, -6.9, rt + 0.45), 0.012), bx(M, 'basalt', (0.12, 0.4, 0.42), (x - 1.1, -6.9, rt + 0.21), 0.01), bx(M, 'basalt', (0.12, 0.4, 0.42), (x + 1.1, -6.9, rt + 0.21), 0.01)]
     P = bake(P)
-    return P, "Dion's mansion: four levels, the roof a basketball court", {'origin': (0, 0, 0)}, {'_keep_origin': True}, {'dir': (0.55, -1.0, 0.36), 'zoom': 0.9}
+    return P, "Dion's rooftop court: hoops, netting, benches, a glass parapet", {'origin': (0, 0, 0)}, {'_keep_origin': True}, {'dir': (0.55, -1.0, 0.6), 'zoom': 0.9}
 
 
 # ------------------------------------------------------------------------------ the terrace, the pool that goes right round the house
@@ -600,6 +608,6 @@ F.Lazy.MAKE.update({
     'fallw': lambda: flat('hill_fall', (0.82, 0.92, 0.95), 0.1, alpha=0.5, ior=1.33),
 })
 F.Lazy.MAKE.setdefault('flame', lambda: glow('lat_flame', (1.0, 0.5, 0.12), (1.0, 0.45, 0.08), 3.0))
-BUILDERS = {'dion_house': dion_house, 'dion_terrace': dion_terrace, 'dion_gate': dion_gate, 'dion_garage': dion_garage, 'dion_fountain': dion_fountain}
+BUILDERS = {'dion_house': dion_house, 'dion_court': dion_court, 'dion_terrace': dion_terrace, 'dion_gate': dion_gate, 'dion_garage': dion_garage, 'dion_fountain': dion_fountain}
 if __name__ == '__main__':
     C.run(BUILDERS)

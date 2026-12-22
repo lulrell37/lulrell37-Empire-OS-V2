@@ -498,6 +498,12 @@ so the code was checked against the real models, but **it is not published**. To
 - Tests: run in-game (browser) tests ONE at a time; two at once trip the memory guard.
 
 ## Next step (current, 2026-12-21) — HIS ORDER
+**NEWEST ORDER (2026-12-22 night): S.T.E.P.H.A.N.I.E.'s house and lab from scratch (REQUESTS.md "STEPHANIE'S HOUSE") -> Jackie's hillside house -> the rest of the
+Hills -> build mode -> the rest of the map. Robot and people models are ON HOLD until he says so.**
+**Dion's house is DONE inside and out (not pushed, not published):** plan `src/dionIn.js` (4 levels, 46 rooms), lot `src/hillsLayout.js`, in-game glue `src/dionHome.js` + `main.js`
+(`dionTick`, `dionAct`), butler `src/butler.js`, basketball `src/hoops.js` (sums) + `src/hoopsPlay.js` (played), robot shop `src/robots.js`, pieces `tools/interiors/dion.py`, shell and
+court `tools/city/hills.py`. Checks: `node check-pieces.mjs` (real sizes: nothing inside anything; the hall chandelier hangs in the two-storey well, that one line is right),
+`test-dion-in.mjs`, `test-hoops.mjs`, `test-robots.mjs`, `test-hills.mjs`, and in the real game `test-dion-game.mjs` (~40 s). Pictures: one view per run of `venue-views.mjs`, or the memory guard stops it.
 **WHERE IT STANDS (2026-12-22 evening): the campus is DONE inside and out. NOW: ALL of Empire Hills** (item 2 below; his words: "finish the
 hills after what your doing now is complete"), then ports / factories, Lakeside, Fort Empire, the beach, then 3 and 4.
 **Empire University insides:** `src/universityIn.js` (library, science hall, Founders Hall, two residence halls), furniture `tools/interiors/university*.py`,

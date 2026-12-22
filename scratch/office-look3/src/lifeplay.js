@@ -185,19 +185,20 @@ export class LifePlay {
       const p = s.person(m.id), h = this.homes[m.home]; if (!p || m.missing || !h) { m.fig.visible = false; continue; }
       const st = STAGES.find((x) => x.id === p.stage) || STAGES[4];
       if (!LINES[m.id]) m.lines = KID_LINES[p.stage] || KID_LINES.grown;
-      const outside = m.kind !== 'baby' && day && ['child', 'teen'].includes(p.stage) && p.home === 'dion';
-      const hNav = h.floors ? h.floors[0].nav : h.nav, hY = h.floors ? h.floors[0].y : 0;   // multi-floor homes (interior.js): they live on the ground floor
+      const outside = m.kind !== 'baby' && day && ['child', 'teen'].includes(p.stage) && p.home === 'dion' && !h.live;
+      const fl = h.floors && h.live && m.kind !== 'baby' ? (m.fl ?? (m.fl = [...m.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3)) : 0;   // a big house (Dion's): everyone about it, a floor each; the others live on the ground floor
+      const hNav = h.floors ? h.floors[fl].nav : h.nav, hY = h.floors ? h.floors[fl].y : 0;
       const nav = outside ? this.world.nav : hNav;
       if (outside !== !m.inside) { m.inside = !outside; m.path = null; const sp = outside ? nav.nearest(64 + (m.id.length % 2 ? -3 : 3), 157, 10) : nav.nearest(h.ox, h.oz, 12); if (sp) { m.x = sp[0]; m.z = sp[1]; } }
       // only drawn where he can see them: in their house while he's in it, the yard while he's in the suburbs
-      const vis = m.inside ? P.mode === 'home' && P.home === m.home : P.mode === 'city' && this.area() === 'suburbs';
+      const vis = m.inside ? P.mode === 'home' && P.home === m.home && (!h.live || h.viewFloor === fl) : P.mode === 'city' && this.area() === 'suburbs';
       m.fig.visible = vis; if (!vis) continue;
       m.mode = m.inside ? 'home' : 'city';
       const near = Math.hypot(P.x - m.x, P.z - m.z) < 2.4;
       if (m.kind === 'baby') { m.y = m.inside ? hY : 0; m.fig.position.set(m.x, m.y, m.z); continue; }   // asleep in the bassinet
       if (near) { m.path = null; m.yaw = Math.atan2(P.x - m.x, P.z - m.z); }
       else if (m.path && m.path.length) { const t = m.path[0], dx = t[0] - m.x, dz = t[1] - m.z, d = Math.hypot(dx, dz); if (d < .3) m.path.shift(); else { const sp = m.speed * dt * (st.scale < .7 ? .8 : 1); m.x += dx / d * Math.min(sp, d); m.z += dz / d * Math.min(sp, d); m.yaw = Math.atan2(dx, dz); } }
-      else { m.wait -= dt; if (m.wait <= 0) { m.wait = 3 + Math.random() * 6; const r = m.inside ? 4.5 : 7, cx = m.inside ? h.ox : 64, cz = m.inside ? h.oz : 156; for (let k = 0; k < 8; k++) { const x = cx + (Math.random() - .5) * 2 * r, z = cz + (Math.random() - .5) * 2 * r; if (nav.at(x, z)) { const pa = nav.path(m.x, m.z, x, z); if (pa && pa.length) { m.path = pa; break; } } } } }
+      else { m.wait -= dt; if (m.wait <= 0) { m.wait = 3 + Math.random() * 6; const r = h.live ? 9 : m.inside ? 4.5 : 7, cx = h.live ? m.x : m.inside ? h.ox : 64, cz = h.live ? m.z : m.inside ? h.oz : 156; for (let k = 0; k < 8; k++) { const x = cx + (Math.random() - .5) * 2 * r, z = cz + (Math.random() - .5) * 2 * r; if (nav.at(x, z)) { const pa = nav.path(m.x, m.z, x, z); if (pa && pa.length) { m.path = pa; break; } } } } }
       m.y = m.inside ? hY : this.groundY(m.x, m.z);
       m.fig.position.set(m.x, m.y, m.z); m.fig.rotation.y = m.yaw;
       if (m.body) { m.body.group.scale.setScalar(st.scale); m.lab.position.y = 2.1 * st.scale + .15; m.body.setLook({ head: HEAD[p.stage] || 1, belly: s.bump(m.id) }); m.body.lod(this.camera.position.distanceTo(m.fig.position)); m.body.setPose({ moving: !!(m.path && m.path.length), speed: m.speed, talk: near }, dt); }

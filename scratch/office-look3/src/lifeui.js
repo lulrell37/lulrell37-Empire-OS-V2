@@ -93,6 +93,7 @@ export function relKind(r) {
 export const GAP_H = { partner: 3, dating: 4, crush: 6, family: 8, 'best friend': 8, 'good friend': 12, friend: 24 };
 const FIRST_ASK_MS = 10 * 60e3;   // at most one "anyone want to text him?" ask every 10 minutes
 const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t))) % 24;
+APPS.push(['robots', 'Robots', '🤖', '#0c8599']);   // Stephanie's robot shop (robots.js; main.js draws it: onRobots)
 APPS.push(['sims', 'Create-A-Sim', '🧬', '#9c36b5']);   // Create-A-Empire SIM: his characters (main.js draws it: onSims, simCreator.js)
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
@@ -339,6 +340,7 @@ export class LifeUI {
 
   // Map: every area and place; the game draws it and travels (main.js onMap, areas.js)
   app_map(scr) { if (this.onMap) this.onMap(scr); }
+  app_robots(scr) { if (this.onRobots) this.onRobots(scr); }
   app_sims(scr) { if (this.onSims) this.onSims(scr); }
 
   // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,

@@ -170,6 +170,23 @@ export const FRONTS_GLB={
   },
   "tris": 11278
  },
+ "dion_court": {
+  "url": "assets/models/fronts/dion_court.glb",
+  "lod": "assets/models/fronts/dion_court_lod.glb",
+  "size": [
+   40.4,
+   3.975,
+   23.177
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 16952
+ },
  "dion_fountain": {
   "url": "assets/models/fronts/dion_fountain.glb",
   "lod": "assets/models/fronts/dion_fountain_lod.glb",
@@ -226,7 +243,7 @@ export const FRONTS_GLB={
   "lod": "assets/models/fronts/dion_house_lod.glb",
   "size": [
    43.5,
-   16.345,
+   16.02,
    33.8
   ],
   "anchors": {
@@ -236,7 +253,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 220162
+  "tris": 203210
  },
  "dion_terrace": {
   "url": "assets/models/fronts/dion_terrace.glb",
