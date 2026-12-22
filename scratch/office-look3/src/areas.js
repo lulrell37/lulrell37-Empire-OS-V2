@@ -83,7 +83,9 @@ export class AreaSplit{
         if(parts&&parts.size>1){this.stats.split++;let keep=null,most=-1;for(const [k,g] of parts){const c=g.index?g.index.count:0;if(c>most){most=c;keep=k;}}
           const old=o.geometry;for(const [k,g] of parts){let m;if(k===keep){m=o;m.geometry=g;}else{m=o.clone(false);m.geometry=g;m.customDepthMaterial=o.customDepthMaterial;m.customDistanceMaterial=o.customDistanceMaterial;m.onBeforeRender=o.onBeforeRender;}this.place(parent,m,k);}old.dispose();return;}
         if(parts&&parts.size===1){return this.place(parent,o,parts.keys().next().value);}}
-      if(o.isGroup||o.type==='Object3D'||(o.children.length&&!o.isMesh)){this.split(o);return;}   // a container: split inside it
+      // a container: split inside it. It stays a shared shell (its children now sit in its own area groups, and it is a parent the sweep
+      // watches for new children), so it is never measured again: re-measuring a big container every second was an 11 ms hitch (2026-12-21)
+      if(o.isGroup||o.type==='Object3D'||(o.children.length&&!o.isMesh)){this.split(o);o.userData.areaShared=true;return;}
       o.getWorldPosition(_v);return this.place(parent,o,areaAt(_v.x,_v.z));}
     this.place(parent,o,a);}
   place(parent,o,a){if(a==null){if(o.parent!==parent)parent.add(o);o.userData.areaShared=true;return;}this.stats.moved++;const s=this.sub(parent,a);s.add(o);o.userData.area=a;}

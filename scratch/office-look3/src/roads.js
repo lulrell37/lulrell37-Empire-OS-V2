@@ -83,8 +83,13 @@ function cr(p0,p1,p2,p3,step){const a=.5,d=(p,q)=>Math.pow(Math.max(len(sub(q,p)
 export class Line{
   constructor(pts){this.p=pts;this.c=[0];for(let i=1;i<pts.length;i++)this.c.push(this.c[i-1]+len(sub(pts[i],pts[i-1])));this.len=this.c[this.c.length-1];}
   seg(s){s=Math.max(0,Math.min(this.len,s));let lo=0,hi=this.c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(this.c[m]<=s)lo=m;else hi=m;}return [lo,s];}
-  at(s){const [i,ss]=this.seg(s),j=Math.min(i+1,this.p.length-1),L=(this.c[j]-this.c[i])||1,f=(ss-this.c[i])/L;return add(this.p[i],mul(sub(this.p[j],this.p[i]),f));}
-  tan(s){const [i]=this.seg(s),j=Math.min(i+1,this.p.length-1);return norm(sub(this.p[j],this.p[Math.max(0,j-1)]));}
+  // the same sums as seg/add/mul/sub/norm, without the in-between arrays (every car calls these every frame: their garbage made the
+  // browser stop to clean up, 2026-12-21). One array out, numbers identical.
+  segIx(s){s=Math.max(0,Math.min(this.len,s));let lo=0,hi=this.c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(this.c[m]<=s)lo=m;else hi=m;}return lo;}
+  at(s,out){const ss=Math.max(0,Math.min(this.len,s)),i=this.segIx(s),j=Math.min(i+1,this.p.length-1),L=(this.c[j]-this.c[i])||1,f=(ss-this.c[i])/L,a=this.p[i],b=this.p[j];
+    const o=out||[0,0];o[0]=a[0]+(b[0]-a[0])*f;o[1]=a[1]+(b[1]-a[1])*f;return o;}
+  tan(s,out){const i=this.segIx(s),j=Math.min(i+1,this.p.length-1),a=this.p[Math.max(0,j-1)],b=this.p[j],x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z)||1;
+    const o=out||[0,0];o[0]=x/l;o[1]=z/l;return o;}
   // samples between s0 and s1 every step (always both ends)
   range(s0,s1,step){const n=Math.max(1,Math.ceil(Math.abs(s1-s0)/step)),o=[];for(let k=0;k<=n;k++)o.push(s0+(s1-s0)*k/n);return o;}
   // nearest point: [s, signed offset (left +), distance]

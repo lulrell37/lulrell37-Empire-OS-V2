@@ -24,6 +24,7 @@
 //    `events` collects them for the game to play.
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,s)=>[a[0]*s,a[1]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 const len=a=>Math.hypot(a[0],a[1]);
+const _pa=[0,0],_pt=[0,0],_pq={x:0,z:0,yaw:0};
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;};
 export const LIGHT={G:20,Y:3.5,AR:1.5};export const CYCLE=2*(LIGHT.G+LIGHT.Y+LIGHT.AR);
 // city 12 m (owner, 2026-12-18: "make the traffic much more dense in the city"; was 24): about double the cars at rush hour. That density
@@ -67,7 +68,9 @@ export class Traffic{
   laneOff(e,lane){return e.t.median/2+e.t.lw*(lane+.5);}
   // off is measured to the RIGHT of the way the car drives (heading h: right = (-h.z, h.x) on this map; +x is east, +z south).
   // Until 2026-12-19 it was (h.z, -h.x), the left, so every car drove on the left like the UK (owner: "the cars drive on the wrong side").
-  pose(e,dir,s,off){const p=e.line.at(s),t=e.line.tan(s);return {x:p[0]-t[1]*off*dir,z:p[1]+t[0]*off*dir,yaw:Math.atan2(t[0]*dir,t[1]*dir),t:mul(t,dir)};}
+  pose(e,dir,s,off){const p=e.line.at(s,_pa),t=e.line.tan(s,_pt);return {x:p[0]-t[1]*off*dir,z:p[1]+t[0]*off*dir,yaw:Math.atan2(t[0]*dir,t[1]*dir),t:mul(t,dir)};}
+  // the same, into one reused object (for place(), every car every frame); only x, z and yaw
+  poseXY(e,dir,s,off){const p=e.line.at(s,_pa),t=e.line.tan(s,_pt),q=_pq;q.x=p[0]-t[1]*off*dir;q.z=p[1]+t[0]*off*dir;q.yaw=Math.atan2(t[0]*dir,t[1]*dir);return q;}
   endS(e,dir){return dir>0?e.s1:e.s0;}startS(e,dir){return dir>0?e.s0:e.s1;}endNode(e,dir){return dir>0?e.b:e.a;}
   // the vehicle models in use (people.js Cars' rotating pool): new cars and new parked rows come from these
   setTypes(types){this.types=types;this.typeW=types.reduce((a,t)=>a+(t.weight||1),0);}
@@ -137,31 +140,38 @@ export class Traffic{
     for(const id of [...this.parkedOn.keys()])if(!keep.has(id))this.parkedOn.delete(id);
     this.parked=[...this.parkedOn.values()].flat();}
   // ---- one step
-  place(c){if(c.path){c.yaw0=undefined;const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.pose(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw0=q.yaw;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0)+(c.round&&c.roundV?Math.max(-.5,Math.min(.5,Math.atan2(c.roundV,Math.max(1.5,c.v)))):0);}
+  place(c){if(c.path){c.yaw0=undefined;const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.poseXY(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw0=q.yaw;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0)+(c.round&&c.roundV?Math.max(-.5,Math.min(.5,Math.atan2(c.roundV,Math.max(1.5,c.v)))):0);}
     if(c.ko){c.x+=c.ko.x;c.z+=c.ko.z;c.yaw+=c.ko.yaw;}}   // knocked off its line by a crash (crashCore.js)   // drifting over: nose a little into the move
-  key(e,dir,lane){return `${e.id}|${dir}|${lane}`;}
+  stopKey(e,dir){const K=e._sk||(e._sk=[]);return K[dir>0?1:0]||(K[dir>0?1:0]=`${e.id}|${dir}`);}
+  // lane key: made once per edge, direction and lane and kept on the edge (a new string per car per frame was most of the traffic's
+  // per-frame garbage, which made the browser stop and clean up: the hitches, 2026-12-21)
+  key(e,dir,lane){const K=e._lk||(e._lk=[[],[]]),L=K[dir>0?1:0];return L[lane]||(L[lane]=`${e.id}|${dir}|${lane}`);}
   step(dt){if(!dt)return;dt=Math.min(dt,.1);this.time+=dt;if(this.events.length>40)this.events.splice(0,this.events.length-40);
     // lanes, front to back
-    const tracks=this.tracks=new Map(),put=(k,c,p)=>{let a=tracks.get(k);if(!a)tracks.set(k,a=[]);a.push({c,p});};
+    // reused frame to frame (cleared, not rebuilt); an empty lane reads the same as a missing one everywhere it is looked up
+    const tracks=this.tracks||(this.tracks=new Map()),pool=this._tp||(this._tp=[]);let used=0;for(const a of tracks.values())a.length=0;
+    const put=(k,c,p)=>{let a=tracks.get(k);if(!a)tracks.set(k,a=[]);const q=pool[used]||(pool[used]={c:null,p:0});used++;q.c=c;q.p=p;a.push(q);};
     for(const c of this.cars){if(c.path){const to=c.path.to;put(this.key(to.e,to.dir,to.lane),c,this.startS(to.e,to.dir)*to.dir-(c.path.L-c.path.u));}
       else put(this.key(c.e,c.dir,c.lane),c,c.s*c.dir);}
     for(const a of tracks.values())a.sort((x,y)=>x.p-y.p);
-    const inJunction=new Map();for(const c of this.cars)if(c.path){let a=inJunction.get(c.path.node);if(!a)inJunction.set(c.path.node,a=[]);a.push(c);}
+    const inJunction=this._inJ||(this._inJ=new Map());for(const a of inJunction.values())a.length=0;
+    for(const c of this.cars)if(c.path){let a=inJunction.get(c.path.node);if(!a)inJunction.set(c.path.node,a=[]);a.push(c);}
     const leaderIn=(k,p)=>{const a=tracks.get(k);if(!a)return null;for(const q of a)if(q.p>p+.01)return q;return null;};
-    this.askers=this.cars.filter(c=>c.ask&&!c.path&&c.ask.e===c.e);
-    for(const c of this.cars){const obs=[];let p,vmax;
+    const askers=this.askers||(this.askers=[]);askers.length=0;for(const c of this.cars)if(c.ask&&!c.path&&c.ask.e===c.e)askers.push(c);
+    const OB=this._ob||(this._ob=[]);let nOb=0;const ob=(gap,vl,why,who)=>{const o=OB[nOb]||(OB[nOb]=[0,0,'',null]);nOb++;o[0]=gap;o[1]=vl;o[2]=why;o[3]=who||null;};
+    for(const c of this.cars){nOb=0;let p,vmax;
       if(c.path){const to=c.path.to;p=this.startS(to.e,to.dir)*to.dir-(c.path.L-c.path.u);const L=leaderIn(this.key(to.e,to.dir,to.lane),p);
-        if(L)obs.push([L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c]);vmax=to.turn==='s'?10:6.5;}
+        if(L)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);vmax=to.turn==='s'?10:6.5;}
       else{p=c.s*c.dir;const e=c.e,rem=(this.endS(e,c.dir)-c.s)*c.dir;vmax=e.t.speed*c.f*(c.limp||1);
         if(!c.next&&rem<45)c.next=this.choose(c);
         const L=leaderIn(this.key(e,c.dir,c.lane),p);
-        if(L)obs.push([L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c]);
+        if(L)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);
         else if(c.next){const nx=c.next,k2=this.key(nx.e,nx.dir,nx.lane),a=tracks.get(k2),p2=this.startS(nx.e,nx.dir)*nx.dir;
-          const first=a&&a.find(q=>q.p>p2-30&&q.c!==c);if(first)obs.push([rem+12+(first.p-p2)-(first.c.len+c.len)/2,first.c.v,'lead',first.c]);}
+          let first=null;if(a)for(let i=0;i<a.length;i++){const q=a[i];if(q.p>p2-30&&q.c!==c){first=q;break;}}if(first)ob(rem+12+(first.p-p2)-(first.c.len+c.len)/2,first.c.v,'lead',first.c);}
         const K=this.clearOn(e);if(K)for(const [a,b] of K){const from=c.dir>0?a:-b,to=c.dir>0?b:-a,g=from-p-c.len/2;   // a driveway ahead: in only when there's room to clear it
           if(g<-.5||g>40)continue;const beyond=L?L.p-L.c.len/2:1e9,nd=rem-STOP_BACK-.4+p;let room=beyond;
           if(this.sig[this.endNode(e,c.dir)]&&c.next){const lg=this.legOf(this.endNode(e,c.dir),e,c.dir<0);if(lg>=0&&this.light(this.endNode(e,c.dir),lg)!=='g')room=Math.min(room,nd);}
-          if(room-to<c.len+IDM.s0&&to+c.len<nd&&(!L||L.c.v<3||room<beyond))obs.push([g,0,'clear']);}
+          if(room-to<c.len+IDM.s0&&to+c.len<nd&&(!L||L.c.v<3||room<beyond))ob(g,0,'clear');}
         if(c.next){// slow for the turn
           const vt=c.next.turn==='s'?11:c.next.turn==='u'?4:6.5;vmax=Math.min(vmax,Math.sqrt(vt*vt+2*2.4*Math.max(0,rem-2)));
           const node=this.endNode(e,c.dir),k=this.node[node],stopGap=rem-STOP_BACK-c.len/2-.4;
@@ -178,41 +188,42 @@ export class Traffic{
               vmax=Math.min(vmax,Math.sqrt(16+2*2.4*Math.max(0,stopGap)));}
             // never block the junction: no room on the road out = wait at the line
             const a=tracks.get(this.key(c.next.e,c.next.dir,c.next.lane)),p2=this.startS(c.next.e,c.next.dir)*c.next.dir;
-            const full=a&&a.find(q=>q.c!==c&&q.p>p2-4&&q.p<p2+c.len+3&&q.c.v<1.5);if(full){stop=why='box';c.blocker=full.c;}
+            let full=null;if(a)for(let i=0;i<a.length;i++){const q=a[i];if(q.c!==c&&q.p>p2-4&&q.p<p2+c.len+3&&q.c.v<1.5){full=q;break;}}if(full){stop=why='box';c.blocker=full.c;}
             else if(c.commit!==node||stopGap>1){// room for this car AND every car already in the junction heading for the same lane (dense traffic)
-              const nx=c.next,goingThere=(inJunction.get(node)||[]).filter(o=>o!==c&&o.path&&o.path.to.e===nx.e&&o.path.to.dir===nx.dir&&o.path.to.lane===nx.lane);
-              const need=goingThere.reduce((t,o)=>t+o.len+IDM.s0,0)+c.len+IDM.s0;
-              const q=a&&a.find(q=>q.c!==c&&!q.c.path&&q.p>p2-.5);
+              const nx=c.next,inJ=inJunction.get(node);let need=0;
+              if(inJ)for(let i=0;i<inJ.length;i++){const o=inJ[i];if(o!==c&&o.path&&o.path.to.e===nx.e&&o.path.to.dir===nx.dir&&o.path.to.lane===nx.lane)need=need+o.len+IDM.s0;}
+              need=need+c.len+IDM.s0;
+              let q=null;if(a)for(let i=0;i<a.length;i++){const w=a[i];if(w.c!==c&&!w.c.path&&w.p>p2-.5){q=w;break;}}
               if(q&&q.c.v<3&&q.p-q.c.len/2-p2<need){stop=why='box';c.blocker=q.c;}}
             if(why==='box'){c.boxT=(c.boxT||0)+dt;if(c.boxT>6&&stopGap>0&&!c.path){c.boxT=0;const nx=this.choose(c);if(nx&&!this.backedUp(nx.e,nx.dir,c))c.next=nx;}}else c.boxT=0;
-            if(stop)obs.push([stopGap,0,why]);}}
+            if(stop)ob(stopGap,0,why);}}
         // delivery van: double-park mid-block in the kerb lane, hazards on, unload
         if(c.kind==='delivery'){if(c.dropE!==e){c.dropE=e;const L=e.s1-e.s0;c.dropS=(L>40&&c.lane===e.t.lanes-1&&this.R()<.45)?this.startS(e,c.dir)+c.dir*L*(.35+this.R()*.3):null;c.unload=0;}
-          if(c.dropS!=null){const g=(c.dropS-c.s)*c.dir;if(g>-1.5&&!(c.unload>15+((c.id*7)%10))){obs.push([g+IDM.s0,0,'deliver']);if(g<2&&c.v<.4){c.hazard=true;c.unload+=dt;}}else{c.dropS=null;c.hazard=false;}}}
+          if(c.dropS!=null){const g=(c.dropS-c.s)*c.dir;if(g>-1.5&&!(c.unload>15+((c.id*7)%10))){ob(g+IDM.s0,0,'deliver');if(g<2&&c.v<.4){c.hazard=true;c.unload+=dt;}}else{c.dropS=null;c.hazard=false;}}}
         // bus stop
-        if(c.kind==='bus'){const b=this.stopOn.get(`${e.id}|${c.dir}`);if(b&&c.served!==b.id){const g=(b.s-c.s)*c.dir-c.len/2;
-          if(g>-2){obs.push([g,0,'busstop']);if(g<IDM.s0+1.5&&c.v<.4){c.dwell+=dt;if(c.dwell>9){c.served=b.id;c.dwell=0;}}}}}}
+        if(c.kind==='bus'){const b=this.stopOn.get(this.stopKey(e,c.dir));if(b&&c.served!==b.id){const g=(b.s-c.s)*c.dir-c.len/2;
+          if(g>-2){ob(g,0,'busstop');if(g<IDM.s0+1.5&&c.v<.4){c.dwell+=dt;if(c.dwell>9){c.served=b.id;c.dwell=0;}}}}}}
       // a driver who just hit someone (health.js) stops where he is, hazards on, for hitStop seconds
-      if(c.hitStop>0){c.hitStop-=dt;obs.push([.05,0,'hit']);c.hazard=true;if(c.hitStop<=0&&c.kind!=='delivery')c.hazard=false;}
+      if(c.hitStop>0){c.hitStop-=dt;ob(.05,0,'hit');c.hazard=true;if(c.hitStop<=0&&c.kind!=='delivery')c.hazard=false;}
       // someone stuck behind his standing car wants to come over into this lane: the next driver who can stop gently holds back for him
       if(!c.path)for(const q of this.askers){const k=q.ask;if(!k||q===c||k.e!==c.e||k.dir!==c.dir||k.lane!==c.lane)continue;const g=q.s*q.dir-q.len/2-.5-p-c.len/2;
-        if(g>.5&&g<40&&(c.v<1||g>c.v*c.v/6))obs.push([g+IDM.s0*.6,0,'letin']);}
-      if(c.ask&&(c.roundTo||c.round)&&!c.path){const L=leaderIn(this.key(c.ask.e,c.ask.dir,c.ask.lane),p);if(L&&L.c!==c)obs.push([L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c]);}   // and he minds the car in front over there
+        if(g>.5&&g<40&&(c.v<1||g>c.v*c.v/6))ob(g+IDM.s0*.6,0,'letin');}
+      if(c.ask&&(c.roundTo||c.round)&&!c.path){const L=leaderIn(this.key(c.ask.e,c.ask.dir,c.ask.lane),p);if(L&&L.c!==c)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);}   // and he minds the car in front over there
       // him, his car
       for(const b of this.blockers){if(b.car){if(Math.abs(b.x-c.x)>46||Math.abs(b.z-c.z)>46)continue;const m=this.seen(c,b);   // his car: its real place and size
-          if(m.f>0&&m.f<45&&Math.abs(m.l-(c.round||0)+(c.shift||0))<m.ext+this.halfW(c)+.1)obs.push([m.f-c.len/2-m.hl-(b.still&&!c.roundTo?3.5:-.9),0,'blocker']);continue;}
+          if(m.f>0&&m.f<45&&Math.abs(m.l-(c.round||0)+(c.shift||0))<m.ext+this.halfW(c)+.1)ob(m.f-c.len/2-m.hl-(b.still&&!c.roundTo?3.5:-.9),0,'blocker');continue;}
         const dx=b.x-c.x,dz=b.z-c.z,f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
         // someone on foot (walk): seen from the kerb edge, not only once dead ahead, and stopped for a body-length short (owner,
         // 2026-12-18: dense traffic was knocking him down at junctions he crossed)
-        const side=(b.r||1)+(b.walk?2.1:1.1);if(f>0&&f<40&&Math.abs(l)<side)obs.push([f-c.len/2-(b.r||1)-(b.walk?1.5:0),0,'blocker']);}
+        const side=(b.r||1)+(b.walk?2.1:1.1);if(f>0&&f<40&&Math.abs(l)<side)ob(f-c.len/2-(b.r||1)-(b.walk?1.5:0),0,'blocker');}
       this.goRound(c,dt);
       // people on foot in the lane ahead (the crowd crossing): stop well short of them
       for(const b of this.peds){const dx=b.x-c.x,dz=b.z-c.z;if(dx*dx+dz*dz>900)continue;const f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
-        if(f>0&&f<28&&Math.abs(l)<1.5)obs.push([f-c.len/2-1.4,0,'ped']);}
+        if(f>0&&f<28&&Math.abs(l)<1.5)ob(f-c.len/2-1.4,0,'ped');}
       // IDM
       const v=c.v,v0=Math.max(.5,c.roundTo||c.round?Math.min(vmax,4.5):vmax),T=c.T;let acc=IDM.a*(1-Math.pow(v/v0,4));
-      c.why='free';for(const [gap0,vl,why,who] of obs){const gap=Math.max(.1,gap0),ss=IDM.s0+Math.max(0,v*T+v*(v-vl)/(2*Math.sqrt(IDM.a*IDM.b))),a2=IDM.a*(1-Math.pow(v/v0,4)-(ss/gap)*(ss/gap));if(a2<acc){acc=a2;c.why=why;if(who)c.blocker=who;}}
-      acc=Math.max(-9,acc);c.acc=acc;c.v=Math.max(0,v+acc*dt);c.stuckT=c.v<.3&&c.why!=='hit'&&c.why!=='red'&&c.why!=='amber'&&c.why!=='busstop'&&c.why!=='deliver'?(c.stuckT||0)+dt:0;c.brake=acc<-.8||(c.v<.4&&obs.length>0);
+      c.why='free';for(let i=0;i<nOb;i++){const o=OB[i],gap0=o[0],vl=o[1],why=o[2],who=o[3];const gap=Math.max(.1,gap0),ss=IDM.s0+Math.max(0,v*T+v*(v-vl)/(2*Math.sqrt(IDM.a*IDM.b))),a2=IDM.a*(1-Math.pow(v/v0,4)-(ss/gap)*(ss/gap));if(a2<acc){acc=a2;c.why=why;if(who)c.blocker=who;}}
+      acc=Math.max(-9,acc);c.acc=acc;c.v=Math.max(0,v+acc*dt);c.stuckT=c.v<.3&&c.why!=='hit'&&c.why!=='red'&&c.why!=='amber'&&c.why!=='busstop'&&c.why!=='deliver'?(c.stuckT||0)+dt:0;c.brake=acc<-.8||(c.v<.4&&nOb>0);
       this.laneChange(c,tracks,dt);this.honk(c,dt);
       let ds=c.v*dt;
       // move along the edge, then the junction curve, then the next edge
