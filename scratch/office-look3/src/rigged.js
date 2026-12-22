@@ -142,7 +142,7 @@ export class RiggedBody{
   dispose(){this.dead=true;try{this._dropHi();}catch(e){}for(const k of Object.keys(this.models)){const m=this.models[k];try{m.mixer.stopAllAction();}catch(e){}this._free(m);}this.models={};this.active=null;this.ready=false;if(this.group.parent)this.group.parent.remove(this.group);}
   async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const m=await this._load(false);if(this.dead){this._free(m);}else{this.models.hi=m;if(this.wantHi)this._show('hi');}}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
   // distance to camera -> which model shows. Full detail loads the first time you get close.
-  lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();this.wantHi=dist<LOD_NEAR;
+  lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();this.wantHi=dist<LOD_NEAR&&!this.lodOnly;if(this.lodOnly)return;
     if(STREAMED&&!this.wantHi&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();
     if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}
     else if(this.activeKey==='hi'&&dist>LOD_NEAR*1.25)this._dropHi();

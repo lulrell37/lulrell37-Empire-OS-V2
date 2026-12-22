@@ -847,3 +847,10 @@ quickly talk or type to him. not an actual persona in game"
 - **No button goes away by place:** walls and levels always show (levels greyed at 1 on a one-level place); Build from anywhere takes him to the Suburbs and starts; Car from indoors takes him out to his car or down to his garage.
 - **Knocking** (`src/knock.js`): the mansion, Wayne Manor and Doom's keep have real shut doors. He is stopped however he gets there, Knock / Leave, the person who lives there walks over and opens, he carries on in. Open to him until he is 16 m away. Dion's house asks for a knock too, locked or not (`locks.js` tryDoor). The chapel is open to everyone. His own places just open.
 - `node test-walls.mjs` (three browsers one after another, or `1|2|3` for one part), `test-locks.mjs`.
+
+**2026-12-22, his ok ("the rigged ones are fine, we can do all NPCs like that until we redo them, and me as well for now"):** Mr. Burrus and
+Dion now have the same rigged Create-A-SIM body the neighbours have (his and Dion's colours, Dion heavyset; `OWN_LOOK`, main.js), not the
+block figure. `?q=low` keeps them on the light copy so tests fit this machine. Still on the block figure, next: Batman x3, office personas
+without a photo body, S.C.O.U.T. / P.U.L.S.E., places' people, the stand-ins, and the street crowd. test-follow passes; test-tv and
+test-social hit the test memory guard on this machine with or without the change (free memory was lower today).
+
