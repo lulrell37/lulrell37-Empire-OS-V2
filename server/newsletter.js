@@ -11,6 +11,18 @@ const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]
 const clean = (e) => { const v = String(e || '').trim().toLowerCase(); return v.length <= 160 && EMAIL.test(v) ? v : null; };
 const TOKEN = /^[a-f0-9]{40}$/;
 
+// Anyone who signed up through the old footer form (kept in site_leads) comes along, once each; one who has left stays
+// off. Tried the first time the list is used after a start; a failure is logged and never stops a sign-up.
+const BRING = `INSERT INTO newsletter_subscribers (email, status, token, source, created_at, updated_at)
+  SELECT DISTINCT ON (lower(trim(data->>'email'))) lower(trim(data->>'email')), 'active',
+         replace(gen_random_uuid()::text, '-', '') || left(replace(gen_random_uuid()::text, '-', ''), 8), 'site_leads', updated_at, updated_at
+    FROM sync_rows
+   WHERE table_name = 'site_leads' AND deleted = false AND data->>'kind' = 'newsletter' AND COALESCE(data->>'site', '') = ''
+     AND trim(data->>'email') ~* '^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$'
+ON CONFLICT (email) DO NOTHING`;
+let brought = null;
+const bringOver = () => (brought = brought || q(BRING, []).catch((e) => { brought = null; console.error('empire site failed: bringing over the earlier sign-ups:', e.message); }));
+
 // New addresses in an hour, from everyone together: far past any real morning, short of a script filling the list.
 const HOUR_MAX = () => Number(process.env.EMPIRE_NEWS_PER_HOUR) || 300;
 let hour = { at: 0, n: 0 };
@@ -19,6 +31,7 @@ let hour = { at: 0, n: 0 };
 async function subscribe(email, source = '') {
   const to = clean(email);
   if (!to) throw new Error('not an email address');
+  await bringOver();
   const now = Date.now();
   const before = (await q('SELECT status, confirmed_at FROM newsletter_subscribers WHERE email = $1', [to])).rows[0];
   const isNew = !before || before.status !== 'active';
@@ -44,9 +57,10 @@ async function unsubscribe(token) {
   return rows.length > 0;
 }
 async function counts() {
+  await bringOver();
   const { rows } = await q('SELECT status, COUNT(*)::int AS n FROM newsletter_subscribers GROUP BY status');
   const of = (s) => (rows.find((r) => r.status === s) || { n: 0 }).n;
   return { active: of('active'), left: of('left') };
 }
 
-module.exports = { subscribe, emailed, unsubscribe, counts, clean, TOKEN, _reset: () => { hour = { at: 0, n: 0 }; } };
+module.exports = { subscribe, emailed, unsubscribe, counts, clean, TOKEN, _reset: () => { hour = { at: 0, n: 0 }; brought = null; } };

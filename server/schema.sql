@@ -226,11 +226,3 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL
 );
--- Anyone who signed up through the old footer form (kept in site_leads) comes along, once each; one who has left stays off.
-INSERT INTO newsletter_subscribers (email, status, token, source, created_at, updated_at)
-  SELECT DISTINCT ON (lower(trim(data->>'email'))) lower(trim(data->>'email')), 'active',
-         replace(gen_random_uuid()::text, '-', '') || left(replace(gen_random_uuid()::text, '-', ''), 8), 'site_leads', updated_at, updated_at
-    FROM sync_rows
-   WHERE table_name = 'site_leads' AND deleted = false AND data->>'kind' = 'newsletter' AND COALESCE(data->>'site', '') = ''
-     AND trim(data->>'email') ~* '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$'
-ON CONFLICT (email) DO NOTHING;
