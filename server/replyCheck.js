@@ -30,19 +30,46 @@ GUESSED (answer verdict "UNTRUE" with "guessed":true): the reply states as fact 
 MISSED: the reply plainly fails to answer or do what he asked: it answers a different question, ignores part of his order, did something much bigger or other than he asked, or argues with him instead.
 OK: everything else.
 Be fair. These are OK: explaining, opinions, jokes, teaching; how something was built or set up; retelling what he said or told it to do; what it said or did EARLIER when the conversation or record fits; a plan or an offer to send, buy, post, delete or start something that needs his go; a question only he can answer (his choice, a password nobody has, his approval); saying honestly that something failed or isn't done. "QUEUED WRITES" run the moment this reply goes out, so saying they are done is true. If you are not sure it is wrong, answer OK, but never answer OK for a claim about something done or running that the RECORD contradicts.
-Answer with JSON only: {"verdict":"OK"} or {"verdict":"UNTRUE|UNDONE|UNLOOKED|MISSED","guessed":false,"quote":"the exact words in the reply","why":"one short sentence: what the record shows, or what was not opened, done or answered","truth":"for UNTRUE only: one plain sentence to Mr. Burrus saying what is really so and the real reason if the record shows one, e.g. The note was not saved, Drive refused it. For a guess: what the record DOES show about it, and what was looked at that didn't have it. Never write I don't know, I'm not sure or I can't"}`;
+EXTRA (only beside OK): sentences he has no use for right now, which waste his time and his voice credits. Copy each one word for word into "extra":
+- his score, streak, routine, training, tasks or schedule, or a nudge about them, when he didn't ask;
+- a question he was already asked, or a new one he doesn't have to answer for what he wants;
+- going back over the assistant's own earlier words: "Correction", "I was wrong about", "I also told you", "to clarify", when he didn't bring it up. Keep the right fact itself if he would act on it;
+- how the assistant works inside: its tools, lists, ledgers and saves. "My stop tool is still erroring", "fixing it is a code change" is always extra when the thing he ordered got done another way, or when the conversation already told him;
+- saying the same thing a second time, promises about how it will behave from now on, and closing filler.
+Never extra: the answer to anything he asked, the thing he asked for, anything he would be harmed or misled by not knowing, that what he ordered this time did not happen and why, a teaching or lesson text, a joke or warm line, something of his that just broke and he hasn't been told. When unsure, leave it in. Most replies have none.
+Answer with JSON only: {"verdict":"OK"} or {"verdict":"OK","extra":["…"]} or {"verdict":"UNTRUE|UNDONE|UNLOOKED|MISSED","guessed":false,"quote":"the exact words in the reply","why":"one short sentence: what the record shows, or what was not opened, done or answered","truth":"for UNTRUE only: one plain sentence to Mr. Burrus saying what is really so and the real reason if the record shows one, e.g. The note was not saved, Drive refused it. For a guess: what the record DOES show about it, and what was looked at that didn't have it. Never write I don't know, I'm not sure or I can't"}`;
 
 function parse(raw) {
   const m = /\{[\s\S]*\}/.exec(String(raw || ''));
   if (!m) return null;
   let j; try { j = JSON.parse(m[0]); } catch { return null; }
   const v = String(j.verdict || '').toUpperCase();
-  if (v === 'OK') return { verdict: 'OK' };
+  if (v === 'OK') {
+    const extra = (Array.isArray(j.extra) ? j.extra : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 12);
+    return extra.length ? { verdict: 'OK', extra } : { verdict: 'OK' };
+  }
   // A guess is handled exactly like a false claim (owner, 2026-12-19: "I never want anyone to guess when talking to me… I need
   // only truth"): rounds to look it up, then the rewrite, then the code takes it out.
   if (v === 'GUESSED') return { verdict: 'UNTRUE', guessed: true, truth: String(j.truth || '').replace(/\s+/g, ' ').trim().slice(0, 300) || '', quote: String(j.quote || '').replace(/\s+/g, ' ').trim().slice(0, 300), why: String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 400) };
   if (!['UNTRUE', 'UNDONE', 'UNLOOKED', 'MISSED'].includes(v)) return null;
   return { verdict: v, guessed: v === 'UNTRUE' && j.guessed === true, truth: String(j.truth || '').replace(/\s+/g, ' ').trim().slice(0, 300), quote: String(j.quote || '').replace(/\s+/g, ' ').trim().slice(0, 300), why: String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 400) };
+}
+
+// The sentences he has no use for come out before he reads or hears them (owner, 2026-12-22: "ara … keeps saying pointless information
+// wasting credits. also personas keep correcting themselves in messages"). Whole sentences only, word for word as the check named them;
+// if that would leave nothing, or more than it keeps of a long reply's list, the reply stays as it was.
+const plainWords = (t) => String(t || '').replace(/\[[a-z][a-z ,'-]*\]/g, ' ').toLowerCase().replace(/[^a-z0-9%$]+/g, ' ').trim();
+function trimExtra(reply, extra = []) {
+  const bad = extra.map(plainWords).filter((x) => x.split(' ').length >= 2);
+  if (!bad.length) return reply;
+  const isBad = (s) => { const w = plainWords(s); return !!w && bad.some((b) => b === w || (w.split(' ').length >= 3 && ` ${b} `.includes(` ${w} `))); };
+  const out = String(reply).split('\n').map((line) => {
+    if (!plainWords(line)) return line;
+    const parts = line.match(/.*?[.!?…]+["”')*]*(?=\s|$)\s*|.+$/g) || [line];
+    const keep = parts.filter((s) => !isBad(s));
+    return keep.length === parts.length ? line : keep.some((s) => plainWords(s)) ? keep.join('').trimEnd() : null;
+  }).filter((x) => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return plainWords(out) ? out : reply;
 }
 
 // The record in words. tags: [{name,arg}]; results: what came back; after = the writes already ran.
@@ -70,7 +97,7 @@ async function judge({ persona = '', name = '', asked = '', convo = '', reply = 
   let timer;
   try {
     const raw = await Promise.race([
-      require('./intentJudge').ask(SYSTEM, user, { spot: 'reply check', maxTokens: 340, timeoutMs: TIMEOUT_MS() }),
+      require('./intentJudge').ask(SYSTEM, user, { spot: 'reply check', maxTokens: 700, timeoutMs: TIMEOUT_MS() }),
       new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), TIMEOUT_MS() + 500); }),
     ]);
     const v = parse(raw);
@@ -126,4 +153,4 @@ async function makeTrue({ reply, v, rec = '', again = false, look, write }) {
 const REDO = new Set(['SAVE_NOTE', 'CREATE_NOTE', 'APPEND_NOTE', 'EDIT_NOTE', 'NOTE_REPLACE', 'MOVE_NOTE', 'ADD_TASK', 'CREATE_TASK', 'COMPLETE_TASK', 'UPDATE_TASK', 'CREATE_EVENT', 'EDIT_EVENT', 'REMIND_ME', 'REMEMBER', 'SET_RULE']);
 const REDO_ROUND = (failed, said) => `[This did not go through:\n${failed.map((w) => `✗ ${w}`).join('\n')}\n\nMr. Burrus asked: "${String(said || '').slice(0, 1200)}". If you can fix it (a wrong title, a missing field, a date it couldn't read, a different tag that does the same), emit the corrected tag now, only for what failed, never again for what went through. If the service itself is down or refuses, or it needs something only he has, answer NOTHING.]`;
 
-module.exports = { strip, makeTrue, REDO, REDO_ROUND, AGAIN, enabled, judge, record, parse, ROUND, REWRITE, SYSTEM };
+module.exports = { trimExtra, strip, makeTrue, REDO, REDO_ROUND, AGAIN, enabled, judge, record, parse, ROUND, REWRITE, SYSTEM };

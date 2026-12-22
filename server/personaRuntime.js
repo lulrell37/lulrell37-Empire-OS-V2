@@ -2611,6 +2611,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
   }
+  if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
   if (persona === 'stephanie' && cantEligible && !replay) {
     try { const sc = require('./stephanieCourse'); reply = sc.dropDrag(reply, userText, wasOpen); }
     catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }

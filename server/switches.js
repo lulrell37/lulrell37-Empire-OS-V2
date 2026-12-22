@@ -37,7 +37,7 @@ const SWITCHES = {
   etsy: ['Etsy shop sync (Noir Zodiac Co. sales and token refresh)', 'etsy shop noir zodiac sales'],
   money_watch: ['A.T.L.A.S.\'s money watch (Gmail money in/out and the daily report)', 'money watch money report spending'],
   book_reports: ['S.T.E.P.H.A.N.I.E.\'s daily book report', 'book report book reports daily book books reading stephanie book'],
-  book_follow: ['S.T.E.P.H.A.N.I.E.\'s book follow-ups (two questions the day after a report, and the key ideas note)', 'book quiz book quizzes book follow up follow-ups book questions key ideas note'],
+  book_follow: ['S.T.E.P.H.A.N.I.E.\'s book quiz (two questions the next day) and key ideas note', 'book quiz book quizzes book questions'],
   idea_cards: ['S.T.E.P.H.A.N.I.E.\'s key-idea cards (one short key idea at a time, a few a day)', 'idea cards idea card key ideas key idea cards ideas stephanie cards flash cards'],
   stephanie_quiz: ['S.T.E.P.H.A.N.I.E.\'s multiplication questions', 'quiz multiplication math questions stephanie'],
   instagram_watch: ['S.E.L.E.N.E.\'s Instagram watch', 'instagram watch selene trends'],

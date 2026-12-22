@@ -63,15 +63,8 @@ function needsDoing(names, round = 1) {
 }
 
 // Only what is true at that second: it has started and the answer will come.
-const ON_IT = [
-  "I'm on it. Keep talking to me, I'll tell you the second it's done.",
-  "On it now. I'm still right here if you need anything else.",
-  "Already working on it. I'll come back to you with it.",
-  "I've got it, working on it now. What else is on your mind?",
-  "Give me a little bit on that one. I'm doing it now, and I'm still here.",
-  "Doing it now. You'll hear from me as soon as I have it.",
-  "That's in motion. Go ahead and talk to me while I handle it.",
-];
+// Short, and text only (no voice note: owner, 2026-12-22, "keeps saying pointless information wasting credits").
+const ON_IT = ["I'm on it.", 'On it now.', 'Working on it.', "I'm on it, one sec.", 'Doing it now.'];
 let lastLine = -1;
 function onIt() { let i; do i = Math.floor(Math.random() * ON_IT.length); while (i === lastLine); lastLine = i; return ON_IT[i]; }
 

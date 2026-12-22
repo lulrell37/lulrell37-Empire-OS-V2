@@ -138,6 +138,7 @@ async function followClaims(persona, reply, asked, final, tags) {
     const RC = require('../replyCheck');
     const running = await require('../workers').jobRecord().catch(() => '');
     const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)` });
+    if (v && v.extra && final) { const t = RC.trimExtra(reply, v.extra); if (t !== reply) out.replace = t; }
     if (v && v.verdict !== 'UNTRUE') { if (v.verdict === 'OK') await followLane(out, persona, reply, asked, final, tags); else if (!final) out.claim = RC.ROUND(v); return out; }
     if (v && !final) { out.claim = RC.ROUND(v); return out; }
     if (v) { out.replace = await truthText({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, v, rec: `${RC.record({ tags, running, after: true })}` }); out.notice = v.truth || 'That has not been done yet.'; return out; } // notice: an older app can't swap the text

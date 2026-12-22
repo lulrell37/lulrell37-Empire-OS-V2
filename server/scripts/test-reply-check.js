@@ -38,6 +38,13 @@ const turn = async (q, script, v = []) => { S.script = script; S.prompts = []; v
   ok(/QUEUED WRITES[^:]*: \[SAVE_NOTE/.test(RC.record({ tags: [{ name: 'SAVE_NOTE', arg: 'Plan' }] })), 'a write about to run is not called a lie');
   r = await turn('save the plan to a note', ['Saved it for you. [EDIT_NOTE: Plan | the whole plan]', 'NOTHING', 'The save did not go through, Mr. Burrus. I will try it another way.'], [{ verdict: 'OK' }, { verdict: 'UNTRUE', quote: 'Saved it', why: 'the save failed' }]);
   ok(/did not go through/.test(r.text) && !/Saved it/.test(r.spoken), 'a save that fails is never spoken as saved: ' + r.text);
+  // what he has no use for comes out (his A.R.A. chat, 2026-12-22)
+  const long = "Understood, Mr. Burrus. You tell me when the hold lifts. ❤️\n\nYour Empire Score is 0% and the morning routine is at 0 of 15. Did you train? A job started at 9:33 and is still running.";
+  r = await turn('No, I will let you know when to lift the hold. Thank you', [long], [{ verdict: 'OK', extra: ['Your Empire Score is 0% and the morning routine is at 0 of 15.', 'Did you train?'] }]);
+  ok(/when the hold lifts/.test(r.text) && /still running/.test(r.text) && !/Score|train/.test(r.text + r.spoken) && S.prompts.length === 1, 'extras come out of text and voice, with no extra model round: ' + r.text);
+  ok(RC.trimExtra('Yes, it is on.', ['Yes, it is on.']) === 'Yes, it is on.', 'never an empty reply');
+  ok(RC.trimExtra('- One\n- Two is $1,200.50 a month.\n- Three', ['a line that is not in it']) === '- One\n- Two is $1,200.50 a month.\n- Three', 'nothing else is touched');
+  ok(RC.trimExtra('[laughs] He is out. Correction: I told you June. That was wrong. It was December 10.', ['Correction: I told you June.', 'That was wrong.']) === '[laughs] He is out. It was December 10.', 'the right fact stays, the story about it goes');
   ok(RC.parse('```json\n{"verdict":"ok"}\n```').verdict === 'OK' && RC.parse('hm') === null && RC.parse('{"verdict":"BAD"}') === null, 'unreadable answers count as no answer');
   console.log(bad ? `${bad} FAILED` : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

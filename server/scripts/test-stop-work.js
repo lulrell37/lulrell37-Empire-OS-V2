@@ -28,6 +28,10 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); 
   r = await S.tag('STOP_JOBS', 'all', { asked: '[SENT ON YOUR OWN — x] stop everything', persona: 'ara' }); ok(/refused/.test(r) && !stopped.length, 'only his own message stops work');
   down = true; r = await S.tag('STOP_JOBS', 'website fixes', { asked: 'stop the website fixes', persona: 'jarvis' }); ok(stopped.join() === 'w7', 'check down: an exact title still stops'); stopped.length = 0;
   r = await S.tag('STOP_JOBS', 'everything', { asked: board, persona: 'ara' }); ok(!stopped.length, 'check down: anything else asks'); down = false;
+  // the real job list is an id -> job object: 2026-12-22 every [STOP_JOBS] died on it ("(intermediate value) is not iterable")
+  const W = require('../workers'), wl = W.list; W.list = async () => ({ 512: { id: 512, title: 'Claim fix', status: 'running', startedAt: Date.now() }, 9: { id: 9, title: 'Old', status: 'done' }, 10: { id: 10, title: 'Hers', status: 'running', owner: 'ara' } });
+  const ld = JP.load; JP.load = async () => {}; const real = await S.items('ara'); W.list = wl; JP.load = ld;
+  ok(real.length === 1 && real[0].id === 'w512', 'the live job list is read as it really is');
   // the buttons
   const sent = []; PB._setDeps({ ready: (b) => ['ara', 'rogue', 'atlas'].includes(b), send: async (b, t, m) => { sent.push([b, m]); return 1; }, edit: async (b, i, t, m) => sent.push([b, m]), pin: async () => {}, unpin: async () => {}, gapMs: 0, openAfterMs: 0, switchOn: async () => true });
   const t = PB.handoff('atlas', 'ara', 'price the candles'); const mk = PB.markupFor('atlas').inline_keyboard, ma = PB.markupFor('ara').inline_keyboard;

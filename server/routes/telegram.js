@@ -156,7 +156,8 @@ async function seeMedia(bot, msgs) {
 
 // A finished turn out to the chat: voice note, text + receipts, media, then any
 // Confirm cards (so the buttons land last).
-async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media }, userText, deliver, { voice = true, words = true } = {}) {
+async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media, passed }, userText, deliver, { voice = true, words = true } = {}) {
+  if (passed) voice = false; // A.R.A.'s "I'm on it": her answer is what gets the voice
   // words: false = only the pictures, files and Confirm cards (a talk in the game, which he heard there)
   const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText) : '';
   const tail = [footer, muted].filter(Boolean).join('\n\n');
