@@ -4,7 +4,6 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const SHOP = require('../blessedShop');
-const P = require(path.join(__dirname, 'blessed-preview.js'));
 const SITE = path.join(__dirname, '..', 'site-blessed');
 
 // 1. The size rule: up to XL stays, every bigger size goes, whatever Printify calls it.
@@ -33,33 +32,15 @@ assert.strictEqual(SHOP.shape({ ...p, options: opt(['2XL', '3XL']), variants: [{
 const caseP = { id: 'case', title: 'Blessed Visionary Case', options: [{ type: 'color', values: [{ id: 1, title: 'Clear' }] }], variants: [{ id: 5, price: 2999, options: [1] }], images: [] };
 assert.strictEqual(SHOP.shape(caseP).variants.length, 1, 'a phone case (no size) is untouched');
 
-// 3. The preview built from the live server's answer (which may still be on the old code) drops them too.
-const live = { items: [{ id: 'doves-fly', title: 'Blessed Visionary Doves Fly', images: [], price: 2499, priceMax: 2899, colors: ['Black', 'White'], sizes: ['M', 'S', 'XL', 'L', '2XL'],
-  variants: [{ id: 1, price: 2499, color: 'Black', size: 'M', product: 'a' }, { id: 2, price: 2899, color: 'Black', size: '2XL', product: 'a' }, { id: 3, price: 2499, color: 'Black', size: 'S', product: 'a' },
-    { id: 4, price: 2899, color: 'White', size: '3XL', product: 'b' }] },
-{ id: 'big', title: 'Only big', variants: [{ id: 9, price: 2899, color: 'Black', size: '2XL', product: 'c' }] }] };
-const snap = P.fromLive(live);
-assert.strictEqual(snap.items.length, 1, 'a shirt left with no size up to XL is dropped');
-assert.deepStrictEqual(snap.items[0].sizes, ['S', 'M']);
-assert.deepStrictEqual(snap.items[0].colors, ['Black'], 'a color that only had big sizes is gone');
-assert.strictEqual(snap.items[0].priceMax, 2499);
-const built = JSON.parse(fs.readFileSync(path.join(P.OUT, 'api', 'products'), 'utf8')).items;
-for (const it of built) {
-  assert.ok(it.sizes.length && it.sizes.every((z) => SHOP.sizeAllowed(z)), `${it.title}: committed preview sizes stop at XL (${it.sizes})`);
-  assert.ok(it.variants.every((v) => SHOP.sizeAllowed(v.size)), `${it.title}: no big-size variant in the committed preview`);
-}
-const single = fs.readFileSync(P.SINGLE, 'utf8');
-assert.ok(!/"size":"(2|3|4|5)XL"/.test(single) && !/"(2|3|4|5)XL"/.test(single), 'the single preview page carries no size past XL');
+// 3. The page on a server that is still on older code (a branch preview): big sizes come off there too (test-blessed-picks.js runs it).
+const shared = fs.readFileSync(path.join(SITE, 'shop.js'), 'utf8');
+assert.match(shared, /var BIG = /);
 
-// 4. No dead buttons: with checkout closed the button still answers (it writes the pick into the order form).
+// 4. No dead buttons and nothing that sends a buyer to the message box: every card's button is a link to that item's own page.
 const js = fs.readFileSync(path.join(SITE, 'site.js'), 'utf8');
-assert.ok(!/buy\.disabled\s*=\s*!v\s*\|\|\s*!checkoutOpen/.test(js), 'the button is not switched off just because checkout is closed');
-assert.match(js, /buy\.disabled = !v;/, 'only an impossible combination disables it');
-assert.match(js, /if \(!checkoutOpen\) \{[\s\S]{0,1800}getElementById\('contact'\)[\s\S]{0,400}return;/, 'closed checkout: the pick goes to the order form, never to checkout');
-assert.match(js, /checkoutOpen \? 'Buy now' : kindOf\(p\)\.ask/);
-assert.ok(js.indexOf("if (!checkoutOpen) {") < js.indexOf("fetch('api/checkout'"), 'the closed-checkout answer comes before any checkout call');
-assert.ok(!/innerHTML/.test(js), 'still textContent only');
-assert.match(P.RIBBON, /pointer-events:none/, 'the preview ribbon never swallows a tap');
+assert.ok(!/Order this|I want to order|textarea\[name="message"\]|\.contact-form/.test(js + shared), 'the old order-by-message button is gone');
+assert.match(js, /pic\.href = title\.href = view\.href = BV\.href\(p, pick\)/);
+for (const f of ['site.js', 'shop.js', 'product.js', 'checkout.js']) assert.ok(!/innerHTML|insertAdjacentHTML|document\.write|eval\(/.test(fs.readFileSync(path.join(SITE, f), 'utf8')), `${f}: text only, never HTML`);
 
 // 4b. What looks tappable is (2026-12-22): the header logo goes to the top (its target can't be the sticky header itself,
 // which is always "already there"), every collection tile is a link, Tees goes to the shirts, or to the list with no shop.
@@ -90,5 +71,4 @@ assert.ok(png.slice(1, 4).toString() === 'PNG' && png.length < 60 * 1024, 'favic
 const route = fs.readFileSync(path.join(__dirname, '..', 'routes', 'blessedSite.js'), 'utf8');
 const PUBLIC = new RegExp(route.match(/const PUBLIC = \/(.+)\/;/)[1]);
 assert.ok(PUBLIC.test('/logo.jpg') && PUBLIC.test('/logo-square.jpg') && PUBLIC.test('/favicon-32.png') && PUBLIC.test('/favicon.ico'), 'the server serves them all');
-assert.ok(single.includes('data:image/jpeg;base64,') && single.includes('data:image/png;base64,'), 'the single preview page carries the logo and tab icon inside');
 console.log('test-blessed-sizes-taps: ok');

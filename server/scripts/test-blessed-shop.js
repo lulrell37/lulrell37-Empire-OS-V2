@@ -1,13 +1,8 @@
 // node server/scripts/test-blessed-shop.js — Blessed Visionary's shop (server/blessedShop.js): shirts are
 // built from his Printify products by the catalog (shirts.json), S.C.R.I.B.E.'s descriptions come live
 // from the Drive note (saved copy when it can't be read), the public list is empty until he turns the
-// shop on, checkout stays closed without Stripe + his switch and prices from the server only, the Stripe
-// webhook checks its signature and places ONE Printify order per paid session (held, never sent to
-// production), and every failure reaches him.
+// shop on. The cart, checkout and the order into Printify: test-blessed-checkout.js.
 const assert = require('assert');
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const Module = require('module');
 
 const settings = {};
@@ -15,7 +10,6 @@ const printifyCalls = [];
 const told = [];
 let noteText = null;
 let noteThrows = false;
-let printifyOrderFails = false;
 const SHOP = { id: 27648841, title: 'Noir Zodiac Co.', sales_channel: 'etsy' };
 let SHOPS = [SHOP];
 let DRAFTS = []; let draftsThrow = false;
@@ -41,7 +35,6 @@ Module._load = function (req, parent, ...rest) {
     printifyCalls.push({ method, p, body });
     if (p === '/shops.json') return SHOPS;
     if (/\/products\.json/.test(p)) return { data: PRODUCTS, last_page: 1 };
-    if (/\/orders\.json$/.test(p)) { if (printifyOrderFails) throw new Error('Printify 400 on POST /orders: address invalid'); return { id: 'po_1' }; }
     throw new Error(`unexpected ${p}`);
   }, draftIds: async () => { if (draftsThrow) throw new Error('db down'); return DRAFTS; } };
   if (req === './syncStore') return { getSetting: async (k, d) => (k in settings ? settings[k] : d), setSetting: async (k, val) => { settings[k] = String(val); } };
@@ -51,12 +44,6 @@ Module._load = function (req, parent, ...rest) {
   return load.call(this, req, parent, ...rest);
 };
 const shop = require('../blessedShop');
-const stripeCalls = [];
-shop._setFetch(async (url, opts) => {
-  stripeCalls.push({ url, opts });
-  return { ok: true, status: 200, json: async () => ({ id: 'cs_test', url: 'https://checkout.stripe.com/c/pay/cs_test' }) };
-});
-
 const NOTE = `BLESSED VISIONARY — SHIRT PRODUCT DESCRIPTIONS (5 designs, 7 colorway options) — Job #493
 
 1) BLESSED VISIONARY DOVES FLY — White, Black
@@ -172,84 +159,6 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   noteText = NOTE;
   await shop.products({ fresh: true });
 
-  // ---- checkout gates
-  const tryCheckout = (b) => shop.startCheckout(b, 'https://x.test/blessed/').then((u) => ({ u }), (e) => ({ e }));
-  let r = await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' });
-  assert.strictEqual(r.e.status, 503, 'no Stripe key = closed');
-  settings.stripe_secret_key = 'sk_test_x';
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' })).e.status, 503, 'not switched on = closed');
-  settings.blessed_checkout = 'live';
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' })).e.status, 503, 'no webhook secret = closed (a paid order could not be confirmed)');
-  settings.stripe_webhook_secret = 'whsec_test';
-  settings.blessed_shop = 'off';
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw' })).e.status, 503, 'shop hidden = closed');
-  settings.blessed_shop = 'on';
-  assert.ok((await shop.checkoutState()).open);
-  assert.strictEqual((await shop.publicProducts()).length, 4, 'shop on = shown');
-  r = await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw', price: 1 });
-  assert.strictEqual(r.u, 'https://checkout.stripe.com/c/pay/cs_test');
-  const body = decodeURIComponent(stripeCalls[0].opts.body);
-  assert.match(body, /\[unit_amount\]=2999/, 'the server\'s price, never the browser\'s');
-  assert.match(body, /metadata\[product\]=dfw/, 'the real Printify product goes in the metadata');
-  assert.match(body, /metadata\[variant\]=101/);
-  assert.match(body, /success_url=https:\/\/x\.test\/blessed\/\?order=thanks#shop/);
-  assert.strictEqual((await tryCheckout({ product: 'nope', variant: 101 })).e.status, 400);
-  assert.strictEqual((await tryCheckout({ product: 'mark-11-24', variant: 203 })).e.status, 400, 'a disabled variant can\'t be bought');
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 103, from: 'dfw' })).e.status, 400, 'a 2XL can\'t be bought by sending its id');
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw', qty: 11 })).e.status, 400);
-  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw', qty: 0 })).e.status, 400);
-
-  // ---- Stripe signature
-  const raw = (o) => Buffer.from(JSON.stringify(o));
-  const sign = (buf, secret = 'whsec_test', t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.`).update(buf).digest('hex')}`;
-  const b0 = raw({ type: 'ping' });
-  assert.ok(shop.verifyStripe(b0, sign(b0), 'whsec_test'));
-  assert.ok(!shop.verifyStripe(b0, sign(b0, 'other'), 'whsec_test'), 'wrong secret');
-  assert.ok(!shop.verifyStripe(b0, sign(b0, 'whsec_test', Math.floor(Date.now() / 1000) - 900), 'whsec_test'), 'replayed old event');
-  assert.ok(!shop.verifyStripe(b0, '', 'whsec_test'));
-  assert.ok(!shop.verifyStripe(b0, sign(b0), ''), 'no secret saved = nothing accepted');
-  assert.strictEqual((await shop.webhook(b0, 'garbage')).status, 400);
-
-  // ---- a paid session: one Printify order, held, he's told
-  const session = { id: 'cs_paid_1', payment_status: 'paid', amount_total: 2999, metadata: { site: 'blessed', product: 'dfw', variant: '101', qty: '1' },
-    customer_details: { email: 'buyer@x.co', name: 'Jay Doe', address: { country: 'US', state: 'MD', line1: '1 Main', city: 'Waldorf', postal_code: '20601' } } };
-  assert.strictEqual(await shop.onPaid(session), 'ordered');
-  const order = printifyCalls.filter((c) => /orders\.json$/.test(c.p));
-  assert.strictEqual(order.length, 1);
-  assert.deepStrictEqual(order[0].body.line_items, [{ product_id: 'dfw', variant_id: 101, quantity: 1 }]);
-  assert.strictEqual(order[0].body.external_id, 'cs_paid_1');
-  assert.strictEqual(order[0].body.address_to.first_name, 'Jay');
-  assert.ok(!printifyCalls.some((c) => /send_to_production/.test(c.p)), 'never sent to production: he approves in Printify');
-  assert.match(told.pop(), /\$29\.99 paid[\s\S]*ON HOLD/);
-  assert.strictEqual(await shop.onPaid(session), 'duplicate', 'Stripe retrying the same event places nothing twice');
-  assert.strictEqual(JSON.parse(settings.blessed_orders).cs_paid_1.state, 'on hold in Printify');
-  // Two copies of one event at the same moment: still one order.
-  const s2 = { ...session, id: 'cs_paid_2' };
-  const both = await Promise.all([shop.onPaid(s2), shop.onPaid(s2)]);
-  assert.deepStrictEqual(both.sort(), ['duplicate', 'ordered']);
-  assert.strictEqual(printifyCalls.filter((c) => /orders\.json$/.test(c.p)).length, 2);
-  // Not paid, or not ours: nothing.
-  assert.strictEqual(await shop.onPaid({ ...session, id: 'cs_u', payment_status: 'unpaid' }), 'ignored');
-  assert.strictEqual(await shop.onPaid({ ...session, id: 'cs_o', metadata: { site: 'empire' } }), 'ignored');
-  // Printify refuses: he's told plainly, the record says failed.
-  printifyOrderFails = true;
-  assert.strictEqual(await shop.onPaid({ ...session, id: 'cs_fail' }), 'failed');
-  assert.match(told.pop(), /did NOT go in[\s\S]*address invalid/);
-  printifyOrderFails = false;
-  // An unreadable order list: no order (never risk a second one), and he's told.
-  const keep = settings.blessed_orders;
-  settings.blessed_orders = '{broken';
-  const before = printifyCalls.length;
-  assert.strictEqual(await shop.onPaid({ ...session, id: 'cs_x' }), 'failed');
-  assert.strictEqual(printifyCalls.length, before);
-  assert.match(told.pop(), /couldn't read the order list/);
-  settings.blessed_orders = keep;
-  // Through the webhook, signed.
-  const evb = raw({ type: 'checkout.session.completed', data: { object: { ...session, id: 'cs_hook' } } });
-  assert.strictEqual((await shop.webhook(evb, sign(evb))).status, 200);
-  await new Promise((ok) => setTimeout(ok, 30));
-  assert.ok(JSON.parse(settings.blessed_orders).cs_hook, 'webhook placed the order');
-
   // ---- the shop: shop 27648841 by default, even when the account has others
   shop._reset();
   SHOPS = [{ id: 1, title: 'Some Other Shop', sales_channel: 'shopify' }, SHOP];
@@ -269,10 +178,7 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(st, /27648841/);
   assert.match(st, /Doves Fly: on the site \(colors Black, White\)/);
   assert.match(st, /Basic Tee: on the site[^\n]*NOT in Printify yet: Black, Pink back print, Green back print, Gray back print/, 'missing colorways named');
-  assert.match(st, /Checkout: open/);
-  delete settings.blessed_checkout;
-  assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /closed \(checkout not switched on[^\n]*Order this/, 'checkout closed is said');
-  settings.blessed_checkout = 'live';
+  assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /closed \(no Stripe key saved yet\)[^\n]*Checkout opening soon[\s\S]*Orders from the site: none yet/, 'checkout closed is said');
   assert.match(await shop.shopTag('', { persona: 'selene' }), /not yours/);
   assert.match(await shop.shopTag('maybe', { persona: 'jarvis' }), /use \[BLESSED_SHOP\]/);
   // Not his words: nothing changes, no model call
@@ -332,10 +238,6 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.ok(still.length >= 4 && !still.find((x) => x.id === 'basic-tee').backs.includes('Gray'));
   draftsThrow = false; PRODUCTS.pop(); shop._reset();
 
-  // ---- the page script never puts server text in as HTML
-  const js = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
-  assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(js), 'textContent only');
-  assert.match(js, /checkout\\\.stripe\\\.com/, 'only a Stripe checkout page is followed');
   console.log('blessed shop: all checks passed');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

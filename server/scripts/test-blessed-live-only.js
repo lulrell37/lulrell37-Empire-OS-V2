@@ -6,7 +6,7 @@ const path = require('path');
 const S = require('../blessedShop');
 const SITE = path.join(__dirname, '..', 'site-blessed');
 const read = (f) => fs.readFileSync(path.join(SITE, f), 'utf8');
-const html = read('index.html'), css = read('styles.css'), js = read('site.js');
+const html = read('index.html'), css = read('styles.css'), js = read('site.js') + read('shop.js') + read('product.js') + read('checkout.js');
 
 // 1. The moving line: two identical copies, one animation on the strip, exactly one copy long, no stray space on the strip.
 const copies = [...html.matchAll(/<div class="band-copy">([\s\S]*?)<\/div>/g)].map((m) => m[1]);

@@ -14,7 +14,7 @@
 // CHECKOUT (job #521, owner 2026-12-22: "They order from my site, it goes to Printify, and then they ship it out. This needs to be a
 // working site"): cart -> name, address, email and shipping cost on our own page -> Stripe's own payment page -> the order in Printify,
 // straight to production. ONE switch: a LIVE Stripe secret key (STRIPE_SECRET_KEY, or app_settings.stripe_secret_key saved with
-// [BLESSED_SHOP: stripe | sk_live_…]). Without it (or with a test key) the payment step says "Checkout opening soon", and nothing is
+// [BLESSED_SHOP: stripe | sk_live_…]; STRIPE_PUBLISHABLE_KEY / stripe_publishable_key has a slot, Stripe's hosted page doesn't use it). Without it (or with a test key) the payment step says "Checkout opening soon", and nothing is
 // charged, saved or ordered. Prices, names and shipping always come from Printify through this server, never from the browser.
 // PAID means Stripe says so when asked (confirm: the session is read back from Stripe every time; the webhook and the thank-you page only
 // say when to ask, and resume() asks by itself every 5 minutes, so a lost webhook loses nothing). Then the order is created in Printify
@@ -635,7 +635,7 @@ async function place(id) {
   } finally { busy.delete(id); }
 }
 async function alreadyIn(shop, id) {
-  const r = await pf().api('GET', `/shops/${shop}/orders.json?limit=50`);
+  const r = await pf().api('GET', `/shops/${shop}/orders.json?external_id=${encodeURIComponent(id)}`);
   const hit = ((r && Array.isArray(r.data)) ? r.data : []).find((o) => o && (o.external_id === id || (o.metadata && o.metadata.shop_order_id === id)));
   return hit ? String(hit.id) : '';
 }
@@ -736,20 +736,22 @@ async function webhook(raw, header) {
   if (o && o.metadata && o.metadata.site === 'blessed' && o.metadata.order) await confirm(String(o.metadata.order));
   return { status: 200, body: { received: true } };
 }
-// [BLESSED_SHOP: stripe | sk_live_… | whsec_…]: checked with Stripe, then saved. A test or publishable key is refused with the reason.
+// [BLESSED_SHOP: stripe | sk_live_… | pk_live_… | whsec_…]: checked with Stripe, then saved. A test or publishable key is refused with the reason.
 async function saveStripe(text) {
-  const parts = String(text || '').split(/[|\s,]+/).map((x) => x.trim()).filter(Boolean);
-  const key = parts.find((x) => /^(sk|rk)_/.test(x)) || parts.find((x) => !/^(whsec|pk)_/.test(x)) || parts.find((x) => /^pk_/.test(x)) || '', hook = parts.find((x) => /^whsec_/.test(x)) || '';
-  const bad = key || !hook ? keyProblem(key) : '';
-  if (bad) return `BLESSED_SHOP: Stripe not saved — ${key ? bad : 'I need the secret key: sk_live_… (Stripe › Developers › API keys)'}.`;
+  const parts = String(text || '').split(/[|\s,]+/).filter(Boolean), of = (re) => parts.find((x) => re.test(x)) || '';
+  const hook = of(/^whsec_/), pub = of(/^pk_live_[A-Za-z0-9]{10,}$/);
+  const key = of(/^(sk|rk)_/) || of(/^(?!whsec_|pk_)/) || (hook ? '' : of(/^pk_/));
+  if (!key && !hook) return 'BLESSED_SHOP: Stripe not saved — I need the secret key: sk_live_… (Stripe › Developers › API keys).';
+  if (key && keyProblem(key)) return `BLESSED_SHOP: Stripe not saved — ${hideKeys(keyProblem(key))}.`;
   if (key) {
     try { await stripe('GET', '/checkout/sessions?limit=1', null, { key }); }
     catch (e) { return `BLESSED_SHOP: Stripe not saved — Stripe refused that key (${e.message}).`; }
     await store().setSetting('stripe_secret_key', key);
   }
+  if (pub) await store().setSetting('stripe_publishable_key', pub); // kept for later: Stripe's own payment page doesn't need it
   if (hook) await store().setSetting('stripe_webhook_secret', hook);
   const st = await checkoutState();
-  return `BLESSED_SHOP: ✓ Stripe ${[key && 'key', hook && 'webhook secret'].filter(Boolean).join(' and ')} saved. Checkout on the Blessed Visionary site is ${st.open ? 'OPEN: buyers can pay now, and a paid order goes straight to production in Printify' : `still closed (${st.why})`}.${process.env.STRIPE_SECRET_KEY && key ? ' (The server also has a STRIPE_SECRET_KEY secret, and that one is used first.)' : ''}`;
+  return `BLESSED_SHOP: ✓ Stripe ${[key && 'key', pub && 'publishable key', hook && 'webhook secret'].filter(Boolean).join(' and ')} saved. Checkout on the Blessed Visionary site is ${st.open ? 'OPEN: buyers can pay now, and a paid order goes straight to production in Printify' : `still closed (${st.why})`}.${process.env.STRIPE_SECRET_KEY && key ? ' (The server also has a STRIPE_SECRET_KEY secret, and that one is used first.)' : ''}`;
 }
 
 // ---- [BLESSED_SHOP] / [BLESSED_SHOP: on|off] -------------------------------------------------------
@@ -803,6 +805,6 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
   _reset();
   return `BLESSED_SHOP: ✓ the shop on the Blessed Visionary site is now ${a === 'on' ? 'ON (showing)' : 'OFF (hidden)'}.`;
 }
-const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). [BLESSED_SHOP: stripe | sk_live_… | whsec_… (optional)] checks and saves the Stripe secret key he sends: that key is the ONE thing that opens checkout (test keys are refused). Status also says whether a card can be taken yet and lists the orders taken on it with their Printify numbers. The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
+const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). [BLESSED_SHOP: stripe | sk_live_… | pk_live_… | whsec_…] (only the first is needed) checks and saves the Stripe keys he sends: that key is the ONE thing that opens checkout (test keys are refused). Status also says whether a card can be taken yet and lists the orders taken on it with their Printify numbers. The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
 
 module.exports = { kindOf, sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, fullText, checkoutState, addressOf, linesOf, quote, startCheckout, orderStatus, confirm, verdict, orderBody, afterFailure, resume, verifyStripe, webhook, saveStripe, form, hideKeys, _setFetch, _reset, CACHE_MS };

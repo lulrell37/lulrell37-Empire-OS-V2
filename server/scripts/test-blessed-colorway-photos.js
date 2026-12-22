@@ -5,7 +5,6 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const S = require(path.join(__dirname, '..', 'blessedShop.js'));
-const P = require(path.join(__dirname, 'blessed-preview.js'));
 
 const OPTS = [{ type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }] }];
 const v = (id, opts) => ({ id, price: 2499, cost: 9999, options: opts, is_enabled: true, is_available: true });
@@ -54,15 +53,8 @@ const lone = S.fillVariantImages({ images: ['https://images.printify.com/mockup/
 assert.ok(!lone.variants[0].image, 'no photo from another product or an unknown variant');
 assert.doesNotThrow(() => S.fillVariantImages({}), 'an empty item is fine');
 
-// 6. The preview built from the live server's answer: every colorway keeps a Printify photo, nothing else leaks.
-const live = { items: [{ ...d, cost: 1, images: [...d.images, 'http://evil.example/a.jpg'], variants: d.variants.map((x) => ({ ...x, image: undefined, cost: 5 })) }], checkout: true };
-const snap = P.fromLive(live);
-assert.strictEqual(snap.checkout, false, 'preview checkout always closed');
-assert.ok(!JSON.stringify(snap).includes('evil') && !JSON.stringify(snap).includes('cost'), 'only Printify photos, no cost');
-assert.ok(snap.items[0].variants.every((x) => /^https:\/\/images\.printify\.com\//.test(x.image)), 'each colorway gets its photo back from the addresses');
-
-// 7. The page: the photo follows the pick, each colorway is a small picture, text only (no innerHTML).
-const js = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
+// 6. The page: the photo follows the pick, each colorway is a small picture, text only (no innerHTML).
+const js = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'shop.js'), 'utf8');
 assert.ok(/okImg\(v\.image\)/.test(js) && /className = cls/.test(js) && /'looks'/.test(js), 'photo per pick and the colorway pictures are wired');
 assert.ok(!/innerHTML/.test(js), 'textContent only');
 assert.ok(/\.product-card \.looks/.test(fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'styles.css'), 'utf8')), 'styled');

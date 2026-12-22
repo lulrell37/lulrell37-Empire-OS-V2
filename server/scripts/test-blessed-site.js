@@ -8,7 +8,8 @@ const path = require('path');
 const Module = require('module');
 const ROOT = path.join(__dirname, '..', 'site-blessed');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+for (const [, raw] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+  const href = raw.replace(/\?v=\d+$/, '');
   if (/^(https?:|mailto:)/.test(href)) continue;
   if (href.startsWith('#')) { assert.ok(href === '#top' ? html.includes('id="top"') : html.includes(`id="${href.slice(1)}"`), `anchor ${href} has a section`); continue; }
   assert.ok(fs.existsSync(path.join(ROOT, href)), `index.html uses ${href}, which isn't in site-blessed`);
@@ -28,6 +29,20 @@ assert.ok(!/\$\d+\.00\b/.test(html), 'no round-number pricing');
 assert.ok(!/logo\.svg|data-placeholder="logo"/.test(html), 'no placeholder logo left on the page');
 assert.match(html, /<header[\s\S]*?<img class="logo" src="logo\.jpg"[\s\S]*?<\/header>/, 'header shows his logo');
 assert.match(html, /<link rel="icon" href="favicon\.ico"/); assert.match(html, /<link rel="icon" href="favicon-32\.png"/); assert.match(html, /<link rel="apple-touch-icon" href="apple-touch-icon\.png"/);
+// The item page and checkout: every file and every link back to the front page is real; one form's fields; no card field of our own.
+for (const f of ['product.html', 'checkout.html']) {
+  const pg = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  for (const [, raw] of pg.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (/^(https?:|mailto:)/.test(raw)) continue;
+    const [file, hash] = raw.replace(/\?v=\d+/, '').split('#');
+    if (hash) { assert.ok(file === './' && html.includes(`id="${hash}"`), `${f}: ${raw} lands`); continue; }
+    assert.ok(file === './' || fs.existsSync(path.join(ROOT, file)), `${f} uses ${raw}`);
+  }
+  assert.ok(!/empire os|zodiac|\$\d/i.test(pg.replace(/<!--[\s\S]*?-->/g, '')), `${f}: nothing typed in`);
+}
+const co = fs.readFileSync(path.join(ROOT, 'checkout.html'), 'utf8');
+assert.deepStrictEqual([...co.matchAll(/<(?:input|select)[^>]* name="([^"]+)"/g)].map((m) => m[1]), ['name', 'email', 'phone', 'address1', 'address2', 'city', 'state', 'zip'], 'who and where, and never a card number');
+assert.ok(!/cc-number|card number|cvc/i.test(co));
 for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png']) {
   const b = fs.readFileSync(path.join(ROOT, f));
   assert.ok(b.length > 500 && b.length < 120000, `${f} is a real, small image (${b.length} bytes)`);
@@ -103,8 +118,16 @@ const srv = app.listen(0, async () => {
     siteSettings.blessed_shop = 'off';
     r = await fetch(`${base}/blessed/api/products`); assert.strictEqual(r.status, 200);
     j = await r.json(); assert.deepStrictEqual(j.items, []); assert.strictEqual(j.checkout, false);
-    r = await fetch(`${base}/blessed/api/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"product":"doves-fly","variant":1}' });
-    assert.strictEqual(r.status, 503, 'checkout closed');
+    r = await fetch(`${base}/blessed/api/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"items":[{"from":"a","variant":1,"qty":1}]}' });
+    assert.strictEqual(r.status, 503, 'checkout closed'); j = await r.json(); assert.ok(j.soon && /opening soon/i.test(j.error) && !j.url, 'said plainly, no payment page');
+    // An item's own page and checkout open at /blessed/ and on the brand domain, even while Printify can't be read.
+    delete siteSettings.blessed_shop;
+    for (const p of ['product?item=doves-fly', 'product', 'checkout', 'shop.js', 'product.js', 'checkout.js']) {
+      r = await fetch(`${base}/blessed/${p}`); assert.strictEqual(r.status, 200, p);
+      r = await asHost(`/${p}`, 'blessedvisionary.com'); assert.strictEqual(r.status, 200, `${p} on the domain`);
+    }
+    r = await fetch(`${base}/blessed/api/order?id=nope`); assert.strictEqual(r.status, 404); r = await fetch(`${base}/blessed/api/order`); assert.strictEqual(r.status, 404);
+    r = await fetch(`${base}/blessed/api/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); assert.strictEqual(r.status, 400); assert.ok((await r.json()).fields.includes('zip'), 'what is missing is named');
     r = await fetch(`${base}/blessed/api/stripe-webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=00' }, body: '{"type":"checkout.session.completed"}' });
     assert.strictEqual(r.status, 400, 'an unsigned webhook is refused');
     r = await fetch(`${base}/blessed/shirts.json`); assert.strictEqual(r.status, 404, 'the catalog file isn\'t served');

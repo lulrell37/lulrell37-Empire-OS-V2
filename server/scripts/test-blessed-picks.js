@@ -4,8 +4,10 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const JS = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
-const items = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'preview', 'blessed-visionary', 'api', 'products'), 'utf8')).items;
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'site-blessed', f), 'utf8');
+const JS = `${read('shop.js')}\n${read('site.js')}`;
+// The live server's own answer for his 4 shirts (2026-12-22), with each colorway's photo.
+const items = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'blessed-products.json'), 'utf8')).items;
 
 function node(tag) {
   const cls = new Set(); const on = {};
@@ -15,7 +17,7 @@ function node(tag) {
     appendChild(c) { c.parentNode = n; n.children.push(c); if (tag === 'select' && n.children.length === 1) n.value = c.value; return c; },
     setAttribute(k, v) { n.attrs[k] = v; }, getAttribute: (k) => n.attrs[k],
     addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, o = {}) { (on[e] || []).forEach((f) => f({ preventDefault() {}, ...o })); },
-    all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, querySelector: () => null, focus() {}, scrollIntoView() { n.scrolled = (n.scrolled || 0) + 1; } };
+    all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, querySelector: () => null, closest: () => null, click() { n.clicked = (n.clicked || 0) + 1; }, focus() {}, scrollIntoView() { n.scrolled = (n.scrolled || 0) + 1; } };
   return n;
 }
 async function page(answer) {
@@ -29,8 +31,9 @@ async function page(answer) {
     querySelectorAll: (s) => ({ 'a.to-shop': [link], 'a.to-collections': [collLink] }[s] || []) };
   const calls = [];
   const fetch = async (u) => { calls.push(u); if (answer instanceof Error) throw answer; return { ok: true, json: async () => answer /* a never-ending promise = still loading */ }; };
-  const window = { fetch };
-  vm.runInNewContext(JS, { document, window, fetch, location: { search: '' }, setTimeout: () => 0, FormData: Map, Date, String, Number, Object });
+  const window = { fetch, addEventListener() {}, localStorage: { m: {}, setItem(k, v) { this.m[k] = String(v); }, getItem(k) { return k in this.m ? this.m[k] : null; }, removeItem(k) { delete this.m[k]; } } };
+  document.createTextNode = (t) => ({ ...node('#text'), textContent: t });
+  vm.runInNewContext(JS, { document, window, fetch, location: { search: '', hash: '' }, encodeURIComponent, JSON, Array, Math, Promise, Error, setTimeout: () => 0, FormData: Map, Date, String, Number, Object });
   await new Promise((r) => setTimeout(r, 20));
   const cards = kinds.children.flatMap((k) => k.children[k.children.length - 1].children);
   return { cards, kinds, title, sec, drop, link, collLink, tiles, collections, contact, box, fmsg, calls };
@@ -45,7 +48,10 @@ async function page(answer) {
   p.cards.forEach((c, i) => {
     const it = items[i];
     const sel = {}; c.all((x) => x.tag === 'select').forEach((s) => { sel[{ Color: 'color', 'Back print': 'back', Size: 'size' }[s.attrs['aria-label']]] = s; });
-    const buy = c.all((x) => x.tag === 'button' && x.classList.contains('btn'))[0];
+    const view = c.all((x) => x.classList.contains('btn'))[0];
+    const pic0 = c.all((x) => x.classList.contains('shot'))[0], title = c.all((x) => x.tag === 'h3')[0].children[0];
+    assert.ok(view.tag === 'a' && pic0.tag === 'a' && title.tag === 'a'); assert.strictEqual(view.textContent, 'View this shirt');
+    assert.strictEqual(view.href, `product?item=${it.id}`, 'nothing picked yet: the plain page');
     const msg = c.children[c.children.length - 1];
     const made = () => it.variants.some((v) => Object.keys(sel).every((k) => v[k] === sel[k].value));
     // From every state, every single change of every picker.
@@ -56,17 +62,15 @@ async function page(answer) {
       const direct = it.variants.some((v) => names.every((n) => v[n] === (n === k ? o.value : s[n])));
       sel[k].value = o.value; sel[k].fire('change'); picks++;
       assert.strictEqual(sel[k].value, o.value, 'what he picked stays');
-      assert.ok(made() && !buy.disabled, `${it.title}: ${k} ${o.value} from ${JSON.stringify(s)} leaves a live button`);
+      assert.ok(made(), `${it.title}: ${k} ${o.value} from ${JSON.stringify(s)} is one that is made`);
+      assert.ok(view.href === pic0.href && view.href === title.href && view.href.includes(`${k}=${encodeURIComponent(o.value)}`), 'the page opens on what was picked');
       if (direct) { assert.strictEqual(msg.textContent, '', 'a normal pick says nothing'); names.filter((n) => n !== k).forEach((n) => assert.strictEqual(sel[n].value, s[n], 'a normal pick moves nothing else')); }
       else { moved++; assert.match(msg.textContent, /^Switched to .*, the closest one we make\.$/); if (sel.size && k !== 'size') assert.strictEqual(sel.size.value, s.size, 'his size stays'); }
     }
-    // Card payment closed: the button writes the exact pick into the contact form and goes there; twice is still once.
-    const before = p.contact.scrolled || 0; p.box.value = 'Hi, is this soft?'; assert.strictEqual(buy.textContent, 'Order this shirt');
-    buy.fire('click'); buy.fire('click');
-    assert.strictEqual(p.contact.scrolled, before + 2, `${it.title}: the button goes to the order form`); assert.match(msg.textContent, /Added to your order request/);
-    const lines = p.box.value.split('\n'); assert.strictEqual(lines[0], 'Hi, is this soft?', 'what the visitor typed stays'); assert.strictEqual(lines.length, 2, 'the same pick is written once');
-    const v = it.variants.find((x) => Object.keys(sel).every((k) => x[k] === sel[k].value));
-    for (const w of [it.title.replace('Blessed Visionary ', ''), v.color, `size ${v.size}`, `$${(v.price / 100).toFixed(2)}`, ...(v.back ? [`${v.back} back print`] : [])]) assert.ok(lines[1].includes(w), `${lines[1]} names ${w}`);
+    // A tap anywhere on the card opens its page; a tap on a picker, a color or while selecting text doesn't.
+    c.fire('click', { target: { closest: () => null } }); assert.strictEqual(view.clicked, 1, `${it.title}: the card opens its page`);
+    c.fire('click', { target: { closest: (q) => (/select/.test(q) ? {} : null) } }); assert.strictEqual(view.clicked, 1, 'a picker keeps its own tap');
+    assert.ok(!p.contact.scrolled && !p.box.value, 'nothing goes to the message box');
     // The big photo: a finger changes nothing, a mouse only ever shows another side of the same shirt, and leaving puts it back.
     const pic = c.all((x) => x.classList.contains('shot'))[0], im = pic.children[0], shirt = (u) => u.split('/').slice(0, 6).join('/');
     for (const b of [null, ...c.all((x) => x.classList.contains('look'))]) {
@@ -76,9 +80,9 @@ async function page(answer) {
       pic.fire('pointerleave'); assert.strictEqual(im.src, was);
     }
     // Every colorway picture.
-    for (const b of c.all((x) => x.classList.contains('look'))) { b.fire('click'); assert.ok(made() && !buy.disabled); assert.ok(b.classList.contains('on'), 'the tapped picture is the one shown'); }
+    for (const b of c.all((x) => x.classList.contains('look'))) { b.fire('click'); assert.ok(made()); assert.ok(b.classList.contains('on'), 'the tapped picture is the one shown'); }
   });
-  assert.ok(moved > 0, 'White + Green back was really tried'); assert.ok(!p.calls.includes('api/checkout'), 'no checkout call while it is closed');
+  assert.ok(moved > 0, 'White + Green back was really tried'); assert.ok(!p.calls.includes('api/checkout'), 'the front page never calls checkout');
   // No shirts, or the shop can't be read: no link to a section that isn't there.
   const slow = await page(new Promise(() => {})); slow.link.fire('click');
   assert.strictEqual(slow.drop.scrolled, 1, 'shirts still loading: Shop goes to the list'); p.link.fire('click');
@@ -87,9 +91,6 @@ async function page(answer) {
     const q = await page(a);
     assert.strictEqual(q.sec.hidden, true); assert.strictEqual(q.link.hidden, true);
   }
-  // Payment open: the same button is Buy now and really asks for checkout.
-  const open = await page({ items, checkout: true }); const b = open.cards[0].all((x) => x.classList.contains('btn'))[0];
-  assert.strictEqual(b.textContent, 'Buy now'); b.fire('click'); assert.ok(open.calls.includes('api/checkout')); assert.strictEqual(open.box.value, '');
   // A case, a hoodie and a mug go live in Printify: each kind gets its own row and a tile, with its own picture, in order.
   const one = (kind, title, size) => ({ id: kind, kind, title, images: [`https://images.printify.com/mockup/${kind}/1/2/x.jpg?camera_label=front`], price: 2999, priceMax: 2999, colors: [], backs: [], sizes: [size], variants: [{ id: 1, price: 2999, size, product: kind }] });
   const more = await page({ items: [one('accessory', 'Blessed Visionary Mug', '11oz'), one('case', 'Mark 11:24 Mountain Case', 'iPhone 17 Pro Max'), ...items, one('hoodie', 'Blessed Visionary Hoodie', 'L')], checkout: false });
