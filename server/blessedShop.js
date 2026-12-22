@@ -768,8 +768,8 @@ async function orderStatus(id) {
   if (!/^bv-[A-Za-z0-9]{16,40}$/.test(String(id || ''))) throw refuse(404, 'We don\'t know that order.');
   const state = await confirm(id), rec = (await readOrders())[id];
   if (!rec) return { order: id, paid: false };
-  const paid = ['paid', 'ordered', 'production', 'refused', 'canceled', 'refunded'].includes(state);
-  return { order: id, paid, held: ['refused', 'canceled', 'refunded'].includes(state), checking: state === 'check', total: rec.total, items: rec.lines.map((l) => ({ name: l.name, qty: l.qty })) };
+  const paid = ['paid', 'ordered', 'production', 'refused', 'canceled'].includes(state);
+  return { order: id, paid, held: ['refused', 'canceled'].includes(state), stopped: state === 'refunded', checking: state === 'check', total: rec.total, items: rec.lines.map((l) => ({ name: l.name, qty: l.qty })) };
 }
 
 // Stripe-Signature: t=<unix>,v1=<hex hmac of "t.rawBody">. 5-minute tolerance; constant-time compare.

@@ -95,6 +95,7 @@ const btn = (root, c, t) => root.all((x) => x.tag === 'button' && x.classList.co
   const none = await co(shop(false), []); assert.match(none.q['.co-wait'].textContent, /Your cart is empty/);
   // Back from Stripe: not paid is said as not paid, and the cart stays.
   const back = await co(shop(true, { 'api/order': { order: 'bv-x', paid: false, checking: true } }), cart, '?order=bv-aaaaaaaaaaaaaaaaaaaa'); assert.match(back.q['.co-done'].textContent, /checking your payment[\s\S]*don't pay again/i); assert.strictEqual(back.cart().length, 1);
+  const off = await co(shop(true, { 'api/order': { order: 'bv-x', paid: false, stopped: true } }), cart, '?order=bv-aaaaaaaaaaaaaaaaaaaa'); assert.match(off.q['.co-done'].textContent, /order was stopped[\s\S]*payment is being returned/); assert.ok(!/have your order/.test(off.q['.co-done'].textContent));
   const lost = await co(shop(true), cart, '?order=bv-aaaaaaaaaaaaaaaaaaaa'); assert.match(lost.q['.co-done'].textContent, /couldn't check your payment/); assert.strictEqual(lost.cart().length, 1);
   assert.match(read('styles.css'), /\.pdp-grid, \.co-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/, 'a long strip of photos never widens the phone page');
   console.log(`test-blessed-product-page: ok (${picks} variants bought into the cart by tapping)`);

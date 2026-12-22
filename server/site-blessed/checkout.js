@@ -69,7 +69,7 @@
     done.hidden = false; wait.hidden = true; done.textContent = '';
     done.appendChild(el('p', null, 'Checking your payment…'));
     api('api/order?id=' + encodeURIComponent(order)).then(function (j) {
-      if (!j.paid && !j.checking && tries < 4) { setTimeout(function () { result(tries + 1); }, 3000); return; }
+      if (!j.paid && !j.checking && !j.stopped && tries < 4) { setTimeout(function () { result(tries + 1); }, 3000); return; }
       done.textContent = '';
       if (j.paid) {
         BV.cart.paid(j.order);
@@ -77,6 +77,8 @@
         (j.items || []).forEach(function (x) { done.appendChild(el('p', null, x.qty + ' × ' + x.name)); });
         done.appendChild(el('p', null, 'Paid: ' + money(j.total) + '. Your order number is ' + j.order + '.'));
         done.appendChild(el('p', null, j.held ? "We're looking over the details and will email you if we need anything." : "Everything is printed to order for you. You'll get an email when it ships."));
+      } else if (j.stopped) {
+        done.appendChild(el('h2', null, 'This order was stopped')); done.appendChild(el('p', null, "It isn't being made, because the payment is being returned. Your order number is " + j.order + '. Questions? Write to us.'));
       } else if (j.checking) {
         done.appendChild(el('h2', null, "We're checking your payment")); done.appendChild(el('p', null, "Please don't pay again. Your order number is " + j.order + ". Write to us if you don't hear back today."));
       } else {

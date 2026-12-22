@@ -99,11 +99,11 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
   const id = 'bv-A1b2C3d4E5f6G7h8', page = { object: 'checkout.session', id: 'cs_live_1', url: 'https://checkout.stripe.com/c/pay/cs_live_1', status: 'open', payment_status: 'unpaid', livemode: true, currency: 'usd', amount_total: 8509, metadata: { site: 'blessed', order: id }, payment_intent: 'pi_1' };
   let now = page; onStripe = () => answer(200, now);
   assert.deepStrictEqual(await go(), { url: page.url }); const n = stripe.length; assert.deepStrictEqual(await go(), { url: page.url }); assert.strictEqual(stripe.length, n, 'tapped twice: the same page, no second one');
-  assert.deepStrictEqual(await S.orderStatus(id), { order: id, paid: false, held: false, checking: false, total: 8509, items: [{ name: lines[0].name, qty: 2 }, { name: lines[1].name, qty: 1 }] }, 'coming back unpaid is never called paid');
+  assert.deepStrictEqual(await S.orderStatus(id), { order: id, paid: false, held: false, stopped: false, checking: false, total: 8509, items: [{ name: lines[0].name, qty: 2 }, { name: lines[1].name, qty: 1 }] }, 'coming back unpaid is never called paid');
   now = { ...page, status: 'complete' }; assert.strictEqual(await S.confirm(id), 'paying', 'finished but not paid yet: waits');
   onStripe = () => answer(500, {}); for (let i = 0; i < 4; i++) await S.confirm(id).catch(() => {}); assert.strictEqual(told.length, 1, 'Stripe unreachable: he hears once'); assert.match(told[0], /can't reach Stripe/); onStripe = () => answer(200, now);
   now = { ...page, livemode: false, payment_status: 'paid' }; assert.strictEqual(await S.confirm(id), 'check'); assert.match(told[1], /test payment, not real money[\s\S]*did NOT send anything to Printify/);
-  assert.deepStrictEqual({ ...(await S.orderStatus(id)), items: 0 }, { order: id, paid: false, held: false, checking: true, total: 8509, items: 0 });
+  assert.deepStrictEqual({ ...(await S.orderStatus(id)), items: 0 }, { order: id, paid: false, held: false, stopped: false, checking: true, total: 8509, items: 0 });
   assert.strictEqual(makes().length, 0); settings.blessed_orders = '{}';
   now = page; await go(); now = { ...page, status: 'expired' }; await S.resume(Date.now() + 6 * 60e3); assert.deepStrictEqual(orders(), {}, 'an abandoned checkout leaves nothing behind');
   assert.strictEqual(await S.confirm('bv-' + 'z'.repeat(20)), 'unknown order'); assert.deepStrictEqual(await S.orderStatus('bv-' + 'z'.repeat(20)), { order: 'bv-' + 'z'.repeat(20), paid: false });
@@ -138,6 +138,8 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
 
   // Money given back while Printify was down: never made. (Data only.)
   assert.deepStrictEqual([{ latest_charge: { refunded: true } }, { latest_charge: { amount_refunded: 100 } }, { latest_charge: { disputed: true } }, { latest_charge: { refunded: false, amount_refunded: 0, disputed: false } }, { latest_charge: 'ch_1' }, null].map(S.givenBack), [true, true, true, false, false, false]);
+
+  settings.blessed_orders = JSON.stringify({ [id]: { at: 1, state: 'refunded', total: 5, lines } }); const st = await S.orderStatus(id); assert.ok(st.stopped && !st.paid && !st.held, 'a refunded buyer is never told the order is coming'); settings.blessed_orders = '{}';
 
   // ---- a flood of tries is turned away, and the addresses of old unsettled ones aren't kept for good
   settings.blessed_orders = JSON.stringify(Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`bv-flood${i}`, { at: Date.now(), state: 'paying' }]))); assert.strictEqual((await fails(go())).status, 503);
