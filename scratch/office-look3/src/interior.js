@@ -105,6 +105,7 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   publictile:['bathtile',{roughness:.4,color:0x8d979a},1.2],publicporcelain:['porcelain',{roughness:.38,color:0x8b9094},1.8],
   clinic:['terrazzo',{roughness:.45,color:0x7d9490},1.6],theatre:['terrazzo',{roughness:.4,color:0x5d8278},1.6],
   school:['terrazzo',{roughness:.35,color:0xb9b3a4},2],schoolblue:['terrazzo',{roughness:.4,color:0x7f96ad},2],schoolgreen:['carpet',{roughness:1,color:0x6f8a6c},1.2],schoolred:['terrazzo',{roughness:.4,color:0xb08a72},2],court:['lightoak',{roughness:.22,color:0xf3e6d6},2],   // the schools
+  concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
   station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
 function matFor(k){if(matCache[k])return matCache[k];let m;

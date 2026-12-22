@@ -21,12 +21,14 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   blocks:[[0,1,26.2,11.2],[0,12.4,4.6,.6],[-12,17.2,5.75,1],[12,17.2,5.75,1],...[-4.2,4.2].flatMap(x=>[17.4,21.2].map(z=>[x,z,.35,.95])),[-18.4,14.5,1.3,.15],[-21.8,14.5,1.3,.15],[9.5,14.5,1.3,.15],[21.5,14.5,1.3,.15],[-7.4,20.6,.55,.55],[9.6,22.6,2.45,.4]],
   lot:[0,4,56,42],lights:[[-1.6,14.4,5,8],[1.6,14.4,5,8],[0,21,6,6],[9.6,23.6,4,5]],
   props:[{model:'ballfield',x:90,z:424,yaw:0,obb:[[0,26,13.1,3.4],[0,30.8,3.8,1.3],[-29,0,.3,.3],[29,0,.3,.3],[50.2,-2.6,.2,.2],[50.2,2.6,.2,.2],[-22,-22.6,.3,.3],[22,-22.6,.3,.3],[-22,30.4,.3,.3],[22,30.4,.3,.3]]},
-    {model:'schoolbus',x:72,z:359.5,yaw:-.01,obb:[[0,0,5.5,1.3]]}]}];
+    {model:'schoolbus',x:72,z:359.5,yaw:-.01,obb:[[0,0,5.5,1.3]]}]},
+  // Empire International's terminal: the building itself is one of airportPlan.js's own pieces (`own`), this is the way in
+  {id:'airport',own:true,name:'Empire International',title:'Empire International',area:'airport',x:-515,y:.15,z:250,yaw:0,clear:[],door:[0,12.4],go:[0,15.2],size:[7,3.1],blocks:[],lot:[0,0,152,38],lights:[]}];
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)
 export function venueLots(){return VENUES.map(v=>{const [cx,cz]=venueAt(v,v.lot[0],v.lot[1]);return {cx,cz,w:v.lot[2],d:v.lot[3],yaw:v.yaw};});}
-export const venueItems=()=>VENUES.flatMap(v=>[{id:v.model,x:v.x,y:v.y||0,z:v.z,yaw:v.yaw,obb:v.blocks},...(v.props||[]).map(p=>({id:p.model,x:p.x,y:p.y||0,z:p.z,yaw:p.yaw,obb:p.obb}))]);
+export const venueItems=()=>VENUES.flatMap(v=>v.own?[]:[{id:v.model,x:v.x,y:v.y||0,z:v.z,yaw:v.yaw,obb:v.blocks},...(v.props||[]).map(p=>({id:p.model,x:p.x,y:p.y||0,z:p.z,yaw:p.yaw,obb:p.obb}))]);
 // no parked car or tree where one of those stands
 export const venueProps=()=>VENUES.flatMap(v=>v.props||[]);
 // the rectangles above, turned with the building, closed cell by cell (a turned building's bounding box would close half the street)

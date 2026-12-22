@@ -25,7 +25,7 @@ export class Venues{
     const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+f.h-.35,VN.oz+(r.z0+r.z1)/2);});};
     const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
-    home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1))));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
+    home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1)),plan.apron));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
     const at=c=>({x:X(c.x),z:Z(c.z),floor:c.floor||0}),cells=(plan.cells||[]).map(at),beds=(plan.beds||[]).map(at),birth=plan.birth?at(plan.birth):null;this.open={id,home,plan,drop,uses,cells,beds,birth,gone:0};return home;}
   update(dt){const O=this.open;if(!O)return;const {P}=this.h;if(P.mode==='home'&&P.home==='vn'){O.gone=0;return;}if((O.gone+=dt)>2.5)this.close();}
   // where a save should put him: outside the entrance (the inside only exists while he's in it)
@@ -35,6 +35,6 @@ export class Venues{
     O.home.root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});scene.remove(O.home.root);if(homes.vn===O.home)delete homes.vn;}
 }
 // what the windows look out on: the paved forecourt, the street in front and lawn at the back
-function outside(ox,oz,zf=8.5){const g=new THREE.Group();g.name='outside';const sheet=(name,x0,z0,x1,z1,y,tile)=>{const W=x1-x0,D=z1-z0,geo=new THREE.PlaneGeometry(W,D);geo.rotateX(-Math.PI/2);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*W/tile,uv.getY(i)*D/tile);
-    const m=new THREE.Mesh(geo,surface(name,{vertexColors:false}));m.position.set(ox+(x0+x1)/2,y,oz+(z0+z1)/2);m.receiveShadow=true;g.add(m);};
-  const q=zf-8.5;sheet('lawn',-50,-45,50,zf,-.36,3);sheet('paving',-50,zf,50,15+q,-.34,1.6);sheet('asphalt',-50,15+q,50,27+q,-.42,4);sheet('paving',-50,27+q,50,32+q,-.34,1.6);sheet('lawn',-50,32+q,50,52+q,-.36,3);return g;}
+function outside(ox,oz,zf=8.5,apron=false){const g=new THREE.Group();g.name='outside';const sheet=(name,x0,z0,x1,z1,y,tile,color)=>{const W=x1-x0,D=z1-z0,geo=new THREE.PlaneGeometry(W,D);geo.rotateX(-Math.PI/2);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*W/tile,uv.getY(i)*D/tile);
+    const m=new THREE.Mesh(geo,surface(name,color?{vertexColors:false,color}:{vertexColors:false}));m.position.set(ox+(x0+x1)/2,y,oz+(z0+z1)/2);m.receiveShadow=true;g.add(m);};
+  const q=zf-8.5;if(apron){sheet('concrete',-190,-90,190,-20.4,-3.75,7,0x8d8b86);sheet('asphalt',-300,-150,300,-112,-3.74,7);sheet('lawn',-600,-520,600,-90,-3.8,5);sheet('lawn',-130,-19,130,zf,-.36,3);}else sheet('lawn',-50,-45,50,zf,-.36,3);sheet('paving',-50,zf,50,15+q,-.34,1.6);sheet('asphalt',-50,15+q,50,27+q,-.42,4);sheet('paving',-50,27+q,50,32+q,-.34,1.6);sheet('lawn',-50,32+q,50,52+q,-.36,3);return g;}

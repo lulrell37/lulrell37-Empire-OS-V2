@@ -78,6 +78,15 @@ Object.assign(USES, {
   hwait: { name: 'Waiting chairs', menu: '🪑 Sit and wait', verb: 'Waiting', fx: { energy: 6, fun: -3 }, mins: 15, play: { act: 'lookaround' }, secs: 3 },
   hscale: { name: 'Scale', menu: '⚖️ Step on the scale', verb: 'Stepping on the scale', fx: { fun: 2 }, mins: 2, play: { act: 'lookaround' }, secs: 2.6 },
   hscrub: { name: 'Scrub sink', menu: '🧼 Scrub up', verb: 'Scrubbing up', fx: { hygiene: 18 }, mins: 4, play: { act: 'use' }, secs: 3.4 },
+  // Empire International (airportIn.js); the venue ones are answered by main.js airportAct
+  apcheck: { name: 'Check-in', verb: 'Checking in', venue: true }, apkiosk: { name: 'Self check-in', verb: 'Checking in', venue: true }, apsec: { name: 'Security lane', verb: 'Going through security', venue: true }, apgate: { name: 'Gate', verb: 'At the gate', venue: true },
+  apdesk: { name: 'Gate desk', verb: 'At the gate desk', venue: true }, apfids: { name: 'Flight board', verb: 'Reading the flight board', venue: true }, aptrolley: { name: 'Luggage trolleys', verb: 'Taking a trolley', venue: true },
+  apseat: { name: 'Seats', menu: '🪑 Sit and wait', verb: 'Waiting for the flight', fx: { energy: 7, fun: -2 }, mins: 15, play: { act: 'lookaround' }, secs: 3 },
+  apbag: { name: 'Baggage belt', menu: '🧳 Watch for a bag', verb: 'Watching the bags go round', fx: { fun: -2 }, mins: 10, play: { act: 'lookaround' }, secs: 3.4 },
+  applane: { name: 'The Flagship', menu: '✈️ Look the model over', verb: 'Looking the Flagship over', fx: { fun: 8 }, mins: 5, play: { act: 'lookaround' }, secs: 3 },
+  apwindow: { name: 'The apron', menu: '🛫 Watch the planes', verb: 'Watching the planes', fx: { fun: 14, energy: 3 }, mins: 20, play: { act: 'lookaround' }, secs: 4 },
+  apcafe: { name: 'Empire Coffee', menu: '☕ Get a coffee', verb: 'Getting a coffee', fx: { energy: 22, hunger: 6, bladder: -8 }, moodlet: 'coffee', mins: 6, play: { act: 'offer', then: 'drink' }, secs: 3.4 },
+  apshop: { name: 'Travel shop', menu: '🍫 Pick up a snack', verb: 'Getting a snack', fx: { hunger: 18, fun: 3 }, mins: 4, play: { act: 'use', then: 'eat' }, secs: 3.4 },
   // the schools (schools.js); the venue ones are answered by main.js schoolAct
   scdesk: { name: 'Main office', verb: 'At the office', venue: true }, scprinc: { name: 'Principal', verb: "In the principal's office", venue: true }, sctrophy: { name: 'Trophy case', verb: 'Looking at the trophies', venue: true }, scview: { name: 'The gym, from above', verb: 'Watching the gym', venue: true },
   scclass: { name: 'Lesson', menu: '📐 Teach yourself the lesson', verb: 'Working through the lesson', fx: { fun: 3, energy: -4 }, skill: ['logic', 0.15], mins: 45, play: { act: 'use' }, secs: 4 },

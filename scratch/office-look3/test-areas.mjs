@@ -14,7 +14,7 @@ const E=b.ev,J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});})()`);
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,latveria','seven areas: '+IDS.join(', '));
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,latveria','eight areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
 let s=await shown();ok(s.area==='city'&&s.v.city&&!s.v.suburbs&&!s.v.empirewood&&!s.v.chapel&&!s.v.latveria,'starts in the city with only the city drawn '+JSON.stringify(s.v));
@@ -41,8 +41,8 @@ const mid=await J(`const e=document.getElementById('areaLoad');return {shown:get
 ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
 if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
 for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],latveria:[940,-2492],city:[25,-9]};
-for(const id of ['suburbs','empirewood','chapel','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
+const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],airport:[-515,265.2],latveria:[940,-2492],city:[25,-9]};
+for(const id of ['suburbs','empirewood','chapel','airport','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);
   ok(v.length===1&&v[0]===id,`${id}: only ${id} is drawn (${v.join(',')})`);

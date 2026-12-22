@@ -2,4 +2,5 @@
 import {precinctPlan} from './precinct.js';
 import {hospitalPlan} from './hospital.js';
 import {elementaryPlan,highPlan} from './schools.js';
-export const VENUE_PLANS={police:precinctPlan,hospital:hospitalPlan,elementary:elementaryPlan,high:highPlan};
+import {airportPlan} from './airportIn.js';
+export const VENUE_PLANS={police:precinctPlan,hospital:hospitalPlan,elementary:elementaryPlan,high:highPlan,airport:airportPlan};

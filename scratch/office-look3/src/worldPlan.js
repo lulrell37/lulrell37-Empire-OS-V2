@@ -47,7 +47,7 @@ export const AREAS = [
   { id: 'aerotech', name: 'Airport Business Park', sub: 'hotels, offices, cargo and distribution by the airport', state: 'planned', color: '#b7b0ff', shape: blob(-930, 250, 150, 85, 47, .15), streets: 'grid' },
   { id: 'vineyards', name: 'Foothill Farms & Vineyards', sub: 'the countryside under the hills: farms, a winery, a farmers market', state: 'planned', color: '#c8d96a', shape: blob(-1380, -250, 260, 140, 53, .2), streets: 'curvy' },
   { id: 'riverfront', name: 'Riverfront Park', sub: 'trails, the amphitheater and Empire Stadium on the river', state: 'planned', color: '#8fdc8f', shape: blob(-560, 0, 150, 80, 59, .2), streets: 'curvy' },
-  { id: 'airport', name: 'Empire International Airport', sub: 'right across the river from downtown, like Reagan National: terminal, gates, a runway along the water', state: 'planned', color: '#c9b8ff', shape: blob(-520, 200, 290, 110, 19, .1), streets: 'runways' },
+  { id: 'airport', name: 'Empire International Airport', sub: 'right across the river from downtown, like Reagan National: terminal, gates, a runway along the water', state: 'built', color: '#c9b8ff', shape: blob(-520, 200, 290, 110, 19, .1), streets: 'runways' },
   { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'planned', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
   { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'built', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
   { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay; Wayne Manor on the hills above it', state: 'planned', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
@@ -59,7 +59,7 @@ export const AREAS = [
 // w: 3 highway, 2.2 avenue, 1.5 back road; `bridge` over water, `tunnel` under it (dashed)
 export const ROADS = [
   { name: 'Empire Beltway', w: 3, loop: true, pts: [[-500, -340], [-150, -570], [300, -540], [700, -360], [840, -20], [760, 420], [430, 560], [0, 600], [-330, 480], [-600, 390], [-830, 330], [-880, 100], [-790, -140]] },
-  { name: 'Airport Bridge', w: 3.4, label: true, bridge: true, pts: [[-215, 10], [-250, 55], [-290, 105], [-330, 140]] },
+  { name: 'Airport Bridge', w: 3.4, label: true, bridge: true, pts: [[-199, 28], [-219, 44], [-224, 90], [-223, 200], [-218, 264], [-236, 277], [-430, 277], [-600, 277]] },
   // straight out of downtown to the mall (owner, 2026-12-22: "how do you get to the mall from the city… there's no road coming from the city there?")
   // downtown to the suburbs, straight across the river (owner, 2026-12-22: "where's the bridge between the suburbs and the city?")
   { name: 'Empire Bridge', w: 2.8, bridge: true, pts: [[-70, 70], [-70, 110], [-70, 160]] },
@@ -83,7 +83,7 @@ export const ROADS = [
   { name: 'Bay Tunnel', w: 2.2, tunnel: true, pts: [[760, 420], [1000, 700], [1350, 860], [1780, 800]] },
   { name: 'Lakeshore Drive', w: 1.5, pts: [[-330, 480], [-420, 450], [-640, 420], [-840, 460], [-920, 600], [-820, 740], [-640, 770], [-450, 710], [-380, 600], [-330, 480]] },
   { name: 'Terminal Loop', w: 1.8, loop: true, pts: [[-345, 130], [-300, 150], [-310, 190], [-360, 200], [-390, 165]] },
-  { name: 'Airport Road', w: 2.2, pts: [[-640, 420], [-620, 330], [-560, 300]] },
+  { name: 'Airport Road', w: 2.2, pts: [[-603, 404], [-624, 356], [-630, 317], [-624, 287], [-600, 277]] },
   { name: 'Shore Road', w: 2.2, pts: [[0, 580], [100, 900], [180, 1250], [330, 1560]] },
   { name: 'Suburb Connector', w: 1.5, pts: [[0, 335], [0, 580]] },
 ];
@@ -116,7 +116,7 @@ export const PINS = [
   { name: 'Wayne Manor', x: 2260, z: -170, state: 'built', icon: '🦇', note: 'on the wooded hills above Gotham, the Batcave under it' },
   { name: 'The Batcave', x: 2330, z: -110, state: 'built', icon: '🕳' },
   { name: "S.T.E.P.H.A.N.I.E.'s mansion", x: -991, z: -747, state: 'built', icon: '🔬' },
-  { name: 'Terminal', x: -360, z: 165, state: 'planned', icon: '✈️' },
+  { name: 'Empire International', x: -515, z: 250, state: 'built', icon: '✈️' },
   { name: 'Empire University', x: -440, z: -230, state: 'planned', icon: '🎓' },
   { name: 'Westgate Mall', x: -1000, z: 10, state: 'planned', icon: '🛍️' },
   { name: 'Auto row', x: -1160, z: 40, state: 'planned', icon: '🚗' },

@@ -153,6 +153,10 @@ export class Traffic{
         const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if(!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
         list.push({id:`p${e.id}.${side}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw,paint:hash(`pc${e.id}|${side}|${i}`),parked:true,brake:false});}
       this.parkedOn.set(e.id,list);}
+    // car parks: about half full, the same cars in the same bays each time (this.lots: [{id,spots:[{x,z,yaw}],cx,cz}])
+    for(const L of this.lots||[]){if(Math.hypot(L.cx-this.focus[0],L.cz-this.focus[1])>260)continue;const k='lot:'+L.id;keep.add(k);if(this.parkedOn.has(k))continue;const list=[];
+      L.spots.forEach((p,i)=>{const H=n=>{let h=Math.imul(i+1,2654435761)^Math.imul(n+3,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return ((h^h>>>16)>>>0)/4294967296;};if(H(0)>L.full)return;const T=this.types.filter(t=>t&&!['bus','police'].includes(t.kind)&&t.len<5.3),t=T[Math.floor(H(1)*T.length)];if(!t)return;
+        list.push({id:`${k}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw+(H(2)<.25?Math.PI:0),paint:H(3),parked:true,brake:false});});this.parkedOn.set(k,list);}
     for(const id of [...this.parkedOn.keys()])if(!keep.has(id))this.parkedOn.delete(id);
     this.parked=[...this.parkedOn.values()].flat();}
   // ---- one step

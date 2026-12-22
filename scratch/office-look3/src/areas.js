@@ -21,6 +21,8 @@ export const AREAS={
   chapel:    {name:"Abraham's Chapel",sub:'The chapel on the hill',               box:[-640,-520,-480,-350],entry:{x:-560,z:-449,yaw:0},          color:'#f2e6c8'},
   // Wayne Manor on the wooded hills above Gotham, the Batcave under it (2026-12-22, places_a.js WAYNE_SHIFT; Gotham itself is still to build)
   gotham:    {name:'Gotham Heights', sub:'Wayne Manor · the Batcave',               box:[2180,-260,2340,-60],entry:{x:2260,z:-148,yaw:Math.PI},color:'#9aa3c7'},
+  // across the river from downtown (2026-12-22, airportPlan.js): he comes in on the pavement in front of the terminal
+  airport:   {name:'Empire International', sub:'The airport · terminal, gates, the runway',box:[-780,104,-236,318],entry:{x:-515,z:269,yaw:Math.PI},color:'#c9b8ff'},
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
 };
@@ -44,6 +46,9 @@ export const EXITS=[
   {area:'city',to:'midtown',x:0,z:-194,go:[0,-192.6],label:'⇡ MIDTOWN'},
   {area:'midtown',to:'city',x:66,z:-322.6,go:[68.6,-322.6],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'chapel',x:-50,z:-194,go:[-50,-192.6],label:"⇡ ABRAHAM'S CHAPEL"},
+  {area:'city',to:'airport',x:-172.5,z:37,go:[-169.5,37],label:'⇠ AIRPORT'},
+  {area:'airport',to:'city',x:-242,z:277.5,go:[-246,277.5],label:'⇢ EMPIRE CITY'},
+  {area:'airport',to:'suburbs',x:-630,z:314,go:[-630,310.5],label:'⇣ THE SUBURBS'},
   {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},
   {area:'empirewood',to:'city',x:-1129,z:-760,go:[-1125,-760],label:'⇠ EMPIRE CITY'},

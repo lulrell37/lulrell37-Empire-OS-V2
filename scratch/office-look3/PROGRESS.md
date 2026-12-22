@@ -65,9 +65,25 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   for what main.js answers; 6) `node gen-fronts-catalog.mjs`, `node add-models.mjs fronts interior`, `node js-build.mjs dist/city`;
   7) a played test like `test-precinct.mjs`. `src/venues.js` builds the inside at 2700,2000 when he goes in and takes it down after.
   Rooms take `dado` (two-tone wall with a chair rail); public floors `station`, `navycarpet`, `sealed`, `publictile`, `publicporcelain`.
-- NEXT: Empire General hospital, then the schools, airport, Westgate Mall, university, port and factories, Lakeside, Fort Empire, the beach.
+- **Empire International airport DONE 2026-12-22** (own area `airport`, box in `src/airportPlan.js`): runway, taxiways, apron, loop road, car park, fence
+  (`src/airport.js`), Airport Bridge + Airport Road (`src/highways.js`); terminal, tower, hangars, two airliners, bizjet, boarding bridges, ground vehicles
+  (`tools/city/airport.py`); two flights that push back, taxi, take off, land and return to their gates (`AirTraffic`, a pure function of the clock).
+  Inside: `src/airportIn.js` (13 rooms, 51 things to use), 30 pieces from `tools/interiors/airport_in.py`. `airportAct` (`main.js`): buy / change /
+  cancel a ticket ($240), security, the right gate, then a real flight to Latveria or Gotham (`FLIGHTS_OUT`; London, Dubai… are only on the boards).
+  The aeroplanes at the gates' glass are `apronView` (fronts items at the inside's 2700/2000 spot); `apronShown` keeps only that layer drawn while inside.
+  Tests: `test-airport-plan.mjs` (paths, no two planes near each other), `test-airport.mjs` (played), `test-venues.mjs`, `test-areas.mjs`.
+- NEXT: Westgate Mall (REQUESTS 14), then university, port and factories, Lakeside, Fort Empire, the beach.
 - Seen, for later: two dark slabs at the kerb by the north junctions N0/N1; Wayne Manor's hedges and lamp posts are plain blocks; the far skyline
   towers are plain boxes; street palms' fronds go blocky up close.
+
+## THE BIG PUSH: what has to be in it (owner, 2026-12-22 morning: "no pushes yet, just make sure its in the big push")
+Nothing below is pushed. When he says push, all of it goes, then: publish the city, redeploy the server, and an APK only where noted.
+- `game/city-next` (this branch): the whole city rebuild. Also carries 7c8e712, J.A.R.V.I.S.'s code jobs on Opus 5.6 (`server/jarvisEngine.js`,
+  `.github/workflows/worker.yml`; the same commit alone is branch `feat/jarvis-opus-5-6`). Pushing worker.yml needs a token with the workflow scope.
+- `feature/blender-holograms` (worktree `/home/runner/workspace/.wt/holo`): Blender holograms instead of Meshy, plus cc887f9, `[HOLOGRAM_IMPORT]`: models
+  he makes in Claude 3D Builds (GLB / STL in Drive) go on the same table in Stephanie's lab. Changes `src/`, so the app part needs an APK.
+- Not checked by me: whether the other unpushed branches (`fix/jarvis-ara-reliability` in the main checkout, `fix/ara-rules`, `fix/ara-delegates`,
+  `fix/game-stays-alive`) should go too. Ask him.
 
 ## Build order (owner, 2026-12-22, his words: "do new places 1-5, Latveria, Gotham, Savagelands, then #3")
 The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
