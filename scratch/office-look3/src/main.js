@@ -24,7 +24,7 @@ import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from '.
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
 import {WorldMap} from './worldMap.js';import * as PLAN from './worldPlan.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
-import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
+import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights,venueProps} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
 import {VEH_GLB} from './vehicleCatalog.js';
 import {SimBody} from './simBody.js';
@@ -103,7 +103,7 @@ const land=plantLandscape({net:NET,nav:world.nav,spots:[...Object.values(AREAS).
 const treeFit=fitTrees(TREE_LOTS,(x,z)=>!onRoad(NET,x,z));
 const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:SHADOWS,areaOf:areaAt});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
-const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});cars.warm=street.warm=warmObjs;cars.sim.keepClear=[{x:GARAGE.door[0],z:GARAGE.door[1],r:3.2,reach:16}];cars.sim.parkedOn.clear();const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const neon=new NeonKit(scene,{world});const pools=new LampPools(scene,[...(street.items.street_lamp||[]).map(l=>({x:l.x+l.meta.lampDir[0]*2,y:l.y+.03,z:l.z+l.meta.lampDir[1]*2,r:11,k:7})),...latveriaLights(),...venueLights()],{areaOf:areaAt,hdr:()=>post.on&&!post.failed});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);merge.warm=l=>warmObjs(l,4000,true);
+const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});cars.warm=street.warm=warmObjs;cars.sim.keepClear=[{x:GARAGE.door[0],z:GARAGE.door[1],r:3.2,reach:16},...venueProps().filter(p=>p.model==='schoolbus').map(p=>({x:p.x,z:p.z,r:5.6,reach:0}))];cars.sim.parkedOn.clear();const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const neon=new NeonKit(scene,{world});const pools=new LampPools(scene,[...(street.items.street_lamp||[]).map(l=>({x:l.x+l.meta.lampDir[0]*2,y:l.y+.03,z:l.z+l.meta.lampDir[1]*2,r:11,k:7})),...latveriaLights(),...venueLights()],{areaOf:areaAt,hdr:()=>post.on&&!post.failed});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);merge.warm=l=>warmObjs(l,4000,true);
 // S.C.O.U.T. and P.U.L.S.E. with laptops, walking the office floor (owner, 2026-12-13: "put Scout and Pulse back in the office")
 const _nW=scene.children.length;const walkers=new Walkers(scene,office.nav,makeFigure,{y:OFFY,mode:'office',spots:[[14,-20],[20,-24],[26,-20],[32,-24],[36,-20],[14,-31],[22,-28],[30,-31],[36,-28],[25,-26]]});
 const WALKER_ROOTS=scene.children.slice(_nW);const jobs=new JobSim(q.has('pretendjobs'));
@@ -562,7 +562,7 @@ function stairBoxes(s){const out=[[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]];if(!s.fli
   return out;}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
-function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();if(u.venue){(key[0]==='h'?hospitalAct:precinctAct)(it,key);return onDone&&onDone();}
+function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();if(u.venue){(key[0]==='h'?hospitalAct:key.startsWith('sc')?schoolAct:precinctAct)(it,key);return onDone&&onDone();}
   if(u.web){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);life.fill(u.fx,u.moodlet);playAct(player,'use',1.2);return ui.openBrowser('Computer');}
   busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
   P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
@@ -583,7 +583,7 @@ function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return o
   if(grab){playAct(player,'use',1.3);later(()=>{if(P.act&&P.act.use===key)playAct(player,pl.act,secs-.7);},1200);}
   else if(pl.act){playAct(player,pl.act,pl.then?secs*.55:secs+.5);if(pl.then)later(()=>{if(P.act&&P.act.use===key)playAct(player,pl.then,secs*.5+.5);},secs*550);}
   status(life.who.name+': '+u.verb+'…',2400);if(u.sleep){fadeTo(1,1400);}
-  later(()=>{if(u.sleep){if(!sky.real)sky.set(7,true);}else sky.set(sky.hour+u.mins/60);life.lastHour=null;life.fill(u.fx,u.moodlet);life.save();P.act=null;P.lift=0;stopAct(player);P.x=sx;P.z=sz;if(u.cake)setCake(it);
+  later(()=>{if(u.sleep){if(!sky.real)sky.set(7,true);}else sky.set(sky.hour+u.mins/60);life.lastHour=null;life.fill(u.fx,u.moodlet);if(u.skill)play.sim.skill(play.sim.me,...u.skill);life.save();P.act=null;P.lift=0;stopAct(player);P.x=sx;P.z=sz;if(u.cake)setCake(it);
     if(u.sleep){fadeTo(0,700);status('Good morning, '+life.who.name+'.'+(sky.real?'':' It is 7:00 AM.'));}
     else status(key==='food'?'Food from the '+it.name.toLowerCase()+'. Hunger handled.':u.verb+': done.');busy=false;if(onDone)onDone();},secs*1000);}
 // A tap on a thing (owner, 2026-12-13): one obvious action (the toilet, the shower, a restroom, a food stand) = he walks over
@@ -808,7 +808,7 @@ const TRAVEL={
   city:{mode:'city',...AREAS.city.entry,label:'Empire City'},
   tower:{mode:'city',x:25,z:-8.6,yaw:Math.PI,label:'Empire Tower'},
   studio:{mode:'city',x:-25,z:-6.4,yaw:Math.PI,label:'The Studio'},
-  police:atVenue('police','Police precinct'),hospital:atVenue('hospital','Empire General Hospital'),
+  police:atVenue('police','Police precinct'),hospital:atVenue('hospital','Empire General Hospital'),elementary:atVenue('elementary','Riverside Elementary'),high:atVenue('high','Empire High School'),
   midtown:{mode:'city',...AREAS.midtown.entry,label:'Midtown'},
   suburbs:{mode:'city',...AREAS.suburbs.entry,label:'The Suburbs'},
   home:{mode:'city',x:PENT.door[0],z:PENT.door[1]+2.4,yaw:0,label:'Your penthouse'},
@@ -963,6 +963,16 @@ function hospitalAct(it,key){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);if(key!=='hct'&
   if(key==='hambu')return say('Ambulance entrance','Keep the doors clear: crews come through here.');
   if(key==='hview')return say('Screens','Slices of light, one after another. Nothing here with your name on it.');
   if(key==='hnurse')return openDialogue({who:'Nurse',text:P.hp!=null&&P.hp<100?'You should be resting. Health '+hp()+' of 100.':'All quiet on the ward.',options:[...(hp()<100?[{label:'🩺 Ask to be looked at',k:'look'}]:[]),{label:'Thanks',end:true}]},op=>{if(op.k!=='look')return{text:''};healUp(Math.min(100,hp()+15));return{text:'New dressing, two tablets, back to bed. Health '+hp()+' of 100.',opts:done};});}
+// ---- the schools: the office knows his children, the principal and the trophy case talk
+function schoolAct(it,key){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1);const s=play.sim,high=venues.open&&venues.open.id==='high',done=[{label:'Thanks',end:true}],say=(who,text,label='Step back')=>openDialogue({who,text,options:[{label,end:true}]},()=>({text:''}));
+  const mine=Object.values(s.s.people).filter(p=>(p.parents||[]).includes(s.me)&&!p.dead),here=mine.filter(p=>high?p.stage==='teen':p.stage==='child'),card=k=>k.kid?`${k.name}: grade ${k.kid.grade||'C'}, homework ${Math.round(k.kid.homework||0)}% done.`:`${k.name}: ${k.grad?'came up from Riverside with a '+k.grad:'enrolled'}.`;
+  if(key==='scdesk')return openDialogue({who:'Main office',text:high?'Empire High, home of the Lions. How can I help?':'Welcome to Riverside Elementary. How can I help?',options:[{label:'📋 Ask for a report card',k:'card'},...(here.some(k=>k.kid)?[{label:'🍎 Sit down with the teacher',k:'teach'}]:[]),{label:'🧭 Where is everything?',k:'where'},{label:'Never mind',end:true}]},op=>{
+    if(op.k==='card'){const small=mine.filter(p=>p.stage==='baby'||p.stage==='toddler');return{text:here.length?here.map(card).join(' '):small.length&&!high?`${small.map(p=>p.name).join(' and ')}: not old enough yet. Children start here on their own when they reach school age.`:'None of your children are at this school. They are enrolled by age: Riverside first, then Empire High.',opts:done};}
+    if(op.k==='teach'){const day=Math.floor(s.now()/864e5),out=here.filter(k=>k.kid).map(k=>{if(k.kid.met===day)return `${k.name}: you spoke today already.`;k.kid.met=day;k.kid.homework=Math.min(100,(k.kid.homework||0)+20);k.kid.grade=k.kid.homework>=90?'A':k.kid.homework>=60?'B':'C';return card(k);});s.save();return{text:'You go over the week’s work together. '+out.join(' '),opts:done};}
+    return{text:high?'Cafeteria, math, English and the science lab are on this floor, the gym is through the arch at the end of the hall. The library, history, computers, band and art are upstairs.':'Kindergarten and second grade are to the left, the hall is at the far right. Across the corridor: the library, fourth grade, art, the nurse and music. The playground is out on the avenue side.',opts:done};});
+  if(key==='scprinc')return say('Principal',high?'My door is open. Grades posted Friday, the Lions play Friday night, and nobody runs in my halls.':'We read every day, we share, and we wash our hands. Everything else is detail.','Good talking to you');
+  if(key==='sctrophy')return say('Trophy case',high?'Football, track, debate, robotics. The newest shelf still has room on it.':'Spelling bee, science fair, field day. One small cup says “Kindest Class”.');
+  return say('The gym','Sneakers squeak below, and the scoreboard hums over the court.');}
 // into the hospital from anywhere: a ward bed after a collapse, the birthing room for a birth
 function toHospital(pick,msg,after){if(busy||P.mode==='cave'||P.mode==='lab')return false;if(drive.driving)drive.toggle();const go=()=>{enterVenue('hospital',pick);status(msg,4600);if(after)later(after,1500);};
   if(area==='midtown')go();else goArea({...TRAVEL.hospital,label:'Empire General'},{msg:'🚑 Off to Empire General.'}).then(ok=>{if(ok)later(go,300);});return true;}
@@ -1047,7 +1057,7 @@ $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&
   travel(dn?'dion':'home');};
 // the Places button opens the whole world on one map (owner, 2026-12-22); every place on it is a pin to tap. The list stays for the phone's Map app.
 // the map is the world plan he approved (2026-12-22). A built place's pin takes him there; a coming one says so.
-const PIN_GO={'Empire Tower':'tower','Police Precinct':'police','Empire General Hospital':'hospital','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
+const PIN_GO={'Empire Tower':'tower','Police Precinct':'police','Empire General Hospital':'hospital','Riverside Elementary':'elementary','Empire High':'high','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
   'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
 const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
@@ -1276,7 +1286,7 @@ function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)retur
   openDialogue(d,op=>{if(op.k==='edit'){later(()=>openCreator(life.sims()[id]),10);return{text:'Opening Create-A-Empire SIM…',opts:[]};}
     if(op.k==='out'){life.placeSim(id,null);simPeople&&simPeople.sync(life.sims());return{text:s.name+' left the world. Find them in 📱 Phone › Create-A-Sim.',opts:[]};}return{text:''};});},1.6);}
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
-const MAP=[['city',['tower','studio']],['midtown',['hospital']],['suburbs',['home','dion','park']],['empirewood',['mansion']],['gotham',['wayne','cave']],['chapel',['chapel']],['latveria',['latveria']]];
+const MAP=[['city',['tower','studio']],['midtown',['hospital']],['suburbs',['home','dion','park','elementary','high']],['empirewood',['mansion']],['gotham',['wayne','cave']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
     ids.map(id=>`<div class="li" data-go="${id}">${TRAVEL[id].label}<small>${a===area?'here':'travel'}</small></div>`).join('')).join('');
   ui.wire(scr);scr.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>{ui.closePhone();travel(d.dataset.go);});};

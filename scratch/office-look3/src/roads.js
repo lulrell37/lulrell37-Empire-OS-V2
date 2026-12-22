@@ -45,7 +45,9 @@ node('BR',0,70);node('S0',0,104);
 node('S1',0,150);node('PW0',-50,153);node('PW1',-112,151);node('PW2',-166,126,{bulb:9});node('P30',30,150);node('PE0',64,150);node('P90',92,150);
 node('PE2',138,166);node('PE3',170,192,{bulb:9});
 node('S2',-4,216);node('RW0',-60,227);node('RW1',-118,205);node('RW2',-170,232,{bulb:9});node('RE0',58,210);node('RE1',116,236);node('RE2',168,212,{bulb:9});
-node('S3',6,281);node('TW0',-76,292);node('TW1',-150,270,{bulb:9});node('TE0',72,276);node('TE1',150,296);node('S4',2,326);
+node('S3',6,281);node('TW0',-76,292);node('TW1',-150,270,{bulb:9});node('TE0',72,276);node('TE1',160,304);node('S4',2,352);
+// the school campus south of Sunset Lane (2026-12-22): School Lane, Riverside Elementary west of the avenue, Empire High east
+node('SLW',-150,350,{bulb:12});node('SLE',160,346);
 // the country road east to the estates (the chapel, Wayne Manor, the mansion) and Latveria's border
 node('NH',46,-398);node('CH',-92,-398);   // where highways.js takes over (Northern Highway, Chapel Lane)
 // Midtown (2026-12-22): off the Northern Highway north of downtown; Mercy Street loops round Empire General Hospital's block
@@ -75,7 +77,8 @@ export const ROADS=[
   ['Coral Ridge','res',['RW2','RW1','RW0','S2','RE0','RE1','RE2']],
   ['Sunset Lane','res',['TW1','TW0','S3','TE0','TE1']],
   ['Westway','res',['PW1',[-132,178],'RW1',[-100,252],'TW0']],
-  ['Eastway','res',['PE2',[122,198],'RE1',[128,268],'TE1']],
+  ['Eastway','res',['PE2',[122,198],'RE1',[132,258],[154,278],'TE1']],
+  ['School Lane','res',['SLW',[-76,354],'S4',[84,355],'SLE',[169,324],'TE1']],
   ['Estate Road','country',['E3','X0']],
   ['Northern Highway','highway',['N1',[4,-232],'MH','NH']],
   ['General Avenue','ave4',['MH',[56,-323],'M1',[131,-325],'M2','ME']],
@@ -175,7 +178,7 @@ export function circle(c,r,n){const o=[];for(let k=0;k<=n;k++){const a=k/n*Math.
 function meet(p,u,q,v){const den=u[0]*v[1]-u[1]*v[0];if(Math.abs(den)<1e-4)return null;const w=sub(q,p),t=(w[0]*v[1]-w[1]*v[0])/den;return add(p,mul(u,t));}
 
 // ---- a 1 m raster of the road surface (1 = asphalt) for quick lookups: heights, traffic, the crowd, lots
-export const RAST={x0:-210,z0:-440,w:720,h:800,cell:1};   // down to Empire Hills' summit (z -430)
+export const RAST={x0:-210,z0:-440,w:720,h:912,cell:1};   // down to Empire Hills' summit (z -430)
 export const RAST_H={x0:HILLS_SHIFT.dx+290,z0:HILLS_SHIFT.dz-440,w:210,h:780,cell:1};   // Empire Hills' roads (hills.js HILLS_SHIFT)
 function raster(road,R=RAST){const g=new Uint8Array(R.w*R.h);
   for(const poly of road)for(let ri=0;ri<poly.length;ri++){const ring=poly[ri],val=ri===0?1:0;fillRing(g,ring,val,ri===0);}

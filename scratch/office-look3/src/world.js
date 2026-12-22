@@ -9,11 +9,11 @@ import {block,top as topQ,gable as gableW,window_} from './arch.js';
 import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
 import {buildNet,TYPES,onRoad} from './roads.js';
 import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
-const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,330];
+const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
 import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
-import {Neighborhood} from './houses.js';import {venueLots,inWay} from './venueSites.js';
+import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay} from './venueSites.js';
 import {buildHighways,wayDist} from './highways.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
@@ -73,8 +73,8 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-1180,-2760,1770,1550,2);/* x -1180..2360, z -2760..340: the old map (x -172..640, z -440..) plus the chapel's lot, Wayne Manor's above Gotham and Empire Hills north-west */
-  nav.block(-1180,-2760,2360,-1240);nav.block(-1180,-1240,-172,340);nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,340);nav.block(200,-440,640,340);nav.block(200,-440,244,-214,1);nav.block(854,-2736,1046,-2444,1);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);/* only the old map, the chapel's lot, Gotham Heights, Empire Hills and Latveria (north) can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const nav=new Nav(-1180,-2760,1770,1615,2);/* x -1180..2360, z -2760..470: the old map (x -172..640, z -440..) plus the chapel's lot, Wayne Manor's above Gotham and Empire Hills north-west */
+  nav.block(-1180,-2760,2360,-1240);nav.block(-1180,-1240,-172,470);nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,470);nav.block(200,-440,640,470);nav.block(200,-440,244,-214,1);nav.block(854,-2736,1046,-2444,1);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);/* only the old map, the chapel's lot, Gotham Heights, Empire Hills and Latveria (north) can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -274,7 +274,7 @@ export function buildWorld(scene,mobile,quality=1){
   // houses on lots along the residential streets (Palm Crescent, Coral Ridge, Sunset Lane, Westway, Eastway); the park, his house
   // and Dion's house (both fixed, facing Palm Crescent's straight stretch) are kept clear
   reserve(occ,-94,102,-12,148);reserve(occ,52,120,76,146);reserve(occ,50,156,78,182);
-  const resE=net.edges.filter(e=>e.type==='res');
+  const resE=net.edges.filter(e=>e.type==='res'&&e.name!=='School Lane');
   out.houseLots=frontage(net,occ,resE,{box:[-199,101,199,319],widths:[14,20],depths:[12,16],setback:5,gap:2.5,clear:2,endGap:0,rand:R});
   // the homes themselves (houses.js): a design on each lot, rebuilt when he places or bulldozes one in build mode
   out.homes=new Neighborhood(scene,{lots:out.houseLots,nav,front:5,shadows:SHADOWS});out.homes.rebuild();
@@ -282,6 +282,12 @@ export function buildWorld(scene,mobile,quality=1){
     // garden trees at the front corners of the lot (palms on most, a shade tree on some): they stay whatever is built
     const c=Math.cos(l.yaw),sn=Math.sin(l.yaw);for(const sx of [-1,1]){if(hash(l.cx,l.cz,sx+7)<.35)continue;const a=sx*(l.w/2-.5),b=l.d/2-.8,x=l.cx+a*c+b*sn,z=l.cz-a*sn+b*c;
       if(hash(x,z,11)<.65)plantOne(PALMS,x,z,8+hash(x,z,12)*3);else leafy(B.roof,x,z,.8,col('#4f8a42'));}}
+  // the school grounds (2026-12-22): shade trees along School Lane's lawns, behind the elementary, round the field and between the two sites
+  {const spots=[];for(let x=-188;x<=192;x+=11)spots.push([x,365]);for(let x=-186;x<=-14;x+=13)spots.push([x,404],[x+6,424],[x,446]);for(const z of [380,398,416,434,450])spots.push([150,z],[166,z+5],[184,z-3]);
+   for(let x=-180;x<=190;x+=14)spots.push([x,322],[x+7,336]);
+   const V=venueLots(),PR=venueProps(),near=(x,z)=>V.some(l=>{const c=Math.cos(l.yaw),s=Math.sin(l.yaw),a=(x-l.cx)*c-(z-l.cz)*s,b=(x-l.cx)*s+(z-l.cz)*c;return Math.abs(a)<l.w/2+2&&Math.abs(b)<l.d/2+1;})||PR.some(p=>p.model==='ballfield'?Math.abs(x-p.x)<54&&z>p.z-25&&z<p.z+34:Math.hypot(x-p.x,z-p.z)<(p.model==='playground'?15:8));
+   for(const [x0,z0] of spots){const x=x0+(hash(x0,z0,21)-.5)*6,z=z0+(hash(x0,z0,22)-.5)*5,h=hash(x0,z0,23);if(h<.25||near(x,z)||[[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([a,b])=>onRoad(net,x+a,z+b))||out.houseLots.some(l=>Math.hypot(l.cx-x,l.cz-z)<Math.max(l.w,l.d)/2+3))continue;
+     (h>.86?conifer:leafy)(B.roof,x,z,.85+hash(x,z,24)*.4,col('#4f8a42'));nav.block(x-.35,z-.35,x+.35,z+.35,0);}}
   // Dion's house: big, gold door, facing his across the street
   {const D=DION_HOUSE;house(D.x,D.z,false,true,true);const z0=D.z-5.5;nav.block(D.x-1.5,z0-2.6,D.x+1.5,z0,1);
    sideBox(flat,flat,D.x+3,D.z-18,D.x+8,D.z-6,.01,.04,col('#8d8d88'),col('#8d8d88'),1e9,1e9);out.doors.dion={x:D.door[0],z:D.door[1],face:[D.door[0],D.door[1]-2.4]};}
@@ -294,7 +300,7 @@ export function buildWorld(scene,mobile,quality=1){
   const clusters=[[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
   const farN=quality<1?.7:1;
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
-      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
+      if(Math.abs(x)<200&&z>-200&&z<475)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
       if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
       if(riverDist(x,z)<34||wayDist(x,z,null,40)<26||(Math.abs(x)<130&&z>-420&&z<-190)||(x>30&&x<290&&z>-490&&z<-180))continue;   // not in the river, on a highway, or in the way out of downtown
       if(R()>.92*farN)continue;
@@ -315,7 +321,7 @@ export function buildWorld(scene,mobile,quality=1){
   const gGeo=grassGeometry(net,[CITY_LAND,MIDTOWN_LAND,SUBURB_LAND],{drape:b=>drapeBatch(b,{maxEdge:3})});
   const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
   // under the city and the suburbs too, well below: the neighbour's ground isn't drawn from here, and past the hills' gaps it was a pale hole
-  {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[60,-440],[246,-440],[246,-214],[60,-214],[60,-440]]],[[[-200,95],[200,95],[200,330],[-200,330],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}
+  {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[60,-440],[246,-440],[246,-214],[60,-214],[60,-440]]],[[[-200,95],[200,95],[200,470],[-200,470],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}
   const at=asphaltTex(),rcv=cv(64,256),rg=rcv[1];rg.fillStyle='#5b5e63';rg.fillRect(0,0,64,256);rg.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<500;i++)rg.fillRect(Math.random()*64,Math.random()*256,2,2);
   rg.fillStyle='#e8c34a';rg.fillRect(30,0,2,256);rg.fillRect(34,0,2,256);rg.fillStyle='#d8d8d8';for(let y=0;y<256;y+=48)rg.fillRect(15,y,2,24),rg.fillRect(47,y,2,24);rg.fillStyle='#bdbdbd';rg.fillRect(0,0,3,256);rg.fillRect(61,0,3,256);
   const rt=CT(rcv[0],8);rt.wrapS=rt.wrapT=THREE.RepeatWrapping;

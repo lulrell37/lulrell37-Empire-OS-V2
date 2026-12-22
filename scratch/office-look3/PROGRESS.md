@@ -500,7 +500,14 @@ Skipped by him: a pie menu on every item.
    wakes him in a ward bed (`toWard`), a hospital birth opens the birthing room. `node test-hospital.mjs`.
    **For the next venue:** a building goes through `C.run` with `_keep_origin` (else it is recentred on its bounding box and slides off its
    door), stands at `y:.15` on city land, lists `clear` rects (no palm / lamp there); keys starting `h` go to `hospitalAct`.
-   Pictures: Drive "Dec 22 - 22" to "26". **NEXT: Riverside Elementary (-150,270) and Empire High (170,255)**, then the airport.
+   Pictures: Drive "Dec 22 - 22" to "26". Then the schools (below).
+   **Schools, done 2026-12-22:** Riverside Elementary (-95,385) and Empire High (90,389) on the new School Lane, both facing it.
+   Outside models `tools/city/schools.py` (elementary, highschool, schoolbus, playground, ballfield), furniture `tools/interiors/school.py`,
+   floor plans `src/schools.js`, `props` on a VENUES entry = what stands on its ground (playground, field, buses; `venueProps`). Every
+   fixture works (`sc...` in amenities.js, `schoolAct` in main.js: report card, teacher meeting, principal, trophies, gym view). People
+   parts still to do: school days, clubs, prom, teacher / principal careers, a middle school.
+   `node test-schools.mjs` passes. test-places stops at the memory guard after 65 passes, its last checks unproven on this machine.
+   Pictures: Drive "Dec 22 - 27" to "31". **NEXT: the airport.**
    `test-places.mjs` stops on the memory guard (~1.5 GB free) 3 checks from its end on this machine; draw calls checked apart at q=low: Wayne 189, hospital 125, police corner 284 (over the 260 line, not looked into).
 3. **Autonomy setting + each household member's own queue** (family comes to eat a meal for 4-8).
 4. **Latveria** (rebuild to full detail), then **Gotham**, then **the Savage Land** (new area).

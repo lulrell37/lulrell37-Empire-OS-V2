@@ -9,12 +9,26 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   door:[0,11.4],go:[0,13.2],size:[3.2,3.2],
   blocks:[[0,1,20.1,10.1],[-14.3,12.5,5.3,.95],[14.3,12.5,5.3,.95],[-13.4,17.6,4.4,.85],[13.4,17.6,4.4,.85],[-16.9,14.1,1,.4],[-11.7,14.1,1,.4],[11.7,14.1,1,.4],[16.9,14.1,1,.4],
     ...[-6.2,6.2].flatMap(x=>[12.8,17.4].map(z=>[x,z,.45,.45])),[26.1,.7,.25,.25],[26.1,8.5,.25,.25]],lot:[3,5,60,31],
-  lights:[[-4.4,13,6,9],[4.4,13,6,9],[0,17,6,9],[23.3,3,6,9],[23.3,7,6,9]]}];
+  lights:[[-4.4,13,6,9],[4.4,13,6,9],[0,17,6,9],[23.3,3,6,9],[23.3,7,6,9]]},
+  // the schools, on the south side of School Lane, their fronts to it (2026-12-22; tools/city/schools.py). `props` = what stands on their
+  // ground: a model, its place, its yaw and its own closed rectangles
+  {id:'elementary',model:'elementary',name:'Riverside Elementary',title:'Riverside Elementary',area:'suburbs',x:-95,y:0,z:385.2,yaw:Math.PI,clear:[[-5,10,5,30]],door:[0,11.4],go:[0,12.7],size:[2.6,3.1],
+  blocks:[[0,1,22.1,10.1],...[-4.15,-2.3,2.3,4.15].map(x=>[x,14.45,.4,.4]),[-4.15,11.3,.4,.4],[4.15,11.3,.4,.4],[-10,15.6,4.35,.9],[10,15.6,4.35,.9],[-3.6,17.9,.35,.95],[3.6,17.9,.35,.95],[-9.2,13.3,1.3,.15],[-12.6,13.3,1.3,.15],[9.2,13.3,1.3,.15],[-6.2,19.5,.55,.55],[8.6,20.6,2.45,.4]],
+  lot:[0,4,48,38],lights:[[-1.9,13,5,8],[1.9,13,5,8],[0,20,6,6],[8.6,21.5,4,5]],
+  props:[{model:'playground',x:-54,z:388,yaw:Math.PI,obb:[[-3.2,-.6,.85,.85],[-5.9,-.6,.85,.85],[-5.9,1.6,.4,1.4],[-3.2,-2.1,1,.8],[-1.9,.4,1.2,1.2],[-8,-.6,1.4,.5],[5.2,-3.6,3.7,.45],[6.6,2.6,1.15,1.15],[-8.6,4.4,.5,.4],[-7.3,4,.5,.4],[.8,6.3,.95,.35],[3.4,6.5,.95,.35]]},
+    {model:'schoolbus',x:-109,z:357.1,yaw:-.052,obb:[[0,0,5.5,1.3]]},{model:'schoolbus',x:-80,z:358.25,yaw:-.02,obb:[[0,0,5.5,1.3]]}]},
+  {id:'high',model:'highschool',name:'Empire High School',title:'Empire High School',area:'suburbs',x:90,y:0,z:389.2,yaw:Math.PI,clear:[[-5.5,10,5.5,32]],door:[0,13.1],go:[0,15.4],size:[2.8,3.2],
+  blocks:[[0,1,26.2,11.2],[0,12.4,4.6,.6],[-12,17.2,5.75,1],[12,17.2,5.75,1],...[-4.2,4.2].flatMap(x=>[17.4,21.2].map(z=>[x,z,.35,.95])),[-18.4,14.5,1.3,.15],[-21.8,14.5,1.3,.15],[9.5,14.5,1.3,.15],[21.5,14.5,1.3,.15],[-7.4,20.6,.55,.55],[9.6,22.6,2.45,.4]],
+  lot:[0,4,56,42],lights:[[-1.6,14.4,5,8],[1.6,14.4,5,8],[0,21,6,6],[9.6,23.6,4,5]],
+  props:[{model:'ballfield',x:90,z:424,yaw:0,obb:[[0,26,13.1,3.4],[0,30.8,3.8,1.3],[-29,0,.3,.3],[29,0,.3,.3],[50.2,-2.6,.2,.2],[50.2,2.6,.2,.2],[-22,-22.6,.3,.3],[22,-22.6,.3,.3],[-22,30.4,.3,.3],[22,30.4,.3,.3]]},
+    {model:'schoolbus',x:72,z:359.5,yaw:-.01,obb:[[0,0,5.5,1.3]]}]}];
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)
 export function venueLots(){return VENUES.map(v=>{const [cx,cz]=venueAt(v,v.lot[0],v.lot[1]);return {cx,cz,w:v.lot[2],d:v.lot[3],yaw:v.yaw};});}
-export const venueItems=()=>VENUES.map(v=>({id:v.model,x:v.x,y:v.y||0,z:v.z,yaw:v.yaw,obb:v.blocks}));
+export const venueItems=()=>VENUES.flatMap(v=>[{id:v.model,x:v.x,y:v.y||0,z:v.z,yaw:v.yaw,obb:v.blocks},...(v.props||[]).map(p=>({id:p.model,x:p.x,y:p.y||0,z:p.z,yaw:p.yaw,obb:p.obb}))]);
+// no parked car or tree where one of those stands
+export const venueProps=()=>VENUES.flatMap(v=>v.props||[]);
 // the rectangles above, turned with the building, closed cell by cell (a turned building's bounding box would close half the street)
 export function blockTurned(nav,it){const c=nav.cell/2;for(const [bx,bz,hw,hd] of it.obb)for(let a=-hw;a<=hw+1e-6;a+=c)for(let b=-hd;b<=hd+1e-6;b+=c){const [x,z]=spin(it.x,it.z,it.yaw,bx+a,bz+b);nav.block(x-.01,z-.01,x+.01,z+.01,0);}}
 // what lights the pavement at its door after dark (main.js LampPools)

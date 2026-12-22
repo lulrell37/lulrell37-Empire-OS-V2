@@ -78,6 +78,19 @@ Object.assign(USES, {
   hwait: { name: 'Waiting chairs', menu: '🪑 Sit and wait', verb: 'Waiting', fx: { energy: 6, fun: -3 }, mins: 15, play: { act: 'lookaround' }, secs: 3 },
   hscale: { name: 'Scale', menu: '⚖️ Step on the scale', verb: 'Stepping on the scale', fx: { fun: 2 }, mins: 2, play: { act: 'lookaround' }, secs: 2.6 },
   hscrub: { name: 'Scrub sink', menu: '🧼 Scrub up', verb: 'Scrubbing up', fx: { hygiene: 18 }, mins: 4, play: { act: 'use' }, secs: 3.4 },
+  // the schools (schools.js); the venue ones are answered by main.js schoolAct
+  scdesk: { name: 'Main office', verb: 'At the office', venue: true }, scprinc: { name: 'Principal', verb: "In the principal's office", venue: true }, sctrophy: { name: 'Trophy case', verb: 'Looking at the trophies', venue: true }, scview: { name: 'The gym, from above', verb: 'Watching the gym', venue: true },
+  scclass: { name: 'Lesson', menu: '📐 Teach yourself the lesson', verb: 'Working through the lesson', fx: { fun: 3, energy: -4 }, skill: ['logic', 0.15], mins: 45, play: { act: 'use' }, secs: 4 },
+  scseat: { name: 'A desk', menu: '✏️ Sit and study', verb: 'Studying at a desk', fx: { fun: 2, energy: -3 }, skill: ['logic', 0.1], mins: 30, play: { act: 'use' }, secs: 3.6 },
+  sclab: { name: 'Science bench', menu: '🧪 Run an experiment', verb: 'Running an experiment', fx: { fun: 10, energy: -4 }, skill: ['science', 0.15], mins: 40, play: { act: 'use' }, secs: 4 },
+  scbook: { name: 'Bookshelves', menu: '📖 Find a book and read', verb: 'Reading', fx: { fun: 12, energy: 3 }, skill: ['logic', 0.08], mins: 30, play: { act: 'use', then: 'lookaround' }, secs: 4 },
+  scstory: { name: 'Story corner', menu: '🧸 Sit on the story rug', verb: 'Reading a picture book', fx: { fun: 10, social: 4 }, mins: 15, play: { act: 'use' }, secs: 3.2 },
+  scart: { name: 'Easel', menu: '🎨 Paint something', verb: 'Painting', fx: { fun: 18, energy: -3 }, mins: 40, play: { act: 'scrub' }, secs: 4 },
+  scstage: { name: 'The stage', menu: '🎤 Say a few words', verb: 'Speaking from the stage', fx: { fun: 8, social: 10 }, skill: ['charisma', 0.12], mins: 15, play: { act: 'talk' }, secs: 4 },
+  scpiano: { name: 'Piano', menu: '🎹 Play the piano', verb: 'Playing the piano', fx: { fun: 18 }, mins: 25, play: { act: 'use' }, secs: 4 }, scmusic: { name: 'Band chair', menu: '🎷 Sit in with the band', verb: 'Following the sheet music', fx: { fun: 14, social: 4 }, mins: 25, play: { act: 'use' }, secs: 3.6 },
+  schoop: { name: 'Hoop', menu: '🏀 Shoot some hoops', verb: 'Shooting hoops', fx: { fun: 20, energy: -10, hygiene: -8 }, skill: ['fitness', 0.15], mins: 30, play: { act: 'use' }, secs: 4 }, scsit2: { name: 'Bleachers', menu: '📣 Watch from the bleachers', verb: 'Watching the court', fx: { fun: 8, energy: 5 }, mins: 20, play: { act: 'lookaround' }, secs: 3 },
+  scsit: { name: 'Lunch table', menu: '🥪 Eat at the table', verb: 'Having lunch', fx: { hunger: 20, social: 5 }, mins: 15, play: { act: 'eat' }, secs: 3.4 }, scdrink: { name: 'Drinking fountain', menu: '💧 Take a drink', verb: 'Taking a drink', fx: { hunger: 2, energy: 3 }, mins: 1, play: { act: 'use' }, secs: 2.4 },
+  sclocker: { name: 'Lockers', menu: '🔒 Try a locker', verb: 'Trying the combination', fx: { fun: 2 }, mins: 2, play: { act: 'use' }, secs: 2.6 }, scnurse: { name: "Nurse's couch", menu: '🩹 Lie down a while', verb: "Resting at the nurse's", fx: { energy: 14 }, mins: 25, play: { act: 'lookaround' }, secs: 3.4 },
   plab: { name: 'Lab bench', menu: '🔬 Look through the microscope', verb: 'At the lab bench', fx: { fun: 8 }, mins: 10, play: { act: 'use' }, secs: 3 },
 });
 export const ACTIONS = {

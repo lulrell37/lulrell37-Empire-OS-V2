@@ -14,7 +14,7 @@ import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import 
 // [x0, z0, x1, z1, the axis the ridge runs along, height]. Where a ridge physically stands doesn't matter, nobody can walk to it.
 export const EDGES={
   city:[[-260,97,260,175,'x',34],[206,-230,262,100,'z',34]],
-  suburbs:[[-260,26,260,79,'x',30],[206,100,262,340,'z',34]],
+  suburbs:[[-260,26,260,79,'x',30],[206,100,262,480,'z',34]],
   midtown:[[232,-520,300,-150,'z',30],[80,-520,300,-434,'x',30],[62,-224,300,-140,'x',26]],
   chapel:[[-700,-580,-640,-290,'z',32],[-480,-580,-420,-290,'z',32],[-700,-580,-420,-520,'x',36],[-700,-350,-420,-290,'x',26]],   // its own lot (2026-12-22)
   empirewood:[[-1226,-1266,-1158,-354,'z',36],[-907,-1266,-839,-354,'z',32],[-1226,-1266,-839,-1198,'x',44],[-1226,-422,-839,-354,'x',26]],   // the hills run to the summit (hills.js), north-west since 2026-12-22
