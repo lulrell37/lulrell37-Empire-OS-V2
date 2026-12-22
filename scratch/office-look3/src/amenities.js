@@ -167,6 +167,19 @@ Object.assign(USES, {
   dntub: { name: 'Whirlpool', menu: '♨️ Soak', verb: 'Soaking', fx: { fun: 18, energy: 12, hygiene: 14 }, moodlet: 'relaxed', mins: 40, play: { act: 'sitground' }, secs: 5 }, dnsauna: { name: 'Sauna', menu: '🧖 Sit in the heat', verb: 'Sitting in the heat', fx: { fun: 10, energy: 14, hygiene: -4 }, moodlet: 'relaxed', mins: 20, play: { act: 'tired' }, secs: 4.4 },
   dnmassage: { name: 'Massage table', menu: '💆 Lie down', verb: 'Lying down for a while', fx: { energy: 22, fun: 12 }, moodlet: 'relaxed', mins: 45, play: { act: 'lie' }, secs: 4.6 }, dnwine: { name: 'The wine wall', menu: '🍷 Pour a glass', verb: 'Pouring a glass', fx: { fun: 10, social: 2 }, mins: 6, play: { act: 'use', then: 'drink' }, secs: 4 },
   dnbar: { name: 'The bar', menu: '🥃 Fix a drink', verb: 'Fixing a drink', fx: { fun: 10, hunger: 3, bladder: -8 }, mins: 6, play: { act: 'use', then: 'drink' }, secs: 4.2 },
+  // S.T.E.P.H.A.N.I.E.'s house and lab (stephIn.js, labIn.js); the venue ones are answered by main.js stephAct
+  stcase: { name: 'The bookcase', verb: 'Looking along the shelves', venue: true }, stlift: { name: 'The elevator', verb: 'In the elevator', venue: true }, stback: { name: 'Out to the garden', verb: 'Heading out', venue: true }, stcore: { name: 'The core', verb: 'At the core', venue: true },
+  stholo: { name: 'The hologram table', menu: '🗺 Turn the hills over', verb: 'Turning the hills over with one finger', fx: { fun: 14 }, skill: ['logic', 0.06], mins: 10, play: { act: 'use' }, secs: 3.8 },
+  stpupbed: { name: "The puppy's bed", menu: '🧺 Fluff the blanket', verb: 'Fluffing the blanket', fx: { fun: 5 }, mins: 3, play: { act: 'scrub' }, secs: 2.6 }, stpup: { name: "The puppy's toys", menu: '🦆 Squeak the duck', verb: 'Squeaking the duck', fx: { fun: 8 }, mins: 3, play: { act: 'use' }, secs: 2.6 }, stpupfeed: { name: "The puppy's bowls", menu: '🥣 Fill the bowls', verb: 'Filling the bowls', fx: { fun: 6, social: 4 }, mins: 4, play: { act: 'use' }, secs: 3 },
+  unplanets: { name: 'The planets', menu: '🪐 Set the planets going', verb: 'Setting the planets going', fx: { fun: 12 }, skill: ['science', 0.06], mins: 8, play: { act: 'use', then: 'lookaround' }, secs: 4 },
+  stserver: { name: 'The computers', menu: '🖥 Check the systems', verb: 'Reading the boards', fx: { fun: 6, energy: -3 }, skill: ['logic', 0.1], mins: 20, play: { act: 'use' }, secs: 4 }, stdock: { name: 'The charging dock', menu: '🔋 Check the charge', verb: 'Checking the charge', fx: { fun: 5 }, skill: ['mechanical', 0.06], mins: 5, play: { act: 'use' }, secs: 3 },
+  stbench: { name: 'The workbench', menu: '🛠 Tinker', verb: 'Soldering', fx: { fun: 14, energy: -5 }, skill: ['mechanical', 0.16], mins: 40, play: { act: 'use' }, secs: 4.4 }, ststation: { name: 'Robot station', menu: '🤖 Work at the station', verb: 'Guiding the arms', fx: { fun: 16, energy: -6 }, skill: ['mechanical', 0.2], mins: 45, play: { act: 'use' }, secs: 4.6 },
+  stvr: { name: 'The virtual world', menu: '🥽 Step into the rig', verb: 'Running through another world', fx: { fun: 40, energy: -8, hygiene: -6 }, skill: ['fitness', 0.08], mins: 40, play: { act: 'use' }, secs: 5 }, stvanity: { name: 'The mirror', menu: '🪞 Check your look', verb: 'Checking the look', fx: { fun: 5, hygiene: 6 }, mins: 5, play: { act: 'use' }, secs: 3 },
+  stdrone: { name: 'The drones', menu: '🚁 Watch them come and go', verb: 'Watching the drones', fx: { fun: 10 }, mins: 6, play: { act: 'lookaround' }, secs: 3.4 }, sttank: { name: 'A growing tank', menu: '🌿 Look into the tank', verb: 'Watching it grow', fx: { fun: 6 }, skill: ['science', 0.05], mins: 5, play: { act: 'lookaround' }, secs: 3.4 },
+  stchamber: { name: 'The test chamber', menu: '💥 Run a test', verb: 'Watching it through the glass', fx: { fun: 20, energy: -3 }, skill: ['science', 0.18], mins: 30, play: { act: 'use', then: 'lookaround' }, secs: 4.6 }, stscan: { name: 'The body scanner', menu: '🩻 Take a scan', verb: 'Lying still in the scanner', fx: { energy: 4 }, mins: 15, play: { act: 'lie' }, secs: 4 },
+  stchange: { name: 'The lockers', menu: '🥼 Lab coat on', verb: 'Changing', fx: { hygiene: 6 }, mins: 6, play: { act: 'use' }, secs: 3 }, stdecon: { name: 'The clean-off arch', menu: '💨 Walk through', verb: 'Being blown clean', fx: { hygiene: 22 }, moodlet: 'fresh', mins: 2, play: { act: 'lookaround' }, secs: 2.8 },
+  stbrief: { name: 'The debriefing table', menu: '📊 Go over the results', verb: 'Going over the results', fx: { fun: 8, social: 8 }, skill: ['logic', 0.12], mins: 25, play: { act: 'use' }, secs: 4.4 }, stsit: { name: 'A table', menu: '🪑 Sit down', verb: 'Sitting down', fx: { energy: 6, social: 6 }, mins: 10, play: { act: 'lookaround' }, secs: 3 },
+  stmeditate: { name: 'The flame', menu: '🧘 Meditate', verb: 'Watching the flame', fx: { energy: 14, fun: 8 }, moodlet: 'relaxed', skill: ['logic', 0.06], mins: 30, play: { act: 'sitground' }, secs: 5 }, stview: { name: 'The corridor', menu: '👀 Look down the corridor', verb: 'Looking down the corridor', fx: { fun: 4 }, mins: 2, play: { act: 'lookaround' }, secs: 2.6 },
   plab: { name: 'Lab bench', menu: '🔬 Look through the microscope', verb: 'At the lab bench', fx: { fun: 8 }, mins: 10, play: { act: 'use' }, secs: 3 },
 });
 export const ACTIONS = {
@@ -281,7 +294,7 @@ function bathroom(k, r, withShower) {
 }
 
 export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, LY }) {
-  const groups = { city: new THREE.Group(), cave: new THREE.Group(), lab: new THREE.Group(), office: new THREE.Group() };   // office: its own group, so it stays when the city is put away while he is inside
+  const groups = { city: new THREE.Group(), cave: new THREE.Group(), office: new THREE.Group() };   // office: its own group, so it stays when the city is put away while he is inside
   for (const id of Object.keys(homes)) groups['home:' + id] = new THREE.Group();
   for (const g of Object.values(groups)) scene.add(g);
   const spots = [];
@@ -317,13 +330,6 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     bathroom(k, { x0: 371.5 + dx, z0: -66 + dz, x1: 380.7 + dx, z1: -59.4 + dz, door: { side: 'n', at: 373 + dx }, open: ['e', 's'] });
     k.toilet(380 + dx, -61 + dz, 'w'); k.sink(377.6 + dx, -59.95 + dz, 'n'); k.shower(378.9 + dx, -65.9 + dz, 380.6 + dx, -64.2 + dz, 'w');
   }); }
-  // ---- the mansion: stove + fridge by the kitchen island; bathroom on the east wall
-  { const { dx, dz } = places.HILLS_SHIFT || { dx: 0, dz: 0 };   // Empire Hills moved north-west (hills.js HILLS_SHIFT, 2026-12-22)
-  area('mansion', world.nav, groups.city, 0, (k) => {
-    k.counter(409.5 + dx, 47.2 + dz, 414 + dx, 48.1 + dz); k.stove(412.6 + dx, 47.65 + dz, 'n'); k.fridge(408.9 + dx, 47.6 + dz, 'n');
-    bathroom(k, { x0: 448.5 + dx, z0: 37.5 + dz, x1: 452.7 + dx, z1: 44.5 + dz, door: { side: 'w', at: 41 + dz }, open: ['e'] });
-    k.toilet(452 + dx, 43.5 + dz, 'w'); k.sink(452.2 + dx, 38.6 + dz, 'w'); k.shower(450.6 + dx, 37.6 + dz, 452.6 + dx, 39.4 + dz, 'w');
-  }); }
   // ---- the chapel: a small restroom in the front-left corner
   { const { dx, dz } = places.CHAPEL_SHIFT || { dx: 0, dz: 0 };   // the chapel's own lot (places_a.js CHAPEL_SHIFT)
     area('chapel', world.nav, groups.city, 0, (k) => {
@@ -344,12 +350,6 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     bathroom(k, { x0: 344 + dx, z0: -67 + dz, x1: 352 + dx, z1: -60 + dz, door: { side: 's', at: 348 + dx } });
     k.toilet(345 + dx, -66.2 + dz, 's'); k.toilet(347.2 + dx, -66.2 + dz, 's'); k.sink(351.2 + dx, -64 + dz, 'w'); k.shower(349.6 + dx, -66.9 + dz, 351.9 + dx, -65.4 + dz, 's');
   }); }
-  // ---- the lab: restroom in the atrium's south-west corner
-  { const { dx, dz } = places.HILLS_SHIFT || { dx: 0, dz: 0 };   // under the mansion, moved with it
-  area('lab', places.navFor('lab'), groups.lab, LY, (k) => {
-    bathroom(k, { x0: 409.6 + dx, z0: 56.4 + dz, x1: 418 + dx, z1: 60.8 + dz, door: { side: 'n', at: 415.4 + dx } });
-    k.toilet(410.4 + dx, 60 + dz, 'n'); k.toilet(412.6 + dx, 60 + dz, 'n'); k.sink(417.2 + dx, 58 + dz, 'w');
-  }); }
   // ---- the city: public restrooms + food stands (tower plaza, the park)
   area('city', world.nav, groups.city, 0, (k) => {
     // the buildings themselves are Blender models (fronts.js STANDS); here: what he can use and where he can't walk
@@ -365,11 +365,11 @@ signs: Object.values(STANDS).map((s) => [s.sign, s.x, s.id === 'food_truck' ? 4.
     // spots usable where the player is now
     here(mode, homeId, floor) {
       const want = mode === 'home' ? 'home:' + homeId : mode;
-      return spots.filter((s) => mode === 'city' ? !s.area.startsWith('home') && s.area !== 'cave' && s.area !== 'lab' && s.area !== 'office'
+      return spots.filter((s) => mode === 'city' ? !s.area.startsWith('home') && s.area !== 'cave' && s.area !== 'office'
         : mode === 'office' ? s.area === 'office' : s.area === want && (s.floor == null || !homes[homeId] || (floor ?? (homes[homeId].floor || 0)) === s.floor));
     },
     setMode(mode, homeId) {
-      groups.city.visible = groups.office.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave'; groups.lab.visible = mode === 'lab';
+      groups.city.visible = groups.office.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave';
       for (const id of Object.keys(homes)) groups['home:' + id].visible = mode === 'home' && homeId === id;
     },
   };

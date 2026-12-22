@@ -15,16 +15,16 @@ const FACE=[
   {S:{at:6,k:[[12.2,18,'g']]},N:{at:-13,k:[]},W:{at:12.2,k:[[-13,6,'g']]},E:{at:18,k:[[-13,6,'g']]}}];
 const OUT='#e4e0d7';
 // the outer walls as the house has them; the edge of a terrace gets a glass rail, except where the model outside has its own
-function facade(fi,rooms,ws,doors){const out=[],at=(x,z)=>rooms.find(r=>x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1);
+export function facade(fi,rooms,ws,doors,FC=FACE,OUTC=OUT){const out=[],at=(x,z)=>rooms.find(r=>x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1);
   for(const w of ws){if(w.rail){out.push(w);continue;}const [ax,az]=w.a,[bx,bz]=w.b,vert=Math.abs(ax-bx)<.001,c=vert?ax:az,s0=vert?az:ax,s1=vert?bz:bx,mx=(ax+bx)/2,mz=(az+bz)/2,
       A=vert?at(mx-.1,mz):at(mx,mz-.1),B=vert?at(mx+.1,mz):at(mx,mz+.1),deck=(A&&A.deck)||(B&&B.deck);
     if(deck&&(!A||!B)){const d=(A||B);if(d.edge!=='none')out.push({a:w.a,b:w.b,rail:true});continue;}
-    const side=Object.keys(FACE[fi]).find(k=>(k==='W'||k==='E')===vert&&Math.abs(FACE[fi][k].at-c)<.02);
+    const side=Object.keys(FC[fi]).find(k=>(k==='W'||k==='E')===vert&&Math.abs(FC[fi][k].at-c)<.02);
     if(!side||(!w.ext&&!deck)){out.push(w);continue;}
-    const cut=new Set([s0,s1]);for(const [p,q] of FACE[fi][side].k){if(p>s0&&p<s1)cut.add(p);if(q>s0&&q<s1)cut.add(q);}const K=[...cut].sort((p,q)=>p-q),flip=side==='S'||side==='W';   // the left of a wall is the inside
-    for(let i=0;i<K.length-1;i++){const p=K[i],q=K[i+1],m=(p+q)/2,seg=FACE[fi][side].k.find(k=>m>k[0]&&m<k[1]),P=v=>vert?[c,v]:[v,c],o={a:P(flip?q:p),b:P(flip?p:q)},pos=v=>flip?q-v:v-p;
+    const cut=new Set([s0,s1]);for(const [p,q] of FC[fi][side].k){if(p>s0&&p<s1)cut.add(p);if(q>s0&&q<s1)cut.add(q);}const K=[...cut].sort((p,q)=>p-q),flip=side==='S'||side==='W';   // the left of a wall is the inside
+    for(let i=0;i<K.length-1;i++){const p=K[i],q=K[i+1],m=(p+q)/2,seg=FC[fi][side].k.find(k=>m>k[0]&&m<k[1]),P=v=>vert?[c,v]:[v,c],o={a:P(flip?q:p),b:P(flip?p:q)},pos=v=>flip?q-v:v-p;
       if(seg&&seg[2]==='g'){out.push({...o,glass:true,noTransom:true,ext:true,open:doors.filter(d=>d[0]===side&&d[1]>p&&d[1]<q).map(d=>{d.used=true;return {at:pos(d[1]),w:d[2]};}).sort((u,v)=>u.at-v.at)});}
-      else out.push({...o,t:.24,ext:true,r:OUT,open:seg?[{at:(q-p)/2,w:Math.min(1.1,q-p-.3),kind:'window',sill:.14,h:3.1}]:[]});}}
+      else out.push({...o,t:.24,ext:true,r:OUTC,open:seg?[{at:(q-p)/2,w:Math.min(1.1,q-p-.3),kind:'window',sill:.14,h:3.1}]:[]});}}
   return out;}
 // everything a quarter turn: (x,z) → (-z,x)
 const T2=(x,z)=>[-z,x],TR=([a,b,c,d])=>[-d,a,-b,c],DIR={n:'e',e:'s',s:'w',w:'n'};
@@ -34,7 +34,7 @@ function turn(p){for(const f of p.floors){f.rooms=f.rooms.map(r=>({...r,x0:-r.z1
   const [sx,sz]=T2(p.spawn[0],p.spawn[1]);p.spawn=[sx,sz,p.spawn[2]];const D=p.door,[dx,dz]=T2(D[0],D[1]),[gx,gz]=T2(D[3],D[4]);p.door=[dx,dz,D[2],gx,gz];
   const b=p.bed;{const [x,z]=T2(b[0],b[1]),[u,v]=T2(b[3],b[4]);p.bed=[x,z,b[2],u,v];p.bedBox=[b[5][1],b[5][0],b[5][2]];}
   p.spots=Object.fromEntries(Object.entries(p.spots).map(([k,[x,z,f]])=>[k,[...T2(x,z),f]]));return p;}
-const kit=F=>{const put=(k,x,z,y=0,h=0,fit)=>F.put(k,x,z,y,h,fit),blk=(x,z,w,d)=>F.block(x-w/2,z-d/2,x+w/2,z+d/2),
+export const kit=F=>{const put=(k,x,z,y=0,h=0,fit)=>F.put(k,x,z,y,h,fit),blk=(x,z,w,d)=>F.block(x-w/2,z-d/2,x+w/2,z+d/2),
   use=(u,label,x,z,gx,gz,w,d,h,y0=0)=>F.uses.push({use:u,label,x,z,go:[gx,gz],box:[x-w/2,y0,z-d/2,x+w/2,h,z+d/2]}),
   wall=(k,x,z,f,w,dp,h=0,floor=!h)=>{const s=F.set(x,z,f);s.p(k,0,dp/2+.01,0,h);if(floor)s.b(-w/2,0,w/2,dp);return s;},
   art=(k,x,z,f,h=1.35)=>F.set(x,z,f).p(k,0,.05,0,h),

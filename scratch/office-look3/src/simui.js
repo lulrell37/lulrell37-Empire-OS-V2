@@ -121,7 +121,7 @@ export class SimUI {
     const canRaise = kid && (p.parents.includes(me) || p.home === (my && my.home) || s.relation(me, id));
     return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.last && !p.name.includes(p.last) ? p.name + ' ' + p.last : p.name)}</h3>` +
       `<div class="row"><span>${esc(st.label)}, ${s.years(id)} years</span><span>${esc(id === me ? 'You' : rel || bd || 'Not family')}</span></div>` +
-      (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's mansion, Empire Hills", tarell: 'Your house, The Suburbs', mansion: "The mansion, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
+      (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's mansion, Empire Hills", tarell: 'Your house, The Suburbs', mansion: "The house by Mirror Lake, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
       `<h4>Family</h4>${fam.length ? fam.map(([q, r]) => `<div class="row"><span>${esc(q.name)}</span><span>${esc(r)}</span></div>`).join('') : '<div class="note">No family on record.</div>'}` +
       (s.ties(id).length ? `<h4>How they get along</h4>${s.ties(id).map((t) => `<div class="row"><span>${t.friend >= 85 ? '❤️' : t.friend >= 50 ? '🙂' : t.friend >= 0 ? '😐' : '💢'} ${esc(t.name)}${t.rel ? ` <small>${esc(t.rel)}</small>` : ''}</span><span style="text-align:right">${esc(t.how)}</span></div>`).join('')}` : '') +
       (s.s.study && s.s.study[id] && (s.s.study[id].degrees || []).length ? `<h4>Education</h4>${s.s.study[id].degrees.map((d) => `<div class="row"><span>🎓 ${esc(MAJORS[d.major] ? MAJORS[d.major].name : d.major)}${d.level ? ', ' + esc(d.level) : ''}</span><span>Empire University, ${esc(d.grade)}</span></div>`).join('')}` : '') +
@@ -164,12 +164,12 @@ export class SimUI {
   }
   // ---------------- Batman and the lab
   t_hero() {
-    const s = this.sim, h = s.heroOf(), w = this.where(), inLab = w.mode === 'lab';
+    const s = this.sim, h = s.heroOf(), w = this.where(), inLab = w.mode === 'home' && w.home === 'lab';
     return this.head() + `<h3>🦇 Patrol with Batman</h3><div class="row"><span>Hero rep ${Math.round(h.rep)} · crimes stopped ${h.stops} · patrols ${h.patrols}</span></div>` +
       (h.patrol ? h.patrol.crimes.map((c) => `<div class="row"><span>${c.done ? '✔' : '🚨'} ${esc(c.title)} — ${esc(c.text)}</span>${c.done ? '' : `<button class="a" data-do="goCrime" data-v="${c.id}">Go there</button>`}</div>`).join('') + '<button class="a" data-do="endPatrol">End patrol</button>'
         : `<button class="a" data-do="patrol">🦇 Start a patrol</button><div class="note">Batman meets you in the city and the scanner lights up red markers. Get to each one and stop it. Nights are busier.</div>`) +
       `<h3 style="margin-top:16px">🧪 The lab with S.T.E.P.H.A.N.I.E.</h3><div class="row"><span>Science ${s.skillLv(s.me, 'science')} · logic ${s.skillLv(s.me, 'logic')} · mechanical ${s.skillLv(s.me, 'mechanical')}</span></div>` +
-      (inLab ? s.experimentOptions().map((o) => `<button class="a" data-do="exp" data-v="${o.k}">${esc(o.label)}</button>`).join('') : `<button class="a" data-do="toLab">Go to her lab</button><div class="note">Experiments happen in her lab under the mansion in Empire Hills.</div>`);
+      (inLab ? s.experimentOptions().map((o) => `<button class="a" data-do="exp" data-v="${o.k}">${esc(o.label)}</button>`).join('') : `<button class="a" data-do="toLab">Go to her lab</button><div class="note">Experiments happen in her lab under the house in Empire Hills.</div>`);
   }
   // ---------------- the calendar: real-life season and holidays (owner, 2026-12-17: "seasons and holidays go with real life")
   t_cal() {

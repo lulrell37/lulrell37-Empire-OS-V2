@@ -5,7 +5,7 @@ import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
 import {hash} from './trees.js';import {buildLake} from './lake.js';
 import {Batch,col} from './util.js';
-import {DION as D,spin,dionStalls} from './hillsLayout.js';
+import {DION as D,STEPH as H,spin,dionStalls,stephStalls} from './hillsLayout.js';
 const PI=Math.PI,h=hash;
 const oval=(cx,cz,rx,rz,n=64)=>close(Array.from({length:n},(_,i)=>[cx+rx*Math.cos(i/n*2*PI),cz+rz*Math.sin(i/n*2*PI)]));
 const box=(a,b,c,d,r=.02)=>round(a,b,c,d,r,6);
@@ -36,8 +36,35 @@ export function buildHillsHomes(scene){const S=new Site(scene,'empirewood',.14),
     P('jacaranda_tree',s*17,34.5,7.2);P('jacaranda_tree',s*33,79,8);P('oak_live',s*43,68+s*3,9.6);P('oak_live',s*22,82,9);P('oak_live',s*45,-40,11);P('jacaranda_tree',s*46,30,7.6);}
   for(let lx=-48;lx<=48;lx+=8)P(h(lx,3,17)<.5?'oak_live':'pine_stone',lx,-49+h(lx,4,17)*5,10+h(lx,5,17)*3);
   for(let lx=-26;lx<27;lx+=1.35)P('shrub_02',lx,-33.1,.95+h(lx,6,17)*.3);
-  S.finish(dionStalls());for(const m of S.meshes)m.position.y=.02;   // above the grass, which isn't cut in the hills (roadmesh.js)
+  stephGround(S);
+  S.finish([...dionStalls(),...stephStalls()]);for(const m of S.meshes)m.position.y=.02;   // above the grass, which isn't cut in the hills (roadmesh.js)
   S.water=poolWater(scene,S);S.lake=buildLake(scene);return S;}
+
+// ---- S.T.E.P.H.A.N.I.E.'s: a court of pale stone with a pink ring let into it, a bay for her cars, and behind the house a walk between the
+// money trees down to the jetty; round it all long grasses and pines, open where the lake is
+function stephGround(S){const W=p=>p.map(q=>spin(H,...q)),C=H.court,J=H.jetty;
+  const mouth=e=>[-1,1].map(s=>{const o=[[0,H.road],[0,H.road-5.6]];for(let i=0;i<=9;i++){const a=i/9*PI/2;o.push([s*(H.drive/2+e+4.4*(1-Math.cos(a))),H.road-4.4+4.4*Math.sin(a)]);}return close(o);});
+  const shapes=e=>[oval(0,C.lz,C.rx+e,C.rz+e),box(-H.drive/2-e,C.lz,H.drive/2+e,H.road,.02),box(-5.6-e,15.9,5.6+e,C.lz,.4),box(12,18-e,25+e,28+e,1.4),...mouth(e)].map(W).map(p=>[p]);
+  const top=polygonClipping.union(...shapes(0)),out=polygonClipping.union(...shapes(.36)),ringp=[[W(oval(0,C.lz,4.7,4.7)),W(oval(0,C.lz,4.45,4.45))]],slabs=[W(oval(0,C.lz,4.45,4.45))];
+  fillPolys(S.b('stone'),polygonClipping.difference(out,top),.034,1.5,col('#8d9097'));
+  fillPolys(S.b('stone'),polygonClipping.difference(top,...ringp,slabs),.03,2.4,col('#dfe1e4'));fillPolys(S.b('stone'),[slabs],.03,1.2,col('#5a5f69'));fillPolys(S.b('paint'),ringp,.034,1,col('#ff86b8'));
+  // the garden: a terrace behind the house, the walk, a round where the kennel stands, a path to it
+  const wob=lz=>1.15*Math.sin((lz+18)*.13),line=[];for(let lz=-15.8;lz>J.lz-.9;lz-=.8){const t=Math.min(1,(-15.8-lz)/9);line.push([J.lx*(t*t*(3-2*t))+wob(lz)*Math.sin(Math.min(1,(-lz-15.8)/46)*PI)*.5,lz]);}line.push([J.lx,J.lz-.9]);
+  const back=[W(box(-15,-20,15,-15.8,1.8)),W(strip(line,2.5)),W(oval(H.kennel[0],H.kennel[1]+.4,3.6,3))].map(p=>[p]),bk=polygonClipping.union(...back),bo=polygonClipping.union([W(box(-15.3,-20.3,15.3,-15.6,2))],[W(strip(line,2.95))],[W(oval(H.kennel[0],H.kennel[1]+.4,3.9,3.3))]);
+  fillPolys(S.b('stone'),polygonClipping.difference(bo,bk),.034,1.5,col('#8d9097'));fillPolys(S.b('stone'),bk,.03,2,col('#d6d4cf'));
+  // steps from the back door
+  for(let i=0;i<3;i++){const y=H.floor-.12-i*.15,ring=W(box(-5.1,-14.35-i*.6,5.1,-13.4,.25));S.raised(ring,{top:'stone',y,inner:W(box(-4.95,-14.2-i*.6,4.95,-13.4,.2))});}
+  const P=(k,lx,lz,t,sink=.05)=>S.plant(k,...spin(H,lx,lz),t,sink);
+  // the front: low hedge by the road, clipped grasses round the court, two jacarandas
+  for(const s of [-1,1]){for(let lx=10.8;lx<34;lx+=1.05)P(h(lx,s,23)<.85?'shrub_02':'shrub_01',s*lx,H.gate+2+(h(lx,s,24)-.5)*.2,1.2+h(lx,s,25)*.25);
+    P('jacaranda_tree',s*20-(s<0?0:-9),31,6.6);P('jacaranda_tree',s*31,17,7.4);P('pine_stone',s*33,4,10);P('pine_stone',s*34,-12,11.5);
+    for(let i=0;i<9;i++)if(s<0||i<2)P(i%2?'shrub_04':'shrub_01',s*(8+i*1.25),16.6+Math.abs(i-4)*.12,.6+h(i,s,26)*.3);
+    for(let lx=7;lx<21;lx+=1.3)if(!(s>0&&lx>10))P(h(lx,s,27)<.5?'shrub_04':'shrub_01',s*lx,-20.9,.6+h(lx,s,28)*.35);}
+  // flowers and low green down both sides of the walk
+  for(const s of [-1,1])for(let k=9;k<line.length-9;k++){const [x,z]=line[k];if(h(k,s,29)<.8)P(['shrub_01','shrub_04','shrub_02'][Math.floor(h(k,s,30)*3)],x+s*(2.1+h(k,s,31)*.35),z,.42+h(k,s,32)*.28);}
+  // the edges of the garden, thinning toward the water
+  for(let lz=-22;lz>-60;lz-=5.2){P(h(lz,1,33)<.5?'pine_stone':'oak_live',33+h(lz,2,33)*3,lz,9+h(lz,3,33)*3);P(h(lz,4,33)<.5?'pine_stone':'jacaranda_tree',-32-h(lz,5,33)*3,lz,8+h(lz,6,33)*3);
+    for(const s of [-1,1])P('shrub_02',s>0?29.5:-29.6,lz-2+h(lz,s,34),1+h(lz,s,35)*.5);}}
 
 // ---- the pool's water: clear over the mosaic, moving ripples, the light they throw. t = seconds (update)
 const TIME={value:0},NIGHT={value:0};

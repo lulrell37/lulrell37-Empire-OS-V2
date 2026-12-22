@@ -16,7 +16,7 @@ export const AREAS={
   midtown:   {name:'Midtown',       sub:'Empire General Hospital · the medical offices', box:[60,-440,246,-214],entry:{x:104,z:-313.6,yaw:Math.PI/2},color:'#6fd0e6'},
   suburbs:   {name:'The Suburbs',   sub:'Your house · Dion\'s house · the park · the schools',  box:[-200,100,200,462],  entry:{x:64,z:142.6,yaw:Math.PI}, color:'#7fd3ff'},
   // in the hills north-west of the city since 2026-12-22 (hills.js HILLS_SHIFT): the old box 200..475 x -430..330, moved
-  empirewood:{name:'Empire Hills',   sub:'S.T.E.P.H.A.N.I.E.\'s mansion · the estates',box:[-1160,-1200,-905,-420],entry:{x:-1026,z:-761,yaw:Math.PI/2},color:'#ff69b4'},
+  empirewood:{name:'Empire Hills',   sub:'S.T.E.P.H.A.N.I.E.\'s house · Dion\'s mansion · the estates',box:[-1160,-1200,-905,-420],entry:{x:-1026,z:-761,yaw:Math.PI/2},color:'#ff69b4'},
   // its own lot north-west of the city since 2026-12-22 (places_a.js CHAPEL_SHIFT; the old strip by the estates is Empire Hills' road in)
   chapel:    {name:"Abraham's Chapel",sub:'The chapel on the hill',               box:[-640,-520,-480,-350],entry:{x:-560,z:-449,yaw:0},          color:'#f2e6c8'},
   // Wayne Manor on the wooded hills above Gotham, the Batcave under it (2026-12-22, places_a.js WAYNE_SHIFT; Gotham itself is still to build)
@@ -38,7 +38,7 @@ const inBox=(b,x,z)=>x>=b[0]&&x<b[2]&&z>=b[1]&&z<b[3];
 export function areaAt(x,z){for(const id of AREA_IDS)if(inBox(AREAS[id].box,x,z))return id;return null;}
 // the area a game position is in: the office is in the city, the homes in the suburbs, the Batcave and the lab under Empire Hills
 export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
-  if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';if(m==='lab')return 'empirewood';
+  if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
 export const BORDERS=[[-200,99,200,102],[199,-214,202,472],[-200,458,202,472],[56,-444,62,-210],[60,-216,250,-210],[244,-444,250,-210],[60,-444,250,-438]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js

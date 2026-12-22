@@ -216,7 +216,7 @@ export class LifePlay {
     if (op.rom) { const tt = this.socialExtra(t).target; const r = s.romance(tt, op.rom); if (r.fade && !['intimate', 'baby'].includes(op.rom)) this.fade('', 1700, () => {}); return r.text; }   // intimacy plays in the bed (woohoo.js), never a fade
     if (op.raise) return s.raise(t.id, op.raise).text;
     if (op.team === 'patrol') { const r = s.startPatrol(this.sky.hour); if (r.ok) this.setPatrol(r.crimes); return r.text; }
-    if (op.team === 'lab') { if (this.P.mode !== 'lab') return '"Meet me down in the lab," she says. (Empire Hills › the mansion › the hatch.)'; const opts = s.experimentOptions(); const k = opts[Math.floor(Math.random() * opts.length)].k; const r = s.experiment(k); this.fade('🧪 Working in the lab…', 1500, () => {}); return r.text; }
+    if (op.team === 'lab') { if (!(this.P.mode === 'home' && this.P.home === 'lab')) return '"Meet me down in the lab," she says. (Her house in Empire Hills, the study… look closely at the bookcase.)'; const opts = s.experimentOptions(); const k = opts[Math.floor(Math.random() * opts.length)].k; const r = s.experiment(k); this.fade('🧪 Working in the lab…', 1500, () => {}); return r.text; }
     return '';
   }
 

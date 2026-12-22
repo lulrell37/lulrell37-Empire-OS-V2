@@ -46,12 +46,12 @@ export class HoloTable {
     if (this.label) { this.group.remove(this.label); this.label = null; }
     obj.traverse((o) => { if (o.isMesh) { o.material = this.mat; o.castShadow = false; o.receiveShadow = false; } });
     const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-    const s = FIT / Math.max(size.x, size.y, size.z, 1e-3);
+    const FIT_ = this.lab.fit || FIT, s = FIT_ / Math.max(size.x, size.y, size.z, 1e-3);
     const pivot = new THREE.Group(); obj.position.sub(c); pivot.add(obj); pivot.scale.setScalar(s);
-    const [x, z] = this.lab.at; pivot.position.set(x, 1.0 + size.y * s / 2 + .25, z);
+    const [x, z] = this.lab.at; pivot.position.set(x, (this.lab.base || 1.0) + size.y * s / 2 + .25, z);
     this.group.add(pivot); this.model = pivot; this.shown = h.id;
     if (this.lab.ico) this.lab.ico.visible = false;
-    if (this.labelSprite) { this.label = this.labelSprite(String(h.title || 'Hologram').slice(0, 40), '#9fe8ff'); this.label.position.set(x, pivot.position.y + FIT / 2 + .9, z); this.group.add(this.label); }
+    if (this.labelSprite) { this.label = this.labelSprite(String(h.title || 'Hologram').slice(0, 40), '#9fe8ff'); this.label.position.set(x, pivot.position.y + FIT_ / 2 + (this.lab.fit ? .45 : .9), z); this.group.add(this.label); }
   }
   tick(dt) { if (!this.model) return; this.t += dt; this.mat.uniforms.t.value = this.t; this.model.rotation.y += dt * .35; this.model.position.y += Math.sin(this.t * 1.3) * .0015; }
 }

@@ -27,6 +27,29 @@ export function dionY(x,z){const [lx,lz]=dionLocal(x,z);if(Math.abs(lx)>33||lz>3
 // flat ground under the whole lot, before the height map is made (hills.js buildHills)
 {const [a,b]=spin(D,D.lot[0]+3,D.lot[3]-4),[c,d]=spin(D,D.lot[2]-3,D.lot[1]);addPad(Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d),14);}
 
+// ---- S.T.E.P.H.A.N.I.E.'s house (owner, 2026-12-22: "big big modern house with a lot of tech… a garden in the back that is growing money trees…
+// her house should be by some water"). It faces the valley road (north); behind it the money-tree garden runs down to Mirror Lake and her jetty.
+// Models: tools/city/steph.py. stephIn.js holds the inside, labIn.js the lab under it. Local metres as for Dion's: z out of the front door.
+export const STEPH={x:-991,z:-714,yaw:PI,floor:.45,levels:[.45,4.85,9.05],house:[-21,-12,21,12],base:[-22.7,-13.8,22.7,13.6],gate:33,road:42,drive:6.2,
+  court:{lz:23.5,rx:15,rz:7.2},stalls:[[22.4,20.6],[22.4,25.4]],jetty:{lx:-8,lz:-62.4,len:19},kennel:[14,-21],lot:[-36,-62,46,33],
+  trees:[-1,1].flatMap(s=>[0,1,2].flatMap(j=>[0,1,2].map(i=>[-8+s*(6.4+i*5.6),-27.5-j*7.4])))};
+const H=STEPH;
+export const stephLocal=(x,z)=>unspin(H,x,z);
+export const STEPH_DOOR={at:spin(H,0,12.2),go:spin(H,0,14.6),back:spin(H,0,-15),yaw:H.yaw};
+const onJetty=(lx,lz,m=0)=>{const a=Math.abs(lx-H.jetty.lx),d=H.jetty.lz-lz;return (d>-.6-m&&d<14.2&&a<1.3+m)||(d>=13.8-m&&d<H.jetty.len+m&&a<5+m);};
+// the ground under his feet there; null on the lawn
+export function stephY(x,z){const [lx,lz]=stephLocal(x,z);if(Math.abs(lx)>30||lz>18||lz<-84)return null;
+  if(onJetty(lx,lz)){const d=H.jetty.lz-lz;return d<.6?.42*Math.max(0,(d+.6)/1.2):.42;}
+  if(lz>=13.6&&lz<16.3&&Math.abs(lx)<5.4)return H.floor*(1-(lz-13.6)/2.7);
+  if(lz<=-13.6&&lz>-16&&Math.abs(lx)<5.4)return H.floor*(1-(-13.6-lz)/2.4);
+  return inset(lx,lz,H.base,5)>0?H.floor:null;}
+// 1 = he can stand there, 0 = not, null = as the lawn is
+export function stephWalk(lx,lz){const a=Math.abs(lx);if(onJetty(lx,lz,.2))return 1;
+  if(a<5&&((lz>12.4&&lz<17)||(lz<-12.4&&lz>-17)))return 1;           // the steps and the landings, front and back
+  if(inset(lx,lz,H.base,5)>-.6)return 0;
+  if(H.trees.some(([x,z])=>Math.hypot(lx-x,lz-z)<1.5))return 0;
+  return null;}
+
 // ---- what stands on the lot
 let ITEMS=null;
 export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=0,obb,more)=>{const [x,z]=spin(D,lx,lz);o.push({id,x,y:0,z,yaw:D.yaw+yaw,...(obb?{obb}:{}),area:'empirewood',...more});};
@@ -34,15 +57,24 @@ export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=
   put('dion_gate',0,D.gate,0,[[-3.6,0,.45,.45],[3.6,0,.45,.45],...[1,-1].flatMap(s=>[[s*5.2,.4,1,.5],[s*7,1.7,1,.9],[s*8.1,3.6,.6,1.4]])]);
   put('dion_garage',D.garage.lx,D.garage.lz,PI/2,[[0,0,13.7,4.6]]);
   put('dion_fountain',0,D.court.lz,0,[[0,0,6.2,4],[0,0,4,6.2]]);
+  const pH=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(H,lx,lz);o.push({id,x,y:0,z,yaw:H.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
+  pH('steph_house',0,0);pH('steph_deck1',0,0);pH('steph_deck2',0,0);pH('steph_jetty',H.jetty.lx,H.jetty.lz);
+  pH('steph_gate',0,H.gate,0,[[-3.75,0,.5,.5],[3.75,0,.5,.5],...[1,-1].flatMap(s=>[[s*5.6,.4,1.2,.6],[s*8,1.6,1.4,1]])]);
+  pH('steph_kennel',H.kennel[0],H.kennel[1],0,[[0,0,.95,.8]]);
+  H.trees.forEach(([x,z],i)=>pH('money_tree',x,z,i*2.4));
   return ITEMS=o;}
 // his own cars and his guests', nose to the lawn
 export const dionStalls=()=>D.stalls.lz.map(lz=>{const [x,z]=spin(D,(D.stalls.lx0+D.stalls.lx1)/2+.2,lz);return {x,z,yaw:0};});
+export const stephStalls=()=>H.stalls.map(([lx,lz])=>{const [x,z]=spin(H,lx-2.2,lz);return {x,z,yaw:PI/2};});
 // ---- walking: cell by cell, by what the middle of the cell stands on
 export function hillsNav(nav){const c=nav.cell,[lx0,lz0,lx1,lz1]=[-34,-34,34,32];
   const P=[[lx0,lz0],[lx1,lz1],[lx0,lz1],[lx1,lz0]].map(q=>spin(D,...q)),x0=Math.min(...P.map(p=>p[0])),x1=Math.max(...P.map(p=>p[0])),z0=Math.min(...P.map(p=>p[1])),z1=Math.max(...P.map(p=>p[1]));
   for(let j=nav.iz(z0);j<=nav.iz(z1);j++)for(let i=nav.ix(x0);i<=nav.ix(x1);i++){const x=nav.cx(i),z=nav.cz(j),v=dionWalk(...dionLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}
   // the lake: he wades to its edge, past that he swims (swim.js)
   for(let j=nav.iz(LAKE.z-44);j<=nav.iz(LAKE.z+44);j++)for(let i=nav.ix(LAKE.x-56);i<=nav.ix(LAKE.x+56);i++){const x=nav.cx(i),z=nav.cz(j);if(lakeIn(x,z)>.4)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,0);}
+  // S.T.E.P.H.A.N.I.E.'s: the house, the steps, the trees, the jetty out over the water
+  {const [ax,az]=spin(H,30,18),[bx,bz]=spin(H,-30,-84);for(let j=nav.iz(az);j<=nav.iz(bz);j++)for(let i=nav.ix(ax);i<=nav.ix(bx);i++){const x=nav.cx(i),z=nav.cz(j),v=stephWalk(...stephLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}
+    for(const s of [-1,1]){const [p,q]=spin(H,s*10.5,H.gate+2),[u,w]=spin(H,s*34,H.gate+2);nav.block(Math.min(p,u),q-.6,Math.max(p,u),w+.6,0);}}
   // the hedge along the road, either side of the gate
   for(const s of [-1,1]){const [ax,az]=spin(D,s*9.5,D.gate-1),[bx,bz]=spin(D,s*(D.lot[2]-1),D.gate-1);nav.block(Math.min(ax,bx)-.5,Math.min(az,bz)-.3,Math.max(ax,bx)+.5,Math.max(az,bz)+.3,0);}}
 // 1 = he can stand there, 0 = not, null = leave it as the lawn is
@@ -56,7 +88,9 @@ export function dionWalk(lx,lz){const a=Math.abs(lx);if(lz>26&&lz<32)return a<4?
   return 1;}
 const FURN=[[-25.6,-21.2],[-7.5,2.1]];   // loungers on the back deck; the fire pit is the 18.4..24.6 above
 export const hillsLights=()=>{const o=[],p=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(D,lx,lz);o.push({x,y,z,r,k});};
-  p(-5.5,15.6,D.T+.03,5,8);p(5.5,15.6,D.T+.03,5,8);p(0,29,.9,5,5);for(const s of [-1,1]){p(s*3.6,D.gate+1.4,.06,5,8);p(s*8,D.court.lz-12,.06,5,6);p(s*8,D.court.lz+12,.06,5,6);}for(const q of [-8.9,-2.9,2.9,8.9])p(-32,D.garage.lz+q,.06,5,7);p(21.5,-28,D.T+.03,6,7);return o;};
+  p(-5.5,15.6,D.T+.03,5,8);p(5.5,15.6,D.T+.03,5,8);p(0,29,.9,5,5);for(const s of [-1,1]){p(s*3.6,D.gate+1.4,.06,5,8);p(s*8,D.court.lz-12,.06,5,6);p(s*8,D.court.lz+12,.06,5,6);}for(const q of [-8.9,-2.9,2.9,8.9])p(-32,D.garage.lz+q,.06,5,7);p(21.5,-28,D.T+.03,6,7);
+  const q=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(H,lx,lz);o.push({x,y,z,r,k});};
+  q(0,14.8,.5,6,8);q(0,-14.8,.5,6,8);for(const s of [-1,1]){q(s*3.8,H.gate+1.2,.06,5,8);q(s*17,H.court.lz,.06,6,6);for(const j of [0,1,2])q(-8+s*1.9,-27.5-j*7.4,.06,4.5,6);}q(-8,H.jetty.lz-16.5,.46,6,7);q(H.kennel[0],H.kennel[1]+2,.05,3.5,5);return o;};
 // ---- swimming (swim.js): where the water is, what he has to duck under, and a lap of it
 export const SWIMS=[{id:'dion',area:'empirewood',name:"Dion's pool",water:D.water,floor:D.basin,box:(()=>{const [a,b]=spin(D,-28,-27),[c,d]=spin(D,28,22);return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)];})(),
   wet:(x,z,m=0)=>{const [lx,lz]=dionLocal(x,z);return inPool(lx,lz,m);},under:(x,z)=>{const [lx,lz]=dionLocal(x,z);return onBridge(lx,lz,.9);},

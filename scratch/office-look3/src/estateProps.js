@@ -51,7 +51,8 @@ function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,
 // plates that move about the kitchen and sit in his hands). Not streamed: whoever asks for it is near it.
 // origin: keep the model's own x/z origin (a skillet's middle, not the middle of pan + long handle), only stand it on the ground
 export function instance(key,{origin=false}={}){if(!ECAT[key])return Promise.resolve(null);return template(key,false).then(({s})=>{const inner=s.clone(true);
-    const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(origin?0:-c.x,-b.min.y,origin?0:-c.z);
+    const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());if(origin!=='raw')inner.position.set(origin?0:-c.x,-b.min.y,origin?0:-c.z);   // 'raw': exactly as modelled (a part that turns about its own origin)
+    
     const o=new THREE.Group();o.userData.prop=key;o.userData.size=b.getSize(new THREE.Vector3());o.add(inner);return o;}).catch(e=>{console.warn('kitchen model',key,e&&e.message);return null;});}
 // hang(parent, key, wx, wz, {hinge, mirror}): a building part put into a parent that is already turned and placed (knock.js doors), streamed by
 // the parent's place in the world. hinge: the model's -x edge sits at the parent's origin (a leaf on its pivot); mirror: the other half

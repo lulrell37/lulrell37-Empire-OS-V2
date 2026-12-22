@@ -970,6 +970,27 @@
       ]
     }
   },
+  "money_tree": {
+    "file": "money_tree.glb",
+    "lod": "money_tree_lod.glb",
+    "size": [
+      3.633,
+      3.705,
+      3.247
+    ],
+    "triangles": 68772,
+    "lodTriangles": 15128,
+    "bytes": 2162508,
+    "lodBytes": 657852,
+    "description": "A money tree: notes for leaves, gold coins for fruit, in its own fed and measured bed",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "papi": {
     "file": "papi.glb",
     "lod": "papi_lod.glb",
@@ -1214,6 +1235,132 @@
     "bytes": 2610296,
     "lodBytes": 758620,
     "description": "yellow school bus",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "steph_deck1": {
+    "file": "steph_deck1.glb",
+    "lod": "steph_deck1_lod.glb",
+    "size": [
+      50.076,
+      1.638,
+      33.276
+    ],
+    "triangles": 19164,
+    "lodTriangles": 4216,
+    "bytes": 1644632,
+    "lodBytes": 230656,
+    "description": "The curved balcony of S.T.E.P.H.A.N.I.E.'s house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "steph_deck2": {
+    "file": "steph_deck2.glb",
+    "lod": "steph_deck2_lod.glb",
+    "size": [
+      48.595,
+      6.697,
+      33.385
+    ],
+    "triangles": 35253,
+    "lodTriangles": 7755,
+    "bytes": 2136084,
+    "lodBytes": 343744,
+    "description": "The roof terrace of S.T.E.P.H.A.N.I.E.'s house: observatory and drone pad",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "steph_gate": {
+    "file": "steph_gate.glb",
+    "lod": "steph_gate_lod.glb",
+    "size": [
+      21.012,
+      2.73,
+      2.095
+    ],
+    "triangles": 5548,
+    "lodTriangles": 1219,
+    "bytes": 1410228,
+    "lodBytes": 158072,
+    "description": "The gate to S.T.E.P.H.A.N.I.E.'s, open",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "steph_house": {
+    "file": "steph_house.glb",
+    "lod": "steph_house_lod.glb",
+    "size": [
+      46.965,
+      13.702,
+      30.548
+    ],
+    "triangles": 173610,
+    "lodTriangles": 38193,
+    "bytes": 4724724,
+    "lodBytes": 1543376,
+    "description": "S.T.E.P.H.A.N.I.E.'s house by the lake: flowing white decks, a solar roof, an observatory",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "steph_jetty": {
+    "file": "steph_jetty.glb",
+    "lod": "steph_jetty_lod.glb",
+    "size": [
+      10.04,
+      5.845,
+      19.172
+    ],
+    "triangles": 31253,
+    "lodTriangles": 6875,
+    "bytes": 2413208,
+    "lodBytes": 419696,
+    "description": "Her jetty on Mirror Lake: loungers, a ladder into the water, the electric boat",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "steph_kennel": {
+    "file": "steph_kennel.glb",
+    "lod": "steph_kennel_lod.glb",
+    "size": [
+      2.63,
+      1.011,
+      1.504
+    ],
+    "triangles": 26240,
+    "lodTriangles": 5772,
+    "bytes": 2400768,
+    "lodBytes": 405132,
+    "description": "The puppy's house in the garden",
     "anchors": {
       "origin": [
         0,

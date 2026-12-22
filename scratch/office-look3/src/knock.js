@@ -1,5 +1,5 @@
 // Other people's front doors out in the world (owner, 2026-12-19: "i can just walk in, make more realistic. i should have to knock first then
-// go in"): S.T.E.P.H.A.N.I.E.'s mansion, Wayne Manor and Doom's keep were open doorways. Each has real doors now, shut (tools/interiors/estate_doors.py). He stops at them
+// go in"): S.T.E.P.H.A.N.I.E.'s mansion, Wayne Manor and Doom's keep were open doorways (hers is a home with its own front door since 2026-12-22, main.js doorIn). Each has real doors now, shut (tools/interiors/estate_doors.py). He stops at them
 // however he gets there (a tap, the stick, the keys), knocks, whoever lives there walks over and opens, and he carries on to where he was
 // heading. Let in, he comes and goes until he has left (FAR metres off); then the doors are shut again. Leaving never asks. The chapel
 // is a church: open to everyone.
@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import {hang} from './estateProps.js';import {answers,line} from './visit.js';
 // out: +1 = outside is +z of the door, -1 = outside is -z. lives: who has the key
 export const DOORS=[
-  {id:'mansion',name:"S.T.E.P.H.A.N.I.E.'s door",x:426-1417,z:19-760,out:-1,w:4,h:4.6,model:'dMansion',hosts:[['stephanie_home','stephanie'],['malaysia','malaysia']],lives:['stephanie','malaysia']},
   {id:'wayne',name:'Wayne Manor',x:356+1904,z:-59-96,out:1,w:4,h:4.6,model:'dWayne',hosts:[['batman','batman']],lives:['batman']},
   {id:'keep',name:"Doom's keep",x:540+400,z:-121-2500,out:1,w:4,h:5,model:'dKeep',hosts:[['doom','doom']],lives:['doom']}];
 export const STOP=1.7,FAR=16,JAMB=.14;
@@ -24,7 +23,7 @@ export class Knock{
   step(dt){const {P}=this.h,city=P.mode==='city',L=this.last;let hit=null;
     for(const k in this.s){const S=this.s[k],d=S.d,o=depth(d,P.z),ax=Math.abs(P.x-d.x),far=Math.hypot(P.x-d.x,o);
       if(city&&o<-.5&&o>-40&&ax<30)S.in=true;                      // inside: he's been let in
-      else if((!city||far>FAR)&&!S.knocking&&!(P.mode==='cave'||P.mode==='lab'))S.in=false;
+      else if((!city||far>FAR)&&!S.knocking&&P.mode!=='cave')S.in=false;
       if(city&&!S.in&&L&&L.mode==='city'&&ax<d.w/2+.6&&o<STOP&&o>-2&&depth(d,L.z)>=STOP-.01&&Math.hypot(P.x-L.x,P.z-L.z)<3){
         if(this.mine(d))S.in=true;else{P.z=d.z+STOP*d.out;hit=S;}}
       if(!hit&&o>STOP+1.6)S.asked=false;

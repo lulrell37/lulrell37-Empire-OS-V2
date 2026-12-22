@@ -782,6 +782,23 @@ export const FRONTS_GLB={
   },
   "tris": 74674
  },
+ "money_tree": {
+  "url": "assets/models/fronts/money_tree.glb",
+  "lod": "assets/models/fronts/money_tree_lod.glb",
+  "size": [
+   3.633,
+   3.705,
+   3.247
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 68772
+ },
  "papi": {
   "url": "assets/models/fronts/papi.glb",
   "lod": "assets/models/fronts/papi_lod.glb",
@@ -985,6 +1002,108 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 118025
+ },
+ "steph_deck1": {
+  "url": "assets/models/fronts/steph_deck1.glb",
+  "lod": "assets/models/fronts/steph_deck1_lod.glb",
+  "size": [
+   50.076,
+   1.638,
+   33.276
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19164
+ },
+ "steph_deck2": {
+  "url": "assets/models/fronts/steph_deck2.glb",
+  "lod": "assets/models/fronts/steph_deck2_lod.glb",
+  "size": [
+   48.595,
+   6.697,
+   33.385
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 35253
+ },
+ "steph_gate": {
+  "url": "assets/models/fronts/steph_gate.glb",
+  "lod": "assets/models/fronts/steph_gate_lod.glb",
+  "size": [
+   21.012,
+   2.73,
+   2.095
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5548
+ },
+ "steph_house": {
+  "url": "assets/models/fronts/steph_house.glb",
+  "lod": "assets/models/fronts/steph_house_lod.glb",
+  "size": [
+   46.965,
+   13.702,
+   30.548
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 173610
+ },
+ "steph_jetty": {
+  "url": "assets/models/fronts/steph_jetty.glb",
+  "lod": "assets/models/fronts/steph_jetty_lod.glb",
+  "size": [
+   10.04,
+   5.845,
+   19.172
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 31253
+ },
+ "steph_kennel": {
+  "url": "assets/models/fronts/steph_kennel.glb",
+  "lod": "assets/models/fronts/steph_kennel_lod.glb",
+  "size": [
+   2.63,
+   1.011,
+   1.504
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 26240
  },
  "studio_front": {
   "url": "assets/models/fronts/studio_front.glb",

@@ -25,7 +25,7 @@ export class Side{
   dress(d){if(!d||!Array.isArray(d.options)||typeof d.who!=='string')return d;const who=d.who,{P}=this.h;let op=null;
     for(let i=d.options.length-1;i>=0;i--)if(d.options[i]&&typeof d.options[i].k==='string'&&d.options[i].k.startsWith('side:'))d.options.splice(i,1);   // a reused dialogue never keeps a stale one
     if(/^BATMAN\b/.test(who))op=this.patrol?{label:'🦇 End the patrol',k:'side:endpatrol'}:{label:'🦇 Go on patrol with Batman',k:'side:patrol'};
-    else if(/^S\.T\.E\.P\.H\.A\.N\.I\.E\. —/.test(who)&&(P.mode==='lab'||P.mode==='city'))op={label:P.mode==='lab'?'🧪 Run an experiment together':'🧪 Go down to the lab and run an experiment',k:'side:lab'};
+    else if(/^S\.T\.E\.P\.H\.A\.N\.I\.E\. —/.test(who)&&(P.mode==='city'||P.mode==='home'&&(P.home==='lab'||P.home==='mansion')))op={label:P.home==='lab'&&P.mode==='home'?'🧪 Run an experiment together':'🧪 Go down to the lab and run an experiment',k:'side:lab'};
     if(op&&!d.options.some(o=>o.k===op.k)){const end=d.options.findIndex(o=>o.end);d.options.splice(end<0?d.options.length:end,0,op);}return d;}
   // a pick on one of those options: true if it was ours (the dialogue then closes)
   pick(op){if(!op||typeof op.k!=='string'||!op.k.startsWith('side:'))return false;const k=op.k.slice(5);
@@ -106,9 +106,10 @@ export class Side{
     this.hud.style.display='block';if(this.hud.textContent!==t)this.hud.textContent=t;}
 
   // ================= LAB =================
+  inLab(){const {P}=this.h;return P.mode==='home'&&P.home==='lab';}
   stephLab(){const pl=this.h.places;return pl&&pl.byId?pl.byId('stephanie_lab'):null;}
   startLab(){const {P,toast}=this.h;if(this.lab)return;
-    if(P.mode!=='lab'){this.lab={state:'travel',t0:performance.now()};toast('S.T.E.P.H.A.N.I.E.: "Lab coat on. Follow me down."',3000);this.h.travel('lab');return;}
+    if(!this.inLab()){this.lab={state:'travel',t0:performance.now()};toast('S.T.E.P.H.A.N.I.E.: "Lab coat on. Follow me down."',3000);this.h.travel('lab');return;}
     this.lab={state:'walk'};const s=this.stephLab();if(s&&this.h.walkTo(s.x,s.z,()=>this.chooseExperiment(),1.7)){toast('Heading over to her bench…');}else this.chooseExperiment();}
   chooseExperiment(){const {openDialogue}=this.h,st=this.labState,lvl=labLevel(st.xp);this.lab={state:'choose'};
     const list=experimentsFor(lvl),locked=EXPERIMENTS.filter(e=>e.lvl>lvl);
@@ -128,8 +129,8 @@ export class Side{
   labStepView(prev){const L=this.lab,e=L.exp,step=e.steps[L.i];
     return {text:(prev?prev+'\n\n':'')+`${e.name} · step ${L.i+1} of ${e.steps.length}\n${step.q}\nS.T.E.P.H.A.N.I.E.: ${step.hint}`,opts:step.opts.map((o,i)=>({label:o,sideChoice:i}))};}
   updateLab(){const L=this.lab;if(!L)return;const {P}=this.h;
-    if(L.state==='travel'){if(P.mode==='lab'&&!this.h.busy()){this.lab=null;this.startLab();}else if(performance.now()-L.t0>45000)this.lab=null;return;}
-    if(L.state==='walk'){if(P.mode!=='lab'||(!P.path&&!P.onArrive&&!this.h.dlgOpen()))this.lab=null;return;}
+    if(L.state==='travel'){if(this.inLab()&&!this.h.busy()){this.lab=null;this.startLab();}else if(performance.now()-L.t0>45000)this.lab=null;return;}
+    if(L.state==='walk'){if(!this.inLab()||(!P.path&&!P.onArrive&&!this.h.dlgOpen()))this.lab=null;return;}
     // he closed the dialogue or left: the bench is put away, nothing half-done is kept
     if((L.state==='run'||L.state==='choose'||L.state==='done')&&!this.h.dlgOpen()){if(L.state==='run')this.h.toast('You step away from the bench. The experiment is shelved.');if(P.act&&P.act.emote==='interact')P.act=null;this.lab=null;}}
   update(dt){this.updatePatrol(dt);this.updateLab(dt);}
