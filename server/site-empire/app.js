@@ -25,7 +25,8 @@
         msg.textContent = j.preview ? 'This is a preview, so nothing was saved or sent. It works once the site is live.'
           : data.kind !== 'newsletter' ? "Got it — we'll be in touch soon."
           : j.emailed === false ? "You're on the list for the daily newsletter. The confirmation email didn't go out just now, but your spot is saved."
-          : "You're on the list for the daily newsletter. Check your email for the confirmation.";
+          : j.emailed ? "You're on the list for the daily newsletter. Check your email for the confirmation."
+          : "You're on the list for the daily newsletter.";
         form.reset(); return true;
       })
       .catch(function (e) { msg.textContent = "Couldn't send that (" + e.message + '). Please try again.'; return false; });

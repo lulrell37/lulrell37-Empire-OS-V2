@@ -5,9 +5,11 @@
 // server's tarball stays small: each file is fetched once into a disk cache and
 // served from there (Range requests work, so the videos stream).
 // POST /empire/api/form takes every "Contact me / Apply / RSVP / Reserve your seat"
-// form and the newsletter sign-up: saved in the synced `site_leads` table and sent to
-// him from A.R.A.'s bot right away (nothing dies in silence: if that fails, loud.tellAra),
-// and the visitor gets a fixed confirmation email from his Gmail (sendConfirmation).
+// form: saved in the synced `site_leads` table and sent to him from A.R.A.'s bot right away (nothing
+// dies in silence: if that fails, loud.tellAra), and the visitor gets a fixed confirmation email from
+// his Gmail (sendConfirmation). The newsletter sign-up (footer, "News & updates") goes on the daily
+// list instead (server/newsletter.js): the visitor hears "you're on the list" only when it was really
+// saved, and its email carries a one-tap way off the list (/empire/unsubscribe).
 const express = require('express');
 const fs = require('fs');
 const os = require('os');
@@ -95,10 +97,10 @@ function confirmationFor(lead) {
   if (lead.kind === 'newsletter') {
     return { subject: 'Welcome to The Empire', body: [
       'Hi,', '',
-      "You're subscribed to The Empire's weekly newsletter. News and updates will land in this inbox.", '',
+      "You're on the list for The Empire's daily newsletter. News and updates will come to this inbox.", '',
       'Praise God | Get Money | Knowledge is Everything', '',
       'Tarell Burrus — The Empire',
-      "If you didn't sign up, ignore this email and nothing more will be sent.",
+      lead.unsub ? `Didn't sign up, or changed your mind? Take this address off the list: ${lead.unsub}` : "Didn't sign up, or changed your mind? Reply and say so, and we'll take this address off the list.",
     ].join('\n') };
   }
   return { subject: 'We got your message — The Empire', body: [
@@ -114,15 +116,16 @@ async function sendConfirmation(lead, deps = {}) {
   if (!to || !PLAIN_EMAIL.test(to)) return 'skipped';
   const day = new Date().toISOString().slice(0, 10);
   if (confirmed.day !== day) { confirmed.day = day; confirmed.count = 0; confirmed.sent = new Set(); }
-  if (confirmed.sent.has(to)) return 'already';
+  const key = `${lead.kind === 'newsletter' ? 'newsletter' : 'contact'}:${to}`; // one of each a day
+  if (confirmed.sent.has(key)) return 'already';
   if (confirmed.count >= CONFIRM_PER_DAY) { console.error('empire site failed: confirmation email: daily cap reached'); return 'cap'; }
-  confirmed.sent.add(to); confirmed.count++;
+  confirmed.sent.add(key); confirmed.count++;
   try {
     const send = deps.gmailSend || require('../google').gmailSend;
     await send({ to, ...confirmationFor(lead) });
     return 'sent';
   } catch (e) {
-    confirmed.sent.delete(to);
+    confirmed.sent.delete(key); confirmed.count--;
     console.error('empire site failed: confirmation email:', e.message);
     return 'failed';
   }
@@ -141,15 +144,29 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
   if (kind === 'newsletter' && !lead.email) return res.status(400).json({ error: 'an email is needed' });
   if (kind === 'contact' && !lead.name) return res.status(400).json({ error: 'a name is needed' });
   if (kind === 'contact' && !lead.email && !lead.phone) return res.status(400).json({ error: 'an email or phone is needed' });
-  try {
+  let joined = null;
+  if (kind === 'newsletter') {
+    const list = require('../newsletter');
+    if (!list.clean(lead.email)) return res.status(400).json({ error: 'that email doesn\'t look right' });
+    try { joined = await list.subscribe(lead.email, lead.page); } catch (e) {
+      console.error('empire site failed: saving a newsletter sign-up:', e.message);
+      return res.status(503).json({ error: 'the list couldn\'t be reached just now' });
+    }
+    if (!joined.isNew) return res.json({ ok: true }); // already on it: nothing to tell him, no second email
+    lead.email = joined.email; lead.unsub = siteHome() ? `${siteHome()}/unsubscribe?t=${joined.token}` : '';
+  } else try {
     const { upsertSyncRow, newId } = require('../syncStore');
     await upsertSyncRow('site_leads', newId(), lead);
   } catch (e) {
     console.error('empire site failed: saving a form:', e.message);
   }
   const text = kind === 'newsletter'
-    ? `📰 New newsletter sign-up on your Empire site: ${lead.email}`
+    ? `📰 New daily newsletter sign-up on your Empire site: ${lead.email}`
     : `🏰 Someone filled out "${lead.topic || 'Contact me'}" on your Empire site:\n\nName: ${lead.name}${lead.email ? `\nEmail: ${lead.email}` : ''}${lead.phone ? `\nPhone: ${lead.phone}` : ''}${lead.message ? `\n\n"${lead.message}"` : ''}`;
+  if (joined) { // what the page says next depends on whether the email really went
+    const how = await Promise.race([sendConfirmation(lead).catch(() => 'failed'), new Promise((ok) => setTimeout(ok, 10e3, 'slow').unref())]);
+    res.json({ ok: true, ...(how === 'sent' ? { emailed: true } : how === 'failed' || how === 'cap' ? { emailed: false } : {}) });
+  }
   try {
     const tg = require('../telegram');
     const bot = tg.botFor('ara');
@@ -159,9 +176,37 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     console.error('empire site failed: telling him about a form:', e.message);
     require('../loud').tellAra(`empire-form-${lead.created_at}`, text);
   }
+  if (joined) return;
   res.json({ ok: true });
   sendConfirmation(lead).catch(() => {});
 });
+
+// This site's own address, from the server's settings only (a visitor's request can't choose what goes in an email).
+function siteHome() {
+  if (process.env.EMPIRE_SITE_URL) return process.env.EMPIRE_SITE_URL.replace(/\/+$/, '');
+  const u = process.env.PUBLIC_URL || (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS.split(',')[0]}` : '');
+  return u ? `${u.replace(/\/+$/, '')}/empire` : '';
+}
+// The way off the newsletter: the link in the email opens this page and its button does it. Opening the link
+// alone changes nothing, because mail scanners open every link they see.
+const offPage = (h, p, form = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${h} — The Empire</title><link rel="stylesheet" href="style.css"></head><body><main class="hero-map"><div class="inner" style="max-width:640px;margin:0 auto;padding:14vh 24px;text-align:center"><a href="./"><img src="tb-logo-small.webp" alt="The Empire" style="width:120px;margin:0 auto 28px"></a><h1 style="font:700 34px 'Cinzel',serif">${h}</h1><p>${p}</p>${form}</div></main></body></html>`;
+router.get('/unsubscribe', (req, res) => {
+  const t = String(req.query.t || ''), ok = require('../newsletter').TOKEN.test(t);
+  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  if (!ok) return res.status(400).type('html').send(offPage('That link isn\'t complete', 'Open the link straight from the email, or reply to it and we\'ll take you off the list.'));
+  res.type('html').send(offPage('Leave the daily newsletter?', 'One tap and the emails stop.', `<form method="post" action="unsubscribe"><input type="hidden" name="t" value="${t}"><button>Unsubscribe</button></form>`));
+});
+router.post('/unsubscribe', express.urlencoded({ extended: false, limit: '2kb' }), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (await require('../newsletter').unsubscribe((req.body || {}).t)) return res.type('html').send(offPage('You\'re off the list', 'No more newsletter emails. You can sign up again any time at the bottom of any page.'));
+    return res.status(404).type('html').send(offPage('We couldn\'t find that sign-up', 'Reply to the email and we\'ll take you off the list.'));
+  } catch (e) {
+    console.error('empire site failed: unsubscribe:', e.message);
+    return res.status(503).type('html').send(offPage('That didn\'t go through', 'You are still on the list. Please try again in a minute.'));
+  }
+});
+
 
 router.get('/', (req, res, next) => {
   if (!req.originalUrl.endsWith('/') && !req.originalUrl.includes('?')) return res.redirect(301, `${req.originalUrl}/`);
@@ -201,4 +246,4 @@ router.get(/^\/(?:([a-z0-9-]+?)(?:\.html)?)?$/, (req, res, next) => {
 });
 router.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: '10m' }));
 
-module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl, sendConfirmation, confirmationFor };
+module.exports = { router, prewarm, ensureMedia, SAFE, siteUrl, sendConfirmation, confirmationFor, resetLimit: () => hits.clear() };
