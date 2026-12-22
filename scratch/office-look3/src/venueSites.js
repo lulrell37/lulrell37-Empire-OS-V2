@@ -23,7 +23,9 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   props:[{model:'ballfield',x:90,z:424,yaw:0,obb:[[0,26,13.1,3.4],[0,30.8,3.8,1.3],[-29,0,.3,.3],[29,0,.3,.3],[50.2,-2.6,.2,.2],[50.2,2.6,.2,.2],[-22,-22.6,.3,.3],[22,-22.6,.3,.3],[-22,30.4,.3,.3],[22,30.4,.3,.3]]},
     {model:'schoolbus',x:72,z:359.5,yaw:-.01,obb:[[0,0,5.5,1.3]]}]},
   // Empire International's terminal: the building itself is one of airportPlan.js's own pieces (`own`), this is the way in
-  {id:'airport',own:true,name:'Empire International',title:'Empire International',area:'airport',x:-515,y:.15,z:250,yaw:0,clear:[],door:[0,12.4],go:[0,15.2],size:[7,3.1],blocks:[],lot:[0,0,152,38],lights:[]}];
+  {id:'airport',own:true,name:'Empire International',title:'Empire International',area:'airport',x:-515,y:.15,z:250,yaw:0,clear:[],door:[0,12.4],go:[0,15.2],size:[7,3.1],blocks:[],lot:[0,0,152,38],lights:[]},
+  // Westgate Mall: the building is one of westgatePlan.js's pieces
+  {id:'mall',own:true,name:'Westgate Mall',title:'Westgate Mall',area:'westgate',x:-1030,y:.15,z:-20,yaw:0,clear:[],door:[0,23.4],go:[0,26.4],size:[12,3.4],blocks:[],lot:[0,0,64,46],lights:[]}];
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)

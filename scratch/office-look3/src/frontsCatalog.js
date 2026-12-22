@@ -646,6 +646,40 @@ export const FRONTS_GLB={
   },
   "tris": 17204
  },
+ "mall": {
+  "url": "assets/models/fronts/mall.glb",
+  "lod": "assets/models/fronts/mall_lod.glb",
+  "size": [
+   65.04,
+   18.625,
+   50.39
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 483394
+ },
+ "mallpylon": {
+  "url": "assets/models/fronts/mallpylon.glb",
+  "lod": "assets/models/fronts/mallpylon_lod.glb",
+  "size": [
+   10.86,
+   11.648,
+   1.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 74674
+ },
  "papi": {
   "url": "assets/models/fronts/papi.glb",
   "lod": "assets/models/fronts/papi_lod.glb",

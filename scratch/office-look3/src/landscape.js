@@ -20,6 +20,7 @@ export const EDGES={
   empirewood:[[-1226,-1266,-1158,-354,'z',36],[-907,-1266,-839,-354,'z',32],[-1226,-1266,-839,-1198,'x',44],[-1226,-422,-839,-354,'x',26]],   // the hills run to the summit (hills.js), north-west since 2026-12-22
   gotham:[[2112,-326,2182,6,'z',38],[2338,-326,2408,6,'z',38],[2112,-326,2408,-258,'x',46],[2112,-62,2408,6,'x',30]],   // Wayne Manor's hill (2026-12-22)
   airport:[[-866,60,-782,420,'z',30],[-216,176,-140,420,'z',26],[-866,322,-640,410,'x',30],[-618,322,-140,410,'x',28]],   // across the river from downtown: open to the water and along the runway
+  westgate:[[-1232,-150,-1146,180,'z',26],[-1232,-168,-880,-86,'x',30],[-1232,106,-880,186,'x',24],[-928,-150,-884,180,'z',17]],   // Westgate Mall, inside the Beltway's west side
   latveria:[[756,-2836,862,-2350,'z',62],[1038,-2836,1144,-2350,'z',62],[756,-2850,1144,-2728,'x',78],[756,-2452,1144,-2350,'x',46]],   // the valley Doom's town lies in
 };
 // what grows where: [species, share, height from, to]
@@ -35,6 +36,7 @@ export const WOODS={
     avenues:[['Empire Hills Drive','palm_royal',11,13.5,15],['Summit Lane','jacaranda_tree',6.5,8,13],['Clubhouse Road','oak_live',9,11.5,17],['Valley Road','cypress_italian',8.5,11,11]]},
   gotham:{mix:NORTH,box:[2186,-254,2334,-66],keep:[[2222,-206,2298,-104]],step:8,open:.34},
   airport:{mix:[['oak_live',.45,7,10.5],['tree_small_02',.40,5.5,8],['pine_stone',.15,9,12]],box:[-776,252,-240,316],keep:[[-732,236,-420,316],[-420,232,-370,262],[-420,268,-236,287],[-645,270,-600,318]],step:9,open:.40},
+  westgate:{mix:[['oak_live',.44,7,11],['tree_small_02',.36,5.5,8.5],['pine_stone',.12,9,12.5],['jacaranda_tree',.08,6,8]],box:[-1146,-86,-929,108],keep:[[-1096,-66,-964,66],[-968,2,-925,33]],step:8.6,open:.40},
   latveria:{mix:ALPINE,box:[866,-2726,1034,-2452],keep:[[880,-2676,1000,-2586],...TOWN_KEEP],step:7.6,open:.30},
 };
 // ---- smooth noise 0..1 from a position

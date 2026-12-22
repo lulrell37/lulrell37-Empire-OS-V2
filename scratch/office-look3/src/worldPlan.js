@@ -43,7 +43,7 @@ export const AREAS = [
   { id: 'hills', name: 'Empire Hills', sub: 'the wealthy part: gated estates on the slopes', state: 'built', color: '#ff69b4', shape: blob(-1030, -830, 430, 330, 17, .16, 16), streets: 'winding' },
   // the land between downtown, the hills and the airport is lived in, not just woods (owner, 2026-12-22: "there should be things there")
   { id: 'university', name: 'Empire University', sub: 'campus on the low hill: quad, library, dorms, stadium', state: 'planned', color: '#e6c86e', shape: blob(-440, -230, 170, 115, 41, .15), streets: 'curvy' },
-  { id: 'westgate', name: 'Westgate', sub: 'along the expressway: the mall, auto row, big-box stores, gas, diners', state: 'planned', color: '#f0a3c2', shape: blob(-1020, 20, 250, 95, 43, .14), streets: 'grid' },
+  { id: 'westgate', name: 'Westgate', sub: 'along the expressway: the mall, auto row, big-box stores, gas, diners', state: 'built', color: '#f0a3c2', shape: blob(-1020, 20, 250, 95, 43, .14), streets: 'grid' },
   { id: 'aerotech', name: 'Airport Business Park', sub: 'hotels, offices, cargo and distribution by the airport', state: 'planned', color: '#b7b0ff', shape: blob(-930, 250, 150, 85, 47, .15), streets: 'grid' },
   { id: 'vineyards', name: 'Foothill Farms & Vineyards', sub: 'the countryside under the hills: farms, a winery, a farmers market', state: 'planned', color: '#c8d96a', shape: blob(-1380, -250, 260, 140, 53, .2), streets: 'curvy' },
   { id: 'riverfront', name: 'Riverfront Park', sub: 'trails, the amphitheater and Empire Stadium on the river', state: 'planned', color: '#8fdc8f', shape: blob(-560, 0, 150, 80, 59, .2), streets: 'curvy' },
@@ -66,8 +66,8 @@ export const ROADS = [
   { name: 'Park Street Bridge', w: 2.2, bridge: true, pts: [[140, 55], [140, 100], [140, 150]] },
   { name: 'Westgate Boulevard', w: 2.6, label: true, pts: [[-215, -30], [-330, -42], [-460, -30]] },
   { name: 'Westgate Bridge', w: 2.6, bridge: true, pts: [[-460, -30], [-520, -20], [-580, -8]] },
-  { name: 'Westgate Blvd', w: 2.6, pts: [[-580, -8], [-720, 8], [-860, 14], [-1000, 14]] },
-  { name: 'Westgate Expressway', w: 3, pts: [[-215, 250], [-450, 335], [-800, 335], [-960, 160], [-1080, 20], [-1300, -110]] },
+  { name: 'Westgate Blvd', w: 2.6, pts: [[-580, -8], [-720, 8], [-860, 34], [-900, 18], [-977, 17]] },
+  { name: 'Westgate Expressway', w: 3, pts: [[-215, 250], [-450, 335], [-800, 335], [-960, 200], [-1110, 150], [-1190, 40], [-1300, -110]] },
   { name: 'Northern Highway', w: 3, pts: [[20, -215], [50, -330], [110, -560], [260, -760], [600, -980], [930, -1130], [1080, -1380], [980, -1700], [920, -1950], [900, -2200]] },
   { name: 'Hills Parkway', w: 2.2, pts: [[-205, -190], [-360, -300], [-520, -400], [-640, -470], [-700, -560], [-760, -640], [-830, -720]] },
   { name: 'Canyon Road', w: 1.5, pts: [[-1180, -720], [-1260, -560], [-1300, -430], [-1270, -250], [-1180, -120], [-1180, 150]] },
@@ -88,8 +88,8 @@ export const ROADS = [
   { name: 'Suburb Connector', w: 1.5, pts: [[0, 335], [0, 580]] },
 ];
 // commuter rail: the airport through Westgate and downtown to Eastside and the port
-export const RAIL = [ { name: 'Empire Metro · Airport Express', pts: [[-1020, 40], [-900, 230], [-620, 320], [-360, 175], [-270, 80], [-215, 0], [0, -110], [215, -120], [480, -230], [700, -250], [840, 80], [900, 400]],
-  stops: [[-1020, 40], [-360, 175], [-215, 0], [215, -120], [480, -230], [900, 400]] } ];
+export const RAIL = [ { name: 'Empire Metro · Airport Express', pts: [[-1000, 126], [-900, 230], [-620, 320], [-360, 175], [-270, 80], [-215, 0], [0, -110], [215, -120], [480, -230], [700, -250], [840, 80], [900, 400]],
+  stops: [[-1000, 126], [-360, 175], [-215, 0], [215, -120], [480, -230], [900, 400]] } ];
 // interchanges: where highways meet, drawn as a ring
 export const JUNCTIONS = [[-215, 250], [-880, 100], [-330, 480]];
 export const SEA_ROUTES = [   // dashed: ferry and flight lines
@@ -118,7 +118,7 @@ export const PINS = [
   { name: "S.T.E.P.H.A.N.I.E.'s mansion", x: -991, z: -747, state: 'built', icon: '🔬' },
   { name: 'Empire International', x: -515, z: 250, state: 'built', icon: '✈️' },
   { name: 'Empire University', x: -440, z: -230, state: 'planned', icon: '🎓' },
-  { name: 'Westgate Mall', x: -1000, z: 10, state: 'planned', icon: '🛍️' },
+  { name: 'Westgate Mall', x: -1030, z: -20, state: 'built', icon: '🛍️' },
   { name: 'Auto row', x: -1160, z: 40, state: 'planned', icon: '🚗' },
   { name: 'Airport hotels', x: -930, z: 250, state: 'planned', icon: '🏨' },
   { name: 'Winery', x: -1400, z: -260, state: 'planned', icon: '🍇' },

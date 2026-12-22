@@ -16,7 +16,7 @@ import {CallBack} from './callback.js';import {Api} from './api.js';import {Life
 import {calendarOn} from './seasons.js';
 import {HoloTable} from './holotable.js';
 import * as Locks from './locks.js';
-import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {plantLandscape} from './landscape.js';import {AirTraffic} from './airport.js';import {airportLights,stalls} from './airportPlan.js';import {FLIGHTS_OUT} from './airportIn.js';import {FrontsKit,STANDS} from './fronts.js';import {LampPools} from './lampPools.js';import {latveriaLights} from './latveriaTown.js';import {LifeUI} from './lifeui.js';
+import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {plantLandscape} from './landscape.js';import {AirTraffic} from './airport.js';import {airportLights,stalls} from './airportPlan.js';import {FLIGHTS_OUT} from './airportIn.js';import {SHOPS,FOODS,FILMS} from './mallIn.js';import {westgateLights,lotCars} from './westgatePlan.js';import {FrontsKit,STANDS} from './fronts.js';import {LampPools} from './lampPools.js';import {latveriaLights} from './latveriaTown.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';import {startKtx} from './ktx.js';import {startKeep} from './keep.js';startKeep(window.__PACK);
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
@@ -103,7 +103,7 @@ const land=plantLandscape({net:NET,nav:world.nav,spots:[...Object.values(AREAS).
 const treeFit=fitTrees(TREE_LOTS,(x,z)=>!onRoad(NET,x,z));
 const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:SHADOWS,areaOf:areaAt});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
-const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});cars.warm=street.warm=warmObjs;cars.sim.keepClear=[{x:GARAGE.door[0],z:GARAGE.door[1],r:3.2,reach:16},...venueProps().filter(p=>p.model==='schoolbus').map(p=>({x:p.x,z:p.z,r:5.6,reach:0}))];cars.sim.parkedOn.clear();const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const air=new AirTraffic(fronts);cars.sim.lots=[{id:'airport',cx:-515,cz:306,full:.46,spots:stalls()}];const neon=new NeonKit(scene,{world});const pools=new LampPools(scene,[...(street.items.street_lamp||[]).map(l=>({x:l.x+l.meta.lampDir[0]*2,y:l.y+.03,z:l.z+l.meta.lampDir[1]*2,r:11,k:7})),...latveriaLights(),...venueLights(),...airportLights()],{areaOf:areaAt,hdr:()=>post.on&&!post.failed});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);merge.warm=l=>warmObjs(l,4000,true);
+const cars=new Cars(scene,mobile?200:560,mobile);const street=new StreetKit(scene,{world,net:NET,traffic:cars.sim});cars.warm=street.warm=warmObjs;cars.sim.keepClear=[{x:GARAGE.door[0],z:GARAGE.door[1],r:3.2,reach:16},...venueProps().filter(p=>p.model==='schoolbus').map(p=>({x:p.x,z:p.z,r:5.6,reach:0}))];cars.sim.parkedOn.clear();const marina=new Marina(scene);const fronts=new FrontsKit(scene,{nav:world.nav});const air=new AirTraffic(fronts);cars.sim.lots=[{id:'airport',cx:-515,cz:306,full:.46,spots:stalls()},{id:'westgate',cx:-1030,cz:43,full:.52,spots:lotCars()}];const neon=new NeonKit(scene,{world});const pools=new LampPools(scene,[...(street.items.street_lamp||[]).map(l=>({x:l.x+l.meta.lampDir[0]*2,y:l.y+.03,z:l.z+l.meta.lampDir[1]*2,r:11,k:7})),...latveriaLights(),...venueLights(),...airportLights(),...westgateLights()],{areaOf:areaAt,hdr:()=>post.on&&!post.failed});const bridges=new Bridges(scene);const STREET_ROOTS=scene.children.slice(_n1);const merge=new Merge(scene,{on:q.get('merge')!=='0'&&canMerge(renderer)});canvas.addEventListener('webglcontextrestored',()=>merge.restored());merge.watch(cars.group,street.group,marina.group,fronts.group,neon.group,bridges.group);merge.warm=l=>warmObjs(l,4000,true);
 // S.C.O.U.T. and P.U.L.S.E. with laptops, walking the office floor (owner, 2026-12-13: "put Scout and Pulse back in the office")
 const _nW=scene.children.length;const walkers=new Walkers(scene,office.nav,makeFigure,{y:OFFY,mode:'office',spots:[[14,-20],[20,-24],[26,-20],[32,-24],[36,-20],[14,-31],[22,-28],[30,-31],[36,-28],[25,-26]]});
 const WALKER_ROOTS=scene.children.slice(_nW);const jobs=new JobSim(q.has('pretendjobs'));
@@ -565,7 +565,7 @@ function stairBoxes(s){const out=[[s.x-.7,0,s.z-.7,s.x+.7,2.4,s.z+.7]];if(!s.fli
   return out;}
 // Using a fixture, Sims-style: his character plays it (sits on the toilet, stands in the shower scrubbing, washes at the sink,
 // steps into a public restroom out of sight) while the clock moves on, then the need fills (life.js) and he steps back out.
-function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();if(u.venue){(key[0]==='h'?hospitalAct:key.startsWith('sc')?schoolAct:key.startsWith('ap')?airportAct:precinctAct)(it,key);return onDone&&onDone();}
+function useFixture(it,key=it.use,onDone){const u=USES[key];if(!u||busy)return onDone&&onDone();if(u.venue){(key[0]==='h'?hospitalAct:key.startsWith('sc')?schoolAct:key.startsWith('ap')?airportAct:key.startsWith('ml')?mallAct:precinctAct)(it,key);return onDone&&onDone();}
   if(u.web){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);life.fill(u.fx,u.moodlet);playAct(player,'use',1.2);return ui.openBrowser('Computer');}
   busy=true;closeDialogue();const pl=u.play||{},sx=P.x,sz=P.z;P.path=null;P.onArrive=null;
   P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
@@ -813,7 +813,7 @@ const TRAVEL={
   studio:{mode:'city',x:-25,z:-6.4,yaw:Math.PI,label:'The Studio'},
   police:atVenue('police','Police precinct'),hospital:atVenue('hospital','Empire General Hospital'),elementary:atVenue('elementary','Riverside Elementary'),high:atVenue('high','Empire High School'),
   midtown:{mode:'city',...AREAS.midtown.entry,label:'Midtown'},
-  airport:{...atVenue('airport','Empire International')},
+  airport:{...atVenue('airport','Empire International')},mall:atVenue('mall','Westgate Mall'),westgate:{mode:'city',...AREAS.westgate.entry,label:'Westgate'},
   suburbs:{mode:'city',...AREAS.suburbs.entry,label:'The Suburbs'},
   home:{mode:'city',x:PENT.door[0],z:PENT.door[1]+2.4,yaw:0,label:'Your penthouse'},
   dion:{mode:'city',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1]-2.4,yaw:0,label:"Dion's house"},
@@ -982,6 +982,20 @@ function airportAct(it,key){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'
   if(key==='apdesk'||key==='apgate'){if(!B)return say('Gate agent','You will need a boarding pass first: the desks or the kiosks in the departures hall.');if(!B.clear)return say('Gate agent','I need you through security first, Mr. Burrus.');
     if(g!==F.gate)return say('Gate agent',`This is gate ${g}. Your flight to ${F.city} leaves from gate ${F.gate}.`);
     return openDialogue({who:'Gate agent',text:`${F.no} to ${F.city} is boarding. Seat 1A, Mr. Burrus.`,options:[{label:'🛫 Board the plane',k:'board'},{label:'Not yet',end:true}]},op=>{if(op.k==='board')later(()=>{boardingPass=null;goArea({...TRAVEL[F.to],label:TRAVEL[F.to].label},{msg:`🛬 ${F.no} has landed in ${F.city}.`});},250);return{text:'Welcome aboard.',opts:[]};});}}
+// ---- the mall: everything on the shelves is for sale (mallIn.js SHOPS); what he buys is his, kept with his save
+let filmTicket=null;
+function mallAct(it,key){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1);const s=play.sim,me=s.me,own=()=>{const p=s.s.people[me];return p.things||(p.things=[]);},done=[{label:'Thanks',end:true}],usd=n=>'$'+(Number.isInteger(n)?n.toLocaleString():n.toFixed(2)),say=(who,text,label='Thanks')=>openDialogue({who,text,options:[{label,end:true}]},()=>({text:''}));
+  const joy={style:8,gem:14,tech:14,sport:9,toy:9,book:6,home:8,gift:8},shop=SHOPS[key],food=FOODS[key];
+  if(shop){const list=()=>[...shop.goods.map(([n,c],i)=>({label:`${n} · ${usd(c)}`,k:'b'+i})),{label:'Just looking',end:true}];
+    return openDialogue({who:shop.who,text:`${shop.line} You have ${usd(Math.round(s.cash(me)))}.`,options:list()},op=>{const [n,c,k]=shop.goods[Number(op.k.slice(1))],L=own(),had=L.find(t=>t.n===n);
+      if(!s.spend(me,c))return{text:`Declined. It is ${usd(c)} and you have ${usd(Math.round(s.cash(me)))}.`,opts:list()};if(had)had.q=(had.q||1)+1;else L.push({n,k,p:c,at:s.now()});life.fill({fun:joy[k]||6});s.save();
+      return{text:`${n}${had?`, your number ${had.q}`:''}. That is ${usd(c)}, wrapped and in a bag. ${usd(Math.round(s.cash(me)))} left.`,opts:list()};});}
+  if(food){const list=()=>[...food[1].map(([n,c],i)=>({label:`${n} · ${usd(c)}`,k:'f'+i})),{label:'Nothing, thanks',end:true}];
+    return openDialogue({who:food[0],text:'What can we get you?',options:list()},op=>{const [n,c,h]=food[1][Number(op.k.slice(1))];if(!s.spend(me,c))return{text:`That is ${usd(c)} and the card says no.`,opts:list()};life.fill({hunger:h,fun:3,bladder:-3},'fed');s.save();playAct(player,'eat',3);return{text:`One ${n.toLowerCase()}, straight off the counter. You eat it while it is hot.`,opts:list()};});}
+  if(key==='mlpop')return openDialogue({who:'Concessions',text:'Salt, butter, or both?',options:[{label:'🍿 Popcorn · $8',k:'p'},{label:'🥤 Soda · $5',k:'d'},{label:'Nothing',end:true}]},op=>{const p=op.k==='p',c=p?8:5;if(!s.spend(me,c))return{text:'Declined.',opts:done};life.fill(p?{hunger:14,fun:4}:{hunger:3,energy:6,bladder:-10});s.save();playAct(player,p?'eat':'drink',3);return{text:p?'A bucket nobody could finish. You make a start.':'More ice than soda, as is tradition.',opts:done};});
+  if(key==='mlticket')return openDialogue({who:'Box office',text:filmTicket?`You have a ticket for ${filmTicket}. Screen one, through the door by the popcorn.`:'Three films today, all in screen one.',options:filmTicket?done:[...FILMS.map(([n,c],i)=>({label:`🎟️ ${n} · ${usd(c)}`,k:'t'+i})),{label:'Not today',end:true}]},op=>{if(!op.k)return{text:''};const [n,c]=FILMS[Number(op.k.slice(1))];if(!s.spend(me,c))return{text:`Tickets are ${usd(c)}. That card was declined.`,opts:done};s.save();filmTicket=n;return{text:`${n}. Screen one, through the door by the popcorn. Enjoy the film.`,opts:done};});
+  if(key==='mlfilm'){if(!filmTicket)return say('Usher','I will need to see a ticket. The box office is in the lobby.');const n=filmTicket;filmTicket=null;status('🎬 '+n,2600);return useFixture(it,'mlwatch');}
+  if(key==='mldir'){const up=(it.floor||0)>0;return openDialogue({who:'Directory',text:'Ground floor: Crown & Thread, Sole District and Regalia to the west; Voltage, Overtime and Toybox to the east; Burrus & Co. at the far end. Upstairs, by the escalators: Empire Cinema, Chapter One, Hearth & Home, the food court and restrooms.',options:[{label:'🛍️ What have I bought?',k:'own'},{label:'Got it',end:true}]},()=>{const L=own();return{text:L.length?L.map(t=>t.n+(t.q>1?` ×${t.q}`:'')).join(', ')+'.':'Nothing yet.',opts:done};});}}
 // ---- the schools: the office knows his children, the principal and the trophy case talk
 function schoolAct(it,key){P.yaw=Math.atan2(it.x-P.x,it.z-P.z);playAct(player,'use',1);const s=play.sim,high=venues.open&&venues.open.id==='high',done=[{label:'Thanks',end:true}],say=(who,text,label='Step back')=>openDialogue({who,text,options:[{label,end:true}]},()=>({text:''}));
   const mine=Object.values(s.s.people).filter(p=>(p.parents||[]).includes(s.me)&&!p.dead),here=mine.filter(p=>high?p.stage==='teen':p.stage==='child'),card=k=>k.kid?`${k.name}: grade ${k.kid.grade||'C'}, homework ${Math.round(k.kid.homework||0)}% done.`:`${k.name}: ${k.grad?'came up from Riverside with a '+k.grad:'enrolled'}.`;
@@ -1076,13 +1090,13 @@ $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&
   travel(dn?'dion':'home');};
 // the Places button opens the whole world on one map (owner, 2026-12-22); every place on it is a pin to tap. The list stays for the phone's Map app.
 // the map is the world plan he approved (2026-12-22). A built place's pin takes him there; a coming one says so.
-const PIN_GO={'Empire Tower':'tower','Police Precinct':'police','Empire General Hospital':'hospital','Empire International':'airport','Riverside Elementary':'elementary','Empire High':'high','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
+const PIN_GO={'Empire Tower':'tower','Police Precinct':'police','Empire General Hospital':'hospital','Empire International':'airport','Westgate Mall':'mall','Riverside Elementary':'elementary','Empire High':'high','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
   'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
 const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
 const MOVED_AT={};   // the chapel, Wayne Manor and Empire Hills are really on their spots now (2026-12-22)
-const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.midtown.box,AREAS.airport.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box,AREAS.latveria.box],go:id=>travel(id),
-  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='midtown'||a==='airport'||a==='suburbs'||a==='chapel'||a==='gotham'||a==='empirewood'||a==='latveria')return{x:P.x,z:P.z,yaw:P.yaw};
+const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.midtown.box,AREAS.airport.box,AREAS.westgate.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box,AREAS.latveria.box],go:id=>travel(id),
+  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='midtown'||a==='airport'||a==='westgate'||a==='suburbs'||a==='chapel'||a==='gotham'||a==='empirewood'||a==='latveria')return{x:P.x,z:P.z,yaw:P.yaw};
     const ids=MOVED_AT[a];if(!ids)return null;let best=ids[0],bd=1e9;for(const id of ids){const t=TRAVEL[id];const d=Math.hypot(t.x-P.x,t.z-P.z);if(d<bd){bd=d;best=id;}}
     const pin=MAP_PINS.find(q=>q.go===best);return pin?{x:pin.x,z:pin.z,yaw:P.yaw}:null;}});
 window.__worldMap=worldMap;
@@ -1305,7 +1319,7 @@ function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)retur
   openDialogue(d,op=>{if(op.k==='edit'){later(()=>openCreator(life.sims()[id]),10);return{text:'Opening Create-A-Empire SIM…',opts:[]};}
     if(op.k==='out'){life.placeSim(id,null);simPeople&&simPeople.sync(life.sims());return{text:s.name+' left the world. Find them in 📱 Phone › Create-A-Sim.',opts:[]};}return{text:''};});},1.6);}
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
-const MAP=[['city',['tower','studio']],['midtown',['hospital']],['airport',['airport']],['suburbs',['home','dion','park','elementary','high']],['empirewood',['mansion']],['gotham',['wayne','cave']],['chapel',['chapel']],['latveria',['latveria']]];
+const MAP=[['city',['tower','studio']],['midtown',['hospital']],['airport',['airport']],['westgate',['mall']],['suburbs',['home','dion','park','elementary','high']],['empirewood',['mansion']],['gotham',['wayne','cave']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
     ids.map(id=>`<div class="li" data-go="${id}">${TRAVEL[id].label}<small>${a===area?'here':'travel'}</small></div>`).join('')).join('');
   ui.wire(scr);scr.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>{ui.closePhone();travel(d.dataset.go);});};

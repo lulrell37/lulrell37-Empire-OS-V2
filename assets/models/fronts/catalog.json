@@ -1,4 +1,109 @@
 {
+  "airliner": {
+    "file": "airliner.glb",
+    "lod": "airliner_lod.glb",
+    "size": [
+      33.732,
+      11.12,
+      37.55
+    ],
+    "triangles": 40390,
+    "lodTriangles": 8885,
+    "bytes": 1492932,
+    "lodBytes": 452368,
+    "description": "twin-jet airliner, empire livery",
+    "anchors": {
+      "door": [
+        -1.95,
+        3.45,
+        14.6
+      ]
+    }
+  },
+  "airliner_b": {
+    "file": "airliner_b.glb",
+    "lod": "airliner_b_lod.glb",
+    "size": [
+      33.732,
+      11.12,
+      37.55
+    ],
+    "triangles": 40834,
+    "lodTriangles": 8983,
+    "bytes": 1520444,
+    "lodBytes": 459920,
+    "description": "twin-jet airliner, islander livery",
+    "anchors": {
+      "door": [
+        -1.95,
+        3.45,
+        14.6
+      ]
+    }
+  },
+  "apronmast": {
+    "file": "apronmast.glb",
+    "lod": "apronmast_lod.glb",
+    "size": [
+      3.181,
+      20.25,
+      3.181
+    ],
+    "triangles": 18034,
+    "lodTriangles": 3966,
+    "bytes": 530812,
+    "lodBytes": 115920,
+    "description": "apron floodlight mast",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "bagtrain": {
+    "file": "bagtrain.glb",
+    "lod": "bagtrain_lod.glb",
+    "size": [
+      1.68,
+      2.3,
+      9.265
+    ],
+    "triangles": 70232,
+    "lodTriangles": 15451,
+    "bytes": 1660764,
+    "lodBytes": 439164,
+    "description": "baggage tug and carts",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ballfield": {
+    "file": "ballfield.glb",
+    "lod": "ballfield_lod.glb",
+    "size": [
+      100.224,
+      13.59,
+      54.43
+    ],
+    "triangles": 88636,
+    "lodTriangles": 19498,
+    "bytes": 2547964,
+    "lodBytes": 872500,
+    "description": "football field and running track",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "beach_lounger": {
     "file": "beach_lounger.glb",
     "lod": "beach_lounger_lod.glb",
@@ -64,6 +169,48 @@
       ]
     }
   },
+  "bizjet": {
+    "file": "bizjet.glb",
+    "lod": "bizjet_lod.glb",
+    "size": [
+      17.469,
+      5.628,
+      19.7
+    ],
+    "triangles": 24584,
+    "lodTriangles": 5408,
+    "bytes": 935672,
+    "lodBytes": 233764,
+    "description": "private jet",
+    "anchors": {
+      "door": [
+        1.1,
+        1.4,
+        5.35
+      ]
+    }
+  },
+  "controltower": {
+    "file": "controltower.glb",
+    "lod": "controltower_lod.glb",
+    "size": [
+      17.6,
+      39.76,
+      12.45
+    ],
+    "triangles": 11278,
+    "lodTriangles": 2481,
+    "bytes": 1620752,
+    "lodBytes": 198520,
+    "description": "control tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "dune_grass": {
     "file": "dune_grass.glb",
     "lod": "dune_grass_lod.glb",
@@ -82,6 +229,27 @@
         0.0221,
         0.0003,
         -0.0824
+      ]
+    }
+  },
+  "elementary": {
+    "file": "elementary.glb",
+    "lod": "elementary_lod.glb",
+    "size": [
+      45.806,
+      12.182,
+      32.995
+    ],
+    "triangles": 179433,
+    "lodTriangles": 36141,
+    "bytes": 9009884,
+    "lodBytes": 3127320,
+    "description": "Riverside Elementary School",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },
@@ -127,6 +295,27 @@
       ]
     }
   },
+  "fueltruck": {
+    "file": "fueltruck.glb",
+    "lod": "fueltruck_lod.glb",
+    "size": [
+      2.94,
+      2.92,
+      8.36
+    ],
+    "triangles": 26312,
+    "lodTriangles": 5787,
+    "bytes": 849468,
+    "lodBytes": 185004,
+    "description": "fuel truck",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "gate_boom": {
     "file": "gate_boom.glb",
     "lod": "gate_boom_lod.glb",
@@ -169,6 +358,427 @@
       ]
     }
   },
+  "hangar": {
+    "file": "hangar.glb",
+    "lod": "hangar_lod.glb",
+    "size": [
+      47.2,
+      13.72,
+      41.395
+    ],
+    "triangles": 31024,
+    "lodTriangles": 6825,
+    "bytes": 1822828,
+    "lodBytes": 387244,
+    "description": "aircraft hangar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "highschool": {
+    "file": "highschool.glb",
+    "lod": "highschool_lod.glb",
+    "size": [
+      52.54,
+      11.382,
+      35.27
+    ],
+    "triangles": 274642,
+    "lodTriangles": 56105,
+    "bytes": 13981960,
+    "lodBytes": 4480828,
+    "description": "Empire High School",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hospital": {
+    "file": "hospital.glb",
+    "lod": "hospital_lod.glb",
+    "size": [
+      47.28,
+      27.411,
+      36.33
+    ],
+    "triangles": 345564,
+    "lodTriangles": 68296,
+    "bytes": 17297360,
+    "lodBytes": 4686252,
+    "description": "Empire General Hospital",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jetbridge": {
+    "file": "jetbridge.glb",
+    "lod": "jetbridge_lod.glb",
+    "size": [
+      4.97,
+      6.86,
+      15.94
+    ],
+    "triangles": 17992,
+    "lodTriangles": 3958,
+    "bytes": 748732,
+    "lodBytes": 184652,
+    "description": "jet bridge",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lat_arcade": {
+    "file": "lat_arcade.glb",
+    "lod": "lat_arcade_lod.glb",
+    "size": [
+      10.757,
+      17.508,
+      12.1
+    ],
+    "triangles": 24711,
+    "lodTriangles": 5436,
+    "bytes": 2466604,
+    "lodBytes": 556068,
+    "description": "Latveria: arcaded house on the square",
+    "anchors": {
+      "origin": [
+        -0.0287,
+        0.0,
+        5.483
+      ]
+    }
+  },
+  "lat_baroque": {
+    "file": "lat_baroque.glb",
+    "lod": "lat_baroque_lod.glb",
+    "size": [
+      9.134,
+      17.7,
+      12.268
+    ],
+    "triangles": 35821,
+    "lodTriangles": 7880,
+    "bytes": 1941156,
+    "lodBytes": 710932,
+    "description": "Latveria: baroque townhouse",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        5.0747
+      ]
+    }
+  },
+  "lat_barrels": {
+    "file": "lat_barrels.glb",
+    "lod": "lat_barrels_lod.glb",
+    "size": [
+      2.322,
+      0.945,
+      1.389
+    ],
+    "triangles": 4724,
+    "lodTriangles": 1038,
+    "bytes": 1166772,
+    "lodBytes": 126100,
+    "description": "Latveria: barrels and crates",
+    "anchors": {
+      "origin": [
+        -0.374,
+        0.0,
+        -0.1491
+      ]
+    }
+  },
+  "lat_cart": {
+    "file": "lat_cart.glb",
+    "lod": "lat_cart_lod.glb",
+    "size": [
+      1.85,
+      1.942,
+      4.027
+    ],
+    "triangles": 6292,
+    "lodTriangles": 1384,
+    "bytes": 1506700,
+    "lodBytes": 151092,
+    "description": "Latveria: hay cart",
+    "anchors": {
+      "origin": [
+        0.0049,
+        0.0047,
+        -0.4926
+      ]
+    }
+  },
+  "lat_cathedral": {
+    "file": "lat_cathedral.glb",
+    "lod": "lat_cathedral_lod.glb",
+    "size": [
+      17.1,
+      60.4,
+      43.479
+    ],
+    "triangles": 48727,
+    "lodTriangles": 10719,
+    "bytes": 2226820,
+    "lodBytes": 834180,
+    "description": "Latveria: the cathedral",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.0,
+        19.5394
+      ]
+    },
+    "_none": 0
+  },
+  "lat_fountain": {
+    "file": "lat_fountain.glb",
+    "lod": "lat_fountain_lod.glb",
+    "size": [
+      6.837,
+      6.168,
+      6.837
+    ],
+    "triangles": 13520,
+    "lodTriangles": 2974,
+    "bytes": 1291220,
+    "lodBytes": 187172,
+    "description": "Latveria: the lion fountain",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lat_lamp": {
+    "file": "lat_lamp.glb",
+    "lod": "lat_lamp_lod.glb",
+    "size": [
+      1.357,
+      3.68,
+      0.6
+    ],
+    "triangles": 2676,
+    "lodTriangles": 588,
+    "bytes": 381016,
+    "lodBytes": 64932,
+    "description": "Latveria: twin street lantern",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lat_oriel": {
+    "file": "lat_oriel.glb",
+    "lod": "lat_oriel_lod.glb",
+    "size": [
+      9.267,
+      16.396,
+      12.508
+    ],
+    "triangles": 30719,
+    "lodTriangles": 6758,
+    "bytes": 2528764,
+    "lodBytes": 602732,
+    "description": "Latveria: corner oriel house",
+    "anchors": {
+      "origin": [
+        -0.3666,
+        0.0,
+        4.4542
+      ]
+    }
+  },
+  "lat_rock": {
+    "file": "lat_rock.glb",
+    "lod": "lat_rock_lod.glb",
+    "size": [
+      2.707,
+      2.568,
+      2.199
+    ],
+    "triangles": 5120,
+    "lodTriangles": 1126,
+    "bytes": 1401892,
+    "lodBytes": 123980,
+    "description": "Latveria: castle crag boulder",
+    "anchors": {
+      "origin": [
+        0.0059,
+        0.452,
+        -0.0218
+      ]
+    }
+  },
+  "lat_rock_b": {
+    "file": "lat_rock_b.glb",
+    "lod": "lat_rock_b_lod.glb",
+    "size": [
+      2.536,
+      3.784,
+      2.195
+    ],
+    "triangles": 5120,
+    "lodTriangles": 1126,
+    "bytes": 1395728,
+    "lodBytes": 120840,
+    "description": "Latveria: tall castle crag boulder",
+    "anchors": {
+      "origin": [
+        0.019,
+        0.5699,
+        0.0643
+      ]
+    }
+  },
+  "lat_stall": {
+    "file": "lat_stall.glb",
+    "lod": "lat_stall_lod.glb",
+    "size": [
+      3.101,
+      2.764,
+      1.973
+    ],
+    "triangles": 19230,
+    "lodTriangles": 4230,
+    "bytes": 1714056,
+    "lodBytes": 330072,
+    "description": "Latveria: greengrocer stall",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0141,
+        -0.1334
+      ]
+    }
+  },
+  "lat_stall_b": {
+    "file": "lat_stall_b.glb",
+    "lod": "lat_stall_b_lod.glb",
+    "size": [
+      3.101,
+      2.764,
+      1.973
+    ],
+    "triangles": 21108,
+    "lodTriangles": 4642,
+    "bytes": 2575112,
+    "lodBytes": 326368,
+    "description": "Latveria: baker and cheesemonger stall",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0141,
+        -0.1334
+      ]
+    }
+  },
+  "lat_statue": {
+    "file": "lat_statue.glb",
+    "lod": "lat_statue_lod.glb",
+    "size": [
+      3.4,
+      5.796,
+      3.4
+    ],
+    "triangles": 29212,
+    "lodTriangles": 6425,
+    "bytes": 1485660,
+    "lodBytes": 252600,
+    "description": "Latveria: the statue of Doom",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lat_tavern": {
+    "file": "lat_tavern.glb",
+    "lod": "lat_tavern_lod.glb",
+    "size": [
+      11.459,
+      13.539,
+      12.034
+    ],
+    "triangles": 34554,
+    "lodTriangles": 7601,
+    "bytes": 2526160,
+    "lodBytes": 657320,
+    "description": "Latveria: the Krone tavern",
+    "anchors": {
+      "origin": [
+        -0.0295,
+        0.0,
+        4.0672
+      ]
+    }
+  },
+  "lat_timber": {
+    "file": "lat_timber.glb",
+    "lod": "lat_timber_lod.glb",
+    "size": [
+      8.683,
+      14.99,
+      12.833
+    ],
+    "triangles": 29074,
+    "lodTriangles": 6396,
+    "bytes": 2564212,
+    "lodBytes": 578396,
+    "description": "Latveria: oak-framed merchant house",
+    "anchors": {
+      "origin": [
+        0.0022,
+        0.0,
+        4.3667
+      ]
+    }
+  },
+  "lat_well": {
+    "file": "lat_well.glb",
+    "lod": "lat_well_lod.glb",
+    "size": [
+      3.17,
+      3.785,
+      2.705
+    ],
+    "triangles": 9718,
+    "lodTriangles": 2137,
+    "bytes": 1860288,
+    "lodBytes": 381972,
+    "description": "Latveria: castle courtyard well",
+    "anchors": {
+      "origin": [
+        -0.035,
+        -0.0025,
+        -0.0
+      ]
+    }
+  },
   "lifeguard_tower": {
     "file": "lifeguard_tower.glb",
     "lod": "lifeguard_tower_lod.glb",
@@ -191,6 +801,111 @@
     },
     "mountedAt": -0.25,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "mall": {
+    "file": "mall.glb",
+    "lod": "mall_lod.glb",
+    "size": [
+      65.04,
+      18.625,
+      50.39
+    ],
+    "triangles": 483394,
+    "lodTriangles": 104388,
+    "bytes": 19322304,
+    "lodBytes": 6622860,
+    "description": "westgate mall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mallpylon": {
+    "file": "mallpylon.glb",
+    "lod": "mallpylon_lod.glb",
+    "size": [
+      10.86,
+      11.648,
+      1.6
+    ],
+    "triangles": 74674,
+    "lodTriangles": 14484,
+    "bytes": 2586404,
+    "lodBytes": 966216,
+    "description": "mall road sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "papi": {
+    "file": "papi.glb",
+    "lod": "papi_lod.glb",
+    "size": [
+      10.24,
+      0.835,
+      1.24
+    ],
+    "triangles": 10640,
+    "lodTriangles": 2340,
+    "bytes": 781764,
+    "lodBytes": 109520,
+    "description": "glide path lights",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "playground": {
+    "file": "playground.glb",
+    "lod": "playground_lod.glb",
+    "size": [
+      23.015,
+      4.93,
+      14.844
+    ],
+    "triangles": 61588,
+    "lodTriangles": 13549,
+    "bytes": 2312912,
+    "lodBytes": 857468,
+    "description": "school playground",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "precinct": {
+    "file": "precinct.glb",
+    "lod": "precinct_lod.glb",
+    "size": [
+      30.2,
+      17.2,
+      19.96
+    ],
+    "triangles": 201386,
+    "lodTriangles": 39957,
+    "bytes": 9299164,
+    "lodBytes": 3007948,
+    "description": "Empire City Police, 1st Precinct",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
   },
   "restroom": {
     "file": "restroom.glb",
@@ -234,6 +949,69 @@
       ]
     }
   },
+  "roadsign": {
+    "file": "roadsign.glb",
+    "lod": "roadsign_lod.glb",
+    "size": [
+      17.3,
+      7.145,
+      0.9
+    ],
+    "triangles": 19544,
+    "lodTriangles": 4299,
+    "bytes": 878412,
+    "lodBytes": 164028,
+    "description": "airport road sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rwylight": {
+    "file": "rwylight.glb",
+    "lod": "rwylight_lod.glb",
+    "size": [
+      0.32,
+      0.395,
+      0.312
+    ],
+    "triangles": 294,
+    "lodTriangles": 64,
+    "bytes": 7828,
+    "lodBytes": 3612,
+    "description": "runway edge light",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "schoolbus": {
+    "file": "schoolbus.glb",
+    "lod": "schoolbus_lod.glb",
+    "size": [
+      10.96,
+      3.197,
+      3.14
+    ],
+    "triangles": 118025,
+    "lodTriangles": 25964,
+    "bytes": 2610296,
+    "lodBytes": 758620,
+    "description": "yellow school bus",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "studio_front": {
     "file": "studio_front.glb",
     "lod": "studio_front_lod.glb",
@@ -252,6 +1030,48 @@
         -0.1643,
         0.0,
         -3.71
+      ]
+    }
+  },
+  "taxilight": {
+    "file": "taxilight.glb",
+    "lod": "taxilight_lod.glb",
+    "size": [
+      0.32,
+      0.395,
+      0.312
+    ],
+    "triangles": 294,
+    "lodTriangles": 64,
+    "bytes": 7832,
+    "lodBytes": 3616,
+    "description": "taxiway edge light",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "terminal": {
+    "file": "terminal.glb",
+    "lod": "terminal_lod.glb",
+    "size": [
+      150.9,
+      14.945,
+      37.09
+    ],
+    "triangles": 72718,
+    "lodTriangles": 15996,
+    "bytes": 3387924,
+    "lodBytes": 959324,
+    "description": "airport terminal",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },
@@ -298,5 +1118,26 @@
     },
     "mountedAt": -0.3,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "windsock": {
+    "file": "windsock.glb",
+    "lod": "windsock_lod.glb",
+    "size": [
+      4.069,
+      6.45,
+      1.0
+    ],
+    "triangles": 3768,
+    "lodTriangles": 828,
+    "bytes": 708548,
+    "lodBytes": 89476,
+    "description": "windsock",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
   }
 }

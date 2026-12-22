@@ -394,6 +394,7 @@ function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S),d=e.d,n=S.steps||16,r
   const F=[d[0],0,d[1]];
   const at=(along,y,across)=>[X(S.x+d[0]*along+side[0]*across),fy+y,Z(S.z+d[1]*along+side[2]*across)];
   const treadMat=S.tread||'floor:oak',tile=tileOf(treadMat);
+  if(!S.bare){   // bare: an escalator (mallIn.js), its own model stands there
   for(let i=0;i<n;i++){const a0=i*run,y=(i+1)*riser;
     // tread: 40 mm with a bullnose overhanging the riser by 25 mm; riser board below it (painted)
     const T=[[-.025,-.04],[a0===0?0:0,-.04]];void T;
@@ -415,7 +416,7 @@ function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S),d=e.d,n=S.steps||16,r
       for(const aa of[a0+.1,a1-.1])for(const dy of[.18,.62]){const yy=aa/run*riser+.08+dy,pin=new THREE.CylinderGeometry(.018,.018,.06,16),P=at(aa,yy,off-s*.03);
         g.add('chrome',pin,new THREE.Matrix4().makeBasis(new THREE.Vector3(...F),new THREE.Vector3(...side),new THREE.Vector3(0,1,0)).setPosition(P[0],P[1],P[2]));}}
     const h0=.95,c0=at(-.2,h0-.0,off),c1=at(n*run+.2,rise+h0,off);
-    g.sweep('steel',c0,c1,side,[0,1,0],roundProf(.022,14),{closed:true,caps:true});}
+    g.sweep('steel',c0,c1,side,[0,1,0],roundProf(.022,14),{closed:true,caps:true});}}
   // nav: the flight is not walkable on either floor (the tap points carry him up and down)
   const x0=Math.min(S.x,S.x+d[0]*e.len)-Math.abs(side[0])*w/2-.15,x1=Math.max(S.x,S.x+d[0]*e.len)+Math.abs(side[0])*w/2+.15;
   const z0=Math.min(S.z,S.z+d[1]*e.len)-Math.abs(side[2])*w/2-.15,z1=Math.max(S.z,S.z+d[1]*e.len)+Math.abs(side[2])*w/2+.15;
