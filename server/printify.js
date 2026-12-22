@@ -349,16 +349,19 @@ async function draftIds() {
   const v = JSON.parse(String(await getSetting(DRAFTS_KEY, '') || '[]'));
   return Array.isArray(v) ? v.filter((x) => x && (x.id || x.title)) : [];
 }
-async function markDraft(entry) {
+// One change at a time: a reply that makes several drafts runs them side by side, and only the last used to stay on the list.
+let draftQ = Promise.resolve();
+const oneByOne = (fn) => { const run = draftQ.then(fn, fn); draftQ = run.catch(() => {}); return run; };
+const markDraft = (entry) => oneByOne(async () => {
   const list = (await draftIds()).filter((x) => !(entry.id && String(x.id) === String(entry.id)) && !(entry.title && x.title && normTitle(x.title) === normTitle(entry.title)));
   list.push(entry);
   await setSetting(DRAFTS_KEY, JSON.stringify(list.slice(-200)));
-}
-async function clearDraft(id, title = '') {
+});
+const clearDraft = (id, title = '') => oneByOne(async () => {
   const list = await draftIds();
   const next = list.filter((x) => String(x.id) !== String(id) && !(title && x.title && normTitle(x.title) === normTitle(title)));
   if (next.length !== list.length) await setSetting(DRAFTS_KEY, JSON.stringify(next));
-}
+});
 const MAX_DESIGN_BYTES = 80 * 1024 * 1024;
 async function download(url) {
   if (!/^https:\/\//i.test(String(url || ''))) throw new Error('the design has no https address to download');

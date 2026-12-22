@@ -47,20 +47,25 @@ function isBlessed(p) {
   return true;
 }
 // What a product is: shirt | hoodie | case | accessory (job #520, owner 2026-12-22: no "coming soon" typed into the page;
-// every kind on the site is there because Printify has it live). Its title decides, then Printify's own tags, then a
+// every kind on the site is there because Printify has it live). A title that ends in a product word decides, then Printify's own tags, then a
 // clothing size (S / M / L…) = shirt, anything else = accessory.
 const KIND_WORDS = [
-  ['accessory', /\b(blankets?|joggers?|sweat ?pants?|pants|shorts|leggings?|bottoms|jackets?|robes?|vests?|dress(?:es)?|skirts?|pajamas?|onesies?|swim\w*|candles?|necklaces?|bracelets?|earrings?|rings?|jewelry|towels?|slippers?|shoes|sneakers)\b/i],
+  ['accessory', /\b(blankets?|joggers?|sweat ?pants?|pants|shorts|leggings?|bottoms|jackets?|robes?|vests?|dress(?:es)?|skirts?|pajamas?|onesies?|swim\w*|candles?|necklaces?|bracelets?|earrings?|rings?|jewelry|towels?|slippers?|shoes|sneakers|(?:pencil|airpods?|laptop|glasses|cosmetic) ?cases?)\b/i],
   ['hoodie', /\b(hoodies?|hooded|sweat ?shirts?|crew ?necks? sweat\w*|pullovers?|zip[- ]?ups?)\b/i],
   ['shirt', /\b(t-?shirts?|tees?|shirts?|long ?sleeves?|tank ?tops?)\b/i],
-  ['case', /(?<!pillow[ -]?)\bcases?\b/i],
+  ['case', /(?<!(?:pillow|pencil|airpods?|laptop|glasses|cosmetic)[ -]?)\bcases?\b/i],
   ['accessory', /\b(mugs?|cups?|tumblers?|bottles?|hats?|caps?|beanies?|totes?|bags?|backpacks?|stickers?|magnets?|journals?|notebooks?|posters?|canvas|pillows?|blankets?|socks|keychains?|mouse ?pads?|accessor(?:y|ies))\b/i],
 ];
 function kindOf(p) {
-  const title = String((p && p.title) || '').trim();
-  for (const [k, re] of KIND_WORDS) if (re.test(title)) return k;
+  const title = String((p && p.title) || '').replace(/[\s,|(–—-]*\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown)\)?\s*$/i, '').trim();
+  // The LAST product word is what it is ("Hoodie Season Tee" is a tee, "Hooded Blanket" a blanket). One in the middle can be
+  // part of the design ("In Case You Forgot", "My Cup Runneth Over"), so there Printify's own tags are asked first.
+  let last = null;
+  for (const [k, re] of KIND_WORDS) for (const m of title.matchAll(new RegExp(re.source, 'gi'))) { const end = m.index + m[0].length; if (!last || end > last.end) last = { k, end }; }
+  if (last && last.end === title.length) return last.k;
   const tags = (Array.isArray(p && p.tags) ? p.tags : []).map(String);
   for (const [k, re] of KIND_WORDS) if (tags.some((t) => re.test(t))) return k;
+  if (last) return last.k;
   const sizes = (Array.isArray(p && p.options) ? p.options : []).filter((o) => /size/i.test(String(o.type || o.name || ''))).flatMap((o) => o.values || []);
   return sizes.some((v) => /^(x{0,3}s|s|m|l|x{1,3}l|[2-6]xl|small|medium|large)$/i.test(String(v.title || '').trim())) ? 'shirt' : 'accessory';
 }
@@ -285,7 +290,7 @@ function merge(sh, prods, copy) {
 const COLOR_WORDS = /\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|heather|tee|t-?shirt|shirt|unisex|heavy|cotton|version|edition|back|front|print)\b/gi;
 const designKey = (t) => String(t || '').toLowerCase().replace(/^blessed\s+visionary\b/i, '').replace(COLOR_WORDS, ' ').replace(/[^a-z0-9:]+/g, ' ').trim();
 const cleanTitle = (t) => String(t || '').replace(/\s*[-–—|(]\s*(white|black|gr[ae]y|pink|green)\b[^)]*\)?\s*$/i, '').replace(/\s+(white|black|gr[ae]y)\s+tee$/i, '')
-  .replace(/\s+(white|black|gr[ae]y)$/i, '').replace(/\s+(?:white|black|gr[ae]y)(\s+\w+)$/i, '$1').trim(); // the card lists its colors itself
+  .replace(/\s+(white|black|gr[ae]y)$/i, '').replace(/\s+(?:white|black|gr[ae]y|navy|red|blue|cream)(\s+[\w-]+)$/i, (m, w) => (KIND_WORDS.some(([, re]) => re.test(w)) ? w : m)).trim(); // the card lists its colors itself
 function unlisted(shirts, all) {
   const used = new Set();
   for (const sh of shirts) for (const { p } of productsFor(sh, all)) used.add(String(p.id));

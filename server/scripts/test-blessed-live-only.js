@@ -35,6 +35,8 @@ for (const [t, want] of [['Blessed Visionary Mark 11:24 Tee', 'shirt'], ['Blesse
   ['Mark 11:24 Mountain Case', 'case'], ['Blessed Visionary Doves Fly iPhone Case', 'case'], ['Mark 11:24 Mountain Case for iPhone 17', 'case'], ['Blessed Visionary Hoodie', 'hoodie'], ['Blessed Visionary Doves Fly Hooded Sweatshirt', 'hoodie'],
   ['Blessed Visionary Mug', 'accessory'], ['Blessed Visionary Dad Hat', 'accessory'], ['Blessed Visionary Pillow Case', 'accessory'],
   ['Blessed Visionary Doves Fly Joggers', 'accessory'], ['Blessed Visionary Basic Shorts', 'accessory'], ['Blessed Visionary Hooded Blanket', 'accessory'], ['Blessed Visionary Jacket', 'accessory'], ['Blessed Visionary Mark 11:24 Candle', 'accessory']]) assert.strictEqual(k(t), want, t);
+for (const [t, want] of [['Let Freedom Ring Tee', 'shirt'], ['Candle in the Dark Tee', 'shirt'], ['Robe of Righteousness Tee Black', 'shirt'], ['My Cup Runneth Over', 'shirt'], ['In Case You Forgot', 'shirt'], ['Hoodie Season Tee', 'shirt'], ['Pencil Case', 'accessory'], ['AirPods Case', 'accessory']]) assert.strictEqual(k(`Blessed Visionary ${t}`, { tags: ['T-shirts'] }), want, t);
+for (const [t, want] of [['Black Excellence', 'Black Excellence'], ['The Black Sheep', 'The Black Sheep'], ['Grey Area', 'Grey Area'], ['Lion Navy Hoodie', 'Lion Hoodie'], ['Lion Black Tee', 'Lion']]) assert.strictEqual(S.unlisted([], [P('t', `Blessed Visionary ${t}`)])[0].sh.title, `Blessed Visionary ${want}`);
 assert.strictEqual(k('Blessed Visionary Dove Logo', { tags: ['Hoodies', 'DTG'] }), 'hoodie', "a title that doesn't say: Printify's tags do");
 assert.strictEqual(k('Blessed Visionary Dove Logo', { options: [{ type: 'size', values: [{ id: 1, title: '9oz' }] }] }), 'accessory');
 
