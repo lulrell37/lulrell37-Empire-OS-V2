@@ -108,6 +108,8 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
     a black-and-white organic-pattern rug on the birch floor.
   - Jackie's look (the woman in the kitchen picture): long wavy red hair with darker roots, curvy full figure, a sleeve
     tattoo on her right arm, black cropped tee, black leggings, black boots, red bag, gold necklace. Use as her reference.
+  - He confirmed (2026-12-22): that is Jackie; the hairstyle changes, the right-arm sleeve tattoo and her curvy figure stay. Don't
+    rebuild her yet: people come later, the foundation (places, homes, systems) first. He has a clearer picture for when we do.
 
 ## 0d. Dion's mansion and swimming (owner, 2026-12-22)
 
