@@ -124,6 +124,13 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       await until(() => g.run(`return document.getElementById('tourdlg').classList.contains('ready')`), 90000, 'the live city'); await wait(300); await until(async () => !(await bad()).length, 5000, `${w}x${h}: names in the live city`);
       assert.deepStrictEqual(g.errors, []);
     }
+    // a finger on a building right beside another place's name opens the building, not the name (phones move a tap onto the nearest link)
+    for (const live of [false, true]) for (const [x, y, page] of [[251, 430, 'networking'], [205, 390, 'lets-do-business'], [165, 430, 'financial-literacy']]) {
+      const g = await open(390, 844); await g.go('#tour'); await until(() => g.run(`return document.querySelectorAll('.tlabel').length===13`), 5000, 'the map');
+      if (live) { await until(() => g.run(`return document.getElementById('tourdlg').classList.contains('ready')`), 90000, 'the live city'); await wait(250); }
+      const under = await g.run(`return !!document.elementFromPoint(${x},${y}).closest('a')`); if (under) { console.log(`(a name is on ${x},${y} here)`); continue; }
+      await g.tap(x, y); await g.landed(`/${page}.html`).catch(async () => { throw new Error(`${live ? 'live' : 'picture'} ${x},${y}: wanted ${page}, got ${await g.url()}`); });
+    }
     console.log('PASS the map on five more screen shapes');
     console.log('empire site in a browser: all checks passed'); done(0);
   } catch (e) { console.error('FAIL', e.stack); done(1); }

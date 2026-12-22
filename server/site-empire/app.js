@@ -188,12 +188,18 @@
     window.addEventListener('resize', function () { if (tour.open) fitStill(); });
     var down = null;
     tour.querySelector('.tourstage').addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY }; }, true);
+    // Where the finger really was decides: a phone moves a tap onto the nearest link, so a building beside another
+    // place's name used to open that place.
     tour.querySelector('.tourstage').addEventListener('click', function (e) {
-      if (tour.classList.contains('ready') || e.target.closest('a')) return; // the live city takes its own taps
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return; // a drag isn't a tap
-      var id = inPicture(e.clientX, e.clientY), a = id && tour.querySelector('.tourlist a[data-b="' + id + '"]');
-      if (a) location.href = a.href;
-    });
+      if (!e.detail || !down) return; // a keyboard press on a name: the link itself
+      var on = document.elementFromPoint(down.x, down.y), name = e.target.closest('a'), live = tour.classList.contains('ready') && city;
+      if (name && on && on.closest('a')) return; // on a name
+      if (live && !name) return; // the live city takes its own taps
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) { e.preventDefault(); return; } // a drag isn't a tap
+      if (live) { if (city.tap(down.x, down.y)) e.preventDefault(); return; }
+      var id = inPicture(down.x, down.y), a = id && tour.querySelector('.tourlist a[data-b="' + id + '"]');
+      if (a) { e.preventDefault(); location.href = a.href; }
+    }, true);
     tour.querySelectorAll('.tourlist a[data-b]').forEach(function (a) {
       a.addEventListener('mouseenter', function () { if (city) city.hover(a.getAttribute('data-b')); });
       a.addEventListener('mouseleave', function () { if (city) city.hover(null); });
