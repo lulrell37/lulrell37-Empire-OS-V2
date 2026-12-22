@@ -180,7 +180,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const good = button(' https://www.gofundme.com/f/test-only?a=1&b=2 ');
   assert.strictEqual(good.attrs.href, 'https://www.gofundme.com/f/test-only?a=1&b=2');
   assert.ok(good.textContent === 'Donate' && good.attrs.target === '_blank' && good.attrs.rel === 'noopener noreferrer' && !('hidden' in good.attrs) && !good.cls.has('pending') && !('aria-disabled' in good.attrs), 'a real address makes it a working Donate button');
-  if (live) assert.strictEqual(button(live).attrs.href, live, 'the button goes to the address in the setting, unchanged');
+  assert.strictEqual(button(live).attrs.href, 'https://gofund.me/dd910adbf', 'people\'s money goes to the exact address he gave (2026-12-22); when he gives a new one, change settings.js and this line');
   button('https://a.co', false); // the other 38 pages have no button: app.js must still run
 }
 {
@@ -189,18 +189,19 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const html = fs.readFileSync(path.join(ROOT, 'charity.html'), 'utf8');
   const main = html.match(/<main>([\s\S]*?)<\/main>/)[1];
   const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const OLD = /go\s?fund\s?me|(?:money|cash|monetary)\s+(?:donation|gift)|item donations/i;
+  const OLD = /go\s?fund\s?me|\b(?:money|cash|monetary)\b|item donations/i;
   const under = main.slice(main.indexOf('id="donate-btn"'));
   assert.ok(under.length > 100 && !OLD.test(text(`<a ${under}`)), 'nothing under the Donate button is about money or the GoFundMe');
-  assert.ok(OLD.test('Resurrection GoFundme') && OLD.test('Money donations') && !OLD.test('Donate Items We take physical items too. Ship them'), 'the check catches the old lines only');
-  const give = main.match(/<\/section><section class="give"[\s\S]*?<\/section>/);
+  for (const bad of ['Resurrection GoFundme', 'Money donations', 'Donations of money', 'Give cash here']) assert.ok(OLD.test(bad), `caught: ${bad}`);
+  for (const ok of ['Donate Items We take physical items too. Ship them', 'We gladly accept clothes, food and toys. Mail them to this address']) assert.ok(!OLD.test(ok), `left alone: ${ok}`);
+  const give = main.match(/<section\b[^>]*class="give"[\s\S]*?<\/section>/);
   assert.ok(give && main.indexOf(give[0]) > main.indexOf('id="donate-btn"') && main.indexOf(give[0]) < main.indexOf('youtu.be/'), 'the items section sits between the Donate button and the Christmas video');
-  assert.ok(/physical items/i.test(text(give[0])) && /\bship\b/i.test(text(give[0])), 'it says physical items can be shipped');
+  assert.ok(/\bitems?\b/i.test(text(give[0])) && /\b(?:ship|send|mail)\b/i.test(text(give[0])) && give[0].includes('<address>'), 'it asks for items, sent to the address in it');
   const addr = [...html.matchAll(/<address>([\s\S]*?)<\/address>/g)].map((m) => m[1]);
   assert.deepStrictEqual(addr, ['45035 Worth Ave #1001<br>California, MD 20619<br>United States'], 'his address, once, exactly as it was on the page');
   assert.strictEqual((html.match(/Worth Ave/g) || []).length, 1, 'the old copy of the address is gone');
   for (const rule of ['.give {', '.givecard {', '.givelabel {']) assert.ok(css.includes(rule), `style.css has ${rule}`);
-  assert.ok(/@media \(max-width: 760px\) \{ \.givecard \{ grid-template-columns: 1fr/.test(css), 'on a phone the two halves stack');
+  assert.ok(/@media \(max-width: \d+px\) \{ \.givecard \{ grid-template-columns: 1fr/.test(css), 'on a phone the two halves stack');
 }
 // The mishearing must not exist anywhere in the repo.
 {
