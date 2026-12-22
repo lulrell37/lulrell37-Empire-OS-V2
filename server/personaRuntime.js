@@ -705,16 +705,17 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF', 'MONEY_STATUS']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF', 'MONEY_STATUS']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
     if (name === 'RELAY_TO') { const id = resolvePersonaId(String(arg || '').split('|')[0]); track.step(`Relay → ${id && ROSTER[id] ? ROSTER[id].name : 'a teammate'}`); }
+    else if (name === 'OPEN_SITE') track.step('Opening the site');
     else if (name === 'BROWSE') track.step('Browsing');
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 // Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
 async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START', askedBy = '' } = {}) {
   const W = require('./workers');
@@ -804,6 +805,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'WOKE_READ' && ['ara', 'woke'].includes(persona)) {
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
+      }
+      if (name === 'OPEN_SITE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) { // looks only, so a question may use it
+        try { const r = await require('./openSite').open(arg, persona); if (sink && sink.media) sink.media.push(...r.media); return r.text; }
+        catch (e) { console.error('open site failed:', e.message); return `OPEN_SITE failed: ${e.message}. Nothing was opened.`; }
       }
       if (name === 'BROWSE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) {
         try {
@@ -2337,7 +2342,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
-  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {

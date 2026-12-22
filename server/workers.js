@@ -657,6 +657,7 @@ function photosIn(text) {
   return [...new Set([...String(text || '').matchAll(PHOTO_REFS)].map((m) => m[1].toLowerCase()).filter((n) => PHOTO_NAME.test(n)))].slice(0, 30);
 }
 const JOB_FILES_HOW = `
+[ANY SITE THAT WON'T LOAD FROM THIS COMPUTER: some sites turn GitHub's computers away. Open it from Mr. Burrus's own server instead: node scripts/jarvis-tool.js '[OPEN_SITE: https://…]' says whether it opens and what is on it. Never report a link as unconfirmed, or ask him to tap it, without trying that.]
 
 [FILES FOR HIS EYES: any image, screenshot, render, video or other file you want Mr. Burrus to SEE goes to his Google Drive, never to GitHub: no release, no commit, no artifact (the repo may be public). Upload each with: node scripts/job-upload.js <file> [more files] — it prints each file's Drive link (they land in My Drive › Empire OS Job Files › this job's title, private). Put every link in your report and name the folder. If the upload fails, say so in the report; do not fall back to GitHub for media. (Same thing by hand: curl -fsS -X POST -H "x-worker-token: $WORKER_TOOLS_TOKEN" --data-binary @<file> "$EMPIRE_URL/worker-upload/$WORKER?name=<file name>". Never print the token.) This overrides any other instruction here about putting media in a GitHub release.]
 
