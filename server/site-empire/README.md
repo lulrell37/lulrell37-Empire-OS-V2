@@ -13,8 +13,8 @@ pages 2, 5, 16, 20, 25, 29 and 46-53).
   `~/.empire-bin/site-media` and serves it. To add one: `gh release upload empire-site-media file.webp`,
   add it to `media.json`, reference it as `media/file.webp`.
 - **Forms**: every "Contact me / Apply Here / RSVP / Reserve / Secure your seat" button opens one form
-  (`app.js`); it and the footer newsletter POST to `/empire/api/form` → synced table `site_leads` +
-  a message to him from A.R.A.'s bot. The Financial Literacy page keeps its Typeform embed.
+  (`app.js`) that POSTs to `/empire/api/form` → synced table `site_leads` + a message to him from A.R.A.'s bot.
+  The footer's newsletter sign-up goes to its own list (see job #519 below).
 - **Not carried over**: Canva Pro stock pictures (they only download watermarked) — the dark texture
   `media/texture.svg` stands in for the black backgrounds; the Empire Map's stock city picture is
   replaced by a grid of links; Canva-only fonts use the closest Google Fonts (`FONT` in the generator).
@@ -74,3 +74,33 @@ different page and stays.
 `settings.js` (his GoFundMe, given 2026-12-22), and opens it in a new tab. If that is ever emptied, or isn't a full `https://`
 address, the button reads "DONATION LINK PENDING — Mr. Burrus to provide" and can't be clicked. A Canva rebuild would drop the
 button (like every other hand edit).
+
+**Physical items (job #518, 2026-12-22):** right under the Donate button, `section.give` in `charity.html` asks for items shipped to
+the address that was already on the page (typed there once, in `<address>`; one tap selects all of it). The old "Money
+donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behind the button.
+
+**2026-12-22, job #519 (his notes on the preview, his words over everything above that differs):**
+- **Header:** his TB crown logo on the left, three lines on the right that open **Home** and **Map**. Nothing else, on every page.
+  The logo is `tb-logo.webp` / `tb-logo-small.webp`: his two crown pictures and "TB" / "Tarell Burrus" drawn in his own Canva
+  fonts (Ahsing, Moontime) at the exact positions of the design. It is a picture on purpose: the fonts are Canva's, so no font file
+  is on the site.
+- **His Canva design is readable:** the `/view` address of the share link he gave on Nov 22 holds the whole design in
+  `#__bootstrap_json__` (`page.Pm.E.draft.content`). Look, never edit: that link can change the design. **A text's link is in its
+  style (`Q`)**, not on the element (`G`): `extract.py` reads only `G`, which is why the first rebuild lost ~90 links. They are
+  back (`a.lk`), checked one by one. `#page-<id>` ids were mapped by the label that uses them.
+- **Map:** opens at once. `tour-wide.webp` / `tour-tall.webp` are pictures of the live city's own first view and every label over
+  them is a link (`--wx/--wy`, `--tx/--ty` = % of the height from the middle); `start()` in `tour3d.js` models the city behind in
+  short steps and takes over unseen. If it can't run, the picture stays and works. One tap on a building or label = its page. A tap on a building of the
+  picture works too: `tour-hit.js` says which building is where. Labels step apart by themselves (`spread` in `app.js`). Changed the
+  city, the camera's first view or a place? Take the pictures (wide 2592x936 seen at 1/1.3, tall 600x1000 at 1/1.25: `look({ zoom })`),
+  the label numbers and `tour-hit.js` again. `./#tour` opens
+  it from any page; `empire-map.html` only forwards there. **Rotation kept "for now".**
+- **Newsletter:** one sign-up, daily, in the footer ("News & updates") → `newsletter_subscribers` (`server/newsletter.js`), a real
+  confirmation email from his Gmail with an unsubscribe link, and the page says "you're on the list" only when it was saved. On a
+  preview link nothing is saved or sent, and it says so. **Nothing sends the daily issue yet**: his OK on the plan comes first.
+- **Motivation Wall:** each tile is a button over its video: a tap plays it with sound and stops the others; stills are in `posters/`.
+- **Blueprint:** "Use The Blueprint" is whole and is the link, all four times: the first two go to his live Stripe checkout ($197 a
+  month), the last two to his "The Blueprint" Google Form (his design sent them to the pricing page he left out). One of his two
+  Stripe links is switched off and isn't used.
+- **Store and Remote Jobs** are flowing layouts (nothing can overlap); Remote Jobs holds the five openings on his Canva site now.
+- `node server/scripts/test-empire-site.js`, `test-empire-newsletter.js`, and in a real Chrome `test-empire-site-browser.js`.

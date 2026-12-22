@@ -215,3 +215,14 @@ CREATE TABLE IF NOT EXISTS city_npc_msgs (
   ts      bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS city_npc_msgs_thread_idx ON city_npc_msgs (thread, ts DESC);
+
+-- The Empire site's daily newsletter list (server/newsletter.js). token = the private unsubscribe link.
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  email TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'active',
+  token TEXT NOT NULL UNIQUE,
+  source TEXT,
+  confirmed_at BIGINT,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);

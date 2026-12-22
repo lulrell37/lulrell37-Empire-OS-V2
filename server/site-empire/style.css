@@ -6,24 +6,25 @@ body { margin: 0; background: var(--ink) url("media/texture.svg"); color: var(--
 a { color: inherit; }
 img, video { max-width: 100%; display: block; }
 
-/* top bar */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 10px clamp(16px, 4vw, 40px); background: rgba(8,8,8,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand img { width: 42px; height: 42px; object-fit: contain; }
-.brand span { font-family: 'Great Vibes', cursive; font-size: 26px; color: #fff; }
-.top nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
-.top nav a { font-family: 'Cinzel', serif; font-size: 14px; letter-spacing: .06em; text-decoration: none; color: var(--text); opacity: .85; }
-.top nav a:hover, .top nav a[aria-current] { color: var(--gold); opacity: 1; }
-.burger { display: none; background: none; border: 0; padding: 8px; cursor: pointer; }
-.burger i { display: block; width: 24px; height: 2px; background: #fff; margin: 5px 0; }
-@media (max-width: 1180px) {
-  .burger { display: block; }
-  .top nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch;
-    background: #0b0b0b; padding: 12px 20px 20px; border-bottom: 1px solid var(--line); gap: 4px; }
-  body.open .top nav { display: flex; }
-  .top nav a { padding: 10px 0; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.06); }
-}
+/* top bar (owner, 2026-12-22): his TB crown logo on the left, three lines on the right that open Home and Map. Nothing else. */
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px clamp(16px, 4vw, 40px); background: rgba(8,8,8,.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.brand { display: block; flex-shrink: 0; }
+.brand img { height: 92px; width: auto; }
+.burger { background: none; border: 0; padding: 10px; margin-right: -10px; cursor: pointer; }
+.burger i { display: block; width: 34px; height: 3px; border-radius: 2px; background: #fff; margin: 7px 0; transition: transform .2s, opacity .2s; }
+.burger:hover i { background: var(--gold); }
+.burger:focus-visible { outline: 2px solid var(--gold); border-radius: 8px; }
+body.open .burger i:nth-child(1) { transform: translateY(10px) rotate(45deg); }
+body.open .burger i:nth-child(2) { opacity: 0; }
+body.open .burger i:nth-child(3) { transform: translateY(-10px) rotate(-45deg); }
+.top nav { display: none; position: absolute; top: 100%; right: 0; min-width: min(260px, 100%); flex-direction: column;
+  background: #0b0b0b; border: 1px solid var(--line); border-top: 0; border-bottom-left-radius: 14px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+body.open .top nav { display: flex; }
+.top nav a { padding: 18px 28px; font: 700 20px 'Cinzel', serif; letter-spacing: .08em; text-decoration: none; color: var(--text); }
+.top nav a + a { border-top: 1px solid rgba(255,255,255,.08); }
+.top nav a:hover, .top nav a:focus-visible { color: var(--gold); background: rgba(212,175,55,.1); outline: none; }
+@media (max-width: 700px) { .brand img { height: 74px; } .top nav { left: 0; border-radius: 0; border-left: 0; border-right: 0; } }
 
 /* Sections rebuilt from Canva: on a computer every element sits where the design put
    it (positions in %, text sized off the section's width); on a phone they stack. */
@@ -35,6 +36,7 @@ section.cv { position: relative; overflow: hidden; container-type: inline-size; 
 .el.tx p.gap { height: .6em; }
 .el.md { overflow: hidden; height: auto; }
 .el.md img, .el.md video { display: block; }
+.el.sh { pointer-events: none; } /* a drawn box behind a text must never take the tap meant for a button */
 .el.sh svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .el.grp { container-type: inline-size; height: auto; }
 .el.grp .el.tx { font-size: calc(var(--fs) / var(--gw) * 100cqw); }
@@ -86,9 +88,10 @@ button.btn:hover { filter: brightness(1.25) drop-shadow(0 0 6px rgba(212,175,55,
 footer { border-top: 1px solid var(--line); background: #070707; padding: 40px clamp(16px, 4vw, 48px) 24px; }
 .fwrap { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 32px; align-items: start; }
 @media (max-width: 800px) { .fwrap { grid-template-columns: 1fr; } }
-.flogo { width: 90px; }
+.flogo { width: 110px; height: auto; }
 .motto { font-family: 'Cinzel', serif; color: var(--muted); font-size: 13px; letter-spacing: .05em; }
-.news label { display: block; font-family: 'Cinzel', serif; margin-bottom: 10px; }
+.news h2 { font-family: 'Cinzel', serif; font-size: 26px; line-height: 1.2; margin: 0 0 6px; color: #fff; }
+.news label { display: block; margin-bottom: 12px; color: var(--muted); }
 .news div { display: flex; gap: 8px; }
 input, textarea { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #333; background: #141414; color: #fff; font: inherit; }
 input:focus, textarea:focus { outline: 2px solid var(--gold); border-color: transparent; }
@@ -112,24 +115,14 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 .res-word { white-space: nowrap !important; }
 @media (max-width: 700px) { .cv > .el.tx.res-word { font-size: min(46px, 10vw); } }
 
-/* "Tarell Burrus" stays on one line next to the logo at every width; on laptop widths the
-   menu tightens up instead of pushing the name onto two lines. */
-.brand { flex-shrink: 0; }
-.brand span { white-space: nowrap; }
-.top nav { min-width: 0; }
-@media (min-width: 1181px) and (max-width: 1320px) {
-  .top nav { gap: 6px 12px; }
-  .top nav a { font-size: 12.5px; letter-spacing: .03em; }
-}
-
 /* footer: email + socials (every page) */
 .fwrap .social { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: center;
   padding-top: 18px; border-top: 1px solid rgba(255,255,255,.07); }
 .social a, .social span { color: var(--muted); text-decoration: none; font-family: 'Cinzel', serif; letter-spacing: .05em; }
 .social a:hover { color: var(--gold); }
 .social .email { font-family: "Inter", sans-serif; letter-spacing: 0; }
-.social .ig::before { content: "◎ "; }
-.social .x { opacity: .55; cursor: default; }
+.social .ig, .social .x { display: inline-flex; align-items: center; gap: 8px; }
+.social svg { width: 20px; height: 20px; fill: currentColor; }
 .lead .alt { color: var(--muted); }
 .lead .alt a { color: var(--gold); }
 
@@ -146,6 +139,17 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 .donatebtn:not(.pending):hover { filter: brightness(1.15) drop-shadow(0 0 6px rgba(212,175,55,.6)); }
 .donatebtn.pending { background: none; border: 2px dashed var(--gold); color: var(--gold); box-shadow: none; cursor: default; font-size: max(14px, calc(18 / 1366 * 100cqw)); }
 @media (max-width: 700px) { .cv > .donatebtn, .cv > .donatebtn.pending { width: auto !important; max-width: 100%; font-size: 17px; white-space: normal; } }
+/* charity: physical items, shipped to the address (a parcel and its label) */
+.give { box-sizing: border-box; max-width: 1600px; margin: 0 auto; padding: clamp(40px, 7vw, 88px) 20px; border-top: 4px solid #fff; background: radial-gradient(ellipse at top, #2a0d0b 0%, #0b0b0b 70%); }
+.givecard { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: clamp(24px, 4vw, 56px);
+  padding: clamp(24px, 4vw, 52px); border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(0,0,0,.6)); }
+.parcel { display: block; width: 60px; height: 60px; margin-bottom: 18px; fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.give h2 { font-family: 'Cinzel', serif; font-size: clamp(32px, 4.4vw, 54px); line-height: 1.1; margin: 0 0 14px; color: #fff; }
+.give p { margin: 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--text); }
+.givelabel { padding: clamp(22px, 3vw, 34px) 20px; text-align: center; border: 2px dashed var(--gold); border-radius: 10px; background: rgba(0,0,0,.45); }
+.givelabel h3 { margin: 0 0 14px; font: 700 15px 'Cinzel', serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.givelabel address { font: 700 clamp(18px, 2vw, 25px)/1.6 'Cinzel', serif; color: #fff; -webkit-user-select: all; user-select: all; }
+@media (max-width: 760px) { .givecard { grid-template-columns: 1fr; text-align: center; } .parcel { margin: 0 auto 14px; } .givelabel { padding-inline: 10px; } .givelabel address { font-size: clamp(14px, 4.6vw, 21px); } }
 .bible { padding: clamp(48px, 8vw, 96px) 20px; text-align: center; border-top: 4px solid #fff;
   background: radial-gradient(ellipse at top, #2a0d0b 0%, #0b0b0b 70%); }
 .bible .inner { max-width: 760px; margin: 0 auto; }
@@ -160,31 +164,90 @@ dialog.tour[open] { display: flex; }
 .tourhead p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .tourhead .close { position: absolute; top: 12px; right: 12px; border: 0; border-radius: 8px; background: #2a2a2a; color: #fff; padding: 8px 12px; cursor: pointer; }
 .tourstage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0b0b0b; touch-action: none; }
-.tour3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.tour3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; opacity: 0; }
+dialog.tour.ready .tour3d { opacity: 1; transition: opacity .35s; }
+/* the picture of the city's own starting view, there the moment the map opens; --k (app.js) fits it to the screen the way the live camera does */
+.tourstage { container-type: size; --k: 1; }
+.tourstill { position: absolute; inset: 0; background: #221c29 url(tour-wide.webp) center / auto calc(130% * var(--k)) no-repeat; } /* taken 1.3x taller than the view, and very wide: a phone on its side */
+.tourstage.tall .tourstill { background-image: url(tour-tall.webp); background-size: auto calc(125% * var(--k)); } /* taken 1.25x taller than the view, so a long phone has no bare strip */
+.tlabel.st { --x: var(--wx); --y: var(--wy); transform: translate(calc(-50% + var(--dx, 0px)), calc(-100% - var(--lift, 0px)));
+  left: clamp(3.6em, calc(50% + var(--x) * var(--k) * 1cqh), calc(100% - 3.6em)); top: max(34px, calc(50% + var(--y) * var(--k) * 1cqh)); }
+.tourstage.tall .tlabel.st { --x: var(--tx); --y: var(--ty); }
 .tourlabels { position: absolute; inset: 0; pointer-events: none; }
 .tlabel { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; text-decoration: none;
   font: 700 13px 'Cinzel', serif; letter-spacing: .05em; color: #fff; padding: 5px 10px 6px; border-radius: 999px;
   background: rgba(11,11,11,.72); border: 1px solid rgba(212,175,55,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   box-shadow: 0 4px 14px rgba(0,0,0,.5); transition: background .2s, color .2s, box-shadow .2s; }
-.tlabel::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 1px; height: 7px; background: rgba(212,175,55,.8); }
+.tlabel::after { content: ""; position: absolute; left: calc(50% - var(--dx, 0px)); top: 100%; width: 1px; height: var(--stem, 7px); pointer-events: none; background: rgba(212,175,55,.8); }
 .tlabel.main { font-size: 15px; background: rgba(42,13,11,.85); border-color: var(--gold); color: var(--gold); }
-.tlabel.lit, .tlabel.sel, .tlabel:focus-visible { background: var(--gold); color: #111; box-shadow: 0 0 18px rgba(212,175,55,.75); outline: none; }
+.tlabel.lit, .tlabel:hover, .tlabel:focus-visible { background: var(--gold); color: #111; box-shadow: 0 0 18px rgba(212,175,55,.75); outline: none; }
 .tlabel.behind { opacity: .35; }
-.tourload { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--muted); font-family: 'Cinzel', serif; letter-spacing: .1em; pointer-events: none; }
-dialog.tour.ready .tourload { display: none; }
-.tourpanel { position: absolute; left: 16px; bottom: 16px; max-width: min(360px, calc(100% - 32px)); padding: 16px 18px; border-radius: 14px;
-  background: rgba(11,11,11,.88); border: 1px solid rgba(212,175,55,.5); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
-.tourpanel[hidden] { display: none; }
-.tourpanel .pname { margin: 0; font: 700 22px 'Cinzel', serif; color: var(--gold); }
-.tourpanel .pline { margin: 6px 0 12px; color: var(--text); }
-.tourpanel .pbtns { display: flex; gap: 8px; flex-wrap: wrap; }
-.tourpanel .pgo { text-decoration: none; padding: 9px 16px; font: 600 15px 'Cinzel', serif; }
-.tourpanel .pback { border: 0; border-radius: 8px; background: #2a2a2a; color: #fff; padding: 9px 14px; cursor: pointer; }
 .tourlist { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px; border-top: 1px solid rgba(212,175,55,.2); scrollbar-width: thin; }
 .tourlist a { flex: none; text-decoration: none; color: var(--text); font: 600 13px 'Cinzel', serif; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); }
 .tourlist a:hover, .tourlist a:focus-visible { border-color: var(--gold); color: var(--gold); }
-dialog.tour.flat .tour3d, dialog.tour.flat .tourlabels, dialog.tour.flat .tourhead .hint { display: none; }
-dialog.tour.flat .tourstage { flex: none; height: 80px; }
-dialog.tour.flat { height: fit-content; max-height: calc(100dvh - 16px); overflow: auto; }
-dialog.tour.flat .tourlist { flex-wrap: wrap; justify-content: center; padding: 18px; }
+dialog.tour.flat .tour3d, dialog.tour.flat .hint .live { display: none; }
 @media (max-width: 640px) { .tlabel { font-size: 11px; padding: 4px 8px 5px; } .tlabel.main { font-size: 13px; } .tourhead h3 { font-size: 20px; } }
+
+/* home: his logo, the DONATE button beside the "Good people" video, X in the socials */
+.herologo { font-size: 0; overflow: visible !important; }
+.gpframe { overflow: visible; }
+.gpframe path { fill: none; stroke: rgba(255,255,255,.2); stroke-width: 2; }
+.donatebig { display: flex; align-items: center; justify-content: center; gap: .35em; border-radius: calc(14 / 1366 * 100cqw); background: #ff1616; color: #fff; text-decoration: none; text-transform: uppercase;
+  font: 800 calc(76 / 1366 * 100cqw)/1 'Montserrat', sans-serif; letter-spacing: .02em; box-shadow: 0 10px 30px rgba(255,22,22,.3); transition: filter .2s, transform .2s; }
+.donatebig svg { width: 1em; height: 1em; fill: #fff; flex: none; }
+.donatebig:hover, .donatebig:focus-visible { filter: brightness(1.12); transform: scale(1.02); }
+.socials { display: flex; justify-content: space-between; align-items: center; color: #fff; }
+.socials a { width: 31.7%; aspect-ratio: 1; }
+.socials img { width: 100%; height: 100%; filter: invert(1); } /* his Instagram drawing is black; white in his design */
+.socials svg { display: block; width: 86%; height: 86%; margin: 7%; fill: currentColor; }
+.socials i { align-self: stretch; margin: -8% 0; border-left: 3px solid #fff; }
+@media (max-width: 700px) { .cv > .donatebig { width: auto !important; height: auto !important; font-size: 34px; padding: .7em 1.1em; border-radius: 12px; } .cv > .gpframe { display: none; } .cv > .socials { width: 230px !important; } }
+
+/* Empire Store: a plain flowing grid, so a picture can't sit on a title at any width */
+.store { max-width: 1120px; margin: 0 auto; padding: clamp(36px, 6vw, 80px) 20px; text-align: center; font-family: 'Cinzel', serif; color: #fff; }
+.store h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.2; margin: 0 0 .7em; text-decoration: underline; text-underline-offset: .15em; }
+.store h2 { font-size: clamp(25px, 3.4vw, 42px); line-height: 1.25; margin: 0 0 .8em; }
+.prods { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 5vw, 64px); justify-items: center; }
+.prods + h2 { margin-top: 1.9em; }
+.prods.one { grid-template-columns: 1fr; }
+.prod { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 380px; text-decoration: none; font-size: clamp(17px, 2vw, 26px); line-height: 1.4; letter-spacing: .12em; }
+.prod img { width: 100%; height: auto; border-radius: 4px; transition: transform .2s, box-shadow .2s; }
+.prod:hover img, .prod:focus-visible img { transform: translateY(-4px); box-shadow: 0 0 0 2px var(--gold), 0 14px 34px rgba(0,0,0,.6); }
+.prod:hover { color: var(--gold); }
+.prods.one .prod { max-width: 620px; } .prods.one .prod img { max-width: 200px; }
+@media (max-width: 560px) { .prods { grid-template-columns: 1fr; } .prod { max-width: 320px; } }
+
+/* Blueprint: "Use The Blueprint", whole, and every letter of it is the link */
+.bpuse { display: block; text-align: center; white-space: nowrap; font-family: 'Special Elite', 'Courier New', monospace; line-height: 1.4; text-decoration: underline; color: transparent;
+  background: linear-gradient(180deg, #5de0e6 0%, #1d6fd0 100%); -webkit-background-clip: text; background-clip: text; text-decoration-color: #2f86d8; }
+.bpbtn:hover .el.sh { opacity: .8 !important; }
+@media (max-width: 700px) { .cv > .bpuse.solo { font-size: min(34px, 8.6vw); } }
+
+/* Motivation Wall: each tile is a button over its video; tap = plays with sound, the others stop */
+.tile { background: #000; }
+.tile video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.tile .play { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tile .play i { position: absolute; left: 50%; top: var(--py, 50%); width: min(64px, 46%); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(11,11,11,.6); border: 2px solid var(--gold); transition: opacity .2s, transform .2s; }
+.tile .play i::after { content: ""; position: absolute; left: 39%; top: 28%; width: 34%; height: 44%; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.tile .play:hover i { transform: translate(-50%, -50%) scale(1.1); background: rgba(179,48,43,.85); }
+.tile .play:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.tile.on { box-shadow: 0 0 0 2px var(--gold); }
+.tile.on .play i { opacity: 0; }
+.tile.on.wait .play i { opacity: 1; animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .35; } }
+.walltitle { z-index: 3; pointer-events: none; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+@media (max-width: 700px) { .cv > .el.tile { width: max(62%, min(100%, calc(var(--w) * 2.6%))) !important; height: auto !important; } }
+
+/* a text that is a link, looking exactly as it did (his original's links, restored 2026-12-22) */
+.lk { display: block; color: inherit; text-decoration: inherit; cursor: pointer; transition: filter .2s; }
+.lk:hover, .lk:focus-visible { filter: brightness(1.25) drop-shadow(0 0 6px rgba(212,175,55,.6)); }
+[id] { scroll-margin-top: 130px; }
+
+/* Remote Jobs: his current openings, each one card and one link */
+.jobs { max-width: 940px; margin: 0 auto; padding: clamp(36px, 6vw, 80px) 20px; text-align: center; font-family: 'Cinzel', serif; color: #fff; }
+.jobs h1 { font-size: clamp(27px, 3.6vw, 46px); line-height: 1.25; margin: 0 0 1em; }
+.job { display: block; margin: 0 0 28px; padding: clamp(22px, 3vw, 36px) 20px; background: #0b0b0b; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #fff; text-decoration: none; transition: border-color .2s, transform .2s; }
+.job h2 { font-size: clamp(20px, 2.6vw, 32px); line-height: 1.3; margin: 0 0 .7em; }
+.job span { display: inline-block; padding: 10px 22px; background: #4a4a4a; border-radius: 4px; letter-spacing: .12em; }
+.job:hover, .job:focus-visible { border-color: var(--gold); transform: translateY(-2px); }
+.job:hover span { background: var(--red); }

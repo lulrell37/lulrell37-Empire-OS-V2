@@ -43,7 +43,7 @@ const gym = fs.readFileSync(path.join(ROOT, 'gym.html'), 'utf8');
 assert.ok(!/ppush|aLWAYS/.test(gym) && gym.includes('100 push-ups') && gym.includes('Always stretch before'), 'gym typos fixed');
 assert.ok(fs.existsSync(path.join(ROOT, 'lets-do-business.html')) && !fs.existsSync(path.join(ROOT, 'let-s-do-business.html')));
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-assert.match(css, /\.brand span \{ white-space: nowrap; \}/, 'the name in the header never wraps');
+assert.match(css, /\.brand img \{ height: (?:[7-9]\d|\d{3})px/, 'his logo is big in the header (it was 42px)');
 assert.match(css, /img\.cross-t \{[^}]*height: \.92em/, 'the cross figure is sized off the font');
 // No video tile on the three pages that overflowed sits outside its box.
 for (const f of ['charity.html', 'life-insurance-opportunity.html', 'motivation.html']) {
@@ -63,10 +63,18 @@ for (const f of pages) {
   const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
   assert.ok(html.includes(`href="mailto:${EMAIL}"`), `${f} shows the business email`);
   assert.ok(html.includes(`href="${IG}"`), `${f} links his Instagram`);
-  assert.ok(/class="x"/.test(html) && !/href="https?:\/\/(www\.)?(x|twitter)\.com/.test(html), `${f}: X shown but never linked to an invented handle`);
+  const xs = [...html.matchAll(/href="(https?:\/\/(?:www\.)?(?:x|twitter)\.com[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(xs.length && xs.every((u) => u === 'https://x.com/TarellB01'), `${f}: X goes to the account in his own Canva design, nowhere else`);
+  assert.ok(!/threads/i.test(html) && !html.includes('MAGzZ4to_34'), `${f}: Threads is gone (owner, 2026-12-22)`);
   assert.ok(!/name="phone"|tel:|\(\d{3}\)\s*\d{3}-\d{4}|\b\d{3}-\d{3}-\d{4}\b/.test(html), `${f} has no phone number or phone field`);
-  const nav = html.match(/<nav>[\s\S]*?<\/nav>/)[0];
-  for (const p of ['charity.html', 'church.html', 'invest.html']) assert.ok(nav.includes(`href="${p}"`), `${f}: ${p} is in the top nav`);
+  // Job #519 (owner, 2026-12-22): the header is his TB crown logo and three lines that open Home and Map. Nothing else.
+  const head = html.match(/<header class="top">[\s\S]*?<\/header>/)[0];
+  assert.deepStrictEqual([...head.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '')]), [['./', ''], ['./', 'Home'], ['./#tour', 'Map']], `${f}: logo, Home and Map are all the header has`);
+  assert.ok(head.includes('src="tb-logo-small.webp"') && head.includes('class="burger"') && (head.match(/<button/g) || []).length === 1, `${f}: his logo and one menu button`);
+  // One sign-up, daily, in the footer; "Empire Map" there opens the real map.
+  assert.strictEqual((html.match(/data-kind="newsletter"/g) || []).length, 1, `${f} has one newsletter sign-up`);
+  assert.ok(/<footer>[\s\S]*News &amp; updates[\s\S]*daily newsletter[\s\S]*<\/footer>/.test(html) && !/weekly news/i.test(html) && !/typeform/i.test(html), `${f}: the footer sign-up is daily, and the broken Typeform is gone`);
+  assert.ok(html.includes('<a href="./#tour" data-tour>Empire Map</a>') && !html.includes('href="empire-map.html"'), `${f}: Empire Map opens the map`);
   assert.ok(!/join the empire/i.test(html), `${f}: no Join the Empire button was built`);
 }
 // Job #517 (owner, 2026-12-22): Marketplace is switched off for now. The file stays, but nothing
@@ -105,7 +113,8 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   for (const p of ['empire-merch.html', 'deals.html']) assert.ok(shop.includes(`href="${p}"`), `the Shop group keeps ${p}`);
   // Every other page is still listed on "All pages": only Marketplace is missing.
   const listed = new Set([...menu.matchAll(/href="([^"]+)"/g)].map((m) => (m[1] === './' ? 'index.html' : m[1])));
-  assert.deepStrictEqual(pages.filter((f) => !listed.has(f)), ['marketplace.html'], 'All pages lists everything except Marketplace');
+  assert.deepStrictEqual(pages.filter((f) => !listed.has(f)), ['empire-map.html', 'marketplace.html'], 'All pages lists everything except Marketplace (and the old map address, which now opens the real map)');
+  assert.ok(menu.includes('<a href="./#tour" data-tour>Empire Map</a>'), 'All pages has the map');
   // The check itself: what it must catch …
   for (const bad of ['<a href="marketplace.html">x</a>', "<a href='marketplace'>x</a>", '<a href=./marketplace.html#top>x</a>', '<a href="/empire/marketplace/">x</a>',
     '<a href="https://tarellbempire.com/marketplace">x</a>', '<button onclick="location.href=\'marketplace.html\'">x</button>', '<div data-href="marketplace.html">x</div>',
@@ -170,8 +179,8 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const button = (value, onPage = true) => { // run the real app.js against a stand-in page
     const a = { textContent: 'Donate', attrs: { hidden: '' }, cls: new Set() };
     const el = { setAttribute: (k, v) => { a.attrs[k] = v; }, removeAttribute: (k) => { delete a.attrs[k]; }, classList: { add: (c) => a.cls.add(c) }, set textContent(t) { a.textContent = t; } };
-    const window = { console: { warn: () => { a.warned = true; } } }; if (value !== undefined) window.EMPIRE_SETTINGS = { donationUrl: value };
-    const document = { getElementById: (id) => (id === 'donate-btn' && onPage ? el : null), addEventListener() {}, querySelectorAll: () => [] };
+    const window = { addEventListener() {}, console: { warn: () => { a.warned = true; } } }; if (value !== undefined) window.EMPIRE_SETTINGS = { donationUrl: value };
+    const document = { getElementById: (id) => (id === 'donate-btn' && onPage ? el : null), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
     vm.runInNewContext(appSrc, { window, document, location: { hash: '' }, URL, console: window.console });
     return a;
   };
@@ -180,8 +189,43 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const good = button(' https://www.gofundme.com/f/test-only?a=1&b=2 ');
   assert.strictEqual(good.attrs.href, 'https://www.gofundme.com/f/test-only?a=1&b=2');
   assert.ok(good.textContent === 'Donate' && good.attrs.target === '_blank' && good.attrs.rel === 'noopener noreferrer' && !('hidden' in good.attrs) && !good.cls.has('pending') && !('aria-disabled' in good.attrs), 'a real address makes it a working Donate button');
-  if (live) assert.strictEqual(button(live).attrs.href, live, 'the button goes to the address in the setting, unchanged');
+  assert.strictEqual(button(live).attrs.href, 'https://gofund.me/dd910adbf', 'people\'s money goes to the exact address he gave (2026-12-22); when he gives a new one, change settings.js and this line');
   button('https://a.co', false); // the other 38 pages have no button: app.js must still run
+}
+{
+  // Job #518 (owner, 2026-12-22): under the Donate button the Charity page asks for physical items, shipped to
+  // the address it always had; the "Money donations" / "Resurrection GoFundme" lines are gone.
+  const html = fs.readFileSync(path.join(ROOT, 'charity.html'), 'utf8');
+  const main = html.match(/<main>([\s\S]*?)<\/main>/)[1];
+  const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const OLD = /go\s?fund\s?me|\b(?:money|cash|monetary)\b|item donations/i;
+  const under = main.slice(main.indexOf('id="donate-btn"'));
+  assert.ok(under.length > 100 && !OLD.test(text(`<a ${under}`)), 'nothing under the Donate button is about money or the GoFundMe');
+  for (const bad of ['Resurrection GoFundme', 'Money donations', 'Donations of money', 'Give cash here']) assert.ok(OLD.test(bad), `caught: ${bad}`);
+  for (const ok of ['Donate Items We take physical items too. Ship them', 'We gladly accept clothes, food and toys. Mail them to this address']) assert.ok(!OLD.test(ok), `left alone: ${ok}`);
+  const give = main.match(/<section\b[^>]*class="give"[\s\S]*?<\/section>/);
+  assert.ok(give && main.indexOf(give[0]) > main.indexOf('id="donate-btn"') && main.indexOf(give[0]) < main.indexOf('youtu.be/'), 'the items section sits between the Donate button and the Christmas video');
+  assert.ok(/\bitems?\b/i.test(text(give[0])) && /\b(?:ship|send|mail)\b/i.test(text(give[0])) && give[0].includes('<address>'), 'it asks for items, sent to the address in it');
+  const addr = [...html.matchAll(/<address>([\s\S]*?)<\/address>/g)].map((m) => m[1]);
+  assert.deepStrictEqual(addr, ['45035 Worth Ave #1001<br>California, MD 20619<br>United States'], 'his address, once, exactly as it was on the page');
+  assert.strictEqual((html.match(/Worth Ave/g) || []).length, 1, 'the old copy of the address is gone');
+  for (const rule of ['.give {', '.givecard {', '.givelabel {']) assert.ok(css.includes(rule), `style.css has ${rule}`);
+  assert.ok(/@media \(max-width: \d+px\) \{ \.givecard \{ grid-template-columns: 1fr/.test(css), 'on a phone the two halves stack');
+}
+{
+  // Job #519: the texts that were links on his own Canva site are links here (the first rebuild had dropped them).
+  const want = { 'index.html': ['https://youtube.com/@realliferell', 'charity.html', 'https://x.com/TarellB01'], 'motivation.html': ['https://www.instagram.com/tarelltalks'], 'networking.html': ['1FAIpQLSeX4JwhHoPGFYGRRPpUbjpbTIynoS8DFIsZEveudhC2HXsgHA'],
+    'money.html': ['entrepreneurship.html', 'opportunity.html'], 'opportunity.html': ['remote-jobs.html', 'application-assistance.html', 'money.html'], 'lets-do-business.html': ['http://houseflippersmd.com', 'consulting.html', 'application-assistance.html'],
+    'discipline.html': ['blueprint.html', 'empire-merch.html'], 'entrepreneurship.html': ['blueprint.html', 'invest.html', '1FAIpQLSdtgNq69m1gey2RVSrF'], 'time-to-get-rich.html': ['blueprint.html', 'invest.html', 'entrepreneurship.html'],
+    'remote-jobs.html': ['R1109244', 'R1132810', 'R1114969', 'R1128373', 'R1055334'], 'deals.html': ['https://amzn.to/3SkNwae'], 'charity.html': ['https://youtu.be/g44Wt2OkgfU'] };
+  for (const [f, list] of Object.entries(want)) {
+    const main = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/<main>[\s\S]*<\/main>/)[0], hrefs = [...main.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    for (const w of list) assert.ok(hrefs.some((h) => h.includes(w)), `${f} still links to ${w}`);
+  }
+  const apply = fs.readFileSync(path.join(ROOT, 'application-assistance.html'), 'utf8');
+  for (const p of ['Silver ($49.99)', 'Gold ($99.99)', 'Platinum ($199.99)']) assert.ok(apply.includes(`data-form="Application Assistance: ${p}"`), `the ${p} package can be asked for`);
+  assert.ok(!/8x2dR88d00hc7U72Rp2ZO00/.test(fs.readFileSync(path.join(ROOT, 'blueprint.html'), 'utf8')), 'the Stripe link that was switched off is not on the Blueprint page');
+  for (const [id, f] of [['agenda', 'financial-literacy.html'], ['services', 'consulting.html']]) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(h.includes(`id="${id}"`) && h.includes(`href="#${id}"`), `${f}: #${id} is there`); }
 }
 // The mishearing must not exist anywhere in the repo.
 {
@@ -196,6 +240,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   // Job #490 (owner, 2026-12-19): the Church page's QR code is gone (he never gave one); the link stays.
   const church = fs.readFileSync(path.join(ROOT, 'church.html'), 'utf8');
   assert.ok(!/bible study[^<]*<br>\s*coming soon/i.test(church), 'the Bible study is no longer "coming soon"');
+  assert.ok(!/bible study coming soon/i.test(church + JSON.stringify(pj)), 'nor does its search description say so');
   assert.strictEqual((church.match(/https:\/\/t\.me\/placeholder-empire-bible-study/g) || []).length, 1, 'the placeholder link is in one place (one edit swaps it)');
   assert.ok(/<!-- BIBLE STUDY TELEGRAM LINK: PLACEHOLDER/.test(church), 'the placeholder is labelled');
   assert.ok(church.includes('id="bible-study-link"'), 'the Bible study link stays');
@@ -219,7 +264,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   assert.ok(/<button[^>]*data-tour[^>]*>Tour the Empire<\/button>/.test(home), 'home has the Tour the Empire button');
   const tour = home.match(/<dialog id="tourdlg"[\s\S]*?<\/dialog>/);
   assert.ok(tour, 'the tour is on the home page');
-  assert.ok(/<canvas class="tour3d"/.test(tour[0]) && tour[0].includes('class="tourlabels"') && tour[0].includes('class="tourpanel"'), 'the tour has its 3D canvas, labels and place card');
+  assert.ok(/<canvas class="tour3d"/.test(tour[0]) && tour[0].includes('class="tourlabels"'), 'the tour has its 3D canvas and labels');
   assert.ok(!/<svg class="tourmap"/.test(tour[0]), 'the old flat SVG map is gone');
   const chips = [...tour[0].matchAll(/<a href="([^"]+)" class="bld" data-b="([a-z]+)">([^<]+)<\/a>/g)].map((m) => ({ href: m[1], id: m[2], name: m[3] }));
   assert.ok(chips.length >= 8, 'every place is in the list under the map');
@@ -227,6 +272,15 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const src = fs.readFileSync(path.join(ROOT, 'tour3d.js'), 'utf8');
   const places = [...src.matchAll(/\{ id: '(\w+)', name: '([^']+)', href: '([^']+)'/g)].map((m) => ({ id: m[1], name: m[2], href: m[3] }));
   assert.deepStrictEqual(places, chips, 'the 3D buildings and the list are the same places');
+  // Job #519 (owner, 2026-12-22): nobody waits for the map and one tap goes to the page. The picture of the city and
+  // its links are in the page itself; no "Building the city", no fly-in card, no "Go inside".
+  const still = [...tour[0].matchAll(/<a class="tlabel st[^"]*" href="([^"]+)" style="--wx:-?[\d.]+;--wy:-?[\d.]+;--tx:-?[\d.]+;--ty:-?[\d.]+">([^<]+)<\/a>/g)].map((m) => ({ href: m[1], name: m[2] }));
+  assert.deepStrictEqual(still, places.map(({ href, name }) => ({ href, name })), 'every building is a link in the picture that shows while the 3D city gets ready');
+  for (const f of ['tour-wide.webp', 'tour-tall.webp', 'tb-logo.webp', 'tb-logo-small.webp']) { const s = fs.statSync(path.join(ROOT, f)).size; assert.ok(s > 5000 && s < 200000, `${f} is there and small`); }
+  const mapCode = home + src + fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  for (const gone of [/building (the city|map)/i, /go inside(?! *"? *\()/i, /tourload/, /tourpanel/, /focusOn/]) assert.ok(!gone.test(mapCode.replace(/\/\/[^\n]*/g, '')), `${gone} is out of the map`);
+  assert.ok(/if \(id\) go\(PLACES\.find/.test(src) && /location\.href = href/.test(src), 'a tap on a building goes to its page');
+  assert.ok(/location\.replace\("\.\/#tour"\)/.test(fs.readFileSync(path.join(ROOT, 'empire-map.html'), 'utf8')), 'the old Empire Map address opens the same map');
   for (const p of places) assert.ok(fs.existsSync(path.join(ROOT, p.href)), `${p.name} goes to a real page`);
   for (const p of places) assert.ok(new RegExp(`case '${p.id}':`).test(src), `${p.name} has its own 3D building`);
   assert.ok(src.includes("from './vendor/three.module.min.js'") && fs.existsSync(path.join(ROOT, 'vendor', 'three.module.min.js')), 'Three.js is served from the site itself');
@@ -254,15 +308,17 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   assert.ok(app.includes('data-tour') && app.includes('tour3d.js') && app.includes("classList.add('flat')"), 'app.js opens the 3D tour and falls back to the list');
   assert.ok(!/(^|[^.\w])import\s*\(/.test(app.replace("'return import(u)'", '')), 'app.js has no bare import() an old browser would choke on (forms must keep working)');
 }
-const sent = [];
+const sent = [], list = new Set(), gotIt = new Set(); let listDown = false, mailDown = false;
+delete process.env.EMPIRE_SITE_URL; delete process.env.PUBLIC_URL; delete process.env.REPLIT_DOMAINS;
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
   if (req === '../syncStore') return { upsertSyncRow: async (t, id, d) => { sent.push({ t, d }); }, newId: () => 'x' };
-  if (req === '../google') return { gmailSend: async (m) => { sent.push({ mail: m }); } };
+  if (req === '../newsletter') return { ...load.call(this, req, parent, ...rest), subscribe: async (email) => { if (listDown) throw new Error('db down'); const isNew = !list.has(email); list.add(email); return { email: email.toLowerCase(), token: 'a'.repeat(40), isNew, owed: isNew || !gotIt.has(email) }; }, emailed: async (e) => { gotIt.add(e); } };
+  if (req === '../google') return { gmailSend: async (m) => { if (mailDown) throw new Error('google is out'); sent.push({ mail: m }); } };
   if (req === '../telegram') return { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t) => { sent.push({ t }); } }) };
   return load.call(this, req, parent, ...rest);
 };
-const { router, SAFE, sendConfirmation, confirmationFor } = require('../routes/empireSite');
+const { router, SAFE, sendConfirmation, confirmationFor, resetLimit } = require('../routes/empireSite');
 assert.ok(SAFE.test('MAG_nndPcYQ.webp') && !SAFE.test('../x.webp') && !SAFE.test('a.html'));
 const express = require('express');
 const app = express();
@@ -297,7 +353,7 @@ const srv = app.listen(0, async () => {
         }
       }
       assert.ok(![...seen].some((u) => /marketplace/i.test(u)), 'no path of clicks from Home reaches Marketplace');
-      assert.strictEqual(html, pages.length - 1, 'every other page is still reachable from Home');
+      assert.strictEqual(html, pages.length - 2, 'every other page is still reachable from Home (the old map address only forwards)');
       r = await fetch(`${base}/marketplace`); assert.strictEqual(r.status, 200, 'the page file still opens by its own address');
     }
     r = await fetch(`${base}/../package.json`); assert.notStrictEqual(r.status, 200);
@@ -329,10 +385,28 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(mails[0].mail.to, 'visitor@example.com');
     assert.ok(!/spam|pills|Opportunity/i.test(mails[0].mail.subject + mails[0].mail.body), 'nothing the visitor typed is in the email');
     assert.ok(!sent.some((x) => x.mail && x.mail.to === 'b@x.co'), 'phone-only and bot forms get no email');
-    r = await post({ kind: 'newsletter', email: 'visitor@example.com' });
+    r = await post({ kind: 'contact', name: 'Again', email: 'visitor@example.com' });
     await new Promise((ok) => setTimeout(ok, 50));
-    assert.strictEqual(sent.filter((x) => x.mail).length, 1, 'one confirmation per address a day');
-    assert.match(confirmationFor({ kind: 'newsletter' }).body, /subscribed/);
+    assert.strictEqual(sent.filter((x) => x.mail).length, 1, 'one contact confirmation per address a day');
+    // The daily newsletter: saved on its own list, he is told, and the visitor gets one real email with a way off.
+    process.env.PUBLIC_URL = 'https://srv.example';
+    r = await post({ kind: 'newsletter', email: 'visitor@example.com' }); delete process.env.PUBLIC_URL; assert.deepStrictEqual(await r.json(), { ok: true, emailed: true });
+    const nl = sent.filter((x) => x.mail)[1].mail;
+    assert.ok(nl.to === 'visitor@example.com' && /daily newsletter/.test(nl.body) && nl.body.includes(`https://srv.example/empire/unsubscribe?t=${'a'.repeat(40)}`), 'the newsletter email goes out even after a contact form, with the unsubscribe link on the server\'s own address');
+    assert.ok(!sent.some((x) => x.t === 'site_leads' && x.d.kind === 'newsletter') && sent.some((x) => /daily newsletter sign-up.*visitor@example\.com/.test(x.t || '')), 'on the list, and he hears about it');
+    const before = sent.length; r = await post({ kind: 'newsletter', email: 'visitor@example.com' });
+    assert.deepStrictEqual([await r.json(), sent.length], [{ ok: true }, before], 'signing up twice: no second email, no second message to him');
+    listDown = true; { const quiet = console.error; const said = []; console.error = (...a) => said.push(a.join(' ')); r = await post({ kind: 'newsletter', email: 'new@example.com' }); console.error = quiet;
+      assert.ok(r.status === 503 && !(await r.json()).ok && sent.length === before && said.some((x) => /empire site failed: saving a newsletter sign-up/.test(x)), 'not saved = the visitor is told, no email claims otherwise, and it is logged'); } listDown = false;
+    { // the email couldn't go: the page says so, and the next try sends it, without a second message to him
+      const quiet = console.error; console.error = () => {}; mailDown = true; resetLimit();
+      r = await post({ kind: 'newsletter', email: 'later@example.com' }); assert.deepStrictEqual(await r.json(), { ok: true, emailed: false }); mailDown = false; console.error = quiet;
+      const n0 = sent.length; r = await post({ kind: 'newsletter', email: 'later@example.com' }); assert.deepStrictEqual(await r.json(), { ok: true, emailed: true });
+      assert.ok(sent.length === n0 + 1 && sent[n0].mail.to === 'later@example.com', 'the owed email went out, once');
+    }
+    assert.ok(/daily newsletter/.test(confirmationFor({ kind: 'newsletter' }).body) && /Reply/.test(confirmationFor({ kind: 'newsletter' }).body), 'no address known: the email says to reply');
+    r = await fetch(`${base}/unsubscribe?t=${'a'.repeat(40)}`); html = await r.text(); assert.ok(r.status === 200 && /<form method="post"/.test(html), 'opening the link asks first (mail scanners open every link)');
+    r = await fetch(`${base}/unsubscribe?t="><script>`); assert.ok(r.status === 400 && !(await r.text()).includes('<script>'), 'a made-up link shows nothing of itself');
     // A failed send is logged for the sentinel and the address can try again.
     const errs = []; const ce = console.error; console.error = (...a) => errs.push(a.join(' '));
     assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'fail@x.co' }, { gmailSend: async () => { throw new Error('google not linked'); } }), 'failed');
@@ -341,11 +415,13 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'fail@x.co' }, { gmailSend: async () => {} }), 'sent', 'retry after a failure works');
     assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'a@b.co, victim@x.co' }), 'skipped', 'never two recipients');
     assert.strictEqual(await sendConfirmation({ kind: 'contact', email: '' }), 'skipped');
+    resetLimit();
     assert.strictEqual((await post({ kind: 'contact', name: 'No way to reach' })).status, 400);
     assert.strictEqual((await post({ kind: 'newsletter', email: 'bad' })).status, 400);
     const n = sent.length;
     assert.strictEqual((await post({ kind: 'contact', name: 'bot', email: 'b@x.co', website: 'spam' })).status, 200);
     assert.strictEqual(sent.length, n, 'the hidden field drops bots quietly');
+    resetLimit();
     for (let i = 0; i < 6; i++) await post({ kind: 'newsletter', email: `a${i}@x.co` });
     assert.strictEqual((await post({ kind: 'newsletter', email: 'z@x.co' })).status, 429, 'rate limited');
     console.log('empire site: all checks passed');
