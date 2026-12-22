@@ -111,6 +111,17 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
   - He confirmed (2026-12-22): that is Jackie; the hairstyle changes, the right-arm sleeve tattoo and her curvy figure stay. Don't
     rebuild her yet: people come later, the foundation (places, homes, systems) first. He has a clearer picture for when we do.
 
+## 0e. Taxi / Uber rides and a GTA 6-style minimap (owner, 2026-12-22)
+
+"you should be able to take a taxi or uber places. also add a mini map gta 6 style"
+- [NOT STARTED] **Rides:** hail a taxi on the street (one of the traffic taxis pulls over), or order an Uber-style ride on the phone
+  (a car comes to him, he sees it on the map); he gets in, picks a place, rides there in real traffic (skip ahead if he wants), pays a
+  fare from his game money, gets out at the kerb. Works to other areas too (loading screen like goArea).
+- [NOT STARTED] **Minimap, GTA 6 style:** a round map in the bottom-left corner that turns with the camera; real roads drawn from the
+  road network (name on hover / the street he's on), his arrow in the middle, blips for places, shops, homes, personas and his car,
+  the route line to a waypoint, north marker, zooms out while driving; tap it to open the full map. No API cost: drawn from the game's
+  own data.
+
 ## 0d. Dion's mansion and swimming (owner, 2026-12-22)
 
 "Dion's house should be huge and has a swimming pool surrounding the home. Add swimming to the game." Dion's mansion (Empire

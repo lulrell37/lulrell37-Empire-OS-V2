@@ -19,11 +19,18 @@ export const STANDS={
   food:{id:'food_cart',x:41.2,z:-13.6,w:3.2,d:1.5,use:'food',label:'Hot dog cart',sign:'🌭 FOOD'},
   restroom_park:{id:'restroom_park',x:-75.3,z:109.2,w:5.6,d:3.5,use:'restroom',label:'Park restroom',sign:'🚻 RESTROOM'},
   truck:{id:'food_truck',x:-64.4,z:127.2,w:5.8,d:2.2,use:'food',label:'Taco truck',sign:'🌮 FOOD'}};
+// Empire Hills' gatehouse and its arm (world.js sets where, on the road): the booth and the name wall block walking (blocks, rotated
+// footprint boxes in the model's own coordinates); the arm is hinged at BOOM_PIVOT (tools/city/fronts.py) and lifts in tick()
+let GATE=null;export function setGate(g){GATE=g;}
+const BOOM_PIVOT=[-1.9,.9,-.3];   // Blender (x, y, z) = (-2.45+.55, .3, .9) → three (x, z, -y)
+const GATE_BLOCKS=[[-4.5,0,1.7,1.45],[3,2.05,.5,.5],[-3,2.05,.5,.5],[8.36,4.55,.45,.45],[7.50,3.69,.45,.45],[6.50,2.99,.45,.45],[5.39,2.47,.45,.45],[4.22,2.16,.45,.45]];   // [x, z, half-width, half-depth] local: booth, piers, the name wall
 export function frontItems(){const out=[{id:'studio_front',x:-25,y:LAND_Y-.02,z:-11.62,yaw:0},{id:'tower_front',x:25,y:LAND_Y-.02,z:-16.9,yaw:0},
     // his own tower (world.js PENT) had no entrance at all, only glass, so there was no door to see or tap (owner, 2026-12-19: "i cant
     // get into my house"): the same bronze elevator portal, lobby doors and glass canopy, on its south face at PENT.door
     {id:'tower_front',x:75,y:LAND_Y-.02,z:-63.9,yaw:0,noSign:true}];
   for(const s of Object.values(STANDS))out.push({id:s.id,x:s.x,y:s.z<90?LAND_Y-.01:0,z:s.z,yaw:0});
+  if(GATE){out.push({id:'gatehouse',x:GATE.x,y:GATE.y,z:GATE.z,yaw:GATE.yaw,gate:true});
+    out.push({id:'gate_boom',x:GATE.x,y:GATE.y,z:GATE.z,yaw:GATE.yaw,pivot:BOOM_PIVOT,lift:0,boom:true});}
   return out;}
 // noSign: the copy on his own tower leaves out the canopy's EMPIRE TOWER letters (that name is the office's tower). The letters are the
 // only gold / warm-light triangles above the canopy line (tools/city/fronts.py: canopy at 4.55 m, letters stand on its beam), so
@@ -37,9 +44,10 @@ export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
     for(const it of [...frontItems(),...beachItems()]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+      if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){const wx=it.x+lx*c+lz*sn,wz=it.z-lx*sn+lz*c,w=hw*Math.abs(c)+hd*Math.abs(sn),d=hw*Math.abs(sn)+hd*Math.abs(c);nav.block(wx-w,wz-d,wx+w,wz+d,0);}}
       if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
-    this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
+    this.M=new THREE.Matrix4();this.T2=new THREE.Matrix4();this.R2=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>5){this.cam=[x,z];this.dirty=true;}}
   setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
@@ -55,7 +63,12 @@ export class FrontsKit{
         return m;});this.dirty=true;})
       .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);});}
   matrixOf(id,it){const a=FRONTS_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);const s=it.s||1;
-    this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);return this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s)).multiply(this.O);}
+    this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s));
+    if(it.pivot)this.M.multiply(this.T2.makeTranslation(it.pivot[0],it.pivot[1],it.pivot[2])).multiply(this.R2.makeRotationZ(it.lift||0));
+    return this.M.multiply(this.O);}
+  // the gate arm lifts (to 85°, about 1.4 s) while a car or he is within 22 m of the gate on its road, and drops again after
+  gateTick(dt,pts){for(const it of this.items.gate_boom||[]){let near=false;for(const p of pts){if(Math.hypot(p.x-it.x,p.z-it.z)<22){near=true;break;}}
+      const want=near?1.48:0,l=it.lift||0;if(Math.abs(want-l)>1e-3){it.lift=l+Math.sign(want-l)*Math.min(Math.abs(want-l),dt*1.1);this.dirty=true;}}}
   update(){if(!this.dirty)return;this.dirty=false;const cam=this.cam;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id],R=GROUND[id]||NEAR;
       const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');

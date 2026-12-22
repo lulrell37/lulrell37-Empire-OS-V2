@@ -102,6 +102,40 @@ export const FRONTS_GLB={
   },
   "tris": 90756
  },
+ "gate_boom": {
+  "url": "assets/models/fronts/gate_boom.glb",
+  "lod": "assets/models/fronts/gate_boom_lod.glb",
+  "size": [
+   4.835,
+   0.23,
+   0.2
+  ],
+  "anchors": {
+   "origin": [
+    -2.4175,
+    0.1,
+    0
+   ]
+  },
+  "tris": 15824
+ },
+ "gatehouse": {
+  "url": "assets/models/fronts/gatehouse.glb",
+  "lod": "assets/models/fronts/gatehouse_lod.glb",
+  "size": [
+   15.493,
+   2.74,
+   7.976
+  ],
+  "anchors": {
+   "origin": [
+    -1.4215,
+    0,
+    -2.1632
+   ]
+  },
+  "tris": 131034
+ },
  "lifeguard_tower": {
   "url": "assets/models/fronts/lifeguard_tower.glb",
   "lod": "assets/models/fronts/lifeguard_tower_lod.glb",

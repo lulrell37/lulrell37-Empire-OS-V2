@@ -157,6 +157,7 @@ const tagsG=new THREE.Group();tagsG.name='labels';scene.add(tagsG);
 stream.setAreas(areaAt);split.ms=Math.round(performance.now()-_t0);
 crowd.areaOf=cars.areaOf=street.areaOf=marina.areaOf=fronts.areaOf=neon.areaOf=bridges.areaOf=areaAt;if(residents)residents.areaOf=areaAt;
 let area=null;
+const gatePts=[];
 function setArea(a){if(!a||a===area)return;area=a;split.set(a);stream.setArea(a);crowd.area=cars.area=a;street.setArea(a);marina.setArea(a);fronts.setArea(a);neon.setArea(a);bridges.setArea(a);if(residents)residents.area=a;split.sweep();}
 function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;indoorSet(m);}
 // ---- inside the office or his penthouse (owner, 2026-12-19: "If I go inside the office or the penthouse, nothing else needs to be
@@ -1289,7 +1290,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
     if(residents)for(const p of residents.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
     _carM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_carF.setFromProjectionMatrix(_carM);cars.frustum=window.__shotCam?null:_carF;
     cars.update(dt);for(const e of T.events.splice(0))if(e.kind==='honk')honk(Math.hypot(e.x-cx,e.z-cz),{long:e.long,pitch:.9+(e.id%5)*.05});}
-  healthStep(dt);marina.update(dt);fronts.update();jobs.tick(dt);
+  healthStep(dt);marina.update(dt);if(area==='empirewood'){gatePts.length=0;gatePts.push(P);for(const c of cars.sim.cars)if(c.x>290&&c.x<340&&c.z>-60&&c.z<40)gatePts.push(c);fronts.gateTick(dt,gatePts);}fronts.update();jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   // he moved the camera: it stays put, at HIS height (owner, 2026-12-19: "buildings should never have my camera going up and down…
   // it needs to stay at my character level"; it used to jump to the roof of whatever building it was over, heightAt)

@@ -856,3 +856,12 @@ Malaysia, Spock, Abraham, the clones. A body is built only once its person is dr
 (their suits live on the figure), the alien, the crowd stand-ins and the street crowd. Jackie's 2 house pictures and her look: REQUESTS 0c2. test-follow passes; test-tv and
 test-social hit the test memory guard on this machine with or without the change (free memory was lower today).
 
+**Empire Hills stage 2a, the gate (2026-12-22):** `tools/city/fronts.py` `gatehouse` + `gate_boom` (Blender): a glass guard booth on a
+stone base under a floating white roof that reaches over the lane on a steel column, granite counter / monitor / stool inside, a call box,
+stone piers with square lanterns, and a curved stone wing wall with EMPIRE HILLS / PRIVATE RESIDENCES in bronze, uplights and a planted
+bed of clipped shrubs. Placed by world.js 16 m up Empire Hills Drive from HG, square to the road (`world.gate`); the arm is its own model
+hinged at BOOM_PIVOT and lifts while he or a car is within 22 m (`FrontsKit.gateTick`); the booth, piers and wall block walking. Traffic:
+estate roads get a resident's car now and then (spacing 320) and never a bus, delivery truck or police car. Next: the estates (stone
+piers, gates, long drives, hedges), Dion's mansion, Jackie's hillside house, the other hillside homes, the country club.
+New asks queued: taxi / Uber rides and a GTA 6-style minimap (REQUESTS 0e).
+

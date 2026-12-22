@@ -31,7 +31,10 @@ export const LIGHT={G:20,Y:3.5,AR:1.5};export const CYCLE=2*(LIGHT.G+LIGHT.Y+LIG
 // jammed the grid until drivers avoid a backed-up road out (backedUp, choose) and change their mind after 6 s waiting at the line for room.
 // suburbs (owner, 2026-12-21: "too much traffic in the suburbs, lower that a lot"): a neighbour's car now and then. Empire Avenue is a city
 // street up to the bridge and a neighbourhood road past it; it carried downtown's traffic through the middle of the houses.
-const SPACING={city:12,suburb:260,country:90},AVENUE_SOUTH=170,SOUTH_Z=100;   // south of the river
+// Empire Hills' private roads (style 'estate'): a resident's car now and then, and never a bus, truck or anything big (2026-12-22, a city
+// bus was driving up through the gate)
+const SPACING={city:12,suburb:260,country:90,estate:320},AVENUE_SOUTH=170,SOUTH_Z=100;   // south of the river
+const BIG=new Set(['bus','delivery','police']);const estateOK=(t,c)=>t.style!=='estate'||!BIG.has(c.kind||'car');
 const suburban=e=>e.t.style==='suburb'||e.mid[1]>SOUTH_Z;
 const STOP_BACK=4.6;   // the painted stop line, metres back from the junction mouth (roadmesh.js)
 const IDM={a:1.8,b:3.2,T:1.25,s0:2.2};
@@ -46,7 +49,7 @@ export class Traffic{
     this.cars=[];this.parked=[];this.blockers=[];this.peds=[];this.events=[];this.hour=12;this.time=0;this.focus=null;this.uid=0;this.parkedOn=new Map();this.keepClear=[];
     this.edges=net.edges.filter(e=>e.t.lanes>0);this.node={};for(const k of net.nodes)this.node[k.id]=k;
     this.out={};for(const e of this.edges){(this.out[e.a]=this.out[e.a]||[]).push({e,dir:1});(this.out[e.b]=this.out[e.b]||[]).push({e,dir:-1});}
-    for(const e of this.edges){const m=e.line.at(e.line.len/2);e.mid=m;e.quiet=suburban(e);e.spacing=e.t.style==='suburb'?SPACING.suburb:e.quiet?AVENUE_SOUTH:SPACING[e.t.style]||40;}
+    for(const e of this.edges){const m=e.line.at(e.line.len/2);e.mid=m;e.quiet=suburban(e);e.spacing=e.t.style==='estate'?SPACING.estate:e.t.style==='suburb'?SPACING.suburb:e.quiet?AVENUE_SOUTH:SPACING[e.t.style]||40;}
     // signals: legs grouped into two axes
     this.sig={};for(const k of net.nodes){if(!k.signal)continue;const ref=k.legs[0].ang,off=hash(k.id)*CYCLE;
       const grp=k.legs.map(g=>{let d=Math.abs(((g.ang-ref)%Math.PI+Math.PI)%Math.PI);d=Math.min(d,Math.PI-d);return d<Math.PI/4?0:1;});
@@ -80,7 +83,7 @@ export class Traffic{
   backedUp(e,dir,me){if(!this.tracks)return false;const p2=this.startS(e,dir)*dir;
     for(let l=0;l<e.t.lanes;l++){const a=this.tracks.get(this.key(e,dir,l));if(!a)return false;const q=a.find(q=>q.c!==me&&!q.c.path&&q.p>p2-.5);if(!q||q.c.v>=3||q.p-p2>14)return false;}
     return true;}
-  choose(c){const id=this.endNode(c.e,c.dir),opts=(this.out[id]||[]).filter(o=>!(o.e===c.e&&o.dir===-c.dir));
+  choose(c){const id=this.endNode(c.e,c.dir),opts=(this.out[id]||[]).filter(o=>!(o.e===c.e&&o.dir===-c.dir)&&estateOK(o.e.t,c));
     const tin=this.pose(c.e,c.dir,this.endS(c.e,c.dir),0).t;
     if(!opts.length)return {e:c.e,dir:-c.dir,lane:c.lane,turn:'u'};
     let tot=0;const w=opts.map(o=>{const t=this.pose(o.e,o.dir,this.startS(o.e,o.dir),0).t,d=dot(tin,t),x=tin[0]*t[1]-tin[1]*t[0];
@@ -122,7 +125,7 @@ export class Traffic{
       if(!this.clearOf(p.x,p.z,18)||this.cars.some(c=>c.round&&Math.hypot(c.x-p.x,c.z-p.z)<15))continue;
       if((this.clearOn(e)||[]).some(([a,b])=>s>a-7&&s<b+7))continue;   // not across a driveway
       this.spawn(e,dir,lane,s);}}
-  spawn(e,dir,lane,s,type=this.pickType()){const c={id:++this.uid,type:type.id,kind:type.kind||'car',len:type.len||4.6,e,dir,lane,s,
+  spawn(e,dir,lane,s,type=this.pickType()){if(e.t.style==='estate'){let k=0;while(BIG.has(type.kind||'car')&&k++<12)type=this.pickType();if(BIG.has(type.kind||'car'))return null;}const c={id:++this.uid,type:type.id,kind:type.kind||'car',len:type.len||4.6,e,dir,lane,s,
       v:Math.min(e.t.speed,8)*(.6+this.R()*.4),f:type.kind==='bus'?.72:.85+this.R()*.3,T:IDM.T*(.8+this.R()*.5),path:null,next:null,brake:false,dwell:0,served:null,
       paint:this.R(),x:0,z:0,yaw:0};this.place(c);this.cars.push(c);return c;}
   // driveways (his garage door, {x,z,r}): nobody parks there, and a queue leaves the gap open. Where each one lies along e, as [from, to]

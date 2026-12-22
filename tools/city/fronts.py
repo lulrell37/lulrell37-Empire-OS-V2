@@ -86,6 +86,8 @@ class Lazy(dict):
         'shell': lambda: flat('shell', (0.9, 0.78, 0.68), 0.35),
         'shell_pink': lambda: flat('shell_pink', (0.85, 0.5, 0.45), 0.35),
         'leaf': lambda: flat('planter_leaf', (0.06, 0.2, 0.05), 0.5),
+        'leaf_lite': lambda: flat('shrub_leaf_lite', (0.11, 0.27, 0.06), 0.55),
+        'leaf_deep': lambda: flat('shrub_leaf_deep', (0.02, 0.07, 0.02), 0.8),
         'soil': lambda: flat('soil', (0.05, 0.035, 0.025), 0.95),
         'poster_a': lambda: flat('poster_night', (0.06, 0.05, 0.2), 0.3),
         'poster_b': lambda: flat('poster_sunset', (0.95, 0.4, 0.12), 0.3),
@@ -1016,9 +1018,188 @@ def beach_wrack():
     return P, 'tide line: seaweed, shells, driftwood', {'origin': (0, 0, 0)}, {}, {'dir': (0.3, -1.0, 0.9), 'zoom': 0.8}
 
 
+
+def shrub(M, loc, r, h, seed=1, n=85):
+    """A clipped garden shrub with no pot: a dense dome of leaves on short stems, for beds and hedges."""
+    R = random.Random(seed)
+    P = []
+    for k in range(n):
+        a = R.random() * TAU
+        d = r * math.sqrt(R.random()) * 0.85
+        top = h * (0.55 + 0.45 * math.sqrt(max(0.0, 1 - (d / r) ** 2)))
+        l = 0.09 + R.random() * 0.08
+        w = 0.03 + R.random() * 0.02
+        tilt = 0.2 + R.random() * 1.1
+        c, s = math.cos(a), math.sin(a)
+        rings = []
+        for i in range(6):
+            t = i / 5
+            ww = w * math.sin(math.pi * min(1, 0.15 + t * 0.85)) + 0.002
+            dd = d + l * t * math.cos(tilt) * 0.6
+            z = top - 0.05 + l * t * math.sin(tilt) * 0.5
+            rings.append([(c * dd - s * u * ww, s * dd + c * u * ww, z + abs(u) * ww * 0.3) for u in (-1, 0, 1)])
+        o = C.loft('leaf', rings, M['leaf' if k % 3 else 'leaf_lite'], closed=False)
+        C.solidify(o, 0.003)
+        P.append(at(o, loc))
+    P.append(at(C.loft('shrub_core', [[(math.cos(t) * r * f, math.sin(t) * r * f, z) for t in [k * TAU / 14 for k in range(14)]] for f, z in ((0.45, 0.02), (0.68, h * 0.35), (0.58, h * 0.66), (0.25, h * 0.86))], M['leaf_deep'], cap_end=True), loc))
+    return P
+
+
+def lantern(M, loc):
+    """A modern square post lantern: dark frame, frosted glow core, capped top."""
+    x, y, z = loc
+    P = [box(M, 'dark', (0.24, 0.24, 0.03), (x, y, z + 0.015), 0.006),
+         box(M, 'warm', (0.15, 0.15, 0.3), (x, y, z + 0.18), 0.01)]
+    for a in (-1, 1):
+        for b in (-1, 1):
+            P.append(box(M, 'dark', (0.025, 0.025, 0.32), (x + a * 0.09, y + b * 0.09, z + 0.18), 0.004))
+    P.append(C.softbox('lcap', (0.3, 0.3, 0.05), radius=0.015, step=0.02, mat=M['dark'], loc=(x, y, z + 0.36)))
+    P.append(box(M, 'dark', (0.12, 0.12, 0.04), (x, y, z + 0.4), 0.008))
+    return P
+
+
+def pier(M, x, y, h=2.15, w=0.72):
+    """A stone gate pier: plinth, travertine shaft with a reveal, a cap stone and a lantern on top."""
+    P = [box(M, 'granite', (w + 0.14, w + 0.14, 0.22), (x, y, 0.11), 0.02),
+         box(M, 'stone_light', (w, w, h - 0.42), (x, y, 0.22 + (h - 0.42) / 2), 0.015, uv=0.8),
+         box(M, 'dark', (w + 0.01, w + 0.01, 0.04), (x, y, h * 0.62), 0.004),
+         C.softbox('pcap', (w + 0.16, w + 0.16, 0.14), radius=0.03, step=0.04, mat=M['granite'], loc=(x, y, h - 0.13))]
+    return P + lantern(M, (x, y, h - 0.06))
+
+
+BOOM_LANE = 2.45
+BOOM_PIVOT = (-BOOM_LANE + 0.35 + 0.2, 0.3, 0.9)   # the hinge on the gatehouse's boom housing, in its coordinates
+
+
+def gate_boom():
+    """The gatehouse's barrier arm, origin at its hinge, lying along +X: hub, eight red and white sections, a lamp on the tip."""
+    M = Lazy()
+    P = [turned(M, 'dark', [(0, 0), (0.1, 0), (0.1, 0.12), (0, 0.12)], (0, 0, 0), RY(90), 28)]
+    L, n = 2 * BOOM_LANE - 0.2, 8
+    for k in range(n):
+        P.append(C.softbox('boom', (L / n + 0.002, 0.07, 0.11), radius=0.025, step=0.04, mat=M['red' if k % 2 == 0 else 'white'], loc=(0.1 + k * L / n + L / n / 2, 0, 0)))
+    P.append(turned(M, 'bulb', [(0, 0), (0.035, 0), (0.035, 0.04), (0, 0.06)], (0.1 + L, 0, 0.07), segs=16))
+    return P, 'Empire Hills gate arm', {'origin': (0, 0, 0)}, {}, {'dir': (0.4, -1.0, 0.4), 'zoom': 0.6}
+
+
+def gatehouse():
+    """Empire Hills' gate on its private road (owner, 2026-12-20/22): a glass guard booth on a stone base under a floating roof that
+    reaches over the lane, a striped boom barrier across the road, stone piers with lanterns, and a curved stone wall with the name in
+    bronze behind planted beds. The road runs along Y through the middle (cars come from -Y, the game's +Z); the booth is on the
+    driver's left."""
+    M = Lazy()
+    P = []
+    LANE = BOOM_LANE                  # half the road's width at the gate
+    # ---- the booth: west side, its door facing the road
+    bx, bw, bd, bh = -LANE - 2.05, 2.7, 2.3, 2.55
+    P.append(box(M, 'granite', (bw + 0.5, bd + 0.6, 0.18), (bx, 0, 0.09), 0.02))
+    P.append(box(M, 'stone_light', (bw, bd, 0.9), (bx, 0, 0.18 + 0.45), 0.015, uv=0.8))
+    P.append(box(M, 'granite', (bw + 0.06, bd + 0.06, 0.05), (bx, 0, 1.105), 0.01))
+    # glass above the stone sill: corner posts, a mid mullion on each long side, a sliding door on the road side
+    gz0, gz1 = 1.13, bh - 0.05
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            P.append(box(M, 'dark', (0.07, 0.07, gz1 - gz0), (bx + sx * (bw / 2 - 0.035), sy * (bd / 2 - 0.035), (gz0 + gz1) / 2), 0.008))
+    P.append(box(M, 'clear', (bw - 0.12, 0.02, gz1 - gz0), (bx, -bd / 2 + 0.03, (gz0 + gz1) / 2), 0.003))
+    P.append(box(M, 'clear', (bw - 0.12, 0.02, gz1 - gz0), (bx, bd / 2 - 0.03, (gz0 + gz1) / 2), 0.003))
+    P.append(box(M, 'clear', (0.02, bd - 0.12, gz1 - gz0), (bx - bw / 2 + 0.03, 0, (gz0 + gz1) / 2), 0.003))
+    for sy in (-1, 1):
+        P.append(box(M, 'dark', (bw - 0.1, 0.05, 0.05), (bx, sy * (bd / 2 - 0.035), gz1 - 0.02), 0.006))
+        P.append(box(M, 'dark', (0.05, 0.06, gz1 - gz0), (bx, sy * (bd / 2 - 0.035), (gz0 + gz1) / 2), 0.006))
+    # road side: a full-height sliding glass door beside a service window with a steel ledge
+    rx = bx + bw / 2 - 0.03
+    P.append(box(M, 'stone_light', (0.06, bd, 0.0001 + 0.02), (rx, 0, 0.19), 0.002))
+    P.append(box(M, 'clear', (0.02, 0.9, bh - 0.3), (rx, -0.55, 0.18 + (bh - 0.3) / 2), 0.003))
+    for yy in (-1.0, -0.1):
+        P.append(box(M, 'dark', (0.06, 0.05, bh - 0.25), (rx, yy, 0.18 + (bh - 0.25) / 2), 0.006))
+    P.append(pipe(M, 'steel', [(rx + 0.07, -0.18, 0.95), (rx + 0.07, -0.18, 1.75)], 0.016))
+    P.append(box(M, 'clear', (0.02, 1.0, gz1 - gz0), (rx, 0.55, (gz0 + gz1) / 2), 0.003))
+    P.append(box(M, 'steel', (0.32, 1.0, 0.035), (rx + 0.14, 0.55, gz0 + 0.02), 0.006))
+    P.append(box(M, 'dark', (0.06, 0.06, gz1 - gz0), (rx, 1.08, (gz0 + gz1) / 2), 0.006))
+    # inside: a granite counter with a monitor and keyboard, a stool, a ceiling light
+    P.append(box(M, 'cedar', (0.55, 1.5, 0.85), (rx - 0.35, 0.35, 0.18 + 0.425), 0.01))
+    P.append(box(M, 'granite', (0.62, 1.56, 0.04), (rx - 0.35, 0.35, 1.05), 0.008))
+    P.append(box(M, 'black', (0.04, 0.5, 0.32), (rx - 0.52, 0.35, 1.32), 0.01))
+    P.append(box(M, 'glass', (0.005, 0.46, 0.27), (rx - 0.497, 0.35, 1.33), 0.002))
+    P.append(box(M, 'dark', (0.06, 0.06, 0.12), (rx - 0.54, 0.35, 1.12), 0.006))
+    P.append(box(M, 'black', (0.16, 0.38, 0.015), (rx - 0.25, 0.35, 1.08), 0.004))
+    P.append(turned(M, 'dark', [(0, 0), (0.2, 0), (0.2, 0.03), (0.03, 0.04), (0.03, 0.62), (0.2, 0.64), (0.21, 0.7), (0, 0.72)], (rx - 1.0, 0.35, 0.18), segs=24))
+    P.append(turned(M, 'warm', [(0, 0), (0.22, 0), (0.22, 0.01), (0, 0.012)], (bx, 0, bh - 0.06), RX(180), 28))
+    # the floating roof: thin slab with a dark fascia, reaching over the lane edge as a canopy on a single steel column
+    ry0, ry1 = bx - bw / 2 - 0.45, -LANE + 1.25
+    rcx, rw = (ry0 + ry1) / 2, ry1 - ry0
+    P.append(C.softbox('roof', (rw, bd + 1.3, 0.18), radius=0.04, step=0.12, mat=M['white'], loc=(rcx, 0, bh + 0.1)))
+    P.append(C.softbox('fascia', (rw + 0.05, bd + 1.35, 0.1), radius=0.02, step=0.14, mat=M['dark'], loc=(rcx, 0, bh + 0.06)))
+    P.append(box(M, 'cedar', (rw - 0.2, bd + 1.1, 0.02), (rcx, 0, bh - 0.005), 0.004))
+    for k in range(3):
+        P.append(turned(M, 'warm', [(0, 0), (0.07, 0), (0.07, 0.012), (0, 0.014)], (ry1 - 0.5, -0.9 + k * 0.9, bh - 0.02), RX(180), 20))
+    P.append(turned(M, 'dark', [(0, 0), (0.09, 0), (0.09, 0.05), (0.06, 0.06), (0.06, bh - 0.06), (0.09, bh - 0.05), (0.09, bh), (0, bh)], (ry1 - 0.3, bd / 2 + 0.4, 0), segs=24))
+    # house number plate and a call box on a post at the driver's window
+    P.append(box(M, 'dark', (0.04, 0.9, 0.22), (rx + 0.03, -bd / 2 + 0.55, 2.2), 0.008))
+    P.append(at(letters('SECURITY', 0.12, M['lightbox'], (0, 0, 0), depth=0.006, bevel=0.002), (rx + 0.06, -bd / 2 + 0.55, 2.2), RZ(90)))
+    P.append(C.softbox('callpost', (0.14, 0.14, 1.15), radius=0.03, step=0.05, mat=M['dark'], loc=(-LANE + 0.35, -2.2, 0.58)))
+    P.append(C.softbox('callbox', (0.24, 0.16, 0.36), radius=0.03, step=0.04, mat=M['steel'], loc=(-LANE + 0.35, -2.2, 1.28)))
+    P.append(box(M, 'glass', (0.005, 0.12, 0.08), (-LANE + 0.475, -2.2, 1.36), 0.002))
+    for k in range(3):
+        for j in range(3):
+            P.append(box(M, 'dark', (0.006, 0.025, 0.025), (-LANE + 0.477, -2.235 + j * 0.035, 1.22 - k * 0.035), 0.002))
+    # ---- the boom barrier across the lane, from a housing at the canopy column side to a rest post on the far side
+    hx = -LANE + 0.35
+    P.append(C.softbox('boomhouse', (0.4, 0.4, 1.0), radius=0.05, step=0.08, mat=M['white'], loc=(hx, 0.3, 0.5)))
+    P.append(box(M, 'dark', (0.44, 0.44, 0.06), (hx, 0.3, 0.03), 0.01))
+    P.append(box(M, 'red', (0.405, 0.405, 0.12), (hx, 0.3, 0.82), 0.008))
+    # the arm itself is its own model (gate_boom, hinged at BOOM_PIVOT) so the game can lift it for a car or him
+    tx = LANE - 0.15
+    P.append(C.softbox('rest', (0.12, 0.12, 0.82), radius=0.03, step=0.05, mat=M['dark'], loc=(tx + 0.25, 0.3, 0.41)))
+    P.append(box(M, 'rubber', (0.18, 0.14, 0.05), (tx + 0.25, 0.3, 0.84), 0.01))
+    # ---- piers flanking the road, the curved name wall on the east side and planted beds along both
+    P += pier(M, -LANE - 0.55, -bd / 2 - 0.9)
+    P += pier(M, LANE + 0.55, -bd / 2 - 0.9)
+    # the wall: a wing flaring out from the east pier toward the cars coming in, its concave face (stone, bronze name, uplights) to them
+    ax, ay, R0 = LANE + 0.55, -bd / 2 - 0.9 - 7.0, 7.0
+    A0, A1, segs = 36, 85, 18
+    ang = lambda k, n: math.radians(A0 + k * (A1 - A0) / n)
+    for k in range(segs):
+        a0, a1 = ang(k, segs), ang(k + 1, segs)
+        am = (a0 + a1) / 2
+        x, y = ax + R0 * math.cos(am), ay + R0 * math.sin(am)
+        seg = 2 * R0 * math.sin((a1 - a0) / 2) + 0.012
+        rot = RZ(math.degrees(am) - 90)
+        P.append(at(C.rbox('wall', (seg, 0.45, 1.25), (0, 0, 0.625), M['stone_light'], bev=0.01, segs=2, uv=0.8), (x, y, 0), rot))
+        P.append(at(C.rbox('coping', (seg, 0.56, 0.08), (0, 0, 1.29), M['granite'], bev=0.012, segs=2, uv=0.8), (x, y, 0), rot))
+        P.append(at(C.rbox('plinth', (seg, 0.55, 0.14), (0, 0, 0.07), M['granite'], bev=0.01, segs=1, uv=0.8), (x, y, 0), rot))
+    P.append(at(C.rbox('wallend', (0.62, 0.62, 1.5), (0, 0, 0.75), M['stone_light'], bev=0.015, segs=2, uv=0.8), (ax + R0 * math.cos(ang(0, 1)), ay + R0 * math.sin(ang(0, 1)), 0), RZ(A0 - 90)))
+    P.append(at(C.softbox('endcap', (0.74, 0.74, 0.12), radius=0.03, step=0.04, mat=M['granite']), (ax + R0 * math.cos(ang(0, 1)), ay + R0 * math.sin(ang(0, 1)), 1.56), RZ(A0 - 90)))
+    am = math.radians(58)
+    wx, wy = ax + (R0 - 0.24) * math.cos(am), ay + (R0 - 0.24) * math.sin(am)
+    P.append(at(letters('EMPIRE HILLS', 0.36, M['bronze'], (0, 0, 0), depth=0.03, bevel=0.006, spacing=1.15), (wx, wy, 0.74), RZ(math.degrees(am) - 90)))
+    P.append(at(letters('PRIVATE RESIDENCES', 0.11, M['bronze'], (0, 0, 0), depth=0.015, bevel=0.003, spacing=1.4), (wx, wy, 0.4), RZ(math.degrees(am) - 90)))
+    for k in (-1, 1):
+        aa = math.radians(58 + k * 10)
+        ux, uy = ax + (R0 - 1.0) * math.cos(aa), ay + (R0 - 1.0) * math.sin(aa)
+        P.append(at(turned(M, 'dark', [(0, 0), (0.08, 0), (0.08, 0.1), (0.06, 0.12), (0, 0.12)]), (ux, uy, 0.12)))
+        P.append(at(turned(M, 'warm', [(0, 0), (0.05, 0), (0, 0.006)], segs=16), (ux, uy, 0.24)))
+    # bed in front of the wall: granite kerb arc, soil, clipped shrubs alternating tall and low
+    RK = R0 - 2.0
+    for k in range(segs):
+        a0, a1 = ang(k, segs), ang(k + 1, segs)
+        am = (a0 + a1) / 2
+        seg = 2 * RK * math.sin((a1 - a0) / 2) + 0.012
+        P.append(at(C.rbox('kerb', (seg, 0.14, 0.2), (0, 0, 0.1), M['granite'], bev=0.01, segs=1, uv=0.8), (ax + RK * math.cos(am), ay + RK * math.sin(am), 0), RZ(math.degrees(am) - 90)))
+    P.append(C.loft('soil', [[(ax + r * math.cos(ang(k, 24)), ay + r * math.sin(ang(k, 24)), 0.12) for k in range(25)] for r in (RK + 0.06, R0 - 0.3)], M['soil'], closed=False, smooth=False))
+    for k in range(7):
+        aa = math.radians(A0 + 4 + k * (A1 - A0 - 8) / 6)
+        rr = R0 - 1.15 + (0.15 if k % 2 else -0.1)
+        P += shrub(M, (ax + rr * math.cos(aa), ay + rr * math.sin(aa), 0.12), 0.42 if k % 2 else 0.58, 0.55 if k % 2 else 0.85, 30 + k)
+    P += shrub(M, (bx - 0.2, -bd / 2 - 0.85, 0.18), 0.5, 0.7, 51)
+    P += shrub(M, (bx - 1.1, -bd / 2 - 0.7, 0.18), 0.38, 0.55, 52)
+    P.append(box(M, 'soil', (2.1, 0.9, 0.03), (bx - 0.55, -bd / 2 - 0.75, 0.165), 0.004))
+    P.append(box(M, 'granite', (2.3, 0.12, 0.2), (bx - 0.55, -bd / 2 - 1.25, 0.1), 0.01))
+    return P, 'Empire Hills gatehouse', {'origin': (0, 0, 0)}, {}, {'dir': (0.7, -1.0, 0.55), 'zoom': 1.15}
+
 BUILDERS = {'food_cart': food_cart, 'food_truck': food_truck, 'restroom': lambda: restroom_of(3.3, 2.6, False), 'restroom_park': lambda: restroom_of(5.4, 3.4, True),
             'studio_front': studio_front, 'tower_front': tower_front, 'beach_umbrella': beach_umbrella, 'beach_lounger': beach_lounger,
-            'lifeguard_tower': lifeguard_tower, 'volleyball_net': volleyball_net, 'dune_grass': dune_grass, 'beach_wrack': beach_wrack}
+            'lifeguard_tower': lifeguard_tower, 'volleyball_net': volleyball_net, 'dune_grass': dune_grass, 'beach_wrack': beach_wrack, 'gatehouse': gatehouse, 'gate_boom': gate_boom}
 
 if __name__ == '__main__':
     C.run(BUILDERS)

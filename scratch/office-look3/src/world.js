@@ -14,7 +14,7 @@ import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {Neighborhood} from './houses.js';
-import {buildHills,hillY,drapeBatch} from './hills.js';
+import {buildHills,hillY,drapeBatch} from './hills.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -82,6 +82,10 @@ export function buildWorld(scene,mobile,quality=1){
 
   // ---------- roads (roads.js: the curved network; owner 2026-12-18 "less straight roads … GTA 6 Miami"), land, kerbs ----------
   const net=buildNet();out.net=net;NET=net;out.hills=buildHills(net);   // Empire Hills' ground (hills.js), before anything stands on it
+  // Empire Hills' gate (owner, 2026-12-20): 16 m up Empire Hills Drive from the valley junction, square to the road; the gatehouse model
+  // (fronts.js gatehouse + its hinged arm gate_boom) faces the cars coming up from HG
+  {const e=net.edges.find(q=>q.name==='Empire Hills Drive'&&q.a==='HG');if(e){const sg=e.s0+16,p=e.line.at(sg),t=e.line.tan(sg);
+    out.gate={x:p[0],z:p[1],y:hillY(p[0],p[1]),yaw:Math.atan2(-t[0],-t[1])};setGate(out.gate);}}
   const RM=roadMeshes(net,{cityLand:CITY_LAND,suburb:SUBURB_LAND});
   // the road surface, its edging and paint lie on the hills (the grass under them is draped too: it is never cut there)
   drapeBatch(RM.asphalt,{lift:.03});drapeBatch(RM.paint,{lift:.035});drapeBatch(RM.shoulder,{lift:.025});out.street=RM;S.lawn=RM.lawn;
