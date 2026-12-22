@@ -61,6 +61,9 @@ export const ROADS = [
   { name: 'Empire Beltway', w: 3, loop: true, pts: [[-500, -340], [-150, -570], [300, -540], [700, -360], [840, -20], [760, 420], [430, 560], [0, 600], [-330, 480], [-600, 390], [-830, 330], [-880, 100], [-790, -140]] },
   { name: 'Airport Bridge', w: 3.4, label: true, bridge: true, pts: [[-215, 10], [-250, 55], [-290, 105], [-330, 140]] },
   // straight out of downtown to the mall (owner, 2026-12-22: "how do you get to the mall from the city… there's no road coming from the city there?")
+  // downtown to the suburbs, straight across the river (owner, 2026-12-22: "where's the bridge between the suburbs and the city?")
+  { name: 'Empire Bridge', w: 2.8, bridge: true, pts: [[-70, 70], [-70, 110], [-70, 160]] },
+  { name: 'Park Street Bridge', w: 2.2, bridge: true, pts: [[140, 55], [140, 100], [140, 150]] },
   { name: 'Westgate Boulevard', w: 2.6, label: true, pts: [[-215, -30], [-330, -42], [-460, -30]] },
   { name: 'Westgate Bridge', w: 2.6, bridge: true, pts: [[-460, -30], [-520, -20], [-580, -8]] },
   { name: 'Westgate Blvd', w: 2.6, pts: [[-580, -8], [-720, 8], [-860, 14], [-1000, 14]] },
