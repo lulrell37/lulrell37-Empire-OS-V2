@@ -215,6 +215,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   // Job #490 (owner, 2026-12-19): the Church page's QR code is gone (he never gave one); the link stays.
   const church = fs.readFileSync(path.join(ROOT, 'church.html'), 'utf8');
   assert.ok(!/bible study[^<]*<br>\s*coming soon/i.test(church), 'the Bible study is no longer "coming soon"');
+  assert.ok(!/bible study coming soon/i.test(church + JSON.stringify(pj)), 'nor does its search description say so');
   assert.strictEqual((church.match(/https:\/\/t\.me\/placeholder-empire-bible-study/g) || []).length, 1, 'the placeholder link is in one place (one edit swaps it)');
   assert.ok(/<!-- BIBLE STUDY TELEGRAM LINK: PLACEHOLDER/.test(church), 'the placeholder is labelled');
   assert.ok(church.includes('id="bible-study-link"'), 'the Bible study link stays');
