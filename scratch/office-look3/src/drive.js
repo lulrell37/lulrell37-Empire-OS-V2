@@ -93,8 +93,14 @@ export class Drive{
     if(c&&c.area===this.h.area()&&Math.hypot(c.x-P.x,c.z-P.z)<70&&fits(c.x,c.z,c.yaw,free)){
       if(Math.hypot(c.x-P.x,c.z-P.z)<3.2){this.getIn(c);return true;}
       const [dx,dz]=exitSpot(c,free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||c))){toast('Walking to your car…');return true;}}
-    const sp=(this.h.kerb&&this.h.kerb(P.x,P.z,(x,z,y)=>fits(x,z,y,free)))||parkSpot(P.x,P.z,P.yaw,free);if(!sp){toast("No room for the car here. Try a street.");return false;}
-    this.getIn({...sp,area:this.h.area()},true);return true;}
+    // dropped off in a real parking spot by the kerb, never the middle of the street (owner, 2026-12-22): the nearest within 60 m;
+    // further than a step away, it's parked there and he walks to it. No kerb near: an open spot only if it isn't a driving lane.
+    const fit=(x,z,y)=>fits(x,z,y,free),kb=this.h.kerb&&this.h.kerb(P.x,P.z,fit,60);
+    let sp=kb;if(!sp){const q=parkSpot(P.x,P.z,P.yaw,free);if(q&&!(this.h.inLane&&this.h.inLane(q.x,q.z)))sp=q;}
+    if(!sp){toast("No parking spot near here. Try a street with parking.");return false;}
+    const area=this.h.area();if(kb&&Math.hypot(sp.x-P.x,sp.z-P.z)>3.2){this.put(this.who,{x:sp.x,z:sp.z,yaw:sp.yaw,area});this.stand=null;
+      const [dx,dz]=exitSpot({...sp},free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||{...sp,area}))){toast('Your car is dropped off in a parking spot. Walking to it…');return true;}}
+    this.getIn({...sp,area},true);return true;}
   getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
     P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;
     this.save();this.show(true);toast(pulled?'Your car pulls up. You get in. W A S D or the pedals to drive; tap the ground to drive there.':'You get in. Drive with W A S D or the pedals; tap the ground to drive there.',3600);return true;}

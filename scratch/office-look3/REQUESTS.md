@@ -119,7 +119,8 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
   obstacle and the 12 m bus mid-pass swung back into his lane right in front of him: he hit its back over and over. Now: a car that has
   started passing finishes the pass (traffic.js goRound), his car is brought to and left at a kerb spot when there is one (traffic.js
   kerbSpot / inLane, drive.js summon + getOut "Pulled in to the kerb"), and a car of his already sitting in a lane is moved to the kerb
-  while he's away from it (drive.tidy). `node test-car-pullaway.mjs`.
+  while he's away from it (drive.tidy). Dropped off ("when they drop my car off put it in a parking spot not the middle of the street"):
+  the nearest kerb spot within 60 m, he walks to it; never a driving lane. `node test-car-pullaway.mjs`.
 
 ## 0f. The world layout (owner, 2026-12-22; plan in `src/worldPlan.js`, pictures in Drive "World plan v3")
 

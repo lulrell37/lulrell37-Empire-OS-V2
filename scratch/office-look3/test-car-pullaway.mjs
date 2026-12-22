@@ -14,6 +14,11 @@ try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t='+T0),'page loads');a
    for(let i=0;i<60;i++){d.keys.w=true;g.step(1/30);if(i%10===9)await wait(3);}d.keys.w=false;C.meet=meet;C.wall=wall;
    return {went:went(),first:ev[0]||null,hp0,hp:Math.round((d.damage()||{hp:100}).hp)}`);
  ok(r.went>8&&(!r.first||r.first.at>10),'he pulls away freely: no hit in the first 10 m '+JSON.stringify(r));
+ // dropped off: his car is far away, he presses Car in the middle of downtown
+ const dr=await J(`d.getOut();await steps(10);d.put(d.who,{x:70,z:154,yaw:0,area:'suburbs'});d.stand=null;const P=g.P;P.x=0;P.z=-8;P.path=null;await steps(5);
+   d.toggle();const pk=d.parked();const at=pk&&{x:+pk.x.toFixed(1),z:+pk.z.toFixed(1),inLane:T.inLane(pk.x,pk.z),far:+Math.hypot(pk.x,pk.z+8).toFixed(1)};
+   for(let i=0;i<600&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}const c=d.car;return {at,driving:d.driving,car:c&&{x:+c.x.toFixed(1),z:+c.z.toFixed(1),inLane:T.inLane(c.x,c.z)}}`);
+ ok(dr.at&&!dr.at.inLane&&dr.driving&&dr.car&&!dr.car.inLane,'a car dropped off for him is put in a parking spot, not the street, and he gets in '+JSON.stringify(dr));
  ok(b.errors.length===0,'no page errors '+b.errors.slice(0,2));
 }finally{b.close();}
 console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);
