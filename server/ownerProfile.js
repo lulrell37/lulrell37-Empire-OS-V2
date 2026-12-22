@@ -228,7 +228,7 @@ async function setRule(arg, { asked = '', persona = '' } = {}) {
   const next = normalize(line, now);
   await require('./profileHistory').replace(KEY, next, `[SET_RULE] ${p.rule.slice(0, 80)}`);
   await mirror(next);
-  return `SET_RULE: ✓ saved ${p.who[0] === 'all' ? 'for the whole team' : 'for ' + p.who.join(', ')} — ${p.rule} (${date}). It's in every affected persona's prompt from their next turn.`;
+  return `SET_RULE: ✓ saved ${p.who[0] === 'all' ? 'for the whole team' : 'for ' + p.who.join(', ')} — ${p.rule} (${date}). It's in every affected persona's prompt from their next turn. A rule changes how you talk and work; it does not stop an alert, chart or brief that goes out by itself. If that is what he asked for, emit its [SWITCH_OFF] too.`;
 }
 
 // [DROP_RULE: words from the rule] — he takes a standing rule back (2026-12-15 2:29 PM: "Undo that rule" to A.R.A.; no tag could remove

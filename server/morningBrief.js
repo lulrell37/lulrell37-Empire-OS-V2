@@ -360,6 +360,7 @@ async function hudSection() {
 // his read and prediction on gold and Bitcoin, and how our positions look.
 async function talonSection() {
   const label = '📡 T.A.L.O.N. — MARKETS & OUR POSITIONS';
+  if (await require('./talonSwitch').quiet()) return ''; // switched off: nothing from him, here either
   const u = await require('./talonUpdate').buildUpdate();
   return `${label}\n${u.body || `(no update — ${u.skipped})`}`;
 }
@@ -395,7 +396,7 @@ async function buildBrief() {
     section('🎓 S.T.E.P.H.A.N.I.E. — WHERE YOU LEFT OFF', linked ? () => require('./stephanieCourse').briefSection() : noGoogle('🎓 S.T.E.P.H.A.N.I.E. — WHERE YOU LEFT OFF')),
     section('🧵 OPEN THREADS — WHAT YOU STARTED', linked ? threadsSection : noGoogle('🧵 OPEN THREADS — WHAT YOU STARTED')),
   ]);
-  return [`Good morning, Mr. Burrus. Here's your brief.\n\n🗓 ${dateLine}`, weather, cal, mail, threads, news, gold, talon, trending, course, hud].join('\n\n━━━━━━━━━━\n\n');
+  return [`Good morning, Mr. Burrus. Here's your brief.\n\n🗓 ${dateLine}`, weather, cal, mail, threads, news, gold, talon, trending, course, hud].filter(Boolean).join('\n\n━━━━━━━━━━\n\n');
 }
 
 // A.R.A. reads it to him too, like every other Telegram reply. The text brief is

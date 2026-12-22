@@ -209,18 +209,32 @@ async function blocked(symbol) {
 }
 const isBlockMessage = (msg) => /^T\.A\.L\.O\.N\. is (switched OFF|done for the day)/.test(String(msg || ''));
 
+// Is T.A.L.O.N. to keep quiet? (owner, 2026-12-21: "his charts should only come through when he's on from now on"; the next day: "everything
+// from Talon should be off".) Switched off, or his alerts alone are. Unreadable = not quiet. Only what touches money already in a trade still
+// goes out then, as text: a position closed, or one with no stop on it.
+async function quiet() {
+  try { return (await isHalted()) || String(await d().getSetting('switch_talon_alerts', 'on')) === 'off'; } catch { return false; }
+}
+const ALSO_QUIET = 'Everything he sends is off with it, from this moment: sudden-move and other alerts, charts, market updates, the 9 PM recap and his part of the morning brief. They come back by themselves when he is switched on. The only thing that can still come is a plain line about real money already in a trade (a position closed, or one with no stop). Tell Mr. Burrus all of it is off, not only the trading.';
+// Turned back on: what he had switched off by name stays off, and he hears so.
+async function stillQuiet() {
+  const S = require('./switches').SWITCHES, off_ = [];
+  for (const k of ['talon_alerts', 'talon_updates', 'trade_recap']) if (String(await Promise.resolve(d().getSetting(`switch_${k}`, 'on')).catch(() => 'on')) === 'off') off_.push(S[k][0]);
+  return off_.length ? `Still off, because he switched ${off_.length > 1 ? 'them' : 'it'} off by name: ${off_.join('; ')}. Tell him, and turn ${off_.length > 1 ? 'them' : 'it'} on when he says so.` : 'His alerts, charts and market updates are back with him.';
+}
+
 async function off({ by = '', why = '' } = {}) {
   await d().setSetting('talon_halt', '1');
   await d().setSetting('auto_trade', '0');
   await d().setSetting('talon_halt_at', JSON.stringify({ at: Date.now(), by, why: String(why).slice(0, 200) }));
   const n = await d().cancelQuickLimits().catch((e) => { console.error(`talon switch failed: ${e.message}`); return 0; });
-  return `TRADING_OFF: ✓ T.A.L.O.N. is switched OFF and stays off until Mr. Burrus says start. No new trades of any kind (setups, add-ons, quick scalps, re-entries, news trades, Nasdaq)${n ? `; ${n} resting limit order${n === 1 ? '' : 's'} cancelled` : ''}. Open positions keep their stops and targets — close them with [TRADE_CLOSE] if he wants out.`;
+  return `TRADING_OFF: ✓ T.A.L.O.N. is switched OFF and stays off until Mr. Burrus says start. No new trades of any kind (setups, add-ons, quick scalps, re-entries, news trades, Nasdaq)${n ? `; ${n} resting limit order${n === 1 ? '' : 's'} cancelled` : ''}. Open positions keep their stops and targets — close them with [TRADE_CLOSE] if he wants out. ${ALSO_QUIET}`;
 }
 
 async function on() {
   await d().setSetting('talon_halt', '0');
   await d().setSetting('auto_trade', '1');
-  return 'TRADING_ON: ✓ T.A.L.O.N. is switched back ON — he trades again from his next cycle.';
+  return `TRADING_ON: ✓ T.A.L.O.N. is switched back ON — he trades again from his next cycle. ${await stillQuiet()}`;
 }
 
 // The tag, from runInjections. asked = his own message this turn ('' for loops / wake-ups).
@@ -294,9 +308,9 @@ async function statusText() {
   return `TRADING_STATUS: ${parts.join('; ')}.`;
 }
 
-const SWITCH_TOOLS = ` - [TRADING_OFF] — switch T.A.L.O.N. OFF the moment Mr. Burrus says stop trading / stop Talon / shut Talon off / pause trading: no new trades of any kind until he says start, and his resting limit orders are cancelled. Open positions stay with their stops (add [TRADE_CLOSE: all] only if he says close them). Never just say he stopped: it hasn't happened unless this tag ran.
+const SWITCH_TOOLS = ` - [TRADING_OFF] — switch T.A.L.O.N. OFF the moment Mr. Burrus says stop trading / stop Talon / shut Talon off / pause trading: no new trades of any kind until he says start, and his resting limit orders are cancelled. Open positions stay with their stops (add [TRADE_CLOSE: all] only if he says close them). Everything he sends goes quiet with it (alerts, charts, market updates, recap), so "turn Talon off and his charts and updates" is this ONE tag; only his alerts or charts, trading still on = [SWITCH_OFF: talon alerts]. Never just say he stopped: it hasn't happened unless this tag ran.
  - [TRADING_OFF: bitcoin] (or gold, nasdaq, "gold and nasdaq") — when he names a market, only that one stops; the rest keep trading. Name exactly what he named.
  - [TRADING_ON] / [TRADING_ON: bitcoin] — switch him (or that market) back on, only when Mr. Burrus himself says start / resume / open / enable / turn it back on (T.A.L.O.N. or Talon, any spelling; code reads his meaning, so a split sentence or a trailing question still counts). If the receipt says it wasn't sure, ask him that ONE short question and re-emit on his yes; never argue or repeat the refusal. A plain "start trading" turns every market back on and lifts today's two-losses stop.
  - [TRADING_STATUS] — whether T.A.L.O.N. is on, which markets are off, and today's losses (two losing trades in a day and he's done until tomorrow, by code).`;
 
-module.exports = { startAll, ownerEverythingOn, isHalted, off, on, tag, ownerIntent, INTENT_SYSTEM, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };
+module.exports = { quiet, ALSO_QUIET, stillQuiet, startAll, ownerEverythingOn, isHalted, off, on, tag, ownerIntent, INTENT_SYSTEM, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };

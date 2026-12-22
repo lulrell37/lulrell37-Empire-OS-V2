@@ -89,6 +89,7 @@ const acct = () => (require('./tradeLocker').tlStatus().env === 'live' ? ' · �
 const chartsOn = () => String(process.env.TALON_CHARTS || '').toLowerCase() !== 'off';
 async function sendChart(chartP, chart) {
   try {
+    if (await require('./talonSwitch').quiet()) { chartP.catch(() => {}); return; } // switched off: no pictures
     const c = await chartP;
     const telegram = require('./telegram');
     const ara = telegram.botFor('ara');
@@ -137,7 +138,8 @@ function limitPlaced({ symbol, side, qty, limit, marketPrice, stopLoss, takeProf
 }
 
 // A pending order that ended without filling: cancelled by him, or by the broker.
-function limitEnded({ symbol, side, limit, why }) {
+async function limitEnded({ symbol, side, limit, why }) {
+  if (await require('./talonSwitch').quiet()) return; // cancelled because he switched him off: the receipt said so
   alertNote(`✖️ **T.A.L.O.N.'s pending ${String(side).toUpperCase()} LIMIT ${nameOf(symbol)} @ ${px(limit)} is off** — ${why}. No position was opened.`);
 }
 

@@ -162,6 +162,7 @@ const { limitPlan, pendingTick } = require('../talonQuick');
     A.limitEnded({ symbol: 'XAUUSD', side: 'buy', limit: 4002, why: 'cancelled, not filled in 3 bars' });
     A.tradeOpened({ symbol: 'XAUUSD', side: 'buy', qty: 0.02, entry: 4002.1, stopLoss: 3998, takeProfit: 4014, setup: 'quick', limitFilled: true });
     await new Promise((r) => setTimeout(r, 50));
+    sent.sort((a, b) => [/pending order/, /is off\*\*/, /got filled/].findIndex((x) => x.test(a)) - [/pending order/, /is off\*\*/, /got filled/].findIndex((x) => x.test(b))); // the "is off" note first checks he is not switched off
     assert.match(sent[0], /pending order/); assert.match(sent[0], /BUY LIMIT/); assert.match(sent[0], /4,?002/); assert.match(sent[0], /15 minutes/); assert.match(sent[0], /EMA20 hold/);
     assert.match(sent[1], /is off/); assert.match(sent[1], /No position was opened/);
     assert.match(sent[2], /filled on his limit/);

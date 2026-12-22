@@ -58,6 +58,8 @@ async function findings(now = Date.now(), isOn) {
     let on = true;
     try { on = await sw.isOn(key); } catch { /* unreadable: assume on */ }
     if (on) continue;
+    // T.A.L.O.N. is switched off and this only follows him: his own order, not something to be reminded of every day.
+    if (!isOn && sw.TALON_FOLLOWS && sw.TALON_FOLLOWS.has(key) && await require('./talonSwitch').isHalted().catch(() => false)) continue;
     let by = '';
     try { by = String(await d().getSetting(`switch_${key}_by`, '')); } catch { /* none */ }
     const name = (() => { try { return require('./switches').SWITCHES[key][0]; } catch { return key; } })();

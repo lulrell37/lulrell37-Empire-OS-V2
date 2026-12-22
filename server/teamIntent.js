@@ -52,7 +52,9 @@ function parse(out) {
 // a reply that named that teammate. Anything else stays in the chat.
 function plainOrder({ userText, target, lastReply = '' }) {
   const t = strip(userText);
-  if (!t || /\?\s*$/.test(t) || /\b(?:don'?t|do not|never|just you|not yet)\b/i.test(t)) return false;
+  // "Why didn't you send it? I said do it." is the order again, whatever it ends in (2026-12-21: held three times).
+  const again = t.split(/(?<=[.!?])\s+/).some((x) => !/\?\s*$/.test(x) && /^(?:(?:and|so|but|because)\s+)?(?:I\s+(?:just\s+|already\s+)?(?:said|told you(?: to)?)\s+(?:to\s+)?(?:do|send|go|yes)\b|(?:just\s+)?(?:do|send) it\b)/i.test(x));
+  if (!t || (/\?\s*$/.test(t) && !again) || /\b(?:don'?t|do not|never|just you|not yet)\b/i.test(t)) return false;
   const P = require('./personas');
   if (P.unnamedOrder(t)) return true;
   if (P.namesTarget(t.toLowerCase().replace(/\./g, ''), target)) return P.relayAllowed(t, target, 'ara', ''); // he named them himself: only a plain ask counts

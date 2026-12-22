@@ -81,6 +81,8 @@ function onlyQuestion(text) {
   return parts.every((s) => {
     const body = s.replace(FILLER, '');
     if (POLITE.test(s) || POLITE.test(body)) return false;
+    // "What about the other stuff I said to turn off?" is his order again, not a question (2026-12-22).
+    if (/^(?:and\s+|so\s+|but\s+)?(?:what|how) about\b.*\bI(?:'ve| have)?\s+(?:just\s+|already\s+)?(?:said|told|asked)\b.*\bto\b/i.test(body)) return false;
     return /\?\s*$/.test(s) || ASK.test(body);
   });
 }

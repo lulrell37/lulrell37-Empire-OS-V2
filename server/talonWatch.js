@@ -38,7 +38,9 @@ function once(key) {
 
 // `chart` ({ symbol, tf }): the marked-up chart goes after the text (talonAlerts' notify;
 // a chart failure never holds the text back).
-function relay(text, memory = true, chart = null) {
+// money: true = a real position with nothing protecting it, the one thing that goes out while he has T.A.L.O.N. switched off.
+async function relay(text, memory = true, chart = null, money = false) {
+  if (!money && await require('./talonSwitch').quiet()) return;
   araNote(text, undefined, chart ? { chart, alert: true } : { alert: true }); // a watch ping: short notification, text only
   if (memory) saveMemory('ara', `[T.A.L.O.N.'s heads-up to you — his words, his "I" is T.A.L.O.N.] ${text.replace(/\*\*/g, '')}`.slice(0, 1500)).catch(() => {});
 }
@@ -140,7 +142,7 @@ async function missingStops(open) {
     if (!once(`nostop:${p.id}`)) continue;
     const sym = String(idToSym[String(p.tradableInstrumentId)] || '').toUpperCase() || 'an instrument';
     relay(`🚨 **T.A.L.O.N. → A.R.A.: a position has NO stop on it.** ${String(p.side).toUpperCase()} ${p.qty} ${nameOf(sym)} @ ${p.avgPrice} (#${p.id}), open P/L ${p.unrealizedPl}. It isn't one of mine (opened by hand or from the app).\n`
-      + `Nothing protects it if price runs. Put a stop on it in TradeLocker, or close it.`, false);
+      + `Nothing protects it if price runs. Put a stop on it in TradeLocker, or close it.`, false, null, true);
   }
 }
 
@@ -164,7 +166,11 @@ async function watchTick({ marketOpen }) {
   const live = (sym) => marketOpen || CRYPTO.test(sym);
   const syms = SYMBOLS.filter(live);
   const open = (await allTrades().catch(() => [])).filter((t) => t.persona === 'talon' && t.status === 'open' && t.position_id);
-  const steps = [() => nearStops(open, live), () => spikes(syms, open), () => brokenPredictions(syms), () => missingStops(open)];
+  // Switched off (server/talonSwitch.js quiet): only an unprotected position is worth a word; nothing is marked as already told.
+  const halted = await require('./talonSwitch').haltedMarkets().catch(() => ({}));
+  const on = syms.filter((sym) => !halted[sym]); // a market he switched off sends no alerts either
+  const steps = await require('./talonSwitch').quiet() ? [() => missingStops(open)]
+    : [() => nearStops(open, live), () => spikes(on, open), () => brokenPredictions(on), () => missingStops(open)];
   for (const step of steps) await step().catch((e) => console.error('talon-watch:', e.message));
 }
 

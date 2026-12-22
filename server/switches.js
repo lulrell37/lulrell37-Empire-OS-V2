@@ -20,6 +20,7 @@ const SWITCHES = {
   gbpusd: ['T.A.L.O.N.\'s GBP/USD trading', 'gbpusd gbp/usd pound cable sterling trading'],
   usdjpy: ['T.A.L.O.N.\'s USD/JPY trading', 'usdjpy usd/jpy yen trading'],
   talon_updates: ['T.A.L.O.N.\'s market updates (9:30, 12:30, 3:30, 6:30)', 'market updates talon updates'],
+  talon_alerts: ['T.A.L.O.N.\'s alerts and charts (sudden moves, broken calls, chart pictures)', 'talon alerts charts chart sudden move moves heads-up heads up pings notifications'],
   trade_recap: ['the 9 PM trading recap', 'recap trade recap nightly recap'],
   news_wire: ['W.I.R.E.\'s news briefs', 'wire news briefs news desk'],
   breaking_x: ['W.I.R.E.\'s hourly X search', 'x search twitter grok hourly x check'],
@@ -91,7 +92,11 @@ const MARKET_KEYS = { gold: 'XAUUSD', bitcoin: 'BTCUSD', nasdaq: 'NAS100', eurus
 // Off until he says so (an opt-in, not a loop that runs by default).
 const NEEDS_AUTO = new Set(['nightly_review', 'gap_audit', 'annoyance_review', 'worker_auto_rerun', 'auto_fix_live']);
 const DEFAULT_OFF = new Set(['auto_fix_live']);
+// What T.A.L.O.N. sends on his own follows his trading switch (owner, 2026-12-21/22: "his charts and market updates should only come through
+// when he's on"; he had switched him off and got 20 sudden-move alerts overnight). Off = these are quiet too, back by themselves when he's on.
+const TALON_FOLLOWS = new Set(['talon_updates', 'talon_alerts', 'trade_recap']);
 async function isOn(key) {
+  if (TALON_FOLLOWS.has(key) && await require('./talonSwitch').isHalted().catch(() => false)) return false;
   // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
   if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
@@ -109,6 +114,8 @@ function match(phrase) {
   if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders', 'auto_fix_live'].includes(k));
   if (SWITCHES[p.replace(/ /g, '_')]) return [p.replace(/ /g, '_')];
   const words = p.replace(/\b(the|his|her|my|off|on|switch|turn|stop|start|please)\b/g, ' ').split(/\s+/).filter((w) => w.length > 2);
+  // "Everything from Talon", "all of Talon's stuff": his main switch, which quiets all he sends as well.
+  if (/\btalon\b/.test(p.replace(/\./g, '')) && !words.map((w) => w.replace(/\./g, '').replace(/'s$/, '')).some((w) => !/^(talon|everything|all|anything|whole|from|stuff|things?|sends?|related|and|that|he)$/.test(w))) return ['trading'];
   let best = []; let bestScore = 0;
   for (const [k, [name, alias]] of Object.entries(SWITCHES)) {
     const hay = `${k.replace(/_/g, ' ')} ${name} ${alias}`.toLowerCase().replace(/\./g, '');
@@ -189,6 +196,14 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   // Several named at once: "[SWITCH_OFF: stock picks; news briefs]", each on its own.
   const parts = String(arg || '').split(';').map((x) => x.trim()).filter(Boolean);
   if (parts.length > 1) { const out = []; for (const x of parts) out.push(await tag(name, x, { asked, persona })); return out.join('\n'); }
+  // "charts, market updates and everything from Talon": each one, when every piece names a switch (a full switch name with commas in it is one).
+  if (/[,&]|\band\b/i.test(String(arg || '')) && !Object.values(SWITCHES).some(([n]) => n.toLowerCase() === String(arg).trim().toLowerCase())) {
+    const bits = String(arg).split(/,|&|\band\b/i).map((x) => x.trim()).filter(Boolean), hits = bits.map(match);
+    if (bits.length > 1 && !isAllPhrase(bits[0]) && !/^\s*(?:all|everything)\s+(?:except|but|apart|besides)/i.test(arg) && hits.every((h) => h.length === 1)) {
+      const uniq = bits.filter((x, i) => hits.findIndex((h) => h[0] === hits[i][0]) === i);
+      if (uniq.length > 1) { const out = []; for (const x of uniq) out.push(await tag(name, x, { asked, persona })); return out.join('\n'); }
+    }
+  }
   const exc = /^\s*(?:all|everything)\s+(?:except|but|apart from|besides)\s+(.+)$/i.exec(String(arg || ''));
   const keys = exc ? [] : match(arg);
   if (exc || isAllPhrase(arg) || keys.length > 3 || keys.includes('persona_boards')) {
@@ -240,7 +255,9 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
     done.push('T.A.L.O.N. trading and every market');
   }
   let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  if (todo.includes('trading')) out += ` ${on ? await require('./talonSwitch').stillQuiet() : require('./talonSwitch').ALSO_QUIET}`;
   if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
+  if (on && todo.some((k) => TALON_FOLLOWS.has(k)) && await require('./talonSwitch').isHalted().catch(() => false)) out += ' But T.A.L.O.N. himself is switched off, and this only comes while he is on: say so.';
   if (skipped.length) out += ` SKIPPED (still off): ${skipped.join('; ')}.`;
   if (allPhrase && on) out += ' Not touched by "all": the sentinel, reminders and auto fixes going live (name them to change those).';
   return out;
@@ -258,4 +275,4 @@ const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;
 
-module.exports = { scopeOf, saysAll, saysAllLiteral, isAllPhrase, SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };
+module.exports = { TALON_FOLLOWS, scopeOf, saysAll, saysAllLiteral, isAllPhrase, SWITCHERS, SWITCH_ASK, SWITCHES, isOn, match, tag, list, set, SWITCH_TOOLS, _setDeps: (x) => { deps = x; } };
