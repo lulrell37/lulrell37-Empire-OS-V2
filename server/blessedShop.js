@@ -55,6 +55,33 @@ function rankImg(src) {
   return 5;
 }
 
+// Sizes stop at XL (owner, 2026-12-20: "only offer sizes up through XL"): 2XL, XXL, 3XL, 4XL, 5XL and every
+// bigger size (and its tall cut) is taken off every shirt, read from Printify's own size names, so a shirt added later
+// gets the same. A product with no size (a phone case) and sizes up to XL (XS, S, M, L, XL, XL Tall) are untouched.
+const sizeKey = (s) => String(s || '').toLowerCase().replace(/[\s._-]+/g, '');
+// Past XL anywhere in the name: 2XL / 2X / 2-XL / 2XLarge / 10XL, XXL / XX-Large, extra extra / double extra / triple X large, and
+// a range or list that reaches there ("XL/2XL", "M to 2XL", "Women's 2XL"). Not: 2XS, "2X-Small", or a picture's 11x14.
+const PAST_XL = [
+  /(?:^|[^a-z0-9])(?:[2-9]|[1-9]\d+) ?x(?! ?(?:s|\d))/,
+  /(?:^|[^a-z0-9])x{2,}(?: ?l|$|[^a-z0-9](?!s))/,
+  /(?:^|[^a-z])(?:extra|double|triple|quadruple) ?(?:x|extra)(?! ?s)/,
+];
+function sizeAllowed(size) {
+  const s = String(size || '').toLowerCase().replace(/[\s._‐-―-]+/g, ' ').trim();
+  return !PAST_XL.some((re) => re.test(s));
+}
+const SIZE_ORDER = ['xxs', '2xs', 'xs', 's', 'm', 'l', 'xl'];
+const sizeRank = (s) => {
+  const k = sizeKey(s).replace(/tall$|t$/, '');
+  const named = { small: 's', medium: 'm', large: 'l', xlarge: 'xl', extralarge: 'xl', xsmall: 'xs', extrasmall: 'xs' };
+  const i = SIZE_ORDER.indexOf(named[k] || k);
+  return i < 0 ? 99 : i;
+};
+// XS, S, M, L, XL in that order (Printify lists them as the variants come: "M, S, L, XL"); unknown names keep their place after.
+function sortSizes(list) {
+  return list.map((s, i) => ({ s, i, r: sizeRank(s) })).sort((a, b) => (a.r - b.r) || (a.i - b.i)).map((x) => x.s);
+}
+
 // Printify product → what the page may see. No cost, no blueprint or provider ids.
 function shape(p) {
   const opts = Array.isArray(p.options) ? p.options : [];
@@ -71,7 +98,8 @@ function shape(p) {
         else if (/size/.test(kind)) o.size = valueName.get(id);
       }
       return o;
-    });
+    })
+    .filter((v) => sizeAllowed(v.size));
   if (!variants.length) return null;
   const enabled = new Set(variants.map((v) => v.id));
   const imgs = (Array.isArray(p.images) ? p.images : [])
@@ -79,9 +107,27 @@ function shape(p) {
     .map((i) => ({ src: String(i.src), def: !!i.is_default, rank: rankImg(i.src) }))
     .sort((a, b) => (b.def - a.def) || (a.rank - b.rank));
   const images = [...new Set(imgs.filter((i) => i.rank < 9).map((i) => i.src))].slice(0, 4);
+  // Each variant's own photo (owner, 2026-12-20: "I need all the shirts on there"): the card showed one mockup whatever
+  // color was picked, so a white or black colorway was never seen on a phone. Printify tags each mockup with the
+  // variant ids it shows; a variant gets its own front mockup (back, then any other non-size-chart one if no front).
+  const ownImg = new Map();
+  const ownBack = new Map(); // its back mockup: what tells a back-print colorway apart
+  for (const i of (Array.isArray(p.images) ? p.images : [])) {
+    if (!i || !httpsImg(i.src) || !Array.isArray(i.variant_ids)) continue;
+    const r = rankImg(i.src);
+    if (r >= 9) continue;
+    for (const id of i.variant_ids) {
+      const n = Number(id);
+      if (!enabled.has(n)) continue;
+      const cur = ownImg.get(n);
+      if (!cur || r < cur.r || (r === cur.r && i.is_default && !cur.def)) ownImg.set(n, { src: String(i.src), r, def: !!i.is_default });
+      if (r === 1 && !ownBack.has(n)) ownBack.set(n, String(i.src));
+    }
+  }
+  for (const v of variants) { const o = ownImg.get(v.id); if (o) v.image = o.src; if (ownBack.has(v.id)) v.imageBack = ownBack.get(v.id); }
   const prices = variants.map((v) => v.price);
   const colors = [...new Set(variants.map((v) => v.color).filter(Boolean))];
-  const sizes = [...new Set(variants.map((v) => v.size).filter(Boolean))];
+  const sizes = sortSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]);
   const handle = p.external && String(p.external.handle || '');
   return {
     id: String(p.id), title: String(p.title).trim(), description: stripHtml(p.description).slice(0, 1200),
@@ -159,20 +205,45 @@ function productsFor(sh, all) {
   }
   return [...out.values()];
 }
+// A variant with no photo of its own (Printify gave the mockup no variant ids) takes one from the card's pictures:
+// a mockup address is /mockup/<product>/<variant id>/…, so it shows that variant's color; every variant of the same
+// product and color gets it. Fronts first. Never a picture from another product. Returns the same item.
+function fillVariantImages(item) {
+  const vs = (item && Array.isArray(item.variants)) ? item.variants : [];
+  const pics = (Array.isArray(item && item.images) ? item.images : []).filter(httpsImg)
+    .map((src) => ({ src, r: rankImg(src), m: String(src).match(/\/mockup\/([^/?#]+)\/(\d+)\//) }))
+    .filter((x) => x.m && x.r < 9).sort((a, b) => a.r - b.r);
+  for (const v of vs) {
+    if (v.image) continue;
+    const order = v.back ? [...pics].sort((a, b) => (a.r === 1 ? -1 : 0) - (b.r === 1 ? -1 : 0)) : pics;
+    const hit = order.find((x) => {
+      if (x.m[1] !== String(v.product || '')) return false;
+      const shown = vs.find((o) => String(o.product) === x.m[1] && Number(o.id) === Number(x.m[2]));
+      return shown && shown.color === v.color;
+    });
+    if (hit) v.image = hit.src;
+  }
+  return item;
+}
+
 // Several Printify products (a white one, a black one) make one shirt card; each variant remembers its product.
 function merge(sh, prods, copy) {
   const parts = prods.map(({ p, back }) => ({ p, back, s: shape(p) })).filter((x) => x.s);
   if (!parts.length) return null;
   const variants = [];
-  for (const { p, s, back } of parts) for (const v of s.variants) variants.push({ ...v, product: String(p.id), ...(back ? { back } : {}) });
+  // A back-print colorway (Basic Tee: same front, a different head on the back) shows its back mockup.
+  for (const { p, s, back } of parts) for (const v of s.variants) {
+    const { imageBack, ...rest } = v;
+    variants.push({ ...rest, product: String(p.id), ...(back ? { back } : {}), ...(back && imageBack ? { image: imageBack } : {}) });
+  }
   const prices = variants.map((v) => v.price);
-  return {
+  return fillVariantImages({
     id: String(sh.key), title: String(sh.title), description: copy || '',
     images: [...new Set(parts.flatMap((x) => x.s.images))].slice(0, 6),
     price: Math.min(...prices), priceMax: Math.max(...prices),
-    colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: [...new Set(variants.map((v) => v.size).filter(Boolean))],
+    colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: sortSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]),
     variants, etsy: (parts.find((x) => x.s.etsy) || { s: {} }).s.etsy || '',
-  };
+  });
 }
 
 // Every live Blessed Visionary product in Printify shows, listed in shirts.json or not (owner, 2026-12-19: "there are seven
@@ -210,6 +281,7 @@ function notShown(shirts, all) {
 }
 
 let cache = { at: 0, items: null, shop: null };
+let lastDrafts = [];
 async function pickShop() {
   const saved = String(await store().getSetting('blessed_printify_shop', '') || '').trim();
   const shops = await pf().api('GET', '/shops.json');
@@ -247,11 +319,21 @@ async function load() {
   try {
     const shirts = catalog();
     const [shop, sections] = await Promise.all([pickShop(), noteCopy()]);
-    const all = await fetchAll(shop.id);
+    const every = await fetchAll(shop.id);
+    // A draft made by [PRINTIFY_COLORWAY] (app_settings.printify_drafts) stays off the site until it is published:
+    // [PRINTIFY_PUBLISH] takes it off the list, and one published another way (Printify gives it a sales-channel
+    // `external` id) shows by itself. The site never offers a shirt that can't be ordered yet.
+    // Unreadable now = the last list that was read (a draft must never slip onto the site because a read failed).
+    const draftList = await (async () => pf().draftIds())().then((d) => { lastDrafts = d; return d; }).catch((e) => { console.error('blessed shop failed: reading drafts:', e.message); return lastDrafts; });
+    const nt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const drafts = new Set(draftList.filter((d) => d.id).map((d) => String(d.id)));
+    const draftTitles = new Set(draftList.filter((d) => d.title).map((d) => nt(d.title)));
+    const isDraft = (p) => p && (drafts.has(String(p.id)) || draftTitles.has(nt(p.title))) && !(p.external && p.external.id);
+    const all = every.filter((p) => !isDraft(p));
     const copy = attach(shirts, sections);
     const items = shirts.map((sh) => merge(sh, productsFor(sh, all), copy.get(sh.key) || String(sh.description || ''))).filter(Boolean);
     for (const u of unlisted(shirts, all)) { const it = merge(u.sh, u.prods, u.copy); if (it) items.push({ ...it, auto: true }); }
-    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })) };
+    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })), drafts: every.filter(isDraft).map((p) => ({ id: String(p.id), title: String(p.title || '') })) };
     return items;
   } catch (e) {
     console.error('blessed shop failed: reading Printify:', e.message);
@@ -449,12 +531,15 @@ async function statusText() {
     const missC = (sh.colors || []).filter((c) => !lc(it.colors).includes(String(c).toLowerCase()));
     const missB = (sh.backPrint || []).filter((c) => !lc(it.backs).includes(String(c).toLowerCase()));
     const has = [it.colors.length ? `colors ${it.colors.join(', ')}` : '', it.backs.length ? `back prints ${it.backs.join(', ')}` : ''].filter(Boolean).join('; ');
-    const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print`)];
+    const drafted = (c) => (cache.drafts || []).some((p) => hasAll(p.title, sh.match) && new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title));
+    const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print${drafted(c) ? ' (made as a draft, not published yet)' : ''}`)];
     return `- ${sh.title}: on the site${has ? ` (${has})` : ''}${miss.length ? `; NOT in Printify yet: ${miss.join(', ')}` : ''}`;
   });
   for (const it of items.filter((x) => x.auto)) lines.push(`- ${it.title}: on the site, found in Printify by itself (not in shirts.json; colors ${it.colors.join(', ') || 'none'})`);
   const hidden = cache.hidden || [];
   if (hidden.length) lines.push(`Live in Printify but NOT on the site, because the title doesn't say which Blessed Visionary design it is (look at each one's mockup; if it is one of his shirts, add its id under that shirt's "printify" in server/site-blessed/shirts.json or rename it in Printify):\n${hidden.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
+  const drafts = cache.drafts || [];
+  if (drafts.length) lines.push(`Made in Printify as DRAFTS, kept off the site until they're published ([PRINTIFY_PUBLISH: shop | id], his tap):\n${drafts.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
   lines.push(`Shirts on the site: ${items.length}.`);
   const ck = await checkoutState().catch(() => ({ open: false, why: 'unknown' }));
   return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open' : `closed (${ck.why}), so the shirts show with "Coming soon"`}.`;
@@ -472,6 +557,6 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
   _reset();
   return `BLESSED_SHOP: ✓ the shop on the Blessed Visionary site is now ${a === 'on' ? 'ON (showing)' : 'OFF (hidden)'}.`;
 }
-const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it.';
+const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
 
-module.exports = { unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };
+module.exports = { sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };

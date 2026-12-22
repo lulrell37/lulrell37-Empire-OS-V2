@@ -18,11 +18,12 @@ let noteThrows = false;
 let printifyOrderFails = false;
 const SHOP = { id: 27648841, title: 'Noir Zodiac Co.', sales_channel: 'etsy' };
 let SHOPS = [SHOP];
+let DRAFTS = []; let draftsThrow = false;
 const v = (id, price, opts, extra = {}) => ({ id, price, options: opts, is_enabled: true, is_available: true, title: '', cost: 7777, ...extra });
-const OPTS = [{ name: 'Colors', type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { name: 'Sizes', type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }] }];
+const OPTS = [{ name: 'Colors', type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { name: 'Sizes', type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }, { id: 12, title: '2XL' }, { id: 13, title: '3XL' }] }];
 const img = (pid, label, extra = {}) => ({ src: `https://images.printify.com/mockup/${pid}/1/2/x.jpg?camera_label=${label}`, variant_ids: [], ...extra });
 const PRODUCTS = [
-  { id: 'dfw', title: 'Blessed Visionary Doves Fly White Tee', options: OPTS, variants: [v(101, 2999, [1, 10]), v(102, 2999, [1, 11])], images: [img('dfw', 'size-chart'), img('dfw', 'front-2')], visible: true, external: { handle: 'https://www.etsy.com/listing/123/doves' } },
+  { id: 'dfw', title: 'Blessed Visionary Doves Fly White Tee', options: OPTS, variants: [v(101, 2999, [1, 10]), v(102, 2999, [1, 11]), v(103, 3399, [1, 12]), v(104, 3599, [1, 13])], images: [img('dfw', 'size-chart'), img('dfw', 'front-2')], visible: true, external: { handle: 'https://www.etsy.com/listing/123/doves' } },
   { id: 'm1124', title: 'Blessed Visionary Mark 11:24 Tee', options: OPTS, variants: [v(201, 3199, [1, 10]), v(202, 3199, [2, 10]), v(203, 3499, [2, 11], { is_enabled: false })], images: [img('m1124', 'back-2'), img('m1124', 'front-2', { is_default: true })], visible: true },
   { id: 'dlw', title: 'Blessed Visionary Dove Logo White', options: OPTS, variants: [v(301, 2799, [1, 10])], images: [img('dlw', 'front-2'), { src: 'http://evil.example/x.jpg' }], visible: true },
   { id: 'bw', title: 'Blessed Visionary White Basic', options: OPTS, variants: [v(101, 2499, [1, 10])], images: [img('bw', 'front-2')], visible: true },
@@ -42,7 +43,7 @@ Module._load = function (req, parent, ...rest) {
     if (/\/products\.json/.test(p)) return { data: PRODUCTS, last_page: 1 };
     if (/\/orders\.json$/.test(p)) { if (printifyOrderFails) throw new Error('Printify 400 on POST /orders: address invalid'); return { id: 'po_1' }; }
     throw new Error(`unexpected ${p}`);
-  } };
+  }, draftIds: async () => { if (draftsThrow) throw new Error('db down'); return DRAFTS; } };
   if (req === './syncStore') return { getSetting: async (k, d) => (k in settings ? settings[k] : d), setSetting: async (k, val) => { settings[k] = String(val); } };
   if (req === './google') return { readDriveNote: async () => { if (noteThrows) throw new Error('drive down'); return noteText; } };
   if (req === './telegram') return { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t) => { told.push(t); } }) };
@@ -130,6 +131,11 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.ok(df.images.includes(PRODUCTS[0].images[1].src) && df.images.every((u) => /front/.test(u)), 'front mockups, size chart never');
   assert.ok(!df.images.some((u) => /size-chart/.test(u)), 'no size chart as a product picture');
   assert.strictEqual(df.etsy, 'https://www.etsy.com/listing/123/doves');
+  // Sizes stop at XL (owner, 2026-12-20): Printify's 2XL / 3XL variants never reach the page, the price range or checkout.
+  assert.ok(!df.sizes.some((z) => /2XL|3XL/.test(z)) && !df.variants.some((x) => /2XL|3XL/.test(x.size || '')), 'no size past XL on the card');
+  assert.deepStrictEqual(df.sizes, ['M', 'L'], 'sizes in size order');
+  assert.ok(!df.variants.some((x) => x.id === 103 || x.id === 104), '2XL / 3XL variants dropped');
+  assert.strictEqual(df.priceMax, 2999, 'a 2XL price never makes "From" range');
   const mk = items[1];
   assert.deepStrictEqual(mk.variants.map((x) => x.id), [201, 202], 'disabled variant left out');
   assert.deepStrictEqual(mk.colors, ['White', 'Black']);
@@ -189,6 +195,7 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(body, /success_url=https:\/\/x\.test\/blessed\/\?order=thanks#shop/);
   assert.strictEqual((await tryCheckout({ product: 'nope', variant: 101 })).e.status, 400);
   assert.strictEqual((await tryCheckout({ product: 'mark-11-24', variant: 203 })).e.status, 400, 'a disabled variant can\'t be bought');
+  assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 103, from: 'dfw' })).e.status, 400, 'a 2XL can\'t be bought by sending its id');
   assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw', qty: 11 })).e.status, 400);
   assert.strictEqual((await tryCheckout({ product: 'doves-fly', variant: 101, from: 'dfw', qty: 0 })).e.status, 400);
 
@@ -296,6 +303,34 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(st, /Doves Fly: NOT on the site/);
   PRODUCTS.push(...keepP); shop._reset();
   assert.match(shop.BLESSED_SHOP_TOOLS, /never create new ones/);
+
+  // ---- a gray-head draft made by [PRINTIFY_COLORWAY] stays off the site until it is published
+  const GRAY = { id: 'gray1', title: 'Blessed Visionary Basic Tee Gray Head', options: OPTS, variants: [v(701, 2499, [2, 10])], images: [img('gray1', 'back-2')], visible: true };
+  PRODUCTS.push(GRAY); DRAFTS = [{ id: 'gray1', title: GRAY.title }]; shop._reset();
+  let gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(!gb.variants.some((x) => x.product === 'gray1') && !gb.backs.includes('Gray'), 'a draft is never offered on the site');
+  st = await shop.shopTag('status', { persona: 'jarvis' });
+  assert.match(st, /DRAFTS, kept off the site[\s\S]*Gray Head" \(gray1\)/);
+  assert.match(st, /NOT in Printify yet:[^\n]*Gray back print \(made as a draft, not published yet\)/);
+  assert.ok(!/Pink back print \(made as a draft/.test(st), 'only the drafted color is marked');
+  // published another way (Printify gives it a sales-channel id): shows by itself, with its Gray back print
+  GRAY.external = { id: 'etsy-9' }; shop._reset();
+  gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(gb.variants.some((x) => x.product === 'gray1' && x.back === 'Gray'));
+  delete GRAY.external;
+  // published with [PRINTIFY_PUBLISH] (the draft list no longer has it): shows
+  DRAFTS = []; shop._reset();
+  gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(gb.backs.includes('Gray'));
+  // held by its title only (its id never got saved): still off the site
+  DRAFTS = [{ title: 'blessed visionary basic tee  GRAY head' }]; shop._reset();
+  gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.ok(!gb.backs.includes('Gray'), 'held off by its title');
+  // the draft list unreadable: the site still loads, and the last list read still holds the draft back
+  draftsThrow = true; shop._reset();
+  const still = await shop.products({ fresh: true });
+  assert.ok(still.length >= 4 && !still.find((x) => x.id === 'basic-tee').backs.includes('Gray'));
+  draftsThrow = false; PRODUCTS.pop(); shop._reset();
 
   // ---- the page script never puts server text in as HTML
   const js = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'site.js'), 'utf8');
