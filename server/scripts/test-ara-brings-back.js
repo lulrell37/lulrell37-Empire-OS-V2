@@ -57,7 +57,20 @@ const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); awa
   const all = Object.values(W._list()); assert.strictEqual(all.find((x) => x.title === 'Asked by her').askedBy, 'ara'); assert.ok(!all.find((x) => x.title === 'Asked by him').askedBy);
   // the wiring: every way she can hand him a build carries her name
   const src = fs.readFileSync(path.join(__dirname, '../personaRuntime.js'), 'utf8');
-  assert.ok((src.match(/askedBy: chain\.includes\('ara'\) \? 'ara' : ''/g) || []).length >= 2); assert.match(src, /buildAsJarvis\(arg, \{ asked, depth, sink, askedBy: 'ara' \}\)/);
+  assert.ok((src.match(/askedBy: chain\[0\]/g) || []).length >= 5);
+  require('../personaBoards')._setDeps({ ready: () => true, send: async () => 1, edit: async () => {}, pin: async () => {}, unpin: async () => {} });
+  // 2026-12-22, #523: a start inside a hand-off that forgets to say who asked still comes back through her; another persona's comes back through that persona
+  const J = require('../jobProgress'), PB = require('../personaBoards');
+  for (const who of ['ara', 'selene']) {
+    const w = await J.withBoss(who, () => J.withBoss('scribe', () => W.start({ kind: 'code', title: `Forgot for ${who}`, task: 'x' }))); assert.strictEqual(w.askedBy, who);
+    told.length = 0; voiced.length = 0; W._report({ ...job({ title: w.title }), askedBy: who }); await wait(); assert.deepStrictEqual(told.map((x) => x.o), [who]); assert.deepStrictEqual(voiced, []);
+    assert.strictEqual(kept[kept.length - 1].id, 'jarvis');
+    // its progress is on the asker's board, never his
+    const m = Object.values(J._jobs()).find((x) => x.title === `J.A.R.V.I.S.: Forgot for ${who}`); assert.ok(m, 'on the board'); assert.strictEqual(m.persona, who); assert.strictEqual(m.via, 'jarvis');
+    assert.ok(!(await J.forApp()).some((x) => x.title === m.title), 'not listed twice in the app');
+  }
+  assert.ok(!/Forgot for|Asked by her/.test(W._boardText ? W._boardText() : ''));
+  assert.strictEqual((await W.start({ kind: 'code', title: 'His own', task: 'x' })).askedBy || '', '');
   // her "I'm on it" is spoken, as it is, and the real tell hands her voice on to the bot
   const tgs = fs.readFileSync(path.join(__dirname, '../routes/telegram.js'), 'utf8'); assert.ok(!/if \(passed\) voice = false/.test(tgs)); assert.match(tgs, /scripted: !!passed/);
   assert.match(fs.readFileSync(path.join(__dirname, '../workers.js'), 'utf8'), /opts\.voice \? \{ voice: true \}/);

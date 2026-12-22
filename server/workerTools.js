@@ -127,12 +127,13 @@ async function logCall(id, tags, outcome) {
 // A job A.R.A. handed over asks through her chat (owner, 2026-12-22), like everything else from it.
 async function botId(workerId) {
   const tg = require('./telegram'), w = workerId ? await require('./workers').get(workerId).catch(() => null) : null;
-  return w && (w.askedBy === 'ara' || w.owner === 'ara') && tg.botFor('ara') && tg.botFor('ara').isConfigured() ? 'ara' : 'jarvis';
+  const id = w && (w.owner === 'ara' ? 'ara' : w.askedBy), ready = (x) => !!(x && tg.botFor(x) && tg.botFor(x).isConfigured());
+  return ready(id) ? id : id && id !== 'jarvis' && ready('ara') ? 'ara' : ready('jarvis') ? 'jarvis' : 'ara';
 }
 async function sendCard(c, workerId) {
   if (d().sendCard) return d().sendCard(c);
   const tg = require('./telegram');
-  const bot = await botId(workerId) === 'ara' ? tg.botFor('ara') : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? tg.botFor('jarvis') : tg.botFor('ara');
+  const bot = tg.botFor(await botId(workerId));
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send the Confirm card on');
   await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, {
     log: false,
@@ -286,7 +287,7 @@ async function runConfirmed(pl) {
   const media = require('./telegramMedia');
   if (media.MEDIA_TAGS.has(pl.name)) {
     const tg = require('./telegram');
-    const bot = await botId(pl.worker) === 'ara' ? tg.botFor('ara') : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? tg.botFor('jarvis') : tg.botFor('ara');
+    const bot = tg.botFor(await botId(pl.worker));
     const items = media.mediaFromTags([{ name: pl.name, arg: pl.arg }]);
     const failed = await media.sendMedia(bot, tg.OWNER_ID, items);
     return failed.length ? `Not sent: ${failed.join('; ')}` : `${pl.name} sent.`;

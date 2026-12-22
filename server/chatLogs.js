@@ -38,7 +38,7 @@ const d = () => deps || {
 };
 
 const qEsc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-const OWN_SQL = ["[SENT ON YOUR OWN%", "[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A.%"];
+const OWN_SQL = ["[SENT ON YOUR OWN%", "[YOU SENT THIS TO MR. BURRUS THROUGH %"];
 
 // Command tags are UPPERCASE in square brackets, with nested brackets inside the argument.
 function stripTagText(text) {

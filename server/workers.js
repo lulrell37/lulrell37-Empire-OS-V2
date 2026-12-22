@@ -86,10 +86,11 @@ function d() {
     tell: async (text, owner = 'jarvis', opts) => {
       const tg = require('./telegram');
       // A.R.A.'s own jobs report from HER bot; everything else from J.A.R.V.I.S.'s (hers if he has none).
-      const id = owner === 'ara' && tg.botFor('ara') && tg.botFor('ara').isConfigured() ? 'ara' : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? 'jarvis' : 'ara';
+      const ready = (x) => !!(tg.botFor(x) && tg.botFor(x).isConfigured());
+      const id = [owner, ...(owner === 'ara' ? ['jarvis'] : ['ara'])].find(ready) || 'ara';
       const bot = tg.botFor(id);
       if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send it on');
-      await bot.sendMessage(tg.OWNER_ID, id === 'jarvis' || owner === 'ara' ? text : `J.A.R.V.I.S.:\n${text}`, { ...(opts && opts.spoken ? { spoken: opts.spoken } : {}), ...(opts && opts.voice ? { voice: true } : {}) });
+      await bot.sendMessage(tg.OWNER_ID, id === owner || owner === 'ara' ? text : `${require('./jobProgress').personaName(owner)}:\n${text}`, { ...(opts && opts.spoken ? { spoken: opts.spoken } : {}), ...(opts && opts.voice ? { voice: true } : {}) });
     },
     voice: async (spoken, owner = 'jarvis') => {
       const tg = require('./telegram');
@@ -182,6 +183,9 @@ function buildsOn(task, title) {
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
 async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '' }) {
+  // Who he asked, on EVERY path that starts something inside a hand-off (2026-12-22: orderedWork started #523 for A.R.A. without her name, so its report went to J.A.R.V.I.S.'s chat and she never told him).
+  if (!askedBy && !purpose && owner !== 'ara') askedBy = require('./jobProgress').boss();
+  if (askedBy === 'jarvis') askedBy = '';
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a job needs its task');
@@ -204,9 +208,9 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   await load();
   if (kind === 'code' && !purpose && !branch) task = `${task}${buildsOn(task, title)}`;
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy === 'ara' ? { askedBy } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy ? { askedBy } : {}) };
   await save();
-  boardKick();
+  boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
   return list[id];
@@ -257,19 +261,23 @@ function update(w, patch) { Object.assign(w, patch, { updatedAt: Date.now() }); 
 // (personaBoards.js) and on GET /jobs, and stays off J.A.R.V.I.S.'s board and /workers.
 const ownerOf = (w) => (w && w.owner === 'ara' ? 'ara' : 'jarvis');
 const isAra = (w) => ownerOf(w) === 'ara';
+// Handed to J.A.R.V.I.S. by another persona, A.R.A. or anyone (owner, 2026-12-22): its board line, questions, files and report are in THAT persona's chat, never his.
+const herJob = (w) => !!w && !!w.askedBy && w.askedBy !== 'jarvis' && ownerOf(w) !== 'ara';
+const onHis = (w) => !isAra(w) && !herJob(w);
 function mirror(w) {
-  if (!isAra(w)) return;
+  const hers = herJob(w), who = hers ? w.askedBy : 'ara';
+  if (!isAra(w) && !hers) return;
   try {
     const J = require('./jobProgress');
     if (!J.enabled()) return;
     const live = w.jobId ? J._jobs()[w.jobId] : null;
-    const names = w.plan && w.plan.length ? w.plan.map((x) => x.name) : ['Starting', 'Working on it', 'Wrapping up'];
+    const names = w.plan && w.plan.length ? w.plan.map((x) => x.name) : w.status === 'queued' ? ['Waiting its turn'] : ['Starting', 'Working on it', 'Wrapping up'];
     const doneCount = w.plan && w.plan.length ? w.plan.filter((x) => x.done).length : (w.status === 'running' ? 1 : 0);
-    if (w.status === 'running') {
+    if (w.status === 'running' || (hers && w.status === 'queued')) {
       if (!live || live.status !== 'running') {
-        w.jobId = J.start('ara', w.title, names, null, { kind: 'background', noEnter: true });
+        w.jobId = J.start(who, hers ? `J.A.R.V.I.S.: ${w.title}` : w.title, names, null, { kind: 'background', noEnter: true, ...(hers ? { via: 'jarvis', root: who } : {}) });
         // "cancel" on her board's job stops the real job too (never a board line left behind a job still running).
-        if (w.jobId) J.onCancel(w.jobId, () => { stop(w.id, 'ara').catch(() => {}); });
+        if (w.jobId) J.onCancel(w.jobId, () => { (hers ? stopById(w.id) : stop(w.id, 'ara')).catch(() => {}); });
       }
       else J.plan(w.jobId, names, doneCount);
       if (w.jobId && w.progress) J.note(w.jobId, w.progress);
@@ -278,7 +286,7 @@ function mirror(w) {
       else if (w.status === 'stopped') J.cancel(w.jobId, 'owner');
       else J.fail(w.jobId, String(w.result || w.progress || w.status).slice(0, 200));
     }
-  } catch (e) { console.error(`workers failed: mirroring #${w.id} to A.R.A.'s board: ${e.message}`); }
+  } catch (e) { console.error(`workers failed: mirroring #${w.id} to ${who}'s board: ${e.message}`); }
 }
 
 // ── Progress ─────────────────────────────────────────────────────────────────
@@ -408,7 +416,7 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
   armRerun(w);
   if (dec.kind === 'failure' && failStreak >= R.NOTIFY_AFTER && !w.streakNoticed) {
     update(w, { streakNoticed: true });
-    Promise.resolve().then(() => (herJob(w) ? throughHer(`J.A.R.V.I.S. on what you had me give him:\n\n${R.noticeText(w, w.failReasons)}`) : d().tell(R.noticeText(w, w.failReasons), ownerOf(w)))).catch((e) => {
+    Promise.resolve().then(() => (herJob(w) ? throughHer(`J.A.R.V.I.S. on what you had me give him:\n\n${R.noticeText(w, w.failReasons)}`, { to: w.askedBy }) : d().tell(R.noticeText(w, w.failReasons), ownerOf(w)))).catch((e) => {
       console.error(`workers failed: auto rerun: couldn't send the notice for #${w.id}: ${e.message}`);
       require('./loud').tellAra(`rerun:${w.id}`, `"${w.title}" has failed ${R.NOTIFY_AFTER} runs in a row and keeps going; the notice couldn't be sent (${String(e.message).slice(0, 100)}).`);
     });
@@ -893,10 +901,9 @@ async function noteUpload(id, folder, file) {
 // message left out the pictures he had put in Drive). Her message: the same WRONG / DID / NEEDS, his Drive files and note with their links,
 // the site links that opened, the live line from the job's state, and how far his other jobs for her are. J.A.R.V.I.S.'s own history keeps
 // the full report marked as sent through her, so he can carry on from it. Never throws.
-const herJob = (w) => !!w && w.askedBy === 'ara' && ownerOf(w) !== 'ara';
-async function throughHer(text, { spoken = '', full = '' } = {}) {
-  await d().tell(text, 'ara', { voice: true, ...(spoken ? { spoken } : {}) });
-  await Promise.resolve().then(() => (d().keep || require('./talonAlerts').passedOn)('jarvis', full || text)).catch((e) => console.error(`workers failed: J.A.R.V.I.S.'s copy of what went through A.R.A.: ${e.message}`));
+async function throughHer(text, { spoken = '', full = '', to = 'ara' } = {}) {
+  await d().tell(text, to, { voice: true, ...(spoken ? { spoken } : {}) });
+  await Promise.resolve().then(() => (d().keep || require('./talonAlerts').passedOn)('jarvis', full || text, to)).catch((e) => console.error(`workers failed: J.A.R.V.I.S.'s copy of what went through A.R.A.: ${e.message}`));
 }
 const HERS = { done: 'finished', needs_you: 'needs you on', failed: "couldn't finish" };
 async function bringBack(w, full = '') {
@@ -907,13 +914,13 @@ async function bringBack(w, full = '') {
     const urls = LC.linksIn(raw).filter((u) => !/^https?:\/\/(www\.)?(api\.)?(github\.com|drive\.google\.com|docs\.google\.com)\//i.test(u)).slice(0, 3);
     const bad = urls.length ? await (d().deadLinks || LC.deadLinks)(urls.join('\n')).then((r) => new Set((r || []).map((x) => (typeof x === 'string' ? x : x.url)))).catch(() => new Set()) : new Set();
     const good = [...(w.sites || []).map((x) => x.url), ...urls.filter((u) => !bad.has(u) && !/htmlpreview|githack/i.test(u))], clean = (t) => { let o = String(t || '').trim(); for (const u of bad) o = o.split(u).join('(a link that did not open for me)'); return o; };
-    const more = Object.values(list || {}).filter((x) => x.id !== w.id && x.askedBy === 'ara' && ['running', 'queued'].includes(x.status)).map((x) => `"${x.title}"${x.status === 'queued' ? ' (waiting its turn)' : x.percent != null ? ` (${x.percent}%)` : ''}`);
+    const more = Object.values(list || {}).filter((x) => x.id !== w.id && x.askedBy === w.askedBy && ['running', 'queued'].includes(x.status)).map((x) => `"${x.title}"${x.status === 'queued' ? ' (waiting its turn)' : x.percent != null ? ` (${x.percent}%)` : ''}`);
     const live = liveLine(w).replace("I'll ship it", 'he ships it').replace("I'll pick it up", 'he picks it up');
     const said = w.kind === 'research' ? [researchReport(w)] : p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || w.result || 'he left no words with it.').slice(0, 900)}`];
     const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said,
       good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
     const spoken = [`J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...(w.kind === 'research' ? [spokenResearch(w)] : said), w.uploads && w.uploads.files.length && `He put ${w.uploads.files.length} file${w.uploads.files.length === 1 ? '' : 's'} in your Drive, the links are in the message.`, live].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, 'the link in the message').slice(0, 900);
-    await throughHer(text, { spoken, full });
+    await throughHer(text, { spoken, full, to: w.askedBy });
     return true;
   } catch (e) {
     console.error(`workers failed: A.R.A. bringing back #${w.id}: ${e.message}`);
@@ -1183,6 +1190,7 @@ async function message(arg, owner = '', askedBy = '') {
   await load();
   const i = String(arg || '').indexOf('|');
   if (i < 0) return 'give the slot and the message: [WORKER_MESSAGE: 2 | use the Google sign-in instead]';
+  askedBy = askedBy || require('./jobProgress').boss();
   const ref = arg.slice(0, i).replace(/^#|worker|job|number/gi, '').trim();
   const text = arg.slice(i + 1).trim();
   const w = mine(running().find((x) => String(x.slot) === ref) || list[ref], owner);
@@ -1192,7 +1200,7 @@ async function message(arg, owner = '', askedBy = '') {
   const granted = await grantPhotos(w.id, photosIn(text)).catch((e) => { console.error(`workers failed: #${w.id} photo grant: ${e.message}`); return []; });
   await require('./workerTools').sendToWorker(w.id, text + (granted.length ? PHOTO_HOW(granted) : ''));
   if (!w.purpose) require('./jobLessons').learn({ text, title: w.title, area: require('./jobLessons').areaOf(w), from: 'what was passed to it while it ran' }).catch(() => {});
-  if (askedBy === 'ara' && !isAra(w) && !w.askedBy) update(w, { askedBy }); // she passed him something for it, so its result is hers to bring too
+  if (askedBy && askedBy !== 'jarvis' && !isAra(w) && !w.askedBy) update(w, { askedBy }); // she passed him something for it, so its result is hers to bring too
   const photoNote = granted.length ? ` Photo access granted now: ${granted.join(', ')} (the job downloads them from /worker-photos/<name>).` : '';
   // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
   return `✓ queued for the job in slot ${w.slot || '?'} ("${w.title}"). The job picks it up by itself within about a minute, right after its next action (its own background check of the inbox); a job at its very end may not get it. Until the status tag shows "inbox: read", say it's on its way to the job, not that the job has it. Say it as yourself ("I've passed that on"), never as a note to someone else.${photoNote}`;
@@ -1289,12 +1297,12 @@ function boardLine(w, now = Date.now()) {
 function boardText(now = Date.now()) {
   const J = require('./jobProgress');
   const shown = Object.values(list)
-    .filter((w) => !isAra(w) && onBoard(w))
+    .filter((w) => onHis(w) && onBoard(w))
     .sort((a, b) => a.createdAt - b.createdAt);
   const PBj = require('./personaBoards').workerLines(now); // persona boards own the other personas' jobs
   const jobShown = PBj.entries;
   const jr = PBj.live;
-  const r = running().filter((w) => !isAra(w)).length, q = queued().filter((w) => !isAra(w)).length;
+  const r = running().filter(onHis).length, q = queued().filter(onHis).length;
   const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
   const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
@@ -1310,13 +1318,13 @@ function boardText(now = Date.now()) {
 const BTN_TITLE = 34;
 function boardJobs(now = Date.now()) {
   const PB = require('./personaBoards'), J = require('./jobProgress');
-  const all = PB.enabled() ? PB.forWorkers(now).mine : J.shown(now);
+  const all = PB.enabled() ? [...PB.forWorkers(now).mine, ...PB.forWorkers(now).waiting] : J.shown(now);
   return all.filter((j) => j.status === 'running');
 }
 function boardButtons(now = Date.now()) {
   const J = require('./jobProgress');
   const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > BTN_TITLE ? t.slice(0, BTN_TITLE - 1) + '…' : t; };
-  const ws = Object.values(list || {}).filter((w) => !isAra(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
+  const ws = Object.values(list || {}).filter((w) => onHis(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
     .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : 'waiting'}: ${cut(w.title)}`, data: `bx:w:${w.id}` }));
   const js = boardJobs(now).map((j) => ({ text: `✖ Stop ${J.personaName(j.persona)}: ${cut(j.title)}`, data: `bx:j:${j.id}` }));
   return [...ws, ...js].slice(0, 20);
@@ -1411,7 +1419,7 @@ async function boardTick() {
   try {
     await loadBoard();
     await boardFailNote();
-    const active = running().filter((w) => !isAra(w)).length + queued().filter((w) => !isAra(w)).length + require('./personaBoards').workerLines().live;
+    const active = running().filter(onHis).length + queued().filter(onHis).length + require('./personaBoards').workerLines().live;
     if (!board && !active) return;
     const text = boardText();
     const markup = boardMarkup();
@@ -1425,7 +1433,7 @@ async function boardTick() {
       board = { messageId, text, keys, openedAt: Date.now() };
       await boardPin(B);
       await saveBoard();
-      const first = [...[...running(), ...queued()].filter((w) => !isAra(w)).map((w) => `${w.slot ? `slot ${w.slot}` : 'a waiting job'} "${w.title}"`), ...require('./jobProgress').live().map((j) => `${j.persona} job "${j.title}"`)].join(', ');
+      const first = [...[...running(), ...queued()].filter(onHis).map((w) => `${w.slot ? `slot ${w.slot}` : 'a waiting job'} "${w.title}"`), ...boardJobs().map((j) => `${j.persona} job "${j.title}"`)].join(', ');
       Promise.resolve(B.log(`[Your live progress board was posted (${first}); it updates in place as you work]`)).catch(() => {});
     } else {
       try { await B.edit(board.messageId, text, markup); } catch (e) {
@@ -1808,7 +1816,7 @@ function spokenNote(text) {
 // Voice note first, then the text, exactly like a worker's report (voiceThenText): the voice can't
 // hold the text back past its timeout, and its failure is logged for the sentinel.
 // Work A.R.A. handed over ships through her too.
-const tellHim = (text, b = {}) => ((b.ids || []).some((id) => herJob((list || {})[id])) ? throughHer(`J.A.R.V.I.S. on the work you had me give him:\n\n${text}`, { spoken: `From J.A.R.V.I.S.: ${spokenNote(text)}` }) : voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text)).catch((e) => {
+const tellHim = (text, b = {}, hers = (b.ids || []).map((id) => (list || {})[id]).find(herJob)) => (hers ? throughHer(`J.A.R.V.I.S. on the work you had me give him:\n\n${text}`, { to: hers.askedBy, spoken: `From J.A.R.V.I.S.: ${spokenNote(text)}` }) : voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text)).catch((e) => {
   console.error(`workers failed: conflict fix message: ${e.message}`);
   require('./loud').tellAra('rebase-msg', String(text).slice(0, 1500));
 });
@@ -2404,7 +2412,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   const label = `Start: ${title}?`;
   const detail = `${String(pa.task || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants to take this on (${pa.kind === 'browse' ? 'browse' : pa.kind === 'research' ? 'research' : 'code'}). Nothing starts until you tap Confirm (or tell him "go").`;
   await q('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg }), Date.now()]);
+    [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg, askedBy: require('./jobProgress').boss() }), Date.now()]);
   return { run: false, confirm: { id, label, detail },
     text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants you to get on it. It starts when he taps Start on the card or says go. Speak as yourself, in the first person.` };
 }
@@ -2429,7 +2437,7 @@ const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | t
 async function kick() { await load(); boardKick(); }
 
 // A message about one job, from whoever owns bringing it to him.
-const tellFor = (w, text) => (herJob(w) ? throughHer(text) : d().tell(text, ownerOf(w)));
+const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

@@ -29,7 +29,7 @@ const express = require('express');
 const crypto = require('crypto');
 
 const TALK_WAIT_MS = 25000;
-const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.)[^\]]*\]\s*/;
+const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH )[^\]]*\]\s*/;
 
 let deps = null;
 const d = () => deps || {
@@ -98,7 +98,7 @@ async function feed(since, limit = 100) {
   const errors = {};
   const { rows } = await d().query(
     `SELECT id, persona, content, ts FROM tg_messages
-      WHERE ts > $1 AND (content LIKE '[SENT ON YOUR OWN%' OR content LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A.%')
+      WHERE ts > $1 AND (content LIKE '[SENT ON YOUR OWN%' OR content LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH %')
       ORDER BY ts DESC LIMIT $2`, [since, limit],
   ).catch((e) => { errors.persona = e.message; return { rows: [] }; });
   let relayFrom = () => null;

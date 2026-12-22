@@ -47,6 +47,7 @@ async function passoffs(persona) {
 async function context(persona, asked = '') {
   const parts = [];
   parts.push(await passoffs(persona).catch(() => ''));
+  parts.push(await require('./chat')._test.handed(persona).then((L) => (L.length ? `[WORK TEAMMATES HANDED YOU, last 36 hours, oldest first. Not shown in this chat, but you did it; the answer went back to whoever asked.\n${L.map((x) => x.slice(0, 1500)).join('\n\n').slice(-7000)}]` : '')).catch(() => ''));
   const sw = require('../switches');
   const ts = require('../talonSwitch');
   if (persona === 'ara' || persona === 'jarvis') parts.push(sw.SWITCH_TOOLS, ts.SWITCH_TOOLS);

@@ -9,7 +9,7 @@
 //       he wrote to a persona, anywhere, since row `after`: their figure answers on its phone, and does what he told it to do
 //       with its body (come, follow, stop, break, desk), judged by meaning (intentJudge). after < 0 = only where we are now.
 // Failures log `city talk failed: …`. node server/scripts/test-city-talk.js
-const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.)[^\]]*\]\s*/;
+const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH )[^\]]*\]\s*/;
 const ITEM_MS = 36 * 3600e3, FRESH_MS = 10 * 60e3, MAX_ITEMS = 6;
 let deps = null;
 const q = (...a) => (deps && deps.query ? deps.query(...a) : require('./db').query(...a));
@@ -25,7 +25,7 @@ function itemOf(r) {
 }
 // The brief first, then news, then the newest of the rest; the same headline once.
 async function items(persona, now = Date.now()) {
-  const { rows } = await q(`SELECT id, content, ts FROM tg_messages WHERE persona = $1 AND ts > $2 AND (content LIKE '[SENT ON YOUR OWN%' OR content LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A.%') ORDER BY ts DESC, id DESC LIMIT 80`, [persona, now - ITEM_MS]);
+  const { rows } = await q(`SELECT id, content, ts FROM tg_messages WHERE persona = $1 AND ts > $2 AND (content LIKE '[SENT ON YOUR OWN%' OR content LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH %') ORDER BY ts DESC, id DESC LIMIT 80`, [persona, now - ITEM_MS]);
   const seen = new Set(), all = [];
   for (const r of rows) { const i = itemOf(r); if (!i || seen.has(i.label)) continue; seen.add(i.label); all.push(i); }
   const rank = (i) => (i.brief ? 0 : /news brief|breaking/i.test(i.label) ? 1 : 2);

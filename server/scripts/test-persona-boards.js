@@ -48,36 +48,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(job.percent, 60, 'percent is steps done / steps: 3 of 5');
   assert.strictEqual(job.current, 'Acting');
   await sleep(40);
-  assert.strictEqual(of('send', 'selene').length, 1, "one board in S.E.L.E.N.E.'s own chat");
-  assert.strictEqual(of('send', 'ara').length, 1, 'and one on A.R.A.\'s: she is waiting on her');
-  assert.match(last('selene'), /^S\.E\.L\.E\.N\.E\.: 1 running/);
-  assert.match(last('selene'), /▓▓▓▓▓▓░░░░ 60% · Acting/);
-  assert.doesNotMatch(last('selene'), /Waiting on/, 'the doer shows the job, not a waiting line');
+  // Only the one he asked shows it (owner, 2026-12-22): nothing in S.E.L.E.N.E.'s own chat.
+  assert.strictEqual(of('send', 'selene').length, 0, "nothing in S.E.L.E.N.E.'s own chat");
+  assert.strictEqual(of('send', 'ara').length, 1, "one board, on A.R.A.'s");
+  assert.match(last('ara'), /^A\.R\.A\.: 1 running/);
   assert.match(last('ara'), /Waiting on S\.E\.L\.E\.N\.E\./);
-  assert.match(last('ara'), /60% · Acting/, "the sender's line says how far they are");
-  assert.strictEqual(of('pin').length, 2, 'each board pinned once');
-  assert.strictEqual(of('send').every((c) => true), true);
-  assert.strictEqual(JSON.parse(settings.persona_tg_boards).selene.messageId, calls.find((c) => c.op === 'send' && c.bot === 'selene').id, 'ids saved per persona');
+  assert.match(last('ara'), /▓▓▓▓▓▓░░░░ 60% · Acting/, "the sender's line says how far they are");
+  assert.strictEqual(of('pin').length, 1, 'pinned once');
+  assert.strictEqual(JSON.parse(settings.persona_tg_boards).ara.messageId, calls.find((c) => c.op === 'send' && c.bot === 'ara').id, 'ids saved per persona');
 
   // 2. Updates edit in place, batched; pin only once.
   T.step('Answering'); T.step('Answering');
   await sleep(40);
-  assert.strictEqual(of('send').length, 2, 'never a second message');
-  assert.ok(of('edit', 'selene').length >= 1);
-  assert.strictEqual(of('pin').length, 2, 'no second pin');
+  assert.strictEqual(of('send').length, 1, 'never a second message');
+  assert.ok(of('edit', 'ara').length >= 1);
+  assert.strictEqual(of('pin').length, 1, 'no second pin');
 
   // 3. Done: last edit says done with the result, then unpinned and closed.
   T.done('Artwork is made and the draft case is up in Printify.');
   await sleep(40);
-  assert.match(last('selene'), /all done ✓/);
+  assert.match(last('ara'), /all done ✓/);
   // A finished job leaves the board the moment it ends (owner, 2026-12-16): no done line lingers.
-  assert.doesNotMatch(last('selene'), /Make the Mark/, 'the finished job is gone from the board at once');
   assert.doesNotMatch(last('ara'), /Waiting on/, "and from the sender's board");
   assert.strictEqual(PB.jobsFor('selene').mine.length, 0);
   assert.strictEqual(J.get(T.id).status, 'done', 'still in the saved record');
   assert.match(J.get(T.id).result, /Artwork is made/);
-  assert.strictEqual(of('unpin', 'selene').length, 1); assert.strictEqual(of('unpin', 'ara').length, 1);
-  assert.strictEqual(JSON.parse(settings.persona_tg_boards).selene, undefined, 'closed board forgotten');
+  assert.strictEqual(of('unpin', 'ara').length, 1);
+  assert.strictEqual(JSON.parse(settings.persona_tg_boards).ara, undefined, 'closed board forgotten');
 
   // 4. Failed hand-off keeps its number and reason; it logs for the sentinel.
   reset();
@@ -86,12 +83,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.error = ce;
   assert.ok(errs.some((e) => /^jobs failed: .*broker said no/.test(e)));
   await sleep(40);
-  assert.match(last('talon'), /❌ .*failed at 33%/); assert.match(last('talon'), /broker said no/);
-  assert.match(last('talon'), /didn't finish/, 'a failure is a one-off note, not a board');
-  assert.strictEqual(of('pin', 'talon').length, 0, 'never pinned');
-  assert.strictEqual(PB.jobsFor('talon').mine.length, 0, 'and not on the live board');
-  const notes = of('send', 'talon').length; PB.kick(); await sleep(40);
-  assert.strictEqual(of('send', 'talon').length, notes, 'the failure note goes out once');
+  assert.match(last('ara'), /❌ T\.A\.L\.O\.N\. · [\s\S]*failed at 33%/); assert.match(last('ara'), /broker said no/);
+  assert.match(last('ara'), /didn't finish/, 'a failure is a one-off note, not a board');
+  assert.strictEqual(of('pin', 'ara').length, 0, 'never pinned');
+  assert.strictEqual(PB.jobsFor('ara').mine.length, 0, 'and not on the live board');
+  const notes = of('send', 'ara').length; PB.kick(); await sleep(40);
+  assert.strictEqual(of('send', 'ara').length, notes, 'the failure note goes out once');
 
   // 5. A persona with no bot of its own rides on A.R.A.'s board with its name; the sender's line too.
   reset();
@@ -99,7 +96,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(40);
   assert.strictEqual(of('send').length, 1, 'only A.R.A.\'s board');
   assert.strictEqual(of('send')[0].bot, 'ara');
-  assert.match(last('ara'), /🔧 S\.C\.O\.U\.T\. A\.R\.A\. → find leads/);
   assert.match(last('ara'), /Waiting on S\.C\.O\.U\.T\./);
   S.done('3 leads'); await sleep(40);
 
@@ -108,16 +104,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const a = PB.handoff('atlas', 'ara', 'cost it'); // atlas has no bot: A.R.A.'s board
   const b = PB.handoff('talon', 'atlas', 'price check'); a.step('Relay → T.A.L.O.N.');
   await sleep(40);
-  assert.match(last('talon'), /A\.T\.L\.A\.S\. → price check/);
-  assert.match(last('ara'), /A\.R\.A\. → cost it/); assert.match(last('ara'), /Waiting on T\.A\.L\.O\.N\./, "A.T.L.A.S.'s own wait rides on A.R.A.'s board too");
+  assert.strictEqual(of('send', 'talon').length, 0); assert.match(last('ara'), /A\.R\.A\. → cost it/); assert.match(last('ara'), /Waiting on T\.A\.L\.O\.N\./, "A.T.L.A.S.'s own wait rides on A.R.A.'s board too");
   b.done('x'); a.done('y'); await sleep(40);
 
   // 7. J.A.R.V.I.S.: his jobs and waits go on the worker board, never on a persona board.
   reset();
   const jv = PB.handoff('jarvis', 'ara', 'check the deploy'); await sleep(40);
-  assert.strictEqual(of('send', 'jarvis').length, 0, 'persona boards leave his bot to the worker board');
-  assert.match(PB.workerLines().entries.map((e) => e[1]).join('\n'), /A\.R\.A\. → check the deploy/);
-  assert.strictEqual(PB.workerLines().live, 1);
+  assert.strictEqual(PB.workerLines().live, 0, "what A.R.A. gave him isn't on his board");
+  assert.match(last('ara'), /Waiting on J\.A\.R\.V\.I\.S\. · A\.R\.A\. → check the deploy/);
   jv.done('ok');
   const mixed = PB.handoff('selene', 'jarvis', 'logo');
   assert.match(PB.workerLines().entries.map((e) => e[1]).join('\n'), /Waiting on S\.E\.L\.E\.N\.E\./, 'his waiting line is on the worker board');
@@ -129,8 +123,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   PB._setDeps(deps);
   const D = PB.handoff('selene', 'ara', 'one'); await sleep(40);
   D.step('Lookup: X'); await sleep(40); await sleep(40);
-  assert.ok(of('send', 'selene').length === 2, 'a deleted board is posted again');
-  assert.ok(of('unpin', 'selene').length >= 1, 'the old pin is released');
+  assert.ok(of('send', 'ara').length === 2, 'a deleted board is posted again');
+  assert.ok(of('unpin', 'ara').length >= 1, 'the old pin is released');
   D.done('ok'); await sleep(40);
   deps.edit = async (bot, id, text) => { calls.push({ op: 'edit', bot, id, text }); }; deps.failed = false;
 
@@ -139,14 +133,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const Q = PB.handoff('selene', 'ara', 'quick'); await sleep(20); Q.done('fast'); await sleep(40);
   assert.strictEqual(of('send').length, 0, 'finished before the open delay: no message');
   const W = PB.handoff('selene', 'ara', 'slow'); await sleep(200);
-  assert.strictEqual(of('send', 'selene').length, 1, 'still running after the delay: board opens');
+  assert.strictEqual(of('send', 'ara').length, 1, 'still running after the delay: board opens');
   W.done('ok'); await sleep(40); deps.openAfterMs = 0;
 
   // 10. A restart keeps editing the same message.
   reset();
-  settings.persona_tg_boards = JSON.stringify({ selene: { messageId: 77, text: 'old', pinned: true } });
+  settings.persona_tg_boards = JSON.stringify({ ara: { messageId: 77, text: 'old', pinned: true } });
   const R = PB.handoff('selene', 'ara', 'after restart'); await sleep(40);
-  assert.strictEqual(of('send', 'selene').length, 0); assert.strictEqual(of('edit', 'selene')[0].id, 77);
+  assert.strictEqual(of('send', 'ara').length, 0); assert.strictEqual(of('edit', 'ara')[0].id, 77);
   R.done('ok'); await sleep(40);
 
   // 11. A long turn: no job before the delay, a job with steps after, none left behind if it's quick.
@@ -177,7 +171,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   reset(); deps.send = async () => { throw new Error('telegram 502'); }; PB._setDeps(deps);
   const errs2 = []; console.error = (...x) => errs2.push(x.join(' '));
   PB.handoff('selene', 'ara', 'x'); await sleep(60); console.error = ce;
-  assert.ok(errs2.some((e) => /^persona boards failed: selene: telegram 502/.test(e)), errs2.join('|'));
+  assert.ok(errs2.some((e) => /^persona boards failed: ara: telegram 502/.test(e)), errs2.join('|'));
 
   console.log('persona boards: all checks passed');
   process.exit(0);

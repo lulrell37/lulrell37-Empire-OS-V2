@@ -725,7 +725,7 @@ async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WO
     if (!g.run) return g.text.replace(/^WORKER_START/, as);
     const out = await W.tag('WORKER_START', arg, { asked, askedBy });
     if (sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
-    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him${askedBy === 'ara' ? '; when it lands you also tell Mr. Burrus yourself, automatically' : ''}.`;
+    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job${askedBy && askedBy !== 'jarvis' ? ', its progress is on the board in this chat and its report comes back here by itself; J.A.R.V.I.S. says nothing in his own chat' : ', on his board, and its report comes from him'}.`;
   } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
 }
 
@@ -936,7 +936,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           }
           if (name === 'ARA_JOB_START') {
             // She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19): a code job is his unless he told HER to build it.
-            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink, askedBy: 'ara' });
+            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink, askedBy: chain[0] || 'ara' });
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
@@ -950,18 +950,18 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const first = spec.split('\n')[0].replace(/[|*#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Build';
         const job = `code | ${first} | ${spec}`;
         if (persona === 'jarvis' && depth === 0) return await one({ name: 'WORKER_START', arg: job });
-        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST', askedBy: persona === 'ara' || chain.includes('ara') ? 'ara' : '' });
+        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST', askedBy: chain[0] || persona });
       }
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
           if (name === 'WORKER_START') return await require('./workers').oneAtATime(async () => {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
-            const started = await require('./workers').tag(name, arg, { asked, askedBy: chain.includes('ara') ? 'ara' : '' });
+            const started = await require('./workers').tag(name, arg, { asked, askedBy: chain[0] || '' });
             if (sink && !/failed:|NOT STARTED|refused/i.test(String(started).slice(0, 120))) sink.started = (sink.started || 0) + 1;
             return started;
           });
-          const out = await require('./workers').tag(name, arg, { askedBy: chain.includes('ara') ? 'ara' : '' });
+          const out = await require('./workers').tag(name, arg, { askedBy: chain[0] || '' });
           return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
@@ -1491,8 +1491,9 @@ function talkingTo(id, from, message = '') {
 // lookup, each nested relay, each write tag, answering. It shows on that persona's Telegram board
 // and as "waiting on" on the sender's (server/personaBoards.js, owner 2026-11-29).
 async function relayToPersona(id, message, opts = {}) {
-  const T = require('./personaBoards').handoff(id, opts.from || 'ara', message);
-  try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
+  // Everything done for a hand-off belongs to the persona he asked (owner, 2026-12-22): board, stop button, failures, files, report.
+  const JP = require('./jobProgress'), top = (opts.chain || [])[0] || opts.from || 'ara', T = JP.withBoss(top, () => require('./personaBoards').handoff(id, opts.from || 'ara', message));
+  try { const out = await JP.withBoss(top, () => require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T))); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
   catch (e) { if (require('./jobProgress').isCancel(e)) return `(Mr. Burrus stopped this: ${(ROSTER[id] || {}).name || id} did not finish it and changed nothing more. It is NOT done.)`; T.fail(e); throw e; }
 }
 async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [], claude = false } = {}, T = null) {
@@ -1614,7 +1615,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // His order to build something never ends as words (owner, 2026-12-19, three times in one day): J.A.R.V.I.S. was handed work, nothing
   // was started and nothing like it is running, so the server starts it itself. The gate still reads Mr. Burrus's own words.
   let started = '';
-  if (id === 'jarvis' && !(sink && (sink.started || sink.replay))) started = await require('./orderedWork').startIfOwed({ message, reply: stripCues(stripTags(reply)), from, asked, receipts: messages.filter((m) => m.role === 'user').slice(1).map((m) => String(m.content)).join('\n').slice(-6000), start: (arg) => buildAsJarvis(arg, { asked, depth, sink }) }).catch((e) => { console.error(`ordered work failed: ${e.message}`); return `THE BUILD IS NOT RUNNING: starting it failed (${e.message}).`; });
+  if (id === 'jarvis' && !(sink && (sink.started || sink.replay))) started = await require('./orderedWork').startIfOwed({ message, reply: stripCues(stripTags(reply)), from, asked, receipts: messages.filter((m) => m.role === 'user').slice(1).map((m) => String(m.content)).join('\n').slice(-6000), start: (arg) => buildAsJarvis(arg, { asked, depth, sink, askedBy: chain[0] || from }) }).catch((e) => { console.error(`ordered work failed: ${e.message}`); return `THE BUILD IS NOT RUNNING: starting it failed (${e.message}).`; });
   { const now = await newestBeforeWrites(sink, id, replies, async (note) => {
     messages.push({ role: 'assistant', content: reply }, { role: 'user', content: note });
     const at = replies.length, first = await say(); replies.push(first); await work(first); return replies.slice(at);
@@ -1624,7 +1625,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // "done" that didn't happen.
   if (T) T.check(); // he stopped this hand-off: its writes never run
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: from === 'ara' || chain.includes('ara') ? 'ara' : '' })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: chain[0] || from })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');

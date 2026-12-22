@@ -45,18 +45,15 @@ function boardBot(persona) {
 // ── jobs for a board ─────────────────────────────────────────────────────────
 // Lines for one bot: its persona's own jobs, the personas that ride on it (with names), and
 // "waiting on" lines for hand-offs its persona sent. Jarvis is `forWorkers`: his board is the worker board.
+// The persona he asked, for work that was handed over; '' for a persona's own job. (Before 2026-12-22 the doer's own chat had a board too.)
+const bossOf = (j) => { const b = j.root || (j.kind === 'handoff' ? j.from : ''); return b && b !== j.persona ? b : ''; };
 function jobsFor(bot, now = Date.now()) {
   const all = J().shown(now);
   const mine = [], waiting = [];
   for (const j of all) {
-    const on = boardBot(j.persona);
-    const jarvisJob = j.persona === 'jarvis' || on === null;
-    if (bot === 'jarvis' ? jarvisJob || on === 'jarvis' : on === bot && !jarvisJob && j.persona !== 'jarvis') mine.push(j);
-    if (j.kind === 'handoff' && j.from && j.from !== j.persona) {
-      const fromBot = boardBot(j.from);
-      const fromJarvis = j.from === 'jarvis' || fromBot === null;
-      if (bot === 'jarvis' ? fromJarvis : fromBot === bot && !fromJarvis) waiting.push(j);
-    }
+    // Handed over = on the board of the persona he asked, and nowhere else.
+    const b = bossOf(j), on = boardBot(b || j.persona), jarvisJob = (b || j.persona) === 'jarvis' || on === null;
+    if (bot === 'jarvis' ? jarvisJob : on === bot && !jarvisJob) (b ? waiting : mine).push(j);
   }
   return { mine, waiting };
 }
@@ -78,8 +75,8 @@ const isActive = (j) => j.status === 'running';
 const mins = (j, now) => Math.max(0, Math.round(((j.endedAt || now) - j.startedAt) / 60000));
 function waitingLine(j, now) {
   const who = nameOf(j.persona);
-  const state = j.status === 'running' ? `${j.percent != null ? `${J().BAR(j.percent)} ${j.percent}%` : 'starting'}${j.current ? ` · ${j.current}` : ''}` : j.status === 'done' ? 'came back' : j.status === 'cancelled' ? 'cancelled' : `failed${j.percent != null ? ` at ${j.percent}%` : ''}`;
-  return `${j.status === 'running' ? '⏳' : j.status === 'done' ? '↩️' : '❌'} Waiting on ${who} · ${String(j.title).slice(0, 50)} · ${mins(j, now)} min\n    ${state}`.slice(0, 300);
+  const state = j.status === 'running' ? `${j.percent != null ? `${J().BAR(j.percent)} ${j.percent}%` : 'starting'}${j.current ? ` · ${j.current}` : ''}` : j.status === 'done' ? 'came back' : j.status === 'cancelled' ? 'cancelled' : `failed${j.percent != null ? ` at ${j.percent}%` : ''}${j.reason ? ` · ${String(j.reason).slice(0, 120)}` : ''}`;
+  return `${j.status === 'running' ? '⏳' : j.status === 'done' ? '↩️' : '❌'} ${j.status === 'running' ? 'Waiting on ' : ''}${who} · ${String(j.title).slice(0, 50)} · ${mins(j, now)} min\n    ${state}`.slice(0, 300);
 }
 // The board text for a bot: header, one line per job, a time. null when it has nothing to say.
 function textFor(bot, now = Date.now()) {
@@ -121,16 +118,9 @@ function failuresFor(bot, now, seen) {
   const out = [];
   for (const j of J().all()) {
     if (!noted(j) || now - j.endedAt > FAIL_NOTE_MS || seen.has(j.id)) continue;
-    const on = boardBot(j.persona);
-    const jarvisJob = j.persona === 'jarvis' || on === null;
-    const mine = !jarvisJob && on === bot;
-    const waits = j.kind === 'handoff' && j.from && j.from !== j.persona && (() => { const f = boardBot(j.from); return !(j.from === 'jarvis' || f === null) && f === bot; })();
-    const fromJarvis = j.kind === 'handoff' && j.from && j.from !== j.persona && (j.from === 'jarvis' || boardBot(j.from) === null);
-    if (bot === 'jarvis') { // the worker board's share: every job with persona boards off, else J.A.R.V.I.S.'s own
-      if (!enabled() || jarvisJob) out.push([j.startedAt, J().boardLine(j, now), j.id]);
-      else if (fromJarvis) out.push([j.startedAt, waitingLine(j, now), j.id]);
-    } else if (mine) out.push([j.startedAt, J().boardLine(j, now, { noName: nameOf(j.persona) === nameOf(bot) }), j.id]);
-    else if (waits) out.push([j.startedAt, waitingLine(j, now), j.id]);
+    const b = bossOf(j), on = boardBot(b || j.persona), jarvisJob = (b || j.persona) === 'jarvis' || on === null;
+    const line = b ? waitingLine(j, now) : J().boardLine(j, now, { noName: bot !== 'jarvis' && nameOf(j.persona) === nameOf(bot) });
+    if (bot === 'jarvis' ? !enabled() || jarvisJob : on === bot && !jarvisJob) out.push([j.startedAt, line, j.id]);
   }
   return out.sort((a, b) => a[0] - b[0]);
 }

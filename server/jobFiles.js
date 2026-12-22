@@ -113,7 +113,7 @@ function noteHim(w, title, folder, file) {
     bursts.delete(String(w.id));
     // Each file's own link, and from A.R.A. when she handed the job over (owner, 2026-12-22: "jarvis is saying he put picture in drive but ara isn't telling that and giving me the drive links").
     const links = b.list.slice(0, 12).map((f) => `• ${f.name}: ${f.link}`).join('\n'), more = b.list.length > 12 ? `\n…and ${b.list.length - 12} more in the folder` : '';
-    const now = (await Promise.resolve(d().workers().get(w.id)).catch(() => null)) || w, hers = now.askedBy === 'ara' && now.owner !== 'ara';
+    const now = (await Promise.resolve(d().workers().get(w.id)).catch(() => null)) || w, hers = !!now.askedBy && now.askedBy !== 'jarvis' && now.owner !== 'ara';
     try { await d().tell(`📁 ${hers ? 'J.A.R.V.I.S.' : 'I'} put ${b.files} file${b.files === 1 ? '' : 's'} in your Drive for "${b.title}".\n${links}${more}\nFolder: ${folderLink(b.folder)}`, now); }
     catch (e) { console.error(`job files failed: telegram note for #${w.id}: ${e.message}`); }
   }, NOTE_MS());

@@ -34,11 +34,11 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); 
   ok(real.length === 1 && real[0].id === 'w512', 'the live job list is read as it really is');
   // the buttons
   const sent = []; PB._setDeps({ ready: (b) => ['ara', 'rogue', 'atlas'].includes(b), send: async (b, t, m) => { sent.push([b, m]); return 1; }, edit: async (b, i, t, m) => sent.push([b, m]), pin: async () => {}, unpin: async () => {}, gapMs: 0, openAfterMs: 0, switchOn: async () => true });
-  const t = PB.handoff('atlas', 'ara', 'price the candles'); const mk = PB.markupFor('atlas').inline_keyboard, ma = PB.markupFor('ara').inline_keyboard;
-  ok(mk.length === 1 && mk[0][0].callback_data === `bx:j:${t.id}` && /^✖ Stop: /.test(mk[0][0].text), `his board has a stop button: ${mk[0] && mk[0][0].text}`);
-  ok(ma.length === 1 && /^✖ Stop A\.T\.L\.A\.S\.: /.test(ma[0][0].text), 'the one waiting on it has one too');
-  await PB.tick('atlas'); ok(sent.some(([b, m]) => b === 'atlas' && m && m.inline_keyboard.length === 1), 'the board goes out with its button');
+  const t = PB.handoff('atlas', 'ara', 'price the candles'); const mk = PB.markupFor('atlas'), ma = PB.markupFor('ara').inline_keyboard;
+  ok(mk.inline_keyboard.length === 0, 'handed-over work: no board or button in the helper\'s own chat (2026-12-22)');
+  ok(ma.length === 1 && ma[0][0].callback_data === `bx:j:${t.id}` && /^✖ Stop A\.T\.L\.A\.S\.: /.test(ma[0][0].text), 'the one he asked has the stop button');
+  await PB.tick('ara'); await new Promise((r) => setTimeout(r, 60)); ok(sent.some(([b, m]) => b === 'ara' && m && m.inline_keyboard.length === 1), 'the board goes out with its button');
   JP.cancel(t.id); let threw = false; try { t.check(); } catch (e) { threw = JP.isCancel(e); } ok(t.cancelled && threw, 'a stopped hand-off really stops: nothing after it runs');
-  ok(PB.markupFor('atlas').inline_keyboard.length === 0, 'the button goes when the job does');
+  ok(PB.markupFor('ara').inline_keyboard.length === 0, 'the button goes when the job does');
   console.log(bad ? `${bad} FAILED` : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })();
