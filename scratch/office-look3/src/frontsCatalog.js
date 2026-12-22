@@ -661,7 +661,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 483394
+  "tris": 530464
  },
  "mallpylon": {
   "url": "assets/models/fronts/mallpylon.glb",
@@ -730,6 +730,74 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 201386
+ },
+ "pz_bench": {
+  "url": "assets/models/fronts/pz_bench.glb",
+  "lod": "assets/models/fronts/pz_bench_lod.glb",
+  "size": [
+   1.84,
+   0.906,
+   0.668
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 25420
+ },
+ "pz_bikes": {
+  "url": "assets/models/fronts/pz_bikes.glb",
+  "lod": "assets/models/fronts/pz_bikes_lod.glb",
+  "size": [
+   3.5,
+   0.824,
+   0.72
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4216
+ },
+ "pz_bin": {
+  "url": "assets/models/fronts/pz_bin.glb",
+  "lod": "assets/models/fronts/pz_bin_lod.glb",
+  "size": [
+   1.3,
+   1.201,
+   0.62
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 12868
+ },
+ "pz_planter": {
+  "url": "assets/models/fronts/pz_planter.glb",
+  "lod": "assets/models/fronts/pz_planter_lod.glb",
+  "size": [
+   2.44,
+   1.602,
+   2.361
+  ],
+  "anchors": {
+   "origin": [
+    -0.0275,
+    0,
+    0.0031
+   ]
+  },
+  "tris": 18168
  },
  "restroom": {
   "url": "assets/models/fronts/restroom.glb",

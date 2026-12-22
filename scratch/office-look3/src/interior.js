@@ -107,7 +107,7 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   clinic:['terrazzo',{roughness:.45,color:0x7d9490},1.6],theatre:['terrazzo',{roughness:.4,color:0x5d8278},1.6],
   school:['terrazzo',{roughness:.35,color:0xb9b3a4},2],schoolblue:['terrazzo',{roughness:.4,color:0x7f96ad},2],schoolgreen:['carpet',{roughness:1,color:0x6f8a6c},1.2],schoolred:['terrazzo',{roughness:.4,color:0xb08a72},2],court:['lightoak',{roughness:.22,color:0xf3e6d6},2],   // the schools
   // Westgate Mall (mallIn.js)
-  epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
+  epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],taupecarpet:['carpet',{roughness:1,color:0xa8977c},1.2],rosecarpet:['carpet',{roughness:1,color:0xb98d88},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
   concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
   station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
@@ -150,9 +150,10 @@ export function buildInterior(scene,plan,o={}){
       g.box('slab',X(r.x0),fy-.32,Z(r.z0),X(r.x1),fy-.02,Z(r.z1),{faces:'y'});
       nav.block(X(r.x0),Z(r.z0),X(r.x1),Z(r.z1),1);   // the whole room; its walls (and glass, rails) block their own strips below
       // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
-      if(r.ceil!==false){gc.box('ceil',X(r.x0),fy+H,Z(r.z0),X(r.x1),fy+H+.02,Z(r.z1),{faces:'y'});
+      if(r.ceil!==false){const w=r.well;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
+        for(const [a,b,c,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(c-a>.01&&d-b>.01)gc.box('ceil',X(a),fy+H,Z(b),X(c),fy+H+.02,Z(d),{faces:'y'});
         const nx=Math.max(1,Math.round((r.x1-r.x0)/1.9)),nz=Math.max(1,Math.round((r.z1-r.z0)/1.9));
-        if(r.lights!==false)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const lx=X(r.x0+(i+.5)*(r.x1-r.x0)/nx),lz=Z(r.z0+(j+.5)*(r.z1-r.z0)/nz);
+        if(r.lights!==false)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const lx=X(r.x0+(i+.5)*(r.x1-r.x0)/nx),lz=Z(r.z0+(j+.5)*(r.z1-r.z0)/nz);if(w&&lx>X(w[0])-.2&&lx<X(w[2])+.2&&lz>Z(w[1])-.2&&lz<Z(w[3])+.2)continue;
           const ring=new THREE.TorusGeometry(.055,.008,6,20);gc.add('trim',ring,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.004,lz));
           const lamp=new THREE.CircleGeometry(.05,20);gc.add('light',lamp,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.006,lz));}}}
     // ---- walls
@@ -248,7 +249,8 @@ export function buildInterior(scene,plan,o={}){
     // swing the doors: people = [[x,z], ...] on this floor (him, the household)
     update(dt,people){const f=floors[cur];if(!f||!inside)return;for(const d of f.doors){let near=false;for(const p of people)if(Math.hypot(p[0]-d.mid[0],p[1]-d.mid[1])<1.5){near=true;break;}
       const tgt=near?1.66:d.ajar;if(Math.abs(d.a-tgt)>.002){d.a+=(tgt-d.a)*Math.min(1,dt*(near?5:2.2));d.pv.rotation.y=d.closed+d.dir*d.a;}}},
-    view(camY){for(const f of floors)f.ceil.visible=camY<f.y+f.h-.05;},
+    // …and through a well the floor above is there to look up at while the camera is under this one's ceiling
+    view(camY){for(const f of floors)f.ceil.visible=camY<f.y+f.h-.05;const i=vf??cur,f=floors[i];if(inside&&f&&floors[i+1]&&f.rooms.some(r=>r.well))floors[i+1].group.visible=camY<f.y+f.h-.05;},
     // stairs: the tap points at the bottom and top of each flight
     stairPoints(){const out=[];floors.forEach((f,fi)=>{for(const S of f.stairs){const e=stairEnds(S);const y0=f.y,y1=floors[S.to].y,B=[X(e.bottom[0]),Z(e.bottom[1])],T=[X(e.top[0]),Z(e.top[1])];
       // flight = the walk up (or down) the treads: foot of the flight at its floor, head of it at the other floor

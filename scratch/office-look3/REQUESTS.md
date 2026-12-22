@@ -568,7 +568,7 @@ hospital, schools). Counted there.
   bomber / leather jackets, overcoat, suits, dress shirts, polos, sweaters, dresses, skirts, leggings, sneakers, boots, heels,
   caps, beanies, jewellery, watches), cloth-simulated, real fabric textures, our own names and logos. Reference board
   `out/wardrobe/REFS.md` (from Pinterest / lookbooks) not made yet. (Create-A-SIM layers / colours exist on the old garment set.)
-- [NOT STARTED] **The mall** (two floors, atrium, escalators, food court, anchor store, clothing / shoes / electronics /
+- [BUILT, NOT PUBLISHED 2026-12-22] **The mall** (two floors, atrium, escalators, food court, anchor store, clothing / shoes / electronics /
   jewellery / sporting goods / toys / books, cinema).
 - [NOT STARTED] **Neighbourhood shopping by income** (corner store / bodega, strip mall with grocery, pharmacy, dollar store,
   downtown boutique row, luxury avenue near Empire Hills, car dealerships), walk-in interiors with shelves, racks, tills, shoppers

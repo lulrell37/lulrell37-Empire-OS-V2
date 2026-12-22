@@ -220,6 +220,87 @@ def flank(M, P, s, R):
     coping(M, P, w, TOP + 0.86)
 
 
+def penthouse(M, P, cx, cy, z):
+    """the plant room on the department store's roof: a stone kerb, louvred bays between zinc posts, a stair door with a cage light, a seamed hipped roof;
+    beside it two cooling towers on steel dunnage, pipes with flanges and elbows, a duct run on goosenecks and a ship's ladder"""
+    W, D, H = 9.6, 5.2, 3.0
+    P.append(box(M, 'conc', (W + 0.5, D + 0.5, 0.22), (cx, cy, z + 0.11), 0.03, 2))
+    P.append(box(M, 'dark', (W - 0.3, D - 0.3, H - 0.1), (cx, cy, z + 0.2 + H / 2), 0.01))
+    for rz, L, off in ((0, W, D / 2), (180, W, D / 2), (90, D, W / 2), (-90, D, W / 2)):
+        T = Matrix.Translation(Vector((cx, cy, z + 0.22))) @ RZ(rz)
+        b = lambda m, size, loc, bev=0.01, segs=2, rx=0: P.append(at(C.rbox('ph', size, (0, 0, 0), M[m], bev=bev, segs=segs), T @ Vector(loc), RZ(rz) @ RX(rx)))
+        n = round(L / 1.6)
+        for k in range(n + 1):
+            b('zinc', (0.14, 0.18, H), (-L / 2 + k * L / n, -off + 0.02, H / 2), 0.02, 3)
+        b('zinc', (L + 0.1, 0.2, 0.16), (0, -off + 0.02, 0.08), 0.02, 3)
+        b('zinc', (L + 0.1, 0.22, 0.2), (0, -off + 0.02, H - 0.1), 0.02, 3)
+        for k in range(n):
+            u = -L / 2 + (k + 0.5) * L / n
+            w = L / n - 0.16
+            if rz == 0 and k == n - 1:                     # the way out on to the roof
+                b('dgrey', (w - 0.1, 0.06, 2.14), (u, -off + 0.06, 1.2), 0.012, 3)
+                b('mull', (w - 0.5, 0.02, 0.5), (u, -off + 0.02, 1.75), 0.008, 2)
+                b('steel', (0.5, 0.05, 0.05), (u + 0.1, -off - 0.03, 1.1), 0.02, 3)
+                b('zinc', (w, 0.05, H - 2.6), (u, -off + 0.06, 2.4 + (H - 2.6) / 2 - 0.06), 0.01, 2)
+                P.append(at(turned(M, 'bulb', [(0, 0), (0.06, 0), (0.075, -0.06), (0.05, -0.15), (0, -0.17)], (0, 0, 0), segs=18), T @ Vector((u, -off - 0.1, 2.62))))
+                P.append(at(turned(M, 'mull', [(0, 0.03), (0.09, 0.0), (0.09, -0.012), (0, 0.0)], (0, 0, 0), segs=18), T @ Vector((u, -off - 0.1, 2.63))))
+                b('conc', (1.5, 0.8, 0.14), (u, -off - 0.5, -0.06), 0.02, 2)
+                continue
+            for j in range(19):                            # sloped blades
+                b('zinc', (w, 0.15, 0.012), (u, -off + 0.07, 0.26 + j * (H - 0.62) / 18), 0.004, 1, 38)
+    # the roof: hipped, standing seams, a ridge cap
+    e, r, zz = 0.4, 1.25, z + 0.22 + H
+    q = [(cx - W / 2 - e, cy - D / 2 - e, zz), (cx + W / 2 + e, cy - D / 2 - e, zz), (cx + W / 2 + e, cy + D / 2 + e, zz), (cx - W / 2 - e, cy + D / 2 + e, zz)]
+    a, b2 = (cx - W / 2 + D / 2, cy, zz + r), (cx + W / 2 - D / 2, cy, zz + r)
+    P += [quad(M, 'zinc', [q[0], q[1], b2, a]), quad(M, 'zinc', [q[2], q[3], a, b2]), quad(M, 'zinc', [q[1], q[2], b2]), quad(M, 'zinc', [q[3], q[0], a])]
+    P.append(box(M, 'zinc', (W + 2 * e + 0.06, D + 2 * e + 0.06, 0.16), (cx, cy, zz - 0.07), 0.03, 3))
+    for k in range(27):
+        x = q[0][0] + 0.2 + k * (W + 2 * e - 0.4) / 26
+        t = min(1.0, (x - q[0][0]) / (a[0] - q[0][0]), (q[1][0] - x) / (q[1][0] - b2[0]))
+        for s in (-1, 1):
+            y0 = cy + s * (D / 2 + e)
+            P.append(pipe(M, 'zinc', [(x, y0, zz + 0.02), (x, y0 + (cy - y0) * t, zz + 0.02 + r * t)], 0.018))
+    for k in range(13):
+        y = q[0][1] + 0.25 + k * (D + 2 * e - 0.5) / 12
+        t = 1 - abs(y - cy) / (D / 2 + e)
+        for s, c in ((-1, a), (1, b2)):
+            x0 = cx + s * (W / 2 + e)
+            P.append(pipe(M, 'zinc', [(x0, y, zz + 0.02), (x0 + (c[0] - x0) * t, y, zz + 0.02 + r * t)], 0.018))
+    for u, v in ((q[0], a), (q[3], a), (q[1], b2), (q[2], b2), (a, b2)):
+        P.append(pipe(M, 'steel', [(u[0], u[1], u[2] + 0.03), (v[0], v[1], v[2] + 0.03)], 0.05))
+    # two cooling towers
+    for i, x in enumerate((cx + 8.2, cx + 11.6)):
+        for s in (-1, 1):
+            P.append(box(M, 'dgrey', (2.9, 0.16, 0.3), (x, cy + s * 1.0, z + 0.15), 0.02, 2))
+        P.append(C.softbox('ct', (2.7, 2.7, 2.1), radius=0.06, step=0.2, mat=M['zinc'], loc=(x, cy, z + 1.4)))
+        for s in (-1, 1):
+            for j in range(15):
+                P.append(at(C.rbox('lv', (2.4, 0.13, 0.014), (0, 0, 0), M['steel'], bev=0.004, segs=1), (x, cy + s * 1.37, z + 0.62 + j * 0.115), RX(s * -36)))
+        P.append(turned(M, 'zinc', [(1.12, 0), (1.2, 0), (1.12, 0.16), (1.1, 0.42), (1.17, 0.62), (1.11, 0.62), (1.05, 0.42), (1.06, 0.1)], (x, cy, z + 2.45), segs=56))
+        P.append(turned(M, 'dgrey', [(0, 0), (0.2, 0), (0.18, 0.14), (0, 0.18)], (x, cy, z + 2.72), segs=24))
+        for k in range(6):
+            P.append(at(C.rbox('bl', (0.86, 0.26, 0.02), (0.6, 0, 0), M['dgrey'], bev=0.008, segs=2), (x, cy, z + 2.8), RZ(60 * k + i * 20) @ RX(20)))
+        for rr in (0.35, 0.6, 0.85, 1.08):
+            P.append(C.tube('gd', [(x + rr * math.cos(TAU * k / 36), cy + rr * math.sin(TAU * k / 36), z + 3.06) for k in range(37)], radius=0.009, mat=M['steel'], res=1, bevel_res=1))
+        for k in range(8):
+            P.append(pipe(M, 'steel', [(x, cy, z + 3.06), (x + 1.12 * math.cos(TAU * k / 8), cy + 1.12 * math.sin(TAU * k / 8), z + 3.06)], 0.009))
+        for s in (-0.5, 0.5):                              # supply and return
+            m = 'steel' if s < 0 else 'jgreen' if 'jgreen' in F.Lazy.MAKE else 'zinc'
+            y = cy + 1.3
+            P.append(C.tube('pp', [(x + s, y, z + 0.8), (x + s, y + 0.55, z + 0.8), (x + s, y + 0.62 + (0.25 if s > 0 else 0), z + 0.45), (cx + W / 2, y + 0.62 + (0.25 if s > 0 else 0), z + 0.45)], radius=0.11, mat=M[m], res=6, bevel_res=5, smooth_path=False))
+            P.append(at(turned(M, 'dgrey', [(0.1, -0.025), (0.185, -0.025), (0.185, 0.025), (0.1, 0.025)], (0, 0, 0), segs=24), (x + s, y + 0.2, z + 0.8), RX(90)))
+    # the duct run west, on frames, with two goosenecks
+    for x in (cx - 6.4, cx - 9.0, cx - 11.6):
+        for s in (-0.42, 0.42):
+            P.append(pipe(M, 'steel', [(x, cy + s, z), (x, cy + s, z + 0.62)], 0.03))
+        P.append(box(M, 'steel', (0.08, 1.0, 0.07), (x, cy, z + 0.62), 0.012, 2))
+    P.append(box(M, 'zinc', (7.9, 0.78, 0.6), (cx - 8.6, cy, z + 0.96), 0.03, 3))
+    for k in range(8):
+        P.append(box(M, 'zinc', (0.05, 0.86, 0.68), (cx - 5.1 - k * 1.0, cy, z + 0.96), 0.01, 2))
+    for x in (cx - 7.6, cx - 10.4):
+        P.append(C.tube('gn', [(x, cy, z + 1.2), (x, cy, z + 1.9), (x, cy - 0.1, z + 2.15), (x, cy - 0.38, z + 2.22), (x, cy - 0.66, z + 2.1), (x, cy - 0.74, z + 1.86)], radius=0.2, mat=M['zinc'], res=6, bevel_res=6))
+
+
 def store(M, P, R):
     """Burrus & Co.: limestone, giant pilasters, tall bronze windows; its own doors on both sides, the docks at the back"""
     H = 12.4
@@ -299,11 +380,9 @@ def store(M, P, R):
         for y in (YD - 0.08, YB + 0.08):
             box(M, 'lime', (0.24, 0.2, 0.16), (x, y, H - 0.14), 0.012)
     box(M, 'roof', (2 * HW + 0.6, YB - YD - 0.5, 0.1), (0, (YB + YD) / 2, H + 0.02), 0.01)
-    for x, y in ((-22, 14), (-16, 14), (14, 14), (20, 14), (4, 16)):
+    for x, y in ((-24.5, 14), (-20.5, 14), (14, 14), (18, 14), (24, 14)):
         acunit(M, P, x, y, H + 0.06)
-    P.append(box(M, 'mbuff', (4.4, 4.0, 2.7), (-4, 15, H + 1.35), 0.02))
-    P.append(box(M, 'lime', (4.7, 4.3, 0.16), (-4, 15, H + 2.74), 0.03))
-    P.append(box(M, 'zinc', (1.0, 0.08, 2.1), (-4, 12.97, H + 1.1), 0.02))
+    penthouse(M, P, -4, 14.6, H + 0.06)
 
 
 def vault(M, P):

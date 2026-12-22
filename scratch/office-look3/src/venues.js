@@ -17,7 +17,8 @@ export class Venues{
   build(id){if(this.open&&this.open.id===id)return this.open.home;this.close();const v=venue(id);HOME_AREA.vn=v.area;const plan=VENUE_PLANS[id](),{scene,homes,amen}=this.h,lamps=this.lamps,X=x=>VN.ox+x,Z=z=>VN.oz+z;let home=null,uses=[];
     const door=this.doors().find(d=>d.id===id);
     const drop=scope(()=>{home=buildInterior(scene,plan,{...VN,area:v.area,exit:{x:door.go[0],z:door.go[1],yaw:v.yaw}});
-      plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);});
+      plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);
+        for(const t of f.over||[])place(F.ceil,t.key,X(t.x),F.y+f.h+(t.y||0),Z(t.z),t.yaw||0);} );
       uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));});
     amen.spots.push(...uses);const moving=plan.escalators?escalators(home,X(0),home.floors[0].y,Z(0)):null;
     // a fixed number of lamps for every building and floor (a different number makes every material compile again): they go to the biggest rooms
@@ -34,7 +35,7 @@ export class Venues{
   // where a save should put him: outside the entrance (the inside only exists while he's in it)
   outside(){const e=this.open&&this.open.home.exit;return e?{mode:'city',x:e.x,z:e.z,yaw:e.yaw,home:'tarell',floor:0}:null;}
   close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.photos();O.drop();for(const u of O.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
-    for(const f of O.home.floors){forget(f.furniture);f.furniture.removeFromParent();}for(const l of this.lamps)l.removeFromParent();
+    for(const f of O.home.floors){forget(f.furniture);forget(f.ceil);f.furniture.removeFromParent();}for(const l of this.lamps)l.removeFromParent();
     O.home.root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});scene.remove(O.home.root);if(homes.vn===O.home)delete homes.vn;}
 }
 // what the windows look out on: the paved forecourt, the street in front and lawn at the back

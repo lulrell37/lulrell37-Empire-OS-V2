@@ -1,7 +1,7 @@
 // The ground round Westgate Mall (westgatePlan.js has the numbers, sitekit.js the tools; the buildings are fronts.js items).
 import {Site,round,rect,smooth,strip} from './sitekit.js';
 import {hash} from './trees.js';
-import {WG,ROWS,HALVES,PER,VERGE,wgStalls,lotCars,KERB_Y} from './westgatePlan.js';
+import {WG,ROWS,HALVES,PER,VERGE,wgStalls,lotCars,KERB_Y,BEDS} from './westgatePlan.js';
 const PI=Math.PI,h=hash;
 export function buildWestgate(scene){const S=new Site(scene,'westgate',KERB_Y),[px0,pz0,px1,pz1]=WG.pave,[rx0,rz0,rx1,rz1]=WG.ring,L=WG.lot,{x:mx}=WG.mall,{white,yel,red}=S.C;
   // ---- roads: the ring, the boulevard with its swept mouth, the two ways into the car park, the car park
@@ -19,7 +19,17 @@ export function buildWestgate(scene){const S=new Site(scene,'westgate',KERB_Y),[
   // hedge and trees along the southern and outer edges
   for(let x=L.x0;x<=L.x1;x+=2.05)if(Math.abs(x-mx)>5)S.plant(h(x,4,9)<.7?'shrub_02':'shrub_01',x,62.4+(h(x,5,9)-.5)*.5,1+h(x,6,9)*.35,.12);
   for(let z=28;z<60;z+=2.05)for(const x of [L.x0-3,L.x1+3])S.plant('shrub_02',x+(h(x,z,9)-.5)*.4,z,1+h(z,x,9)*.35,.12);
-  for(const x of [-1066.5,-993.5])for(const z of [-34,-26,-18,-10,-2])S.plant('cypress_italian',x,z,5+h(x,z,4)*.8,.12);
+  // raised beds on the pavement: a low stone kerb, clipped shrubs, a tree in the middle (cypresses beside the building)
+  BEDS.forEach(([x0,z0,x1,z1],k)=>{const long=x1-x0>z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;S.pad(x0,z0,x1,z1,.3,{top:'soil',y:.52});if(long)S.plant('jacaranda_tree',cx,cz,5.6+h(cx,cz,3)*1.2,.46);
+    for(let i=-2;i<=2;i++){const x=long?cx+i*.66:cx,z=long?cz:cz+i*1.05;if(long){if(i)S.plant(i%2?'shrub_02':'shrub_04',x,z,.7+h(x,z,4)*.2,.48);}else S.plant(i%2?'cypress_italian':'shrub_02',x,z,i%2?4.8+h(x,z,4)*.9:.85,.46);}});
+  // the lawns outside the ring road: a clipped hedge along it, then trees in loose groves with shrubs at their feet; street trees up the boulevard
+  {const free=(x,z)=>Math.abs(z-WG.road.z)>9.5||x<rx0,hedge=(x,z)=>S.plant(h(x,z,21)<.75?'shrub_02':'shrub_01',x+(h(x,z,22)-.5)*.3,z+(h(z,x,22)-.5)*.3,.95+h(x,z,23)*.3,.02);
+   for(let z=rz0+8;z<rz1-6;z+=1.9){hedge(rx0-3.4,z);if(free(rx1+3.4,z))hedge(rx1+3.4,z);}for(let x=rx0+12;x<rx1-10;x+=1.9)hedge(x,rz0-3.4);
+   const K=['oak_live','tree_small_02','jacaranda_tree','pine_stone'],grove=(x,z)=>{const t=h(x,z,31),px=x+(h(x,z,32)-.5)*3.4,pz=z+(h(x,z,33)-.5)*3.4;if(h(Math.round(x/14),Math.round(z/14),34)<.24)return;const k=K[t<.42?0:t<.72?1:t<.88?2:3];S.plant(k,px,pz,(k==='oak_live'?7:k==='pine_stone'?9:6)+h(x,z,35)*2.6,-.05);
+     for(let i=0;i<3;i++){const a=h(x,z,40+i)*6.28,d=1.3+h(x,z,50+i)*1.6;S.plant(['shrub_01','shrub_02','shrub_04'][i],px+Math.cos(a)*d,pz+Math.sin(a)*d,.8+h(x,z,60+i)*.7,-.02);}};
+   for(let z=-58;z<20;z+=7.4)grove(rx0-9.5,z);for(let x=-1076;x<-980;x+=7.4)grove(x,rz0-9);for(let z=-60;z<0;z+=7.4){grove(rx1+9,z);if(z<-6)grove(rx1+17,z+3.5);}for(let z=30;z<66;z+=7.4)grove(rx1+16,z);
+   for(let x=-966;x<-926;x+=8.4){S.plant('jacaranda_tree',x,26.4,6+h(x,1,41),0);if(Math.abs(x+938)>5.5)S.plant('jacaranda_tree',x,8.4,6+h(x,2,41),0);}
+   for(let i=0;i<16;i++){const a=i/16*6.283,x=-938+Math.cos(a)*2,z=6+Math.sin(a)*6.6;S.plant(i%3?'shrub_02':'shrub_04',x,z,.7+h(i,3,42)*.35,0);}}
   // ---- paint: the ring (one way round, anticlockwise like every American mall), stop bars, crossings
   const ring=o=>smooth([[-1030,rz1-o],[rx1-10,rz1-o],[rx1-o-1.5,rz1-o-3],[rx1-o,8],[rx1-o,-46],[rx1-o-4,rz0+o+4],[rx1-14,rz0+o],[rx0+14,rz0+o],[rx0+o+4,rz0+o+4],[rx0+o,-46],[rx0+o,8],[rx0+o+1.5,rz1-o-3],[rx0+10,rz1-o],[-1030,rz1-o]]);
   S.ps(ring(.45),.12,white);{const c=ring(4.6);S.dash(c,.12,3,6,white);}

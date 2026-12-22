@@ -72,7 +72,15 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   cancel a ticket ($240), security, the right gate, then a real flight to Latveria or Gotham (`FLIGHTS_OUT`; London, Dubai… are only on the boards).
   The aeroplanes at the gates' glass are `apronView` (fronts items at the inside's 2700/2000 spot); `apronShown` keeps only that layer drawn while inside.
   Tests: `test-airport-plan.mjs` (paths, no two planes near each other), `test-airport.mjs` (played), `test-venues.mjs`, `test-areas.mjs`.
-- NEXT: Westgate Mall (REQUESTS 14), then university, port and factories, Lakeside, Fort Empire, the beach.
+- **Westgate Mall DONE 2026-12-22** (own area `mall`): outside `tools/city/mall.py`, lot `src/westgate.js` / `westgatePlan.js`; inside `src/mallIn.js`
+  (2 floors, 29 rooms, 97 things to use) with furniture from `tools/interiors/mall_in.py` (goods, counters, escalators, food court, cinema) and
+  `mall_fit.py` (shop fit-outs, the glass roof, store columns, dressed figures, washroom counter). Seven shops, Burrus & Co. (marble aisles, carpeted
+  departments), food court, Empire Cinema, Chapter One, Hearth & Home. What a shop sells and does for him: `SHOPS`, `FOODS`, `FILMS`.
+  New in `interior.js`: a room's `well` (a hole in its ceiling; the floor above shows through it), `band` (a border let in), and a floor's `over`
+  (pieces that belong to the ceiling, `venues.js`). A hanging piece's `y` is its lowest point (mlVault: the banners).
+  Test: `test-mall.mjs`. Pictures: `node venue-views.mjs <views.json> out.jpg`.
+- NEXT: Empire University (worldPlan centre -440,-230), then port and factories, Lakeside, Fort Empire, the beach.
+- Seen, for later (mall): the street lamp by the pylon overlaps its sign; mirrors reflect the sky photo, not the room.
 - Seen, for later: two dark slabs at the kerb by the north junctions N0/N1; Wayne Manor's hedges and lamp posts are plain blocks; the far skyline
   towers are plain boxes; street palms' fronds go blocky up close.
 

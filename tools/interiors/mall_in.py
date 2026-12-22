@@ -18,7 +18,7 @@ D.MAKE.update({
     'c_navy': cl('navy', (0.03, 0.05, 0.13)), 'c_white': cl('white', (0.86, 0.85, 0.82)), 'c_camel': cl('camel', (0.50, 0.31, 0.15)), 'c_black': cl('black', (0.03, 0.03, 0.033)),
     'c_red': cl('red', (0.42, 0.04, 0.05)), 'c_olive': cl('olive', (0.15, 0.17, 0.08)), 'c_denim': cl('denim', (0.07, 0.13, 0.27)), 'c_blush': cl('blush', (0.70, 0.40, 0.38)), 'c_grey': cl('grey', (0.33, 0.34, 0.36)),
     'c_bear': cl('bear', (0.45, 0.25, 0.11)), 'velvet': cl('velvet', (0.30, 0.02, 0.045)),
-    'mirror': lambda: flat('ml_mirror', (0.80, 0.84, 0.86), 0.04, metal=1.0) if 'metal' in flat.__code__.co_varnames else flat('ml_mirror', (0.80, 0.84, 0.86), 0.04),
+    'mirror': lambda: pbr('ml_mirror', color=(0.36, 0.40, 0.44), metal=1.0, rough=0.06),
     'earth': lambda: flat('ml_earth', (0.045, 0.03, 0.02), 0.95),
     'caseglass': lambda: flat('ml_case_glass', (0.92, 0.96, 0.97), 0.03, alpha=0.1),
     'gem': lambda: glow('ml_gem', (0.75, 0.9, 1.0), (0.7, 0.88, 1.0), 0.7), 'ruby': lambda: flat('ml_ruby', (0.6, 0.01, 0.05), 0.08, coat=0.6), 'emerald': lambda: flat('ml_emerald', (0.0, 0.32, 0.14), 0.08, coat=0.6),
@@ -28,6 +28,14 @@ D.MAKE.update({
     'film': lambda: glow('ml_film', (0.02, 0.05, 0.16), (0.03, 0.09, 0.30), 1.0), 'film2': lambda: glow('ml_film_sun', (1.0, 0.62, 0.25), (1.0, 0.55, 0.2), 1.2), 'film3': lambda: glow('ml_film_far', (0.10, 0.17, 0.36), (0.10, 0.18, 0.42), 0.9),
 })
 O = {'origin': (0, 0, 0)}
+_soft = soft
+
+
+def soft(M, m, size, loc, r=0.02, step=0.04, rot=None):
+    """joinery (boards, plinths, counters, frames) is a crisp bevelled board; only cloth, cushions and big soft radii stay upholstered"""
+    if m.startswith('c_') or m in ('velvet', 'hide') or r > 0.045:
+        return _soft(M, m, size, loc, r, step, rot)
+    return at(C.rbox('bd', size, (0, 0, 0), M[m], bev=min(r, 0.42 * min(size)), segs=3), loc, rot)
 
 
 def leg(M, m, x, y, z0, z1, r=0.018):
