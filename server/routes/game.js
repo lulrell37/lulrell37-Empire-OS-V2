@@ -63,6 +63,7 @@ const talks = new Map(); // id -> { done, reply, footer, error, at }
 function sweepTalks() { const old = Date.now() - 60 * 60e3; for (const [k, v] of talks) if (v.at < old) talks.delete(k); }
 
 async function runTalk(persona, text, { call = false, onLate = null } = {}) {
+  require('../newestWord').hear(text, persona);
   const tg = d().tg();
   const botId = tg.botFor(persona) && tg.botFor(persona).isConfigured() ? persona : 'ara';
   const bot = tg.botFor(botId);

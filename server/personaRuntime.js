@@ -741,7 +741,7 @@ const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', '
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
-  const one = async (t) => { stepFor(track, t); return one0(t); };
+  let one = async (t) => { stepFor(track, t); return one0(t); };
   const one0 = async ({ name, arg }) => {
     // A replay only reads: anything that could act in the world is reported as "would have run".
     if (sink && sink.replay && name === 'STYLE_RESTORE') {
@@ -1174,6 +1174,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       return `${name}: failed — ${e.message}`;
     }
   };
+  const runOne = one; one = async (t) => { const r = await runOne(t); if (r && sink) (sink.ran || (sink.ran = new Set())).add(asTag(t)); return r; }; // what really ran
   // The same tag twice in one reply is one lookup.
   const seen = new Set();
   const tags = findTags(text).filter((t) => {
@@ -1193,10 +1194,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     if (!tags.every((t) => t.name === 'TOOLS')) sink.rounds = (sink.rounds || 0) + 1;
     if (!sink.passed && require('./araDesk').needsDoing(tags.map((t) => t.name), sink.rounds || 1)) await sink.onDoing();
   }
-  // What he said while this was going on counts BEFORE it acts, not after (owner, 2026-12-22: he took back "no Stripe" and 45 seconds
-  // later the work in the background still ordered it).
-  if (sink && sink.passed && depth === 0 && tags.some((t) => !t.name.startsWith('TOOLS'))) {
-    const hold = await require('./araDesk').changed(sink.passed.id, asked, tags.map((t) => `[${t.name}${t.arg ? `: ${String(t.arg).slice(0, 700)}` : ''}]`).join('\n'));
+  // His newest word wins, for every persona and every teammate on the job (server/newestWord.js): what he said while this was going on
+  // counts BEFORE anything runs.
+  if (sink && sink.turn && tags.some((t) => t.name !== 'TOOLS')) {
+    const hold = await require('./newestWord').changed(sink.turn, persona, tags.map((t) => `[${t.name}${t.arg ? `: ${String(t.arg).slice(0, 700)}` : ''}]`).join('\n'));
     if (hold) return hold;
   }
   // Something he said is wrong and she is about to act on it: she says so first (server/secondBrain.js).
@@ -1283,6 +1284,20 @@ const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVEN
 // landed somewhere other than asked, and actions waiting on the owner's tap.
 // `full` — a persona carrying out an instruction Mr. Burrus passed through
 // A.R.A. (or another persona) gets her whole write set for it.
+// The tags still to run at the end of a turn: everything that hasn't already run on the way (sink.ran, kept by runInjections).
+const isWrite = (t, sink) => t.name !== 'RELAY_TO' && !(sink.ran && sink.ran.has(asTag(t)));
+const asTag = (t) => `[${t.name}${t.arg ? `: ${t.arg}` : ''}]`;
+// Right before them: he changed it since = those writes are dropped and the persona goes once more. `again(note)` returns its new replies.
+async function newestBeforeWrites(sink, persona, replies, again) {
+  if (!sink || !sink.turn) return null;
+  const writes = findTags(replies.join('\n')).filter((t) => isWrite(t, sink)); if (!writes.length) return null;
+  const hold = await require('./newestWord').changed(sink.turn, persona, writes.map((t) => asTag(t).slice(0, 700)).join('\n'));
+  if (!hold) return null;
+  const old = replies.map((r) => findTags(r).filter((t) => !isWrite(t, sink)).map(asTag).join('\n')); // what already ran stays on the record
+  let fresh; try { fresh = await again(hold); } catch (e) { console.error(`newest word failed: ${persona}: ${e.message}`); fresh = ['You said something new while I was on this, so I saved and sent nothing of the old version.']; }
+  replies.splice(0, replies.length, ...old.filter(Boolean), ...fresh);
+  return fresh[fresh.length - 1];
+}
 async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '' } = {}) {
   const notes = [];
   const warnings = [];
@@ -1600,6 +1615,10 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // was started and nothing like it is running, so the server starts it itself. The gate still reads Mr. Burrus's own words.
   let started = '';
   if (id === 'jarvis' && !(sink && (sink.started || sink.replay))) started = await require('./orderedWork').startIfOwed({ message, reply: stripCues(stripTags(reply)), from, asked, receipts: messages.filter((m) => m.role === 'user').slice(1).map((m) => String(m.content)).join('\n').slice(-6000), start: (arg) => buildAsJarvis(arg, { asked, depth, sink }) }).catch((e) => { console.error(`ordered work failed: ${e.message}`); return `THE BUILD IS NOT RUNNING: starting it failed (${e.message}).`; });
+  { const now = await newestBeforeWrites(sink, id, replies, async (note) => {
+    messages.push({ role: 'assistant', content: reply }, { role: 'user', content: note });
+    const at = replies.length, first = await say(); replies.push(first); await work(first); return replies.slice(at);
+  }); if (now != null) reply = now; }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
@@ -2073,11 +2092,13 @@ async function ventureRun(persona, text, sink) {
 async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
   if (T === null) return runPersonaTurnRun(personaId, userText, deliver, opts, null); // a replay (server/fixVerify.js): no board
-  try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
+  const NW = require('./newestWord'), turn = NW.open(ROSTER[personaId] ? personaId : 'ara', userText);
+  try { const out = await runPersonaTurnRun(personaId, userText, deliver, { ...opts, turn }, T); T.done(out && out.text); return out; }
   catch (e) { if (require('./jobProgress').isCancel(e)) return { text: 'Stopped. I didn\'t finish that one, and nothing more from it will run.', spoken: 'Stopped.', footer: '', confirms: [], media: [], stopped: true }; T.fail(e); throw e; }
+  finally { NW.close(turn); }
 }
 const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null, turn = 0 } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -2193,7 +2214,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${require('./araEscalate').ONE_MESSAGE}`;
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
-  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, meant: meantSoon };
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, turn, meant: meantSoon };
   // Work goes to her background self (server/araDesk.js converse): he is told she's on it, the thread keeps his ask and her word
   // in order, and this same turn carries on. Its answer is saved when it's ready.
   if (onDoing && !replay) sink.onDoing = async () => {
@@ -2577,6 +2598,19 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     }
   }
 
+  if (!replay) {
+    const was = plainOnly;
+    const now = await newestBeforeWrites(sink, persona, replies, async (note) => {
+      plainOnly = !!engine;
+      messages.push({ role: 'assistant', content: reply }, { role: 'user', content: `${asking(userText)}${note}` });
+      const fix = await brain(messages), inj = await runInjections(fix, persona, { convo, sink, asked: userText, track: T });
+      if (!inj) return [fix];
+      looked.push(inj); messages.push({ role: 'assistant', content: fix }, { role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n[Now give Mr. Burrus your reply, from what really happened.]` });
+      return [fix, await brain(messages)];
+    });
+    plainOnly = was;
+    if (now != null) { reply = now; if (engine) engineUsed = false; }
+  }
   if (T) T.check();
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
@@ -2768,7 +2802,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = {
+module.exports = { _newestBeforeWrites: newestBeforeWrites,
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

@@ -325,6 +325,7 @@ async function handleMessages(personaId, bot, msgs) {
   // The same words sent twice inside ~90 s (a doubled voice note, a double tap) are answered once (server/turnQueue.js).
   const inGroupChat = require('../groupChat').isGroupChat(msg.chat);
   if (!inGroupChat && !msgs.some(mediaOf) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
+  require('../newestWord').hear(text, personaId); // whatever is running hears it now, before any queue
   // Every reply goes out as both a voice note and text, however he wrote in.
   await bot.sendChatAction(chatId, 'record_voice');
   const keepTyping = setInterval(() => bot.sendChatAction(chatId, 'record_voice').catch(() => {}), 6000);

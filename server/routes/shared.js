@@ -68,6 +68,7 @@ async function context(persona, asked = '') {
     const q = require('../stephanieQuiz');
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
+  if (asked) require('../newestWord').hear(asked, persona); // typed in the app
   { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
   if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   if (persona === 'ara' || persona === 'atlas') parts.push(require('../cityGame').MONEY_TOOLS, await require('../cityGame').walletLine()); // his pocket + bank, same as Telegram
@@ -164,6 +165,7 @@ async function followClaims(persona, reply, asked, final, tags) {
 // him on her Telegram bot. `asked` is his last words on the call (the same gate as a
 // turn: writes that need his own message get it only from what he said).
 async function runLive(persona, command, asked) {
+  if (asked) require('../newestWord').hear(asked, persona);
   const text = String(command || '').slice(0, 20000);
   const AD = require('../araDesk');
   const names = d().runtime.findTags(text).map((t) => t.name);
