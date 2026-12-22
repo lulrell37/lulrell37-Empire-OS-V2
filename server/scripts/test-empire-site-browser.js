@@ -1,7 +1,8 @@
 // node server/scripts/test-empire-site-browser.js — his website the way a visitor uses it, in a real Chrome (job #519, owner
 // 2026-12-22): real taps and clicks on a phone and a computer. The header and its menu on every page, the map (there at once, one
 // tap to a page, from everywhere), nothing overlapping in the store, every letter of "Use The Blueprint", every video on the wall,
-// the sign-up's own words. ~2 min. NOT RUN (exit 77) with no Chrome or no way to fetch the site's media.
+// the sign-up's own words. ~5 min. NOT RUN (exit 77) with no Chrome or no way to fetch the site's media.
+// RUNNER LIMIT: 900 s
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x@127.0.0.1:1/x';
 const chrome = process.env.CHROME_PATH || ['/repl/tools/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((x) => fs.existsSync(x));

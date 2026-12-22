@@ -36,8 +36,10 @@ NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': 'Empire HQ', 
 # search engines are told to skip them (owner, 2026-12-22: the Marketplace page).
 HIDDEN = {'marketplace'}
 # Pages he took off the site (owner, 2026-12-22, job #522): never written again. Empire HQ, Empire Digital and Miscellaneous
-# were rewritten by hand here, so after a rebuild keep the repo's own empire-hq / empire-digital / miscellaneous files.
+# were rewritten by hand here, so after a rebuild keep the repo's own empire-hq / empire-digital / miscellaneous files,
+# and opportunity too (its application-assistance half was taken out by hand).
 GONE = {'application-assistance', 'testimonials'}
+HAND = {'Miscellaneous': 'miscellaneous.html'}  # written by hand, not in his Canva design; All pages lists it all the same
 
 
 def slugify(t):
@@ -389,6 +391,8 @@ def menu_html():
             if q:
                 used.add(q['slug'])
                 links.append(f'<a href="{href(q)}">{esc(n)}</a>')
+            elif n in HAND:
+                links.append(f'<a href="{HAND[n]}">{esc(n)}</a>')
         out.append(f'<div class="grp"><h3>{g}</h3>{"".join(links)}</div>')
     left = [x for x in pages if x['slug'] not in used and x['name'] != 'Menu' and x['slug'] not in HIDDEN]
     if left:

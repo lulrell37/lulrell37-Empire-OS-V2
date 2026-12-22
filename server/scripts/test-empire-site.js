@@ -152,6 +152,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
     for (const f of ['index.html', 'menu.html', 'empire-map.html']) assert.ok(read(f).includes('href="deals.html"'), `a rebuild still links Deals on ${f}`);
     for (const f of ['consulting', 'testimonials', 'application-assistance', 'lets-do-business']) assert.ok(!fs.existsSync(path.join(dir, 'site', `${f}.html`)), `a rebuild never writes ${f}`);
     for (const f of ['index.html', 'menu.html', 'empire-map.html']) { assert.ok(!/(consulting|testimonials|application-assistance|lets-do-business)\.html/.test(read(f)), `a rebuild links no page he took off (${f})`); assert.ok(read(f).includes('empire-hq.html') && read(f).includes('empire-digital.html'), `a rebuild keeps the new pages (${f})`); }
+    assert.ok(read('menu.html').includes('href="miscellaneous.html"'), 'a rebuild still lists Miscellaneous');
     assert.ok(read('menu.html').includes('href="something-new.html"'), 'a rebuild still lists other new pages under More');
     fs.rmSync(dir, { recursive: true, force: true });
   }
