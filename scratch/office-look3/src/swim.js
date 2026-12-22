@@ -33,7 +33,7 @@ export class Swim{
   leave(){const f=this.h.player();stopAct(f);this.s=null;this.hop=null;this.h.P.swimY=null;if(this.m>5)this.h.status(`Out of the water. You swam ${Math.round(this.m)} m.`,2600);this.h.save&&this.h.save();}
   lap(){const s=this.s;if(!s||!s.lap)return false;const P=this.h.P,L=s.lap;let k=0,b=1e9;L.forEach((q,i)=>{const d=Math.hypot(q[0]-P.x,q[1]-P.z);if(d<b){b=d;k=i;}});let n=0;const m0=this.m;
     const next=()=>{if(!this.s)return;if(n===L.length){n=0;this.lapN++;this.h.fill({fun:10,energy:-4},'swam');this.h.skill(.15);this.h.status(`Lap ${this.lapN} done, ${Math.round(this.m-m0)} m. Still going: tap anywhere to stop.`,3200);}
-      n++;const q=L[(k+n)%L.length];this.to(q[0],q[1],next);};this.h.status('A lap round the house…',2200);next();return true;}
+      n++;const q=L[(k+n)%L.length];this.to(q[0],q[1],next);};this.h.status(s.lapSay||'A lap…',2200);next();return true;}
   dive(){if(this.s&&!this.hop){this.under=3.2;this.splash(this.h.P.x,this.h.P.z,.5);}}
   splash(x,z,k){const y=this.s?this.s.water:0;for(let i=0;i<3;i++)this.ring(x,z,y,.3+i*.25,1.6*k+.6,i*.12);
     if(k<.3)return;const n=this.dp.length/3;for(let i=0;i<n;i++){const a=Math.random()*6.28,r=Math.random();this.dp[i*3]=x+Math.cos(a)*.25;this.dp[i*3+1]=y;this.dp[i*3+2]=z+Math.sin(a)*.25;this.dv[i*3]=Math.cos(a)*r*1.9*k;this.dv[i*3+1]=(1.4+Math.random()*2.6)*k;this.dv[i*3+2]=Math.sin(a)*r*1.9*k;}

@@ -1,7 +1,7 @@
 // Empire Hills' estates (the world plan: "gated estates on the slopes"; owner, 2026-12-22: "Dion's house should be huge and has a swimming
 // pool surrounding the home"), numbers only: the map, the walking grid, the swimming and the tests read it. Models: tools/city/hills.py.
 // hillsHomes.js draws the ground and the water, dionIn.js holds the inside.
-import {addPad} from './hills.js';
+import {addPad,LAKE,lakeIn,lakeEdge} from './hills.js';
 const PI=Math.PI;
 export const spin=(o,lx,lz)=>[o.x+lx*Math.cos(o.yaw)+lz*Math.sin(o.yaw),o.z-lx*Math.sin(o.yaw)+lz*Math.cos(o.yaw)];
 export const unspin=(o,x,z)=>{const dx=x-o.x,dz=z-o.z,c=Math.cos(o.yaw),s=Math.sin(o.yaw);return [dx*c-dz*s,dx*s+dz*c];};
@@ -41,6 +41,8 @@ export const dionStalls=()=>D.stalls.lz.map(lz=>{const [x,z]=spin(D,(D.stalls.lx
 export function hillsNav(nav){const c=nav.cell,[lx0,lz0,lx1,lz1]=[-34,-34,34,32];
   const P=[[lx0,lz0],[lx1,lz1],[lx0,lz1],[lx1,lz0]].map(q=>spin(D,...q)),x0=Math.min(...P.map(p=>p[0])),x1=Math.max(...P.map(p=>p[0])),z0=Math.min(...P.map(p=>p[1])),z1=Math.max(...P.map(p=>p[1]));
   for(let j=nav.iz(z0);j<=nav.iz(z1);j++)for(let i=nav.ix(x0);i<=nav.ix(x1);i++){const x=nav.cx(i),z=nav.cz(j),v=dionWalk(...dionLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}
+  // the lake: he wades to its edge, past that he swims (swim.js)
+  for(let j=nav.iz(LAKE.z-44);j<=nav.iz(LAKE.z+44);j++)for(let i=nav.ix(LAKE.x-56);i<=nav.ix(LAKE.x+56);i++){const x=nav.cx(i),z=nav.cz(j);if(lakeIn(x,z)>.4)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,0);}
   // the hedge along the road, either side of the gate
   for(const s of [-1,1]){const [ax,az]=spin(D,s*9.5,D.gate-1),[bx,bz]=spin(D,s*(D.lot[2]-1),D.gate-1);nav.block(Math.min(ax,bx)-.5,Math.min(az,bz)-.3,Math.max(ax,bx)+.5,Math.max(az,bz)+.3,0);}}
 // 1 = he can stand there, 0 = not, null = leave it as the lawn is
@@ -58,4 +60,6 @@ export const hillsLights=()=>{const o=[],p=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=s
 // ---- swimming (swim.js): where the water is, what he has to duck under, and a lap of it
 export const SWIMS=[{id:'dion',area:'empirewood',name:"Dion's pool",water:D.water,floor:D.basin,box:(()=>{const [a,b]=spin(D,-28,-27),[c,d]=spin(D,28,22);return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)];})(),
   wet:(x,z,m=0)=>{const [lx,lz]=dionLocal(x,z);return inPool(lx,lz,m);},under:(x,z)=>{const [lx,lz]=dionLocal(x,z);return onBridge(lx,lz,.9);},
-  lap:[[0,19.2],[20,19.2],[24.8,14],[24.8,-17],[20,-21.7],[-20,-21.7],[-24.8,-17],[-24.8,14],[-20,19.2]].map(q=>spin(D,...q)),lapM:170}];
+  lap:[[0,19.2],[20,19.2],[24.8,14],[24.8,-17],[20,-21.7],[-20,-21.7],[-24.8,-17],[-24.8,14],[-20,19.2]].map(q=>spin(D,...q)),lapM:170,lapSay:'A lap round the house…',lapLabel:'🏊 Swim laps round the house'},
+  {id:'lake',area:'empirewood',name:'Mirror Lake',water:LAKE.water,floor:LAKE.water-LAKE.deep,box:[LAKE.x-50,LAKE.z-40,LAKE.x+50,LAKE.z+40],
+    wet:(x,z,m=0)=>lakeIn(x,z)>m+.5,lap:Array.from({length:14},(_,i)=>lakeEdge(i/14*2*PI,-7)),lapSay:'Once round the lake…',lapLabel:'🏊 Swim round the lake'}];

@@ -386,7 +386,7 @@ function robotShop(){const s=play.sim,me=life.s.player,list=()=>[...Robots.offer
     return{text:'"Take your time."',opts:list()};});}
 homes.dion.onView=(inside,f)=>{if(!fronts||!fronts.items)return;const set=(id,v)=>{const L=fronts.items[id];if(L&&!!L[0].hidden!==v){L[0].hidden=v;fronts.dirty=true;}};if(inside&&f>1&&fronts.items.dion_court){fronts.build('dion_court','far');fronts.build('dion_court','near');}   // on its way up before he is
   set('dion_house',inside);set('dion_court',inside&&f<3);};
-function swimPie(px,py){pie.onClose=null;pie.show({x:px,y:py,title:'In the pool',items:[{key:'lap',label:'🏊 Swim laps round the house'},{key:'dive',label:'🤿 Dive under'},{key:'rest',label:'🌊 Stay here and tread water'},{key:'out',label:'🪜 Get out'}]},op=>{
+function swimPie(px,py){pie.onClose=null;pie.show({x:px,y:py,title:swim.s&&swim.s.id==='lake'?'In the lake':'In the pool',items:[{key:'lap',label:swim.s&&swim.s.lapLabel||'🏊 Swim laps'},{key:'dive',label:'🤿 Dive under'},{key:'rest',label:'🌊 Stay here and tread water'},{key:'out',label:'🪜 Get out'}]},op=>{
   if(op.key==='lap')swim.lap();else if(op.key==='dive')swim.dive();else if(op.key==='rest'){P.path=null;P.onArrive=null;}else swim.out(P.x,P.z,()=>{});});}
 function swimTap(px,py){const s=swim.s,h=planeHit(px,py,s.water);if(!h||swim.hop)return;if(Math.hypot(h.x-P.x,h.z-P.z)<1.1)return swimPie(px,py);P.path=null;P.onArrive=null;
   if(s.wet(h.x,h.z)){if(swim.to(h.x,h.z))ring.position.set(h.x,s.water+.05,h.z),ring.material.opacity=1,ring.scale.setScalar(1);}else swim.out(h.x,h.z);}

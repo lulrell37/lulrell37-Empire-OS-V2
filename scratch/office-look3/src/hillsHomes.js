@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {Site,round,smooth,strip,close} from './sitekit.js';
 import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
-import {hash} from './trees.js';
+import {hash} from './trees.js';import {buildLake} from './lake.js';
 import {Batch,col} from './util.js';
 import {DION as D,spin,dionStalls} from './hillsLayout.js';
 const PI=Math.PI,h=hash;
@@ -37,18 +37,21 @@ export function buildHillsHomes(scene){const S=new Site(scene,'empirewood',.14),
   for(let lx=-48;lx<=48;lx+=8)P(h(lx,3,17)<.5?'oak_live':'pine_stone',lx,-49+h(lx,4,17)*5,10+h(lx,5,17)*3);
   for(let lx=-26;lx<27;lx+=1.35)P('shrub_02',lx,-33.1,.95+h(lx,6,17)*.3);
   S.finish(dionStalls());for(const m of S.meshes)m.position.y=.02;   // above the grass, which isn't cut in the hills (roadmesh.js)
-  S.water=poolWater(scene,S);return S;}
+  S.water=poolWater(scene,S);S.lake=buildLake(scene);return S;}
 
 // ---- the pool's water: clear over the mosaic, moving ripples, the light they throw. t = seconds (update)
 const TIME={value:0},NIGHT={value:0};
-function poolWater(scene,S){const b=new Batch(),ring=(r,q)=>round(...r,q,14).map(p=>spin(D,...p));
-  fillPolys(b,[[ring(D.pool,D.poolR),ring(D.island,D.islandR)]],D.water,1,col('#ffffff'));
-  const m=new THREE.MeshPhysicalMaterial({color:0x3fb4c6,roughness:.06,metalness:0,transparent:true,opacity:.5,envMapIntensity:1.25,depthWrite:false,emissive:0x1d9fb8,emissiveIntensity:0});
+// moving ripples on still water; web = how strong the net of light on the bottom is
+export function waterSkin(o,web=.34){const m=new THREE.MeshPhysicalMaterial({metalness:0,transparent:true,depthWrite:false,...o});
   m.onBeforeCompile=s=>{s.uniforms.uT=TIME;s.vertexShader='varying vec3 vPW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader='uniform float uT;varying vec3 vPW;\nvec2 rip(vec2 p){vec2 g=vec2(0.);vec2 d=vec2(1.,0.);float f=1.9,a=.034,sp=1.1;for(int i=0;i<5;i++){d=mat2(.36,.93,-.93,.36)*d;float w=dot(p,d)*f+uT*sp+sin(dot(p,vec2(-d.y,d.x))*f*.37+uT*.6);g+=d*cos(w)*a;f*=1.55;a*=.82;sp*=1.17;}return g;}\n'+
       'float web(vec2 p){vec2 q=p*1.35;float c=0.;for(int i=0;i<3;i++){float k=float(i);q+=vec2(sin(q.y*1.7+uT*.7+k),cos(q.x*1.6-uT*.6+k*2.))*.55;c+=abs(sin(q.x+k)*cos(q.y-k));}return pow(1.-clamp(c/2.1,0.,1.),5.);}\n'+
       s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{vec2 g=rip(vPW.xz);normal=normalize(normal+(viewMatrix*vec4(-g.x,0.,-g.y,0.)).xyz);}')
-      .replace('#include <opaque_fragment>','outgoingLight+=vec3(.75,.95,1.)*web(vPW.xz)*.34*(.25+.75*clamp(dot(outgoingLight,vec3(1.)),0.,1.));\n#include <opaque_fragment>');};
-  m.customProgramCacheKey=()=>'pool-water';
+      .replace('#include <opaque_fragment>','outgoingLight+=vec3(.75,.95,1.)*web(vPW.xz)*'+(web).toFixed(2)+'*(.25+.75*clamp(dot(outgoingLight,vec3(1.)),0.,1.));\n#include <opaque_fragment>');};
+  m.customProgramCacheKey=()=>'pool-water'+web;
+  return m;}
+function poolWater(scene,S){const b=new Batch(),ring=(r,q)=>round(...r,q,14).map(p=>spin(D,...p));
+  fillPolys(b,[[ring(D.pool,D.poolR),ring(D.island,D.islandR)]],D.water,1,col('#ffffff'));
+  const m=waterSkin({color:0x3fb4c6,roughness:.06,opacity:.5,envMapIntensity:1.25,emissive:0x1d9fb8,emissiveIntensity:0});
   const o=new THREE.Mesh(b.geo(),m);o.name='empirewood-pool-water';o.userData.areaFixed='empirewood';o.userData.noMerge=true;o.renderOrder=3;o.receiveShadow=true;scene.add(o);return o;}
 export function tickPools(t,night,S){TIME.value=t%3600;if(S&&S.water)S.water.material.emissiveIntensity=night*.55;}

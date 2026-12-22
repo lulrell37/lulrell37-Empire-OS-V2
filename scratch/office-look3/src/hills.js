@@ -17,6 +17,19 @@ const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t
 export const PADS=[[372,-6,486,86,8]].map(([a,b,c,d,e])=>[a+HILLS_SHIFT.dx,b+HILLS_SHIFT.dz,c+HILLS_SHIFT.dx,d+HILLS_SHIFT.dz,e]);   // Wayne Manor's pad went with it to Gotham Heights
 export function addPad(x0,z0,x1,z1,blend=10){PADS.push([x0,z0,x1,z1,blend]);}
 
+// ---- the lake (owner, 2026-12-22, S.T.E.P.H.A.N.I.E.'s house: "her house should be by some water"). Mirror Lake lies in the hollow behind her
+// land, the golf course on its far shore: dug into the height map, so its bed is real ground under the water. One outline, no straight edge.
+export const LAKE={x:437+HILLS_SHIFT.dx,z:141+HILLS_SHIFT.dz,rx:31.5,rz:32,water:-.32,deep:3.1,rim:9};
+const lakeR=a=>1+.09*Math.sin(2*a+.6)+.07*Math.sin(3*a-1.1)+.035*Math.sin(5*a+2.2);
+// the shoreline at angle a, pushed out by d metres
+export function lakeEdge(a,d=0){const k=lakeR(a);return [LAKE.x+Math.cos(a)*(LAKE.rx*k+d),LAKE.z+Math.sin(a)*(LAKE.rz*k+d)];}
+// metres in from the shoreline (negative = on land)
+export function lakeIn(x,z){const dx=x-LAKE.x,dz=z-LAKE.z;if(Math.abs(dx)>LAKE.rx*1.3+30||Math.abs(dz)>LAKE.rz*1.3+30)return -30;
+  const u=dx/LAKE.rx,v=dz/LAKE.rz,q=Math.hypot(u,v);if(q<1e-3)return LAKE.rz;const a=Math.atan2(v,u),[ex,ez]=lakeEdge(a);return Math.hypot(ex-LAKE.x,ez-LAKE.z)*(1-q/lakeR(a));}
+function dug(x,z,h){const d=lakeIn(x,z);if(d<=-LAKE.rim-14)return h;const L=LAKE;
+  if(d<0){h*=sm(-L.rim+4,-L.rim-14,d);return h+(L.water+.1-h)*sm(-2.2,0,d)*1;}        // a level margin, dipping to the water
+  return L.water+.1-(L.deep-.0)*sm(0,17,d)-.42*sm(0,2.6,d);}
+
 // the hills before roads and pads: a valley along the road at z≈0, rising north (estates) and more gently south (the golf course)
 export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)return 0;x-=HILLS_SHIFT.dx;z-=HILLS_SHIFT.dz;   // the shape in its old numbers
   const roll=6*Math.sin(x*.031+z*.017)+4*Math.sin(x*.057-z*.043+1.3)+2.2*Math.sin(-x*.11+z*.09+.7);
@@ -27,7 +40,7 @@ export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)ret
 function padded(x,z){let h=baseH(x,z);
   for(const [x0,z0,x1,z1,b] of PADS){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);if(d>=b)continue;
     const lv=baseH((x0+x1)/2,(z0+z1)/2);h=h+(lv-h)*(1-sm(0,b,d));}
-  return h;}
+  return dug(x,z,h);}
 
 let HF=null,NX=0,NZ=0;
 export const hillsReady=()=>!!HF;

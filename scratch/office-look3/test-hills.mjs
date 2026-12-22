@@ -20,4 +20,10 @@ const sw=new Swim({scene:{add(){}},P,sites:SWIMS,nav,player:()=>fig,status(){},g
 sw.go(...W(12,19));ok(sw.on,'he jumps in from the deck');run(12,()=>!sw.hop&&!P.path);ok(s.wet(P.x,P.z)&&Math.abs(P.y-D.water)<.1,'and is swimming at the surface');
 let low=9,dry=0;sw.lap();run(150,()=>{low=Math.min(low,P.y);if(!s.wet(P.x,P.z,.1))dry++;return sw.lapN>=1;});ok(sw.lapN>=1,`a lap all the way round the house: ${Math.round(sw.m)} m`);ok(!dry,'never through a wall');ok(low<D.water-.5&&low>D.basin,`down under the bridges and off the floor (${low.toFixed(2)})`);
 sw.out(...W(-15,-31));run(90,()=>!sw.on);ok(!sw.on&&nav.at(P.x,P.z),'and out onto the deck');ok(fills>3,'it does him good');
+// the lake: dug into the ground, clear of the roads, waded into from the shore, swum round
+{const {LAKE,lakeIn,lakeEdge}=await import('./src/hills.js');const edge=Array.from({length:180},(_,i)=>i/180*2*Math.PI);
+  let step=0,rim=0,shy=9;for(const a of edge){const [x,z]=lakeEdge(a);rim=Math.max(rim,Math.abs(hillY(x,z)-LAKE.water));const [u,v]=lakeEdge(a,3.5);shy=Math.min(shy,hillY(u,v)-LAKE.water);let y=null;for(let d=30;d>-20;d-=.5){const q=lakeEdge(a,d),h=hillY(...q);if(y!=null)step=Math.max(step,Math.abs(h-y)/.5);y=h;}}
+  ok(rim<.34,`the water meets the ground at the shoreline (worst ${rim.toFixed(2)} m)`);ok(shy>.1,`the bank stands above the water all round (${shy.toFixed(2)} m)`);ok(step<.62,`no cliff in or out (steepest ${step.toFixed(2)})`);ok(hillY(LAKE.x,LAKE.z)<LAKE.water-2.6,'deep in the middle: '+hillY(LAKE.x,LAKE.z).toFixed(2));
+  ok(!edge.some(a=>[2,10,18].some(d=>onRoad(net,...lakeEdge(a,d)))),'no road runs into it');
+  const L=SWIMS.find(q=>q.id==='lake'),[sx,sz]=nav.nearest(...lakeEdge(-Math.PI/2,5),6);P.x=sx;P.z=sz;P.y=hillY(sx,sz);const w=lakeEdge(-Math.PI/2,-8);sw.go(...w);ok(sw.on&&sw.s.id==='lake','in from her side of the shore');run(20,()=>!sw.hop&&!P.path);sw.lap();let out=0;run(260,()=>{if(!L.wet(P.x,P.z,0))out++;return sw.lapN>=1;});ok(sw.lapN>=1&&!out,'and once round the lake, never over land: '+Math.round(sw.m)+' m');}
 console.log(bad?bad+' FAILED':'all good');process.exit(bad?1:0);

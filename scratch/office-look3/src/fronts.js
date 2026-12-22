@@ -12,7 +12,7 @@ import {batchReady} from './merge.js';
 import {riverRocks} from './river.js';
 import {latveriaItems} from './latveriaTown.js';
 import {venueItems,blockTurned} from './venueSites.js';
-import {airportItems,apronView} from './airportPlan.js';import {westgateItems} from './westgatePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';
+import {airportItems,apronView} from './airportPlan.js';import {westgateItems} from './westgatePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';import {lakeRocks} from './lake.js';
 const NEAR=60,GROUND={dune_grass:26,beach_wrack:26,lat_timber:40,lat_baroque:40,lat_arcade:40,lat_tavern:40,lat_oriel:40,lat_stall:26,lat_stall_b:26,lat_barrels:24,lat_cart:26,lat_lamp:26,uni_lamp:30,dion_house:80,dion_court:80,dion_terrace:80,dion_gate:60,dion_garage:60,lat_well:30,lat_fountain:40,lat_statue:45,lat_cathedral:75,lat_rock:34,lat_rock_b:34,rwylight:20,taxilight:20,bagtrain:26,fueltruck:40,apronmast:36,windsock:40,papi:30,terminal:95,hangar:80,airliner:75,airliner_b:75};   // the small ground things drop to their LOD sooner
 // ...and past FAR_MAX they aren't drawn at all: a clump of dune grass 160 m off is a pixel or two on the sand, yet every clump on the
 // whole beach was drawn (247,000 triangles from the street, 2026-12-21, the lag work)
@@ -49,7 +49,7 @@ function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
-    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...hillsItems(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...hillsItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
       if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){const wx=it.x+lx*c+lz*sn,wz=it.z-lx*sn+lz*c,w=hw*Math.abs(c)+hd*Math.abs(sn),d=hw*Math.abs(sn)+hd*Math.abs(c);nav.block(wx-w,wz-d,wx+w,wz+d,0);}}
       if(nav&&it.obb)blockTurned(nav,it);
       if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}
