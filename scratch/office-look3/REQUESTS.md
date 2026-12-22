@@ -677,3 +677,15 @@ Characters (parked)") and the Dec 13-14 git log.
    Doom activities.
 10. **Missing life systems**: sickness and drug use, fame, guns, pets and wildlife, sports, clothes you buy, death, weddings,
     the base-Sims censor for showering / changing, and the new families (Koby's household, both crews, Kiara's twin and mom).
+
+## Snow place, resort, hiking, and activities you really do (his words, 2026-12-22)
+"Before I forget, let's add a snow place to the map and have a resort there. And add hiking as something to do, solo or with people. I don't
+want it to be a cut scene, I want to actually go and do the activities. That's how all activities should work."
+- [NOT STARTED] **Snow area** on the map (its own area with road and travel, like the others): real snowy mountains, pines, deep snow, frozen lake,
+  a village street; full depth, no blocks or cylinders.
+- [NOT STARTED] **Snow resort**: a lodge you walk into (lobby, fire, restaurant, bar, rooms to stay in, hot tub / spa, ski hire), chairlifts that
+  carry you, slopes. Skiing, snowboarding and the rest are played by him, steered down the hill.
+- [NOT STARTED] **Hiking**: real trails he walks himself, start to finish (trailhead sign, climbs, bridges, lookouts, rest spots, wildlife), in the
+  snow place and the wooded areas; alone, or he invites people and they walk with him and talk on the way. It works their fitness, energy and mood.
+- [STANDING RULE] **No activity is a cut scene.** He goes there and does it with his own controls, solo or with people. Check every activity already
+  built (sports, swimming, dates, work, lessons, Doom's) against this and rebuild any that only plays an animation, skips, or fades to a result.
