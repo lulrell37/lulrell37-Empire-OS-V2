@@ -71,6 +71,31 @@ how sims 4 actually functions."
 
 ---
 
+## 0b. No house is a box with one open space inside (owner, 2026-12-22)
+
+"no house should be a box and open space inside, same for the lab." Every home he can enter (his house, Dion's, the suburb
+houses, Wayne Manor, S.T.E.P.H.A.N.I.E.'s mansion, the estates, Dion's and Jackie's mansions) and her lab under the mansion
+have real rooms: interior walls, doorways and doors, each room with its own purpose and furniture. Modern homes keep an open-plan
+living core (kitchen, living, dining flowing together, big glass) — "these are modern day homes with more open designs but… not a
+box with just open space": bedrooms, baths, office, laundry, closets, pantry, garage and stairs are walled rooms with doors. [STANDING RULE] Applies to
+every new building; the existing ones are audited and fixed one by one.
+
+## 0c. Empire Hills on real hills, with houses on the hillside (owner, 2026-12-22)
+
+"Lets add some houses on a hillside too." Besides the flat-pad estates, some homes stand on the slope itself: stepped
+foundations, a walk-out lower floor on the downhill side, decks out over the drop, drives climbing to the garage. Only some homes, not all ("not all homes just some"); one of them is Jackie's mansion (2026-12-22). [IN PROGRESS]
+Also (same day): "check all walls too, I see characters walking through them" — every wall blocks every mover. [TO DO]
+
+## 0d. Dion's mansion and swimming (owner, 2026-12-22)
+
+"Dion's house should be huge and has a swimming pool surrounding the home. Add swimming to the game." Dion's mansion (Empire
+Hills, level estate) is huge, with a pool that wraps around the house. Swimming is a real activity: get in by the steps or a
+dive, swim laps / tread / float with their own animations, wet look after, get out; every pool and the beach. [TO DO]
+Same day: "4 levels huge, outdoor basketball court top floor. make a 3 person bed because he has 2 wives. they also have a
+robot butler, Stephanie is a manufacturer and sells them." Dion's mansion: 4 levels, a rooftop basketball court on the top
+level, a three-person bed in the main bedroom (Dion and his two wives), a robot butler who lives there and serves the household.
+S.T.E.P.H.A.N.I.E. manufactures and sells the robot butlers: her lab's robotics bay is where they are made. [TO DO]
+
 ## 1. Characters and bodies
 
 - [IN PROGRESS] **EVERYONE in the game, personas and NPCs, has a real body at the level of the last A.R.A. Blender render** (owner,

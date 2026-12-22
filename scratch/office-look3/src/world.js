@@ -14,6 +14,7 @@ import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {Neighborhood} from './houses.js';
+import {buildHills,hillY,drapeBatch} from './hills.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -35,7 +36,7 @@ export const MARINA=(()=>{const x0=Math.max(...BRIDGES.map(b=>b.x+b.hw))+10;let 
 export let NET=null;
 export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MARINA.dockX1)return MARINA.deck;for(const b of BRIDGES){const dx=Math.abs(x-b.x);if(dx<b.hw&&z>BRIDGE_SPAN.z0&&z<BRIDGE_SPAN.z1){return bridgeY(z)+(b.model==='causeway'&&dx>6.25?.15:0);}}   // the causeway's sidewalks stand a kerb above its road
   if(z>50&&z<82){const s=sandY(x,z);if(s!=null)return s;}
-  if(NET&&x>-200&&x<200&&z>-200&&z<77.4&&!onRoad(NET,x,z))return LAND_Y;return 0;}
+  if(NET&&x>-200&&x<200&&z>-200&&z<77.4&&!onRoad(NET,x,z))return LAND_Y;return hillY(x,z);}
 const v=(a,b,c)=>[a,b,c];
 
 // beam between two points (square section) into a batch
@@ -72,7 +73,7 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-172,-172,406,236,2);const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const nav=new Nav(-172,-440,406,390,2);/* x -172..640, z -440..340 (Empire Hills' summit, 2026-12-22) */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -80,8 +81,10 @@ export function buildWorld(scene,mobile,quality=1){
   const awn=['#5a2a26','#2f4a3a','#2a3646','#4a3a2a','#3a3a3e','#6a4a32'];   // canvas awnings, weathered dark tones
 
   // ---------- roads (roads.js: the curved network; owner 2026-12-18 "less straight roads … GTA 6 Miami"), land, kerbs ----------
-  const net=buildNet();out.net=net;NET=net;
-  const RM=roadMeshes(net,{cityLand:CITY_LAND,suburb:SUBURB_LAND});out.street=RM;S.lawn=RM.lawn;
+  const net=buildNet();out.net=net;NET=net;out.hills=buildHills(net);   // Empire Hills' ground (hills.js), before anything stands on it
+  const RM=roadMeshes(net,{cityLand:CITY_LAND,suburb:SUBURB_LAND});
+  // the road surface, its edging and paint lie on the hills (the grass under them is draped too: it is never cut there)
+  drapeBatch(RM.asphalt,{lift:.03});drapeBatch(RM.paint,{lift:.035});drapeBatch(RM.shoulder,{lift:.025});out.street=RM;S.lawn=RM.lawn;
   // palms (the Miami look): royal palms in rows down the boulevard medians, coconut palms on the roundabout islands and along the
   // city sidewalks; never on the asphalt
   // median, centre and island spots stand on the raised strip inside the road's footprint, so only sidewalk spots are checked
@@ -288,7 +291,7 @@ export function buildWorld(scene,mobile,quality=1){
       const w=12+Math.floor(R()*4)*3,d=12+Math.floor(R()*4)*3;const roll=R();const mat=H>50?'glass':roll<.4?'concrete':roll<.7?'brick':'glass';
       building(x-w/2,z-d/2,x+w/2,z+d/2,snap(H,3.6),mat,R()<.2&&H>40?'stepped':'box',false);}}
   // ---------- ground ----------
-  const gGeo=grassGeometry(net,[CITY_LAND,SUBURB_LAND]);
+  const gGeo=grassGeometry(net,[CITY_LAND,SUBURB_LAND],{drape:b=>drapeBatch(b,{maxEdge:3})});
   const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
   const at=asphaltTex(),rcv=cv(64,256),rg=rcv[1];rg.fillStyle='#5b5e63';rg.fillRect(0,0,64,256);rg.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<500;i++)rg.fillRect(Math.random()*64,Math.random()*256,2,2);
   rg.fillStyle='#e8c34a';rg.fillRect(30,0,2,256);rg.fillRect(34,0,2,256);rg.fillStyle='#d8d8d8';for(let y=0;y<256;y+=48)rg.fillRect(15,y,2,24),rg.fillRect(47,y,2,24);rg.fillStyle='#bdbdbd';rg.fillRect(0,0,3,256);rg.fillRect(61,0,3,256);
@@ -328,7 +331,7 @@ export const EDGES={
   city:[[-260,104,260,175,'x'],[206,-230,262,100,'z']],
   suburbs:[[-260,26,260,76,'x'],[206,100,262,340,'z']],
   chapel:[[146,-240,194,330,'z'],[306,-240,352,330,'z'],[150,-250,350,-170,'x']],
-  empirewood:[[246,-240,294,330,'z'],[481,-240,528,330,'z'],[250,-260,525,-185,'x']],
+  empirewood:[[246,-480,294,390,'z'],[481,-480,528,390,'z'],[250,-490,525,-428,'x'],[250,328,525,392,'x']],   // the hills run to the summit (hills.js)
   latveria:[[421,-260,469,330,'z'],[640,-260,700,330,'z'],[425,-280,700,-215,'x']],
 };
 function buildEdges(scene){const out={},mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});

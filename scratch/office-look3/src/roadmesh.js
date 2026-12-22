@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {Batch,col} from './util.js';
 import {polygonClipping,circle,BRIDGE_Z} from './roads.js';
+import {LIFT_BOX} from './hills.js';
 
 export const LAND_Y=.15,ROAD_Y=.02,PAINT_Y=.032;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,s)=>[a[0]*s,a[1]*s];
@@ -33,22 +34,24 @@ function strip(b,line,s0,s1,o0,o1,y,color,dash,tile=4){const step=1.5;let s=s0;
   if(!dash){put(s0,s1);return;}for(;s<s1;s+=dash[0]+dash[1])put(s,Math.min(s1,s+dash[0]));}
 const skipBridge=p=>Math.abs(p[0])<8&&p[1]>BRIDGE_Z[0]&&p[1]<BRIDGE_Z[1];
 
-const WHITE=col('#e9e8e1'),YELLOW=col('#e3b53a'),KERB=col('#b9b5ab'),KERBTOP=col('#d4d0c6'),ASPH=col('#ffffff'),LAND=col('#ffffff'),GRASS=col('#ffffff'),GRAVEL=col('#a49e92'),WALK=col('#cfcac0');
+const SETT=col('#b4aea3'),WHITE=col('#e9e8e1'),YELLOW=col('#e3b53a'),KERB=col('#b9b5ab'),KERBTOP=col('#d4d0c6'),ASPH=col('#ffffff'),LAND=col('#ffffff'),GRASS=col('#ffffff'),GRAVEL=col('#a49e92'),WALK=col('#cfcac0');
 
 // the grass everything else stands on, cut out under the paved city, the suburb's own lawn and every road, so grass can never show
 // through a street (owner, 2026-12-18: "the grass got back on the street"). It used to be one 8 km sheet 8 cm under the roads: triangles
 // that big have no depth precision, and it won over the paving up close. Near tiles are 100 m for the same reason.
-export function grassGeometry(net,boxes,{size=4000,near=1200,cell=100,tile=4}={}){const b=new Batch(),W=col('#ffffff');
+export function grassGeometry(net,boxes,{size=4000,near=1200,cell=100,tile=4,drape=null}={}){const b=new Batch(),W=col('#ffffff');
   const rect=(x0,z0,x1,z1)=>[[[x0,z0],[x1,z0],[x1,z1],[x0,z1],[x0,z0]]];
   // boxes are cut half a metre inside their edge, so no gap opens along it
   const cuts=boxes.map(([x0,z0,x1,z1])=>rect(x0+.5,z0+.5,x1-.5,z1-.5));
   const bb=poly=>{let a=1e9,c=1e9,d=-1e9,e=-1e9;for(const [x,z] of poly[0]){a=Math.min(a,x);c=Math.min(c,z);d=Math.max(d,x);e=Math.max(e,z);}return [a,c,d,e];};
   const all=[...cuts,...net.road].map(q=>({q,b:bb(q)}));
-  for(let x=-near;x<near;x+=cell)for(let z=-near;z<near;z+=cell){const hit=all.filter(({b:[a,c,d,e]})=>a<x+cell&&d>x&&c<z+cell&&e>z).map(h=>h.q),R=rect(x,z,x+cell,z+cell);
+  // Empire Hills (hills.js): the grass isn't cut under its roads there, the draped road lies on top, so no seam can open on a slope
+  const inHill=(x,z)=>drape&&x>=LIFT_BOX[0]&&x<LIFT_BOX[2]&&z>=LIFT_BOX[1]&&z<LIFT_BOX[3];
+  for(let x=-near;x<near;x+=cell)for(let z=-near;z<near;z+=cell){const hit=inHill(x+cell/2,z+cell/2)?[]:all.filter(({b:[a,c,d,e]})=>a<x+cell&&d>x&&c<z+cell&&e>z).map(h=>h.q),R=rect(x,z,x+cell,z+cell);
     fillPolys(b,hit.length?polygonClipping.difference([R],...hit.map(h=>[h])):[R],0,tile,W);}
   for(const [x0,z0,x1,z1] of [[-size,-size,size,-near],[-size,near,size,size],[-size,-near,-near,near],[near,-near,size,near]])
     for(let x=x0;x<x1-1;x+=400)for(let z=z0;z<z1-1;z+=400)fillPolys(b,[rect(x,z,Math.min(x1,x+400),Math.min(z1,z+400))],0,tile,W);
-  return b.geo();}
+  if(drape)drape(b);return b.geo();}
 // cityLand: [x0,z0,x1,z1] paved land (raised); suburb: [x0,z0,x1,z1] lawn area (kerb + sidewalk strips, land not raised)
 export function roadMeshes(net,{cityLand,suburb}){
   const out={asphalt:new Batch(),paint:new Batch(),land:new Batch(),lawn:new Batch(),kerb:new Batch(),medianTop:new Batch(),walk:new Batch(),shoulder:new Batch(),
@@ -75,6 +78,9 @@ export function roadMeshes(net,{cityLand,suburb}){
     if(t.style==='country'){strip(out.paint,L,s0,s1,-.08,.08,PAINT_Y,YELLOW,[3,6]);for(const sd of [1,-1]){strip(out.paint,L,s0,s1,sd*(e.hw-.35),sd*(e.hw-.2),PAINT_Y,WHITE);
         strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.005,GRAVEL,null,2);}
       for(let s=s0+20;s<s1-10;s+=34)for(const sd of [1,-1])lampSpot(e,s,sd,e.hw+1.4);continue;}
+    if(t.style==='estate'){// Empire Hills' private roads: no paint, a granite-sett edge each side, a lamp every 38 m on alternate sides
+      for(const sd of [1,-1])strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.004,SETT,null,1);
+      let side=1;for(let s=s0+14;s<s1-8;s+=38){lampSpot(e,s,side,e.hw+t.shoulder+.6);side=-side;}continue;}
     if(t.median>0){// raised median with a kerb, grass on top on boulevards, concrete on the ring; its nose stops short of junctions
       const a=s0+3,b=s1-3;if(b>a){strip(out.medianTop,L,a,b,-m2+.15,m2-.15,LAND_Y,t.median>=4?GRASS:KERBTOP,null,3);
         for(const sd of [1,-1])medianKerb(e,a,b,sd*(m2-.15),sd);
@@ -92,7 +98,7 @@ export function roadMeshes(net,{cityLand,suburb}){
       for(let s=s0+12;s<s1-8;s+=t.style==='suburb'?32:26)lampSpot(e,s,sd,e.hw+(t.style==='suburb'?.6:.7));
       if(t.style==='city')for(let s=s0+6;s<s1-5;s+=12)out.palms.push([...offAt(e,s,sd*(e.hw+t.walk-1.1)),'street']);}}
   // junctions: zebra crossings and stop lines on every leg, signals where the node has them
-  for(const k of net.nodes){if(k.kind!=='x')continue;const city=k.legs.some(g=>g.e.t.style==='city');
+  for(const k of net.nodes){if(k.kind!=='x'||k.legs.some(g=>g.e.t.style==='estate'))continue;const city=k.legs.some(g=>g.e.t.style==='city');   // a private road's junction has no markings
     for(const g of k.legs){const e=g.e,dir=g.atA?1:-1,sAt=s=>g.atA?g.s+s:g.s-s,t=e.t,m2=t.median/2;
       // zebra: 3 m wide band just outside the junction, bars along the road
       const bars=[];for(let o=-e.hw+.6;o<e.hw-.4;o+=1.2){if(Math.abs(o)<m2+.1)continue;bars.push(o);}

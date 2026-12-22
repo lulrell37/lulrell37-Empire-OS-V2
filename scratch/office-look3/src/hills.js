@@ -1,0 +1,91 @@
+// Empire Hills' ground (owner, 2026-12-21: "Empire Hills still needs work, I believe it's still just one road"): the estates sit on
+// real hills. One height map for the whole area (2 m cells), made once from the road network:
+//   - rolling hills north and south of the valley road, the tallest at the top of the estates (~30 m);
+//   - flat where Wayne Manor, the mansion (and the lab under it) and each estate's house stand (PADS);
+//   - every private road climbs with the hill but is level across its width, its grade smoothed and held under MAX_GRADE.
+// groundY (world.js) reads hillY, so his feet, the crowd, cars, residents and markers all stand on it. Plain data, no three.js.
+export const HILLS={x0:300,z0:-430,x1:475,z1:330,cell:2};
+const MAX_GRADE=.11;
+const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+
+// flat ground: [x0,z0,x1,z1, blend metres]. Wayne Manor with its forecourt and gardens, the mansion with the lab under it.
+// Estates add theirs (hillsLayout.js) before the map is made.
+export const PADS=[[322,-104,392,4,10],[372,-6,486,86,8]];
+export function addPad(x0,z0,x1,z1,blend=10){PADS.push([x0,z0,x1,z1,blend]);}
+
+// the hills before roads and pads: a valley along the road at z≈0, rising north (estates) and more gently south (the golf course)
+export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)return 0;
+  const roll=6*Math.sin(x*.031+z*.017)+4*Math.sin(x*.057-z*.043+1.3)+2.2*Math.sin(-x*.11+z*.09+.7);
+  const north=sm(-112,-330,z)*(22+roll)+sm(-300,-390,z)*6,south=sm(96,190,z)*(7+.55*roll);
+  let h=Math.max(0,north+south);
+  h*=sm(HILLS.x0,HILLS.x0+32,x)*sm(HILLS.x1,HILLS.x1-32,x)*sm(HILLS.z0,HILLS.z0+26,z)*sm(HILLS.z1,HILLS.z1-24,z);
+  return h;}
+function padded(x,z){let h=baseH(x,z);
+  for(const [x0,z0,x1,z1,b] of PADS){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);if(d>=b)continue;
+    const lv=baseH((x0+x1)/2,(z0+z1)/2);h=h+(lv-h)*(1-sm(0,b,d));}
+  return h;}
+
+let HF=null,NX=0,NZ=0;
+export const hillsReady=()=>!!HF;
+// net: roads.js buildNet(). Each road through the hills gets a height profile, then the map blends every cell to its nearest road.
+export function buildHills(net){const {x0,z0,x1,z1,cell}=HILLS;NX=Math.round((x1-x0)/cell)+1;NZ=Math.round((z1-z0)/cell)+1;
+  const out=new Float32Array(NX*NZ);
+  const mine=net.edges.filter(e=>e.line.p.some(q=>q[0]>x0-10&&q[0]<x1+10&&q[1]>z0-10&&q[1]<z1+10));
+  // one height per junction / road end, shared by every road meeting there, then eased until no road between two of them is steeper
+  // than MAX_GRADE overall (a junction on a steep hillside is cut in or built up a little)
+  const key=q=>Math.round(q[0])+','+Math.round(q[1]),NH=new Map();
+  for(const e of mine)for(const q of [e.line.p[0],e.line.p[e.line.p.length-1]])if(!NH.has(key(q)))NH.set(key(q),padded(q[0],q[1]));
+  for(let it=0;it<200;it++){let moved=false;for(const e of mine){const ka=key(e.line.p[0]),kb=key(e.line.p[e.line.p.length-1]),a=NH.get(ka),b=NH.get(kb),lim=e.line.len*MAX_GRADE*.92;
+      if(Math.abs(a-b)>lim){const over=(Math.abs(a-b)-lim)/2*Math.sign(a-b);NH.set(ka,a-over);NH.set(kb,b+over);moved=true;}}if(!moved)break;}
+  const roads=[];for(const e of mine){const p=e.line.p;
+    const L=e.line,n=Math.max(2,Math.ceil(L.len/2)),step=L.len/n,h=new Float32Array(n+1);
+    for(let k=0;k<=n;k++){const q=L.at(k*step);h[k]=padded(q[0],q[1]);}
+    const ha=NH.get(key(p[0])),hb=NH.get(key(p[p.length-1]));h[0]=ha;h[n]=hb;
+    for(let pass=0;pass<3;pass++){const c=h.slice();for(let k=1;k<n;k++){let s=0,w=0;for(let j=-6;j<=6;j++){const i=k+j;if(i<0||i>n)continue;s+=c[i];w++;}h[k]=s/w;}h[0]=ha;h[n]=hb;}
+    // every point inside both ends' reach, then neighbour to neighbour, the ends never moved
+    const g=MAX_GRADE*step;for(let k=1;k<n;k++)h[k]=Math.max(ha-k*g,hb-(n-k)*g,Math.min(h[k],ha+k*g,hb+(n-k)*g));
+    for(let k=1;k<n;k++)h[k]=Math.max(h[k-1]-g,Math.min(h[k],h[k-1]+g));
+    for(let k=n-1;k>0;k--)h[k]=Math.max(h[k+1]-g,Math.min(h[k],h[k+1]+g));
+    let bb=[1e9,1e9,-1e9,-1e9];for(const q of p){bb=[Math.min(bb[0],q[0]),Math.min(bb[1],q[1]),Math.max(bb[2],q[0]),Math.max(bb[3],q[1])];}
+    const bulbA=net.nodes.find(k=>k.kind==='bulb'&&Math.hypot(k.c[0]-p[0][0],k.c[1]-p[0][1])<1),bulbB=net.nodes.find(k=>k.kind==='bulb'&&Math.hypot(k.c[0]-p[p.length-1][0],k.c[1]-p[p.length-1][1])<1);
+    roads.push({e,L,h,step,n,bb,hw:e.hw+(e.t.shoulder||0),bulbA:bulbA&&bulbA.r,bulbB:bulbB&&bulbB.r});}
+  const R=14;
+  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=x0+i*cell,z=z0+j*cell;let h=padded(x,z),best=null,bd=1e9;
+    for(const r of roads){if(x<r.bb[0]-R-14||x>r.bb[2]+R+14||z<r.bb[1]-R-14||z>r.bb[3]+R+14)continue;const [s,,d]=r.L.nearest(x,z);
+      let flat=r.hw+1.5;if(r.bulbA&&s<.5)flat=Math.max(flat,r.bulbA+2);if(r.bulbB&&s>r.L.len-.5)flat=Math.max(flat,r.bulbB+2);
+      const w=1-sm(flat,flat+R,d);if(w<=0)continue;const k=Math.min(r.n,s/r.step),k0=Math.floor(k),f=k-k0,rh=r.h[k0]+(r.h[Math.min(r.n,k0+1)]-r.h[k0])*f;
+      const dd=d-flat;if(dd<bd){bd=dd;best=[rh,w];}}
+    if(best)h=h+(best[0]-h)*best[1];out[j*NX+i]=h;}
+  HF=out;return {cells:NX*NZ,roads:roads.length,max:Math.max(...out)};}
+
+// the ground's height (0 outside the hills)
+export function hillY(x,z){if(!HF)return 0;const {x0,z0,cell}=HILLS;const fx=(x-x0)/cell,fz=(z-z0)/cell;if(fx<0||fz<0||fx>NX-1||fz>NZ-1)return 0;
+  const i=Math.min(NX-2,Math.floor(fx)),j=Math.min(NZ-2,Math.floor(fz)),u=fx-i,v=fz-j,a=HF[j*NX+i],b=HF[j*NX+i+1],c=HF[(j+1)*NX+i],d=HF[(j+1)*NX+i+1];
+  return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v;}
+// the slope's normal [nx,ny,nz]
+export function hillNormal(x,z,out=[0,1,0]){const e=1;const dx=(hillY(x+e,z)-hillY(x-e,z))/(2*e),dz=(hillY(x,z+e)-hillY(x,z-e))/(2*e),l=Math.hypot(dx,1,dz);
+  out[0]=-dx/l;out[1]=1/l;out[2]=-dz/l;return out;}
+export const LIFT_BOX=[300,-500,500,400];
+export const inHills=(x,z)=>x>=HILLS.x0&&x<=HILLS.x1&&z>=HILLS.z0&&z<=HILLS.z1;
+
+// lay flat ground geometry (util.js Batch: p, n, u, c, i) onto the hills: triangles in the hills are split until no edge is over
+// maxEdge, then every vertex is lifted by the hill (plus lift) and its normal tilted to the slope. Everything else is untouched.
+export function drapeBatch(b,{maxEdge=3,lift=0}={}){if(!HF||!b.p.length)return b;
+  const P=b.p,N=b.n,U=b.u,C=b.c,I=b.i,np=[],nn=[],nu=[],nc=[],ni=[],map=new Map();
+  const vert=k=>{if(map.has(k))return map.get(k);const id=np.length/3;np.push(P[k*3],P[k*3+1],P[k*3+2]);nn.push(N[k*3],N[k*3+1],N[k*3+2]);nu.push(U[k*2],U[k*2+1]);nc.push(C[k*3],C[k*3+1],C[k*3+2]);map.set(k,id);return id;};
+  const mid=new Map();const half=(a,c)=>{const key=a<c?a+','+c:c+','+a;if(mid.has(key))return mid.get(key);const id=np.length/3;
+    for(const [arr,src,w] of [[np,np,3],[nn,nn,3],[nc,nc,3]])for(let q=0;q<w;q++)arr.push((src[a*w+q]+src[c*w+q])/2);nu.push((nu[a*2]+nu[c*2])/2,(nu[a*2+1]+nu[c*2+1])/2);mid.set(key,id);return id;};
+  const L2=(a,c)=>(np[a*3]-np[c*3])**2+(np[a*3+2]-np[c*3+2])**2,m2=maxEdge*maxEdge;
+  const split=(a,c,d,depth)=>{const ab=L2(a,c),bc=L2(c,d),ca=L2(d,a),m=Math.max(ab,bc,ca);if(m<=m2||depth>14){ni.push(a,c,d);return;}
+    if(m===ab){const e=half(a,c);split(a,e,d,depth+1);split(e,c,d,depth+1);}else if(m===bc){const e=half(c,d);split(a,c,e,depth+1);split(a,e,d,depth+1);}
+    else{const e=half(d,a);split(a,c,e,depth+1);split(e,c,d,depth+1);}};
+  const pad=6;
+  for(let t=0;t<I.length;t+=3){const a=vert(I[t]),c=vert(I[t+1]),d=vert(I[t+2]);
+    const xs=[np[a*3],np[c*3],np[d*3]],zs=[np[a*3+2],np[c*3+2],np[d*3+2]];
+    if(Math.max(...xs)<HILLS.x0-pad||Math.min(...xs)>HILLS.x1+pad||Math.max(...zs)<HILLS.z0-pad||Math.min(...zs)>HILLS.z1+pad){ni.push(a,c,d);continue;}
+    split(a,c,d,0);}
+  // LIFT_BOX: the grass cells left uncut (roadmesh.js grassGeometry, whole 100 m cells touching the hills); roads there sit `lift`
+  // above the grass everywhere, the flat valley included, so the two never fight for the same depth
+  const nm=[0,1,0];for(let v=0;v<np.length/3;v++){const x=np[v*3],z=np[v*3+2];if(x<LIFT_BOX[0]||x>LIFT_BOX[2]||z<LIFT_BOX[1]||z>LIFT_BOX[3])continue;
+    np[v*3+1]+=hillY(x,z)+lift;if(inHills(x,z)&&nn[v*3+1]>.9){hillNormal(x,z,nm);nn[v*3]=nm[0];nn[v*3+1]=nm[1];nn[v*3+2]=nm[2];}}
+  b.p=np;b.n=nn;b.u=nu;b.c=nc;b.i=ni;return b;}

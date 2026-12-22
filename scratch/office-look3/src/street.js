@@ -8,6 +8,7 @@
 //  - Every model is instanced: the full model within NEAR metres of the camera, its LOD further out; only the area he is in draws.
 import * as THREE from 'three';
 import {STREET_GLB} from './streetCatalog.js';
+import {hillY} from './hills.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 
@@ -44,7 +45,7 @@ export class StreetKit{
         // the pedestrian head on the pole, facing along the crosswalk across this road
         const pl=g2?k.legs.indexOf(g2):li;add('ped_head',px+f[0]*.22,y0+2.7,pz+f[1]*.22,Math.atan2(r[0],r[1]),{meta:{node:k.id,leg:pl,ped:true}});}}
     // ---- lamps (the spots roadmesh.js planned for the old box lamps)
-    for(const L of world.street.lamps){const y=L.style==='city'?LAND_Y:0;add('street_lamp',L.x,y,L.z,0,{meta:{lampDir:L.dir}});}
+    for(const L of world.street.lamps){const y=L.style==='city'?LAND_Y:hillY(L.x,L.z);add('street_lamp',L.x,y,L.z,0,{meta:{lampDir:L.dir}});}
     // ---- bus stops
     for(const b of traffic.busStops||[]){const e=b.e,p=e.line.at(b.s),t0=e.line.tan(b.s),t=[t0[0]*b.dir,t0[1]*b.dir],r=right(t);
       const walk=e.t.walk||3,o=e.hw+Math.min(walk*.55,2.4),x=p[0]+r[0]*o,z=p[1]+r[1]*o;

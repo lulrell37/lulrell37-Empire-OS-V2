@@ -18,6 +18,8 @@ export const TYPES={
   ave2:   {lanes:1,lw:3.4,park:2.4,median:0,  walk:4, speed:11,style:'city', name:'street'},
   res:    {lanes:1,lw:3.2,park:2.2,median:0,  walk:1.8,verge:1.4,speed:9,style:'suburb',name:'residential street'},
   country:{lanes:1,lw:3.4,park:0,  median:0,  walk:0, shoulder:1.2,speed:15,style:'country',name:'country road'},
+  // Empire Hills' private roads (NEIGHBORHOODS.md: "private winding 6-7 m roads, no curbs"): no lane paint, a cobble edge, slow
+  estate: {lanes:1,lw:3.2,park:0,  median:0,  walk:0, shoulder:.7, speed:9, style:'estate', name:'private road'},
 };
 export const halfW=t=>t.lanes*t.lw+t.park+t.median/2;
 
@@ -42,7 +44,9 @@ node('PE2',138,166);node('PE3',170,192,{bulb:9});
 node('S2',-4,216);node('RW0',-60,227);node('RW1',-118,205);node('RW2',-170,232,{bulb:9});node('RE0',58,210);node('RE1',116,236);node('RE2',168,212,{bulb:9});
 node('S3',6,281);node('TW0',-76,292);node('TW1',-150,270,{bulb:9});node('TE0',72,276);node('TE1',150,296);node('S4',2,326);
 // the country road east to the estates (the chapel, Wayne Manor, the mansion) and Latveria's border
-node('X0',200,0);node('XC',266,0);node('X1',300,0);node('XW',356,1);node('XM',426,0);node('X2',474,0);node('XL',488,-2,{bulb:10});
+node('X0',200,0);node('XC',266,0);node('X1',300,0);node('XW',356,1);
+// Empire Hills (2026-12-22): the gate road north into the estates, a loop at the top, the club road south (hillsLayout.js)
+node('HG',314,3);node('HJ',372,-166);node('HK',436,-262);node('HT',362,-402,{bulb:12});node('CL',366,140,{bulb:14});node('XM',426,0);node('X2',474,0);node('XL',488,-2,{bulb:10});
 
 // ---- roads: [name, type, [node ids or [x,z] points]]
 export const ROADS=[
@@ -63,7 +67,10 @@ export const ROADS=[
   ['Sunset Lane','res',['TW1','TW0','S3','TE0','TE1']],
   ['Westway','res',['PW1',[-132,178],'RW1',[-100,252],'TW0']],
   ['Eastway','res',['PE2',[122,198],'RE1',[128,268],'TE1']],
-  ['Estate Road','country',['E3','X0',[232,-9],'XC',[300,0],[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL']],
+  ['Estate Road','country',['E3','X0',[232,-9],'XC',[300,0],'HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL']],
+  ['Empire Hills Drive','estate',['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[414,-292],[384,-306],[352,-320],[332,-346],[336,-380],'HT']],
+  ['Summit Lane','estate',['HJ',[371,-204],[382,-238],[410,-256],'HK']],
+  ['Clubhouse Road','estate',['XW',[351,40],[347,92],[352,124],'CL']],
 ];
 // the bridge deck is the road over the river (world.js draws it): no ribbon there
 export const BRIDGE_Z=[72,100];
@@ -153,7 +160,7 @@ export function circle(c,r,n){const o=[];for(let k=0;k<=n;k++){const a=k/n*Math.
 function meet(p,u,q,v){const den=u[0]*v[1]-u[1]*v[0];if(Math.abs(den)<1e-4)return null;const w=sub(q,p),t=(w[0]*v[1]-w[1]*v[0])/den;return add(p,mul(u,t));}
 
 // ---- a 1 m raster of the road surface (1 = asphalt) for quick lookups: heights, traffic, the crowd, lots
-export const RAST={x0:-210,z0:-210,w:720,h:560,cell:1};
+export const RAST={x0:-210,z0:-440,w:720,h:800,cell:1};   // down to Empire Hills' summit (z -430)
 function raster(road){const R=RAST,g=new Uint8Array(R.w*R.h);
   for(const poly of road)for(let ri=0;ri<poly.length;ri++){const ring=poly[ri],val=ri===0?1:0;fillRing(g,ring,val,ri===0);}
   return g;

@@ -28,7 +28,7 @@ export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
   if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave'||m==='lab')return 'empirewood';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
-export const BORDERS=[[-200,99,200,102],[199,-430,202,330],[299,-430,302,330],[474,-430,477,330]];
+export const BORDERS=[[-200,99,200,102],[199,-450,202,350],[299,-450,302,350],[474,-450,477,350]];   // past the walking map's ends (z -440..340)
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
