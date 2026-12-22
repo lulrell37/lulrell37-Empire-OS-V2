@@ -143,6 +143,7 @@ a.soon:hover { text-decoration: underline; }
 .product-card .btn, .product-card select, .product-card .look { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: rgba(216,180,106,.25); }
 .product-card .btn:disabled { cursor: not-allowed; }
 .card a.soon { display: inline-block; padding: .35rem 0; }
+a.ph { text-decoration: none; }
 
 /* His real logo (white base): shown on its own white tile so it reads on the dark pages. */
 .brand img.logo { height: 56px; width: auto; background: #fff; border-radius: 8px; padding: 2px 4px; }

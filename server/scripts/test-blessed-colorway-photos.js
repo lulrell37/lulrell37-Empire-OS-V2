@@ -5,7 +5,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const S = require(path.join(__dirname, '..', 'blessedShop.js'));
-const P = require(path.join(__dirname, '..', '..', 'scripts', 'blessed-preview.js'));
+const P = require(path.join(__dirname, 'blessed-preview.js'));
 
 const OPTS = [{ type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }] }];
 const v = (id, opts) => ({ id, price: 2499, cost: 9999, options: opts, is_enabled: true, is_available: true });

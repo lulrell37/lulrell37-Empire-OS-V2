@@ -40,13 +40,13 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
 Tests: `node server/scripts/test-blessed-site.js`, `node server/scripts/test-blessed-shop.js`, `node server/scripts/test-blessed-colorway-photos.js`.
 
 ## Preview link (before it ships)
-`node scripts/blessed-preview.js` (needs `PRINTIFY_TOKEN`, or `--products file.json`, or `--live file.json` = the live
+`node server/scripts/blessed-preview.js` (needs `PRINTIFY_TOKEN`, or `--products file.json`, or `--live file.json` = the live
 server's own `/blessed/api/products` answer, e.g. `node scripts/empire-api.js GET /blessed/api/products > f.json` from a job; `--note` = S.C.R.I.B.E.'s
-description note text) writes `preview/blessed-visionary/`: these page files plus a snapshot of `api/products`
+description note text) writes `docs/preview/blessed-visionary/`: these page files plus a snapshot of `api/products`
 made with `blessedShop.js`'s own code, a "Preview" ribbon, forms that send nothing, and ONE self-contained page,
-`preview/blessed-visionary.html` (styles, script, pictures and the shirts inside; `--single` rebuilds just it).
+`docs/preview/blessed-visionary.html` (styles, script, pictures and the shirts inside; `--single` rebuilds just it).
 Commit, push the branch, and open
-`https://htmlpreview.github.io/?https://github.com/lulrell37/lulrell37-Empire-OS-V2/blob/<commit sha>/preview/blessed-visionary.html`.
+`https://htmlpreview.github.io/?https://github.com/lulrell37/lulrell37-Empire-OS-V2/blob/<commit sha>/docs/preview/blessed-visionary.html`.
 Not raw.githack: it puts an ad page ("One more step") in front of the site in a browser, and its shop file
 redirected to another site.
 Prices in the snapshot are as of when it was made. `node server/scripts/test-blessed-preview.js`.

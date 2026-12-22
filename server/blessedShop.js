@@ -63,7 +63,8 @@ function sizeAllowed(size) {
   const k = sizeKey(size);
   if (!k) return true;
   // 2XL / 2X / XXL / XXXL / 2XLarge / "extra extra large" / "double XL", and their tall cuts (2XLT, XXL Tall).
-  return !/^(?:[2-9]x(?!s)|x{2,}l|extraextra|doublex|triplex)/.test(k);
+  // A range that reaches past XL ("XL/2XL") goes too; "2XS/XS" and "L/XL" stay.
+  return !/^(?:(?:xs|s|m|l|xl)\/?)?(?:(?:[2-9]|[1-9]\d+)x(?!s)|x{2,}l|extraextra|doublex|triplex)/.test(k);
 }
 const SIZE_ORDER = ['xxs', '2xs', 'xs', 's', 'm', 'l', 'xl'];
 const sizeRank = (s) => {

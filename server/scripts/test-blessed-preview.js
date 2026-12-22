@@ -1,8 +1,8 @@
-// The static Blessed Visionary preview (scripts/blessed-preview.js): page shape, ribbon, form stub, shop snapshot.
+// The static Blessed Visionary preview (server/scripts/blessed-preview.js): page shape, ribbon, form stub, shop snapshot.
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
-const P = require(path.join(__dirname, '..', '..', 'scripts', 'blessed-preview.js'));
+const P = require(path.join(__dirname, 'blessed-preview.js'));
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'index.html'), 'utf8');
 const out = P.previewHtml(html);
@@ -46,6 +46,16 @@ assert.throws(() => P.singleFile(out, { ...files, 'site.js': '' }, { items: [{}]
 assert.throws(() => P.singleFile(out, files, { items: [] }), /no shirts/, 'an empty shop is refused');
 assert.throws(() => P.singleFile('<html><body></body></html>', files, { items: [{}] }), /changed shape/, 'a changed page is refused');
 assert(!P.SINGLE.includes(`${path.sep}server${path.sep}`), 'single page lives outside server/');
+// Pushing the preview with the site must not start a paid APK build: both live under paths build.yml ignores.
+const yml = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'build.yml'), 'utf8');
+for (const f of [P.SINGLE, P.OUT, require.resolve('./blessed-preview.js')]) {
+  const rel = path.relative(path.join(__dirname, '..', '..'), f).split(path.sep).join('/');
+  assert(yml.includes(`- '${rel.split('/')[0]}/**'`), `${rel} never starts an APK build`);
+}
+// The committed page is what the site's own files make today: a site change without a rebuilt preview fails here.
+const now = Object.fromEntries(fs.readdirSync(P.OUT).filter((f) => f !== 'api').map((f) => [f, fs.readFileSync(path.join(P.OUT, f))]));
+for (const f of ['styles.css', 'site.js', ...Object.keys(P.PICS)]) assert(now[f].equals(fs.readFileSync(path.join(__dirname, '..', 'site-blessed', f))), `preview's ${f} is the site's`);
+assert.strictEqual(now['index.html'].toString(), P.previewHtml(fs.readFileSync(path.join(__dirname, '..', 'site-blessed', 'index.html'), 'utf8')), "preview's page is the site's");
 
 // The committed preview carries his 4 named shirts and their 7 colorways, each shown in plain text on the card
 // (not only inside a dropdown: the one-color Dove Logo has no dropdown at all).

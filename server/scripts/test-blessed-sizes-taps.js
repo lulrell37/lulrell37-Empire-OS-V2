@@ -4,14 +4,14 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const SHOP = require('../blessedShop');
-const P = require(path.join(__dirname, '..', '..', 'scripts', 'blessed-preview.js'));
+const P = require(path.join(__dirname, 'blessed-preview.js'));
 const SITE = path.join(__dirname, '..', 'site-blessed');
 
 // 1. The size rule: up to XL stays, every bigger size goes, whatever Printify calls it.
-for (const z of ['XS', '2XS', 'XXS', 'S', 'M', 'L', 'XL', 'X-Large', 'XL Tall', 'XLT', 'Small', 'One size', '', undefined, null]) {
+for (const z of ['XS', '2XS', 'XXS', 'S', 'M', 'L', 'XL', 'X-Large', 'XL Tall', 'XLT', 'Small', 'One size', 'S/M', 'L/XL', '2XS/XS', 'XS/S', '', undefined, null]) {
   assert.strictEqual(SHOP.sizeAllowed(z), true, `${z} stays`);
 }
-for (const z of ['2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL', '6XL', '2X', '3X', '2XL Tall', 'XXL Tall', '2 XL', '2-XL', 'xxl', 'Extra Extra Large', '2XLarge']) {
+for (const z of ['2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL', '6XL', '2X', '3X', '2XL Tall', 'XXL Tall', '2 XL', '2-XL', 'xxl', 'Extra Extra Large', '2XLarge', '10XL', 'XL/2XL', 'L/2XL', 'XL-2XL', 'XL/XXL']) {
   assert.strictEqual(SHOP.sizeAllowed(z), false, `${z} goes`);
 }
 assert.deepStrictEqual(SHOP.sortSizes(['M', 'S', 'XL', 'L']), ['S', 'M', 'L', 'XL'], 'S M L XL order (Printify gave "M, S, XL, L")');
@@ -59,6 +59,18 @@ assert.match(js, /Coming soon · Notify me/);
 assert.ok(js.indexOf("if (!checkoutOpen) {") < js.indexOf("fetch('api/checkout'"), 'the closed-checkout answer comes before any checkout call');
 assert.ok(!/innerHTML/.test(js), 'still textContent only');
 assert.match(P.RIBBON, /pointer-events:none/, 'the preview ribbon never swallows a tap');
+
+// 4b. What looks tappable is (2026-12-22): the header logo goes to the top (its target can't be the sticky header itself,
+// which is always "already there"), every collection tile is a link, Tees goes to the shirts, or to the list with no shop.
+{
+  const page = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
+  assert.match(page, /<body id="top">/); assert.strictEqual((page.match(/id="top"/g) || []).length, 1);
+  assert.ok(!/<div class="ph\b/.test(page) && !/<span class="soon"/.test(page), 'no tile or "coming soon" that only looks like a link');
+  const ids = new Set([...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of page.matchAll(/href="#([^"]*)"/g)) assert.ok(ids.has(m[1]), `#${m[1]} exists`);
+  assert.strictEqual((page.match(/class="[^"]*\btees\b[^"]*" href="#shop"/g) || []).length, 2, 'Tees goes to the shirts');
+  assert.match(js, /if \(!items\.length\) \{ noShop\(\); return; \}/); assert.match(js, /\.catch\(noShop\)/);
+}
 
 // 5. His logo: header, story and footer, tab icon; the placeholder is gone; the files are real and servable.
 const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');

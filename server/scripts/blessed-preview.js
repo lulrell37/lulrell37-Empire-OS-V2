@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds a static preview of the Blessed Visionary site (server/site-blessed) into
-// preview/blessed-visionary/, so Mr. Burrus can open the site in a browser before it ships
+// docs/preview/blessed-visionary/, so Mr. Burrus can open the site in a browser before it ships
 // (owner, 2026-12-19: "give me a link so I can just look at it instead of photos").
 //
 // The page files are copied as they are. The shop's api/products is a snapshot made with the
@@ -8,9 +8,9 @@
 // live Printify products and S.C.R.I.B.E.'s description note, so the shirts look exactly as they
 // will once the site is live. Checkout stays closed and no Etsy links (as on the server's default).
 // The preview page carries a "Preview" ribbon and its forms say they are a preview (nothing is sent).
-// preview/ is outside server/, so the live server never serves or downloads it.
+// docs/ is outside server/, so the live server never serves or downloads it, and (like server/) it never starts an APK build.
 //
-// Usage: PRINTIFY_TOKEN=… node scripts/blessed-preview.js [--products file.json] [--note note.txt]
+// Usage: PRINTIFY_TOKEN=… node server/scripts/blessed-preview.js [--products file.json] [--note note.txt]
 //   --products: Printify products JSON (an array) instead of reading Printify
 //   --note: the description note's text instead of none (shirts.json's copy is used then)
 //   --live file.json: the live server's own /blessed/api/products answer (what the site shows now, made by the
@@ -19,11 +19,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'server', 'site-blessed');
-const OUT = path.join(ROOT, 'preview', 'blessed-visionary');
+const OUT = path.join(ROOT, 'docs', 'preview', 'blessed-visionary');
 const SHOP = require(path.join(ROOT, 'server', 'blessedShop.js'));
-const SINGLE = path.join(ROOT, 'preview', 'blessed-visionary.html');
+const SINGLE = path.join(ROOT, 'docs', 'preview', 'blessed-visionary.html');
 const COPY = ['index.html', 'styles.css', 'site.js', 'case-mark-11-24.svg'];
 // His logo and tab icon are pictures (owner, 2026-12-20): copied as bytes, put inside the single page as data: addresses.
 const PICS = { 'logo.jpg': 'image/jpeg', 'logo-square.jpg': 'image/jpeg', 'favicon.ico': 'image/x-icon', 'favicon-32.png': 'image/png',
@@ -126,7 +126,7 @@ function fromLive(body) {
   return { items, checkout: false, fromNote: 0 };
 }
 
-// preview/blessed-visionary.html from the files just built (or already built: --single).
+// docs/preview/blessed-visionary.html from the files just built (or already built: --single).
 function writeSingle() {
   const files = {};
   for (const f of COPY) files[f] = fs.readFileSync(path.join(OUT, f), 'utf8');

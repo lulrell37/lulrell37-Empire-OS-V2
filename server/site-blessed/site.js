@@ -78,7 +78,7 @@
         b.addEventListener('click', function () {
           if (colorSel && l.color) colorSel.value = l.color;
           if (backSel && l.back) backSel.value = l.back;
-          sync(); show(l.src);
+          pickedOne(l.back ? ['color', 'back'] : ['color']); show(l.src);
         });
         l.btn = b; thumbs.appendChild(b);
       });
@@ -128,20 +128,45 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !/^https:\/\/checkout\.stripe\.com\//.test(String(j.url || ''))) throw new Error(j.error || 'failed'); location.href = j.url; }); })
         .catch(function (e) { msg.textContent = "Couldn't open checkout (" + e.message + ').'; buy.disabled = false; });
     });
-    if (colorSel) colorSel.addEventListener('change', sync);
-    if (sizeSel) sizeSel.addEventListener('change', sync);
-    if (backSel) backSel.addEventListener('change', sync);
+    // Not every color is made with every back print: a pick that isn't made moves the other pickers to the nearest one
+    // that is (what was just picked stays), so the button is never dead (2026-12-22).
+    var pickedOne = function (keep) {
+      msg.textContent = '';
+      if (!current()) {
+        var sels = { color: colorSel, back: backSel, size: sizeSel };
+        var keys = Object.keys(sels).filter(function (k) { return sels[k]; });
+        var best = null, top = -1;
+        vs.forEach(function (v) {
+          var n = 0;
+          if (keep.some(function (k) { return sels[k] && v[k] !== sels[k].value; })) return;
+          keys.forEach(function (k) { if (v[k] === sels[k].value) n++; });
+          if (n > top) { top = n; best = v; }
+        });
+        if (best) {
+          keys.forEach(function (k) { if (best[k]) sels[k].value = best[k]; });
+          msg.textContent = 'Switched to ' + [best.color, best.back ? best.back + ' back' : '', best.size].filter(Boolean).join(' · ') + ', the closest one we make.';
+        }
+      }
+      sync();
+    };
+    if (colorSel) colorSel.addEventListener('change', function () { pickedOne(['color']); });
+    if (sizeSel) sizeSel.addEventListener('change', function () { pickedOne(['size']); });
+    if (backSel) backSel.addEventListener('change', function () { pickedOne(['back']); });
     c.appendChild(buy);
     if (/^https:\/\/(www\.)?etsy\.com\/listing\/\d+/i.test(String(p.etsy || ''))) { var e = el('a', 'soon', 'Also on Etsy'); e.href = p.etsy; e.target = '_blank'; e.rel = 'noopener'; c.appendChild(e); }
     c.appendChild(msg);
     sync();
     return c;
   }
+  // No shirts to show: the Tees tile goes to the email list instead of a hidden section.
+  function noShop() {
+    document.querySelectorAll('a.tees').forEach(function (a) { a.setAttribute('href', '#drop'); if (a.classList.contains('soon')) a.textContent = 'Coming soon · Notify me'; });
+  }
   fetch('api/products').then(function (r) { return r.json(); }).then(function (j) {
     var items = (j && j.items) || [];
-    if (!items.length) return;
+    if (!items.length) { noShop(); return; }
     items.forEach(function (p) { grid.appendChild(card(p, !!j.checkout)); });
     sec.hidden = false;
     var link = document.querySelector('.nav-shop'); if (link) link.hidden = false;
-  }).catch(function () { /* no shop yet: the page stands without it */ });
+  }).catch(noShop); // no shop yet: the page stands without it
 })();
