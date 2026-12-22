@@ -12,6 +12,8 @@ import * as THREE from 'three';
 // backdrop everywhere. Order matters only for the menus.
 export const AREAS={
   city:      {name:'Empire City',   sub:'Downtown · Empire Tower · The Studio',  box:[-200,-200,200,100], entry:{x:25,z:-9,yaw:Math.PI},    color:'#d4a017'},   // on the pavement (was z -3, mid-lane on the boulevard: arriving downtown put him in traffic, owner 2026-12-18)
+  // the first district past downtown (2026-12-22, worldPlan.js): Empire General Hospital and the offices round it
+  midtown:   {name:'Midtown',       sub:'Empire General Hospital · the medical offices', box:[60,-440,246,-214],entry:{x:104,z:-313.6,yaw:Math.PI/2},color:'#6fd0e6'},
   suburbs:   {name:'The Suburbs',   sub:'Your house · Dion\'s house · the park',  box:[-200,100,200,320],  entry:{x:64,z:142.6,yaw:Math.PI}, color:'#7fd3ff'},
   // in the hills north-west of the city since 2026-12-22 (hills.js HILLS_SHIFT): the old box 200..475 x -430..330, moved
   empirewood:{name:'Empire Hills',   sub:'S.T.E.P.H.A.N.I.E.\'s mansion · the estates',box:[-1160,-1200,-905,-420],entry:{x:-1026,z:-761,yaw:Math.PI/2},color:'#ff69b4'},
@@ -33,12 +35,14 @@ export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
   if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';if(m==='lab')return 'empirewood';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
-export const BORDERS=[[-200,99,200,102],[199,-450,202,350]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js
+export const BORDERS=[[-200,99,200,102],[199,-214,202,350],[56,-444,62,-210],[60,-216,250,-210],[244,-444,250,-210],[60,-444,250,-438]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
   {area:'city',to:'suburbs',x:-57,z:94,go:[-57,92.6],label:'⇣ THE SUBURBS'},
   {area:'city',to:'empirewood',x:194,z:0,go:[192.4,1.4],label:'⇢ EMPIRE HILLS'},
+  {area:'city',to:'midtown',x:0,z:-194,go:[0,-192.6],label:'⇡ MIDTOWN'},
+  {area:'midtown',to:'city',x:66,z:-322.6,go:[68.6,-322.6],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'chapel',x:-50,z:-194,go:[-50,-192.6],label:"⇡ ABRAHAM'S CHAPEL"},
   {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},

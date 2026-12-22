@@ -5,7 +5,7 @@ const b=await launch({w:900,h:410});const w=ms=>new Promise(r=>setTimeout(r,ms))
 try{await b.open(pageUrl());for(let i=0;i<40&&await b.ev('!!(window.__game&&__game.busy)');i++)await w(500);await w(500);
  await b.ev(`document.getElementById('bPlaces').click()`);await w(500);
  const tap=n=>b.ev(`(()=>{const m=window.__worldMap;const h=m.hits.find(h=>h.p.name===${JSON.stringify(n)});if(!h)return 'nohit';m.tap(h.x,h.y);return 'tapped'})()`);
- ok(await tap('Empire General Hospital')==='tapped','hospital pin is on the map');
+ ok(await tap('Container port')==='tapped','the port pin is on the map');
  const t=await b.ev(`document.querySelector('#wmap .wt').textContent+'|'+getComputedStyle(document.querySelector('#wmap .wt')).display`);
  ok(/coming soon/.test(t)&&/block/.test(t),'a coming place says so: '+t);
  ok(await b.ev(`getComputedStyle(document.getElementById('wmap')).display`)==='block','the map stays open for a coming place');

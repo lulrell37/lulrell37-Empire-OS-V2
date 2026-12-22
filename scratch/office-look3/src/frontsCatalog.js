@@ -136,6 +136,23 @@ export const FRONTS_GLB={
   },
   "tris": 131034
  },
+ "hospital": {
+  "url": "assets/models/fronts/hospital.glb",
+  "lod": "assets/models/fronts/hospital_lod.glb",
+  "size": [
+   47.28,
+   27.411,
+   36.33
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 345564
+ },
  "lat_arcade": {
   "url": "assets/models/fronts/lat_arcade.glb",
   "lod": "assets/models/fronts/lat_arcade_lod.glb",
@@ -435,9 +452,9 @@ export const FRONTS_GLB={
   ],
   "anchors": {
    "origin": [
-    -1.6,
     0,
-    -0.98
+    0,
+    0
    ]
   },
   "tris": 201386

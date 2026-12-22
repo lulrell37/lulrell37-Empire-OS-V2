@@ -54,6 +54,12 @@ F.Lazy.MAKE.update({
     'navy': lambda: flat('civic_navy', (0.03, 0.07, 0.2), 0.35, coat=0.3),
     'roof': lambda: C.pbr('civic_roof', asset='Concrete034', tint=(0.52, 0.51, 0.49), rough=0.95, normal=0.7),
     'flagblue': lambda: C.pbr('canvas_flag_navy', asset='Fabric026', tint=(0.03, 0.06, 0.2), mix=0.95, rough=0.85, normal=0.4),
+    'panel': lambda: C.pbr('civic_panel', asset='Travertine009', tint=(0.63, 0.61, 0.56), mix=0.82, rough=0.55, normal=0.35),
+    'panel_b': lambda: C.pbr('civic_panel_b', asset='Travertine009', tint=(0.54, 0.53, 0.49), mix=0.82, rough=0.6, normal=0.35),
+    'teal': lambda: flat('civic_teal', (0.03, 0.22, 0.25), 0.3, coat=0.4),
+    'alu': lambda: C.pbr('civic_alu', asset='Metal032', tint=(0.62, 0.64, 0.66), mix=0.9, rough=0.4, metal=0.6, normal=0.3),
+    'pad': lambda: C.pbr('civic_pad', asset='Concrete034', tint=(0.24, 0.26, 0.28), rough=0.85, normal=0.6),
+    'redglow': lambda: glow('neon_red_sign', (0.8, 0.06, 0.05), (1.0, 0.08, 0.05), 1.4),
     'zinc': lambda: C.pbr('civic_zinc', asset='Metal032', tint=(0.42, 0.44, 0.46), mix=0.85, rough=0.5, metal=0.5, normal=0.5),
 })
 
@@ -486,8 +492,302 @@ def precinct():
         for zz in (1.2, 3.4, 5.6):
             P.append(box(M, 'dark', (0.17, 0.05, 0.05), (x, ZB + 0.06, zz), 0.008))
     P = bake(P + ST.build(M))
-    return P, 'Empire City Police, 1st Precinct', {'origin': (0, 0, 0)}, {}, {'dir': (0.55, -1.0, 0.42), 'zoom': 1.0}
+    return P, 'Empire City Police, 1st Precinct', {'origin': (0, 0, 0)}, {'_keep_origin': True}, {'dir': (0.55, -1.0, 0.42), 'zoom': 1.0}
+
+
+def mwin(w, o, lit, n=2, trans=0.28, spandrel=0.0):
+    """a modern window in its reveal: slim aluminium frame, mullions, an opening light, blinds; spandrel = teal glass below it"""
+    u, wd, z0, z1 = o
+    h, y, f = z1 - z0, 0.2, 0.055
+    for s in (-1, 1):
+        w.b('alu', (f, 0.12, h), (u + s * (wd / 2 - f / 2), y, (z0 + z1) / 2), 0.006)
+        w.b('alu', (wd, 0.12, f), (u, y, (z0 + z1) / 2 + s * (h / 2 - f / 2)), 0.006)
+        w.b('dark', (0.02, 0.5, h + 0.03), (u + s * (wd / 2 + 0.006), 0.37, (z0 + z1) / 2), 0.0)
+    for k in range(1, n):
+        w.b('alu', (0.045, 0.11, h), (u - wd / 2 + wd * k / n, y, (z0 + z1) / 2), 0.005)
+    if trans and h > 1.3:
+        w.b('alu', (wd, 0.11, 0.045), (u, y, z1 - h * trans), 0.005)
+    w.b('clear', (wd - 0.05, 0.012, h - 0.05), (u, y, (z0 + z1) / 2), 0.0)
+    w.b('winglow' if lit else 'black', (wd, 0.02, h), (u, 0.62, (z0 + z1) / 2), 0.0)
+    for k in range(n):
+        d = h * w.r.choice([0.0, 0.12, 0.25, 0.25, 0.5])
+        for q in range(int(d / 0.055)):
+            w.b('cream', (wd / n - 0.12, 0.04, 0.004), (u - wd / 2 + wd * (k + 0.5) / n, y + 0.12, z1 - 0.08 - q * 0.055), 0.0, tilt=RX(28))
+    w.b('alu', (wd + 0.1, 0.22, 0.035), (u, 0.05, z0 - 0.018), 0.008)
+    if spandrel:
+        w.b('teal', (wd, 0.06, spandrel - 0.05), (u, 0.06, z0 - spandrel / 2 - 0.02), 0.008)
+        for k in range(1, n):
+            w.b('alu', (0.03, 0.03, spandrel - 0.05), (u - wd / 2 + wd * k / n, 0.02, z0 - spandrel / 2 - 0.02), 0.004)
+
+
+def ring(rx, ry, z, n=72, cx=0, cy=0, k=3.2):
+    """a rounded-rectangle outline (superellipse)"""
+    out = []
+    for i in range(n):
+        a = TAU * i / n
+        c, q = math.cos(a), math.sin(a)
+        out.append((cx + rx * math.copysign(abs(c) ** (2 / k), c), cy + ry * math.copysign(abs(q) ** (2 / k), q), z))
+    return out
+
+
+def acunit(M, P, x, y, z):
+    P.append(C.softbox('ac', (2.2, 1.6, 1.15), radius=0.05, step=0.14, mat=M['zinc'], loc=(x, y, z + 0.75)))
+    for sx in (-0.9, 0.9):
+        P.append(box(M, 'dark', (0.12, 1.5, 0.16), (x + sx, y, z + 0.09), 0.01))
+    for dx in (-0.5, 0.5):
+        P.append(turned(M, 'dark', [(0, 0), (0.38, 0), (0.41, 0.05), (0.43, 0.05), (0.43, -0.02), (0, -0.02)], (x + dx, y, z + 1.34), segs=26))
+        for b in range(5):
+            P.append(at(C.rbox('bl', (0.32, 0.1, 0.012), (0.19, 0, 0), M['steel'], bev=0.002, segs=1), (x + dx, y, z + 1.37), RZ(72 * b) @ RX(24)))
+        for r in (0.13, 0.25, 0.36):
+            P.append(C.tube('gr', [(x + dx + r * math.cos(TAU * i / 20), y + r * math.sin(TAU * i / 20), z + 1.42) for i in range(20)], radius=0.006, mat=M['dark'], closed=True, res=1, bevel_res=1))
+    for k in range(12):
+        P.append(box(M, 'dark', (2.0, 0.012, 0.03), (x, y - 0.802, z + 0.36 + k * 0.07), 0.003))
+
+
+def bed_of(M, P, cx, cy, wd, dp, seed, n):
+    """a raised planting bed: granite kerb with a coping, soil, clipped shrubs in two heights"""
+    for s in (-1, 1):
+        P.append(box(M, 'granite', (wd, 0.16, 0.42), (cx, cy + s * (dp / 2 - 0.08), 0.21), 0.012))
+        P.append(box(M, 'granite', (0.16, dp - 0.32, 0.42), (cx + s * (wd / 2 - 0.08), cy, 0.21), 0.012))
+        P.append(box(M, 'panel', (wd + 0.06, 0.26, 0.06), (cx, cy + s * (dp / 2 - 0.1), 0.45), 0.014))
+        P.append(box(M, 'panel', (0.26, dp - 0.46, 0.06), (cx + s * (wd / 2 - 0.1), cy, 0.45), 0.014))
+    P.append(box(M, 'soil', (wd - 0.3, dp - 0.3, 0.03), (cx, cy, 0.36), 0.004))
+    for k in range(n):
+        P += boxwood(M, (cx - wd / 2 + 0.65 + k * (wd - 1.3) / max(1, n - 1), cy + (0.14 if k % 2 else -0.1), 0.36), 0.44 if k % 2 else 0.54, 0.5 if k % 2 else 0.85, seed + k)
+
+
+def hospital():
+    """Empire General: a stone podium (the two floors he walks, src/hospital.js WIN) with a ward tower above, a drop-off canopy, the
+    ambulance bay on the east side and a helipad on the roof"""
+    ST.by.clear()
+    M, P = F.Lazy(), []
+    HW, ZF, ZB, T = 20.0, -11.0, 9.0, 0.4
+    B, Y2, POD = 0.12, 0.12 + 3.75, 0.12 + 7.5
+    X4 = (8.7, 11.7, 14.7, 17.7)
+    s0 = [(-x, 2.2, B + .5, B + 2.75) for x in X4[::-1]] + [(-4.4, 3.2, B + .15, B + 2.9), (4.4, 3.2, B + .15, B + 2.9)] + [(x, 2.2, B + 1.95, B + 2.75) for x in X4]
+    s1 = [(x, 2.2, Y2 + .8, Y2 + 2.7) for x in [-q for q in X4[::-1]] + [-4.4, 0, 4.4] + list(X4)]
+    n0 = [(x, w, B + a, B + b) for x, w, a, b in ((-11.35, 1.8, 1.3, 2.7), (-7.05, 1.8, 1.3, 2.7), (-1.6, 1.8, 1.3, 2.7), (1.7, 1, 2, 2.7), (5.4, 1.6, 1.3, 2.7), (17.3, 2.2, 1.1, 2.7))]
+    n1 = [(x, w, Y2 + .8, Y2 + 2.7) for x, w in ((-17.4, 2.2), (-14.4, 2.2), (-10, 1.8), (-7.05, 1.8), (-1.6, 1.8), (14.2, 2.2), (17.3, 2.2))]
+    flip = lambda L: [(-x, w, a, b) for x, w, a, b in L]
+    faces = [(40.0, ((0, ZF, 0), 0), s0, s1, (0, 2.6, 0, B + 2.9), 1), (40.0, ((0, ZB, 0), 180), flip(n0), flip(n1), None, 2),
+             (20.0, ((-HW, -1, 0), -90), [(7.2, 2.2, B + .5, B + 2.75)], [(2.4, 1.4, Y2 + .8, Y2 + 2.7), (-3.2, 1.6, Y2 + .8, Y2 + 2.7)], None, 3),
+             (20.0, ((HW, -1, 0), 90), [], [(-3.4, 2.2, Y2 + .8, Y2 + 2.7), (3.4, 2.2, Y2 + .8, Y2 + 2.7)], (-3.6, 2.9, 0, B + 2.75), 4)]
+    for L, fr, lo, hi, door, seed in faces:
+        w = Wall(M, P, L, fr, 100 + seed)
+        w.L = L if L > 30 else L - 2 * T
+        ops = lo + ([door] if door else [])
+        w.courses(0, B + 0.45, 1, 'granite', [o for o in ops], T + 0.05, 0.05, 0.012, 1.6, 0.006)
+        for a, b, o, n in ((B + 0.45, Y2 - 0.25, ops, 4), (Y2 + 0.1, POD - 0.3, hi, 4)):
+            w.courses(a, b, n, 'panel', o, T, 0.0, 0.01, 1.5, 0.012)
+        w.courses(Y2 - 0.25, Y2 + 0.1, 1, 'alu', [], T, 0.05, 0.01, 3.0, 0.01)
+        w.courses(POD - 0.3, POD + 0.95, 2, 'panel', [], T, 0.0, 0.01, 2.4, 0.012)
+        for a, b, o in ((0.0, Y2, ops), (Y2, POD + 0.9, hi)):
+            w.courses(a, b, 1, 'dark', o, 0.03, -(T + 0.004), 0.0, 99)
+        for i, o in enumerate(lo):
+            mwin(w, o, w.r.random() < 0.85, 3 if o[1] > 3 else 2 if o[1] > 1.2 else 1)
+        for o in hi:
+            mwin(w, o, w.r.random() < 0.75)
+        if seed == 1:                                     # sun fins beside every upper window, a hood over the emergency strip
+            for o in hi:
+                for q in (-1, 1):
+                    w.b('alu', (0.05, 0.42, 2.5), (o[0] + q * (o[1] / 2 + 0.16), -0.2, Y2 + 1.72), 0.01)
+                w.b('alu', (o[1] + 0.37, 0.42, 0.05), (o[0], -0.2, Y2 + 2.98), 0.01)
+    cap = lambda x0, x1, y0, y1, z, m='alu': P.append(C.loft('cap', [[(x0 - o, y0 - o, zz), (x1 + o, y0 - o, zz), (x1 + o, y1 + o, zz), (x0 - o, y1 + o, zz)] for o, zz in ((0, z), (0.07, z), (0.08, z + .02), (0.08, z + .12), (0.05, z + .14), (-T - .05, z + .14), (-T - .05, z), (-T, z))], M[m], closed=True, smooth=False, uv=0.5))
+    cap(-HW, HW, ZF, ZB, POD + 0.95)
+    P.append(box(M, 'roof', (39.3, 19.3, 0.1), (0, -1, POD + 0.25), 0.01))
+    # ---- the ward tower: four floors set back over the podium, a glazed centre bay full height
+    tx, ty0, ty1, FL, NF = 16.6, ZF + 2.6, ZB - 2.4, 3.6, 4
+    TZ = POD + 0.3
+    TOP = TZ + FL * NF
+    cols = [-14.7, -11.7, -8.7, 8.7, 11.7, 14.7]
+    for L, fr, seed in ((2 * tx, ((0, ty0, 0), 0), 11), (2 * tx, ((0, ty1, 0), 180), 12), (ty1 - ty0, ((-tx, (ty0 + ty1) / 2, 0), -90), 13), (ty1 - ty0, ((tx, (ty0 + ty1) / 2, 0), 90), 14)):
+        w = Wall(M, P, L, fr, 200 + seed)
+        w.L = L if L > 30 else L - 2 * T
+        front = seed == 11
+        for k in range(NF):
+            z = TZ + k * FL
+            if L > 30:
+                ops = [(x, 2.2, z + .8, z + 2.75) for x in cols] + ([] if front else [(x, 2.2, z + .8, z + 2.75) for x in (-4.4, 0, 4.4)])
+                wide = [(0, 11.2, z - 0.001, z + FL + 0.001)] if front else []
+            else:
+                ops, wide = [(x, 2.2, z + .8, z + 2.75) for x in (-4.6, 0, 4.6)], []
+            w.courses(z, z + FL - 0.35, 3, 'panel', ops + wide, T, 0.0, 0.01, 1.5, 0.012)
+            w.courses(z + FL - 0.35, z + FL, 1, 'panel_b', wide, T, 0.05, 0.012, 3.0, 0.01)
+            w.courses(z, z + FL, 1, 'dark', ops + wide, 0.03, -(T + 0.004), 0.0, 99)
+            for o in ops:
+                mwin(w, o, w.r.random() < 0.7)
+                for q in (-1, 1):
+                    w.b('alu', (0.05, 0.3, 2.2), (o[0] + q * (o[1] / 2 + 0.1), -0.13, z + 1.78), 0.008)
+            if front:                                     # curtain wall: seven panes a floor, teal spandrels at the slab, fins outside
+                for i in range(7):
+                    u = -4.8 + i * 1.6
+                    lit = w.r.random() < 0.8
+                    w.b('clear', (1.52, 0.014, FL - 0.75), (u, 0.0, z + FL / 2 + 0.3), 0.0)
+                    w.b('winglow' if lit else 'black', (1.6, 0.02, FL - 0.7), (u, 0.7, z + FL / 2 + 0.3), 0.0)
+                    w.b('teal', (1.54, 0.05, 0.6), (u, 0.02, z + 0.3), 0.006)
+                    for q in range(w.r.choice([0, 6, 12, 20])):
+                        w.b('cream', (1.4, 0.04, 0.004), (u, 0.14, z + FL - 0.12 - q * 0.055), 0.0, tilt=RX(28))
+                    w.b('alu', (1.6, 0.1, 0.06), (u, 0.0, z + 0.62), 0.008)
+                    w.b('alu', (1.6, 0.1, 0.06), (u, 0.0, z + 2.5), 0.008)
+        w.courses(TOP, TOP + 1.1, 1, 'panel', [], T, 0.0, 0.01, 2.4, 0.012)
+        w.courses(TOP, TOP + 1.05, 1, 'dark', [], 0.03, -(T + 0.004), 0.0, 99)
+        if front:
+            for i in range(8):
+                w.b('alu', (0.07, 0.34, FL * NF), (-5.6 + i * 1.6, -0.12, TZ + FL * NF / 2), 0.012)
+            for q in (-1, 1):
+                w.b('panel_b', (0.36, 0.75, FL * NF + 1.1), (q * 5.82, 0.1, TZ + (FL * NF + 1.1) / 2), 0.02)
+    cap(-tx, tx, ty0, ty1, TOP + 1.1)
+    P.append(box(M, 'roof', (2 * tx - 0.7, ty1 - ty0 - 0.7, 0.1), (0, (ty0 + ty1) / 2, TOP + 0.3), 0.01))
+    for sx in (-1, 1):                                   # corner posts, so no joint opens on an edge
+        for x, y, z0, z1 in ((HW, ZF, 0.57, POD + 0.95), (HW, ZB, 0.57, POD + 0.95), (tx, ty0, TZ, TOP + 1.1), (tx, ty1, TZ, TOP + 1.1)):
+            q = 1 if y in (ZB, ty1) else -1
+            n = round((z1 - z0) / 1.8)
+            for k in range(n):
+                h = (z1 - z0) / n
+                P.append(box(M, 'panel_b', (0.46, 0.46, h - 0.012), (sx * (x - 0.205), y - q * 0.205, z0 + (k + 0.5) * h), 0.014))
+        for y, q in ((ZF, -1), (ZB, 1)):
+            P.append(box(M, 'granite', (0.54, 0.54, 0.575), (sx * (HW - 0.2), y - q * 0.2, 0.2875), 0.014))
+    # ---- names in light
+    fr = Wall(M, P, 40, ((0, ZF, 0), 0), 9)
+    P.append(letters('EMPIRE GENERAL HOSPITAL', 1.0, M['letterglow'], (0, ZF - 0.07, POD + 0.32), depth=0.07, bevel=0.012, spacing=1.12))
+    P.append(letters('EMPIRE GENERAL', 0.95, M['letterglow'], (-11.1, ty0 - 0.07, TOP + 0.38), depth=0.07, bevel=0.012, spacing=1.05))
+    for a, b in ((2.0, 0.62), (0.62, 2.0)):               # the cross on the tower's shoulder
+        P.append(C.softbox('cr', (a, 0.2, b), radius=0.05, step=0.1, mat=M['redglow'], loc=(11.7, ty0 - 0.12, TOP + 0.75)))
+    # ---- the entrance: revolving-door drum of glass between two sliding doors' frames, vestibule behind
+    P.append(box(M, 'winglow', (2.6, 0.03, 2.9), (0, ZF + 1.5, B + 1.45), 0.0))
+    P.append(box(M, 'granite', (2.6, 2.0, 0.05), (0, ZF + 0.7, B - 0.02), 0.004))
+    for s in (-1, 1):
+        P.append(box(M, 'panel', (0.05, 1.5, 2.9), (s * 1.29, ZF + 0.75, B + 1.45), 0.004))
+        P.append(box(M, 'alu', (0.08, 0.16, 2.9), (s * 1.26, ZF + 0.22, B + 1.45), 0.01))
+    P.append(box(M, 'alu', (2.6, 0.2, 0.16), (0, ZF + 0.22, B + 2.32), 0.012))
+    P.append(box(M, 'clear', (2.44, 0.012, 0.42), (0, ZF + 0.22, B + 2.62), 0.0))
+    for k, (x, y) in enumerate(((-0.92, 0.27), (-0.32, 0.2), (0.32, 0.2), (0.92, 0.27))):
+        for e in (-1, 1):
+            P.append(box(M, 'alu', (0.05, 0.045, 2.2), (x + e * 0.28, ZF + y, B + 1.12), 0.006))
+        for z, h in ((0.1, 0.16), (1.02, 0.05), (2.19, 0.06)):
+            P.append(box(M, 'alu', (0.56, 0.04, h), (x, ZF + y, B + z), 0.006))
+        P.append(box(M, 'clear', (0.52, 0.012, 2.0), (x, ZF + y, B + 1.2), 0.0))
+        P.append(box(M, 'teal', (0.5, 0.014, 0.05), (x, ZF + y - 0.004, B + 1.45), 0.001))
+    # ---- the drop-off canopy: a rounded slab with a lit edge on four flared columns, downlights in its soffit
+    cy, rx, ry, cz = ZF - 4.1, 8.4, 3.95, 3.36
+    P.append(C.loft('can', [ring(rx * a, ry * a, z, cy=cy, k=5) for a, z in ((0.02, cz), (0.955, cz), (0.985, cz + .05), (1.0, cz + .14), (1.0, cz + .34), (0.985, cz + .42), (0.96, cz + .45), (0.94, cz + .39), (0.02, cz + .36))], M['panel_b'], closed=True, uv=0.6, cap_start=True, cap_end=True))
+    P.append(C.tube('edge', ring(rx * 1.002, ry * 1.004, cz + 0.24, cy=cy, k=5), radius=0.03, mat=M['letterglow'], closed=True, res=1, bevel_res=2))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 6.2, cy + sy * 2.3
+            P.append(turned(M, 'panel', [(0, 0), (0.42, 0), (0.42, 0.1), (0.26, 0.2), (0.21, 0.5), (0.19, 1.7), (0.23, 2.5), (0.36, 3.0), (0.62, 3.3), (0.7, cz + 0.02), (0, cz + 0.02)], (x, y, 0), segs=36))
+            P.append(turned(M, 'alu', [(0.425, 0.0), (0.44, 0.005), (0.44, 0.09), (0.425, 0.1)], (x, y, 0), segs=36))
+    for i in range(-3, 4):
+        for y in (cy - 1.3, cy + 1.3):
+            P.append(turned(M, 'warm', [(0, 0), (0.1, 0), (0.11, 0.012), (0, 0.012)], (i * 1.75, y, cz - 0.01), segs=20))
+            P.append(turned(M, 'alu', [(0.11, -0.012), (0.14, -0.01), (0.14, 0.01), (0.11, 0.01)], (i * 1.75, y, cz - 0.004), segs=20))
+    P.append(letters('MAIN ENTRANCE', 0.26, M['teal'], (0, cy - ry - 0.012, cz + 0.12), depth=0.012, bevel=0.003, spacing=1.25))
+    for i in range(-3, 4):
+        if abs(i) > 0:
+            P.append(turned(M, 'steel', [(0, 0), (0.085, 0), (0.085, 0.78), (0.07, 0.86), (0.03, 0.9), (0, 0.905)], (i * 2.3, cy - 4.5, 0), segs=22))
+            P.append(turned(M, 'letterglow', [(0.0855, 0.66), (0.0875, 0.665), (0.0875, 0.72), (0.0855, 0.725)], (i * 2.3, cy - 4.5, 0), segs=22))
+    # ---- planting each side of the canopy, benches between
+    for s in (-1, 1):
+        bed_of(M, P, s * 14.3, ZF - 1.5, 10.4, 1.7, 300 + s * 20, 9)
+        for q in (-1, 1):
+            bx = s * 14.3 + q * 2.6
+            for k in range(6):
+                P.append(box(M, 'oak' if False else 'bronze', (1.9, 0.065, 0.045), (bx, ZF - 3.35 + k * 0.082, 0.46), 0.01))
+            for k in range(3):
+                P.append(box(M, 'bronze', (1.9, 0.035, 0.07), (bx, ZF - 2.83 + k * 0.03, 0.62 + k * 0.12), 0.01))
+            for e in (-0.75, 0.75):
+                P.append(C.tube('bl', [(bx + e, ZF - 3.38, 0), (bx + e, ZF - 3.36, 0.4), (bx + e, ZF - 2.9, 0.42), (bx + e, ZF - 2.78, 0.94)], radius=0.022, mat=M['dark'], res=5, bevel_res=3))
+                P.append(pipe(M, 'dark', [(bx + e, ZF - 2.9, 0.42), (bx + e, ZF - 2.84, 0)], 0.02))
+        # the second row, toward the street: deeper beds with two staggered lines of shrubs
+        bed_of(M, P, s * 13.4, ZF - 6.6, 8.6, 1.5, 500 + s * 20, 7)
+    # the ambulance drive: dark paving from the bay to the avenue, a granite kerb each side, hatching and the word on the ground
+    P.append(box(M, 'pad', (5.6, 24.8, 0.03), (HW + 3.6, -13.0, 0.012), 0.004))
+    ap = C.loft('apron', [[(HW + 3.6 - w, y, z), (HW + 3.6 + w, y, z), (HW + 3.6 + w, y, z - 0.2), (HW + 3.6 - w, y, z - 0.2)] for y, w, z in ((-25.4, 2.8, 0.027), (-26.4, 3.0, -0.045), (-27.25, 3.6, -0.118))], M['pad'], closed=True, smooth=False, cap_start=True, cap_end=True)
+    P.append(ap)
+    for s in (-1, 1):
+        for k in range(15):
+            if s > 0 or -25.4 + (k + 0.5) * 1.6 < -9.4:
+                P.append(box(M, 'granite', (0.18, 1.585, 0.07), (HW + 3.6 + s * 2.88, -25.4 + (k + 0.5) * 1.6, 0.03), 0.012))
+    for k in range(9):
+        P.append(at(C.rbox('hz', (0.16, 1.5, 0.004), (0, 0, 0), M['yellow'], bev=0.0, segs=1), (HW + 1.5 + k * 0.52, -10.6, 0.031), RZ(-35)))
+    P.append(at(letters('AMBULANCE', 0.85, M['white'], (0, 0, 0), depth=0.004, bevel=0.0, spacing=1.05), (HW + 3.6, -17.6, 0.031), RX(-90)))
+    # ---- the ambulance bay, east side: a deep canopy with a lit red fascia, glazed doors, bumpers, bollards, ground hatching
+    ay, ex = -4.6, HW
+    P.append(box(M, 'winglow', (0.03, 2.9, B + 2.75), (ex - 1.2, ay, (B + 2.75) / 2), 0.0))
+    for s in (-1, 1):
+        P.append(box(M, 'panel', (1.2, 0.05, B + 2.75), (ex - 0.6, ay + s * 1.44, (B + 2.75) / 2), 0.004))
+        P.append(box(M, 'alu', (0.16, 0.09, B + 2.75), (ex - 0.2, ay + s * 1.4, (B + 2.75) / 2), 0.01))
+        for e in (-1, 1):
+            P.append(box(M, 'alu', (0.05, 0.06, 2.4), (ex - 0.18, ay + s * 0.68 + e * 0.64, B + 1.2), 0.006))
+        for z, h in ((0.12, 0.22), (1.0, 0.07), (2.38, 0.07)):
+            P.append(box(M, 'alu', (0.045, 1.26, h), (ex - 0.18, ay + s * 0.68, B + z), 0.006))
+        P.append(box(M, 'clear', (0.012, 1.24, 2.2), (ex - 0.18, ay + s * 0.68, B + 1.25), 0.0))
+        P.append(box(M, 'red', (0.014, 1.2, 0.08), (ex - 0.172, ay + s * 0.68, B + 1.45), 0.001))
+    P.append(box(M, 'alu', (0.18, 2.9, 0.14), (ex - 0.2, ay, B + 2.5), 0.012))
+    ax, aw, ad, az = ex + 3.3, 6.6, 9.0, 3.45
+    P.append(box(M, 'panel_b', (aw, ad, 0.16), (ax, ay, az + 0.08), 0.02))
+    P.append(box(M, 'roof', (aw - 0.5, ad - 0.5, 0.06), (ax, ay, az + 0.6), 0.004))
+    for (w_, d_, x, y) in ((aw + 0.1, 0.1, ax, ay - ad / 2), (aw + 0.1, 0.1, ax, ay + ad / 2), (0.1, ad + 0.1, ax + aw / 2, ay)):
+        P.append(box(M, 'red', (w_, d_, 0.72), (x, y, az + 0.4), 0.02))
+        P.append(box(M, 'alu', (w_ + 0.04, d_ + 0.04, 0.05), (x, y, az + 0.78), 0.012))
+    P.append(letters('EMERGENCY', 0.56, M['letterglow'], (ax, ay - ad / 2 - 0.06, az + 0.4), depth=0.05, bevel=0.01, spacing=1.2))
+    P.append(at(letters('AMBULANCE ONLY', 0.52, M['letterglow'], (0, 0, 0), depth=0.05, bevel=0.01, spacing=1.15), (ax + aw / 2 + 0.06, ay, az + 0.4), RZ(90)))
+    for sy in (-1, 1):
+        x, y = ax + aw / 2 - 0.5, ay + sy * (ad / 2 - 0.6)
+        P.append(turned(M, 'alu', [(0, 0), (0.17, 0), (0.17, 3.3), (0.24, 3.38), (0.24, az + 0.01), (0, az + 0.01)], (x, y, 0), segs=28))
+        P.append(turned(M, 'yellow', [(0.171, 0.05), (0.2, 0.06), (0.2, 1.05), (0.171, 1.07)], (x, y, 0), segs=28))
+        for z in (0.3, 0.55, 0.8):
+            P.append(turned(M, 'black', [(0.2005, z), (0.203, z), (0.203, z + 0.12), (0.2005, z + 0.12)], (x, y, 0), segs=28))
+        P.append(turned(M, 'yellow', [(0, 0), (0.09, 0), (0.09, 0.92), (0.07, 0.99), (0.03, 1.02), (0, 1.02)], (ex + 0.6, ay + sy * 2.1, 0), segs=22))
+    for i in range(3):
+        for j in range(3):
+            P.append(turned(M, 'warm', [(0, 0), (0.12, 0), (0.13, 0.015), (0, 0.015)], (ex + 1.2 + i * 2, ay - 3 + j * 3, az - 0.012), segs=20))
+    # ---- the podium roof: air handlers, vent stacks; the plant room and the helipad on the tower
+    for x, y in ((-18.2, -4.5), (18.2, -4.5), (-18.2, 2), (18.2, 2)):
+        acunit(M, P, x, y, POD + 0.25) if False else P.append(turned(M, 'zinc', [(0, 0), (0.3, 0), (0.3, 0.7), (0.42, 0.74), (0.46, 0.9), (0.3, 1.05), (0, 1.1)], (x, y, POD + 0.3), segs=28))
+    zr = TOP + 0.35
+    pr = Wall(M, P, 6.4, ((-11.6, ty0 + 3.2, 0), 0), 41)
+    P.append(box(M, 'zinc', (6.4, 6.6, 2.6), (-11.6, ty0 + 6.6, zr + 1.3), 0.03))
+    for k in range(20):
+        P.append(at(C.rbox('lv', (6.0, 0.12, 0.018), (0, 0, 0), M['alu'], bev=0.003, segs=1), (-11.6, ty0 + 3.24, zr + 0.3 + k * 0.11), RX(35)))
+    P.append(box(M, 'alu', (6.6, 6.8, 0.08), (-11.6, ty0 + 6.6, zr + 2.64), 0.02))
+    for x in (-13.2, -10.4):
+        acunit(M, P, x, ty0 + 1.7, zr) if False else None
+    acunit(M, P, -5.4, ty1 - 2.0, zr)
+    acunit(M, P, -5.4, ty1 - 4.6, zr)
+    hx, hy, hz, hr = 6.6, (ty0 + ty1) / 2, zr + 1.7, 7.1
+    P.append(turned(M, 'pad', [(0, 0.24), (hr - 0.12, 0.24), (hr, 0.2), (hr, 0.02), (hr - 0.1, 0), (0, 0)], (hx, hy, hz), segs=96))
+    P.append(turned(M, 'white', [(5.3, 0.241), (5.3, 0.246), (5.65, 0.246), (5.65, 0.241)], (hx, hy, hz), segs=96))
+    P.append(turned(M, 'yellow', [(6.55, 0.241), (6.55, 0.246), (6.75, 0.246), (6.75, 0.241)], (hx, hy, hz), segs=96))
+    for sx in (-1, 1):
+        P.append(box(M, 'white', (0.75, 5.0, 0.008), (hx + sx * 1.5, hy, hz + 0.244), 0.0))
+    P.append(box(M, 'white', (2.4, 0.75, 0.008), (hx, hy, hz + 0.244), 0.0))
+    for k in range(16):
+        a = TAU * k / 16
+        c, s = math.cos(a), math.sin(a)
+        P.append(turned(M, 'letterglow' if k % 2 else 'blueglobe', [(0, 0), (0.08, 0), (0.08, 0.05), (0.05, 0.1), (0, 0.11)], (hx + c * (hr - 0.2), hy + s * (hr - 0.2), hz + 0.24), segs=14))
+        P.append(pipe(M, 'steel', [(hx + c * hr, hy + s * hr, hz + 0.1), (hx + c * (hr + 1.1), hy + s * (hr + 1.1), hz + 0.02)], 0.025))
+        P.append(pipe(M, 'steel', [(hx + c * 5.4, hy + s * 5.4, zr - 0.05), (hx + c * 6.3, hy + s * 6.3, hz)], 0.07))
+        b = a + TAU / 16
+        P.append(pipe(M, 'steel', [(hx + c * 5.4, hy + s * 5.4, zr - 0.05), (hx + math.cos(b) * 6.3, hy + math.sin(b) * 6.3, hz)], 0.04))
+    for r in (hr + 0.38, hr + 0.74, hr + 1.1):            # the safety net round the edge
+        P.append(C.tube('net', [(hx + r * math.cos(TAU * i / 72), hy + r * math.sin(TAU * i / 72), hz + 0.1 - (r - hr) * 0.073) for i in range(72)], radius=0.014 if r < hr + 1 else 0.026, mat=M['steel'], closed=True, res=1, bevel_res=1))
+    for k in range(8):                                    # steps up to the pad from the plant room, with a rail each side
+        P.append(box(M, 'steel', (0.3, 1.1, 0.04), (-2.75 + k * 0.29, hy, zr + 0.2 + k * 0.22), 0.004))
+    for s in (-1, 1):
+        P.append(pipe(M, 'steel', [(-2.95, hy + s * 0.57, zr + 0.05), (-0.55, hy + s * 0.57, zr + 1.85)], 0.04))
+        P.append(C.tube('hr', [(-2.95, hy + s * 0.57, zr + 0.05), (-2.95, hy + s * 0.57, zr + 1.05), (-0.6, hy + s * 0.57, zr + 2.9), (-0.6, hy + s * 0.57, zr + 1.9)], radius=0.022, mat=M['yellow'], res=2, bevel_res=2, smooth_path=False))
+    mx, my = -7.4, ty0 + 1.4                              # the windsock
+    P.append(turned(M, 'white', [(0, 0), (0.12, 0), (0.07, 0.1), (0.035, 4.2), (0, 4.2)], (mx, my, zr), segs=16))
+    for k in range(5):
+        r0, r1 = 0.32 - k * 0.04, 0.32 - (k + 1) * 0.04
+        rg = [[(mx + 0.1 + (k + t) * 0.42, my + (r0 + (r1 - r0) * t) * math.cos(TAU * i / 20), zr + 4.1 - 0.05 * (k + t) ** 1.6 + (r0 + (r1 - r0) * t) * math.sin(TAU * i / 20)) for i in range(20)] for t in (0, 0.33, 0.66, 1)]
+        o = C.loft('sock', rg, M['red' if k % 2 == 0 else 'white'], closed=True)
+        C.solidify(o, 0.006, 0)
+        P.append(o)
+    P = bake(P + ST.build(M))
+    return P, 'Empire General Hospital', {'origin': (0, 0, 0)}, {'_keep_origin': True}, {'dir': (0.62, -1.0, 0.36), 'zoom': 1.0}
 
 
 if __name__ == '__main__':
-    C.run({'precinct': precinct})
+    C.run({'precinct': precinct, 'hospital': hospital})

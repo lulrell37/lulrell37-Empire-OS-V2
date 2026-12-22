@@ -41,7 +41,7 @@ export class LifePlay {
     this.life.addJoiner((other) => { if (other && other.sim && typeof other.sim === 'object') { this.life.s.sim = ensureSim(mergeSim(other.sim, this.life.s.sim), Date.now()); this.sim.s = this.life.s.sim; } });
     this.life.nameOf = (id) => { const p = this.sim.person(id); return p ? p.name : null; };   // a household member's name while played
     this.ui = new SimUI({ sim: this.sim, life: this.life, toast: this.toast, playAs: (id) => this.playAs && this.playAs(id), where: () => this.where(), fade: (t, ms, fn) => this.fade(t, ms, fn),
-      travel: (id) => this.travel && this.travel(id), drive: () => this.drive && this.drive(), patrol: (cr) => this.setPatrol(cr), goCrime: (i) => this.goCrime(i), jail: (h) => this.toCell ? this.toCell(h) : this.toast('🚔 Locked up for ' + h + ' hours. Life › Street to pay bail.', 4200) });
+      travel: (id) => this.travel && this.travel(id), drive: () => this.drive && this.drive(), patrol: (cr) => this.setPatrol(cr), goCrime: (i) => this.goCrime(i), maternity: (r) => this.toMaternity && this.toMaternity(r), jail: (h) => this.toCell ? this.toCell(h) : this.toast('🚔 Locked up for ' + h + ' hours. Life › Street to pay bail.', 4200) });
     if (this.top) { const b = document.createElement('button'); b.textContent = '⭐ Life'; b.id = 'bLife'; b.onclick = () => this.ui.toggle(); this.top.appendChild(b); }
     this.g = new THREE.Group(); this.g.name = 'life-family'; this.scene.add(this.g);
     this.markG = new THREE.Group(); this.markG.name = 'life-crimes'; this.scene.add(this.markG);

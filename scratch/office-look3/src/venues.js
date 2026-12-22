@@ -5,6 +5,7 @@ import * as THREE from 'three';import {surface} from './pbr.js';
 import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope} from './stream.js';
 import {VENUE_PLANS} from './venuePlans.js';
 import {VENUES,venue,venueAt} from './venueSites.js';
+import {HOME_AREA} from './areas.js';
 export const VN={ox:2700,oz:2000};
 const LAMPS=9;
 export class Venues{
@@ -12,7 +13,7 @@ export class Venues{
   // the entrances he can tap
   doors(){if(this._d)return this._d;const nav=this.h.world.nav;return this._d=VENUES.map(v=>{const [x,z]=venueAt(v,...v.door),[gx,gz]=venueAt(v,...v.go),n=nav.nearest(gx,gz,8)||[gx,gz],w=v.size[0]/2;
     return {k:'venue',id:v.id,name:v.name,x,z,r:3.4,go:n,box:[x-w,0,z-w,x+w,v.size[1],z+w]};});}
-  build(id){if(this.open&&this.open.id===id)return this.open.home;this.close();const v=venue(id),plan=VENUE_PLANS[id](),{scene,homes,amen}=this.h,lamps=this.lamps,X=x=>VN.ox+x,Z=z=>VN.oz+z;let home=null,uses=[];
+  build(id){if(this.open&&this.open.id===id)return this.open.home;this.close();const v=venue(id);HOME_AREA.vn=v.area;const plan=VENUE_PLANS[id](),{scene,homes,amen}=this.h,lamps=this.lamps,X=x=>VN.ox+x,Z=z=>VN.oz+z;let home=null,uses=[];
     const door=this.doors().find(d=>d.id===id);
     const drop=scope(()=>{home=buildInterior(scene,plan,{...VN,area:v.area,exit:{x:door.go[0],z:door.go[1],yaw:v.yaw}});
       plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);});
@@ -24,8 +25,8 @@ export class Venues{
     const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+f.h-.35,VN.oz+(r.z0+r.z1)/2);});};
     const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
-    home.root.add(outside(VN.ox,VN.oz));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
-    const cells=(plan.cells||[]).map(c=>({x:X(c.x),z:Z(c.z)}));this.open={id,home,plan,drop,uses,cells,gone:0};return home;}
+    home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1))));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
+    const at=c=>({x:X(c.x),z:Z(c.z),floor:c.floor||0}),cells=(plan.cells||[]).map(at),beds=(plan.beds||[]).map(at),birth=plan.birth?at(plan.birth):null;this.open={id,home,plan,drop,uses,cells,beds,birth,gone:0};return home;}
   update(dt){const O=this.open;if(!O)return;const {P}=this.h;if(P.mode==='home'&&P.home==='vn'){O.gone=0;return;}if((O.gone+=dt)>2.5)this.close();}
   // where a save should put him: outside the entrance (the inside only exists while he's in it)
   outside(){const e=this.open&&this.open.home.exit;return e?{mode:'city',x:e.x,z:e.z,yaw:e.yaw,home:'tarell',floor:0}:null;}
@@ -34,6 +35,6 @@ export class Venues{
     O.home.root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});scene.remove(O.home.root);if(homes.vn===O.home)delete homes.vn;}
 }
 // what the windows look out on: the paved forecourt, the street in front and lawn at the back
-function outside(ox,oz){const g=new THREE.Group();g.name='outside';const sheet=(name,x0,z0,x1,z1,y,tile)=>{const W=x1-x0,D=z1-z0,geo=new THREE.PlaneGeometry(W,D);geo.rotateX(-Math.PI/2);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*W/tile,uv.getY(i)*D/tile);
+function outside(ox,oz,zf=8.5){const g=new THREE.Group();g.name='outside';const sheet=(name,x0,z0,x1,z1,y,tile)=>{const W=x1-x0,D=z1-z0,geo=new THREE.PlaneGeometry(W,D);geo.rotateX(-Math.PI/2);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*W/tile,uv.getY(i)*D/tile);
     const m=new THREE.Mesh(geo,surface(name,{vertexColors:false}));m.position.set(ox+(x0+x1)/2,y,oz+(z0+z1)/2);m.receiveShadow=true;g.add(m);};
-  sheet('lawn',-45,-45,45,8.5,-.36,3);sheet('paving',-45,8.5,45,15,-.34,1.6);sheet('asphalt',-45,15,45,27,-.42,4);sheet('paving',-45,27,45,32,-.34,1.6);sheet('lawn',-45,32,45,50,-.36,3);return g;}
+  const q=zf-8.5;sheet('lawn',-50,-45,50,zf,-.36,3);sheet('paving',-50,zf,50,15+q,-.34,1.6);sheet('asphalt',-50,15+q,50,27+q,-.42,4);sheet('paving',-50,27+q,50,32+q,-.34,1.6);sheet('lawn',-50,32+q,50,52+q,-.36,3);return g;}

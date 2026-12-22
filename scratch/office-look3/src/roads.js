@@ -48,6 +48,9 @@ node('S2',-4,216);node('RW0',-60,227);node('RW1',-118,205);node('RW2',-170,232,{
 node('S3',6,281);node('TW0',-76,292);node('TW1',-150,270,{bulb:9});node('TE0',72,276);node('TE1',150,296);node('S4',2,326);
 // the country road east to the estates (the chapel, Wayne Manor, the mansion) and Latveria's border
 node('NH',46,-398);node('CH',-92,-398);   // where highways.js takes over (Northern Highway, Chapel Lane)
+// Midtown (2026-12-22): off the Northern Highway north of downtown; Mercy Street loops round Empire General Hospital's block
+node('MH',24,-320,{signal:true});node('M1',90,-322,{signal:true});node('M2',172,-322,{signal:true});node('ME',222,-316,{bulb:13});
+node('MN1',93,-404);node('MN2',170,-405);node('MS1',95,-250);node('MS2',176,-251);
 node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills moved north-west (2026-12-22), the roads between places are stage 3
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
@@ -74,7 +77,9 @@ export const ROADS=[
   ['Westway','res',['PW1',[-132,178],'RW1',[-100,252],'TW0']],
   ['Eastway','res',['PE2',[122,198],'RE1',[128,268],'TE1']],
   ['Estate Road','country',['E3','X0']],
-  ['Northern Highway','highway',['N1',[4,-232],[24,-320],'NH']],
+  ['Northern Highway','highway',['N1',[4,-232],'MH','NH']],
+  ['General Avenue','ave4',['MH',[56,-323],'M1',[131,-325],'M2','ME']],
+  ['Mercy Street','ave2',['M1',[85,-362],'MN1',[131,-413],'MN2',[179,-364],'M2',[181,-288],'MS2',[136,-243],'MS1',[86,-286],'M1']],
   ['Chapel Lane','country',['N0',[-50,-232],[-60,-320],'CH']],
   ['Valley Road','country',HP(['X1','HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL'])],
   ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[414,-292],[384,-306],[352,-320],[332,-346],[336,-380],'HT'])],

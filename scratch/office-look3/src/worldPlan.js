@@ -35,7 +35,7 @@ export const RIDGES = [   // mountain ranges, drawn as peaks along a line
 
 export const AREAS = [
   { id: 'city', name: 'Empire City', sub: 'downtown · Empire Tower · The Studio', state: 'built', color: '#d4a017', shape: [[-210, -205], [60, -215], [215, -190], [225, -40], [205, 70], [-60, 72], [-215, 66], [-230, -80]], streets: 'grid' },
-  { id: 'midtown', name: 'Midtown', sub: 'Empire General Hospital · offices', state: 'planned', color: '#d4a017', shape: blob(60, -400, 210, 120, 2), streets: 'grid' },
+  { id: 'midtown', name: 'Midtown', sub: 'Empire General Hospital · medical offices', state: 'built', color: '#d4a017', shape: blob(140, -328, 125, 125, 2), streets: 'grid' },
   { id: 'suburbs', name: 'Riverside Heights', sub: 'the Suburbs · middle income · your house · Dion\'s old house · the park', state: 'built', color: '#7fd3ff', shape: [[-215, 110], [-40, 104], [205, 112], [250, 200], [215, 318], [0, 335], [-210, 320], [-240, 210]], streets: 'curvy' },
   { id: 'lakeside', name: 'Lakeside', sub: 'upper-middle homes round Lake Serene', state: 'planned', color: '#9be3c7', shape: blob(-640, 580, 310, 200, 11, .16), streets: 'curvy' },
   { id: 'eastside', name: 'Eastside', sub: 'working-class blocks · row homes · corner stores', state: 'planned', color: '#e2a37a', shape: blob(500, -270, 240, 170, 5, .2), streets: 'grid' },
@@ -103,7 +103,7 @@ export const PINS = [
   { name: 'The Studio', x: -25, z: -6, state: 'built', icon: '🎬' },
   { name: 'Your penthouse', x: 75, z: -64, state: 'built', icon: '🏠' },
   { name: 'Police Precinct', x: -134, z: -130, state: 'built', icon: '🚓' },
-  { name: 'Empire General Hospital', x: 70, z: -410, state: 'planned', icon: '🏥' },
+  { name: 'Empire General Hospital', x: 128, z: -357, state: 'built', icon: '🏥' },
   { name: 'The park', x: -57, z: 110, state: 'built', icon: '🌳' },
   { name: 'Your house', x: 64, z: 133, state: 'built', icon: '🏡' },
   { name: 'Riverside Elementary', x: -150, z: 270, state: 'planned', icon: '🏫' },

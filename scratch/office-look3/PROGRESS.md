@@ -494,6 +494,14 @@ Skipped by him: a pie menu on every item.
    (`main.js:403` goTo fallback), followers cut corners (`followStep` `main.js:424`), patrol Batman slides (`lifeplay.js:263`),
    drag over walls (`main.js:923`), Wayne / mansion / chapel / keep interiors on the 2 m `world.nav`. Open-box interiors to
    redo with real rooms: Dion's house (suburbs), Wayne Manor, the mansion, the lab (5 doorless halls), chapel, the keep.
+   **Midtown + Empire General DONE (2026-12-22 night):** a new area north of downtown (`areas.js` midtown, General Avenue / Mercy Street in
+   `roads.js`). Hospital: `tools/city/civic.py` `hospital()`, plan `src/hospital.js` (25 rooms, 2 floors, 49 things to use), furniture
+   `tools/interiors/hospital.py` (36 pieces). Front desk, doctor, CT, pharmacy, elevator (`hospitalAct`, `main.js`); a collapse or accident
+   wakes him in a ward bed (`toWard`), a hospital birth opens the birthing room. `node test-hospital.mjs`.
+   **For the next venue:** a building goes through `C.run` with `_keep_origin` (else it is recentred on its bounding box and slides off its
+   door), stands at `y:.15` on city land, lists `clear` rects (no palm / lamp there); keys starting `h` go to `hospitalAct`.
+   Pictures: Drive "Dec 22 - 22" to "26". **NEXT: Riverside Elementary (-150,270) and Empire High (170,255)**, then the airport.
+   `test-places.mjs` stops on the memory guard (~1.5 GB free) 3 checks from its end on this machine; draw calls checked apart at q=low: Wayne 189, hospital 125, police corner 284 (over the 260 line, not looked into).
 3. **Autonomy setting + each household member's own queue** (family comes to eat a meal for 4-8).
 4. **Latveria** (rebuild to full detail), then **Gotham**, then **the Savage Land** (new area).
 Queued from him too: R.O.G.U.E. and S.C.R.I.B.E. learn his likes/dislikes as they go (server side, when there's a chance).

@@ -224,7 +224,7 @@ export class SimUI {
       case 'back': this.sel = null; return this.draw();
       case 'cake': return this.say({ text: s.ageUp(v) }, s.save());
       case 'raise': { const [id, what] = v.split('|'); return this.say(s.raise(id, what)); }
-      case 'birth': { const [m, where] = String(v).split('|'); const nm = (this.$.querySelector('#bn_' + CSS.escape(m)) || {}).value, g = (this.$.querySelector('#bg_' + CSS.escape(m)) || {}).value; const r = s.haveBaby(m, nm, g, where); return this.fade(where === 'home' ? '🏠 The midwife is here… welcome to the world' : '🏥 Off to Empire General… welcome to the world', 1800, () => this.say(r)); }
+      case 'birth': { const [m, where] = String(v).split('|'); const nm = (this.$.querySelector('#bn_' + CSS.escape(m)) || {}).value, g = (this.$.querySelector('#bg_' + CSS.escape(m)) || {}).value; const r = s.haveBaby(m, nm, g, where); return this.fade(where === 'home' ? '🏠 The midwife is here… welcome to the world' : '🏥 Off to Empire General… welcome to the world', 1800, () => { if (r.ok && where !== 'home' && this.maternity) { this.close(); this.maternity(r); } this.say(r); }); }
       case 'asp': s.setAspiration(v); return this.draw();
       case 'apply': return this.say(s.apply(v));
       case 'quit': return this.say(s.quit());

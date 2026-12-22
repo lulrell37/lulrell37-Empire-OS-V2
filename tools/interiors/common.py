@@ -917,6 +917,8 @@ def finish(name, objs, desc, anchors=None, lod_ratio=0.22, render=True, extra=No
     mn, mx = bb.min(0), bb.max(0)
     keep_z = bool(extra and extra.pop('_keep_z', False))
     shift = Vector((-(mn[0] + mx[0]) / 2, -(mn[1] + mx[1]) / 2, 0.0 if keep_z else -mn[2]))
+    if extra and extra.pop('_keep_origin', False):   # a building modelled round its own door and walls stays exactly where it was drawn
+        shift = Vector((0.0, 0.0, 0.0))
     if shift.length > 1e-4:
         ob.data.transform(Matrix.Translation(shift))
         ob.data.update()

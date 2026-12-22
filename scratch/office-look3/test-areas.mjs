@@ -14,7 +14,7 @@ const E=b.ev,J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});})()`);
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,suburbs,empirewood,chapel,gotham,latveria','six areas: '+IDS.join(', '));
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,latveria','seven areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
 let s=await shown();ok(s.area==='city'&&s.v.city&&!s.v.suburbs&&!s.v.empirewood&&!s.v.chapel&&!s.v.latveria,'starts in the city with only the city drawn '+JSON.stringify(s.v));

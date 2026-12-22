@@ -5,7 +5,7 @@
 // country road. Everything uses world-scale UVs (metres / tile), like arch.js.
 import * as THREE from 'three';
 import {Batch,col} from './util.js';
-import {polygonClipping,circle,BRIDGE_Z} from './roads.js';
+import {polygonClipping,circle,BRIDGE_Z,onRoad} from './roads.js';
 import {LIFT_BOX} from './hills.js';
 
 export const LAND_Y=.15,ROAD_Y=.02,PAINT_Y=.032;
@@ -52,22 +52,21 @@ export function grassGeometry(net,boxes,{size=4000,near=1200,cell=100,tile=4,dra
   for(const [x0,z0,x1,z1] of [[-size,-size,size,-near],[-size,near,size,size],[-size,-near,-near,near],[near,-near,size,near]])
     for(let x=x0;x<x1-1;x+=400)for(let z=z0;z<z1-1;z+=400)fillPolys(b,[rect(x,z,Math.min(x1,x+400),Math.min(z1,z+400))],0,tile,W);
   if(drape)drape(b);return b.geo();}
-// cityLand: [x0,z0,x1,z1] paved land (raised); suburb: [x0,z0,x1,z1] lawn area (kerb + sidewalk strips, land not raised)
+// cityLand: [[x0,z0,x1,z1], …] paved land (raised), one box per built-up district; suburb: [x0,z0,x1,z1] lawn area (kerb + sidewalk strips, land not raised)
 export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
   const out={asphalt:new Batch(),paint:new Batch(),land:new Batch(),lawn:new Batch(),kerb:new Batch(),medianTop:new Batch(),walk:new Batch(),shoulder:new Batch(),
     palms:[],lamps:[],signals:[],crossings:[],stops:[]};
   // asphalt: the union of everything (the bridge stretch is the bridge deck's)
   fillPolys(out.asphalt,net.road,ROAD_Y,8,ASPH);
   // city land: the box minus the roads, raised, with kerbs along every road edge
-  const C=cityLand,rect=[[[C[0],C[1]],[C[2],C[1]],[C[2],C[3]],[C[0],C[3]],[C[0],C[1]]]];
-  const land=polygonClipping.difference(rect,net.road);
-  fillPolys(out.land,land,LAND_Y,3,LAND);
+  const lands=cityLand.map(C=>({C,land:polygonClipping.difference([[[C[0],C[1]],[C[2],C[1]],[C[2],C[3]],[C[0],C[3]],[C[0],C[1]]]],net.road)}));
+  for(const {land} of lands)fillPolys(out.land,land,LAND_Y,3,LAND);
   // the suburb lawn: its box minus the roads, so grass never lies on the asphalt (before 2026-12-18 one flat lawn at the asphalt's
   // own height covered the whole suburb and won the depth fight on long stretches: grass with lane paint on it)
   // cut at z 100, the line between the city's area and the suburbs': a triangle across it would be drawn on one side only, a pale sliver on the other
   if(suburb)for(const [z0,z1] of [[suburb[1],100],[100,suburb[3]]]){const S=suburb,sr=[[[S[0],z0],[S[2],z0],[S[2],z1],[S[0],z1],[S[0],z0]]];fillPolys(out.lawn,polygonClipping.difference(sr,net.road,...bridges.map(([a,b])=>[[[a,S[1]],[b,S[1]],[b,100],[a,100],[a,S[1]]]])),.03,4,col('#ffffff'));}
   const onBox=(p,B)=>Math.abs(p[0]-B[0])<.01||Math.abs(p[0]-B[2])<.01||Math.abs(p[1]-B[1])<.01||Math.abs(p[1]-B[3])<.01;
-  for(const poly of land)for(const ring of poly)for(let i=0;i<ring.length-1;i++){const a=ring[i],c=ring[i+1];if(onBox(a,C)&&onBox(c,C))continue;
+  for(const {C,land} of lands)for(const poly of land)for(const ring of poly)for(let i=0;i<ring.length-1;i++){const a=ring[i],c=ring[i+1];if(onBox(a,C)&&onBox(c,C))continue;
     const d=sub(c,a),L=Math.hypot(d[0],d[1]);if(L<1e-3)continue;const t=mul(d,1/L),road=[t[1],-t[0]],inn=[-t[1],t[0]];
     // which side is the road: test a point 0.5 m out (rings from polygon-clipping keep land on one side, but check to be safe)
     const m=mul(add(a,c),.5);let rn=road;if(!insideAny(net,add(m,mul(road,.4)))&&insideAny(net,add(m,mul(inn,.4))))rn=inn;
@@ -129,4 +128,4 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
       if(skipBridge(p))continue;const n=[t[1]*sd,-t[0]*sd];wall(out.kerb,p,q,ROAD_Y-.01,.13,n,KERB,.5);
       const ri=mul(n,-.25);triUp(out.kerb,[p,q,add(q,ri)],.131,1,KERBTOP);triUp(out.kerb,[p,add(q,ri),add(p,ri)],.131,1,KERBTOP);}}
 }
-function insideAny(net,p){const R=net.raster;const x=Math.floor(p[0]+210),z=Math.floor(p[1]+210);return x>=0&&z>=0&&x<720&&z<560&&R[z*720+x]===1;}
+function insideAny(net,p){return onRoad(net,p[0],p[1]);}   // (it kept the old raster's size until 2026-12-22, 230 rows off, so some kerbs faced inward)

@@ -70,6 +70,14 @@ Object.assign(USES, {
   preport: { name: 'Report desk', menu: '📝 Give a statement', verb: 'Giving a statement', fx: { social: 6, fun: -3 }, mins: 20, play: { act: 'talk' }, secs: 3.4 },
   pmug: { name: 'Height wall', menu: '📸 Stand for a photo', verb: 'Standing against the height wall', fx: { fun: 5 }, mins: 2, play: { act: 'lookaround' }, secs: 3 },
   pvend: { name: 'Snack machine', menu: '🍫 Buy a snack', verb: 'Getting a snack', fx: { hunger: 18 }, mins: 3, play: { act: 'use', then: 'eat' }, secs: 3.4 },
+  // Empire General (hospital.js); the venue ones are answered by main.js hospitalAct
+  hdesk: { name: 'Front desk', verb: 'At the front desk', venue: true }, hpharm: { name: 'Pharmacy', verb: 'At the pharmacy', venue: true }, helev: { name: 'Elevator', verb: 'At the elevator', venue: true },
+  hexam: { name: 'Exam table', verb: 'Seeing the doctor', venue: true }, hct: { name: 'CT scanner', verb: 'In the scanner', venue: true }, hbirth: { name: 'Birthing bed', verb: 'In the birthing room', venue: true },
+  hnurse: { name: 'Nurses’ station', verb: 'At the nurses’ station', venue: true }, hbabies: { name: 'Bassinets', verb: 'Looking at the newborns', venue: true }, hor: { name: 'Operating table', verb: 'In the operating room', venue: true },
+  hambu: { name: 'Ambulance doors', verb: 'At the ambulance doors', venue: true }, hview: { name: 'Screens', verb: 'Looking at the screens', venue: true },
+  hwait: { name: 'Waiting chairs', menu: '🪑 Sit and wait', verb: 'Waiting', fx: { energy: 6, fun: -3 }, mins: 15, play: { act: 'lookaround' }, secs: 3 },
+  hscale: { name: 'Scale', menu: '⚖️ Step on the scale', verb: 'Stepping on the scale', fx: { fun: 2 }, mins: 2, play: { act: 'lookaround' }, secs: 2.6 },
+  hscrub: { name: 'Scrub sink', menu: '🧼 Scrub up', verb: 'Scrubbing up', fx: { hygiene: 18 }, mins: 4, play: { act: 'use' }, secs: 3.4 },
   plab: { name: 'Lab bench', menu: '🔬 Look through the microscope', verb: 'At the lab bench', fx: { fun: 8 }, mins: 10, play: { act: 'use' }, secs: 3 },
 });
 export const ACTIONS = {

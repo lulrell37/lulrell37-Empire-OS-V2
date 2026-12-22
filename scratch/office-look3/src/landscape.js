@@ -15,6 +15,7 @@ import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import 
 export const EDGES={
   city:[[-260,97,260,175,'x',34],[206,-230,262,100,'z',34]],
   suburbs:[[-260,26,260,79,'x',30],[206,100,262,340,'z',34]],
+  midtown:[[232,-520,300,-150,'z',30],[80,-520,300,-434,'x',30],[62,-224,300,-140,'x',26]],
   chapel:[[-700,-580,-640,-290,'z',32],[-480,-580,-420,-290,'z',32],[-700,-580,-420,-520,'x',36],[-700,-350,-420,-290,'x',26]],   // its own lot (2026-12-22)
   empirewood:[[-1226,-1266,-1158,-354,'z',36],[-907,-1266,-839,-354,'z',32],[-1226,-1266,-839,-1198,'x',44],[-1226,-422,-839,-354,'x',26]],   // the hills run to the summit (hills.js), north-west since 2026-12-22
   gotham:[[2112,-326,2182,6,'z',38],[2338,-326,2408,6,'z',38],[2112,-326,2408,-258,'x',46],[2112,-62,2408,6,'x',30]],   // Wayne Manor's hill (2026-12-22)
@@ -26,7 +27,7 @@ const CHURCH=[['oak_live',.42,8,12],['tree_small_02',.38,6,9],['cypress_italian'
 const NORTH=[['spruce_alpine',.36,12,19],['spruce_alpine_b',.30,13,21],['oak_live',.20,9,13],['fir_tree_01',.14,11,15]];
 const ALPINE=[['spruce_alpine',.55,12,21],['spruce_alpine_b',.37,14,23],['fir_tree_01',.08,12,16]];
 export const WOODS={
-  city:{mix:MEADOW},suburbs:{mix:MEADOW},
+  city:{mix:MEADOW},suburbs:{mix:MEADOW},midtown:{mix:MEADOW},
   // box: the ground to plant. keep: courtyards, gardens, terraces and approaches laid out by their builders. open: share left as meadow
   chapel:{mix:CHURCH,box:[-634,-514,-486,-356],keep:[[-592,-474,-528,-404]],step:9,open:.42},
   empirewood:{mix:MEADOW,box:[-1148,-1192,-914,-428],keep:[[-1040,-766,-955,-690]],step:8.4,open:.56,clear:[[-1104,-773,16]],
