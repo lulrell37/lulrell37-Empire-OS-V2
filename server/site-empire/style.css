@@ -17,7 +17,7 @@ img, video { max-width: 100%; display: block; }
 .top nav a:hover, .top nav a[aria-current] { color: var(--gold); opacity: 1; }
 .burger { display: none; background: none; border: 0; padding: 8px; cursor: pointer; }
 .burger i { display: block; width: 24px; height: 2px; background: #fff; margin: 5px 0; }
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .burger { display: block; }
   .top nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch;
     background: #0b0b0b; padding: 12px 20px 20px; border-bottom: 1px solid var(--line); gap: 4px; }
@@ -105,3 +105,79 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 .lead h3 { margin: 0 0 6px; font-family: 'Cinzel', serif; color: var(--gold); }
 .btns { display: flex; justify-content: flex-end; gap: 8px; }
 .hp { position: absolute; left: -9999px; }
+
+/* Charity: the cross-carrying figure stands in for the "t" in "Resurrection".
+   An <img> sits on the text baseline; sized off the font so it scales with the word. */
+.el.tx img.cross-t { display: inline-block; height: .92em; width: auto; max-width: none; vertical-align: baseline; margin: 0 .02em 0 .04em; }
+.res-word { white-space: nowrap !important; }
+@media (max-width: 700px) { .cv > .el.tx.res-word { font-size: min(46px, 10vw); } }
+
+/* "Tarell Burrus" stays on one line next to the logo at every width; on laptop widths the
+   menu tightens up instead of pushing the name onto two lines. */
+.brand { flex-shrink: 0; }
+.brand span { white-space: nowrap; }
+.top nav { min-width: 0; }
+@media (min-width: 1181px) and (max-width: 1320px) {
+  .top nav { gap: 6px 12px; }
+  .top nav a { font-size: 12.5px; letter-spacing: .03em; }
+}
+
+/* footer: email + socials (every page) */
+.fwrap .social { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: center;
+  padding-top: 18px; border-top: 1px solid rgba(255,255,255,.07); }
+.social a, .social span { color: var(--muted); text-decoration: none; font-family: 'Cinzel', serif; letter-spacing: .05em; }
+.social a:hover { color: var(--gold); }
+.social .email { font-family: "Inter", sans-serif; letter-spacing: 0; }
+.social .ig::before { content: "◎ "; }
+.social .x { opacity: .55; cursor: default; }
+.lead .alt { color: var(--muted); }
+.lead .alt a { color: var(--gold); }
+
+/* home: Tour the Empire button */
+.tourbtn { transform: translateX(-50%); cursor: pointer; border: 1px solid #000; background: #af3e3b; color: #fff;
+  font-family: 'Cinzel', serif; font-size: calc(20 / 1366 * 100cqw); letter-spacing: .15em; padding: .7em 1.4em; white-space: nowrap;
+  box-shadow: 0 6px 22px rgba(175,62,59,.45); transition: filter .2s; }
+.tourbtn:hover { filter: brightness(1.2) drop-shadow(0 0 6px rgba(212,175,55,.6)); }
+@media (max-width: 700px) { .cv > .tourbtn { width: auto !important; font-size: 16px; } }
+.bible { padding: clamp(48px, 8vw, 96px) 20px; text-align: center; border-top: 4px solid #fff;
+  background: radial-gradient(ellipse at top, #2a0d0b 0%, #0b0b0b 70%); }
+.bible .inner { max-width: 760px; margin: 0 auto; }
+.bible h2 { font-family: 'Cinzel', serif; font-size: clamp(34px, 6vw, 72px); margin: 0 0 16px; color: #fff; }
+.bible p { font-size: clamp(16px, 2vw, 20px); color: var(--text); }
+.bible .cta { display: inline-block; text-decoration: none; font: 600 18px 'Cinzel', serif; padding: 14px 28px; margin: 8px 0 24px; }
+dialog.tour { width: min(1240px, calc(100% - 16px)); height: min(860px, calc(100dvh - 16px)); max-height: none; padding: 0;
+  display: none; flex-direction: column; overflow: hidden; background: #0b0b0b; border: 1px solid rgba(212,175,55,.35); }
+dialog.tour[open] { display: flex; }
+.tourhead { position: relative; padding: 14px 56px 10px 20px; border-bottom: 1px solid rgba(212,175,55,.2); }
+.tourhead h3 { margin: 0; font-family: 'Cinzel', serif; color: var(--gold); font-size: 24px; letter-spacing: .06em; }
+.tourhead p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.tourhead .close { position: absolute; top: 12px; right: 12px; border: 0; border-radius: 8px; background: #2a2a2a; color: #fff; padding: 8px 12px; cursor: pointer; }
+.tourstage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0b0b0b; touch-action: none; }
+.tour3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.tourlabels { position: absolute; inset: 0; pointer-events: none; }
+.tlabel { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; text-decoration: none;
+  font: 700 13px 'Cinzel', serif; letter-spacing: .05em; color: #fff; padding: 5px 10px 6px; border-radius: 999px;
+  background: rgba(11,11,11,.72); border: 1px solid rgba(212,175,55,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 4px 14px rgba(0,0,0,.5); transition: background .2s, color .2s, box-shadow .2s; }
+.tlabel::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 1px; height: 7px; background: rgba(212,175,55,.8); }
+.tlabel.main { font-size: 15px; background: rgba(42,13,11,.85); border-color: var(--gold); color: var(--gold); }
+.tlabel.lit, .tlabel.sel, .tlabel:focus-visible { background: var(--gold); color: #111; box-shadow: 0 0 18px rgba(212,175,55,.75); outline: none; }
+.tlabel.behind { opacity: .35; }
+.tourload { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--muted); font-family: 'Cinzel', serif; letter-spacing: .1em; pointer-events: none; }
+dialog.tour.ready .tourload { display: none; }
+.tourpanel { position: absolute; left: 16px; bottom: 16px; max-width: min(360px, calc(100% - 32px)); padding: 16px 18px; border-radius: 14px;
+  background: rgba(11,11,11,.88); border: 1px solid rgba(212,175,55,.5); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.tourpanel[hidden] { display: none; }
+.tourpanel .pname { margin: 0; font: 700 22px 'Cinzel', serif; color: var(--gold); }
+.tourpanel .pline { margin: 6px 0 12px; color: var(--text); }
+.tourpanel .pbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tourpanel .pgo { text-decoration: none; padding: 9px 16px; font: 600 15px 'Cinzel', serif; }
+.tourpanel .pback { border: 0; border-radius: 8px; background: #2a2a2a; color: #fff; padding: 9px 14px; cursor: pointer; }
+.tourlist { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px; border-top: 1px solid rgba(212,175,55,.2); scrollbar-width: thin; }
+.tourlist a { flex: none; text-decoration: none; color: var(--text); font: 600 13px 'Cinzel', serif; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); }
+.tourlist a:hover, .tourlist a:focus-visible { border-color: var(--gold); color: var(--gold); }
+dialog.tour.flat .tour3d, dialog.tour.flat .tourlabels, dialog.tour.flat .tourhead .hint { display: none; }
+dialog.tour.flat .tourstage { flex: none; height: 80px; }
+dialog.tour.flat { height: fit-content; max-height: calc(100dvh - 16px); overflow: auto; }
+dialog.tour.flat .tourlist { flex-wrap: wrap; justify-content: center; padding: 18px; }
+@media (max-width: 640px) { .tlabel { font-size: 11px; padding: 4px 8px 5px; } .tlabel.main { font-size: 13px; } .tourhead h3 { font-size: 20px; } }
