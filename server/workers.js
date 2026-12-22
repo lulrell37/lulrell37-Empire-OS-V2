@@ -181,7 +181,7 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '' }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '' }) {
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a job needs its task');
@@ -204,7 +204,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   await load();
   if (kind === 'code' && !purpose && !branch) task = `${task}${buildsOn(task, title)}`;
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy === 'ara' ? { askedBy } : {}) };
   await save();
   boardKick();
   pump();
@@ -837,7 +837,7 @@ function realReport(w) {
   });
   Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
     if (handled) return;
-    return defaultReport(w);
+    return defaultReport(w).then(() => bringBack(w));
   }).catch((e) => {
     console.error(`workers failed: couldn't report #${w.id}: ${e.message}`);
     require('./loud').tellAra(`worker:${w.id}`, `${ownerOf(w) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
@@ -882,6 +882,32 @@ async function noteUpload(id, folder, file) {
   update(w, { uploads: cur });
   return true;
 }
+// What A.R.A. handed J.A.R.V.I.S., she brings back herself (owner, 2026-12-22: "ara delegated something to jarvis, jarvis had
+// multiple responses in his chat regarding the builds and ara didn't say anything about them"; she had promised "I'll bring it to
+// you as soon as it lands"). His full report stays in his chat; hers is short, text only, no AI: the same WRONG / DID / NEEDS, the
+// live line from the job's state, links that were opened first, and what of hers he still has going. Never throws.
+const HERS = { done: 'finished', needs_you: 'needs you on', failed: "couldn't finish" };
+async function bringBack(w) {
+  if (w.askedBy !== 'ara' || ownerOf(w) === 'ara') return false;
+  try {
+    const p = w.plain || {}, state = w.noVerdict ? 'got cut off before he finished' : w.partial ? 'is only partly done with' : HERS[w.status] || 'stopped';
+    const raw = [p.did, p.needs, p.text, w.result].filter(Boolean).join('\n'), LC = require('./linkCheck');
+    const urls = LC.linksIn(raw).filter((u) => !/^https?:\/\/(www\.)?(api\.)?(github\.com|drive\.google\.com|docs\.google\.com)\//i.test(u)).slice(0, 3);
+    const bad = urls.length ? await (d().deadLinks || LC.deadLinks)(urls.join('\n')).then((r) => new Set((r || []).map((x) => (typeof x === 'string' ? x : x.url)))).catch(() => new Set()) : new Set();
+    const good = urls.filter((u) => !bad.has(u)), clean = (t) => { let o = String(t || '').trim(); for (const u of bad) o = o.split(u).join('(a link that did not open for me)'); return o; };
+    const more = Object.values(list || {}).filter((x) => x.id !== w.id && x.askedBy === 'ara' && ['running', 'queued'].includes(x.status)).map((x) => `"${x.title}"`);
+    const live = liveLine(w).replace("I'll ship it", 'he ships it').replace("I'll pick it up", 'he picks it up');
+    const said = p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || w.result || 'he left no words with it.').slice(0, 900)}`];
+    const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said,
+      good.length && !good.every((u) => said.join(' ').includes(u)) && `Links in it: ${good.join('  ')}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
+    await d().tell(text, 'ara', { alert: true });
+    return true;
+  } catch (e) {
+    console.error(`workers failed: A.R.A. bringing back #${w.id}: ${e.message}`);
+    require('./loud').tellAra(`bring:${w.id}`, `J.A.R.V.I.S.'s job "${w.title}" is ${w.status === 'done' ? 'finished' : w.status}. His report is in his chat.`);
+    return false;
+  }
+}
 async function defaultReport(w) {
   if (w.kind === 'research') return voiceThenText({ ...w, spoken: spokenResearch(w) }, researchReport(w));
   const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
@@ -895,6 +921,7 @@ async function defaultReport(w) {
   const vd = verdictOf(w.result);
   const body = vd.verdict ? vd.body : String(w.result || '');
   const p = await plainBody(w, body, w.issueUrl || w.noteLink || null);
+  if (w.askedBy) w.plain = { ...(p.parts || {}), text: p.text };
   const live = liveLine(w);
   const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
   // The voice reads the same short WRONG / DID / NEEDS (owner, 2026-12-13), never the raw report.
@@ -1136,7 +1163,7 @@ async function get(id) { await load(); return list[String(id).replace(/^#/, '')]
 
 // [WORKER_MESSAGE: slot | text] — the phone line to a running code worker: it lands in
 // its inbox (workerTools.sendToWorker), which the worker reads between steps.
-async function message(arg, owner = '') {
+async function message(arg, owner = '', askedBy = '') {
   await load();
   const i = String(arg || '').indexOf('|');
   if (i < 0) return 'give the slot and the message: [WORKER_MESSAGE: 2 | use the Google sign-in instead]';
@@ -1148,6 +1175,7 @@ async function message(arg, owner = '') {
   if (w.kind !== 'code') return `slot ${w.slot} is a ${w.kind} job; those can't take messages mid-run — stop it and start it again with the change`;
   const granted = await grantPhotos(w.id, photosIn(text)).catch((e) => { console.error(`workers failed: #${w.id} photo grant: ${e.message}`); return []; });
   await require('./workerTools').sendToWorker(w.id, text + (granted.length ? PHOTO_HOW(granted) : ''));
+  if (askedBy === 'ara' && !isAra(w) && !w.askedBy) update(w, { askedBy }); // she passed him something for it, so its result is hers to bring too
   const photoNote = granted.length ? ` Photo access granted now: ${granted.join(', ')} (the job downloads them from /worker-photos/<name>).` : '';
   // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
   return `✓ queued for the job in slot ${w.slot || '?'} ("${w.title}"). The job picks it up by itself within about a minute, right after its next action (its own background check of the inbox); a job at its very end may not get it. Until the status tag shows "inbox: read", say it's on its way to the job, not that the job has it. Say it as yourself ("I've passed that on"), never as a note to someone else.${photoNote}`;
@@ -2052,17 +2080,17 @@ async function hisWordsFor(asked) {
 }
 const SAID_NOTE = (said) => `HIS EXACT WORDS for this job (private: never copy them into a file, commit or the report). They decide what done means; where the task text differs, these win:\n<<<${said}>>>\nBefore you report DONE, go through them one ask at a time against what you really changed.`;
 
-async function tag(name, arg, { owner = '', asked = '' } = {}) {
+async function tag(name, arg, { owner = '', asked = '', askedBy = '' } = {}) {
   const base = String(name).replace(/^ARA_JOB_/, 'WORKER_');
   if (/^ARA_JOB_/.test(name)) owner = 'ara';
   const label = owner === 'ara' ? 'ARA_JOB' : 'WORKER';
   if (base === 'WORKER_STATUS') return `YOUR BACKGROUND JOBS (what you're doing at once):\n${await statusText(owner)}`;
   if (base === 'WORKER_STOP') return `${label}_STOP: ${await stop(String(arg || '').trim(), owner)}`;
-  if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner)}`;
+  if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner, askedBy)}`;
   if (base === 'WORKER_SHIP') return `${label}_SHIP: ${await ship(arg, owner)}`;
   const { kind, title, task, note } = parseStartArg(arg);
   const said = asked ? await hisWordsFor(asked) : '';
-  const w = await start({ kind, title, task, note, said, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
+  const w = await start({ kind, title, task, note, said, ...(owner === 'ara' ? { owner: 'ara' } : { askedBy }) });
   const on = running().find((x) => x.id === w.id);
   return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }

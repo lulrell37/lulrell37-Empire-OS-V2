@@ -1,0 +1,50 @@
+// node server/scripts/test-ara-brings-back.js — a job A.R.A. handed J.A.R.V.I.S. comes back through her too (owner, 2026-12-22).
+const Module = require('module');
+const assert = require('assert');
+const fs = require('fs'), path = require('path');
+const settings = {}, load = Module._load;
+Module._load = function (req, parent, ...rest) {
+  if (req === './db') return { query: async () => ({ rows: [] }) };
+  if (req === './syncStore') return { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } };
+  if (req === './decidedSoFar') return { attach: async (t) => t };
+  if (req === './loud') return { tellAra: async (k, t) => loud.push(t) };
+  return load.call(this, req, parent, ...rest);
+};
+const loud = []; process.env.WORKER_TG_BOARD = 'off'; process.env.GITHUB_TOKEN = '';
+const W = require('../workers'), wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+const told = [], voiced = [];
+const deps = (x = {}) => ({ tell: async (t, o, opt) => { told.push({ t, o: o || 'jarvis', opt }); }, voice: async (t, o) => { voiced.push(o || 'jarvis'); }, onDone: () => false, saveNote: async () => null,
+  deadLinks: async (t) => (/dead\.example/.test(t) ? [{ url: 'https://dead.example/page', why: '404' }] : []), code: () => new Promise(() => {}), ...x });
+const job = (o) => ({ id: '9', kind: 'code', title: 'Fix the preview', status: 'done', createdAt: Date.now() - 6e4, endedAt: Date.now(), pushed: 'worker/9 pushed', issueUrl: 'https://github.com/x/y/issues/9', result: 'DONE\nThe preview opens now: https://good.example/site', ...o });
+const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); await wait(); return { ara: told.filter((x) => x.o === 'ara'), jarvis: told.filter((x) => x.o !== 'ara') }; };
+
+(async () => {
+  W._setDeps(deps()); await W.list();
+  // she asked for it: his full report in his chat, then one short text from her, with the link and the live line
+  let r = await run(job({ askedBy: 'ara' }));
+  assert.strictEqual(r.jarvis.length, 1); assert.strictEqual(r.ara.length, 1);
+  assert.match(r.ara[0].t, /J\.A\.R\.V\.I\.S\. finished what you had me give him: Fix the preview/); assert.match(r.ara[0].t, /https:\/\/good\.example\/site/); assert.match(r.ara[0].t, /Not yet\. Say "push" and he ships it/);
+  assert.strictEqual(r.ara[0].opt.alert, true); assert.ok(!voiced.includes('ara'), 'one voice note, not two'); assert.ok(!/worker|github\.com/i.test(r.ara[0].t), r.ara[0].t);
+  // he ordered it from J.A.R.V.I.S. himself, or it is her own job: nothing extra
+  assert.strictEqual((await run(job({}))).ara.length, 0); assert.strictEqual((await run(job({ owner: 'ara', askedBy: 'ara' }))).ara.length, 1);
+  // a dead link never reaches him through her
+  r = await run(job({ askedBy: 'ara', result: 'DONE\nPreview: https://dead.example/page' }));
+  assert.ok(!r.ara[0].t.includes('dead.example')); assert.match(r.ara[0].t, /did not open for me/);
+  // failed and cut off are said as such
+  r = await run(job({ askedBy: 'ara', status: 'failed', pushed: '', result: 'FAILED\nThe build broke.' })); assert.match(r.ara[0].t, /^❌ J\.A\.R\.V\.I\.S\. couldn't finish/); assert.match(r.ara[0].t, /nothing from this went live/);
+  r = await run(job({ askedBy: 'ara', status: 'needs_you', partial: true, noVerdict: true })); assert.match(r.ara[0].t, /cut off before he finished/); assert.ok(!/S\. finished/.test(r.ara[0].t));
+  // what she still has out with him is named; others' jobs are not
+  Object.assign(W._list(), { 21: { id: '21', title: 'Donation button', status: 'running', askedBy: 'ara' }, 22: { id: '22', title: 'Something else', status: 'running' } });
+  r = await run(job({ askedBy: 'ara' })); assert.match(r.ara[0].t, /He still has "Donation button" going/); assert.ok(!/Something else/.test(r.ara[0].t));
+  for (const k of ['21', '22']) delete W._list()[k];
+  // a send that fails is never silent
+  W._setDeps(deps({ tell: async (t, o) => { if (o === 'ara') throw new Error('telegram down'); } })); await W.list(); loud.length = 0; W._report(job({ askedBy: 'ara' })); await wait(); assert.strictEqual(loud.length, 1); assert.match(loud[0], /His report is in his chat/);
+  // the job remembers who asked, through a real start tag
+  W._setDeps(deps()); await W.list();
+  await W.tag('WORKER_START', 'code | Asked by her | do the thing', { askedBy: 'ara' }).catch(() => {}); await W.tag('WORKER_START', 'code | Asked by him | do the other thing').catch(() => {});
+  const all = Object.values(W._list()); assert.strictEqual(all.find((x) => x.title === 'Asked by her').askedBy, 'ara'); assert.ok(!all.find((x) => x.title === 'Asked by him').askedBy);
+  // the wiring: every way she can hand him a build carries her name
+  const src = fs.readFileSync(path.join(__dirname, '../personaRuntime.js'), 'utf8');
+  assert.ok((src.match(/askedBy: chain\.includes\('ara'\) \? 'ara' : ''/g) || []).length >= 2); assert.match(src, /buildAsJarvis\(arg, \{ asked, depth, sink, askedBy: 'ara' \}\)/);
+  console.log('A.R.A. brings back what she handed J.A.R.V.I.S.: all pass'); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

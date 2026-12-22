@@ -716,14 +716,14 @@ function stepFor(track, { name, arg }) {
 }
 const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 // Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
-async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START' } = {}) {
+async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START', askedBy = '' } = {}) {
   const W = require('./workers');
   return W.oneAtATime(async () => { try {
     const g = await W.startGate(arg, { asked, depth: Math.max(1, depth), replay: !!(sink && sink.replay) });
     if (!g.run) return g.text.replace(/^WORKER_START/, as);
-    const out = await W.tag('WORKER_START', arg, { asked });
+    const out = await W.tag('WORKER_START', arg, { asked, askedBy });
     if (sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
-    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him.`;
+    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him${askedBy === 'ara' ? '; when it lands you also tell Mr. Burrus yourself, automatically' : ''}.`;
   } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
 }
 
@@ -928,7 +928,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           }
           if (name === 'ARA_JOB_START') {
             // She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19): a code job is his unless he told HER to build it.
-            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink });
+            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink, askedBy: 'ara' });
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
@@ -942,18 +942,18 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const first = spec.split('\n')[0].replace(/[|*#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Build';
         const job = `code | ${first} | ${spec}`;
         if (persona === 'jarvis' && depth === 0) return await one({ name: 'WORKER_START', arg: job });
-        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST' });
+        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST', askedBy: persona === 'ara' || chain.includes('ara') ? 'ara' : '' });
       }
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
           if (name === 'WORKER_START') return await require('./workers').oneAtATime(async () => {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
-            const started = await require('./workers').tag(name, arg, { asked });
+            const started = await require('./workers').tag(name, arg, { asked, askedBy: chain.includes('ara') ? 'ara' : '' });
             if (sink && !/failed:|NOT STARTED|refused/i.test(String(started).slice(0, 120))) sink.started = (sink.started || 0) + 1;
             return started;
           });
-          const out = await require('./workers').tag(name, arg);
+          const out = await require('./workers').tag(name, arg, { askedBy: chain.includes('ara') ? 'ara' : '' });
           return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
