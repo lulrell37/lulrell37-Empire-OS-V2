@@ -139,6 +139,7 @@
   BV.totalOf = function (lines) { return lines.reduce(function (n, l) { return n + (l.variant ? l.variant.price * l.q : 0); }, 0); };
 
   // ---- the cart panel, on every page with a cart button
+  BV.closeCart = function () {};
   if (!document.querySelector || !document.body || !document.addEventListener) return;
   document.addEventListener('click', function (e) {
     var a = !canKeep && e.target && e.target.closest && e.target.closest('a[href]');
@@ -201,7 +202,7 @@
   };
   BV.soon = function () { // the one step that waits for the Stripe key, said plainly
     var s = el('div', 'soon-box'); s.appendChild(el('strong', null, 'Checkout opening soon'));
-    var p = el('p', null, "Card payment isn't set up yet, so nothing can be charged or ordered today. "), a = el('a', null, 'Join the list'); a.href = './#drop'; p.appendChild(a); p.appendChild(document.createTextNode(" and you'll know the day it opens."));
+    var p = el('p', null, "Card payment isn't set up yet, so nothing can be charged or ordered today. "), a = el('a', null, 'Join the list'); a.href = './#drop'; a.addEventListener('click', function () { BV.closeCart(); }); p.appendChild(a); p.appendChild(document.createTextNode(" and you'll know the day it opens."));
     s.appendChild(p); return s;
   };
   function draw() {

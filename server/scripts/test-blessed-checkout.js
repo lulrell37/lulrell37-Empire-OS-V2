@@ -53,7 +53,7 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
   // ---- the address: named when missing, tidy when right
   assert.deepStrictEqual(S.addressOf(SHIP), { first_name: 'Jay', last_name: 'Van Doe', email: 'jay@x.co', phone: '', country: 'US', region: 'MD', address1: '1 Main St', address2: 'Apt 2', city: 'Waldorf', zip: '20601' });
   assert.deepStrictEqual((await fails((async () => S.addressOf(null))())).fields, ['name', 'email', 'address1', 'city', 'state', 'zip']);
-  for (const [k, v] of [['name', 'Jay'], ['email', 'jay@x'], ['email', 'a b@x.co'], ['state', 'ZZ'], ['state', 'Ontario'], ['zip', '2060'], ['zip', 'K1A 0B1'], ['city', ''], ['address1', ' ']]) assert.deepStrictEqual((await fails((async () => S.addressOf({ ...SHIP, [k]: v }))())).fields, [k], `${k} ${v}`);
+  for (const [k, v] of [['name', 'Jay'], ['email', 'jay@x'], ['email', 'a b@x.co'], ['email', 'joe@gmail.com,'], ['state', 'ZZ'], ['state', 'Ontario'], ['zip', '2060'], ['zip', 'K1A 0B1'], ['city', ''], ['address1', ' ']]) assert.deepStrictEqual((await fails((async () => S.addressOf({ ...SHIP, [k]: v }))())).fields, [k], `${k} ${v}`);
   assert.strictEqual(S.addressOf({ ...SHIP, zip: '20601-1234' }).zip, '20601-1234');
 
   // ---- the cart: our prices, the exact variant of the exact product, nothing that isn't for sale
@@ -73,7 +73,7 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
 
   // ---- no key, a test key, a publishable key, junk, or a hidden shop: it stops at "opening soon", nothing asked of Stripe, nothing saved
   const go = (extra) => S.startCheckout({ items: CART, ship: SHIP, total: 8509, attempt: 'A1b2C3d4E5f6G7h8', ...extra }, 'https://s.test/blessed/');
-  for (const [k, why] of [[undefined, /no Stripe key saved yet/], ['', /no Stripe key/], [`sk_test_${'a'.repeat(24)}`, /TEST key/], [`pk_live_${'a'.repeat(24)}`, /publishable/], ['hello', /doesn't look like/]]) {
+  for (const [k, why] of [[undefined, /no Stripe key saved yet/], ['', /no Stripe key/], [`sk_test_${'a'.repeat(24)}`, /TEST key/], [`pk_live_${'a'.repeat(24)}`, /publishable/], [`rk_live_${'a'.repeat(24)}`, /restricted/], ['hello', /doesn't look like/]]) {
     if (k === undefined) delete settings.stripe_secret_key; else settings.stripe_secret_key = k;
     assert.match((await S.checkoutState()).why, why); const e = await fails(go()); assert.ok(e.soon && e.status === 503 && /opening soon/i.test(e.message));
   }
@@ -136,8 +136,12 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
   assert.strictEqual(step('canceled', 1), 'canceled'); for (const st of ['pending', 'on-hold', 'cost-calculation']) assert.deepStrictEqual([step(st), step(st, 1)], ['ask', 'wait'], st);
   for (const st of ['sending-to-production', '', 'something new']) assert.strictEqual(step(st), 'wait', st);
 
+  // Money given back while Printify was down: never made. (Data only.)
+  assert.deepStrictEqual([{ latest_charge: { refunded: true } }, { latest_charge: { amount_refunded: 100 } }, { latest_charge: { disputed: true } }, { latest_charge: { refunded: false, amount_refunded: 0, disputed: false } }, { latest_charge: 'ch_1' }, null].map(S.givenBack), [true, true, true, false, false, false]);
+
   // ---- a flood of tries is turned away, and the addresses of old unsettled ones aren't kept for good
-  settings.blessed_orders = JSON.stringify(Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`bv-flood${i}`, { at: Date.now(), state: 'paying' }]))); assert.strictEqual((await fails(go())).status, 503);
+  settings.blessed_orders = JSON.stringify(Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`bv-flood${i}`, { at: Date.now(), state: 'paying' }]))); assert.strictEqual((await fails(go())).status, 503);
+  settings.blessed_orders = JSON.stringify(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`bv-same${i}`, { at: Date.now(), state: 'paying', ship: { email: 'JAY@x.co' } }]))); assert.strictEqual((await fails(go())).status, 429);
   settings.blessed_orders = JSON.stringify({ a: { at: 1, state: 'refused', ship: SHIP, total: 5 }, b: { at: Date.now(), state: 'refused', ship: SHIP } }); await S.resume(); assert.ok(!orders().a.ship && orders().a.total === 5 && orders().b.ship); settings.blessed_orders = '{}';
 
   // ---- an unreadable list of orders is never read as empty: no payment page is opened on top of it

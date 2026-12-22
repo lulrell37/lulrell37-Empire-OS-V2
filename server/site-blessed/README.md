@@ -49,7 +49,7 @@ nothing is charged, saved or ordered. The publishable key has a slot but Stripe'
 webhook (`<server>/blessed/api/stripe-webhook`, `checkout.session.completed`, optional: it only makes it faster) and a look every 5 minutes
 all lead to the same question. Then ONE order goes to Printify with the exact variants and the address, is sent to production, and its
 number is written on the Stripe payment. It counts as being made only when Printify's own status says so (`follow`); a declined card on his
-Printify account, a bad address or a cancel there is told to him. Printify refuses the same order number twice, so a retry never prints twice. What fails is
+Printify account, a bad address or a cancel there is told to him, and a sale he refunds in Stripe before it is made is stopped. Printify refuses the same order number twice, so a retry never prints twice. What fails is
 tried again by itself and he is told; a refused order (a bad address) is his to place or refund. Orders: `app_settings.blessed_orders`,
 listed by `[BLESSED_SHOP]`; a checkout nobody paid is dropped with its address. US only; no sales tax is added.
 Printify shop: `app_settings.blessed_printify_shop`, else 27648841 (where his shirts are).

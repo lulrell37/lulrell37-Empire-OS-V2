@@ -29,7 +29,7 @@ async function page(script, search, answer, extra = {}) {
   const m = {}, window = { fetch, addEventListener() {}, crypto: require('crypto').webcrypto, localStorage: { setItem: (k, v) => { m[k] = String(v); }, getItem: (k) => (k in m ? m[k] : null), removeItem: (k) => { delete m[k]; } } };
   if (extra.cart) m.bv_cart = JSON.stringify(extra.cart);
   const location = { search, hash: '', href: '' };
-  vm.runInNewContext(`${read('shop.js')}\n${read(script)}`, { document, window, location, setTimeout, Uint8Array });
+  vm.runInNewContext(`${read('shop.js')}\n${read(script)}`, { document, window, location, setTimeout: (f) => setTimeout(f, 0), Uint8Array });
   const BV = window.BV; let opened = 0; BV.openCart = () => { opened++; };
   await tick(); return { q, calls, document, BV, location, cart: () => copy(BV.cart.lines()), opened: () => opened };
 }
@@ -88,6 +88,9 @@ const btn = (root, c, t) => root.all((x) => x.tag === 'button' && x.classList.co
   const open = await co(shop(true, { 'api/quote': { subtotal: 4998, shipping: 715, total: 5713, checkout: true }, 'api/checkout': { url: 'https://checkout.stripe.com.evil.example/x' } }), cart);
   assert.ok(!btn(open.pay, 'btn'), 'no pay button before the address and the full total'); open.form.fire('submit'); await tick(); const pay = btn(open.pay, 'btn'); assert.strictEqual(pay.textContent, 'Pay $57.13'); pay.fire('click'); await tick(); assert.strictEqual(open.location.href, '', 'only Stripe\'s own address is ever opened'); assert.strictEqual(open.calls[2].body.total, 5713); assert.match(open.calls[2].body.attempt, /^[a-f0-9]{32}$/);
   open.form.fire('input'); assert.ok(!btn(open.pay, 'btn') && /Add your address/.test(open.totals.textContent), 'a changed address needs its own shipping cost');
+  // An unpaid return leaves a working cart on the page: a change redraws it, and Pay is never left hanging.
+  const late = await co(shop(true, { 'api/quote': { subtotal: 4998, shipping: 715, total: 5713, checkout: true }, 'api/order': { order: 'x', paid: false } }), cart, '?order=bv-aaaaaaaaaaaaaaaaaaaa'); for (let i = 0; i < 12; i++) await tick();
+  assert.match(late.q['.co-done'].textContent, /hasn't gone through/); late.form.fire('submit'); await tick(); const stalePay = btn(late.pay, 'btn'); assert.ok(stalePay); late.BV.cart.set(v.product, v.id, 3); assert.match(late.q['.co-totals'].textContent, /Items\$74\.97ShippingAdd your address/); stalePay.fire('click'); await tick(); assert.ok(!late.calls.some((c) => c.u === 'api/checkout'));
   let reads = 0; const sold = await co((u) => (u === 'api/products' ? { items: reads++ ? [{ ...copy(basic), variants: basic.variants.slice(1) }] : [copy(basic)], checkout: true } : { status: 400, error: 'Something in your cart is no longer available.', gone: {} }), cart); sold.form.fire('submit'); await tick(); await tick(); assert.strictEqual(reads, 2); assert.match(sold.q['.co-wait'].textContent + sold.q['.co-lines'].textContent, /isn't available any more[\s\S]*No longer available/, 'sold out meanwhile: the page says which');
   const none = await co(shop(false), []); assert.match(none.q['.co-wait'].textContent, /Your cart is empty/);
   // Back from Stripe: not paid is said as not paid, and the cart stays.

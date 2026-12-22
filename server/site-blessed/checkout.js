@@ -6,7 +6,7 @@
   if (!BV || !form) return;
   var el = BV.el, money = BV.money, one = function (q) { return document.querySelector(q); };
   var grid = one('.co-grid'), wait = one('.co-wait'), done = one('.co-done'), linesBox = one('.co-lines'), totals = one('.co-totals'), pay = one('.co-pay'), msg = form.querySelector('.msg'), go = form.querySelector('button[type="submit"]');
-  var shop = null, quote = null, sent = 0;
+  var shop = null, quote = null, sent = 0, shopping = false; // shopping: the cart and form are on the page (not only a result)
   function api(path, body) {
     return window.fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok && !j.error) return j; var e = new Error(j.error || 'Something went wrong. Try again in a minute.'); e.info = j; throw e; });
@@ -31,6 +31,7 @@
     if (!quote) { pay.appendChild(el('p', 'cart-look', "Fill in where it ships first. Then you'll see the full total and pay by card on Stripe's secure page.")); return; }
     var b = el('button', 'btn', 'Pay ' + money(quote.total)), m = el('p', 'msg'), attempt = fresh(); b.type = 'button'; m.setAttribute('role', 'status');
     b.addEventListener('click', function () {
+      if (!quote) { draw(); return; }
       b.disabled = true; m.textContent = "Opening Stripe's secure payment page…";
       api('api/checkout', { items: asked(), ship: quote.ship, total: quote.total, attempt: attempt }).then(function (j) {
         if (!/^https:\/\/checkout\.stripe\.com\//.test(String(j.url || ''))) throw new Error("We couldn't open the payment page. Nothing was charged.");
@@ -60,7 +61,7 @@
   // The address or the cart changed after the shipping was worked out: that number no longer counts.
   function stale() { sent++; go.disabled = false; if (msg.textContent === 'Getting the shipping cost…') msg.textContent = ''; if (quote) { quote = null; draw(); } }
   form.addEventListener('input', stale); form.addEventListener('change', stale);
-  BV.cart.watch(function () { sent++; go.disabled = false; quote = null; if (shop && done.hidden) draw(); });
+  BV.cart.watch(function () { sent++; go.disabled = false; quote = null; if (shop && shopping) draw(); });
 
   // Back from Stripe with an order number: the server asks Stripe, and only then is it called paid.
   var order = (String(location.search || '').match(/[?&]order=(bv-[A-Za-z0-9]{16,40})(?:&|$)/) || [])[1];
@@ -85,11 +86,11 @@
     }).catch(function (e) { done.textContent = ''; done.appendChild(el('h2', null, "We couldn't check your payment this second")); done.appendChild(el('p', null, "If you paid, it's safe: we check every payment with Stripe by ourselves. Don't pay again; reload this page in a minute. Your order number is " + order + '.')); });
   }
   function begin() {
-    BV.load().then(function (s) { shop = s; draw(); }).catch(function () {
+    BV.load().then(function (s) { shop = s; shopping = true; draw(); }).catch(function () {
       wait.hidden = false; wait.textContent = "We couldn't load your cart just now. It's safe. ";
       var b = el('button', 'btn ghost', 'Try again'); b.type = 'button'; b.addEventListener('click', begin); wait.appendChild(b);
     });
   }
   if (order) result(0); else begin();
-  window.addEventListener('pageshow', function (e) { if (e.persisted && shop && done.hidden) draw(); }); // Back from Stripe: a live Pay button again
+  window.addEventListener('pageshow', function (e) { if (e.persisted && shop && shopping) draw(); }); // Back from Stripe: a live Pay button again
 })();

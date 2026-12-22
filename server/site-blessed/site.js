@@ -187,6 +187,8 @@
       if (sec.hidden && drop) { e.preventDefault(); drop.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
   });
+  var moved = false;
+  ['wheel', 'touchmove', 'keydown'].forEach(function (k) { window.addEventListener(k, function () { moved = true; }, { passive: true }); });
   BV.load().then(function (shop) {
     var items = shop.items;
     if (!items.length) { noShop(); return; }
@@ -213,8 +215,10 @@
       coll.hidden = false; each('a.to-collections', function (a) { a.hidden = false; });
     }
     sec.hidden = false;
-    // Come here from another page through a link to the shop: it wasn't on the page yet when the browser looked for it.
-    var want = /^#(shop|collections)/.test(location.hash || '') && document.getElementById(location.hash.slice(1));
-    if (want) want.scrollIntoView();
+    // Come here from another page through a link to a part of this one: the shop just pushed everything under it down (or was the part
+    // asked for), so go there again, unless the visitor is already scrolling.
+    var want = /^#[a-z][\w-]*$/.test(location.hash || '') && location.hash !== '#top' && document.getElementById(location.hash.slice(1));
+    var land = function () { if (want && !moved) want.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    land(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(land); // the lettering loading late moves the lines again
   }).catch(noShop); // no shop yet: the page stands without it
 })();
