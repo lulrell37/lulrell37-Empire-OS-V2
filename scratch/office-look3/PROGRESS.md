@@ -79,7 +79,11 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   New in `interior.js`: a room's `well` (a hole in its ceiling; the floor above shows through it), `band` (a border let in), and a floor's `over`
   (pieces that belong to the ceiling, `venues.js`). A hanging piece's `y` is its lowest point (mlVault: the banners).
   Test: `test-mall.mjs`. Pictures: `node venue-views.mjs <views.json> out.jpg`.
-- NEXT: Empire University (worldPlan centre -440,-230), then port and factories, Lakeside, Fort Empire, the beach.
+- **Empire University, OUTSIDE built 2026-12-22** (area `university`): gate, Founders Hall with its clock tower, library, science hall with observatory and
+  glasshouse, two residence halls, quad, car park, College Avenue. Plan `src/universityPlan.js`, ground and planting `src/university.js`, models
+  `tools/city/university.py` (its FS/FN/FE, LS/LN/LE, SS/SS1/SN/SE, HS0/HE lists are the window places the insides must match; floors 4.35 up, hall 3.35).
+  NEXT: the insides (`universityIn.js`, like `schools.js`; new furniture in `tools/interiors/university.py`), then degrees and dorm life.
+- After it: port and factories, Lakeside, Fort Empire, the beach.
 - Seen, for later (mall): the street lamp by the pylon overlaps its sign; mirrors reflect the sky photo, not the room.
 - Seen, for later: two dark slabs at the kerb by the north junctions N0/N1; Wayne Manor's hedges and lamp posts are plain blocks; the far skyline
   towers are plain boxes; street palms' fronds go blocky up close.

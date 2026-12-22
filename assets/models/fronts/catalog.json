@@ -810,10 +810,10 @@
       18.625,
       50.39
     ],
-    "triangles": 483394,
-    "lodTriangles": 104388,
-    "bytes": 19322304,
-    "lodBytes": 6622860,
+    "triangles": 530464,
+    "lodTriangles": 114744,
+    "bytes": 21326192,
+    "lodBytes": 7008444,
     "description": "westgate mall",
     "anchors": {
       "origin": [
@@ -904,6 +904,90 @@
         0,
         0,
         0
+      ]
+    }
+  },
+  "pz_bench": {
+    "file": "pz_bench.glb",
+    "lod": "pz_bench_lod.glb",
+    "size": [
+      1.84,
+      0.906,
+      0.668
+    ],
+    "triangles": 25420,
+    "lodTriangles": 5592,
+    "bytes": 1251696,
+    "lodBytes": 195364,
+    "description": "park bench",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pz_bikes": {
+    "file": "pz_bikes.glb",
+    "lod": "pz_bikes_lod.glb",
+    "size": [
+      3.5,
+      0.824,
+      0.72
+    ],
+    "triangles": 4216,
+    "lodTriangles": 926,
+    "bytes": 99428,
+    "lodBytes": 30840,
+    "description": "bike rack",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pz_bin": {
+    "file": "pz_bin.glb",
+    "lod": "pz_bin_lod.glb",
+    "size": [
+      1.3,
+      1.201,
+      0.62
+    ],
+    "triangles": 12868,
+    "lodTriangles": 2830,
+    "bytes": 1362980,
+    "lodBytes": 166532,
+    "description": "litter and recycling",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pz_planter": {
+    "file": "pz_planter.glb",
+    "lod": "pz_planter_lod.glb",
+    "size": [
+      2.44,
+      1.602,
+      2.361
+    ],
+    "triangles": 18168,
+    "lodTriangles": 3996,
+    "bytes": 1064632,
+    "lodBytes": 279896,
+    "description": "stone planter",
+    "anchors": {
+      "origin": [
+        -0.0275,
+        0.0,
+        0.0031
       ]
     }
   },
@@ -1093,6 +1177,174 @@
         0.0,
         0.0,
         -1.561
+      ]
+    }
+  },
+  "uni_board": {
+    "file": "uni_board.glb",
+    "lod": "uni_board_lod.glb",
+    "size": [
+      2.6,
+      2.568,
+      0.865
+    ],
+    "triangles": 8864,
+    "lodTriangles": 1949,
+    "bytes": 1671368,
+    "lodBytes": 309792,
+    "description": "Empire University: notice board",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "uni_founders": {
+    "file": "uni_founders.glb",
+    "lod": "uni_founders_lod.glb",
+    "size": [
+      52.82,
+      37.01,
+      25.278
+    ],
+    "triangles": 186809,
+    "lodTriangles": 41096,
+    "bytes": 7938032,
+    "lodBytes": 2720020,
+    "description": "Empire University: Founders Hall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "uni_gate": {
+    "file": "uni_gate.glb",
+    "lod": "uni_gate_lod.glb",
+    "size": [
+      26.769,
+      7.306,
+      6.307
+    ],
+    "triangles": 21380,
+    "lodTriangles": 4703,
+    "bytes": 1663528,
+    "lodBytes": 304764,
+    "description": "Empire University: the main gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "uni_hall": {
+    "file": "uni_hall.glb",
+    "lod": "uni_hall_lod.glb",
+    "size": [
+      40.82,
+      18.9,
+      15.62
+    ],
+    "triangles": 103923,
+    "lodTriangles": 22863,
+    "bytes": 4656436,
+    "lodBytes": 1642316,
+    "description": "Empire University: a residence hall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "uni_lamp": {
+    "file": "uni_lamp.glb",
+    "lod": "uni_lamp_lod.glb",
+    "size": [
+      0.902,
+      3.732,
+      0.48
+    ],
+    "triangles": 1230,
+    "lodTriangles": 269,
+    "bytes": 348952,
+    "lodBytes": 54828,
+    "description": "Empire University: campus lamp",
+    "anchors": {
+      "origin": [
+        -0.211,
+        0.0,
+        -0.0
+      ]
+    }
+  },
+  "uni_library": {
+    "file": "uni_library.glb",
+    "lod": "uni_library_lod.glb",
+    "size": [
+      40.82,
+      29.76,
+      26.595
+    ],
+    "triangles": 108875,
+    "lodTriangles": 23952,
+    "bytes": 4785524,
+    "lodBytes": 1602648,
+    "description": "Empire University: the library",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "uni_science": {
+    "file": "uni_science.glb",
+    "lod": "uni_science_lod.glb",
+    "size": [
+      44.32,
+      19.513,
+      20.28
+    ],
+    "triangles": 186762,
+    "lodTriangles": 36710,
+    "bytes": 8027844,
+    "lodBytes": 2208248,
+    "description": "Empire University: the science hall and observatory",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "uni_sphere": {
+    "file": "uni_sphere.glb",
+    "lod": "uni_sphere_lod.glb",
+    "size": [
+      6.84,
+      4.584,
+      6.84
+    ],
+    "triangles": 10148,
+    "lodTriangles": 2231,
+    "bytes": 744080,
+    "lodBytes": 130540,
+    "description": "Empire University: the armillary sphere",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },

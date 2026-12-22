@@ -15,13 +15,47 @@ export function laptop(color) {
   scr.position.set(0, .011, .125); scr.rotation.x = -Math.PI / 2; lid.add(scr);
   g.position.set(0, .36, .3); g.rotation.x = .25; return g;
 }
-// A clipboard with a sheet, held flat against the chest (A.R.A. on her rounds).
-export function clipboard() {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(.24, .32, .012), new THREE.MeshStandardMaterial({ color: 0x8a5a35, roughness: .6 })));
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(.2, .26), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: .9 })); paper.position.z = .007; g.add(paper);
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(.09, .03, .02), new THREE.MeshStandardMaterial({ color: 0xc0c4c8, metalness: .8, roughness: .3 })); clip.position.set(0, .15, .012); g.add(clip);
-  return g;
+// A.R.A.'s tablet on her rounds (owner, 2026-12-22: "i think ara has a cli board, lets chage that to a talet"): an 11-inch slate,
+// 178 x 248 mm and 6 mm thick, rounded aluminium shell, black glass edge to edge, a lit screen with the floor's check-ins, the
+// camera on the back. Its middle is the group's origin, the screen faces +z, its top is +y. holdTablet puts it in her hands.
+function slab(w, h, r, d, bev) {
+  const s = new THREE.Shape(), x = w / 2 - bev, y = h / 2 - bev;
+  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2);
+  s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 10 }); g.translate(0, 0, -(d - 2 * bev) / 2); return g;
+}
+function tabletScreen() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 728; const x = c.getContext('2d');
+  const bg = x.createLinearGradient(0, 0, 0, 728); bg.addColorStop(0, '#1b1426'); bg.addColorStop(1, '#0c0f18'); x.fillStyle = bg; x.fillRect(0, 0, 512, 728);
+  const rr = (a, b, w, h, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); }, t = (s, a, b, f, k = '#f2ecf6', al = 'left') => { x.fillStyle = k; x.font = f; x.textAlign = al; x.fillText(s, a, b); };
+  t('EMPIRE', 28, 34, '600 16px sans-serif', '#a99bb8'); rr(448, 21, 34, 15, 4, '#a99bb8'); rr(451, 24, 24, 9, 2, '#1b1426');
+  t('Floor check-ins', 28, 88, '700 38px sans-serif'); t('Today', 30, 118, '400 20px sans-serif', '#a99bb8');
+  [['J.A.R.V.I.S.', 'Builds', '#5ec8ff', 1], ['S.E.L.E.N.E.', 'Design', '#ff8fc4', 1], ['A.T.L.A.S.', 'Money', '#7fe0a0', 1], ['S.C.R.I.B.E.', 'Scripts', '#ffc96b', 0], ['R.O.G.U.E.', 'Video', '#ff7a6b', 0], ['W.I.R.E.', 'News', '#b79bff', 0]].forEach(([n, r, k, ok], i) => {
+    const y = 142 + i * 78; rr(24, y, 464, 66, 14, 'rgba(255,255,255,.07)'); x.fillStyle = k; x.beginPath(); x.arc(60, y + 33, 18, 0, 7); x.fill();
+    t(n, 94, y + 30, '600 22px sans-serif'); t(r, 94, y + 53, '400 17px sans-serif', '#a99bb8');
+    x.lineWidth = 3; x.strokeStyle = ok ? '#7fe0a0' : '#5b5168'; x.beginPath(); x.arc(452, y + 33, 14, 0, 7); x.stroke(); if (ok) { x.beginPath(); x.moveTo(445, y + 33); x.lineTo(450, y + 39); x.lineTo(460, y + 27); x.stroke(); } });
+  rr(24, 624, 464, 76, 18, '#b23a78'); t('Next desk', 256, 671, '700 27px sans-serif', '#fff', 'center');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
+}
+export function tablet() {
+  const g = new THREE.Group(); g.name = 'araTablet'; const alu = new THREE.MeshStandardMaterial({ color: 0x8d9097, metalness: .85, roughness: .34 }), glass = new THREE.MeshStandardMaterial({ color: 0x07080a, roughness: .08, metalness: .1 });
+  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  add(slab(.178, .248, .014, .006, .0016), alu); add(slab(.1745, .2445, .0135, .0008, 0), glass, 0, 0, .0031);
+  const scr = add(new THREE.PlaneGeometry(.1625, .231), new THREE.MeshBasicMaterial({ map: tabletScreen(), color: 0xd8d8d8, toneMapped: false }), 0, 0, .0038); scr.name = 'tabletScreen';
+  add(slab(.024, .024, .006, .002, .0005), alu, .07, .105, -.0036); const lens = add(new THREE.CylinderGeometry(.0075, .0075, .0012, 20), glass, .07, .105, -.005); lens.rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(.018, .0014, .0026), alu, .06, .1243, 0); return g;
+}
+// How she holds it: the left forearm out under it, the right hand over the glass, tapping now and then; it also plays while she walks.
+export function tabletHold(t, moving) {
+  const tap = moving ? 0 : Math.max(0, Math.sin(t * 5)) * (Math.sin(t * .9) > 0 ? 1 : 0);
+  return { w: 1, headPitch: moving ? .1 : .26, L: { u: [.14, -.93, .24], l: [-.42, .16, .88] }, R: moving ? null : { u: [.16, -.9, .3], l: [-.5, .66 - .1 * tap, .8] } };
+}
+// lays the tablet on the hand under it (the photo body's own left hand; a plain figure gets the same place by measure)
+const _h = new THREE.Vector3();
+export function holdTablet(tab, fig) {
+  const b = fig.userData.rigged, m = b && b.active, hand = m && m.bones && m.plusX && m.bones['hand_' + (m.plusX === 'l' ? 'r' : 'l')];
+  if (hand) { hand.getWorldPosition(_h); fig.worldToLocal(_h); tab.position.set(_h.x + .075, _h.y + .092, _h.z + .085); } else tab.position.set(-.06, 1.12, .36);
+  tab.rotation.set(-1.02, Math.PI, 0, 'YXZ');   // the screen up and back to her eyes, its top away from her
 }
 
 const WHO = {

@@ -166,7 +166,8 @@ export class RiggedBody{
     if(p.act&&ACTS[p.act]&&(s.phase==='stand')){this._act(m,p.act,p.actN||0,dt);return;}
     if(m.upperA){m.upperA.fadeOut(.25);m.upperA=null;}if(m.actKey){m.actKey=null;m.actN=null;}
     const want=!!p.sit;
-    this.gest=!p.moving&&!want&&s.phase==='stand'&&p.gesture&&p.gesture.w>0?p.gesture:null;if(!this.gest){this.group.position.y=0;this.group.rotation.y=0;}
+    this.gest=!p.moving&&!want&&s.phase==='stand'&&p.gesture&&p.gesture.w>0?p.gesture:p.hold&&!want&&s.phase==='stand'?p.hold:null;   // hold: something carried, standing or walking
+    if(!this.gest){this.group.position.y=0;this.group.rotation.y=0;}
     if(want&&s.phase==='stand'){s.phase='sitIn';this._play(m,CLIP.sitIn,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitIn)||{duration:1}).duration;}
     else if(!want&&(s.phase==='sit'||s.phase==='sitIn')){s.phase='sitOut';this._play(m,CLIP.sitOut,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitOut)||{duration:1}).duration;}
     if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);this._tick(m,dt);return;}}

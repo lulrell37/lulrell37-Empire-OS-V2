@@ -55,7 +55,7 @@ allows HUD, Content, Laboratory, Leads, Analytics, Settings, Command): **The Stu
 Tower, pink marquee, `world.js` block -44,-44) → Content; **Stephanie's lab** (under the mansion) → Laboratory, from her
 dialogue; **S.C.O.U.T. and P.U.L.S.E.** walk downtown with laptops (`walkers.js`) → Leads / Analytics from theirs; the
 phone's **Settings** has an Empire OS settings button. **The office** is Empire Tower as before. **A.R.A.** sometimes does
-rounds of the office floor with a clipboard instead of a break (`sendRounds`, `main.js`). No Ledger or Almanac buildings.
+rounds of the office floor with a tablet in her hands instead of a break (`sendRounds`, `main.js`; `tablet` / `holdTablet`, `walkers.js`; a clipboard until 2026-12-22). No Ledger or Almanac buildings.
 The **HUD** is the phone's Empire app. **tarellbempire.com** is its own app on the phone (`app_site`), and the phone's
 Browser and the computer in his house (`home.js` `pc`) open his browser **full screen** over the game: a start page of bookmarks and an address bar that stays on top (`openBrowser` / `openWeb`, never straight to the site, owner 2026-12-13); a site that
 refuses to be framed opens in the app's own browser (`{type:'openUrl'}` → `WebBrowser`). In a plain browser (no app) a

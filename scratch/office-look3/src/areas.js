@@ -25,6 +25,8 @@ export const AREAS={
   airport:   {name:'Empire International', sub:'The airport · terminal, gates, the runway',box:[-780,104,-236,318],entry:{x:-515,z:269,yaw:Math.PI},color:'#c9b8ff'},
   // out past the airport on the Beltway (2026-12-22, westgatePlan.js): he comes in on the forecourt in front of the doors
   westgate:  {name:'Westgate',      sub:'Westgate Mall · shops, food court, cinema', box:[-1150,-90,-925,112],entry:{x:-1030,z:9,yaw:Math.PI},color:'#f0a3c2'},
+  // between downtown and the chapel's hill (2026-12-22, universityPlan.js): he comes in at the main gate, looking up the quad
+  university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-92],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
 };
@@ -53,6 +55,9 @@ export const EXITS=[
   {area:'airport',to:'suburbs',x:-630,z:314,go:[-630,310.5],label:'⇣ THE SUBURBS'},
   {area:'city',to:'westgate',x:-172.5,z:0,go:[-169.5,0],label:'⇠ WESTGATE MALL'},
   {area:'westgate',to:'city',x:-929,z:17.5,go:[-932.5,17.5],label:'⇢ EMPIRE CITY'},
+  {area:'city',to:'university',x:-162,z:-92,go:[-160,-92],label:'⇠ EMPIRE UNIVERSITY'},
+  {area:'university',to:'city',x:-329,z:-104,go:[-332.5,-104],label:'⇢ EMPIRE CITY'},
+  {area:'university',to:'chapel',x:-521,z:-104,go:[-517.5,-104],label:"⇠ ABRAHAM'S CHAPEL"},
   {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},
   {area:'empirewood',to:'city',x:-1129,z:-760,go:[-1125,-760],label:'⇠ EMPIRE CITY'},

@@ -476,7 +476,7 @@ S.T.E.P.H.A.N.I.E. manufactures and sells the robot butlers: her lab's robotics 
   nowhere in `src/`.
 - [DONE] **Real touch**: hugs, kisses, dances, high fives put hands on the other body; hands go onto fixtures (`contact.js`
   two-bone IK; `test-touch.mjs`). [PARTLY] "Extend to every remaining action" ongoing.
-- [DONE] A.R.A. sometimes does office rounds with a clipboard (`main.js` `sendRounds`).
+- [DONE] A.R.A. sometimes does office rounds with a tablet she holds and taps (`main.js` `sendRounds`, `walkers.js` `tablet`; was a clipboard, "lets chage that to a talet", 2026-12-22; not published yet).
 
 ## 7. Social and romance
 
@@ -592,7 +592,7 @@ hospital, schools). Counted there.
 
 - [NOT STARTED] City Living / Get Together: festivals and street events, karaoke, clubs / crews with rules and hangouts,
   apartment neighbours and noise, social-media career and phone apps.
-- [NOT STARTED] Discover University / High School Years: university with degrees and dorms, high school days, prom.
+- [STARTED] Discover University / High School Years: the campus's outside and grounds are built (2026-12-22, not published); the insides, degrees and dorms are next; high school days and prom not started.
 - [NOT STARTED] Hobbies: painting, instruments (songs he composes), pottery, knitting, photography, gaming, streaming.
 - [NOT STARTED] **Art and galleries**: painting skill (easel, canvases improving with skill; abstract / portrait / landscape /
   street art), sell and commission, downtown gallery and museum (openings, buy art for homes), hang art in build mode, sculpture,
@@ -718,7 +718,7 @@ Build in this order, each finished and tested, all of it played by him, never a 
    the back, one in hand, both seen on the body), 1 melee, throwables, fists. Items tab: masks, hats, glasses, bags, food, med kits. The rest lives in the car's
    trunk, home, or the gun shop's locker. Aim L2 / fire R2, reload, recoil, cover, holster, own sounds and flashes. Gun store + range (Empire Arms), ammo,
    attachments. Real detailed models. Hangs on the inventory (build that first).
-2. [NOT STARTED] **People you face.** Look at anyone: Greet / Taunt / Calm down / Rob (gun or fist out). By who they are they chat, laugh, shove back, fight, freeze,
+2. [NOT STARTED] **People you face.** ("I don't want the NPC interaction to change what's there already, just add to it": every action, menu and conversation stays exactly as it is.) Look at anyone: Greet / Taunt / Calm down / Rob (gun or fist out). By who they are they chat, laugh, shove back, fight, freeze,
    hand it over, run, or draw their own. A gun out or a mask on makes people nervous, a shop more so. They remember him, and talk.
 3. [NOT STARTED] **Witnesses.** No crime is known until somebody sees it or a camera / alarm catches it. A witness takes out the phone and calls: he sees it
    happening and can talk them down, scare them or leave. Self-defence isn't a crime.

@@ -952,6 +952,142 @@ export const FRONTS_GLB={
   },
   "tris": 55120
  },
+ "uni_board": {
+  "url": "assets/models/fronts/uni_board.glb",
+  "lod": "assets/models/fronts/uni_board_lod.glb",
+  "size": [
+   2.6,
+   2.568,
+   0.865
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8864
+ },
+ "uni_founders": {
+  "url": "assets/models/fronts/uni_founders.glb",
+  "lod": "assets/models/fronts/uni_founders_lod.glb",
+  "size": [
+   52.82,
+   37.01,
+   25.278
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 186809
+ },
+ "uni_gate": {
+  "url": "assets/models/fronts/uni_gate.glb",
+  "lod": "assets/models/fronts/uni_gate_lod.glb",
+  "size": [
+   26.769,
+   7.306,
+   6.307
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 21380
+ },
+ "uni_hall": {
+  "url": "assets/models/fronts/uni_hall.glb",
+  "lod": "assets/models/fronts/uni_hall_lod.glb",
+  "size": [
+   40.82,
+   18.9,
+   15.62
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 103923
+ },
+ "uni_lamp": {
+  "url": "assets/models/fronts/uni_lamp.glb",
+  "lod": "assets/models/fronts/uni_lamp_lod.glb",
+  "size": [
+   0.902,
+   3.732,
+   0.48
+  ],
+  "anchors": {
+   "origin": [
+    -0.211,
+    0,
+    0
+   ]
+  },
+  "tris": 1230
+ },
+ "uni_library": {
+  "url": "assets/models/fronts/uni_library.glb",
+  "lod": "assets/models/fronts/uni_library_lod.glb",
+  "size": [
+   40.82,
+   29.76,
+   26.595
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 108875
+ },
+ "uni_science": {
+  "url": "assets/models/fronts/uni_science.glb",
+  "lod": "assets/models/fronts/uni_science_lod.glb",
+  "size": [
+   44.32,
+   19.513,
+   20.28
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 186762
+ },
+ "uni_sphere": {
+  "url": "assets/models/fronts/uni_sphere.glb",
+  "lod": "assets/models/fronts/uni_sphere_lod.glb",
+  "size": [
+   6.84,
+   4.584,
+   6.84
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 10148
+ },
  "volleyball_net": {
   "url": "assets/models/fronts/volleyball_net.glb",
   "lod": "assets/models/fronts/volleyball_net_lod.glb",
