@@ -35,7 +35,7 @@ await E('window.__game.pause(true);localStorage.clear();1');
 {const r=await J(`g.setMode('home');await steps(1);g.drive.toggle();return {driving:g.drive.driving}`);ok(!r.driving,'indoors there is no car');}
 
 // ---- a patrol with Batman
-{const r=await J(`await go('wayne');g.walkTo(2260,-166);for(let i=0;i<400;i++){g.step(1/15);if(i%10===9)await wait(5);const k=[...document.querySelectorAll('#dlg button')].find(q=>/Knock/.test(q.textContent));if(k)k.click();if(g.knock().state('wayne').in)break;}   // knock first: he opens the door
+{const r=await J(`g.setMode('city');for(let i=0;i<60&&g.area!=='gotham';i++){g.travel('wayne');await steps(10);await wait(60);}for(let i=0;i<100;i++){g.step(.1);if(i%5===4)await wait(30);}g.walkTo(2260,-166);for(let i=0;i<400;i++){g.step(1/15);if(i%10===9)await wait(5);const k=[...document.querySelectorAll('#dlg button')].find(q=>/Knock/.test(q.textContent));if(k)k.click();if(g.knock().state('wayne').in)break;}   // knock first: he opens the door
   for(let i=0;i<40;i++){g.step(.1);if(i%10===9)await wait(5);}const bm=g.places.byId('batman');g.talkToActor(bm);for(let i=0;i<200&&!(g.dlg&&(dl()||[]).some(x=>/patrol/.test(x)));i++){g.step(.1);if(i%10==9)await wait(5);}const o=dl();return {o}`);
   ok(r.o&&r.o.some(x=>/patrol with Batman/.test(x))&&/Goodbye/.test(r.o.at(-1)),'Batman at Wayne Manor: "Go on patrol with Batman" is in his dialogue: '+(r.o||[]).join(' / '));}
 {const r=await J(`click('patrol with Batman');for(let i=0;i<120&&!(g.side.patrol&&g.side.patrol.call);i++){g.step(.1);await wait(40);}const p=g.side.patrol;
