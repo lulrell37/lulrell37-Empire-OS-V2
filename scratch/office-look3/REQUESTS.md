@@ -111,6 +111,16 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
   - He confirmed (2026-12-22): that is Jackie; the hairstyle changes, the right-arm sleeve tattoo and her curvy figure stay. Don't
     rebuild her yet: people come later, the foundation (places, homes, systems) first. He has a clearer picture for when we do.
 
+## 0g. His car hits something invisible (owner, 2026-12-22)
+
+"as I start to drive it's like I hit an invisible something and my car gets damaged and I can't drive forward." Find what it hits, fix it.
+- [FIXED 2026-12-22] Cause: his car was parked in Flagler Street's only driving lane (the first home spot, 68,-52.5, is in the lane, and
+  parking took the first free spot, lanes included). Traffic went round it; the moment he moved off, his car stopped counting as an
+  obstacle and the 12 m bus mid-pass swung back into his lane right in front of him: he hit its back over and over. Now: a car that has
+  started passing finishes the pass (traffic.js goRound), his car is brought to and left at a kerb spot when there is one (traffic.js
+  kerbSpot / inLane, drive.js summon + getOut "Pulled in to the kerb"), and a car of his already sitting in a lane is moved to the kerb
+  while he's away from it (drive.tidy). `node test-car-pullaway.mjs`.
+
 ## 0f. The world layout (owner, 2026-12-22; plan in `src/worldPlan.js`, pictures in Drive "World plan v3")
 
 "I don't want it to be a straight road to the right… Latveria can not be next to the wealthy part… that river is too straight…

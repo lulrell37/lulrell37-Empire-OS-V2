@@ -133,6 +133,19 @@ export class Traffic{
     for(const k of this.keepClear){let a=null,b=null;for(let s=e.s0;s<=e.s1;s+=.5){const p=e.line.at(s);if(Math.hypot(p[0]-k.x,p[1]-k.z)<k.reach){const n=s;if(a===null)a=n;b=n;}}
       if(a!==null){let best=a,bd=1e9;for(let s=a;s<=b;s+=.5){const p=e.line.at(s),d=Math.hypot(p[0]-k.x,p[1]-k.z);if(d<bd){bd=d;best=s;}}v.push([best-k.r,best+k.r]);}}
     if(!v.length)v=null;L.set(e.id,v);return v;}
+  // a free kerbside parking spot near (x, z), in a street's parking lane (owner, 2026-12-22: his car was left in the only driving lane
+  // of Flagler Street, traffic went round it, and the bus pulling back in was right in front of him when he drove off). Nearest first;
+  // free(x,z,yaw) is the caller's own fit test (his car against walls); never on another parked car or a kept-clear door.
+  kerbSpot(x,z,r=18,free=null,len=4.6){let best=null,bd=r;
+    for(const e of this.edges){if(!(e.t.park>0))continue;const bb=e.bb2||(e.bb2=bbox(e.line.p));if(x<bb[0]-r-8||x>bb[2]+r+8||z<bb[1]-r-8||z>bb[3]+r+8)continue;
+      const off=e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2;
+      for(const side of [1,-1])for(let s=e.s0+6;s<=e.s1-6;s+=1){const p=this.pose(e,side,s,off),d=Math.hypot(p.x-x,p.z-z);if(d>=bd)continue;
+        if(this.parked.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<len+.8)||this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<(q.len||4.6)/2+len/2+.5))continue;
+        if(this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+len/2+.6))continue;if(free&&!free(p.x,p.z,p.yaw))continue;bd=d;best={x:p.x,z:p.z,yaw:p.yaw};}}
+    return best;}
+  // is (x, z) in a driving lane (not the parking lane, not off the road)?
+  inLane(x,z){for(const e of this.edges){const bb=e.bb2||(e.bb2=bbox(e.line.p));if(x<bb[0]-14||x>bb[2]+14||z<bb[1]-14||z>bb[3]+14)continue;const w=e.t.median/2+e.t.lanes*e.t.lw;
+      for(let s=e.s0;s<=e.s1;s+=1){const p=e.line.at(s);if(Math.hypot(p[0]-x,p[1]-z)<w-.3)return true;}}return false;}
   parkAround(){if(!this.useParked||!this.focus)return;const keep=new Set();
     for(const e of this.nearEdges(this.radius)){if(!(e.t.park>0))continue;keep.add(e.id);if(this.parkedOn.has(e.id))continue;const list=[];
       for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>(e.quiet?.14:.5))continue;   // suburb families park in their drives
@@ -264,7 +277,8 @@ export class Traffic{
   halfW(c){return this.hwOf?this.hwOf(c):c.kind==='bus'?1.28:c.len>7?1.2:c.len>5?1.02:.95;}
   // a car left standing in the lane (his): after a few seconds the driver checks nobody is coming and eases round it, by as much as it
   // takes from where it really stands, on the right if there's room by the kerb, else on the left
-  goRound(c,dt){const w=this.halfW(c);let b=null,k=null;if(!c.path)for(const q of this.blockers){if(!q.car||!q.still||Math.abs(q.x-c.x)>24||Math.abs(q.z-c.z)>24)continue;const m=this.seen(c,q);
+  goRound(c,dt){const w=this.halfW(c);let b=null,k=null;const mid=c.roundTo||Math.abs(c.round||0)>.3;   // mid-pass: finish it, whatever he does
+    if(!c.path)for(const q of this.blockers){if(!q.car||!(q.still||mid)||Math.abs(q.x-c.x)>24||Math.abs(q.z-c.z)>24)continue;const m=this.seen(c,q);
         if(m.f>-(c.len/2+m.hl+1)&&m.f<c.len/2+m.hl+10&&(c.roundTo||Math.abs(m.l-(c.round||0)+(c.shift||0))<m.ext+w+.1)){b=q;k=m;break;}}
     const was=c.round||0;
     if(!b){c.waitT=0;c.roundTo=0;if(Math.abs(was)<.7||c.path)c.ask=null;   // still half over there: they go on holding back until he's home

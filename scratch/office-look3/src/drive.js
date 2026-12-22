@@ -67,6 +67,11 @@ export class Drive{
   topSpeed(who){const m=this.sim(),c=m&&m.car(who);return c&&CARS[c.model]?Math.min(CARS[c.model].speed,CAR.maxF*1.6):CAR.maxF;}
   meshFor(id){const paint=this.paintOf(id);let m=this.meshes[id];if(m&&m.userData.paint!==paint){m.removeFromParent();m=null;}
     if(!m){m=carMesh(paint);m.visible=false;this.h.scene.add(m);this.meshes[id]=m;}return m;}
+  // a parked car of his left in a driving lane (an old save, the first home spot) is moved in to the kerb nearby (owner, 2026-12-22).
+  // Only while he's away from it, so it never jumps while he walks up to it.
+  tidy(){if(this.driving||!this.h.inLane||!this.h.kerb)return false;const c=this.parked(),{P}=this.h;if(!c||c.garage||c.area!==this.h.area()||!this.h.inLane(c.x,c.z))return false;
+    if(P&&Math.hypot(P.x-c.x,P.z-c.z)<6)return false;const f=this.free(),k=this.h.kerb(c.x,c.z,(x,z,y)=>fits(x,z,y,f),12);if(!k)return false;
+    this.put(this.who,{...c,x:k.x,z:k.z,yaw:k.yaw});this.stand=null;return true;}
   parked(){const c=this.raw(this.who);return c&&isFinite(c.x)&&isFinite(c.z)?c:null;}
   // the life sim's tap menu (lifeplay.js carMenu: Drive / lock / unlock) gets in through here: he is already beside it
   enterParked(){const {P,toast}=this.h;if(this.driving)return true;const who=this.who;
@@ -88,7 +93,7 @@ export class Drive{
     if(c&&c.area===this.h.area()&&Math.hypot(c.x-P.x,c.z-P.z)<70&&fits(c.x,c.z,c.yaw,free)){
       if(Math.hypot(c.x-P.x,c.z-P.z)<3.2){this.getIn(c);return true;}
       const [dx,dz]=exitSpot(c,free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||c))){toast('Walking to your car…');return true;}}
-    const sp=parkSpot(P.x,P.z,P.yaw,free);if(!sp){toast("No room for the car here. Try a street.");return false;}
+    const sp=(this.h.kerb&&this.h.kerb(P.x,P.z,(x,z,y)=>fits(x,z,y,free)))||parkSpot(P.x,P.z,P.yaw,free);if(!sp){toast("No room for the car here. Try a street.");return false;}
     this.getIn({...sp,area:this.h.area()},true);return true;}
   getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
     P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;
@@ -96,11 +101,14 @@ export class Drive{
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
   getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car;this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
     if(P.act&&P.act.drive)P.act=null;
+    // stopped in a driving lane: it pulls in to the kerb close by, so traffic isn't left going round it (owner, 2026-12-22)
+    let pulled=false;if(this.h.inLane&&this.h.kerb&&this.h.inLane(c.x,c.z)){const f=this.free(),k=this.h.kerb(c.x,c.z,(x,z,y)=>fits(x,z,y,f),12);
+      if(k){c.x=k.x;c.z=k.z;c.yaw=k.yaw;pulled=true;}}
     if(!keepP){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;P.yaw=c.yaw;}
     this.put(this.owner||this.who,{x:c.x,z:c.z,yaw:c.yaw,area:this.areaFor(c)});this.show(false);
     // he steps out and pushes the door shut beside it
     if(!keepP&&this.h.act){P.yaw=Math.atan2(c.x-P.x,c.z-P.z);this.h.act('use',1.2);}
-    if(!quiet)toast('Parked. 🚗 Car takes you back to it.');return true;}
+    if(!quiet)toast(pulled?'Pulled in to the kerb and parked. 🚗 Car takes you back to it.':'Parked. 🚗 Car takes you back to it.');return true;}
   // across an area edge in the car: the loading screen (main.js driveAcross), then the car is on the same road on the far side,
   // heading away from the edge, still moving. A trip that fails leaves him parked on this side.
   cross(e){const {P}=this.h,v=this.car.v;this.crossing=true;this.path=null;this.car.v=0;
