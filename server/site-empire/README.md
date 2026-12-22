@@ -63,3 +63,9 @@ seawall, and `building()` / `fillBlock()` for the ordinary blocks: shopfronts, s
 `tour3d.js` places the 13 landmarks (each its own architecture: Art Deco tower, Gothic church, Greek-temple invest, corner
 bank, triumphal arch…), the plaza, mall, square, park and greens, the waterfront park and piers, and runs the camera (a close-up
 looks at a building's front from whichever side keeps the Empire Tower out of the way). Never add a stock shape: model it.
+
+**2026-12-22, job #517: Marketplace is switched off for now** (his call). `marketplace.html` stays, unlinked and `noindex`: no
+menu, footer, card, button or map place leads to it or names it, and `gen.py` skips it on a rebuild (`HIDDEN`). The test walks the
+site from Home and fails if any link, label or map building brings it back. To switch it on again: take it out of `HIDDEN`, drop
+the `noindex` line, add its link to the Shop group in `menu.html`, and change that test. "Deals" (a market hall on the 3D map) is a
+different page and stays.

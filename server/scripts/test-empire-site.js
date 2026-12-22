@@ -67,10 +67,83 @@ for (const f of pages) {
   assert.ok(!/name="phone"|tel:|\(\d{3}\)\s*\d{3}-\d{4}|\b\d{3}-\d{3}-\d{4}\b/.test(html), `${f} has no phone number or phone field`);
   const nav = html.match(/<nav>[\s\S]*?<\/nav>/)[0];
   for (const p of ['charity.html', 'church.html', 'invest.html']) assert.ok(nav.includes(`href="${p}"`), `${f}: ${p} is in the top nav`);
-  assert.ok(!html.includes('href="marketplace.html"'), `${f} doesn't link the hidden Marketplace page`);
   assert.ok(!/join the empire/i.test(html), `${f}: no Join the Empire button was built`);
 }
-assert.ok(fs.existsSync(path.join(ROOT, 'marketplace.html')), 'the Marketplace page itself stays');
+// Job #517 (owner, 2026-12-22): Marketplace is switched off for now. The file stays, but nothing
+// links to it or lists it: no menu, footer, card, button, map place or script.
+// marketTraces(html): anything a visitor could click to reach it (any attribute, any way of writing
+// the address), and any link, button, heading, list or menu entry named for it. Plain text about other
+// people's marketplaces ("sell on Amazon's marketplace") and links to other sites are fine.
+const PAGE_REF = /^(?:\.{0,2}\/)*(?:empire\/)?marketplace(?:\.html)?\/?(?:[?#].*)?$/i;
+const JS_REF = /['"`](?:\.{0,2}\/)*(?:empire\/)?marketplace(?:\.html)?\/?(?:[?#][^'"`]*)?['"`]|['"`](?:the |empire )?market\s?place['"`]/i;
+function marketTraces(html) {
+  const out = [];
+  for (const [, tag, body] of html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)) {
+    for (const m of body.matchAll(/([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
+      const v = String(m[2] ?? m[3] ?? m[4]).replace(/&#x27;|&#39;/g, "'").trim();
+      if (/^(?:https?:)?\/\//i.test(v) && !/^(?:https?:)?\/\/[^/]*(?:tarellbempire|replit\.app)/i.test(v)) continue;
+      if (PAGE_REF.test(v.replace(/^(?:https?:)?\/\/[^/]+/i, '')) || (/^on/i.test(m[1]) && JS_REF.test(v))) out.push(`<${tag} ${m[1]}="${v}">`);
+    }
+  }
+  for (const [, tag, inner] of html.matchAll(/<(a|button|h[1-6]|li|option|summary|label)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const text = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/^(?:the |our |empire |visit |shop |go to |open |browse )*market\s?place\W*$/i.test(text)) out.push(`<${tag}>${text}`);
+  }
+  return out;
+}
+for (const f of pages.filter((x) => x !== 'marketplace.html')) {
+  assert.deepStrictEqual(marketTraces(fs.readFileSync(path.join(ROOT, f), 'utf8')), [], `${f} still leads to the Marketplace page or lists it`);
+}
+{
+  const own = fs.readFileSync(path.join(ROOT, 'marketplace.html'), 'utf8');
+  assert.ok(own.includes('<meta name="robots" content="noindex">'), 'search engines are told not to list the switched-off page');
+  assert.ok(!/<(nav|footer)[\s\S]*?marketplace[\s\S]*?<\/\1>/i.test(own), 'its own menu and footer do not name it either');
+  for (const f of pages.filter((x) => x !== 'marketplace.html')) assert.ok(!/name="robots"/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} can still be found by search engines`);
+  for (const f of fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'))) assert.ok(!JS_REF.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} leads to the Marketplace page`);
+  const menu = fs.readFileSync(path.join(ROOT, 'menu.html'), 'utf8');
+  assert.match(menu, /<h3>Shop<\/h3><a href="empire-merch\.html">Empire Merch<\/a><a href="deals\.html">Deals<\/a><\/div>/, 'the Shop group keeps its other two pages');
+  // Every other page is still listed on "All pages": only Marketplace is missing.
+  const listed = new Set([...menu.matchAll(/href="([^"]+)"/g)].map((m) => (m[1] === './' ? 'index.html' : m[1])));
+  assert.deepStrictEqual(pages.filter((f) => !listed.has(f)), ['marketplace.html'], 'All pages lists everything except Marketplace');
+  // The check itself: what it must catch …
+  for (const bad of ['<a href="marketplace.html">x</a>', "<a href='marketplace'>x</a>", '<a href=./marketplace.html#top>x</a>', '<a href="/empire/marketplace/">x</a>',
+    '<a href="https://tarellbempire.com/marketplace">x</a>', '<button onclick="location.href=\'marketplace.html\'">x</button>', '<div data-href="marketplace.html">x</div>',
+    '<h3>Marketplace</h3>', '<a class="card" href="deals.html"><span>Empire Marketplace</span></a>', '<button>Visit the Market place →</button>']) assert.ok(marketTraces(bad).length, `caught: ${bad}`);
+  assert.ok(JS_REF.test("{ id: 'market', href: 'marketplace.html' }") && JS_REF.test("name: 'Marketplace'"), 'a map place for it is caught');
+  // … and what it must leave alone.
+  for (const ok of ['<p>Sell on Amazon\'s marketplace.</p>', '<a href="https://www.facebook.com/marketplace/">Facebook</a>', '<h2>Demystify the stock market</h2>',
+    '<li>List it on a marketplace like Etsy or eBay</li>', '<a href="deals.html">Deals</a>', '<a href="empire-merch.html">Empire Store</a>']) assert.deepStrictEqual(marketTraces(ok), [], `left alone: ${ok}`);
+  assert.ok(!JS_REF.test("sign(k, 'Deals', 10) // market stalls"), 'the Deals building is not Marketplace');
+}
+{
+  // The script that rebuilds the pages from Canva must not bring it back: run it on a tiny design
+  // whose Home and Map both say "Marketplace".
+  const { spawnSync } = require('child_process');
+  const os = require('os');
+  if (spawnSync('python3', ['--version']).status !== 0) console.log('NOT CHECKED HERE: the Canva rebuild script (no python3 on this machine)');
+  else {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canva-'));
+    const src = path.join(__dirname, '..', '..', 'scripts', 'canva-site');
+    const el = (text, y) => ({ type: 'text', text, x: 100, y, w: 300, h: 50, size: 30, font: 'Inter', color: '#fff', align: 'left', bold: false, italic: false });
+    const page = (idx, title, els = []) => ({ idx, title, pid: `P${idx}`, canva_page: idx + 1, sections: [{ h: 768, els }] });
+    const names = ['Marketplace', 'marketplace', 'Deals'];
+    fs.writeFileSync(path.join(dir, 'pages.json'), JSON.stringify([page(0, 'The Empire', names.map((n, i) => el(n, 150 + i * 90))), page(1, 'Menu'), page(2, 'Empire Map', names.map((n, i) => el(n, 150 + i * 90))), page(3, 'deals'), page(4, 'marketplace', [el('Empire Marketplace', 200)]), page(5, 'Something new')]));
+    fs.writeFileSync(path.join(dir, 'media_plan.json'), '{}');
+    for (const d of ['web', 'vid']) fs.mkdirSync(path.join(dir, d));
+    for (const f of ['style.css', 'app.js']) fs.copyFileSync(path.join(src, f), path.join(dir, f));
+    const r = spawnSync('python3', [path.join(src, 'gen.py')], { cwd: dir, encoding: 'utf8', env: { ...process.env, OUT: path.join(dir, 'site') } });
+    assert.strictEqual(r.status, 0, `the rebuild script runs: ${r.stderr}`);
+    const read = (f) => fs.readFileSync(path.join(dir, 'site', f), 'utf8');
+    for (const f of ['index.html', 'menu.html', 'empire-map.html', 'deals.html', 'something-new.html']) {
+      assert.deepStrictEqual(marketTraces(read(f)), [], `a rebuild puts Marketplace back on ${f}`);
+      assert.ok(!read(f).includes('name="robots"'), `a rebuild hides ${f} from search`);
+    }
+    assert.ok(read('marketplace.html').includes('<meta name="robots" content="noindex">'), 'a rebuild keeps the page, unlisted');
+    for (const f of ['index.html', 'menu.html', 'empire-map.html']) assert.ok(read(f).includes('href="deals.html"'), `a rebuild still links Deals on ${f}`);
+    assert.ok(read('menu.html').includes('href="something-new.html"'), 'a rebuild still lists other new pages under More');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 // The mishearing must not exist anywhere in the repo.
 {
   const { execSync } = require('child_process');
@@ -171,6 +244,22 @@ const srv = app.listen(0, async () => {
     r = await fetch(`${base}/favicon.ico`); assert.strictEqual(r.status, 200);
     r = await fetch(`${base}/style.css`); assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /css/);
     r = await fetch(`${base}/no-such-page`); assert.strictEqual(r.status, 404);
+    // Walk the served site from Home the way a visitor (or a search engine) would: every page is reached, Marketplace never.
+    {
+      const seen = new Set(); const queue = [`${base}/`];
+      while (queue.length) {
+        const url = queue.shift(); if (seen.has(url)) continue; seen.add(url);
+        const res = await fetch(url); assert.strictEqual(res.status, 200, url);
+        if (!/html/.test(res.headers.get('content-type'))) continue;
+        for (const [, h] of (await res.text()).replace(/<link\b[^>]*>/g, '').matchAll(/href=["']([^"'#]+)/g)) {
+          const u = new URL(h, url); u.hash = '';
+          if (u.href.startsWith(`${base}/`)) queue.push(u.href);
+        }
+      }
+      assert.ok(![...seen].some((u) => /marketplace/i.test(u)), 'no path of clicks from Home reaches Marketplace');
+      assert.strictEqual(seen.size, pages.length - 1, 'every other page is still reachable from Home');
+      r = await fetch(`${base}/marketplace`); assert.strictEqual(r.status, 200, 'the page file still opens by its own address');
+    }
     r = await fetch(`${base}/../package.json`); assert.notStrictEqual(r.status, 200);
     for (const old of ['let-s-do-business', 'let-s-do-business.html', 'let-s-do-business/']) {
       r = await fetch(`${base}/${old}`, { redirect: 'manual' });
