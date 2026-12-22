@@ -269,6 +269,13 @@ function sameDesign(title, match) {
   return !left.replace(/\b(heads?|with|an?|the)\b/g, ' ').trim();
 }
 const colorRe = (c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/gr[ae]y/i, 'gr[ae]y')}\\b`, 'i');
+// "Black Tee Gray Head": the color right in front of "head" is the head's, whatever color the shirt is.
+const headColor = (t) => { const m = String(t || '').match(/\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|gold|purple|orange|yellow)\s+heads?\b/i); return m ? m[1].toLowerCase().replace('grey', 'gray') : ''; };
+// The product with only some of its colors for sale.
+function onlyColors(p, colors) {
+  const off = new Set(shape(p).variants.filter((v) => !colors.includes(v.color)).map((v) => v.id));
+  return { ...p, variants: p.variants.map((v) => (off.has(Number(v.id)) ? { ...v, is_enabled: false } : v)) };
+}
 // The looks a product brings to a card: one per color, with its back print.
 const looksOf = (p, back = '') => { const s = shape(p); return !s ? [] : (s.colors.length ? s.colors : ['']).map((c) => `${String(c).toLowerCase()}|${back}`); };
 // Printify products belonging to a shirt: its exact ids if listed, else titles holding every match word.
@@ -290,17 +297,19 @@ function productsFor(sh, all) {
     if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt')) continue;
     const backs = Array.isArray(sh.backPrint) ? sh.backPrint : [];
     const worn = backs.length ? ((shape(p) || {}).colors || []) : []; // "Basic Gray Tee" on a gray shirt names the shirt, not its print
-    const back = backs.find((c) => colorRe(c).test(p.title) && !worn.some((w) => colorRe(c).test(w))) || '';
+    const head = headColor(p.title);
+    const back = backs.find((c) => (head ? colorRe(c).test(head) : colorRe(c).test(p.title) && !worn.some((w) => colorRe(c).test(w)))) || '';
     // By name; or "Blessed Visionary Black Tee Gray Head", the way his Basic Tees are titled, where the head says which shirt it is.
     const named = hasAll(p.title, sh.match) && sameDesign(p.title, sh.match), byHead = back && /\bheads?\b/i.test(p.title) && sameDesign(p.title, []);
     if (!named && !byHead) continue;
     // Next to shirts sold by their back print, one whose title doesn't say its own (or names one he hasn't) gets its own card with its own
     // photos: never sold here as one of the others, or as a plain one.
     if (backs.length && !back && (/\b(heads?|prints?)\b/i.test(p.title) || [...out.values()].some((x) => x.back))) continue;
-    const looks = looksOf(p, back);
-    if (looks.some((l) => taken.has(l))) continue;
-    looks.forEach((l) => taken.add(l));
-    out.set(String(p.id), { p, back });
+    const looks = looksOf(p, back), fresh = looks.filter((l) => !taken.has(l));
+    // One product with White and Black both on, when Black with that print is here already: it brings the White (job #523).
+    if (fresh.length < looks.length && !(back && fresh.length)) continue;
+    fresh.forEach((l) => taken.add(l));
+    out.set(String(p.id), { p: fresh.length < looks.length ? onlyColors(p, shape(p).colors.filter((c) => fresh.includes(`${c.toLowerCase()}|${back}`))) : p, back });
   }
   return [...out.values()];
 }
@@ -365,7 +374,7 @@ function unlisted(shirts, all) {
   for (const p of all) {
     if (used.has(String(p.id)) || !isBlessed(p)) continue;
     const kind = kindOf(p);
-    const k = designKey(p.title) || (kind === 'shirt' ? '' : kind); // "Blessed Visionary Black Hoodie" can only be the hoodie
+    const k = designKey(p.title).replace(/\bheads?\b/, (w) => `${headColor(p.title)} ${w}`.trim()) || (kind === 'shirt' ? '' : kind); // "Blessed Visionary Black Hoodie" can only be the hoodie
     if (!k) continue; // the title names no design ("Blessed Visionary Black Tee"): never guessed, listed for him in notShown
     let g = `${kind}|${k}`;
     const looks = looksOf(p); // same design name AND same color as one already on that card: its own card, so both can be bought
@@ -526,7 +535,7 @@ function linesOf(cart, items) {
     if (!item) throw refuse(400, 'Something in your cart is no longer available. Take it out and try again.', { gone: { from, variant: id } });
     if (!Number.isInteger(n) || n < 1) throw refuse(400, 'That quantity isn\'t right.');
     const v = item.variants.find((x) => x.id === id && String(x.product) === from), k = `${from}:${id}`;
-    const line = out.get(k) || { product: from, variant: id, qty: 0, price: v.price, name: [item.title, v.color, v.back ? `${v.back} back print` : '', v.size].filter(Boolean).join(' · '), image: v.image || item.images[0] || '' };
+    const line = out.get(k) || { product: from, variant: id, qty: 0, price: v.price, name: [item.title, v.color, v.back ? `${v.back} back print` : '', v.size].filter(Boolean).join(' · '), image: v.image || ((item.colors || []).length < 2 && (item.backs || []).length < 2 && item.images[0]) || '' };
     line.qty += n;
     if (line.qty > MAX_QTY) throw refuse(400, `Up to ${MAX_QTY} of the same one per order.`);
     out.set(k, line);
