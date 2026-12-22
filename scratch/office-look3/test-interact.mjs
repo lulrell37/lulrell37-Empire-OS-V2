@@ -1,3 +1,4 @@
+import fs from 'fs';
 // node test-interact.mjs : what a tap does (owner, 2026-12-13: "I click the top of the bed, it doesn't work… the bathrooms don't
 // work… the tasks stay open at the top… the residents that walk by, I can't click on them"; and the computer opens his browser).
 // Checked the safe way (AGENTS.md rule 5): ?q=low, a small window, state through window.__game, a memory watchdog.
@@ -5,7 +6,8 @@ import {launch,pageUrl} from './lib.mjs';import os from 'os';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const W=640,H=360;const b=await launch({w:W,h:H,port:9481});
 // memory watchdog: the machine must keep at least 1.2 GB free, or the run stops before it takes the session down
-const dog=setInterval(()=>{if(os.freemem()<1.2e9){console.log('FAIL memory watchdog: under 1.2 GB free, stopping');b.close();process.exit(2);}},1000);dog.unref();
+const availMB=()=>{try{const m=/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo','utf8'));return m?+m[1]/1024:os.freemem()/1048576;}catch(e){return os.freemem()/1048576;}};   // available, not just free
+const dog=setInterval(()=>{if(availMB()<(+process.env.LOOK3_GUARD_MB||1000)){console.log('FAIL memory watchdog: too little memory available, stopping');b.close();process.exit(2);}},1000);dog.unref();
 const E=b.ev;const J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game;${js}})())`));
 ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=10&capture=1'),'page loads (q=low, 640x360), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
 await E('window.__game.pause(true);localStorage.clear();1');

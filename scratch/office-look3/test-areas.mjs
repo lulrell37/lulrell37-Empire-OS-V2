@@ -14,7 +14,7 @@ const E=b.ev,J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});})()`);
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,suburbs,empirewood,chapel,latveria','five areas: '+IDS.join(', '));
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,suburbs,empirewood,chapel,gotham,latveria','six areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
 let s=await shown();ok(s.area==='city'&&s.v.city&&!s.v.suburbs&&!s.v.empirewood&&!s.v.chapel&&!s.v.latveria,'starts in the city with only the city drawn '+JSON.stringify(s.v));
@@ -25,7 +25,7 @@ const leak=a=>J(`const bad=[];const box=new g.scene.children[0].constructor();g.
 ok((await leak('city')).length===0,'no mesh of another area is drawn in the city');
 // the shared world (ground, river, far skyline) is not in any area; the city's own buildings are
 // ---- 2 nothing can be walked between areas
-const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[-560,-449],[391,-1],[540,-88]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
+const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[-560,-449],[391,-1],[540,-88],[2260,-148]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
 ok(walks.every(x=>!x),'no walking route between any two areas (nav walls on every border)');
 const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([k,a])=>[k,n.at(a.entry.x,a.entry.z)||!!n.nearest(a.entry.x,a.entry.z,3)])`);
 for(const [k,v] of entries)ok(v,`${k}: its entrance is on open ground`);
@@ -41,7 +41,7 @@ const mid=await J(`const e=document.getElementById('areaLoad');return {shown:get
 ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
 if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
 for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-const SPOTS={suburbs:[64,142.6],empirewood:[391,-1],chapel:[-560,-449],latveria:[540,-88],city:[25,-9]};
+const SPOTS={suburbs:[64,142.6],empirewood:[391,-1],chapel:[-560,-449],gotham:[2260,-148],latveria:[540,-88],city:[25,-9]};
 for(const id of ['suburbs','empirewood','chapel','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);
@@ -69,9 +69,9 @@ const other=await J(`return g.interactables().filter(i=>g.areaAt(i.x,i.z)!==g.ar
 await J(`const e=g.interactables().find(i=>i.k==='exit'&&i.to==='suburbs');g.walkTo(e.go[0],e.go[1],()=>g.act('exit',e));return 1`);
 await JA(`for(let i=0;i<800&&g.area==='city';i++){g.step(.1);if(g.busy)await new Promise(r=>setTimeout(r,30));}for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 {const w=await J(`return {hp:g.health&&g.health.of?g.health.of(g.P):null,P:{hp:g.P.hp,down:g.P.downT,fly:!!g.P.fly},x:+g.P.x.toFixed(1),z:+g.P.z.toFixed(1),path:(g.P.path||[]).length}`);ok((await at()).area==='suburbs','walking onto the bridge sign travels to the suburbs '+JSON.stringify(w));}
-// back home and in: the Batcave is under Empire Hills, the lab too
-await go('cave');let c=await at();ok(c.mode==='cave'&&c.area==='empirewood','the Batcave is in Empire Hills (loading screen from elsewhere)');
-await go('wayne');c=await at();ok(c.mode==='city'&&c.area==='empirewood','up to Wayne Manor without a loading screen (same area)');
+// back home and in: the Batcave is under Wayne Manor above Gotham (2026-12-22), the lab under the mansion in Empire Hills
+await go('cave');let c=await at();ok(c.mode==='cave'&&c.area==='gotham','the Batcave is in Gotham Heights (loading screen from elsewhere)');
+await go('wayne');c=await at();ok(c.mode==='city'&&c.area==='gotham','up to Wayne Manor without a loading screen (same area)');
 // the phone's Map lists every area and travels from it
 const mp=await J(`g.ui.openPhone('map');const L=[...document.querySelectorAll('#phone [data-go]')].map(d=>d.dataset.go);return L`);
 ok(['tower','home','wayne','chapel','latveria'].every(k=>mp.includes(k)),'the phone has a Map with every area: '+mp.join(','));

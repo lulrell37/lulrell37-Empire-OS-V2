@@ -13,9 +13,11 @@ import * as THREE from 'three';
 export const AREAS={
   city:      {name:'Empire City',   sub:'Downtown · Empire Tower · The Studio',  box:[-200,-200,200,100], entry:{x:25,z:-9,yaw:Math.PI},    color:'#d4a017'},   // on the pavement (was z -3, mid-lane on the boulevard: arriving downtown put him in traffic, owner 2026-12-18)
   suburbs:   {name:'The Suburbs',   sub:'Your house · Dion\'s house · the park',  box:[-200,100,200,320],  entry:{x:64,z:142.6,yaw:Math.PI}, color:'#7fd3ff'},
-  empirewood:{name:'Empire Hills',   sub:'Wayne Manor · S.T.E.P.H.A.N.I.E.\'s mansion',box:[200,-430,475,330],entry:{x:391,z:-1,yaw:Math.PI/2},color:'#ff69b4'},
+  empirewood:{name:'Empire Hills',   sub:'S.T.E.P.H.A.N.I.E.\'s mansion · the estates',box:[200,-430,475,330],entry:{x:391,z:-1,yaw:Math.PI/2},color:'#ff69b4'},
   // its own lot north-west of the city since 2026-12-22 (places_a.js CHAPEL_SHIFT; the old strip by the estates is Empire Hills' road in)
   chapel:    {name:"Abraham's Chapel",sub:'The chapel on the hill',               box:[-640,-520,-480,-350],entry:{x:-560,z:-449,yaw:0},          color:'#f2e6c8'},
+  // Wayne Manor on the wooded hills above Gotham, the Batcave under it (2026-12-22, places_a.js WAYNE_SHIFT; Gotham itself is still to build)
+  gotham:    {name:'Gotham Heights', sub:'Wayne Manor · the Batcave',               box:[2180,-260,2340,-60],entry:{x:2260,z:-148,yaw:Math.PI},color:'#9aa3c7'},
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[475,-430,760,330],  entry:{x:540,z:-88,yaw:Math.PI},   color:'#8fd18f'},
 };
 export const AREA_IDS=Object.keys(AREAS);
@@ -26,7 +28,7 @@ const inBox=(b,x,z)=>x>=b[0]&&x<b[2]&&z>=b[1]&&z<b[3];
 export function areaAt(x,z){for(const id of AREA_IDS)if(inBox(AREAS[id].box,x,z))return id;return null;}
 // the area a game position is in: the office is in the city, the homes in the suburbs, the Batcave and the lab under Empire Hills
 export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
-  if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave'||m==='lab')return 'empirewood';
+  if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';if(m==='lab')return 'empirewood';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
 export const BORDERS=[[-200,99,200,102],[199,-450,202,350],[474,-450,477,350]];   // past the walking map's ends (z -440..340; the chapel's lot is walled in world.js)
@@ -40,6 +42,7 @@ export const EXITS=[
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},
   {area:'empirewood',to:'city',x:206,z:0,go:[208,0],label:'⇠ EMPIRE CITY'},
   {area:'empirewood',to:'latveria',x:469,z:0,go:[467,0],label:'⇢ LATVERIA'},
+  {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
   {area:'latveria',to:'empirewood',x:481,z:0,go:[483,0],label:'⇠ EMPIRE HILLS'},
 ];
 

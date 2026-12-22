@@ -23,18 +23,18 @@ for(const [pid,actor] of [['chapel','abraham'],['wayne','batman'],['mansion','st
   const r=await J(`const p=g.places.places['${pid}'],a=g.places.byId('${actor}'),n=g.world.nav;const d=p.doorstep,en=g.AREAS[g.areaAt(d.x,d.z)].entry;return {doorOpen:n.at(d.x,d.z),toDoor:!!n.path(en.x,en.z,d.x,d.z),inOpen:n.at(p.inside.x,p.inside.z),toInside:!!n.path(d.x,d.z,p.inside.x,p.inside.z),actorOpen:n.at(a.x,a.z)||[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[0,2.5],[2.5,0],[-2.5,0],[0,-2.5]].some(([dx,dz])=>n.at(a.x+dx,a.z+dz)&&!!n.path(d.x,d.z,a.x+dx,a.z+dz)),toActor:!!n.path(d.x,d.z,a.x,a.z)||[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[0,2.5],[2.5,0],[-2.5,0],[0,-2.5]].some(([dx,dz])=>n.at(a.x+dx,a.z+dz)&&!!n.path(d.x,d.z,a.x+dx,a.z+dz))}`);
   ok(r.doorOpen&&r.toDoor,`${pid}: doorstep is open ground and there is a walking route from its area's entrance`);ok(r.inOpen&&r.toInside,`${pid}: you can walk in through the door to the inside`);ok(r.actorOpen&&r.toActor,`${pid}: ${actor} can be walked up to (on open floor or right next to them)`);}
 // real walk: from the plaza to Wayne Manor's door, with the game stepping, takes a sensible time
-await J(`g.P.x=391;g.P.z=-1;g.P.path=null;g.snapCam();return 1`);
+await J(`g.P.x=2260;g.P.z=-148;g.P.path=null;g.snapCam();return 1`);   // Gotham Heights' entrance (2026-12-22)
 const walked=await J(`const d=g.places.places.wayne.doorstep;g.walkTo(d.x,d.z);let t=0;for(let i=0;i<3000&&g.P.path;i++){g.step(.1);t+=.1}return {t,x:g.P.x,z:g.P.z,left:!!g.P.path}`);
-ok(!walked.left&&Math.hypot(walked.x-356,walked.z+56)<2,`actually walks from the Empire Hills entrance to Wayne Manor's front door (${walked.t.toFixed(0)} s)`);
+ok(!walked.left&&Math.hypot(walked.x-2260,walked.z+152)<2,`actually walks from the Gotham Heights entrance to Wayne Manor's front door (${walked.t.toFixed(0)} s)`);
 // ---- 3 Latveria is set apart from the city, and is a real town + castle
 const lat=await J(`let md=1e9;for(const l of g.world.lots){md=Math.min(md,Math.hypot(Math.max(l.x0-540,0,540-l.x1),0)+0)};const cityEdge=172;return {far:540-cityEdge,houses:g.places.gCity.children.length>3}`);
 ok(lat.far>300,`Latveria is ${lat.far} m beyond the city edge (set apart)`);
 const latMesh=await J(`let tris=0;g.places.gCity.traverse(o=>{if(o.isMesh&&o.geometry.index)tris+=o.geometry.index.count/3});return {tris}`);ok(latMesh.tris>3000,`the new places are built, not empty (${latMesh.tris|0} triangles at ground level)`);
 // ---- 4 inside a building the roof lifts so you can see in; outside it comes back
-await J(`g.P.x=356;g.P.z=-66;g.P.path=null;g.snapCam();for(let i=0;i<3;i++)g.step(.1);return 1`);
+await J(`g.P.x=2260;g.P.z=-162;g.P.path=null;g.snapCam();for(let i=0;i<3;i++)g.step(.1);return 1`);
 if(await J(`return !!g.places.roofs.roof_wayne`)){ // Wayne Manor is an estate now (estates.js, its own building and roof)
 ok(!(await J(`return g.places.roofs.roof_wayne.visible`)),'inside Wayne Manor its roof lifts away');
-await J(`g.P.x=356;g.P.z=-20;g.P.path=null;for(let i=0;i<3;i++)g.step(.1);return 1`);ok(await J(`return g.places.roofs.roof_wayne.visible`),'back outside, the roof is back');}else console.log('SKIP the old Wayne Manor roof check: the manor is an estate model now');
+await J(`g.P.x=2260;g.P.z=-116;g.P.path=null;for(let i=0;i<3;i++)g.step(.1);return 1`);ok(await J(`return g.places.roofs.roof_wayne.visible`),'back outside, the roof is back');}else console.log('SKIP the old Wayne Manor roof check: the manor is an estate model now');
 // ---- 5 Wayne Manor -> clock -> Batcave: walk to the clock and use it, then Batman is there, and back up
 await J(`const p=g.places.places.wayne;g.P.x=p.inside.x;g.P.z=p.inside.z;g.P.path=null;g.snapCam();return 1`);
 const clock=await J(`const it=g.interactables().find(i=>i.k==='clock');return {it,reach:!!g.world.nav.path(g.P.x,g.P.z,it.go[0],it.go[1]),open:g.world.nav.at(it.go[0],it.go[1])}`);ok(clock.it&&clock.reach&&clock.open,'the grandfather clock can be walked to inside the manor');
@@ -47,6 +47,7 @@ await J(`const it=g.interactables().find(i=>i.k==='caveup');g.walkTo(it.go[0],it
 for(let i=0;i<40&&(await E('window.__game.P.mode!=="city"'));i++)await adv(5);
 ok((await E('window.__game.P.mode'))==='city'&&(await E('window.__game.world.ground.visible')),'the glowing pad takes him back up to the manor and the ground returns');
 // ---- 6 Mansion -> hatch -> BIG lab under it
+await J(`g.travel('mansion');return 1`);for(let i=0;i<30&&(await E('window.__game.busy'));i++)await adv(3);await adv(10);   // Wayne Manor is in Gotham Heights now: a loading screen to Empire Hills
 await J(`const p=g.places.places.mansion;g.P.x=p.inside.x;g.P.z=p.inside.z;g.P.path=null;g.snapCam();return 1`);
 const hatch=await J(`const it=g.interactables().find(i=>i.k==='hatch');return {reach:!!g.world.nav.path(g.P.x,g.P.z,it.go[0],it.go[1]),open:g.world.nav.at(it.go[0],it.go[1]),it}`);ok(hatch.reach&&hatch.open,'the hatch down to the lab can be walked to inside the mansion');
 await J(`const it=g.interactables().find(i=>i.k==='hatch');g.walkTo(it.go[0],it.go[1],()=>g.act('hatch'));return 1`);

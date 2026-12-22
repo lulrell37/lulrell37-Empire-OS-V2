@@ -9,12 +9,12 @@ const rect=(x0,z0,x1,z1,h,roof)=>({cx:(x0+x1)/2,cz:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1
 // meshes (upper storeys, roof) that lift off whole, and parts that stand clear of the house (the chapel's tower and porch)
 export const ESTATES={
   chapel:{x0:255-826,z0:15-460,x1:277-826,z1:45-460,eave:7.5,out:3.4,in:.7,hi:'_hc',more:[[246.6-826,7-460,255.6-826,16-460],[262-826,8-460,270-826,12-460]]},   // on its own lot (places_a.js CHAPEL_SHIFT)
-  wayne:{x0:331,z0:-89,x1:381,z1:-59,eave:12.6,out:4.6,in:.7,hi:'_hi'},
+  wayne:{x0:331+1904,z0:-89-96,x1:381+1904,z1:-59-96,eave:12.6,   /* above Gotham since 2026-12-22 (places_a.js WAYNE_SHIFT) */out:4.6,in:.7,hi:'_hi'},
   mansion:{x0:401,z0:19,x1:453,z1:55,eave:7.6,out:3.4,in:.5,hi:'_hv'},
   keep:{x0:521,z0:-151,x1:559,z1:-121,eave:18,out:4.6,in:.7,hi:''}};
 // the castle's curtain wall, and underground: the cave's rock ring, the lab's outer and inner walls
 const CURTAIN={x0:489,z0:-163,x1:591,z1:-95,out:8.5,in:5};
-const CAVE={x0:320,z0:-110,x1:392,z1:-46},LAB={x0:381,z0:5,x1:479,z1:75};
+const CAVE={x0:320+1904,z0:-110-96,x1:392+1904,z1:-46-96},   /* under Wayne Manor, moved with it */LAB={x0:381,z0:5,x1:479,z1:75};
 export function ring(e,h){const {x0,z0,x1,z1}=e,o=e.out,i=e.in;
   return [rect(x0-o,z0-o,x1+o,z0+i,h),rect(x0-o,z1-i,x1+o,z1+o,h),rect(x0-o,z0+i,x0+i,z1-i,h),rect(x1-i,z0+i,x1+o,z1-i,h)];}
 const estate=e=>[...ring(e,LOW),...(e.more||[]).map(r=>rect(...r,LOW)),rect(e.x0-e.out,e.z0-e.out,e.x1+e.out,e.z1+e.out,e.eave,true)];

@@ -203,12 +203,13 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     k.fridge(X + 8.6, Z + 3.1, 'w'); k.spot('coffee', X + 4.8, Z + 3.2, X + 4.8, Z + 4.4, 'Coffee machine', [X + 4.3, 0, Z + 2.7, X + 5.3, 1.6, Z + 3.7]);
   });
   // ---- Wayne Manor: kitchen in the south-west corner, bathroom in the south-east
+  { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // above Gotham since 2026-12-22
   area('wayne', world.nav, groups.city, 0, (k) => {
-    bathroom(k, { x0: 331.3, z0: -66, x1: 343, z1: -59.4, door: { side: 'n', at: 340.5 }, open: ['w', 's'] });
-    k.counter(331.4, -60.4, 338, -59.5); k.stove(335.4, -60.95, 'n'); k.fridge(332, -64.6, 'e'); k.counter(331.4, -63.8, 332.3, -61.2);
-    bathroom(k, { x0: 371.5, z0: -66, x1: 380.7, z1: -59.4, door: { side: 'n', at: 373 }, open: ['e', 's'] });
-    k.toilet(380, -61, 'w'); k.sink(377.6, -59.95, 'n'); k.shower(378.9, -65.9, 380.6, -64.2, 'w');
-  });
+    bathroom(k, { x0: 331.3 + dx, z0: -66 + dz, x1: 343 + dx, z1: -59.4 + dz, door: { side: 'n', at: 340.5 + dx }, open: ['w', 's'] });
+    k.counter(331.4 + dx, -60.4 + dz, 338 + dx, -59.5 + dz); k.stove(335.4 + dx, -60.95 + dz, 'n'); k.fridge(332 + dx, -64.6 + dz, 'e'); k.counter(331.4 + dx, -63.8 + dz, 332.3 + dx, -61.2 + dz);
+    bathroom(k, { x0: 371.5 + dx, z0: -66 + dz, x1: 380.7 + dx, z1: -59.4 + dz, door: { side: 'n', at: 373 + dx }, open: ['e', 's'] });
+    k.toilet(380 + dx, -61 + dz, 'w'); k.sink(377.6 + dx, -59.95 + dz, 'n'); k.shower(378.9 + dx, -65.9 + dz, 380.6 + dx, -64.2 + dz, 'w');
+  }); }
   // ---- the mansion: stove + fridge by the kitchen island; bathroom on the east wall
   area('mansion', world.nav, groups.city, 0, (k) => {
     k.counter(409.5, 47.2, 414, 48.1); k.stove(412.6, 47.65, 'n'); k.fridge(408.9, 47.6, 'n');
@@ -229,10 +230,11 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     k.counter(557.6, -128.4, 558.6, -124.8); k.stove(558.1, -126.8 + 2.9, 'w'); k.fridge(555.6, -128, 's');
   });
   // ---- the Batcave: a locker-room restroom by the training area (cave floor is LY; own nav)
+  { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // the Batcave moved with the manor
   area('cave', places.navFor('cave'), groups.cave, LY, (k) => {
-    bathroom(k, { x0: 344, z0: -67, x1: 352, z1: -60, door: { side: 's', at: 348 } });
-    k.toilet(345, -66.2, 's'); k.toilet(347.2, -66.2, 's'); k.sink(351.2, -64, 'w'); k.shower(349.6, -66.9, 351.9, -65.4, 's');
-  });
+    bathroom(k, { x0: 344 + dx, z0: -67 + dz, x1: 352 + dx, z1: -60 + dz, door: { side: 's', at: 348 + dx } });
+    k.toilet(345 + dx, -66.2 + dz, 's'); k.toilet(347.2 + dx, -66.2 + dz, 's'); k.sink(351.2 + dx, -64 + dz, 'w'); k.shower(349.6 + dx, -66.9 + dz, 351.9 + dx, -65.4 + dz, 's');
+  }); }
   // ---- the lab: restroom in the atrium's south-west corner
   area('lab', places.navFor('lab'), groups.lab, LY, (k) => {
     bathroom(k, { x0: 409.6, z0: 56.4, x1: 418, z1: 60.8, door: { side: 'n', at: 415.4 } });

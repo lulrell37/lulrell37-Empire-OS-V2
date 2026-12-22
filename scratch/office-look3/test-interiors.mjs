@@ -40,7 +40,7 @@ for(const id of['tarell','dion']){
   dp<1.0?good(`${id}: computer tap point on the desk (${dp.toFixed(2)} m)`):bad(`${id}: computer tap point ${dp.toFixed(2)} m from the desk`);
 }
 // the estates: every interaction point reachable from where he arrives
-for(const [mode,at] of[['city',[356,-60]],['city',[540,-121]],['city',[-560,-443]],['city',[426,22]],['lab',null],['cave',null]]){
+for(const [mode,at] of[['city',[356+1904,-60-96]],['city',[540,-121]],['city',[-560,-443]],['city',[426,22]],['lab',null],['cave',null]]){
   const r=await b.ev(`(async()=>{const g=window.__game;g.pause(true);
     if('${mode}'==='lab'){g.enterLab();}else if('${mode}'==='cave'){g.enterCave();}else g.setMode('city');
     for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,60));g.step(.1);}

@@ -73,8 +73,8 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-660,-520,650,430,2);/* x -660..640, z -520..340: the old map (x -172.., z -440..) plus the chapel's lot north-west of the city */
-  nav.block(-660,-520,-172,340);nav.block(-172,-520,640,-440);nav.block(-636,-516,-484,-354,1);/* only the old map and the chapel's lot can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const nav=new Nav(-660,-520,1510,430,2);/* x -660..2360, z -520..340: the old map (x -172..640, z -440..) plus the chapel's lot and Wayne Manor's above Gotham */
+  nav.block(-660,-520,-172,340);nav.block(-172,-520,640,-440);nav.block(640,-520,2360,340);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);/* only the old map and the chapel's lot can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -338,6 +338,7 @@ export const EDGES={
   suburbs:[[-260,26,260,76,'x'],[206,100,262,340,'z']],
   chapel:[[-700,-580,-646,-290,'z'],[-474,-580,-420,-290,'z'],[-700,-580,-420,-526,'x'],[-700,-344,-420,-290,'x']],   // its own lot (2026-12-22)
   empirewood:[[146,-480,194,390,'z'],[481,-480,528,390,'z'],[150,-490,525,-428,'x'],[150,328,525,392,'x']],   // the hills run to the summit (hills.js)
+  gotham:[[2120,-320,2174,0,'z'],[2346,-320,2400,0,'z'],[2120,-320,2400,-266,'x'],[2120,-54,2400,0,'x']],   // Wayne Manor's hill (2026-12-22)
   latveria:[[421,-260,469,330,'z'],[640,-260,700,330,'z'],[425,-280,700,-215,'x']],
 };
 function buildEdges(scene){const out={},mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});

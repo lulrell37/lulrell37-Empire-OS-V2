@@ -48,6 +48,13 @@ The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
      (city ⇢ Empire Hills at x 194; city ⇡ chapel at the north end of West Avenue; chapel ⇣ city by its gate). No far-skyline towers
      on its hill. Still to do with stage 3: the hill under it (it sits on flat ground ringed by the ridges) and the road there.
      `node test-chapel-lot.mjs`; test-areas / test-walls / test-interiors / test-worldmap follow the new spot.
+   - DONE 2026-12-22, Wayne Manor and the Batcave: on the wooded hills above Gotham (the plan's pin 2260,-170), their own area
+     **Gotham Heights** (`gotham`, box 2180,-260 → 2340,-60; Gotham itself is still to build). Same pattern: `WAYNE_SHIFT` (+1904,-96)
+     with `lot()` in places.js (one helper for every moved place now); the Batcave's own nav is made at the real spot and its builder
+     sees it through `shiftNav`. Moved with it: the kitchen and restrooms (amenities.js), the front door you knock at (knock.js), the
+     camera lot, walls-off boxes (manor + cave ring), travel spot, zone label "GOTHAM HEIGHTS · WAYNE MANOR". The cave is in the gotham
+     area (`areaOfPos`). Walking map now x -660..2360. One sign out (⇣ Empire City); no road yet (stage 3). Empire Hills keeps the
+     mansion and the estates; its sub says so. `node test-wayne-lot.mjs`.
 3. The winding river, the bridges, the Beltway and main roads, so he can drive between places.
 4. The skyline seen from the Empire Hills balconies.
 5. The stand-ins built one at a time (police, hospital, schools, airport, Westgate Mall, university, port and factories, Lakeside,

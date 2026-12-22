@@ -72,7 +72,7 @@ const _nOff=scene.children.length;const office=await buildOffice(scene,mobile);c
 // one interior per household: his place and Dion's house (owner 2026-12-12: Dion playable)
 // Mr. Burrus lives in the penthouse on top of his downtown tower now (owner, 2026-12-17: "give me a penthouse in the city"):
 // built physically on the tower (interior.js), so its glass looks at the real city; Dion's household keeps its house until the mansion
-const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331,x1:381,z0:-89,z1:-59,h:15.4},{x0:401,x1:453,z0:19,z1:55,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
+const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331+1904,x1:381+1904,z0:-89-96,z1:-59-96,h:15.4},{x0:401,x1:453,z0:19,z1:55,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
 const homes={tarell:buildInterior(scene,PENTHOUSE,{ox:(PENT.x0+PENT.x1)/2,oz:(PENT.z0+PENT.z1)/2,y0:PENT.h,physical:true,area:'city',
   exit:{x:PENT.door[0],z:PENT.door[1]+2.2,yaw:0}}),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;for(const [id,h] of Object.entries(homes))if(h.area)HOME_AREA[id]=h.area;
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
@@ -808,7 +808,7 @@ const TRAVEL={
   dion:{mode:'city',x:DION_HOUSE.door[0],z:DION_HOUSE.door[1]-2.4,yaw:0,label:"Dion's house"},
   park:{mode:'city',x:-57,z:110,yaw:0,label:'The park'},
   empirewood:{mode:'city',...AREAS.empirewood.entry,label:'Empire Hills'},
-  wayne:{mode:'city',x:356,z:-52,yaw:Math.PI,label:'Wayne Manor'},
+  wayne:{mode:'city',x:356+1904,z:-52-96,yaw:Math.PI,label:'Wayne Manor'},   // above Gotham (places_a.js WAYNE_SHIFT)
   mansion:{mode:'city',x:426,z:13,yaw:0,label:"S.T.E.P.H.A.N.I.E.'s mansion"},
   cave:{mode:'cave',label:'The Batcave'},lab:{mode:'lab',label:'The lab'},
   chapel:{mode:'city',...AREAS.chapel.entry,label:"Abraham's chapel"},
@@ -998,9 +998,9 @@ const PIN_GO={'Empire Tower':'tower','The Studio':'studio','Your penthouse':'hom
   'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
 const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
-const MOVED_AT={empirewood:['wayne','mansion','empirewood'],latveria:['latveria']};   // the chapel is really on its lot now (2026-12-22)
-const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box,AREAS.chapel.box],go:id=>travel(id),
-  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs'||a==='chapel')return{x:P.x,z:P.z,yaw:P.yaw};
+const MOVED_AT={empirewood:['mansion','empirewood'],latveria:['latveria']};   // the chapel is really on its lot now (2026-12-22)
+const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box],go:id=>travel(id),
+  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs'||a==='chapel'||a==='gotham')return{x:P.x,z:P.z,yaw:P.yaw};
     const ids=MOVED_AT[a];if(!ids)return null;let best=ids[0],bd=1e9;for(const id of ids){const t=TRAVEL[id];const d=Math.hypot(t.x-P.x,t.z-P.z);if(d<bd){bd=d;best=id;}}
     const pin=MAP_PINS.find(q=>q.go===best);return pin?{x:pin.x,z:pin.z,yaw:P.yaw}:null;}});
 window.__worldMap=worldMap;
@@ -1223,7 +1223,7 @@ function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)retur
   openDialogue(d,op=>{if(op.k==='edit'){later(()=>openCreator(life.sims()[id]),10);return{text:'Opening Create-A-Empire SIM…',opts:[]};}
     if(op.k==='out'){life.placeSim(id,null);simPeople&&simPeople.sync(life.sims());return{text:s.name+' left the world. Find them in 📱 Phone › Create-A-Sim.',opts:[]};}return{text:''};});},1.6);}
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
-const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['wayne','cave','mansion']],['chapel',['chapel']],['latveria',['latveria']]];
+const MAP=[['city',['tower','studio']],['suburbs',['home','dion','park']],['empirewood',['mansion']],['gotham',['wayne','cave']],['chapel',['chapel']],['latveria',['latveria']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
     ids.map(id=>`<div class="li" data-go="${id}">${TRAVEL[id].label}<small>${a===area?'here':'travel'}</small></div>`).join('')).join('');
   ui.wire(scr);scr.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>{ui.closePhone();travel(d.dataset.go);});};
@@ -1324,7 +1324,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
   const lit=Math.min(1,.15+sky.s.night)*(P.mode==='office'?1:0);office.lights.forEach(l=>l.intensity=lit*(mobile?130:90));
   for(const m of office.holoMeshes)m.rotation.y+=dt*.8;
   world.water.offset.x+=dt*.004;world.water.offset.y+=dt*.002;
-  if(P.mode==='city'){const z=places.zone('city',P.x,P.z),w=z==='chapel'?'ABRAHAM\'S CHAPEL':z==='wayne'?'EMPIRE HILLS · WAYNE MANOR':z==='mansion'?'EMPIRE HILLS · THE MANSION':z==='keep'?'LATVERIA · THRONE HALL':(AREAS[area]||AREAS.city).name.toUpperCase();if($('where').textContent!==w)$('where').textContent=w;}
+  if(P.mode==='city'){const z=places.zone('city',P.x,P.z),w=z==='chapel'?'ABRAHAM\'S CHAPEL':z==='wayne'?'GOTHAM HEIGHTS · WAYNE MANOR':z==='mansion'?'EMPIRE HILLS · THE MANSION':z==='keep'?'LATVERIA · THRONE HALL':(AREAS[area]||AREAS.city).name.toUpperCase();if($('where').textContent!==w)$('where').textContent=w;}
   $('clock').textContent=fmtClock()+(sky.wx&&sky.wx.temp!=null?' · '+sky.wx.temp+'°F'+(sky.wx.label?' '+sky.wx.label:''):(sky.s.night>.6?' · Night':sky.hour<8.5?' · Morning':sky.hour<17?' · Day':' · Evening'));}
 function applyReach(dt){const r=P.reach;if(!r||!player)return;if(!P.act||P.act.use!==r.use){P.reach=null;return;}r.t+=dt;
   const w=Math.max(0,Math.min(1,r.t/.45,(r.secs-r.t)/.45));if(w>0)handOn(player,new THREE.Vector3(r.x,r.y,r.z),w);}

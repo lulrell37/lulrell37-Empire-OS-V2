@@ -63,7 +63,7 @@ place says it opens inside the app.
 
 **Separate areas, Sims style** (owner, 2026-12-13; `scratch/office-look3/src/areas.js`): the map is five areas, only the one
 he's in is drawn: **Empire City** (downtown, Empire Tower and the office, The Studio, street walkers), **The Suburbs** (his
-house, Dion's house, the park), **Empire Wood** (Wayne Manor and the Batcave, S.T.E.P.H.A.N.I.E.'s mansion and the lab), **the
+house, Dion's house, the park), **Empire Wood** (S.T.E.P.H.A.N.I.E.'s mansion and the lab; Wayne Manor and the Batcave moved to their own area, **Gotham Heights**, 2026-12-22, `WAYNE_SHIFT`), **the
 Chapel** (its own lot north-west of the city since 2026-12-22, `CHAPEL_SHIFT`), **Latveria**. World coordinates are unchanged: `AreaSplit` sorts every scene object into an `area:<id>` group by its
 bounding box (batched meshes that cross a border are split by triangle), wooded ridges (`buildEdges`, `world.js`) hide the
 neighbours, nav walls (`BORDERS`) stop walking across, and leaving an area hides it, frees its GPU geometry and releases its
