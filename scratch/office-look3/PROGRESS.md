@@ -410,6 +410,19 @@ Skipped by him: a pie menu on every item.
 2. **New places, one at a time, full detail**: police precinct, Empire General hospital, Empire Hills (he says it's still one road:
    real estate streets on hills, gatehouse, country club, Dion's and Jackie's mansions), industrial district, schools, airport,
    military base, the income-level neighbourhoods.
+   **Empire Hills, in progress (2026-12-22):** stage 1 DONE (906e4bc): `hills.js` height map, private roads (Empire Hills Drive
+   HG→summit cul-de-sac HT, Summit Lane loop HJ–HK, Clubhouse Road XW→CL), everything draped, walking map / raster / borders
+   to z -440..340. Next: gatehouse + boom gate on the Drive (~311,-30); estates (stone piers, gates, long drives, hedges):
+   Dion's (level pad, lot ~400-465 x -105..-155 or bigger: HE WANTS IT HUGE: 4 levels, pool wrapping the house, rooftop
+   basketball court, three-person bed for Dion + his two wives, a robot butler made by S.T.E.P.H.A.N.I.E., whose lab
+   manufactures and sells them); Jackie's mansion ON THE HILLSIDE at the top (stepped, walk-out lower floor, deck over the
+   view); a few other hillside homes (only some); the country club (clubhouse at CL, golf course z 175-325, tennis);
+   swimming as a real activity (pools + beach). Every house: modern open-plan living core, but bedrooms / baths / office /
+   laundry / closets / garage are walled rooms with doors (REQUESTS 0b) — use `neighborPlans.js` + `interior.js`.
+   **Walls (he sees characters walk through them):** audit 2026-12-22: office personas walk straight when no path
+   (`main.js:403` goTo fallback), followers cut corners (`followStep` `main.js:424`), patrol Batman slides (`lifeplay.js:263`),
+   drag over walls (`main.js:923`), Wayne / mansion / chapel / keep interiors on the 2 m `world.nav`. Open-box interiors to
+   redo with real rooms: Dion's house (suburbs), Wayne Manor, the mansion, the lab (5 doorless halls), chapel, the keep.
 3. **Autonomy setting + each household member's own queue** (family comes to eat a meal for 4-8).
 4. **Latveria** (rebuild to full detail), then **Gotham**, then **the Savage Land** (new area).
 Queued from him too: R.O.G.U.E. and S.C.R.I.B.E. learn his likes/dislikes as they go (server side, when there's a chance).
