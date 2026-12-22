@@ -4,21 +4,25 @@
 //   - flat where Wayne Manor, the mansion (and the lab under it) and each estate's house stand (PADS);
 //   - every private road climbs with the hill but is level across its width, its grade smoothed and held under MAX_GRADE.
 // groundY (world.js) reads hillY, so his feet, the crowd, cars, residents and markers all stand on it. Plain data, no three.js.
-export const HILLS={x0:300,z0:-430,x1:475,z1:330,cell:2};
+// Empire Hills moved to the hills north-west of the city (2026-12-22, the world plan: "the wealthy part: gated estates on the slopes").
+// Everything here keeps its old numbers (L, the layout) and is moved by HILLS_SHIFT; roads.js and places_b.js use the same shift.
+export const HILLS_SHIFT={dx:-1417,dz:-760};
+const L={x0:300,z0:-430,x1:475,z1:330};
+export const HILLS={x0:L.x0+HILLS_SHIFT.dx,z0:L.z0+HILLS_SHIFT.dz,x1:L.x1+HILLS_SHIFT.dx,z1:L.z1+HILLS_SHIFT.dz,cell:2};
 const MAX_GRADE=.11;
 const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 
 // flat ground: [x0,z0,x1,z1, blend metres]. Wayne Manor with its forecourt and gardens, the mansion with the lab under it.
 // Estates add theirs (hillsLayout.js) before the map is made.
-export const PADS=[[322,-104,392,4,10],[372,-6,486,86,8]];
+export const PADS=[[372,-6,486,86,8]].map(([a,b,c,d,e])=>[a+HILLS_SHIFT.dx,b+HILLS_SHIFT.dz,c+HILLS_SHIFT.dx,d+HILLS_SHIFT.dz,e]);   // Wayne Manor's pad went with it to Gotham Heights
 export function addPad(x0,z0,x1,z1,blend=10){PADS.push([x0,z0,x1,z1,blend]);}
 
 // the hills before roads and pads: a valley along the road at z≈0, rising north (estates) and more gently south (the golf course)
-export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)return 0;
+export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)return 0;x-=HILLS_SHIFT.dx;z-=HILLS_SHIFT.dz;   // the shape in its old numbers
   const roll=6*Math.sin(x*.031+z*.017)+4*Math.sin(x*.057-z*.043+1.3)+2.2*Math.sin(-x*.11+z*.09+.7);
   const north=sm(-112,-330,z)*(22+roll)+sm(-300,-390,z)*6,south=sm(96,190,z)*(7+.55*roll);
   let h=Math.max(0,north+south);
-  h*=sm(HILLS.x0,HILLS.x0+32,x)*sm(HILLS.x1,HILLS.x1-32,x)*sm(HILLS.z0,HILLS.z0+26,z)*sm(HILLS.z1,HILLS.z1-24,z);
+  h*=sm(L.x0,L.x0+32,x)*sm(L.x1,L.x1-32,x)*sm(L.z0,L.z0+26,z)*sm(L.z1,L.z1-24,z);
   return h;}
 function padded(x,z){let h=baseH(x,z);
   for(const [x0,z0,x1,z1,b] of PADS){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);if(d>=b)continue;
@@ -65,7 +69,7 @@ export function hillY(x,z){if(!HF)return 0;const {x0,z0,cell}=HILLS;const fx=(x-
 // the slope's normal [nx,ny,nz]
 export function hillNormal(x,z,out=[0,1,0]){const e=1;const dx=(hillY(x+e,z)-hillY(x-e,z))/(2*e),dz=(hillY(x,z+e)-hillY(x,z-e))/(2*e),l=Math.hypot(dx,1,dz);
   out[0]=-dx/l;out[1]=1/l;out[2]=-dz/l;return out;}
-export const LIFT_BOX=[300,-500,500,400];
+export const LIFT_BOX=[-1200,-1200,-900,-400];   // the 100 m grass cells (roadmesh.js) touching the hills
 export const inHills=(x,z)=>x>=HILLS.x0&&x<=HILLS.x1&&z>=HILLS.z0&&z<=HILLS.z1;
 
 // lay flat ground geometry (util.js Batch: p, n, u, c, i) onto the hills: triangles in the hills are split until no edge is over

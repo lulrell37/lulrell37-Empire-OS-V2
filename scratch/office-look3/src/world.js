@@ -73,8 +73,8 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-660,-520,1510,430,2);/* x -660..2360, z -520..340: the old map (x -172..640, z -440..) plus the chapel's lot and Wayne Manor's above Gotham */
-  nav.block(-660,-520,-172,340);nav.block(-172,-520,640,-440);nav.block(640,-520,2360,340);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);/* only the old map and the chapel's lot can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const nav=new Nav(-1180,-1240,1770,790,2);/* x -1180..2360, z -1240..340: the old map (x -172..640, z -440..) plus the chapel's lot, Wayne Manor's above Gotham and Empire Hills north-west */
+  nav.block(-1180,-1240,-172,340);nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,340);nav.block(200,-440,475,340);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);/* only the old map, the chapel's lot, Gotham Heights and Empire Hills can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -287,7 +287,8 @@ export function buildWorld(scene,mobile,quality=1){
   const clusters=[[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
   const farN=quality<1?.7:1;
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
-      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>=200&&x<760&&z>-430&&z<330)continue;if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
+      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>=200&&x<760&&z>-430&&z<330)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
+      if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
       if(R()>.92*farN)continue;
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
       H+=near*(70+R()*100)+Math.max(0,1-r/700)*(R()*45);
@@ -337,7 +338,7 @@ export const EDGES={
   city:[[-260,104,260,175,'x'],[206,-230,262,100,'z']],
   suburbs:[[-260,26,260,76,'x'],[206,100,262,340,'z']],
   chapel:[[-700,-580,-646,-290,'z'],[-474,-580,-420,-290,'z'],[-700,-580,-420,-526,'x'],[-700,-344,-420,-290,'x']],   // its own lot (2026-12-22)
-  empirewood:[[146,-480,194,390,'z'],[481,-480,528,390,'z'],[150,-490,525,-428,'x'],[150,328,525,392,'x']],   // the hills run to the summit (hills.js)
+  empirewood:[[-1220,-1260,-1164,-360,'z'],[-901,-1260,-845,-360,'z'],[-1220,-1260,-845,-1204,'x'],[-1220,-416,-845,-360,'x']],   // the hills run to the summit (hills.js), north-west since 2026-12-22
   gotham:[[2120,-320,2174,0,'z'],[2346,-320,2400,0,'z'],[2120,-320,2400,-266,'x'],[2120,-54,2400,0,'x']],   // Wayne Manor's hill (2026-12-22)
   latveria:[[421,-260,469,330,'z'],[640,-260,700,330,'z'],[425,-280,700,-215,'x']],
 };

@@ -10,11 +10,11 @@ const rect=(x0,z0,x1,z1,h,roof)=>({cx:(x0+x1)/2,cz:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1
 export const ESTATES={
   chapel:{x0:255-826,z0:15-460,x1:277-826,z1:45-460,eave:7.5,out:3.4,in:.7,hi:'_hc',more:[[246.6-826,7-460,255.6-826,16-460],[262-826,8-460,270-826,12-460]]},   // on its own lot (places_a.js CHAPEL_SHIFT)
   wayne:{x0:331+1904,z0:-89-96,x1:381+1904,z1:-59-96,eave:12.6,   /* above Gotham since 2026-12-22 (places_a.js WAYNE_SHIFT) */out:4.6,in:.7,hi:'_hi'},
-  mansion:{x0:401,z0:19,x1:453,z1:55,eave:7.6,out:3.4,in:.5,hi:'_hv'},
+  mansion:{x0:401-1417,z0:19-760,x1:453-1417,z1:55-760,   /* Empire Hills moved north-west (hills.js HILLS_SHIFT) */eave:7.6,out:3.4,in:.5,hi:'_hv'},
   keep:{x0:521,z0:-151,x1:559,z1:-121,eave:18,out:4.6,in:.7,hi:''}};
 // the castle's curtain wall, and underground: the cave's rock ring, the lab's outer and inner walls
 const CURTAIN={x0:489,z0:-163,x1:591,z1:-95,out:8.5,in:5};
-const CAVE={x0:320+1904,z0:-110-96,x1:392+1904,z1:-46-96},   /* under Wayne Manor, moved with it */LAB={x0:381,z0:5,x1:479,z1:75};
+const CAVE={x0:320+1904,z0:-110-96,x1:392+1904,z1:-46-96},   /* under Wayne Manor, moved with it */LAB={x0:381-1417,z0:5-760,x1:479-1417,z1:75-760};   /* under the mansion, moved with it */
 export function ring(e,h){const {x0,z0,x1,z1}=e,o=e.out,i=e.in;
   return [rect(x0-o,z0-o,x1+o,z0+i,h),rect(x0-o,z1-i,x1+o,z1+o,h),rect(x0-o,z0+i,x0+i,z1-i,h),rect(x1-i,z0+i,x1+o,z1-i,h)];}
 const estate=e=>[...ring(e,LOW),...(e.more||[]).map(r=>rect(...r,LOW)),rect(e.x0-e.out,e.z0-e.out,e.x1+e.out,e.z1+e.out,e.eave,true)];
@@ -24,7 +24,7 @@ export const MAX=20,REACH=42;
 // against those stays whole), lift: the suffix that lifts off, dropped: the lots the camera no longer has to keep clear of}
 export function wallsFor({place,zone,x,z,mode,y=0,lots=[],extra=[]}){const none={boxes:[],strips:0,lift:'',dropped:[]};
   if(place==='cave'||place==='lab'){if(!mode)return none;const b=place==='cave'?ring({...CAVE,out:6,in:8.8},y+LOW)
-      :[...ring({...LAB,out:1,in:.8},y+LOW),rect(408.2,5,409.8,75,y+LOW),rect(450.2,5,451.8,75,y+LOW),rect(409,18.2,451,19.8,y+LOW),rect(409,60.2,451,61.8,y+LOW)];
+      :[...ring({...LAB,out:1,in:.8},y+LOW),...[[408.2,5,409.8,75],[450.2,5,451.8,75],[409,18.2,451,19.8],[409,60.2,451,61.8]].map(([a,b,c,d])=>rect(a-1417,b-760,c-1417,d-760,y+LOW))];
     return {boxes:b,strips:b.length,lift:'',dropped:[]};}
   if(place!=='city')return none;
   const E=ESTATES[zone];if(E){const b=mode?estate(E):[];return {boxes:b,strips:b.length,lift:E.hi,dropped:[]};}   // inside: its roof is always off

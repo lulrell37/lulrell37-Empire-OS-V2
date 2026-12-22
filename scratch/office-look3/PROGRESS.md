@@ -55,11 +55,18 @@ The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
      camera lot, walls-off boxes (manor + cave ring), travel spot, zone label "GOTHAM HEIGHTS · WAYNE MANOR". The cave is in the gotham
      area (`areaOfPos`). Walking map now x -660..2360. One sign out (⇣ Empire City); no road yet (stage 3). Empire Hills keeps the
      mansion and the estates; its sub says so. `node test-wayne-lot.mjs`.
+   - DONE 2026-12-22, Empire Hills (the mansion, the lab, the gatehouse, the hill roads): on the plan's hills north-west of the city.
+     `HILLS_SHIFT` (hills.js, -1417,-760), same `lot()` pattern; area box -1160,-1200 → -905,-420; the walking map is now x -1180..2360,
+     z -1240..340; its roads have their own raster (`RAST_H`); the Estate Road ends at the city's edge (stage 3 joins them), "Valley Road"
+     is the road through the hills. Map pins corrected. test-areas, walls, interiors, places, drive-across all pass.
+     `pack-office.mjs` takes `.glb` catalog entries (the slim props) again; a full `node build.mjs` has NOT been run since.
 3. The winding river, the bridges, the Beltway and main roads, so he can drive between places.
 4. The skyline seen from the Empire Hills balconies.
 5. The stand-ins built one at a time (police, hospital, schools, airport, Westgate Mall, university, port and factories, Lakeside,
    Fort Empire, the beach; then Dion's 4-level mansion, Jackie's hillside house, swimming).
 Then Latveria, then Gotham, then the Savage Land, THEN #3 (autonomy setting, per-member queues, family meals).
+**People are off the list for now** (owner, 2026-12-22, after seeing the full list: "dont worry about people"): no new bodies, faces or
+households until he says; places and systems only.
 
 ## His standing rule for this whole rebuild (repeated 2026-12-17)
 

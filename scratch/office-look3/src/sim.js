@@ -189,7 +189,7 @@ export const WORKPLACES = {
   mechanic: { area: 'city', at: [76, 6], sign: '🔧 AUTO SHOP · NOW HIRING' },
   security: { area: 'city', at: [-54, -25], sign: '🛡 SECURITY OFFICE' },
   chef: { area: 'city', at: [36, 6], sign: '🍽 RESTAURANT · KITCHEN DOOR' },
-  lab: { area: 'empirewood', at: [433, 15], sign: "🧪 S.T.E.P.H.A.N.I.E.'S LAB · STAFF" },
+  lab: { area: 'empirewood', at: [433 - 1417, 15 - 760], sign: "🧪 S.T.E.P.H.A.N.I.E.'S LAB · STAFF" },
 };
 export const STREET_SPOTS = [
   { id: 'corner', area: 'city', at: [4, 46], sign: '🌃 THE CORNER', kinds: ['sell'] },

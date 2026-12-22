@@ -211,11 +211,12 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     k.toilet(380 + dx, -61 + dz, 'w'); k.sink(377.6 + dx, -59.95 + dz, 'n'); k.shower(378.9 + dx, -65.9 + dz, 380.6 + dx, -64.2 + dz, 'w');
   }); }
   // ---- the mansion: stove + fridge by the kitchen island; bathroom on the east wall
+  { const { dx, dz } = places.HILLS_SHIFT || { dx: 0, dz: 0 };   // Empire Hills moved north-west (hills.js HILLS_SHIFT, 2026-12-22)
   area('mansion', world.nav, groups.city, 0, (k) => {
-    k.counter(409.5, 47.2, 414, 48.1); k.stove(412.6, 47.65, 'n'); k.fridge(408.9, 47.6, 'n');
-    bathroom(k, { x0: 448.5, z0: 37.5, x1: 452.7, z1: 44.5, door: { side: 'w', at: 41 }, open: ['e'] });
-    k.toilet(452, 43.5, 'w'); k.sink(452.2, 38.6, 'w'); k.shower(450.6, 37.6, 452.6, 39.4 - 1.2 + 1.2, 'w');
-  });
+    k.counter(409.5 + dx, 47.2 + dz, 414 + dx, 48.1 + dz); k.stove(412.6 + dx, 47.65 + dz, 'n'); k.fridge(408.9 + dx, 47.6 + dz, 'n');
+    bathroom(k, { x0: 448.5 + dx, z0: 37.5 + dz, x1: 452.7 + dx, z1: 44.5 + dz, door: { side: 'w', at: 41 + dz }, open: ['e'] });
+    k.toilet(452 + dx, 43.5 + dz, 'w'); k.sink(452.2 + dx, 38.6 + dz, 'w'); k.shower(450.6 + dx, 37.6 + dz, 452.6 + dx, 39.4 + dz, 'w');
+  }); }
   // ---- the chapel: a small restroom in the front-left corner
   { const { dx, dz } = places.CHAPEL_SHIFT || { dx: 0, dz: 0 };   // the chapel's own lot (places_a.js CHAPEL_SHIFT)
     area('chapel', world.nav, groups.city, 0, (k) => {
@@ -236,10 +237,11 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     k.toilet(345 + dx, -66.2 + dz, 's'); k.toilet(347.2 + dx, -66.2 + dz, 's'); k.sink(351.2 + dx, -64 + dz, 'w'); k.shower(349.6 + dx, -66.9 + dz, 351.9 + dx, -65.4 + dz, 's');
   }); }
   // ---- the lab: restroom in the atrium's south-west corner
+  { const { dx, dz } = places.HILLS_SHIFT || { dx: 0, dz: 0 };   // under the mansion, moved with it
   area('lab', places.navFor('lab'), groups.lab, LY, (k) => {
-    bathroom(k, { x0: 409.6, z0: 56.4, x1: 418, z1: 60.8, door: { side: 'n', at: 415.4 } });
-    k.toilet(410.4, 60, 'n'); k.toilet(412.6, 60, 'n'); k.sink(417.2, 58, 'w');
-  });
+    bathroom(k, { x0: 409.6 + dx, z0: 56.4 + dz, x1: 418 + dx, z1: 60.8 + dz, door: { side: 'n', at: 415.4 + dx } });
+    k.toilet(410.4 + dx, 60 + dz, 'n'); k.toilet(412.6 + dx, 60 + dz, 'n'); k.sink(417.2 + dx, 58 + dz, 'w');
+  }); }
   // ---- the city: public restrooms + food stands (tower plaza, the park)
   area('city', world.nav, groups.city, 0, (k) => {
     // the buildings themselves are Blender models (fronts.js STANDS); here: what he can use and where he can't walk

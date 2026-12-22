@@ -7,6 +7,7 @@
 // through the run, so a road keeps its tangent through a node it passes). Nodes where 3+ edges meet are intersections (a patch with
 // rounded kerb returns); a node with `ring` is a roundabout; a node with `bulb` is a cul-de-sac. Pure data + maths here; world.js
 // draws it (roadMeshes), traffic.js drives on it (lanes()).
+import {HILLS_SHIFT} from './hills.js';
 import polygonClipping from 'polygon-clipping';
 
 // lanes: per direction; lw lane width; park: parking lane each side (parked cars); median: centre strip width (palms on blvd);
@@ -44,9 +45,11 @@ node('PE2',138,166);node('PE3',170,192,{bulb:9});
 node('S2',-4,216);node('RW0',-60,227);node('RW1',-118,205);node('RW2',-170,232,{bulb:9});node('RE0',58,210);node('RE1',116,236);node('RE2',168,212,{bulb:9});
 node('S3',6,281);node('TW0',-76,292);node('TW1',-150,270,{bulb:9});node('TE0',72,276);node('TE1',150,296);node('S4',2,326);
 // the country road east to the estates (the chapel, Wayne Manor, the mansion) and Latveria's border
-node('X0',200,0);node('XC',266,0);node('X1',300,0);node('XW',356,1);
+node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills moved north-west (2026-12-22), the roads between places are stage 3
+const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
+HN('X1',300,0,{bulb:9});HN('XW',356,1);
 // Empire Hills (2026-12-22): the gate road north into the estates, a loop at the top, the club road south (hillsLayout.js)
-node('HG',314,3);node('HJ',372,-166);node('HK',436,-262);node('HT',362,-402,{bulb:12});node('CL',366,140,{bulb:14});node('XM',426,0);node('X2',474,0);node('XL',488,-2,{bulb:10});
+HN('HG',314,3);HN('HJ',372,-166);HN('HK',436,-262);HN('HT',362,-402,{bulb:12});HN('CL',366,140,{bulb:14});HN('XM',426,0);HN('X2',474,0);HN('XL',488,-2,{bulb:10});
 
 // ---- roads: [name, type, [node ids or [x,z] points]]
 export const ROADS=[
@@ -67,10 +70,11 @@ export const ROADS=[
   ['Sunset Lane','res',['TW1','TW0','S3','TE0','TE1']],
   ['Westway','res',['PW1',[-132,178],'RW1',[-100,252],'TW0']],
   ['Eastway','res',['PE2',[122,198],'RE1',[128,268],'TE1']],
-  ['Estate Road','country',['E3','X0',[232,-9],'XC',[300,0],'HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL']],
-  ['Empire Hills Drive','estate',['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[414,-292],[384,-306],[352,-320],[332,-346],[336,-380],'HT']],
-  ['Summit Lane','estate',['HJ',[371,-204],[382,-238],[410,-256],'HK']],
-  ['Clubhouse Road','estate',['XW',[351,40],[347,92],[352,124],'CL']],
+  ['Estate Road','country',['E3','X0']],
+  ['Valley Road','country',HP(['X1','HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL'])],
+  ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[414,-292],[384,-306],[352,-320],[332,-346],[336,-380],'HT'])],
+  ['Summit Lane','estate',HP(['HJ',[371,-204],[382,-238],[410,-256],'HK'])],
+  ['Clubhouse Road','estate',HP(['XW',[351,40],[347,92],[352,124],'CL'])],
 ];
 // the bridge deck is the road over the river (world.js draws it): no ribbon there
 export const BRIDGE_Z=[72,100];
@@ -148,7 +152,7 @@ export function buildNet(){
   const islands=nodes.filter(k=>k.kind==='ring').map(k=>[circle(k.c,k.r0,40)]);
   if(islands.length)road=polygonClipping.difference(road,...islands);
   const net={edges,nodes,N,at,road,pieces,islands};
-  net.raster=raster(road);
+  net.raster=raster(road);net.rasterH=raster(road,RAST_H);   // Empire Hills has its own window (it's far from the rest)
   return net;
   function legs(list,id){const out=[];for(const e of list){const atA=e.a===id,s=atA?e.s0:e.s1,p=e.line.at(s);let t=e.line.tan(s);if(!atA)t=mul(t,-1);
       const n=left(t);out.push({e,atA,s,p,t,ang:Math.atan2(t[1],t[0]),L:add(p,mul(n,e.hw)),R:sub(p,mul(n,e.hw)),d:atA?e.s0:e.line.len-e.s1});}
@@ -161,7 +165,8 @@ function meet(p,u,q,v){const den=u[0]*v[1]-u[1]*v[0];if(Math.abs(den)<1e-4)retur
 
 // ---- a 1 m raster of the road surface (1 = asphalt) for quick lookups: heights, traffic, the crowd, lots
 export const RAST={x0:-210,z0:-440,w:720,h:800,cell:1};   // down to Empire Hills' summit (z -430)
-function raster(road){const R=RAST,g=new Uint8Array(R.w*R.h);
+export const RAST_H={x0:HILLS_SHIFT.dx+290,z0:HILLS_SHIFT.dz-440,w:210,h:780,cell:1};   // Empire Hills' roads (hills.js HILLS_SHIFT)
+function raster(road,R=RAST){const g=new Uint8Array(R.w*R.h);
   for(const poly of road)for(let ri=0;ri<poly.length;ri++){const ring=poly[ri],val=ri===0?1:0;fillRing(g,ring,val,ri===0);}
   return g;
   function fillRing(g,ring,val,outer){let z0=1e9,z1=-1e9;for(const p of ring){z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}
@@ -170,7 +175,8 @@ function raster(road){const R=RAST,g=new Uint8Array(R.w*R.h);
       xs.sort((p,q)=>p-q);for(let k=0;k+1<xs.length;k+=2){const i0=Math.max(0,Math.ceil(xs[k]-R.x0-.5)),i1=Math.min(R.w-1,Math.floor(xs[k+1]-R.x0-.5));
         for(let i=i0;i<=i1;i++)g[j*R.w+i]=outer?val:0;}}}
 }
-export function onRoad(net,x,z){const R=RAST,i=Math.floor(x-R.x0),j=Math.floor(z-R.z0);return i>=0&&j>=0&&i<R.w&&j<R.h&&net.raster[j*R.w+i]===1;}
+export function onRoad(net,x,z){for(const [R,g] of [[RAST,net.raster],[RAST_H,net.rasterH]]){if(!g)continue;const i=Math.floor(x-R.x0),j=Math.floor(z-R.z0);
+    if(i>=0&&j>=0&&i<R.w&&j<R.h)return g[j*R.w+i]===1;}return false;}
 // the nearest edge to a point (for the crowd, traffic and placing things): {e, s, off, d}
 export function nearestEdge(net,x,z,maxD=1e9){let best=null;for(const e of net.edges){const bb=e.bb||(e.bb=bbox(e.line.p));if(x<bb[0]-maxD||x>bb[2]+maxD||z<bb[1]-maxD||z>bb[3]+maxD)continue;
     const [s,off,d]=e.line.nearest(x,z);if(d<maxD&&(!best||d<best.d))best={e,s,off,d};}return best;}

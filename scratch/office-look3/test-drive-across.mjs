@@ -28,9 +28,9 @@ const back=await J(`const d=g.drive;const z0=d.car.z;d.keys.w=true;await steps(3
 ok(back.kept>1,'after arriving the car keeps driving on into the suburbs ('+(back.kept||0).toFixed(1)+' m), not caught by the sign behind it');
 ok(back.area==='city'&&back.driving&&back.carArea==='city','turned round, he drives back into Empire City in the car ('+JSON.stringify(back)+')');
 const l=await J(`const d=g.drive;if(d.driving)d.toggle();await go('mansion');await steps(3);
-  g.P.x=460;g.P.z=0;await steps(2);d.toggle();for(let i=0;i<150&&!d.driving;i++)await steps(10);if(!d.driving)return {err:'no car in wood'};
-  d.car.x=462;d.car.z=0;d.car.yaw=Math.PI/2;g.P.x=462;g.P.z=0;d.keys.w=true;for(let i=0;i<120;i++){g.step(1/30);await wait(5);}d.keys.w=false;await steps(10);
+  g.P.x=460-1417;g.P.z=-760;await steps(2);d.toggle();for(let i=0;i<150&&!d.driving;i++)await steps(10);if(!d.driving)return {err:'no car in wood'};
+  d.car.x=462-1417;d.car.z=-760;d.car.yaw=Math.PI/2;g.P.x=462-1417;g.P.z=-760;d.keys.w=true;for(let i=0;i<120;i++){g.step(1/30);await wait(5);}d.keys.w=false;await steps(10);
   return {area:g.area,driving:d.driving,x:d.car&&d.car.x}`);
-ok(l.area==='empirewood'&&l.driving,'the road ends at the Latveria border: still in Empire Hills, in the car ('+JSON.stringify(l)+')');
+ok(l.area==='empirewood'&&l.driving,'the valley road ends in its turnaround: still in Empire Hills, in the car ('+JSON.stringify(l)+')');
 }catch(e){console.log('FAIL error',e.message);fails++;}
 await b.close();console.log(fails?`${fails} FAILED`:'ALL PASS');process.exit(fails?1:0);

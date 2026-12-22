@@ -40,7 +40,7 @@ for(const id of['tarell','dion']){
   dp<1.0?good(`${id}: computer tap point on the desk (${dp.toFixed(2)} m)`):bad(`${id}: computer tap point ${dp.toFixed(2)} m from the desk`);
 }
 // the estates: every interaction point reachable from where he arrives
-for(const [mode,at] of[['city',[356+1904,-60-96]],['city',[540,-121]],['city',[-560,-443]],['city',[426,22]],['lab',null],['cave',null]]){
+for(const [mode,at] of[['city',[356+1904,-60-96]],['city',[540,-121]],['city',[-560,-443]],['city',[426-1417,22-760]],['lab',null],['cave',null]]){
   const r=await b.ev(`(async()=>{const g=window.__game;g.pause(true);
     if('${mode}'==='lab'){g.enterLab();}else if('${mode}'==='cave'){g.enterCave();}else g.setMode('city');
     for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,60));g.step(.1);}
@@ -60,10 +60,11 @@ const over=await b.ev(`(async()=>{const g=window.__game;window.__stream&&window.
   return {n:props.length,out:[...new Set(out)]};})()`);
 over.out.length?bad('furniture on a fixture: '+over.out.slice(0,8).join('; ')):good(`no furniture on any bathroom / kitchen fixture (${over.n} pieces loaded)`);
 // (job #428's areas: by now he has travelled through the estates and the homes' furniture streamed out; going back in reloads the same
-// tinted pieces, so each house is re-entered first: this also checks a house keeps its colours through an unload and reload)
+// tinted pieces, so each house is re-entered first: this also checks a house keeps its colours through an unload and reload.
+// The mansion's bed is the same model in pink. Tarell's old house has no bed any more: he lives in the penthouse, test-penthouse.mjs)
 const colours=await b.ev(`(async()=>{const g=window.__game,c={};for(const id of['tarell','dion']){g.P.home=id;g.enterHome(id);for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,60));g.step(.1);}
   {const h=g.homes[id];window.__stream&&window.__stream.near(h.ox,h.oz);${settle}}g.homes[id].furniture.traverse(m=>{if(!m.isMesh)return;let o=m;while(o&&!(o.userData&&o.userData.prop))o=o.parent;if(!o||o.userData.prop!=='bedD')return;for(const mt of[].concat(m.material))if(mt.name==='carpet')c[id]=mt.color.getHexString();});}return c;})()`);
-colours.tarell&&colours.dion&&colours.tarell!==colours.dion?good(`each house keeps its own bed colour (${colours.tarell}, ${colours.dion})`):bad('bed colours: '+JSON.stringify(colours)+' (tinting one house changed the other)');
+colours.dion==='5a2a7a'?good(`Dion's bed keeps its own colour (${colours.dion})`):bad('bed colours: '+JSON.stringify(colours)+' (tinting one house changed the other)');
 const warns=await b.ev(`window.__warns.filter(w=>/estate prop|stream load failed|office models missing/.test(w))`);
 warns.length?bad('models failed to load: '+warns.slice(0,6).join(' | ')):good('every furniture model loaded');
 if(b.errors.length)bad('page errors: '+b.errors.slice(0,3).join(' | '));

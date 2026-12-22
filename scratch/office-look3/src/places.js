@@ -5,12 +5,16 @@ import * as THREE from 'three';
 import {Nav,clamp,rng} from './util.js';
 import {Kit,materials,deco} from './kit.js';
 import {buildChapel,buildWayne,buildCave,LY,CHAPEL,CHAPEL_W,CHAPEL_SHIFT,WAYNE,WAYNE_W,WAYNE_SHIFT,CAVE,CAVE_W} from './places_a.js';
-import {buildMansion,buildLatveria,buildLab,MANSION,LATV,KEEP,LAB} from './places_b.js';
-export {LY,CHAPEL,CHAPEL_W,CHAPEL_SHIFT,WAYNE,WAYNE_W,WAYNE_SHIFT,CAVE,CAVE_W,MANSION,LATV,KEEP,LAB};
+import {buildMansion,buildLatveria,buildLab,MANSION,LATV,KEEP,LAB} from './places_b.js';import {HILLS_SHIFT} from './hills.js';
+// the mansion and the lab under it moved with Empire Hills (hills.js HILLS_SHIFT, 2026-12-22): world boxes for the zone and the walls
+const MANSION_W={X0:MANSION.X0+HILLS_SHIFT.dx,X1:MANSION.X1+HILLS_SHIFT.dx,Z0:MANSION.Z0+HILLS_SHIFT.dz,Z1:MANSION.Z1+HILLS_SHIFT.dz,door:MANSION.door+HILLS_SHIFT.dx};
+const LAB_W={x0:LAB.x0+HILLS_SHIFT.dx,z0:LAB.z0+HILLS_SHIFT.dz,x1:LAB.x1+HILLS_SHIFT.dx,z1:LAB.z1+HILLS_SHIFT.dz};
+export {LY,CHAPEL,CHAPEL_W,CHAPEL_SHIFT,WAYNE,WAYNE_W,WAYNE_SHIFT,CAVE,CAVE_W,MANSION,MANSION_W,LATV,KEEP,LAB,LAB_W,HILLS_SHIFT};
 export const PLACE_PERSONAS=['abraham','batman','doom'];   // live outside the office
 
 // a nav seen from a building laid out in its own frame: every spot it marks is moved by (dx, dz) onto the real nav
 function shiftNav(nav,dx,dz){return {block:(xa,za,xb,zb,v)=>nav.block(xa+dx,za+dz,xb+dx,zb+dz,v),at:(x,z)=>nav.at(x+dx,z+dz),cell:nav.cell,
+  path:(a,b,c,d,...r)=>{const q=nav.path(a+dx,b+dz,c+dx,d+dz,...r);return q&&q.map(v=>[v[0]-dx,v[1]-dz]);},nearest:(x,z,m)=>{const q=nav.nearest(x+dx,z+dz,m);return q&&[q[0]-dx,q[1]-dz];},
   ix:x=>nav.ix(x+dx),iz:z=>nav.iz(z+dz),jz:z=>nav.jz(z+dz),walk:nav.walk,w:nav.w,h:nav.h,get x0(){return nav.x0-dx;},get z0(){return nav.z0-dz;}};}
 export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite}){
   const M=materials(world.winMats);
@@ -21,27 +25,30 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite}){
     person:o=>{const f=makeFigure(o);f.userData.look={skin:o.skin,hair:o.hair};return f;},mkNav:(x0,z0,w,h,cell)=>new Nav(x0,z0,w,h,cell),
     actor(a){const grp=a.mode==='cave'?gCave:a.mode==='lab'?gLab:gCity;a.group=grp;a.persona=a.persona||a.id.replace(/_.*/,'');a.fig.position.set(a.x,0,a.z);a.fig.rotation.y=a.yaw;grp.add(a.fig);a.y=a.mode==='city'?0:LY;actors.push(a);return a;}};
   const kit=()=>new Kit(M);
-  const out={M,actors,tags,bots,guards,gCity,gCave,gLab,places:{},CHAPEL_SHIFT,WAYNE_SHIFT};
+  const out={M,actors,tags,bots,guards,gCity,gCave,gLab,places:{},CHAPEL_SHIFT,WAYNE_SHIFT,HILLS_SHIFT};
   // ---- ground level, all on the world's own nav, so they can be walked to
   let K=kit();let c={...shared,K,nav:world.nav};
   // a place on its own lot (places_a.js *_SHIFT): built by its builder in its own numbers, in a group moved there, its walls on a nav
   // moved the same way, its people put down at the real spot, its spots handed back moved
   const lot=(name,sh,parent,base,mk)=>{const {dx,dz}=sh,g=new THREE.Group();g.name=name+'-lot';g.position.set(dx,0,dz);g.userData.shift={dx,dz};parent.add(g);
-    const Kl=kit();const cc={...shared,K:Kl,gCity:g,gWayne:g,gCave:g,...base,
+    const Kl=kit();const cc={...shared,K:Kl,gCity:g,gWayne:g,gCave:g,gLab:g,...base,
       sprite(txt,x,y,z,color='#ffd24a',s=1.1,par){const l=labelSprite(txt,color,'',parent===gCity?s:s*1.7);l.position.set(x,y,z);g.add(l);return l;},
       actor:a=>shared.actor({...a,x:a.x+dx,z:a.z+dz})};
     const r=mk(cc);Kl.flush(g);g.updateMatrixWorld(true);for(const k in Kl.meshes)K.meshes[k.startsWith('roof_')?k:name+':'+k]=Kl.meshes[k];   // roof_<zone> keeps its name: it lifts off when he is inside
     const mv=v=>v&&typeof v==='object'&&typeof v.x==='number'&&typeof v.z==='number'?{...v,x:v.x+dx,z:v.z+dz}:v;const o={};for(const k in r)o[k]=k==='nav'?r[k]:mv(r[k]);return o;};
   out.places.chapel={id:'chapel',name:"Abraham's chapel",...lot('chapel',CHAPEL_SHIFT,gCity,{nav:shiftNav(world.nav,CHAPEL_SHIFT.dx,CHAPEL_SHIFT.dz)},buildChapel),mode:'city',persona:'abraham'};
   out.places.wayne={id:'wayne',name:'Wayne Manor',...lot('wayne',WAYNE_SHIFT,gCity,{nav:shiftNav(world.nav,WAYNE_SHIFT.dx,WAYNE_SHIFT.dz)},buildWayne),mode:'city',persona:'batman'};
-  out.places.mansion={id:'mansion',name:'The mansion',...buildMansion(c),mode:'city',persona:'stephanie_home'};
+  out.places.mansion={id:'mansion',name:'The mansion',...lot('mansion',HILLS_SHIFT,gCity,{nav:shiftNav(world.nav,HILLS_SHIFT.dx,HILLS_SHIFT.dz)},buildMansion),mode:'city',persona:'stephanie_home'};
   out.places.latveria={id:'latveria',name:'Latveria',...buildLatveria(c),mode:'city',persona:'doom'};
   K.flush(gCity);out.roofs=K.meshes;
   // ---- underground
   // the Batcave under Wayne Manor, moved with it: its own nav is made at the real spot, the builder sees it through shiftNav
   {let real=null;const {dx,dz}=WAYNE_SHIFT;K=kit();const cave=lot('cave',WAYNE_SHIFT,gCave,{mkNav:(x0,z0,w,h,cell)=>shiftNav(real=new Nav(x0+dx,z0+dz,w,h,cell),dx,dz)},buildCave);cave.nav=real;
     var caveP=cave;out.places.cave={id:'cave',name:'The Batcave',...cave,mode:'cave',persona:'batman'};}const cave=caveP;
-  K=kit();c={...shared,K};const lab=buildLab(c);K.flush(gLab);out.places.lab={id:'lab',name:'The underground lab',...lab,mode:'lab',persona:'spock'};
+  // the lab under the mansion, moved with it: its own nav made at the real spot, like the Batcave
+  let lab;{let real=null;const {dx,dz}=HILLS_SHIFT;lab=lot('lab',HILLS_SHIFT,gLab,{mkNav:(x0,z0,w,h,cell)=>shiftNav(real=new Nav(x0+dx,z0+dz,w,h,cell),dx,dz)},buildLab);lab.nav=real;
+    if(lab.holo&&lab.holo.at)lab.holo.at=[lab.holo.at[0]+dx,lab.holo.at[1]+dz];}
+  out.places.lab={id:'lab',name:'The underground lab',...lab,mode:'lab',persona:'spock'};
   out.navs={cave:cave.nav,lab:lab.nav};
   // Batman also stands at the batcomputer when you are down there
   const bm2=makeFigure({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm2,'#12121a',1.2);deco.cowl(bm2,'#0b0b12');deco.bat(bm2);
@@ -55,7 +62,7 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite}){
   // lights: two shared point lights follow the player so interiors glow without 15 lights in the scene
   const rig=[new THREE.PointLight(0xffe2b0,0,30,1.5),new THREE.PointLight(0xffd0a0,0,22,1.5)];rig.forEach(l=>scene.add(l));
   const inBox=(x,z,X0,Z0,X1,Z1)=>x>X0&&x<X1&&z>Z0&&z<Z1;
-  out.zone=(mode,x,z)=>mode==='cave'?'cave':mode==='lab'?'lab':inBox(x,z,CHAPEL_W.X0,CHAPEL_W.Z0,CHAPEL_W.X1,CHAPEL_W.Z1)?'chapel':inBox(x,z,WAYNE_W.X0,WAYNE_W.Z0,WAYNE_W.X1,WAYNE_W.Z1)?'wayne':inBox(x,z,MANSION.X0,MANSION.Z0,MANSION.X1,MANSION.Z1)?'mansion':inBox(x,z,KEEP.X0,KEEP.Z0,KEEP.X1,KEEP.Z1)?'keep':null;
+  out.zone=(mode,x,z)=>mode==='cave'?'cave':mode==='lab'?'lab':inBox(x,z,CHAPEL_W.X0,CHAPEL_W.Z0,CHAPEL_W.X1,CHAPEL_W.Z1)?'chapel':inBox(x,z,WAYNE_W.X0,WAYNE_W.Z0,WAYNE_W.X1,WAYNE_W.Z1)?'wayne':inBox(x,z,MANSION_W.X0,MANSION_W.Z0,MANSION_W.X1,MANSION_W.Z1)?'mansion':inBox(x,z,KEEP.X0,KEEP.Z0,KEEP.X1,KEEP.Z1)?'keep':null;
   out.setMode=m=>{curMode=m;gCave.visible=m==='cave';gLab.visible=m==='lab';world.ground.visible=!(m==='cave'||m==='lab');};
   // after sky.update each frame: underground = no sun, dim; inside a building = a warm lamp near the player
   out.light=(sky,mode,P)=>{const z=out.zone(mode,P.x,P.z),under=mode==='cave'||mode==='lab';sky.sunL.visible=!under;if(under){sky.hemi.intensity=mode==='lab'?.8:1.25;sky.hemi.color.set(mode==='lab'?0xd8e8ff:0x9aa8d8);}

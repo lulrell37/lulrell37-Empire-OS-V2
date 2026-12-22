@@ -12,6 +12,7 @@ export function packOffice(){
   const files=new Set();
   for(const d of Object.values(CAT)){files.add(d.url);
     if(d.type==='obj')files.add(d.url.replace(/\.obj$/,'.mtl'));
+    else if(/\.glb$/.test(d.url)){if(d.lod&&fs.existsSync(d.lod))files.add(d.lod);}   // self-contained (the slim props, slimProps.js); it used to be read as JSON and stopped every full build
     else{const dir=path.dirname(d.url),j=JSON.parse(fs.readFileSync(d.url,'utf8'));for(const x of[...(j.buffers||[]),...(j.images||[])])if(x.uri&&!x.uri.startsWith('data:'))files.add(path.join(dir,decodeURI(x.uri)));}}
   for(const n of['wood_floor_deck','plaster_grey_04','concrete_floor_02'])for(const k of['Diffuse','nor_gl','Rough'])files.add(`assets/ph/tex/${n}_${k}.jpg`);
   for(const k of['day','night'])files.add(`assets/ph/hdri/${k}.hdr`);

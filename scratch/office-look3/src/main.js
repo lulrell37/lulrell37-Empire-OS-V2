@@ -72,7 +72,7 @@ const _nOff=scene.children.length;const office=await buildOffice(scene,mobile);c
 // one interior per household: his place and Dion's house (owner 2026-12-12: Dion playable)
 // Mr. Burrus lives in the penthouse on top of his downtown tower now (owner, 2026-12-17: "give me a penthouse in the city"):
 // built physically on the tower (interior.js), so its glass looks at the real city; Dion's household keeps its house until the mansion
-const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331+1904,x1:381+1904,z0:-89-96,z1:-59-96,h:15.4},{x0:401,x1:453,z0:19,z1:55,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
+const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331+1904,x1:381+1904,z0:-89-96,z1:-59-96,h:15.4},{x0:401-1417,x1:453-1417,z0:19-760,z1:55-760,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
 const homes={tarell:buildInterior(scene,PENTHOUSE,{ox:(PENT.x0+PENT.x1)/2,oz:(PENT.z0+PENT.z1)/2,y0:PENT.h,physical:true,area:'city',
   exit:{x:PENT.door[0],z:PENT.door[1]+2.2,yaw:0}}),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;for(const [id,h] of Object.entries(homes))if(h.area)HOME_AREA[id]=h.area;
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
@@ -809,7 +809,7 @@ const TRAVEL={
   park:{mode:'city',x:-57,z:110,yaw:0,label:'The park'},
   empirewood:{mode:'city',...AREAS.empirewood.entry,label:'Empire Hills'},
   wayne:{mode:'city',x:356+1904,z:-52-96,yaw:Math.PI,label:'Wayne Manor'},   // above Gotham (places_a.js WAYNE_SHIFT)
-  mansion:{mode:'city',x:426,z:13,yaw:0,label:"S.T.E.P.H.A.N.I.E.'s mansion"},
+  mansion:{mode:'city',x:426-1417,z:13-760,yaw:0,label:"S.T.E.P.H.A.N.I.E.'s mansion"},
   cave:{mode:'cave',label:'The Batcave'},lab:{mode:'lab',label:'The lab'},
   chapel:{mode:'city',...AREAS.chapel.entry,label:"Abraham's chapel"},
   latveria:{mode:'city',...AREAS.latveria.entry,label:'Latveria'},
@@ -998,9 +998,9 @@ const PIN_GO={'Empire Tower':'tower','The Studio':'studio','Your penthouse':'hom
   'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
 const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
-const MOVED_AT={empirewood:['mansion','empirewood'],latveria:['latveria']};   // the chapel is really on its lot now (2026-12-22)
-const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box],go:id=>travel(id),
-  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs'||a==='chapel'||a==='gotham')return{x:P.x,z:P.z,yaw:P.yaw};
+const MOVED_AT={latveria:['latveria']};   // the chapel, Wayne Manor and Empire Hills are really on their spots now (2026-12-22)
+const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box],go:id=>travel(id),
+  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs'||a==='chapel'||a==='gotham'||a==='empirewood')return{x:P.x,z:P.z,yaw:P.yaw};
     const ids=MOVED_AT[a];if(!ids)return null;let best=ids[0],bd=1e9;for(const id of ids){const t=TRAVEL[id];const d=Math.hypot(t.x-P.x,t.z-P.z);if(d<bd){bd=d;best=id;}}
     const pin=MAP_PINS.find(q=>q.go===best);return pin?{x:pin.x,z:pin.z,yaw:P.yaw}:null;}});
 window.__worldMap=worldMap;
@@ -1304,7 +1304,7 @@ function step(dt){t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cak
     if(residents)for(const p of residents.list)if(Math.abs(p.x-cx)<120&&Math.abs(p.z-cz)<120)T.peds.push(p);
     _carM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_carF.setFromProjectionMatrix(_carM);cars.frustum=window.__shotCam?null:_carF;
     cars.update(dt);for(const e of T.events.splice(0))if(e.kind==='honk')honk(Math.hypot(e.x-cx,e.z-cz),{long:e.long,pitch:.9+(e.id%5)*.05});}
-  healthStep(dt);marina.update(dt);if(area==='empirewood'){gatePts.length=0;gatePts.push(P);for(const c of cars.sim.cars)if(c.x>290&&c.x<340&&c.z>-60&&c.z<40)gatePts.push(c);fronts.gateTick(dt,gatePts);}fronts.update();jobs.tick(dt);
+  healthStep(dt);marina.update(dt);if(area==='empirewood'){gatePts.length=0;gatePts.push(P);for(const c of cars.sim.cars)if(world.gate&&Math.hypot(c.x-world.gate.x,c.z-world.gate.z)<40)gatePts.push(c);fronts.gateTick(dt,gatePts);}fronts.update();jobs.tick(dt);
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   // he moved the camera: it stays put, at HIS height (owner, 2026-12-19: "buildings should never have my camera going up and down…
   // it needs to stay at my character level"; it used to jump to the roof of whatever building it was over, heightAt)

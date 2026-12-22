@@ -53,7 +53,7 @@ const hatch=await J(`const it=g.interactables().find(i=>i.k==='hatch');return {r
 await J(`const it=g.interactables().find(i=>i.k==='hatch');g.walkTo(it.go[0],it.go[1],()=>g.act('hatch'));return 1`);
 for(let i=0;i<40&&(await E('window.__game.P.mode!=="lab"'));i++)await adv(5);
 ok((await E('window.__game.P.mode'))==='lab','the hatch takes him down into the lab');await adv(10);
-const lab=await J(`const l=g.places.places.lab,n=g.places.navFor('lab');const M={X0:401,X1:453,Z0:19,Z1:55};const ids=['spock','alien','clone_blue','clone_green','stephanie_lab'];const res={};for(const id of ids){const a=g.places.byId(id);res[id]={open:n.at(a.x,a.z),path:!!n.path(g.P.x,g.P.z,a.x,a.z),vis:a.group.visible}}
+const lab=await J(`const l=g.places.places.lab,n=g.places.navFor('lab');const M={X0:401-1417,X1:453-1417,Z0:19-760,Z1:55-760};   /* Empire Hills moved north-west */const ids=['spock','alien','clone_blue','clone_green','stephanie_lab'];const res={};for(const id of ids){const a=g.places.byId(id);res[id]={open:n.at(a.x,a.z),path:!!n.path(g.P.x,g.P.z,a.x,a.z),vis:a.group.visible}}
  let open=0;for(let i=0;i<n.w;i++)for(let j=0;j<n.h;j++)if(n.walk[j*n.w+i])open++;
  return {res,areaOpen:open*n.cell*n.cell,w:n.w*n.cell,h:n.h*n.cell,floor:g.P.y,pad:!!n.path(g.P.x,g.P.z,l.pad.x,l.pad.z),under:M.X0>=n.x0&&M.X1<=n.x0+n.w*n.cell&&M.Z0>=n.z0&&M.Z1<=n.z0+n.h*n.cell,bots:g.places.bots.map(r=>r.name),guards:g.places.guards.length}`);
 for(const id in lab.res)ok(lab.res[id].open&&lab.res[id].path&&lab.res[id].vis,`lab: ${id} is on open floor and can be walked up to`);
