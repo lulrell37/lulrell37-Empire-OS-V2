@@ -46,7 +46,7 @@ const root = path.resolve(__dirname, '..', '..');
 (async () => {
   // 1. Front desk: Sonnet by default, lean (no CLAUDE.md auto-load), the brief carries the section index and his rules.
   assert.strictEqual(engine.FRONT_MODEL(), 'claude-sonnet-5');
-  assert.strictEqual(engine.CODE_MODEL(), 'claude-opus-5-5', 'code jobs stay on Opus');
+  assert.strictEqual(engine.CODE_MODEL(), 'claude-opus-5-6', 'code jobs stay on Opus');
   const persona = "[J.A.R.V.I.S.] STANDING RULE: sir. FRONT DESK RULE: stay open.";
   assert.match(await engine.turn('hello', { persona, source: 'telegram', ownerText: 'hello' }), /claude-sonnet-5/);
   let c = calls();
@@ -61,28 +61,28 @@ const root = path.resolve(__dirname, '..', '..');
   await engine.refreshModel();
   assert.match(await engine.setModelTag('opus', false), /refused/, 'a bot-sent turn can not switch it');
   assert.strictEqual(settings.jarvis_engine_model, undefined);
-  assert.match(await engine.setModelTag('opus', true), /claude-opus-5-5/);
-  assert.strictEqual(engine.FRONT_MODEL(), 'claude-opus-5-5');
+  assert.match(await engine.setModelTag('opus', true), /claude-opus-5-6/);
+  assert.strictEqual(engine.FRONT_MODEL(), 'claude-opus-5-6');
   await engine.turn('on opus', { persona, source: 'telegram', ownerText: 'x' });
-  assert.strictEqual(calls().pop().model, 'claude-opus-5-5');
+  assert.strictEqual(calls().pop().model, 'claude-opus-5-6');
   assert.match(await engine.setModelTag('banana', true), /isn't sonnet, opus or fable/);
-  assert.match(await engine.setModelTag('', true), /claude-opus-5-5/, 'bare tag shows it');
+  assert.match(await engine.setModelTag('', true), /claude-opus-5-6/, 'bare tag shows it');
   assert.match(await engine.setModelTag('fable', true), /fable \(claude-fable-5-2\)/, '[ENGINE_MODEL: fable] works');
   assert.strictEqual(engine.FRONT_MODEL(), 'claude-fable-5-2');
   assert.strictEqual(engine.modelId('Fable'), 'claude-fable-5-2');
   assert.match(await engine.setModelTag('fable', false), /refused/, 'fable also needs his own words');
   await engine.setModelTag('sonnet', true);
   process.env.JARVIS_ENGINE_MODEL = 'opus';
-  assert.strictEqual(engine.FRONT_MODEL(), 'claude-opus-5-5', 'env wins over the setting');
+  assert.strictEqual(engine.FRONT_MODEL(), 'claude-opus-5-6', 'env wins over the setting');
   delete process.env.JARVIS_ENGINE_MODEL;
   assert.strictEqual(engine.FRONT_MODEL(), 'claude-sonnet-5');
 
   // 3. Sonnet fails -> once more on Opus, logged.
   const errs = []; const oe = console.error; console.error = (...a) => { errs.push(a.join(' ')); };
   const before = calls().length;
-  assert.match(await engine.turn('BROKEN please', { persona, source: 'telegram', ownerText: 'BROKEN' }), /claude-opus-5-5/);
+  assert.match(await engine.turn('BROKEN please', { persona, source: 'telegram', ownerText: 'BROKEN' }), /claude-opus-5-6/);
   const after = calls().slice(before);
-  assert.deepStrictEqual(after.map((x) => x.model), ['claude-sonnet-5', 'claude-opus-5-5'], 'sonnet then one opus retry');
+  assert.deepStrictEqual(after.map((x) => x.model), ['claude-sonnet-5', 'claude-opus-5-6'], 'sonnet then one opus retry');
   assert.ok(errs.some((e) => /jarvis engine failed: sonnet: /.test(e)), 'logged as jarvis engine failed: sonnet: why');
 
   // 4. A usage limit is noticed: no Opus retry, the shared subscription state is parked, the next turn doesn't start a CLI.

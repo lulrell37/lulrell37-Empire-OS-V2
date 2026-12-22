@@ -10,7 +10,7 @@
 //
 //   JARVIS_ENGINE=off               back to the plain chat model
 //   JARVIS_ENGINE_MODEL             front-desk turns: env, else app_settings.jarvis_engine_model, else
-//                                   claude-sonnet-5 (owner's call 2026-12-09, usage); code jobs stay on claude-opus-5-5
+//                                   claude-sonnet-5 (owner's call 2026-12-09, usage); code jobs stay on claude-opus-5-6
 //   JARVIS_PERMISSION_MODE          default auto (Claude Code's auto mode: risky
 //                                   actions are refused, not asked about)
 //   JARVIS_WORKDIR                  default ~/jarvis-workspace
@@ -39,7 +39,7 @@ const { spawn, execFile } = require('child_process');
 // app_settings.jarvis_engine_model (set by [ENGINE_MODEL: sonnet|opus], no redeploy), else Sonnet. Code jobs and
 // workers stay on Opus (JARVIS_CODE_MODEL). A failing Sonnet turn is retried once on Opus.
 const SONNET = 'claude-sonnet-5';
-const OPUS = 'claude-opus-5-5';
+const OPUS = 'claude-opus-5-6';
 const FABLE = 'claude-fable-5-2'; // owner, 2026-12-13: "I need everything on Fable" ([ENGINE_MODEL: fable])
 let settingModel = null;
 const modelId = (v) => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; if (t === 'sonnet') return SONNET; if (t === 'opus') return OPUS; if (t === 'fable') return FABLE; return /^claude-[a-z0-9.-]+$/.test(t) ? t : null; };

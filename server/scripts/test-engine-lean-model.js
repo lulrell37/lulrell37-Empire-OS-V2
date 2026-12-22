@@ -33,9 +33,9 @@ const ol = console.log; console.log = () => {};
 
 (async () => {
   // model names
-  assert.strictEqual(eng.modelName('sonnet'), 'claude-sonnet-5'); assert.strictEqual(eng.modelName('OPUS'), 'claude-opus-5-5'); assert.strictEqual(eng.modelName('rm -rf'), '');
+  assert.strictEqual(eng.modelName('sonnet'), 'claude-sonnet-5'); assert.strictEqual(eng.modelName('OPUS'), 'claude-opus-5-6'); assert.strictEqual(eng.modelName('rm -rf'), '');
   assert.strictEqual(eng.MODEL(), 'claude-sonnet-5', 'default is Sonnet');
-  assert.strictEqual(eng.CODE_MODEL(), 'claude-opus-5-5', 'code jobs stay on Opus');
+  assert.strictEqual(eng.CODE_MODEL(), 'claude-opus-5-6', 'code jobs stay on Opus');
   // [ENGINE_MODEL]: his own message only
   const syncStore = require('../syncStore'); const saved = {};
   syncStore.setSetting = async (k, v) => { saved[k] = v; }; syncStore.getSetting = async (k, d) => (k in saved ? saved[k] : d);
@@ -44,10 +44,10 @@ const ol = console.log; console.log = () => {};
   assert.ok(/isn't a model I know/.test(await eng.setModelTag('gpt', 'switch to gpt')));
   assert.strictEqual(saved.jarvis_engine_model, undefined);
   assert.ok(/now run on opus/.test(await eng.setModelTag('opus', 'switch the engine to opus')));
-  assert.strictEqual(saved.jarvis_engine_model, 'claude-opus-5-5'); assert.strictEqual(eng.MODEL(), 'claude-opus-5-5');
+  assert.strictEqual(saved.jarvis_engine_model, 'claude-opus-5-6'); assert.strictEqual(eng.MODEL(), 'claude-opus-5-6');
   assert.ok(/now run on sonnet/.test(await eng.setModelTag('sonnet', 'back to sonnet')));
   assert.ok(/runs on sonnet/.test(await eng.setModelTag('', '')), 'no argument shows it');
-  process.env.JARVIS_ENGINE_MODEL = 'opus'; assert.strictEqual(eng.MODEL(), 'claude-opus-5-5', 'env wins'); delete process.env.JARVIS_ENGINE_MODEL;
+  process.env.JARVIS_ENGINE_MODEL = 'opus'; assert.strictEqual(eng.MODEL(), 'claude-opus-5-6', 'env wins'); delete process.env.JARVIS_ENGINE_MODEL;
   await eng.refreshModel();
 
   // Lean prompt: index in the brief, the FRONT DESK RULE and standing rules whole, CLAUDE.md auto-load off.
@@ -76,25 +76,25 @@ const ol = console.log; console.log = () => {};
   // Sonnet fails -> ONE retry on Opus, logged "jarvis engine failed: sonnet: why".
   reset(); errs.length = 0; modes(['fail:something broke', 'ok:1']);
   assert.strictEqual(await eng.turn('x', { persona: 'P', source: 'telegram' }), 'fine');
-  c = calls(); assert.deepStrictEqual(c.map((x) => x.model), ['claude-sonnet-5', 'claude-opus-5-5']);
+  c = calls(); assert.deepStrictEqual(c.map((x) => x.model), ['claude-sonnet-5', 'claude-opus-5-6']);
   assert.ok(errs.some((m) => /^jarvis engine failed: sonnet: claude code: something broke/.test(m)), errs.join('|'));
   // Both fail: the error comes out (so the front-desk fallback runs), only two spawns.
   reset(); modes(['fail:boom', 'fail:boom2']);
   await assert.rejects(eng.turn('x', { persona: 'P', source: 'telegram' }), /boom2/);
   assert.strictEqual(calls().length, 2);
   // Opus chosen: no second try.
-  saved.jarvis_engine_model = 'claude-opus-5-5'; reset(); modes(['fail:boom']);
+  saved.jarvis_engine_model = 'claude-opus-5-6'; reset(); modes(['fail:boom']);
   await assert.rejects(eng.turn('x', { persona: 'P', source: 'telegram' }), /boom/); assert.strictEqual(calls().length, 1);
   // Fable chosen ([ENGINE_MODEL: fable]): a failing turn (e.g. the id refused) gets ONE Opus retry, logged "fable".
   saved.jarvis_engine_model = 'claude-fable-5-2'; reset(); errs.length = 0; modes(['fail:issue with the selected model', 'ok:1']);
   assert.strictEqual(await eng.turn('x', { persona: 'P', source: 'telegram' }), 'fine');
-  assert.deepStrictEqual(calls().map((x) => x.model), ['claude-fable-5-2', 'claude-opus-5-5'], 'fable then one opus retry');
+  assert.deepStrictEqual(calls().map((x) => x.model), ['claude-fable-5-2', 'claude-opus-5-6'], 'fable then one opus retry');
   assert.ok(errs.some((m) => /^jarvis engine failed: fable: /.test(m)), errs.join('|'));
   delete saved.jarvis_engine_model; await eng.refreshModel();
   // A code job (own dir) stays on Opus and keeps CLAUDE.md.
   reset(); modes(['ok:1']);
   await eng.spawnTurn({ prompt: 'p', persona: 'P', dir: tmp, brief: 'B', ownSession: false });
-  c = calls(); assert.strictEqual(c[0].model, 'claude-opus-5-5'); assert.strictEqual(c[0].noMds, '');
+  c = calls(); assert.strictEqual(c[0].model, 'claude-opus-5-6'); assert.strictEqual(c[0].noMds, '');
 
   // The weekly limit: the first answer blocks that model until its reset; later turns spawn nothing.
   const msg = "You've hit your weekly limit · resets Dec 10, 1am (UTC)";
@@ -105,7 +105,7 @@ const ol = console.log; console.log = () => {};
   reset(); modes([`fail:${msg}`, `fail:${msg}`]);
   await assert.rejects(eng.turn('x', { persona: 'P', source: 'telegram' }), /weekly limit/);
   assert.strictEqual(calls().length, 1, 'a plain weekly limit is the whole subscription: no Opus retry (merged with #338)');
-  assert.ok(eng.limitError('claude-sonnet-5') && eng.limitError('claude-opus-5-5'));
+  assert.ok(eng.limitError('claude-sonnet-5') && eng.limitError('claude-opus-5-6'));
   reset(); modes(['ok:1']);
   await assert.rejects(eng.turn('y', { persona: 'P', source: 'telegram' }), /limited until/);
   assert.strictEqual(calls().length, 0, 'no process started while blocked');
@@ -114,7 +114,7 @@ const ol = console.log; console.log = () => {};
   eng._limits['claude-sonnet-5'] = Date.now() + 1e6;
   reset(); modes(['ok:1']);
   assert.strictEqual(await eng.turn('z', { persona: 'P', source: 'telegram' }), 'fine');
-  assert.deepStrictEqual(calls().map((x) => x.model), ['claude-opus-5-5']);
+  assert.deepStrictEqual(calls().map((x) => x.model), ['claude-opus-5-6']);
   for (const k of Object.keys(eng._limits)) eng._limits[k] = 0;
   assert.strictEqual(eng.noteLimit('claude-sonnet-5', 'TypeError: x is not a function'), false);
 

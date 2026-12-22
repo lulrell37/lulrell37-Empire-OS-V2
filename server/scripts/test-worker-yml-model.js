@@ -18,7 +18,7 @@ const step = (id) => {
 };
 const model = (s) => (s.match(/claude_args: --model (\S+)/) || [])[1];
 
-assert.strictEqual(model(step('claude')), 'claude-opus-5-5'); ok('main code-job step runs on Opus');
+assert.strictEqual(model(step('claude')), 'claude-opus-5-6'); ok('main code-job step runs on Opus');
 assert.strictEqual(model(step('claude2')), 'claude-sonnet-5-5'); ok('backstop step runs on Sonnet');
 assert.match(step('claude2'), /if: always\(\) && steps\.limit\.outputs\.hit == 'yes'/); ok('backstop runs only when the limit step says so');
 assert.match(step('limit'), /if: always\(\) && steps\.claude\.outcome == 'failure'/); ok('limit step runs only after a failed main step');
@@ -28,7 +28,7 @@ assert.ok(!/fable/i.test(live), 'no Fable model in a live workflow line'); ok('n
 assert.strictEqual((live.match(/--model /g) || []).length, 2, 'only the two steps pick a model'); ok('only two places pick a model');
 // The engine's own default for code jobs is Opus, and Fable is still there to choose.
 const eng = fs.readFileSync(path.join(root, 'server/jarvisEngine.js'), 'utf8');
-assert.ok(eng.includes("const OPUS = 'claude-opus-5-5';") && eng.includes('modelId(process.env.JARVIS_CODE_MODEL) || OPUS'), 'CODE_MODEL defaults to Opus'); ok('engine code-job default is Opus');
+assert.ok(eng.includes("const OPUS = 'claude-opus-5-6';") && eng.includes('modelId(process.env.JARVIS_CODE_MODEL) || OPUS'), 'CODE_MODEL defaults to Opus'); ok('engine code-job default is Opus');
 assert.ok(eng.includes("const FABLE = 'claude-fable-5-2'"), 'FABLE constant kept'); ok('[ENGINE_MODEL: fable] is still available');
 
 // Run the real limit script.
@@ -48,8 +48,8 @@ if (spawnSync('jq', ['--version']).status !== 0) { console.log('skip: jq is not 
 assert.ok(hit(result("You've hit your weekly limit · resets Dec 10, 1am (UTC)"))); ok('weekly limit -> Sonnet rerun');
 assert.ok(hit(result('Claude usage limit reached. Your limit will reset at 3am.'))); ok('usage limit -> Sonnet rerun');
 assert.ok(hit(result('API Error: 429 rate_limit_error'))); ok('rate limit -> Sonnet rerun');
-assert.ok(hit(result('There\'s an issue with the selected model (claude-opus-5-5). It may not exist or you may not have access to it.'))); ok('refused model id -> Sonnet rerun');
-assert.ok(hit(result('API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-5-5"}}'))); ok('not_found_error -> Sonnet rerun');
+assert.ok(hit(result('There\'s an issue with the selected model (claude-opus-5-6). It may not exist or you may not have access to it.'))); ok('refused model id -> Sonnet rerun');
+assert.ok(hit(result('API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-5-6"}}'))); ok('not_found_error -> Sonnet rerun');
 // Must NOT rerun: an ordinary failure, a missing or broken log.
 assert.ok(!hit(result('FAILED: the test suite did not pass (3 assertions).'))); ok('ordinary failure -> no rerun');
 assert.ok(!hit(result('Error: process exited with code 1 after max turns'))); ok('max turns -> no rerun');
