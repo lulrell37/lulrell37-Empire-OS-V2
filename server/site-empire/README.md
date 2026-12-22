@@ -90,8 +90,10 @@ donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behi
   back (`a.lk`), checked one by one. `#page-<id>` ids were mapped by the label that uses them.
 - **Map:** opens at once. `tour-wide.webp` / `tour-tall.webp` are pictures of the live city's own first view and every label over
   them is a link (`--wx/--wy`, `--tx/--ty` = % of the height from the middle); `start()` in `tour3d.js` models the city behind in
-  short steps and takes over unseen. If it can't run, the picture stays and works. One tap on a building or label = its page. Changed
-  the city, the camera's first view or a place? Take the two pictures and the label numbers again (`look({ zoom })`). `./#tour` opens
+  short steps and takes over unseen. If it can't run, the picture stays and works. One tap on a building or label = its page. A tap on a building of the
+  picture works too: `tour-hit.js` says which building is where. Labels step apart by themselves (`spread` in `app.js`). Changed the
+  city, the camera's first view or a place? Take the pictures (wide 2592x936 seen at 1/1.3, tall 600x1000 at 1/1.25: `look({ zoom })`),
+  the label numbers and `tour-hit.js` again. `./#tour` opens
   it from any page; `empire-map.html` only forwards there. **Rotation kept "for now".**
 - **Newsletter:** one sign-up, daily, in the footer ("News & updates") → `newsletter_subscribers` (`server/newsletter.js`), a real
   confirmation email from his Gmail with an unsubscribe link, and the page says "you're on the list" only when it was saved. On a

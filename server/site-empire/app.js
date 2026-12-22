@@ -104,21 +104,39 @@
     s.classList.toggle('tall', tall); s.style.setProperty('--k', (shot / seen).toFixed(4));
     spreadStill();
   }
-  // Labels never cover each other: the ones in front stay on their building, one behind rises on a longer stem until
-  // it is clear. boxes: [{ x (middle), y (bottom), w, h, first }] -> how far up each goes, in pixels. The live city uses it too.
-  function spread(boxes) {
-    var up = boxes.map(function () { return 0; }), placed = [];
+  // Labels never cover each other and never leave the map: each takes the free spot nearest its building, up first (on a
+  // longer stem), then to a side or down. The ones in front choose first. boxes: [{ x (middle), y (bottom), w, h, first }]
+  // on a map W by H -> [{ dx, up, stem }] in pixels. The live city uses it too.
+  var spots = null;
+  function spread(boxes, W, H) {
+    if (!spots) {
+      spots = [];
+      for (var up = -300; up <= 300; up += 6) for (var dx = -360; dx <= 360; dx += 12) spots.push([dx, up, Math.abs(dx) * 1.2 + (up < 0 ? -up * 1.6 : up)]);
+      spots.sort(function (a, b) { return a[2] - b[2]; });
+    }
+    var out = [], placed = [];
     boxes.map(function (b, i) { return i; }).sort(function (a, b) { return (boxes[b].first ? 1 : 0) - (boxes[a].first ? 1 : 0) || boxes[b].y - boxes[a].y; }).forEach(function (i) {
-      var b = boxes[i];
-      for (var n = 0; n < boxes.length; n++) {
-        var bottom = b.y - up[i], hit = null;
-        placed.forEach(function (p) { if (Math.abs(p.x - b.x) < (p.w + b.w) / 2 + 3 && bottom > p.top - 3 && bottom - b.h < p.bottom + 3) hit = p; });
-        if (!hit) break;
-        up[i] = b.y - hit.top + 4;
+      var b = boxes[i], half = b.w / 2, X = Math.min(W - half - 3, Math.max(half + 3, b.x)), Y = Math.min(H - 4, Math.max(b.h + 4, b.y)), got = [X, Y];
+      for (var n = 0; n < spots.length; n++) {
+        var x = X + spots[n][0], y = Y - spots[n][1];
+        if (x < half + 3 || x > W - half - 3 || y < b.h + 4 || y > H - 4) continue;
+        if (placed.some(function (p) { return Math.abs(p.x - x) < (p.w + b.w) / 2 + 3 && y > p.y - p.h - 3 && y - b.h < p.y + 3; })) continue;
+        got = [x, y]; break;
       }
-      placed.push({ x: b.x, w: b.w, top: b.y - up[i] - b.h, bottom: b.y - up[i] });
+      placed.push({ x: got[0], y: got[1], w: b.w, h: b.h });
+      var dx = got[0] - b.x, up2 = b.y - got[1];
+      out[i] = { dx: dx, up: up2, stem: up2 >= 0 && Math.abs(dx) < half - 8 ? up2 + 7 : 0 };
     });
-    return up;
+    return out;
+  }
+  spread.put = function (a, s) { // where a label ended up, for its CSS
+    a.style.setProperty('--dx', s.dx.toFixed(1) + 'px'); a.style.setProperty('--lift', s.up.toFixed(1) + 'px'); a.style.setProperty('--stem', s.stem.toFixed(1) + 'px');
+  };
+  function spreadStill() {
+    var l = [].slice.call(tour.querySelectorAll('.tlabel.st')), r0 = tour.querySelector('.tourstage').getBoundingClientRect(); if (!l.length) return;
+    l.forEach(function (a) { spread.put(a, { dx: 0, up: 0, stem: 7 }); });
+    var at = spread(l.map(function (a) { var r = a.getBoundingClientRect(); return { x: r.left - r0.left + r.width / 2, y: r.bottom - r0.top, w: r.width, h: r.height, first: a.classList.contains('main') }; }), r0.width, r0.height);
+    l.forEach(function (a, i) { spread.put(a, at[i]); });
   }
   // Which building of the picture is at this point of the screen (tour-hit.js), or within a fingertip of it.
   var hits = {};
@@ -134,12 +152,6 @@
       if (c && c !== '.' && far < d && far <= near * near) { best = c; d = far; }
     }
     return best ? all.ids[best.charCodeAt(0) - 97] : null;
-  }
-  function spreadStill() {
-    var l = [].slice.call(tour.querySelectorAll('.tlabel.st')); if (!l.length) return;
-    l.forEach(function (a) { a.style.removeProperty('--lift'); });
-    var up = spread(l.map(function (a) { var r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom, w: r.width, h: r.height, first: a.classList.contains('main') }; }));
-    l.forEach(function (a, i) { a.style.setProperty('--lift', up[i].toFixed(1) + 'px'); });
   }
   function startCity() {
     if (city) { city.play(); return; }
@@ -174,8 +186,11 @@
   if (tour) {
     tour.addEventListener('close', function () { if (city) city.pause(); setHash(''); });
     window.addEventListener('resize', function () { if (tour.open) fitStill(); });
+    var down = null;
+    tour.querySelector('.tourstage').addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY }; }, true);
     tour.querySelector('.tourstage').addEventListener('click', function (e) {
       if (tour.classList.contains('ready') || e.target.closest('a')) return; // the live city takes its own taps
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return; // a drag isn't a tap
       var id = inPicture(e.clientX, e.clientY), a = id && tour.querySelector('.tourlist a[data-b="' + id + '"]');
       if (a) location.href = a.href;
     });

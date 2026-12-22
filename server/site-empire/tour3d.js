@@ -849,11 +849,12 @@ export async function start({ canvas, labels, onError, spread, go = (href) => { 
       }
     }
     // labels that would cover each other step apart (app.js spread), gliding there so nothing jumps
-    const seen = items.filter((it) => it.at), up = spread ? spread(seen.map((it) => it.at)) : seen.map(() => 0);
+    const seen = items.filter((it) => it.at), to = spread ? spread(seen.map((it) => it.at), w, h) : [];
     seen.forEach((it, i) => {
-      it.up = it.up == null || frameNo === 1 ? up[i] : it.up + (up[i] - it.up) * kk;
-      const tag = tags.get(it.p.id); tag.style.setProperty('--lift', `${it.up.toFixed(1)}px`);
-      tag.style.transform = `translate(-50%,-100%) translate(${it.at.x}px,${it.at.y - it.up}px)`;
+      const s = to[i] || { dx: 0, up: 0, stem: 7 }, tag = tags.get(it.p.id);
+      if (!it.now || frameNo === 1) it.now = { ...s }; else for (const key of ['dx', 'up', 'stem']) it.now[key] += (s[key] - it.now[key]) * kk;
+      if (spread) spread.put(tag, it.now);
+      tag.style.transform = `translate(-50%,-100%) translate(${it.at.x + it.now.dx}px,${it.at.y - it.now.up}px)`;
     });
     renderer.render(scene, camera);
   }

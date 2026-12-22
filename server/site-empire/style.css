@@ -168,9 +168,9 @@ dialog.tour[open] { display: flex; }
 dialog.tour.ready .tour3d { opacity: 1; transition: opacity .35s; }
 /* the picture of the city's own starting view, there the moment the map opens; --k (app.js) fits it to the screen the way the live camera does */
 .tourstage { container-type: size; --k: 1; }
-.tourstill { position: absolute; inset: 0; background: #121831 url(tour-wide.webp) center / auto calc(100% * var(--k)) no-repeat; }
+.tourstill { position: absolute; inset: 0; background: #221c29 url(tour-wide.webp) center / auto calc(130% * var(--k)) no-repeat; } /* taken 1.3x taller than the view, and very wide: a phone on its side */
 .tourstage.tall .tourstill { background-image: url(tour-tall.webp); background-size: auto calc(125% * var(--k)); } /* taken 1.25x taller than the view, so a long phone has no bare strip */
-.tlabel.st { --x: var(--wx); --y: var(--wy); transform: translate(-50%, calc(-100% - var(--lift, 0px)));
+.tlabel.st { --x: var(--wx); --y: var(--wy); transform: translate(calc(-50% + var(--dx, 0px)), calc(-100% - var(--lift, 0px)));
   left: clamp(3.6em, calc(50% + var(--x) * var(--k) * 1cqh), calc(100% - 3.6em)); top: max(34px, calc(50% + var(--y) * var(--k) * 1cqh)); }
 .tourstage.tall .tlabel.st { --x: var(--tx); --y: var(--ty); }
 .tourlabels { position: absolute; inset: 0; pointer-events: none; }
@@ -178,14 +178,14 @@ dialog.tour.ready .tour3d { opacity: 1; transition: opacity .35s; }
   font: 700 13px 'Cinzel', serif; letter-spacing: .05em; color: #fff; padding: 5px 10px 6px; border-radius: 999px;
   background: rgba(11,11,11,.72); border: 1px solid rgba(212,175,55,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   box-shadow: 0 4px 14px rgba(0,0,0,.5); transition: background .2s, color .2s, box-shadow .2s; }
-.tlabel::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: calc(7px + var(--lift, 0px)); pointer-events: none; background: rgba(212,175,55,.8); }
+.tlabel::after { content: ""; position: absolute; left: calc(50% - var(--dx, 0px)); top: 100%; width: 1px; height: var(--stem, 7px); pointer-events: none; background: rgba(212,175,55,.8); }
 .tlabel.main { font-size: 15px; background: rgba(42,13,11,.85); border-color: var(--gold); color: var(--gold); }
 .tlabel.lit, .tlabel:hover, .tlabel:focus-visible { background: var(--gold); color: #111; box-shadow: 0 0 18px rgba(212,175,55,.75); outline: none; }
 .tlabel.behind { opacity: .35; }
 .tourlist { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px; border-top: 1px solid rgba(212,175,55,.2); scrollbar-width: thin; }
 .tourlist a { flex: none; text-decoration: none; color: var(--text); font: 600 13px 'Cinzel', serif; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); }
 .tourlist a:hover, .tourlist a:focus-visible { border-color: var(--gold); color: var(--gold); }
-dialog.tour.flat .tour3d { display: none; }
+dialog.tour.flat .tour3d, dialog.tour.flat .hint .live { display: none; }
 @media (max-width: 640px) { .tlabel { font-size: 11px; padding: 4px 8px 5px; } .tlabel.main { font-size: 13px; } .tourhead h3 { font-size: 20px; } }
 
 /* home: his logo, the DONATE button beside the "Good people" video, X in the socials */
