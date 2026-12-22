@@ -97,6 +97,7 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
   deck / balcony.
 - Upstairs: a large hallway; her bedroom is the biggest, on the RIGHT above the living room, with a door to the upper balcony.
 - Two balconies (upper and lower deck), a pool, the view. [TO DO, after the estate roads]
+- Her household (same day): Jackie, her husband Jaquan and their baby girl live there. [TO DO]
 
 ## 0d. Dion's mansion and swimming (owner, 2026-12-22)
 
