@@ -134,3 +134,6 @@ export const PINS = [
   { name: 'Empire Beach', x: 330, z: 1600, state: 'planned', icon: '🏖️' },
   { name: 'The Savage Land', x: 2650, z: 2380, state: 'planned', icon: '🦖' },
 ];
+
+// woods: [x, z, trees, radius]
+export const FORESTS = [[-1350, -950, 260, 380], [-650, -1250, 180, 300], [-300, -700, 120, 240], [400, -1300, 160, 300], [1700, -1100, 150, 300], [900, -2300, 160, 400], [-1500, -300, 120, 260], [1700, 1100, 90, 200], [2260, -170, 220, 230]];

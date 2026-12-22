@@ -22,7 +22,7 @@ import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
-import {WorldMap} from './worldMap.js';
+import {WorldMap} from './worldMap.js';import * as PLAN from './worldPlan.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
@@ -993,10 +993,17 @@ $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&
   if(!dn&&P.mode==='city'&&area==='city'&&Math.hypot(P.x-PENT.door[0],P.z-PENT.door[1])<60){status('Heading home…',2400);if(walkTo(PENT.door[0],PENT.door[1]+2.2,()=>act('pent')))return;}
   travel(dn?'dion':'home');};
 // the Places button opens the whole world on one map (owner, 2026-12-22); every place on it is a pin to tap. The list stays for the phone's Map app.
-const PLACE_ICON={tower:'🏢',studio:'🎬',home:'🏠',dion:'🏡',park:'🌳',wayne:'🦇',mansion:'🏰',chapel:'✝',latveria:'👑',city:'🏙',suburbs:'🏘',empirewood:'⛰'};
-const worldMap=new WorldMap({areas:AREAS,net:NET,river:RIVER,bridges:BRIDGES,go:id=>travel(id),
-  here:()=>P.mode==='city'?{x:P.x,z:P.z,yaw:P.yaw}:null,
-  places:Object.entries(TRAVEL).filter(([id,t])=>t.mode==='city'&&isFinite(t.x)&&!['city','suburbs','empirewood'].includes(id)).map(([id,t])=>({id,label:t.label,x:t.x,z:t.z,area:areaAt(t.x,t.z),icon:PLACE_ICON[id]}))});
+// the map is the world plan he approved (2026-12-22). A built place's pin takes him there; a coming one says so.
+const PIN_GO={'Empire Tower':'tower','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
+  'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
+const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
+// areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
+const MOVED_AT={empirewood:['wayne','mansion','empirewood'],chapel:['chapel'],latveria:['latveria']};
+const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box],go:id=>travel(id),
+  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs')return{x:P.x,z:P.z,yaw:P.yaw};
+    const ids=MOVED_AT[a];if(!ids)return null;let best=ids[0],bd=1e9;for(const id of ids){const t=TRAVEL[id];const d=Math.hypot(t.x-P.x,t.z-P.z);if(d<bd){bd=d;best=id;}}
+    const pin=MAP_PINS.find(q=>q.go===best);return pin?{x:pin.x,z:pin.z,yaw:P.yaw}:null;}});
+window.__worldMap=worldMap;
 $('bPlaces').onclick=()=>{$('places').style.display='none';worldMap.toggle();};
 for(const b of document.querySelectorAll('#places button[data-go]'))b.onclick=()=>{$('places').style.display='none';travel(b.dataset.go);};
 $('bHelp').onclick=()=>$('help').style.display='block';$('hClose').onclick=()=>$('help').style.display='none';

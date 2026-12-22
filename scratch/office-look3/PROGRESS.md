@@ -33,6 +33,18 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 12. **Careers; selling drugs; using drugs; getting sick; aging; new pie menus (Sims-style radial menus) for everything.** He
     thinks some of this is on an unmerged branch too (worker/445 has careers, the street path, aging: check what else exists).
 
+## Build order (owner, 2026-12-22, his words: "do new places 1-5, Latveria, Gotham, Savagelands, then #3")
+The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
+1. DONE 2026-12-22: the in-game map IS the plan (`src/planArt.js` draws it, `src/worldMap.js` shows it; tap a built place = travel, a
+   coming one says so; his arrow sits on an unmoved area's new spot). `node test-worldmap.mjs`.
+2. Move what's built to its new spot: Empire Hills (mansion, gatehouse; Wayne Manor + Batcave go to the hills above Gotham), the
+   chapel to its hilltop lot, Latveria behind the northern range.
+3. The winding river, the bridges, the Beltway and main roads, so he can drive between places.
+4. The skyline seen from the Empire Hills balconies.
+5. The stand-ins built one at a time (police, hospital, schools, airport, Westgate Mall, university, port and factories, Lakeside,
+   Fort Empire, the beach; then Dion's 4-level mansion, Jackie's hillside house, swimming).
+Then Latveria, then Gotham, then the Savage Land, THEN #3 (autonomy setting, per-member queues, family meals).
+
 ## His standing rule for this whole rebuild (repeated 2026-12-17)
 
 "The most detail, the most depth, attention to detail at the max for everything. Take your time, do not rush." Every piece is
