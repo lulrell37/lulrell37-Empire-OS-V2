@@ -1,6 +1,7 @@
 // The Life panel (owner, 2026-12-13: "there's no objective to the game... it needs to be just more to do"): the family tree,
 // goals, the job, the street, Batman and the lab, houses and the car, and the aging switch. Rules are in sim.js; this file
 // only draws and calls them. Every name on screen is escaped (babies are named by him, people come from the server).
+import { MAJORS } from './degrees.js';
 import {STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult, LOANS} from './sim.js';
 import {calendarOn} from './seasons.js';
 
@@ -118,10 +119,12 @@ export class SimUI {
     const fam = Object.values(s.s.people).filter((q) => q.id !== id).map((q) => [q, s.relation(q.id, id)]).filter(([, r]) => r);
     const sk = Object.entries(p.skills || {}).filter(([, v]) => v >= 1).map(([k, v]) => `${k} ${Math.floor(v)}`).join(' · ');
     const canRaise = kid && (p.parents.includes(me) || p.home === (my && my.home) || s.relation(me, id));
-    return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.name)}</h3>` +
+    return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.last && !p.name.includes(p.last) ? p.name + ' ' + p.last : p.name)}</h3>` +
       `<div class="row"><span>${esc(st.label)}, ${s.years(id)} years</span><span>${esc(id === me ? 'You' : rel || bd || 'Not family')}</span></div>` +
       (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's house, The Suburbs", tarell: 'Your house, The Suburbs', mansion: "The mansion, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
       `<h4>Family</h4>${fam.length ? fam.map(([q, r]) => `<div class="row"><span>${esc(q.name)}</span><span>${esc(r)}</span></div>`).join('') : '<div class="note">No family on record.</div>'}` +
+      (s.ties(id).length ? `<h4>How they get along</h4>${s.ties(id).map((t) => `<div class="row"><span>${t.friend >= 85 ? '❤️' : t.friend >= 50 ? '🙂' : t.friend >= 0 ? '😐' : '💢'} ${esc(t.name)}${t.rel ? ` <small>${esc(t.rel)}</small>` : ''}</span><span style="text-align:right">${esc(t.how)}</span></div>`).join('')}` : '') +
+      (s.s.study && s.s.study[id] && (s.s.study[id].degrees || []).length ? `<h4>Education</h4>${s.s.study[id].degrees.map((d) => `<div class="row"><span>🎓 ${esc(MAJORS[d.major] ? MAJORS[d.major].name : d.major)}${d.level ? ', ' + esc(d.level) : ''}</span><span>Empire University, ${esc(d.grade)}</span></div>`).join('')}` : '') +
       (sk ? `<h4>Skills</h4><div class="note">${esc(sk)}</div>` : '') +
       (kid ? `<h4>Growing up</h4><div class="row"><span>Fed</span><div class="meter"><i style="width:${Math.round(kid.fed)}%;background:#7ee0a8"></i></div></div>${p.stage === 'child' ? `<div class="row"><span>Homework (grade ${esc(kid.grade)})</span><div class="meter"><i style="width:${Math.round(kid.homework)}%;background:#6fb3ff"></i></div></div>` : ''}` +
         (canRaise ? s.raiseOptions(id).map((o) => `<button class="a" data-do="raise" data-v="${esc(id)}|${o.raise}">${o.label}</button>`).join('') : '<div class="note">Only their family can raise them.</div>') : '') +

@@ -25,7 +25,13 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   // Empire International's terminal: the building itself is one of airportPlan.js's own pieces (`own`), this is the way in
   {id:'airport',own:true,name:'Empire International',title:'Empire International',area:'airport',x:-515,y:.15,z:250,yaw:0,clear:[],door:[0,12.4],go:[0,15.2],size:[7,3.1],blocks:[],lot:[0,0,152,38],lights:[]},
   // Westgate Mall: the building is one of westgatePlan.js's pieces
-  {id:'mall',own:true,name:'Westgate Mall',title:'Westgate Mall',area:'westgate',x:-1030,y:.15,z:-20,yaw:0,clear:[],door:[0,23.4],go:[0,26.4],size:[12,3.4],blocks:[],lot:[0,0,64,46],lights:[]}];
+  {id:'mall',own:true,name:'Westgate Mall',title:'Westgate Mall',area:'westgate',x:-1030,y:.15,z:-20,yaw:0,clear:[],door:[0,23.4],go:[0,26.4],size:[12,3.4],blocks:[],lot:[0,0,64,46],lights:[]},
+  // Empire University: the halls are universityPlan.js's pieces (HALLS), the insides universityIn.js
+  {id:'library',own:true,name:'University Library',title:'Empire University Library',area:'university',x:-480,y:0,z:-161,yaw:Math.PI/2,clear:[],door:[0,11.3],go:[0,14.6],size:[2.8,3.2],blocks:[],lot:[0,0,42,26],lights:[]},
+  {id:'science',own:true,name:'Science Hall',title:'Empire University Science Hall',area:'university',x:-370,y:0,z:-161,yaw:-Math.PI/2,clear:[],door:[0,9.3],go:[0,12.6],size:[2.8,3.2],blocks:[],lot:[0,0,46,24],lights:[]},
+  {id:'founders',own:true,name:'Founders Hall',title:'Empire University Founders Hall',area:'university',x:-425,y:0,z:-222,yaw:0,clear:[],door:[0,14.3],go:[0,17.8],size:[2.8,3.2],blocks:[],lot:[0,0,54,30],lights:[]},
+  {id:'hallA',own:true,name:'Northstar Hall',title:'Northstar Residence Hall',area:'university',x:-489,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
+  {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]}];
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)

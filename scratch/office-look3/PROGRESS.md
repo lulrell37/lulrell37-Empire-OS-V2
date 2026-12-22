@@ -126,8 +126,11 @@ The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
      `pack-office.mjs` takes `.glb` catalog entries (the slim props) again; a full `node build.mjs` has NOT been run since.
 3. The winding river, the bridges, the Beltway and main roads, so he can drive between places.
 4. The skyline seen from the Empire Hills balconies.
-5. The stand-ins built one at a time (police, hospital, schools, airport, Westgate Mall, university, port and factories, Lakeside,
-   Fort Empire, the beach; then Dion's 4-level mansion, Jackie's hillside house, swimming).
+5. The stand-ins built one at a time (police, hospital, schools, airport, Westgate Mall, university with its insides, **then ALL of
+   Empire Hills** (owner, 2026-12-22: "finish the hills after what your doing now is complete"): Dion's 4-level mansion, Jackie's
+   hillside house, the other hillside homes, estate walls / gates / drives, the country club with golf and tennis, swimming, real
+   rooms in S.T.E.P.H.A.N.I.E.'s mansion and the lab, the skyline from the balconies; then port and factories, Lakeside, Fort
+   Empire, the beach).
 Then Latveria, then Gotham, then the Savage Land, THEN #3 (autonomy setting, per-member queues, family meals).
 **People are off the list for now** (owner, 2026-12-22, after seeing the full list: "dont worry about people"): no new bodies, faces or
 households until he says; places and systems only.
@@ -495,6 +498,16 @@ so the code was checked against the real models, but **it is not published**. To
 - Tests: run in-game (browser) tests ONE at a time; two at once trip the memory guard.
 
 ## Next step (current, 2026-12-21) — HIS ORDER
+**WHERE IT STANDS (2026-12-22 evening): the campus is DONE inside and out. NOW: ALL of Empire Hills** (item 2 below; his words: "finish the
+hills after what your doing now is complete"), then ports / factories, Lakeside, Fort Empire, the beach, then 3 and 4.
+**Empire University insides:** `src/universityIn.js` (library, science hall, Founders Hall, two residence halls), furniture `tools/interiors/university*.py`,
+degrees `src/degrees.js`, families `src/families.js`. Found and fixed on the way, for every venue: fluted pilasters were see-through (`sweep` `from`);
+a lower roof an upper storey looks out on is really there (`interior.js`); `rods` on a floor = the brass rod or cord a lamp hangs on (`lamp()`);
+what hangs in the top half of a double-height hall belongs to the storey above (`venuePlans.js` `fit`); `coffer:'#colour'` on a room = beamed ceiling.
+An item's `y` is its LOWEST point. `test-venues.mjs` now fails anything that reaches through a ceiling or hangs from nothing.
+Checks: `test-venues.mjs`, `test-campus.mjs study` and `rooms`, `test-degrees`, `test-families`, `test-life`, `test-crew`, `test-drive-across.mjs south` and
+`hills` all pass. `test-sims` still has 5 fails that wait for the people stage. Not pushed, not published.
+Memory: `/mnt/scratch` (home folder and /tmp) is memory; npm's download cache was moved to `.tools/npm-cache` (`~/.npm` links there).
 Owner, 2026-12-21: "okay go in this order, #1, #3, #2, Empire hills still needs work i believe its still just one road, then start
 Latveria, Gotham, then savage lands". Done before this: neighbour houses + knocking, the doer queue, TV + couch, household bar,
 cooking (groceries, 13 breakfast/lunch/dinner recipes, leftovers, dishes; `test-cook.mjs` PART=1/2, `test-kitchen.mjs`).

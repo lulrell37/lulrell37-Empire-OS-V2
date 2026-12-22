@@ -30,6 +30,6 @@ export const CREW = {
   herald: { work: W, asks: [['📣 What is going out?', 'What is scheduled to go out?']] },
 };
 export const CREW_FRIEND = 65;   // where they start: they know him and talk to him every day
-const ALIAS = { stephanie_lab: 'stephanie', batman_cave: 'batman' };
+const ALIAS = { stephanie_lab: 'stephanie', stephanie_home: 'stephanie', batman_cave: 'batman' };
 // one relationship per persona, whichever of their figures or contact cards he is looking at
 export const crewId = (id) => { const s = String(id || '').replace(/^persona:/, ''), k = ALIAS[s] || s; return Object.prototype.hasOwnProperty.call(CREW, k) ? k : null; };

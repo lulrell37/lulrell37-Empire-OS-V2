@@ -7,6 +7,8 @@
 // MONEY RULE: life.s.money is his real pocket and bank (he or A.R.A. / A.T.L.A.S. sets it). Nothing here ever reads it to
 // pay or writes it. Jobs, crime, houses and cars use `cash`: Empire City dollars, the game's own money, per character.
 
+import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
+import { tiesOf } from './families.js';
 import {normalizeSpec} from './simSpec.js';
 import {appealOf, attraction, attractionWord, STYLES, VENUES, flirtChance, dateScore, bestVenues, bumpSpark, sparkWord, SPARK_DECAY, SECRET_ODDS, caughtEffects, npcLoveDay} from './romance.js';
 
@@ -51,18 +53,28 @@ export const bankLimit = (credit) => credit >= 600 ? Math.round((credit - 550) *
 // Personas keep their own office body; family members have their own.
 const CANON = [
   { id: 'tarell', name: 'Tarell Burrus', first: 'Tarell', last: 'Burrus', gender: 'm', stage: 'youngadult', day: 4.7, playable: true, home: 'tarell' },   // 25 (owner, 2026-12-17)
-  { id: 'dion', name: 'Dion', gender: 'm', stage: 'adult', playable: true, home: 'dion' },
-  { id: 'elisa', name: 'Elisa', gender: 'f', stage: 'adult', home: 'dion', body: 'elisa' },
-  { id: 'dina', name: 'Dina', gender: 'f', stage: 'adult', home: 'dion', body: 'dina' },
+  { id: 'dion', name: 'Dion', gender: 'm', stage: 'adult', playable: true, home: 'dion', last: 'Lyman' },
+  { id: 'elisa', name: 'Elisa', last: 'Lyman', gender: 'f', stage: 'adult', home: 'dion', body: 'elisa' },
+  { id: 'dina', name: 'Dina', last: 'Lyman', gender: 'f', stage: 'adult', home: 'dion', body: 'dina' },
   // Owner, 2026-12-17: "DeAndre, he's a young adult. He has a girlfriend… they live in an apartment… and they have a child, an
   // infant baby girl… I don't remember their names, so just throw something in there." Kiara and Amara are placeholders he can rename.
-  { id: 'deandre', name: 'DeAndre', gender: 'm', stage: 'youngadult', home: 'apt_deandre', body: 'deandre', parents: ['dion', 'dina'] },
-  { id: 'kiara', name: 'Kiara', gender: 'f', stage: 'youngadult', home: 'apt_deandre' },
+  { id: 'deandre', name: 'DeAndre', last: 'Lyman', gender: 'm', stage: 'youngadult', home: 'apt_deandre', body: 'deandre', parents: ['dion', 'dina'] },
+  { id: 'kiara', name: 'Kiara', last: 'Carter', gender: 'f', stage: 'youngadult', home: 'apt_deandre', parents: ['denise'] },
   { id: 'amara', name: 'Amara', gender: 'f', stage: 'baby', home: 'apt_deandre', parents: ['deandre', 'kiara'] },
-  { id: 'dino', name: 'Dino', gender: 'm', stage: 'child', home: 'dion', body: 'dino', parents: ['dion', 'dina'] },
-  { id: 'stephanie', name: 'S.T.E.P.H.A.N.I.E.', gender: 'f', stage: 'youngadult', persona: 'stephanie', home: 'mansion', body: 'stephanie', parents: ['elisa'] },
+  { id: 'dino', name: 'Dino', last: 'Lyman', gender: 'm', stage: 'child', home: 'dion', body: 'dino', parents: ['dion', 'dina'] },
+  { id: 'stephanie', name: 'S.T.E.P.H.A.N.I.E.', gender: 'f', stage: 'youngadult', persona: 'stephanie', home: 'mansion', body: 'stephanie', last: 'Lyman', parents: ['elisa', 'mook'] },
   // Dec 11 canon (worker #405-408's family.js): Malaysia is her girlfriend, living with her in the mansion
   { id: 'malaysia', name: 'Malaysia', gender: 'f', stage: 'youngadult', home: 'mansion' },
+  // The rest of the two families (his notes of 2026-12-17; in the game's family from 2026-12-22). No home yet, so they are on the family
+  // tree and in how people feel about each other, but nobody walks around without the face he wants: that is the people stage.
+  { id: 'koby', name: 'Koby', last: 'Lyman', gender: 'm', stage: 'adult', sibs: ['dion'] },
+  { id: 'india', name: 'India', gender: 'f', stage: 'youngadult' },
+  // India's little sister, 18, lives with them (owner, 2026-12-22). Imani is a placeholder name he can change.
+  { id: 'imani', name: 'Imani', gender: 'f', stage: 'teen', day: 5.4, sibs: ['india'] },
+  { id: 'isaiah', name: 'Isaiah', last: 'Lyman', gender: 'm', stage: 'toddler', parents: ['koby', 'india'] },
+  { id: 'mook', name: 'Marcus "Mook" Reynolds', last: 'Reynolds', gender: 'm', stage: 'adult' },
+  { id: 'denise', name: 'Denise Carter', last: 'Carter', gender: 'f', stage: 'adult' },
+  { id: 'kiana', name: 'Kiana', last: 'Carter', gender: 'f', stage: 'youngadult', parents: ['denise'] },
 ];
 // Dion is married to both (owner, 2026-12-11: "a three-way relationship"); Elisa and Dina are each other's sister-wives.
 // Elisa and Dina are partners in it too (living together; married to Dion, not to each other).
@@ -107,12 +119,12 @@ export function lookSpec(p) {
     clothes, layers: look.layers || [], created: 1, edited: 1 });
 }
 
-const CANON_BONDS = [['dion', 'elisa', 'married'], ['dion', 'dina', 'married'], ['elisa', 'dina', 'steady'], ['stephanie', 'malaysia', 'steady'], ['deandre', 'kiara', 'steady']];
+const CANON_BONDS = [['dion', 'elisa', 'married'], ['dion', 'dina', 'married'], ['elisa', 'dina', 'steady'], ['stephanie', 'malaysia', 'steady'], ['deandre', 'kiara', 'steady'], ['koby', 'india', 'steady']];
 // Households, like The Sims (owner, 2026-12-17): who lives together, by `home`. Names for the canon homes; a household he makes
 // gets its own entry in s.households.
 export const HOUSEHOLD_NAMES = { tarell: 'The Burrus household', dion: "Dion's household", apt_deandre: "DeAndre's household", mansion: "S.T.E.P.H.A.N.I.E.'s household" };
 const HOUSEHOLD_ORDER = ['tarell', 'dion', 'apt_deandre', 'mansion'];
-export const CANON_V = 4;
+export const CANON_V = 5;
 export const BOND_STAGES = ['none', 'dating', 'steady', 'engaged', 'married'];
 const BOND_LABEL = { none: '', dating: 'Dating', steady: 'Going steady', engaged: 'Engaged', married: 'Married' };
 
@@ -213,13 +225,14 @@ export function blankSim(now = Date.now()) {
   return {
     v: 1, canonV: CANON_V, households: {}, settings: { aging: 'manual', speed: 'normal' }, people, bonds, pregnancies: [],
     cash: { tarell: 500, dion: 500 }, jobs: {}, street: {}, hero: {}, goals: { tarell: { asp: 'family', done: {}, points: 0 }, dion: { asp: 'family', done: {}, points: 0 } },
+    study: { stephanie: { major: null, done: 0, right: 0, asked: 0, day: null, today: 0, prep: 0, ready: false, degrees: [{ major: 'science', grade: 'A', level: 'Doctorate', at: 0 }], hall: null, room: null } },
     stats: {}, property: [], cars: { tarell: { model: 'sedan', parked: null }, dion: { model: 'suv', parked: null } }, log: [], lastTick: now,
   };
 }
 function mkPerson(p, now) {
   const st = STAGES.find((s) => s.id === p.stage) || STAGES[4];
   return { id: p.id, name: p.name, gender: p.gender, stage: st.id, stageDay: p.day != null ? p.day : Math.floor(st.days === Infinity ? 0 : st.days / 3), bornAt: now,
-    parents: p.parents || [], home: p.home || null, body: p.body || null, persona: p.persona || null, playable: !!p.playable,
+    parents: p.parents || [], ...(p.sibs ? { sibs: p.sibs } : {}), ...(p.last ? { last: p.last } : {}), home: p.home || null, body: p.body || null, persona: p.persona || null, playable: !!p.playable,
     skills: {}, kid: STAGE_IDS.indexOf(st.id) <= 2 ? { fed: 80, homework: 0, grade: 'C' } : null, canon: p.canon !== false };
 }
 
@@ -254,6 +267,10 @@ export function ensureSim(s, now = Date.now()) {
   }
   // canon 4 (2026-12-17): his name in the game is Tarell (Burrus); only the office personas call him Mr. Burrus
   if ((Number(s.canonV) || 1) < 4) { const t = out.people.tarell; if (t && (!t.name || t.name === 'Mr. Burrus' || t.name === 'Tarell')) { t.name = 'Tarell Burrus'; t.first = 'Tarell'; t.last = 'Burrus'; } }
+  // canon 5 (2026-12-22): the Lymans, Koby's family, Mook, and Kiara's twin and mom are on the tree; Stephanie holds a doctorate
+  if ((Number(s.canonV) || 1) < 5) for (const c of CANON) { const p = out.people[c.id]; if (!p) continue; if (c.last && !p.last) p.last = c.last; if (c.parents) p.parents = [...new Set([...p.parents, ...c.parents])].slice(0, 2); }
+  out.study = s.study && typeof s.study === 'object' && !Array.isArray(s.study) ? { ...s.study } : {};
+  if (!out.study.stephanie) out.study.stephanie = { ...b.study.stephanie };
   out.canonV = Math.max(Number(s.canonV) || 1, CANON_V);
   if (!['auto', 'manual'].includes(out.settings.aging)) out.settings.aging = 'manual';
   if (!AGING[out.settings.speed]) out.settings.speed = 'normal';
@@ -335,6 +352,10 @@ export class Sim {
   // Someone's family: everyone joined to them by blood (parents, children, siblings and on out) or by a partner they're married to
   // or together with, and those people's families, so the tree he sees while playing as someone is that person's family only
   // (owner, 2026-12-17: "the only family tree it should show is… if I'm playing as that character, that person's family tree").
+  // brothers and sisters: a shared parent, or named as such when their parents aren't on record (Dion and Koby)
+  sibs(id) { const p = this.person(id); if (!p) return []; return Object.values(this.s.people).filter((q) => q.id !== id && ((q.sibs || []).includes(id) || (p.sibs || []).includes(q.id) || (p.parents || []).some((x) => (q.parents || []).includes(x)))).map((q) => q.id); }
+  // how they get along with their own people, closest first
+  ties(id) { return tiesOf(id).filter((t) => this.person(t.id)).map((t) => ({ ...t, name: this.name(t.id), rel: this.relation(t.id, id) })); }
   familyOf(id) {
     const seen = new Set(); if (!this.person(id)) return seen;
     const kids = {}; for (const p of Object.values(this.s.people)) for (const par of p.parents || []) (kids[par] = kids[par] || []).push(p.id);
@@ -343,7 +364,7 @@ export class Sim {
     const q = [id];
     while (q.length) {
       const x = q.shift(); if (seen.has(x) || !this.person(x)) continue; seen.add(x);
-      for (const y of [...(this.person(x).parents || []), ...(kids[x] || []), ...(partners[x] || [])]) if (!seen.has(y)) q.push(y);
+      for (const y of [...(this.person(x).parents || []), ...(kids[x] || []), ...(partners[x] || []), ...this.sibs(x)]) if (!seen.has(y)) q.push(y);
     }
     return seen;
   }
@@ -455,6 +476,8 @@ export class Sim {
   bond(a, b) { const k = key2(a, b); return this.s.bonds[k] || (this.s.bonds[k] = { stage: 'none', since: 0, livesTogether: false }); }
   bondLabel(a, b) { const bd = this.s.bonds[key2(a, b)]; return bd ? BOND_LABEL[bd.stage] || '' : ''; }
   partners(id) { return Object.entries(this.s.bonds).filter(([k, v]) => v.stage !== 'none' && k.split('|').includes(id)).map(([k, v]) => ({ id: k.split('|').find((x) => x !== id) || id, ...v })); }
+  // an uncle or aunt: a brother or sister of a parent, or of the step-parent who raised them
+  uncleOf(u, n) { const N = this.person(n); if (!N) return false; const up = new Set(N.parents || []); for (const x of N.parents || []) for (const q of this.partners(x)) if (q.stage === 'married') up.add(q.id); return !up.has(u) && [...up].some((x) => this.sibs(x).includes(u)); }
   related(a, b) {
     // blood family never date: parents, children, siblings, grandparents (a step-family isn't blood, but Dion's household
     // is still off limits to his own play: stepdad / stepchild too)
@@ -463,7 +486,9 @@ export class Sim {
     if (par(A).includes(b) || par(B).includes(a)) return true;
     if (par(A).some((x) => par(B).includes(x))) return true;
     if (par(A).some((x) => par(this.person(x) || {}).includes(b)) || par(B).some((x) => par(this.person(x) || {}).includes(a))) return true;
+    if (this.sibs(a).includes(b) || par(A).some((x) => this.sibs(x).some((y) => y === b || par(B).includes(y))) || par(B).some((x) => this.sibs(x).includes(a))) return true;
     const spouses = (id) => this.partners(id).filter((q) => q.stage === 'married').map((q) => q.id);
+    if (this.uncleOf(a, b) || this.uncleOf(b, a)) return true;
     if (spouses(a).some((s) => par(B).includes(s)) || spouses(b).some((s) => par(A).includes(s))) return true;
     return false;
   }
@@ -613,8 +638,9 @@ export class Sim {
   apply(career, who = this.me) {
     const c = CAREERS[career]; if (!c) return { ok: false, text: 'No such job.' };
     if (!isAdult(this.person(who)) && this.person(who).stage !== 'teen') return { ok: false, text: 'Too young to work.' };
-    this.s.jobs[who] = { career, level: 0, perf: 0, shifts: 0, lastDay: null }; this.check(); this.save();
-    return { ok: true, text: this.note(`💼 Hired: ${c.levels[0][0]} at ${c.name}. Shift ${hr(c.start)}-${hr(c.end)}.`) };
+    const deg = hasDegreeFor(this, career, who) ? 1 : 0; // a degree in the field starts him one step up (degrees.js)
+    this.s.jobs[who] = { career, level: deg, perf: 0, shifts: 0, lastDay: null }; this.check(); this.save();
+    return { ok: true, text: this.note(`💼 Hired: ${c.levels[deg][0]} at ${c.name}. Shift ${hr(c.start)}-${hr(c.end)}.`) };
   }
   quit(who = this.me) { const j = this.job(who); if (!j) return { ok: false, text: 'No job to quit.' }; delete this.s.jobs[who]; this.save(); return { ok: true, text: this.note(`You quit ${CAREERS[j.career].name}.`) }; }
   onShift(hour, who = this.me) { const j = this.job(who); if (!j) return false; const c = CAREERS[j.career]; return c.start < c.end ? hour >= c.start - 1 && hour < c.end : hour >= c.start - 1 || hour < c.end; }
@@ -628,7 +654,7 @@ export class Sim {
     const c = CAREERS[j.career], mood = this.life.mood(), sk = this.skillLv(who, c.skill);
     const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45);
     j.perf = clamp(j.perf + gain, 0, 100); j.shifts++; j.lastDay = day;
-    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1)); this.pay(who, pay); this.skill(who, c.skill, 0.35);
+    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1)); this.pay(who, pay); this.skill(who, c.skill, 0.35);
     this.life.fill({ energy: -30, hunger: -25, fun: -15, social: 8 }, 'work');
     let text = `Shift done at ${c.name}: +$${pay}. Performance ${Math.round(j.perf)}%.`;
     if (j.perf >= 100 && j.level < c.levels.length - 1) { j.level++; j.perf = 20; text += ` 🎉 Promoted to ${c.levels[j.level][0]}!`; this.stat(who, 'promos'); }
@@ -638,7 +664,7 @@ export class Sim {
   // What a workplace sign offers (tap it in the city): work your shift if it's your job, else apply. Pure: {text, opts}.
   workplaceMenu(career, hour, who = this.me) {
     const c = CAREERS[career]; if (!c) return { text: '', opts: [] };
-    const p = this.person(who), j = this.job(who), shift = `Shift ${hr(c.start)}-${hr(c.end)}, $${c.levels[0][1]} a shift to start.`;
+    const deg = hasDegreeFor(this, career, who) ? 1 : 0, p = this.person(who), j = this.job(who), shift = `Shift ${hr(c.start)}-${hr(c.end)}, $${Math.round(c.levels[deg][1] * (deg ? DEGREE_PAY : 1))} a shift to start.`;
     if (!p || (!isAdult(p) && p.stage !== 'teen')) return { text: `${c.name}. Too young to work here.`, opts: [] };
     if (this.inJail(who)) return { text: `${c.name}. Can't come in from a cell.`, opts: [] };
     if (j && j.career === career) {
@@ -647,7 +673,7 @@ export class Sim {
       if (!this.onShift(hour, who)) return { text: `${c.name}: your shift as ${lvl} is ${hr(c.start)}-${hr(c.end)}.`, opts: [] };
       return { text: `${c.name}: you're on the clock, ${lvl}.`, opts: [{ label: '💼 Start your shift', k: 'work' }] };
     }
-    return { text: `${c.name} is hiring. ${shift}${j ? ` (You'd leave ${CAREERS[j.career].name}.)` : ''}`, opts: [{ label: `📝 Apply here (${c.levels[0][0]})`, k: 'apply' }] };
+    return { text: `${c.name} is hiring. ${shift}${j ? ` (You'd leave ${CAREERS[j.career].name}.)` : ''}`, opts: [{ label: `📝 Apply here (${c.levels[deg][0]})`, k: 'apply' }] };
   }
   // What a street spot offers (only the jobs that fit that spot; night-only ones say so).
   spotMenu(spotId, hour, where, who = this.me) {
@@ -828,6 +854,10 @@ export class Sim {
     if (par(A).some((x) => spouses(x).some((s) => par(B).includes(s)))) return gend(A, 'stepbrother', 'stepsister', 'step-sibling');
     if (par(B).some((x) => (this.person(x) || { parents: [] }).parents.includes(of))) return gend(A, 'grandfather', 'grandmother', 'grandparent');
     if (par(A).some((x) => (this.person(x) || { parents: [] }).parents.includes(to))) return gend(A, 'grandson', 'granddaughter', 'grandchild');
+    if (this.sibs(of).includes(to)) return gend(A, 'brother', 'sister', 'sibling');
+    if (this.uncleOf(of, to)) return gend(A, 'uncle', 'aunt', 'uncle'); if (this.uncleOf(to, of)) return gend(A, 'nephew', 'niece', 'nephew');
+    if (par(A).some((x) => this.uncleOf(x, to)) || par(B).some((x) => this.uncleOf(x, of))) return 'cousin';
+    if (spouses(to).some((s) => this.sibs(s).includes(of)) || spouses(of).some((s) => this.sibs(s).includes(to))) return gend(A, 'brother-in-law', 'sister-in-law', 'in-law');
     return '';
   }
 }

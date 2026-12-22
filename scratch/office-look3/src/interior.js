@@ -35,10 +35,10 @@ class Geo{
     if(faces.includes('z'))this.quad(k,[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[0,0,-1],[[x0/t,y0/t],[x1/t,y0/t],[x1/t,y1/t],[x0/t,y1/t]],c([0,0,-1]));}
   // sweep a 2D profile (points [x,y] in the frame X,Y) from P0 to P1. closed: profile is a loop; caps: close both ends (flat).
   // Each profile edge's normal points away from the profile's centroid (mouldings, rails, mullions are all near-convex).
-  sweep(k,P0,P1,X,Y,prof,{closed=false,caps=false,tile=1,col,smooth=false}={}){
+  sweep(k,P0,P1,X,Y,prof,{closed=false,caps=false,tile=1,col,smooth=false,from}={}){   // from: a point behind the profile, for one with grooves in it (its own centroid would turn the grooves inside out)
     const L=Math.hypot(P1[0]-P0[0],P1[1]-P0[1],P1[2]-P0[2]);if(L<1e-5)return;const D=[(P1[0]-P0[0])/L,(P1[1]-P0[1])/L,(P1[2]-P0[2])/L];
     const at=(P,p)=>[P[0]+X[0]*p[0]+Y[0]*p[1],P[1]+X[1]*p[0]+Y[1]*p[1],P[2]+X[2]*p[0]+Y[2]*p[1]];
-    let cx=0,cy=0;for(const p of prof){cx+=p[0];cy+=p[1];}cx/=prof.length;cy/=prof.length;
+    let cx=0,cy=0;for(const p of prof){cx+=p[0];cy+=p[1];}cx/=prof.length;cy/=prof.length;if(from)[cx,cy]=from;
     const nOf=(p,q)=>{let nx=q[1]-p[1],ny=-(q[0]-p[0]);const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;const mx=(p[0]+q[0])/2-cx,my=(p[1]+q[1])/2-cy;if(nx*mx+ny*my<0){nx=-nx;ny=-ny;}
       return [X[0]*nx+Y[0]*ny,X[1]*nx+Y[1]*ny,X[2]*nx+Y[2]*ny];};
     const m=prof.length,last=closed?m:m-1;let v=0;
@@ -140,6 +140,22 @@ export function buildInterior(scene,plan,o={}){
     nav.block(X(bx0-1),Z(bz0-1),X(bx1+1),Z(bz1+1),0);
     const roomAt=(x,z)=>F.rooms.find(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
     // ---- floors (photo material per room, a slab edge under it) and ceilings
+    // a hall as high as two floors (its upper half is a void room): `top` closes it with a beamed timber ceiling, seen from below only
+    for(const r of F.rooms)if(r.void&&r.top===true)gc.box('ceil',X(r.x0),fy+H,Z(r.z0),X(r.x1),fy+H+.02,Z(r.z1),{faces:'y'});   // top:true: a plain one (over a stair)
+    for(const r of F.rooms)if(r.void&&r.top&&r.top!==true){const y=fy+H,col=hex(r.top),dk=()=>col,n=Math.max(2,Math.round((r.x1-r.x0)/3.3)),m=Math.max(1,Math.round((r.z1-r.z0)/3));gc.box('ceil',X(r.x0),y,Z(r.z0),X(r.x1),y+.02,Z(r.z1),{faces:'y'});
+      const beam=(x0,z0,x1,z1,d)=>{gc.box('door',X(x0),y-d,Z(z0),X(x1),y,Z(z1),{faces:'xXyzZ',col:dk});};
+      for(let i=0;i<=n;i++){const x=Math.min(r.x1-.13,Math.max(r.x0+.13,r.x0+i*(r.x1-r.x0)/n));beam(x-.13,r.z0,x+.13,r.z1,.34);beam(x-.17,r.z0,x+.17,r.z1,.06);}
+      for(let j=0;j<=m;j++){const z=Math.min(r.z1-.09,Math.max(r.z0+.09,r.z0+j*(r.z1-r.z0)/m));beam(r.x0,z-.09,r.x1,z+.09,.24);beam(r.x0,z-.12,r.x1,z+.12,.05);}}
+    // what a hung lamp hangs on, in a hall higher than its own rod: brass (or a black cord), a knuckle every metre or so, a turned rose at the ceiling
+    for(const q of F.rods||[]){const k=q.cord?'bronze':'brass',r=q.cord?.004:.011,turn=(prof)=>{const N=20;for(let i=0;i<prof.length-1;i++){const [r0,h0]=prof[i],[r1,h1]=prof[i+1],dr=r1-r0,dh=h1-h0,l=Math.hypot(dr,dh)||1;
+          for(let j=0;j<N;j++){const A=t=>[Math.cos(t),Math.sin(t)],[c0,s0]=A(j*Math.PI*2/N),[c1,s1]=A((j+1)*Math.PI*2/N),[cm,sm]=A((j+.5)*Math.PI*2/N),P=(R,c,s,h)=>[X(q.x)+R*c,fy+h,Z(q.z)+R*s];g.quad(k,P(r0,c0,s0,h0),P(r0,c1,s1,h0),P(r1,c1,s1,h1),P(r1,c0,s0,h1),[cm*dh/l,-dr/l,sm*dh/l],[[0,0],[1,0],[1,1],[0,1]]);}}};
+      const L=q.y1-q.y0,n=q.cord?0:Math.max(1,Math.round(L/1.1)),pr=[[r,q.y0]];for(let i=1;i<=n&&n>1;i++){const h=q.y0+L*i/(n+1);pr.push([r,h-.03],[r+.007,h-.026],[r+.014,h-.012],[r+.015,h],[r+.014,h+.012],[r+.007,h+.026],[r,h+.03]);}
+      const R=q.cord?.05:.13;pr.push([r,q.y1-R*.62],[R*.2,q.y1-R*.56],[R*.42,q.y1-R*.44],[R*.72,q.y1-R*.26],[R*.92,q.y1-R*.16],[R,q.y1-R*.12],[R,q.y1]);turn(pr);}
+    // where the storey below reaches out past this one: its flat roof, with a coping round the edge (it belongs to this floor, so it's there when he looks out from it)
+    if(fi){const B=plan.floors[fi-1].rooms,cut=(q)=>[...new Set([...B,...F.rooms].flatMap(r=>[r[q+'0'],r[q+'1']]).map(v=>Math.round(v*1000)/1000))].sort((m,n)=>m-n),xs=cut('x'),zs=cut('z'),has=(L,x,z)=>L.some(r=>x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1),
+        open=(i,j)=>{if(i<0||j<0||i>=xs.length-1||j>=zs.length-1)return 0;const x=(xs[i]+xs[i+1])/2,z=(zs[j]+zs[j+1])/2;return !has(B,x,z)?0:has(F.rooms,x,z)?2:1;},cp=(a,b,c,d)=>g.box('trim',X(a),fy-.04,Z(b),X(c),fy+.16,Z(d),{faces:'YxXzZ'});
+      for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++)if(open(i,j)===1){const [a,b,c,d]=[xs[i],zs[j],xs[i+1],zs[j+1]];g.box('slab',X(a),fy-.1,Z(b),X(c),fy-.03,Z(d),{faces:'YxXzZ'});
+        if(!open(i-1,j))cp(a-.12,b,a+.2,d);if(!open(i+1,j))cp(c-.2,b,c+.12,d);if(!open(i,j-1))cp(a,b-.12,c,b+.2);if(!open(i,j+1))cp(a,d-.2,c,d+.12);}}
     for(const r of F.rooms){if(r.void)continue;const k='floor:'+(r.floor||'oak'),t=tileOf(k);
       // r.band: the room's floor inside a border of another floor (w metres wide, in metres from the walls), a brass strip let in between them
       if(r.band){const kb='floor:'+r.band.floor,tb=tileOf(kb),w=r.band.w||.45,q=r.band.in||0,A=[r.x0+q,r.z0+q,r.x1-q,r.z1-q],B=[A[0]+w,A[1]+w,A[2]-w,A[3]-w],
@@ -153,6 +169,10 @@ export function buildInterior(scene,plan,o={}){
       if(r.ceil!==false){const w=r.well;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
         for(const [a,b,c,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(c-a>.01&&d-b>.01)gc.box('ceil',X(a),fy+H,Z(b),X(c),fy+H+.02,Z(d),{faces:'y'});
         const nx=Math.max(1,Math.round((r.x1-r.x0)/1.9)),nz=Math.max(1,Math.round((r.z1-r.z0)/1.9));
+        // coffer (a colour): a beamed ceiling, each beam with a stepped moulding, the lamps in the middle of their coffers
+        if(r.coffer&&!w){const col=hex(r.coffer),dk=()=>col,y=fy+H,sx=nx%2?1:2,sz=nz%2?1:2,B=(a,b,c,d,h)=>gc.box('door',X(a),y-h,Z(b),X(c),y,Z(d),{faces:'xXyzZ',col:dk});
+          for(let i=0;i<=nx;i+=sx){const q=r.x0+i*(r.x1-r.x0)/nx,e=i===0?.11:i===nx?-.11:0;B(q+e-.1,r.z0,q+e+.1,r.z1,.2);B(q+e-.15,r.z0,q+e+.15,r.z1,.11);B(q+e-.19,r.z0,q+e+.19,r.z1,.045);}
+          for(let j=0;j<=nz;j+=sz){const q=r.z0+j*(r.z1-r.z0)/nz,e=j===0?.11:j===nz?-.11:0;B(r.x0,q+e-.1,r.x1,q+e+.1,.198);B(r.x0,q+e-.15,r.x1,q+e+.15,.108);B(r.x0,q+e-.19,r.x1,q+e+.19,.043);}}
         if(r.lights!==false)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const lx=X(r.x0+(i+.5)*(r.x1-r.x0)/nx),lz=Z(r.z0+(j+.5)*(r.z1-r.z0)/nz);if(w&&lx>X(w[0])-.2&&lx<X(w[2])+.2&&lz>Z(w[1])-.2&&lz<Z(w[3])+.2)continue;
           const ring=new THREE.TorusGeometry(.055,.008,6,20);gc.add('trim',ring,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.004,lz));
           const lamp=new THREE.CircleGeometry(.05,20);gc.add('light',lamp,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.006,lz));}}}
@@ -165,7 +185,7 @@ export function buildInterior(scene,plan,o={}){
       const mx=(ax+bx)/2,mz=(az+bz)/2,RL=roomAt(mx+nx*.3,mz+nz*.3),RR=roomAt(mx-nx*.3,mz-nz*.3);
       const colL=W.l?hex(W.l):wallCol(RL),colR=W.r?hex(W.r):wallCol(RR);
       const P=(s,y,side)=>[X(ax+ux*s+nx*side*t/2),fy+y,Z(az+uz*s+nz*side*t/2)];
-      if(W.glass||W.rail){(W.rail?railing:curtain)(g,W,{ax,az,ux,uz,nx,nz,L,fy,H,X,Z,t});
+      if(W.glass||W.rail){(W.rail?plan.rail?woodRail:railing:curtain)(g,plan.rail?{...W,col:hex(plan.rail)}:W,{ax,az,ux,uz,nx,nz,L,fy,H,X,Z,t});
         const g0=[ax,az],g1=[bx,bz];nav.block(X(Math.min(g0[0],g1[0])-.3),Z(Math.min(g0[1],g1[1])-.3),X(Math.max(g0[0],g1[0])+.3),Z(Math.max(g0[1],g1[1])+.3),0);
         for(const op of W.open||[]){const w=op.w||1.8,s0=op.at-w/2+.1,s1=op.at+w/2-.1;const xa=ax+ux*s0,za=az+uz*s0,xb=ax+ux*s1,zb=az+uz*s1;
           nav.block(X(Math.min(xa,xb)-Math.abs(nx)*.4),Z(Math.min(za,zb)-Math.abs(nz)*.4),X(Math.max(xa,xb)+Math.abs(nx)*.4),Z(Math.max(za,zb)+Math.abs(nz)*.4),1);}
@@ -200,7 +220,7 @@ export function buildInterior(scene,plan,o={}){
         if(op.kind==='window')windowIn(g,P,ux,uz,nx,nz,t,op.at,w,op.sill||.9,op.h||2.2,RL,RR);
         if(op.kind==='elevator')elevator(g,P,ux,uz,nx,nz,t,op.at,w,Math.min(hgt,op.h||2.3));}}
     // ---- stairs (from this floor up to floor `to`)
-    for(const S of F.stairs||[])stair(g,S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
+    for(const S of F.stairs||[])stair(g,plan.rail?{...S,wood:hex(plan.rail)}:S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
     // ---- door thresholds: a marble saddle wherever two rooms with different floors meet in a doorway
     for(const W of F.walls||[])if(!W.glass&&!W.rail)for(const op of W.open||[]){if(op.kind==='window'||op.kind==='elevator')continue;const [ax,az]=W.a,[bx,bz]=W.b,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,t=(W.t||.14),w=op.w||.9;
       const cx=ax+ux*op.at,cz=az+uz*op.at;const x0=cx-Math.abs(ux)*w/2-Math.abs(uz)*t/2,x1=cx+Math.abs(ux)*w/2+Math.abs(uz)*t/2,z0=cz-Math.abs(uz)*w/2-Math.abs(ux)*t/2,z1=cz+Math.abs(uz)*w/2+Math.abs(ux)*t/2;
@@ -289,7 +309,7 @@ const FLUTE=(w,d)=>{const p=[[-w/2,0],[-w/2,d]],n=5,e=.035,q=(w-2*e)/n;for(let i
 const PICRAIL=[[0,0],[.008,0],[.012,.012],[.024,.02],[.03,.034],[.03,.044],[.018,.05],[.01,.062],[0,.066]];
 const PANELP=[[0,0],[0,.006],[.008,.018],[.018,.022],[.026,.016],[.034,.018],[.042,.008],[.046,0]];
 const BATTEN=roundRect(.046,.036,.008,2);
-function pilaster(g,q,U,N,s,w,H,col){const V=[0,1,0],d=.06;g.sweep('trim',q(s,.34),q(s,H-.62),U,N,FLUTE(w,d),{col});
+function pilaster(g,q,U,N,s,w,H,col){const V=[0,1,0],d=.06;g.sweep('trim',q(s,.34),q(s,H-.62),U,N,FLUTE(w,d),{col,from:[0,-1]});
   // base: plinth, torus, cove; capital: necking, ovolo, abacus. Each is a slab with a turned edge: a horizontal sweep plus its two returns
   const slab=(y0,y1,o,ww)=>{const h=y1-y0,r=Math.min(.012,h/3),pr=[[0,0],[o-r,0],[o,r],[o,h-r],[o-r,h],[0,h]];g.sweep('trim',q(s-ww/2,y0),q(s+ww/2,y0),N,V,pr,{closed:true,caps:true,col});};
   slab(0,.2,.1,w+.09);slab(.2,.25,.09,w+.07);slab(.25,.3,.075,w+.035);slab(.3,.34,.085,w+.055);
@@ -425,6 +445,18 @@ function railing(g,W,{ax,az,ux,uz,nx,nz,L,fy,X,Z}){const U=[ux,0,uz],N=[nx,0,nz]
       g.quad('railglass',at(s0,.1),at(s1,.1),at(s1,1.02),at(s0,1.02),N,[[0,0],[1,0],[1,1],[0,1]]);}
     g.sweep('steel',at(r0-.03,1.06),at(r1+.03,1.06),N,[0,1,0],roundProf(.024,16),{closed:true,caps:true});}}
 
+// a timber balustrade (plan.rail = its colour): turned balusters on a moulded kerb under a broad handrail, square newels with ball caps
+const BALUSTER=[[0,0],[.024,0],[.024,.1],[.017,.115],[.021,.13],[.013,.16],[.022,.27],[.024,.33],[.014,.5],[.0105,.62],[.019,.665],[.013,.69],[.021,.715],[.021,.8]];
+const HANDRAIL=[[-.034,0],[-.034,.016],[-.042,.026],[-.042,.044],[-.026,.062],[0,.068],[.026,.062],[.042,.044],[.042,.026],[.034,.016],[.034,0]];
+let BALGEO=null;const baluster=h=>{BALGEO=BALGEO||new THREE.LatheGeometry(BALUSTER.map(([x,y])=>new THREE.Vector2(x,y/.8)),9);const b=BALGEO.clone();b.scale(1,h,1);return b;};
+function newel(g,x,y,z,h,col){const m=new THREE.Matrix4(),put=(geo,yy)=>g.add('door',geo,m.clone().setPosition(x,y+yy,z),col),bx=(w,hh,yy)=>put(new THREE.BoxGeometry(w,hh,w),yy+hh/2);
+  bx(.15,.16,0);bx(.11,h-.16,.16);bx(.135,.03,.3);bx(.135,.03,h-.28);bx(.16,.035,h);bx(.12,.02,h+.035);put(new THREE.SphereGeometry(.058,18,12),h+.1);}
+function woodRail(g,W,{ax,az,ux,uz,nx,nz,L,fy,X,Z}){const N=[nx,0,nz],at=(s,y,o=0)=>[X(ax+ux*s+nx*o),fy+y,Z(az+uz*s+nz*o)],col=W.col,opt={closed:true,caps:true,col};
+  const ops=(W.open||[]).map(o=>[o.at-(o.w||1)/2,o.at+(o.w||1)/2]);const runs=[];let c=0;for(const [a,b] of ops){runs.push([c,a]);c=b;}runs.push([c,L]);
+  for(const [r0,r1] of runs){if(r1-r0<.05)continue;g.sweep('door',at(r0,0),at(r1,0),N,[0,1,0],[[-.06,-.3],[-.06,.05],[-.045,.075],[.045,.075],[.06,.05],[.06,-.3]],opt);g.sweep('door',at(r0,.93),at(r1,.93),N,[0,1,0],HANDRAIL,opt);
+    const m=Math.max(1,Math.round((r1-r0)/2.6)),step=(r1-r0)/m;for(let i=0;i<=m;i++){const p=at(r0+i*step,0);newel(g,p[0],p[1],p[2],1.02,col);}
+    for(let i=0;i<m;i++){const n=Math.max(1,Math.round((step-.2)/.155));for(let k=0;k<n;k++){const p=at(r0+i*step+.1+(k+.5)*(step-.2)/n,.075);g.add('door',baluster(.86),new THREE.Matrix4().setPosition(p[0],p[1],p[2]),col);}}}}
+
 // elevator doors in a wall: a brushed-steel frame, two leaves meeting in the middle, a call panel beside it
 function elevator(g,P,ux,uz,nx,nz,t,at,w,top){const U=[ux,0,uz];
   for(const side of[1,-1]){const N=[nx*side,0,nz*side];const C=P(at,top/2,side);
@@ -451,16 +483,20 @@ function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S),d=e.d,n=S.steps||16,r
     const prof=[[run,-.04],[run,0],[-.012,0],[-.022,-.004],[-.026,-.012],[-.027,-.02],[-.026,-.028],[-.022,-.036],[-.012,-.04]];
     const P0=at(a0,y,-w/2),P1=at(a0,y,w/2);
     g.sweep(treadMat,P0,P1,F,[0,1,0],prof,{closed:true,caps:true,tile});
-    g.quad('trim',at(a0,y-riser,-w/2),at(a0,y-riser,w/2),at(a0,y-.04,w/2),at(a0,y-.04,-w/2),F.map(v=>-v),[[0,0],[1,0],[1,1],[0,1]]);}
+    g.quad(S.wood?'door':'trim',at(a0,y-riser,-w/2),at(a0,y-riser,w/2),at(a0,y-.04,w/2),at(a0,y-.04,-w/2),F.map(v=>-v),[[0,0],[1,0],[1,1],[0,1]],S.wood||undefined);}
   // cut stringers both sides: a sawtooth top following the steps, a straight soffit, 50 mm thick, painted
   for(const s of[-1,1]){const shp=new THREE.Shape();shp.moveTo(0,-.32);for(let i=0;i<n;i++){shp.lineTo(i*run,(i+1)*riser-.04);shp.lineTo((i+1)*run,(i+1)*riser-.04);}
     shp.lineTo(n*run,rise-.32);shp.lineTo(n*run-.3,rise-.32);shp.lineTo(0,-.32+0);
     const ge=new THREE.ExtrudeGeometry(shp,{depth:.05,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2});
     const m=new THREE.Matrix4().makeBasis(new THREE.Vector3(...F),new THREE.Vector3(0,1,0),new THREE.Vector3(...side));
-    const p=at(0,0,s*(w/2+(s>0?0:.05)));m.setPosition(p[0],p[1],p[2]);g.add('trim',ge,m);}
+    const p=at(0,0,s*(w/2+(s>0?0:.05)));m.setPosition(p[0],p[1],p[2]);g.add(S.wood?'door':'trim',ge,m,S.wood||undefined);}
   // balustrade: glass panels on stand-off pins and a round handrail on brackets, on the open side(s)
   const rails=S.rail==='both'?[-1,1]:S.rail==='l'?[-1]:S.rail==='none'?[]:[1];
-  for(const s of rails){const off=s*(w/2+.06),seg=Math.max(2,Math.round(n/4));
+  if(S.wood)for(const s of rails){const off=s*(w/2-.05);   // turned balusters, two to a tread, a newel at the foot and the head
+    for(let i=0;i<n;i++)for(const q of [.27,.77]){const P=at((i+q)*run,(i+1)*riser,off);g.add('door',baluster(.9+(q-.5)*riser-.035),new THREE.Matrix4().setPosition(P[0],P[1],P[2]),S.wood);}
+    const k=Math.hypot(run,riser),up=[F[0]*-riser/k,run/k,F[2]*-riser/k];g.sweep('door',at(-.1,riser*.5+.86,off),at(n*run+.05,rise+riser*.6+.86,off),side,up,HANDRAIL,{closed:true,caps:true,col:S.wood});
+    for(const [a,y] of [[-.1,0],[n*run+.06,rise]]){const P=at(a,y,off);newel(g,P[0],P[1],P[2],1.12,S.wood);}}
+  else for(const s of rails){const off=s*(w/2+.06),seg=Math.max(2,Math.round(n/4));
     for(let k=0;k<seg;k++){const a0=k*n/seg*run+.03,a1=(k+1)*n/seg*run-.03,y0=a0/run*riser+.08,y1=a1/run*riser+.08;
       g.quad('railglass',at(a0,y0,off),at(a1,y1,off),at(a1,y1+.86,off),at(a0,y0+.86,off),side.map(v=>v*s),[[0,0],[1,0],[1,1],[0,1]]);
       for(const aa of[a0+.1,a1-.1])for(const dy of[.18,.62]){const yy=aa/run*riser+.08+dy,pin=new THREE.CylinderGeometry(.018,.018,.06,16),P=at(aa,yy,off-s*.03);

@@ -26,12 +26,12 @@ export function airportPlan(){const {hw,z0,z1,H}=TERM,G=new Floor(0,[hw,z0,z1]),
   for(const [x,z] of [[-9.4,4.4],[-5.4,4.4],[20.6,4.4],[24.6,4.4]]){put('apRope',x,z,E);blk(x,z,.4,4.4);}
   for(const [x,z] of [[-4.4,8.2],[-7,8.2],[4.4,8.2],[7,8.2]]){put('apKiosk',x,z);blk(x,z,1.25,.6);use('apkiosk','Self check-in',x,z,x,z+1.05,1.2,.6,1.8);}
   put('apPlane',8.6,3.4,-.6);blk(8.6,3.4,2.5,2.7);use('applane','The Flagship',8.6,3.4,8.6,5.4,2.6,2.8,2.6);
-  put('apDep',.2,1.0,0,2.75);use('apfids','Departures board',.2,1,.2,3.6,4.2,.3,4.6,2.6);
+  put('apDep',.2,1.0,0,2.41);use('apfids','Departures board',.2,1,.2,3.6,4.2,.3,4.6,2.6);
   for(const x of [-10.6,12]){put('apSeats',x,12.4,PI);blk(x,12.4,3.1,.75);use('apseat','Seats',x,12.4,x,11.3,3,.7,1);}
   for(const [x,z] of [[-2.7,12.9],[2.7,12.9],[18.2,12.9],[-13.1,12.9],[29.2,12.9]]){put(x%2?'fern':'calathea',x,z);blk(x,z,.8,.8);}
   put('apBags',14.6,12.2,.4);blk(14.5,12.1,.95,1);put('apWay4',4.6,-.9,0,3.35);put('apWay4',12.6,-.9,0,3.35);put('apWay2',-12.2,9,-E,3.35);put('apWay3',14.4,7,E,3.35);
   // ---- the baggage hall
-  put('apCarousel',-22,4.6);blk(-22,4.6,6.9,3.75);use('apbag','Baggage belt 1',-22,4.6,-22,7.35,6.8,3.7,1.3);put('apArr',-22,-1.35,0,2.75);use('apfids','Arrivals board',-22,-1.35,-22,1.2,4.2,.3,4.6,2.6);
+  put('apCarousel',-22,4.6);blk(-22,4.6,6.9,3.75);use('apbag','Baggage belt 1',-22,4.6,-22,7.35,6.8,3.7,1.3);put('apArr',-22,-1.35,0,2.41);use('apfids','Arrivals board',-22,-1.35,-22,1.2,4.2,.3,4.6,2.6);
   put('apTrolley',-15.3,3.1,-E);blk(-15.25,3.1,1.9,.8);put('apTrolley',-15.3,4.4,-E);blk(-15.25,4.4,1.9,.8);use('aptrolley','Luggage trolleys',-15.1,3.75,-16.9,3.75,1.8,2,1.1);
   for(const x of [-26.6,-17.4]){put('apSeats',x,12.6,PI);blk(x,12.6,3.1,.75);}use('apseat','Seats',-26.6,12.6,-26.6,11.4,3,.7,1);put('calathea',-29.3,7);blk(-29.3,7,.8,.9);
   // ---- the corridor in from the gates, the restrooms
@@ -54,7 +54,7 @@ export function airportPlan(){const {hw,z0,z1,H}=TERM,G=new Floor(0,[hw,z0,z1]),
     use('apgate','Gate '+(i+1),x,z0+.2,x,z0+1.5,2.2,.4,2.6);use('apdesk','Gate '+(i+1)+' desk',x+3.3,-17.6,x+3.3,-16.3,2.2,1.2,1.4);
     for(const [dx,z,y] of [[-4.6,-16.2,PI],[-4.6,-15.25,0],[4.4,-14.6,PI],[4.4,-13.65,0]]){put('apSeats',x+dx,z,y);blk(x+dx,z,3.1,.72);}use('apseat','Gate seats',x-4.6,-16.2,x-4.6,-17.1,3,.7,1);use('apwindow','The apron',x-3.4,z0+.1,x-3.4,-18.9,4.6,.3,4.2,.2);});
   put('apCafe',-6.4,-10.6,PI);blk(-6.4,-10.75,4.1,2.5);use('apcafe','Empire Coffee',-6.4,-11.6,-6.4,-12.75,4,.9,1.5);
-  put('apDep',4.6,-12.6,PI,2.75);use('apfids','Departures board',4.6,-12.6,4.6,-14.1,4.2,.3,4.6,2.6);put('apBags',16.6,-14.4,.3);blk(16.6,-14.5,1,1);put('calathea',-29.3,-10.3);blk(-29.3,-10.3,.8,.8);put('fern',29,-10.4);blk(29.3,-10.3,.8,.8);put('fern',-14.8,-19.2);blk(-14.8,-19.3,.8,.7);put('calathea',15,-19.2);blk(15,-19.3,.8,.7);
+  put('apDep',4.6,-12.6,PI,2.41);use('apfids','Departures board',4.6,-12.6,4.6,-14.1,4.2,.3,4.6,2.6);put('apBags',16.6,-14.4,.3);blk(16.6,-14.5,1,1);put('calathea',-29.3,-10.3);blk(-29.3,-10.3,.8,.8);put('fern',29,-10.4);blk(29.3,-10.3,.8,.8);put('fern',-14.8,-19.2);blk(-14.8,-19.3,.8,.7);put('calathea',15,-19.2);blk(15,-19.3,.8,.7);
   // ---- what hangs on the walls: walnut panels, the travel posters, the club's name (yaw: s faces +z, n faces -z)
   const S=(k,x,z,f,y=0)=>G.set(x,z,f).p(k,0,.07,0,y);for(const x of [-7.4,9.1,19.7,23,26.3])S('apPanel',x,a,'s');
   S('apClub',-6.4,b,'s',2.75);S('apClub',-1.2,b,'n',2.95);[[-28.4,a,'s',2],[-18.9,a,'s',4],[-24,b,'s',1],[-22,a,'n',3],[-20.6,b,'n',2],[-10.6,b,'n',4],[8.6,b,'n',1],[18.4,b,'n',3],[21.4,b,'n',2],[27.6,b,'n',4],[8.6,a,'n',4],[17.4,a,'n',1]].forEach(q=>S('apPoster'+q[3],q[0],q[1],q[2],1.25));

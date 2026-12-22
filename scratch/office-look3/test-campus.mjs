@@ -1,0 +1,30 @@
+// node test-campus.mjs [rooms|study]: Empire University's insides played for real (q=low): travel to each building, every fixture reachable,
+// then enrol, sit classes, study, the final, the diploma, High Table, the post box and dorm life. One browser at a time.
+import {launch,pageUrl} from './lib.mjs';
+const part=process.argv[2]||'all';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const b=await launch({w:480,h:270,port:9519}),E=b.ev;
+const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),steps=async(n,dt=1/30)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===9)await wait(4);}},
+  S=g.play&&(typeof g.play==='function'?g.play():g.play),sim=S&&S.sim,settle=async f=>{for(let i=0;i<40;i++){await steps(4,.1);await wait(40);if(f&&f())break;}},dlg=()=>[...document.querySelectorAll('#dlg button')].map(b=>b.textContent),txt=()=>(document.querySelector('#dlg .txt')||{}).textContent||'',
+  tap=async re=>{const q=[...document.querySelectorAll('#dlg button')].find(b=>re.test(b.textContent));if(q)q.click();await steps(3);return !!q;},
+  at=async(k,act)=>{const h=g.venues.open,u=h.uses.find(q=>q.use===k);if(!u)throw Error('no '+k);if(h.home.floor!==u.floor)h.home.setFloor(u.floor);P.x=u.go[0];P.z=u.go[1];P.path=null;await steps(3);document.getElementById('dlg').innerHTML='';g.useFixture(u,act||k);await steps(4);return u;},
+  goTo=async id=>{let r=false;for(let i=0;i<40&&!r;i++){r=g.travel(id);if(!r)await steps(6,.1);}await settle(()=>P.mode==='city'&&!g.venues.open);const out={r:!!r,area:typeof g.area==='function'?g.area():g.area,walk:!!g.navFor().at(P.x,P.z)};await steps(6,.1);for(let k=0;k<4&&!(g.venues.open&&g.venues.open.id===id);k++){g.enterVenue(id);await settle(()=>P.mode==='home'&&g.venues.open&&g.venues.open.id===id);}await wait(250);await steps(5,.1);return out;};
+  return JSON.stringify(await (async()=>{${js}})());})()`));
+try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1'),'page loads');await E('window.__game.pause(true);1');
+ if(part!=='study')for(const [id,fl] of [['founders',2],['library',2],['science',3],['hallA',3],['hallB',3]]){
+  const r=await J(`const t=await goTo('${id}'),h=g.venues.open,bad=[];if(!h)return {t,no:1};for(const u of h.uses){const F=h.home.floors[u.floor];if(!F.nav.nearest(u.go[0],u.go[1],1.2))bad.push(u.use);}return {t,id:h.id,floors:h.home.floors.length,uses:h.uses.length,bad,stairs:h.home.stairPoints().length}`);
+  ok(r.t.r&&r.t.area==='university'&&r.t.walk&&r.id===id&&r.floors===fl&&!r.bad.length&&r.stairs>=2*(fl-1),id+': travel, the doors, every fixture has a spot '+JSON.stringify(r));}
+ if(part!=='rooms'){
+  const a=await J(`await goTo('founders');const me=sim.me;sim.s.cash[me]=5000;delete sim.s.study[me];const real=JSON.stringify(g.life?g.life.s.money||0:0);await at('unbizc','unbiz');const no=txt();await at('unadmit');const n=dlg().length;await tap(/Study Business/);const en=txt();
+   window.__sit=async(k,act)=>{const D=sim.s.study[me],h=[];await at(k,act);for(let i=0;i<12;i++){const t=txt(),bs=[...document.querySelectorAll('#dlg button')].filter(q=>!/Leave the class|Thanks|OK/.test(q.textContent));if(!bs.length)break;h.push(bs.length);const q=window.__key&&window.__key(t,bs)||bs[0];q.click();await steps(2);}const out=txt();await tap(/Thanks|OK/);return {h,out};};return {no,n,en,major:sim.s.study[me].major,room:sim.s.study[me].room}`);
+  ok(/Admissions/.test(a.no)&&a.n===6&&/Enrolled in Business/.test(a.en)&&a.major==='business'&&a.room>200,'a class is for students; admissions enrols him and gives him a room '+JSON.stringify(a));
+  const c=await J(`const m=await import(document.querySelector('script[type=module][src]').src).catch(()=>null);const me=sim.me,cash=sim.s.cash[me];const s1=await window.__sit('unbizc','unbiz');return {s1,paid:cash-sim.s.cash[me],today:sim.s.study[me].today,asked:sim.s.study[me].asked}`);
+  ok(c.s1.h.length===4&&c.s1.h.every(n=>n===3)&&c.paid===60&&c.today===1&&c.asked===4,'a class: four questions, three answers each, $60 '+JSON.stringify(c));
+  const w=await J(`await at('unlawc','unlaw');const other=txt();await tap(/OK/);await at('uncase');const cs=txt();await tap(/Step back/);return {other,cs}`);ok(/Your class is in/.test(w.other)&&/Mama|willing to work|1894|Proverbs/.test(w.cs),'the wrong room says where to go '+JSON.stringify(w).slice(0,300));
+  const f=await J(`const me=sim.me,r=sim.s.study[me];Object.assign(r,{done:8,today:0,right:30,asked:32});const x=await window.__sit('unbizc','unbiz');Object.assign(r,{ready:true});await at('unpres');const p=txt();await tap(/Thank you/);await settle(()=>false);await at('unhigh');const hi=dlg().join('|');await tap(/Take your seat/);const hun=sim.life?1:0;for(let i=0;i<14;i++){await steps(5,.1);await wait(400);}return {q:x.h.length,p,deg:r.degrees,hi}`);
+  ok(f.q===10&&/Congratulations/.test(f.p)&&f.deg.length===1&&f.deg[0].major==='business'&&/Take your seat/.test(f.hi),'the final is ten questions; the president hands him the diploma; High Table opens '+JSON.stringify(f));
+  const d=await J(`const me=sim.me;await goTo('hallA');await at('unpost');const post=txt();await tap(/Step back/);sim.s.study[me].major='science';sim.s.study[me].prep=0;await at('unddesk');for(let i=0;i<13;i++){await steps(5,.1);await wait(400);}const prep=sim.s.study[me].prep;await at('unfoos');for(let i=0;i<13;i++){await steps(5,.1);await wait(400);}return {post,prep,busy:!!P.act}`);
+  ok(/Business/.test(d.post)&&d.prep===1&&!d.busy,'dorm life: the post box, studying at the desk readies him, table football '+JSON.stringify(d));
+  const s=await J(`return {st:sim.s.study.stephanie.degrees,k:sim.relation('koby','stephanie'),t:sim.ties('stephanie').find(t=>t.id==='koby')}`);ok(s.st[0].level==='Doctorate'&&s.k==='uncle'&&s.t.friend>=90,'Stephanie has her doctorate, and she and her uncle Koby are close '+JSON.stringify(s));}
+ ok(!b.errors.length,'no page errors '+JSON.stringify(b.errors.slice(0,3)));
+}finally{b.close();}
+console.log(fails?fails+' FAILED':'all passed');process.exit(fails?1:0);

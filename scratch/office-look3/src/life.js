@@ -3,6 +3,7 @@
 // One state object, saved on the server (PUT /game/state, the `city_state` row the app and A.R.A./A.T.L.A.S. see) and in
 // this browser as a fallback. Money is a mirror of real life: the game never spends it; only he (or A.R.A./A.T.L.A.S. on
 // his word) changes it.
+import { tie, kinStart } from './families.js';
 import { CREW, CREW_FRIEND, crewId } from './crew.js';
 import {mergeSims,normalizeSpec} from './simSpec.js';
 export const NEEDS = [
@@ -274,17 +275,21 @@ export class Life {
   // His own team (crew.js) never starts from nothing: CREW_FRIEND the first time, added once to what an older save had.
   rel(id) {
     const crew = this.s.player === 'tarell' && crewId(id); if (crew) id = crew;
+    const own = !crew && tie(this.s.player, crewId(id) || id), was = id; if (own) id = crewId(id) || id; // his own people when he plays as someone in a family (families.js)
     const key = `${this.s.player}:${id}`;
     if (!this.s.rel || typeof this.s.rel !== 'object') this.s.rel = {};
     const r = this.s.rel[key] || (this.s.rel[key] = { friend: 0, romance: 0, family: false, last: 0, count: 0, notes: [], t: 0 });
     if (crew && !r.crew) Object.assign(r, crewStart(r, crew));
+    if (own && !r.kin) { const old = was !== id && this.s.rel[`${this.s.player}:${was}`]; if (old && !r.count) Object.assign(r, old); Object.assign(r, kinStart(r, own, this.stageWith(id))); }
     return r;
   }
+  stageWith(id) { const b = (this.s.sim && this.s.sim.bonds) || {}, me = this.s.player, v = b[`${me}|${id}`] || b[`${id}|${me}`]; return (v && v.stage) || 'none'; }
   // Read-only: what he has with someone, or null. Looking (the People list, a person's card) never makes or changes an entry.
   peekRel(id, player = this.s.player) {
     const crew = player === 'tarell' && crewId(id), r = this.s.rel && this.s.rel[`${player}:${crew || id}`], ok = r && typeof r === 'object' ? r : null;
-    return crew && !(ok && ok.crew) ? { romance: 0, family: false, last: 0, count: 0, notes: [], t: 0, ...ok, ...crewStart(ok || {}, crew) } : ok;
+    return crew && !(ok && ok.crew) ? { romance: 0, family: false, last: 0, count: 0, notes: [], t: 0, ...ok, ...crewStart(ok || {}, crew) } : this.peekKin(id, player, ok);
   }
+  peekKin(id, player, ok) { const k = crewId(id) || id, own = player === this.s.player && tie(player, k); if (!own) return ok; const r = (this.s.rel && this.s.rel[`${player}:${k}`]) || ok; return r && r.kin ? r : { romance: 0, family: false, last: 0, count: 0, notes: [], t: 0, ...r, ...kinStart(r || {}, own, this.stageWith(k)) }; }
   // Marking someone as family (or not) only on his explicit say-so; romance is kept, not wiped: family just hides it and
   // rules out romantic moves, and unmarking brings it back as it was.
   setFamily(id, on) {

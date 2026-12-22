@@ -241,17 +241,17 @@ S.T.E.P.H.A.N.I.E. manufactures and sells the robot butlers: her lab's robotics 
   59-61, `apt_deandre`). Their apartment as a place: see Homes.
 - [DONE] Dion's household canon: Dion married to Elisa and Dina, Dino; "Alicia" = Elisa (he confirmed 2026-12-18; the spelling is **Elisa**)
   (`sim.js` `CANON`).
-- [NOT STARTED] Family name **Lyman** for Dion, Dina, Elisa, Dino, DeAndre, Stephanie, Koby (no "Lyman" anywhere in `src/`).
+- [DATA DONE 2026-12-22, `src/families.js`] Family name **Lyman** for Dion, Dina, Elisa, Dino, DeAndre, Stephanie, Koby.
 - [DONE] Dion has **two wives**, Elisa and Dina, both married to him and partners with each other (`sim.js` `CANON_BONDS`:
   dion-elisa married, dion-dina married, elisa-dina steady).
-- [NOT STARTED] Stephanie is Elisa's daughter and Dion's stepdaughter; her dad **Marcus "Mook" Reynolds** (rival crew head), both
-  she and Elisa hate him (no "Mook" / "Reynolds" in code).
-- [NOT STARTED] **Koby's household:** Koby (Dion's little brother, head of the drug crew), girlfriend **India** (brown skin, slim
+- [DATA DONE 2026-12-22] Stephanie is Elisa's daughter and Dion's stepdaughter; her dad **Marcus "Mook" Reynolds** (rival crew head), both
+  she and Elisa hate him.
+- [DATA DONE 2026-12-22, faces and home with the people stage] **Koby's household:** Koby (Dion's little brother, head of the drug crew), girlfriend **India** (brown skin, slim
   with a curvy lower body), son **Isaiah** (infant/toddler). Only "Koby's crew" exists as the street-loan lender (`sim.js` `shark`).
 - [NOT STARTED] **Koby's crew:** Rashad "Shad" Bell, Malik "Moose" Grant, Darius "D-Roc" Lane, Terrence "T" Moore.
 - [NOT STARTED] **Rival crew of 5:** Mook, Trey "T-Bone" Walker, Jamal "Slim" Hayes, Andre "Dre" Price, Lamont "Monty" Fields;
   territory, beefs, fights.
-- [NOT STARTED] Kiara's **twin Kiana** and their mom **Denise Carter** (single, low income, low-income apartment).
+- [DATA DONE 2026-12-22, faces and home with the people stage] Kiara's **twin Kiana** and their mom **Denise Carter** (single, low income, low-income apartment).
 - [NOT STARTED] Dina = stay-at-home mom; Elisa = luxury clothes designer (label, studio, runway); Dion famous, retired from the
   drug game, owns a **rap studio**.
 - [NOT STARTED] DeAndre is a fairly well-known **streamer** (PC, cameras, ring light, mic; streams, followers grow, career =
@@ -568,6 +568,13 @@ hospital, schools). Counted there.
   bomber / leather jackets, overcoat, suits, dress shirts, polos, sweaters, dresses, skirts, leggings, sneakers, boots, heels,
   caps, beanies, jewellery, watches), cloth-simulated, real fabric textures, our own names and logos. Reference board
   `out/wardrobe/REFS.md` (from Pinterest / lookbooks) not made yet. (Create-A-SIM layers / colours exist on the old garment set.)
+- [RULE 2026-12-22] **The wardrobe has to be right**: "when we do get the wardrobe portion of the build it will be very important we get it
+  right. I take fashion very serious." Fit, cut, drape, fabric, stitching and how pieces layer come before how many there are. Make the look
+  board first, then a few finished pieces shown to him close up and on his character, and only build the full closet once he likes those.
+- [ASKED 2026-12-22, goes with the wardrobe, last] **Satin and lace like the Blender clip he sent** (x.com/GameFrontierHQ/status/2135108120523178354,
+  art by blenderwizardry): satin with real folds (drape simulated in Blender, baked into the garment's shape and normal map), see-through
+  lace (alpha-cut pattern over the skin, torn places included). Moving cloth only as a light version: skirt / dress / coat hems on spring
+  bones for him and whoever is close; no full cloth simulation in the browser.
 - [BUILT, NOT PUBLISHED 2026-12-22] **The mall** (two floors, atrium, escalators, food court, anchor store, clothing / shoes / electronics /
   jewellery / sporting goods / toys / books, cinema).
 - [NOT STARTED] **Neighbourhood shopping by income** (corner store / bodega, strip mall with grocery, pharmacy, dollar store,
@@ -592,7 +599,8 @@ hospital, schools). Counted there.
 
 - [NOT STARTED] City Living / Get Together: festivals and street events, karaoke, clubs / crews with rules and hangouts,
   apartment neighbours and noise, social-media career and phone apps.
-- [STARTED] Discover University / High School Years: the campus's outside and grounds are built (2026-12-22, not published); the insides, degrees and dorms are next; high school days and prom not started.
+- [MOSTLY] Discover University / High School Years: Empire University is built outside and in (2026-12-22, not published): library, science hall, Founders Hall, two
+  residence halls, enrolling, classes, finals, degrees, a dorm room; Stephanie has a doctorate. Clubs, high school days and prom not started.
 - [NOT STARTED] Hobbies: painting, instruments (songs he composes), pottery, knitting, photography, gaming, streaming.
 - [NOT STARTED] **Art and galleries**: painting skill (easel, canvases improving with skill; abstract / portrait / landscape /
   street art), sell and commission, downtown gallery and museum (openings, buy art for homes), hang art in build mode, sculpture,
@@ -730,5 +738,32 @@ Build in this order, each finished and tested, all of it played by him, never a 
    (code found on a note or from staff, or blown open: burns some cash). Back-office alarm panel and camera recorder. Every stack and item is picked up by
    hand into a bag seen on him. Shop shut for days after. Small shops, jeweller (Regalia), the mall, then the bank as a planned job with a crew.
 6. [NOT STARTED] **After.** Stolen goods sold to a fence, cash carried is lost if arrested, his household, friends and personas hear about it and react.
+7. [NOT STARTED] **Gangs by product, and smoking** (his words, 2026-12-22): "I want the gangs to be specific to a certain product. I want gangs to also be
+   able to form on their own as NPCs. If I am playing I want to be able to choose what product: weed, cocaine, meth, pills, LSD, etc. Similar to the Sims drugs
+   and gangs mod, look that up if you need reference. Dion started with weed, they eventually did weed and cocaine. Dion is out the game now so Koby is the head
+   of the gang now selling weed and cocaine. Koby should be able to sell to people on the street just like the Sims mods and have his gang sell or rob too. If
+   gangs sell the same thing they beef, or if something happened between them can start beef. Koby's gang and Stephanie's dad's gang beef currently.
+   Stephanie's dad's gang got pills though. Koby's gang killed one of Stephanie's dad's gang members a while back when Dion was still the head, so they still
+   have beef because of that too. All Sims can smoke and develop habits. There's a Sims mod for that too I want you to replicate but I can't remember what it's
+   called. But Koby and Stephanie smoke together often. India, Koby's girlfriend, used to be a part of the gang but stepped away to raise the child. India also
+   has a sister that lives with them, she's probably like 18 and I think she likes girls."
+   Reference: Basemental Drugs (buy, sell, use, tolerance, withdrawal, rehab) and Basemental Gangs (found or join, manage members and loyalty, rivals, missions,
+   HQ, turf, bodyguards); he confirmed both 2026-12-22 (there is one more mod he can't name, not WickedWhims; he'll say if it comes back). Ideas only.
+   How it will work here:
+   - **A gang** = name, colours, boss, members (nerve, loyalty, skill), products (1-2), corners it holds, cash, heat, a history with every other gang.
+     Lymans' crew: Koby, Shad, Moose, D-Roc, T; weed + cocaine. Reynolds' crew: Mook, T-Bone, Slim, Dre, Monty; pills. Theirs starts as beef from the killing
+     (before the game, under Dion), not from product. He never said who was killed: ask, or it stays "one of Mook's".
+   - **Beef** is a number with reasons: the same product on the same streets raises it each day; a robbery, a taken corner, a killing or an insult jumps it; time,
+     money or a sit-down lowers it. High = threats, tagged corners, stick-ups, then shootouts. Dion can be asked to make peace.
+   - **New gangs form by themselves**: city people with low money, high nerve and friends in common start one, pick a product nobody nearby sells (or don't,
+     and beef starts), take a corner, recruit, grow, break up or get swallowed. A cap, so the city never fills with them.
+   - **He plays it**: as Koby, or starts his own and picks the product. Walk up to people on the street, offer, haggle, hand over; regulars come back; some say no,
+     some call the police, some are police. Send a member to a corner, on a robbery, or as a bodyguard; pay them or lose them. Each step done in person.
+   - Products differ only as game numbers (price, demand, heat, who buys, how a night on it feels). Nothing shows how any of it is really made.
+   - **Smoking and habits**: anyone 18+ can smoke (cigarettes, cigars, weed, hookah), alone or together: sit down, light up, pass it, talk; it relaxes and brings
+     friends closer. Each kind has its own habit meter, cravings, tolerance, cough / smell / cost, and quitting (cold, patches, a friend's help, a clinic at Empire
+     General). Under 18: never uses, buys, sells or joins. Koby and Stephanie have it as a regular thing they do together.
+   - DONE 2026-12-22 (family data): Koby, India (ex-crew), Isaiah, Mook, Denise, Kiana, and India's sister **Imani** (name OK'd by him 2026-12-22, 18, likes girls) with how they all feel
+     about each other (`src/families.js`). Their faces, homes and bodies come with the people stage.
 - Game money only. His real pocket / bank numbers (life.js mirror) are never changed by a robbery, a fine or bail: crime cash is its own purse.
 - The six stars and icons are ours in look; nothing of Rockstar's art, names or music.
