@@ -127,6 +127,48 @@
       ]
     }
   },
+  "gate_boom": {
+    "file": "gate_boom.glb",
+    "lod": "gate_boom_lod.glb",
+    "size": [
+      4.835,
+      0.23,
+      0.2
+    ],
+    "triangles": 15824,
+    "lodTriangles": 3480,
+    "bytes": 344964,
+    "lodBytes": 92760,
+    "description": "Empire Hills gate arm",
+    "anchors": {
+      "origin": [
+        -2.4175,
+        0.1,
+        -0.0
+      ]
+    }
+  },
+  "gatehouse": {
+    "file": "gatehouse.glb",
+    "lod": "gatehouse_lod.glb",
+    "size": [
+      15.493,
+      2.74,
+      7.976
+    ],
+    "triangles": 131034,
+    "lodTriangles": 28826,
+    "bytes": 2723220,
+    "lodBytes": 834848,
+    "description": "Empire Hills gatehouse",
+    "anchors": {
+      "origin": [
+        -1.4215,
+        0.0,
+        -2.1632
+      ]
+    }
+  },
   "lifeguard_tower": {
     "file": "lifeguard_tower.glb",
     "lod": "lifeguard_tower_lod.glb",
