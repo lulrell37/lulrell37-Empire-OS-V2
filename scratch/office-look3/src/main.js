@@ -164,8 +164,9 @@ const gatePts=[];
 function setArea(a){if(!a||a===area)return;area=a;split.set(a);stream.setArea(a);crowd.area=cars.area=a;street.setArea(a);marina.setArea(a);fronts.setArea(a);neon.setArea(a);pools.setArea(a);bridges.setArea(a);if(residents)residents.area=a;split.sweep();}
 function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;indoorSet(m);apronShown(m);}
 // the airport's gates look out on real aeroplanes: they are building-layer pieces (airportPlan.js apronView), so inside the terminal that one layer stays on
-let apronHid=null;function apronShown(m){const on=m==='home'&&home&&home===homes.vn&&venues.open&&venues.open.plan.apron;if(apronHid){for(const [o,v] of apronHid)o.visible=v;apronHid=null;}
-  if(!on)return;const keep=o=>{let k=false;o.traverse(c=>{if(c.name==='fronts')k=true;});return k;};apronHid=[];const go=g=>{for(const o of g.children){if(o.name==='fronts')continue;if(keep(o)){go(o);continue;}apronHid.push([o,o.visible]);o.visible=false;}};for(const r of [worldG,lifeG])if(keep(r)){go(r);r.visible=true;}}
+// (a mansion that is open to its own lot, Dion's: his terrace, the water, the court on the roof are that layer too, and the ground outside stays as it is)
+let apronHid=null;function apronShown(m){const lot=m==='home'&&home&&home.live,on=lot||m==='home'&&home&&home===homes.vn&&venues.open&&venues.open.plan.apron;if(apronHid){for(const [o,v] of apronHid)o.visible=v;apronHid=null;}
+  if(!on)return;const keep=o=>{let k=false;o.traverse(c=>{if(c.name==='fronts')k=true;});return k;};apronHid=[];const go=g=>{for(const o of g.children){if(o.name==='fronts')continue;if(keep(o)){go(o);continue;}apronHid.push([o,o.visible]);o.visible=false;}};for(const r of lot?[lifeG]:[worldG,lifeG])if(keep(r)){go(r);r.visible=true;}}
 // ---- inside the office or his penthouse (owner, 2026-12-19: "If I go inside the office or the penthouse, nothing else needs to be
 // loaded"; he chose a picture of the city outside the windows, and the city freed while he's in, coming back when he leaves). Once the
 // city near him has loaded, one 360° picture is taken from where he stands, with the room itself left out; it becomes the view out of
