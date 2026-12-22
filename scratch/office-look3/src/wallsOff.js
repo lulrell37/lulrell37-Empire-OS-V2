@@ -11,9 +11,9 @@ export const ESTATES={
   chapel:{x0:255-826,z0:15-460,x1:277-826,z1:45-460,eave:7.5,out:3.4,in:.7,hi:'_hc',more:[[246.6-826,7-460,255.6-826,16-460],[262-826,8-460,270-826,12-460]]},   // on its own lot (places_a.js CHAPEL_SHIFT)
   wayne:{x0:331+1904,z0:-89-96,x1:381+1904,z1:-59-96,eave:12.6,   /* above Gotham since 2026-12-22 (places_a.js WAYNE_SHIFT) */out:4.6,in:.7,hi:'_hi'},
   mansion:{x0:401-1417,z0:19-760,x1:453-1417,z1:55-760,   /* Empire Hills moved north-west (hills.js HILLS_SHIFT) */eave:7.6,out:3.4,in:.5,hi:'_hv'},
-  keep:{x0:521,z0:-151,x1:559,z1:-121,eave:18,out:4.6,in:.7,hi:''}};
+  keep:{x0:521+400,z0:-151-2500,x1:559+400,z1:-121-2500,eave:18,out:4.6,in:.7,hi:''}};
 // the castle's curtain wall, and underground: the cave's rock ring, the lab's outer and inner walls
-const CURTAIN={x0:489,z0:-163,x1:591,z1:-95,out:8.5,in:5};
+const CURTAIN={x0:489+400,z0:-163-2500,x1:591+400,z1:-95-2500,out:8.5,in:5};
 const CAVE={x0:320+1904,z0:-110-96,x1:392+1904,z1:-46-96},   /* under Wayne Manor, moved with it */LAB={x0:381-1417,z0:5-760,x1:479-1417,z1:75-760};   /* under the mansion, moved with it */
 export function ring(e,h){const {x0,z0,x1,z1}=e,o=e.out,i=e.in;
   return [rect(x0-o,z0-o,x1+o,z0+i,h),rect(x0-o,z1-i,x1+o,z1+o,h),rect(x0-o,z0+i,x0+i,z1-i,h),rect(x1-i,z0+i,x1+o,z1-i,h)];}

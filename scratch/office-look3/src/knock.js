@@ -9,7 +9,7 @@ import {hang} from './estateProps.js';import {answers,line} from './visit.js';
 export const DOORS=[
   {id:'mansion',name:"S.T.E.P.H.A.N.I.E.'s door",x:426-1417,z:19-760,out:-1,w:4,h:4.6,model:'dMansion',hosts:[['stephanie_home','stephanie'],['malaysia','malaysia']],lives:['stephanie','malaysia']},
   {id:'wayne',name:'Wayne Manor',x:356+1904,z:-59-96,out:1,w:4,h:4.6,model:'dWayne',hosts:[['batman','batman']],lives:['batman']},
-  {id:'keep',name:"Doom's keep",x:540,z:-121,out:1,w:4,h:5,model:'dKeep',hosts:[['doom','doom']],lives:['doom']}];
+  {id:'keep',name:"Doom's keep",x:540+400,z:-121-2500,out:1,w:4,h:5,model:'dKeep',hosts:[['doom','doom']],lives:['doom']}];
 export const STOP=1.7,FAR=16,JAMB=.14;
 export const depth=(d,z)=>(z-d.z)*d.out;   // metres outside the door line; negative = inside
 export class Knock{

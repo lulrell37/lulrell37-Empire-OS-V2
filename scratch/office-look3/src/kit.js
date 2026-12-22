@@ -126,8 +126,9 @@ export function makeRobot(color,{tall=1,label:lb,labelSprite}={}){const g=new TH
   if(lb&&labelSprite){const s=labelSprite(lb,'#ffd0e6','',.5);s.position.y=2.35*tall;g.add(s);}return g;}
 
 // the estates' trees: a real baked tree when the build has them (trees.js), else the cone tree
-export function tree(k,nav,x,z,sc=1,leaf='#4f8a42'){if(plantOne([...LEAFY,...CONIFER],x,z,8*sc)){if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);return;}cyl(k.b('solid'),x,z,.25*sc,0,2.4*sc,5,col('#5b4030'),1,1,1);cone(k.b('solid'),x,z,2*sc,1.4*sc,4.6*sc,8,leaf);cone(k.b('solid'),x,z,1.5*sc,3.2*sc,6.2*sc,8,col(leaf).multiplyScalar(1.12));if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);}
-export function cypress(k,nav,x,z,sc=1){cyl(k.b('solid'),x,z,.2*sc,0,1*sc,5,col('#4a3526'),1,1,1);cone(k.b('solid'),x,z,1.1*sc,.8*sc,7*sc,8,'#2f5a38');if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);}
+// k.shift: a place built on its own lot (places.js lot()) plants its trees at the real spot; they are not part of its moved group
+export function tree(k,nav,x,z,sc=1,leaf='#4f8a42'){const d=k.shift||{dx:0,dz:0};if(plantOne([...LEAFY,...CONIFER],x+d.dx,z+d.dz,8*sc)){if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);return;}cyl(k.b('solid'),x,z,.25*sc,0,2.4*sc,5,col('#5b4030'),1,1,1);cone(k.b('solid'),x,z,2*sc,1.4*sc,4.6*sc,8,leaf);cone(k.b('solid'),x,z,1.5*sc,3.2*sc,6.2*sc,8,col(leaf).multiplyScalar(1.12));if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);}
+export function cypress(k,nav,x,z,sc=1){const d=k.shift||{dx:0,dz:0};if(plantOne(['cypress_italian'],x+d.dx,z+d.dz,8.5*sc)){if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);return;}cyl(k.b('solid'),x,z,.2*sc,0,1*sc,5,col('#4a3526'),1,1,1);cone(k.b('solid'),x,z,1.1*sc,.8*sc,7*sc,8,'#2f5a38');if(nav)nav.block(x-.5,z-.5,x+.5,z+.5,0);}
 // vertical emissive rectangles on a wall (for stained glass / windows): axis 'x' = wall faces +-x at coordinate c, spanning z; 'z' = faces +-z, spanning x
 export function pane(b,axis,c,a0,a1,y0,y1,color,both=.33){color=col(color);if(axis==='x'){for(const s of[-1,1])b.quad([c+s*both,y0,s>0?a1:a0],[c+s*both,y0,s>0?a0:a1],[c+s*both,y1,s>0?a0:a1],[c+s*both,y1,s>0?a1:a0],s,0,0,0,0,1,1,color);}
   else{for(const s of[-1,1])b.quad([s>0?a0:a1,y0,c+s*both],[s>0?a1:a0,y0,c+s*both],[s>0?a1:a0,y1,c+s*both],[s>0?a0:a1,y1,c+s*both],0,0,s,0,0,1,1,color);}}

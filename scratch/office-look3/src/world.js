@@ -14,7 +14,7 @@ import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {Neighborhood} from './houses.js';
-import {buildHills,hillY,drapeBatch} from './hills.js';import {setGate} from './fronts.js';
+import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -73,8 +73,8 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-1180,-1240,1770,790,2);/* x -1180..2360, z -1240..340: the old map (x -172..640, z -440..) plus the chapel's lot, Wayne Manor's above Gotham and Empire Hills north-west */
-  nav.block(-1180,-1240,-172,340);nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,340);nav.block(200,-440,475,340);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);/* only the old map, the chapel's lot, Gotham Heights and Empire Hills can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const nav=new Nav(-1180,-2760,1770,1550,2);/* x -1180..2360, z -2760..340: the old map (x -172..640, z -440..) plus the chapel's lot, Wayne Manor's above Gotham and Empire Hills north-west */
+  nav.block(-1180,-2760,2360,-1240);nav.block(-1180,-1240,-172,340);nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,340);nav.block(200,-440,640,340);nav.block(854,-2736,1046,-2444,1);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);/* only the old map, the chapel's lot, Gotham Heights, Empire Hills and Latveria (north) can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -287,7 +287,7 @@ export function buildWorld(scene,mobile,quality=1){
   const clusters=[[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
   const farN=quality<1?.7:1;
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
-      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>=200&&x<760&&z>-430&&z<330)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
+      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
       if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
       if(R()>.92*farN)continue;
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
@@ -329,32 +329,3 @@ export function buildWorld(scene,mobile,quality=1){
   out.edges=buildEdges(scene);
   out.facadeKit=new FacadeKit(scene,out.kitJobs,{shadows:SHADOWS});
   return out;}
-
-// ---------- the edges of each area (areas.js) ----------
-// Wooded hills where an area ends, so he never looks out at the empty plain where a hidden area stands: the river's far bank seen from
-// downtown, the city's bank seen from the suburbs, the gaps between the estates. Each set belongs to one area (userData.areaFixed) and
-// is drawn only there; where it physically stands doesn't matter, nobody can walk to it.
-export const EDGES={
-  city:[[-260,104,260,175,'x'],[206,-230,262,100,'z']],
-  suburbs:[[-260,26,260,76,'x'],[206,100,262,340,'z']],
-  chapel:[[-700,-580,-646,-290,'z'],[-474,-580,-420,-290,'z'],[-700,-580,-420,-526,'x'],[-700,-344,-420,-290,'x']],   // its own lot (2026-12-22)
-  empirewood:[[-1220,-1260,-1164,-360,'z'],[-901,-1260,-845,-360,'z'],[-1220,-1260,-845,-1204,'x'],[-1220,-416,-845,-360,'x']],   // the hills run to the summit (hills.js), north-west since 2026-12-22
-  gotham:[[2120,-320,2174,0,'z'],[2346,-320,2400,0,'z'],[2120,-320,2400,-266,'x'],[2120,-54,2400,0,'x']],   // Wayne Manor's hill (2026-12-22)
-  latveria:[[421,-260,469,330,'z'],[640,-260,700,330,'z'],[425,-280,700,-215,'x']],
-};
-function buildEdges(scene){const out={},mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
-  const lo=col('#5d7a3e'),mid=col('#3f6a34'),hi=col('#2c5229'),tmp=new THREE.Color();
-  for(const [area,list] of Object.entries(EDGES)){const geos=[];let seed=area.length*7.3;
-    for(const [x0,z0,x1,z1,along] of list){const nx=Math.max(2,Math.ceil((x1-x0)/6)),nz=Math.max(2,Math.ceil((z1-z0)/6));
-      const g=new THREE.PlaneGeometry(x1-x0,z1-z0,nx,nz).rotateX(-Math.PI/2).translate((x0+x1)/2,0,(z0+z1)/2);
-      const p=g.attributes.position,cols=new Float32Array(p.count*3);
-      for(let k=0;k<p.count;k++){const u=(p.getX(k)-x0)/(x1-x0),v=(p.getZ(k)-z0)/(z1-z0),a=along==='x'?u:v,c=along==='x'?v:u;   // a along the ridge, c across it
-        const prof=Math.pow(Math.max(0,Math.sin(Math.PI*c)),.8),wav=.62+.22*Math.sin(a*19+seed)+.16*Math.sin(a*47+seed*2.1),y=Math.max(-.2,prof*wav*34-.2);
-        p.setY(k,y);tmp.copy(lo).lerp(y>14?hi:mid,Math.min(1,Math.max(0,y)/20));cols.set([tmp.r,tmp.g,tmp.b],k*3);}
-      g.setAttribute('color',new THREE.BufferAttribute(cols,3));g.computeVertexNormals();geos.push(g);seed+=3.1;}
-    const m=new THREE.Mesh(merge(geos),mat);m.name='edge-'+area;m.receiveShadow=true;m.userData.areaFixed=area;scene.add(m);out[area]=m;}
-  return out;}
-// several indexed geometries with the same attributes -> one
-function merge(gs){const names=['position','normal','uv','color'],out=new THREE.BufferGeometry(),idx=[];let off=0;const arrs={};for(const n of names)arrs[n]=[];
-  for(const g of gs){for(const n of names)arrs[n].push(...g.attributes[n].array);for(const i of g.index.array)idx.push(i+off);off+=g.attributes.position.count;}
-  for(const n of names)out.setAttribute(n,new THREE.Float32BufferAttribute(arrs[n],n==='uv'?2:3));out.setIndex(idx);out.computeBoundingSphere();return out;}

@@ -33,6 +33,16 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 12. **Careers; selling drugs; using drugs; getting sick; aging; new pie menus (Sims-style radial menus) for everything.** He
     thinks some of this is on an unmerged branch too (worker/445 has careers, the street path, aging: check what else exists).
 
+## Done overnight 2026-12-22 (landscape + Latveria's move)
+- `src/landscape.js` (new): wooded ridges round every area (moved out of world.js `buildEdges`), groves with clearings, avenues (royal palms on
+  Empire Hills Drive, jacarandas on Summit Lane, oaks on Clubhouse Road, cypress on Valley Road). New trees modelled in Blender,
+  `tools/city/trees.py`: live oak, Italian cypress (replaces the cone cypress), stone pine, two spruces; baked with `bake-trees.mjs`;
+  `node add-models.mjs trees` puts new tree pictures in an existing build. Models stay out of git (public repo).
+- Latveria moved by `LATV_SHIFT` (+400,-2500, places_b.js): its own valley beyond the northern range, box 850..1050 x -2740..-2440, reached from
+  the city's north edge sign or the map, no longer from Empire Hills. `test-latveria-lot.mjs`.
+- The walking map reaches it (`Nav` search memory is one hashed table now, util.js, so the bigger map costs less memory than before).
+- NEXT: Latveria town rebuilt with real modelled houses (they are still plain boxes), then roads / river / bridges (stage 3).
+
 ## Build order (owner, 2026-12-22, his words: "do new places 1-5, Latveria, Gotham, Savagelands, then #3")
 The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
 1. DONE 2026-12-22: the in-game map IS the plan (`src/planArt.js` draws it, `src/worldMap.js` shows it; tap a built place = travel, a

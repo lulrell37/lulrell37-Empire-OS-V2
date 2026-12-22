@@ -5,7 +5,7 @@
 // the frame for the angle he's looking from, so walking round a tree turns it the way the real one would.
 // Run `node fetch-city-assets.mjs` first. pack-city.mjs packs the results.
 import fs from 'fs';import os from 'os';import path from 'path';import * as esbuild from 'esbuild';import {launch,serveDir} from './lib.mjs';
-export const TREES=['tree_small_02','jacaranda_tree','island_tree_02','fir_tree_01','shrub_01','shrub_02','shrub_04','palm_coconut','palm_coconut_b','palm_royal'];
+export const TREES=['tree_small_02','jacaranda_tree','island_tree_02','fir_tree_01','shrub_01','shrub_02','shrub_04','palm_coconut','palm_coconut_b','palm_royal','oak_live','cypress_italian','pine_stone','spruce_alpine','spruce_alpine_b'];   // the last five: tools/city/trees.py
 // the palms are our own Blender models (tools/city/palms.py writes them into assets/city/ph first), not Poly Haven downloads
 // pine_tree_01 dropped 2026-12-13: its 948 MB mesh runs this 8 GB machine out of memory and took the whole container down; fir_tree_01 covers conifers.
 export const FRAMES=16,CELL=512,COLS=4;

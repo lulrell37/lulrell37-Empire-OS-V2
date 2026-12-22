@@ -19,7 +19,8 @@ export const AREAS={
   chapel:    {name:"Abraham's Chapel",sub:'The chapel on the hill',               box:[-640,-520,-480,-350],entry:{x:-560,z:-449,yaw:0},          color:'#f2e6c8'},
   // Wayne Manor on the wooded hills above Gotham, the Batcave under it (2026-12-22, places_a.js WAYNE_SHIFT; Gotham itself is still to build)
   gotham:    {name:'Gotham Heights', sub:'Wayne Manor · the Batcave',               box:[2180,-260,2340,-60],entry:{x:2260,z:-148,yaw:Math.PI},color:'#9aa3c7'},
-  latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[475,-430,760,330],  entry:{x:540,z:-88,yaw:Math.PI},   color:'#8fd18f'},
+  // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
+  latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
 };
 export const AREA_IDS=Object.keys(AREAS);
 // the area each home is in (main.js fills it from the homes it builds: the penthouse is in the city)
@@ -32,7 +33,7 @@ export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
   if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';if(m==='lab')return 'empirewood';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
-export const BORDERS=[[-200,99,200,102],[199,-450,202,350],[474,-450,477,350]];   // past the walking map's ends; the hills, the chapel's lot and Gotham Heights are walled in world.js
+export const BORDERS=[[-200,99,200,102],[199,-450,202,350]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
@@ -42,9 +43,9 @@ export const EXITS=[
   {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},
   {area:'empirewood',to:'city',x:-1129,z:-760,go:[-1125,-760],label:'⇠ EMPIRE CITY'},
-  {area:'empirewood',to:'latveria',x:-916,z:-782,go:[-919,-782],label:'⇢ LATVERIA'},
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
-  {area:'latveria',to:'empirewood',x:481,z:0,go:[483,0],label:'⇠ EMPIRE HILLS'},
+  {area:'city',to:'latveria',x:25,z:-194,go:[25,-192.6],label:'⇡ LATVERIA'},   // the Northern Highway leaves here (worldPlan.js)
+  {area:'latveria',to:'city',x:940,z:-2476,go:[940,-2478.5],label:'⇣ EMPIRE CITY'},
 ];
 
 // ---- one group per area under a parent, mixed meshes split by triangle

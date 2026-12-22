@@ -10,6 +10,10 @@ import {Batch} from './util.js';
 export const MANSION={X0:401,X1:453,Z0:19,Z1:55,door:426};
 export const LATV={X0:489,X1:591,Z0:-163,Z1:-95,gate:540};
 export const KEEP={X0:521,X1:559,Z0:-151,Z1:-121,door:540};
+// Latveria moved to its own country beyond the northern range (owner, 2026-12-22: "Latveria can not be next to the wealthy part of the
+// map"); its builder keeps its numbers, places.js shifts them
+export const LATV_SHIFT={dx:400,dz:-2500};
+export const KEEP_W={X0:KEEP.X0+LATV_SHIFT.dx,X1:KEEP.X1+LATV_SHIFT.dx,Z0:KEEP.Z0+LATV_SHIFT.dz,Z1:KEEP.Z1+LATV_SHIFT.dz,door:KEEP.door+LATV_SHIFT.dx};
 export const LAB={x0:380,z0:4,x1:480,z1:76};
 
 export function buildMansion(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,door}=MANSION;const Wc=K.b('wconc'),Sd=K.b('solid'),Mb=K.b('marble'),E=K.b('emit'),G=K.b('glass'),St=K.b('stone');

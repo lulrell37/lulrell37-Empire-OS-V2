@@ -16,7 +16,7 @@ import {CallBack} from './callback.js';import {Api} from './api.js';import {Life
 import {calendarOn} from './seasons.js';
 import {HoloTable} from './holotable.js';
 import * as Locks from './locks.js';
-import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {FrontsKit,STANDS} from './fronts.js';import {LifeUI} from './lifeui.js';
+import {buildAmenities,USES,menuFor,actionsFor} from './amenities.js';import {onRoad} from './roads.js';import {buildTrees,fitTrees,treesPlaced,gapTo,crown} from './trees.js';import {plantLandscape} from './landscape.js';import {FrontsKit,STANDS} from './fronts.js';import {LifeUI} from './lifeui.js';
 import * as stream from './stream.js';import {startKtx} from './ktx.js';import {startKeep} from './keep.js';startKeep(window.__PACK);
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
@@ -72,7 +72,7 @@ const _nOff=scene.children.length;const office=await buildOffice(scene,mobile);c
 // one interior per household: his place and Dion's house (owner 2026-12-12: Dion playable)
 // Mr. Burrus lives in the penthouse on top of his downtown tower now (owner, 2026-12-17: "give me a penthouse in the city"):
 // built physically on the tower (interior.js), so its glass looks at the real city; Dion's household keeps its house until the mansion
-const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331+1904,x1:381+1904,z0:-89-96,z1:-59-96,h:15.4},{x0:401-1417,x1:453-1417,z0:19-760,z1:55-760,h:11.2},{x0:521,x1:559,z0:-151,z1:-121,h:27}];
+const PLACE_LOTS=[{x0:255-826,x1:277-826,z0:15-460,z1:45-460,h:12.1},   /* the chapel on its own lot (places_a.js CHAPEL_SHIFT) */{x0:331+1904,x1:381+1904,z0:-89-96,z1:-59-96,h:15.4},{x0:401-1417,x1:453-1417,z0:19-760,z1:55-760,h:11.2},{x0:521+400,x1:559+400,z0:-151-2500,z1:-121-2500,h:27}];
 const homes={tarell:buildInterior(scene,PENTHOUSE,{ox:(PENT.x0+PENT.x1)/2,oz:(PENT.z0+PENT.z1)/2,y0:PENT.h,physical:true,area:'city',
   exit:{x:PENT.door[0],z:PENT.door[1]+2.2,yaw:0}}),dion:buildHome(scene,{ox:2100,oz:2000,sign:"DION'S HOUSE",colors:{floor:'#4e3b2c',wall:'#d8d4cc',wall2:'#cfcac0',bed:'#5a2a7a',rug:'#25415e'}})};let home=homes.tarell;for(const [id,h] of Object.entries(homes))if(h.area)HOME_AREA[id]=h.area;
 const places=buildPlaces(scene,world,mobile,{makeFigure,labelSprite});
@@ -98,6 +98,8 @@ const TREE_LOTS=(()=>{const box=(x0,z0,x1,z1,pad=.5)=>({x0,z0,x1,z1,pad}),out=[]
   for(const h of [HOUSE,DION_HOUSE])out.push(box(h.x-7.5,h.z-5.5,h.x+7.5,h.z+5.5));
   for(const l of PLACE_LOTS)out.push(box(l.x0,l.z0,l.x1,l.z1));
   out.push(box(-36,-12,-14,-8.2,.2),box(16.1,-17,33.9,-13.6,.2));for(const s of Object.values(STANDS))out.push(box(s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2,.3));return out;})();
+// woods, avenues and wooded ridges round the places outside the city (landscape.js), clear of where he arrives, the signs and the doors
+const land=plantLandscape({net:NET,nav:world.nav,spots:[...Object.values(AREAS).map(a=>[a.entry.x,a.entry.z,9]),...EXITS.flatMap(e=>[[e.x,e.z,9],[e.go[0],e.go[1],7]])]});
 const treeFit=fitTrees(TREE_LOTS,(x,z)=>!onRoad(NET,x,z));
 const _n1=scene.children.length;const trees=buildTrees(scene,{shadows:SHADOWS,areaOf:areaAt});
 const crowd=new Crowd(scene,world.nav,mobile?34:56,mobile);
@@ -998,9 +1000,9 @@ const PIN_GO={'Empire Tower':'tower','The Studio':'studio','Your penthouse':'hom
   'Gatehouse':'empirewood',"S.T.E.P.H.A.N.I.E.'s mansion":'mansion','Wayne Manor':'wayne','The Batcave':'cave','Latveria town':'latveria',"Doom's castle":'latveria'};
 const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION_HOUSE.x,z:DION_HOUSE.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
-const MOVED_AT={latveria:['latveria']};   // the chapel, Wayne Manor and Empire Hills are really on their spots now (2026-12-22)
-const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box],go:id=>travel(id),
-  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs'||a==='chapel'||a==='gotham'||a==='empirewood')return{x:P.x,z:P.z,yaw:P.yaw};
+const MOVED_AT={};   // the chapel, Wayne Manor and Empire Hills are really on their spots now (2026-12-22)
+const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box,AREAS.latveria.box],go:id=>travel(id),
+  here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='suburbs'||a==='chapel'||a==='gotham'||a==='empirewood'||a==='latveria')return{x:P.x,z:P.z,yaw:P.yaw};
     const ids=MOVED_AT[a];if(!ids)return null;let best=ids[0],bd=1e9;for(const id of ids){const t=TRAVEL[id];const d=Math.hypot(t.x-P.x,t.z-P.z);if(d<bd){bd=d;best=id;}}
     const pin=MAP_PINS.find(q=>q.go===best);return pin?{x:pin.x,z:pin.z,yaw:P.yaw}:null;}});
 window.__worldMap=worldMap;

@@ -1,0 +1,85 @@
+// The land round the places that stand outside the city (2026-12-22; owner: "most depth, attention to detail, no blocks and cylinders").
+// Until now the moved places stood on bare grass, ringed by smooth green mounds. Here:
+//   - ridges: where an area ends, wooded hills hide what is beyond (EDGES, one set per area, drawn only there), now with uneven crests,
+//     photo grass underfoot and woods growing on the slope he sees;
+//   - woods: groves and single trees over an area's open ground, thick in places and open in others, never on a road, a building, a
+//     courtyard, an arrival spot or a sign;
+//   - avenues: trees in rows along the private drives.
+// The trees are trees.js cards (tools/city/trees.py models and the photo scans). Everything is placed by position, so it is the same
+// every time. Pure placement; trees.js draws.
+import * as THREE from 'three';
+import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import {surface} from './pbr.js';import {hillY} from './hills.js';import {onRoad,nearestEdge} from './roads.js';import {col} from './util.js';
+
+// [x0, z0, x1, z1, the axis the ridge runs along, height]. Where a ridge physically stands doesn't matter, nobody can walk to it.
+export const EDGES={
+  city:[[-260,104,260,175,'x',34],[206,-230,262,100,'z',34]],
+  suburbs:[[-260,26,260,76,'x',30],[206,100,262,340,'z',34]],
+  chapel:[[-700,-580,-640,-290,'z',32],[-480,-580,-420,-290,'z',32],[-700,-580,-420,-520,'x',36],[-700,-350,-420,-290,'x',26]],   // its own lot (2026-12-22)
+  empirewood:[[-1226,-1266,-1158,-354,'z',36],[-907,-1266,-839,-354,'z',32],[-1226,-1266,-839,-1198,'x',44],[-1226,-422,-839,-354,'x',26]],   // the hills run to the summit (hills.js), north-west since 2026-12-22
+  gotham:[[2112,-326,2182,6,'z',38],[2338,-326,2408,6,'z',38],[2112,-326,2408,-258,'x',46],[2112,-62,2408,6,'x',30]],   // Wayne Manor's hill (2026-12-22)
+  latveria:[[756,-2836,862,-2350,'z',62],[1038,-2836,1144,-2350,'z',62],[756,-2850,1144,-2728,'x',78],[756,-2452,1144,-2350,'x',46]],   // the valley Doom's town lies in
+};
+// what grows where: [species, share, height from, to]
+const MEADOW=[['oak_live',.42,8,12.5],['tree_small_02',.30,6,9.5],['pine_stone',.11,10.5,14.5],['jacaranda_tree',.07,6.5,8.5],['cypress_italian',.10,8,12]];
+const CHURCH=[['oak_live',.42,8,12],['tree_small_02',.38,6,9],['cypress_italian',.20,8,12]];
+const NORTH=[['spruce_alpine',.36,12,19],['spruce_alpine_b',.30,13,21],['oak_live',.20,9,13],['fir_tree_01',.14,11,15]];
+const ALPINE=[['spruce_alpine',.55,12,21],['spruce_alpine_b',.37,14,23],['fir_tree_01',.08,12,16]];
+export const WOODS={
+  city:{mix:MEADOW},suburbs:{mix:MEADOW},
+  // box: the ground to plant. keep: courtyards, gardens, terraces and approaches laid out by their builders. open: share left as meadow
+  chapel:{mix:CHURCH,box:[-634,-514,-486,-356],keep:[[-592,-474,-528,-404]],step:9,open:.42},
+  empirewood:{mix:MEADOW,box:[-1148,-1192,-914,-428],keep:[[-1040,-766,-955,-690]],step:8.4,open:.56,clear:[[-1104,-773,16]],
+    avenues:[['Empire Hills Drive','palm_royal',11,13.5,15],['Summit Lane','jacaranda_tree',6.5,8,13],['Clubhouse Road','oak_live',9,11.5,17],['Valley Road','cypress_italian',8.5,11,11]]},
+  gotham:{mix:NORTH,box:[2186,-254,2334,-66],keep:[[2222,-206,2298,-104]],step:8,open:.34},
+  latveria:{mix:ALPINE,box:[866,-2726,1034,-2452],keep:[[880,-2676,1000,-2586],[912,-2600,968,-2440]],step:7.6,open:.30},
+};
+// ---- smooth noise 0..1 from a position
+const sm=t=>t*t*(3-2*t);
+function noise(x,z,k){const i=Math.floor(x),j=Math.floor(z),u=sm(x-i),v=sm(z-j),a=hash(i,j,k),b=hash(i+1,j,k),c=hash(i,j+1,k),d=hash(i+1,j+1,k);return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v;}
+const fbm=(x,z,k=0)=>noise(x,z,k)*.55+noise(x*2.1,z*2.1,k+1)*.29+noise(x*4.3,z*4.3,k+2)*.16;
+
+// ---- the ridges
+// height of a ridge at a point: a hill across its width, its crest rising and falling along it, spurs and gullies down the sides
+export function ridgeY([x0,z0,x1,z1,along,H=34],x,z){const u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0),c=along==='x'?v:u,a=along==='x'?x:z;if(c<=0||c>=1)return -.2;
+  const crest=.46+.62*fbm(a/74,along==='x'?z0:x0,31),wob=c+.16*(fbm(x/38,z/38,37)-.5)*Math.sin(Math.PI*c);
+  const p=Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,wob)))),1.15);return Math.max(-.2,p*crest*H*(.80+.42*fbm(x/21,z/21,41))-.2);}
+export function buildEdges(scene){const out={};
+  const m0=surface('grass',{envMapIntensity:.3}),mat=m0.map?m0:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
+  const dry=col('#c9cfa0'),lush=col('#8fb06c'),wood=col('#83a067'),tmp=new THREE.Color();
+  for(const [area,list] of Object.entries(EDGES)){const P=[],U=[],C=[],I=[];
+    for(const r of list){const [x0,z0,x1,z1]=r,nx=Math.ceil((x1-x0)/4.5),nz=Math.ceil((z1-z0)/4.5),b=P.length/3;
+      for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=x0+(x1-x0)*i/nx,z=z0+(z1-z0)*j/nz,y=ridgeY(r,x,z);P.push(x,y,z);U.push(x/4,-z/4);
+        tmp.copy(dry).lerp(lush,Math.min(1,fbm(x/30,z/30,51)*1.5)).lerp(wood,Math.min(1,Math.max(0,y-1)/9));C.push(tmp.r,tmp.g,tmp.b);
+        if(i<nx&&j<nz){const q=b+j*(nx+1)+i;I.push(q,q+nx+1,q+1,q+1,q+nx+1,q+nx+2);}}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+    g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();
+    const m=new THREE.Mesh(g,mat);m.name='edge-'+area;m.receiveShadow=true;m.userData.areaFixed=area;scene.add(m);out[area]=m;}
+  return out;}
+
+// ---- planting
+function pick(mix,x,z){const L=mix.filter(m=>have(m[0]));if(!L.length)return null;let t=hash(x,z,61)*L.reduce((s,m)=>s+m[1],0);for(const m of L){t-=m[1];if(t<=0)return m;}return L[L.length-1];}
+const tall=(m,x,z)=>m[2]+(m[3]-m[2])*hash(x,z,62);
+// nav: the walking map (trunks can't be walked through). spots: places that stay clear, [x, z, metres] (arrivals, signs, doors)
+export function plantLandscape({net,nav,spots=[]}){const st={ridge:0,woods:0,avenue:0,shrubs:0};
+  // woods on the ridges: thick on the side that faces the area, up to a little past the crest; what's behind can't be seen
+  for(const [area,list] of Object.entries(EDGES)){const W=WOODS[area];if(!W)continue;const all=list,cx=(Math.min(...all.map(r=>r[0]))+Math.max(...all.map(r=>r[2])))/2,cz=(Math.min(...all.map(r=>r[1]))+Math.max(...all.map(r=>r[3])))/2;
+    const S=7.6;for(const r of list){const [x0,z0,x1,z1,along]=r,mid=along==='x'?(z0+z1)/2:(x0+x1)/2,inward=area==='city'?(along==='x'?-1:-1):area==='suburbs'?(along==='x'?1:-1):Math.sign((along==='x'?cz:cx)-mid)||1,half=(along==='x'?z1-z0:x1-x0)/2;
+      for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,63)-.5)*S*.9,z=gz+(hash(gx,gz,64)-.5)*S*.9,o=((along==='x'?z:x)-mid)/half*inward;   // o: -1 the far foot, 0 the crest, 1 the near foot
+        if(o<-.28||o>.93)continue;const y=ridgeY(r,x,z);if(y<.6)continue;if(list.some(q=>q!==r&&ridgeY(q,x,z)>y))continue;   // under a neighbouring ridge
+        if(fbm(x/33,z/33,71)<.30+(o>.7?.16:0))continue;const m=pick(W.mix,x,z);if(!m)continue;plantFixed(area,m[0],x,z,tall(m,x,z),y-.25);st.ridge++;}}}
+  // where nothing may be planted
+  const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};
+  const placed=treesPlaced().map(t=>[t.x,t.z]);
+  const clash=(x,z,d)=>placed.some(p=>Math.abs(p[0]-x)<d&&Math.abs(p[1]-z)<d&&Math.hypot(p[0]-x,p[1]-z)<d);
+  const open=(W,x,z)=>!W.keep.some(k=>x>k[0]&&x<k[2]&&z>k[1]&&z<k[3])&&![...spots,...(W.clear||[])].some(s=>Math.hypot(x-s[0],z-s[1])<s[2])&&!onRoad(net,x,z);
+  const put=(name,x,z,h)=>{if(!plant(name,x,z,h,undefined,hillY(x,z)-.12))return false;placed.push([x,z]);nav.block(x-.5,z-.5,x+.5,z+.5,0);return true;};
+  const bush=(x,z)=>{const L=SHRUBS.filter(have);if(!L.length)return;const a=hash(x,z,65)*6.283,d=1.7+hash(x,z,66)*1.8,bx=x+Math.cos(a)*d,bz=z+Math.sin(a)*d;if(onRoad(net,bx,bz)||near(bx,bz,1.6))return;
+    plant(L[Math.floor(hash(x,z,67)*L.length)%L.length],bx,bz,1.2+hash(x,z,68)*1.5,undefined,hillY(bx,bz)-.08);st.shrubs++;};
+  for(const [area,W] of Object.entries(WOODS)){if(!W.box)continue;const [x0,z0,x1,z1]=W.box;
+    for(const [road,kind,h0,h1,step] of W.avenues||[])for(const e of net.edges)if(e.name===road)for(const side of [-1,1])for(let s=e.s0+step*.7;s<e.s1-4;s+=step){const p=e.line.at(s),t=e.line.tan(s),o=e.hw+(e.t.shoulder||0)+3;
+        const x=p[0]-t[1]*o*side,z=p[1]+t[0]*o*side;if(!open(W,x,z)||near(x,z,2.2)||clash(x,z,5))continue;if(put(kind,x,z,h0+(h1-h0)*hash(x,z,69)))st.avenue++;}
+    const S=W.step;for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,72)-.5)*S*.95,z=gz+(hash(gx,gz,73)-.5)*S*.95;
+      const rim=Math.min(x-x0,x1-x,z-z0,z1-z),g=fbm(x/40,z/40,74)+(rim<20?.14:0);   // groves, thicker toward the edge of the land
+      if(g<.30+W.open*.42&&hash(gx,gz,75)>.045)continue;if(!open(W,x,z)||near(x,z,6.5)||!nav.at(x,z)||clash(x,z,4.6))continue;
+      const m=pick(W.mix,x,z);if(m&&put(m[0],x,z,tall(m,x,z))){st.woods++;if(hash(x,z,76)<.55)bush(x,z);}}}
+  return st;}

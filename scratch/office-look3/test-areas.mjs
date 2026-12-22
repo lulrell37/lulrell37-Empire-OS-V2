@@ -25,7 +25,7 @@ const leak=a=>J(`const bad=[];const box=new g.scene.children[0].constructor();g.
 ok((await leak('city')).length===0,'no mesh of another area is drawn in the city');
 // the shared world (ground, river, far skyline) is not in any area; the city's own buildings are
 // ---- 2 nothing can be walked between areas
-const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[-560,-449],[-1026,-761],[540,-88],[2260,-148]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
+const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[-560,-449],[-1026,-761],[940,-2492],[2260,-148]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
 ok(walks.every(x=>!x),'no walking route between any two areas (nav walls on every border)');
 const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([k,a])=>[k,n.at(a.entry.x,a.entry.z)||!!n.nearest(a.entry.x,a.entry.z,3)])`);
 for(const [k,v] of entries)ok(v,`${k}: its entrance is on open ground`);
@@ -41,7 +41,7 @@ const mid=await J(`const e=document.getElementById('areaLoad');return {shown:get
 ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
 if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
 for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],latveria:[540,-88],city:[25,-9]};
+const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],latveria:[940,-2492],city:[25,-9]};
 for(const id of ['suburbs','empirewood','chapel','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);

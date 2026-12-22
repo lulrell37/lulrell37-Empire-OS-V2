@@ -224,12 +224,13 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
       k.toilet(255.9 + dx, 16.1 + dz, 'e'); k.sink(257.8 + dx, 16.0 + dz, 's');
     }); }
   // ---- Castle Doom (the keep): bathroom west of the door, kitchen east of it
+  { const { dx, dz } = places.LATV_SHIFT || { dx: 0, dz: 0 };   // beyond the northern range since 2026-12-22
   area('keep', world.nav, groups.city, 0, (k) => {
-    bathroom(k, { x0: 521.3, z0: -128.5, x1: 525.6, z1: -121.3, door: { side: 'e', at: -123.6 }, open: ['w', 's'] });
-    k.toilet(522, -127.8, 's'); k.sink(522, -125.4, 'e'); k.shower(521.4, -123.8, 523.3, -121.4, 'e');
-    bathroom(k, { x0: 554.6, z0: -128.5, x1: 558.7, z1: -121.3, door: { side: 'w', at: -123.6 }, open: ['e', 's'] });
-    k.counter(557.6, -128.4, 558.6, -124.8); k.stove(558.1, -126.8 + 2.9, 'w'); k.fridge(555.6, -128, 's');
-  });
+    bathroom(k, { x0: 521.3 + dx, z0: -128.5 + dz, x1: 525.6 + dx, z1: -121.3 + dz, door: { side: 'e', at: -123.6 + dz }, open: ['w', 's'] });
+    k.toilet(522 + dx, -127.8 + dz, 's'); k.sink(522 + dx, -125.4 + dz, 'e'); k.shower(521.4 + dx, -123.8 + dz, 523.3 + dx, -121.4 + dz, 'e');
+    bathroom(k, { x0: 554.6 + dx, z0: -128.5 + dz, x1: 558.7 + dx, z1: -121.3 + dz, door: { side: 'w', at: -123.6 + dz }, open: ['e', 's'] });
+    k.counter(557.6 + dx, -128.4 + dz, 558.6 + dx, -124.8 + dz); k.stove(558.1 + dx, -126.8 + 2.9 + dz, 'w'); k.fridge(555.6 + dx, -128 + dz, 's');
+  }); }
   // ---- the Batcave: a locker-room restroom by the training area (cave floor is LY; own nav)
   { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // the Batcave moved with the manor
   area('cave', places.navFor('cave'), groups.cave, LY, (k) => {

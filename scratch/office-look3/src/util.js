@@ -11,7 +11,12 @@ export const col=h=>new THREE.Color(h);
 // ---- grid navigation: A* with 8 neighbours, no corner cutting, line-of-sight smoothing
 export class Nav{
   constructor(x0,z0,w,h,cell){this.x0=x0;this.z0=z0;this.w=w;this.h=h;this.cell=cell;this.walk=new Uint8Array(w*h).fill(1);
-    this.g=new Float32Array(w*h);this.from=new Int32Array(w*h);this.mark=new Uint32Array(w*h);this.run=0;}
+    // a search touches at most a few hundred thousand squares, so its working numbers sit in one hashed table for every map
+    // (2026-12-22: the map reaches Latveria now; an entry per square would be 35 MB, mostly never used)
+    this.run=0;}
+  static slot(id,run,make){const T=Nav.T||(Nav.T={n:1<<19,key:new Int32Array(1<<19),g:new Float32Array(1<<19),from:new Int32Array(1<<19),mark:new Uint32Array(1<<19)}),m=T.n-1;
+    let k=(Math.imul(id,0x9E3779B1)>>>13)&m;while(T.mark[k]===run){if(T.key[k]===id)return k;k=(k+1)&m;}
+    if(!make)return -1;T.mark[k]=run;T.key[k]=id;T.g[k]=Infinity;T.from[k]=-1;return k;}
   ix(x){return Math.floor((x-this.x0)/this.cell);} iz(z){return Math.floor((z-this.z0)/this.cell);}
   cx(i){return this.x0+(i+.5)*this.cell;} cz(j){return this.z0+(j+.5)*this.cell;}
   ok(i,j){return i>=0&&j>=0&&i<this.w&&j<this.h&&this.walk[j*this.w+i]===1;}
@@ -31,19 +36,19 @@ export class Nav{
     const si=this.ix(s[0]),sj=this.iz(s[1]),ei=this.ix(e[0]),ej=this.iz(e[1]);
     if(si===ei&&sj===ej)return[[e[0],e[1]]];
     if(this.los(s[0],s[1],e[0],e[1]))return[[e[0],e[1]]];
-    const W=this.w,run=++this.run,heap=[],push=(f,id)=>{heap.push([f,id]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
+    const W=this.w,run=Nav.runs=(Nav.runs||0)+1,heap=[],push=(f,id)=>{heap.push([f,id]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
     const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let a=2*i+1,b=a+1,m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return t;};
-    const sid=sj*W+si,eid=ej*W+ei;this.g[sid]=0;this.mark[sid]=run;this.from[sid]=-1;push(0,sid);const done=new Set();
+    const sid=sj*W+si,eid=ej*W+ei;const s0=Nav.slot(sid,run,true),T=Nav.T;T.g[s0]=0;push(0,sid);const done=new Set();
     const hf=(i,j)=>{const dx=Math.abs(i-ei),dz=Math.abs(j-ej);return(dx+dz)+(1.414-2)*Math.min(dx,dz);};
     let found=false,guard=0;
     while(heap.length&&guard++<60000){const[,id]=pop();if(done.has(id))continue;done.add(id);if(id===eid){found=true;break;}
-      const i=id%W,j=(id/W)|0;
+      const i=id%W,j=(id/W)|0,gid=T.g[Nav.slot(id,run)];
       for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!this.ok(ni,nj))continue;
         if(di&&dj&&(!this.ok(i+di,j)||!this.ok(i,j+dj)))continue;
-        const nid=nj*W+ni,ng=this.g[id]+(di&&dj?1.414:1);
-        if(this.mark[nid]!==run||ng<this.g[nid]){this.mark[nid]=run;this.g[nid]=ng;this.from[nid]=id;push(ng+hf(ni,nj),nid);}}}
+        const nid=nj*W+ni,ng=gid+(di&&dj?1.414:1),ns=Nav.slot(nid,run,true);
+        if(ng<T.g[ns]){T.g[ns]=ng;T.from[ns]=id;push(ng+hf(ni,nj),nid);}}}
     if(!found)return null;
-    const pts=[];for(let id=eid;id!==-1;id=this.from[id])pts.push([this.cx(id%W),this.cz((id/W)|0)]);pts.reverse();
+    const pts=[];for(let id=eid;id!==-1;id=T.from[Nav.slot(id,run)])pts.push([this.cx(id%W),this.cz((id/W)|0)]);pts.reverse();
     pts[0]=[s[0],s[1]];pts[pts.length-1]=[e[0],e[1]];
     const out=[];let a=pts[0],k=0;while(k<pts.length-1){let far=k+1;for(let m=pts.length-1;m>k;m--){if(this.los(a[0],a[1],pts[m][0],pts[m][1])){far=m;break;}}out.push(pts[far]);a=pts[far];k=far;}
     return out;}

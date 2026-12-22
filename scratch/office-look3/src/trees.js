@@ -12,6 +12,8 @@ export const LEAFY=['tree_small_02','jacaranda_tree','island_tree_02'],CONIFER=[
 // palms (2026-12-18, the Miami look): our own Blender models, tools/city/palms.py
 export const PALMS=['palm_coconut','palm_coconut_b'],ROYAL=['palm_royal'];
 const placed=new Map();   // name -> [x,y,z,height,rot, ...]
+const fixed=new Map();    // area -> Map(name -> the same): trees on the ridges round an area (landscape.js), outside its box but drawn only with it
+export function plantFixed(area,name,x,z,h,y=0){if(!have(name))return false;let by=fixed.get(area);if(!by)fixed.set(area,by=new Map());let a=by.get(name);if(!a)by.set(name,a=[]);a.push(x,y,z,h,hash(x,z,3)*Math.PI*2);return true;}
 export const have=name=>!!(url(DIR+name+'.webp')&&url(DIR+name+'.json'));
 // a stable 0..1 from a position (keeps the layout's own random sequence untouched)
 export function hash(x,z,k=0){const s=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return s-Math.floor(s);}
@@ -24,7 +26,7 @@ export function plantOne(list,x,z,h,y=0){const ok=list.filter(have);if(!ok.lengt
 // A tree is a card that turns to the camera, so its crown sweeps a full circle: every planted tree's crown radius is checked against
 // every building outline (and its canopies). One that doesn't fit is swapped for a slimmer palm, then made smaller, and taken out
 // only when even a small one would touch. lots: [{x0,z0,x1,z1, obb?:{cx,cz,w,d,yaw}, pad?}].
-export const SPREAD={palm_coconut:1.064,palm_coconut_b:.862,palm_royal:.675,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102};   // crown width / height (assets/city/impostor/*.json)
+export const SPREAD={palm_coconut:1.064,palm_coconut_b:.862,palm_royal:.675,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102,oak_live:1.33,cypress_italian:.181,pine_stone:.90,spruce_alpine:.605,spruce_alpine_b:.513};   // crown width / height (assets/city/impostor/*.json)
 const MIN_H={palm_royal:6.5,palm_coconut:6,palm_coconut_b:6};
 export function lotGap(l,x,z){const p=l.pad||0;if(l.obb){const o=l.obb,c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=x-o.cx,dz=z-o.cz,a=Math.abs(dx*c-dz*s)-o.w/2-p,b=Math.abs(dx*s+dz*c)-o.d/2-p;
     return a<0&&b<0?Math.max(a,b):Math.hypot(Math.max(a,0),Math.max(b,0));}
@@ -83,12 +85,13 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
   for(const [name,all] of placed){if(!areaOf){sets.push([name,all,null]);continue;}const by=new Map();
     for(let i=0;i<all.length;i+=5){const k=areaOf(all[i],all[i+2]);let L=by.get(k);if(!L)by.set(k,L=[]);for(let j=0;j<5;j++)L.push(all[i+j]);}
     for(const [k,L] of by)sets.push([name,L,k]);}
+  for(const [area,by] of fixed)for(const [name,L] of by)sets.push([name,L,area,true]);
   const mats=new Map();
   const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+name+'.json')));meta.ref=REF(name,meta);
       const map=await new THREE.TextureLoader(manager).loadAsync(DIR+name+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(1.7,1.7,1.6),alphaTest:.5,roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
-  for(const [name,a,area] of sets){const n=a.length/5;if(!n)continue;
+  for(const [name,a,area,edge] of sets){const n=a.length/5;if(!n)continue;
     const g=new THREE.InstancedBufferGeometry();const card=new THREE.PlaneGeometry(1,1).translate(0,.5,0);
     g.index=card.index;g.setAttribute('position',card.attributes.position);g.setAttribute('uv',card.attributes.uv);g.setAttribute('normal',card.attributes.normal);
     const t=new Float32Array(n*4),r=new Float32Array(n);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,hm=0;
@@ -97,6 +100,6 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
     // the cards move in the shader, so the bounds cover every tree at its biggest
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,hm,(z0+z1)/2),Math.hypot(x1-x0,z1-z0)/2+hm*3);
     g.boundingBox=new THREE.Box3(new THREE.Vector3(x0-hm*3,-1,z0-hm*3),new THREE.Vector3(x1+hm*3,hm*3,z1+hm*3));
-    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false}));mesh.name='trees-'+name+(area?'@'+area:'');mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.visible=false;mesh.onBeforeRender=(r,sc,cam)=>{if(cam.isPerspectiveCamera)EYE.value.copy(cam.position);};if(area!==null)mesh.userData.areaFixed=area;scene.add(mesh);meshes.push(mesh);
+    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false}));mesh.name='trees-'+name+(area?'@'+area:'')+(edge?'-ridge':'');mesh.castShadow=shadows&&!edge;mesh.receiveShadow=true;mesh.visible=false;mesh.onBeforeRender=(r,sc,cam)=>{if(cam.isPerspectiveCamera)EYE.value.copy(cam.position);};if(area!==null)mesh.userData.areaFixed=area;scene.add(mesh);meshes.push(mesh);
     matFor(name).then(({m,d})=>{mesh.material=m;mesh.customDepthMaterial=d;mesh.visible=true;}).catch(e=>console.warn('trees failed',name,e&&e.message));}
   return {meshes,count:[...placed.values()].reduce((s,a)=>s+a.length/5,0)};}
