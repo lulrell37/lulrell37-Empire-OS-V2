@@ -1,0 +1,95 @@
+// The world as it will be laid out (owner, 2026-12-22: "I don't want it to be a straight road to the right to get to all the new
+// places… Latveria can not be next to the wealthy part of the map… that river is too straight… I need realism… give it some abstract
+// architecture. Redo the map and put stand-ins where you will place the rest of the new places and let me see").
+// A PLAN, drawn for his approval before anything in the 3D world moves. Metres, x east, z south (as the game). `built` = it exists
+// now (Empire City and the Suburbs stay where they are; Empire Hills, the chapel and Latveria are MOVED here); `planned` = a stand-in
+// for a place still to build. Shapes are rough outlines; the renderer smooths them.
+
+// a closed organic outline around a centre: radii wobble so no area is a box
+export function blob(cx, cz, rx, rz, seed = 1, wob = .18, n = 14) {
+  const pts = []; let s = seed * 9301 + 49297;
+  const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, k = 1 + (r() - .5) * 2 * wob; pts.push([cx + Math.cos(a) * rx * k, cz + Math.sin(a) * rz * k]); }
+  return pts;
+}
+
+export const EXTENT = [-2600, -3300, 3400, 2900];
+
+export const WATER = {
+  // the river: from the north-west mountains, round the foot of Empire Hills, bending through town between downtown and the
+  // suburbs (the two bridges stay), then wide and slow past the port into Empire Bay
+  river: [[-1750, -2050], [-1650, -1650], [-1560, -1350], [-1620, -1050], [-1520, -700], [-1300, -430], [-1000, -330], [-720, -170], [-500, -30],
+    [-330, 40], [-150, 96], [0, 86], [160, 60], [320, 118], [470, 236], [600, 270], [760, 360], [900, 520], [1020, 620]],
+  riverW: [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 32, 34, 38, 44, 52, 60, 70, 80],
+  bay: blob(1260, 780, 460, 470, 3, .14, 18),                    // Empire Bay: the port on its west shore, Gotham across it
+  lake: blob(-640, 470, 230, 140, 7, .2, 14),                    // Lake Serene, with the Lakeside homes round it
+  // the coast: land is north of it, the ocean south
+  coast: [[-2600, 1950], [-2000, 1820], [-1400, 1900], [-800, 1760], [-200, 1840], [400, 1700], [850, 1420], [1050, 1220],
+    [1480, 1230], [1800, 1560], [2300, 1640], [2900, 1520], [3400, 1600]],
+};
+
+export const RIDGES = [   // mountain ranges, drawn as peaks along a line
+  { line: [[-2500, -1700], [-2000, -1500], [-1700, -1250], [-1650, -900], [-1800, -500]], w: 260 },     // behind Empire Hills
+  { line: [[-1300, -1950], [-600, -1850], [100, -1780], [700, -1900], [1150, -1820], [1700, -1950], [2400, -1850], [3300, -2000]], w: 220 },   // the northern range: Latveria is beyond it
+];
+
+export const AREAS = [
+  { id: 'city', name: 'Empire City', sub: 'downtown · Empire Tower · The Studio', state: 'built', color: '#d4a017', shape: [[-210, -205], [60, -215], [215, -190], [225, -40], [205, 70], [-60, 72], [-215, 66], [-230, -80]], streets: 'grid' },
+  { id: 'midtown', name: 'Midtown', sub: 'Empire General Hospital · offices', state: 'planned', color: '#d4a017', shape: blob(60, -400, 210, 120, 2), streets: 'grid' },
+  { id: 'suburbs', name: 'Riverside Heights', sub: 'the Suburbs · middle income · your house · Dion\'s old house · the park', state: 'built', color: '#7fd3ff', shape: [[-215, 110], [-40, 104], [205, 112], [250, 200], [215, 318], [0, 335], [-210, 320], [-240, 210]], streets: 'curvy' },
+  { id: 'lakeside', name: 'Lakeside', sub: 'upper-middle homes round Lake Serene', state: 'planned', color: '#9be3c7', shape: blob(-640, 470, 360, 250, 11, .16), streets: 'curvy' },
+  { id: 'eastside', name: 'Eastside', sub: 'working-class blocks · row homes · corner stores', state: 'planned', color: '#e2a37a', shape: blob(500, -270, 240, 170, 5, .2), streets: 'grid' },
+  { id: 'industrial', name: 'Industrial District & Port', sub: 'factories · warehouses · rail yard · container docks', state: 'planned', color: '#a3a7b3', shape: blob(700, 300, 300, 170, 13, .2), streets: 'grid' },
+  { id: 'hills', name: 'Empire Hills', sub: 'the wealthy part: gated estates on the slopes', state: 'moved', color: '#ff69b4', shape: blob(-1030, -830, 430, 330, 17, .16, 16), streets: 'winding' },
+  { id: 'airport', name: 'Empire International Airport', sub: 'terminal · gates · two runways', state: 'planned', color: '#c9b8ff', shape: blob(-1950, 170, 400, 230, 19, .12), streets: 'runways' },
+  { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'planned', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
+  { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'moved', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
+  { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay', state: 'planned', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
+  { id: 'savage', name: 'The Savage Land', sub: 'a jungle island out to sea: boat or plane only', state: 'planned', color: '#6fbf5a', shape: blob(2650, 2380, 480, 340, 37, .28, 18), streets: 'none' },
+];
+
+// highways and main roads (smoothed); `bridge` spans are drawn over water
+export const ROADS = [
+  { name: 'Empire Expressway', w: 3, pts: [[-1560, 170], [-1250, 120], [-900, 60], [-560, 10], [-330, -20], [-215, -40]] },
+  { name: 'Hills Parkway', w: 2.4, pts: [[-205, -190], [-360, -300], [-520, -400], [-640, -470], [-700, -560], [-760, -640], [-830, -720]] },
+  { name: 'Northern Highway', w: 3, pts: [[20, -215], [50, -330], [90, -520], [260, -760], [600, -980], [930, -1130], [1080, -1380], [980, -1700], [920, -1950], [900, -2200]] },
+  { name: 'Fort Empire Road', w: 1.8, pts: [[930, -1130], [1110, -1180], [1200, -1230]] },
+  { name: 'Harbor Boulevard', w: 2.6, pts: [[215, -40], [380, 40], [520, 160], [700, 250], [880, 330]] },
+  { name: 'Eastside Avenue', w: 2, pts: [[220, -150], [330, -210], [470, -270], [620, -300]] },
+  { name: 'Empire Bay Bridge', w: 3, bridge: true, pts: [[880, 330], [1050, 380], [1300, 420], [1550, 470], [1760, 520]] },
+  { name: 'Lakeshore Drive', w: 2, pts: [[-210, 260], [-330, 330], [-430, 400], [-560, 330], [-760, 330], [-880, 450], [-780, 600], [-560, 620], [-420, 540]] },
+  { name: 'Airport Spur', w: 2, pts: [[-1560, 170], [-1700, 160]] },
+];
+export const SEA_ROUTES = [   // dashed: ferry and flight lines
+  { name: 'Ferry to the Savage Land', pts: [[980, 880], [1300, 1350], [1900, 1900], [2350, 2250]] },
+  { name: 'Flights', pts: [[-1950, 120], [-800, -1400], [700, -2500]], air: true },
+];
+
+// pins: what's there now (built), what moves (moved), what's coming (planned)
+export const PINS = [
+  { name: 'Empire Tower', x: 25, z: -9, state: 'built', icon: '🏢' },
+  { name: 'The Studio', x: -25, z: -6, state: 'built', icon: '🎬' },
+  { name: 'Your penthouse', x: 75, z: -64, state: 'built', icon: '🏠' },
+  { name: 'Police Precinct', x: -140, z: -150, state: 'planned', icon: '🚓' },
+  { name: 'Empire General Hospital', x: 70, z: -410, state: 'planned', icon: '🏥' },
+  { name: 'The park', x: -57, z: 110, state: 'built', icon: '🌳' },
+  { name: 'Your house', x: 64, z: 133, state: 'built', icon: '🏡' },
+  { name: 'Riverside Elementary', x: -150, z: 270, state: 'planned', icon: '🏫' },
+  { name: 'Empire High', x: 170, z: 255, state: 'planned', icon: '🎓' },
+  { name: 'Chapel on the hill', x: -560, z: -430, state: 'moved', icon: '✝', note: 'one small hilltop lot' },
+  { name: 'Gatehouse', x: -800, z: -690, state: 'built', icon: '🚧' },
+  { name: 'Country club & golf', x: -720, z: -880, state: 'planned', icon: '⛳' },
+  { name: "Dion's estate", x: -980, z: -720, state: 'planned', icon: '🏰' },
+  { name: "Jackie's hillside home", x: -1230, z: -820, state: 'planned', icon: '🏠' },
+  { name: 'Wayne Manor', x: -1170, z: -1060, state: 'moved', icon: '🦇' },
+  { name: "S.T.E.P.H.A.N.I.E.'s mansion", x: -880, z: -1040, state: 'moved', icon: '🔬' },
+  { name: 'Terminal', x: -1900, z: 150, state: 'planned', icon: '✈️' },
+  { name: 'Container port', x: 900, z: 420, state: 'planned', icon: '⚓' },
+  { name: 'Factories', x: 640, z: 280, state: 'planned', icon: '🏭' },
+  { name: 'Fort Empire', x: 1320, z: -1260, state: 'planned', icon: '🎖️' },
+  { name: 'Border checkpoint', x: 920, z: -2010, state: 'planned', icon: '🛂' },
+  { name: 'Latveria town', x: 760, z: -2560, state: 'moved', icon: '👑' },
+  { name: "Doom's castle", x: 1120, z: -2820, state: 'moved', icon: '🏯' },
+  { name: 'Gotham', x: 2150, z: 520, state: 'planned', icon: '🌃' },
+  { name: 'The Savage Land', x: 2650, z: 2380, state: 'planned', icon: '🦖' },
+];
