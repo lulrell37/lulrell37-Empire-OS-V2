@@ -260,7 +260,11 @@ export class LifePlay {
     if (!b.placed) { const n = this.world.nav.nearest(tx, tz, 4) || [P.x, P.z]; b.x = n[0]; b.z = n[1]; b.placed = true; }
     const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), moving = d > .4;
     if (d > 25) { const n = this.world.nav.nearest(tx, tz, 4); if (n) { b.x = n[0]; b.z = n[1]; } }   // he never gets left behind
-    else if (moving) { const sp = Math.min(d, (d > 3 ? 6.5 : 4.4) * dt), nx = b.x + dx / d * sp, nz = b.z + dz / d * sp; if (this.world.nav.at(nx, nz)) { b.x = nx; b.z = nz; } else { b.x += (P.x - b.x) * Math.min(1, dt * 2); b.z += (P.z - b.z) * Math.min(1, dt * 2); } }
+    else if (moving) {   // straight when the way is open, otherwise a real route round the wall (never sliding through it, 2026-12-22)
+      const nav = this.world.nav, sp = Math.min(d, (d > 3 ? 6.5 : 4.4) * dt);
+      if (!b.path && !nav.los(b.x, b.z, tx, tz)) b.path = nav.path(b.x, b.z, tx, tz);
+      if (b.path && b.path.length) { const q = b.path[0], qx = q[0] - b.x, qz = q[1] - b.z, qd = Math.hypot(qx, qz); if (qd < .3) b.path.shift(); else { const st = Math.min(qd, sp); b.x += qx / qd * st; b.z += qz / qd * st; } if (!b.path.length || (b.rt = (b.rt || 0) + dt) > 1) { b.path = null; b.rt = 0; } }
+      else { b.path = null; const nx = b.x + dx / d * sp, nz = b.z + dz / d * sp; if (nav.at(nx, nz)) { b.x = nx; b.z = nz; } } }
     b.fig.visible = true; b.fig.position.set(b.x, this.groundY(b.x, b.z), b.z);
     b.fig.rotation.y = moving ? Math.atan2(dx, dz) : P.yaw;
     if (b.fig.userData.setPose) b.fig.userData.setPose({ moving, speed: d > 3 ? 6 : 4 }, dt);

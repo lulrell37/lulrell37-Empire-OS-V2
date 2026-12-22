@@ -86,6 +86,18 @@ every new building; the existing ones are audited and fixed one by one.
 foundations, a walk-out lower floor on the downhill side, decks out over the drop, drives climbing to the garage. Only some homes, not all ("not all homes just some"); one of them is Jackie's mansion (2026-12-22). [IN PROGRESS]
 Also (same day): "check all walls too, I see characters walking through them" — every wall blocks every mover. [TO DO]
 
+## 0c2. Jackie's house, from his memory (owner, 2026-12-22)
+
+He described the layout (no photo). Modern, "not a box, give it some shape", one of the hillside houses with a pool and a view.
+- Finishes: birch floors, light tan; theme black, red and grey; a modern front door.
+- Ground floor, open plan. Entering: on the LEFT a bathroom (+ another small room). To the RIGHT the living room: three large
+  windows to the outside, couch, coffee table, a big TV hung on a wall that juts out. STRAIGHT BACK open space, then the
+  kitchen running along the back from about the front door to the right side of the house. On the LEFT: dining table and chairs.
+  Stairs by the jutting TV wall: up, turn, up again. A door from near the front door / start of the kitchen out to the lower
+  deck / balcony.
+- Upstairs: a large hallway; her bedroom is the biggest, on the RIGHT above the living room, with a door to the upper balcony.
+- Two balconies (upper and lower deck), a pool, the view. [TO DO, after the estate roads]
+
 ## 0d. Dion's mansion and swimming (owner, 2026-12-22)
 
 "Dion's house should be huge and has a swimming pool surrounding the home. Add swimming to the game." Dion's mansion (Empire

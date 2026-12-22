@@ -400,7 +400,10 @@ const FIG=office.figs;const AI={};
 function seatOf(id){return office.seats[id];}
 for(const id of ORDER){const s=seatOf(id);AI[id]={id,x:s.x,z:s.z,yaw:s.yaw,state:'work',path:null,wait:3+Math.random()*20,sit:true,act:PERSONAS[id].work[0],actI:0,actT:8+Math.random()*10,spot:null,speed:2.4};}
 function pickBreak(a){const keys=['coffee','lounge','gaze','gaze2','stretch'];const k=keys[Math.floor(Math.random()*keys.length)];return k;}
-function goTo(a,x,z,then){const pa=office.nav.path(a.x,a.z,x,z);a.sit=false;a.path=pa||[[x,z]];a.then=then;a.state='go';}
+// never a straight line through walls (owner, 2026-12-22: "I see characters walking through them"): with no route from where they
+// stand they step onto the nearest open floor and try again; still none = they stay and try again in a few seconds
+function goTo(a,x,z,then){let pa=office.nav.path(a.x,a.z,x,z);if(!pa){const n=office.nav.nearest(a.x,a.z,8);if(n){a.x=n[0];a.z=n[1];pa=office.nav.path(a.x,a.z,x,z);}}
+  a.sit=false;a.then=then;if(!pa){a.path=null;a.state='break';a.wait=3+Math.random()*3;a.onDone=()=>goTo(a,x,z,then);return;}a.path=pa;a.state='go';}
 function sendBreak(a,k){const sp=office.spots[k];a.spot=k;goTo(a,sp.x,sp.z,()=>{a.state='break';a.yaw=sp.yaw;a.sit=!!sp.sit;a.act=sp.act+' '+sp.emoji;a.wait=12+Math.random()*14;});}
 // A.R.A.'s rounds (owner, 2026-12-13: "have ara walk around with clipboard sometimes"): instead of some of her breaks she walks
 // the floor with a clipboard, stopping behind two or three desks to check in, then goes back to hers.
@@ -422,14 +425,30 @@ function followStop(a){const f=FIG[a.id];a.state='work';try{localStorage.removeI
   a.x=s.x;a.z=s.z;a.yaw=s.yaw;a.sit=true;a.act=PERSONAS[a.id].work[a.actI];a.wait=30+Math.random()*50;}
 function followStep(a,f,dt){const py=player.position.y;
   const last=trail[trail.length-1];if(trailMode!==P.mode||!last||Math.hypot(P.x-last.x,P.z-last.z)>6||Math.abs(py-last.y)>2.5){trail.length=0;trailMode=P.mode;a.fx=null;}
-  if(!trail.length||Math.hypot(P.x-trail[trail.length-1].x,P.z-trail[trail.length-1].z)>.25)trail.push({x:P.x,z:P.z,y:py});if(trail.length>200)trail.shift();
+  if(!trail.length||Math.hypot(P.x-trail[trail.length-1].x,P.z-trail[trail.length-1].z)>.25)trail.push({x:P.x,z:P.z,y:py});
+  if(trail.length>200){trail.shift();for(const id of followingNow())if(AI[id].ti!=null)AI[id].ti=Math.max(0,AI[id].ti-1);}
   // the point 1.5 m back along his trail (each one after the first a bit further, so they don't stand in each other)
   const nth=Math.max(0,followingNow().indexOf(a.id)),back=1.5+nth*.9;
   let want=null,acc=0;for(let k=trail.length-1;k>0;k--){const p0=trail[k],p1=trail[k-1];acc+=Math.hypot(p0.x-p1.x,p0.z-p1.z);if(acc>=back){want=p1;break;}}
   if(a.fx==null){// just arrived somewhere with him: beside and a little behind him, on walkable floor
     const sd=(nth%2?-1:1)*.6*(1+(nth>>1)),bk=1.3+(nth>>1)*.9,bx=P.x-Math.sin(P.yaw)*bk+Math.cos(P.yaw)*sd,bz=P.z-Math.cos(P.yaw)*bk-Math.sin(P.yaw)*sd,nv=navFor(),nn=nv&&nv.nearest&&nv.nearest(bx,bz,3);
-    a.x=nn?nn[0]:bx;a.z=nn?nn[1]:bz;a.y=py;a.fx=1;a.yaw=P.yaw;}
-  let moving=false;if(want){const dx=want.x-a.x,dz=want.z-a.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.max(P.speed*1.05,d*2.2),st=Math.min(sp*dt,d);a.x+=dx/d*st;a.z+=dz/d*st;a.yaw=Math.atan2(dx,dz);moving=d>.12;}a.y+=(want.y-a.y)*Math.min(1,dt*8);}
+    a.x=nn?nn[0]:bx;a.z=nn?nn[1]:bz;a.y=py;a.fx=1;a.yaw=P.yaw;a.ti=trail.length-1;}
+  // she walks HIS trail point by point (where he could walk, she can), never cutting across to the point she's after: corners and
+  // doorways are taken the way he took them (2026-12-22, the walls). She stops `back` metres behind him along it.
+  let moving=false;if(want){if(a.ti==null||a.ti>=trail.length)a.ti=trail.length-1;
+    let left=0;for(let k=a.ti;k<trail.length-1;k++)left+=Math.hypot(trail[k+1].x-trail[k].x,trail[k+1].z-trail[k].z);
+    const tgt=trail[a.ti],dx=tgt.x-a.x,dz=tgt.z-a.z,d=Math.hypot(dx,dz)+0;
+    if(d<.12&&a.ti<trail.length-1&&left>back)a.ti++;
+    if(d>.08&&(left+d>back)){const gap=left+d-back,sp=Math.max(P.speed*1.05,gap*2.2),nv=navFor();
+      // his trail crosses something she can't walk (he was carried, warped or squeezed past): her own route to the point she's after
+      if(a.fpath&&a.fpath.length){const q=a.fpath[0],qx=q[0]-a.x,qz=q[1]-a.z,qd=Math.hypot(qx,qz);if(qd<.2)a.fpath.shift();else{const st=Math.min(sp*dt,qd);a.x+=qx/qd*st;a.z+=qz/qd*st;a.yaw=Math.atan2(qx,qz);}
+        if((a.fpt=(a.fpt||0)+dt)>1){a.fpath=null;a.fpt=0;}moving=true;
+        let bk=trail.length-1;for(let k=trail.length-1,acc=0;k>0;k--){acc+=Math.hypot(trail[k].x-trail[k-1].x,trail[k].z-trail[k-1].z);if(acc>=back){bk=k-1;break;}}
+        let nk=a.ti;for(let k=a.ti;k<=bk;k++)if(Math.hypot(trail[k].x-a.x,trail[k].z-a.z)<.6)nk=k;a.ti=nk;}
+      else{const st=Math.min(sp*dt,d),nx=a.x+dx/d*st,nz=a.z+dz/d*st;
+        if(!nv||!nv.at||nv.at(nx,nz)||!nv.at(a.x,a.z)){a.x=nx;a.z=nz;a.yaw=Math.atan2(dx,dz);moving=gap>.12;}
+        else if(want&&nv.path){a.fpath=nv.path(a.x,a.z,want.x,want.z)||null;a.fpt=0;}}}
+    a.y+=(tgt.y-a.y)*Math.min(1,dt*8);}
   if(!moving){const ty=Math.atan2(P.x-a.x,P.z-a.z);let dy=((ty-a.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.yaw+=dy*Math.min(1,dt*3);}
   f.visible=true;f.position.set(a.x,a.y,a.z);f.rotation.y=a.yaw;
   f.userData.setPose({moving,speed:P.speed,sit:false,typing:false,look:0,emote:null,talk:a.id===selected,gesture:moving?null:gesturePose(a.gesture)},dt);}
@@ -1370,7 +1389,7 @@ const back=q.has('capture')?null:readResume();if(back&&back.who===life.s.player&
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={hhBar,cook,kscene,groceries,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,interactables:(f)=>interactables(f),propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={navFor,hhBar,cook,kscene,groceries,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,interactables:(f)=>interactables(f),propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

@@ -13,7 +13,8 @@ await E(`(()=>{window.__game.followStart('ara');return 1})()`);await run(10);
 let s=await st();ok(s.state==='follow'&&s.d<3.5,'she comes to his side in the office ('+s.d.toFixed(2)+' m)');
 // he walks across the office floor
 await E(`(()=>{const g=window.__game;g.walkTo?g.walkTo(30,-24):0;return 1})()`).catch(()=>0);
-await E(`(()=>{const g=window.__game;for(let i=0;i<60;i++){g.P.x+=.06;g.step(.05);}return 1})()`);
+const inWall=await E(`(()=>{const g=window.__game,a=g.AI.ara;let bad=0;for(let i=0;i<60;i++){g.P.x+=.06;g.step(.05);const n=g.navFor();if(n&&n.at(g.P.x,g.P.z)&&!n.at(a.x,a.z))bad++;}return bad})()`);
+ok(inWall===0,'she never stands inside a wall while following ('+inWall+' frames off the walkable floor)');
 s=await st();ok(s.d>.8&&s.d<3.5,'she trails him as he walks ('+s.d.toFixed(2)+' m behind)');
 ok(Math.abs(s.ay-s.py)<.6,'at his floor height ('+s.ay.toFixed(2)+' vs '+s.py.toFixed(2)+')');
 // out of the office: down to the street
