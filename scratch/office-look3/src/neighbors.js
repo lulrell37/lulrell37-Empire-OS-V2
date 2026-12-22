@@ -2,7 +2,7 @@
 // (neighborPlans.js: a floor plan per design), with the people who live there (neighborFolk.js) going about their day in it. One house exists
 // at a time: it is built when somebody lets him in and taken down once he has left, so eighteen homes cost nothing while he's outside.
 import * as THREE from 'three';import {surface} from './pbr.js';
-import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope} from './stream.js';
+import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {neighborPlan} from './neighborPlans.js';import {household,isHome,hashKey} from './neighborFolk.js';
 import {lotKey,DESIGNS} from './houses.js';import {SimBody} from './simBody.js';import {lookSpec,STAGES} from './sim.js';
 import {answers,line} from './visit.js';import {USES} from './amenities.js';
@@ -51,7 +51,8 @@ export class Neighbors{
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=r.lamp||(w*d>30?13:8);l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(X_(r),f.y+f.h-.35,Z_(r));});};
     const X_=r=>NB.ox+(r.x0+r.x1)/2,Z_=r=>NB.oz+(r.z0+r.z1)/2,r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
     const yd=yard(NB.ox,NB.oz,{door:[plan.door[0],plan.door[1],0,1]});home.root.add(yd);
-    home.title=it.H.title;homes.nb=home;home.refresh();this.open={it,home,plan,drop,folk:[],gone:0};this.move(it,who);return home;}
+    home.title=it.H.title;homes.nb=home;home.refresh();const photos=scope(()=>register(home.root));   // the floors' photos (stream.js register: the start set was registered long ago)
+    this.open={it,home,plan,drop,photos,folk:[],gone:0};this.move(it,who);return home;}
   // the people who are in: they walk about, cook, watch TV; whoever opened the door is in the hall, facing him
   move(it,who){const O=this.open,{home}=O,fl=home.floors;let i=0;for(const m of this.members(it)){if(!m.home)continue;const p=m.p,st=STAGES.find(s=>s.id===p.stage)||STAGES[4],greet=who&&who.id===p.id;
       const f=greet||!p.kid||fl.length<2?0:1,nav=fl[f].nav;let at;if(greet)at=nav.nearest(home.spawn.x,home.spawn.z-1.9,12);else{const s=O.it.uses.filter(u=>u.floor===f),u=s[(hashKey(p.id)+i)%Math.max(1,s.length)];at=u&&nav.nearest(u.go[0],u.go[1],12);}
@@ -83,7 +84,7 @@ export class Neighbors{
   // where a save should put him: outside this door (the inside only exists while he's in it)
   outside(){const e=this.open&&this.open.home.exit;return e?{mode:'city',x:e.x,z:e.z,yaw:e.yaw,home:'tarell',floor:0}:null;}
   // take it down: furniture zones, tap spots, bodies, walls
-  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.drop();
+  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.photos();O.drop();
     for(const u of O.it.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
     for(const e of O.folk){if(e.body)e.body.dispose();e.lab.material.map&&e.lab.material.map.dispose();e.lab.material.dispose();e.fig.removeFromParent();}
     for(const f of O.home.floors){forget(f.furniture);f.furniture.removeFromParent();}for(const l of this.lamps)l.removeFromParent();

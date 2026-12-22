@@ -34,9 +34,16 @@ export function mallPlan(){const {hw,z0,z1,H,Y2}=MALL,G=new Floor(0,[hw,z0,z1]),
   const W='#ddd8cd',o={trim:'#f6f3ec'},r=(id,name,x0,a,x1,b,floor,wall,e={})=>({id,name,x0,z0:a,x1,z1:b,floor,wall,...o,...e});
   const c=9,n=-8;
   // ================================================================ the ground floor
-  const g=[r('court','The court',-c,n,c,z1,'concourse',W,{lamp:34}),r('thread','Crown & Thread',-hw,9.5,-c,z1,'oak','#e6e0d4',{lamp:20}),r('sole','Sole District',-hw,.5,-c,9.5,'station','#3a3c42',{lamp:22}),r('regalia','Regalia',-hw,n,-c,.5,'navycarpet','#2b2a33',{lamp:20,trim:'#caa24a'}),
-    r('volt','Voltage',c,9.5,hw,z1,'station','#e8eaee',{lamp:22}),r('over','Overtime',c,.5,hw,9.5,'court','#d6d9dd',{lamp:22}),r('toys','Toybox',c,n,hw,.5,'carpet','#f3e3b8',{lamp:20}),
-    r('dept','Burrus & Co.',-hw,z0,0,n,'concourse','#e9e3d6',{lamp:26,g:'dept'}),r('dept2','Burrus & Co.',0,z0,hw,n,'concourse','#e9e3d6',{lamp:26,g:'dept'})];
+  // each shop's own look: the floor inside a border let in with brass (band) and what is on its walls (finish, interior.js)
+  const fr=(fill,rail,e={})=>({style:'frames',fill,rail,...e}),sl=(mat,e={})=>({style:'slats',mat,...e});
+  const g=[r('court','The court',-c,n,c,z1,'concourse','#d9d2c4',{lamp:34,band:{floor:'blackmarble',w:.32,in:.9},finish:fr('#e6e0d3','#f3eee3',{pilasters:true})}),
+    r('thread','Crown & Thread',-hw,9.5,-c,z1,'oak','#2f3b3a',{lamp:20,trim:'#c9b27c',band:{floor:'walnut',w:.22,in:.5},finish:fr('#384745','#3f4f4d',{step:1.5})}),
+    r('sole','Sole District',-hw,.5,-c,9.5,'terrazzo','#2a2b30',{lamp:22,trim:'#17181b',finish:sl('darkoak',{y1:3.3})}),
+    r('regalia','Regalia',-hw,n,-c,.5,'navycarpet','#23283c',{lamp:20,trim:'#caa24a',band:{floor:'calacatta',w:.7},finish:fr('#2c3350','#b08d42',{pilasters:true,step:1.15})}),
+    r('volt','Voltage',c,9.5,hw,z1,'epoxylight','#eceef2',{lamp:22,trim:'#23262c',finish:sl('panel',{y1:3.1,tint:'#cfc4b4',step:.11,back:'#22252b'})}),
+    r('over','Overtime',c,.5,hw,9.5,'court','#38414d',{lamp:22,trim:'#d85a24',band:{floor:'epoxy',w:1.1},finish:fr('#444f5d','#2a313b',{step:2.2})}),
+    r('toys','Toybox',c,n,hw,.5,'schoolgreen','#ffd86b',{lamp:20,trim:'#e2574c',band:{floor:'toyblue',w:.55},finish:fr('#6fc3d6','#ffffff',{step:1.0})}),
+    r('dept','Burrus & Co.',-hw,z0,0,n,'marble','#efe8da',{lamp:26,g:'dept',finish:fr('#f6f0e4','#fffaf0',{pilasters:true,step:1.4})}),r('dept2','Burrus & Co.',0,z0,hw,n,'marble','#efe8da',{lamp:26,g:'dept',finish:fr('#f6f0e4','#fffaf0',{pilasters:true,step:1.4})})];
   const go=[['D',0,z1,3.2],['p',-4.6,n,3.6],['p',4.6,n,3.6],['w',0,n,4.6,.16,2.62]];
   for(const x of [-7.4,-4.4,4.4,7.4])go.push(['w',x,z1,2.3,.12,4.0]);
   const front=(L,z)=>{for(const s of [-1,1])L.push(['p',s*c,z,3.2],['w',s*c,z-2.88,2.3,.16,2.62],['w',s*c,z+2.88,2.3,.16,2.62]);};front(go,13.75);front(go,5);front(go,-3.75);
@@ -76,9 +83,10 @@ export function mallPlan(){const {hw,z0,z1,H,Y2}=MALL,G=new Floor(0,[hw,z0,z1]),
     for(const s of [-1,1]){put('mlBench',s*6.4,-17.2);blk(s*6.4,-17.2,1.85,.68);}}
   // ================================================================ upstairs
   const vx=5.4,v0=ESC.z-ESC.run-.12,v1=14.2;
-  const u=[r('gw','The gallery',-c,n,-vx,z1,'concourse',W,{lamp:20,g:'up'}),r('ge','The gallery',vx,n,c,z1,'concourse',W,{lamp:20,g:'up'}),r('gn','The gallery',-vx,n,vx,v0,'concourse',W,{lamp:14,g:'up'}),r('gs','The gallery',-vx,v1,vx,z1,'concourse',W,{lamp:14,g:'up'}),r('void','The court below',-vx,v0,vx,v1,'concourse',W,{void:'up'}),
-    r('screen','Screen one',-hw,n,-c,6,'navycarpet','#23222b',{lamp:7,trim:'#4a4038'}),r('lobby','Empire Cinema',-hw,6,-c,z1,'schoolred','#3a1c20',{lamp:20,trim:'#caa24a'}),r('books','Chapter One',c,5,hw,z1,'oak','#e3dccb',{lamp:20}),r('home','Hearth & Home',c,n,hw,5,'oak','#d8dcd4',{lamp:20}),
-    r('food','The food court',-hw,z0,c,n,'station','#e9e2d4',{lamp:28,g:'up'}),r('food2','The food court',c,z0,14.6,n,'station','#e9e2d4',{lamp:14,g:'up'}),r('wc','Restrooms',14.6,z0,hw,-14.6,'publictile','#cfdade',{lamp:12}),r('food3','The food court',14.6,-14.6,hw,n,'station','#e9e2d4',{lamp:14,g:'up'})];
+  const gal={style:'frames',fill:'#e6e0d3',rail:'#f3eee3',pilasters:true},food={style:'tile',mat:'subway',y1:2.75,tile:1.5,tint:'#dfeee6'};
+  const u=[r('gw','The gallery',-c,n,-vx,z1,'concourse',W,{finish:gal,lamp:20,g:'up'}),r('ge','The gallery',vx,n,c,z1,'concourse',W,{finish:gal,lamp:20,g:'up'}),r('gn','The gallery',-vx,n,vx,v0,'concourse',W,{lamp:14,g:'up'}),r('gs','The gallery',-vx,v1,vx,z1,'concourse',W,{finish:gal,lamp:14,g:'up'}),r('void','The court below',-vx,v0,vx,v1,'concourse',W,{void:'up'}),
+    r('screen','Screen one',-hw,n,-c,6,'navycarpet','#23222b',{lamp:7,trim:'#4a4038',finish:{style:'frames',fill:'#4a1a22',rail:'#15141a',step:1.7,pilasters:true}}),r('lobby','Empire Cinema',-hw,6,-c,z1,'cinemared','#3a1c20',{lamp:20,trim:'#caa24a',band:{floor:'blackmarble',w:.8},finish:{style:'frames',fill:'#5a1f28',rail:'#b08d42',step:1.5,pilasters:true}}),r('books','Chapter One',c,5,hw,z1,'herring','#24372f',{lamp:20,trim:'#e9dfc6',band:{floor:'walnut',w:.3},finish:{style:'frames',fill:'#2c4439',rail:'#2f493d',step:1.4}}),r('home','Hearth & Home',c,n,hw,5,'oak','#cdd4c8',{lamp:20,finish:{style:'frames',fill:'#d9dfd4',rail:'#eef0ea',step:1.6}}),
+    r('food','The food court',-hw,z0,c,n,'foodtile','#efe7d8',{finish:food,lamp:28,g:'up'}),r('food2','The food court',c,z0,14.6,n,'foodtile','#efe7d8',{finish:food,lamp:14,g:'up'}),r('wc','Restrooms',14.6,z0,hw,-14.6,'publictile','#dfe7e8',{lamp:12,finish:{style:'tile',mat:'subway',y1:2.4,tile:1.4}}),r('food3','The food court',14.6,-14.6,hw,n,'foodtile','#efe7d8',{finish:food,lamp:14,g:'up'})];
   const uo=[['p',-c,12,3.4],['w',-c,15.8,2,.3,2.55],['w',-c,8.2,2,.3,2.55],['d',-10.4,6,1.3],['p',c,11.5,3.2],['w',c,15.2,2,.3,2.55],['w',c,7.8,2,.3,2.55],['p',c,-1.6,3.2],['w',c,-5.4,2,.3,2.55],['w',c,2.2,2,.3,2.55],['d',19.2,-14.6,1.2]];
   for(const x of [-7.2,-4,0,4,7.2])uo.push(['w',x,z1,2.6,.12,4.0]);for(const z of [-19,-12])uo.push(['w',-hw,z,3,.6,3.8]);uo.push(['w',hw,-11.3,3,.6,3.8],['w',hw,-3,2.4,.8,3.6],['w',hw,1.6,2.4,.8,3.6]);
   {const {put,blk,use,S,wall}=kit(U);

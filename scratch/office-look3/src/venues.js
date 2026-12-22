@@ -2,7 +2,7 @@
 // model (tools/city/civic.py) standing on its own lot, drawn by fronts.js; the inside is a floor plan (venuePlans.js) built when somebody
 // goes in and taken down once they have left, like the neighbours' houses (neighbors.js): one at a time, off the map at VN.
 import * as THREE from 'three';import {surface} from './pbr.js';
-import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope} from './stream.js';
+import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {VENUE_PLANS} from './venuePlans.js';
 import {VENUES,venue,venueAt} from './venueSites.js';
 import {HOME_AREA} from './areas.js';
@@ -27,11 +27,13 @@ export class Venues{
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+f.h-.35,VN.oz+(r.z0+r.z1)/2);});};
     const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
     home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1)),plan.apron));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
-    const at=c=>({x:X(c.x),z:Z(c.z),floor:c.floor||0}),cells=(plan.cells||[]).map(at),beds=(plan.beds||[]).map(at),birth=plan.birth?at(plan.birth):null;this.open={id,home,moving,plan,drop,uses,cells,beds,birth,gone:0};return home;}
+    // its floors and grounds get their photos now (the start set was registered long ago) and give them back when it comes down
+    const photos=scope(()=>register(home.root));
+    const at=c=>({x:X(c.x),z:Z(c.z),floor:c.floor||0}),cells=(plan.cells||[]).map(at),beds=(plan.beds||[]).map(at),birth=plan.birth?at(plan.birth):null;this.open={id,home,moving,plan,drop,photos,uses,cells,beds,birth,gone:0};return home;}
   update(dt){const O=this.open;if(!O)return;if(O.moving)O.moving(dt);const {P}=this.h;if(P.mode==='home'&&P.home==='vn'){O.gone=0;return;}if((O.gone+=dt)>2.5)this.close();}
   // where a save should put him: outside the entrance (the inside only exists while he's in it)
   outside(){const e=this.open&&this.open.home.exit;return e?{mode:'city',x:e.x,z:e.z,yaw:e.yaw,home:'tarell',floor:0}:null;}
-  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.drop();for(const u of O.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
+  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.photos();O.drop();for(const u of O.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
     for(const f of O.home.floors){forget(f.furniture);f.furniture.removeFromParent();}for(const l of this.lamps)l.removeFromParent();
     O.home.root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});scene.remove(O.home.root);if(homes.vn===O.home)delete homes.vn;}
 }

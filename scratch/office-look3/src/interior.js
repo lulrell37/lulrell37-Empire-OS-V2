@@ -96,6 +96,7 @@ const MATDEF={
   ceil:()=>new THREE.MeshStandardMaterial({color:0xfbfaf7,roughness:.95,emissive:0xfff6ea,emissiveIntensity:.22}),   // a little bounce light (the sun never reaches a ceiling)
   light:()=>new THREE.MeshBasicMaterial({color:0xfff2d6,toneMapped:false}),
   slab:()=>new THREE.MeshStandardMaterial({color:0xd9d6cf,roughness:.9}),
+  walllight:()=>new THREE.MeshBasicMaterial({color:0xffe9c4,toneMapped:false}),   // a lit strip that belongs to a wall (it drops with it)
 };
 const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughness:.5},1.1],walnut:['walnut',{},1.6],parquet:['parquet',{},2.4],
   marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],
@@ -105,6 +106,8 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   publictile:['bathtile',{roughness:.4,color:0x8d979a},1.2],publicporcelain:['porcelain',{roughness:.38,color:0x8b9094},1.8],
   clinic:['terrazzo',{roughness:.45,color:0x7d9490},1.6],theatre:['terrazzo',{roughness:.4,color:0x5d8278},1.6],
   school:['terrazzo',{roughness:.35,color:0xb9b3a4},2],schoolblue:['terrazzo',{roughness:.4,color:0x7f96ad},2],schoolgreen:['carpet',{roughness:1,color:0x6f8a6c},1.2],schoolred:['terrazzo',{roughness:.4,color:0xb08a72},2],court:['lightoak',{roughness:.22,color:0xf3e6d6},2],   // the schools
+  // Westgate Mall (mallIn.js)
+  epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
   concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
   station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
@@ -138,7 +141,12 @@ export function buildInterior(scene,plan,o={}){
     const roomAt=(x,z)=>F.rooms.find(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
     // ---- floors (photo material per room, a slab edge under it) and ceilings
     for(const r of F.rooms){if(r.void)continue;const k='floor:'+(r.floor||'oak'),t=tileOf(k);
-      g.box(k,X(r.x0),fy-.02,Z(r.z0),X(r.x1),fy,Z(r.z1),{tile:t,faces:'Y'});
+      // r.band: the room's floor inside a border of another floor (w metres wide, in metres from the walls), a brass strip let in between them
+      if(r.band){const kb='floor:'+r.band.floor,tb=tileOf(kb),w=r.band.w||.45,q=r.band.in||0,A=[r.x0+q,r.z0+q,r.x1-q,r.z1-q],B=[A[0]+w,A[1]+w,A[2]-w,A[3]-w],
+          put=(kk,tt,a,b,c,d,y=0)=>{if(c-a>.001&&d-b>.001)g.box(kk,X(a),fy-.02,Z(b),X(c),fy+y,Z(d),{tile:tt,faces:'Y'});},
+          ring=(kk,tt,P,Q,y=0)=>{put(kk,tt,P[0],P[1],P[2],Q[1],y);put(kk,tt,P[0],Q[3],P[2],P[3],y);put(kk,tt,P[0],Q[1],Q[0],Q[3],y);put(kk,tt,Q[2],Q[1],P[2],Q[3],y);};
+        if(q)ring(k,t,[r.x0,r.z0,r.x1,r.z1],A);ring(kb,tb,A,B);put(k,t,...B);const b=.018;ring('brass',1,[B[0]-b,B[1]-b,B[2]+b,B[3]+b],B,.0015);if(q)ring('brass',1,[A[0]-b,A[1]-b,A[2]+b,A[3]+b],A,.0015);}
+      else g.box(k,X(r.x0),fy-.02,Z(r.z0),X(r.x1),fy,Z(r.z1),{tile:t,faces:'Y'});
       g.box('slab',X(r.x0),fy-.32,Z(r.z0),X(r.x1),fy-.02,Z(r.z1),{faces:'y'});
       nav.block(X(r.x0),Z(r.z0),X(r.x1),Z(r.z1),1);   // the whole room; its walls (and glass, rails) block their own strips below
       // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
@@ -182,6 +190,8 @@ export function buildInterior(scene,plan,o={}){
           if(R.dado){const cut=[];let c=0;for(const op of opens){if(op.kind==='window'&&(op.sill||.9)>=DADO)continue;const w=op.w||.9,ex=op.kind==='window'?.08:op.kind==='door'?.07:0;cut.push([c,op.at-w/2-ex]);c=op.at+w/2+ex;}cut.push([c,L]);
             for(const [s0,s1] of cut)if(s1-s0>.02)g.sweep('trim',P(s0-.01,DADO-.03,side),P(s1+.01,DADO-.03,side),N,[0,1,0],RAILP,{col:hex(R.rail||R.trim||'#f6f3ec')});}
           if(R.crown!==false)g.sweep('trim',P(-.08,H,side),P(L+.08,H,side),N,[0,1,0],CROWN,{col:hex(R.trim||'#f6f3ec')});}}
+      // the room's own wall finish (r.finish): moulded panels, timber slats, tiling, pilasters
+      if(!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish)finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
       // openings: jamb linings, architraves, doors, windows
       for(const op of opens){const w=op.w||.9;
         if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR);}
@@ -268,6 +278,44 @@ function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
   // the underside of a header over an opening
   if(y0>.01){const a=P(s0,y0,1),b=P(s1,y0,1),c=P(s1,y0,-1),d=P(s0,y0,-1);g.quad('paint',a,b,c,d,[0,-1,0],[[0,0],[1,0],[1,1],[0,1]],colL);}}
 
+// ---- wall finishes: what a decorated room has on its walls instead of flat paint. R.finish = {style, …}
+//   frames  two rows of moulded panels with a chair rail and a picture rail; fill = the colour inside them, rail = the mouldings' colour
+//   slats   upright timber battens on a dark backing, `y1` high, a cap and a warm lit line over it; mat = a photo wood (walnut, oak…)
+//   tile    glazed tiling to `y1` under a bullnose; mat = a photo tile
+//   pilasters: true adds a fluted pilaster on every stretch too narrow for a panel, and between the panels every ~4.5 m
+const FLUTE=(w,d)=>{const p=[[-w/2,0],[-w/2,d]],n=5,e=.035,q=(w-2*e)/n;for(let i=0;i<n;i++){const x=-w/2+e+i*q;for(let j=0;j<=5;j++){const a=Math.PI*j/5;p.push([x+q/2-(q/2-.006)*Math.cos(a),d-.016*Math.sin(a)]);}}p.push([w/2,d],[w/2,0]);return p;};
+const PICRAIL=[[0,0],[.008,0],[.012,.012],[.024,.02],[.03,.034],[.03,.044],[.018,.05],[.01,.062],[0,.066]];
+const PANELP=[[0,0],[0,.006],[.008,.018],[.018,.022],[.026,.016],[.034,.018],[.042,.008],[.046,0]];
+const BATTEN=roundRect(.046,.036,.008,2);
+function pilaster(g,q,U,N,s,w,H,col){const V=[0,1,0],d=.06;g.sweep('trim',q(s,.34),q(s,H-.62),U,N,FLUTE(w,d),{col});
+  // base: plinth, torus, cove; capital: necking, ovolo, abacus. Each is a slab with a turned edge: a horizontal sweep plus its two returns
+  const slab=(y0,y1,o,ww)=>{const h=y1-y0,r=Math.min(.012,h/3),pr=[[0,0],[o-r,0],[o,r],[o,h-r],[o-r,h],[0,h]];g.sweep('trim',q(s-ww/2,y0),q(s+ww/2,y0),N,V,pr,{closed:true,caps:true,col});};
+  slab(0,.2,.1,w+.09);slab(.2,.25,.09,w+.07);slab(.25,.3,.075,w+.035);slab(.3,.34,.085,w+.055);
+  slab(H-.62,H-.58,.08,w+.045);slab(H-.58,H-.42,.066,w+.012);slab(H-.42,H-.37,.085,w+.055);slab(H-.37,H-.3,.105,w+.1);slab(H-.3,H-.095,.12,w+.13);}
+function finish(g,P,ux,uz,N,side,L,H,opens,R,wallC){const F=R.finish,U=[ux,0,uz],V=[0,1,0],trim=hex(F.rail||R.trim||'#f6f3ec'),q=(s,y,o=0)=>{const p=P(s,y,side);return [p[0]+N[0]*o,p[1],p[2]+N[2]*o];};
+  // the clear stretches of this wall: from the room's own corners, between the openings
+  const lo=.09,runs=[];let c=lo;for(const o of opens){const w=o.w||.9,e=o.kind==='window'?.17:o.kind==='elevator'?.45:o.kind==='door'?.12:.06;runs.push([c,o.at-w/2-e]);c=o.at+w/2+e;}runs.push([c,L-lo]);
+  const over=opens.map(o=>({s0:o.at-(o.w||.9)/2,s1:o.at+(o.w||.9)/2,top:o.kind==='window'?(o.h||2.2):Math.min(H,o.h||2.1),win:o.kind==='window',sill:o.sill||.9}));
+  const fill=F.fill?hex(F.fill):null,panel=(s0,s1,y0,y1)=>{const w=s1-s0,h=y1-y0;if(w<.22||h<.2)return;const C=q((s0+s1)/2,(y0+y1)/2);g.frame('trim',C,U,V,N,w-.092,h-.092,PANELP,{col:trim});
+    if(fill){const e=.04;g.quad('paint',q(s0+e,y0+e,.0025),q(s1-e,y0+e,.0025),q(s1-e,y1-e,.0025),q(s0+e,y1-e,.0025),N,[[0,0],[1,0],[1,1],[0,1]],fill);}};
+  const top=H-.52;
+  if(F.style==='frames'){for(const [a,b] of runs){const w=b-a;if(w<.3)continue;
+      if(F.pilasters&&w<1.15){pilaster(g,q,U,N,(a+b)/2,Math.min(.46,w-.16),H,trim);continue;}
+      const bays=F.pilasters?Math.max(1,Math.round(w/4.6)):1,pw=.42,cuts=[];for(let i=1;i<bays;i++){const s=a+i*w/bays;pilaster(g,q,U,N,s,pw,H,trim);cuts.push(s);}
+      let p0=a;for(const s of [...cuts,null]){const p1=s==null?b:s-pw/2-.09,m=p1-p0,n=Math.max(1,Math.round(m/(F.step||1.3))),gap=.13,pwid=(m-gap*(n+1))/n;
+        for(let i=0;i<n;i++){const s0=p0+gap+i*(pwid+gap);if(!R.dado||true)panel(s0,s0+pwid,.24,DADO-.1);panel(s0,s0+pwid,DADO+.13,top);}
+        if(!R.dado)g.sweep('trim',q(p0,DADO-.03),q(p1,DADO-.03),N,V,RAILP,{caps:true,col:trim});p0=s==null?0:s+pw/2+.09;}}
+    // over the openings: a long shallow panel; the picture rail runs the whole wall
+    for(const o of over)panel(o.s0+.02,o.s1-.02,Math.max(o.top+.2,DADO+.13),top);
+    g.sweep('trim',q(-.02,H-.44),q(L+.02,H-.44),N,V,PICRAIL,{col:trim});}
+  else if(F.style==='slats'){const y0=.135,y1=F.y1||2.75,m='wallsurf:'+(F.mat||'walnut'),st=F.step||.092;for(const [a,b] of runs){const w=b-a;if(w<.2)continue;const n=Math.floor(w/st),e=(w-(n-1)*st)/2;
+      g.quad('paint',q(a,y0,.004),q(b,y0,.004),q(b,y1,.004),q(a,y1,.004),N,[[0,0],[1,0],[1,1],[0,1]],hex(F.back||'#16130f'));
+      for(let i=0;i<n;i++)g.sweep(m,q(a+e+i*st,y0,.021),q(a+e+i*st,y1,.021),U,N,BATTEN,{closed:true,col:F.tint?hex(F.tint):undefined});
+      g.sweep(m,q(a,y1),q(b,y1),N,V,[[0,0],[.05,0],[.056,.006],[.056,.05],[.05,.056],[0,.056]],{caps:true,col:F.tint?hex(F.tint):undefined});g.sweep('walllight',q(a+.03,y1+.057),q(b-.03,y1+.057),N,V,[[.012,0],[.03,0],[.03,.008],[.012,.008]],{closed:true});}
+    g.sweep('trim',q(-.02,H-.44),q(L+.02,H-.44),N,V,PICRAIL,{col:trim});}
+  else if(F.style==='tile'){const y1=F.y1||2.4,m='wallsurf:'+(F.mat||'subway'),t=F.tile||1.2,col=F.tint?hex(F.tint):undefined,o=.012;const put=(a,b,c0,d)=>{if(b-a<.02||d-c0<.02)return;g.quad(m,q(a,c0,o),q(b,c0,o),q(b,d,o),q(a,d,o),N,[[a/t,c0/t],[b/t,c0/t],[b/t,d/t],[a/t,d/t]],col);};
+    for(const [a,b] of runs){put(a-lo,b,0,y1);if(b-a>.05)g.sweep('trim',q(a-lo,y1),q(b,y1),N,V,[[0,0],[.014,0],[.02,.006],[.02,.022],[.014,.03],[0,.032]],{caps:true,col:trim});}
+    for(const w of over){if(w.win){put(w.s0-.17,w.s1+.17,0,Math.min(y1,w.sill-.13));}}}}
 // a doorway: jamb linings on the three inner faces, an architrave on each painted face, and (doors) a panelled leaf with a lever
 // a modern rounded arch (owner 2026-12-17: "use big arches for a more modern look"): no casing, plaster wraps the opening. The
 // opening is a rectangle up to `top`; this fills the two upper corners (spandrels) on both faces down to a curve that springs
