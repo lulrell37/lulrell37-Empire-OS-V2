@@ -400,7 +400,13 @@ Owner, 2026-12-21: "okay go in this order, #1, #3, #2, Empire hills still needs 
 Latveria, Gotham, then savage lands". Done before this: neighbour houses + knocking, the doer queue, TV + couch, household bar,
 cooking (groceries, 13 breakfast/lunch/dinner recipes, leftovers, dishes; `test-cook.mjs` PART=1/2, `test-kitchen.mjs`).
 Skipped by him: a pie menu on every item.
-1. **Lag**: draw calls at q=low ~670 vs 260 target; merge / instance the city buildings and street pieces; measure before/after.
+1. **Lag** DONE 2026-12-22 (commits 1800658, 9b9d976). Measured first: draw calls were already 165-240 at q=low (under 260). The real
+   costs: (a) a once-a-second 11-43 ms hitch, the area sorter re-measuring a big street container vertex by vertex (`areas.js`, fixed:
+   0 ms); (b) traffic making ~0.5 MB of garbage a frame (lane keys, lists, road maths; reused now, every car ends identically, 300-frame
+   fingerprint); (c) photo-scanned props drawn at full scan detail at any distance (`tools/interiors/slim_ph.py` → `ph_*.glb` + LOD,
+   `slimProps.js`; candlestick 213k → 16k); (d) every dune-grass clump on the beach drawn (`fronts.js` FAR_MAX 160 m). Street view drawn
+   triangles ~1.1M → ~0.55-0.73M. Probes: scratchpad `spikes.mjs` (per-system ms), `drawn.mjs` (what the renderer draws, by model).
+   Not measurable here: his tablet's GPU; `smooth.js` already softens while moving.
 2. **New places, one at a time, full detail**: police precinct, Empire General hospital, Empire Hills (he says it's still one road:
    real estate streets on hills, gatehouse, country club, Dion's and Jackie's mansions), industrial district, schools, airport,
    military base, the income-level neighbourhoods.
