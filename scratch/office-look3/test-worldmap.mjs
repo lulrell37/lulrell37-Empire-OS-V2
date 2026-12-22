@@ -15,9 +15,9 @@ try{await b.open(pageUrl());for(let i=0;i<40&&await b.ev('!!(window.__game&&__ga
  await b.ev(`document.getElementById('bPlaces').click()`);await w(400);
  const me=await b.ev(`(()=>{const m=window.__worldMap,h=m.here();return JSON.stringify(h&&{x:h.x|0,z:h.z|0})})()`);
  ok(me&&Math.hypot(JSON.parse(me).x+57,JSON.parse(me).z-110)<15,'his arrow is where he stands: '+me);
- await b.ev(`document.querySelector('#wmap [data-a=x]').click()`);await b.ev(`__game.travel('chapel')`);for(let i=0;i<30;i++){await w(500);if(await b.ev(`(__game.P.x|0)>200`))break;}await w(800);
+ await b.ev(`document.querySelector('#wmap [data-a=x]').click()`);await b.ev(`__game.travel('chapel')`);for(let i=0;i<30;i++){await w(500);if(await b.ev(`(__game.P.x|0)<-400`))break;}await w(800);
  const ch=await b.ev(`(()=>{const h=window.__worldMap.here();return JSON.stringify(h&&{x:h.x|0,z:h.z|0})})()`);
- ok(ch==='{"x":-560,"z":-430}','in the chapel (not moved yet) his arrow sits on its new spot: '+ch);
+ {const c=JSON.parse(ch);ok(Math.hypot(c.x+560,c.z+449)<4,'at the chapel (really on its lot since 2026-12-22) his arrow is where he stands: '+ch);}
  ok(b.errors.length===0,'no page errors '+b.errors.slice(0,2));
 }finally{await b.close();}
 console.log(bad?bad+' FAILED':'ALL PASS');

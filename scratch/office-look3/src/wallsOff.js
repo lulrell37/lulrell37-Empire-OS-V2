@@ -8,7 +8,7 @@ const rect=(x0,z0,x1,z1,h,roof)=>({cx:(x0+x1)/2,cz:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1
 // the walk-in estates: footprint, the height their roof starts at, how far their walls' dressing stands out and in, the suffix of the
 // meshes (upper storeys, roof) that lift off whole, and parts that stand clear of the house (the chapel's tower and porch)
 export const ESTATES={
-  chapel:{x0:255,z0:15,x1:277,z1:45,eave:7.5,out:3.4,in:.7,hi:'_hc',more:[[246.6,7,255.6,16],[262,8,270,12]]},
+  chapel:{x0:255-826,z0:15-460,x1:277-826,z1:45-460,eave:7.5,out:3.4,in:.7,hi:'_hc',more:[[246.6-826,7-460,255.6-826,16-460],[262-826,8-460,270-826,12-460]]},   // on its own lot (places_a.js CHAPEL_SHIFT)
   wayne:{x0:331,z0:-89,x1:381,z1:-59,eave:12.6,out:4.6,in:.7,hi:'_hi'},
   mansion:{x0:401,z0:19,x1:453,z1:55,eave:7.6,out:3.4,in:.5,hi:'_hv'},
   keep:{x0:521,z0:-151,x1:559,z1:-121,eave:18,out:4.6,in:.7,hi:''}};

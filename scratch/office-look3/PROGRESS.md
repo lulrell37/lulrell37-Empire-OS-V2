@@ -39,6 +39,15 @@ The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
    coming one says so; his arrow sits on an unmoved area's new spot). `node test-worldmap.mjs`.
 2. Move what's built to its new spot: Empire Hills (mansion, gatehouse; Wayne Manor + Batcave go to the hills above Gotham), the
    chapel to its hilltop lot, Latveria behind the northern range.
+   - DONE 2026-12-22, the chapel: on its own lot north-west of the city (door -560,-449). How it moved, the pattern for the rest:
+     its builders keep their numbers and `places.js` builds it in a group shifted by `CHAPEL_SHIFT` (places_a.js, -826,-460), its walls
+     on a nav shifted the same way (`shiftNav`), its props streamed at the real spot (`estateProps.place` reads `group.userData.shift`);
+     the restroom (amenities.js), camera lot (main.js PLACE_LOTS), walls-off box (wallsOff.js) and the zone box (`CHAPEL_W`) are moved by
+     the same numbers. The walking map now covers x -660..640, z -520..340 (world.js), walled to the old map plus the chapel's lot. Areas:
+     the chapel's box is its lot (-640,-520 → -480,-350) with its own ridges; the old chapel strip by the estates is Empire Hills' road in
+     (city ⇢ Empire Hills at x 194; city ⇡ chapel at the north end of West Avenue; chapel ⇣ city by its gate). No far-skyline towers
+     on its hill. Still to do with stage 3: the hill under it (it sits on flat ground ringed by the ridges) and the road there.
+     `node test-chapel-lot.mjs`; test-areas / test-walls / test-interiors / test-worldmap follow the new spot.
 3. The winding river, the bridges, the Beltway and main roads, so he can drive between places.
 4. The skyline seen from the Empire Hills balconies.
 5. The stand-ins built one at a time (police, hospital, schools, airport, Westgate Mall, university, port and factories, Lakeside,

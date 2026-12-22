@@ -93,10 +93,10 @@ export class Drive{
     if(c&&c.area===this.h.area()&&Math.hypot(c.x-P.x,c.z-P.z)<70&&fits(c.x,c.z,c.yaw,free)){
       if(Math.hypot(c.x-P.x,c.z-P.z)<3.2){this.getIn(c);return true;}
       const [dx,dz]=exitSpot(c,free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||c))){toast('Walking to your car…');return true;}}
-    // dropped off in a real parking spot by the kerb, never the middle of the street (owner, 2026-12-22): the nearest within 60 m;
+    // dropped off in a real parking spot by the kerb, never the middle of the street (owner, 2026-12-22): the nearest within 60 m (150 m if none);
     // further than a step away, it's parked there and he walks to it. No kerb near: an open spot only if it isn't a driving lane.
-    const fit=(x,z,y)=>fits(x,z,y,free),kb=this.h.kerb&&this.h.kerb(P.x,P.z,fit,60);
-    let sp=kb;if(!sp){const q=parkSpot(P.x,P.z,P.yaw,free);if(q&&!(this.h.inLane&&this.h.inLane(q.x,q.z)))sp=q;}
+    const fit=(x,z,y)=>fits(x,z,y,free),kb=this.h.kerb&&(this.h.kerb(P.x,P.z,fit,60)||this.h.kerb(P.x,P.z,fit,150));   // on a bridge or a plaza: the nearest street with parking
+    let sp=kb;if(!sp)sp=parkSpot(P.x,P.z,P.yaw,free,undefined,this.h.inLane?(x,z)=>!this.h.inLane(x,z):null);   // no parking lane near (the estates' roads): the verge, beside the road
     if(!sp){toast("No parking spot near here. Try a street with parking.");return false;}
     const area=this.h.area();if(kb&&Math.hypot(sp.x-P.x,sp.z-P.z)>3.2){this.put(this.who,{x:sp.x,z:sp.z,yaw:sp.yaw,area});this.stand=null;
       const [dx,dz]=exitSpot({...sp},free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||{...sp,area}))){toast('Your car is dropped off in a parking spot. Walking to it…');return true;}}

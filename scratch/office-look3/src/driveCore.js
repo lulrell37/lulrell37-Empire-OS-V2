@@ -44,6 +44,7 @@ export function exitSpot(car,free){const [fx,fz]=fwd(car.yaw),[rx,rz]=right(car.
   for(const [a,b] of [[-1.9,0],[1.9,0],[-1.9,1.5],[1.9,1.5],[0,3.2],[0,-3.2],[-3,0],[3,0]]){const x=car.x+rx*a+fx*b,z=car.z+rz*a+fz*b;if(free(x,z))return [x,z];}
   return [car.x,car.z];}
 // A place to put the car down next to him: in the walk grid, its whole footprint free, facing along the road if it can.
-export function parkSpot(x,z,yaw,free,c=CAR){for(let r=2;r<=24;r+=1.5)for(let k=0;k<16;k++){const a=k/16*Math.PI*2,px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;
-    for(const y of [yaw,yaw+Math.PI/2,yaw-Math.PI/2,yaw+Math.PI])if(fits(px,pz,y,free,c))return {x:px,z:pz,yaw:wrap(y)};}
+// ok(x, z): an extra test the spot must pass (drive.js: never a driving lane)
+export function parkSpot(x,z,yaw,free,c=CAR,ok=null){for(let r=2;r<=24;r+=1.5)for(let k=0;k<16;k++){const a=k/16*Math.PI*2,px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;
+    if(ok&&!ok(px,pz))continue;for(const y of [yaw,yaw+Math.PI/2,yaw-Math.PI/2,yaw+Math.PI])if(fits(px,pz,y,free,c))return {x:px,z:pz,yaw:wrap(y)};}
   return null;}

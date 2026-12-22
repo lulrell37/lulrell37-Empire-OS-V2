@@ -108,7 +108,7 @@ export const PINS = [
   { name: 'Your house', x: 64, z: 133, state: 'built', icon: '🏡' },
   { name: 'Riverside Elementary', x: -150, z: 270, state: 'planned', icon: '🏫' },
   { name: 'Empire High', x: 170, z: 255, state: 'planned', icon: '🎓' },
-  { name: 'Chapel on the hill', x: -560, z: -430, state: 'moved', icon: '✝', note: 'one small hilltop lot' },
+  { name: 'Chapel on the hill', x: -560, z: -432, state: 'built', icon: '✝', note: 'one small hilltop lot' },
   { name: 'Gatehouse', x: -800, z: -690, state: 'built', icon: '🚧' },
   { name: 'Country club & golf', x: -720, z: -880, state: 'planned', icon: '⛳' },
   { name: "Dion's estate", x: -980, z: -720, state: 'planned', icon: '🏰' },

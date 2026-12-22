@@ -38,7 +38,8 @@ function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])
 // Leaving its area (areas.js) takes the copy out of the scene; coming back puts the same object back (references held elsewhere stay good).
 // every piece placed, for the things you can use (main.js: dining chairs and tables for meals; later every item's pie menu)
 export const PLACED=[];
-export function place(group,key,x,y,z,yaw=0,fit){const rec={group,key,x,y,z,yaw,o:null};PLACED.push(rec);let o=null,p=null;return new Promise(res=>whenNear(x,z,x,z,()=>{if(o){group.add(o);return o;}
+// a group moved onto its own lot (places.js: the chapel) keeps its builders' numbers: the record and the streaming use the real spot
+export function place(group,key,x,y,z,yaw=0,fit){const sh=group.userData.shift,wx=x+(sh?sh.dx:0),wz=z+(sh?sh.dz:0);const rec={group,key,x:wx,y,z:wz,yaw,o:null};PLACED.push(rec);let o=null,p=null;return new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(o){group.add(o);return o;}
     if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
 function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);

@@ -7,7 +7,11 @@ import {chapelExterior,chapelInterior} from './estates2.js';
 import {place,tint} from './estateProps.js';
 
 export const LY=-60;
-export const CHAPEL={X0:255,X1:277,Z0:15,Z1:45,door:266};
+export const CHAPEL={X0:255,X1:277,Z0:15,Z1:45,door:266};   // where its builders lay it out (their own frame)
+// Moved to its own hilltop lot north-west of the city (owner, 2026-12-22, the world plan: worldPlan.js PINS "Chapel on the hill" -560,-430).
+// The builders keep their numbers; places.js builds it in a group shifted by this, its walls go on the nav shifted the same way.
+export const CHAPEL_SHIFT={dx:-826,dz:-460};
+export const CHAPEL_W={X0:CHAPEL.X0+CHAPEL_SHIFT.dx,X1:CHAPEL.X1+CHAPEL_SHIFT.dx,Z0:CHAPEL.Z0+CHAPEL_SHIFT.dz,Z1:CHAPEL.Z1+CHAPEL_SHIFT.dz,door:CHAPEL.door+CHAPEL_SHIFT.dx};
 export const WAYNE={X0:331,X1:381,Z0:-89,Z1:-59,door:356};
 export const CAVE={x0:320,z0:-110,x1:392,z1:-46};
 

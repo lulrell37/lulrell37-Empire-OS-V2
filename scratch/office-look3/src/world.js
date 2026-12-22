@@ -73,7 +73,8 @@ export function buildWorld(scene,mobile,quality=1){
   const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
-  const nav=new Nav(-172,-440,406,390,2);/* x -172..640, z -440..340 (Empire Hills' summit, 2026-12-22) */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const nav=new Nav(-660,-520,650,430,2);/* x -660..640, z -520..340: the old map (x -172.., z -440..) plus the chapel's lot north-west of the city */
+  nav.block(-660,-520,-172,340);nav.block(-172,-520,640,-440);nav.block(-636,-516,-484,-354,1);/* only the old map and the chapel's lot can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -283,10 +284,11 @@ export function buildWorld(scene,mobile,quality=1){
   out.doors.house={x:HOUSE.door[0],z:HOUSE.door[1],face:[HOUSE.door[0],HOUSE.door[1]+2.4]};
   // distant mixed houses along the main road further south
   // ---------- far skyline & far suburbs ----------
-  const clusters=[[-650,-520,160],[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
+  const clusters=[[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
   const farN=quality<1?.7:1;
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
-      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>=200&&x<760&&z>-430&&z<330)continue;if(R()>.92*farN)continue;
+      if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>=200&&x<760&&z>-430&&z<330)continue;if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
+      if(R()>.92*farN)continue;
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
       H+=near*(70+R()*100)+Math.max(0,1-r/700)*(R()*45);
       if(z>90&&near<.1)H=Math.min(H,16);// south = low rise
@@ -334,8 +336,8 @@ export function buildWorld(scene,mobile,quality=1){
 export const EDGES={
   city:[[-260,104,260,175,'x'],[206,-230,262,100,'z']],
   suburbs:[[-260,26,260,76,'x'],[206,100,262,340,'z']],
-  chapel:[[146,-240,194,330,'z'],[306,-240,352,330,'z'],[150,-250,350,-170,'x']],
-  empirewood:[[246,-480,294,390,'z'],[481,-480,528,390,'z'],[250,-490,525,-428,'x'],[250,328,525,392,'x']],   // the hills run to the summit (hills.js)
+  chapel:[[-700,-580,-646,-290,'z'],[-474,-580,-420,-290,'z'],[-700,-580,-420,-526,'x'],[-700,-344,-420,-290,'x']],   // its own lot (2026-12-22)
+  empirewood:[[146,-480,194,390,'z'],[481,-480,528,390,'z'],[150,-490,525,-428,'x'],[150,328,525,392,'x']],   // the hills run to the summit (hills.js)
   latveria:[[421,-260,469,330,'z'],[640,-260,700,330,'z'],[425,-280,700,-215,'x']],
 };
 function buildEdges(scene){const out={},mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});

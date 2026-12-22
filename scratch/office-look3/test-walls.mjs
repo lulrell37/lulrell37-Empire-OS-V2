@@ -2,7 +2,7 @@
 import {wallsFor,inBox,ESTATES,MAX} from './src/wallsOff.js';import {launch} from './lib.mjs';
 const PART=+process.argv[2]||0;if(!PART){const {spawnSync}=await import('child_process');let bad=0;for(const n of [1,2,3,4,5])bad|=spawnSync('node',['test-walls.mjs',n],{stdio:'inherit'}).status;process.exit(bad?1:0);}
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-for(const [z,x0,z0] of [['mansion',426,36],['wayne',356,-70],['keep',540,-136],['chapel',266,33]])for(const m of [1,2]){const w=wallsFor({place:'city',zone:z,x:x0,z:z0,mode:m}),E=ESTATES[z];
+for(const [z,x0,z0] of [['mansion',426,36],['wayne',356,-70],['keep',540,-136],['chapel',266-826,33-460]])for(const m of [1,2]){const w=wallsFor({place:'city',zone:z,x:x0,z:z0,mode:m}),E=ESTATES[z];
   const walls=w.boxes.filter(b=>!b.roof);ok(walls.length>=4&&[[E.x0,z0],[E.x1,z0],[x0,E.z0],[x0,E.z1]].every(([x,q])=>walls.some(b=>inBox(b,x,q)))&&!walls.some(b=>inBox(b,x0,z0))&&w.boxes.some(b=>b.roof&&b.h>=7),`${z}, mode ${m}: all four walls and the roof, never the middle of the room`);}
 for(const p of ['cave','lab'])ok(wallsFor({place:p,mode:2,y:-60}).boxes.every(b=>Math.abs(b.h+59.65)<1e-6),p+': cut at its own floor, 60 m down');
 const lots=Array.from({length:60},(_,i)=>({x0:i*12,x1:i*12+10,z0:5,z1:15,h:30}));
