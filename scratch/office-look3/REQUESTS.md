@@ -111,6 +111,22 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
   - He confirmed (2026-12-22): that is Jackie; the hairstyle changes, the right-arm sleeve tattoo and her curvy figure stay. Don't
     rebuild her yet: people come later, the foundation (places, homes, systems) first. He has a clearer picture for when we do.
 
+## 0f. The world layout (owner, 2026-12-22; plan in `src/worldPlan.js`, pictures in Drive "World plan v3")
+
+"I don't want it to be a straight road to the right… Latveria can not be next to the wealthy part… that river is too straight…
+I need realism… give it some abstract architecture"; "the chapel space is way too big"; "there should be things there not just woods";
+"the Empire Hills homes that have the hill view [should] see the city in the distance from the balconies"; "the airport is kind of far";
+"I don't like how it's only one road"; "I do like the idea of Lakeside"; "Wayne Manor should be in Gotham". He likes the concept and placement.
+- [AGREED] Winding river round the foot of the hills, between downtown and the suburbs, into Empire Bay.
+- [AGREED] Empire Hills north-west in the hills (S.T.E.P.H.A.N.I.E.'s mansion, Dion's estate, Jackie's hillside home, country club),
+  homes facing the skyline (a distant skyline is drawn there); the chapel one small hilltop lot; Latveria beyond the northern range
+  with a border checkpoint; Wayne Manor and the Batcave on the wooded hills above Gotham, across Empire Bay.
+- [AGREED] Between them: Empire University, Riverfront Park and Empire Stadium, Westgate (mall, auto row, truck stop), foothill farms and
+  winery, the airport close in beside the Airport Business Park; Lakeside round Lake Serene; Midtown and the hospital; Eastside;
+  the industrial district and port; Fort Empire; Empire Beach; the Savage Land out to sea.
+- [AGREED] A road network, never one road: the Empire Beltway loop, Riverside Drive, Canyon Road, College Avenue, Old Mill Road, Midtown
+  Avenue, Airport Road, Shore Road, the Bay Bridge and Bay Tunnel, Wayne Estate Road; the Empire Metro rail line with stations.
+
 ## 0e. Taxi / Uber rides and a GTA 6-style minimap (owner, 2026-12-22)
 
 "you should be able to take a taxi or uber places. also add a mini map gta 6 style"

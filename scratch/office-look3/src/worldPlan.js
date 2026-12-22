@@ -50,7 +50,7 @@ export const AREAS = [
   { id: 'airport', name: 'Empire International Airport', sub: 'terminal · gates · two runways', state: 'planned', color: '#c9b8ff', shape: blob(-1430, 420, 360, 190, 19, .12), streets: 'runways' },
   { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'planned', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
   { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'moved', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
-  { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay', state: 'planned', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
+  { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay; Wayne Manor on the hills above it', state: 'planned', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
   { id: 'savage', name: 'The Savage Land', sub: 'a jungle island out to sea: boat or plane only', state: 'planned', color: '#6fbf5a', shape: blob(2650, 2380, 480, 340, 37, .28, 18), streets: 'none' },
 ];
 
@@ -69,6 +69,7 @@ export const ROADS = [
   { name: 'Eastside Avenue', w: 2.2, pts: [[215, -160], [330, -210], [470, -270], [700, -360]] },
   { name: 'Old Mill Road', w: 1.5, pts: [[600, -330], [680, -600], [800, -880], [930, -1130]] },
   { name: 'Midtown Avenue', w: 2.2, pts: [[-120, -205], [-80, -380], [-150, -570]] },
+  { name: 'Wayne Estate Road', w: 1.5, pts: [[2120, 60], [2150, -40], [2210, -120], [2260, -170]] },
   { name: 'Fort Empire Road', w: 1.5, pts: [[930, -1130], [1110, -1180], [1200, -1230]] },
   { name: 'Empire Bay Bridge', w: 3, bridge: true, pts: [[880, 330], [1050, 380], [1300, 420], [1550, 470], [1760, 520]] },
   { name: 'Bay Tunnel', w: 2.2, tunnel: true, pts: [[760, 420], [1000, 700], [1350, 860], [1780, 800]] },
@@ -101,7 +102,8 @@ export const PINS = [
   { name: 'Country club & golf', x: -720, z: -880, state: 'planned', icon: '⛳' },
   { name: "Dion's estate", x: -980, z: -720, state: 'planned', icon: '🏰' },
   { name: "Jackie's hillside home", x: -1230, z: -820, state: 'planned', icon: '🏠' },
-  { name: 'Wayne Manor', x: -1170, z: -1060, state: 'moved', icon: '🦇' },
+  { name: 'Wayne Manor', x: 2260, z: -170, state: 'moved', icon: '🦇', note: 'on the wooded hills above Gotham, the Batcave under it' },
+  { name: 'The Batcave', x: 2330, z: -110, state: 'moved', icon: '🕳' },
   { name: "S.T.E.P.H.A.N.I.E.'s mansion", x: -880, z: -1040, state: 'moved', icon: '🔬' },
   { name: 'Terminal', x: -1400, z: 400, state: 'planned', icon: '✈️' },
   { name: 'Empire University', x: -440, z: -230, state: 'planned', icon: '🎓' },
