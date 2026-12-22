@@ -69,3 +69,8 @@ menu, footer, card, button or map place leads to it or names it, and `gen.py` sk
 site from Home and fails if any link, label or map building brings it back. To switch it on again: take it out of `HIDDEN`, drop
 the `noindex` line, add its link to the Shop group in `menu.html`, and change that test. "Deals" (a market hall on the 3D map) is a
 different page and stays.
+
+**Donate button (job #517):** the Charity page's button (`#donate-btn`) takes its address from ONE place, `donationUrl` in
+`settings.js`. While that is empty, or isn't a full `https://` address, it reads "DONATION LINK PENDING — Mr. Burrus to provide"
+and can't be clicked. **Put the link in before the site goes live**, or visitors see that line. A Canva rebuild would drop the
+button (like every other hand edit).

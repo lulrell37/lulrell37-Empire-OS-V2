@@ -30,6 +30,17 @@
       send(f).then(function () { if (f.closest('dialog')) setTimeout(function () { dlg.close(); }, 1400); });
     });
   });
+  // Charity: the Donate button goes to donationUrl in settings.js. With none set (or one that isn't a
+  // real https address) it stays the marked placeholder and can't be clicked.
+  var donate = document.getElementById('donate-btn');
+  if (donate) {
+    var raw = String((window.EMPIRE_SETTINGS || {}).donationUrl || '').trim(), to = '';
+    try { var u = new URL(raw); if (u.protocol === 'https:' && u.hostname.indexOf('.') > 0 && !u.username) to = u.href; } catch (e) { /* not an address */ }
+    if (to) {
+      donate.setAttribute('href', to); donate.setAttribute('target', '_blank'); donate.setAttribute('rel', 'noopener');
+      donate.removeAttribute('aria-disabled'); donate.classList.remove('pending'); donate.textContent = 'Donate';
+    } else if (raw && window.console) console.warn('donationUrl in settings.js is not a full https:// address:', raw);
+  }
   // Home: "Tour the Empire" opens the map of buildings (also at #tour).
   // The 3D city (tour3d.js + Three.js) loads only the first time the tour opens. No WebGL or a
   // failed load = the place list under it is the tour (class "flat"), never a blank box.
