@@ -41,6 +41,12 @@ export const AREAS = [
   { id: 'eastside', name: 'Eastside', sub: 'working-class blocks · row homes · corner stores', state: 'planned', color: '#e2a37a', shape: blob(500, -270, 240, 170, 5, .2), streets: 'grid' },
   { id: 'industrial', name: 'Industrial District & Port', sub: 'factories · warehouses · rail yard · container docks', state: 'planned', color: '#a3a7b3', shape: blob(700, 300, 300, 170, 13, .2), streets: 'grid' },
   { id: 'hills', name: 'Empire Hills', sub: 'the wealthy part: gated estates on the slopes', state: 'moved', color: '#ff69b4', shape: blob(-1030, -830, 430, 330, 17, .16, 16), streets: 'winding' },
+  // the land between downtown, the hills and the airport is lived in, not just woods (owner, 2026-12-22: "there should be things there")
+  { id: 'university', name: 'Empire University', sub: 'campus on the low hill: quad, library, dorms, stadium', state: 'planned', color: '#e6c86e', shape: blob(-440, -230, 170, 115, 41, .15), streets: 'curvy' },
+  { id: 'westgate', name: 'Westgate', sub: 'along the expressway: the mall, auto row, big-box stores, gas, diners', state: 'planned', color: '#f0a3c2', shape: blob(-1020, 90, 300, 110, 43, .14), streets: 'grid' },
+  { id: 'aerotech', name: 'Airport Business Park', sub: 'hotels, offices, cargo and distribution by the airport', state: 'planned', color: '#b7b0ff', shape: blob(-1520, -60, 230, 110, 47, .15), streets: 'grid' },
+  { id: 'vineyards', name: 'Foothill Farms & Vineyards', sub: 'the countryside under the hills: farms, a winery, a farmers market', state: 'planned', color: '#c8d96a', shape: blob(-1250, -150, 270, 140, 53, .2), streets: 'curvy' },
+  { id: 'riverfront', name: 'Riverfront Park', sub: 'trails, the amphitheater and Empire Stadium on the river', state: 'planned', color: '#8fdc8f', shape: blob(-560, 0, 150, 80, 59, .2), streets: 'curvy' },
   { id: 'airport', name: 'Empire International Airport', sub: 'terminal · gates · two runways', state: 'planned', color: '#c9b8ff', shape: blob(-1950, 170, 400, 230, 19, .12), streets: 'runways' },
   { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'planned', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
   { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'moved', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
@@ -60,6 +66,9 @@ export const ROADS = [
   { name: 'Lakeshore Drive', w: 2, pts: [[-210, 260], [-330, 330], [-430, 400], [-560, 330], [-760, 330], [-880, 450], [-780, 600], [-560, 620], [-420, 540]] },
   { name: 'Airport Spur', w: 2, pts: [[-1560, 170], [-1700, 160]] },
 ];
+// sight lines: the hillside homes face south-east down the valley to the skyline (owner: "the Empire Hills homes that have the
+// hill view [should] see the city in the distance from the balconies"); in the game a distant skyline is drawn there
+export const VIEWS = [ { from: [-1150, -760], to: [0, -60], name: 'balcony view of the skyline' }, { from: [-980, -900], to: [0, -60] } ];
 export const SEA_ROUTES = [   // dashed: ferry and flight lines
   { name: 'Ferry to the Savage Land', pts: [[980, 880], [1300, 1350], [1900, 1900], [2350, 2250]] },
   { name: 'Flights', pts: [[-1950, 120], [-800, -1400], [700, -2500]], air: true },
@@ -84,6 +93,13 @@ export const PINS = [
   { name: 'Wayne Manor', x: -1170, z: -1060, state: 'moved', icon: '🦇' },
   { name: "S.T.E.P.H.A.N.I.E.'s mansion", x: -880, z: -1040, state: 'moved', icon: '🔬' },
   { name: 'Terminal', x: -1900, z: 150, state: 'planned', icon: '✈️' },
+  { name: 'Empire University', x: -440, z: -230, state: 'planned', icon: '🎓' },
+  { name: 'Westgate Mall', x: -1000, z: 80, state: 'planned', icon: '🛍️' },
+  { name: 'Auto row', x: -1190, z: 110, state: 'planned', icon: '🚗' },
+  { name: 'Airport hotels', x: -1560, z: -70, state: 'planned', icon: '🏨' },
+  { name: 'Winery', x: -1300, z: -170, state: 'planned', icon: '🍇' },
+  { name: 'Empire Stadium', x: -600, z: 20, state: 'planned', icon: '🏟️' },
+  { name: 'Truck stop', x: -760, z: 40, state: 'planned', icon: '⛽' },
   { name: 'Container port', x: 900, z: 420, state: 'planned', icon: '⚓' },
   { name: 'Factories', x: 640, z: 280, state: 'planned', icon: '🏭' },
   { name: 'Fort Empire', x: 1320, z: -1260, state: 'planned', icon: '🎖️' },
