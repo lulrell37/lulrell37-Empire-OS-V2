@@ -695,3 +695,15 @@ want it to be a cut scene, I want to actually go and do the activities. That's h
   it cost. What he buys anywhere (the mall already saves it per person as `people[me].things`, only readable at the mall directory) lands there.
   From it: use it, wear it (clothes, shoes, watches), place it in the house or garage, give it to someone, sell it. Household members and others
   have their own. Food from shops can be carried home; hiking / ski gear, books, phones and tools come from it. Clothes worn need the clothes work.
+
+## Robbing places and people; wardrobe last (his words, 2026-12-22)
+"I want you to add the ability to rob these places and people. We can do wardrobe when we do people so that will be last."
+- [NOT STARTED] **Rob places**: every shop, bank, the mall, the airport, homes. He does it himself, never a cut scene: walk in, choose to rob, threaten the
+  clerk or sneak and pick locks / crack the till or safe, bag the goods (they land in the inventory) and get out. Alarms, guards, cameras, witnesses,
+  police response from the precinct, a chase, getting caught (arrest, the precinct's cells, fine, record), stolen goods to sell or keep.
+- [NOT STARTED] **Rob people**: hold up or pickpocket anyone on the street. They hand it over, run, fight back or call the police by who they are; it
+  changes how they and witnesses see him, and they remember.
+- **Wardrobe (wearing bought clothes) waits for the people work, which is last.**
+
+- [NOT STARTED, with the people] `server/scripts/test-character-pbr.js` fails 50 checks here: the full-detail skin maps are missing on A.I.S.H.A., A.R.A., H.A.V.E.N., muse1,
+  residents 1-4, S.E.L.E.N.E. and S.T.E.P.H.A.N.I.E. (5 each). Run the skin-map step on every body when they are rebuilt.
