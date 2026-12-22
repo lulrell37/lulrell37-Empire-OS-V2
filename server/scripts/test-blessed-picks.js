@@ -94,7 +94,7 @@ async function page(answer) {
   const one = (kind, title, size) => ({ id: kind, kind, title, images: [`https://images.printify.com/mockup/${kind}/1/2/x.jpg?camera_label=front`], price: 2999, priceMax: 2999, colors: [], backs: [], sizes: [size], variants: [{ id: 1, price: 2999, size, product: kind }] });
   const more = await page({ items: [one('accessory', 'Blessed Visionary Mug', '11oz'), one('case', 'Mark 11:24 Mountain Case', 'iPhone 17 Pro Max'), ...items, one('hoodie', 'Blessed Visionary Hoodie', 'L')], checkout: false });
   assert.deepStrictEqual(more.kinds.children.map((k) => k.id), ['shop-shirt', 'shop-hoodie', 'shop-case', 'shop-accessory']);
-  assert.deepStrictEqual(more.tiles.children.map((t) => t.children[0].href), ['#shop-shirt', '#shop-hoodie', '#shop-case', '#shop-accessory']);
+  assert.deepStrictEqual(more.tiles.children.map((t) => t.children[0].href), ['#shop', '#shop-hoodie', '#shop-case', '#shop-accessory']);
   assert.ok(!more.collections.hidden && !more.collLink.hidden); assert.match(more.tiles.children[2].children[0].children[0].src, /mockup\/case\//, "the case tile is the case's own photo");
   // The answer of a server still on older code (a branch preview): no photo per color, sizes past XL. The page fixes both.
   const old = await page({ checkout: false, items: [{ id: 'd', title: 'Blessed Visionary Doves Fly', images: ['b', 'w'].map((x, i) => `https://images.printify.com/mockup/${x}/${i + 1}/9/x.jpg?camera_label=front-2`), price: 1793, priceMax: 2999, colors: ['Black', 'White'], backs: [], sizes: ['M', 'S', '2XL'],

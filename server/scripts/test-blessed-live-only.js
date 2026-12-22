@@ -33,7 +33,8 @@ const P = (id, title, extra = {}) => ({ id, title, visible: true, options: [{ ty
 const k = (t, x) => S.kindOf(P('x', t, x));
 for (const [t, want] of [['Blessed Visionary Mark 11:24 Tee', 'shirt'], ['Blessed Visionary White Basic', 'shirt'], ['Blessed Visionary Dove Logo White', 'shirt'], ['Copy of Unisex Heavy Cotton Tee', 'shirt'],
   ['Mark 11:24 Mountain Case', 'case'], ['Blessed Visionary Doves Fly iPhone Case', 'case'], ['Mark 11:24 Mountain Case for iPhone 17', 'case'], ['Blessed Visionary Hoodie', 'hoodie'], ['Blessed Visionary Doves Fly Hooded Sweatshirt', 'hoodie'],
-  ['Blessed Visionary Mug', 'accessory'], ['Blessed Visionary Dad Hat', 'accessory'], ['Blessed Visionary Pillow Case', 'accessory']]) assert.strictEqual(k(t), want, t);
+  ['Blessed Visionary Mug', 'accessory'], ['Blessed Visionary Dad Hat', 'accessory'], ['Blessed Visionary Pillow Case', 'accessory'],
+  ['Blessed Visionary Doves Fly Joggers', 'accessory'], ['Blessed Visionary Basic Shorts', 'accessory'], ['Blessed Visionary Hooded Blanket', 'accessory'], ['Blessed Visionary Jacket', 'accessory'], ['Blessed Visionary Mark 11:24 Candle', 'accessory']]) assert.strictEqual(k(t), want, t);
 assert.strictEqual(k('Blessed Visionary Dove Logo', { tags: ['Hoodies', 'DTG'] }), 'hoodie', "a title that doesn't say: Printify's tags do");
 assert.strictEqual(k('Blessed Visionary Dove Logo', { options: [{ type: 'size', values: [{ id: 1, title: '9oz' }] }] }), 'accessory');
 
@@ -43,10 +44,18 @@ const all = [P('tee', 'Blessed Visionary Mark 11:24 Tee'), P('case', 'Mark 11:24
 const shirts = S.catalog(); const mark = shirts.find((x) => x.key === 'mark-11-24');
 assert.deepStrictEqual(S.productsFor(mark, all).map((x) => x.p.id), ['tee'], 'only the tee is the shirt');
 const auto = S.unlisted(shirts, all).map((u) => S.merge(u.sh, u.prods, u.copy));
-assert.deepStrictEqual(auto.map((x) => [x.kind, x.title]), [['case', 'Mark 11:24 Mountain Case'], ['hoodie', 'Blessed Visionary Mark 11:24 Hoodie'], ['hoodie', 'Blessed Visionary Black Hoodie']]);
+assert.deepStrictEqual(auto.map((x) => [x.kind, x.title]), [['case', 'Mark 11:24 Mountain Case'], ['hoodie', 'Blessed Visionary Mark 11:24 Hoodie'], ['hoodie', 'Blessed Visionary Hoodie']]);
 assert.strictEqual(new Set(auto.map((x) => x.id)).size, auto.length, 'checkout ids never collide');
 assert.deepStrictEqual([auto[0].price, auto[0].images[0], auto[0].description], [2999, all[1].images[0].src, 'Printify words'], "the case shows Printify's own price, photo and words");
 assert.deepStrictEqual(S.notShown(shirts, all).map((p) => p.id), ['other', 'v'], 'what could not be placed is listed for J.A.R.V.I.S.');
+
+assert.deepStrictEqual(S.productsFor(shirts.find((x) => x.key === 'doves-fly'), [P('jog', 'Blessed Visionary Doves Fly Joggers')]), [], 'joggers never join the shirt');
+assert.deepStrictEqual(S.unlisted(shirts, [P('a', 'Blessed Visionary Lion Hoodie Black'), P('b', 'Blessed Visionary Lion Hoodie White')]).map((u) => [u.sh.title, u.prods.length]), [['Blessed Visionary Lion Hoodie', 2]]);
+// A case with a finish: both can be picked, each at its own price; a finish with one value isn't a choice.
+const fin = (names) => S.shape(P('fc', 'Mark 11:24 Mountain Case', { options: [{ type: 'size', values: [{ id: 1, title: 'iPhone 17' }] }, { name: 'Surface', type: 'surface', values: names.map((t, i) => ({ id: 10 + i, title: t })) }],
+  variants: names.map((t, i) => ({ id: 7 + i, price: 2999 + i * 200, is_enabled: true, options: [1, 10 + i] })) })).variants.map((v) => [v.size, v.price]);
+assert.deepStrictEqual(fin(['Glossy', 'Matte']), [['iPhone 17 · Glossy', 2999], ['iPhone 17 · Matte', 3199]]);
+assert.deepStrictEqual(fin(['Glossy']), [['iPhone 17', 2999]]);
 
 // 5. Photo slots are labelled in the page, named in the README, and their names are ones the server will serve.
 const PUBLIC = new RegExp(fs.readFileSync(path.join(__dirname, '..', 'routes', 'blessedSite.js'), 'utf8').match(/const PUBLIC = \/(.+)\/;/)[1]);

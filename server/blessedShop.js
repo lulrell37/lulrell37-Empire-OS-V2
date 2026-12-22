@@ -6,9 +6,9 @@
 //
 // PRODUCTS: read live from his Printify account (the same token as everything else, server/printify.js),
 // so a shirt created or changed in Printify shows on the site within CACHE_MS with no code change.
-// Only the shirts in server/site-blessed/shirts.json show, each made of the Printify products whose
-// title names it (or its listed ids); nothing zodiac, no "Copy of…", nothing hidden. The whole shop stays
-// hidden until app_settings.blessed_shop = 'on'. Costs never leave the server: only Printify's retail price.
+// The shirts in server/site-blessed/shirts.json show, each made of the Printify products whose title names it (or its
+// listed ids), plus every other live product titled for the brand (isBlessed), sorted by kindOf; nothing zodiac, no
+// "Copy of…", nothing hidden or on the draft list. app_settings.blessed_shop = 'off' hides the whole shop. Costs never leave the server: only Printify's retail price.
 //
 // CHECKOUT (scaffold, OFF until he turns it on): a Stripe Checkout Session priced from the server's own
 // copy of the product (never the browser's numbers). It opens only when BOTH a Stripe secret key is saved
@@ -48,8 +48,9 @@ function isBlessed(p) {
 }
 // What a product is: shirt | hoodie | case | accessory (job #520, owner 2026-12-22: no "coming soon" typed into the page;
 // every kind on the site is there because Printify has it live). Its title decides, then Printify's own tags, then a
-// clothing size (S / M / L…) = shirt.
+// clothing size (S / M / L…) = shirt, anything else = accessory.
 const KIND_WORDS = [
+  ['accessory', /\b(blankets?|joggers?|sweat ?pants?|pants|shorts|leggings?|bottoms|jackets?|robes?|vests?|dress(?:es)?|skirts?|pajamas?|onesies?|swim\w*|candles?|necklaces?|bracelets?|earrings?|rings?|jewelry|towels?|slippers?|shoes|sneakers)\b/i],
   ['hoodie', /\b(hoodies?|hooded|sweat ?shirts?|crew ?necks? sweat\w*|pullovers?|zip[- ]?ups?)\b/i],
   ['shirt', /\b(t-?shirts?|tees?|shirts?|long ?sleeves?|tank ?tops?)\b/i],
   ['case', /(?<!pillow[ -]?)\bcases?\b/i],
@@ -61,7 +62,7 @@ function kindOf(p) {
   const tags = (Array.isArray(p && p.tags) ? p.tags : []).map(String);
   for (const [k, re] of KIND_WORDS) if (tags.some((t) => re.test(t))) return k;
   const sizes = (Array.isArray(p && p.options) ? p.options : []).filter((o) => /size/i.test(String(o.type || o.name || ''))).flatMap((o) => o.values || []);
-  return !sizes.length || sizes.some((v) => /^(x{0,3}s|s|m|l|x{1,3}l|[2-6]xl|small|medium|large)$/i.test(String(v.title || '').trim())) ? 'shirt' : 'accessory';
+  return sizes.some((v) => /^(x{0,3}s|s|m|l|x{1,3}l|[2-6]xl|small|medium|large)$/i.test(String(v.title || '').trim())) ? 'shirt' : 'accessory';
 }
 const httpsImg = (u) => /^https:\/\/images(-api)?\.printify\.com\//i.test(String(u || ''));
 // Printify's mockups come with a camera label: fronts first, the size chart last.
@@ -120,6 +121,16 @@ function shape(p) {
     })
     .filter((v) => sizeAllowed(v.size));
   if (!variants.length) return null;
+  // Anything else a buyer has to choose (a phone case's Glossy / Matte) is part of the size picker, so every version can be
+  // picked, is named in the order and has its own price. An option with one value isn't a choice and isn't shown.
+  const extra = (raw) => (raw.options || []).filter((id) => valueName.has(id) && !/color|colour|size/.test(optOf.get(id) || ''));
+  const raws = new Map((p.variants || []).map((v) => [Number(v && v.id), v]));
+  const choices = new Map();
+  for (const v of variants) for (const id of extra(raws.get(v.id))) { const t = optOf.get(id); if (!choices.has(t)) choices.set(t, new Set()); choices.get(t).add(id); }
+  for (const v of variants) {
+    const more = extra(raws.get(v.id)).filter((id) => choices.get(optOf.get(id)).size > 1).map((id) => valueName.get(id));
+    if (more.length) v.size = [v.size, ...more].filter(Boolean).join(' · ');
+  }
   const enabled = new Set(variants.map((v) => v.id));
   const imgs = (Array.isArray(p.images) ? p.images : [])
     .filter((i) => i && httpsImg(i.src) && (!Array.isArray(i.variant_ids) || !i.variant_ids.length || i.variant_ids.some((id) => enabled.has(Number(id)))))
@@ -273,7 +284,8 @@ function merge(sh, prods, copy) {
 // design (their title without color / tee words) and each group is its own card, with Printify's own title and description.
 const COLOR_WORDS = /\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|heather|tee|t-?shirt|shirt|unisex|heavy|cotton|version|edition|back|front|print)\b/gi;
 const designKey = (t) => String(t || '').toLowerCase().replace(/^blessed\s+visionary\b/i, '').replace(COLOR_WORDS, ' ').replace(/[^a-z0-9:]+/g, ' ').trim();
-const cleanTitle = (t) => String(t || '').replace(/\s*[-–—|(]\s*(white|black|gr[ae]y|pink|green)\b[^)]*\)?\s*$/i, '').replace(/\s+(white|black|gr[ae]y)\s+tee$/i, '').trim();
+const cleanTitle = (t) => String(t || '').replace(/\s*[-–—|(]\s*(white|black|gr[ae]y|pink|green)\b[^)]*\)?\s*$/i, '').replace(/\s+(white|black|gr[ae]y)\s+tee$/i, '')
+  .replace(/\s+(white|black|gr[ae]y)$/i, '').replace(/\s+(?:white|black|gr[ae]y)(\s+\w+)$/i, '$1').trim(); // the card lists its colors itself
 function unlisted(shirts, all) {
   const used = new Set();
   for (const sh of shirts) for (const { p } of productsFor(sh, all)) used.add(String(p.id));
@@ -343,7 +355,7 @@ async function load() {
     const shirts = catalog();
     const [shop, sections] = await Promise.all([pickShop(), noteCopy()]);
     const every = await fetchAll(shop.id);
-    // A draft made by [PRINTIFY_COLORWAY] (app_settings.printify_drafts) stays off the site until it is published:
+    // A draft made by [PRINTIFY_PRODUCT] or [PRINTIFY_COLORWAY] (app_settings.printify_drafts) stays off the site until it is published:
     // [PRINTIFY_PUBLISH] takes it off the list, and one published another way (Printify gives it a sales-channel
     // `external` id) shows by itself. The site never offers a shirt that can't be ordered yet.
     // Unreadable now = the last list that was read (a draft must never slip onto the site because a read failed).

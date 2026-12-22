@@ -119,7 +119,7 @@ function fromLive(body) {
     const uniq = (k) => [...new Set(variants.map((v) => v[k]).filter(Boolean))];
     const keep = (list, have) => (list || []).filter((c) => have.includes(c)).concat(have.filter((c) => !(list || []).includes(c)));
     return SHOP.fillVariantImages({
-      id: String(x.id), title: String(x.title), kind: x.kind || SHOP.kindOf(x), description: String(x.description || ''),
+      id: String(x.id), title: String(x.title), kind: x.kind || 'shirt', description: String(x.description || ''),
       images: (x.images || []).filter(okImg), price: Math.min(...prices), priceMax: Math.max(...prices),
       colors: keep(x.colors, uniq('color')), backs: keep(x.backs, uniq('back')), sizes: SHOP.sortSizes(uniq('size')),
       variants, etsy: '',

@@ -320,6 +320,11 @@ async function createDraft(arg) {
     print_areas: [{ variant_ids: vs.map((v) => v.id), placeholders: [{ position, images: [{ id: img.id, x: 0.5, y: 0.5, scale: 1, angle: 0 }] }] }],
   };
   const made = await api('POST', `/shops/${shop.id}/products.json`, body);
+  // Printify calls a new product "visible" before it's published, so it goes on the draft list by id: that keeps it off the
+  // Blessed Visionary site until [PRINTIFY_PUBLISH] (job #520).
+  let idNote = '';
+  try { await markDraft({ id: String(made.id), at: Date.now() }); }
+  catch (e) { console.error(`printify failed: PRINTIFY_PRODUCT: saving draft id ${made.id}: ${e.message}`); idNote = ' ⚠️ It could not be saved to the draft list: if its title starts with "Blessed Visionary" or "Mark 11:24" it can show on the Blessed Visionary site already.'; }
   // Now that the product exists its variants carry `cost`: price = cost × markup.
   const priced = (made.variants || []).filter((v) => v.is_enabled !== false && v.cost != null);
   let pricing = '';
@@ -328,7 +333,7 @@ async function createDraft(arg) {
     const lo = Math.min(...priced.map((v) => v.cost)); const hi = Math.max(...priced.map((v) => v.cost));
     pricing = ` Base cost ${money(lo)}${hi !== lo ? `–${money(hi)}` : ''}, priced at ${mk}× (${money(priceFor(lo, mk))}${hi !== lo ? `–${money(priceFor(hi, mk))}` : ''}).`;
   } else pricing = ' Printify gave no per-variant cost, so prices are a placeholder $30.00 — set them before publishing.';
-  return `PRINTIFY_PRODUCT: ✓ DRAFT created in ${shop.title}: "${title}" (product ${made.id}), ${vs.length} variants${total > vs.length ? ` (first ${MAX_VARIANTS} of ${total})` : ''}, design on ${position}.${pricing} It is NOT published. To go live: [PRINTIFY_PUBLISH: ${shop.id} | ${made.id}] (needs his Confirm tap).`;
+  return `PRINTIFY_PRODUCT: ✓ DRAFT created in ${shop.title}: "${title}" (product ${made.id}), ${vs.length} variants${total > vs.length ? ` (first ${MAX_VARIANTS} of ${total})` : ''}, design on ${position}.${pricing}${idNote} It is NOT published. To go live: [PRINTIFY_PUBLISH: ${shop.id} | ${made.id}] (needs his Confirm tap).`;
 }
 
 // ---- a new colorway of an existing product (draft) ---------------------------------------------

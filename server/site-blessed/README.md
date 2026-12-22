@@ -27,7 +27,8 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
 - SHOWN by default since job #494 (his order 2026-12-19: "take it from draft status and turn it into showing
   on the site"); `app_settings.blessed_shop` = `off` hides it. `[BLESSED_SHOP]` (J.A.R.V.I.S., A.R.A.) says
   what's on it and which colorways he named aren't in Printify yet; `[BLESSED_SHOP: off|on]` on his words.
-  Only live (visible) Printify products show: a draft stays off. Read from shop 27648841 (his Etsy-connected
+  Only live (visible) Printify products show: a draft made by J.A.R.V.I.S.'s tools stays off until published (Printify
+  itself marks every new product visible, so one made by hand on Printify's own site under a brand title shows right away). Read from shop 27648841 (his Etsy-connected
   one, where the shirts already are); no new shop, no new products. Doves Fly Black is the Printify product
   titled "Copy of Unisex Heavy Cotton Tee", listed by id. No "Also on Etsy" link unless
   `app_settings.blessed_etsy_links` = `on` (the old Etsy connection may be dead).
