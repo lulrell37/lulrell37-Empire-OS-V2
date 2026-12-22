@@ -52,8 +52,10 @@ const fixPos=c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.pos
 // The social and everyday acts (anim.js; pack-social-anims.mjs): the same convention, so they load the same way. If they can't
 // load, the walking / sitting / talking clips still do (the acts then simply don't play) and the reason is logged.
 export const SOCIAL_PATH='../../assets/models/socialAnims.glb';
-export const loadAnims=async()=>{const base=(await loadGLB(ANIM_PATH)).animations.map(fixPos);let social=[];
-  try{const g=await loadGLB(SOCIAL_PATH);social=g.animations.map(fixPos);setLibrary({clips:[...base,...social],skeleton:g.scene});}
+export const loadAnims=async()=>{let base=(await loadGLB(ANIM_PATH)).animations.map(fixPos),social=[];
+  try{const g=await loadGLB(SOCIAL_PATH);social=g.animations.map(fixPos);
+    // the first library's own swim clips stand on a floor (a metre too high); the pack's lie in the water, so those are the ones used
+    base=base.filter(c=>!/Swim_/.test(c.name)||!social.some(s=>s.name===c.name));setLibrary({clips:[...base,...social],skeleton:g.scene});}
   catch(e){console.warn('social animations failed',e&&e.message);}
   return [...base,...social];};
 
@@ -112,7 +114,7 @@ export class RiggedBody{
     m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)));   // arms hang and swing against the legs
     const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
     const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
-    m.relax.sit(seated);m.relax.lift(1-seated);m.root.position.set(0,0,SIT_FWD*seated);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
+    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,0,SIT_FWD*seated);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
   // seated and spoken to: the head comes up from the desk to the person in front (the sitting clips look down at the work)
   _attend(m,dt,seated){const want=this.faceOpts&&this.faceOpts.near?seated:0;this.att=(this.att||0)+(want-(this.att||0))*(1-Math.exp(-dt*4));if(this.att<.01)return;
     if(!m.hb){m.hb=[m.root.getObjectByName('neck_01'),m.root.getObjectByName('Head')];}

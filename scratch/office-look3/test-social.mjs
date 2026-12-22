@@ -45,11 +45,11 @@ for(const key of ['hug','kiss','highfive','fight','propose','insult']){
     const t={id:'npc:'+n.i,name:n.name,body:g.npcBody(n)};g.playSocial(t,'${key}',null,0);const busy=!!g.socialBusy;
     for(let k=0;k<6;k++)g.step(.1);const me=g.figs[g.life.s.player],them=g.stand.fig;const a=actOf(me),bb=actOf(them);
     const d=Math.hypot(g.P.x-n.x,g.P.z-n.z);const face=(yaw,fx,fz,tx,tz)=>{const want=Math.atan2(tx-fx,tz-fz);return Math.abs(Math.atan2(Math.sin(yaw-want),Math.cos(yaw-want)));};
-    let q=false;if(me.userData.puppeted)me.traverse(o=>{if(o!==me&&o.quaternion&&Math.abs(o.quaternion.w)<.999)q=true;});
+    let q=false;if(me.userData.puppeted||a.rig)me.traverse(o=>{if(o!==me&&o.quaternion&&Math.abs(o.quaternion.w)<.999)q=true;});
     return {busy,a,b:bb,d,meFace:face(g.P.yaw,g.P.x,g.P.z,n.x,n.z),themFace:face(n.yaw,n.x,n.z,g.P.x,g.P.z),q}`);
   if(r.err){ok(false,key+': '+r.err);continue;}
   await shot(key);
-  ok(r.busy&&r.a.act&&r.a.puppet&&r.q&&r.a.act==={hug:'hug',kiss:'kiss',highfive:'highfive',fight:'punch',propose:'kneel',insult:'angry'}[key]||r.busy&&r.a.puppet&&r.q&&key==='propose',`${key}: Mr. Burrus plays "${r.a.act}" (a real clip driving his figure's joints)`);
+  ok(r.busy&&r.a.act&&(r.a.puppet||r.a.rig===r.a.act)&&r.q&&r.a.act==={hug:'hug',kiss:'kiss',highfive:'highfive',fight:'punch',propose:'kneel',insult:'angry'}[key]||r.busy&&(r.a.puppet||r.a.rig)&&r.q&&key==='propose',`${key}: Mr. Burrus plays "${r.a.act}" (a real clip driving his figure's joints)`);
   ok(!!r.b.act,`${key}: the person plays "${r.b.act}" at the same time`);
   ok(r.meFace<.35&&r.themFace<.35&&r.d>.3&&r.d<2.2,`${key}: they face each other ${r.d.toFixed(2)} m apart`);
   const e=await J(`for(let k=0;k<200&&g.socialBusy;k++)g.step(.1);const me=g.figs[g.life.s.player];return {busy:!!g.socialBusy,dl:${dlgOpen},text:document.querySelector('#dlg .txt')?document.querySelector('#dlg .txt').textContent.slice(0,90):'',act:!!me.userData.act&&me.userData.act.until>9e9}`);

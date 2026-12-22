@@ -3,6 +3,7 @@
 // coordinates are the plan's own (the 2700,2000 spot and the floor's height are added here); without "enter" they are the world's.
 // Outdoors give each view "at":[x,z] inside the area: he is moved to the camera otherwise, and off the walkable ground the game takes him back downtown.
 // The pictures are drawn with no time passing, and merge.js only gathers new pieces as time passes: a few timed gatherings come first, or whole buildings are missing.
+// "js": code run once he is in place and before the picture (g = window.__game, run(n, dt) = let n frames pass), e.g. to have him swim.
 // N=2 (default) draws every picture in 2x2 pieces -> 1120x560; T=hour; PORT when two run side by side.
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {execFileSync} from 'child_process';
 const spec=JSON.parse(fs.readFileSync(process.argv[2])),out=process.argv[3],N=+(process.env.N||2),PAD=40,W=640,H=360,iw=W-2*PAD,ih=H-2*PAD,FW=iw*N,FH=ih*N;
@@ -15,7 +16,7 @@ const files=[];let k=0;
 for(const v of spec.views){const inn=!!spec.enter,f=v.floor||0;
   await J(`const off=${inn}?[2700,g.venues.open.home.floors[${f}].y||0,2000]:[0,0,0],P=g.P;if(${inn}){P.floor=${f};g.venues.open.home.setFloor(${f});}
     const p=${JSON.stringify(v.from)}.map((q,i)=>q+off[i]),l=${JSON.stringify(v.to)}.map((q,i)=>q+off[i]),at=${JSON.stringify(v.at||null)};g.camera.clearViewOffset();P.path=null;P.x=at?at[0]+off[0]:p[0];P.z=at?at[1]+off[2]:p[2];if(P.group)P.group.visible=${!!v.him};
-    window.__shotCam=[...p,...l];g.camera.fov=${v.fov||60};if(${inn})g.venues.open.home.view(p[1]);g.camera.updateProjectionMatrix();await run(30);if(window.__pbrReady)await Promise.race([window.__pbrReady(),wait(9000)]);await wait(${v.wait||(k===0?(spec.enter?2500:14000):spec.enter?900:3000)});await run(4,.03);g.scene.traverse(o=>{if(o.renderOrder===-10&&o.material&&o.material.isShaderMaterial)o.position.set(p[0],p[1],p[2]);});for(let i=0;i<10;i++){g.merge().tick(.3,g.camera);g.fronts().update();await wait(120);}if(${inn})g.venues.open.home.view(p[1]);if(g.cars)g.cars.paused=true;return 1`);
+    window.__shotCam=[...p,...l];g.camera.fov=${v.fov||60};if(${inn})g.venues.open.home.view(p[1]);g.camera.updateProjectionMatrix();await run(30);if(window.__pbrReady)await Promise.race([window.__pbrReady(),wait(9000)]);${v.js||''};await wait(${v.wait||(k===0?(spec.enter?2500:14000):spec.enter?900:3000)});await run(4,.03);g.scene.traverse(o=>{if(o.renderOrder===-10&&o.material&&o.material.isShaderMaterial)o.position.set(p[0],p[1],p[2]);});for(let i=0;i<10;i++){g.merge().tick(.3,g.camera);g.fronts().update();await wait(120);}if(${inn})g.venues.open.home.view(p[1]);if(g.cars)g.cars.paused=true;return 1`);
   const args=['-size',`${FW}x${FH}`,'xc:black'],tmp=[];
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){const x=c*iw-PAD,y=r*ih-PAD,t=`/tmp/vv-${process.pid}-${r}-${c}.png`;
     await J(`g.camera.setViewOffset(${FW},${FH},${x},${y},${W},${H});const po=g.postFx&&g.postFx();if(po&&po.grade)po.grade.uniforms.tile.value.set(${x/FW},${1-(y+H)/FH},${W/FW},${H/FH});g.render(0,true);return 1`);

@@ -1,0 +1,54 @@
+// The ground of Empire Hills' estates and the water in their pools (hillsLayout.js has the numbers; the buildings are fronts.js items).
+import * as THREE from 'three';
+import {Site,round,smooth,strip,close} from './sitekit.js';
+import {fillPolys} from './roadmesh.js';
+import {polygonClipping} from './roads.js';
+import {hash} from './trees.js';
+import {Batch,col} from './util.js';
+import {DION as D,spin,dionStalls} from './hillsLayout.js';
+const PI=Math.PI,h=hash;
+const oval=(cx,cz,rx,rz,n=64)=>close(Array.from({length:n},(_,i)=>[cx+rx*Math.cos(i/n*2*PI),cz+rz*Math.sin(i/n*2*PI)]));
+const box=(a,b,c,d,r=.02)=>round(a,b,c,d,r,6);
+export function buildHillsHomes(scene){const S=new Site(scene,'empirewood',.14),W=p=>p.map(q=>spin(D,...q)),{white}=S.C,C=D.court;
+  // ---- Dion's drive: up from the gate, round the fountain, a spur to the garage and a row of guest bays, a broad walk to the steps
+  const shapes=e=>[oval(0,C.lz,C.rx+e,C.rz+e),box(-D.drive/2-e,C.lz+C.rz-2,D.drive/2+e,D.road+.7),box(-5.6-e,D.steps[3]-.6,5.6+e,C.lz-C.rz+2,.4),
+    box(-33.9,C.lz-13.6-e,-15,C.lz+13.6+e,1.2),box(15,D.stalls.lz[0]-2.6-e,D.stalls.lx1+e,D.stalls.lz[4]+2.6+e,1.2),
+    ...[-1,1].map(s=>{const o=[[0,D.road+.7],[0,D.road-5]];for(let i=0;i<=9;i++){const a=i/9*PI/2;o.push([s*(D.drive/2+e+5*(1-Math.cos(a))),D.road-4.4+5*Math.sin(a)+.1]);}return close(o);})].map(W).map(p=>[p]);
+  const top=polygonClipping.union(...shapes(0)),out=polygonClipping.union(...shapes(.42)),bed=[W(oval(0,C.lz,6.5,6.5))];
+  fillPolys(S.b('stone'),polygonClipping.difference(out,top),.034,1.5,col('#cfc3ab'));
+  // two bands of darker stone through the paving, round the fountain and along the walk
+  const band=[[W(oval(0,C.lz,8.1,8.1)),W(oval(0,C.lz,7.5,7.5))],[W(oval(0,C.lz,C.rx-1.4,C.rz-1.4)),W(oval(0,C.lz,C.rx-1.9,C.rz-1.9))],[W(box(-4.6,33,-4.2,C.lz-C.rz+.2))],[W(box(4.2,33,4.6,C.lz-C.rz+.2))]];
+  fillPolys(S.b('pave'),polygonClipping.difference(top,bed,...band),.03,1.5,col('#cdbfa6'));fillPolys(S.b('stone'),polygonClipping.intersection(top,band),.033,1.1,col('#5f584f'));
+  // the bed round the basin
+  S.raised(W(oval(0,C.lz,6.5,6.5)),{top:'soil',inner:W(oval(0,C.lz,6.28,6.28)),holes:[W(oval(0,C.lz,4.3,4.3))],y:.2});
+  for(let i=0;i<40;i++){const a=i/40*2*PI,[x,z]=spin(D,Math.cos(a)*5.35,C.lz+Math.sin(a)*5.35);S.plant(i%5===0?'shrub_01':i%2?'shrub_04':'shrub_02',x,z,.5+h(i,1,7)*.3,-.16);}
+  // guest bays
+  for(let i=0;i<=5;i++){const z=D.stalls.lz[0]-2.4+i*4.8,p=W([[D.stalls.lx0,z-.05],[D.stalls.lx1-.5,z+.05]]);S.pr(Math.min(p[0][0],p[1][0]),Math.min(p[0][1],p[1][1]),Math.max(p[0][0],p[1][0]),Math.max(p[0][1],p[1][1]),white,.04);}
+  // ---- planting
+  const P=(k,lx,lz,t,sink=.05)=>S.plant(k,...spin(D,lx,lz),t,sink);
+  for(const lz of [73.6,79.8,86])for(const s of [-1,1])P('palm_royal',s*6.6,lz,11.6+h(lz,s,2));
+  for(const s of [-1,1]){for(let lx=9.8;lx<D.lot[2]-1;lx+=1.05)P(h(lx,s,3)<.85?'shrub_02':'shrub_01',s*lx,D.gate-1+(h(lx,s,4)-.5)*.2,1.55+h(lx,s,5)*.3);
+    for(let lz=-52;lz<88;lz+=3.3)P('cypress_italian',s*(D.lot[2]-2),lz,7.6+h(lz,s,6)*1.8);                          // a wall of cypress down each side
+    for(const lz of [-29,-19.5,-10,-.5,9,18.5])P(h(lz,s,8)<.5?'palm_coconut':'palm_coconut_b',s*(37.4+h(lz,s,9)*2),lz,8.6+h(lz,s,10)*2.4);
+    for(let lz=-27;lz<23;lz+=1.35)P(h(lz,s,11)<.6?'shrub_04':'shrub_02',s*33,lz+(h(lz,s,12)-.5)*.3,.9+h(lz,s,13)*.4);
+    for(let lx=7.4;lx<27;lx+=1.3)P(h(lx,s,14)<.55?'shrub_01':'shrub_04',s*lx,28.2,.85+h(lx,s,15)*.4);
+    for(let lz=33.6;lz<C.lz-C.rz+1;lz+=1.2)P('shrub_02',s*6.6,lz,.6+h(lz,s,16)*.15);
+    P('jacaranda_tree',s*17,34.5,7.2);P('jacaranda_tree',s*33,79,8);P('oak_live',s*43,68+s*3,9.6);P('oak_live',s*22,82,9);P('oak_live',s*45,-40,11);P('jacaranda_tree',s*46,30,7.6);}
+  for(let lx=-48;lx<=48;lx+=8)P(h(lx,3,17)<.5?'oak_live':'pine_stone',lx,-49+h(lx,4,17)*5,10+h(lx,5,17)*3);
+  for(let lx=-26;lx<27;lx+=1.35)P('shrub_02',lx,-33.1,.95+h(lx,6,17)*.3);
+  S.finish(dionStalls());for(const m of S.meshes)m.position.y=.02;   // above the grass, which isn't cut in the hills (roadmesh.js)
+  S.water=poolWater(scene,S);return S;}
+
+// ---- the pool's water: clear over the mosaic, moving ripples, the light they throw. t = seconds (update)
+const TIME={value:0},NIGHT={value:0};
+function poolWater(scene,S){const b=new Batch(),ring=(r,q)=>round(...r,q,14).map(p=>spin(D,...p));
+  fillPolys(b,[[ring(D.pool,D.poolR),ring(D.island,D.islandR)]],D.water,1,col('#ffffff'));
+  const m=new THREE.MeshPhysicalMaterial({color:0x3fb4c6,roughness:.06,metalness:0,transparent:true,opacity:.5,envMapIntensity:1.25,depthWrite:false,emissive:0x1d9fb8,emissiveIntensity:0});
+  m.onBeforeCompile=s=>{s.uniforms.uT=TIME;s.vertexShader='varying vec3 vPW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader='uniform float uT;varying vec3 vPW;\nvec2 rip(vec2 p){vec2 g=vec2(0.);vec2 d=vec2(1.,0.);float f=1.9,a=.034,sp=1.1;for(int i=0;i<5;i++){d=mat2(.36,.93,-.93,.36)*d;float w=dot(p,d)*f+uT*sp+sin(dot(p,vec2(-d.y,d.x))*f*.37+uT*.6);g+=d*cos(w)*a;f*=1.55;a*=.82;sp*=1.17;}return g;}\n'+
+      'float web(vec2 p){vec2 q=p*1.35;float c=0.;for(int i=0;i<3;i++){float k=float(i);q+=vec2(sin(q.y*1.7+uT*.7+k),cos(q.x*1.6-uT*.6+k*2.))*.55;c+=abs(sin(q.x+k)*cos(q.y-k));}return pow(1.-clamp(c/2.1,0.,1.),5.);}\n'+
+      s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{vec2 g=rip(vPW.xz);normal=normalize(normal+(viewMatrix*vec4(-g.x,0.,-g.y,0.)).xyz);}')
+      .replace('#include <opaque_fragment>','outgoingLight+=vec3(.75,.95,1.)*web(vPW.xz)*.34*(.25+.75*clamp(dot(outgoingLight,vec3(1.)),0.,1.));\n#include <opaque_fragment>');};
+  m.customProgramCacheKey=()=>'pool-water';
+  const o=new THREE.Mesh(b.geo(),m);o.name='empirewood-pool-water';o.userData.areaFixed='empirewood';o.userData.noMerge=true;o.renderOrder=3;o.receiveShadow=true;scene.add(o);return o;}
+export function tickPools(t,night,S){TIME.value=t%3600;if(S&&S.water)S.water.material.emissiveIntensity=night*.55;}

@@ -19,6 +19,7 @@ export const PICK = [
   ['ual2', 'Idle_Rail_Call'], ['ual2', 'Idle_Rail_Loop'], ['ual2', 'Consume'], ['ual2', 'IdleToLay'], ['ual2', 'LayToIdle'],
   ['ual2', 'Melee_Hook'], ['ual2', 'Hit_Knockback'], ['ual2', 'Walk_Carry_Loop'], ['ual2', 'Chest_Open'], ['ual2', 'LiftAir_Idle_Loop'],
   ['ual2', 'Farm_Watering'], ['ual2', 'Mining_Loop'],
+  ['ual1', 'Swim_Fwd_Loop'], ['ual1', 'Swim_Idle_Loop'],   // swimming (src/swim.js, 2026-12-22)
 ];
 const OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '../../assets/models/socialAnims.glb');
 const CACHE = process.env.UAL_CACHE || '/tmp/ual';

@@ -55,6 +55,9 @@ export const ACTS = {
   dance: { clip: 'Dance_Loop', loop: true },
   // carrying a pan, a dish, a bag with both hands (kitchenScene.js holds it, the hands are brought onto it): walking and standing
   carry: { clip: 'Walk_Carry_Loop', loop: true },
+  // in the water (swim.js): the stroke, and keeping his head up while he stays where he is
+  swim: { clip: 'Swim_Fwd_Loop', loop: true },
+  tread: { clip: 'Swim_Idle_Loop', loop: true },
   holdout: { clip: 'Idle_Loop', upper: 'Walk_Carry_Loop', loop: true },
 };
 // every clip the acts need: the packer keeps these (test-social.mjs checks they are all in the pack or officeWorker.glb)

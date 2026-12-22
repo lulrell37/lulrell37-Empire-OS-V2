@@ -24,7 +24,7 @@ const MOODLET = {
   tired: ['Tired', 'tense', -2], exhausted: ['Exhausted', 'tense', -4],
   bursting: ['Needs the bathroom', 'uncomfortable', -3], stinky: ['Needs a shower', 'embarrassed', -2],
   bored: ['Bored', 'bored', -2], lonely: ['Lonely', 'sad', -2],
-  fed: ['Good meal', 'happy', 1, 3], rested: ['Well rested', 'energized', 2, 6], fresh: ['Fresh shower', 'confident', 2, 4],
+  swam: ['A good swim', 'energized', 2, 4], fed: ['Good meal', 'happy', 1, 3], rested: ['Well rested', 'energized', 2, 6], fresh: ['Fresh shower', 'confident', 2, 4],
   laugh: ['Had a laugh', 'happy', 2, 3], compliment: ['Got a compliment back', 'confident', 1, 3],
   hugged: ['A good hug', 'happy', 2, 3], flirt: ['Flirting', 'flirty', 2, 3], kiss: ['A kiss', 'flirty', 3, 4],
   argued: ['Had an argument', 'angry', -3, 4], rejected: ['Got turned down', 'embarrassed', -2, 3],

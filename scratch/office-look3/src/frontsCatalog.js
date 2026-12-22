@@ -170,6 +170,91 @@ export const FRONTS_GLB={
   },
   "tris": 11278
  },
+ "dion_fountain": {
+  "url": "assets/models/fronts/dion_fountain.glb",
+  "lod": "assets/models/fronts/dion_fountain_lod.glb",
+  "size": [
+   8.8,
+   3.783,
+   8.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 15192
+ },
+ "dion_garage": {
+  "url": "assets/models/fronts/dion_garage.glb",
+  "lod": "assets/models/fronts/dion_garage_lod.glb",
+  "size": [
+   29.7,
+   4,
+   11.354
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 13184
+ },
+ "dion_gate": {
+  "url": "assets/models/fronts/dion_gate.glb",
+  "lod": "assets/models/fronts/dion_gate_lod.glb",
+  "size": [
+   17.77,
+   3.065,
+   7.255
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 90580
+ },
+ "dion_house": {
+  "url": "assets/models/fronts/dion_house.glb",
+  "lod": "assets/models/fronts/dion_house_lod.glb",
+  "size": [
+   43.5,
+   16.345,
+   33.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 220162
+ },
+ "dion_terrace": {
+  "url": "assets/models/fronts/dion_terrace.glb",
+  "lod": "assets/models/fronts/dion_terrace_lod.glb",
+  "size": [
+   64.1,
+   4.72,
+   63.398
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 135230
+ },
  "dune_grass": {
   "url": "assets/models/fronts/dune_grass.glb",
   "lod": "assets/models/fronts/dune_grass_lod.glb",
