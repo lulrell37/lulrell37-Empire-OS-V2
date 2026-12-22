@@ -6,14 +6,14 @@
 // POST api/form takes the email list and the contact form: saved in `site_leads` (site: 'blessed')
 // and sent to him from A.R.A.'s bot (nothing dies in silence: if that fails, loud.tellAra).
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', 'site-blessed');
 const HOST = /^(www\.)?blessedvisionary\.com$/i;
 const router = express.Router();
 
-// Per IP, per kind: the forms (6 per 10 min) and checkout (20 per 10 min, someone buying several
-// shirts) never use up each other's tries.
+// Per IP, per kind: the forms (6 per 10 min), the shipping cost (40) and paying (10) never use up each other's tries.
 const hits = new Map();
 function limited(ip, kind = 'form', max = 6) {
   const now = Date.now();
@@ -37,7 +37,7 @@ function confirmationFor(lead) {
   if (lead.kind === 'newsletter') {
     return { subject: "You're on the Blessed Visionary list", body: [
       'Hi,', '',
-      "You're on the list. You'll hear the moment the first drop, the Mark 11:24 Mountain Case, goes live.", '',
+      "You're on the list. When something new drops, you'll hear about it first.", '',
       'Wear the vision before the world sees it.', '',
       'Blessed Visionary',
       "If you didn't sign up, ignore this email and nothing more will be sent.",
@@ -91,7 +91,7 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     console.error('blessed site failed: saving a form:', e.message);
   }
   const text = kind === 'newsletter'
-    ? `👕 New sign-up for the Blessed Visionary first drop: ${lead.email}`
+    ? `👕 New sign-up for the Blessed Visionary list: ${lead.email}`
     : `👕 Someone wrote in on the Blessed Visionary site:\n\nName: ${lead.name}${lead.email ? `\nEmail: ${lead.email}` : ''}${lead.phone ? `\nPhone: ${lead.phone}` : ''}${lead.message ? `\n\n"${lead.message}"` : ''}`;
   try {
     const tg = require('../telegram');
@@ -106,36 +106,48 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
   sendConfirmation(lead).catch(() => {});
 });
 
-// The shop (server/blessedShop.js): shirts read live from his Printify account; checkout stays closed
-// until he saves a Stripe key and turns it on.
+// The shop (server/blessedShop.js): every item read live from his Printify account. The cart, the address and the shipping cost work;
+// paying (Stripe's own page) waits for a live Stripe key, and until then the pay step says "Checkout opening soon".
 router.get('/api/products', async (req, res) => {
   const shop = require('../blessedShop');
   try {
     const items = await shop.publicProducts();
-    const checkout = await shop.checkoutState().catch(() => ({ open: false }));
-    res.set('Cache-Control', 'public, max-age=120');
-    res.json({ items, checkout: !!checkout.open });
+    const c = await shop.checkoutState().catch(() => ({ open: false }));
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ items, checkout: !!c.open });
   } catch (e) {
-    res.status(502).json({ items: [], checkout: false, error: 'the shop is being updated, check back soon' });
+    res.set('Cache-Control', 'no-store').status(502).json({ items: [], checkout: false, error: 'the shop is being updated, check back soon' });
   }
 });
 // Where Stripe sends the buyer back: the brand domain when the request came in on it, else this server's /blessed/.
 function siteBase(req) {
-  if (HOST.test(String(req.hostname || ''))) return 'https://blessedvisionary.com/';
+  if (HOST.test(String(req.hostname || ''))) return `https://${String(req.hostname).toLowerCase()}/`; // the same address they came from (www or not): their cart lives there
   const u = (process.env.PUBLIC_URL || (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS.split(',')[0]}` : '')).replace(/\/$/, '');
   return u ? `${u}/blessed/` : `${req.protocol}://${req.get('host')}/blessed/`;
 }
-router.post('/api/checkout', express.json({ limit: '5kb' }), async (req, res) => {
-  if (limited(req.ip, 'checkout', 20)) return res.status(429).json({ error: 'too many tries — wait a few minutes' });
-  const b = req.body || {};
-  try {
-    const url = await require('../blessedShop').startCheckout({ product: b.product, variant: b.variant, from: b.from, qty: b.qty }, siteBase(req));
-    res.json({ url });
-  } catch (e) {
-    if (!e.status) console.error('blessed shop failed: checkout:', e.message);
-    res.status(e.status || 502).json({ error: e.status ? e.message : "checkout couldn't start, try again in a minute" });
-  }
-});
+// What the buyer reads is always one of ours; anything unexpected is logged and said plainly.
+const ALL_MAX = { quote: 120, pay: 30, order: 120 }; // everyone together, per minute: his Printify and Stripe accounts are never flooded
+const minute = {};
+function crowded(what) { const m = Math.floor(Date.now() / 60e3), c = minute[what] = (minute[what] && minute[what].m === m) ? minute[what] : { m, n: 0 }; return ++c.n > ALL_MAX[what]; }
+function shopStep(what, run, sorry) {
+  return async (req, res) => {
+    if (limited(req.ip, what, what === 'pay' ? 10 : 40)) return res.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
+    if (crowded(what)) return res.status(503).json({ error: 'The shop is very busy right now. Try again in a minute.' });
+    res.set('Cache-Control', 'no-store');
+    try { res.json(await run(require('../blessedShop'), req.body || {}, req)); } catch (e) {
+      if (!e.status) console.error(`blessed shop failed: ${what}:`, e.message);
+      const { fields, gone, soon, again, quote } = e;
+      res.status(e.status || 502).json({ error: e.status ? e.message : sorry, fields, gone, soon, again, quote });
+    }
+  };
+}
+router.post('/api/quote', express.json({ limit: '20kb' }), shopStep('quote', async (shop, b) => {
+  const q = await shop.quote({ items: b.items, ship: b.ship });
+  return { subtotal: q.subtotal, shipping: q.shipping, total: q.total, checkout: !!(await shop.checkoutState()).open };
+}, "We couldn't work that out just now. Try again in a minute."));
+router.post('/api/checkout', express.json({ limit: '20kb' }), shopStep('pay', (shop, b, req) => shop.startCheckout({ items: b.items, ship: b.ship, total: b.total, attempt: b.attempt }, siteBase(req)),
+  "We couldn't open the payment page. Nothing was charged. Try again in a minute."));
+router.get('/api/order', shopStep('order', (shop, b, req) => shop.orderStatus(req.query.id), "We couldn't check your payment this second."));
 router.post('/api/stripe-webhook', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
   try {
     const r = await require('../blessedShop').webhook(req.body, req.get('stripe-signature'));
@@ -144,6 +156,23 @@ router.post('/api/stripe-webhook', express.raw({ type: '*/*', limit: '1mb' }), a
     console.error('blessed shop failed: stripe webhook:', e.message);
     res.status(500).json({ error: 'failed' });
   }
+});
+// A shirt's own page, with that shirt's name and photo in the link preview when it is shared. The page itself is the same file for
+// every item and fills in from api/products; when Printify is slow the plain page goes out at once.
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+router.get('/product', async (req, res) => {
+  let page = fs.readFileSync(path.join(ROOT, 'product.html'), 'utf8');
+  try {
+    const items = await Promise.race([require('../blessedShop').publicProducts(), new Promise((ok) => setTimeout(ok, 1500, []).unref())]);
+    const it = items.find((x) => x.id === String(req.query.item || ''));
+    if (it) {
+      const words = String(it.description || Object.values(it.details || {})[0] || '').replace(/\s+/g, ' ').slice(0, 200);
+      page = page.split('Blessed Visionary — Faith-Inspired Streetwear').join(esc(`${it.title}${/^blessed visionary/i.test(it.title) ? '' : ' — Blessed Visionary'}`));
+      if (words) page = page.replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, (m, a) => a + esc(words));
+      if (it.images[0]) page = page.replace('</head>', () => `<meta property="og:image" content="${esc(it.images[0])}">\n</head>`);
+    }
+  } catch (e) { console.error('blessed site failed: link preview of a shirt:', e.message); }
+  res.set('Cache-Control', 'public, max-age=60').type('html').send(page);
 });
 
 router.get('/', (req, res, next) => {
@@ -157,9 +186,18 @@ router.use((req, res, next) => (PUBLIC.test(req.path) ? next() : res.status(404)
 router.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: '10m', dotfiles: 'ignore' }));
 router.use((req, res) => res.status(404).type('text').send('Not found'));
 
+// A paid order that a restart or a Printify outage left unfinished is picked up here: byHost sees every request to the server (its own
+// health checks too), so this looks at most every 5 minutes with no loop of its own. One small read when there is nothing to do.
+let looked = 0;
+function finishOrders(now = Date.now()) {
+  if (now - looked < 5 * 60e3) return;
+  looked = now;
+  Promise.resolve().then(() => require('../blessedShop').resume()).catch((e) => console.error('blessed shop failed: finishing orders:', e.message));
+}
 // Mounted first in index.js: a request for blessedvisionary.com gets the site at its root,
 // every other host passes straight through to the rest of the server.
 function byHost(req, res, next) {
+  finishOrders();
   if (!HOST.test(String(req.hostname || ''))) return next();
   return router(req, res, next);
 }

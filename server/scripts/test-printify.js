@@ -73,6 +73,9 @@ P._setFetch(async (url, opt) => {
   assert.deepStrictEqual(put.variants.map((v) => v.price), [P.priceFor(600, 2.5), P.priceFor(650, 2.5)]);
   assert.strictEqual(P.priceFor(600, 2.5), 1499);
   assert.ok(!calls.some((x) => /publish/.test(x.p)), 'draft never publishes');
+  assert.ok((await P.draftIds()).some((d) => d.id && !d.title), 'a new draft is on the draft list, so the Blessed Visionary site leaves it out until it is published');
+  await Promise.all(['q1', 'q2', 'q3'].map((id) => P.markDraft({ id }))); await P.clearDraft('q2');
+  assert.deepStrictEqual((await P.draftIds()).map((d) => d.id).filter((x) => /^q/.test(x)), ['q1', 'q3'], 'drafts made side by side are all kept');
   assert.ok(/needs/.test(await P.createDraft('x | 6')));
 
   // publish is gated: tag makes a card, calls nothing
