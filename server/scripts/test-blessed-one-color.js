@@ -90,6 +90,12 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
   looks += await walk(six, { 'White|Pink': 3, 'Black|Pink': 3, 'Black|Green': 3, 'White|Green': 3, 'White|Gray': 3, 'Black|Gray': 3 });
   assert.ok(six.variants.every((v) => six.images.includes(v.image)), 'the front page has a photo of each of the six too');
 
+  // However he titles a new one: it joins under its own head color, or gets its own card. It is never sold as "no back print" or as another's.
+  const one = (title, color) => { const all = [...shop.slice(0, 3), product('new', title, [color], cams)], hit = S.productsFor(basic, all).find((x) => x.p.id === 'new'), own = S.unlisted([basic], all).find((x) => x.prods.some((q) => q.p.id === 'new')); return hit ? hit.back : own ? 'own card' : S.notShown([basic], all).some((q) => q.id === 'new') ? 'listed for him' : 'lost'; };
+  for (const [t, c, want] of [['Blessed Visionary Basic Tee Black Gray Head', 'Black', 'Gray'], ['Blessed Visionary Black Tee Gray Head', 'Black', 'Gray'], ['Blessed Visionary White Tee Grey Head', 'White', 'Gray'], ['Blessed Visionary Basic White Tee with Green Head', 'White', 'Green'], ['Blessed Visionary White Basic Gray', 'White', 'Gray'],
+    ['Blessed Visionary White Basic', 'White', 'own card'], ['Blessed Visionary Black Basic', 'Black', 'own card'], ['Blessed Visionary Black Tee Red Head', 'Black', 'own card'], ['Blessed Visionary Lion Head Tee Green', 'Black', 'own card'], ['Blessed Visionary Black Tee', 'Black', 'listed for him'], ['Blessed Visionary White Tee Gray', 'White', 'listed for him']]) assert.strictEqual(one(t, c), want, t);
+  assert.ok(!card().variants.some((v) => !v.back));
+
   // 3. Both colors in one product (Mark 11:24), photos tagged wrong, with both colors, or not at all: the address says what is drawn.
   const both = product('mk', 'Blessed Visionary Mark 11:24 Tee', ['White', 'Black'], cams);
   both.images = [pic('mk', 200, 'front-2', [100, 101, 200, 201]), pic('mk', 100, 'front-2', [100, 101, 200, 201]), pic('mk', 100, 'folded', []), pic('mk', 200, 'back-2', [100]), { src: 'https://images.printify.com/custom/group-shot.jpg', variant_ids: [100, 200] }, { src: 'https://images.printify.com/custom/unknown.jpg' }, pic('mk', 200, 'size-chart', [200])];
@@ -113,5 +119,8 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
   // 5. A color with no photo at all shows none, never another color's.
   const bare = copy(live[1]); bare.images = bare.images.filter((u) => u.includes('/12124/')); bare.variants.forEach((v) => { if (v.color === 'White') delete v.image; });
   const b = await open(bare, '&color=Black'); assert.ok(!b.one('pdp-big').hidden); b.tap('look', 'White'); assert.ok(b.one('pdp-big').hidden && !b.many('pdp-thumb').length); b.tap('look', 'Black'); assert.ok(!b.one('pdp-big').hidden);
+  // A size chart on an item with no sizes still has its button.
+  const mug = await open({ id: 'mug', title: 'Blessed Visionary Mug', kind: 'accessory', images: [], colors: [], backs: [], sizes: [], price: 1, priceMax: 1, photos: [{ src: 'https://images.printify.com/mockup/m/1/2/x.jpg?camera_label=front' }, { src: 'https://images.printify.com/mockup/m/1/3/x.jpg?camera_label=size-chart', chart: true }], variants: [{ id: 1, price: 999, product: 'm' }] });
+  assert.ok(mug.one('pdp-chart') && !/size-chart/.test(mug.img.src) && mug.one('next').hidden);
   console.log(`test-blessed-one-color: ok (${looks} colors walked by arrows, swipes and small pictures)`);
 })().catch((e) => { console.error(e); process.exit(1); });

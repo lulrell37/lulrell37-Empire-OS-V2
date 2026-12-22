@@ -219,6 +219,7 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(st, /DRAFTS, kept off the site[\s\S]*Gray Head" \(gray1\)/);
   assert.match(st, /NOT in Printify yet:[^\n]*Black shirt with the Gray back print \(made as a draft, not published yet\), White shirt with the Gray back print(?! \()/);
   assert.ok(!/Pink back print \(made as a draft/.test(st), 'only the drafted color is marked');
+  GRAY.title = 'Blessed Visionary Black Tee Grey Head'; shop._reset(); assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /Black shirt with the Gray back print \(made as a draft/, 'grey is gray'); GRAY.title = 'Blessed Visionary Basic Tee Gray Head';
   // published another way (Printify gives it a sales-channel id): shows by itself, with its Gray back print
   GRAY.external = { id: 'etsy-9' }; shop._reset();
   gb = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');

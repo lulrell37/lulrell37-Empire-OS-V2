@@ -266,8 +266,9 @@ function attach(shirts, sections) {
 function sameDesign(title, match) {
   let left = ` ${designKey(title)} `;
   for (const w of match) left = left.replace(norm(w).trim(), ' ');
-  return !left.replace(/\bheads?\b/g, ' ').trim();
+  return !left.replace(/\b(heads?|with|an?|the)\b/g, ' ').trim();
 }
+const colorRe = (c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/gr[ae]y/i, 'gr[ae]y')}\\b`, 'i');
 // The looks a product brings to a card: one per color, with its back print.
 const looksOf = (p, back = '') => { const s = shape(p); return !s ? [] : (s.colors.length ? s.colors : ['']).map((c) => `${String(c).toLowerCase()}|${back}`); };
 // Printify products belonging to a shirt: its exact ids if listed, else titles holding every match word.
@@ -286,10 +287,16 @@ function productsFor(sh, all) {
   const taken = new Set([...out.values()].flatMap(({ p, back }) => looksOf(p, back)));
   for (const p of [...all].sort((x, y) => String(x.title || '').length - String(y.title || '').length)) {
     // Same kind only: a "Mark 11:24 Mountain Case" or a Doves Fly hoodie is its own card, never a color of the shirt.
-    if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt') || !hasAll(p.title, sh.match) || !sameDesign(p.title, sh.match)) continue;
+    if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt')) continue;
     const backs = Array.isArray(sh.backPrint) ? sh.backPrint : [];
-    const back = backs.find((c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/gr[ae]y/i, 'gr[ae]y')}\\b`, 'i').test(p.title)) || '';
-    if (backs.length && !back && /\b(heads?|prints?)\b/i.test(p.title)) continue; // a back print he hasn't named: never sold as one of the others
+    const worn = backs.length ? ((shape(p) || {}).colors || []) : []; // "Basic Gray Tee" on a gray shirt names the shirt, not its print
+    const back = backs.find((c) => colorRe(c).test(p.title) && !worn.some((w) => colorRe(c).test(w))) || '';
+    // By name; or "Blessed Visionary Black Tee Gray Head", the way his Basic Tees are titled, where the head says which shirt it is.
+    const named = hasAll(p.title, sh.match) && sameDesign(p.title, sh.match), byHead = back && /\bheads?\b/i.test(p.title) && sameDesign(p.title, []);
+    if (!named && !byHead) continue;
+    // Next to shirts sold by their back print, one whose title doesn't say its own (or names one he hasn't) gets its own card with its own
+    // photos: never sold here as one of the others, or as a plain one.
+    if (backs.length && !back && (/\b(heads?|prints?)\b/i.test(p.title) || [...out.values()].some((x) => x.back))) continue;
     const looks = looksOf(p, back);
     if (looks.some((l) => taken.has(l))) continue;
     looks.forEach((l) => taken.add(l));
@@ -841,7 +848,7 @@ async function statusText() {
       return cols.length ? [{ b, cols }] : [];
     });
     const has = [it.colors.length ? `colors ${it.colors.join(', ')}` : '', it.backs.length ? `back prints ${it.backs.join(', ')}` : ''].filter(Boolean).join('; ');
-    const drafted = (b, c) => (cache.drafts || []).some((p) => hasAll(p.title, sh.match) && new RegExp(`\\b${String(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title) && p.colors.some((x) => eq(x, c)));
+    const drafted = (b, c) => (cache.drafts || []).some((p) => (hasAll(p.title, sh.match) || /\bheads?\b/i.test(p.title)) && colorRe(b).test(p.title) && p.colors.some((x) => eq(x, c)));
     const miss = [...missC.map((c) => `${c}`), ...missB.flatMap(({ b, cols }) => cols.map((c) => `${c} shirt with the ${b} back print${drafted(b, c) ? ' (made as a draft, not published yet)' : ''}`))];
     return `- ${sh.title}: on the site${has ? ` (${has})` : ''}${miss.length ? `; NOT in Printify yet: ${miss.join(', ')}` : ''}`;
   });

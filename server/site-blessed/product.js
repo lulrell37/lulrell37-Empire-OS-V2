@@ -89,7 +89,7 @@
     group('color', 'Color', withNone('color', p.colors), true);
     group('back', 'Back print', withNone('back', p.backs), false);
     group('size', p.kind === 'case' ? 'Phone model' : 'Size', p.sizes || [], false);
-    if (chart() && groups.size) { chartBtn = el('button', 'pdp-chart', 'See the size chart'); chartBtn.type = 'button'; chartBtn.addEventListener('click', function () { charted = !charted; paint(); big.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); groups.size.box.appendChild(chartBtn); }
+    if (chart()) { chartBtn = el('button', 'pdp-chart', 'See the size chart'); chartBtn.type = 'button'; chartBtn.addEventListener('click', function () { charted = !charted; paint(); big.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); (groups.size ? groups.size.box : info).appendChild(chartBtn); }
     // A color not made with the back print or size picked before takes the nearest one that is, and says so. A size or a back print
     // never changes the color.
     function pick(k, o) {
