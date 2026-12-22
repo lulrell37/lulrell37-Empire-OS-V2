@@ -50,14 +50,14 @@ function parse(out) {
 // The check itself is out (limits, credits, a timeout): a plain order still goes. 2026-12-20/21: his "send it to Scribe" work sat
 // for hours because every failed check counted as NO. His message is not a question and either says "tell him / have her…" or answers
 // a reply that named that teammate. Anything else stays in the chat.
-function plainOrder({ userText, target, lastReply = '' }) {
+function plainOrder({ userText, persona = 'ara', target, lastReply = '' }) {
   const t = strip(userText);
   // "Why didn't you send it? I said do it." is the order again, whatever it ends in (2026-12-21: held three times).
   const again = t.split(/(?<=[.!?])\s+/).some((x) => !/\?\s*$/.test(x) && /^(?:(?:and|so|but|because)\s+)?(?:I\s+(?:just\s+|already\s+)?(?:said|told you(?: to)?)\s+(?:to\s+)?(?:do|send|go|yes)\b|(?:just\s+)?(?:do|send) it\b)/i.test(x));
   if (!t || (/\?\s*$/.test(t) && !again) || /\b(?:don'?t|do not|never|just you|not yet)\b/i.test(t)) return false;
   const P = require('./personas');
   if (P.unnamedOrder(t)) return true;
-  if (P.namesTarget(t.toLowerCase().replace(/\./g, ''), target)) return P.relayAllowed(t, target, 'ara', ''); // he named them himself: only a plain ask counts
+  if (P.namesTarget(t.toLowerCase().replace(/\./g, ''), target)) return P.relayAllowed(t, target, persona, ''); // he named them himself: only a plain ask counts
   const plain = (x) => String(x || '').toLowerCase().replace(/[^a-z ]+/g, '');
   const name = plain((P.ROSTER[target] || {}).name || target);
   return !!name && t.split(/\s+/).length <= 25 && new RegExp(`\\b${name}\\b`).test(plain(String(lastReply).slice(-1500)));
@@ -70,7 +70,7 @@ async function secondLook({ userText, persona, target, lastReply = '', message =
     const out = await d().claudeText(SECOND, [{ role: 'user', content: `${userBlock({ userText, persona, target, lastReply }).split('\nDoes he make clear')[0]}\n\nTHE HAND-OFF:\n${String(message).slice(0, 1500)}\n\nYES or NO.` }],
       { maxTokens: 5, model: process.env.TEAM_INTENT_MODEL2 || 'claude-sonnet-5-5', timeoutMs: TIMEOUT_MS, source: 'team intent', noGrok: true });
     return parse(out) === 'yes';
-  } catch (e) { console.error(`team intent failed: second look: ${e.message}`); return plainOrder({ userText, target, lastReply }); }
+  } catch (e) { console.error(`team intent failed: second look: ${e.message}`); return plainOrder({ userText, persona, target, lastReply }); }
 }
 
 async function wantsTeam({ userText, persona, target = '', lastReply = '', group = false } = {}) {
@@ -87,7 +87,7 @@ async function wantsTeam({ userText, persona, target = '', lastReply = '', group
     yes = parse(out) === 'yes';
   } catch (e) {
     console.error(`team intent failed: ${e.message}`);
-    return plainOrder({ userText, target, lastReply }); // not cached: the next hand-off in the turn may try again
+    return plainOrder({ userText, persona, target, lastReply }); // not cached: the next hand-off in the turn may try again
   }
   cache.set(key, { at: Date.now(), yes });
   if (cache.size > 200) for (const [k, v] of cache) if (Date.now() - v.at > CACHE_MS) cache.delete(k);
