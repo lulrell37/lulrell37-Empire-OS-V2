@@ -4,6 +4,13 @@ import json, re, os, html, shutil, difflib
 OUT = os.environ.get('OUT', 'site')
 W = 1366.0
 pages = json.load(open('pages.json'))
+# Each page's own search / share description (worker #486): kept in the live site's pages.json.
+_DESC_FILE = os.environ.get('DESC_FILE', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'site-empire', 'pages.json'))
+try:
+    DESCS = {d['slug']: d.get('description') for d in json.load(open(_DESC_FILE))}
+except Exception:
+    DESCS = {}
+DEFAULT_DESC = 'Welcome to The Empire — Tarell Burrus. Praise God | Get Money | Knowledge is Everything.'
 plan = json.load(open('media_plan.json'))
 HAVE = {os.path.splitext(f)[0]: f for f in os.listdir('web')}
 HAVE.update({os.path.splitext(f)[0]: f for f in os.listdir('vid')})
@@ -25,8 +32,13 @@ NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': "Let's Do Bus
          'Financial terms': 'Financial Terms', 'Application assistance': 'Application Assistance', 'Life Insurance opportunity': 'Life Insurance Opportunity'}
 
 
+# Pages that are written but switched off for now: nothing links to them or lists them, and
+# search engines are told to skip them (owner, 2026-12-22: the Marketplace page).
+HIDDEN = {'marketplace'}
+
+
 def slugify(t):
-    return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')
+    return re.sub(r'[^a-z0-9]+', '-', re.sub(r"['’]", '', t.lower())).strip('-')
 
 
 seen = {}
@@ -61,7 +73,7 @@ ALIAS = {'the blueprint': 'Blueprint', 'blueprint': 'Blueprint', 'job acquisitio
          'entrepreneurship': 'Entrepreneurship', 'testimonials': 'Testimonials', 'remote jobs': 'Remote Jobs', 'consulting': 'Consulting',
          'chest': 'Chest', 'arms': 'Arms', 'back': 'Back', 'core': 'Core', 'legs': 'Legs', 'full body': 'Full body', 'boxing': 'Boxing',
          'digital products': 'Digital Products', 'ai business': 'AI Business', 'affiliate marketing': 'Affiliate Marketing',
-         'digital real estate': 'Digital real estate', 'marketplace': 'Marketplace', 'time to get rich': 'Time to Get Rich',
+         'digital real estate': 'Digital real estate', 'time to get rich': 'Time to Get Rich',
          'financial terms': 'Financial Terms', 'application assistance': 'Application Assistance', 'life insurance': 'Life Insurance Opportunity',
          'charity': 'Charity', 'tarell burrus': 'Home'}
 FORMS = re.compile(r'^(contact me|apply here|rsvp( here)?|reserve your seat|secure your seat|set up auto apply\??|subscribe.*|book (a )?call.*|get started)$', re.I)
@@ -332,9 +344,10 @@ def page_html(p):
     else:
         body = ''.join(section_html(s, p, i == 0) for i, s in enumerate(secs))
     title = 'The Empire — Tarell Burrus' if p['slug'] == 'index' else f"{p['name']} — The Empire"
+    desc = DESCS.get(p['slug']) or DEFAULT_DESC
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><meta name="description" content="Welcome to The Empire — Tarell Burrus. Praise God | Get Money | Knowledge is Everything.">
-<link rel="icon" href="media/MAG_nndPcYQ.webp"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="The Empire"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="__SITE__/{'' if p['slug'] == 'index' else p['slug']}"><meta property="og:image" content="__SITE__/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Empire — Tarell Burrus"><meta name="twitter:card" content="summary_large_image">{'<meta name="robots" content="noindex">' if p['slug'] in HIDDEN else ''}
+<link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?{GFONTS}&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head>
 <body class="pg-{p['slug']}">{nav_html(p)}<main>{body}</main>{FOOT}<script src="app.js"></script></body></html>'''
 
@@ -358,7 +371,7 @@ GROUPS = [('Start here', ['Home', 'Empire Map', 'Testimonials']),
           ('Business', ["Let's Do Business", 'Entrepreneurship', 'Digital Products', 'AI Business', 'Affiliate Marketing', 'Digital real estate', 'Consulting', 'Opportunity', 'Life Insurance Opportunity', 'Networking']),
           ('Jobs', ['Remote Jobs', 'Application Assistance']),
           ('Gym', ['Gym', 'Chest', 'Arms', 'Back', 'Core', 'Legs', 'Full body', 'Boxing']),
-          ('Shop', ['Empire Merch', 'Deals', 'Marketplace']),
+          ('Shop', ['Empire Merch', 'Deals']),
           ('Legal', ['Disclaimers'])]
 
 
@@ -373,7 +386,7 @@ def menu_html():
                 used.add(q['slug'])
                 links.append(f'<a href="{href(q)}">{esc(n)}</a>')
         out.append(f'<div class="grp"><h3>{g}</h3>{"".join(links)}</div>')
-    left = [x for x in pages if x['slug'] not in used and x['name'] != 'Menu']
+    left = [x for x in pages if x['slug'] not in used and x['name'] != 'Menu' and x['slug'] not in HIDDEN]
     if left:
         out.append('<div class="grp"><h3>More</h3>' + ''.join(f'<a href="{href(x)}">{esc(x["name"])}</a>' for x in left) + '</div>')
     return f'<section class="hero-map"><div class="inner"><h1 class="display">Menu</h1><div class="groups">{"".join(out)}</div></div></section>'
@@ -384,5 +397,5 @@ for p in pages:
     open(f"{OUT}/{p['slug']}.html", 'w').write(page_html(p))
 shutil.copy('style.css', f'{OUT}/style.css')
 shutil.copy('app.js', f'{OUT}/app.js')
-json.dump([{'name': p['name'], 'slug': p['slug'], 'canva_page': p['canva_page']} for p in pages], open(f'{OUT}/pages.json', 'w'), indent=1)
+json.dump([{'name': p['name'], 'slug': p['slug'], 'canva_page': p['canva_page'], 'description': DESCS.get(p['slug']) or DEFAULT_DESC} for p in pages], open(f'{OUT}/pages.json', 'w'), indent=1)
 print('wrote', len(pages), 'pages to', OUT)
