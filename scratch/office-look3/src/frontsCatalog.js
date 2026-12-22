@@ -425,6 +425,23 @@ export const FRONTS_GLB={
   },
   "tris": 17204
  },
+ "precinct": {
+  "url": "assets/models/fronts/precinct.glb",
+  "lod": "assets/models/fronts/precinct_lod.glb",
+  "size": [
+   30.2,
+   17.2,
+   19.96
+  ],
+  "anchors": {
+   "origin": [
+    -1.6,
+    0,
+    -0.98
+   ]
+  },
+  "tris": 201386
+ },
  "restroom": {
   "url": "assets/models/fronts/restroom.glb",
   "lod": "assets/models/fronts/restroom_lod.glb",

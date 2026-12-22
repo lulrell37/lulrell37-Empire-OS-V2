@@ -63,6 +63,15 @@ export const USES = {
 // What a tap on each thing offers (owner, 2026-12-13: "tapping the toilet uses the toilet and tapping the shower uses the
 // shower, with no menu… Sims-style pie menus on objects with several actions"). One action = he walks over and does it; more
 // than one = the pie menu. The first one is what the old single-choice menu used to offer.
+// the police precinct (precinct.js): `venue` ones are answered by main.js precinctAct
+Object.assign(USES, {
+  pdesk: { name: 'Front desk', verb: 'At the front desk', venue: true }, pcell: { name: 'Cell door', verb: 'At the cell door', venue: true },
+  pwanted: { name: 'Wanted board', verb: 'Reading the board', venue: true }, pcase: { name: 'Case board', verb: 'Studying the case board', venue: true }, psally: { name: 'Sally port', verb: 'At the sally port', venue: true },
+  preport: { name: 'Report desk', menu: '📝 Give a statement', verb: 'Giving a statement', fx: { social: 6, fun: -3 }, mins: 20, play: { act: 'talk' }, secs: 3.4 },
+  pmug: { name: 'Height wall', menu: '📸 Stand for a photo', verb: 'Standing against the height wall', fx: { fun: 5 }, mins: 2, play: { act: 'lookaround' }, secs: 3 },
+  pvend: { name: 'Snack machine', menu: '🍫 Buy a snack', verb: 'Getting a snack', fx: { hunger: 18 }, mins: 3, play: { act: 'use', then: 'eat' }, secs: 3.4 },
+  plab: { name: 'Lab bench', menu: '🔬 Look through the microscope', verb: 'At the lab bench', fx: { fun: 8 }, mins: 10, play: { act: 'use' }, secs: 3 },
+});
 export const ACTIONS = {
   toilet: ['toilet'], shower: ['shower'], restroom: ['restroom'], food: ['food'], coffee: ['coffee'],
   sink: ['wash', 'brush', 'water', 'mirror', 'speech'], fridge: ['snack', 'quickmeal', 'fdrink', 'getcake'], stove: ['stove', 'cooksnack', 'stovefeast', 'bakecake'],

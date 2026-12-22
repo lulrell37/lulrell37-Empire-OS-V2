@@ -22,7 +22,7 @@ export class Bridges{
           const m=new THREE.Mesh(p.geo,p.mat);m.matrixAutoUpdate=false;m.matrix.copy(p.local);m.castShadow=SHADOWS&&kind==='near'&&!/lamp_glow/.test(p.mat.name);m.receiveShadow=true;g.add(m);}
         g.visible=false;this.group.add(g);b[kind]=g;this.night(this.k);this.apply();})
       .catch(e=>console.warn('bridge model',b.model,kind,e&&e.message));}
-  apply(){for(const b of this.list){const here=!this.areaOf||!this.area||this.areaOf(b.x,b.z-10)===this.area;
+  apply(){for(const b of this.list){const here=!this.areaOf||!this.area||this.area==='suburbs'||this.areaOf(b.x,b.z-10)===this.area;   // both banks see them
       const near=here&&this.cam&&Math.hypot(b.x-this.cam[0],b.z-this.cam[1])<NEAR;
       if(here){this.load(b,'far');if(near)this.load(b,'near');}
       const kind=!here?null:near&&b.near?'near':b.far?'far':b.near?'near':null;b.kind=kind;

@@ -31,11 +31,12 @@ await E('window.__game.pause(true);localStorage.clear();1');
     return {driving:d.driving,pk,shown:g.figs.tarell.visible,mesh:d.meshes.tarell.visible,dist:Math.hypot(g.P.x-pk.x,g.P.z-pk.z),pad:document.getElementById('drivePad').style.display}`);
   ok(!r.driving&&r.shown&&r.mesh&&r.dist<4&&r.pad==='none','Get out: parked where it is, he is beside it, the pedals go');}
 {const r=await J(`await go('suburbs');const vis=g.drive.meshes.tarell.visible;return {vis,area:g.area}`);ok(r.area==='suburbs'&&!r.vis,'in another area his parked car is not drawn');}
-{const r=await J(`g.drive.toggle();await steps(2);const pulled=g.drive.driving;const a=g.drive.car&&g.areaAt(g.drive.car.x,g.drive.car.z);g.drive.toggle();return {pulled,a}`);ok(r.pulled&&r.a==='suburbs','in the suburbs: the car pulls up there for him');}
+{const r=await J(`g.drive.toggle();for(let i=0;i<40&&!g.drive.driving;i++)await steps(5);const pulled=g.drive.driving;const a=g.drive.car&&g.areaAt(g.drive.car.x,g.drive.car.z);g.drive.toggle();return {pulled,a}`);ok(r.pulled&&r.a==='suburbs','in the suburbs: the car is dropped at the kerb there and he walks to it and gets in');}
 {const r=await J(`g.setMode('home');await steps(1);g.drive.toggle();return {driving:g.drive.driving}`);ok(!r.driving,'indoors there is no car');}
 
 // ---- a patrol with Batman
-{const r=await J(`await go('wayne');const bm=g.places.byId('batman');g.talkToActor(bm);for(let i=0;i<200&&!g.dlg;i++){g.step(.1);if(i%10==9)await wait(5);}const o=dl();return {o}`);
+{const r=await J(`await go('wayne');g.walkTo(2260,-166);for(let i=0;i<400;i++){g.step(1/15);if(i%10===9)await wait(5);const k=[...document.querySelectorAll('#dlg button')].find(q=>/Knock/.test(q.textContent));if(k)k.click();if(g.knock().state('wayne').in)break;}   // knock first: he opens the door
+  for(let i=0;i<40;i++){g.step(.1);if(i%10===9)await wait(5);}const bm=g.places.byId('batman');g.talkToActor(bm);for(let i=0;i<200&&!(g.dlg&&(dl()||[]).some(x=>/patrol/.test(x)));i++){g.step(.1);if(i%10==9)await wait(5);}const o=dl();return {o}`);
   ok(r.o&&r.o.some(x=>/patrol with Batman/.test(x))&&/Goodbye/.test(r.o.at(-1)),'Batman at Wayne Manor: "Go on patrol with Batman" is in his dialogue: '+(r.o||[]).join(' / '));}
 {const r=await J(`click('patrol with Batman');for(let i=0;i<120&&!(g.side.patrol&&g.side.patrol.call);i++){g.step(.1);await wait(40);}const p=g.side.patrol;
     const hb=document.getElementById('patrolHud').getBoundingClientRect(),tb=document.getElementById('top').getBoundingClientRect();return {below:hb.top>=tb.bottom,area:g.area,state:p&&p.state,call:p&&p.call&&{x:p.call.x,z:p.call.z,label:p.call.crime.label},bat:g.side.bat&&g.side.bat.visible,hud:document.getElementById('patrolHud').textContent}`);

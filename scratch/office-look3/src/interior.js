@@ -75,6 +75,8 @@ const CROWN=(()=>{const p=[[0,-.092],[.006,-.092],[.006,-.084]];for(let i=0;i<=8
 const CASE=[[0,0],[0,.012],[.006,.016],[.012,.016],[.016,.012],[.05,.014],[.062,.022],[.07,.022],[.07,0]];
 // panel moulding round a door's recessed panel (x = out over the stile, y = out of the leaf)
 const BOLECTION=[[0,0],[.0,.004],[.006,.009],[.014,.009],[.02,.004],[.022,0]];
+// chair rail: a rounded nosing over a small cove (x = out of the wall, y = up)
+const DADO=1.12,RAILP=[[0,0],[.006,0],[.01,.01],[.02,.018],[.026,.028],[.026,.04],[.02,.05],[.008,.056],[0,.058]];
 // window stool (the inside sill): x = into the room, y = up
 const STOOL=[[-.02,-.025],[.055,-.025],[.062,-.019],[.064,-.009],[.06,0],[-.02,0]];
 const roundProf=(r,seg=10)=>{const p=[];for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2;p.push([Math.cos(a)*r,Math.sin(a)*r]);}return p;};
@@ -98,7 +100,10 @@ const MATDEF={
 const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughness:.5},1.1],walnut:['walnut',{},1.6],parquet:['parquet',{},2.4],
   marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],
   carpet:['carpet',{roughness:1},1.2],carpetw:['carpetw',{roughness:1},1.2],tile:['bathtile',{roughness:.3},1.2],porcelain:['porcelain',{roughness:.25},1.8],terrazzo:['terrazzo',{roughness:.3},2.4],
-  epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
+  epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3],
+  // public buildings: grey-green station terrazzo, hard-wearing blue carpet, sealed dark concrete
+  publictile:['bathtile',{roughness:.4,color:0x8d979a},1.2],publicporcelain:['porcelain',{roughness:.38,color:0x8b9094},1.8],
+  station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
 function matFor(k){if(matCache[k])return matCache[k];let m;
   if(k.startsWith('floor:')){const [name,o]=FLOORDEF[k.slice(6)]||FLOORDEF.oak;m=surface(name,{...o});}
@@ -155,7 +160,10 @@ export function buildInterior(scene,plan,o={}){
         continue;}
       const opens=[...(W.open||[])].sort((p,q)=>p.at-q.at);
       // solid stretches between the openings, then the parts above and below each opening
-      const seg=(s0,s1,y0,y1)=>{if(s1-s0<.005||y1-y0<.005)return;wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,s0===0,s1===L);};
+      // a public room's dado (r.dado): the lower DADO metres in its own colour, under a chair rail
+      const dL=RL&&RL.dado?hex(RL.dado):null,dR=RR&&RR.dado?hex(RR.dado):null;
+      const seg=(s0,s1,y0,y1)=>{if(s1-s0<.005||y1-y0<.005)return;if((dL||dR)&&y0<DADO){const m=Math.min(y1,DADO);wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,m,dL||colL,dR||colR,s0===0,s1===L);if(y1-m<.005)return;y0=m;}
+        wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,s0===0,s1===L);};
       let cur=0;for(const op of opens){const w=op.w||.9,s0=op.at-w/2,s1=op.at+w/2;seg(cur,s0,0,hgt);
         const top=op.kind==='window'?(op.h||2.2):Math.min(hgt,op.h||(op.kind==='elevator'?2.3:2.1));if(op.kind!=='pass')seg(s0,s1,top,hgt);else seg(s0,s1,Math.min(hgt,op.h||2.4),hgt);
         if(op.kind==='window')seg(s0,s1,0,op.sill||.9);cur=s1;}
@@ -168,6 +176,8 @@ export function buildInterior(scene,plan,o={}){
       if(!W.half&&!W.bare){const runs=[];cur=0;for(const op of opens){if(op.kind==='window')continue;const w=op.w||.9,ex=op.kind==='door'?.07:op.kind==='elevator'?.11:0;runs.push([cur,op.at-w/2-ex]);cur=op.at+w/2+ex;}runs.push([cur,L]);
         for(const side of[1,-1]){const col=side>0?colL:colR,R=side>0?RL:RR;if(!R)continue;const N=[nx*side,0,nz*side];
           for(const [s0,s1] of runs)if(s1-s0>.02){g.sweep('trim',P(s0-.02,0,side),P(s1+.02,0,side),N,[0,1,0],BASE,{col:hex(R.trim||'#f6f3ec')});}
+          if(R.dado){const cut=[];let c=0;for(const op of opens){if(op.kind==='window'&&(op.sill||.9)>=DADO)continue;const w=op.w||.9,ex=op.kind==='window'?.08:op.kind==='door'?.07:0;cut.push([c,op.at-w/2-ex]);c=op.at+w/2+ex;}cut.push([c,L]);
+            for(const [s0,s1] of cut)if(s1-s0>.02)g.sweep('trim',P(s0-.01,DADO-.03,side),P(s1+.01,DADO-.03,side),N,[0,1,0],RAILP,{col:hex(R.rail||R.trim||'#f6f3ec')});}
           if(R.crown!==false)g.sweep('trim',P(-.08,H,side),P(L+.08,H,side),N,[0,1,0],CROWN,{col:hex(R.trim||'#f6f3ec')});}}
       // openings: jamb linings, architraves, doors, windows
       for(const op of opens){const w=op.w||.9;

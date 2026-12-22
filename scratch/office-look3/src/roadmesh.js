@@ -53,7 +53,7 @@ export function grassGeometry(net,boxes,{size=4000,near=1200,cell=100,tile=4,dra
     for(let x=x0;x<x1-1;x+=400)for(let z=z0;z<z1-1;z+=400)fillPolys(b,[rect(x,z,Math.min(x1,x+400),Math.min(z1,z+400))],0,tile,W);
   if(drape)drape(b);return b.geo();}
 // cityLand: [x0,z0,x1,z1] paved land (raised); suburb: [x0,z0,x1,z1] lawn area (kerb + sidewalk strips, land not raised)
-export function roadMeshes(net,{cityLand,suburb}){
+export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
   const out={asphalt:new Batch(),paint:new Batch(),land:new Batch(),lawn:new Batch(),kerb:new Batch(),medianTop:new Batch(),walk:new Batch(),shoulder:new Batch(),
     palms:[],lamps:[],signals:[],crossings:[],stops:[]};
   // asphalt: the union of everything (the bridge stretch is the bridge deck's)
@@ -64,7 +64,8 @@ export function roadMeshes(net,{cityLand,suburb}){
   fillPolys(out.land,land,LAND_Y,3,LAND);
   // the suburb lawn: its box minus the roads, so grass never lies on the asphalt (before 2026-12-18 one flat lawn at the asphalt's
   // own height covered the whole suburb and won the depth fight on long stretches: grass with lane paint on it)
-  if(suburb){const S=suburb,sr=[[[S[0],S[1]],[S[2],S[1]],[S[2],S[3]],[S[0],S[3]],[S[0],S[1]]]];fillPolys(out.lawn,polygonClipping.difference(sr,net.road),.03,4,col('#ffffff'));}
+  // cut at z 100, the line between the city's area and the suburbs': a triangle across it would be drawn on one side only, a pale sliver on the other
+  if(suburb)for(const [z0,z1] of [[suburb[1],100],[100,suburb[3]]]){const S=suburb,sr=[[[S[0],z0],[S[2],z0],[S[2],z1],[S[0],z1],[S[0],z0]]];fillPolys(out.lawn,polygonClipping.difference(sr,net.road,...bridges.map(([a,b])=>[[[a,S[1]],[b,S[1]],[b,100],[a,100],[a,S[1]]]])),.03,4,col('#ffffff'));}
   const onBox=(p,B)=>Math.abs(p[0]-B[0])<.01||Math.abs(p[0]-B[2])<.01||Math.abs(p[1]-B[1])<.01||Math.abs(p[1]-B[3])<.01;
   for(const poly of land)for(const ring of poly)for(let i=0;i<ring.length-1;i++){const a=ring[i],c=ring[i+1];if(onBox(a,C)&&onBox(c,C))continue;
     const d=sub(c,a),L=Math.hypot(d[0],d[1]);if(L<1e-3)continue;const t=mul(d,1/L),road=[t[1],-t[0]],inn=[-t[1],t[0]];
@@ -78,6 +79,9 @@ export function roadMeshes(net,{cityLand,suburb}){
     if(t.style==='country'){strip(out.paint,L,s0,s1,-.08,.08,PAINT_Y,YELLOW,[3,6]);for(const sd of [1,-1]){strip(out.paint,L,s0,s1,sd*(e.hw-.35),sd*(e.hw-.2),PAINT_Y,WHITE);
         strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.005,GRAVEL,null,2);}
       for(let s=s0+20;s<s1-10;s+=34)for(const sd of [1,-1])lampSpot(e,s,sd,e.hw+1.4);continue;}
+    if(t.style==='highway'){for(const sd of [1,-1]){strip(out.paint,L,s0,s1,sd*(m2+.29),sd*(m2+.41),PAINT_Y,YELLOW);strip(out.paint,L,s0,s1,sd*(m2+t.lw-.06),sd*(m2+t.lw+.06),PAINT_Y,WHITE,[3,9]);strip(out.paint,L,s0,s1,sd*(e.hw-.42),sd*(e.hw-.28),PAINT_Y,WHITE);
+        strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.005,GRAVEL,null,2);for(let s=s0+18;s<s1;s+=36)lampSpot(e,s,sd,e.hw+t.shoulder-.2);}
+      medianKerb(e,s0+4,s1,.3,1);medianKerb(e,s0+4,s1,-.3,-1);strip(out.medianTop,L,s0+4,s1,-.3,.3,LAND_Y,KERBTOP,null,3);continue;}
     if(t.style==='estate'){// Empire Hills' private roads: no paint, a granite-sett edge each side, a lamp every 38 m on alternate sides
       for(const sd of [1,-1])strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.004,SETT,null,1);
       let side=1;for(let s=s0+14;s<s1-8;s+=38){lampSpot(e,s,side,e.hw+t.shoulder+.6);side=-side;}continue;}

@@ -19,6 +19,8 @@ export const TYPES={
   ave2:   {lanes:1,lw:3.4,park:2.4,median:0,  walk:4, speed:11,style:'city', name:'street'},
   res:    {lanes:1,lw:3.2,park:2.2,median:0,  walk:1.8,verge:1.4,speed:9,style:'suburb',name:'residential street'},
   country:{lanes:1,lw:3.4,park:0,  median:0,  walk:0, shoulder:1.2,speed:15,style:'country',name:'country road'},
+  // out of downtown toward the highways (highways.js carries them on): two lanes each way, a barrier between, a hard gravel shoulder
+  highway:{lanes:2,lw:3.6,park:0,  median:1.6,walk:0, shoulder:2.2,speed:19,style:'highway',name:'highway'},
   // Empire Hills' private roads (NEIGHBORHOODS.md: "private winding 6-7 m roads, no curbs"): no lane paint, a cobble edge, slow
   estate: {lanes:1,lw:3.2,park:0,  median:0,  walk:0, shoulder:.7, speed:9, style:'estate', name:'private road'},
 };
@@ -45,6 +47,7 @@ node('PE2',138,166);node('PE3',170,192,{bulb:9});
 node('S2',-4,216);node('RW0',-60,227);node('RW1',-118,205);node('RW2',-170,232,{bulb:9});node('RE0',58,210);node('RE1',116,236);node('RE2',168,212,{bulb:9});
 node('S3',6,281);node('TW0',-76,292);node('TW1',-150,270,{bulb:9});node('TE0',72,276);node('TE1',150,296);node('S4',2,326);
 // the country road east to the estates (the chapel, Wayne Manor, the mansion) and Latveria's border
+node('NH',46,-398);node('CH',-92,-398);   // where highways.js takes over (Northern Highway, Chapel Lane)
 node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills moved north-west (2026-12-22), the roads between places are stage 3
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
@@ -71,6 +74,8 @@ export const ROADS=[
   ['Westway','res',['PW1',[-132,178],'RW1',[-100,252],'TW0']],
   ['Eastway','res',['PE2',[122,198],'RE1',[128,268],'TE1']],
   ['Estate Road','country',['E3','X0']],
+  ['Northern Highway','highway',['N1',[4,-232],[24,-320],'NH']],
+  ['Chapel Lane','country',['N0',[-50,-232],[-60,-320],'CH']],
   ['Valley Road','country',HP(['X1','HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL'])],
   ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[414,-292],[384,-306],[352,-320],[332,-346],[336,-380],'HT'])],
   ['Summit Lane','estate',HP(['HJ',[371,-204],[382,-238],[410,-256],'HK'])],
@@ -129,10 +134,11 @@ export function buildNet(){
       if(end==='a')e.s0=Math.min(d,e.line.len*.45);else e.s1=Math.max(e.line.len-d,e.line.len*.55);}}
   // edge polygons: the asphalt from s0 to s1 (the bridge stretch excluded)
   const polys=[],pieces=[];
-  for(const e of edges){const ss=e.line.range(e.s0,e.s1,1.5);let L=[],R=[];
+  for(const e of edges){const ss=e.line.range(e.s0,e.s1,1.5);let L=[],R=[],wasIn=false;
     const flush=()=>{if(L.length>1){const poly=[...L,...R.reverse()];poly.push(poly[0]);polys.push([poly]);pieces.push({e,L:L.slice(),R:R.slice().reverse()});}L=[];R=[];};
     for(const s of ss){const p=e.line.at(s),n=left(e.line.tan(s));
-      if(Math.abs(p[0])<8&&p[1]>BRIDGE_Z[0]&&p[1]<BRIDGE_Z[1]){flush();continue;}
+      if(Math.abs(p[0])<8&&p[1]>BRIDGE_Z[0]&&p[1]<BRIDGE_Z[1]){if(L.length){L.push([L[L.length-1][0],BRIDGE_Z[0]+.1]);R.push([R[R.length-1][0],BRIDGE_Z[0]+.1]);}flush();wasIn=true;continue;}
+      if(wasIn){wasIn=false;L.push([p[0]+n[0]*e.hw,BRIDGE_Z[1]-.1]);R.push([p[0]-n[0]*e.hw,BRIDGE_Z[1]-.1]);}   // the asphalt meets the bridge deck (a metre of grass showed between them)
       L.push(add(p,mul(n,e.hw)));R.push(sub(p,mul(n,e.hw)));}
     flush();}
   // intersection patches with rounded kerb returns

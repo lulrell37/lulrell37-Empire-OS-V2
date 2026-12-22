@@ -22,7 +22,7 @@ export function walls(rooms,opens){const out=[],at=(x,z)=>rooms.find(r=>x>r.x0&&
 
 // ---- furniture. A set is laid out against a wall: (x,z) = the point on the wall, face = the way it looks into the room (n/s/e/w).
 // Local: lx along the wall (to the right when you stand facing the wall's front… its own +x), lz out from the wall.
-class Floor{constructor(i,[hx,z0,z1]){this.ext=[hx,z0,z1];this.i=i;this.items=[];this.blocks=[];this.uses=[];this.keep=[];}
+export class Floor{constructor(i,[hx,z0,z1]){this.ext=[hx,z0,z1];this.i=i;this.items=[];this.blocks=[];this.uses=[];this.keep=[];}
   put(key,x,z,yaw=0,y=0,fit){this.items.push({key,x:r3(x),z:r3(z),yaw,y,fit});}
   block(x0,z0,x1,z1){this.blocks.push([Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1)]);}
   off(x,z,face){const [hx,z0,z1]=this.ext,out=face==='e'||face==='w'?Math.abs(Math.abs(x)-hx)<.01:Math.abs(z-z0)<.01||Math.abs(z-z1)<.01,o=out?.13:.075;return [x+(face==='e'?o:face==='w'?-o:0),z+(face==='s'?o:face==='n'?-o:0)];}

@@ -691,6 +691,19 @@ export class Sim {
     const text = this.note(`${d.label.split(' ')[0]} Got away with $${take}. Street rep ${Math.round(st.rep)}, heat ${Math.round(st.heat)}.`, who);
     this.check(); this.save(); return { ok: true, take, text };
   }
+  // sit out the sentence in the cell (the precinct's "Do the time"): out at once, but hungry, tired and unwashed
+  serve(who = this.me) {
+    if (!this.inJail(who)) return { ok: false, hours: 0, text: 'Not in jail.' };
+    const st = this.street(who), hours = Math.max(1, Math.ceil((st.jailUntil - this.now()) / 36e5)); st.jailUntil = 0; st.heat = Math.max(0, st.heat - 4 * hours);
+    this.life.fill({ hunger: -Math.min(60, hours * 6), hygiene: -Math.min(60, hours * 6), fun: -Math.min(70, hours * 8), social: -Math.min(40, hours * 4) });
+    this.save(); return { ok: true, hours, text: this.note(`🔓 ${this.name(who)} did ${hours} hours and is out.`, who) };
+  }
+  // the front desk: settle what is owed and the police ease off ($10 a point of heat)
+  payFines(who = this.me) {
+    const st = this.street(who), cost = Math.round(st.heat) * 10; if (cost < 10) return { ok: false, text: 'Nothing owed.' };
+    if (!this.spend(who, cost)) return { ok: false, text: `You owe $${cost}; you have $${this.cash(who)}.` };
+    st.heat = 0; this.save(); return { ok: true, text: this.note(`Fines paid ($${cost}). The police ease off.`, who) };
+  }
   bail(who = this.me) {
     if (!this.inJail(who)) return { ok: false, text: 'Not in jail.' };
     const st = this.street(who), hours = Math.ceil((st.jailUntil - this.now()) / 36e5), cost = 150 * hours;

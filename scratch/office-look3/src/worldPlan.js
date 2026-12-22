@@ -102,7 +102,7 @@ export const PINS = [
   { name: 'Empire Tower', x: 25, z: -9, state: 'built', icon: '🏢' },
   { name: 'The Studio', x: -25, z: -6, state: 'built', icon: '🎬' },
   { name: 'Your penthouse', x: 75, z: -64, state: 'built', icon: '🏠' },
-  { name: 'Police Precinct', x: -140, z: -150, state: 'planned', icon: '🚓' },
+  { name: 'Police Precinct', x: -134, z: -130, state: 'built', icon: '🚓' },
   { name: 'Empire General Hospital', x: 70, z: -410, state: 'planned', icon: '🏥' },
   { name: 'The park', x: -57, z: 110, state: 'built', icon: '🌳' },
   { name: 'Your house', x: 64, z: 133, state: 'built', icon: '🏡' },

@@ -51,6 +51,24 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   light on the ground at night (`src/lampPools.js`, city and Latveria).
 - NEXT: roads / river / bridges (stage 3): the river winds outside the city reach (worldPlan.js WATER.river), then the Beltway and highways.
 
+## Done 2026-12-22, later: river + highways, and the police precinct (first of the walk-in public buildings)
+- **River and roads:** `src/river.js` (the river winding outside the city to the sea, banks, rocks), `src/highways.js` (the Beltway and the highways
+  out to the world plan's places). `node test-drive-across.mjs`, `test-street.mjs`, `test-traffic.mjs`.
+- **Police precinct DONE**, on the corner of Brickell Street (`-134,-130`, turned -0.4): outside `tools/city/civic.py` (limestone, bronze windows, blue
+  globes, sally port, radio mast); inside `src/precinct.js` (2 floors, 21 rooms) with 30 pieces of furniture from `tools/interiors/police.py`.
+  Front desk (what they have on you, fines, bail), wanted and case boards, height wall, lab, snack machine. An arrest now puts him in a cell: pay bail at
+  the cell door or do the time (`main.js` toCell / jailMenu, `sim.js` serve / payFines).
+- **The pattern for every public building** (hospital, schools, airport, mall…): 1) the plan in its own file, listed in `src/venuePlans.js`,
+  proved by `node test-venues.mjs`; 2) its lot, door, walk blocks and lights in `src/venueSites.js`; 3) the exterior in `tools/city/civic.py`
+  (`Wall`, `Stones`, `boxwood`, `bake`: one mesh, under a minute); 4) furniture script, then **copy the GLBs into this folder's
+  `assets/models/interior/`** and add `LIB` lines in `estateCatalog.js` with the catalog's widths; 5) USES in `amenities.js` with `venue: true`
+  for what main.js answers; 6) `node gen-fronts-catalog.mjs`, `node add-models.mjs fronts interior`, `node js-build.mjs dist/city`;
+  7) a played test like `test-precinct.mjs`. `src/venues.js` builds the inside at 2700,2000 when he goes in and takes it down after.
+  Rooms take `dado` (two-tone wall with a chair rail); public floors `station`, `navycarpet`, `sealed`, `publictile`, `publicporcelain`.
+- NEXT: Empire General hospital, then the schools, airport, Westgate Mall, university, port and factories, Lakeside, Fort Empire, the beach.
+- Seen, for later: two dark slabs at the kerb by the north junctions N0/N1; Wayne Manor's hedges and lamp posts are plain blocks; the far skyline
+  towers are plain boxes; street palms' fronds go blocky up close.
+
 ## Build order (owner, 2026-12-22, his words: "do new places 1-5, Latveria, Gotham, Savagelands, then #3")
 The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:
 1. DONE 2026-12-22: the in-game map IS the plan (`src/planArt.js` draws it, `src/worldMap.js` shows it; tap a built place = travel, a

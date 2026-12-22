@@ -60,10 +60,14 @@ export function splitGeometry(geo,matrixWorld){const pos=geo.attributes.position
   const idx=geo.index,n=idx?idx.count:pos.count,buckets=new Map();
   // fast path (most batches sit at the origin, unscaled): read the arrays straight; otherwise transform each corner
   const e=matrixWorld.elements,plain=!pos.isInterleavedBufferAttribute&&pos.itemSize===3&&matrixWorld.equals(_I),P=pos.array,I=idx&&idx.array;
-  for(let t=0;t<n;t+=3){let x=0,z=0;
-    if(plain){for(let k=0;k<3;k++){const i=(I?I[t+k]:t+k)*3;x+=P[i];z+=P[i+2];}}
-    else for(let k=0;k<3;k++){const i=idx?idx.getX(t+k):t+k;_v.fromBufferAttribute(pos,i).applyMatrix4(matrixWorld);x+=_v.x;z+=_v.z;}
-    const a=areaAt(x/3,z/3);let L=buckets.get(a);if(!L)buckets.set(a,L=[]);L.push(t);}
+  // a triangle across a border goes to both sides: given to one only, the other showed a gap (the road at the bridge's foot, a pale sliver
+  // in the lawn, 2026-12-22)
+  const X=[0,0,0],Z=[0,0,0],put=(a,t)=>{let L=buckets.get(a);if(!L)buckets.set(a,L=[]);if(L[L.length-1]!==t)L.push(t);};
+  for(let t=0;t<n;t+=3){
+    if(plain){for(let k=0;k<3;k++){const i=(I?I[t+k]:t+k)*3;X[k]=P[i];Z[k]=P[i+2];}}
+    else for(let k=0;k<3;k++){const i=idx?idx.getX(t+k):t+k;_v.fromBufferAttribute(pos,i).applyMatrix4(matrixWorld);X[k]=_v.x;Z[k]=_v.z;}
+    const cx=(X[0]+X[1]+X[2])/3,cz=(Z[0]+Z[1]+Z[2])/3;put(areaAt(cx,cz),t);
+    for(let k=0;k<3;k++){const a=areaAt(X[k]+(cx-X[k])*.02,Z[k]+(cz-Z[k])*.02);if(a!=null)put(a,t);}}
   if(buckets.size<2)return new Map([[buckets.keys().next().value??null,geo]]);
   const out=new Map();
   for(const [a,tris] of buckets){const remap=new Map(),newIdx=[];
@@ -83,7 +87,7 @@ export class AreaSplit{
   areaOf(o){o.updateWorldMatrix(true,true);if(o.isSprite||o.isLight||(!o.isMesh&&!o.children.length)){o.getWorldPosition(_v);return areaAt(_v.x,_v.z);}
     _b.setFromObject(o,true);if(_b.isEmpty()){o.getWorldPosition(_v);return areaAt(_v.x,_v.z);}return boxArea(_b);}
   // move one direct child of parent into its area's subgroup (splitting it if it spans areas); null area = stays shared
-  route(parent,o){if(o.userData.isAreaSub||o.userData.areaShared)return;const a=o.userData.areaFixed||this.areaOf(o);
+  route(parent,o){if(o.userData.isAreaSub||o.userData.areaShared)return;const a=o.userData.areaFixed||(o.userData.areaSplit?'mixed':this.areaOf(o));
     if(a==='mixed'){
       if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh){const parts=splitGeometry(o.geometry,o.matrixWorld);
         if(parts&&parts.size>1){this.stats.split++;let keep=null,most=-1;for(const [k,g] of parts){const c=g.index?g.index.count:0;if(c>most){most=c;keep=k;}}

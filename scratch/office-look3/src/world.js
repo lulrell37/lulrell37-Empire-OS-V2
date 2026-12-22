@@ -13,8 +13,8 @@ const CITY_LAND=[-200,-200,200,77.4],SUBURB_LAND=[-200,94.6,200,330];
 import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
-import {Neighborhood} from './houses.js';
-import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
+import {Neighborhood} from './houses.js';import {venueLots} from './venueSites.js';
+import {buildHighways,wayDist} from './highways.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -87,7 +87,7 @@ export function buildWorld(scene,mobile,quality=1){
   // (fronts.js gatehouse + its hinged arm gate_boom) faces the cars coming up from HG
   {const e=net.edges.find(q=>q.name==='Empire Hills Drive'&&q.a==='HG');if(e){const sg=e.s0+16,p=e.line.at(sg),t=e.line.tan(sg);
     out.gate={x:p[0],z:p[1],y:hillY(p[0],p[1]),yaw:Math.atan2(-t[0],-t[1])};setGate(out.gate);}}
-  const RM=roadMeshes(net,{cityLand:CITY_LAND,suburb:SUBURB_LAND});
+  const RM=roadMeshes(net,{cityLand:CITY_LAND,suburb:SUBURB_LAND,bridges:BRIDGES.map(b=>[b.x-b.hw,b.x+b.hw])});
   // the road surface, its edging and paint lie on the hills (the grass under them is draped too: it is never cut there)
   drapeBatch(RM.asphalt,{lift:.03});drapeBatch(RM.paint,{lift:.035});drapeBatch(RM.shoulder,{lift:.025});out.street=RM;S.lawn=RM.lawn;
   // palms (the Miami look): royal palms in rows down the boulevard medians, coconut palms on the roundabout islands and along the
@@ -199,6 +199,8 @@ export function buildWorld(scene,mobile,quality=1){
       if(Math.abs(a)<=l.w/2+pad&&Math.abs(b)<=l.d/2+pad)nav.block(x-.01,z-.01,x+.01,z+.01,0);}}
   const occ=makeOcc();out.occ=occ;
   for(const [a,b,c,d] of [[6,-44,44,-6],[-44,-44,-6,-6],[56,-94,94,-56]])reserve(occ,a,b,c,d);
+  // the public buildings' own lots (venues.js), turned with the street
+  for(const l of venueLots()){const c=Math.cos(l.yaw),s=Math.sin(l.yaw);for(let a=-l.w/2;a<=l.w/2;a+=.5)for(let b=-l.d/2;b<=l.d/2;b+=.5){const x=l.cx+a*c+b*s,z=l.cz-a*s+b*c;reserve(occ,x-.1,z-.1,x+.1,z+.1);}}
   // the waterfront (south of Bayshore Boulevard) stays open: the promenade, the beach and the marina go there
   for(let x=-200;x<200;x+=1){let zb=1e9;for(const e of net.edges)if(e.name==='Bayshore Boulevard'||e.name==='Ring Road'||(e.name==='Empire Avenue'&&e.a==='R0')){for(const p of e.line.p)if(p[1]>25&&Math.abs(p[0]-x)<1.2)zb=Math.min(zb,p[1]);}if(zb<1e9)reserve(occ,x,zb,x+1,80);}
   const rank={blvd:0,ring:1,ave4:2,ave2:3,res:4};const cityE=net.edges.filter(e=>e.t.style==='city').sort((p,q)=>rank[p.type]-rank[q.type]);
@@ -214,12 +216,16 @@ export function buildWorld(scene,mobile,quality=1){
 
   // ---------- river, banks, bridges ----------
   const wcv=cv(256,256),wg=wcv[1],wr=rng(3);wg.fillStyle='#2f6f93';wg.fillRect(0,0,256,256);for(let i=0;i<260;i++){wg.strokeStyle=`rgba(190,230,255,${.1+wr()*.25})`;wg.lineWidth=1+wr()*2;const x=wr()*256,y=wr()*256;wg.beginPath();wg.moveTo(x,y);wg.lineTo(x+14+wr()*30,y+(wr()-.5)*4);wg.stroke();}
-  const wt=CT(wcv[0],8);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(220,5);
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(4000,RIVER.z1-RIVER.z0),new THREE.MeshStandardMaterial({map:wt,color:0xbfe0f4,roughness:.12,metalness:.55,envMapIntensity:1.4}));
-  water.rotation.x=-Math.PI/2;water.position.set(0,-.02,(RIVER.z0+RIVER.z1)/2);scene.add(water);out.water=wt;
-  {const wall=(x0,x1,z)=>{if(x1-x0>.1)sideBox(flat,flat,x0,z,x1,z+.6,-.5,.35,col('#8d8a84'),col('#8d8a84'),1e9,1e9);};wall(-2000,2000,RIVER.z1);
-    let x=-2000;for(const r of out.beach.filter(r=>r.shore)){wall(x,r.x0,RIVER.z0-.6);x=r.x1;}wall(x,2000,RIVER.z0-.6);}   // the bank is open where the beach meets the water
-  flat.quad([-2000,-.4,RIVER.z1],[2000,-.4,RIVER.z1],[2000,-.4,RIVER.z0],[-2000,-.4,RIVER.z0],0,1,0,0,0,1,1,col('#1a3a50'));
+  const wt=CT(wcv[0],8);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(REACH*2/18,5);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(REACH*2,RIVER.z1-RIVER.z0),new THREE.MeshStandardMaterial({map:wt,color:0xbfe0f4,roughness:.12,metalness:.55,envMapIntensity:1.4}));
+  water.rotation.x=-Math.PI/2;water.position.set(0,-.02,(RIVER.z0+RIVER.z1)/2);water.name='river-reach';water.userData.areaShared=true;scene.add(water);out.water=wt;out.river=buildRiver(scene,wt,water.material,(x,z)=>wayDist(x,z,null,9)<6);out.highways=buildHighways(scene);   // past the built-up reach it winds (river.js)
+  // the quay walls and the water belong to both sides: the suburbs look out on the same river (2026-12-22; from there it was only grass)
+  {const Q=new Batch(),stone=col('#cfcabf'),wall=(x0,x1,z)=>{if(x1-x0>.1)sideBox(Q,Q,x0,z,x1,z+.6,-.5,.35,stone,stone,2.4,2.4);};wall(-REACH,REACH,RIVER.z1);
+    let x=-REACH;for(const r of out.beach.filter(r=>r.shore)){wall(x,r.x0,RIVER.z0-.6);x=r.x1;}wall(x,REACH,RIVER.z0-.6);
+    const q=new THREE.Mesh(Q.geo(),surface('concrete',{envMapIntensity:.3}));q.name='quay';q.receiveShadow=true;q.userData.areaShared=true;scene.add(q);
+    const V=new Batch();{let x=-REACH;for(const [a,b] of [...BRIDGES.map(b=>[b.x-b.hw-.1,b.x+b.hw+.1]).sort((p,q)=>p[0]-q[0]),[REACH,REACH]]){fillPolys(V,[[[[x,94.5],[a,94.5],[a,100],[x,100],[x,94.5]]]],.03,4,col('#ffffff'));x=b;}}   // not across the bridges' landings
+    const v=new THREE.Mesh(V.geo(),surface('lawn',{color:0xe2ecd2}));v.name='river-verge';v.receiveShadow=true;v.userData.areaFixed='suburbs';scene.add(v);}   // the bank is open where the beach meets the water
+  flat.quad([-REACH,-.4,RIVER.z1],[REACH,-.4,RIVER.z1],[REACH,-.4,RIVER.z0],[-REACH,-.4,RIVER.z0],0,1,0,0,0,1,1,col('#1a3a50'));
   nav.block(-172,RIVER.z0-.6,172,RIVER.z1+.6,0);
   nav.block(MARINA.dockX0+.5,MARINA.z0,MARINA.dockX1-.5,RIVER.z0+2.2,1);   // the docks are walkable (marina.js)
   const steel=col('#c7ccd2'),deck=col('#6d6d6a'),paint=col('#d9a441');
@@ -227,7 +233,7 @@ export function buildWorld(scene,mobile,quality=1){
   for(const br of BRIDGES){const hw=br.hw-.45;nav.block(br.x-hw,RIVER.z0-.6,br.x+hw,RIVER.z1+.6,1);}
   function roofB(){return B.roof;}
   // ---------- park + playground (west of main road, south bank) ----------
-  const P={x0:-92,x1:-14,z0:104,z1:146};flat.quad([P.x0,.03,P.z1],[P.x1,.03,P.z1],[P.x1,.03,P.z0],[P.x0,.03,P.z0],0,1,0,0,0,1,1,col('#88b866'));
+  const P={x0:-92,x1:-14,z0:104,z1:146};   // the suburb's lawn is its grass (a flat green sheet lay in it and flickered)
   const path=col('#d9cdb0');flat.quad([-60,.05,P.z1],[-54,.05,P.z1],[-54,.05,P.z0-6],[-60,.05,P.z0-6],0,1,0,0,0,1,1,path);flat.quad([P.x0,.05,125],[P.x1,.05,125],[P.x1,.05,121],[P.x0,.05,121],0,1,0,0,0,1,1,path);
   for(let i=0;i<34;i++){const x=P.x0+3+R()*(P.x1-P.x0-6),z=P.z0+3+R()*(P.z1-P.z0-6);if(Math.abs(x+57)<5||Math.abs(z-123)<4||(x>-50&&x<-24&&z>108&&z<138))continue;if(Math.hypot(x+75.3,z-109.6)<6||Math.hypot(x+66.3,z-127.6)<5)continue;/* park restroom + food truck (amenities.js) */(R()<.5?leafy:conifer)(B.roof,x,z,.9+R()*.5,col(pick(['#4f8a42','#5b9b4a','#3f7a3a','#6aa650'])));nav.block(x-.5,z-.5,x+.5,z+.5,0);}
   // playground at (-37,123)
@@ -289,6 +295,7 @@ export function buildWorld(scene,mobile,quality=1){
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
       if(Math.abs(x)<200&&z>-200&&z<320)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
       if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
+      if(riverDist(x,z)<34||wayDist(x,z,null,40)<26||(Math.abs(x)<130&&z>-420&&z<-190))continue;   // not in the river, on a highway, or in the way out of downtown
       if(R()>.92*farN)continue;
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
       H+=near*(70+R()*100)+Math.max(0,1-r/700)*(R()*45);
@@ -300,6 +307,8 @@ export function buildWorld(scene,mobile,quality=1){
   // ---------- ground ----------
   const gGeo=grassGeometry(net,[CITY_LAND,SUBURB_LAND],{drape:b=>drapeBatch(b,{maxEdge:3})});
   const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
+  // under the city and the suburbs too, well below: the neighbour's ground isn't drawn from here, and past the hills' gaps it was a pale hole
+  {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[-200,95],[200,95],[200,330],[-200,330],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}
   const at=asphaltTex(),rcv=cv(64,256),rg=rcv[1];rg.fillStyle='#5b5e63';rg.fillRect(0,0,64,256);rg.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<500;i++)rg.fillRect(Math.random()*64,Math.random()*256,2,2);
   rg.fillStyle='#e8c34a';rg.fillRect(30,0,2,256);rg.fillRect(34,0,2,256);rg.fillStyle='#d8d8d8';for(let y=0;y<256;y+=48)rg.fillRect(15,y,2,24),rg.fillRect(47,y,2,24);rg.fillStyle='#bdbdbd';rg.fillRect(0,0,3,256);rg.fillRect(61,0,3,256);
   const rt=CT(rcv[0],8);rt.wrapS=rt.wrapT=THREE.RepeatWrapping;
@@ -308,7 +317,7 @@ export function buildWorld(scene,mobile,quality=1){
     track(new Promise(res=>{img.onerror=()=>{itemEnd(src);res();};img.onload=()=>{itemEnd(src);const W=384,H=512,t=128;for(let y=0;y<H;y+=t)for(let x=0;x<W;x+=t)rg.drawImage(img,x,y,t,t);rg.fillStyle='rgba(0,0,0,.12)';rg.fillRect(0,0,W,H);
       rg.fillStyle='rgba(232,195,74,.92)';rg.fillRect(W/2-7,0,5,H);rg.fillRect(W/2+2,0,5,H);rg.fillStyle='rgba(236,236,232,.9)';for(let y=0;y<H;y+=96)rg.fillRect(W/4-3,y,5,48),rg.fillRect(3*W/4-2,y,5,48);
       rg.fillStyle='#a9a69e';rg.fillRect(0,0,6,H);rg.fillRect(W-6,0,6,H);rt.needsUpdate=true;res();};img.src=src;}));}}
-  const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';scene.add(me);return me;};
+  const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';if(/^(road|kerb|median|sidewalk|shoulder|s-)/.test(me.name))me.userData.areaSplit=true;   /* one mesh over every area: each area draws its own part */scene.add(me);return me;};
   {const asph=surface('asphalt',{envMapIntensity:.25});mk(RM.asphalt,asph.map?asph:new THREE.MeshStandardMaterial({map:rt,roughness:1,vertexColors:true}),false,'road-asphalt');
    const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});mk(RM.paint,paint,false,'road-paint');
    mk(RM.land,surface('paving',{envMapIntensity:.4}),false,'city-land');mk(RM.kerb,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),false,'kerbs');

@@ -9,12 +9,14 @@ import {SHADOWS} from './quality.js';
 import {LAND_Y} from './roadmesh.js';
 import {beachItems} from './beach.js';
 import {batchReady} from './merge.js';
+import {riverRocks} from './river.js';
 import {latveriaItems} from './latveriaTown.js';
+import {venueItems,blockTurned} from './venueSites.js';
 const NEAR=60,GROUND={dune_grass:26,beach_wrack:26,lat_timber:40,lat_baroque:40,lat_arcade:40,lat_tavern:40,lat_oriel:40,lat_stall:26,lat_stall_b:26,lat_barrels:24,lat_cart:26,lat_lamp:26,lat_well:30,lat_fountain:40,lat_statue:45,lat_cathedral:75,lat_rock:34,lat_rock_b:34};   // the small ground things drop to their LOD sooner
 // ...and past FAR_MAX they aren't drawn at all: a clump of dune grass 160 m off is a pixel or two on the sand, yet every clump on the
 // whole beach was drawn (247,000 triangles from the street, 2026-12-21, the lag work)
 const FAR_MAX={dune_grass:160,beach_wrack:120};
-export const GLOW={warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],lat_window:[.05,1.25],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4]};
+export const GLOW={warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],neon_blue_globe:[.35,2.8],lat_window:[.05,1.25],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4]};
 const PAINT=/^lat_(lime|ochre|rose|sage)$/,white=new THREE.Color(1,1,1),paint=new THREE.Color();   // stucco: one model, each house its own colour (it.tint)
 // the buildings' fronts and the stands: where each stands, the way it faces, and (amenities.js) the plain rectangle he can't walk through
 export const STANDS={
@@ -46,8 +48,9 @@ function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
-    for(const it of [...frontItems(),...beachItems(),...latveriaItems()]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...riverRocks(),...venueItems()]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
       if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){const wx=it.x+lx*c+lz*sn,wz=it.z-lx*sn+lz*c,w=hw*Math.abs(c)+hd*Math.abs(sn),d=hw*Math.abs(sn)+hd*Math.abs(c);nav.block(wx-w,wz-d,wx+w,wz+d,0);}}
+      if(nav&&it.obb)blockTurned(nav,it);
       if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
     this.M=new THREE.Matrix4();this.T2=new THREE.Matrix4();this.R2=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
@@ -75,7 +78,7 @@ export class FrontsKit{
       const want=near?1.48:0,l=it.lift||0;if(Math.abs(want-l)>1e-3){it.lift=l+Math.sign(want-l)*Math.min(Math.abs(want-l),dt*1.1);this.dirty=true;}}}
   update(){if(!this.dirty)return;this.dirty=false;const cam=this.cam;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id],R=GROUND[id]||NEAR;
-      const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');
+      const vis=list.filter(it=>it.always?this.area!=='latveria'&&Math.hypot(it.x-(cam?cam[0]:0),it.z-(cam?cam[1]:0))<340:!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');
       const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
       const fm=FAR_MAX[id],inFar=it=>!fm||!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<fm;
       const ok=!!d.near&&(d.nearOk||(d.nearOk=batchReady(d.near)));if(d.near&&!ok)this.dirty=true;const sets={near:ok?near:[],far:(ok?vis.filter(it=>!isNear(it)):vis).filter(inFar)};
