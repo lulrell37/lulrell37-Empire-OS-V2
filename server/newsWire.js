@@ -349,10 +349,11 @@ const everyMin = () => Math.max(5, Number(process.env.BREAKING_EVERY_MIN) || 30)
 // X once an hour (owner, 2026-12-04: "Make it every hour"): one of the 30-min checks adds Grok's live X
 // search; the rest stay web-only. BREAKING_X=off / switch breaking_x stops it; last run kept in app_settings.
 const xEveryMin = () => Math.max(5, Number(process.env.BREAKING_X_EVERY_MIN) || 60);
+const grokIn = async () => { const G = require('./grokSub'); return G.enabled() && await G.loggedIn().catch(() => false); };
 async function xDue(now) {
   if (process.env.BREAKING_X === 'off') return false;
   try { if (!(await require('./switches').isOn('breaking_x'))) return false; } catch {}
-  if (!require('./llm').keyFor('xai')) return false;
+  if (!(await grokIn())) return false;
   const last = Number(await getSetting('breaking_x_last', '0')) || 0;
   return now - last >= (xEveryMin() - 2) * 60e3; // 2 min slack for cron jitter
 }
@@ -392,8 +393,8 @@ let lastBreakRun = 0;
 async function breakingWatch({ search = null, now = Date.now(), onDemand = false, web = null } = {}) {
   if (!onDemand && !breakingEnabled()) return { skipped: 'BREAKING_WATCH=off' };
   if (!onDemand && (await getSetting('news_wire', '1')) !== '1') return { skipped: 'news wire off' };
-  const { keyFor, xSearch } = require('./llm');
-  let hasX = onDemand && !!keyFor('xai');
+  const { xSearch } = require('./llm');
+  let hasX = onDemand && await grokIn();
   if (!search && !onDemand && now - lastBreakRun < (everyMin() - 1) * 60e3) return { skipped: `waiting (every ${everyMin()} min)` };
   if (!onDemand) lastBreakRun = now;
   if (!onDemand && !search) { try { hasX = await xDue(now); } catch { hasX = false; } }

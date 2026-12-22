@@ -16,13 +16,13 @@ function setup({ ttsMs = 800, keys = { grok: 'k' }, deadSocket = false } = {}) {
   const snd = (uri) => { let cb = null, t = null; return { playAsync: async () => { S.played.push([Date.now(), uri]); t = setTimeout(() => cb && cb({ isLoaded: true, didJustFinish: true }), 120); }, setOnPlaybackStatusUpdate: (f) => { cb = f; }, stopAsync: async () => { clearTimeout(t); S.stops++; }, unloadAsync: async () => {} }; };
   const ctx = { setTimeout, clearTimeout, setInterval, clearInterval, Date, Promise, console, JSON, Math, Set, AbortController, atob, btoa, WebSocket: WS,
     LiveAudioStream: { init() {}, on: (_, f) => { S.mic = f; }, start() {}, stop() {}, removeAllListeners() {} },
-    playOpts: (o) => o, speechRate: (x) => x, FileSystem: {}, loadKeys: async () => keys, personaSystemPrompt: async (p) => `PROMPT OF ${p}`, queryMemory: async () => '',
+    playOpts: (o) => o, speechRate: (x) => x, FileSystem: {}, loadBackend: async () => (keys.grok ? { url: 'https://s', token: 't' } : null), personaSystemPrompt: async (p) => `PROMPT OF ${p}`, queryMemory: async () => '',
     Audio: { requestPermissionsAsync: async () => ({ status: 'granted' }), setAudioModeAsync: async () => {}, Sound: { createAsync: async ({ uri }) => ({ sound: snd(uri) }) } },
     fixNames: (t) => t, textToSpeech: async (t, voice, name) => { S.tts.push([t, voice, name]); await sleep(ttsMs); return `clip:${t}`; }, getLastTtsFailReason: () => '',
     getPersona: (id) => ({ ara: { name: 'A.R.A.', elevenlabsVoiceId: 'v-ara' }, doom: { name: 'DOOM', elevenlabsVoiceId: 'v-doom' } }[id]),
     Speech: { speak: (t, o) => { S.said.push([t, o.g]); setTimeout(o.onDone, 60); }, stop() {} }, phoneVoiceOpts: () => ({}), phoneText: (t) => t, warmPhoneVoice: async () => {}, voiceForGender: (g) => ({ g }),
     getSetting: async () => 'clear', callAudioModule: null, ARA_VOICE: 'ARA VOICE', getHudState: async () => ({}),
-    __imp: async () => ({ araMoodLine: async () => '', fetchAlerts: async () => [], liveCommand: async (c, asked, p) => { S.cmds.push([c, asked, p]); return 'WHAT RAN: ✓'; } }) };
+    __imp: async () => ({ grokLiveToken: async () => { if (!keys.grok) throw new Error('Grok subscription is not logged in'); return keys.grok; }, fetchAlerts: async () => [], liveCommand: async (c, asked, p) => { S.cmds.push([c, asked, p]); return 'WHAT RAN: ✓'; } }) };
   const src = fs.readFileSync(file, 'utf8').replace(/^import.*$/gm, '').replace(/await import\(/g, 'await __imp(').replace(/export (const|async function|function)/g, '$1');
   vm.runInNewContext(`${src}\nthis.api={startAraLive,stopAraLive,sayLive,muteLive,cutLive,liveReady}`, ctx);
   return { S, L: ctx.api, sock: () => S.sock };
@@ -67,7 +67,7 @@ async function talk(sock, text, ms = 25) { sock.ev({ type: 'response.created', r
     const { S, L } = setup(); await L.startAraLive({}); const i = S.sent.find((x) => x.type === 'session.update').session.instructions; assert.ok(/^ARA VOICE/.test(i) && /PROMPT OF ara/.test(i) && /HER VOICE/.test(i)); await L.stopAraLive(); }
   { // a line that won't open says so (the call then goes turn by turn); no key; hung up while it was getting ready
     const a = setup({ deadSocket: true }); await assert.rejects(a.L.startAraLive({ persona: 'doom' }), /closed before it opened/);
-    const b = setup({ keys: {} }); assert.strictEqual(await b.L.liveReady(), false); await assert.rejects(b.L.startAraLive({ persona: 'doom' }), /Grok API key/);
+    const b = setup({ keys: {} }); await assert.rejects(b.L.startAraLive({ persona: 'doom' }), /Grok subscription is not logged in/);
     const c = setup(); const p = c.L.startAraLive({ persona: 'doom' }); await sleep(0); c.L.stopAraLive(); await assert.rejects(p, /cancelled/); }
   console.log('live line ok'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -181,7 +181,7 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '' }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '' }) {
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a job needs its task');
@@ -204,7 +204,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   await load();
   if (kind === 'code' && !purpose && !branch) task = `${task}${buildsOn(task, title)}`;
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
   await save();
   boardKick();
   pump();
@@ -471,6 +471,9 @@ function codeStatus(out) {
   const { verdict } = verdictOf(out.result);
   if (verdict === 'FAILED') return { ...out, status: 'failed' };
   if (verdict === 'PARTLY DONE') return { ...out, status: 'needs_you', partial: true };
+  // DONE on top while its own list says something isn't: that is a half-done job, and it goes back to be finished.
+  const list = (/ASKED AND DONE:?[^\n]*\n([\s\S]*?)(?=\n\s*(?:#+ |\*\*|[A-Z][A-Z' ]{6,}:)|$)/.exec(String(out.result || '')) || [])[1] || '';
+  if (/^\s*[-*•].*[—–-]\s*\**NOT DONE\b/m.test(list)) return { ...out, status: 'needs_you', partial: true };
   // A first line that says DONE and FAILED / not passed in the same line contradicts itself (2026-12-07): never a clean done.
   if (contradictory(String(out.result || '').trim())) return { ...out, status: 'needs_you', partial: true };
   // No verdict at all (2026-12-12: a run cut off mid-render ended "still rendering, waiting on it" and was announced as
@@ -657,7 +660,13 @@ const JOB_FILES_HOW = `
 
 [FILES FOR HIS EYES: any image, screenshot, render, video or other file you want Mr. Burrus to SEE goes to his Google Drive, never to GitHub: no release, no commit, no artifact (the repo may be public). Upload each with: node scripts/job-upload.js <file> [more files] — it prints each file's Drive link (they land in My Drive › Empire OS Job Files › this job's title, private). Put every link in your report and name the folder. If the upload fails, say so in the report; do not fall back to GitHub for media. (Same thing by hand: curl -fsS -X POST -H "x-worker-token: $WORKER_TOOLS_TOKEN" --data-binary @<file> "$EMPIRE_URL/worker-upload/$WORKER?name=<file name>". Never print the token.) This overrides any other instruction here about putting media in a GitHub release.]
 
-[HIS EXACT ASK COMES FIRST (owner, 2026-12-17: "in the photo I sent you, I described what I want to fix, so what did you actually fix?"): the first line of what you did answers, in plain words, whether the EXACT thing he asked for or showed (his photo, his words) is now fixed or done — yes, partly, or no. If he sent a photo of a problem, show the same view after your change next to it before you say yes. Fixing something nearby, a general version of it, or a different cause is not his ask: if his exact problem isn't fixed, the report is PARTLY DONE or FAILED and says so first, never DONE.]`;
+[HIS EXACT ASK COMES FIRST (owner, 2026-12-17: "in the photo I sent you, I described what I want to fix, so what did you actually fix?"): the first line of what you did answers, in plain words, whether the EXACT thing he asked for or showed (his photo, his words) is now fixed or done — yes, partly, or no. If he sent a photo of a problem, show the same view after your change next to it before you say yes. Fixing something nearby, a general version of it, or a different cause is not his ask: if his exact problem isn't fixed, the report is PARTLY DONE or FAILED and says so first, never DONE.]
+
+[WHOLE JOB, NOTHING BROKEN (owner, 2026-12-21: "when he touches the code he breaks it or half does the job"):
+1. FIRST list every separate thing he asked for (his exact words arrive as a message right after your first action; the task text is a retelling). That list is the job. Do only that, all of it.
+2. Before changing a function, find everything that calls it. After changing it, run the tests for it AND for its callers, then compare with a clean checkout of main: a test that passed on main and fails now is something you broke, and you fix it before reporting.
+3. BEFORE you report, start one fresh sub-agent that has not seen your work. Give it the list and the diff (git diff origin/main...HEAD) and ask: what on this list is missing, half done or only claimed, and what does this diff break? Fix what it finds and ask a new one, until it finds nothing (4 rounds at most).
+4. Your report carries a section "ASKED AND DONE:" with one line per thing on the list, in your own few words (the report is public, never quote him): "- <thing> — DONE (<how you proved it>)" or "- <thing> — NOT DONE (<why>)". Any NOT DONE makes the first line PARTLY DONE.]`;
 const PHOTO_HOW = (names) => `\n\n[HIS PHOTOS: you can download ${names.join(', ')} through his server: curl -fsSL -H "x-worker-token: $WORKER_TOOLS_TOKEN" -H "x-worker: $WORKER" "$EMPIRE_URL/worker-photos/<file name>" -o <file name>, then Read the image and look at it yourself. Your result has to fix what his photo shows: render the same view after your change and compare before you say it's fixed. Never print the token.]`;
 const photoDir = () => require('path').join(process.env.EMPIRE_BIN || require('path').join(require('os').homedir(), '.empire-bin'), 'tg-photos');
 async function grantPhotos(workerId, names) {
@@ -697,6 +706,7 @@ async function dispatch(w, base, branch, leg) {
   const files_token = (w.leg && !w.regrantFiles ? null : await grantFiles(w).catch((e) => { console.error(`workers failed: #${w.id} file grant: ${e.message}`); return ''; })) || w.filesToken || '';
   // Same for J.A.R.V.I.S.'s command tags (server/workerTools.js): one token per worker, kept across runs.
   const tools_token = w.toolsToken || await require('./workerTools').grantTools(w).catch((e) => { console.error(`workers failed: #${w.id} tools grant: ${e.message}`); return ''; });
+  if (w.said) await require('./workerTools').sendToWorker(w.id, SAID_NOTE(w.said)).catch((e) => console.error(`workers failed: #${w.id} his words: ${e.message}`));
   const server_url = (() => { try { return require('./redeploy').publicUrl() || ''; } catch { return ''; } })();
   // Plugins this run asks for (server/workerUsage.js); the runner's scan gate decides what really installs.
   const plugins = await require('./workerUsage').plugins(w);
@@ -1404,27 +1414,34 @@ function line(w) {
 // nothing of the branch is missing from main (compare ahead_by 0); false = commits
 // waiting; null = couldn't tell. Cached 60 s per branch.
 const mergedCache = new Map();
+async function branchGone(branch) {
+  const { owner, repo } = d().repo();
+  try { await ghRetry(`/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`); return false; } catch (e) { return /\b404\b|not found/i.test(e.message); }
+}
 async function mergedInMain(w) {
   if (!w || !w.branch) return null;
   const hit = mergedCache.get(w.branch);
   if (hit && Date.now() - hit.at < 60000) return hit.v;
-  let v = null;
+  let v = null, gone = false, looked = false;
   try {
     const { owner, repo } = d().repo();
     const cmp = await ghRetry(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
     if (cmp && typeof cmp.ahead_by === 'number') v = cmp.ahead_by === 0;
-  } catch { /* branch gone or GitHub down: fall back to a merged PR from that branch */ }
+  } catch (e) { gone = /\b404\b|not found/i.test(e.message); /* branch gone or GitHub down: fall back to a merged PR from that branch */ }
   if (v === null) {
     try {
       const { owner, repo } = d().repo();
       const prs = await ghRetry(`/repos/${owner}/${repo}/pulls?state=closed&head=${encodeURIComponent(owner + ':' + w.branch)}`);
       if (Array.isArray(prs) && prs.some((x) => x && x.merged_at)) v = true;
+      looked = Array.isArray(prs);
     } catch { /* unknown */ }
   }
+  // Deleted without ever being merged (he had 20 dropped, 2026-12-21): nothing is waiting, and it is never offered again.
+  if (v === null && gone && looked && (await branchGone(w.branch))) { v = 'dropped'; w.dropped = true; if (list) await Promise.resolve(save()).catch(() => {}); }
   mergedCache.set(w.branch, { at: Date.now(), v });
   return v;
 }
-const shippable = (w) => w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
+const shippable = (w) => !w.dropped && w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
 
 async function statusText(owner = '') {
   await load();
@@ -1437,6 +1454,7 @@ async function statusText(owner = '') {
     const m = w.shipped ? true : await mergedInMain(w);
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
     else if (m === false) tags[w.id] = ' — waiting to ship (not in main yet)';
+    else if (m === 'dropped') tags[w.id] = ' — dropped: its branch was deleted, nothing to ship';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
   const wt = require('./workerTools');
@@ -2019,7 +2037,22 @@ async function shipRunPick(pick, ctx) {
 
 // name: WORKER_* (J.A.R.V.I.S.) or ARA_JOB_* (A.R.A., owner 'ara': her own jobs, same list and the same 8 slots).
 // Receipts never say "worker": the persona describes this as itself doing several things at once.
-async function tag(name, arg, { owner = '' } = {}) {
+// His exact words travel with the job, PRIVATELY: the GitHub issue that holds the task is public, so they go down J.A.R.V.I.S.'s own
+// line (workerTools inbox, handed to the job right after its first action), never into the issue. Without them a job only ever saw
+// J.A.R.V.I.S.'s retelling, and half-did or changed the ask (owner, 2026-12-21). A short "go" brings the messages it answers.
+async function hisWordsFor(asked) {
+  const O = require('./ownerWords'), own = O.own(asked);
+  if (!own) return '';
+  if (own.split(/\s+/).length > 12) return own.slice(0, 3000);
+  try {
+    const { rows } = await (d().query || require('./db').query)("SELECT content FROM tg_messages WHERE persona = 'jarvis' AND role = 'user' AND ts > $1 ORDER BY ts DESC, id DESC LIMIT 6", [Date.now() - 3 * 3600e3]);
+    const before = (rows || []).map((r) => O.own(String(r.content).split('\n\n[NOT Mr. Burrus')[0])).filter((t) => t && t !== own).slice(0, 4).reverse();
+    return [...before, own].join('\n---\n').slice(-3000);
+  } catch (e) { console.error(`workers failed: his words for the job: ${e.message}`); return own; }
+}
+const SAID_NOTE = (said) => `HIS EXACT WORDS for this job (private: never copy them into a file, commit or the report). They decide what done means; where the task text differs, these win:\n<<<${said}>>>\nBefore you report DONE, go through them one ask at a time against what you really changed.`;
+
+async function tag(name, arg, { owner = '', asked = '' } = {}) {
   const base = String(name).replace(/^ARA_JOB_/, 'WORKER_');
   if (/^ARA_JOB_/.test(name)) owner = 'ara';
   const label = owner === 'ara' ? 'ARA_JOB' : 'WORKER';
@@ -2028,7 +2061,8 @@ async function tag(name, arg, { owner = '' } = {}) {
   if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner)}`;
   if (base === 'WORKER_SHIP') return `${label}_SHIP: ${await ship(arg, owner)}`;
   const { kind, title, task, note } = parseStartArg(arg);
-  const w = await start({ kind, title, task, note, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
+  const said = asked ? await hisWordsFor(asked) : '';
+  const w = await start({ kind, title, task, note, said, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
   const on = running().find((x) => x.id === w.id);
   return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }

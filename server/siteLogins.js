@@ -59,6 +59,10 @@ async function exportCookies(site) {
   const browser = require('./browserAgent');
   const b = await browser.browserFor(who(site));
   const { cookies } = await b.cdp.send('Storage.getCookies', {});
+  return saveCookies(site, cookies);
+}
+// Also after he signs in himself (server/liveLogin.js).
+function saveCookies(site, cookies) {
   const text = toNetscape(cookies || [], SITES[site].domains);
   if (!text) return 0;
   fs.mkdirSync(dir(), { recursive: true });
@@ -171,4 +175,4 @@ async function tag(arg) {
 
 const LOGIN_TOOLS = ` - [SITE_LOGIN: youtube|instagram] — sign your browser in to that site with the account saved on the server, so R.O.G.U.E.'s downloads, transcripts and style learning get past the bot check. It also runs by itself whenever a login expires; he's told only when it can't be done (a code or phone approval only he can give). Report only what the result says.`;
 
-module.exports = { who, codeIn, linkIn, wantsEmailCode, wantsEmailLink, toNetscape, cookieFor, ensureLogin, signIn, tag, hasAccount, LOGIN_TOOLS, SITES, ALLOW };
+module.exports = { saveCookies, who, codeIn, linkIn, wantsEmailCode, wantsEmailLink, toNetscape, cookieFor, ensureLogin, signIn, tag, hasAccount, LOGIN_TOOLS, SITES, ALLOW };

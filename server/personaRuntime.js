@@ -148,8 +148,9 @@ async function gatherContext() {
   const reminders = await require('./reminders').upcoming(8).catch(() => []);
   const trading = await require('./talonAutoTrade').status().catch(() => null);
   const talonAccount = await require('./tradeLocker').tlAccountLine().catch(() => null);
+  const talonSwitch = await require('./talonSwitch').statusText().catch(() => null);
   const wallet = await require('./cityGame').walletLine().catch(() => ''); // his pocket + bank (Empire City)
-  return { wallet, talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
+  return { wallet, talonSwitch, talonAccount, businesses, bizChanges: (Array.isArray(changes) ? changes : []).filter((c) => c.at >= cutoff), tasks, leadTally, openTrades, builds, hud, dates, councilLast, project, reminders, trading };
 }
 
 function upcomingDates(dates, days = 21) {
@@ -368,7 +369,7 @@ const ARA_TOOLS = `[WHAT YOU CAN DO FROM HERE — emit the tag in your reply; th
  - GIVING ORDERS: anything he could tell a persona to do himself, he can tell you to have them do — "tell J.A.R.V.I.S. to file a build for…", "have S.E.L.E.N.E. make a logo", "get Atlas to log that expense", "tell Scout to add this lead". Pass it as [RELAY_TO: id | the full instruction, with every detail he gave you]. They carry it out with their own tools (notes, email, calendar, tasks, money, HUD, leads, images, builds, their own lane's tools), and you get back their answer plus receipts for what actually ran — report those receipts, not their words. Several personas, several RELAY_TO tags in the same reply.
  - [MEMORY_QUERY: precise question] — search your full history with Mr. Burrus.
  - [REMEMBER: the thing | days] (1-30) / [UNPIN_MEMORY: a few words] — keep something time-sensitive in front of you.
- - [COUNCIL_IDEA: text] / [COUNCIL_NOTE: text] / [COUNCIL_CONVENE] — the nightly Empire Council's agenda, brief, or run it now.
+ - [COUNCIL_IDEA: text] / [COUNCIL_NOTE: text] / [COUNCIL_CONVENE] — put something on the executive team's agenda, add to its brief, or have the team meet now.
  ${GOOGLE_TOOLS}
 ${SHARED_OPS}
  THE FIRM — client & project delivery, you coordinate:
@@ -435,6 +436,8 @@ PERSONA_EXTRA_TOOLS.selene += '\n' + ` YOUR INSTAGRAM WATCH — runs itself Mond
 ${require('./designRender').DESIGN_TOOLS}
  - [ARTWORK: detailed prompt] — REAL finished artwork (illustration, concept art, a hero image): OpenAI's current image model only (chosen at runtime), high quality, no backup provider; if OpenAI fails it says what OpenAI said and you tell him plainly. Put widescreen (1536x1024) or portrait (1024x1536) in the prompt for those shapes, else square. Pick: [DESIGN] when words must be exact, [ARTWORK] for finished art, [GENERATE_IMAGE] only for a quick generic image.`;
 
+PERSONA_EXTRA_TOOLS.selene += '\n' + require('./browserAgent').BROWSE_TOOLS.split('\n').filter((l) => !/^ - \[(GROQ_KEY|BROWSER_KEY)/.test(l)).join('\n');
+PERSONA_EXTRA_TOOLS.pulse = (PERSONA_EXTRA_TOOLS.pulse ? PERSONA_EXTRA_TOOLS.pulse + '\n' : '') + require('./browserAgent').NUMBERS_TOOLS;
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 const ARA_CHECKUPS_LINE = ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ARA_CHECKUPS_LINE;
@@ -574,6 +577,7 @@ function systemPrompt(ctx, gs, custom, mem, groups) {
     custom ? `${custom}\n\n${TG_FRAME}` : ARA_IDENTITY,
     genderLine('ara'),
     OBEY,
+    require('./araVoice').HIS_NAME,
     require('./switches').SWITCH_TOOLS,
     EMOTION,
     CONTINUITY,
@@ -581,7 +585,7 @@ function systemPrompt(ctx, gs, custom, mem, groups) {
     memoryLine(),
     araToolsFor(groups || Object.keys(require('./araToolGroups').GROUPS)),
     googleLine(gs),
-    `[THE EMPIRE — you coordinate the team, but only when he wants it: you never pull a teammate in on your own (his standing order, 2026-12-11). When he names a persona, asks for the team or a hand-off, tells you to have someone do something, or says yes to your offer, send it with [RELAY_TO: id | the full instruction, every detail he gave]; when he clearly wants the team on it he doesn't have to name anyone (WHO OWNS WHAT: ${ARA_ROUTE}). Otherwise you do it yourself with your own tags (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) or answer it yourself; if it really needs a teammate's live tools, say so in one line and offer to ask them. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. Several jobs for several people → several RELAY_TO tags in the same reply. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
+    `[THE EMPIRE — a conversation with him is just the two of you: you coordinate the team, but only when he wants it: you never pull a teammate in on your own (his standing order, 2026-12-11, said again 2026-12-21). When he asks for a persona or the team, tells you to have someone do something, or says yes to your offer, send it with [RELAY_TO: id | the full instruction, every detail he gave]; when he clearly wants the team on it he doesn't have to name anyone (WHO OWNS WHAT: ${ARA_ROUTE}). Otherwise you do it yourself with your own tags (notes, tasks, calendar, email, reminders, expenses, the HUD, research, images) or answer it yourself; ${require('./execTeam').enabled() ? 'if he gave you work that needs a teammate, take it away and run it on your own time with [EXEC_START], where you go to whoever you need; nobody joins the chat and it comes back to him from you' : 'if it really needs a teammate\'s live tools, say so in one line and offer to ask them'}. BATMAN and DOOM speak only when he speaks to them: never bring either in unless he names them. Several jobs for several people → several RELAY_TO tags in the same reply. Talking ABOUT a teammate is not asking for them (his order, 2026-12-21): when he brings one up, says how they are doing, praises or complains, you talk with him about them yourself, honestly, from what you know and the records; never message them, never answer as them, never offer to fetch them unless he wants something from them. Report what they actually did from their receipts. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock('ara'),
     require('./cityGame').MONEY_TOOLS,
     ctx && ctx.wallet,
@@ -597,7 +601,8 @@ function systemPrompt(ctx, gs, custom, mem, groups) {
 function accountFact(id, ctx) {
   if (!['ara', 'talon'].includes(id)) return '';
   const who = id === 'talon' ? 'YOUR ACCOUNT' : 'T.A.L.O.N.\'S ACCOUNT';
-  return `[${who} RIGHT NOW: ${(ctx && ctx.talonAccount) || 'unknown, the check failed, so say you can\'t confirm it'}. Read from the server this turn. It's the only source for which account he's on: never say demo or live from memory or earlier chat, and if he just asked for a switch, say so only from its receipt.]`;
+  const sw = ctx && ctx.talonSwitch ? `[IS T.A.L.O.N. ON? Read live this turn: ${String(ctx.talonSwitch).replace(/^TRADING_STATUS:\s*/, '')} Asked whether he is on or off, or "are you sure?", the first word of your answer is Yes or No, from THIS line only. A stop order about builds, jobs or fixes is not a stop on trading. ON / OFF here is a fact; never explain it with something he said earlier.]\n` : '[IS T.A.L.O.N. ON? The live read failed this turn: run [TRADING_STATUS] before you answer anything about it.]\n';
+  return `${sw}[${who} RIGHT NOW: ${(ctx && ctx.talonAccount) || 'unknown, the check failed, so say you can\'t confirm it'}. Read from the server this turn. It's the only source for which account he's on: never say demo or live from memory or earlier chat, and if he just asked for a switch, say so only from its receipt.]`;
 }
 
 function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
@@ -620,7 +625,7 @@ function personaSystemPrompt(personaId, ctx, gs, custom, mem) {
     memoryLine(),
     genericTools(personaId),
     googleLine(gs),
-    `[THE EMPIRE — the other personas who serve Mr. Burrus alongside you. Know them and refer to them by name. YOUR CHAT STAYS YOURS (his standing order, 2026-12-11): you never bring a teammate in on your own, and a topic touching someone's lane is not a reason to. Use [RELAY_TO: id | exactly what you need, every detail he gave] only when he makes clear he wants them (he names them, asks for the team or a hand-off, tells you to have someone do it, or says yes when you offered), or when you are carrying a step of a job he already put the team on. Otherwise answer from your own lane and tools; if a piece really belongs to someone else, say who in one line and offer to bring them in. His calendar and email are A.R.A.'s alone and only T.A.L.O.N. trades: when he asks you for those, passing it to them is doing what he asked. BATMAN and DOOM speak only when he speaks to them. WHO OWNS WHAT (for when he asks): ${ARA_ROUTE}. Anything that sends, posts, buys, deletes or trades still waits for his OK. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
+    `[THE EMPIRE — the other personas who serve Mr. Burrus alongside you. Know them and refer to them by name. YOUR CHAT STAYS YOURS (his standing order, 2026-12-11): you never bring a teammate in on your own, and a topic touching someone's lane is not a reason to. Use [RELAY_TO: id | exactly what you need, every detail he gave] only when he makes clear he wants them (he asks for them, the team or a hand-off, tells you to have someone do it, or says yes when you offered), or when you are carrying a step of a job he already put the team on. Talking ABOUT a teammate is not asking for them (his order, 2026-12-22, for every persona): when he brings one up, praises or complains, you talk with him about them yourself, honestly, from what you know and the records; you don't message them, answer as them or offer to fetch them. Otherwise answer from your own lane and tools; if a piece really belongs to someone else, say who in one line and offer to bring them in. His calendar and email are A.R.A.'s alone and only T.A.L.O.N. trades: when he asks you for those, passing it to them is doing what he asked. BATMAN and DOOM speak only when he speaks to them. WHO OWNS WHAT (for when he asks): ${ARA_ROUTE}. Anything that sends, posts, buys, deletes or trades still waits for his OK. This overrides any hand-off instruction elsewhere in your prompt.\n${rosterLines()}\n]`,
     faithBlock(personaId),
     accountFact(personaId, ctx),
     `[LIVE CONTEXT:\n${contextBlock(ctx)}\n]`,
@@ -716,7 +721,7 @@ async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WO
   return W.oneAtATime(async () => { try {
     const g = await W.startGate(arg, { asked, depth: Math.max(1, depth), replay: !!(sink && sink.replay) });
     if (!g.run) return g.text.replace(/^WORKER_START/, as);
-    const out = await W.tag('WORKER_START', arg);
+    const out = await W.tag('WORKER_START', arg, { asked });
     if (sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
     return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him.`;
   } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
@@ -800,7 +805,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
       }
-      if (name === 'BROWSE' && arg && ['jarvis', 'ara'].includes(persona)) {
+      if (name === 'BROWSE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) {
         try {
           // Only a browse he asked for runs; her own extra step (a new account, a sign-up) waits for his yes (server/jobScope.js).
           const g = await require('./jobScope').check({ persona, tag: 'BROWSE', kind: 'browse', task: arg, asked, worker });
@@ -828,9 +833,11 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         try {
           const out = await require('./transcribe').transcribeTag(arg, persona);
           const m = /Saved to his Drive as "([^"]+)"/.exec(out) || /Added to his Drive note "([^"]+)"/.exec(out);
-          if (m && sink) sink.notes.push(`transcript note saved: ${m[1]}`);
+          // Which VIDEO, not only which note: four videos in one note gave four identical receipts, and he was told one hadn't saved.
+          const vid = (/TRANSCRIPT of "([^"]+)"/.exec(out) || [])[1] || String(arg).split('|')[0].trim();
+          if (m && sink) sink.notes.push(`transcript of "${vid}" saved in the note "${m[1]}"`);
           const into = /Also added to the end of the note "([^"]+)"/.exec(out);
-          if (into && sink) sink.notes.push(`transcript added to note: ${into[1]}`);
+          if (into && sink) sink.notes.push(`transcript of "${vid}" also added to the note "${into[1]}"`);
           return out;
         }
         catch (e) { return `TRANSCRIBE failed: ${e.message}`; }
@@ -940,7 +947,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           if (name === 'WORKER_START') return await require('./workers').oneAtATime(async () => {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
-            const started = await require('./workers').tag(name, arg);
+            const started = await require('./workers').tag(name, arg, { asked });
             if (sink && !/failed:|NOT STARTED|refused/i.test(String(started).slice(0, 120))) sink.started = (sink.started || 0) + 1;
             return started;
           });
@@ -1056,13 +1063,16 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./scribeMonday').runMondayScripts({ force: true });
         return `MONDAY SCRIPTS: ${r.count} written and filed, and he's been told they came in (don't paste or read them): ${(r.titles || []).join(' | ')}`;
       }
-      if (name === 'MOOD' && persona === 'ara' && depth === 0) return await require('./araMood').moodTag(arg);
+      if (name === 'MOOD') return null; // her lingering mood is gone (owner, 2026-12-21); an old habit of the tag does nothing
       if ((name === 'TALON_STRATEGY' || name === 'TALON_STRATEGIES') && (persona === 'talon' || persona === 'ara')) return await require('./talonStrategies').tag(name, arg, { asked: /^\[SENT ON YOUR OWN/.test(String(asked || '')) ? '' : asked });
       if (name === 'CHAT_HISTORY' && (persona === 'jarvis' || persona === 'ara')) return await require('./chatHistory').chatHistory(arg).catch((e) => `CHAT_HISTORY failed: ${e.message}`);
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
       if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
+      if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis', 'selene'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
+      if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
+      if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '', persona }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
       if (require('./ideaCards').IDEA_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./ideaCards').ARA_CAN.has(name)))) return `${name}: ${await require('./ideaCards').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`idea cards failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
@@ -1114,16 +1124,36 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Top level: the conversation stays in this chat unless he made clear he wants the team (owner, 2026-12-11): named them,
         // asked for a hand-off or the team (code, relayAllowed), or meant it (one cheap model read, server/teamIntent.js).
         // Inside a job he started (depth 1+), the next step goes to whoever can do it.
+        const before = String(convo || '').split('\n').slice(0, -1).join('\n');
+        const heldOnce = !!(sink && sink.held && sink.held.has(id));
+        let unclear = !!(sink && sink.unclear && sink.unclear.has(id));
         if (depth === 0 && id !== meant && !relayAllowed(asked, id, persona, msg)
-          && !(require('./personas').relayNeedsJudgment(asked, id, persona)
-            && await require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: String(convo || '').split('\n').slice(0, -1).join('\n') }))) {
+          && !(require('./personas').relayNeedsJudgment(asked, id, persona) && !unclear
+            && await (heldOnce ? require('./teamIntent').secondLook({ userText: asked, persona, target: id, lastReply: before, message: msg })
+              : require('./teamIntent').verdict({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: before }).then((v) => { unclear = v === 'unsure'; return v === 'yes'; })))) {
+          // Unclear whether he wants them: he is asked, never guessed at (owner, 2026-12-22).
+          if (unclear) {
+            if (sink) (sink.unclear || (sink.unclear = new Set())).add(id);
+            return `RELAY_TO "${ref}": not sent yet — it isn't clear whether he wants ${ROSTER[id].name} brought in or is only talking about ${ROSTER[id].name}. Answer what you can yourself, then ask him that one question in your own words, naming ${ROSTER[id].name}. Don't send the tag again until he answers, and don't say anything was sent.`;
+          }
+          if (sink) (sink.held || (sink.held = new Set())).add(id);
           console.log(`relay gate: ${persona} -> ${id} held: "${String(asked).replace(/\s+/g, ' ').slice(0, 120)}"`);
-          return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. If he plainly did order something from ${ROSTER[id].name}, say it has not gone yet and ask him for one word to send it.`; }
+          return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. ${heldOnce ? 'Never ask him for permission or another word: if part of what he ordered is not done, say plainly which part.' : `If he DID order this from ${ROSTER[id].name} or said yes to it, emit the same tag once more with his exact words in it and it goes. Never ask him for permission or another word.`}`; }
+        // One order, one hand-off (2026-12-19: the same order went to J.A.R.V.I.S. twice and became jobs #491 and #492).
+        if (depth === 0) {
+          const again = require('./delegation').sentAlready(persona, id, msg, asked);
+          if (again) return `RELAY_TO "${ref}": ALREADY SENT ${again.mins < 1 ? 'a moment' : `${again.mins} min`} ago. ${ROSTER[id].name} has this exact order, so it was not sent a second time and nothing new was started. Don't tell him you sent it again: say ${ROSTER[id].name} has it.`;
+        }
         // Shown in the Empire group chat as it happens (nothing when no group is set).
         const gc = require('./groupChat');
         if (persona === 'ara' && depth === 0) require('./delegation').noteSent(id, msg);
         await gc.relayAsked(persona, id, msg);
-        const answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] });
+        if (depth === 0) require('./delegation').noteOrder(persona, id, msg, asked);
+        let answer;
+        try { answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] }); }
+        catch (e) { if (depth === 0) require('./delegation').dropOrder(persona, id, asked); throw e; }
+        // Not carried out = the same order may go again.
+        if (depth === 0 && /NOT STARTED|not done|did not finish|didn'?t (?:go|run|start|finish)|failed|refused|couldn'?t/i.test(String(answer))) require('./delegation').dropOrder(persona, id, asked);
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
         await gc.relayAnswered(id, answer, { from: persona, message: msg });
         return `${moved}YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
@@ -1317,8 +1347,9 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         await setSetting('council_notes', JSON.stringify(list));
         notes.push('added to council brief');
       } else if (name === 'COUNCIL_CONVENE') {
-        notes.push('convening the Empire Council');
-        convokeCouncil(deliver);
+        // The daily council is the executive team now (owner, 2026-12-21; server/execTeam.js).
+        const said = await require('./execTeam').tag('EXEC_MEET', '', { asked: ownerText });
+        (/✓/.test(said) ? notes : warnings).push(said.replace(/^EXEC_MEET: ✓? ?/, ''));
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
         runDeepResearch(arg, deliver, persona);
@@ -1414,7 +1445,7 @@ function talkingTo(id, from, message = '') {
   const fromName = (ROSTER[from] && ROSTER[from].name) || 'a teammate';
   if (require('./groupChat').hisWords(message)) return `[WHO YOU'RE TALKING TO — ${fromName} is passing on Mr. Burrus's own question to you (in the team's group chat or for him). Answer HIM directly — "you" is Mr. Burrus — not ${fromName}.]`;
   const pro = id === 'ara' ? ' Keep it professional: no flirting, no pet names, no emotion cues with a teammate.' : '';
-  return `${pro ? `[${pro.trim()}] ` : ''}[WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.]`;
+  return `${pro ? `[${pro.trim()}] ` : ''}[WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.${from === 'ara' && require('./execTeam').enabled() ? ' A.R.A. runs the team: what she asks for is an order. Give her the finished work, or say straight what stops it and what you need; never "I will" with nothing done.' : ''}]`;
 }
 
 // Every hand-off is a job owned by the persona doing the work, "<from> → <task>": received, each
@@ -1425,8 +1456,9 @@ async function relayToPersona(id, message, opts = {}) {
   try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
   catch (e) { if (require('./jobProgress').isCancel(e)) return `(Mr. Burrus stopped this: ${(ROSTER[id] || {}).name || id} did not finish it and changed nothing more. It is NOT done.)`; T.fail(e); throw e; }
 }
-async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [] } = {}, T = null) {
-  const p = ROSTER[id];
+async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [], claude = false } = {}, T = null) {
+  // The executive team's work runs on Claude whoever does it (owner, 2026-12-21: "put everything on claude").
+  const p = claude ? { ...ROSTER[id], api: 'anthropic' } : ROSTER[id];
   // A hand-off looks at memory too (owner, 2026-11-27): what this persona and he
   // already said on it, the sender's memory of it, and the last day of their chat,
   // so something they've talked about isn't treated as new.
@@ -2019,7 +2051,7 @@ async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
   catch (e) { if (require('./jobProgress').isCancel(e)) return { text: 'Stopped. I didn\'t finish that one, and nothing more from it will run.', spoken: 'Stopped.', footer: '', confirms: [], media: [], stopped: true }; T.fail(e); throw e; }
 }
 const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   const persona = ROSTER[personaId] ? personaId : 'ara';
@@ -2098,6 +2130,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const nb = await require('./jarvisNightly').answer(userText).catch((e) => { console.error(`jarvis nightly failed: answer: ${e.message}`); return ''; });
     if (nb) sys = `${sys}\n\n${nb}`;
   }
+  { const xb = await require('./execTeam').block(persona).catch((e) => { console.error(`exec team failed: block: ${e.message}`); return ''; }); if (xb) sys = `${sys}\n\n${xb}`; }
   if (persona === 'haven') {
     const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
     if (ck) sys = `${sys}\n\n${ck}`;
@@ -2123,8 +2156,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && !sceneNow) { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
   if (toolGroups.includes('news')) sys = `${sys}\n\n${await newsBlock()}`;
   if (toolGroups.includes('shops')) sys = `${sys}\n\n${await etsyBlock()}`;
-  // Her mood, faded to now (server/araMood.js): it colors how she talks to him.
-  if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${await require('./araMood').moodLine()}`;
+  // No lingering mood (owner, 2026-12-21): anger is one message long (araEscalate.js).
+  if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${require('./araEscalate').ONE_MESSAGE}`;
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, meant: meantSoon };
@@ -2632,6 +2665,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     await truthFor({ verdict: 'UNTRUE', quote: '', why: wrong.join(' '), truth: wrong.join(' ') }).catch((e) => { console.error(`reply check failed: ${persona}: ${e.message}`); reply = wrong.join(' '); });
     const p2 = pullMarkdownImages(stripTags(reply)); media.push(...p2.media.filter((m) => !media.some((x) => x.url && x.url === m.url))); spoken = p2.text; clean = stripCues(spoken);
   }
+  // It wasn't clear whether he wants a teammate in: the question is in the reply, whatever the model wrote.
+  if (!replay && !inScene() && sink.unclear && !araAsk) {
+    const TI = require('./teamIntent'), names = [...sink.unclear].filter((id) => !(sink.relayed && sink.relayed.has(id))).map((id) => ROSTER[id].name);
+    if (names.length && !names.some((n) => TI.asksAbout(clean, n))) { const q = TI.askLine(names.join(' and ')); clean = `${clean}\n\n${q}`.trim(); spoken = `${spoken}\n\n${q}`.trim(); }
+  }
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (cantEligible && clean) {
     const noYes = ft.stripStrayYes(userText, clean);
@@ -2665,6 +2703,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Labeled as NOT his words — a persona's "I think gold…" sitting under his
   // message was being read back later as something he'd said.
   if (replay) return { text: clean, spoken, footer, confirms: [], media: [], replay: { replies, looked, tags: [...findTags(all).map((t) => ({ name: t.name, arg: String(t.arg || '').slice(0, 300) })), ...replayActs], warnings: fx.warnings } };
+  // A wake-up with nothing to do answers NOTHING: it is never sent, saved or voiced (2026-12-19: three "NOTHING" replies sat in his chat
+  // history). The "✓ Claude Code" footer is not a reason to keep it.
+  if (quiet && quiet.test(clean) && !fx.notes.length && !fx.warnings.length && !media.length) return { text: '', spoken: '', footer: '', confirms: [], media: [], silent: true };
   const askRow = lookedUp ? `${userText}\n\n[NOT Mr. Burrus's words — what you looked up and what other personas told you while answering the line above. Each persona's "I"/"my" is that persona (T.A.L.O.N.'s "I" is T.A.L.O.N.), never him:\n${lookedUp}\n]` : userText;
   // Already in the thread (he was told she's on it, or the app saved it): the row gets what was looked up, never a second copy.
   if (sink.passed || savedAsk) {

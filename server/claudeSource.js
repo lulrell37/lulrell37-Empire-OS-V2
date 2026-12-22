@@ -28,7 +28,7 @@ const FILE_SOURCES = {
   'personaRuntime.js': 'persona runtime (memory query / deep research / other)', 'personaVoice.js': 'ara voice script',
   'scribeMonday.js': 'monday scripts', 'autoAtlas.js': 'atlas auto review', 'inboundScan.js': 'inbound scan', 'autoScout.js': 'scout signals',
   'seleneTrends.js': 'instagram watch', 'scoutOutreach.js': 'scout outreach',
-  'araDeep.js': 'ara deep / router', 'teamIntent.js': 'team intent', 'bookReports.js': 'stephanie book report', 'ideaCards.js': 'stephanie idea cards', 'standingRule.js': 'standing rule',
+  'araDeep.js': 'ara deep / router', 'teamIntent.js': 'team intent', 'bookReports.js': 'stephanie book report', 'ideaCards.js': 'stephanie idea cards', 'execTeam.js': 'exec team', 'execProjects.js': 'exec team', 'standingRule.js': 'standing rule',
   'intentJudge.js': 'owner intent judge',
   'cityTalk.js': 'city talk', 'replyCheck.js': 'reply check', 'stopWork.js': 'stop jobs', 'jobScope.js': 'job scope',
 };

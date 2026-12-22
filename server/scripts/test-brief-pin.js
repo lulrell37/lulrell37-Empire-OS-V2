@@ -14,7 +14,6 @@ const stubs = {
   './personaVoice': { voiceNote: async () => ({ error: 'none' }) },
   './llm': { claudeText: async () => '', chatAs: async () => { throw new Error('x'); } },
   './recall': { recall: async () => ({}), recallBlock: () => '' },
-  './araMood': { moodLine: async () => '' },
   './switches': { isOn: async () => true },
   './db': { query: async (sql, p) => {
     if (/SELECT data FROM sync_rows/.test(sql)) { const r = rowsDb[`${p[0]}|${p[1]}`]; return { rows: r ? [{ data: r }] : [] }; }

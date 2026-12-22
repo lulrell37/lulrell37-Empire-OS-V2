@@ -50,6 +50,8 @@ const RETIRED = [
 // 2026-12-13: he removed the Dec 12 "Do not give it to your worker. You." rule; J.A.R.V.I.S.'s desk mode (hand a long
 // turn to a background job) stays as it is.
 const RETIRED_LIKE = [
+  // 2026-12-21: he meant the feeling words she said out loud ("strict", "annoyed"), not her personality; the code no longer writes or voices them.
+  /^never state or express emotions in responses\b/i,
   /do not give it to your worker\.?\s*you\b/i,
   // 2026-12-13: he lifted both Dec 10 holds (the code side went on 2026-12-12).
   /^mr\.? burrus'?s order, 2026-12-10 5:24 pm et: hold everything\b/i,
@@ -226,7 +228,7 @@ async function setRule(arg, { asked = '', persona = '' } = {}) {
   const next = normalize(line, now);
   await require('./profileHistory').replace(KEY, next, `[SET_RULE] ${p.rule.slice(0, 80)}`);
   await mirror(next);
-  return `SET_RULE: ✓ saved ${p.who[0] === 'all' ? 'for the whole team' : 'for ' + p.who.join(', ')} — ${p.rule} (${date}). It's in every affected persona's prompt from their next turn.`;
+  return `SET_RULE: ✓ saved ${p.who[0] === 'all' ? 'for the whole team' : 'for ' + p.who.join(', ')} — ${p.rule} (${date}). It's in every affected persona's prompt from their next turn. A rule changes how you talk and work; it does not stop an alert, chart or brief that goes out by itself. If that is what he asked for, emit its [SWITCH_OFF] too.`;
 }
 
 // [DROP_RULE: words from the rule] — he takes a standing rule back (2026-12-15 2:29 PM: "Undo that rule" to A.R.A.; no tag could remove

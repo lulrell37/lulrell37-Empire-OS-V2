@@ -33,6 +33,24 @@ const TI = require('../teamIntent');
   console.error = ce;
   assert.ok(errs.some((e) => /^team intent failed: rate limited/.test(e)), 'logged for the sentinel');
 
+  // Unclear = ask him (owner, 2026-12-22)
+  answer = 'UNSURE';
+  assert.strictEqual(await TI.verdict({ userText: 'maybe Atlas should look at that', persona: 'haven', target: 'atlas' }), 'unsure');
+  assert.ok(/UNSURE has one meaning/.test(TI.SYSTEM));
+  answer = new Error('out'); console.error = () => {};
+  const V = (userText, target, lastReply = '') => TI.verdict({ userText, persona: 'haven', target, lastReply });
+  const q = TI.askLine('A.T.L.A.S.');
+  assert.strictEqual(await V('maybe Atlas should look at this one', 'atlas'), 'unsure', 'check down, he named them: ask');
+  assert.strictEqual(await V('what should I charge', 'atlas'), 'no', 'no teammate in it: stays here');
+  assert.strictEqual(await V("don't bring Atlas into this", 'atlas'), 'no');
+  for (const t of ['yes', 'Yeah go ahead', 'bring him in']) assert.strictEqual(await V(t, 'atlas', q), 'yes', t);
+  for (const t of ['no', 'Nah, just talking', "we're just talking", 'not now']) assert.strictEqual(await V(t, 'atlas', q), 'no', t);
+  console.error = ce;
+  assert.ok(TI.asksAbout('He did well. Want me to pull Atlas in?', 'A.T.L.A.S.') && TI.asksAbout(q, 'A.T.L.A.S.'));
+  assert.ok(!TI.asksAbout('Atlas did well.', 'A.T.L.A.S.') && !TI.asksAbout('Atlas did well. How are you?', 'A.T.L.A.S.'));
+  const rt0 = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
+  assert.ok(/unclear = v === 'unsure'/.test(rt0) && /TI\.askLine\(names/.test(rt0), 'the question is put in by code');
+
   // bot-sent turns and empty text never call
   calls = [];
   assert.strictEqual(await TI.wantsTeam({ userText: '[SENT ON YOUR OWN — x]', persona: 'ara', target: 'atlas' }), false);
@@ -50,11 +68,11 @@ const TI = require('../teamIntent');
   // the app route: code cases first, then the judge; any failure = no
   const P = require('../personas');
   const shared = fs.readFileSync(path.join(__dirname, '..', 'routes', 'shared.js'), 'utf8');
-  assert.ok(/r\.post\('\/team-intent'/.test(shared) && /relayNeedsJudgment/.test(shared) && /wantsTeam/.test(shared));
+  assert.ok(/r\.post\('\/team-intent'/.test(shared) && /relayNeedsJudgment/.test(shared) && /\.verdict\(/.test(shared) && /unsure/.test(shared));
   const desk = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'services', 'sharedDesk.js'), 'utf8');
-  assert.ok(/export async function teamIntent/.test(desk) && /catch\{return false;\}/.test(desk), 'app: unreachable = no');
+  assert.ok(/export async function teamIntent/.test(desk) && /catch\{return 'no';\}/.test(desk), 'app: unreachable = no');
   const cs = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'screens', 'CommandScreen.js'), 'utf8');
-  assert.ok(/!relayAllowed\(text,targetId,pid,ask\)&&!\(relayNeedsJudgment\(text,targetId,pid\)&&await teamIntent\(/.test(cs), 'app gate asks only when its code says no');
+  assert.ok(/wants=relayAllowed\(text,targetId,pid,ask\)\?'yes':relayNeedsJudgment\(text,targetId,pid\)\?await teamIntent\(/.test(cs) && /wants==='unsure'/.test(cs) && /wants!=='yes'/.test(cs), 'app gate asks only when its code says no, and asks him when unclear');
   // the judge is never asked for BATMAN / DOOM, a persona he didn't pick, or "keep it between us"
   assert.ok(!P.relayNeedsJudgment('what should my strategy be?', 'batman', 'ara'));
   assert.ok(!P.relayNeedsJudgment('Have Sage research it', 'woke', 'ara'));

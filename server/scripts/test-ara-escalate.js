@@ -1,16 +1,15 @@
 // node server/scripts/test-ara-escalate.js — H.A.V.E.N.'s unanswered check-in goes to A.R.A.
-// (furious, once), and the shared helper bumps her mood for both personas.
+// (furious, once, in that one message), and nothing of the anger is kept for the next one (owner, 2026-12-21).
 const assert = require('assert');
 const store = {};
 const ss = require('../syncStore');
 ss.getSetting = async (k, d) => (k in store ? store[k] : d);
 ss.setSetting = async (k, v) => { store[k] = v; };
 ss.syncedRows = async () => [{}];
-const sent = [], told = [], bumps = [], relays = [];
+const sent = [], told = [], relays = [];
 require('../talonAlerts').sendFromAra = async (text, spoken, opts) => { sent.push({ text, spoken, opts }); return true; };
 require('../loud').tellAra = async (k, t) => { told.push({ k, t }); };
 require('../groupChat').relayAsked = async (...a) => { relays.push(a); };
-require('../araMood').bump = async (m, l, w) => { bumps.push({ m, l, w }); };
 let llmDown = false;
 require('../llm').chatAs = async () => { if (llmDown) throw new Error('down'); return 'Mr. Burrus. Answer H.A.V.E.N. right now.'; };
 require('../llm').claudeText = async () => { throw new Error('down too'); };
@@ -31,14 +30,13 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   assert.strictEqual(sent.length, 1);
   assert.deepStrictEqual(sent[0].opts, { from: 'haven', ownVoice: true, voice: true });
   assert(/A\.R\.A\. — H\.A\.V\.E\.N\. came to me/.test(sent[0].text));
-  assert.deepStrictEqual(bumps, [{ m: 'furious', l: 9, w: bumps[0].w }]);
-  assert(/H\.A\.V\.E\.N\./.test(bumps[0].w));
+  assert(!('ara_mood' in store), 'no mood is stored: the anger is that one message');
   assert.strictEqual(relays.length, 1);
   await hc.tick({ now: d('2026-12-07T15:40:00Z') }); await hc.tick({ now: d('2026-12-07T16:30:00Z') });
   assert.strictEqual(sent.length, 1, 'no double hand-off');
   // Evening: not on top of the unanswered morning; once the day's morning is escalated it still waits for him.
   // Answer after the reminder stops it.
-  store.haven_checkup_state = undefined; delete store.haven_checkup_state; sent.length = 0; bumps.length = 0;
+  store.haven_checkup_state = undefined; delete store.haven_checkup_state; sent.length = 0;
   await hc.tick({ now: d('2026-12-08T12:00:00Z') }); await hc.tick({ now: d('2026-12-08T13:31:00Z') });
   await hc.tag('CHECKUP_LOG', 'sleep=7; energy=6; sore=none', { asked: 'I slept 7, energy 6', now: d('2026-12-08T13:40:00Z') });
   const r = await hc.tick({ now: d('2026-12-08T15:05:00Z') });
@@ -60,11 +58,10 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   await hc.tick({ now: d('2026-12-10T02:31:00Z') });
   assert.deepStrictEqual(await hc.tick({ now: d('2026-12-10T04:02:00Z') }), { escalated: 'evening' });
   assert.strictEqual(sent.length, 1);
-  // Helper: both personas bump furious 9; no words -> plain text to him.
-  bumps.length = 0; told.length = 0; sent.length = 0; llmDown = true;
+  // Helper: no words -> plain text to him.
+  told.length = 0; sent.length = 0; llmDown = true;
   await E.escalate({ persona: 'stephanie', brief: 'x', plain: 'plain steph', why: 'w', heading: 'h', failName: 'f', tellKey: 'k1' });
   await E.escalate({ persona: 'haven', brief: 'x', plain: 'plain haven', why: 'w', heading: 'h', failName: 'f', tellKey: 'k2' });
-  assert.strictEqual(bumps.length, 2); assert(bumps.every((b) => b.m === 'furious' && b.l === 9));
   assert.strictEqual(sent.length, 0); assert.strictEqual(told.length, 2);
   // Heat: the prompt A.R.A. writes from is fully heated, aimed at him only, and never "not cruel".
   assert(/FURIOUS/.test(E.HEAT) && /profanity allowed/.test(E.HEAT) && /never at the teammate/.test(E.HEAT) && /no threats of real-world harm/.test(E.HEAT));
@@ -72,8 +69,11 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   let sys = ''; require('../llm').chatAs = async (a, m, s2) => { sys = s2; return 'words'; };
   await E.araScold('[brief]');
   assert(/FURIOUS/.test(sys) && /Hammer that point/.test(sys), 'araScold carries the heat');
-  // Mood: furious stacks to 10 and fades slower than plain anger.
-  const mood = require('../araMood');
-  assert(mood.HALF_LIFE.furious > mood.HALF_LIFE.angry);
+  assert(!/YOUR MOOD/.test(sys));
+  // Nothing lingers: her prompt says the anger ended with that message, and the mood module is gone.
+  assert(/ONE MESSAGE LONG/.test(E.ONE_MESSAGE) && /normal self/.test(E.ONE_MESSAGE));
+  const fs = require('fs'), path = require('path');
+  assert(!fs.existsSync(path.join(__dirname, '../araMood.js')));
+  for (const f of ['personaRuntime.js', 'personaVoice.js', 'morningBrief.js', 'routes/shared.js']) assert(!/require\('[^']*araMood'\)|ara_mood/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f);
   console.log('ara escalate ok');
 })().catch((e) => { console.error(e); process.exit(1); });

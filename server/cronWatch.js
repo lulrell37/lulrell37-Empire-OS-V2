@@ -58,6 +58,8 @@ async function findings(now = Date.now(), isOn) {
     let on = true;
     try { on = await sw.isOn(key); } catch { /* unreadable: assume on */ }
     if (on) continue;
+    // T.A.L.O.N. is switched off and this only follows him: his own order, not something to be reminded of every day.
+    if (!isOn && sw.TALON_FOLLOWS && sw.TALON_FOLLOWS.has(key) && await require('./talonSwitch').isHalted().catch(() => false)) continue;
     let by = '';
     try { by = String(await d().getSetting(`switch_${key}_by`, '')); } catch { /* none */ }
     const name = (() => { try { return require('./switches').SWITCHES[key][0]; } catch { return key; } })();
@@ -71,11 +73,14 @@ async function findings(now = Date.now(), isOn) {
 // Plain text for [SWITCHES]: what has been skipped lately and why.
 async function summary(now = Date.now()) {
   const all = await load();
-  const lines = Object.entries(all).filter(([, s]) => now - s.last < 3 * DAY).map(([k, s]) =>
-    `${k}: ${s.reason === 'switch' ? 'skipped because its switch is off' : s.reason === 'away' ? 'skipped because you told that persona you were busy' : s.reason} — ${s.count}+ run(s), last ${when(s.last)}`);
+  const recent = Object.entries(all).filter(([, s]) => now - s.last < 3 * DAY);
+  const state = {};
+  for (const [k] of recent) state[k] = await require('./switches').isOn(k).then((on) => (on ? 'ON' : 'OFF')).catch(() => 'unknown');
+  const lines = recent.map(([k, s]) =>
+    `${k} (switch is ${state[k]} right now): ${s.reason === 'switch' ? 'skipped because its switch was off' : s.reason === 'away' ? 'skipped because you told that persona you were busy' : s.reason} — ${s.count}+ run(s), last ${when(s.last)}`);
   const ns = [...notStarted].map(([k, w]) => `${k}: not scheduled at boot (${w})`);
   const all2 = [...lines, ...ns];
-  return all2.length ? `SKIPPED RUNS (why something didn't come): ${all2.join('; ')}.` : '';
+  return all2.length ? `PAST SKIPPED RUNS, last 3 days (HISTORY: why something didn't come then; what is on or off NOW is only the OFF now list above): ${all2.join('; ')}.` : '';
 }
 
 module.exports = { skipped, notScheduled, findings, summary, _reset: () => { mem.clear(); notStarted.clear(); }, _setDeps: (x) => { deps = x; } };

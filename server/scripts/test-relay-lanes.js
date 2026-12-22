@@ -52,7 +52,7 @@ assert.ok(/BATMAN.*speaks only when/.test(P.rosterLines()) && /DOOM.*speaks only
 const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
 assert.ok(/MAX_RELAY_DEPTH = 3/.test(rt) && /chain\.includes\(id\)/.test(rt), 'depth + chain limits');
 assert.ok(/depth === 0 && id !== meant && !relayAllowed\(asked, id, persona, msg\)/.test(rt), 'gate at depth 0 only');
-assert.ok(/relayNeedsJudgment\(asked, id, persona\)[\s\S]{0,80}teamIntent'\)\.wantsTeam/.test(rt), 'meaning read only when the code says no');
+assert.ok(/relayNeedsJudgment\(asked, id, persona\)[\s\S]{0,300}teamIntent'\)\.verdict/.test(rt), 'meaning read only when the code says no');
 delete process.env.LANE_CHECK;
 assert.ok(!require('../laneCheck').enabled(), 'lane check retired by default');
 
@@ -71,11 +71,23 @@ const A = (() => {
 const cases = [[said, 'sage', 'jarvis'], ['ask Atlas what I should charge', 'atlas', 'scribe'], ['run this by the team', 'selene', 'scribe'], ['close the gold trade', 'talon', 'ara'],
   ['put the meeting on my calendar', 'ara', 'scribe'], [m, 'woke', 'ara'], [m, 'sage', 'ara'], ["don't loop anyone in, just tell me", 'atlas', 'scribe'],
   ['what strategy should I use?', 'batman', 'ara'], ['ask batman', 'batman', 'ara'], ['ask doom', 'doom', 'jarvis'], ['Tell me about yourself.', 'atlas', 'batman'],
-  ['If I wanted to automate this, how would you go about it?', 'jarvis', 'ara'], ['Make the listing for the shop', 'selene', 'ara'], ['', 'ara', 'jarvis']];
+  ['If I wanted to automate this, how would you go about it?', 'jarvis', 'ara'], ['Make the listing for the shop', 'selene', 'ara'], ['', 'ara', 'jarvis'],
+  ['jarvis been slow lately', 'jarvis', 'ara'], ['what do you think of doom', 'doom', 'ara'], ['Ara can you tell Jarvis to fix the site', 'jarvis', 'ara'], ['get Sage and Atlas on it', 'atlas', 'ara'], ["don't tell Scribe", 'scribe', 'ara'], ['Atlas', 'atlas', 'scribe']];
 for (const [t, id, from] of cases) {
   assert.strictEqual(A.relayAllowed(t, id, from, ''), relayAllowed(t, id, from, ''), `app relayAllowed drifted: ${t} -> ${id}`);
   assert.strictEqual(A.relayNeedsJudgment(t, id, from), relayNeedsJudgment(t, id, from), `app relayNeedsJudgment drifted: ${t} -> ${id}`);
 }
+// Private chats for every persona (owner, 2026-12-22): talking about a teammate is not asking for them.
+for (const from of Object.keys(P.ROSTER)) for (const [t, id, ok] of [
+  ['Selene been killing it lately', 'selene', false], ["Sage's research was weak yesterday", 'sage', false], ['I like how Atlas handled the money', 'atlas', false],
+  ['did you see what Talon did', 'talon', false], ['I told Scribe that already', 'scribe', false], ['Doom is hilarious', 'doom', false], ['Ara was mad at me today', 'ara', false], ["don't tell Scribe", 'scribe', false],
+  ['ask Sage about it', 'sage', true], ['have Selene make the logo', 'selene', true], ['What does Atlas think?', 'atlas', true], ['can you tell Ara to add it to my calendar', 'ara', true],
+  [`${P.ROSTER[from].name}, can you ask Scribe to write it`, 'scribe', true], ['ask Doom', 'doom', true], ['close the gold trade, Talon knows which', 'talon', true]]) {
+  if (id === from) continue;
+  for (const [side, M] of [['server', P], ['app', A]]) assert.strictEqual(M.relayAllowed(t, id, from, ''), ok, `${side}: ${from}: "${t}" -> ${id}`);
+  if (!ok && !/don't/.test(t)) assert.ok(relayNeedsJudgment(t, id, from), `${from}: "${t}" is read by meaning`);
+}
+assert.ok(relayAllowed('', 'ara', 'jarvis', 'Groq emailed a sign-in code, fetch it from his inbox'), 'a job can still get its code');
 assert.strictEqual(A.ARA_ROUTE, P.ARA_ROUTE, 'ARA_ROUTE drifted');
 assert.strictEqual(A.INITIATIVE, P.INITIATIVE, 'INITIATIVE drifted');
 assert.ok(/YOUR CHAT STAYS YOURS/.test(P.INITIATIVE) && !/THE EMPIRE WORKS IN UNISON/.test(P.INITIATIVE), 'INITIATIVE says it');

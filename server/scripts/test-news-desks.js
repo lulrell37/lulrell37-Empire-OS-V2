@@ -177,15 +177,15 @@ process.env.STEPH_LESSON_BY_HOUR = '8'; // the drill's 11 AM lesson hold (2026-1
 (async () => {
   const assert = require('assert');
   const llm = require('../llm');
-  const realX = llm.xSearch; const realKey = llm.keyFor;
+  const realX = llm.xSearch; const G = require('../grokSub'); const realIn = G.loggedIn;
   let xCalls = 0;
   llm.xSearch = async () => { xCalls++; return '{"breaking": false}'; };
-  llm.keyFor = (p) => (p === 'xai' ? 'xai-test' : realKey(p));
+  G.loggedIn = async () => true;
   const nw = require('../newsWire');
   assert.strictEqual(nw.everyMin(), 30);
   await nw.breakingWatch({ onDemand: true }).catch(() => {});
   assert.strictEqual(xCalls, 1, 'on demand uses Grok');
-  llm.xSearch = realX; llm.keyFor = realKey;
+  llm.xSearch = realX; G.loggedIn = realIn;
   console.log('✓ scheduled breaking watch is Claude-only, Grok on request');
 })().catch((e) => { console.error(e); process.exit(1); });
 
@@ -207,13 +207,13 @@ process.env.STEPH_LESSON_BY_HOUR = '8'; // the drill's 11 AM lesson hold (2026-1
 async function hourlyX() {
   const assert = require('assert');
   const llm = require('../llm');
-  const realX = llm.xSearch; const realKey = llm.keyFor;
+  const realX = llm.xSearch; const G = require('../grokSub'); const realIn = G.loggedIn;
   const sync = require('../syncStore');
   const nw = require('../newsWire');
   const quiet = '{"breaking": false}';
   let xCalls = 0, webCalls = 0, xFail = false;
   llm.xSearch = async () => { xCalls++; if (xFail) throw new Error('boom'); return quiet; };
-  llm.keyFor = (p) => (p === 'xai' ? 'xai-test' : realKey(p));
+  G.loggedIn = async () => true;
   const web = async () => { webCalls++; return quiet; };
   const errs = []; const realErr = console.error; console.error = (...a) => { errs.push(a.join(' ')); };
   const reset = () => { xCalls = 0; webCalls = 0; };
@@ -236,10 +236,10 @@ async function hourlyX() {
   await nw.breakingWatch({ now: T + 200 * MIN, web }); assert.strictEqual(xCalls, 0, 'spoken switch off'); await sync.setSetting('switch_breaking_x', 'on');
   process.env.BREAKING_X = 'off';
   await nw.breakingWatch({ now: T + 300 * MIN, web }); assert.strictEqual(xCalls, 0, 'env off'); delete process.env.BREAKING_X;
-  llm.keyFor = (p) => (p === 'xai' ? '' : realKey(p));
-  await nw.breakingWatch({ now: T + 400 * MIN, web }); assert.strictEqual(xCalls, 0, 'no XAI key → web only');
-  llm.keyFor = (p) => (p === 'xai' ? 'xai-test' : realKey(p));
+  G.loggedIn = async () => false;
+  await nw.breakingWatch({ now: T + 400 * MIN, web }); assert.strictEqual(xCalls, 0, 'not logged in to Grok → web only');
+  G.loggedIn = async () => true;
   assert.strictEqual(require('../switches').match('breaking x')[0], 'breaking_x');
-  console.error = realErr; llm.xSearch = realX; llm.keyFor = realKey;
+  console.error = realErr; llm.xSearch = realX; G.loggedIn = realIn;
   console.log('✓ breaking watch: X once an hour, fallback, switches');
 }

@@ -32,7 +32,7 @@ const PROVIDERS = {
   },
   xai: {
     base: 'https://api.x.ai',
-    envKey: 'XAI_API_KEY',
+    envKey: '', // no key: his subscription only (xaiViaSubscription)
     headers: (k) => ({ authorization: 'Bearer ' + k }),
   },
   google: {
@@ -56,8 +56,9 @@ r.all('/:provider/*', async (req, res) => {
   if (isStt) sttBody = await readBody(req);
   const p = PROVIDERS[req.params.provider];
   if (!p) return res.status(404).json({ error: 'unknown provider: ' + req.params.provider });
-  const key = process.env[p.envKey];
-  if (!key) return res.status(502).json({ error: `${req.params.provider} key not configured on server` });
+  const xai = req.params.provider === 'xai';
+  const key = xai ? '' : process.env[p.envKey];
+  if (!key && !xai) return res.status(502).json({ error: `${req.params.provider} key not configured on server` });
 
   const upstreamPath = req.params[0] || '';
   const qs = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?').slice(1).join('?') : '';
@@ -80,11 +81,16 @@ r.all('/:provider/*', async (req, res) => {
   // so they get the same keep-alive as Claude. Audio, uploads etc. stay piped.
   const chatCall = req.method === 'POST' && ['xai', 'openai'].includes(req.params.provider)
     && /^v1\/(chat\/completions|responses)$/.test(upstreamPath);
-  const holdBody = claudeCall || chatCall;
+  const holdBody = claudeCall || chatCall || (xai && hasBody);
   // Only ONE reader may consume the request. The old code always opened a web
   // stream on it and then, for Claude, read it again with readBody — any body
   // over ~64 KB (every real app turn) never finished, so Claude calls hung until
   // the edge answered 408 / "Internal server error".
+  // A.R.A.'s voice from the app and on calls: words only, so no cue is read out loud (2026-12-21; works with the app he already has).
+  if (req.params.provider === 'elevenlabs' && req.method === 'POST' && upstreamPath.startsWith(`v1/text-to-speech/${require('../personas').personaVoiceId('ara')}`)) {
+    const raw = await readBody(req);
+    try { const j = JSON.parse(raw.toString('utf8')); const t = require('../araVoice').wordsOnly(j.text); if (t) j.text = t; sttBody = Buffer.from(JSON.stringify(j)); } catch { sttBody = raw; }
+  }
   let body = sttBody || (hasBody && !holdBody ? Readable.toWeb(req) : undefined);
   const t0 = Date.now();
   let stopKeepAlive = () => {};
@@ -107,7 +113,7 @@ r.all('/:provider/*', async (req, res) => {
       rec.bytes = body.length;
       let streaming = false;
       try { const j = JSON.parse(body.toString('utf8')); streaming = !!j.stream; rec.model = j.model; rec.stream = streaming; } catch {}
-      stopKeepAlive = streaming ? keepAliveSse(res) : keepAlive(res);
+      if (claudeCall || chatCall) stopKeepAlive = streaming ? keepAliveSse(res) : keepAlive(res);
     }
 
     if (claudeCall && upstreamPath === 'v1/messages' && subscriptionAvailable()) {
@@ -117,9 +123,8 @@ r.all('/:provider/*', async (req, res) => {
 
     let upstream;
     let netErr = null;
-    // The app's xAI chat / responses calls: his Grok subscription first, the metered key below as the backup.
-    if (chatCall && req.params.provider === 'xai') upstream = await xaiViaSubscription(url, req.method, headers, body, upstreamPath, rec);
-    const viaSub = !!upstream;
+    // The app's Grok calls: his subscription only, never a metered key (owner, 2026-12-21).
+    if (xai) upstream = await xaiViaSubscription(url, req.method, headers, body, upstreamPath, rec);
     if (!upstream) for (let attempt = 0; ; attempt++) {
       // Only Claude calls get the deadline; it covers waiting for the reply to
       // start, not a stream that's already flowing back to the app.
@@ -147,7 +152,6 @@ r.all('/:provider/*', async (req, res) => {
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
     }
     stopKeepAlive();
-    if (chatCall && req.params.provider === 'xai' && !viaSub) require('../grokSub').record({ path: 'key', ok: upstream.ok, status: upstream.status, model: rec.model || '', job: `app /ai/xai ${upstreamPath.replace(/^v1\//, '')}` });
     if (!upstream.ok) {
       // Keep what the provider said: it's the evidence [AI_ERRORS] shows.
       const raw = await upstream.text().catch(() => '');
@@ -199,27 +203,27 @@ r.all('/:provider/*', async (req, res) => {
   }
 });
 
-// One xAI call on the subscription bearer. Returns the OK response, or null (not logged in, refused, failed) so the
-// caller makes the same call on XAI_API_KEY. A refusal is logged `grok sub failed: <status> <message>` and measured.
+// One Grok call on his subscription. Always returns a response: xAI's own on success, or its refusal (status and words, token masked)
+// for the app to show. There is no key to fall back to. Logged `grok sub failed: <status> <message>` and measured.
 async function xaiViaSubscription(url, method, headers, body, upstreamPath, rec) {
   const G = require('../grokSub');
   const job = `app /ai/xai ${upstreamPath.replace(/^v1\//, '')}`;
+  let status = 502; let msg;
   try {
-    if (!G.enabled()) return null;
-    let token = await G.accessToken();
-    if (!token) return null;
-    const go = (tk) => fetch(url, { method, headers: { ...headers, authorization: `Bearer ${tk}` }, body, signal: AbortSignal.timeout(180000) });
-    let r = await go(token);
-    if (r.status === 401) { token = await G.accessToken({ force: true }); r = await go(token); }
-    if (r.ok) { G.record({ path: 'subscription', ok: true, status: 200, model: rec.model || '', job }); return r; }
-    const msg = G.scrub(await r.text().catch(() => ''), [token]).replace(/\s+/g, ' ').slice(0, 300);
-    console.error(`grok sub failed: ${r.status} ${msg}`);
-    G.record({ path: 'subscription', ok: false, status: r.status, model: rec.model || '', job, error: msg });
-  } catch (e) {
-    console.error(`grok sub failed: network ${G.scrub(e.message).slice(0, 300)}`);
-    G.record({ path: 'subscription', ok: false, status: 0, model: rec.model || '', job, error: e.message });
-  }
-  return null;
+    let token = G.enabled() ? await G.accessToken() : null;
+    if (!token) msg = 'the Grok subscription is not logged in on the server: say "log in to Grok" to A.R.A.';
+    else {
+      const go = (tk) => fetch(url, { method, headers: { ...headers, authorization: `Bearer ${tk}` }, body, signal: AbortSignal.timeout(180000) });
+      let r = await go(token);
+      if (r.status === 401) { token = await G.accessToken({ force: true }); r = await go(token); }
+      if (r.ok) { G.record({ path: 'subscription', ok: true, status: 200, model: rec.model || '', job }); return r; }
+      status = r.status;
+      msg = G.scrub(await r.text().catch(() => ''), [token]).replace(/\s+/g, ' ').slice(0, 300);
+    }
+  } catch (e) { msg = `network ${G.scrub(e.message).slice(0, 300)}`; }
+  console.error(`grok sub failed: ${status} ${msg}`);
+  G.record({ path: 'subscription', ok: false, status, model: rec.model || '', job, error: msg });
+  return new Response(JSON.stringify({ error: { message: msg } }), { status, headers: { 'content-type': 'application/json' } });
 }
 
 // A non-streaming Claude call sends nothing until the whole reply exists — the

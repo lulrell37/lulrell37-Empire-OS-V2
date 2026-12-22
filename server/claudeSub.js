@@ -23,6 +23,9 @@ const { spawn } = require('child_process');
 
 const LIMIT_COOLDOWN_MS = 30 * 60000;   // when a limit is hit but no reset time came back
 let limitedUntil = 0;
+// The reset time Claude names isn't always the real one (2026-12-21: the limit was reset days early and the server sat on the backups).
+// So while parked, one call every half hour tries the subscription; the first that works ends the wait, for the engine too.
+const PROBE_MS = 30 * 60000; let nextProbe = 0;
 
 // CLAUDE_CODE_OAUTH_TOKEN is the normal way to authenticate on the server; a
 // machine where `claude` is already logged in works without it.
@@ -31,19 +34,21 @@ function enabled() {
 }
 
 // On, configured, and not parked on a usage limit.
-function subscriptionAvailable() {
+function subscriptionAvailable(peek = false) {
   if (!enabled()) return false;
   if (limitedUntil && Date.now() >= limitedUntil) {
     console.log('claude subscription: usage window reset — back on the subscription');
     limitedUntil = 0;
   }
   if (authFailedUntil && Date.now() >= authFailedUntil) authFailedUntil = 0;
+  if (limitedUntil && !authFailedUntil && !peek && Date.now() >= nextProbe) { nextProbe = Date.now() + PROBE_MS; return true; }
   return !limitedUntil && !authFailedUntil;
 }
 
 function markLimited(resetsAtMs) {
   const until = resetsAtMs && resetsAtMs > Date.now() ? resetsAtMs : Date.now() + LIMIT_COOLDOWN_MS;
   if (until > limitedUntil) {
+    if (!limitedUntil) nextProbe = Date.now() + PROBE_MS;
     limitedUntil = until;
     console.warn(`claude subscription: usage limit hit — on the metered API until ${new Date(until).toISOString()}`);
   }
@@ -77,7 +82,12 @@ function noteLimit(resetsAtMs, msg) {
   markLimited(resetsAtMs || 0);
   lastError = { at: Date.now(), kind: 'limit', message: String(msg || '').slice(0, 300) };
 }
-const limitedNow = () => { subscriptionAvailable(); return !!limitedUntil && Date.now() < limitedUntil; };
+function clearLimit() {
+  if (!limitedUntil) return;
+  limitedUntil = 0; lastError = null; console.log('claude subscription: the limit is already lifted — back on the subscription');
+  try { const l = require('./jarvisEngine')._limits; for (const k of Object.keys(l)) delete l[k]; } catch { /* the engine clears its own at the reset */ }
+}
+const limitedNow = () => { subscriptionAvailable(true); return !!limitedUntil && Date.now() < limitedUntil; };
 const limitedUntilMs = () => (limitedNow() ? limitedUntil : 0);
 
 function status() {
@@ -309,6 +319,7 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
         if (result) { try { require('./workerUsage').recordCli(result, { source: source || require('./claudeSource').resolve(null).source, file, ok: !result.is_error && result.subtype === 'success' }); } catch { /* measuring never blocks a reply */ } }
         if (result && !result.is_error && result.subtype === 'success') {
           ownerTold = false;
+          clearLimit();
           return resolve(String(text || result.result || '').trim());
         }
         const msg = authRejected ? 'Anthropic rejected the subscription login (401 authentication_failed)'

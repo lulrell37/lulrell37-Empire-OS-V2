@@ -28,7 +28,7 @@ async function sendShot(persona, media) {
 r.post('/', async (req, res) => {
   const { persona = '', task = '', ownerText = '' } = req.body || {};
   const b = require('../browserAgent');
-  if (!b.BROWSE_PERSONAS.has(String(persona))) return res.status(403).json({ error: "the browser is J.A.R.V.I.S.'s and A.R.A.'s only" });
+  if (!b.BROWSE_PERSONAS.has(String(persona))) return res.status(403).json({ error: "only J.A.R.V.I.S., A.R.A., S.E.L.E.N.E. and P.U.L.S.E. have a browser" });
   if (!String(task).trim()) return res.status(400).json({ error: 'needs a task' });
   sweep();
   const id = crypto.randomBytes(8).toString('hex');

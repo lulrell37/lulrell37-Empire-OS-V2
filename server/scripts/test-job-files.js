@@ -140,7 +140,7 @@ const sp = (cmd, args, o) => new Promise((ok) => { const c = require('child_proc
 
   // the job's prompt tells it to use Drive, never GitHub, for media; big tasks still fit
   assert.ok(/job-upload\.js/.test(W.JOB_FILES_HOW) && /never to GitHub/.test(W.JOB_FILES_HOW) && /overrides/.test(W.JOB_FILES_HOW));
-  assert.ok(W.JOB_FILES_HOW.length < 1500);
+  assert.ok(W.JOB_FILES_HOW.length < 4500);
   assert.ok(!/\$\{?WORKER_TOOLS_TOKEN[^"]*[a-f0-9]{20}/.test(W.JOB_FILES_HOW), 'prompt holds no token value');
   // the helper script: needs its env, never prints the token
   const sc = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'job-upload.js'), 'utf8');

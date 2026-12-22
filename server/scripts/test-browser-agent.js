@@ -34,8 +34,15 @@ assert.ok(B.approves('yes, send it'));
 assert.ok(!B.approves('no, hold off'));
 assert.ok(!B.approves('what is it about to send?'));
 
-// J.A.R.V.I.S. and A.R.A. only.
-assert.deepStrictEqual([...B.BROWSE_PERSONAS].sort(), ['ara', 'jarvis']);
+assert.deepStrictEqual([...B.BROWSE_PERSONAS].sort(), ['ara', 'jarvis', 'pulse', 'selene']);
+// P.U.L.S.E. only reads numbers (owner, 2026-12-21).
+assert.deepStrictEqual([...B.READ_ONLY], ['pulse']);
+const ro = (text, tag = 'button', type = '') => B.readOnlyBlocks({ type: 'click' }, { text, tag, type });
+for (const t of ['Post', 'Follow', 'Send', 'Save', 'Edit profile', 'Boost post', 'Log in', 'Delete insights', 'Share insights', 'Turn on analytics', 'Continue with Google', 'Create', '']) assert.ok(ro(t), `${t} is refused`);
+for (const t of ['Insights', 'View post insights', 'Account analytics', 'Last 30 days', 'Followers', 'Reels', 'See all', 'Accept all cookies', 'Next', 'Audience', 'Posts']) assert.ok(!ro(t), `${t} is just looking`);
+assert.ok(B.readOnlyBlocks({ type: 'type' }, { tag: 'textarea', text: 'Add a comment' }) && B.readOnlyBlocks({ type: 'type' }, { tag: 'input', type: 'password', text: 'Password' }) && !B.readOnlyBlocks({ type: 'type' }, { tag: 'input', text: 'Search' }));
+assert.ok(B.readOnlyBlocks({ type: 'press', key: 'Enter' }, { tag: 'textarea', text: 'Message' }) && !B.readOnlyBlocks({ type: 'press', key: 'PageDown' }, null) && !B.readOnlyBlocks({ type: 'goto' }, null));
+{ const rt = require('fs').readFileSync(require('path').join(__dirname, '../browserAgent.js'), 'utf8'); assert.strictEqual((rt.match(/noMail, readOnly \}\)/g) || []).length >= 1, true); }
 // A worker's plan: stated on the first reply, the plan step on every reply.
 const pa = B.parseAction('{"thought":"x","plan":["Open Canva","Read pages"," "],"planStep":1,"action":{"type":"goto","url":"https://canva.com"}}');
 assert.deepStrictEqual(pa.plan, ['Open Canva', 'Read pages']); assert.strictEqual(pa.planStep, 1); assert.strictEqual(pa.type, 'goto');

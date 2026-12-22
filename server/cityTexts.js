@@ -7,8 +7,8 @@
 // the server sees a person it pins that identity in `city_npc_people`, and from then on the stored one is used, so a
 // person never changes who they are. `backstory` is an empty slot for later ("we'll figure that out later").
 //
-// A reply is ONE Grok call, made only when he sends a text: his Grok subscription first, the API key as the backup in the
-// same call (llm.openaiCompatText -> grokSub.subThenKey). Nothing runs in the background on the server.
+// A reply is ONE Grok call, made only when he sends a text: on his Grok subscription only, never a metered key
+// (llm.openaiCompatText -> grokSub.subChat). Nothing runs in the background on the server.
 //
 // Texting first (owner, 2026-12-13: "If I met somebody and we have a relationship, they're my contacts now, they should be
 // able to text me first… They should be able to text me and I can text out"): the game (lifeui.js) picks when someone he

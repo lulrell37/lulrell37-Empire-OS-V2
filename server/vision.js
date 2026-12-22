@@ -46,23 +46,18 @@ async function openaiCompatLook(provider, images, prompt) {
     { type: 'text', text: prompt },
   ];
   const messages = [{ role: 'system', content: LOOK_PROMPT }, { role: 'user', content }];
-  const viaKey = async () => {
-    const res = await fetch(`${base}/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-      body: JSON.stringify({ model, max_tokens: 1500, messages }),
-    });
-    if (!res.ok) {
-      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job: 'vision' });
-      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
-    }
-    const d = await res.json();
-    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job: 'vision', inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
-    return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
-  };
-  // xAI: his Grok subscription first, the key as the backup in the same call.
-  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, 1500, viaKey, { job: 'vision' });
-  return viaKey();
+  // Grok: his subscription only, never a metered key (owner, 2026-12-21).
+  if (provider === 'xai') return require('./grokSub').subChat(model, messages, 1500, { job: 'vision' });
+  const res = await fetch(`${base}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+    body: JSON.stringify({ model, max_tokens: 1500, messages }),
+  });
+  if (!res.ok) {
+    throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  }
+  const d = await res.json();
+  return ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
 }
 
 // Gemini takes images and whole video clips (≤20 MB inline — Telegram's bot

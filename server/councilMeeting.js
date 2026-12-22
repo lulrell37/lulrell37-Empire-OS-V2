@@ -34,7 +34,7 @@
 // Disabled unless ANTHROPIC_API_KEY is set. Set COUNCIL=off to force off (a
 // forced /council/run still goes through).
 // Personas speak on their real provider when its key is set on the server
-// (XAI_API_KEY for A.R.A., OPENAI_API_KEY for S.E.L.E.N.E., GEMINI_API_KEY for
+// (his Grok subscription for A.R.A., OPENAI_API_KEY for S.E.L.E.N.E., GEMINI_API_KEY for
 // N.O.V.A.); anyone whose key is missing falls back to Claude. Research is Claude.
 //
 // The persona roster below is a distilled copy of src/personas/personas.js
@@ -59,13 +59,13 @@ const SEARCH_MAX = Math.max(0, Math.min(20, Number(process.env.COUNCIL_SEARCH_MA
 const WEB_SEARCH_TOOL = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }];
 
 // Each council persona speaks on its OWN provider when that provider's key is set
-// on the server (XAI_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY) — otherwise it
+// on the server (OPENAI_API_KEY / GEMINI_API_KEY) — otherwise it
 // falls back to Claude. `api`/`model` mirror src/personas/personas.js.
 // The live web research always runs on Claude (only Anthropic's web_search tool
 // is wired here); ANTHROPIC_API_KEY is required for the feature regardless.
 const PROVIDER = {
   anthropic: { base: 'https://api.anthropic.com', env: 'ANTHROPIC_API_KEY' },
-  xai: { base: 'https://api.x.ai', env: 'XAI_API_KEY' },
+  xai: { base: 'https://api.x.ai', env: '' },
   openai: { base: 'https://api.openai.com', env: 'OPENAI_API_KEY' },
   google: { base: 'https://generativelanguage.googleapis.com', env: 'GEMINI_API_KEY' },
 };
@@ -75,7 +75,7 @@ const keyFor = (p) => process.env[PROVIDER[p] && PROVIDER[p].env];
 const COUNCIL_ROSTER = {
   ara: { name: 'A.R.A.', role: 'Personal Assistant & Oracle — council chair', api: 'xai', model: 'grok-4',
     blurb: 'Warm, sharp, always a step ahead. Owns the whole picture of the Empire and runs the meeting.' },
-  jarvis: { name: 'J.A.R.V.I.S.', role: 'COO & Chief Engineer', api: 'anthropic', model: CLAUDE_MODEL,
+  jarvis: { name: 'J.A.R.V.I.S.', role: 'CTO & Chief Engineer', api: 'anthropic', model: CLAUDE_MODEL,
     blurb: 'Formal, precise, supremely competent. Operations, execution, systems and build capacity.' },
   atlas: { name: 'A.T.L.A.S.', role: 'Wealth Strategist', api: 'anthropic', model: CLAUDE_MODEL,
     blurb: 'Numbers are her language, sovereignty is the mission. Capital allocation, cash flow, unit economics, the big money calls.' },
@@ -183,23 +183,18 @@ async function openaiCompatText(provider, model, system, user, maxTokens) {
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
   // GPT-5 / o-series take `max_completion_tokens`, not `max_tokens`.
   const tokKey = /^(gpt-5|o\d)/.test(model) ? 'max_completion_tokens' : 'max_tokens';
-  const viaKey = async () => {
-    const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
-      body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
-    });
-    if (!res.ok) {
-      if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: false, status: res.status, model, job: 'council' });
-      throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
-    }
-    const d = await res.json();
-    if (provider === 'xai') require('./grokSub').record({ path: 'key', ok: true, status: 200, model, job: 'council', inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
-    return (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || '').trim();
-  };
-  // xAI: his Grok subscription first, the key as the backup in the same call.
-  if (provider === 'xai') return require('./grokSub').subThenKey(model, messages, maxTokens, viaKey, { job: 'council' });
-  return viaKey();
+  // Grok: his subscription only, never a metered key (owner, 2026-12-21).
+  if (provider === 'xai') return require('./grokSub').subChat(model, messages, maxTokens, { job: 'council' });
+  const res = await fetch(`${PROVIDER[provider].base}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${keyFor(provider)}` },
+    body: JSON.stringify({ model, [tokKey]: maxTokens, messages }),
+  });
+  if (!res.ok) {
+    throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  }
+  const d = await res.json();
+  return (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || '').trim();
 }
 
 // One-shot Gemini generateContent. 2.5-pro spends part of its budget on hidden
@@ -273,6 +268,7 @@ async function gatherContext() {
     revByBiz[r.business] = (revByBiz[r.business] || 0) + (Number(r.amount) || 0);
   }
   const businesses = targets
+    .filter((t) => t.active !== false && t.active !== 0) // a retired business is off the list
     .map((t) => ({
       name: t.business,
       target: Number(t.target) || 0,

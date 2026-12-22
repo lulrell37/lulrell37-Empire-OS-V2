@@ -225,8 +225,15 @@ function looksRateLimited(status, text) {
 
 let apiChain = Promise.resolve();
 let lastCallAt = 0;
+const CHART_GAP_MS = 350; // candles go slower than everything else
 const MIN_GAP_MS = 170; // ~6 req/s ceiling — keeps bursts under Cloudflare's limit
 
+// Chart reads (candles) are most of the traffic. Once the broker says slow down, they stop for a minute instead of hammering on
+// (2026-12-21: gold and Bitcoin quick scans failed 29 times each that way), so the room left goes to quotes, stops and orders,
+// which are never held here.
+const CHART = '/trade/history';
+const CHART_REST_MS = 60e3;
+let chartRestUntil = 0;
 async function rawApi(path, { method = 'GET', body, query } = {}, relogged = false) {
   const t = await token();
   const headers = { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
@@ -236,6 +243,7 @@ async function rawApi(path, { method = 'GET', body, query } = {}, relogged = fal
     const text = await res.text();
     if (looksRateLimited(res.status, text)) {
       session.rateLimitedUntil = Date.now() + 10000;
+      if (path === CHART && attempt >= 1) { chartRestUntil = Date.now() + CHART_REST_MS; throw new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}; charts wait a minute`); }
       if (attempt >= 3) throw new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}`);
       const ra = Number(res.headers?.get?.('retry-after')) * 1000;
       await sleep(ra > 0 ? Math.min(ra, 15000) : 800 * Math.pow(2, attempt));
@@ -262,7 +270,8 @@ async function rawApi(path, { method = 'GET', body, query } = {}, relogged = fal
 // Every call goes through one chain with a minimum gap between requests.
 function api(path, opts) {
   const run = apiChain.then(async () => {
-    const wait = MIN_GAP_MS - (Date.now() - lastCallAt);
+    if (path === CHART && Date.now() < chartRestUntil) throw new Error(`TradeLocker rate-limited: charts wait ${Math.ceil((chartRestUntil - Date.now()) / 1000)} s more`);
+    const wait = (path === CHART ? CHART_GAP_MS : MIN_GAP_MS) - (Date.now() - lastCallAt);
     if (wait > 0) await sleep(wait);
     lastCallAt = Date.now();
     return rawApi(path, opts);
@@ -413,7 +422,7 @@ async function tlQuote(symbol = 'XAUUSD') {
 }
 
 async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
-  return cachedRead(`h:${symbol.toUpperCase()}:${resolution}:${bars}`, 20000, async () => {
+  return cachedRead(`h:${symbol.toUpperCase()}:${resolution}:${bars}`, ({ '1H': 60e3, '4H': 120e3, '1D': 120e3 })[resolution] || 20000, async () => {
     const m = await tlInstrument(symbol);
     const step = RES_MS[resolution] || RES_MS['1H'];
     const to = Date.now();

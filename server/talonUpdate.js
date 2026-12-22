@@ -85,6 +85,7 @@ ${STRATEGY}`;
 
 // The scheduled update: A.R.A. sends it to Mr. Burrus and remembers it.
 async function runMarketUpdate() {
+  if (await require('./talonSwitch').quiet()) return { skipped: 'T.A.L.O.N. is switched off' };
   const u = await buildUpdate();
   if (!u.text) return u;
   const sent = await sendFromAra(u.text);

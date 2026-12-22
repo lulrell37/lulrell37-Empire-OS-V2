@@ -217,6 +217,11 @@ async function verify(e) {
     await d().send(`⚠️ Still failing after ${MAX_TRIES} tries — ${e.title}. Replaying "${e.message.slice(0, 160)}" on ${nameOf(e.persona)} on the live server: ${verdict.reason}. I'm not starting another attempt; this one needs you or J.A.R.V.I.S. to look at it. (job #${e.worker}${e.chain && e.chain !== e.id ? `, chain ${e.chain}` : ''}.)`).catch(() => {});
     return e.state;
   }
+  if (!deps && !(await require('./switches').isOn('auto_builds').catch(() => true))) {
+    e.state = 'failed';
+    await d().send(`⚠️ "${e.title}" still fails live (${verdict.reason}). You stopped jobs that start by themselves, so I haven't started another fix.`).catch(() => {});
+    return e.state;
+  }
   try {
     const w = await d().startWorker({ kind: 'code', title: `Fix still failing: ${e.title}`.slice(0, 80), task: followUpTask(e, ev, verdict.reason), purpose: 'fixverify' });
     e.state = 'retrying'; e.follow_up = w.id;

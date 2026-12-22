@@ -329,6 +329,7 @@ async function file(e) {
   if (!enabled()) return '';
   if (process.env.CLAIM_FIX === 'off') return '';
   if (!process.env.GITHUB_TOKEN) return '';
+  if (!(await require('./switches').isOn('auto_builds').catch(() => true))) return ''; // he stopped jobs that start by themselves
   if (!String(e.asked || '').trim() || /^\[/.test(String(e.asked))) return ''; // only his own words are evidence
   try {
     const list = await load();

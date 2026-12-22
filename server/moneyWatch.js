@@ -33,7 +33,7 @@ His name is Tarell Burrus (it may be misspelled: Terrell, Tarrell, Terell, Lulre
 SUBSCRIPTIONS: when a charge is a recurring subscription or membership (streaming, software, apps, phone, gym, Amazon Prime, Patreon, iCloud, ChatGPT/Claude, domain or hosting renewals…), add "subscription": "<service name>" and "cycle": "monthly"|"yearly"|"weekly". Also, separately, report subscription NOTICES that aren't a charge yet: an upcoming renewal, a free trial ending, a price change, a cancellation or a failed payment for a subscription. For each, add an object {"id":"<message id>","kind":"sub_notice","subscription":"<service>","what":"renewal"|"trial_ending"|"price_change"|"cancelled"|"payment_failed","amount":<number or null>,"date":"<YYYY-MM-DD it happens, or null>","cycle":"monthly"|"yearly"|null}. Emails flagged [HIS NAME APPEARS] have his name in them — check whether he is on both ends.
 For each email decide whether it records an ACTUAL money movement to or from him with a clear amount: a sale or order he received money for, a payment or payout received, a deposit, a purchase, a bill or subscription charged, a transfer sent, a refund. NOT money: marketing and promos, "your order shipped" with no charge, quotes, abandoned carts, failed or pending payments, statements, price alerts, anything without an amount.
 Reply with ONLY a JSON array, one object per money email (skip the rest):
-[{"id":"<message id>","direction":"in"|"out","amount":<number, no currency sign>,"currency":"USD","business":"<one of his businesses, exactly as written, or Personal>","source":"<which account or service the money moved through: Chase checking, Capital One card, PayPal, Cash App, Etsy…>","note":"<what it was, under 60 chars>","payee":"<who the money went to or came from, under 40 chars>","date":"<YYYY-MM-DD the money moved, from the email, or omit>","transfer":true|false,"subscription":"<service or omit>","cycle":"<monthly|yearly|weekly or omit>"}]
+[{"id":"<message id>","direction":"in"|"out","amount":<number, no currency sign>,"currency":"USD","business":"<one of his businesses, exactly as written, or Personal>","source":"<which account or service the money moved through: Chase checking, Capital One card, PayPal, Cash App, Etsy…>","note":"<what it was, under 60 chars; money given to him FOR materials, gas or supplies must say so: 'for materials'>","payee":"<who the money went to or came from, under 40 chars>","date":"<YYYY-MM-DD the money moved, from the email, or omit>","transfer":true|false,"subscription":"<service or omit>","cycle":"<monthly|yearly|weekly or omit>"}]
 If none qualify, reply []. Never guess an amount that isn't in the email.`;
 
 function parse(raw, ids) {
@@ -159,7 +159,8 @@ async function tick() {
   const emails = await recentEmails(seen);
   if (!emails.length) return { quiet: true };
   const businesses = [...new Set((await syncedRows('business_targets').catch(() => [])).map((b) => b.business).filter(Boolean))];
-  const raw = await claudeText(SYSTEM(businesses), emails.map((e) => `=== message id ${e.id} ===${ownName(e.text) ? ' [HIS NAME APPEARS]' : ''}\n${e.text}`).join('\n\n'), { maxTokens: 1500 });
+  const sources = require('./moneySources'), rules = (await sources.load()).rules; // who pays him, and for which business
+  const raw = await claudeText(SYSTEM(businesses) + sources.known(rules), emails.map((e) => `=== message id ${e.id} ===${ownName(e.text) ? ' [HIS NAME APPEARS]' : ''}\n${e.text}`).join('\n\n'), { maxTokens: 1500 });
   const idSet = new Set(emails.map((e) => e.id));
   let entries = parse(raw, idSet);
   // Etsy sales come from Etsy's own API once it's linked (server/etsy.js), so Gmail's copy isn't counted twice.
@@ -170,10 +171,12 @@ async function tick() {
   const partners = pairTransfers(entries, await syncedRows('revenue').catch(() => []), now);
   const transfers = entries.filter((e) => e.transfer);
   for (const e of entries.filter((x) => !x.transfer)) {
-    const business = matchBusiness(e.business, businesses);
+    const rule = sources.ruleFor({ payee: e.payee, note: e.note }, rules);
+    const passes = e.direction === 'in' && sources.covers({ type: 'income', note: e.note });
+    const business = passes ? 'Personal' : rule ? rule.business : matchBusiness(e.business, businesses);
     await upsertSyncRow('revenue', newId(), {
       business, amount: e.amount, type: e.direction === 'in' ? 'income' : 'expense',
-      note: `auto · ${e.source}${e.note ? ` · ${e.note}` : ''}`, source_email: e.id, auto: true,
+      note: `auto · ${e.source}${e.note ? ` · ${e.note}` : ''}`, source_email: e.id, auto: true, payee: e.payee || '',
       date: todayET(), created_at: now, updated_at: now,
     });
     e.business = business;
@@ -195,6 +198,7 @@ async function tick() {
     const back = partners.map((r) => `⚠️ ${fmt(Number(r.amount))} logged earlier (${String(r.note || '').replace(/^auto · /, '')}) looks like the other side of a transfer — check it.`);
     await require('./talonAlerts').araNote([`💰 A.T.L.A.S. → A.R.A.: from the money emails A.R.A. passed me —`, ...lines, ...(skipped.length ? ['Not counted, transfers between his own accounts:', ...skipped] : []), ...back, ...subNews].join('\n'), undefined, { remember: true });
   }
+  await sources.askOnce(require('./talonAlerts').araNote).catch((e) => console.error(`money watch failed: asking whose money it is: ${e.message}`));
   return { logged: logged.length, transfers: transfers.length, read: emails.length };
 }
 
