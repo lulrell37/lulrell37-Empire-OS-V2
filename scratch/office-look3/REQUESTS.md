@@ -689,3 +689,9 @@ want it to be a cut scene, I want to actually go and do the activities. That's h
   snow place and the wooded areas; alone, or he invites people and they walk with him and talk on the way. It works their fitness, energy and mood.
 - [STANDING RULE] **No activity is a cut scene.** He goes there and does it with his own controls, solo or with people. Check every activity already
   built (sports, swimming, dates, work, lessons, Doom's) against this and rebuild any that only plays an animation, skips, or fades to a result.
+
+## Inventories (his words, 2026-12-22: "sims need inventories")
+- [NOT STARTED] **Every Sim has an inventory** he can open (phone and the character's own menu): everything they own, with a picture, how many, what
+  it cost. What he buys anywhere (the mall already saves it per person as `people[me].things`, only readable at the mall directory) lands there.
+  From it: use it, wear it (clothes, shoes, watches), place it in the house or garage, give it to someone, sell it. Household members and others
+  have their own. Food from shops can be carried home; hiking / ski gear, books, phones and tools come from it. Clothes worn need the clothes work.
