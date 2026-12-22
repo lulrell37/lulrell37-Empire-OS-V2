@@ -126,6 +126,21 @@ const pending = new Map();
 const FOLLOW_MAX = 8;
 const DELAY_MS = () => (Number(process.env.FOLLOW_UP_DELAY_S) || 120) * 1000;
 const FOLLOW_PREFIX = '[SENT ON YOUR OWN — a follow-up you promised him';
+// He wrote to S.T.E.P.H.A.N.I.E. again: that turn answers him, so what she promised before it is not sent on top (owner, 2026-12-22:
+// "Correction, Mr. Burrus…" and "Quick clarification…" landed in the middle of what he had already moved on from).
+function dropFollowUps(persona) {
+  let n = 0;
+  for (const [k, t] of pending) if (k.startsWith(`${persona}:`)) { clearTimeout(t); pending.delete(k); n++; }
+  return n;
+}
+// A follow-up that brings nothing ("On it.", "Give me a couple minutes"). "Never, ever come back to me if you don't have what I asked you for."
+function hollow(text) {
+  const t = stripQuoted(String(text || '')).trim();
+  if (!t) return true;
+  if (/^(?:(?:ok(?:ay)?|got it|alright|sure|yes)[,.! ]*)?(?:i'?m )?(?:on it|working on it|looking now|checking now)\b[^\n]{0,40}$/i.test(t)) return true;
+  return t.length < 400 && !!promisedCheck(t) && !/^\s*(?:[-*•]|\d+[.)])\s/m.test(t);
+}
+const HOLLOW_ROUND = (said, was = '') => `${FOLLOW_PREFIX}. You were about to send him "${String(said || '').slice(0, 200)}", which gives him nothing. He asked for the thing itself. Get it now with every tag that could hold it and answer with it. If everything came back without it, say in one plain line what you opened and that it isn't there. No promise to look again. Not his message — he didn't ask again.]${was ? `\n(What this follow-up was for: ${String(was).slice(0, 1500)})` : ''}`;
 function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS(), doIt = false } = {}) {
   if (process.env.FOLLOW_THROUGH === 'off') return false;
   if (String(ownerText || '').startsWith(FOLLOW_PREFIX) || /^\[SENT ON YOUR OWN/.test(String(ownerText || ''))) return false;
@@ -428,4 +443,4 @@ const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so 
 
 // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
 const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
-module.exports = { stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };
+module.exports = { dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };

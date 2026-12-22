@@ -257,6 +257,7 @@ db.init()
     startHavenCheckupCron();
     startBookReportsCron();
     startIdeaCardsCron();
+    startBookFollowCron();
     startMondayScriptsCron();
     registerTelegramWebhook();
   })
@@ -636,6 +637,15 @@ function startIdeaCardsCron() {
   schedule('idea_cards', '*/5 * * * *', () => require('./ideaCards').tick()
     .then((r) => { if (r && r.sent) console.log('idea cards: sent', r.sent); }), { timezone: 'America/New_York' });
   console.log('Idea cards cron scheduled (checks every 5m; about 5 a day, 9 AM-9 PM ET)');
+}
+
+// After a book report (server/bookFollow.js): its key ideas into one Drive note, two questions and "how will you use it" the next
+// day. BOOK_FOLLOW=off / spoken switch book_follow.
+function startBookFollowCron() {
+  if (process.env.BOOK_FOLLOW === 'off') return console.log('Book follow-up cron disabled (BOOK_FOLLOW=off)');
+  schedule('book_follow', '7-59/10 * * * *', () => require('./bookFollow').tick()
+    .then((r) => { if (r && (r.sent || r.noted)) console.log('book follow:', r.sent ? `quiz sent on ${r.sent}` : `key ideas saved from ${r.noted}`); }), { timezone: 'America/New_York' });
+  console.log('Book follow-up cron scheduled (every 10m; quiz 12:30-5 PM ET the day after a report)');
 }
 
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.

@@ -1,0 +1,30 @@
+// After a book report: the key ideas note, the next-day quiz, his plan. node server/scripts/test-book-follow.js
+const assert = require('assert');
+const store = require('../syncStore'), settings = {};
+store.getSetting = async (k, d) => (k in settings ? settings[k] : d); store.setSetting = async (k, v) => { settings[k] = v; };
+const F = require('../bookFollow'), done = [{ title: 'Mastery', author: 'Robert Greene', day: '2026-12-20' }, { title: 'Grit', author: 'Angela Duckworth', day: '2026-12-21' }];
+settings.book_reports = JSON.stringify({ done });
+const REPORT = 'THE CORE THESIS: x\n\nTHE ONE-MINUTE VERSION\n- Mastery comes from years of deep practice, not talent.[[1]](https://x.y)\n- **Find** the work you were drawn to as a child.\n\n📒 Saved: link';
+let note = null, sent = [], away = false, heard = 0, asks = 0, failSend = false, gen = '{"questions":["Q1?","Q2?"],"answers":["A1","A2"],"apply":"Which business, and what is the first step?"}';
+F._setDeps({ now: () => new Date(), report: async () => REPORT, generate: async () => { asks++; return gen; }, send: async (t) => { if (failSend) throw new Error('telegram down'); sent.push(t); }, find: async () => (note == null ? null : { id: 1, name: `${F.NOTE}.md` }), read: async () => note, write: async (f, c) => { note = c; }, create: async (c) => { note = c; }, away: async () => away, heardAt: async () => heard });
+const at = (x) => new Date(`2026-12-${x}:00-05:00`), Q = () => JSON.parse(settings.book_follow).quiz;
+(async () => {
+  assert.deepStrictEqual(F.ideasIn(REPORT), ['Mastery comes from years of deep practice, not talent.', 'Find the work you were drawn to as a child.']);
+  assert.strictEqual((await F.tick({ now: at('22T09:00') })).skipped, 'not quiz time'); await F.tick({ now: at('22T09:10') }); await F.tick({ now: at('22T09:20') });
+  assert(/Mastery \(Robert Greene\)\n- Mastery comes/.test(note) && /Grit/.test(note), note); assert.strictEqual(note.match(/2026-12-20 — Mastery/g).length, 1, 'each book once');
+  away = true; assert.strictEqual((await F.tick({ now: at('22T13:00') })).skipped, 'away'); away = false;
+  heard = at('22T12:50').getTime(); assert.strictEqual((await F.tick({ now: at('22T13:00') })).skipped, 'he is in her chat'); heard = 0;
+  failSend = true; assert(/telegram down/.test((await F.tick({ now: at('22T13:00') })).failed)); failSend = false;
+  assert.strictEqual((await F.tick({ now: at('22T13:10') })).sent, 'Grit', 'the newest report first'); assert.strictEqual(asks, 1, 're-sent, not rewritten');
+  assert(/1\. Q1\?/.test(sent[0]) && /Now use it:/.test(sent[0]) && !/A1/.test(sent[0]), 'the answers never go to him');
+  assert.strictEqual((await F.tick({ now: at('22T13:20') })).skipped, 'one a day');
+  const b = await F.block({ now: at('22T14:00') }); assert(/A1/.test(b) && /push back once/.test(b)); assert.strictEqual(await F.block({ now: at('25T14:00') }), '', 'it goes quiet after two days');
+  assert(/^not done/.test(await F.tag('BOOK_QUIZ_DONE', '2 | x', { asked: '', now: at('22T14:00') })));
+  assert(/^✓ saved: 2 of 2 on Grit/.test(await F.tag('BOOK_QUIZ_DONE', '2 | Blessed Visionary: one new design a week, from Monday', { asked: 'answers', now: at('22T14:00') })));
+  assert(/How I'll use Grit: Blessed Visionary/.test(note)); assert.strictEqual(await F.block({ now: at('22T14:10') }), '');
+  assert.strictEqual((await F.tick({ now: at('23T13:00') })).sent, 'Mastery'); assert.strictEqual(Q().length, 2);
+  assert(/no report waiting/.test((await F.tick({ now: at('24T13:00') })).skipped), 'never twice');
+  assert.strictEqual(F.parseQuiz('no'), null); assert.strictEqual(F.parseQuiz('{"questions":["a"],"answers":["b"],"apply":"c"}'), null);
+  const sw = require('../switches'); assert(sw.SWITCHES.book_follow); assert(/schedule\('book_follow'/.test(require('fs').readFileSync(`${__dirname}/../index.js`, 'utf8')));
+  console.log('PASS book follow-ups'); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

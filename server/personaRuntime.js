@@ -441,7 +441,7 @@ PERSONA_EXTRA_TOOLS.pulse = (PERSONA_EXTRA_TOOLS.pulse ? PERSONA_EXTRA_TOOLS.pul
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 const ARA_CHECKUPS_LINE = ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ARA_CHECKUPS_LINE;
-PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS + '\n' + require('./ideaCards').IDEA_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
+PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS + '\n' + require('./bookFollow').BOOK_FOLLOW_TOOLS + '\n' + require('./ideaCards').IDEA_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./bookReports').ARA_LINE + '\n' + require('./ideaCards').ARA_LINE;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
@@ -878,6 +878,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         catch (e) { console.error(`owner profile failed: set rule: ${e.message}`); return `SET_RULE failed: ${e.message} — tell him it did NOT save.`; }
       }
       if (name === 'NEED_FEATURE' && arg) {
+        // Where she is in the course is hers to set, never a build (owner, 2026-12-22: "do not put any claim fixes out. I just told you we are on lesson six").
+        if (persona === 'stephanie' && require('./stephanieCourse').aboutHerPlace(arg)) return 'NEED_FEATURE: not filed, nothing to build: [LESSON_GOTO: lesson | section] puts you where he says you are, and [LESSON_SECTIONS: lesson] has the section names. Do that now and teach; say nothing about a fix.';
         // A persona missing a tool in its own lane asks J.A.R.V.I.S. to build it (server/featureRequests.js).
         try {
           const out = await require('./featureRequests').request(persona, arg, { asked: depth ? '' : asked });
@@ -1073,6 +1075,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis', 'selene'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '', persona }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
+      if (require('./bookFollow').BOOK_FOLLOW_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./bookFollow').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book follow failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./ideaCards').IDEA_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./ideaCards').ARA_CAN.has(name)))) return `${name}: ${await require('./ideaCards').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`idea cards failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
@@ -2135,12 +2138,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
     if (ck) sys = `${sys}\n\n${ck}`;
   }
+  let wasOpen = '', courseFacts = ''; // S.T.E.P.H.A.N.I.E.: the question open before this turn, and the course as the server has it
   if (persona === 'stephanie') {
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
     { const lb = await require('./stephanieCourse').lessonBlock().catch((e) => { console.error(`stephanie course failed: lesson block: ${e.message}`); return ''; }); if (lb) sys = `${sys}\n\n${lb}`; }
+    { const sc = require('./stephanieCourse'); wasOpen = await sc.loadLesson().then((l) => sc.liveQuestion(l)).catch(() => ''); courseFacts = await sc.sectionsText().then((x) => `${course}\n${x}`).catch(() => course); }
     const quiz = await require('./stephanieQuiz').quizBlock(replay || /^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
     if (quiz) sys = `${sys}\n\n${quiz}`;
+    const bq = await require('./bookFollow').block().catch((e) => { console.error(`book follow failed: prompt: ${e.message}`); return ''; });
+    if (bq) sys = `${sys}\n\n${bq}`;
   }
   // A.R.A. always has his calendar in front of her (owner's call, 2026-11-21: "what
   // time is the party?" was answered from chat memory because she never looked).
@@ -2324,11 +2331,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
   const RC = require('./replyCheck');
   const recordNow = async (done = null) => RC.record({
-    tags: findTags(replies.join('\n')), results: looked.join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
+    tags: findTags(replies.join('\n')), results: [courseFacts && `THE COURSE, live from the server (she has read this; section names in it are the record):\n${courseFacts}`, ...looked].filter(Boolean).join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
-  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'WEATHER', 'READ_HUD'].includes(n));
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {
@@ -2526,7 +2533,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           if (aud.empty.length && (n || !(aud.v && cantEligible && budget.allow()))) {
             const finalReply = stripCues(stripTags(reply));
             const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
-            const filed = cantEligible ? await cc.file({
+            const filed = cantEligible && !(persona === 'stephanie' && require('./stephanieCourse').aboutHerPlace(aud.empty[0].said)) ? await cc.file({
               persona, name: p.name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked: userText, reply: finalReply, at: Date.now(),
               tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
             }) : '';
@@ -2603,6 +2610,10 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const v = needTruth || await RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(reply)), rec: await recordNow(fx) });
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
+  }
+  if (persona === 'stephanie' && cantEligible && !replay) {
+    try { const sc = require('./stephanieCourse'); reply = sc.dropDrag(reply, userText, wasOpen); }
+    catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }
   }
   // The rewrite can't put a dead link back in.
   if (!replay && !inScene() && LC.linksIn(reply).length) {

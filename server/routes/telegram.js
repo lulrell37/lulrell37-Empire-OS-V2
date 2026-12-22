@@ -353,6 +353,7 @@ let turnFn = runPersonaTurn; // tests swap it
 async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, late = async () => {} }) {
   const AD = require('../araDesk');
   if (personaId !== 'ara' || inGroupChat || !AD.enabled()) {
+    if (personaId === 'stephanie' && !inGroupChat) require('../followThrough').dropFollowUps(personaId);
     return require('../turnQueue').serialize(personaId, async () => turnFn(personaId, text, deliver, { group: inGroupChat, voice }));
   }
   return AD.converse({ text, late, turn: (o) => turnFn(personaId, text, deliver, { group: false, voice, ...o }) });
@@ -442,7 +443,13 @@ async function personaOutOfBand(personaId, text) {
     const muted = await sendSpoken(id, bot, chatId, String(t).slice(0, 1500), text);
     return deliver(muted ? `${t}\n\n${muted}` : t);
   };
-  const result = await runPersonaTurn(personaId, text, deliver);
+  const ft = require('../followThrough'), follow = String(text).startsWith(ft.FOLLOW_PREFIX);
+  let result = await runPersonaTurn(personaId, text, deliver);
+  // Coming back with nothing is worse than not coming back: one more real try, then it is logged, not sent.
+  if (follow && result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) {
+    result = await runPersonaTurn(personaId, ft.HOLLOW_ROUND(result.text, text), deliver);
+    if (result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) { console.error(`follow through failed: ${personaId}: came back twice with nothing ("${String(result.text || '').slice(0, 80)}"), not sent`); return false; }
+  }
   await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   return true;
 }
