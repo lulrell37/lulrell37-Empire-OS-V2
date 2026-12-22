@@ -39,11 +39,16 @@ h3 { font-size: 1.6rem; margin-top: 1rem; }
 .verse { margin: 4rem 0 0; font-family: var(--serif); font-style: italic; font-size: clamp(1.2rem, 2.5vw, 1.6rem); color: var(--cream); border-left: 2px solid var(--gold); padding-left: 1.2rem; max-width: 520px; }
 .verse cite { display: block; font-style: normal; font-family: var(--sans); font-size: .8rem; letter-spacing: .15em; text-transform: uppercase; color: var(--gold); margin-top: .5rem; }
 
-.band { display: flex; gap: 3rem; overflow: hidden; white-space: nowrap; padding: 1.1rem 0; border-block: 1px solid rgba(216,180,106,.2); font-family: var(--serif); font-size: 1.5rem; color: var(--gold); }
-.band span { animation: slide 22s linear infinite; }
-.band span::after { content: '✦'; margin-left: 3rem; font-size: .9rem; color: var(--muted); }
-@keyframes slide { to { transform: translateX(-400%); } }
-@media (prefers-reduced-motion: reduce) { .band span { animation: none; } html { scroll-behavior: auto; } }
+/* The moving line. ONE strip moves, as one piece, at one speed: two identical copies side by side, shifted by exactly one copy.
+   No gap or padding on the strip itself: any space that isn't inside a copy would show as a jump once a loop.
+   A copy is never narrower than the screen (min-width), so a wide monitor never sees the end of it. */
+.band { overflow: hidden; padding: 1.1rem 0; border-block: 1px solid rgba(216,180,106,.2); font-family: var(--serif); font-size: 1.5rem; color: var(--gold); }
+.band-strip { display: flex; width: max-content; animation: band 60s linear infinite; will-change: transform; }
+.band-copy { flex: 0 0 auto; min-width: 100vw; display: flex; align-items: center; justify-content: space-around; white-space: nowrap; }
+.band-copy span, .band-copy i { flex: 0 0 auto; padding: 0 1.5rem; }
+.band-copy i { font-style: normal; font-size: .9rem; color: var(--muted); }
+@keyframes band { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .band-strip { animation: none; } html { scroll-behavior: auto; } }
 
 .section { padding: clamp(4rem, 9vw, 7rem) clamp(1rem, 6vw, 6rem); }
 .head { max-width: 640px; margin-bottom: 3rem; }
@@ -52,10 +57,6 @@ h3 { font-size: 1.6rem; margin-top: 1rem; }
 .card:hover { transform: translateY(-4px); border-color: rgba(216,180,106,.4); }
 .card p { color: var(--muted); font-size: .95rem; margin: 0 0 1rem; }
 .ph { aspect-ratio: 4/5; border-radius: 12px; display: flex; align-items: flex-end; padding: 1rem; font-family: var(--serif); font-size: 1.2rem; color: rgba(243,237,226,.85); }
-.ph1 { background: linear-gradient(160deg, #2a2620, #0e0d0b 70%), #222; }
-.ph2 { background: linear-gradient(200deg, #3a2f1c, #0e0d0b 75%); }
-.ph3 { background: linear-gradient(140deg, #1d1b18, #463a22 120%); }
-.ph4 { background: linear-gradient(180deg, #2c2a26, #120f0b 80%); }
 .soon { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
 
 .split { display: grid; grid-template-columns: 1fr 1.2fr; gap: clamp(2rem, 6vw, 5rem); align-items: center; background: var(--ink2); }
@@ -94,34 +95,21 @@ input:focus, textarea:focus { outline: none; border-color: var(--gold); }
   .hero { min-height: min(80vh, 720px); }
 }
 
-/* The first drop (Mark 11:24 Mountain Case). The picture is a drawn stand-in until the real product photo. */
-.product { display: grid; grid-template-columns: minmax(220px, .8fr) 1.2fr; gap: clamp(2rem, 6vw, 5rem); align-items: center;
-  background: radial-gradient(ellipse at 25% 40%, rgba(216,180,106,.16), transparent 60%); }
-.product-art { display: grid; place-items: center; }
-.product-art img { width: min(300px, 70vw); filter: drop-shadow(0 30px 50px rgba(0,0,0,.6)); transform: rotate(-4deg); transition: transform .4s; }
-.product-art img:hover { transform: rotate(0deg) translateY(-6px); }
-.product p { color: var(--muted); max-width: 560px; }
-.product .tag { font-family: var(--serif); font-style: italic; font-size: 1.4rem; color: var(--cream); margin-top: -.2rem; }
-.specs { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; max-width: 520px; }
-.specs li { background: var(--ink2); border: 1px solid rgba(243,237,226,.08); border-radius: 14px; padding: .8rem 1rem; }
-.specs span { display: block; font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
-.specs strong { font-size: 1.05rem; }
 a.soon { text-decoration: none; }
 a.soon:hover { text-decoration: underline; }
-.ph-case { position: relative; overflow: hidden; text-decoration: none; background: radial-gradient(circle at 50% 35%, rgba(216,180,106,.22), transparent 65%), #14120f; }
-.ph-case img { position: absolute; left: 50%; top: 8%; width: 46%; transform: translateX(-50%) rotate(-4deg); }
-.ph-case span { position: relative; }
+.tiles .ph { position: relative; overflow: hidden; text-decoration: none; background: #f4f1ec; }
+.tiles .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tiles .ph span { position: relative; background: rgba(14,13,11,.78); color: var(--cream); padding: .2rem .8rem; border-radius: 999px; }
 .reach { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: 2rem; }
 .reach a, .foot .social a { color: var(--gold); text-decoration: none; }
 .reach a:hover, .foot .social a:hover { text-decoration: underline; }
 .foot .social { display: flex; justify-content: center; flex-wrap: wrap; gap: 1.4rem; }
-@media (max-width: 760px) {
-  .product { grid-template-columns: 1fr; }
-  .specs { grid-template-columns: 1fr 1fr; }
-}
 
 /* The shop (live from Printify) */
 .shop .sub { color: var(--muted); margin: 0; }
+.shop-grid .card { width: 100%; max-width: 460px; } /* one item alone in its row stays card-sized */
+.shop-kind + .shop-kind { margin-top: 4rem; }
+.shop-kind { scroll-margin-top: 90px; }
 .shop-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .product-card .shot { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #f4f1ec; }
 .product-card .shot img { width: 100%; height: 100%; object-fit: cover; }
@@ -152,3 +140,9 @@ a.ph { text-decoration: none; }
 @media (max-width: 760px) { .brand img.logo { height: 40px; } }
 /* Phone: the header with his logo is a little taller than the space above a heading, so a menu tap stops 16px higher. */
 @media (max-width: 760px) { .section { scroll-margin-top: 16px; } }
+
+/* Photo slots (see index.html): only styled once a picture is in. */
+.hero.has-photo { background: linear-gradient(90deg, rgba(14,13,11,.88), rgba(14,13,11,.45)), var(--photo) center / cover no-repeat; }
+.art.has-photo { overflow: hidden; }
+.art.has-photo img { width: 100%; height: 100%; object-fit: cover; }
+.wall img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 18px; }

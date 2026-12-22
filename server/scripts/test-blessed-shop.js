@@ -271,7 +271,7 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(st, /Basic Tee: on the site[^\n]*NOT in Printify yet: Black, Pink back print, Green back print, Gray back print/, 'missing colorways named');
   assert.match(st, /Checkout: open/);
   delete settings.blessed_checkout;
-  assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /closed \(checkout not switched on[^\n]*Coming soon/, 'checkout closed is said');
+  assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /closed \(checkout not switched on[^\n]*Order this/, 'checkout closed is said');
   settings.blessed_checkout = 'live';
   assert.match(await shop.shopTag('', { persona: 'selene' }), /not yours/);
   assert.match(await shop.shopTag('maybe', { persona: 'jarvis' }), /use \[BLESSED_SHOP\]/);

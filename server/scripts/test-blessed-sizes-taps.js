@@ -51,12 +51,12 @@ for (const it of built) {
 const single = fs.readFileSync(P.SINGLE, 'utf8');
 assert.ok(!/"size":"(2|3|4|5)XL"/.test(single) && !/"(2|3|4|5)XL"/.test(single), 'the single preview page carries no size past XL');
 
-// 4. No dead buttons: with checkout closed the shirt's button still answers (says so and goes to the email list).
+// 4. No dead buttons: with checkout closed the button still answers (it writes the pick into the order form).
 const js = fs.readFileSync(path.join(SITE, 'site.js'), 'utf8');
 assert.ok(!/buy\.disabled\s*=\s*!v\s*\|\|\s*!checkoutOpen/.test(js), 'the button is not switched off just because checkout is closed');
 assert.match(js, /buy\.disabled = !v;/, 'only an impossible combination disables it');
-assert.match(js, /if \(!checkoutOpen\) \{[\s\S]{0,900}getElementById\('drop'\)[\s\S]{0,400}return;/, 'closed checkout: tap says so and goes to the list, never calls checkout');
-assert.match(js, /Coming soon · Notify me/);
+assert.match(js, /if \(!checkoutOpen\) \{[\s\S]{0,1800}getElementById\('contact'\)[\s\S]{0,400}return;/, 'closed checkout: the pick goes to the order form, never to checkout');
+assert.match(js, /checkoutOpen \? 'Buy now' : kindOf\(p\)\.ask/);
 assert.ok(js.indexOf("if (!checkoutOpen) {") < js.indexOf("fetch('api/checkout'"), 'the closed-checkout answer comes before any checkout call');
 assert.ok(!/innerHTML/.test(js), 'still textContent only');
 assert.match(P.RIBBON, /pointer-events:none/, 'the preview ribbon never swallows a tap');
@@ -66,11 +66,11 @@ assert.match(P.RIBBON, /pointer-events:none/, 'the preview ribbon never swallows
 {
   const page = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
   assert.match(page, /<body id="top">/); assert.strictEqual((page.match(/id="top"/g) || []).length, 1);
-  assert.ok(!/<div class="ph\b/.test(page) && !/<span class="soon"/.test(page), 'no tile or "coming soon" that only looks like a link');
+  assert.ok(!/class="ph\b|class="soon/.test(page), 'no tile typed into the page: they are made from what Printify has');
   assert.match(fs.readFileSync(path.join(SITE, 'styles.css'), 'utf8'), /max-width: 760px\) \{ \.section \{ scroll-margin-top: 16px; \} \}/, 'the phone header never covers a heading after a menu tap');
   const ids = new Set([...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   for (const m of page.matchAll(/href="#([^"]*)"/g)) assert.ok(ids.has(m[1]), `#${m[1]} exists`);
-  assert.strictEqual((page.match(/class="[^"]*\btees\b[^"]*" href="#shop"/g) || []).length, 2, 'Tees goes to the shirts');
+  assert.strictEqual((page.match(/<a [^>]*href="#shop"[^>]*>/g) || []).filter((a) => /\bto-shop\b/.test(a)).length, 2, 'both Shop links are ones the script can take away');
   assert.match(js, /if \(!items\.length\) \{ noShop\(\); return; \}/); assert.match(js, /\.catch\(noShop\)/);
 }
 

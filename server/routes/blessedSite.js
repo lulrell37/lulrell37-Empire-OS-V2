@@ -37,7 +37,7 @@ function confirmationFor(lead) {
   if (lead.kind === 'newsletter') {
     return { subject: "You're on the Blessed Visionary list", body: [
       'Hi,', '',
-      "You're on the list. You'll hear the moment the first drop, the Mark 11:24 Mountain Case, goes live.", '',
+      "You're on the list. When something new drops, you'll hear about it first.", '',
       'Wear the vision before the world sees it.', '',
       'Blessed Visionary',
       "If you didn't sign up, ignore this email and nothing more will be sent.",
@@ -91,7 +91,7 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
     console.error('blessed site failed: saving a form:', e.message);
   }
   const text = kind === 'newsletter'
-    ? `👕 New sign-up for the Blessed Visionary first drop: ${lead.email}`
+    ? `👕 New sign-up for the Blessed Visionary list: ${lead.email}`
     : `👕 Someone wrote in on the Blessed Visionary site:\n\nName: ${lead.name}${lead.email ? `\nEmail: ${lead.email}` : ''}${lead.phone ? `\nPhone: ${lead.phone}` : ''}${lead.message ? `\n\n"${lead.message}"` : ''}`;
   try {
     const tg = require('../telegram');
@@ -107,7 +107,7 @@ router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
 });
 
 // The shop (server/blessedShop.js): shirts read live from his Printify account; checkout stays closed
-// until he saves a Stripe key and turns it on.
+// until he saves a Stripe key and turns it on; until then each item's button sends him an order request (the contact form).
 router.get('/api/products', async (req, res) => {
   const shop = require('../blessedShop');
   try {

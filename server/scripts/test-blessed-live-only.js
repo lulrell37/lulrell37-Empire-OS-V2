@@ -1,0 +1,57 @@
+// node server/scripts/test-blessed-live-only.js — Blessed Visionary (owner, 2026-12-22, job #520): the moving line is one endless
+// strip, nothing says "coming soon", everything for sale comes from Printify (no typed-in case), and photo slots are labelled.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const S = require('../blessedShop');
+const SITE = path.join(__dirname, '..', 'site-blessed');
+const read = (f) => fs.readFileSync(path.join(SITE, f), 'utf8');
+const html = read('index.html'), css = read('styles.css'), js = read('site.js');
+
+// 1. The moving line: two identical copies, one animation on the strip, exactly one copy long, no stray space on the strip.
+const copies = [...html.matchAll(/<div class="band-copy">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+assert.strictEqual(copies.length, 2); assert.strictEqual(copies[0], copies[1], 'the two copies are the same');
+const words = [...copies[0].matchAll(/<span>(\w+)<\/span><i>✦<\/i>/g)].map((m) => m[1]);
+assert.ok(words.length >= 12 && words.every((w, i) => w === ['Purpose', 'Faith', 'Vision', 'Discipline'][i % 4]), 'his four words, in order, whole rounds');
+assert.strictEqual(words.length % 4, 0, 'a copy ends where the next one starts');
+const rule = (sel) => { const m = css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`)); assert.ok(m, sel); return m[1]; };
+assert.match(css, /@keyframes band \{ from \{ transform: translate3d\(0, 0, 0\); \} to \{ transform: translate3d\(-50%, 0, 0\); \} \}/);
+assert.match(rule('.band-strip'), /width: max-content; animation: band \d+s linear infinite/);
+assert.ok(!/gap|padding|margin/.test(rule('.band-strip')) && !/gap|padding|margin/.test(rule('.band-copy')), 'space outside a copy would show as a jump');
+assert.match(rule('.band-copy'), /min-width: 100vw/, 'a wide screen never sees the end');
+assert.ok(!/\.band (span|i)[^{]*\{[^}]*animation/.test(css) && (css.match(/animation: band/g) || []).length === 1, 'the words never move on their own');
+
+// 2. No "coming soon" or "launching soon" anywhere a visitor can read, and no product, price or drawing typed into the page.
+for (const [n, t] of [['index.html', html], ['site.js', js.replace(/\/\/.*$/gm, '')]]) assert.ok(!/(coming|launching)\s+soon/i.test(t), `${n} says nothing is coming soon`);
+const seen = html.replace(/<!--[\s\S]*?-->/g, '');
+assert.ok(!/\$\d/.test(seen), 'no price typed in'); assert.ok(!/Mountain Case|first drop/i.test(seen), 'no case typed in');
+assert.ok(!fs.readdirSync(SITE).some((f) => /case.*\.svg$/.test(f)), 'the drawn case is gone');
+
+// 3. What a product is.
+const P = (id, title, extra = {}) => ({ id, title, visible: true, options: [{ type: 'size', values: [{ id: 1, title: 'M' }] }], variants: [{ id: 7, price: 2999, is_enabled: true, options: [1] }],
+  images: [{ src: `https://images.printify.com/mockup/${id}/7/1/x.jpg?camera_label=front`, is_default: true, variant_ids: [7] }], ...extra });
+const k = (t, x) => S.kindOf(P('x', t, x));
+for (const [t, want] of [['Blessed Visionary Mark 11:24 Tee', 'shirt'], ['Blessed Visionary White Basic', 'shirt'], ['Blessed Visionary Dove Logo White', 'shirt'], ['Copy of Unisex Heavy Cotton Tee', 'shirt'],
+  ['Mark 11:24 Mountain Case', 'case'], ['Blessed Visionary Doves Fly iPhone Case', 'case'], ['Mark 11:24 Mountain Case for iPhone 17', 'case'], ['Blessed Visionary Hoodie', 'hoodie'], ['Blessed Visionary Doves Fly Hooded Sweatshirt', 'hoodie'],
+  ['Blessed Visionary Mug', 'accessory'], ['Blessed Visionary Dad Hat', 'accessory'], ['Blessed Visionary Pillow Case', 'accessory']]) assert.strictEqual(k(t), want, t);
+assert.strictEqual(k('Blessed Visionary Dove Logo', { tags: ['Hoodies', 'DTG'] }), 'hoodie', "a title that doesn't say: Printify's tags do");
+assert.strictEqual(k('Blessed Visionary Dove Logo', { options: [{ type: 'size', values: [{ id: 1, title: '9oz' }] }] }), 'accessory');
+
+// 4. A new product joins as its own thing; never as a color of the shirt with the same name; zodiac, hidden and unnamed never do.
+const all = [P('tee', 'Blessed Visionary Mark 11:24 Tee'), P('case', 'Mark 11:24 Mountain Case', { description: 'Printify words' }), P('hood', 'Blessed Visionary Mark 11:24 Hoodie'), P('hood2', 'Blessed Visionary Black Hoodie'),
+  P('z', 'Aries Phone Case | Dark Cosmic Ram Clear Flexi Case | Noir Zodiac Co.'), P('off', 'Blessed Visionary Doves Fly Case', { visible: false }), P('other', 'Some Other Case'), P('v', 'Blessed Visionary Black Tee')];
+const shirts = S.catalog(); const mark = shirts.find((x) => x.key === 'mark-11-24');
+assert.deepStrictEqual(S.productsFor(mark, all).map((x) => x.p.id), ['tee'], 'only the tee is the shirt');
+const auto = S.unlisted(shirts, all).map((u) => S.merge(u.sh, u.prods, u.copy));
+assert.deepStrictEqual(auto.map((x) => [x.kind, x.title]), [['case', 'Mark 11:24 Mountain Case'], ['hoodie', 'Blessed Visionary Mark 11:24 Hoodie'], ['hoodie', 'Blessed Visionary Black Hoodie']]);
+assert.strictEqual(new Set(auto.map((x) => x.id)).size, auto.length, 'checkout ids never collide');
+assert.deepStrictEqual([auto[0].price, auto[0].images[0], auto[0].description], [2999, all[1].images[0].src, 'Printify words'], "the case shows Printify's own price, photo and words");
+assert.deepStrictEqual(S.notShown(shirts, all).map((p) => p.id), ['other', 'v'], 'what could not be placed is listed for J.A.R.V.I.S.');
+
+// 5. Photo slots are labelled in the page, named in the README, and their names are ones the server will serve.
+const PUBLIC = new RegExp(fs.readFileSync(path.join(__dirname, '..', 'routes', 'blessedSite.js'), 'utf8').match(/const PUBLIC = \/(.+)\/;/)[1]);
+const slots = [...html.matchAll(/data-photo="([^"]+)"/g)].map((m) => m[1]).concat('photo-look-1.jpg');
+assert.deepStrictEqual(slots, ['photo-hero.jpg', 'photo-story.jpg', 'photo-look-1.jpg']);
+for (const f of slots) { assert.ok(read('README.md').includes(f), `${f} is in the README`); assert.ok(PUBLIC.test(`/${f}`), `${f} can be served`); }
+assert.match(html, /data-photo-row="photo-look-" hidden/, 'the picture wall stays away until a picture is in');
+console.log('test-blessed-live-only: ok');

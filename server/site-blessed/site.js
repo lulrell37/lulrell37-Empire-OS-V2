@@ -22,18 +22,45 @@
       msg.textContent = 'Sending…';
       fetch('api/form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'failed'); }); })
-        .then(function () { msg.textContent = data.kind === 'newsletter' ? "You're on the list. We'll let you know when the first drop is live." : "Got it, we'll be in touch soon."; f.reset(); })
+        .then(function () { msg.textContent = data.kind === 'newsletter' ? "You're on the list. You'll hear about the next drop first." : "Got it, we'll be in touch soon."; f.reset(); })
         .catch(function (err) { msg.textContent = "Couldn't send that (" + err.message + '). Please try again.'; });
     });
   });
 })();
 
-// The shop: shirts read live from Printify through api/products. Built with textContent only (no
+// Photo slots: a picture dropped into this folder under a slot's name shows by itself (see the PHOTO SLOT notes in index.html
+// and README.md). No picture yet = the page stays as designed, never a broken image.
+(function () {
+  var inside = window.BV_PHOTOS || {}; // the one-page preview carries its pictures inside
+  function load(name, ok, none) {
+    var im = document.createElement('img');
+    im.onload = function () { ok(im); };
+    im.onerror = function () { if (none) none(); };
+    im.alt = '';
+    im.src = inside[name] || name;
+  }
+  document.querySelectorAll('[data-photo]').forEach(function (box) {
+    load(box.getAttribute('data-photo'), function (im) {
+      if (box.classList.contains('hero')) { box.style.setProperty('--photo', 'url("' + im.src + '")'); }
+      else { im.alt = 'Blessed Visionary'; box.textContent = ''; box.appendChild(im); }
+      box.classList.add('has-photo');
+    });
+  });
+  document.querySelectorAll('[data-photo-row]').forEach(function (sec) {
+    var wall = sec.querySelector('.wall');
+    (function next(n) {
+      if (n > 9) return;
+      load(sec.getAttribute('data-photo-row') + n + '.jpg', function (im) { im.alt = 'Blessed Visionary, worn'; wall.appendChild(im); sec.hidden = false; next(n + 1); });
+    })(1);
+  });
+})();
+
+// The shop: everything read live from Printify through api/products. Built with textContent only (no
 // HTML from the server is ever put on the page) and Printify's own https image addresses only.
 (function () {
   var sec = document.getElementById('shop');
   if (!sec || !window.fetch) return;
-  var grid = sec.querySelector('.shop-grid');
+  var kindsBox = sec.querySelector('.shop-kinds');
   var note = sec.querySelector('.shop-note');
   var money = function (c) { return '$' + (Number(c) / 100).toFixed(2); };
   var okImg = function (u) { return /^https:\/\/images(-api)?\.printify\.com\//i.test(String(u || '')); };
@@ -41,6 +68,37 @@
     note.textContent = "Thank you! Your order is in. You'll get an email when it ships.";
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // What is sold, in this order. A kind with nothing live in Printify isn't on the page at all: no tile, no "coming soon"
+  // (owner, 2026-12-22). `ask` is the button while card payment isn't open yet.
+  var KINDS = [
+    { k: 'shirt', name: 'Shirts', ask: 'Order this shirt', words: 'Heavyweight cotton. Scripture and statements that start conversations.' },
+    { k: 'hoodie', name: 'Hoodies', ask: 'Order this hoodie', words: "Built for early mornings, late nights and everything you're building in between." },
+    { k: 'case', name: 'Phone Cases', ask: 'Order this case', words: 'Faith you can hold in your hand. A verse you see every time you pick up your phone.' },
+    { k: 'accessory', name: 'Accessories', ask: 'Order this', words: 'Everyday pieces that keep the vision in front of you.' }
+  ];
+  var kindOf = function (p) { return KINDS.filter(function (x) { return x.k === p.kind; })[0] || KINDS[0]; };
+  // An answer from a server that is still on older code (a branch preview reads the live one): sizes past XL come off, and
+  // each color gets its photo from the mockup addresses (/mockup/<product>/<variant>/). A current answer passes through unchanged.
+  var BIG = /(^|[^a-z0-9])([2-9]|1\d)[ -]?x(?![ -]?s|\s*\d)|(^|[^a-z0-9])x{2,}[ -]?l?(arge)?($|[^a-z0-9])/i;
+  function tidy(p) {
+    var vs = (p.variants || []).filter(function (v) { return !BIG.test(String(v.size || '')); });
+    if (!vs.length) return null;
+    var pics = (p.images || []).filter(okImg).map(function (u) { return { u: u, m: String(u).match(/\/mockup\/([^/]+)\/(\d+)\/.*camera_label=(\w+)/) }; }).filter(function (x) { return x.m; });
+    vs.forEach(function (v) {
+      if (v.image) return;
+      var mine = pics.filter(function (x) { return x.m[1] === String(v.product) && vs.some(function (o) { return String(o.product) === x.m[1] && String(o.id) === x.m[2] && o.color === v.color; }); });
+      var side = mine.filter(function (x) { return x.m[3].indexOf(v.back ? 'back' : 'front') === 0; })[0] || mine[0];
+      if (side) v.image = side.u;
+    });
+    var has = function (key) { return function (x) { return vs.some(function (v) { return v[key] === x; }); }; };
+    var order = ['XS', 'S', 'M', 'L', 'XL'];
+    var sizes = (p.sizes || []).filter(has('size'));
+    if (sizes.every(function (x) { return order.indexOf(x) >= 0; })) sizes.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    var prices = vs.map(function (v) { return Number(v.price); });
+    p.variants = vs; p.sizes = sizes; p.colors = (p.colors || []).filter(has('color')); p.backs = (p.backs || []).filter(has('back'));
+    p.price = Math.min.apply(null, prices); p.priceMax = Math.max.apply(null, prices);
+    return p;
+  }
   function card(p, checkoutOpen) {
     var c = el('article', 'card product-card');
     var pic = el('div', 'shot');
@@ -113,22 +171,27 @@
       if (src) show(src);
       looks.forEach(function (l) { if (l.btn) l.btn.classList.toggle('on', l.src === shown); });
     };
-    var buy = el('button', 'btn', checkoutOpen ? 'Buy now' : 'Coming soon · Notify me');
+    var buy = el('button', 'btn', checkoutOpen ? 'Buy now' : kindOf(p).ask);
     buy.type = 'button';
     buy.addEventListener('click', function () {
       var v = current(); if (!v) return;
       if (!checkoutOpen) {
-        // Checkout isn't open yet: say so and take them to the email list, so the tap always does something.
-        var what = [v.color, v.back ? v.back + ' back' : '', v.size].filter(Boolean).join(', ');
-        msg.textContent = "Checkout isn't open yet. Add your email below and we'll tell you the moment "
-          + (String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title) + (what ? ' (' + what + ')' : '') + ' is ready.';
-        var drop = document.getElementById('drop');
-        if (drop) {
-          drop.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          var dm = drop.querySelector('.msg'); if (dm) dm.textContent = msg.textContent;
-          var mail = drop.querySelector('input[type="email"]');
-          if (mail) setTimeout(function () { try { mail.focus({ preventScroll: true }); } catch (e) { mail.focus(); } }, 600);
-        }
+        // Card payment isn't open yet: the pick goes into the contact form, so sending it puts a real order request in front
+        // of Mr. Burrus. A second pick is added under the first, and anything the visitor typed stays.
+        var form = document.querySelector('.contact-form');
+        var box = form && form.querySelector('textarea[name="message"]');
+        if (!box) return;
+        var name = String(p.title).replace(/^Blessed Visionary\s*/i, '') || p.title;
+        var line = 'I want to order: ' + [name, v.color, v.back ? v.back + ' back print' : '', v.size ? 'size ' + v.size : ''].filter(Boolean).join(', ') + ' (' + money(v.price) + ').';
+        if (String(box.value).split('\n').indexOf(line) < 0) box.value = (box.value ? String(box.value).replace(/\s+$/, '') + '\n' : '') + line;
+        box.rows = Math.min(10, Math.max(4, String(box.value).split('\n').length * 2));
+        var fm = form.querySelector('.msg');
+        msg.textContent = 'Added to your order request below. Add your name and email there and tap Send.';
+        if (fm) fm.textContent = 'Your order is written in. Add your name and email, then tap Send. No payment is taken here; we write back to finish it with you.';
+        var sect = document.getElementById('contact') || form;
+        sect.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        var who = form.querySelector('input[name="name"]');
+        if (who) setTimeout(function () { try { who.focus({ preventScroll: true }); } catch (e) { who.focus(); } }, 700);
         return;
       }
       buy.disabled = true; msg.textContent = 'Opening checkout…';
@@ -166,22 +229,41 @@
     sync();
     return c;
   }
-  // No shirts to show: the Tees tile goes to the email list instead of a hidden section.
-  function noShop() {
-    document.querySelectorAll('a.tees').forEach(function (a) { a.setAttribute('href', '#drop'); if (a.classList.contains('soon')) a.textContent = 'Coming soon · Notify me'; });
-  }
-  // Still loading: a tap on Tees goes to the list too, never to a section that isn't showing yet.
-  document.querySelectorAll('a.tees').forEach(function (a) {
+  var each = function (q, f) { document.querySelectorAll(q).forEach(f); };
+  // Nothing to show (shop switched off, or it can't be read): no link to a section that isn't there; the list link stays.
+  function noShop() { each('a.to-shop', function (a) { a.hidden = true; }); }
+  // Still loading: a tap on Shop goes to the list, never to a section that isn't showing yet.
+  each('a.to-shop', function (a) {
     a.addEventListener('click', function (e) {
       var drop = document.getElementById('drop');
       if (sec.hidden && drop) { e.preventDefault(); drop.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
   });
   fetch('api/products').then(function (r) { return r.json(); }).then(function (j) {
-    var items = (j && j.items) || [];
+    var items = ((j && j.items) || []).map(tidy).filter(Boolean);
     if (!items.length) { noShop(); return; }
-    items.forEach(function (p) { grid.appendChild(card(p, !!j.checkout)); });
+    var live = KINDS.map(function (x) { return { x: x, items: items.filter(function (p) { return kindOf(p) === x; }) }; }).filter(function (g) { return g.items.length; });
+    var title = sec.querySelector('.shop-title');
+    live.forEach(function (g, i) {
+      var box = el('div', 'shop-kind'); box.id = 'shop-' + g.x.k;
+      if (i === 0 && title) title.textContent = g.x.name; else box.appendChild(el('h2', null, g.x.name));
+      var grid = el('div', 'grid shop-grid');
+      g.items.forEach(function (p) { grid.appendChild(card(p, !!j.checkout)); });
+      box.appendChild(grid); kindsBox.appendChild(box);
+    });
+    // The collections: one tile per kind that is really for sale, with its first item's own picture. One kind = no need for tiles.
+    var tiles = document.querySelector('.tiles'), coll = document.getElementById('collections');
+    if (live.length > 1 && tiles && coll) {
+      live.forEach(function (g) {
+        var c = el('article', 'card'), a = el('a', 'ph'), src = (g.items[0].images || []).filter(okImg)[0];
+        a.href = '#shop-' + g.x.k;
+        if (src) { var im = el('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; a.appendChild(im); }
+        a.appendChild(el('span', null, g.x.name));
+        c.appendChild(a); c.appendChild(el('h3', null, g.x.name)); c.appendChild(el('p', null, g.x.words));
+        tiles.appendChild(c);
+      });
+      coll.hidden = false; each('a.to-collections', function (a) { a.hidden = false; });
+    }
     sec.hidden = false;
-    var link = document.querySelector('.nav-shop'); if (link) link.hidden = false;
   }).catch(noShop); // no shop yet: the page stands without it
 })();

@@ -37,12 +37,31 @@ const store = () => require('./syncStore');
 const stripHtml = (s) => String(s || '').replace(/<\s*(br|\/p|\/li)\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+// His brand's products: titled "Blessed Visionary …", or "Mark 11:24 …" (his own verse line, how his phone case is named).
+// The Noir Zodiac phone cases in the same shop never are.
 function isBlessed(p) {
   const t = String(p && p.title || '').trim();
-  if (!/^blessed\s+visionary\b/i.test(t)) return false;
+  if (!/^(blessed\s+visionary|mark\s+11:24)\b/i.test(t)) return false;
   if (/zodiac|noir/i.test(t)) return false;
   if (p.visible === false || p.is_deleted) return false;
   return true;
+}
+// What a product is: shirt | hoodie | case | accessory (job #520, owner 2026-12-22: no "coming soon" typed into the page;
+// every kind on the site is there because Printify has it live). Its title decides, then Printify's own tags, then a
+// clothing size (S / M / L…) = shirt.
+const KIND_WORDS = [
+  ['hoodie', /\b(hoodies?|hooded|sweat ?shirts?|crew ?necks? sweat\w*|pullovers?|zip[- ]?ups?)\b/i],
+  ['shirt', /\b(t-?shirts?|tees?|shirts?|long ?sleeves?|tank ?tops?)\b/i],
+  ['case', /(?<!pillow[ -]?)\bcases?\b/i],
+  ['accessory', /\b(mugs?|cups?|tumblers?|bottles?|hats?|caps?|beanies?|totes?|bags?|backpacks?|stickers?|magnets?|journals?|notebooks?|posters?|canvas|pillows?|blankets?|socks|keychains?|mouse ?pads?|accessor(?:y|ies))\b/i],
+];
+function kindOf(p) {
+  const title = String((p && p.title) || '').trim();
+  for (const [k, re] of KIND_WORDS) if (re.test(title)) return k;
+  const tags = (Array.isArray(p && p.tags) ? p.tags : []).map(String);
+  for (const [k, re] of KIND_WORDS) if (tags.some((t) => re.test(t))) return k;
+  const sizes = (Array.isArray(p && p.options) ? p.options : []).filter((o) => /size/i.test(String(o.type || o.name || ''))).flatMap((o) => o.values || []);
+  return !sizes.length || sizes.some((v) => /^(x{0,3}s|s|m|l|x{1,3}l|[2-6]xl|small|medium|large)$/i.test(String(v.title || '').trim())) ? 'shirt' : 'accessory';
 }
 const httpsImg = (u) => /^https:\/\/images(-api)?\.printify\.com\//i.test(String(u || ''));
 // Printify's mockups come with a camera label: fronts first, the size chart last.
@@ -199,7 +218,8 @@ function productsFor(sh, all) {
     if (live(p)) out.set(id, { p, back: e && typeof e === 'object' && e.back ? String(e.back) : '' });
   }
   for (const p of all) {
-    if (out.has(String(p.id)) || !isBlessed(p) || !hasAll(p.title, sh.match)) continue;
+    // Same kind only: a "Mark 11:24 Mountain Case" or a Doves Fly hoodie is its own card, never a color of the shirt.
+    if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt') || !hasAll(p.title, sh.match)) continue;
     const back = (Array.isArray(sh.backPrint) ? sh.backPrint : []).find((c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title)) || '';
     out.set(String(p.id), { p, back });
   }
@@ -238,7 +258,7 @@ function merge(sh, prods, copy) {
   }
   const prices = variants.map((v) => v.price);
   return fillVariantImages({
-    id: String(sh.key), title: String(sh.title), description: copy || '',
+    id: String(sh.key), title: String(sh.title), kind: sh.kind || 'shirt', description: copy || '',
     images: [...new Set(parts.flatMap((x) => x.s.images))].slice(0, 6),
     price: Math.min(...prices), priceMax: Math.max(...prices),
     colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: sortSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]),
@@ -260,13 +280,16 @@ function unlisted(shirts, all) {
   const groups = new Map();
   for (const p of all) {
     if (used.has(String(p.id)) || !isBlessed(p)) continue;
-    const k = designKey(p.title);
+    const kind = kindOf(p);
+    const k = designKey(p.title) || (kind === 'shirt' ? '' : kind); // "Blessed Visionary Black Hoodie" can only be the hoodie
     if (!k) continue; // the title names no design ("Blessed Visionary Black Tee"): never guessed, listed for him in notShown
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(p);
+    const g = `${kind}|${k}`;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(p);
   }
-  return [...groups.entries()].map(([k, ps]) => ({
-    sh: { key: `auto-${k.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ps[0].id}`, title: cleanTitle(ps[0].title) },
+  const keyOf = (g) => { const [kind, k] = [g.slice(0, g.indexOf('|')), g.slice(g.indexOf('|') + 1)]; return (kind === 'shirt' ? k : `${kind} ${k}`).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
+  return [...groups.entries()].map(([g, ps]) => ({
+    sh: { key: `auto-${keyOf(g) || ps[0].id}`, title: cleanTitle(ps[0].title), kind: g.slice(0, g.indexOf('|')) },
     prods: ps.map((p) => ({ p, back: '' })),
     copy: stripHtml(ps[0].description).slice(0, 1200),
   }));
@@ -277,7 +300,7 @@ function notShown(shirts, all) {
   const used = new Set();
   for (const sh of shirts) for (const { p } of productsFor(sh, all)) used.add(String(p.id));
   return all.filter((p) => p && p.visible !== false && !p.is_deleted && !used.has(String(p.id)) && !/zodiac|noir/i.test(String(p.title || ''))
-    && (!isBlessed(p) || !designKey(p.title)));
+    && (!isBlessed(p) || (!designKey(p.title) && kindOf(p) === 'shirt')));
 }
 
 let cache = { at: 0, items: null, shop: null };
@@ -540,9 +563,10 @@ async function statusText() {
   if (hidden.length) lines.push(`Live in Printify but NOT on the site, because the title doesn't say which Blessed Visionary design it is (look at each one's mockup; if it is one of his shirts, add its id under that shirt's "printify" in server/site-blessed/shirts.json or rename it in Printify):\n${hidden.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
   const drafts = cache.drafts || [];
   if (drafts.length) lines.push(`Made in Printify as DRAFTS, kept off the site until they're published ([PRINTIFY_PUBLISH: shop | id], his tap):\n${drafts.map((p) => `  · "${p.title}" (${p.id})`).join('\n')}`);
-  lines.push(`Shirts on the site: ${items.length}.`);
+  const count = (k) => items.filter((x) => (x.kind || 'shirt') === k).length;
+  lines.push(`Shirts on the site: ${count('shirt')}. Hoodies: ${count('hoodie')}. Phone cases: ${count('case')}. Accessories: ${count('accessory')}. (A kind with none live in Printify isn't on the page at all; it shows by itself once one is.)`);
   const ck = await checkoutState().catch(() => ({ open: false, why: 'unknown' }));
-  return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open' : `closed (${ck.why}), so the shirts show with "Coming soon"`}.`;
+  return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open' : `closed (${ck.why}), so the button on each one says "Order this" and sends him an order request through the contact form instead of taking a card`}.`;
 }
 async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) {
   if (!SHOP_WHO.includes(persona)) return 'BLESSED_SHOP: not yours — ask J.A.R.V.I.S. or A.R.A.';
@@ -557,6 +581,6 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
   _reset();
   return `BLESSED_SHOP: ✓ the shop on the Blessed Visionary site is now ${a === 'on' ? 'ON (showing)' : 'OFF (hidden)'}.`;
 }
-const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shirt shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
+const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
 
-module.exports = { sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };
+module.exports = { kindOf, sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, checkoutState, startCheckout, verifyStripe, webhook, onPaid, addressFrom, form, _setFetch, _reset, CACHE_MS };

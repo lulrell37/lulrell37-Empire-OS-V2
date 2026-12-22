@@ -16,9 +16,7 @@ for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 assert.ok(!/empire os|\bai\b|artificial intelligence/i.test(html), 'the brand site never mentions Empire OS or AI (his rule)');
 assert.ok(/KJV/.test(html), 'the hero verse is labelled KJV');
 assert.ok(!/Every verse is quoted from the King James/.test(html), 'no claim that every verse is KJV: the case carries his chosen wording of Mark 11:24');
-// The current stuff (2026-12-19, job #493): the first drop, his real contact and Instagram, S.C.R.I.B.E.'s copy.
-assert.match(html, /id="first-drop"[\s\S]*Mark 11:24 Mountain Case[\s\S]*\$29\.99[\s\S]*Tough magnetic silicone/);
-assert.match(html, /Faith you can hold in your hand\./);
+// His real contact and Instagram, S.C.R.I.B.E.'s copy. No product, price or picture is typed into the page (job #520).
 assert.match(html, /Wear the vision before the world sees it\./);
 assert.ok(/href="https:\/\/www\.instagram\.com\/tarellb01"/.test(html), 'Instagram link');
 assert.ok(/mailto:tarellburrus@gmail\.com/.test(html), 'his business email');
@@ -34,8 +32,6 @@ for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png',
   const b = fs.readFileSync(path.join(ROOT, f));
   assert.ok(b.length > 500 && b.length < 120000, `${f} is a real, small image (${b.length} bytes)`);
 }
-const svg = fs.readFileSync(path.join(ROOT, 'case-mark-11-24.svg'), 'utf8');
-assert.match(svg, /MARK 11:24/); assert.ok(!/<script|on\w+=/i.test(svg), 'the case picture has no script');
 
 const sent = [];
 const siteSettings = {};
@@ -68,7 +64,7 @@ const srv = app.listen(0, async () => {
     let r = await fetch(`${base}/blessed/`); assert.strictEqual(r.status, 200); assert.match(await r.text(), /Wear the <em>vision/);
     r = await fetch(`${base}/blessed`, { redirect: 'manual' }); assert.strictEqual(r.status, 301); assert.strictEqual(r.headers.get('location'), '/blessed/');
     r = await fetch(`${base}/blessed/styles.css`); assert.strictEqual(r.status, 200);
-    r = await fetch(`${base}/blessed/case-mark-11-24.svg`); assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /svg/);
+    r = await fetch(`${base}/blessed/photo-hero.jpg`); assert.strictEqual(r.status, 404, 'an empty photo slot is a plain 404, never the page');
     for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png']) { r = await fetch(`${base}/blessed/${f}`); assert.strictEqual(r.status, 200, f); assert.match(r.headers.get('content-type'), /image/, f); }
     r = await asHost('/favicon.ico', 'blessedvisionary.com'); assert.strictEqual(r.status, 200, 'the tab icon is at the brand domain root too'); assert.match(r.headers.get('content-type'), /icon/);
     r = await fetch(`${base}/blessed/README.md`); assert.strictEqual(r.status, 404, 'README not served');
@@ -90,7 +86,7 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(sent[0].t, 'site_leads'); assert.strictEqual(sent[0].d.site, 'blessed');
     assert.match(sent[1].t, /Blessed Visionary[\s\S]*Jay[\s\S]*jay@x\.co[\s\S]*Wholesale/);
     r = await post({ kind: 'newsletter', email: 'fan@x.co' }, 'blessedvisionary.com'); assert.strictEqual(r.status, 200);
-    assert.match(sent[3].t, /first drop: fan@x\.co/);
+    assert.match(sent[3].t, /Blessed Visionary list: fan@x\.co/);
     assert.strictEqual((await post({ kind: 'contact', name: 'No way to reach' })).status, 400);
     assert.strictEqual((await post({ kind: 'newsletter', email: 'bad' })).status, 400);
     const n = sent.length;
