@@ -59,12 +59,13 @@
   // One read per page, tried again when it failed.
   var reading = null;
   BV.load = function () {
-    if (!reading) reading = window.fetch('api/products').then(function (r) { return r.json(); }).then(function (j) {
+    if (!reading) reading = window.fetch('api/products', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.error) throw new Error(j.error);
       return { items: ((j && j.items) || []).map(BV.tidy).filter(Boolean), open: !!(j && j.checkout) };
     }).catch(function (e) { reading = null; throw e; });
     return reading;
   };
+  BV.again = function () { reading = null; return BV.load(); }; // the list may have changed since this page opened
   BV.href = function (p, pick) {
     var q = 'product?item=' + encodeURIComponent(p.id);
     ['color', 'back', 'size'].forEach(function (k) { if (pick && pick[k]) q += '&' + k + '=' + encodeURIComponent(pick[k]); });
@@ -123,6 +124,8 @@
     set: function (p, v, q) { write(read().map(function (x) { return x.p === p && x.v === v ? { p: p, v: v, q: Math.min(MAX, Math.max(1, q)) } : x; })); },
     remove: function (p, v) { write(read().filter(function (x) { return !(x.p === p && x.v === v); })); },
     clear: function () { write([]); },
+    // A paid order empties the cart once: opening its thank-you page again later leaves a new cart alone.
+    paid: function (order) { if (canKeep) try { if (window.localStorage.getItem(KEY + '_paid') === order) return; window.localStorage.setItem(KEY + '_paid', order); } catch (e) { /* then it is emptied */ } if (read().length) write([]); },
     watch: function (f) { watchers.push(f); },
     // The cart against what is for sale right now: [{ p, v, q, item, variant }], variant missing = no longer available.
     priced: function (items) {
@@ -159,11 +162,12 @@
     list = el('div', 'cart-list'); foot = el('div', 'cart-foot');
     box.appendChild(top); box.appendChild(list); box.appendChild(foot); back.appendChild(box); document.body.appendChild(back);
     back.addEventListener('click', function (e) { if (e.target === back) BV.closeCart(); });
-    back.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', function (e) {
+      if (back.hidden) return;
       if (e.key === 'Escape') return BV.closeCart();
       if (e.key !== 'Tab') return;
       var f = [].slice.call(box.querySelectorAll('button:not(:disabled), a[href]')), first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
     BV.cart.watch(function () { if (!back.hidden) draw(); });
   }
@@ -176,12 +180,17 @@
     else { mid.appendChild(el('strong', 'cart-name', name)); mid.appendChild(el('p', 'cart-look', "It isn't in the total and won't be ordered.")); }
     var row2 = el('div', 'cart-row');
     if (l.variant && !fixed) {
-      row2.appendChild(BV.stepper(l.q, function (n) { BV.cart.set(l.p, l.v, n); }, name));
+      row2.appendChild(BV.stepper(l.q, function (n) { BV.cart.set(l.p, l.v, n); }, name + (l.variant ? ', ' + BV.lookOf(l.variant) : '')));
     } else if (l.variant) row2.appendChild(el('span', 'cart-look', 'Quantity ' + l.q));
-    if (!fixed) { var rm = el('button', 'cart-rm', 'Remove'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + name + (l.variant ? ', ' + BV.lookOf(l.variant) : '')); rm.addEventListener('click', function () { BV.cart.remove(l.p, l.v); if (shut && back && !back.hidden) shut.focus(); }); row2.appendChild(rm); }
+    if (!fixed) { var rm = el('button', 'cart-rm', 'Remove'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + name + (l.variant ? ', ' + BV.lookOf(l.variant) : '')); rm.addEventListener('click', function () { BV.cart.remove(l.p, l.v); }); row2.appendChild(rm); }
     mid.appendChild(row2); row.appendChild(pic); row.appendChild(mid);
     row.appendChild(el('span', 'cart-price', l.variant ? money(l.variant.price * l.q) : ''));
     return row;
+  };
+  // A redraw keeps the keyboard where it was: the same button of the same line, else the first one there is.
+  BV.redraw = function (area, draw, fallback) {
+    var a = document.activeElement, inside = a && area.contains(a), label = inside && a.getAttribute('aria-label'); draw(); if (!inside) return;
+    var all = [].slice.call(area.querySelectorAll('button:not(:disabled), a[href]')); (all.filter(function (b) { return label && b.getAttribute('aria-label') === label; })[0] || fallback || all[0] || document.body).focus();
   };
   BV.stepper = function (n, set, name) {
     var s = el('div', 'step'), less = el('button', null, '−'), num = el('span', 'step-n', n), more = el('button', null, '+');
@@ -197,7 +206,7 @@
   };
   function draw() {
     if (!read().length) {
-      list.textContent = ''; foot.textContent = '';
+      list.textContent = ''; foot.textContent = ''; if (!back.contains(document.activeElement)) shut.focus();
       list.appendChild(el('p', 'cart-empty', 'Your cart is empty.'));
       var a = el('a', 'btn', 'See the shop'); a.href = './#shop'; a.addEventListener('click', BV.closeCart); foot.appendChild(a); return;
     }
@@ -205,8 +214,7 @@
     BV.load().then(function (shop) {
       var lines = BV.cart.priced(shop.items), live = lines.filter(function (l) { return l.variant; });
       if (!lines.length) return;
-      list.textContent = ''; foot.textContent = '';
-      lines.forEach(function (l) { list.appendChild(BV.cartLine(l)); });
+      BV.redraw(list, function () { list.textContent = ''; lines.forEach(function (l) { list.appendChild(BV.cartLine(l)); }); }, shut); foot.textContent = '';
       var t = el('p', 'cart-total'); t.appendChild(el('span', null, 'Total')); t.appendChild(el('strong', null, money(BV.totalOf(lines)))); foot.appendChild(t);
       foot.appendChild(el('p', 'cart-look', 'Shipping is added at checkout, once we know where it goes.'));
       if (live.length) { var go = el('a', 'btn', 'Checkout'); go.href = 'checkout'; foot.appendChild(go); }

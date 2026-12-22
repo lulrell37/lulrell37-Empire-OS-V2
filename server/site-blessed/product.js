@@ -33,7 +33,7 @@
     big.appendChild(img); big.appendChild(tag); if (photos.length > 1) { big.appendChild(prev); big.appendChild(next); }
     var labelOf = function (x) { return x.chart ? 'Size chart' : [x.color, x.back ? x.back + ' back print' : ''].filter(Boolean).join(' · '); };
     // One fixed order, look by look as they are sold, size charts last: the arrows walk through every photo there is.
-    function mine(x) { return (!x.color || x.color === sel.color) && (!x.back || x.back === sel.back); }
+    function mine(x) { return (!x.color && !x.back) || ((!x.color || x.color === sel.color) && (x.back || null) === sel.back); }
     var looks = []; vs.forEach(function (v) { var k = (v.color || '') + '|' + (v.back || ''); if (looks.indexOf(k) < 0) looks.push(k); });
     photos = photos.map(function (x, i) { var n = looks.indexOf((x.color || '') + '|' + (x.back || '')); return { x: x, i: i, r: (x.chart ? 1000 : 0) + (n < 0 ? 500 : n) }; }).sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (o) { return o.x; });
     // The photo that shows what is picked: that color's own (its back when the back print is what makes it different).
@@ -102,12 +102,13 @@
       sel = t; if (!quiet && (looked || (cur && cur.chart))) at = lead();
       sync();
     }
-    function chosen() { return sel.size || !(p.sizes || []).length ? made(sel)[0] : null; }
+    // Exactly what is lit, never a stand-in: a shirt with no back print isn't sold as one that has it.
+    function chosen() { return sel.size || !(p.sizes || []).length ? made(sel).filter(function (v) { return (v.back || null) === sel.back && (v.color || null) === sel.color; })[0] : null; }
     function sync() {
       var v = chosen(), can = made({ color: sel.color, back: sel.back }), low = Math.min.apply(null, can.map(function (x) { return x.price; })), high = Math.max.apply(null, can.map(function (x) { return x.price; }));
       price.textContent = v ? money(v.price) : (high > low ? 'From ' : '') + money(low);
       Object.keys(groups).forEach(function (k) {
-        groups[k].what.textContent = sel[k] || 'pick one';
+        groups[k].what.textContent = sel[k] || (k === 'back' ? 'none' : 'pick one');
         groups[k].bs.forEach(function (o) {
           var on = o.o === sel[k], t = { color: sel.color, back: sel.back, size: sel.size }; t[k] = o.o; if (k !== 'size') t.size = null;
           o.b.classList.toggle('on', on); o.b.setAttribute('aria-pressed', on ? 'true' : 'false'); o.b.classList.toggle('off', !made(t).length);
@@ -120,6 +121,7 @@
     buy.appendChild(BV.stepper(qty, function (n) { qty = n; })); buy.appendChild(add); info.appendChild(buy); info.appendChild(note);
     add.addEventListener('click', function () {
       var v = chosen();
+      if (!v && sel.size) { note.textContent = "That one isn't made in " + sel.size + '. Pick another size or color.'; return; }
       if (!v) { note.textContent = p.kind === 'case' ? 'Pick your phone model first.' : 'Pick a size first.'; if (groups.size) { groups.size.box.classList.remove('nudge'); void groups.size.box.offsetWidth; groups.size.box.classList.add('nudge'); groups.size.box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
       var n = BV.cart.add(v.product, v.id, qty);
       note.textContent = n === qty ? '' : n ? 'Only ' + n + ' more fit: one order holds up to 10 of the same one.' : 'Your cart is already full for this one.';

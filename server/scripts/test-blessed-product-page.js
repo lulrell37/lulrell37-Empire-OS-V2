@@ -17,7 +17,7 @@ function node(tag) {
     classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, v) => (v ? cls.add(c) : cls.delete(c)) },
     appendChild(c) { if (c.parentNode) c.parentNode.children = c.parentNode.children.filter((x) => x !== c); c.parentNode = n; n.children.push(c); return c; },
     setAttribute(k, v) { n.attrs[k] = v; }, getAttribute: (k) => n.attrs[k], addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, o = {}) { (on[e] || []).forEach((f) => f({ preventDefault() {}, target: n, ...o })); },
-    all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, focus() {}, scrollIntoView() {}, querySelector: () => null };
+    all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, focus() {}, contains: () => false, scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [] };
   return n;
 }
 const tick = () => new Promise((r) => setTimeout(r, 15));
@@ -69,6 +69,9 @@ const btn = (root, c, t) => root.all((x) => x.tag === 'button' && x.classList.co
   const odd = await look('?item=basic-tee&color=White&back=Green&size=9XL&x=%E0%A4%A', { items: [copy(basic)] }); assert.ok(!odd['.pdp-grid'].hidden && btn(odd['.pdp-grid'], 'look', 'White').classList.contains('on'));
   for (const s of ['?item=nope', '', '?item=%3Cimg%3E']) assert.match((await look(s, { items: [copy(basic)] }))['.pdp-wait'].textContent, /isn't in the shop right now/);
   for (const a of [new Error('down'), { items: [], error: 'the shop is being updated' }]) assert.match((await look('?item=basic-tee', a))['.pdp-wait'].textContent, /couldn't load[\s\S]*Try again/);
+  // A plain one next to ones with a back print, same color: what is on the screen is what goes in, never the print of another.
+  const V = (id, product, back) => ({ id, price: 2499, color: 'Black', size: 'M', product, ...(back ? { back } : {}), image: `https://images.printify.com/mockup/${product}/${id}/1/x.jpg?camera_label=front` }), mix = { id: 'mix', title: 'Blessed Visionary Basic Tee', images: [V(1, 'g').image, V(2, 'plain').image], price: 1, priceMax: 1, colors: ['Black'], backs: ['Green'], sizes: ['M'], variants: [V(1, 'g', 'Green'), V(2, 'plain')] };
+  const mx = await page('product.js', '?item=mix', { items: [mix] }, { '.pdp-grid': node('div'), '.pdp-wait': node('p') }); btn(mx.q['.pdp-grid'], 'pdp-arrow', '›').fire('click'); btn(mx.q['.pdp-grid'], 'btn').fire('click'); assert.deepStrictEqual(mx.cart(), [{ p: 'plain', v: 2, q: 1 }]);
   // A phone case (none is live today): its model is picked like a size and named as one.
   const kase = { id: 'case', kind: 'case', title: 'Mark 11:24 Case', images: [basic.images[0]], price: 1, priceMax: 1, colors: [], backs: [], sizes: ['iPhone 17 · Glossy', 'iPhone 17 · Matte'], variants: [{ id: 7, price: 2999, size: 'iPhone 17 · Glossy', product: 'c' }, { id: 8, price: 3199, size: 'iPhone 17 · Matte', product: 'c' }] };
   const k = (await look('?item=case', { items: [kase] }))['.pdp-grid']; assert.match(k.textContent, /Phone model: pick one/); btn(k, 'pill', 'iPhone 17 · Matte').fire('click'); assert.match(k.textContent, /\$31\.99/);
@@ -85,6 +88,7 @@ const btn = (root, c, t) => root.all((x) => x.tag === 'button' && x.classList.co
   const open = await co(shop(true, { 'api/quote': { subtotal: 4998, shipping: 715, total: 5713, checkout: true }, 'api/checkout': { url: 'https://checkout.stripe.com.evil.example/x' } }), cart);
   assert.ok(!btn(open.pay, 'btn'), 'no pay button before the address and the full total'); open.form.fire('submit'); await tick(); const pay = btn(open.pay, 'btn'); assert.strictEqual(pay.textContent, 'Pay $57.13'); pay.fire('click'); await tick(); assert.strictEqual(open.location.href, '', 'only Stripe\'s own address is ever opened'); assert.strictEqual(open.calls[2].body.total, 5713); assert.match(open.calls[2].body.attempt, /^[a-f0-9]{32}$/);
   open.form.fire('input'); assert.ok(!btn(open.pay, 'btn') && /Add your address/.test(open.totals.textContent), 'a changed address needs its own shipping cost');
+  let reads = 0; const sold = await co((u) => (u === 'api/products' ? { items: reads++ ? [{ ...copy(basic), variants: basic.variants.slice(1) }] : [copy(basic)], checkout: true } : { status: 400, error: 'Something in your cart is no longer available.', gone: {} }), cart); sold.form.fire('submit'); await tick(); await tick(); assert.strictEqual(reads, 2); assert.match(sold.q['.co-wait'].textContent + sold.q['.co-lines'].textContent, /isn't available any more[\s\S]*No longer available/, 'sold out meanwhile: the page says which');
   const none = await co(shop(false), []); assert.match(none.q['.co-wait'].textContent, /Your cart is empty/);
   // Back from Stripe: not paid is said as not paid, and the cart stays.
   const back = await co(shop(true, { 'api/order': { order: 'bv-x', paid: false, checking: true } }), cart, '?order=bv-aaaaaaaaaaaaaaaaaaaa'); assert.match(back.q['.co-done'].textContent, /checking your payment[\s\S]*don't pay again/i); assert.strictEqual(back.cart().length, 1);

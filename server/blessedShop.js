@@ -29,6 +29,7 @@ const MAX_PAGES = 4;
 const MAX_QTY = 10;
 const MAX_LINES = 20;
 const MAX_PHOTOS = 60;
+const MAX_OPEN = 300; // payment pages open at once
 // The Printify shop his shirts already live in (Etsy channel). Job #494, J.A.R.V.I.S. 2026-12-19: pull from
 // shop 27648841, never a new shop, never new products.
 const DEFAULT_SHOP = '27648841';
@@ -452,6 +453,7 @@ const _reset = () => { cache = { at: 0, items: null, shop: null }; };
 // ---- checkout -----------------------------------------------------------------------------------
 const setting = async (k) => String(await store().getSetting(k, '') || '').trim();
 const stripeKey = async () => String(process.env.STRIPE_SECRET_KEY || '').trim() || setting('stripe_secret_key');
+const publishableKey = async () => String(process.env.STRIPE_PUBLISHABLE_KEY || '').trim() || setting('stripe_publishable_key'); // Stripe's hosted page doesn't use it; kept ready
 const webhookSecret = async () => String(process.env.STRIPE_WEBHOOK_SECRET || '').trim() || setting('stripe_webhook_secret');
 const LIVE_KEY = /^(sk|rk)_live_[A-Za-z0-9]{10,}$/;
 const keyProblem = (k) => (!k ? 'no Stripe key saved yet' : /^(sk|rk)_test_/.test(k) ? "the Stripe key saved is a TEST key; it can't take real money" : /^pk_/.test(k) ? 'the Stripe key saved is the publishable one (pk_…); the secret one (sk_live_…) is needed' : !LIVE_KEY.test(k) ? "what's saved doesn't look like a Stripe secret key (sk_live_…)" : '');
@@ -618,21 +620,51 @@ async function place(id) {
         console.error(`blessed shop failed: Printify order for ${id}: ${e.message}`);
         const out = afterFailure(id, rec, e); await patchOrder(id, out.patch); if (out.tell) await tell(out.tell); return out.patch.state || 'later';
       }
-      rec = await patchOrder(id, { state: 'ordered', printify: made, tries: 0, next: null, error: null });
-      if (rec.ref) await stripe('POST', `/payment_intents/${encodeURIComponent(rec.ref)}`, { metadata: { printify_order: made } }).catch((e) => console.error(`blessed shop failed: writing the Printify number on the Stripe payment for ${id}: ${e.message}`));
+      rec = await patchOrder(id, { state: 'ordered', printify: made, tries: 0, told: null, next: null, error: null });
     }
-    try { if (shop instanceof Error) throw shop; await pf().api('POST', `/shops/${shop}/orders/${rec.printify}/send_to_production.json`, {}); }
-    catch (e) {
-      console.error(`blessed shop failed: sending ${rec.printify} to production: ${e.message}`);
-      const now = Date.now();
-      await patchOrder(id, { ...again(rec, now), error: clean(e.message, 300), toldHold: true });
-      if (!rec.toldHold) await tell(`⚠️ Blessed Visionary sale on your website: ${sale(id, rec)}. Printify has the order (${rec.printify}) but hasn't started making it: ${clean(e.message, 300)}. I keep trying; you can also open it in Printify and submit it there.`);
-      return 'ordered';
-    }
-    await patchOrder(id, { state: 'production', ship: null, url: null, next: null, error: null }); // the address lives in Printify from here
-    await tell(`👕 Blessed Visionary sale on your website: ${sale(id, rec)}. Printify order ${rec.printify} is in production: they print it and ship it to the buyer.`);
-    return 'production';
+    return await follow(id, rec, shop);
   } finally { busy.delete(id); }
+}
+// Printify has the order: get it made, and believe it is being made only when Printify's own status says so. ("Accepted" on the call is
+// only that; its card on file can still be declined afterwards.) Each status is told once; it keeps looking until it is made or canceled.
+const MAKING = ['in-production', 'partially-fulfilled', 'fulfilled'], WAITING = ['pending', 'cost-calculation', 'on-hold'], ON_ITS_WAY = ['sending-to-production', 'sending_to_production_delegate', 'sending_to_production_delegate_sync'];
+const TROUBLE = { 'payment-not-received': "Printify couldn't charge YOUR card for making it. Fix the payment method in Printify and submit the order there", 'has-issues': 'Printify says it has an issue, often the address. Open it in Printify', unfulfillable: "Printify says it can't be made", 'source-check-failed': 'Printify says the design file failed its check', canceled: 'it was canceled in Printify, so nothing is being made. The buyer has paid: place it again or refund them' };
+function nextStep(rec, status) {
+  if (MAKING.includes(status)) return 'made';
+  if (status === 'canceled') return 'canceled';
+  if (TROUBLE[status]) return 'trouble';
+  if (ON_ITS_WAY.includes(status)) return 'wait';
+  return WAITING.includes(status) && !rec.asked ? 'ask' : 'wait';
+}
+async function follow(id, rec, shop, now = Date.now()) {
+  if (rec.ref && !rec.noted) {
+    try { await stripe('POST', `/payment_intents/${encodeURIComponent(rec.ref)}`, { metadata: { printify_order: rec.printify } }); rec = await patchOrder(id, { noted: true }); }
+    catch (e) { console.error(`blessed shop failed: writing the Printify number on the Stripe payment for ${id}: ${e.message}`); } // tried again next look
+  }
+  try {
+    if (shop instanceof Error) throw shop;
+    const at = `/shops/${shop}/orders/${rec.printify}`, status = String((await pf().api('GET', `${at}.json`)).status || ''), step = nextStep(rec, status);
+    if (step === 'made') {
+      await patchOrder(id, { state: 'production', ship: null, url: null, next: null, error: null }); // the address lives in Printify from here
+      await tell(`👕 Blessed Visionary sale on your website: ${sale(id, rec)}. Printify order ${rec.printify} is being made: they print it and ship it to the buyer.`);
+      return 'production';
+    }
+    if (step === 'canceled' || step === 'trouble') {
+      await patchOrder(id, { ...(step === 'canceled' ? { state: 'canceled', next: null } : again(rec, now)), error: status, toldStatus: status });
+      if (rec.toldStatus !== status) await tell(`⚠️ Blessed Visionary sale on your website: ${sale(id, rec)}. Printify order ${rec.printify}: ${TROUBLE[status]}.`);
+      return step === 'canceled' ? 'canceled' : 'ordered';
+    }
+    if (step === 'ask') { await pf().api('POST', `${at}/send_to_production.json`, {}); await patchOrder(id, { asked: now, tries: 0, next: now + RETRY_MS, error: null }); return 'ordered'; }
+    const slow = rec.asked && now - rec.asked > 24 * 3600e3 && rec.toldStatus !== 'slow'; // a day on and still not being made
+    await patchOrder(id, { ...again(rec, now), error: null, ...(slow ? { toldStatus: 'slow' } : {}) });
+    if (slow) await tell(`⚠️ Blessed Visionary sale on your website: ${sale(id, rec)}. Printify order ${rec.printify} still isn't being made a day later (Printify says "${status || 'nothing'}"). Open it in Printify.`);
+  } catch (e) {
+    console.error(`blessed shop failed: getting ${rec.printify} made: ${e.message}`);
+    const tries = (rec.tries || 0) + 1;
+    await patchOrder(id, { ...again(rec, now), error: clean(e.message, 300), ...(tries >= 3 ? { toldStatus: rec.toldStatus || 'call' } : {}) });
+    if (tries >= 3 && !rec.toldStatus) await tell(`⚠️ Blessed Visionary sale on your website: ${sale(id, rec)}. Printify has the order (${rec.printify}), but I can't confirm it is being made: ${clean(e.message, 300)}. Look at it in Printify; I keep checking.`);
+  }
+  return 'ordered';
 }
 async function alreadyIn(shop, id) {
   const r = await pf().api('GET', `/shops/${shop}/orders.json?external_id=${encodeURIComponent(id)}`);
@@ -640,12 +672,14 @@ async function alreadyIn(shop, id) {
   return hit ? String(hit.id) : '';
 }
 // What a restart or an outage left unfinished. Called from the site's router at most every 5 minutes; costs one read when there is nothing.
+const KEEP_MS = 30 * 24 * 3600e3;
 async function resume(now = Date.now()) {
-  const all = await readOrders();
-  for (const [id, rec] of Object.entries(all)) {
-    if (!rec || busy.has(id) || (rec.next && rec.next > now)) continue;
-    if (['paid', 'ordered'].includes(rec.state)) { if (now - (rec.at || 0) > 60e3) await place(id); }
-    else if (rec.state === 'paying' && now - rec.at > RETRY_MS) await confirm(id, now).catch(() => {});
+  const all = Object.entries(await readOrders()).filter(([, rec]) => rec);
+  // Paid orders first: a crowd of unpaid tries never holds them up.
+  for (const [id, rec] of all) if (['paid', 'ordered'].includes(rec.state) && !busy.has(id) && !(rec.next && rec.next > now) && now - (rec.at || 0) > 60e3) await place(id).catch((e) => console.error(`blessed shop failed: order ${id}: ${e.message}`));
+  for (const [id, rec] of all) {
+    if (rec.state === 'paying' && now - rec.at > RETRY_MS && !(rec.next && rec.next > now)) await confirm(id, now).catch(() => {});
+    else if (rec.ship && ['refused', 'check', 'canceled'].includes(rec.state) && now - rec.at > KEEP_MS) await patchOrder(id, { ship: null, url: null }); // his to settle by then; the buyer's address isn't kept for good
   }
 }
 // Is it paid? Asked of Stripe itself, never taken from the browser or from what a webhook says. Returns the order's state.
@@ -692,6 +726,7 @@ async function startCheckout({ items: cart, ship, total, attempt }, base) {
   const id = `bv-${attempt}`;
   const was = await change((o) => {
     if (o[id]) return o[id];
+    if (Object.values(o).filter((x) => x && x.state === 'paying').length >= MAX_OPEN) throw refuse(503, 'A lot of people are checking out right now. Nothing was charged; try again in a few minutes.');
     o[id] = { at: Date.now(), state: 'paying', lines: q.lines, ship: q.to, subtotal: q.subtotal, shipping: q.shipping, total: q.total };
     return null;
   });
@@ -700,8 +735,7 @@ async function startCheckout({ items: cart, ship, total, attempt }, base) {
   const s = await stripe('POST', '/checkout/sessions', {
     mode: 'payment', payment_method_types: { 0: 'card' }, customer_email: t.email, client_reference_id: id,
     success_url: `${base}checkout?order=${id}`, cancel_url: `${base}checkout`, expires_at: Math.floor(Date.now() / 1000) + 3600,
-    line_items: Object.fromEntries(q.lines.map((l, i) => [i, { quantity: l.qty, price_data: { currency: 'usd', unit_amount: l.price, product_data: { name: l.name.slice(0, 250), ...(l.image ? { images: { 0: l.image } } : {}) } } }])),
-    shipping_options: { 0: { shipping_rate_data: { type: 'fixed_amount', display_name: 'Standard shipping', fixed_amount: { amount: q.shipping, currency: 'usd' } } } },
+    line_items: Object.fromEntries([...q.lines, ...(q.shipping ? [{ qty: 1, price: q.shipping, name: 'Standard shipping' }] : [])].map((l, i) => [i, { quantity: l.qty, price_data: { currency: 'usd', unit_amount: l.price, product_data: { name: l.name.slice(0, 250), ...(l.image ? { images: { 0: l.image } } : {}) } } }])),
     payment_intent_data: { description: `Blessed Visionary order ${id}`, metadata: { site: 'blessed', order: id }, shipping: { name: `${t.first_name} ${t.last_name}`, phone: t.phone, address: { line1: t.address1, line2: t.address2, city: t.city, state: t.region, postal_code: t.zip, country: 'US' } } },
     metadata: { site: 'blessed', order: id },
   }, { once: id });
@@ -714,8 +748,8 @@ async function orderStatus(id) {
   if (!/^bv-[A-Za-z0-9]{16,40}$/.test(String(id || ''))) throw refuse(404, 'We don\'t know that order.');
   const state = await confirm(id), rec = (await readOrders())[id];
   if (!rec) return { order: id, paid: false };
-  const paid = ['paid', 'ordered', 'production', 'refused'].includes(state);
-  return { order: id, paid, checking: state === 'check', total: rec.total, items: rec.lines.map((l) => ({ name: l.name, qty: l.qty })) };
+  const paid = ['paid', 'ordered', 'production', 'refused', 'canceled'].includes(state);
+  return { order: id, paid, held: ['refused', 'canceled'].includes(state), checking: state === 'check', total: rec.total, items: rec.lines.map((l) => ({ name: l.name, qty: l.qty })) };
 }
 
 // Stripe-Signature: t=<unix>,v1=<hex hmac of "t.rawBody">. 5-minute tolerance; constant-time compare.
@@ -737,11 +771,14 @@ async function webhook(raw, header) {
   return { status: 200, body: { received: true } };
 }
 // [BLESSED_SHOP: stripe | sk_live_… | pk_live_… | whsec_…]: checked with Stripe, then saved. A test or publishable key is refused with the reason.
-async function saveStripe(text) {
+async function saveStripe(text, { asked = '', depth = 0 } = {}) {
   const parts = String(text || '').split(/[|\s,]+/).filter(Boolean), of = (re) => parts.find((x) => re.test(x)) || '';
   const hook = of(/^whsec_/), pub = of(/^pk_live_[A-Za-z0-9]{10,}$/);
   const key = of(/^(sk|rk)_/) || of(/^(?!whsec_|pk_)/) || (hook ? '' : of(/^pk_/));
   if (!key && !hook) return 'BLESSED_SHOP: Stripe not saved — I need the secret key: sk_live_… (Stripe › Developers › API keys).';
+  // Whoever holds this key gets the sales, so it is only ever one he typed himself, in this very message (never from an email or a page).
+  const his = depth > 1 ? '' : String(require('./ownerWords').own(asked) || '');
+  if ([key, hook, pub].some((k) => k && !his.includes(k))) return "BLESSED_SHOP: Stripe not saved — the key has to be in Mr. Burrus's own message this turn. Safest is the server's secrets (STRIPE_SECRET_KEY), so it never sits in a chat.";
   if (key && keyProblem(key)) return `BLESSED_SHOP: Stripe not saved — ${hideKeys(keyProblem(key))}.`;
   if (key) {
     try { await stripe('GET', '/checkout/sessions?limit=1', null, { key }); }
@@ -786,16 +823,17 @@ async function statusText() {
   let sold = '';
   try {
     const list = Object.entries(await readOrders()).filter(([, o]) => o && o.state !== 'paying').sort((x, y) => (y[1].at || 0) - (x[1].at || 0));
-    const WORDS = { check: 'payment needs his eyes, nothing sent to Printify', paid: 'paid, still trying to get it into Printify', refused: 'paid, REFUSED by Printify, needs placing by hand', ordered: 'paid and in Printify, not in production yet', production: 'paid and in production' };
+    const WORDS = { check: 'payment needs his eyes, nothing sent to Printify', paid: 'paid, still trying to get it into Printify', refused: 'paid, REFUSED by Printify, needs placing by hand', ordered: 'paid and in Printify, not being made yet', canceled: 'paid, but canceled in Printify: place it again or refund', production: 'paid and being made' };
     sold = list.length ? `\nOrders from the site (${list.length}), newest first:\n${list.slice(0, 8).map(([id, o]) => `  · ${id}: ${usd(o.total)}, ${WORDS[o.state] || o.state}${o.printify ? `, Printify ${o.printify}` : ''}${o.error ? ` (${o.error})` : ''}`).join('\n')}` : '\nOrders from the site: none yet.';
   } catch (e) { sold = `\nOrders from the site: the list couldn't be read (${e.message}).`; }
-  return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open (Stripe); a paid order goes straight to production in Printify' : `closed (${ck.why}). Every item has its own page, the cart and the address step work, and the payment step says "Checkout opening soon"`}.${sold}`;
+  const pub = await publishableKey().catch(() => '');
+  return `BLESSED_SHOP: the shop on the Blessed Visionary site is ${on ? 'ON (showing)' : 'OFF (hidden)'}, read live from ${shop}.\n${lines.join('\n')}\nCheckout: ${ck.open ? 'open (Stripe); a paid order goes straight to production in Printify' : `closed (${ck.why}). Every item has its own page, the cart and the address step work, and the payment step says "Checkout opening soon"`}.${pub ? ' Publishable key: saved.' : ''}${sold}`;
 }
 async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) {
   if (!SHOP_WHO.includes(persona)) return 'BLESSED_SHOP: not yours — ask J.A.R.V.I.S. or A.R.A.';
   const a = String(arg || '').trim().toLowerCase();
   if (!a || a === 'status') return statusText();
-  if (/^stripe\b/.test(a)) return saveStripe(String(arg).trim().slice(6));
+  if (/^stripe\b/.test(a)) return saveStripe(String(arg).trim().slice(6), { asked, depth });
   if (a !== 'on' && a !== 'off') return 'BLESSED_SHOP: use [BLESSED_SHOP] for status, [BLESSED_SHOP: on] / [BLESSED_SHOP: off], or [BLESSED_SHOP: stripe | sk_live_…].';
   const no = `BLESSED_SHOP: not changed — ${a === 'off' ? 'hiding' : 'showing'} the shop needs his own words this turn telling you to. Ask him once if he wants it.`;
   if (depth > 1 || !require('./ownerWords').own(asked)) return no;
@@ -805,6 +843,6 @@ async function shopTag(arg, { persona = 'jarvis', asked = '', depth = 0 } = {}) 
   _reset();
   return `BLESSED_SHOP: ✓ the shop on the Blessed Visionary site is now ${a === 'on' ? 'ON (showing)' : 'OFF (hidden)'}.`;
 }
-const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). [BLESSED_SHOP: stripe | sk_live_… | pk_live_… | whsec_…] (only the first is needed) checks and saves the Stripe keys he sends: that key is the ONE thing that opens checkout (test keys are refused). Status also says whether a card can be taken yet and lists the orders taken on it with their Printify numbers. The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
+const BLESSED_SHOP_TOOLS = ' - [BLESSED_SHOP] (J.A.R.V.I.S., A.R.A.) — the shop on the Blessed Visionary website: whether it shows, which shirts, colors and back prints are on it (read live from his Printify shop 27648841) and which he named that aren\'t in Printify yet. [BLESSED_SHOP: off] hides it, [BLESSED_SHOP: on] shows it again (his own words only). [BLESSED_SHOP: stripe | sk_live_… | pk_live_… | whsec_…] (only the first is needed) checks and saves the Stripe keys, only when they are in his own message this turn (safer: the server secret STRIPE_SECRET_KEY, which never sits in a chat): that key is the ONE thing that opens checkout (test keys are refused). Status also says whether a card can be taken yet and lists the orders taken on it with their Printify numbers. The site shows his existing Printify products; never create new ones for it on your own. A missing colorway of an existing shirt he asks for is made with [PRINTIFY_COLORWAY] as a draft, which stays off the site until published.';
 
-module.exports = { kindOf, sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, fullText, checkoutState, addressOf, linesOf, quote, startCheckout, orderStatus, confirm, verdict, orderBody, afterFailure, resume, verifyStripe, webhook, saveStripe, form, hideKeys, _setFetch, _reset, CACHE_MS };
+module.exports = { kindOf, sizeAllowed, sortSizes, fillVariantImages, unlisted, notShown, designKey, shopTag, statusText, BLESSED_SHOP_TOOLS, DEFAULT_SHOP, pickShop, readOrders, products, publicProducts, shopOn, catalog, parseNote, attach, productsFor, merge, NOTE_TITLE, shape, isBlessed, stripHtml, fullText, checkoutState, addressOf, linesOf, quote, startCheckout, orderStatus, confirm, verdict, orderBody, afterFailure, nextStep, resume, verifyStripe, webhook, saveStripe, form, hideKeys, _setFetch, _reset, CACHE_MS };

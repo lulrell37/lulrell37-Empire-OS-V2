@@ -20,8 +20,8 @@
   function row(name, value, cls) { var d = el('div', cls); d.appendChild(el('dt', null, name)); d.appendChild(el('dd', null, value)); totals.appendChild(d); }
   function draw() {
     var lines = BV.cart.priced(shop.items);
-    linesBox.textContent = ''; totals.textContent = ''; pay.textContent = '';
-    lines.forEach(function (l) { linesBox.appendChild(BV.cartLine(l)); });
+    totals.textContent = ''; pay.textContent = '';
+    BV.redraw(linesBox, function () { linesBox.textContent = ''; lines.forEach(function (l) { linesBox.appendChild(BV.cartLine(l)); }); });
     if (!live().length) { grid.hidden = true; wait.hidden = false; wait.textContent = lines.length ? "What was in your cart isn't available any more. Pick something else in the shop." : 'Your cart is empty.'; return; }
     grid.hidden = false; wait.hidden = true;
     row('Items', money(quote && quote.subtotal != null ? quote.subtotal : BV.totalOf(lines)));
@@ -37,6 +37,7 @@
         location.href = j.url;
       }).catch(function (e) {
         var i = e.info || {};
+        if (i.gone) { gone(e); return; }
         if (i.soon) { shop.open = false; draw(); return; }
         if (i.quote) { i.quote.ship = quote.ship; quote = i.quote; draw(); pay.appendChild(el('p', 'msg', e.message)); return; }
         b.disabled = false; attempt = fresh(); m.textContent = e.message; if (i.fields) { mark(i.fields); msg.textContent = e.message; }
@@ -52,8 +53,10 @@
       quote = j.preview ? { preview: true, ship: ship } : { subtotal: j.subtotal, shipping: j.shipping, total: j.total, ship: ship };
       if (!j.preview) shop.open = !!j.checkout;
       msg.textContent = ''; draw(); one('.co-paytitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }).catch(function (err) { if (n === sent) { msg.textContent = err.message; mark((err.info || {}).fields); } }).then(function () { if (n === sent) go.disabled = false; });
+    }).catch(function (err) { if (n === sent && (err.info || {}).gone) return gone(err); if (n === sent) { msg.textContent = err.message; mark((err.info || {}).fields); } }).then(function () { if (n === sent) go.disabled = false; });
   });
+  // Something sold out since the page opened: read the list again, so the line itself says which one.
+  function gone(e) { quote = null; BV.again().then(function (s) { shop = s; draw(); msg.textContent = e.message; }).catch(function () { msg.textContent = e.message; }); }
   // The address or the cart changed after the shipping was worked out: that number no longer counts.
   function stale() { sent++; go.disabled = false; if (msg.textContent === 'Getting the shipping cost…') msg.textContent = ''; if (quote) { quote = null; draw(); } }
   form.addEventListener('input', stale); form.addEventListener('change', stale);
@@ -68,11 +71,11 @@
       if (!j.paid && !j.checking && tries < 4) { setTimeout(function () { result(tries + 1); }, 3000); return; }
       done.textContent = '';
       if (j.paid) {
-        if (BV.cart.count()) BV.cart.clear();
-        done.appendChild(el('h2', null, 'Thank you. Your order is in.'));
+        BV.cart.paid(j.order);
+        done.appendChild(el('h2', null, 'Thank you. We have your order.'));
         (j.items || []).forEach(function (x) { done.appendChild(el('p', null, x.qty + ' × ' + x.name)); });
         done.appendChild(el('p', null, 'Paid: ' + money(j.total) + '. Your order number is ' + j.order + '.'));
-        done.appendChild(el('p', null, "It's printed for you now, and you'll get an email when it ships."));
+        done.appendChild(el('p', null, j.held ? "We're looking over the details and will email you if we need anything." : "Everything is printed to order for you. You'll get an email when it ships."));
       } else if (j.checking) {
         done.appendChild(el('h2', null, "We're checking your payment")); done.appendChild(el('p', null, "Please don't pay again. Your order number is " + j.order + ". Write to us if you don't hear back today."));
       } else {

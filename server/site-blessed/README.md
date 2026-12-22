@@ -40,15 +40,16 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
 `checkout.html` takes name, email and US address, gets Printify's own shipping cost to that address (`api/quote`; the buyer pays exactly
 that), then opens Stripe's payment page (`api/checkout`). No card field of ours anywhere.
 
-**The one switch is a LIVE Stripe secret key**: `STRIPE_SECRET_KEY` in the server's secrets, or `[BLESSED_SHOP: stripe | sk_live_… |
+**The one switch is a LIVE Stripe secret key**: `STRIPE_SECRET_KEY` in the server's secrets (safest: it never sits in a chat), or, in his own message only, `[BLESSED_SHOP: stripe | sk_live_… |
 pk_live_… | whsec_…]` to J.A.R.V.I.S. / A.R.A. (checked with Stripe first; only the first is needed; saved as `app_settings.stripe_secret_key`,
 `stripe_publishable_key`, `stripe_webhook_secret`). Until then, or with a test key, the payment step says "Checkout opening soon" and
 nothing is charged, saved or ordered. The publishable key has a slot but Stripe's own page doesn't use it.
 
 **Paid means Stripe says so when the server asks it** (`confirm`): live money, the exact total, our order number. The buyer coming back, the
 webhook (`<server>/blessed/api/stripe-webhook`, `checkout.session.completed`, optional: it only makes it faster) and a look every 5 minutes
-all lead to the same question. Then ONE order goes to Printify with the exact variants and the address, straight to production, and its
-number is written on the Stripe payment. Printify refuses the same order number twice, so a retry never prints twice. What fails is
+all lead to the same question. Then ONE order goes to Printify with the exact variants and the address, is sent to production, and its
+number is written on the Stripe payment. It counts as being made only when Printify's own status says so (`follow`); a declined card on his
+Printify account, a bad address or a cancel there is told to him. Printify refuses the same order number twice, so a retry never prints twice. What fails is
 tried again by itself and he is told; a refused order (a bad address) is his to place or refund. Orders: `app_settings.blessed_orders`,
 listed by `[BLESSED_SHOP]`; a checkout nobody paid is dropped with its address. US only; no sales tax is added.
 Printify shop: `app_settings.blessed_printify_shop`, else 27648841 (where his shirts are).

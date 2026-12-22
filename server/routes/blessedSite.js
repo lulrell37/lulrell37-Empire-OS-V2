@@ -121,14 +121,18 @@ router.get('/api/products', async (req, res) => {
 });
 // Where Stripe sends the buyer back: the brand domain when the request came in on it, else this server's /blessed/.
 function siteBase(req) {
-  if (HOST.test(String(req.hostname || ''))) return 'https://blessedvisionary.com/';
+  if (HOST.test(String(req.hostname || ''))) return `https://${String(req.hostname).toLowerCase()}/`; // the same address they came from (www or not): their cart lives there
   const u = (process.env.PUBLIC_URL || (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS.split(',')[0]}` : '')).replace(/\/$/, '');
   return u ? `${u}/blessed/` : `${req.protocol}://${req.get('host')}/blessed/`;
 }
 // What the buyer reads is always one of ours; anything unexpected is logged and said plainly.
+const ALL_MAX = { quote: 120, pay: 30, order: 120 }; // everyone together, per minute: his Printify and Stripe accounts are never flooded
+const minute = {};
+function crowded(what) { const m = Math.floor(Date.now() / 60e3), c = minute[what] = (minute[what] && minute[what].m === m) ? minute[what] : { m, n: 0 }; return ++c.n > ALL_MAX[what]; }
 function shopStep(what, run, sorry) {
   return async (req, res) => {
     if (limited(req.ip, what, what === 'pay' ? 10 : 40)) return res.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
+    if (crowded(what)) return res.status(503).json({ error: 'The shop is very busy right now. Try again in a minute.' });
     res.set('Cache-Control', 'no-store');
     try { res.json(await run(require('../blessedShop'), req.body || {}, req)); } catch (e) {
       if (!e.status) console.error(`blessed shop failed: ${what}:`, e.message);

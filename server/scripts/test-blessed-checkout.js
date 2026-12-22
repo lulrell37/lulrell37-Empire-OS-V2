@@ -88,8 +88,8 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
   const refused = await fails(go()); assert.ok(!refused.status && !refused.message.includes('aaaaaaaa'), 'the key never shows in an error');
   const sent = new URLSearchParams(stripe[0].body);
   assert.strictEqual(stripe[0].url, 'https://api.stripe.com/v1/checkout/sessions'); assert.strictEqual(stripe[0].headers['idempotency-key'], 'bv-A1b2C3d4E5f6G7h8', 'a double tap is one payment page');
-  assert.deepStrictEqual(['mode', 'line_items[0][price_data][unit_amount]', 'line_items[0][quantity]', 'line_items[1][price_data][unit_amount]', 'shipping_options[0][shipping_rate_data][fixed_amount][amount]', 'customer_email', 'metadata[order]', 'payment_intent_data[shipping][address][postal_code]', 'success_url', 'cancel_url'].map((k) => sent.get(k)),
-    ['payment', '2499', '2', '2799', '712', 'jay@x.co', 'bv-A1b2C3d4E5f6G7h8', '20601', 'https://s.test/blessed/checkout?order=bv-A1b2C3d4E5f6G7h8', 'https://s.test/blessed/checkout']);
+  assert.deepStrictEqual(['mode', 'line_items[0][price_data][unit_amount]', 'line_items[0][quantity]', 'line_items[1][price_data][unit_amount]', 'line_items[2][price_data][unit_amount]', 'line_items[2][price_data][product_data][name]', 'customer_email', 'metadata[order]', 'payment_intent_data[shipping][address][postal_code]', 'success_url', 'cancel_url'].map((k) => sent.get(k)),
+    ['payment', '2499', '2', '2799', '712', 'Standard shipping', 'jay@x.co', 'bv-A1b2C3d4E5f6G7h8', '20601', 'https://s.test/blessed/checkout?order=bv-A1b2C3d4E5f6G7h8', 'https://s.test/blessed/checkout']);
   assert.match(sent.get('line_items[0][price_data][product_data][name]'), /Doves Fly · White · M/);
   assert.strictEqual(orders()['bv-A1b2C3d4E5f6G7h8'].state, 'paying');
   await S.resume(Date.now() + 6 * 60e3); assert.deepStrictEqual(orders(), {}, 'a try that never got a payment page is dropped, address and all');
@@ -99,11 +99,11 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
   const id = 'bv-A1b2C3d4E5f6G7h8', page = { object: 'checkout.session', id: 'cs_live_1', url: 'https://checkout.stripe.com/c/pay/cs_live_1', status: 'open', payment_status: 'unpaid', livemode: true, currency: 'usd', amount_total: 8509, metadata: { site: 'blessed', order: id }, payment_intent: 'pi_1' };
   let now = page; onStripe = () => answer(200, now);
   assert.deepStrictEqual(await go(), { url: page.url }); const n = stripe.length; assert.deepStrictEqual(await go(), { url: page.url }); assert.strictEqual(stripe.length, n, 'tapped twice: the same page, no second one');
-  assert.deepStrictEqual(await S.orderStatus(id), { order: id, paid: false, checking: false, total: 8509, items: [{ name: lines[0].name, qty: 2 }, { name: lines[1].name, qty: 1 }] }, 'coming back unpaid is never called paid');
+  assert.deepStrictEqual(await S.orderStatus(id), { order: id, paid: false, held: false, checking: false, total: 8509, items: [{ name: lines[0].name, qty: 2 }, { name: lines[1].name, qty: 1 }] }, 'coming back unpaid is never called paid');
   now = { ...page, status: 'complete' }; assert.strictEqual(await S.confirm(id), 'paying', 'finished but not paid yet: waits');
   onStripe = () => answer(500, {}); for (let i = 0; i < 4; i++) await S.confirm(id).catch(() => {}); assert.strictEqual(told.length, 1, 'Stripe unreachable: he hears once'); assert.match(told[0], /can't reach Stripe/); onStripe = () => answer(200, now);
   now = { ...page, livemode: false, payment_status: 'paid' }; assert.strictEqual(await S.confirm(id), 'check'); assert.match(told[1], /test payment, not real money[\s\S]*did NOT send anything to Printify/);
-  assert.deepStrictEqual({ ...(await S.orderStatus(id)), items: 0 }, { order: id, paid: false, checking: true, total: 8509, items: 0 });
+  assert.deepStrictEqual({ ...(await S.orderStatus(id)), items: 0 }, { order: id, paid: false, held: false, checking: true, total: 8509, items: 0 });
   assert.strictEqual(makes().length, 0); settings.blessed_orders = '{}';
   now = page; await go(); now = { ...page, status: 'expired' }; await S.resume(Date.now() + 6 * 60e3); assert.deepStrictEqual(orders(), {}, 'an abandoned checkout leaves nothing behind');
   assert.strictEqual(await S.confirm('bv-' + 'z'.repeat(20)), 'unknown order'); assert.deepStrictEqual(await S.orderStatus('bv-' + 'z'.repeat(20)), { order: 'bv-' + 'z'.repeat(20), paid: false });
@@ -129,14 +129,29 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
   for (const m of ['Printify 503 on POST: x', 'Printify 429 on POST: x', 'Printify 401 on POST: x', 'Printify unreachable: timeout', 'Printify 409 on POST: same external_id']) { const l = S.afterFailure(id, paid, new Error(m), 0); assert.ok(!l.patch.state && l.patch.next === 300000 && /keep trying/.test(l.tell), m); assert.strictEqual(S.afterFailure(id, { ...paid, told: true, tries: 3 }, new Error(m), 0).tell, '', 'told once'); }
   assert.strictEqual(S.afterFailure(id, { ...paid, tries: 50 }, new Error('down'), 0).patch.next, 6 * 3600e3, 'never further apart than 6 hours');
 
+  // ---- "accepted" is not "being made": only Printify's own status is, and asking twice never happens
+  const step = (st, asked) => S.nextStep({ asked }, st);
+  for (const st of ['in-production', 'partially-fulfilled', 'fulfilled']) assert.strictEqual(step(st, 1), 'made', st);
+  for (const st of ['payment-not-received', 'has-issues', 'unfulfillable', 'source-check-failed']) assert.strictEqual(step(st, 1), 'trouble', st);
+  assert.strictEqual(step('canceled', 1), 'canceled'); for (const st of ['pending', 'on-hold', 'cost-calculation']) assert.deepStrictEqual([step(st), step(st, 1)], ['ask', 'wait'], st);
+  for (const st of ['sending-to-production', '', 'something new']) assert.strictEqual(step(st), 'wait', st);
+
+  // ---- a flood of tries is turned away, and the addresses of old unsettled ones aren't kept for good
+  settings.blessed_orders = JSON.stringify(Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`bv-flood${i}`, { at: Date.now(), state: 'paying' }]))); assert.strictEqual((await fails(go())).status, 503);
+  settings.blessed_orders = JSON.stringify({ a: { at: 1, state: 'refused', ship: SHIP, total: 5 }, b: { at: Date.now(), state: 'refused', ship: SHIP } }); await S.resume(); assert.ok(!orders().a.ship && orders().a.total === 5 && orders().b.ship); settings.blessed_orders = '{}';
+
   // ---- an unreadable list of orders is never read as empty: no payment page is opened on top of it
   settings.blessed_orders = '{broken'; const c = stripe.length; await fails(go()); assert.strictEqual(stripe.length, c); assert.strictEqual(settings.blessed_orders, '{broken'); await fails(S.resume()); settings.blessed_orders = '{}';
 
   // ---- [BLESSED_SHOP: stripe | key]: only a live secret key Stripe accepts is saved; it never comes back in the receipt
   delete settings.stripe_secret_key; delete settings.stripe_webhook_secret; onStripe = () => answer(401, { error: { message: 'Invalid API Key' } });
-  for (const [t, want] of [['stripe | sk_test_' + 'b'.repeat(24), /TEST key/], ['stripe | pk_live_' + 'b'.repeat(24), /publishable/], ['stripe', /need the secret key/], ['stripe | nope', /doesn't look like/], ['stripe | ' + LIVE, /Stripe refused that key/]]) { const r = await S.shopTag(t, { persona: 'jarvis' }); assert.match(r, want); assert.ok(/not saved/.test(r) && !settings.stripe_secret_key && !/bbbbbbbb|aaaaaaaa/.test(r), t); }
-  onStripe = () => answer(200, { data: [] }); assert.match(await S.shopTag(`Stripe | pk_live_${'c'.repeat(24)} | ${LIVE} | whsec_${'d'.repeat(20)}`, { persona: 'ara' }), /✓ Stripe key and publishable key and webhook secret saved[\s\S]*OPEN/); assert.strictEqual(settings.stripe_secret_key, LIVE); assert.ok(/^whsec_d/.test(settings.stripe_webhook_secret) && /^pk_live_c/.test(settings.stripe_publishable_key));
+  for (const [t, want] of [['stripe | sk_test_' + 'b'.repeat(24), /TEST key/], ['stripe | pk_live_' + 'b'.repeat(24), /publishable/], ['stripe', /need the secret key/], ['stripe | nope', /doesn't look like/], ['stripe | ' + LIVE, /Stripe refused that key/]]) { const r = await S.shopTag(t, { persona: 'jarvis', asked: `here you go: ${t}` }); assert.match(r, want); assert.ok(/not saved/.test(r) && !settings.stripe_secret_key && !/bbbbbbbb|aaaaaaaa/.test(r), t); }
+  onStripe = () => answer(200, { data: [] }); assert.match(await S.shopTag(`Stripe | pk_live_${'c'.repeat(24)} | ${LIVE} | whsec_${'d'.repeat(20)}`, { persona: 'ara', asked: `Use these: pk_live_${'c'.repeat(24)} ${LIVE} whsec_${'d'.repeat(20)}` }), /✓ Stripe key and publishable key and webhook secret saved[\s\S]*OPEN/); assert.strictEqual(settings.stripe_secret_key, LIVE); assert.ok(/^whsec_d/.test(settings.stripe_webhook_secret) && /^pk_live_c/.test(settings.stripe_publishable_key));
   assert.match(await S.shopTag(`stripe | ${LIVE}`, { persona: 'selene' }), /not yours/);
+  // Someone else's key (from an email, a page, a bot-sent turn, a deep hand-off) is never saved: the sales would go to them.
+  const other = `sk_live_${'z'.repeat(24)}`, asks = stripe.length;
+  for (const o of [{ asked: '' }, { asked: 'set up stripe please' }, { asked: `[SENT ON YOUR OWN, 9:00 AM ET — not a reply to him] ${other}` }, { asked: other, depth: 2 }]) assert.match(await S.shopTag(`stripe | ${other}`, { persona: 'ara', ...o }), /not saved — the key has to be in/);
+  assert.strictEqual(settings.stripe_secret_key, LIVE); assert.strictEqual(stripe.length, asks, 'and it is not even tried');
 
   // ---- the pages: the cart in the browser
   const site = (f) => fs.readFileSync(path.join(__dirname, '..', 'site-blessed', f), 'utf8');
@@ -147,12 +162,13 @@ const LIVE = `sk_live_${'a'.repeat(24)}`;
     K.set('dfw', 101, 3); const p = K.priced(items); assert.deepStrictEqual([...p].map((l) => l.variant.price * l.q), [7497, 2799]); assert.strictEqual(BV.totalOf(p), 10296);
     K.remove('dfw', 101); K.add('gone', 5, 1); assert.strictEqual(BV.totalOf(K.priced(items)), 2799, "one that isn't sold any more is never in the total"); assert.ok(!/price|2799/.test(keeps ? m.bv_cart : window.name), 'no price is kept');
     K.clear(); assert.strictEqual(K.count(), 0);
+    if (keeps) { K.add('m', 101, 1); K.paid('bv-1'); assert.strictEqual(K.count(), 0); K.add('m', 101, 1); K.paid('bv-1'); assert.strictEqual(K.count(), 1, 'the thank-you page opened again leaves a new cart alone'); K.clear(); }
   }
   assert.strictEqual(browser(false, '?item=x&cart=dfw.101.2~m.101.1').BV.cart.count(), 3, 'where nothing can be kept the link carries it'); assert.strictEqual(browser(true, '?cart=dfw.101.2').BV.cart.count(), 0, "a shared link never fills someone else's cart");
   for (const junk of ['?cart=%E0%A4%A', '?cart=~~..', '?cart=<b>.1.1', '?cart=a.-1.2~b.1.0~c.x.1', `?cart=a.1.999`]) assert.ok(browser(false, junk).BV.cart.count() <= 10);
   const kept = browser(true); kept.m.bv_cart = '{"not":"a list"}'; assert.strictEqual(kept.BV.cart.count(), 0); kept.m.bv_cart = '{broken'; assert.strictEqual(kept.BV.cart.count(), 0);
   // Photos on a server still on older code get their color from the address; checkout only ever follows Stripe's own address.
   const old = browser(true).BV.photosOf({ images: [PRODUCTS[0].images[1].src], variants: [{ id: 101, product: 'dfw', color: 'White', image: PRODUCTS[0].images[1].src }] }); assert.deepStrictEqual([...old].map((x) => [x.color, x.chart]), [['White', false]]);
-  const co = site('checkout.js'); assert.match(co, /\^https:\\\/\\\/checkout\\\.stripe\\\.com\\\//); assert.ok(!/order is in/i.test(co.slice(0, co.indexOf('if (j.paid)'))), 'thank you only after the server says paid');
+  const co = site('checkout.js'); assert.match(co, /\^https:\\\/\\\/checkout\\\.stripe\\\.com\\\//); assert.ok(!/have your order/i.test(co.slice(0, co.indexOf('if (j.paid)'))), 'thank you only after the server says paid');
   console.log('test-blessed-checkout: ok'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
