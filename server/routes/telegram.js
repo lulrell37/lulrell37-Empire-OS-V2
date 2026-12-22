@@ -157,9 +157,8 @@ async function seeMedia(bot, msgs) {
 // A finished turn out to the chat: voice note, text + receipts, media, then any
 // Confirm cards (so the buttons land last).
 async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media, passed }, userText, deliver, { voice = true, words = true } = {}) {
-  if (passed) voice = false; // A.R.A.'s "I'm on it": her answer is what gets the voice
   // words: false = only the pictures, files and Confirm cards (a talk in the game, which he heard there)
-  const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText) : '';
+  const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText, { scripted: !!passed }) : ''; // passed: her "I'm on it", said as it is (no rewrite call)
   const tail = [footer, muted].filter(Boolean).join('\n\n');
   if (words) await deliver(tail ? `${reply}\n\n${tail}` : reply, { log: false, ...(voice ? {} : { voice: false }) }); // the turn saved it
   // Generated images, diagrams, charts, photos and files — after the text.
@@ -240,10 +239,10 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
 // The voice half of a reply: synth (ElevenLabs, OpenAI backup) and send, with
 // one retry on the upload. Returns '' when it went out, or a 🔇 line saying why
 // it didn't — so a reply never comes back text-only without him knowing.
-async function sendSpoken(personaId, bot, chatId, script, userText) {
+async function sendSpoken(personaId, bot, chatId, script, userText, { scripted = false } = {}) {
   let why;
   try {
-    const { ogg, error } = await voiceNote(personaId, script, { userText, ownTurn: true }); // her reply to him: said word for word while they record a scene
+    const { ogg, error } = await voiceNote(personaId, script, { userText, ownTurn: true, scripted }); // her reply to him: said word for word while they record a scene
     if (ogg) {
       try { await bot.sendVoice(chatId, ogg); return ''; }
       catch { await bot.sendVoice(chatId, ogg); return ''; }

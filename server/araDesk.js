@@ -63,7 +63,7 @@ function needsDoing(names, round = 1) {
 }
 
 // Only what is true at that second: it has started and the answer will come.
-// Short, and text only (no voice note: owner, 2026-12-22, "keeps saying pointless information wasting credits").
+// Short, and she says it out loud (owner, 2026-12-22: "ara doesn't speak on her message where I delegate something anymore").
 const ON_IT = ["I'm on it.", 'On it now.', 'Working on it.', "I'm on it, one sec.", 'Doing it now.'];
 let lastLine = -1;
 function onIt() { let i; do i = Math.floor(Math.random() * ON_IT.length); while (i === lastLine); lastLine = i; return ON_IT[i]; }

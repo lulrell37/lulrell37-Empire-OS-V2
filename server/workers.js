@@ -89,7 +89,7 @@ function d() {
       const id = owner === 'ara' && tg.botFor('ara') && tg.botFor('ara').isConfigured() ? 'ara' : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? 'jarvis' : 'ara';
       const bot = tg.botFor(id);
       if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send it on');
-      await bot.sendMessage(tg.OWNER_ID, id === 'jarvis' || owner === 'ara' ? text : `J.A.R.V.I.S.:\n${text}`, opts && opts.spoken ? { spoken: opts.spoken } : {});
+      await bot.sendMessage(tg.OWNER_ID, id === 'jarvis' || owner === 'ara' ? text : `J.A.R.V.I.S.:\n${text}`, { ...(opts && opts.spoken ? { spoken: opts.spoken } : {}), ...(opts && opts.voice ? { voice: true } : {}) });
     },
     voice: async (spoken, owner = 'jarvis') => {
       const tg = require('./telegram');
@@ -884,7 +884,7 @@ async function noteUpload(id, folder, file) {
 }
 // What A.R.A. handed J.A.R.V.I.S., she brings back herself (owner, 2026-12-22: "ara delegated something to jarvis, jarvis had
 // multiple responses in his chat regarding the builds and ara didn't say anything about them"; she had promised "I'll bring it to
-// you as soon as it lands"). His full report stays in his chat; hers is short, text only, no AI: the same WRONG / DID / NEEDS, the
+// you as soon as it lands"). His full report stays in his chat; hers is short, in her own voice, the text built in code: the same WRONG / DID / NEEDS, the
 // live line from the job's state, links that were opened first, and what of hers he still has going. Never throws.
 const HERS = { done: 'finished', needs_you: 'needs you on', failed: "couldn't finish" };
 async function bringBack(w) {
@@ -900,7 +900,8 @@ async function bringBack(w) {
     const said = p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || w.result || 'he left no words with it.').slice(0, 900)}`];
     const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said,
       good.length && !good.every((u) => said.join(' ').includes(u)) && `Links in it: ${good.join('  ')}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
-    await d().tell(text, 'ara', { alert: true });
+    const spoken = [`J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said, live].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, 'the link in the message').slice(0, 900);
+    await d().tell(text, 'ara', { voice: true, spoken });
     return true;
   } catch (e) {
     console.error(`workers failed: A.R.A. bringing back #${w.id}: ${e.message}`);

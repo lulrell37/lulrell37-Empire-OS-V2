@@ -24,7 +24,7 @@ const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); awa
   let r = await run(job({ askedBy: 'ara' }));
   assert.strictEqual(r.jarvis.length, 1); assert.strictEqual(r.ara.length, 1);
   assert.match(r.ara[0].t, /J\.A\.R\.V\.I\.S\. finished what you had me give him: Fix the preview/); assert.match(r.ara[0].t, /https:\/\/good\.example\/site/); assert.match(r.ara[0].t, /Not yet\. Say "push" and he ships it/);
-  assert.strictEqual(r.ara[0].opt.alert, true); assert.ok(!voiced.includes('ara'), 'one voice note, not two'); assert.ok(!/worker|github\.com/i.test(r.ara[0].t), r.ara[0].t);
+  assert.strictEqual(r.ara[0].opt.voice, true); assert.ok(r.ara[0].opt.spoken && !/https?:/.test(r.ara[0].opt.spoken), 'she says it, no web address read out'); assert.ok(!/worker|github\.com/i.test(r.ara[0].t), r.ara[0].t);
   // he ordered it from J.A.R.V.I.S. himself, or it is her own job: nothing extra
   assert.strictEqual((await run(job({}))).ara.length, 0); assert.strictEqual((await run(job({ owner: 'ara', askedBy: 'ara' }))).ara.length, 1);
   // a dead link never reaches him through her
@@ -46,5 +46,8 @@ const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); awa
   // the wiring: every way she can hand him a build carries her name
   const src = fs.readFileSync(path.join(__dirname, '../personaRuntime.js'), 'utf8');
   assert.ok((src.match(/askedBy: chain\.includes\('ara'\) \? 'ara' : ''/g) || []).length >= 2); assert.match(src, /buildAsJarvis\(arg, \{ asked, depth, sink, askedBy: 'ara' \}\)/);
+  // her "I'm on it" is spoken, as it is, and the real tell hands her voice on to the bot
+  const tgs = fs.readFileSync(path.join(__dirname, '../routes/telegram.js'), 'utf8'); assert.ok(!/if \(passed\) voice = false/.test(tgs)); assert.match(tgs, /scripted: !!passed/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../workers.js'), 'utf8'), /opts\.voice \? \{ voice: true \}/);
   console.log('A.R.A. brings back what she handed J.A.R.V.I.S.: all pass'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
