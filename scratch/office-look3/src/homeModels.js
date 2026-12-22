@@ -6,6 +6,7 @@
 // Per-home colours: the design's paintable materials (paint_wall_*, paint_trim, paint_door, paint_shutter, paint_accent,
 // tint_roof_*) carry near-white photo textures, and each copy multiplies them by its own palette through instanceColor.
 import * as THREE from 'three';
+import {batchReady} from './merge.js';
 import {gltfLoader} from './gltf.js';
 import {manager as mgr} from './stream.js';
 import {HOME_GLB} from './homeCatalog.js';
@@ -54,9 +55,9 @@ export class HomeInstances{
   update(cx,cz){this.cam=[cx,cz];let ch=false;
     for(const it of this.items){const dd=Math.hypot(it.x-cx,it.z-cz),nr=it.near?dd<NEAR+HYST:dd<NEAR;if(nr!==it.near){it.near=nr;ch=true;}
       if(nr){const d=this.byDesign[it.id];if(d&&!d.near&&!d.nearP)this.build(it.id,'near');}}
-    if(ch)this.layout(false);}
+    if(ch||this.again){this.again=false;this.layout(false);}}
   layout(){for(const [id,d] of Object.entries(this.byDesign)){const mine=this.items.filter(i=>i.id===id);
-      const nearOk=!!d.near,near=nearOk?mine.filter(i=>i.near):[],far=nearOk?mine.filter(i=>!i.near):mine;
+      const nearOk=!!d.near&&batchReady(d.near);if(d.near&&!nearOk)this.again=true;const near=nearOk?mine.filter(i=>i.near):[],far=nearOk?mine.filter(i=>!i.near):mine;
       for(const [kind,list] of [['near',near],['far',far]]){const ms=d[kind];if(!ms)continue;
         for(const m of ms){const key=m.userData.paint;m.count=list.length;
           const L=m.userData.local,T=new THREE.Matrix4();list.forEach((it,i)=>{m.setMatrixAt(i,L?T.multiplyMatrices(it.m,L):it.m);m.setColorAt(i,key&&it.pal[key]?it.pal[key]:WHITE);});

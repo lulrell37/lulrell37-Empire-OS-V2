@@ -41,7 +41,15 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 - Latveria moved by `LATV_SHIFT` (+400,-2500, places_b.js): its own valley beyond the northern range, box 850..1050 x -2740..-2440, reached from
   the city's north edge sign or the map, no longer from Empire Hills. `test-latveria-lot.mjs`.
 - The walking map reaches it (`Nav` search memory is one hashed table now, util.js, so the bigger map costs less memory than before).
-- NEXT: Latveria town rebuilt with real modelled houses (they are still plain boxes), then roads / river / bridges (stage 3).
+- **Latveria's old town DONE** (`tools/city/latveria.py` → `assets/models/fronts/lat_*.glb`, 16 models; `src/latveriaTown.js` says where each stands,
+  `latvShift.js` holds the lot's move): 25 houses of 5 kinds (oak frame, baroque gable, arcades, the Krone tavern, corner oriel; stucco repainted per
+  house with `tint`), cathedral with a 58 m spire, lion fountain, bronze Doom on his plinth, lanterns, stalls, well, hay carts, real boulders round the
+  castle (they were stacked rings). Rebuild: `.tools/blender.sh -b -t 2 --python tools/city/latveria.py -- all`, `node gen-fronts-catalog.mjs`,
+  `node add-models.mjs fronts`, `node js-build.mjs dist/city`.
+- Found on the way: grass shone like plastic everywhere (its roughness photo averages .26; `pbr.js` MATTE), the white patches on the ridges were that;
+  near models vanished for a moment while their shader was built (`merge.js` batchReady, used by fronts.js and homeModels.js); street lamps threw no
+  light on the ground at night (`src/lampPools.js`, city and Latveria).
+- NEXT: roads / river / bridges (stage 3): the river winds outside the city reach (worldPlan.js WATER.river), then the Beltway and highways.
 
 ## Build order (owner, 2026-12-22, his words: "do new places 1-5, Latveria, Gotham, Savagelands, then #3")
 The world plan (`src/worldPlan.js`, REQUESTS 0f) is approved. Order:

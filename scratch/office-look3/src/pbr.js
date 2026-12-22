@@ -36,8 +36,11 @@ function tex(path,srgb){if(cache[path])return cache[path];const u=(LOW&&!(srgb&&
 function streamed(m){if(!STREAMED)return m;const fns=[];for(const k of['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const e=m[k]&&entryOf.get(m[k]);if(e)fns.push(e);}if(fns.length)m.userData.stream=fns;return m;}
 export const has=p=>!!url(p);
 // a surface material: name = assets/city/surf/<name>; o = extra MeshStandardMaterial params
+// the grass photo's roughness map averages .26, which made every lawn and hillside shine like wet plastic: white glare on the ridges and a pale
+// sheen on the ground looked at low (found 2026-12-22). Grass is matt.
+const MATTE=new Set(['grass']);
 export function surface(name,o={}){const d=`assets/city/surf/${name}`;const map=tex(`${d}/color.jpg`,true);
-  const m=new THREE.MeshStandardMaterial({map,normalMap:tex(`${d}/normal.jpg`),roughnessMap:tex(`${d}/rough.jpg`),roughness:1,vertexColors:true,color:map?0xffffff:0x999999,...o});
+  const m=new THREE.MeshStandardMaterial({map,normalMap:tex(`${d}/normal.jpg`),roughnessMap:MATTE.has(name)?null:tex(`${d}/rough.jpg`),roughness:1,vertexColors:true,color:map?0xffffff:0x999999,...o});
   if(o.normalScale!=null)m.normalScale=new THREE.Vector2(o.normalScale,o.normalScale);return cutaway(streamed(m));}
 // a facade material: the day photo, and its own lit windows as the emission map (night strength set by main.js through winMats)
 // tile = metres one texture repeat covers (square); floors = storeys in one repeat (3.6 m each)

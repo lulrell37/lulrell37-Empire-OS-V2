@@ -1,4 +1,5 @@
 // The mansion (Stephanie + Malaysia), Latveria (Doom), and the big underground lab.
+import {LATV_SHIFT} from './latvShift.js';import {layTown} from './latveriaTown.js';
 import * as THREE from 'three';
 import {col,cv,CT,Nav,rng,cyl} from './util.js';
 import {box,tbox,floorQ,cone,roofX,roofZ,tower,wallLine,shell,pane,tree,cypress,deco,makeRobot} from './kit.js';
@@ -12,7 +13,7 @@ export const LATV={X0:489,X1:591,Z0:-163,Z1:-95,gate:540};
 export const KEEP={X0:521,X1:559,Z0:-151,Z1:-121,door:540};
 // Latveria moved to its own country beyond the northern range (owner, 2026-12-22: "Latveria can not be next to the wealthy part of the
 // map"); its builder keeps its numbers, places.js shifts them
-export const LATV_SHIFT={dx:400,dz:-2500};
+export {LATV_SHIFT};
 export const KEEP_W={X0:KEEP.X0+LATV_SHIFT.dx,X1:KEEP.X1+LATV_SHIFT.dx,Z0:KEEP.Z0+LATV_SHIFT.dz,Z1:KEEP.Z1+LATV_SHIFT.dz,door:KEEP.door+LATV_SHIFT.dx};
 export const LAB={x0:380,z0:4,x1:480,z1:76};
 
@@ -51,23 +52,11 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   for(const dx of[-12,12]){box(E,540+dx-1.2,3.5,KEEP.Z1+.3,540+dx+1.2,14,KEEP.Z1+.34,green);box(E,540+dx-.15,3.5,KEEP.Z1+.35,540+dx+.15,14,KEEP.Z1+.38,gold);}
   // throne hall interior: estates.js (2026-12-12)
   doomInterior(c,KEEP);
-  // courtyard: well, stalls, two doombots at the gate
-  cyl(St,510,-110,2.1,0,1.2,10,col('#8e8e8c'),1,2,2);nav.block(507.8,-112.2,512.2,-107.8,0);
-  for(const [x,col2] of[[570,'#b0452a'],[578,'#2c6a44']]){box(Sd,x-3,0,-108,x+3,1.1,-105,'#6a4528');box(E,x-3.3,3.2,-109,x+3.3,3.4,-104.4,col2);box(Sd,x-3.1,0,-108.1,x-2.9,3.2,-107.9,'#4a301c');box(Sd,x+2.9,0,-108.1,x+3.1,3.2,-107.9,'#4a301c');nav.block(x-3.2,-108.2,x+3.2,-104.4,0);}
+  // courtyard: two doombots at the gate (its well and stalls are the town's models, latveriaTown.js)
   for(const dx of[-4.5,4.5]){const d=makeRobot('#4a5a52',{labelSprite:c.labelSprite,label:'DOOMBOT'});d.scale.setScalar(1.15);d.position.set(gate+dx,0,Z1-3);d.rotation.y=0;c.gCity.add(d);c.guards.push(d);}
-  // the town: cobbled main street, half-timbered houses, plaza with Doom's statue
-  floorQ(Cb,gate-6,Z1,gate+6,-10,.03,'#ffffff',3);floorQ(Cb,gate-18,-76,gate+18,-52,.035,'#ffffff',3);
-  const boxes=[];const house=(cx,cz,w,d,h,roof,face)=>{const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;boxes.push({x0,x1,z0,z1,h:h+5.2});tbox(Pl,x0,0,z0,x1,h,z1,'#f2e8d2',4);
-    for(const x of[x0,x1-.4,cx-.2]){box(Wd,x,0,z1,x+.4,h,z1+.12,'#3a2616');box(Wd,x,0,z0-.12,x+.4,h,z0,'#3a2616');}box(Wd,x0,h*.5,z1,x1,h*.5+.35,z1+.12,'#3a2616');box(Wd,x0,h*.5,z0-.12,x1,h*.5+.35,z0,'#3a2616');
-    roofZ(Sd,x0-.2,z0-.5,x1+.2,z1+.5,h,5.2,roof,roof,.5);box(Sd,x1-2,h,z0+1,x1-1.2,h+6.3,z0+1.8,'#5a4a42');
-    box(Wd,cx-.8,0,face>0?z1:z0-.1,cx+.8,2.2,face>0?z1+.1:z0,'#4a2a16');pane(E,'z',face>0?z1:z0,x0+1.2,x0+2.6,1.6,3,'#ffd890',.1);pane(E,'z',face>0?z1:z0,x1-2.6,x1-1.2,1.6,3,'#ffd890',.1);
-    nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);};
-  let k=0;for(let z=-20;z>=-92;z-=10){if(z<-52&&z>-79)continue;const w=8+R()*3,d=8+R()*2,h=5+R()*2;const rc=['#8b3a2a','#6b4a3a','#3d4a48'][k++%3];house(gate-14-w/2,z,w,d,h,rc,1);house(gate+14+w/2,z-2,w,d,h+(R()-.5),['#6b4a3a','#8b3a2a','#3d4a48'][k%3],-1);}
-  cyl(St,gate,-64,2.4,0,.8,14,col('#8e8e8c'),1,2,2);cyl(Sd,gate,-64,.5,.8,3.4,8,col('#6a6e70'),1,1,1);nav.block(gate-2.5,-66.5,gate+2.5,-61.5,0);
-  box(St,gate-1.4,0,-78.4,gate+1.4,1.3,-75.6,'#8e8e8c');nav.block(gate-1.5,-78.5,gate+1.5,-75.5,0);
-  { const sf=person({shirt:'#8d949c',pants:'#8d949c',skin:'#9aa1a9',hair:'#8d949c'});sf.scale.setScalar(1.7);deco.mask(sf);sf.position.set(gate,1.3,-77);sf.rotation.y=Math.PI;c.gCity.add(sf);}
-  for(let z=-14;z>=-90;z-=12){for(const x of[gate-7,gate+7]){box(Sd,x-.1,0,z-.1,x+.1,4.2,z+.1,'#2d3036');box(E,x-.3,4.2,z-.3,x+.3,4.7,z+.3,'#ffd890');}}
-  for(const [x,z] of[[498,-38],[582,-36],[500,-78],[580,-84],[492,-58],[588,-62]])tree(K,nav,x,z,1.05,'#3f7a3a');
+  // the town below the gate: real modelled houses, square, cathedral, fountain and statue (latveriaTown.js, 2026-12-22)
+  const boxes=layTown({nav,Cb,St,floorQ});
+  for(const [x,z,s] of[[497,-58,1.1],[494,-72,1.2],[592,-52,1.05],[588,-24,1.1],[590,-4,1],[494,-14,1.05],[493,-38,1.15]])tree(K,nav,x,z,s,'#3f7a3a');
   c.tags.push(sprite('LATVERIA',gate,12,-10,'#8fe0a8',1.6));c.tags.push(sprite('👑 DOOM\'S KEEP',gate,50,-156,'#8fe0a8',1.2));
   const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);
   actor({id:'doom',name:'DOOM',role:'Monarch of Latveria',place:'latveria',mode:'city',fig:dm,x:540,z:-144.6,yaw:0,color:'#3F6B3A',

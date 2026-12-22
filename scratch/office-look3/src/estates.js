@@ -129,10 +129,7 @@ export function doomExterior(c,LV,KP){const {K,nav}=c;const S=K.b('castle'),Pt=K
   for(const [x,z] of[[tx0,tz0],[tx1,tz0],[tx0,tz1],[tx1,tz1]]){lathe(S,x,z,[[.4,TH-8],[2.2,TH-4],[2.2,TH+3]],T,GR2,16);drum(S,x,z,2.5,TH+2.6,TH+3.6,T,GR,16);spireAt(x,z,2.3,TH+3.6,10,18);}
   block(S,536,tc-4,544,tc+4,TH,TH+6,T,GR);spireAt(540,tc,5.4,TH+6,26,24);
   nav.block(tx0-1.5,tz0-1.5,tx1+1.5,tz1+1.5,0);
-  // the crag the castle stands on: grey rock outcrops round the walls (outside the walk-in area)
-  const boulder=(x,z,r,h)=>{const n=7,prof=[];for(let i=0;i<=n;i++){const t=i/n;prof.push([r*(1-.85*t*t)*(.85+R()*.3),h*t]);}prof.push([0,h*1.02]);lathe(Rk,x,z,prof,4,'#c8c6c0',9);nav.block(x-r,z-r,x+r,z+r,0);};
-  for(let i=0;i<46;i++){const side=i%4,t=R();let x,z;if(side===0){x=X0-4+t*(X1-X0+8);z=Z0-6-R()*10;}else if(side===1){x=X0-6-R()*9;z=Z0+t*(Z1-Z0);}else if(side===2){x=X1+6+R()*9;z=Z0+t*(Z1-Z0);}else{x=X0+t*(X1-X0);z=Z1+7+R()*4;if(Math.abs(x-gate)<24)continue;}
-    boulder(x,z,2.5+R()*4.5,2+R()*7);}
+  // the crag the castle stands on: modelled boulders round the walls (latveriaTown.js CRAG; they were stacked rings before 2026-12-22)
   // courtyard setts instead of the flat cobble
   top(St,X0+1.5,Z0+1.5,X1-1.5,Z1-1.5,.012,2.4,'#ffffff');   // under the throne hall's own floor (.02+)
 }

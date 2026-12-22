@@ -145,6 +145,9 @@ class Batch{
     b.visible=!this.warming&&(b.castShadow||!cam||(b.cull(cam),b._multiDrawCount>0));}   // warming: its shader is still being built (Merge.warm)
 }
 
+// can these pieces be on screen right away? Not while the batch that draws them is still building its shader: a kit that swaps a far model
+// for its near one keeps the far one up until then (2026-12-22: Latveria's cathedral vanished for a moment when he came near it)
+export const batchReady=ms=>ms.every(m=>m.userData.mg?!m.userData.mg.b.warming:m.layers.mask!==0);
 export class Merge{
   constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();}
   // a piece added to a watched group doesn't draw itself in the meantime: before the next scan (up to a quarter second) it would, and
