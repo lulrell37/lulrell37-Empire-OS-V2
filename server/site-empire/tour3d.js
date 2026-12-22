@@ -4,9 +4,10 @@
 // landmark is modelled (footprints with setbacks, molded cornices, arcades and lancets cut through
 // real walls, fluted columns, lattice steel, lofted roofs and spires), it stands on a street grid on a
 // stretch of coast among blocks of ordinary buildings, with sidewalks, crossings, lamps, trees and
-// traffic. Three.js r170 (vendor/, MIT), loaded only when the tour opens. Drag to turn the city, pinch
-// or scroll to zoom, tap a building (or its label) to fly to it, then "Go inside". No WebGL = the
-// place list under the map still works (app.js shows it as the whole tour).
+// traffic. Three.js r170 (vendor/, MIT). Drag to turn the city, pinch or scroll to zoom, tap a building
+// (or its label) and you are on its page: no fly-in, no "Go inside" (owner, 2026-12-22). He won't wait for
+// it either: index.html shows a picture of this same view with every label already a link, and start()
+// models the city behind it in short steps so the page never freezes, then takes over (app.js).
 import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import {
@@ -451,7 +452,8 @@ function siteOf(id, b, front, foot) {
 }
 function worldBox(poly, site, margin = 2) { const b = bounds(xform(poly, site.rot, site.x, site.z)); return { x0: b.x0 - margin, x1: b.x1 + margin, z0: b.z0 - margin, z1: b.z1 + margin }; }
 
-function layGround(k, M, r, reserved, sites) {
+// A generator: it stops for breath after each block so the page stays alive while the city is modelled.
+function* layGround(k, M, r, reserved, sites) {
   // the land and its sea wall, the water beyond, a promenade with railings along the shore
   const land = coastline();
   k.add(['asphalt', 'seawall'], prism(land, 7, -7));
@@ -490,6 +492,7 @@ function layGround(k, M, r, reserved, sites) {
       boat(k, ex * d + sx, ez * d + Math.sin(ang + Math.PI / 2) * (j % 2 ? 9 : -9), rot, r);
     }
   }
+  yield;
   // the blocks: sidewalk slabs with kerbs, and what fills each one
   const avenues = ROADS.map((q) => q.at), widths = ROADS.map((q) => q.w);
   for (let bx = -N; bx <= N; bx++) for (let bz = -N; bz <= N; bz++) {
@@ -521,6 +524,7 @@ function layGround(k, M, r, reserved, sites) {
     const holds = Object.values(SITES).some((q) => q.block[0] === bx && q.block[1] === bz);
     if (kind === 'city') fillBlock(k, b, r, reserved, holds ? 34 : Infinity);
     if (kind === 'square') for (let i = 0; i < 14; i++) { const t = i / 14; for (const s of [-1, 1]) { tree(k, b.cx - 20 + t * 40, b.cz + s * 21, r); } }
+    yield;
   }
   // road markings: centre lines, lane dashes, zebra crossings and stop lines at every junction
   const L = 215, edge = (i) => [avenues[i] - widths[i] / 2, avenues[i] + widths[i] / 2];
@@ -609,11 +613,15 @@ function greenBlock(k, b, inner, r, reserved) {
 }
 
 // ---------- the city ----------
-export function start({ canvas, labels, panel: card, onError }) {
+export async function start({ canvas, labels, onError, go = (href) => { location.href = href; } }) {
+  // let the browser handle taps and paint between steps (at most ~12 ms of modelling at a time where a step allows it)
+  let since = performance.now();
+  const breathe = async () => { if (performance.now() - since < 12) return; await new Promise((ok) => setTimeout(ok, 0)); since = performance.now(); };
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   } catch (e) { onError && onError(e); return null; }
+  renderer.debug.checkShaderErrors = false; // asking for each shader's log froze the page for seconds while the map opened
   const small = Math.min(window.innerWidth, window.innerHeight) < 640;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -631,7 +639,9 @@ export function start({ canvas, labels, panel: card, onError }) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.3;
+  await breathe();
   const M = materials();
+  await breathe();
   M.clock = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => {
     g.fillStyle = '#eee8d8'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#1a1a1a'; g.lineWidth = 6; g.strokeRect(6, 6, 116, 116);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.fillStyle = '#1a1a1a'; g.fillRect(64 + Math.cos(a) * 46 - 3, 64 + Math.sin(a) * 46 - 3, 6, 6); }
@@ -653,23 +663,26 @@ export function start({ canvas, labels, panel: card, onError }) {
   const r = rng(2026);
   // the landmarks first, so the ordinary blocks know which ground is taken
   const picks = [], items = [], reserved = [], fronts = [];
-  const built = PLACES.map((p) => {
+  const built = [];
+  for (const p of PLACES) {
+    await breathe();
     const k = new Kit(M), info = build(p.id, k), s = SITES[p.id], b = blockRect(s.block[0], s.block[1]);
     const site = siteOf(p.id, b, info.front != null ? info.front : bounds(info.foot).z1, info.foot);
     reserved.push(worldBox(info.foot, site, 3));
     if (info.reserve) reserved.push(worldBox(info.reserve, site, 3));
     fronts.push(worldBox(info.foot, site, 6));
-    return { p, k, info, site };
-  });
+    built.push({ p, k, info, site });
+  }
   const city = new Kit(M);
-  layGround(city, M, r, reserved, fronts);
+  for (const step of layGround(city, M, r, reserved, fronts)) await breathe(step);
+  await breathe();
   const cityGroup = new THREE.Group();
-  city.meshes().forEach((m) => cityGroup.add(m));
+  for (const m of city.eachMesh()) { cityGroup.add(m); await breathe(); }
   scene.add(cityGroup);
 
   for (const { p, k, info, site } of built) {
     const g = new THREE.Group();
-    k.meshes().forEach((m) => g.add(m));
+    for (const m of k.eachMesh()) { g.add(m); await breathe(); }
     if (info.flame) { // the eternal flame: tongues of fire that never sit still
       const fire = new THREE.Group();
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; fire.add(new THREE.Mesh(crown(0.9, 2.4, i * 13, Math.cos(a) * 0.7, 1.6, Math.sin(a) * 0.7), M.fire)); }
@@ -701,21 +714,20 @@ export function start({ canvas, labels, panel: card, onError }) {
 
   // ---------- labels (real links, so they work with a keyboard and a screen reader) ----------
   const tags = new Map();
-  labels.innerHTML = '';
+  const live = document.createDocumentFragment();
   items.forEach((it) => {
     const a = document.createElement('a');
-    a.href = it.p.href; a.className = 'tlabel' + (it.p.id === 'tower' ? ' main' : ''); a.textContent = it.p.name;
-    a.addEventListener('click', (e) => { e.preventDefault(); focusOn(it.p.id); });
+    a.href = it.p.href; a.className = 'tlabel' + (it.p.id === 'tower' ? ' main' : ''); a.textContent = it.p.name; a.title = it.p.line;
     a.addEventListener('mouseenter', () => { hover = it.p.id; }); a.addEventListener('mouseleave', () => { hover = null; });
     a.addEventListener('focus', () => { hover = it.p.id; });
-    labels.appendChild(a); tags.set(it.p.id, a);
+    live.appendChild(a); tags.set(it.p.id, a);
   });
 
   // ---------- camera: orbit by hand, drift by itself ----------
   const FIT = 560;
   const view = { az: 0.75, pol: 0.98, dist: FIT, tx: 0, ty: 30, tz: 10 };
   const want = { ...view };
-  let fit = FIT, zoomed = false, idle = 0, dragging = false, moved = 0, last = null, pinch = 0, hover = null, selected = null;
+  let fit = FIT, zoomed = false, idle = 0, dragging = false, moved = 0, last = null, pinch = 0, hover = null;
   const pointers = new Map();
   const clampAll = () => { want.pol = Math.min(1.4, Math.max(0.3, want.pol)); want.dist = Math.min(1100, Math.max(45, want.dist)); };
   canvas.addEventListener('pointerdown', (e) => {
@@ -740,60 +752,22 @@ export function start({ canvas, labels, panel: card, onError }) {
     pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0;
     if (pointers.size) return;
     dragging = false;
-    if (moved < 6 && e.type === 'pointerup') {
-      const rc = canvas.getBoundingClientRect();
-      mouse.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
-      const id = pick();
-      if (id) { if (id === selected) location.href = PLACES.find((p) => p.id === id).href; else focusOn(id); }
-      else clearFocus();
-    }
+    if (moved < (e.pointerType === 'mouse' ? 6 : 12) && e.type === 'pointerup') tap(e.clientX, e.clientY);
   };
+  // a tap on a building goes straight to its page; true when there was one
+  function tap(x, y) {
+    const rc = canvas.getBoundingClientRect();
+    mouse.set(((x - rc.left) / rc.width) * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1);
+    const id = pick();
+    if (id) go(PLACES.find((p) => p.id === id).href);
+    return !!id;
+  }
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerleave', () => { mouseIn = false; });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); want.dist *= Math.exp(e.deltaY * 0.0012); zoomed = true; clampAll(); idle = 0; }, { passive: false });
 
   const ray = new THREE.Raycaster(); const mouse = new THREE.Vector2(); let mouseIn = false;
   function pick() { ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(picks, false)[0]; return h ? h.object.userData.place : null; }
-
-  function focusOn(id) {
-    const it = items.find((x) => x.p.id === id); if (!it) return;
-    selected = id; idle = 0;
-    want.tx = it.g.position.x; want.tz = it.g.position.z;
-    want.ty = Math.min(70, it.top * 0.42);
-    want.dist = id === 'tower' ? 520 : Math.max(90, it.size * 1.7 + it.top * 0.9);
-    want.pol = id === 'tower' ? 1.12 : 0.86;
-    // a three-quarter view of its front, from whichever side keeps the Tower out of the way
-    let target = it.rot + 0.55;
-    if (id !== 'tower') {
-      const tw = items.find((x) => x.p.id === 'tower').g.position;
-      let best = -Infinity, bestDist = want.dist, bestPol = want.pol;
-      for (const a of [it.rot + 0.55, it.rot - 0.55, it.rot + 1.1, it.rot - 1.1, it.rot + 1.7, it.rot - 1.7]) {
-        // distance from the Tower to the line between this building and the camera
-        const dx = Math.sin(a), dz = Math.cos(a), px = tw.x - it.g.position.x, pz = tw.z - it.g.position.z;
-        const along = px * dx + pz * dz, side = Math.abs(px * dz - pz * dx);
-        // pull the camera in front of the Tower when it would stand behind it
-        let dist = want.dist, pol = want.pol;
-        const room = along - 30, near = along > 0 && side < 45;
-        if (near && Math.sin(pol) * dist > room) dist = Math.max(70, room / Math.sin(pol));
-        const behind = near && Math.sin(pol) * dist > room;
-        const clear = behind ? side : 70;
-        const score = clear - Math.abs(a - it.rot) * 22 - (want.dist - dist) * 0.1 - (want.pol - pol) * 20;
-        if (score > best) { best = score; target = a; bestDist = dist; bestPol = pol; }
-      }
-      want.dist = bestDist; want.pol = bestPol;
-    }
-    const two = Math.PI * 2; target += Math.round((want.az - target) / two) * two; want.az = target;
-    card.hidden = false;
-    card.querySelector('.pname').textContent = it.p.name;
-    card.querySelector('.pline').textContent = it.p.line;
-    const go = card.querySelector('.pgo'); go.href = it.p.href;
-    tags.forEach((a, key) => a.classList.toggle('sel', key === id));
-  }
-  function clearFocus() {
-    selected = null; card.hidden = true; want.tx = 0; want.tz = 10; want.ty = 30; want.dist = Math.max(want.dist, fit * 0.8);
-    tags.forEach((a) => a.classList.remove('sel'));
-  }
-  card.querySelector('.pback').addEventListener('click', clearFocus);
 
   // ---------- loop ----------
   const clock = new THREE.Clock(); let raf = 0, running = false, started = false, w = 0, h = 0;
@@ -806,7 +780,7 @@ export function start({ canvas, labels, panel: card, onError }) {
     camera.fov = w < 640 ? 52 : 42; camera.updateProjectionMatrix();
     // a tall phone screen sees less of the city across: start further back so the whole city fits
     fit = camera.aspect < 1 ? FIT * Math.pow(1 / camera.aspect, 0.6) : FIT;
-    if (!selected && !zoomed) { want.dist = fit; if (!started) view.dist = fit; }
+    if (!zoomed) { want.dist = fit; if (!started) view.dist = fit; }
     started = true;
   }
   let frameNo = 0;
@@ -834,7 +808,7 @@ export function start({ canvas, labels, panel: card, onError }) {
     resize();
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
     idle += dt;
-    if (!dragging && idle > 4 && !selected && !still) want.az += dt * 0.05;
+    if (!dragging && idle > 4 && !still) want.az += dt * 0.05;
     const kk = 1 - Math.pow(0.0015, dt);
     for (const key of ['az', 'pol', 'dist', 'tx', 'ty', 'tz']) view[key] += (want[key] - view[key]) * kk;
     camera.position.set(view.tx + Math.sin(view.az) * Math.sin(view.pol) * view.dist, view.ty + Math.cos(view.pol) * view.dist, view.tz + Math.cos(view.az) * Math.sin(view.pol) * view.dist);
@@ -848,7 +822,7 @@ export function start({ canvas, labels, panel: card, onError }) {
     const blink = Math.sin(t * 3) > -0.2;
     for (const b of blinkers) b.visible = blink;
     for (const it of items) {
-      const on = it.p.id === lit || it.p.id === selected;
+      const on = it.p.id === lit;
       it.lift += ((on ? 1 : 0) - it.lift) * kk;
       it.g.position.y = it.lift * 0.8; it.halo.material.opacity = it.lift * 0.95;
       it.g.traverse((o) => {
@@ -867,7 +841,7 @@ export function start({ canvas, labels, panel: card, onError }) {
         const sx = Math.min(w - half, Math.max(half, ((v.x + 1) / 2) * w)), sy = Math.max(34, ((1 - v.y) / 2) * h);
         tag.style.transform = `translate(-50%,-100%) translate(${sx}px,${sy}px)`;
         if (frameNo % 8 === 0) it.hidden = behind(it);
-        tag.classList.toggle('behind', !!it.hidden && it.p.id !== lit && it.p.id !== selected);
+        tag.classList.toggle('behind', !!it.hidden && it.p.id !== lit);
         tag.style.zIndex = String(10000 - Math.round(dist));
         tag.classList.toggle('lit', it.p.id === lit);
       }
@@ -875,13 +849,13 @@ export function start({ canvas, labels, panel: card, onError }) {
     renderer.render(scene, camera);
   }
   const api = {
+    tap,
     play() { if (running) return; running = true; clock.getDelta(); frame(); },
     pause() { running = false; cancelAnimationFrame(raf); },
-    focus: focusOn,
     hover(id) { hover = id; },
     snap() { Object.assign(view, want); }, // jump straight to where the camera is heading (tests)
-    look(o) { Object.assign(want, o); zoomed = true; idle = -1e9; Object.assign(view, want); }, // put the camera anywhere (tests)
-    state() { return { ...view, selected, places: items.length, meshes: picks.length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    look({ zoom, ...o }) { if (zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); } Object.assign(want, o); zoomed = true; idle = -1e9; Object.assign(view, want); }, // put the camera anywhere (tests, and the still pictures; zoom < 1 = more around the edges)
+    state() { return { ...view, places: items.length, meshes: picks.length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
     // Every geometry in the scene by kind: the city is modelled, so no stock primitive may appear.
     audit() {
       const kinds = {};
@@ -890,6 +864,13 @@ export function start({ canvas, labels, panel: card, onError }) {
       return { kinds, banned };
     },
   };
+  // the first picture is drawn before anything is handed over, so the swap from the still picture is unseen
+  resize(); Object.assign(view, want); camera.position.set(view.tx + Math.sin(view.az) * Math.sin(view.pol) * view.dist, view.ty + Math.cos(view.pol) * view.dist, view.tz + Math.cos(view.az) * Math.sin(view.pol) * view.dist);
+  camera.lookAt(view.tx, view.ty, view.tz); camera.updateMatrixWorld(); placeSun();
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {});
+  for (const p of [...(renderer.info.programs || [])]) { if (p.getUniforms) p.getUniforms(); since = 0; await breathe(); } // one shader at a time, never all in one freeze
+  renderer.render(scene, camera);
+  labels.replaceChildren(live);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); api.pause(); onError && onError(new Error('webgl context lost')); });
   return api;
 }

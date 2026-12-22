@@ -397,12 +397,11 @@ export class Kit {
     if (!this.parts.has(key)) this.parts.set(key, []);
     this.parts.get(key).push(geo); return this;
   }
-  meshes({ shadows = true } = {}) {
-    const out = [];
+  meshes(o) { return [...this.eachMesh(o)]; }
+  * eachMesh({ shadows = true } = {}) {
     for (const [key, list] of this.parts) {
       const m = new THREE.Mesh(merge(list), this.M[key]);
-      m.castShadow = shadows && !this.M[key].userData.noShadow; m.receiveShadow = true; m.name = key; out.push(m);
+      m.castShadow = shadows && !this.M[key].userData.noShadow; m.receiveShadow = true; m.name = key; yield m;
     }
-    return out;
   }
 }
