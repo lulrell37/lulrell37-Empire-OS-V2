@@ -251,9 +251,10 @@ async function meet() {
       notices.push(`${b.business}: ${n.problem}. It has to reach ${n.target} by ${s.notice[b.business].until}, or we vote.`);
     }
     await publish({ active: false, speaking: null, doing: '' });
+    const running = await (D().projectsOn || (() => require('./switches').isOn('exec_projects')))().catch(() => true);
     const m = { day, at: t0, headline: String(out.headline || 'We met.').slice(0, 140), where: String(out.where || '').slice(0, 600), started: started.map((x) => x.line), stopped, removed, notices, pitch };
     const part = (h, l) => (l.length ? `${h}\n${l.map((x) => `- ${x}`).join('\n')}` : '');
-    const text = [`👑 **Executive meeting: ${m.headline}**`, m.where, part('Started now:', m.started), pitch ? pitchText(pitch) : '', part('Stopped:', stopped), part('Voted off your list (say "bring it back" to undo):', removed), part('Kept:', kept), part('On notice:', notices)].filter(Boolean).join('\n\n');
+    const text = [`👑 **Executive meeting: ${m.headline}**`, m.where, part(running ? 'Started now:' : 'Decided, NOT started (projects are switched off; say "turn on the team\'s projects" and they run):', m.started), pitch ? pitchText(pitch) : '', part('Stopped:', stopped), part('Voted off your list (say "bring it back" to undo):', removed), part('Kept:', kept), part('On notice:', notices)].filter(Boolean).join('\n\n');
     await D().note(day, `${day}_${t0}`, `${text}\n\nWHAT WAS SAID\n${talk()}\n\nWHAT THE TEAM BROUGHT\n${found.map((f) => `${f.who} on "${f.q}":\n${f.a}`).join('\n\n') || 'nothing asked'}${held.length ? `\n\nNOT STARTED\n${held.join('\n')}` : ''}`).catch((e) => console.error(`exec team failed: note: ${e.message}`));
     const now = await load(); // the time may have been changed meanwhile
     now.meetings.push(m); now.notice = s.notice; if (m.pitch) now.pitched.push(m.pitch.name); now.today = { ...now.today, day, done: true }; await save(now);

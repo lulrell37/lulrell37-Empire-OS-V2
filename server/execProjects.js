@@ -26,6 +26,7 @@ const base = {
   relay: (id, msg, from, sink) => require('./personaRuntime').relayToPersona(id, msg, { from, depth: 1, asked: '', sink, claude: true }),
   build: (title, task) => require('./workers').start({ kind: 'code', title, task, purpose: 'exec' }),
   job: async (id) => require('./workers').get(id),
+  on: () => require('./switches').isOn('exec_projects').catch(() => true),
   buildsOn: () => require('./switches').isOn('auto_builds'),
   card: async (id) => { const r = await require('./db').query("SELECT kind, label, detail, payload FROM tg_pending WHERE id = $1 AND resolved IS NULL", [id]); return r.rows[0] || null; },
   release: (id) => require('./personaTools').runPending(id),
@@ -168,6 +169,7 @@ async function digest() {
 }
 
 async function tick() {
+  if (!(await D().on())) return { skipped: true, off: true }; // his switch, whoever calls this (the cron, a meeting, A.R.A.)
   if (running) { again = true; return { skipped: true }; }
   running = true; const t0 = D().now(); let steps = 0;
   try {
