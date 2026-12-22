@@ -169,7 +169,9 @@ router.get('/product', async (req, res) => {
       const words = String(it.description || Object.values(it.details || {})[0] || '').replace(/\s+/g, ' ').slice(0, 200);
       page = page.split('Blessed Visionary — Faith-Inspired Streetwear').join(esc(`${it.title}${/^blessed visionary/i.test(it.title) ? '' : ' — Blessed Visionary'}`));
       if (words) page = page.replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, (m, a) => a + esc(words));
-      if (it.images[0]) page = page.replace('</head>', () => `<meta property="og:image" content="${esc(it.images[0])}">\n</head>`);
+      const want = (v) => ['color', 'back'].every((k) => !req.query[k] || v[k] === String(req.query[k])); // the color in the link, not just the first
+      const pic = ((it.variants || []).find((v) => v.image && want(v)) || {}).image || it.images[0];
+      if (pic) page = page.replace('</head>', () => `<meta property="og:image" content="${esc(pic)}">\n</head>`);
     }
   } catch (e) { console.error('blessed site failed: link preview of a shirt:', e.message); }
   res.set('Cache-Control', 'public, max-age=60').type('html').send(page);

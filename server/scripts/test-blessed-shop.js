@@ -177,7 +177,7 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.match(st, /ON \(showing\)/);
   assert.match(st, /27648841/);
   assert.match(st, /Doves Fly: on the site \(colors Black, White\)/);
-  assert.match(st, /Basic Tee: on the site[^\n]*NOT in Printify yet: Black, Pink back print, Green back print, Gray back print/, 'missing colorways named');
+  assert.match(st, /Basic Tee: on the site[^\n]*NOT in Printify yet: Black, Black shirt with the Pink back print, White shirt with the Pink back print, Black shirt with the Green back print, White shirt with the Green back print, Black shirt with the Gray back print, White shirt with the Gray back print/, 'every missing shirt named, color and back print');
   assert.match(await shop.shopTag('status', { persona: 'jarvis' }), /closed \(no Stripe key saved yet\)[^\n]*Checkout opening soon[\s\S]*Orders from the site: none yet/, 'checkout closed is said');
   assert.match(await shop.shopTag('', { persona: 'selene' }), /not yours/);
   assert.match(await shop.shopTag('maybe', { persona: 'jarvis' }), /use \[BLESSED_SHOP\]/);
@@ -217,7 +217,7 @@ Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #4
   assert.ok(!gb.variants.some((x) => x.product === 'gray1') && !gb.backs.includes('Gray'), 'a draft is never offered on the site');
   st = await shop.shopTag('status', { persona: 'jarvis' });
   assert.match(st, /DRAFTS, kept off the site[\s\S]*Gray Head" \(gray1\)/);
-  assert.match(st, /NOT in Printify yet:[^\n]*Gray back print \(made as a draft, not published yet\)/);
+  assert.match(st, /NOT in Printify yet:[^\n]*Black shirt with the Gray back print \(made as a draft, not published yet\), White shirt with the Gray back print(?! \()/);
   assert.ok(!/Pink back print \(made as a draft/.test(st), 'only the drafted color is marked');
   // published another way (Printify gives it a sales-channel id): shows by itself, with its Gray back print
   GRAY.external = { id: 'etsy-9' }; shop._reset();

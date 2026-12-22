@@ -1,5 +1,5 @@
 // node server/scripts/test-blessed-product-page.js — each Blessed Visionary item's own page and the checkout page (job #521, owner
-// 2026-12-22: "a page for just that shirt"). Runs the real page scripts on a small stand-in page: every photo is reached, every color /
+// 2026-12-22: "a page for just that shirt"). Runs the real page scripts on a small stand-in page: every color /
 // back print / size can be picked, what goes in the cart is exactly what is on the screen, and with payment closed nothing is sent.
 const assert = require('assert');
 const fs = require('fs');
@@ -16,7 +16,7 @@ function node(tag) {
     set className(c) { cls.clear(); String(c).split(/\s+/).forEach((x) => x && cls.add(x)); }, get className() { return [...cls].join(' '); },
     classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, v) => (v ? cls.add(c) : cls.delete(c)) },
     appendChild(c) { if (c.parentNode) c.parentNode.children = c.parentNode.children.filter((x) => x !== c); c.parentNode = n; n.children.push(c); return c; },
-    setAttribute(k, v) { n.attrs[k] = v; }, getAttribute: (k) => n.attrs[k], addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, o = {}) { (on[e] || []).forEach((f) => f({ preventDefault() {}, target: n, ...o })); },
+    setAttribute(k, v) { n.attrs[k] = v; }, removeAttribute(k) { delete n.attrs[k]; if (k === 'src') { n.src = ''; n.cleared = (n.cleared || 0) + 1; } }, getAttribute: (k) => n.attrs[k], addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, o = {}) { (on[e] || []).forEach((f) => f({ preventDefault() {}, target: n, ...o })); },
     all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, focus() {}, contains: () => false, scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [] };
   return n;
 }
@@ -43,10 +43,6 @@ const btn = (root, c, t) => root.all((x) => x.tag === 'button' && x.classList.co
       return { ...p, g, img: () => g.all((x) => x.classList.contains('pdp-big'))[0].children[0].src, note: () => g.all((x) => x.classList.contains('msg'))[0].textContent, price: () => g.all((x) => x.classList.contains('pdp-price'))[0].textContent, tag: () => g.all((x) => x.classList.contains('pdp-tag'))[0].textContent, add: () => btn(g, 'btn', 'Add to cart').fire('click') }; };
     const p = await open(`?item=${it.id}`);
     assert.ok(!p.q['.pdp-grid'].hidden && p.q['.pdp-wait'].hidden); assert.ok(p.document.title.includes(it.title));
-    // Every photo Printify gave is there, and the arrow gets to each of them.
-    const all = [...new Set([...it.images, ...it.variants.map((v) => v.image)])], seen = new Set([p.img()]), next = btn(p.g, 'pdp-arrow', '›');
-    for (let i = 0; next && i < all.length; i++) { next.fire('click'); seen.add(p.img()); }
-    assert.strictEqual(seen.size, all.length, `${it.title}: every photo is reached`);
     // No size picked: nothing goes in, and it says so.
     const q = await open(`?item=${it.id}`); q.add(); assert.deepStrictEqual(q.cart(), []); assert.match(q.note(), /Pick a size first/); assert.strictEqual(q.opened(), 0);
     // Every real variant, picked by tapping: that exact one goes in, at its price, with its photo and its product's own words on the screen.
@@ -60,18 +56,15 @@ const btn = (root, c, t) => root.all((x) => x.tag === 'button' && x.classList.co
       // The same one straight from a link (what the card on the front page sends).
       const l = await open(`?item=${it.id}&color=${encodeURIComponent(v.color)}${v.back ? `&back=${v.back}` : ''}&size=${v.size}`); l.add(); assert.deepStrictEqual(l.cart(), [{ p: String(v.product), v: v.id, q: 1 }]);
     }
-    // Walking the photos moves the pick with them: the shirt on the screen is the shirt that goes in.
-    const w = await open(`?item=${it.id}&size=${it.sizes[it.sizes.length - 1]}`), nx = btn(w.g, 'pdp-arrow', '›');
-    for (let i = 0; nx && i < all.length; i++) { nx.fire('click'); const v = it.variants.find((x) => String(w.img()).includes(`/mockup/${x.product}/`) && w.tag().startsWith(x.color)); assert.ok(v, w.img()); w.BV.cart.clear(); w.add(); if (w.cart().length) assert.strictEqual(w.cart()[0].p, v.product, 'never another color than the one shown'); }
   }
   // A link that asks for what isn't made, junk, an item that's gone, and a shop that can't be read: plain words, no dead page.
   const basic = items.find((x) => x.id === 'basic-tee'), look = async (s, a) => (await page('product.js', s, a, { '.pdp-grid': node('div'), '.pdp-wait': node('p') })).q;
   const odd = await look('?item=basic-tee&color=White&back=Green&size=9XL&x=%E0%A4%A', { items: [copy(basic)] }); assert.ok(!odd['.pdp-grid'].hidden && btn(odd['.pdp-grid'], 'look', 'White').classList.contains('on'));
   for (const s of ['?item=nope', '', '?item=%3Cimg%3E']) assert.match((await look(s, { items: [copy(basic)] }))['.pdp-wait'].textContent, /isn't in the shop right now/);
   for (const a of [new Error('down'), { items: [], error: 'the shop is being updated' }]) assert.match((await look('?item=basic-tee', a))['.pdp-wait'].textContent, /couldn't load[\s\S]*Try again/);
-  // A plain one next to ones with a back print, same color: what is on the screen is what goes in, never the print of another.
+  // A plain one next to ones with a back print, same color: "No back print" is its own button, and it is what goes in.
   const V = (id, product, back) => ({ id, price: 2499, color: 'Black', size: 'M', product, ...(back ? { back } : {}), image: `https://images.printify.com/mockup/${product}/${id}/1/x.jpg?camera_label=front` }), mix = { id: 'mix', title: 'Blessed Visionary Basic Tee', images: [V(1, 'g').image, V(2, 'plain').image], price: 1, priceMax: 1, colors: ['Black'], backs: ['Green'], sizes: ['M'], variants: [V(1, 'g', 'Green'), V(2, 'plain')] };
-  const mx = await page('product.js', '?item=mix', { items: [mix] }, { '.pdp-grid': node('div'), '.pdp-wait': node('p') }); btn(mx.q['.pdp-grid'], 'pdp-arrow', '›').fire('click'); btn(mx.q['.pdp-grid'], 'btn').fire('click'); assert.deepStrictEqual(mx.cart(), [{ p: 'plain', v: 2, q: 1 }]);
+  const mx = await page('product.js', '?item=mix', { items: [mix] }, { '.pdp-grid': node('div'), '.pdp-wait': node('p') }); btn(mx.q['.pdp-grid'], 'pill', 'No back print').fire('click'); btn(mx.q['.pdp-grid'], 'btn').fire('click'); assert.deepStrictEqual(mx.cart(), [{ p: 'plain', v: 2, q: 1 }]);
   // A phone case (none is live today): its model is picked like a size and named as one.
   const kase = { id: 'case', kind: 'case', title: 'Mark 11:24 Case', images: [basic.images[0]], price: 1, priceMax: 1, colors: [], backs: [], sizes: ['iPhone 17 · Glossy', 'iPhone 17 · Matte'], variants: [{ id: 7, price: 2999, size: 'iPhone 17 · Glossy', product: 'c' }, { id: 8, price: 3199, size: 'iPhone 17 · Matte', product: 'c' }] };
   const k = (await look('?item=case', { items: [kase] }))['.pdp-grid']; assert.match(k.textContent, /Phone model: pick one/); btn(k, 'pill', 'iPhone 17 · Matte').fire('click'); assert.match(k.textContent, /\$31\.99/);

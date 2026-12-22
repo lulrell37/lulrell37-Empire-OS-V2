@@ -15,7 +15,7 @@ function node(tag) {
     set className(c) { cls.clear(); String(c).split(/\s+/).forEach((x) => cls.add(x)); }, get className() { return [...cls].join(' '); },
     classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, v) => (v === undefined ? !cls.has(c) : v) ? (cls.add(c), true) : (cls.delete(c), false) },
     appendChild(c) { c.parentNode = n; n.children.push(c); if (tag === 'select' && n.children.length === 1) n.value = c.value; return c; },
-    setAttribute(k, v) { n.attrs[k] = v; }, getAttribute: (k) => n.attrs[k],
+    setAttribute(k, v) { n.attrs[k] = v; }, removeAttribute(k) { delete n.attrs[k]; if (k === 'src') n.src = ""; }, getAttribute: (k) => n.attrs[k],
     addEventListener(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, o = {}) { (on[e] || []).forEach((f) => f({ preventDefault() {}, ...o })); },
     all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, querySelector: () => null, closest: () => null, click() { n.clicked = (n.clicked || 0) + 1; }, focus() {}, scrollIntoView() { n.scrolled = (n.scrolled || 0) + 1; } };
   return n;
@@ -102,5 +102,9 @@ async function page(answer) {
     variants: [{ id: 1, price: 2499, color: 'Black', size: 'M', product: 'b' }, { id: 5, price: 2499, color: 'Black', size: 'S', product: 'b' }, { id: 2, price: 2499, color: 'White', size: 'S', product: 'w' }, { id: 3, price: 1793, color: 'White', size: '2XL', product: 'w' }] }] });
   const oc = old.cards[0], size = oc.all((x) => x.attrs['aria-label'] === 'Size')[0];
   assert.deepStrictEqual(size.children.map((o) => o.value), ['S', 'M']); assert.strictEqual(oc.all((x) => x.classList.contains('look')).length, 2, 'a picture per color'); assert.strictEqual(oc.all((x) => x.classList.contains('price'))[0].textContent, '$24.99');
+  // A color with no photo of its own shows none on its card, never another color's (owner, 2026-12-22); picking the other brings its photo back.
+  const mark = JSON.parse(JSON.stringify(items.find((x) => x.id === 'mark-11-24'))); mark.images = mark.images.filter((u) => u.includes('/12124/')); mark.variants.forEach((v) => { if (v.color === 'White') delete v.image; });
+  const mc = (await page({ items: [mark], checkout: false })).cards[0], mim = mc.all((x) => x.classList.contains('shot'))[0].children[0], mcol = mc.all((x) => x.attrs['aria-label'] === 'Color')[0];
+  assert.ok(!mim.hidden && /12124/.test(mim.src)); mcol.value = 'White'; mcol.fire('change'); assert.ok(mim.hidden); mcol.value = 'Black'; mcol.fire('change'); assert.ok(!mim.hidden && /12124/.test(mim.src));
   console.log(`test-blessed-picks: ok (${picks} picks, ${moved} moved to one that is made)`);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -166,13 +166,19 @@ function shape(p) {
   // variant ids it shows; a variant gets its own front mockup (back, then any other non-size-chart one if no front).
   const ownImg = new Map();
   const ownBack = new Map(); // its back mockup: what tells a back-print colorway apart
+  // The mockup's address names the variant drawn in it, so that is the color in the picture, whatever else it is tagged with: picking
+  // a color shows only that color (owner, 2026-12-22).
+  const colorOf = (id) => ((raws.get(id) || {}).options || []).filter((o) => /color|colour/.test(optOf.get(o) || '')).map((o) => valueName.get(o))[0];
+  const drawnIn = (src) => { const n = Number((String(src).match(/\/mockup\/[^/?#]+\/(\d+)\//) || [])[1]); return raws.has(n) ? colorOf(n) : undefined; };
+  const colorById = new Map(variants.map((v) => [v.id, v.color]));
   for (const i of (Array.isArray(p.images) ? p.images : [])) {
     if (!i || !httpsImg(i.src) || !Array.isArray(i.variant_ids)) continue;
     const r = rankImg(i.src);
     if (r >= 9) continue;
+    const drawn = drawnIn(i.src);
     for (const id of i.variant_ids) {
       const n = Number(id);
-      if (!enabled.has(n)) continue;
+      if (!enabled.has(n) || (drawn && colorById.get(n) && drawn !== colorById.get(n))) continue;
       const cur = ownImg.get(n);
       if (!cur || r < cur.r || (r === cur.r && i.is_default && !cur.def)) ownImg.set(n, { src: String(i.src), r, def: !!i.is_default });
       if (r === 1 && !ownBack.has(n)) ownBack.set(n, String(i.src));
@@ -180,14 +186,16 @@ function shape(p) {
   }
   for (const v of variants) { const o = ownImg.get(v.id); if (o) v.image = o.src; if (ownBack.has(v.id)) v.imageBack = ownBack.get(v.id); }
   // Every picture Printify has of it, for its own page: the color it shows (when it shows just one), the size chart marked and last.
+  const allColors = new Set([...raws.keys()].map(colorOf).filter(Boolean));
   const seenPic = new Set();
   const photos = (Array.isArray(p.images) ? p.images : []).filter((i) => i && httpsImg(i.src) && !seenPic.has(String(i.src)) && seenPic.add(String(i.src))).map((i) => {
     const tagged = Array.isArray(i.variant_ids) ? i.variant_ids.map(Number) : [];
     const named = Number((String(i.src).match(/\/mockup\/[^/?#]+\/(\d+)\//) || [])[1]);
     const ids = tagged.length ? tagged : (raws.has(named) ? [named] : []);
     if (ids.length && !ids.some((id) => enabled.has(id))) return null; // only shows something not for sale
-    const cols = [...new Set(variants.filter((v) => ids.includes(v.id)).map((v) => v.color).filter(Boolean))];
-    const rank = rankImg(i.src);
+    const rank = rankImg(i.src), drawn = drawnIn(i.src) || (allColors.size === 1 ? [...allColors][0] : undefined);
+    if (drawn && rank < 9 && !variants.some((v) => v.color === drawn)) return null; // a color that isn't for sale
+    const cols = drawn ? [drawn] : [...new Set(ids.map((id) => colorOf(id)).filter(Boolean))]; // two colors in one picture = neither's
     return { rank, def: !!i.is_default, o: { src: String(i.src), ...(cols.length === 1 ? { color: cols[0] } : {}), ...(rank >= 9 ? { chart: true } : {}) } };
   }).filter(Boolean).sort((x, y) => (x.rank >= 9) - (y.rank >= 9) || (y.def - x.def) || (x.rank - y.rank)).map((x) => x.o).slice(0, MAX_PHOTOS);
   const prices = variants.map((v) => v.price);
@@ -323,7 +331,7 @@ function merge(sh, prods, copy) {
   const prices = variants.map((v) => v.price);
   return fillVariantImages({
     id: String(sh.key), title: String(sh.title), kind: sh.kind || 'shirt', description: copy || '',
-    images: [...new Set(parts.flatMap((x) => x.s.images))].slice(0, 6),
+    images: [...new Set(parts.flatMap((x) => x.s.images))].slice(0, 24),
     price: Math.min(...prices), priceMax: Math.max(...prices),
     colors: [...new Set(variants.map((v) => v.color).filter(Boolean))], backs: [...new Set(variants.map((v) => v.back).filter(Boolean))], sizes: sortSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]),
     photos: parts.flatMap(({ p, s, back }) => s.photos.map((x) => ({ ...x, product: String(p.id), ...(back ? { back } : {}) }))).sort((a, b) => !!a.chart - !!b.chart),
@@ -427,7 +435,7 @@ async function load() {
     const copy = attach(shirts, sections);
     const items = shirts.map((sh) => merge(sh, productsFor(sh, all), copy.get(sh.key) || String(sh.description || ''))).filter(Boolean);
     for (const u of unlisted(shirts, all)) { const it = merge(u.sh, u.prods, u.copy); if (it) items.push({ ...it, auto: true }); }
-    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })), drafts: every.filter(isDraft).map((p) => ({ id: String(p.id), title: String(p.title || '') })) };
+    cache = { at: Date.now(), items, shop: { id: shop.id, title: shop.title }, fromNote: copy.size, hidden: notShown(shirts, all).map((p) => ({ id: String(p.id), title: String(p.title || '') })), drafts: every.filter(isDraft).map((p) => ({ id: String(p.id), title: String(p.title || ''), colors: (shape(p) || {}).colors || [] })) };
     return items;
   } catch (e) {
     console.error('blessed shop failed: reading Printify:', e.message);
@@ -826,10 +834,15 @@ async function statusText() {
     if (!it) return `- ${sh.title}: NOT on the site (no live Printify product found for it)`;
     const lc = (a) => (a || []).map((x) => String(x).toLowerCase());
     const missC = (sh.colors || []).filter((c) => !lc(it.colors).includes(String(c).toLowerCase()));
-    const missB = (sh.backPrint || []).filter((c) => !lc(it.backs).includes(String(c).toLowerCase()));
+    // A back print is missing per shirt color ("White with a Green back print"), not only when no color has it.
+    const eq = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+    const missB = (sh.backPrint || []).flatMap((b) => {
+      const cols = (sh.colors || []).filter((c) => !it.variants.some((v) => eq(v.color, c) && eq(v.back, b)));
+      return cols.length ? [{ b, cols }] : [];
+    });
     const has = [it.colors.length ? `colors ${it.colors.join(', ')}` : '', it.backs.length ? `back prints ${it.backs.join(', ')}` : ''].filter(Boolean).join('; ');
-    const drafted = (c) => (cache.drafts || []).some((p) => hasAll(p.title, sh.match) && new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title));
-    const miss = [...missC.map((c) => `${c}`), ...missB.map((c) => `${c} back print${drafted(c) ? ' (made as a draft, not published yet)' : ''}`)];
+    const drafted = (b, c) => (cache.drafts || []).some((p) => hasAll(p.title, sh.match) && new RegExp(`\\b${String(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title) && p.colors.some((x) => eq(x, c)));
+    const miss = [...missC.map((c) => `${c}`), ...missB.flatMap(({ b, cols }) => cols.map((c) => `${c} shirt with the ${b} back print${drafted(b, c) ? ' (made as a draft, not published yet)' : ''}`))];
     return `- ${sh.title}: on the site${has ? ` (${has})` : ''}${miss.length ? `; NOT in Printify yet: ${miss.join(', ')}` : ''}`;
   });
   for (const it of items.filter((x) => x.auto)) lines.push(`- ${it.title}: on the site, found in Printify by itself (not in shirts.json; colors ${it.colors.join(', ') || 'none'})`);

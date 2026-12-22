@@ -126,6 +126,12 @@ const srv = app.listen(0, async () => {
       r = await fetch(`${base}/blessed/${p}`); assert.strictEqual(r.status, 200, p);
       r = await asHost(`/${p}`, 'blessedvisionary.com'); assert.strictEqual(r.status, 200, `${p} on the domain`);
     }
+    // A shared link to one color carries that color's photo, not the first one's (job #523).
+    const shopMod = require('../blessedShop'), realList = shopMod.publicProducts;
+    shopMod.publicProducts = async () => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'blessed-products.json'), 'utf8')).items;
+    const og = async (q) => ((await (await fetch(`${base}/blessed/product?item=${q}`)).text()).match(/og:image" content="([^"]*)/) || [])[1];
+    assert.match(await og('mark-11-24&color=White'), /12100/); assert.match(await og('mark-11-24&color=Black'), /12124/); assert.match(await og('basic-tee&color=Black&back=Green'), /6b246f67df0a4e984902be41/); assert.match(await og('mark-11-24&color=%3Cb%3E&color=x'), /mockup/);
+    shopMod.publicProducts = realList;
     r = await fetch(`${base}/blessed/api/order?id=nope`); assert.strictEqual(r.status, 404); r = await fetch(`${base}/blessed/api/order`); assert.strictEqual(r.status, 404);
     r = await fetch(`${base}/blessed/api/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); assert.strictEqual(r.status, 400); assert.ok((await r.json()).fields.includes('zip'), 'what is missing is named');
     r = await fetch(`${base}/blessed/api/stripe-webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=00' }, body: '{"type":"checkout.session.completed"}' });

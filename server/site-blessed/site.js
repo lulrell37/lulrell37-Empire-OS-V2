@@ -70,7 +70,11 @@
     var shown = imgs[0] || '';
     var im = el('img'); im.alt = p.title; im.loading = 'lazy';
     if (shown) { im.src = shown; pic.appendChild(im); }
-    var show = function (u) { if (!okImg(u)) return; shown = u; im.src = u; if (!im.parentNode) pic.appendChild(im); };
+    var show = function (u) {
+      if (!okImg(u)) return;
+      if (im.src && shirtOf(im.src) !== shirtOf(u)) im.removeAttribute('src'); // the last color goes at once, not when the new photo is in
+      shown = u; im.src = u; im.hidden = false; if (!im.parentNode) pic.appendChild(im);
+    };
     // A mouse over the photo shows another side of the SAME shirt (same Printify product and color), never another color;
     // a finger tap (which also counts as "over") changes nothing (2026-12-22: tapping the black shirt showed the white one).
     var shirtOf = function (u) { return (String(u).match(/\/mockup\/[^/]+\/[^/]+\//) || [''])[0]; };
@@ -131,6 +135,7 @@
       var look = pick(colorSel ? colorSel.value : null, null, backSel ? backSel.value : null);
       var src = (v && okImg(v.image)) ? v.image : (look && okImg(look.image) ? look.image : '');
       if (src) show(src);
+      else if ((p.colors || []).length > 1 || (p.backs || []).length > 1) { shown = ''; im.hidden = true; } // no photo of this one: never another color's
       looks.forEach(function (l) { if (l.btn) l.btn.classList.toggle('on', l.src === shown); });
       aim();
     };

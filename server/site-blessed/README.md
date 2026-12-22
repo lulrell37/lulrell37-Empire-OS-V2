@@ -21,7 +21,7 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
   shows by itself; Noir Zodiac never does. The old "Mark 11:24 Mountain Case" section was a drawing with a typed price: that case
   isn't in Printify (only Etsy draft #4628223731, no photo). Make it there under that name and it appears.
 - **A tap on a card opens that item's own page** (owner, 2026-12-22, job #521): `product?item=<id>` (`product.html` + `product.js`), with
-  every Printify photo, every color / back print / size as buttons, the live price, how many, Add to cart, the brand's line and
+  only the photos of the color and back print picked (never another color's; the size chart has its own button), every color / back print / size as buttons, the live price, how many, Add to cart, the brand's line and
   Printify's full description of the exact one picked. The color and size picked on the card come along in the link. The old "Order
   this shirt" button that jumped to the message box is gone. `routes/blessedSite.js` puts that shirt's name and photo in the link preview.
 - The brand's line on each card is read live from the Drive note "Blessed Visionary — Shirt Descriptions" (S.C.R.I.B.E.'s);
@@ -69,7 +69,7 @@ Save the picture in this folder under the slot's name, as a .jpg; until then the
 - The logo is his real one (2026-12-20): `logo.jpg` (header, footer), `logo-square.jpg` (Our Story), `favicon.ico` / `favicon-32.png` / `favicon-192.png` / `apple-touch-icon.png` (tab and home-screen icon), all made from the photo he sent. Still placeholders: the five colors at the top of `styles.css`.
 
 Tests: `node server/scripts/test-blessed-site.js`, `node server/scripts/test-blessed-shop.js`, `node server/scripts/test-blessed-colorway-photos.js`,
-`test-blessed-picks.js`, `test-blessed-sizes-taps.js`, `test-blessed-live-only.js`, `test-blessed-product-page.js`, `test-blessed-checkout.js`
+`test-blessed-picks.js`, `test-blessed-sizes-taps.js`, `test-blessed-live-only.js`, `test-blessed-product-page.js`, `test-blessed-one-color.js`, `test-blessed-checkout.js`
 (his rule: a payment or a Printify order is never faked, not even in a test, so the paid path first runs on a real order).
 A change to a page's `.js` or `.css`: raise the `?v=` number in the three `.html` files, or a returning visitor keeps the old one for 10 minutes.
 

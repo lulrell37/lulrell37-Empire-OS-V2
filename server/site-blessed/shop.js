@@ -174,7 +174,7 @@
   }
   // One line of the cart, as the panel and the checkout page show it.
   BV.cartLine = function (l, fixed) {
-    var row = el('div', 'cart-line'), pic = el('div', 'cart-pic'), src = l.variant && (okImg(l.variant.image) ? l.variant.image : (l.item.images || []).filter(okImg)[0]);
+    var row = el('div', 'cart-line'), pic = el('div', 'cart-pic'), src = l.variant && (okImg(l.variant.image) ? l.variant.image : (l.item.colors || []).length < 2 && (l.item.backs || []).length < 2 && (l.item.images || []).filter(okImg)[0]); // never another color's photo
     if (src) { var im = el('img'); im.src = src; im.alt = ''; pic.appendChild(im); }
     var mid = el('div', 'cart-mid'), name = l.item ? BV.nameOf(l.item) : 'No longer available';
     if (l.item) { var a = el('a', 'cart-name', name); a.href = BV.href(l.item, l.variant); mid.appendChild(a); mid.appendChild(el('p', 'cart-look', BV.lookOf(l.variant))); }
