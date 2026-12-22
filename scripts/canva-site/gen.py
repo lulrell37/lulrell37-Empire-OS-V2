@@ -365,6 +365,8 @@ def map_html(p):
             if e['type'] == 'text' and e['size'] > 15:
                 t = re.sub(r'\s+', ' ', e['text']).strip()
                 q = page_link(e['text'])
+                if q and q['slug'] in ('empire-hq', 'empire-digital'):
+                    t = q['name']  # his design still has the old names (Services, Consulting, Lets do business)
                 if q and q is not p and t not in [l[0] for l in labels]:
                     labels.append((t, q))
     cards = ''.join(f'<a class="card" href="{href(q)}"><span>{esc(t)}</span></a>' for t, q in labels)
