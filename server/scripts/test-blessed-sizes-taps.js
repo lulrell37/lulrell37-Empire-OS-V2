@@ -67,6 +67,7 @@ assert.match(P.RIBBON, /pointer-events:none/, 'the preview ribbon never swallows
   const page = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
   assert.match(page, /<body id="top">/); assert.strictEqual((page.match(/id="top"/g) || []).length, 1);
   assert.ok(!/<div class="ph\b/.test(page) && !/<span class="soon"/.test(page), 'no tile or "coming soon" that only looks like a link');
+  assert.match(fs.readFileSync(path.join(SITE, 'styles.css'), 'utf8'), /max-width: 760px\) \{ \.section \{ scroll-margin-top: 16px; \} \}/, 'the phone header never covers a heading after a menu tap');
   const ids = new Set([...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   for (const m of page.matchAll(/href="#([^"]*)"/g)) assert.ok(ids.has(m[1]), `#${m[1]} exists`);
   assert.strictEqual((page.match(/class="[^"]*\btees\b[^"]*" href="#shop"/g) || []).length, 2, 'Tees goes to the shirts');
