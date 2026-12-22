@@ -1126,10 +1126,16 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // Inside a job he started (depth 1+), the next step goes to whoever can do it.
         const before = String(convo || '').split('\n').slice(0, -1).join('\n');
         const heldOnce = !!(sink && sink.held && sink.held.has(id));
+        let unclear = !!(sink && sink.unclear && sink.unclear.has(id));
         if (depth === 0 && id !== meant && !relayAllowed(asked, id, persona, msg)
-          && !(require('./personas').relayNeedsJudgment(asked, id, persona)
+          && !(require('./personas').relayNeedsJudgment(asked, id, persona) && !unclear
             && await (heldOnce ? require('./teamIntent').secondLook({ userText: asked, persona, target: id, lastReply: before, message: msg })
-              : require('./teamIntent').wantsTeam({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: before })))) {
+              : require('./teamIntent').verdict({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: before }).then((v) => { unclear = v === 'unsure'; return v === 'yes'; })))) {
+          // Unclear whether he wants them: he is asked, never guessed at (owner, 2026-12-22).
+          if (unclear) {
+            if (sink) (sink.unclear || (sink.unclear = new Set())).add(id);
+            return `RELAY_TO "${ref}": not sent yet — it isn't clear whether he wants ${ROSTER[id].name} brought in or is only talking about ${ROSTER[id].name}. Answer what you can yourself, then ask him that one question in your own words, naming ${ROSTER[id].name}. Don't send the tag again until he answers, and don't say anything was sent.`;
+          }
           if (sink) (sink.held || (sink.held = new Set())).add(id);
           console.log(`relay gate: ${persona} -> ${id} held: "${String(asked).replace(/\s+/g, ' ').slice(0, 120)}"`);
           return `RELAY_TO "${ref}": not sent — he asked you, not ${ROSTER[id].name}. Answer it yourself from your own knowledge; don't mention the hand-off or this note. ${heldOnce ? 'Never ask him for permission or another word: if part of what he ordered is not done, say plainly which part.' : `If he DID order this from ${ROSTER[id].name} or said yes to it, emit the same tag once more with his exact words in it and it goes. Never ask him for permission or another word.`}`; }
@@ -2658,6 +2664,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (wrong.length && !replay) {
     await truthFor({ verdict: 'UNTRUE', quote: '', why: wrong.join(' '), truth: wrong.join(' ') }).catch((e) => { console.error(`reply check failed: ${persona}: ${e.message}`); reply = wrong.join(' '); });
     const p2 = pullMarkdownImages(stripTags(reply)); media.push(...p2.media.filter((m) => !media.some((x) => x.url && x.url === m.url))); spoken = p2.text; clean = stripCues(spoken);
+  }
+  // It wasn't clear whether he wants a teammate in: the question is in the reply, whatever the model wrote.
+  if (!replay && !inScene() && sink.unclear && !araAsk) {
+    const TI = require('./teamIntent'), names = [...sink.unclear].filter((id) => !(sink.relayed && sink.relayed.has(id))).map((id) => ROSTER[id].name);
+    if (names.length && !names.some((n) => TI.asksAbout(clean, n))) { const q = TI.askLine(names.join(' and ')); clean = `${clean}\n\n${q}`.trim(); spoken = `${spoken}\n\n${q}`.trim(); }
   }
   if (araAsk) { clean = `${clean}\n\n${araAsk}`.trim(); spoken = `${spoken}\n\n${araAsk}`.trim(); }
   if (cantEligible && clean) {

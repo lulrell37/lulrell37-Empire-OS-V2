@@ -275,10 +275,10 @@ r.post('/team-intent', async (req, res) => {
   const { persona = '', target = '', asked = '', lastReply = '' } = req.body || {};
   try {
     const P = require('../personas');
-    const ok = P.relayAllowed(String(asked), String(target), String(persona), '')
-      || (P.relayNeedsJudgment(String(asked), String(target), String(persona))
-        && await require('../teamIntent').wantsTeam({ userText: String(asked), persona: String(persona), target: String(target), lastReply: String(lastReply).slice(-1500) }));
-    res.json({ yes: !!ok });
+    const ok = P.relayAllowed(String(asked), String(target), String(persona), '') ? 'yes'
+      : (P.relayNeedsJudgment(String(asked), String(target), String(persona))
+        && await require('../teamIntent').verdict({ userText: String(asked), persona: String(persona), target: String(target), lastReply: String(lastReply).slice(-1500) }));
+    res.json({ yes: ok === 'yes', unsure: ok === 'unsure' }); // wantsTeam's answer, plus "ask him"
   } catch (e) { console.error(`team intent failed: app route: ${e.message}`); res.json({ yes: false }); }
 });
 

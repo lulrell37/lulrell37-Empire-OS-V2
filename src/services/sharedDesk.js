@@ -46,10 +46,10 @@ export async function grokLiveToken(){
 }
 
 // Did he mean to bring the team in? (owner, 2026-12-11: personas never pull teammates in on their own; server/teamIntent.js).
-// Asked only when the app's own relay gate said no. Unreachable or unsure = no: the conversation stays in this chat.
+// Asked only when the app's own relay gate said no. -> 'yes' | 'unsure' (ask him, owner 2026-12-22) | 'no' (unreachable too).
 export async function teamIntent(pid,target,asked,lastReply=''){
-  try{const{yes}=await call('/shared/team-intent',{method:'POST',body:{persona:pid,target,asked:String(asked||'').slice(0,4000),lastReply:String(lastReply||'').slice(-1500)},timeoutMs:20000});return !!yes;}
-  catch{return false;}
+  try{const{yes,unsure}=await call('/shared/team-intent',{method:'POST',body:{persona:pid,target,asked:String(asked||'').slice(0,4000),lastReply:String(lastReply||'').slice(-1500)},timeoutMs:20000});return yes?'yes':unsure?'unsure':'no';}
+  catch{return 'no';}
 }
 
 export async function sharedContext(pid,asked=''){

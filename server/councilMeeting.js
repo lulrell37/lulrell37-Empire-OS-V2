@@ -75,7 +75,7 @@ const keyFor = (p) => process.env[PROVIDER[p] && PROVIDER[p].env];
 const COUNCIL_ROSTER = {
   ara: { name: 'A.R.A.', role: 'Personal Assistant & Oracle — council chair', api: 'xai', model: 'grok-4',
     blurb: 'Warm, sharp, always a step ahead. Owns the whole picture of the Empire and runs the meeting.' },
-  jarvis: { name: 'J.A.R.V.I.S.', role: 'COO & Chief Engineer', api: 'anthropic', model: CLAUDE_MODEL,
+  jarvis: { name: 'J.A.R.V.I.S.', role: 'CTO & Chief Engineer', api: 'anthropic', model: CLAUDE_MODEL,
     blurb: 'Formal, precise, supremely competent. Operations, execution, systems and build capacity.' },
   atlas: { name: 'A.T.L.A.S.', role: 'Wealth Strategist', api: 'anthropic', model: CLAUDE_MODEL,
     blurb: 'Numbers are her language, sovereignty is the mission. Capital allocation, cash flow, unit economics, the big money calls.' },

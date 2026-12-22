@@ -1892,7 +1892,9 @@ export default function CommandScreen({navigation,route,embed}){
             if(!ask||!target||targetId===pid)continue;
             // Only when Mr. Burrus asked for them — otherwise she answers herself.
             // His team only when he made clear he wants it (owner, 2026-12-11): the code cases here, his meaning on the server.
-            if(!relayAllowed(text,targetId,pid,ask)&&!(relayNeedsJudgment(text,targetId,pid)&&await teamIntent(pid,targetId,text,String((hist.filter(m=>m.role==='assistant'&&typeof m.content==='string').slice(-1)[0]||{}).content||'')))){injections.push(`RELAY_TO "${targetId}": not sent — Mr. Burrus didn't ask you to bring ${target.name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`);continue;}
+            const wants=relayAllowed(text,targetId,pid,ask)?'yes':relayNeedsJudgment(text,targetId,pid)?await teamIntent(pid,targetId,text,String((hist.filter(m=>m.role==='assistant'&&typeof m.content==='string').slice(-1)[0]||{}).content||'')):'no';
+            if(wants==='unsure'){injections.push(`RELAY_TO "${targetId}": not sent yet — it isn't clear whether he wants ${target.name} brought in or is only talking about them. Answer what you can yourself, then ask him that one question in your own words, naming ${target.name}. Don't say anything was sent.`);continue;}
+            if(wants!=='yes'){injections.push(`RELAY_TO "${targetId}": not sent — Mr. Burrus didn't ask you to bring ${target.name} in. Answer it yourself from your own knowledge; don't mention the hand-off.`);continue;}
             toolLabel=`◇ asking ${target.name}…`;
             setRelayBusy(s=>{const n=new Set(s);n.add(targetId);return n;});
             try{
