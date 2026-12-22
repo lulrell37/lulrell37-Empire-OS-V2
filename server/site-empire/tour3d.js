@@ -731,6 +731,7 @@ export async function start({ canvas, labels, onError, spread, go = (href) => { 
   const pointers = new Map();
   const clampAll = () => { want.pol = Math.min(1.4, Math.max(0.3, want.pol)); want.dist = Math.min(1100, Math.max(45, want.dist)); };
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button) return; // only the main button turns the city or opens a place
     canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragging = true; moved = 0; last = { x: e.clientX, y: e.clientY }; idle = 0;
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -749,7 +750,7 @@ export async function start({ canvas, labels, onError, spread, go = (href) => { 
     want.az -= dx * 0.006; want.pol -= dy * 0.004; clampAll(); last = { x: e.clientX, y: e.clientY }; idle = 0;
   });
   const up = (e) => {
-    pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0;
+    if (!pointers.delete(e.pointerId)) return; if (pointers.size < 2) pinch = 0;
     if (pointers.size) return;
     dragging = false;
     if (moved < (e.pointerType === 'mouse' ? 6 : 12) && e.type === 'pointerup') tap(e.clientX, e.clientY);

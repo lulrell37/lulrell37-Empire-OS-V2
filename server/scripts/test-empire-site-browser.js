@@ -118,10 +118,15 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       await until(() => g.run(`return document.querySelectorAll('.tlabel').length===13&&document.getElementById('tourdlg').open`), 5000, 'the map'); assert.deepStrictEqual(await bad(), [], `${w}x${h}: names in the picture`);
       if (w === 1920 && await g.run(`return !document.getElementById('tourdlg').classList.contains('ready')`)) {
         const [x, y] = await g.run(`const a=[...document.querySelectorAll('.tlabel')].find(x=>x.textContent==='Gym').getBoundingClientRect(); return [a.left+a.width/2,a.bottom+24]`);
-        for (const [type, X] of [['mouseMoved', x - 200], ['mousePressed', x - 200], ['mouseMoved', x], ['mouseReleased', x]]) await g.send('Input.dispatchMouseEvent', { type, x: X, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
+        for (const [type, X] of [['mouseMoved', x - 200], ['mousePressed', x - 200], ['mouseMoved', x], ['mouseReleased', x], ['mousePressed', x], ['mouseMoved', x + 120], ['mouseMoved', x + 1], ['mouseReleased', x + 1]]) await g.send('Input.dispatchMouseEvent', { type, x: X, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
         await wait(700); assert.ok(/#tour$/.test(await g.url()), 'dragging the picture opens nothing');
       }
       await until(() => g.run(`return document.getElementById('tourdlg').classList.contains('ready')`), 90000, 'the live city'); await wait(300); await until(async () => !(await bad()).length, 5000, `${w}x${h}: names in the live city`);
+      if (w === 1920) { // the other mouse buttons open nothing in the live city
+        const [x, y] = await g.run(`const a=[...document.querySelectorAll('.tlabel')].find(x=>x.textContent==='Gym').getBoundingClientRect(); return [a.left+a.width/2,a.bottom+24]`);
+        for (const button of ['right', 'middle']) for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button, clickCount: 1 });
+        await wait(700); assert.ok(/#tour$/.test(await g.url()), 'a right or middle click on a building opens nothing');
+      }
       assert.deepStrictEqual(g.errors, []);
     }
     // a finger on a building right beside another place's name opens the building, not the name (phones move a tap onto the nearest link)
