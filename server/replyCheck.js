@@ -36,7 +36,7 @@ EXTRA (only beside OK): sentences he has no use for right now, which waste his t
 - going back over the assistant's own earlier words: "Correction", "I was wrong about", "I also told you", "to clarify", when he didn't bring it up. Keep the right fact itself if he would act on it;
 - how the assistant works inside: its tools, lists, ledgers and saves. "My stop tool is still erroring", "fixing it is a code change" is always extra when the thing he ordered got done another way, or when the conversation already told him;
 - saying the same thing a second time, promises about how it will behave from now on, and closing filler.
-Never extra: the answer to anything he asked, the thing he asked for, anything he would be harmed or misled by not knowing, that what he ordered this time did not happen and why, a teaching or lesson text, a joke or warm line, something of his that just broke and he hasn't been told. When unsure, leave it in. Most replies have none.
+Never extra: the answer to anything he asked, the thing he asked for, anything he would be harmed or misled by not knowing, that what he ordered this time did not happen and why, a teaching or lesson text, one last line starting "Things to note:", a joke or warm line, something of his that just broke and he hasn't been told. When unsure, leave it in. Most replies have none.
 Answer with JSON only: {"verdict":"OK"} or {"verdict":"OK","extra":["…"]} or {"verdict":"UNTRUE|UNDONE|UNLOOKED|MISSED","guessed":false,"quote":"the exact words in the reply","why":"one short sentence: what the record shows, or what was not opened, done or answered","truth":"for UNTRUE only: one plain sentence to Mr. Burrus saying what is really so and the real reason if the record shows one, e.g. The note was not saved, Drive refused it. For a guess: what the record DOES show about it, and what was looked at that didn't have it. Never write I don't know, I'm not sure or I can't"}`;
 
 function parse(raw) {
@@ -91,9 +91,15 @@ function record({ tags = [], results = '', notes = [], warnings = [], relayed = 
 }
 
 // null = couldn't judge (off, model out, unreadable answer).
-async function judge({ persona = '', name = '', asked = '', convo = '', reply = '', rec = '' } = {}) {
+// The earlier points his message dealt with (server/araNotes.js), from the same answer.
+function settledIn(raw, notes) {
+  const m = /"settled"\s*:\s*\[([^\]]*)\]/.exec(String(raw || ''));
+  return m ? (m[1].match(/\d+/g) || []).map((n) => notes[Number(n) - 1]).filter(Boolean) : [];
+}
+
+async function judge({ persona = '', name = '', asked = '', convo = '', reply = '', rec = '', notes = [] } = {}) {
   if (!enabled() || String(reply || '').trim().length < 12) return null;
-  const user = `ASSISTANT: ${name || persona}\n\nTHE CONVERSATION BEFORE (oldest first):\n${cut(convo, 4000) || '(none)'}\n\nMR. BURRUS, just now:\n"""${cut(asked, 2500)}"""\n\nTHE RECORD OF THIS TURN:\n${rec}\n\nTHE REPLY:\n"""${cut(reply, 6000)}"""\n\nJSON only.`;
+  const user = `ASSISTANT: ${name || persona}\n\nTHE CONVERSATION BEFORE (oldest first):\n${cut(convo, 4000) || '(none)'}\n\nMR. BURRUS, just now:\n"""${cut(asked, 2500)}"""\n\nTHE RECORD OF THIS TURN:\n${rec}\n\nTHE REPLY:\n"""${cut(reply, 6000)}"""${notes.length ? `\n\nPOINTS RAISED WITH HIM EARLIER. Beside your verdict add "settled": the numbers of those his message just now answers, acts on, waves off or says he knows about ([] if none):\n${notes.map((n, i) => `${i + 1}. ${n}`).join('\n')}` : ''}\n\nJSON only.`;
   let timer;
   try {
     const raw = await Promise.race([
@@ -102,6 +108,7 @@ async function judge({ persona = '', name = '', asked = '', convo = '', reply = 
     ]);
     const v = parse(raw);
     if (!v) throw new Error(`unreadable answer "${String(raw || '').replace(/\s+/g, ' ').slice(0, 60)}"`);
+    if (notes.length) v.settled = settledIn(raw, notes);
     return v;
   } catch (e) { console.error(`reply check failed: ${persona}: ${e.message}`); return null; }
   finally { clearTimeout(timer); }

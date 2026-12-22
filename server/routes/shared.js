@@ -62,6 +62,7 @@ async function context(persona, asked = '') {
   if (persona === 'ara') parts.push(await require('../workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)); // same record as Telegram
   if (persona === 'ara') parts.push(require('../delegation').HIM_HER);
   if (persona === 'ara') parts.push(require('../workers').ARA_JOB_TOOLS + '\n - If a job tag in the app gets no receipt back, it did NOT start: say so plainly and offer to start it from Telegram.');
+  if (persona === 'ara') parts.push(await require('../araNotes').block());
   if (persona === 'ara') parts.push(await Promise.resolve().then(() => d().runtime.etsyBlock()).catch((e) => `[HIS ETSY SHOP couldn't be read: ${e.message}. Emit [ETSY_LISTINGS] before answering shop questions.]`));
   if (persona === 'stephanie') {
     const q = require('../stephanieQuiz');
@@ -137,8 +138,10 @@ async function followClaims(persona, reply, asked, final, tags) {
     // By meaning first (server/replyCheck.js); the app sends tag names only, so the live job list is the rest of the record.
     const RC = require('../replyCheck');
     const running = await require('../workers').jobRecord().catch(() => '');
-    const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)` });
-    if (v && v.extra && final) { const t = RC.trimExtra(reply, v.extra); if (t !== reply) out.replace = t; }
+    const AN = require('../araNotes'), notes = persona === 'ara' ? await AN.open() : [];
+    const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)`, notes });
+    if (v && v.settled && require('../ownerWords').own(asked)) await AN.settle(v.settled);
+    if (final && (!v || v.verdict === 'OK')) { let t = v && v.extra ? RC.trimExtra(reply, v.extra) : reply; if (persona === 'ara') t = await AN.finish(t); if (t !== reply) out.replace = t; }
     if (v && v.verdict !== 'UNTRUE') { if (v.verdict === 'OK') await followLane(out, persona, reply, asked, final, tags); else if (!final) out.claim = RC.ROUND(v); return out; }
     if (v && !final) { out.claim = RC.ROUND(v); return out; }
     if (v) { out.replace = await truthText({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, v, rec: `${RC.record({ tags, running, after: true })}` }); out.notice = v.truth || 'That has not been done yet.'; return out; } // notice: an older app can't swap the text

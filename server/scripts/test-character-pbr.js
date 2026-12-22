@@ -30,7 +30,11 @@ function imgSize(js, bin, texIndex) {
 const specs = JSON.parse(fs.readFileSync(R('tools/characters/characters.json'), 'utf8'));
 const FORMAT = +(/FORMAT_VERSION = (\d+)/.exec(fs.readFileSync(R('tools/characters/pbr_maps.py'), 'utf8')) || [])[1];
 ok(FORMAT >= 2, 'pbr_maps FORMAT_VERSION is 2+ (v1 read as stucco up close)');
-for (const id of Object.keys(specs)) {
+// Dion's family's models stay in the game workspace (.wt/game), never in git: all of them missing = said, not failed.
+const fam = Object.keys(specs).filter((id) => specs[id].who === 'family');
+const away = fam.every((id) => !fs.existsSync(R(`assets/models/characters/${id}.glb`))) ? fam : [];
+if (away.length) console.log(`NOT CHECKED HERE (models only in the game workspace): ${away.join(', ')}`);
+for (const id of Object.keys(specs).filter((x) => !away.includes(x))) {
   const { js, bin } = glb(R(`assets/models/characters/${id}.glb`));
   const skin = js.materials.find((m) => m.name === 'skin');
   ok(skin && skin.normalTexture, id + ': skin has a normal map');

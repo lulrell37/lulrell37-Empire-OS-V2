@@ -2162,6 +2162,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const inScene = () => !!sceneNow;
   if (persona === 'ara' && !sceneNow) { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
   if (toolGroups.includes('news')) sys = `${sys}\n\n${await newsBlock()}`;
+  if (persona === 'ara' && !replay) sys = `${sys}\n\n${await require('./araNotes').block()}`;
   if (toolGroups.includes('shops')) sys = `${sys}\n\n${await etsyBlock()}`;
   // No lingering mood (owner, 2026-12-21): anger is one message long (araEscalate.js).
   if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${require('./araEscalate').ONE_MESSAGE}`;
@@ -2503,9 +2504,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         const wr = await recentWorker();
         const plainReply = () => stripCues(stripTags(reply));
         // Truth and thinking, judged by meaning against the record (server/replyCheck.js); the word lists only when it can't answer.
+        const AN = require('./araNotes'), noted = persona === 'ara' ? await AN.open() : [];
         const look = async () => {
-          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo, reply: plainReply(), rec: await recordNow() });
+          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo, reply: plainReply(), rec: await recordNow(), notes: noted });
           judged = v;
+          if (v && v.settled && require('./ownerWords').own(userText)) await AN.settle(v.settled); // his words dealt with it: never again
           if (!v) return cc.audit(plainReply(), receiptsNow(), { jobs: persona === 'jarvis' || persona === 'ara' });
           return { empty: v.verdict === 'UNTRUE' ? [{ said: v.quote || plainReply().slice(0, 120), kind: 'claim', strong: true, why: v.why }] : [], v };
         };
@@ -2612,6 +2615,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
   }
   if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
+  if (persona === 'ara' && !replay && !inScene()) reply = await require('./araNotes').finish(reply);
   if (persona === 'stephanie' && cantEligible && !replay) {
     try { const sc = require('./stephanieCourse'); reply = sc.dropDrag(reply, userText, wasOpen); }
     catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }

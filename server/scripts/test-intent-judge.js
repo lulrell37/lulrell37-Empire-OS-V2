@@ -62,7 +62,9 @@ const fake = require('./fake-intent');
   for (const l of ['YES —', 'NO —', 'UNSURE —', 'ANSWERED —', 'POSSIBLE —']) assert.ok(W.INTENT_SYSTEM.includes(l), l);
   // 6. push / ship / merge, redeploy, cancel, cancel all, style restore, engine model: orders() by meaning
   const rt = fs.readFileSync(path.join(__dirname, '../personaRuntime.js'), 'utf8');
-  assert.strictEqual((rt.match(/ownerWords'\)\.says\(/g) || []).length, 1, 'says() only as the JOB_CANCEL fallback');
+  // says() only as a fallback when the judge can't be reached: JOB_CANCEL, and WORKER_SHIP since 2026-12-19 ("then push it" went nowhere)
+  assert.strictEqual((rt.match(/ownerWords'\)\.says\(/g) || []).length, 2, 'only the two fallbacks');
+  assert.strictEqual((rt.match(/fallback: \(t\) => require\('\.\/ownerWords'\)\.says\(/g) || []).length, 2, 'both really are fallbacks');
   for (const s of ["orders('push', asked", "orders('job cancel', asked", "orders('engine model', asked", "orders('redeploy', ownerText"]) assert.ok(rt.includes(s), s);
   assert.ok(fs.readFileSync(path.join(__dirname, '../jobProgress.js'), 'utf8').includes("orders('cancel all jobs', asked"));
   assert.ok(fs.readFileSync(path.join(__dirname, '../profileHistory.js'), 'utf8').includes("orders('style restore', asked"));
