@@ -62,10 +62,14 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       await g.tapOn('.burger'); await g.tapOn('#topmenu a[href="./#tour"]'); await until(mapUp, 6000, 'the map from the menu');
       // one tap on a place = its page (the picture's own link, straight away); Back = the map again
       const label = (name) => g.run(`const e=[...document.querySelectorAll('.tlabel')].find(a=>a.textContent===${JSON.stringify(name)}), r=e.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]`);
+      // no label is under another: a tap on the middle of each is that place (Church used to open Networking on a phone)
+      const mine = () => g.run(`return [...document.querySelectorAll('.tlabel')].filter(e=>{const r=e.getBoundingClientRect(), q=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return q!==e}).map(e=>e.textContent)`);
+      assert.deepStrictEqual(await mine(), [], `${where}: labels covered in the picture`);
       await g.tap(...await label('Motivation')); await g.landed('/motivation.html');
       await g.run('history.back()'); await until(mapUp, 8000, 'the map after Back');
       // the live city: tap a building itself, not its label
       await until(() => g.run(`return document.getElementById('tourdlg').classList.contains('ready')`), 60000, 'the live 3D city');
+      await until(async () => !(await mine()).length, 4000, `${where}: every label of the live city clear of the others`);
       const spot = await until(() => g.run(`const c=document.querySelector('.tour3d'), r=c.getBoundingClientRect(), a=[...document.querySelectorAll('.tlabel')].find(x=>x.textContent==='Gym').getBoundingClientRect(); const x=a.left+a.width/2; for(let y=a.bottom+6;y<a.bottom+60;y+=4) if(document.elementFromPoint(x,y)===c) return [x,y+8]; return null`), 8000, 'the gym building on screen');
       await g.tap(...spot); await g.landed('/gym.html');
       // the footer's Empire Map, from another page, and the old address

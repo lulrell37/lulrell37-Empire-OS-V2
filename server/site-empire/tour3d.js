@@ -613,7 +613,7 @@ function greenBlock(k, b, inner, r, reserved) {
 }
 
 // ---------- the city ----------
-export async function start({ canvas, labels, onError, go = (href) => { location.href = href; } }) {
+export async function start({ canvas, labels, onError, spread, go = (href) => { location.href = href; } }) {
   // let the browser handle taps and paint between steps (at most ~12 ms of modelling at a time where a step allows it)
   let since = performance.now();
   const breathe = async () => { if (performance.now() - since < 12) return; await new Promise((ok) => setTimeout(ok, 0)); since = performance.now(); };
@@ -833,19 +833,26 @@ export async function start({ canvas, labels, onError, go = (href) => { location
       const tag = tags.get(it.p.id);
       v.copy(it.anchor); v.y += it.lift; v.project(camera);
       const vis = v.z < 1 && Math.abs(v.x) < 1.2 && v.y > -1.1;
-      tag.style.display = vis ? '' : 'none';
+      tag.style.display = vis ? '' : 'none'; it.at = null;
       if (vis) {
         const dist = camera.position.distanceTo(it.anchor);
         // a label whose building is above the frame stays pinned at the top edge
-        const half = (tag.offsetWidth || 80) / 2 + 4;
+        const tw = tag.offsetWidth || 80, half = tw / 2 + 4;
         const sx = Math.min(w - half, Math.max(half, ((v.x + 1) / 2) * w)), sy = Math.max(34, ((1 - v.y) / 2) * h);
-        tag.style.transform = `translate(-50%,-100%) translate(${sx}px,${sy}px)`;
+        it.at = { x: sx, y: sy, w: tw, h: tag.offsetHeight || 26, first: it.p.id === 'tower' };
         if (frameNo % 8 === 0) it.hidden = behind(it);
         tag.classList.toggle('behind', !!it.hidden && it.p.id !== lit);
         tag.style.zIndex = String(10000 - Math.round(dist));
         tag.classList.toggle('lit', it.p.id === lit);
       }
     }
+    // labels that would cover each other step apart (app.js spread), gliding there so nothing jumps
+    const seen = items.filter((it) => it.at), up = spread ? spread(seen.map((it) => it.at)) : seen.map(() => 0);
+    seen.forEach((it, i) => {
+      it.up = it.up == null || frameNo === 1 ? up[i] : it.up + (up[i] - it.up) * kk;
+      const tag = tags.get(it.p.id); tag.style.setProperty('--lift', `${it.up.toFixed(1)}px`);
+      tag.style.transform = `translate(-50%,-100%) translate(${it.at.x}px,${it.at.y - it.up}px)`;
+    });
     renderer.render(scene, camera);
   }
   const api = {

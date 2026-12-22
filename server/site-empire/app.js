@@ -74,7 +74,7 @@
   function flat(why) {
     if (!tour) return;
     tour.classList.remove('ready'); tour.classList.add('flat'); waitingTap = null; city = null;
-    var l = tour.querySelector('.tourlabels'); if (stillLabels && l && !l.querySelector('.st')) l.innerHTML = stillLabels;
+    var l = tour.querySelector('.tourlabels'); if (stillLabels && l && !l.querySelector('.st')) { l.innerHTML = stillLabels; if (tour.open) fitStill(); }
     if (window.console && why) console.warn('tour 3d:', why);
   }
   var stillLabels = tour ? tour.querySelector('.tourlabels').innerHTML : '';
@@ -101,6 +101,29 @@
     var a = w / h, seen = Math.tan((w < 640 ? 26 : 21) * Math.PI / 180) * (a < 1 ? Math.pow(1 / a, 0.6) : 1);
     var tall = a < 1, shot = tall ? Math.tan(26 * Math.PI / 180) * Math.pow(1 / 0.54, 0.6) : Math.tan(21 * Math.PI / 180);
     s.classList.toggle('tall', tall); s.style.setProperty('--k', (shot / seen).toFixed(4));
+    spreadStill();
+  }
+  // Labels never cover each other: the ones in front stay on their building, one behind rises on a longer stem until
+  // it is clear. boxes: [{ x (middle), y (bottom), w, h, first }] -> how far up each goes, in pixels. The live city uses it too.
+  function spread(boxes) {
+    var up = boxes.map(function () { return 0; }), placed = [];
+    boxes.map(function (b, i) { return i; }).sort(function (a, b) { return (boxes[b].first ? 1 : 0) - (boxes[a].first ? 1 : 0) || boxes[b].y - boxes[a].y; }).forEach(function (i) {
+      var b = boxes[i];
+      for (var n = 0; n < boxes.length; n++) {
+        var bottom = b.y - up[i], hit = null;
+        placed.forEach(function (p) { if (Math.abs(p.x - b.x) < (p.w + b.w) / 2 + 3 && bottom > p.top - 3 && bottom - b.h < p.bottom + 3) hit = p; });
+        if (!hit) break;
+        up[i] = b.y - hit.top + 4;
+      }
+      placed.push({ x: b.x, w: b.w, top: b.y - up[i] - b.h, bottom: b.y - up[i] });
+    });
+    return up;
+  }
+  function spreadStill() {
+    var l = [].slice.call(tour.querySelectorAll('.tlabel.st')); if (!l.length) return;
+    l.forEach(function (a) { a.style.removeProperty('--lift'); });
+    var up = spread(l.map(function (a) { var r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom, w: r.width, h: r.height, first: a.classList.contains('main') }; }));
+    l.forEach(function (a, i) { a.style.setProperty('--lift', up[i].toFixed(1) + 'px'); });
   }
   function startCity() {
     if (city) { city.play(); return; }
@@ -110,7 +133,7 @@
     var m = getModules();
     if (!smooth(m)) { loading = false; flat('no module support'); return; }
     m.then(function (mod) {
-      return mod.start({ canvas: tour.querySelector('.tour3d'), labels: tour.querySelector('.tourlabels'), onError: flat });
+      return mod.start({ canvas: tour.querySelector('.tour3d'), labels: tour.querySelector('.tourlabels'), spread: spread, onError: flat });
     }).then(function (c) {
       if (tour.classList.contains('flat')) return;
       if (!c) { flat('renderer failed'); return; }
@@ -127,6 +150,7 @@
     if (!tour) return;
     if (tour.showModal) { if (!tour.open) tour.showModal(); } else tour.setAttribute('open', '');
     fitStill();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStill); // the lettering changes how wide a label is
     setHash('#tour'); // so Back from a page returns to the map
     // The picture is on the screen before the 3D work starts (3 s at most on a slow line).
     var begun = false, begin = function () { if (begun) return; begun = true; requestAnimationFrame(function () { setTimeout(function () { if (tour.open) startCity(); }, 0); }); };
