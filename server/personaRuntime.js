@@ -418,7 +418,7 @@ const PERSONA_EXTRA_TOOLS = {
  - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key.`,
 };
 
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./blessedShop').BLESSED_SHOP_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./blessedShop').SELLING_FACTS + '\n' + require('./blessedShop').CHECK_FIRST + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./blessedShop').BLESSED_SHOP_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.woke = require('./wokeTheory').THEORY_TOOLS + `\n - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
@@ -565,6 +565,7 @@ function araToolsFor(groups) {
   const g = require('./araToolGroups');
   const core = ARA_TOOLS.replace(section(FIRM[0], TRADING[1]), '');
   return [core, lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES, false), require('./transcribe').TRANSCRIBE_TOOLS, require('./briefIntent').TOOL, require('./araScene').TOOLS,
+    require('./secondBrain').RULE, require('./blessedShop').SELLING_FACTS, require('./blessedShop').CHECK_FIRST,
     require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS, require('./jobLessons').TOOLS,
     require('./openThreads').OPEN_THREADS_TOOLS, require('./ownerProfile').SET_RULE_TOOLS, require('./moneyWatch').MONEY_TOOLS, require('./chatHistory').CHAT_HISTORY_TOOLS,
     ...groups.map(araGroupText), g.index(groups)].filter(Boolean).join('\n');
@@ -733,7 +734,7 @@ async function meanwhile(persona, sink) {
   const added = require('./araDesk').takeNotes(sink.passed.id);
   const since = await query('SELECT role, content FROM tg_messages WHERE persona = $1 AND ts > $2 ORDER BY ts DESC, id DESC LIMIT 8', [persona, sink.passed.at + 1500]).then((r) => (r.rows || []).reverse()).catch(() => []);
   const said = since.filter((m) => !/^\s*\[(SENT ON YOUR OWN|YOU SENT THIS)/.test(m.content)).map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'You'}: ${String(m.content).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
-  return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
+  return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back. HIS NEWEST WORD WINS: if anything he said since changes or takes back what this was about, your answer follows that, and if you already passed the old version on or started it, send the correction now with its tag.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
 }
 
 const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE']);
@@ -1192,6 +1193,18 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     if (!tags.every((t) => t.name === 'TOOLS')) sink.rounds = (sink.rounds || 0) + 1;
     if (!sink.passed && require('./araDesk').needsDoing(tags.map((t) => t.name), sink.rounds || 1)) await sink.onDoing();
   }
+  // What he said while this was going on counts BEFORE it acts, not after (owner, 2026-12-22: he took back "no Stripe" and 45 seconds
+  // later the work in the background still ordered it).
+  if (sink && sink.passed && depth === 0 && tags.some((t) => !t.name.startsWith('TOOLS'))) {
+    const hold = await require('./araDesk').changed(sink.passed.id, asked, tags.map((t) => `[${t.name}${t.arg ? `: ${String(t.arg).slice(0, 700)}` : ''}]`).join('\n'));
+    if (hold) return hold;
+  }
+  // Something he said is wrong and she is about to act on it: she says so first (server/secondBrain.js).
+  if (persona === 'ara' && depth === 0 && sink && !sink.replay && !sink.factChecked && asked && tags.some((t) => require('./secondBrain').ACTS.has(t.name))) {
+    sink.factChecked = true;
+    const wrong = await require('./secondBrain').check({ asked, convo, tags });
+    if (wrong) return wrong;
+  }
   if (!(sink && sink.group)) {
     const got = (await Promise.all(tags.map(one))).filter(Boolean).join('\n\n');
     if (depth === 0 && sink && sink.onDoing) { if (sink.passed) { require('./araDesk').did(sink.passed.id, `${sink.early || ''}\n\n${got}`); sink.early = ''; } else sink.early = `${sink.early || ''}\n\n${got}`; }
@@ -1456,7 +1469,7 @@ function talkingTo(id, from, message = '') {
   const fromName = (ROSTER[from] && ROSTER[from].name) || 'a teammate';
   if (require('./groupChat').hisWords(message)) return `[WHO YOU'RE TALKING TO — ${fromName} is passing on Mr. Burrus's own question to you (in the team's group chat or for him). Answer HIM directly — "you" is Mr. Burrus — not ${fromName}.]`;
   const pro = id === 'ara' ? ' Keep it professional: no flirting, no pet names, no emotion cues with a teammate.' : '';
-  return `${pro ? `[${pro.trim()}] ` : ''}[WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.${from === 'ara' && require('./execTeam').enabled() ? ' A.R.A. runs the team: what she asks for is an order. Give her the finished work, or say straight what stops it and what you need; never "I will" with nothing done.' : ''}]`;
+  return `${pro ? `[${pro.trim()}] ` : ''}[IF WHAT THEY PASS ON CAN'T WORK the way it says (it has a service doing something it doesn't do), say that first, with what does work. Never just confirm it or build it.] [WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.${from === 'ara' && require('./execTeam').enabled() ? ' A.R.A. runs the team: what she asks for is an order. Give her the finished work, or say straight what stops it and what you need; never "I will" with nothing done.' : ''}]`;
 }
 
 // Every hand-off is a job owned by the persona doing the work, "<from> → <task>": received, each

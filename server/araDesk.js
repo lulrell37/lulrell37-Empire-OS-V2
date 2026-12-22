@@ -24,7 +24,7 @@ const turns = new Map(); // id -> { what, startedAt }
 let seq = 0;
 function begin(text, now = Date.now()) {
   const id = ++seq;
-  turns.set(id, { id, what: short(text), startedAt: now, doing: false, notes: [], did: [] });
+  turns.set(id, { id, what: short(text), startedAt: now, doing: false, notes: [], did: [], said: [] });
   return id;
 }
 const recent = []; // what finished in the last 20 minutes, with what it did
@@ -35,6 +35,16 @@ function did(id, out) {
   const t = turns.get(id); if (!t) return;
   for (const x of String(out || '').split(/\n\n+/)) { const s = x.replace(/\s+/g, ' ').trim(); if (s && !/^\[/.test(s)) t.did.push(s.length > 420 ? `${s.slice(0, 419)}…` : s); }
   t.did = t.did.slice(-12);
+}
+// He kept talking while it worked. Before it acts: does anything he said since change it? One Haiku call, only when he did say
+// something; no answer = treated as a change, which costs one more round and never a wrong order. '' = carry on.
+const CHANGE_SYSTEM = `An assistant is part way through something Mr. Burrus asked for, and he has said more since. Judge by meaning. CHANGES: something he said since takes back, corrects, narrows, adds to, pauses or stops what he asked for or what the assistant is about to do, or makes part of it wrong. SAME: what he said since is about something else, or only a comment, thanks or a question that changes nothing. Answer with one word: CHANGES or SAME.`;
+async function changed(id, asked, about) {
+  const t = turns.get(id); if (!t || !t.said.length) return '';
+  const said = t.said.splice(0), l = said.map((x) => `"${short(x, 600)}"`).join('\n');
+  const v = await ((deps && deps.choose) || require('./intentJudge').choose)('he changed it', CHANGE_SYSTEM, `HE ASKED: "${short(asked || t.what, 1500)}"\nHE SAID SINCE:\n${l}\nABOUT TO RUN:\n${String(about).slice(0, 3000)}`, ['CHANGES', 'SAME'], { fallback: 'CHANGES' });
+  if (v === 'SAME') return '';
+  return `[HOLD: NOTHING IN THAT REPLY RAN. Mr. Burrus said this after he asked, and his newest word wins:\n${l}\nDecide again with it. Still right = send the same tags again now. Changed = send what fits what he says now. Taken back = send nothing for that part and tell him so in a few words. If an older version was already passed on or started, send the correction.]`;
 }
 const trail = (t) => (t.did.length ? `\n"${t.what}", so far:\n${t.did.map((x) => `- ${x}`).join('\n')}` : '');
 // '' when nothing of hers is running or just ran
@@ -98,6 +108,7 @@ const BOOT = `${Date.now()}`;
 // Returns the turn's own result, or { text: "I'm on it…", passed: id } the moment it became work.
 async function converse({ text, turn, late, doingNow = false, savedAsk = false }) {
   const busy = others(0);
+  if (!savedAsk && !doingNow) for (const t of busy) t.said.push(String(text)); // what is already running hears it before it acts
   const id = begin(text), me = turns.get(id);
   let pass; const passed = new Promise((r) => { pass = r; });
   const onDoing = () => {
@@ -172,4 +183,4 @@ async function sheBuilds(asked) {
 // Her tag names → workers.tag with owner 'ara'.
 const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
-module.exports = { did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };
+module.exports = { changed, did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };
