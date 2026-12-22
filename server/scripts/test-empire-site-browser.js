@@ -9,6 +9,15 @@ if (!chrome) { console.log('no Chrome on this machine'); process.exit(77); }
 const WebSocket = require('ws'), express = require('express'), N = require('../newsletter'), site = require('../routes/empireSite');
 let answer = null; N.subscribe = async (e) => { if (answer === 'down') throw new Error('test: down'); return { email: e, token: 'a'.repeat(40), isNew: false }; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Every line of text and every picture in the page's own part: which ones sit on each other, leave the screen or get cut off (job #522).
+const CLASHES = `const out=[], B=[]; scrollTo(0,0); const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
+  for(let n;(n=w.nextNode());){ if(!n.data.trim()||!n.parentElement.getClientRects().length) continue; const r=document.createRange(); r.selectNodeContents(n); const lines=[]; for(const q of r.getClientRects()){ const l=lines[lines.length-1]; if(l&&Math.abs(l.top-q.top)<2) l.right=Math.max(l.right,q.right); else if(q.width>1) lines.push({left:q.left,right:q.right,top:q.top,h:q.height}); }
+    for(const l of lines){ const b={what:n.data.trim().slice(0,30),l:l.left,r:l.right,t:l.top+l.h*.2,b:l.top+l.h*.8,n}; B.push(b); if(b.l<-1||b.r>document.documentElement.clientWidth+1) out.push(b.what+' leaves the screen');
+      for(let p=n.parentElement;p&&p.tagName!=='BODY';p=p.parentElement){ const c=getComputedStyle(p), q=p.getBoundingClientRect(), box=c.overflow!=='visible'||c.borderTopWidth!=='0px'||p.matches('.cta,.door,.dream'); if(box&&(b.l<q.left-1||b.r>q.right+1||b.t<q.top-1||b.b>q.bottom+1)) out.push(b.what+' is outside its box'); } } }
+  for(const i of document.querySelectorAll('main img')){ const q=i.getBoundingClientRect(); if(q.width) B.push({what:'picture '+i.getAttribute('src'),l:q.left,r:q.right,t:q.top,b:q.bottom}); }
+  for(const e of document.querySelectorAll('main .cta')){ const q=e.getBoundingClientRect(); B.push({what:'button '+e.textContent,l:q.left,r:q.right,t:q.top,b:q.bottom,e}); }
+  for(let i=0;i<B.length;i++) for(let j=i+1;j<B.length;j++){ const a=B[i],b=B[j]; if((b.e&&a.n&&b.e.contains(a.n))||(a.e&&b.n&&a.e.contains(b.n))) continue; if(Math.min(a.r,b.r)-Math.max(a.l,b.l)>1&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>1) out.push(a.what+' x '+b.what); }
+  if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1) out.push('the page scrolls sideways'); return [B.length,out]`;
 const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`waited ${ms} ms for: ${what}`); await wait(60); } };
 (async () => {
   try { await site.ensureMedia('VAHEPYT6tjw.mp4'); } catch (e) { console.log(`the site's media can't be fetched here (${e.message})`); process.exit(77); }
@@ -93,6 +102,27 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
         assert.deepStrictEqual(hit, [13, []], `store at ${W}: nothing overlaps`);
       }
       await g.size(w, h);
+      // Empire HQ, Empire Digital, Miscellaneous: nothing on anything else at any width, no video, every button works, the yellow is readable
+      for (const f of ['empire-hq.html', 'empire-digital.html', 'miscellaneous.html', 'opportunity.html']) {
+        await g.go(f); await g.run(`for(const i of document.images) i.loading='eager'; await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))`);
+        for (const W of w < 700 ? [320, 360, 375, 390, 414, 430, 600, 699] : [701, 768, 861, 1024, 1366, 1440, 1920, 2560]) {
+          await g.size(W, h); await wait(120); const [n, bad] = await g.run(CLASHES);
+          assert.ok(n >= 4, `${f} has text`); assert.deepStrictEqual(bad, [], `${f} at ${W}: nothing overlaps or is cut off`);
+          assert.strictEqual(await g.run(`return document.querySelectorAll('main video, main iframe').length`), 0, `${f}: no video`);
+          const end = await g.run(`scrollTo({top:1e6,behavior:'instant'}); const q=document.querySelector('footer').getBoundingClientRect(), m=document.querySelector('main').getBoundingClientRect(); return [Math.round(q.bottom-innerHeight),Math.round(q.top-m.bottom)]`);
+          assert.ok(Math.abs(end[0]) <= 1 && Math.abs(end[1]) <= 1, `${f} at ${W}: scrolls down to the footer with no gap (${end})`);
+        }
+        await g.size(w, h);
+      }
+      await g.go('empire-hq.html'); assert.ok((await g.run(`document.querySelector('.bizend').style.marginTop='-300px'; ${CLASHES}`))[1].length > 0, 'the overlap check does catch an overlap');
+      await g.go('empire-hq.html'); await g.tapOn('.door[href="empire-digital.html"] h2'); await g.landed('/empire-digital.html');
+      const formOpens = async (sel, title) => { await g.tapOn(sel); assert.strictEqual(await until(() => g.run(`const d=document.getElementById('formdlg'); return d.open&&d.querySelector('.ftitle').textContent`), 3000, `${sel} opens the form`), title); await g.run(`document.getElementById('formdlg').close()`); };
+      await formOpens('.bizhero .cta', 'Empire Digital: find my leaks'); await formOpens('.bizend .cta', 'Empire Digital: contact me');
+      await g.tapOn('.cta.plain'); await until(() => g.run(`const t=document.querySelector('#how .eyebrow').getBoundingClientRect().top; return t>document.querySelector('header.top').getBoundingClientRect().bottom && t<innerHeight*.6`), 4000, 'How it works, clear of the header');
+      await g.go('empire-hq.html'); await g.tapOn('.door[href="miscellaneous.html"] .cta'); await g.landed('/miscellaneous.html'); await formOpens('.bizend .cta', 'Miscellaneous: my idea');
+      const contrast = await g.run(`const lum=c=>{const v=c.match(/[\\d.]+/g).slice(0,3).map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]}; const a=lum(getComputedStyle(document.querySelector('.dream .mine')).color), b=lum(getComputedStyle(document.querySelector('.dream')).backgroundColor); return (a+.05)/(b+.05)`);
+      assert.ok(contrast >= 7, `the yellow line is easy to read (${contrast})`);
+      await g.go('empire-hq.html'); await formOpens('.bizend .cta', 'Contact me');
       // the Blueprint: all four, whole on the screen, and a tap on any letter (the N and the T too) is the link
       await g.go('blueprint.html');
       const letters = await g.run(`const out=[]; for(const e of document.querySelectorAll('.bpuse')){ const link=e.closest('a'), t=e.firstChild; link.scrollIntoView({block:'center',behavior:'instant'}); const sec=link.closest('section').getBoundingClientRect(); let ok=0,n=0; for(let i=0;i<t.length;i++){ if(t.data[i]===' ') continue; n++; const r=document.createRange(); r.setStart(t,i); r.setEnd(t,i+1); const q=r.getBoundingClientRect(); const top=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2); if(top&&link.contains(top)&&q.left>=Math.max(0,sec.left)&&q.right<=Math.min(innerWidth,sec.right)&&q.bottom<=sec.bottom) ok++; } out.push([t.data,ok,n,link.protocol,link.target]); } return out`);
@@ -130,7 +160,7 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       assert.deepStrictEqual(g.errors, []);
     }
     // a finger on a building right beside another place's name opens the building, not the name (phones move a tap onto the nearest link)
-    for (const live of [false, true]) for (const [x, y, page] of [[251, 430, 'networking'], [205, 390, 'lets-do-business'], [165, 430, 'financial-literacy']]) {
+    for (const live of [false, true]) for (const [x, y, page] of [[251, 430, 'networking'], [205, 390, 'empire-hq'], [165, 430, 'financial-literacy']]) {
       const g = await open(390, 844); await g.go('#tour'); await until(() => g.run(`return document.querySelectorAll('.tlabel').length===13`), 5000, 'the map');
       if (live) { await until(() => g.run(`return document.getElementById('tourdlg').classList.contains('ready')`), 90000, 'the live city'); await wait(250); }
       const under = await g.run(`return !!document.elementFromPoint(${x},${y}).closest('a')`); if (under) { console.log(`(a name is on ${x},${y} here)`); continue; }

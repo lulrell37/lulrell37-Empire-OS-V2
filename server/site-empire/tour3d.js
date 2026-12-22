@@ -20,7 +20,7 @@ const GOLD = 0xd4af37;
 
 // The places. Lines describe what each page already has; nothing invented.
 export const PLACES = [
-  { id: 'tower', name: 'Empire Tower', href: 'lets-do-business.html', line: "Let's do business." },
+  { id: 'tower', name: 'Empire HQ', href: 'empire-hq.html', line: 'Where The Empire does business.' },
   { id: 'church', name: 'Church', href: 'church.html', line: 'Daily prayer and the weekly Bible study.' },
   { id: 'charity', name: 'Charity', href: 'charity.html', line: 'Give to the causes The Empire supports.' },
   { id: 'invest', name: 'Invest', href: 'invest.html', line: 'Invest with The Empire.' },
@@ -120,7 +120,7 @@ function build(id, k) {
       const arcade = [[-15, 0], [15, 0], [15, 14], [-15, 14]], holes = [-12, -6, 0, 6, 12].map((x) => archHole(x, 0, 4.4, 10.5, 'round'));
       k.add('stone', profileZ(arcade, 1.4, 20.7, G + 1.2, 0, holes));
       k.add('windowGlow', profileZ(arcade, 0.1, 20.05, G + 1.2));
-      sign(k, 'Empire Tower', 16, 2.2, 0, G + 13.4, 21.45);
+      sign(k, 'Empire HQ', 16, 2.2, 0, G + 13.4, 21.45);
       k.add('stone', cornice(P0, G + 17.2, 1.0, 1.4)); k.add('gold', band(offset(P0, 1.05), P0, 0.35, G + 18.6));
       const T1 = notched(32, 32, 5), T2 = notched(25, 25, 4), T3 = chamfer(18, 18, 4);
       k.add(['roofDeck', 'f_deco'], prism(T1, 93, G + 18.95)); piers(k, 'stone', T1, G + 18.95, G + 112, 4.6);

@@ -29,7 +29,7 @@ pages 2, 5, 16, 20, 25, 29 and 46-53).
   `apple-touch-icon.png` are the site icon. These few small files live here, not in the release.
 - **Charity heading**: the "t" in Resurrection is `cross-t.svg`, his cross-carrying figure traced to a
   white shape, sized off the font (`img.cross-t` in `style.css`).
-- "Let's Do Business" is `lets-do-business`; the old `let-s-do-business` address redirects there.
+- "Let's Do Business" is Empire HQ (`empire-hq`) since job #522; both old addresses redirect there.
 - A new page with `--fs2` lines or a video tile running off its section gets cut off at the section edge:
   keep `top + height` of every tile within 100%.
 
@@ -46,7 +46,7 @@ The home page's Typeform newsletter embed is Typeform's own form and sends no co
 
 **2026-12-19, job #490:** the Church page's QR code is gone (he never supplied one; the Telegram link stays, still a
 placeholder) and the Empire OS section is gone from the site. "Tour the Empire" is now a real 3D city (`tour3d.js`, Three.js
-r170 vendored in `vendor/` under its MIT licence, loaded only when the tour opens): one building per place, the Empire Tower in
+r170 vendored in `vendor/` under its MIT licence, loaded only when the tour opens): one building per place, Empire HQ's tower in
 the middle, low gold sun with soft shadows, lit windows, labels that are real links. Drag to turn, pinch or scroll to zoom, tap
 a building to fly to it, tap again or "Go inside" to open the page; `index.html#tour=church` opens on a building. To add a
 place: an entry in `PLACES` and a `case` in `build()` in `tour3d.js`, plus its chip in the list under the map in
@@ -62,7 +62,7 @@ material). `tourcity.js` is the city (street grid, kerbs, markings, crosswalks, 
 seawall, and `building()` / `fillBlock()` for the ordinary blocks: shopfronts, setbacks, rowhouses, mansards, rooftop plant).
 `tour3d.js` places the 13 landmarks (each its own architecture: Art Deco tower, Gothic church, Greek-temple invest, corner
 bank, triumphal arch…), the plaza, mall, square, park and greens, the waterfront park and piers, and runs the camera (a close-up
-looks at a building's front from whichever side keeps the Empire Tower out of the way). Never add a stock shape: model it.
+looks at a building's front from whichever side keeps Empire HQ's tower out of the way). Never add a stock shape: model it.
 
 **2026-12-22, job #517: Marketplace is switched off for now** (his call). `marketplace.html` stays, unlinked and `noindex`: no
 menu, footer, card, button or map place leads to it or names it, and `gen.py` skips it on a rebuild (`HIDDEN`). The test walks the
@@ -104,3 +104,14 @@ donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behi
   Stripe links is switched off and isn't used.
 - **Store and Remote Jobs** are flowing layouts (nothing can overlap); Remote Jobs holds the five openings on his Canva site now.
 - `node server/scripts/test-empire-site.js`, `test-empire-newsletter.js`, and in a real Chrome `test-empire-site-browser.js`.
+
+**2026-12-22, job #522 (his words on the #519 preview; over everything above that differs):**
+- **Empire HQ** is the new name of Empire Tower / "Let's Do Business" (map label, list, sign on the building, page, address
+  `empire-hq`). The building itself did not change. No video on it. It lists two services only: **Empire Digital** and
+  **Miscellaneous**. Construction, Outdoor Maintenance, Website Development, Consulting and Resume Writing are off.
+- **Empire Digital** (`empire-digital`) is his one business offer: "We find the leaks. AI fixes them." It took the place of the
+  Consulting page. **Miscellaneous** holds his business card word for word; the last line is bright yellow. Never reword it.
+- **Off the site:** Consulting, Application Assistance (resume services and the application packages) and its Testimonials. Their
+  addresses redirect to Empire Digital (`MOVED` in `routes/empireSite.js`); git history has the pages (before this job).
+- These three pages are plain flowing layouts (`.biz` in `style.css`), so text can't overlap. The browser test measures every line,
+  picture and button at 16 widths.

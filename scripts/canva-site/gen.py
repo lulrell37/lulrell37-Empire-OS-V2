@@ -27,7 +27,7 @@ FONT = {
 GFONTS = 'family=Cinzel:wght@400;700&family=Cinzel+Decorative:wght@700&family=Abril+Fatface&family=Shrikhand&family=Black+Ops+One&family=Arimo:wght@400;700&family=Be+Vietnam+Pro:wght@400;700&family=Tiro+Bangla&family=Great+Vibes&family=Playfair+Display:wght@400;700&family=Anton&family=Montserrat:wght@400;800&family=Michroma&family=Special+Elite&family=Inter:wght@400;700'
 
 # Nice names + slugs
-NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': "Let's Do Business", 'deals': 'Deals', 'marketplace': 'Marketplace',
+NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': 'Empire HQ', 'consulting': 'Empire Digital', 'Consulting': 'Empire Digital', 'deals': 'Deals', 'marketplace': 'Marketplace',
          'digital products': 'Digital Products', 'ai business': 'AI Business', 'affiliate marketing': 'Affiliate Marketing',
          'Financial terms': 'Financial Terms', 'Application assistance': 'Application Assistance', 'Life Insurance opportunity': 'Life Insurance Opportunity'}
 
@@ -35,6 +35,9 @@ NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': "Let's Do Bus
 # Pages that are written but switched off for now: nothing links to them or lists them, and
 # search engines are told to skip them (owner, 2026-12-22: the Marketplace page).
 HIDDEN = {'marketplace'}
+# Pages he took off the site (owner, 2026-12-22, job #522): never written again. Empire HQ, Empire Digital and Miscellaneous
+# were rewritten by hand here, so after a rebuild keep the repo's own empire-hq / empire-digital / miscellaneous files.
+GONE = {'application-assistance', 'testimonials'}
 
 
 def slugify(t):
@@ -52,6 +55,7 @@ for p in pages:
         slug += '-2'
     seen[name] = slug
     p['name'], p['slug'] = name, slug
+pages = [p for p in pages if p['slug'] not in GONE]
 BY_PID = {p['pid']: p for p in pages if p['pid']}
 PAGE_FOR = {}
 for p in pages:
@@ -61,20 +65,20 @@ for p in pages:
 ALIAS = {'the blueprint': 'Blueprint', 'blueprint': 'Blueprint', 'job acquisition': 'Remote Jobs', 'job\nacquisition': 'Remote Jobs',
          'donate to charity': 'Charity', 'i want to donate to charity': 'Charity', 'empire store': 'Empire Merch', 'empire\nstore': 'Empire Merch',
          'empire merchandise': 'Empire Merch', 'networking center': 'Networking', 'networking\ncenter': 'Networking', 'networking': 'Networking',
-         'financial literacy': 'Financial Literacy', 'we teach financial literacy': 'Financial Literacy', 'services': 'Consulting',
+         'financial literacy': 'Financial Literacy', 'we teach financial literacy': 'Financial Literacy', 'services': 'Empire Digital',
          'deals': 'Deals', 'gym': 'Gym', 'church': 'Church', 'discipline': 'Discipline', 'motivation': 'Motivation', 'money': 'Money',
-         'opportunity': 'Opportunity', "lets do business": "Let's Do Business", 'business': "Let's Do Business", 'heavenly father': 'Church',
+         'opportunity': 'Opportunity', "lets do business": 'Empire HQ', 'business': 'Empire HQ', 'heavenly father': 'Church',
          'i want to make  money': 'Money', 'i want to make money': 'Money', 'i want to level up mentaly': 'Motivation',
          'i want to level up my life': 'Discipline', 'i want to network': 'Networking', 'i want to start a business': 'Entrepreneurship',
-         'i want to learn about money': 'Financial Literacy', 'im looking for a service': 'Consulting', 'use the blueprint': 'Blueprint',
+         'i want to learn about money': 'Financial Literacy', 'im looking for a service': 'Empire Digital', 'use the blueprint': 'Blueprint',
          'tour the empire': 'Empire Map', 'tour': 'Empire Map', 'empire map': 'Empire Map', 'map': 'Empire Map', 'home': 'Home',
          'inspiration': 'Motivation', 'upgrade your life': 'Discipline', 'programs': 'Blueprint', 'stores': 'Empire Merch',
          'resurrection': 'Church', 'legal': 'Disclaimers', 'terms & conditions': 'Disclaimers', 'invest': 'Invest',
-         'entrepreneurship': 'Entrepreneurship', 'testimonials': 'Testimonials', 'remote jobs': 'Remote Jobs', 'consulting': 'Consulting',
+         'entrepreneurship': 'Entrepreneurship', 'remote jobs': 'Remote Jobs', 'consulting': 'Empire Digital',
          'chest': 'Chest', 'arms': 'Arms', 'back': 'Back', 'core': 'Core', 'legs': 'Legs', 'full body': 'Full body', 'boxing': 'Boxing',
          'digital products': 'Digital Products', 'ai business': 'AI Business', 'affiliate marketing': 'Affiliate Marketing',
          'digital real estate': 'Digital real estate', 'time to get rich': 'Time to Get Rich',
-         'financial terms': 'Financial Terms', 'application assistance': 'Application Assistance', 'life insurance': 'Life Insurance Opportunity',
+         'financial terms': 'Financial Terms', 'life insurance': 'Life Insurance Opportunity',
          'charity': 'Charity', 'tarell burrus': 'Home'}
 FORMS = re.compile(r'^(contact me|apply here|rsvp( here)?|reserve your seat|secure your seat|set up auto apply\??|subscribe.*|book (a )?call.*|get started)$', re.I)
 
@@ -365,11 +369,11 @@ def map_html(p):
     return f'<section class="hero-map"><div class="inner"><h1 class="display">Empire Map</h1><p class="lede">Pick where you want to go.</p><div class="cards">{cards}</div></div></section>'
 
 
-GROUPS = [('Start here', ['Home', 'Empire Map', 'Testimonials']),
+GROUPS = [('Start here', ['Home', 'Empire Map']),
           ('Mind & spirit', ['Motivation', 'Discipline', 'Church', 'Charity']),
           ('Money', ['Financial Literacy', 'Financial Terms', 'Money', 'Invest', 'Time to Get Rich', 'Time to Get Rich (Part 2)', 'Blueprint']),
-          ('Business', ["Let's Do Business", 'Entrepreneurship', 'Digital Products', 'AI Business', 'Affiliate Marketing', 'Digital real estate', 'Consulting', 'Opportunity', 'Life Insurance Opportunity', 'Networking']),
-          ('Jobs', ['Remote Jobs', 'Application Assistance']),
+          ('Business', ['Empire HQ', 'Empire Digital', 'Miscellaneous', 'Entrepreneurship', 'Digital Products', 'AI Business', 'Affiliate Marketing', 'Digital real estate', 'Opportunity', 'Life Insurance Opportunity', 'Networking']),
+          ('Jobs', ['Remote Jobs']),
           ('Gym', ['Gym', 'Chest', 'Arms', 'Back', 'Core', 'Legs', 'Full body', 'Boxing']),
           ('Shop', ['Empire Merch', 'Deals']),
           ('Legal', ['Disclaimers'])]

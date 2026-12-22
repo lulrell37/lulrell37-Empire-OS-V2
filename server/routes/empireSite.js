@@ -223,8 +223,10 @@ router.get('/', (req, res, next) => {
   if (!req.originalUrl.endsWith('/') && !req.originalUrl.includes('?')) return res.redirect(301, `${req.originalUrl}/`);
   next();
 });
-// The old "Let's Do Business" address had a stray hyphen (let-s-do-business); keep it working.
-router.get(/^\/let-s-do-business(?:\.html)?\/?$/, (req, res) => res.redirect(301, `${req.baseUrl}/lets-do-business`));
+// Addresses that are gone (job #522, owner 2026-12-22): "Let's Do Business" is Empire HQ now; Consulting, Application Assistance
+// (resume writing) and its Testimonials are off the site, and lead to the one business page, Empire Digital.
+const MOVED = { 'let-s-do-business': 'empire-hq', 'lets-do-business': 'empire-hq', consulting: 'empire-digital', 'application-assistance': 'empire-digital', testimonials: 'empire-digital' };
+router.get(/^\/([a-z-]+)(?:\.html)?\/?$/, (req, res, next) => (Object.hasOwn(MOVED, req.params[0]) ? res.redirect(301, `${req.baseUrl}/${MOVED[req.params[0]]}`) : next()));
 
 // Pages carry share tags (og:url, og:image) that must be full addresses; the HTML holds
 // __SITE__ and it is filled in here with this site's own address.

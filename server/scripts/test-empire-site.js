@@ -41,7 +41,7 @@ assert.match(charity, /Resurrec<img class="cross-t" src="cross-t.svg" alt="t">io
 assert.ok(!/Resurrec\s+ion/.test(charity), 'no gap left in Resurrection');
 const gym = fs.readFileSync(path.join(ROOT, 'gym.html'), 'utf8');
 assert.ok(!/ppush|aLWAYS/.test(gym) && gym.includes('100 push-ups') && gym.includes('Always stretch before'), 'gym typos fixed');
-assert.ok(fs.existsSync(path.join(ROOT, 'lets-do-business.html')) && !fs.existsSync(path.join(ROOT, 'let-s-do-business.html')));
+assert.ok(!fs.existsSync(path.join(ROOT, 'let-s-do-business.html')));
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
 assert.match(css, /\.brand img \{ height: (?:[7-9]\d|\d{3})px/, 'his logo is big in the header (it was 42px)');
 assert.match(css, /img\.cross-t \{[^}]*height: \.92em/, 'the cross figure is sized off the font');
@@ -136,8 +136,8 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
     const src = path.join(__dirname, '..', '..', 'scripts', 'canva-site');
     const el = (text, y) => ({ type: 'text', text, x: 100, y, w: 300, h: 50, size: 30, font: 'Inter', color: '#fff', align: 'left', bold: false, italic: false });
     const page = (idx, title, els = []) => ({ idx, title, pid: `P${idx}`, canva_page: idx + 1, sections: [{ h: 768, els }] });
-    const names = ['Marketplace', 'marketplace', 'Deals'];
-    fs.writeFileSync(path.join(dir, 'pages.json'), JSON.stringify([page(0, 'The Empire', names.map((n, i) => el(n, 150 + i * 90))), page(1, 'Menu'), page(2, 'Empire Map', names.map((n, i) => el(n, 150 + i * 90))), page(3, 'deals'), page(4, 'marketplace', [el('Empire Marketplace', 200)]), page(5, 'Something new')]));
+    const names = ['Marketplace', 'marketplace', 'Deals', 'Consulting', 'Testimonials', 'Lets do business'];
+    fs.writeFileSync(path.join(dir, 'pages.json'), JSON.stringify([page(0, 'The Empire', names.map((n, i) => el(n, 150 + i * 90))), page(1, 'Menu'), page(2, 'Empire Map', names.map((n, i) => el(n, 150 + i * 90))), page(3, 'deals'), page(4, 'marketplace', [el('Empire Marketplace', 200)]), page(5, 'Something new'), page(6, 'Lets Do Business'), page(7, 'consulting'), page(8, 'Application assistance'), page(9, 'testimonials')]));
     fs.writeFileSync(path.join(dir, 'media_plan.json'), '{}');
     for (const d of ['web', 'vid']) fs.mkdirSync(path.join(dir, d));
     for (const f of ['style.css', 'app.js']) fs.copyFileSync(path.join(src, f), path.join(dir, f));
@@ -150,6 +150,8 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
     }
     assert.ok(read('marketplace.html').includes('<meta name="robots" content="noindex">'), 'a rebuild keeps the page, unlisted');
     for (const f of ['index.html', 'menu.html', 'empire-map.html']) assert.ok(read(f).includes('href="deals.html"'), `a rebuild still links Deals on ${f}`);
+    for (const f of ['consulting', 'testimonials', 'application-assistance', 'lets-do-business']) assert.ok(!fs.existsSync(path.join(dir, 'site', `${f}.html`)), `a rebuild never writes ${f}`);
+    for (const f of ['index.html', 'menu.html', 'empire-map.html']) { assert.ok(!/(consulting|testimonials|application-assistance|lets-do-business)\.html/.test(read(f)), `a rebuild links no page he took off (${f})`); assert.ok(read(f).includes('empire-hq.html') && read(f).includes('empire-digital.html'), `a rebuild keeps the new pages (${f})`); }
     assert.ok(read('menu.html').includes('href="something-new.html"'), 'a rebuild still lists other new pages under More');
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -215,17 +217,34 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
 {
   // Job #519: the texts that were links on his own Canva site are links here (the first rebuild had dropped them).
   const want = { 'index.html': ['https://youtube.com/@realliferell', 'charity.html', 'https://x.com/TarellB01'], 'motivation.html': ['https://www.instagram.com/tarelltalks'], 'networking.html': ['1FAIpQLSeX4JwhHoPGFYGRRPpUbjpbTIynoS8DFIsZEveudhC2HXsgHA'],
-    'money.html': ['entrepreneurship.html', 'opportunity.html'], 'opportunity.html': ['remote-jobs.html', 'application-assistance.html', 'money.html'], 'lets-do-business.html': ['http://houseflippersmd.com', 'consulting.html', 'application-assistance.html'],
+    'money.html': ['entrepreneurship.html', 'opportunity.html'], 'opportunity.html': ['remote-jobs.html', 'money.html'],
     'discipline.html': ['blueprint.html', 'empire-merch.html'], 'entrepreneurship.html': ['blueprint.html', 'invest.html', '1FAIpQLSdtgNq69m1gey2RVSrF'], 'time-to-get-rich.html': ['blueprint.html', 'invest.html', 'entrepreneurship.html'],
     'remote-jobs.html': ['R1109244', 'R1132810', 'R1114969', 'R1128373', 'R1055334'], 'deals.html': ['https://amzn.to/3SkNwae'], 'charity.html': ['https://youtu.be/g44Wt2OkgfU'] };
   for (const [f, list] of Object.entries(want)) {
     const main = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/<main>[\s\S]*<\/main>/)[0], hrefs = [...main.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     for (const w of list) assert.ok(hrefs.some((h) => h.includes(w)), `${f} still links to ${w}`);
   }
-  const apply = fs.readFileSync(path.join(ROOT, 'application-assistance.html'), 'utf8');
-  for (const p of ['Silver ($49.99)', 'Gold ($99.99)', 'Platinum ($199.99)']) assert.ok(apply.includes(`data-form="Application Assistance: ${p}"`), `the ${p} package can be asked for`);
   assert.ok(!/8x2dR88d00hc7U72Rp2ZO00/.test(fs.readFileSync(path.join(ROOT, 'blueprint.html'), 'utf8')), 'the Stripe link that was switched off is not on the Blueprint page');
-  for (const [id, f] of [['agenda', 'financial-literacy.html'], ['services', 'consulting.html']]) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(h.includes(`id="${id}"`) && h.includes(`href="#${id}"`), `${f}: #${id} is there`); }
+  for (const [id, f] of [['agenda', 'financial-literacy.html'], ['how', 'empire-digital.html']]) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(h.includes(`id="${id}"`) && h.includes(`href="#${id}"`), `${f}: #${id} is there`); }
+}
+{
+  // Job #522 (owner, 2026-12-22): Empire Tower is Empire HQ, one business page (Empire Digital) plus Miscellaneous, nothing else on it.
+  const { strict } = assert, read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'), say = (h) => h.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
+  const GONE = /empire tower|consulting|r[eé]sum[eé] ?writing|rewrite your resume|application-assistance|application\s+assistance|testimonials\.html|>testimonials<|lets-do-business|let(&#x27;|'|’)?s do business/i;
+  for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|json|css)$/.test(x))) assert.ok(!GONE.test(read(f)), `${f} still says "${(read(f).match(GONE) || [])[0]}"`);
+  for (const bad of ['<a href="consulting.html">Services</a>', 'Empire Tower', "Let&#x27;s Do Business", 'Resume Writing']) assert.ok(GONE.test(bad), `caught: ${bad}`);
+  for (const ok of ['You are encouraged to consult with a licensed professional', 'Empire HQ', 'the Tower to the arch', 'business idea']) assert.ok(!GONE.test(ok), `left alone: ${ok}`);
+  for (const f of ['lets-do-business', 'consulting', 'application-assistance', 'testimonials']) assert.ok(!fs.existsSync(path.join(ROOT, `${f}.html`)), `${f} is off the site`);
+  const hq = read('empire-hq.html').match(/<main[\s\S]*<\/main>/)[0], dig = read('empire-digital.html').match(/<main[\s\S]*<\/main>/)[0], misc = read('miscellaneous.html').match(/<main[\s\S]*<\/main>/)[0];
+  strict.deepEqual([...hq.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]), ['Empire Digital', 'Miscellaneous'], 'Empire HQ lists two services');
+  strict.deepEqual([...hq.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ['empire-digital.html', 'miscellaneous.html']);
+  assert.ok(!/<video|<iframe|\.mp4|youtu/.test(hq), 'no video on Empire HQ');
+  for (const [f, n] of [['empire-hq.html', 'Empire HQ'], ['empire-digital.html', 'Empire Digital'], ['miscellaneous.html', 'Miscellaneous']]) assert.ok(read(f).includes(`<title>${n} — The Empire</title>`) && read(f).includes(`og:title" content="${n} — The Empire"`), `${f}: its title`);
+  strict.equal(say(dig.match(/<h1[\s\S]*?<\/h1>/)[0]), 'We find the leaks. AI fixes them.');
+  assert.ok(!/Architects of|Bespoke|Rigorous|Corporate|market leadership/i.test(dig), 'none of the old consulting copy');
+  strict.equal(say(misc.match(/<p class="creed">[\s\S]*?<\/p>/)[0]), 'Bring ambition to life. Go from concept to conquest. Make the impossible happen. Build what others imagine. Manipulate potential into power. Turn gold into results. Create things history remembers.', 'his card, word for word');
+  assert.ok(/<p class="creed">[\s\S]*?<\/p>\s*<p class="mine">/.test(misc), 'the yellow line comes directly below');
+  strict.equal(say(misc.match(/<p class="mine">[\s\S]*?<\/p>/)[0]), "Your dreams, my reality. Let's make it happen.");
 }
 // The mishearing must not exist anywhere in the repo.
 {
@@ -357,11 +376,12 @@ const srv = app.listen(0, async () => {
       r = await fetch(`${base}/marketplace`); assert.strictEqual(r.status, 200, 'the page file still opens by its own address');
     }
     r = await fetch(`${base}/../package.json`); assert.notStrictEqual(r.status, 200);
-    for (const old of ['let-s-do-business', 'let-s-do-business.html', 'let-s-do-business/']) {
-      r = await fetch(`${base}/${old}`, { redirect: 'manual' });
-      assert.strictEqual(r.status, 301, old); assert.strictEqual(r.headers.get('location'), '/empire/lets-do-business');
+    for (const [old, now] of [['let-s-do-business', 'empire-hq'], ['lets-do-business', 'empire-hq'], ['consulting', 'empire-digital'], ['application-assistance', 'empire-digital'], ['testimonials', 'empire-digital']]) for (const end of ['', '.html', '/']) {
+      r = await fetch(`${base}/${old}${end}`, { redirect: 'manual' });
+      assert.strictEqual(r.status, 301, old + end); assert.strictEqual(r.headers.get('location'), `/empire/${now}`);
     }
-    r = await fetch(`${base}/lets-do-business`); assert.strictEqual(r.status, 200);
+    for (const p of ['empire-hq', 'empire-digital', 'miscellaneous']) { r = await fetch(`${base}/${p}`); assert.strictEqual(r.status, 200, p); }
+    for (const p of ['constructor', '__proto__', 'nope']) { r = await fetch(`${base}/${p}`, { redirect: 'manual' }); assert.strictEqual(r.status, 404, p); }
     // A forged Host can't put markup into the page.
     const { siteUrl } = require('../routes/empireSite');
     const fake = (h, p) => ({ baseUrl: '/empire', protocol: 'http', get: (k) => ({ host: h, 'x-forwarded-proto': p })[k.toLowerCase()] });
