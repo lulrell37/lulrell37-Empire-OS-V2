@@ -23,6 +23,8 @@ export const PERSONAS={
  selene:{id:'selene',name:'S.E.L.E.N.E.',role:'Marketing',color:'#FF69B4',skin:'#c58c5f',hair:'#2a1030',hairLong:true,work:['Designing an Instagram post','Picking a music track','Sketching a logo','Reviewing the content board'],screens:['hud','timeline','docs'],jobs:['Design render','Instagram watch']}};
 // The office people (bodies, seats, the job board). J.A.R.V.I.S. is not one of them since 2026-12-17: he lives on the phone and
 // the on-screen button (main.js bJarvis), not as a person in the game; PERSONAS.jarvis stays for his chat and the phone.
+// the desk avatars (W.I.R.E., S.C.R.I.B.E., …): main.js gives each a rigged body once the animations are loaded
+export const AVATARS=[];
 export const ORDER=['atlas','talon','aisha','haven','rogue','ara','stephanie','selene'];
 export const OFFY=70.3;
 // The office is the one from look test 2 (free CC0 model packs: Kenney, KayKit, Poly Haven), moved onto the tower roof.
@@ -274,7 +276,7 @@ function talonRoom(rg,Wd,Dp,r){ const bz=-Dp/2; const dsz=inst('desk').userData.
   const pt=inst('table'); put(pt,-6.4,0,6.6); put(inst('laptop'),-6.4,.7,6.6,.4); put(inst('books'),-6.1,.72,6.8); [[-7.1,6.6,1.4],[-5.7,6.6,-1.4]].forEach(([x,z,r])=>put(inst('stool'),x,0,z,r));
   put(inst('trash'),.8,0,-1.6); put(inst('plant2'),9.1,0,-1.4);
   const AV=[['W.I.R.E.',0x7fb8ff,-6,.5,.6],['W.O.K.E.',0xd9a6ff,-3,-1.2,2.5],['S.C.R.I.B.E.',0xffd24a,1.5,0.8,-1.2],['S.C.O.U.T.',0xffb35c,4.5,5.6,3.0],['S.A.G.E.',0x9fe3ff,7.5,0,1.8],['N.O.V.A.',0xff9fd0,-1,1.8,-.4],['H.O.O.K.',0xff6b6b,8,5.2,-2.4],['P.U.L.S.E.',0x7ee0a8,-9.3,5.8,1.2]];
-  AV.forEach(([t,c,x,z,r])=>{ const f=makeFigure({shirt:'#'+c.toString(16).padStart(6,'0'),label:t,labelColor:'#'+c.toString(16).padStart(6,'0'),sub:'',big:false}); f.position.set(x,0,z); f.rotation.y=r; f.userData.setPose({moving:false,sit:false,typing:false,look:0},1); root.add(f); extras.push([x,z]); });
+  AV.forEach(([t,c,x,z,r])=>{ const f=makeFigure({shirt:'#'+c.toString(16).padStart(6,'0'),label:t,labelColor:'#'+c.toString(16).padStart(6,'0'),sub:'',big:false}); f.position.set(x,0,z); f.rotation.y=r; f.userData.setPose({moving:false,sit:false,typing:false,look:0},1); root.add(f); extras.push([x,z]); AVATARS.push([t.replace(/\./g,'').toLowerCase(),f]); });
   [[-1,2.9,4.2],[5.5,2.9,3.4],[-8,2.9,3.5]].forEach(([x,y,z])=>{const d=cyl(.5,.5,.06,glowMat,24,x,y,z); root.add(d); glowLight(x,y-.3,z,0xffd9a0,10,9);});
 }
 

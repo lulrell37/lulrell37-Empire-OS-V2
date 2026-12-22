@@ -37,7 +37,7 @@ export class Walkers {
   constructor(scene, nav, makeFigure, { y = 0, mode = 'city', spots = SPOTS } = {}) {
     this.nav = nav; this.list = []; this.y = y; this.mode = mode; this.spots = spots;
     for (const [id, w] of Object.entries(WHO)) {
-      const fig = makeFigure({ shirt: w.shirt, pants: w.pants, skin: w.skin, hair: w.hair, label: w.name, labelColor: w.color, sub: w.role, big: true });
+      const fig = makeFigure({ shirt: w.shirt, pants: w.pants, skin: w.skin, hair: w.hair, label: w.name, labelColor: w.color, sub: w.role, big: true }); fig.userData.look = { skin: w.skin, hair: w.hair };
       const P = fig.userData.P; P.hips.add(laptop(w.color)); scene.add(fig);
       const at = spots === SPOTS ? w.at : spots[id === 'scout' ? 0 : spots.length - 1], st = nav.nearest(at[0], at[1], 20) || at;
       this.list.push({ id, persona: id, name: w.name, role: w.role, app: w.app, lines: w.lines, fig, x: st[0], z: st[1], yaw: 0, path: null, wait: 2 + Math.random() * 6, mode: this.mode, y: this.y, group: fig, speed: 1.5 });

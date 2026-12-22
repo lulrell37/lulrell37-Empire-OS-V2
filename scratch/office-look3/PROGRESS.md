@@ -850,7 +850,9 @@ quickly talk or type to him. not an actual persona in game"
 
 **2026-12-22, his ok ("the rigged ones are fine, we can do all NPCs like that until we redo them, and me as well for now"):** Mr. Burrus and
 Dion now have the same rigged Create-A-SIM body the neighbours have (his and Dion's colours, Dion heavyset; `OWN_LOOK`, main.js), not the
-block figure. `?q=low` keeps them on the light copy so tests fit this machine. Still on the block figure, next: Batman x3, office personas
-without a photo body, S.C.O.U.T. / P.U.L.S.E., places' people, the stand-ins, and the street crowd. test-follow passes; test-tv and
+block figure. `?q=low` keeps them on the light copy so tests fit this machine. Same day, the rest got rigged bodies too (`rigUp`, main.js):
+T.A.L.O.N., R.O.G.U.E., the desk avatars (W.I.R.E., W.O.K.E., S.C.R.I.B.E., S.A.G.E., N.O.V.A., H.O.O.K., …), S.C.O.U.T., P.U.L.S.E.,
+Malaysia, Spock, Abraham, the clones. A body is built only once its person is drawn where he is. Still the block figure: Batman and Doom
+(their suits live on the figure), the alien, the crowd stand-ins and the street crowd. Jackie's 2 house pictures and her look: REQUESTS 0c2. test-follow passes; test-tv and
 test-social hit the test memory guard on this machine with or without the change (free memory was lower today).
 

@@ -8,7 +8,7 @@ import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE,PENT,NET,MARINA} from './world
 import {buildInterior} from './interior.js';import {furnishPenthouse,furnishGarage} from './furnish.js';import {place as placeProp} from './estateProps.js';import {contact,TOUCH,reachTo as handOn,touchReport} from './contact.js';import {Gamepad} from './gamepad.js';import {Woohoo,bedLayout,headOf} from './woohoo.js';import {STYLES} from './romance.js';import {Cake} from './cake.js';import {PENTHOUSE,PENT_GARAGE,GARAGE_BAYS,GARAGE_ELEV} from './homePlans.js';
 import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';import {Health,carComing} from './health.js';
 import {loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS} from './rigged.js';
-import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim} from './office.js';
+import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim,AVATARS} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT,setLots} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
@@ -111,6 +111,25 @@ if(anims)for(const id of RIGGED){try{await upgradeFigure(office.figs[id],id,anim
 // her mansion and lab copies get the same photo-built body as the office one (owner 2026-12-13: "why does stephanie not have her updated body type?")
 const PLACE_RIGGED=[['stephanie_home','stephanie'],['stephanie_lab','stephanie']].map(([aid,id])=>[places.byId(aid),id]).filter(([a])=>a);
 if(anims)for(const [a,id] of PLACE_RIGGED){try{await upgradeFigure(a.fig,id,anims);}catch(e){console.warn('body failed',a.id,e&&e.message);}}
+// ---- everyone else still on the block figure gets the same rigged Create-A-SIM body the neighbours have (owner, 2026-12-22: "the
+// rigged ones are fine, we can do all NPCs like that until we redo them"), in their own skin and hair colours. Anything that fails keeps
+// the figure. Batman and Doom keep their suits (cape, cowl, armour live on the figure) and the alien stays an alien until each is rebuilt. ?q=low keeps the light copies (tests).
+const GENDER={ara:'f',jarvis:'m',selene:'f',atlas:'f',stephanie:'f',haven:'f',aisha:'f',talon:'m',woke:'m',wire:'f',scout:'f',scribe:'m',hook:'m',rogue:'f',nova:'m',sage:'f',pulse:'m',
+  malaysia:'f',spock:'m',alien:'m',clone_blue:'f',clone_green:'f',abraham:'m'};
+const rigQ=[];let rigBusy=false;
+// a body is built only once its person is drawn where he is (their area, the office when he's in it…), so places he isn't in cost nothing
+const drawnNow=o=>{for(let x=o;x;x=x.parent)if(!x.visible)return false;return true;};
+function rigUp(f,key,o={}){if(!f||f.userData.rigged||f.userData.rigWanted)return;f.userData.rigWanted=1;rigQ.push([f,key,o]);}
+setInterval(()=>{if(anims&&!rigBusy&&rigQ.some(([f])=>drawnNow(f)))rigNext();},1000);
+async function rigNext(){if(rigBusy)return;rigBusy=true;for(;;){const i=rigQ.findIndex(([f])=>f.userData.dropped||f.userData.rigged||drawnNow(f));if(i<0)break;const [f,key,o]=rigQ.splice(i,1)[0];if(f.userData.rigged||f.userData.dropped)continue;
+  try{const g=o.gender||GENDER[key]||'m',colors={};if(o.skin)colors.skin=o.skin;if(o.hair)colors.hair=o.hair;
+    const b=await new SimBody(lookSpec({id:'npc-'+key,gender:g,stage:'adult',look:{...(g==='m'?{base:'deandre'}:{}),colors,body:o.body||{}}}),anims).init();
+    if(f.userData.dropped){b.dispose&&b.dispose();continue;}b.lodOnly=mobile;attachBody(f,b);}catch(e){console.warn('body failed',key,e&&e.message);}}
+  rigBusy=false;}
+if(anims){for(const id of ORDER){const f=office.figs[id],p=PERSONAS[id];if(f&&!RIGGED.includes(id))rigUp(f,id,{skin:p.skin,hair:p.hair});}
+  for(const [k,f] of AVATARS)rigUp(f,k);
+  for(const w of walkers.list)rigUp(w.fig,w.persona||w.id,w.fig.userData.look||{});
+  for(const a of (places.actors||[]))if(a.fig&&!/batman|doom|alien/.test(a.id)&&!PLACE_RIGGED.some(([pa])=>pa===a))rigUp(a.fig,a.id,a.fig.userData.look||{});}
 const _n2=scene.children.length;const residents=anims?await new Residents(scene,world.nav,anims,labelSprite,crowd.list.slice(0,5).map(c=>[c.x,c.z])).init().catch(e=>{console.warn('residents failed',e&&e.message);return null;}):null;
 // Inside a building the city isn't drawn or animated (owner, 2026-12-13: "when in building have everything unload, would that help?"):
 // in the office the street life, trees and the estates go (the downtown blocks stay, they're the view out of the glass);

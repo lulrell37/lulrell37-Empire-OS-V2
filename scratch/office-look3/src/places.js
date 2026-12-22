@@ -15,7 +15,7 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite}){
   const actors=[],tags=[],anim=[],bots=[],guards=[];let curMode='city';
   const hooks={};const shared={hooks,labelSprite,gCity,gCave,gLab,gWayne:gCity,tags,anim,bots,guards,mode:()=>curMode,
     sprite(txt,x,y,z,color='#ffd24a',s=1.1,parent=gCity){const l=labelSprite(txt,color,'',parent===gCity?s:s*1.7);l.position.set(x,y,z);parent.add(l);return l;},
-    person:o=>makeFigure(o),mkNav:(x0,z0,w,h,cell)=>new Nav(x0,z0,w,h,cell),
+    person:o=>{const f=makeFigure(o);f.userData.look={skin:o.skin,hair:o.hair};return f;},mkNav:(x0,z0,w,h,cell)=>new Nav(x0,z0,w,h,cell),
     actor(a){const grp=a.mode==='cave'?gCave:a.mode==='lab'?gLab:gCity;a.group=grp;a.persona=a.persona||a.id.replace(/_.*/,'');a.fig.position.set(a.x,0,a.z);a.fig.rotation.y=a.yaw;grp.add(a.fig);a.y=a.mode==='city'?0:LY;actors.push(a);return a;}};
   const kit=()=>new Kit(M);
   const out={M,actors,tags,bots,guards,gCity,gCave,gLab,places:{}};

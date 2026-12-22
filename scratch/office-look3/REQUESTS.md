@@ -98,6 +98,16 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
 - Upstairs: a large hallway; her bedroom is the biggest, on the RIGHT above the living room, with a door to the upper balcony.
 - Two balconies (upper and lower deck), a pool, the view. [TO DO, after the estate roads]
 - Her household (same day): Jackie, her husband Jaquan and their baby girl live there. [TO DO]
+- His 2 reference pictures (same day; kept in private-photos/, never committed: jackie-house-living.png, jackie-house-kitchen.png):
+  - Living room: a full wall of floor-to-ceiling glass in thin dark-grey frames (three big panes), looking onto a patio of grey pavers,
+    white square planters with clipped shrubs, a rock waterfall, a lawn and the road beyond. Light grey walls, light birch floor.
+    A red tufted mid-century sofa (black side panels, splayed dark legs) facing in from the glass, a red armchair, a big
+    dark-grey rug with a lighter border, a low black coffee table, a black-and-red console cabinet.
+  - Kitchen: a long run of matte black cabinets with steel bar handles and a black counter, a black sink, a red coffee maker,
+    a feature wall of pale grey long-brick tile with two wide horizontal windows over the counter; tall glass doors at the side;
+    a black-and-white organic-pattern rug on the birch floor.
+  - Jackie's look (the woman in the kitchen picture): long wavy red hair with darker roots, curvy full figure, a sleeve
+    tattoo on her right arm, black cropped tee, black leggings, black boots, red bag, gold necklace. Use as her reference.
 
 ## 0d. Dion's mansion and swimming (owner, 2026-12-22)
 
