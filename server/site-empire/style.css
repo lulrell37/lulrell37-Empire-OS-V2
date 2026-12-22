@@ -146,6 +146,17 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 .donatebtn:not(.pending):hover { filter: brightness(1.15) drop-shadow(0 0 6px rgba(212,175,55,.6)); }
 .donatebtn.pending { background: none; border: 2px dashed var(--gold); color: var(--gold); box-shadow: none; cursor: default; font-size: max(14px, calc(18 / 1366 * 100cqw)); }
 @media (max-width: 700px) { .cv > .donatebtn, .cv > .donatebtn.pending { width: auto !important; max-width: 100%; font-size: 17px; white-space: normal; } }
+/* charity: physical items, shipped to the address (a parcel and its label) */
+.give { box-sizing: border-box; max-width: 1600px; margin: 0 auto; padding: clamp(40px, 7vw, 88px) 20px; border-top: 4px solid #fff; background: radial-gradient(ellipse at top, #2a0d0b 0%, #0b0b0b 70%); }
+.givecard { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: clamp(24px, 4vw, 56px);
+  padding: clamp(24px, 4vw, 52px); border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(0,0,0,.6)); }
+.parcel { display: block; width: 60px; height: 60px; margin-bottom: 18px; fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.give h2 { font-family: 'Cinzel', serif; font-size: clamp(32px, 4.4vw, 54px); line-height: 1.1; margin: 0 0 14px; color: #fff; }
+.give p { margin: 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--text); }
+.givelabel { padding: clamp(22px, 3vw, 34px) 20px; text-align: center; border: 2px dashed var(--gold); border-radius: 10px; background: rgba(0,0,0,.45); }
+.givelabel h3 { margin: 0 0 14px; font: 700 15px 'Cinzel', serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.givelabel address { font: 700 clamp(18px, 2vw, 25px)/1.6 'Cinzel', serif; color: #fff; -webkit-user-select: all; user-select: all; }
+@media (max-width: 760px) { .givecard { grid-template-columns: 1fr; text-align: center; } .parcel { margin: 0 auto 14px; } .givelabel { padding-inline: 10px; } .givelabel address { font-size: clamp(14px, 4.6vw, 21px); } }
 .bible { padding: clamp(48px, 8vw, 96px) 20px; text-align: center; border-top: 4px solid #fff;
   background: radial-gradient(ellipse at top, #2a0d0b 0%, #0b0b0b 70%); }
 .bible .inner { max-width: 760px; margin: 0 auto; }

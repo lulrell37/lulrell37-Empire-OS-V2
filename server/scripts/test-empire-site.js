@@ -183,6 +183,25 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   if (live) assert.strictEqual(button(live).attrs.href, live, 'the button goes to the address in the setting, unchanged');
   button('https://a.co', false); // the other 38 pages have no button: app.js must still run
 }
+{
+  // Job #518 (owner, 2026-12-22): under the Donate button the Charity page asks for physical items, shipped to
+  // the address it always had; the "Money donations" / "Resurrection GoFundme" lines are gone.
+  const html = fs.readFileSync(path.join(ROOT, 'charity.html'), 'utf8');
+  const main = html.match(/<main>([\s\S]*?)<\/main>/)[1];
+  const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const OLD = /go\s?fund\s?me|(?:money|cash|monetary)\s+(?:donation|gift)|item donations/i;
+  const under = main.slice(main.indexOf('id="donate-btn"'));
+  assert.ok(under.length > 100 && !OLD.test(text(`<a ${under}`)), 'nothing under the Donate button is about money or the GoFundMe');
+  assert.ok(OLD.test('Resurrection GoFundme') && OLD.test('Money donations') && !OLD.test('Donate Items We take physical items too. Ship them'), 'the check catches the old lines only');
+  const give = main.match(/<\/section><section class="give"[\s\S]*?<\/section>/);
+  assert.ok(give && main.indexOf(give[0]) > main.indexOf('id="donate-btn"') && main.indexOf(give[0]) < main.indexOf('youtu.be/'), 'the items section sits between the Donate button and the Christmas video');
+  assert.ok(/physical items/i.test(text(give[0])) && /\bship\b/i.test(text(give[0])), 'it says physical items can be shipped');
+  const addr = [...html.matchAll(/<address>([\s\S]*?)<\/address>/g)].map((m) => m[1]);
+  assert.deepStrictEqual(addr, ['45035 Worth Ave #1001<br>California, MD 20619<br>United States'], 'his address, once, exactly as it was on the page');
+  assert.strictEqual((html.match(/Worth Ave/g) || []).length, 1, 'the old copy of the address is gone');
+  for (const rule of ['.give {', '.givecard {', '.givelabel {']) assert.ok(css.includes(rule), `style.css has ${rule}`);
+  assert.ok(/@media \(max-width: 760px\) \{ \.givecard \{ grid-template-columns: 1fr/.test(css), 'on a phone the two halves stack');
+}
 // The mishearing must not exist anywhere in the repo.
 {
   const { execSync } = require('child_process');

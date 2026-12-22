@@ -74,3 +74,7 @@ different page and stays.
 `settings.js` (his GoFundMe, given 2026-12-22), and opens it in a new tab. If that is ever emptied, or isn't a full `https://`
 address, the button reads "DONATION LINK PENDING — Mr. Burrus to provide" and can't be clicked. A Canva rebuild would drop the
 button (like every other hand edit).
+
+**Physical items (job #518, 2026-12-22):** right under the Donate button, `section.give` in `charity.html` asks for items shipped to
+the address that was already on the page (typed there once, in `<address>`; one tap selects all of it). The old "Money
+donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behind the button.
