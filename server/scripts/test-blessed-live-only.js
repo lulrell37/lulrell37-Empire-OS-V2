@@ -36,7 +36,7 @@ for (const [t, want] of [['Blessed Visionary Mark 11:24 Tee', 'shirt'], ['Blesse
   ['Blessed Visionary Mug', 'accessory'], ['Blessed Visionary Dad Hat', 'accessory'], ['Blessed Visionary Pillow Case', 'accessory'],
   ['Blessed Visionary Doves Fly Joggers', 'accessory'], ['Blessed Visionary Basic Shorts', 'accessory'], ['Blessed Visionary Hooded Blanket', 'accessory'], ['Blessed Visionary Jacket', 'accessory'], ['Blessed Visionary Mark 11:24 Candle', 'accessory']]) assert.strictEqual(k(t), want, t);
 for (const [t, want] of [['Let Freedom Ring Tee', 'shirt'], ['Candle in the Dark Tee', 'shirt'], ['Robe of Righteousness Tee Black', 'shirt'], ['My Cup Runneth Over', 'shirt'], ['In Case You Forgot', 'shirt'], ['Hoodie Season Tee', 'shirt'], ['Pencil Case', 'accessory'], ['AirPods Case', 'accessory']]) assert.strictEqual(k(`Blessed Visionary ${t}`, { tags: ['T-shirts'] }), want, t);
-for (const [t, want] of [['Black Excellence', 'Black Excellence'], ['The Black Sheep', 'The Black Sheep'], ['Grey Area', 'Grey Area'], ['Lion Navy Hoodie', 'Lion Hoodie'], ['Lion Black Tee', 'Lion']]) assert.strictEqual(S.unlisted([], [P('t', `Blessed Visionary ${t}`)])[0].sh.title, `Blessed Visionary ${want}`);
+for (const [t, want] of [['Black Excellence', 'Black Excellence'], ['The Black Sheep', 'The Black Sheep'], ['Grey Area', 'Grey Area'], ['Lion Navy Hoodie', 'Lion Hoodie'], ['Lion Black Tee', 'Lion'], ['Lion Hoodie Navy', 'Lion Hoodie'], ['Black Phone Case', 'Phone Case'], ['Lion Phone Case - Matte Black', 'Lion Phone Case'], ['Black Crewneck', 'Crewneck']]) assert.strictEqual(S.unlisted([], [P('t', `Blessed Visionary ${t}`)])[0].sh.title, `Blessed Visionary ${want}`);
 assert.strictEqual(k('Blessed Visionary Dove Logo', { tags: ['Hoodies', 'DTG'] }), 'hoodie', "a title that doesn't say: Printify's tags do");
 assert.strictEqual(k('Blessed Visionary Dove Logo', { options: [{ type: 'size', values: [{ id: 1, title: '9oz' }] }] }), 'accessory');
 
@@ -52,6 +52,11 @@ assert.deepStrictEqual([auto[0].price, auto[0].images[0], auto[0].description], 
 assert.deepStrictEqual(S.notShown(shirts, all).map((p) => p.id), ['other', 'v'], 'what could not be placed is listed for J.A.R.V.I.S.');
 
 assert.deepStrictEqual(S.productsFor(shirts.find((x) => x.key === 'doves-fly'), [P('jog', 'Blessed Visionary Doves Fly Joggers')]), [], 'joggers never join the shirt');
+// Another design or cut with a shirt's name in it gets its own card (folded in, it would hide behind the tee of its color)...
+const near = ['Mark 11:24 Mountain Tee', 'Blessed Visionary Mark 11:24 Long Sleeve', 'Blessed Visionary Basic Tank'].map((t, i) => P(`n${i}`, t));
+assert.ok(shirts.every((sh) => !S.productsFor(sh, near).length)); assert.deepStrictEqual(S.unlisted(shirts, near).map((u) => u.sh.title), near.map((p) => p.title));
+// ...while his real ones, and the gray head to come, still join theirs.
+for (const [key, t] of [['mark-11-24', 'Blessed Visionary Mark 11:24 Tee'], ['doves-fly', 'Blessed Visionary Doves Fly White Tee'], ['dove-logo', 'Blessed Visionary Dove Logo White'], ['basic-tee', 'Blessed Visionary White Basic'], ['basic-tee', 'Blessed Visionary Basic Tee Gray Head']]) assert.strictEqual(S.productsFor(shirts.find((x) => x.key === key), [P('r', t)]).length, 1, t);
 assert.deepStrictEqual(S.unlisted(shirts, [P('a', 'Blessed Visionary Lion Hoodie Black'), P('b', 'Blessed Visionary Lion Hoodie White')]).map((u) => [u.sh.title, u.prods.length]), [['Blessed Visionary Lion Hoodie', 2]]);
 // A case with a finish: both can be picked, each at its own price; a finish with one value isn't a choice.
 const fin = (names) => S.shape(P('fc', 'Mark 11:24 Mountain Case', { options: [{ type: 'size', values: [{ id: 1, title: 'iPhone 17' }] }, { name: 'Surface', type: 'surface', values: names.map((t, i) => ({ id: 10 + i, title: t })) }],

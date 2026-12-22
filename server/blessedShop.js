@@ -51,7 +51,7 @@ function isBlessed(p) {
 // clothing size (S / M / L…) = shirt, anything else = accessory.
 const KIND_WORDS = [
   ['accessory', /\b(blankets?|joggers?|sweat ?pants?|pants|shorts|leggings?|bottoms|jackets?|robes?|vests?|dress(?:es)?|skirts?|pajamas?|onesies?|swim\w*|candles?|necklaces?|bracelets?|earrings?|rings?|jewelry|towels?|slippers?|shoes|sneakers|(?:pencil|airpods?|laptop|glasses|cosmetic) ?cases?)\b/i],
-  ['hoodie', /\b(hoodies?|hooded|sweat ?shirts?|crew ?necks? sweat\w*|pullovers?|zip[- ]?ups?)\b/i],
+  ['hoodie', /\b(hoodies?|hooded|sweat ?shirts?|crew ?necks?|pullovers?|zip[- ]?ups?)\b/i],
   ['shirt', /\b(t-?shirts?|tees?|shirts?|long ?sleeves?|tank ?tops?)\b/i],
   ['case', /(?<!(?:pillow|pencil|airpods?|laptop|glasses|cosmetic)[ -]?)\bcases?\b/i],
   ['accessory', /\b(mugs?|cups?|tumblers?|bottles?|hats?|caps?|beanies?|totes?|bags?|backpacks?|stickers?|magnets?|journals?|notebooks?|posters?|canvas|pillows?|blankets?|socks|keychains?|mouse ?pads?|accessor(?:y|ies))\b/i],
@@ -222,6 +222,13 @@ function attach(shirts, sections) {
   return map;
 }
 
+// The title is this shirt's name and nothing more (colors, "tee", "cotton", the Basic Tee's "head" aside): "Mark 11:24 Mountain Tee",
+// "… Long Sleeve" or "Basic Tank" is another design or cut with its own card. Folded in, it would hide behind the tee of its color.
+function sameDesign(title, match) {
+  let left = ` ${designKey(title)} `;
+  for (const w of match) left = left.replace(norm(w).trim(), ' ');
+  return !left.replace(/\bheads?\b/g, ' ').trim();
+}
 // Printify products belonging to a shirt: its exact ids if listed, else titles holding every match word.
 // Listed ids (with the back print each carries) plus any product whose title names the shirt, so a new
 // colorway made in Printify later joins by itself. Returns [{ p, back }].
@@ -235,7 +242,7 @@ function productsFor(sh, all) {
   }
   for (const p of all) {
     // Same kind only: a "Mark 11:24 Mountain Case" or a Doves Fly hoodie is its own card, never a color of the shirt.
-    if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt') || !hasAll(p.title, sh.match)) continue;
+    if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt') || !hasAll(p.title, sh.match) || !sameDesign(p.title, sh.match)) continue;
     const back = (Array.isArray(sh.backPrint) ? sh.backPrint : []).find((c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title)) || '';
     out.set(String(p.id), { p, back });
   }
@@ -289,8 +296,10 @@ function merge(sh, prods, copy) {
 // design (their title without color / tee words) and each group is its own card, with Printify's own title and description.
 const COLOR_WORDS = /\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|heather|tee|t-?shirt|shirt|unisex|heavy|cotton|version|edition|back|front|print)\b/gi;
 const designKey = (t) => String(t || '').toLowerCase().replace(/^blessed\s+visionary\b/i, '').replace(COLOR_WORDS, ' ').replace(/[^a-z0-9:]+/g, ' ').trim();
-const cleanTitle = (t) => String(t || '').replace(/\s*[-–—|(]\s*(white|black|gr[ae]y|pink|green)\b[^)]*\)?\s*$/i, '').replace(/\s+(white|black|gr[ae]y)\s+tee$/i, '')
-  .replace(/\s+(white|black|gr[ae]y)$/i, '').replace(/\s+(?:white|black|gr[ae]y|navy|red|blue|cream)(\s+[\w-]+)$/i, (m, w) => (KIND_WORDS.some(([, re]) => re.test(w)) ? w : m)).trim(); // the card lists its colors itself
+const COLOR = '(?:matte\\s+)?(?:white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown)';
+// A card's title without the color (the card lists its colors itself): a color at the end, or right before the product word.
+const cleanTitle = (t) => String(t || '').replace(new RegExp(`[\\s,|(–—-]+${COLOR}(?:\\s+tee)?\\)?\\s*$`, 'i'), '')
+  .replace(new RegExp(`\\s+${COLOR}(\\s+(?:[\\w-]+\\s+)?[\\w-]+)$`, 'i'), (m, w) => (KIND_WORDS.some(([, re]) => { const x = w.trim().match(re); return x && x[0].length === w.trim().length; }) || /^\s+phone\s+case$/i.test(w) ? w : m)).trim();
 function unlisted(shirts, all) {
   const used = new Set();
   for (const sh of shirts) for (const { p } of productsFor(sh, all)) used.add(String(p.id));
