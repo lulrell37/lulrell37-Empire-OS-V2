@@ -59,7 +59,7 @@ export const AREAS = [
 // w: 3 highway, 2.2 avenue, 1.5 back road; `bridge` over water, `tunnel` under it (dashed)
 export const ROADS = [
   { name: 'Empire Beltway', w: 3, loop: true, pts: [[-500, -340], [-150, -570], [300, -540], [700, -360], [840, -20], [760, 420], [430, 560], [0, 580], [-330, 520], [-330, 330], [-520, 190], [-700, 40], [-740, -100]] },
-  { name: 'Empire Expressway', w: 3, pts: [[-215, -40], [-560, 10], [-900, 60], [-1180, 150], [-1340, 300], [-1400, 390]] },
+  { name: 'Airport Expressway', w: 3.4, label: true, pts: [[-215, -40], [-560, 10], [-900, 60], [-1180, 150], [-1340, 300], [-1400, 390]] },
   { name: 'Northern Highway', w: 3, pts: [[20, -215], [50, -330], [110, -560], [260, -760], [600, -980], [930, -1130], [1080, -1380], [980, -1700], [920, -1950], [900, -2200]] },
   { name: 'Hills Parkway', w: 2.2, pts: [[-205, -190], [-360, -300], [-520, -400], [-640, -470], [-700, -560], [-760, -640], [-830, -720]] },
   { name: 'Canyon Road', w: 1.5, pts: [[-1180, -720], [-1260, -560], [-1300, -430], [-1270, -250], [-1180, -120], [-1180, 150]] },
@@ -74,13 +74,16 @@ export const ROADS = [
   { name: 'Empire Bay Bridge', w: 3, bridge: true, pts: [[880, 330], [1050, 380], [1300, 420], [1550, 470], [1760, 520]] },
   { name: 'Bay Tunnel', w: 2.2, tunnel: true, pts: [[760, 420], [1000, 700], [1350, 860], [1780, 800]] },
   { name: 'Lakeshore Drive', w: 1.5, pts: [[-330, 330], [-420, 300], [-560, 290], [-780, 290], [-920, 450], [-810, 660], [-560, 680], [-380, 570], [-330, 520]] },
+  { name: 'Terminal Loop', w: 1.8, loop: true, pts: [[-1400, 390], [-1340, 350], [-1300, 400], [-1360, 450], [-1440, 440]] },
   { name: 'Airport Road', w: 2.2, pts: [[-920, 450], [-1100, 480], [-1300, 450], [-1400, 400]] },
   { name: 'Shore Road', w: 2.2, pts: [[0, 580], [100, 900], [180, 1250], [330, 1560]] },
   { name: 'Suburb Connector', w: 1.5, pts: [[0, 335], [0, 580]] },
 ];
 // commuter rail: the airport through Westgate and downtown to Eastside and the port
-export const RAIL = [ { name: 'Empire Metro', pts: [[-1400, 380], [-1150, 230], [-900, 120], [-560, 60], [-215, 0], [0, -110], [215, -120], [480, -230], [700, -250], [840, 80], [900, 400]],
+export const RAIL = [ { name: 'Empire Metro · Airport Express', pts: [[-1400, 380], [-1150, 230], [-900, 120], [-560, 60], [-215, 0], [0, -110], [215, -120], [480, -230], [700, -250], [840, 80], [900, 400]],
   stops: [[-1400, 380], [-900, 120], [-215, 0], [215, -120], [480, -230], [900, 400]] } ];
+// interchanges: where highways meet, drawn as a ring
+export const JUNCTIONS = [[-215, -40], [-700, 40], [-1340, 300]];
 export const SEA_ROUTES = [   // dashed: ferry and flight lines
   { name: 'Ferry to the Savage Land', pts: [[980, 880], [1300, 1350], [1900, 1900], [2350, 2250]] },
   { name: 'Flights', pts: [[-1400, 400], [-800, -1400], [700, -2500]], air: true },
