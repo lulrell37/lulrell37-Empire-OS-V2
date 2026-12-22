@@ -4,7 +4,7 @@ import {textureStats} from './matCache.js';
 import {SHADOWS} from './quality.js';
 import {clamp,lerp,smooth,col} from './util.js';
 import {Sky,toneMap,TM_GAIN} from './sky.js';
-import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE,PENT,NET,MARINA} from './world.js';
+import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE,PENT,NET,MARINA,RIVER,BRIDGES} from './world.js';
 import {buildInterior} from './interior.js';import {furnishPenthouse,furnishGarage} from './furnish.js';import {place as placeProp} from './estateProps.js';import {contact,TOUCH,reachTo as handOn,touchReport} from './contact.js';import {Gamepad} from './gamepad.js';import {Woohoo,bedLayout,headOf} from './woohoo.js';import {STYLES} from './romance.js';import {Cake} from './cake.js';import {PENTHOUSE,PENT_GARAGE,GARAGE_BAYS,GARAGE_ELEV} from './homePlans.js';
 import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';import {Health,carComing} from './health.js';
 import {loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS} from './rigged.js';
@@ -22,6 +22,7 @@ import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {
 import {Walkers,clipboard} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
 import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
+import {WorldMap} from './worldMap.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
@@ -991,7 +992,12 @@ $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&
   // his penthouse: walk to the tower door if he's downtown near it, else the loading screen to it
   if(!dn&&P.mode==='city'&&area==='city'&&Math.hypot(P.x-PENT.door[0],P.z-PENT.door[1])<60){status('Heading home…',2400);if(walkTo(PENT.door[0],PENT.door[1]+2.2,()=>act('pent')))return;}
   travel(dn?'dion':'home');};
-$('bPlaces').onclick=()=>{const e=$('places');e.style.display=e.style.display==='block'?'none':'block';};
+// the Places button opens the whole world on one map (owner, 2026-12-22); every place on it is a pin to tap. The list stays for the phone's Map app.
+const PLACE_ICON={tower:'🏢',studio:'🎬',home:'🏠',dion:'🏡',park:'🌳',wayne:'🦇',mansion:'🏰',chapel:'✝',latveria:'👑',city:'🏙',suburbs:'🏘',empirewood:'⛰'};
+const worldMap=new WorldMap({areas:AREAS,net:NET,river:RIVER,bridges:BRIDGES,go:id=>travel(id),
+  here:()=>P.mode==='city'?{x:P.x,z:P.z,yaw:P.yaw}:null,
+  places:Object.entries(TRAVEL).filter(([id,t])=>t.mode==='city'&&isFinite(t.x)&&!['city','suburbs','empirewood'].includes(id)).map(([id,t])=>({id,label:t.label,x:t.x,z:t.z,area:areaAt(t.x,t.z),icon:PLACE_ICON[id]}))});
+$('bPlaces').onclick=()=>{$('places').style.display='none';worldMap.toggle();};
 for(const b of document.querySelectorAll('#places button[data-go]'))b.onclick=()=>{$('places').style.display='none';travel(b.dataset.go);};
 $('bHelp').onclick=()=>$('help').style.display='block';$('hClose').onclick=()=>$('help').style.display='none';
 

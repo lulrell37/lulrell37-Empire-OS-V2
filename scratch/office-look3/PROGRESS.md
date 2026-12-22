@@ -865,3 +865,5 @@ estate roads get a resident's car now and then (spacing 320) and never a bus, de
 piers, gates, long drives, hedges), Dion's mansion, Jackie's hillside house, the other hillside homes, the country club.
 New asks queued: taxi / Uber rides and a GTA 6-style minimap (REQUESTS 0e).
 
+
+**UI on the phone (2026-12-22, his ask):** the Places button opens the whole world on one map (`src/worldMap.js`: area tints, every road from the network, the river, a pin per place to tap and go, his arrow; drag, pinch, ◎ to fit; labels never overlap). The instruction strip is gone (messages still come as toasts); the right-side controls are one slim column again (the two-column block on short screens came from 2026-12-19); the household portraits are 32 px in the bottom-left corner; on a short screen (a phone held sideways) the whole HUD is drawn at 78% (70% under 380 px tall).

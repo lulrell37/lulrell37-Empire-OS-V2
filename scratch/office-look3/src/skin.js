@@ -248,6 +248,17 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 #webfull .wb{background:rgba(10,13,20,.96)!important;border-bottom:1px solid var(--edge)!important;gap:8px!important}
 #webfull .wb button{min-height:40px;min-width:40px;border-radius:12px!important;background:rgba(255,255,255,.08)!important}
 #webfull .wb input{min-height:40px;box-sizing:border-box;border-radius:12px!important}
+/* owner, 2026-12-22: "remove the instructions from off the screen" and "why is the bar on the right so big… not a single strip down like before":
+   no hint strip (messages still come as toasts); the camera controls are one slim column on every screen, the level picker beside it on short ones */
+#hint{display:none!important}
+/* owner, 2026-12-22: "everything looks crowded": on a phone held sideways (a short screen) the whole HUD is drawn smaller, so the
+   game gets the room. Same layout, same buttons; zoom keeps taps where they're drawn. */
+@media (max-height:500px){#top,#lifePill,#needs,#sideWrap,#hhbar,#toast,#queue{zoom:.78}}
+@media (max-height:380px){#top,#lifePill,#needs,#sideWrap,#hhbar,#toast,#queue{zoom:.7}}
+#side,body #side{display:flex!important;flex-direction:column;grid-template-columns:none;border-radius:20px;padding:2px}
+#side button,#levels button{width:38px;height:38px}
+#side #zOut{margin-bottom:3px}#side #rL{margin-top:3px}
+@media (max-height:620px){#sideWrap{flex-direction:row-reverse;align-items:flex-start;gap:6px}#side button,#levels button{width:34px;height:32px}#side #zOut{margin-bottom:2px}#side #rL{margin-top:2px}}
 `;
 
 const el = document.createElement('style'); el.id = 'empire-skin'; el.textContent = CSS;

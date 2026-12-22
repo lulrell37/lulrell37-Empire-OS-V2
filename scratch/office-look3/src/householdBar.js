@@ -5,16 +5,16 @@
 // a ring in their mood's colour, the one he plays outlined in gold. A tap plays them (main.js switchPlayer: in the same place the
 // camera glides over; somewhere else, the loading screen).
 
-const CSS = `#hhbar{position:fixed;left:50%;bottom:max(8px,var(--sab,0px));transform:translateX(-50%);display:flex;gap:8px;z-index:29;padding:6px 10px 5px;border-radius:18px;
+const CSS = `#hhbar{position:fixed;left:max(8px,var(--sal,0px));bottom:max(8px,var(--sab,0px));display:flex;gap:5px;z-index:29;padding:4px 6px 3px;border-radius:14px;
 background:rgba(10,13,20,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #hhbar:empty{display:none}
-@media (max-width:1100px){body:has(#hhbar:not(:empty)) #hint{bottom:calc(max(10px,var(--sab,0px)) + 70px)}body:has(#hhbar:not(:empty)) #queue{bottom:calc(max(10px,var(--sab,0px)) + 118px)}}
-#hhbar .m{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;width:52px}
-#hhbar .f{width:46px;height:46px;border-radius:50%;background:#20283a center/cover no-repeat;border:3px solid var(--mood,#6c7a92);box-sizing:border-box;transition:transform .12s;position:relative}
+body:has(#hhbar:not(:empty)) #toast{bottom:calc(max(10px,var(--sab,0px)) + 54px)}body:has(#hhbar:not(:empty)) #queue{bottom:calc(max(10px,var(--sab,0px)) + 104px)}
+#hhbar .m{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;width:38px}
+#hhbar .f{width:32px;height:32px;border-radius:50%;background:#20283a center/cover no-repeat;border:2px solid var(--mood,#6c7a92);box-sizing:border-box;transition:transform .12s;position:relative}
 #hhbar .m.me .f{outline:2px solid #f2c94c;outline-offset:2px}
 #hhbar .m:active .f{transform:scale(.94)}
-#hhbar .m .f b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 18px system-ui;color:#fff}
-#hhbar .m span{font:700 10px/1.1 system-ui;color:#e8ecf4;text-shadow:0 1px 2px #000;white-space:nowrap;max-width:56px;overflow:hidden;text-overflow:ellipsis}
+#hhbar .m .f b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 13px system-ui;color:#fff}
+#hhbar .m span{font:700 8.5px/1.1 system-ui;color:#e8ecf4;text-shadow:0 1px 2px #000;white-space:nowrap;max-width:40px;overflow:hidden;text-overflow:ellipsis}
 #hhbar .m.away span::after{content:' ↗';opacity:.7}`;
 
 export class HouseholdBar {
