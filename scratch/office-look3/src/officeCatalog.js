@@ -1,3 +1,4 @@
+import {slim} from './slimProps.js';
 // One mixed catalog (all CC0): Poly Haven (ph), Kenney Furniture Kit (ken), KayKit Furniture Bits (kay).
 // fit: {h|w|d: meters} scales uniformly; rot: extra Y rotation (radians)
 const K='assets/kenney/', Y='assets/kaykit/', P='assets/ph/';
@@ -22,3 +23,5 @@ export const CAT={
  toilet:ken('toilet',{h:.8}), bathSink:ken('bathroomSink',{h:.92}), shower:ken('shower',{h:2.1}), bathtub:ken('bathtub',{w:1.7}),
  mirror:ken('bathroomMirror',{h:.8}), bathCab:ken('bathroomCabinet',{h:.85}), fridgeBig:ken('kitchenFridge',{h:1.9}),
  stove:ken('kitchenStove',{h:.92}), kSink:ken('kitchenSink',{h:.92}), washer:ken('washer',{h:.9})};
+// the heaviest Poly Haven props use their slim copies (slimProps.js)
+slim(CAT);

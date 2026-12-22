@@ -41,7 +41,7 @@ export async function buildOffice(scene,mobile){
   // ---------- model loading ----------
   const missing=[]; const M={};
   async function loadRaw(def){
-    if(def.type==='gltf') return shareTextures((await gltfLoader(mgr).loadAsync(def.url)).scene);
+    if(def.type==='gltf') return shareTextures((await gltfLoader(mgr).loadAsync(def.url).catch(e=>{if(!def.orig)throw e;return gltfLoader(mgr).loadAsync(def.orig);})).scene);
     const base=def.url.replace(/[^/]+$/,''), name=decodeURIComponent(def.url.split('/').pop()).replace('.obj','');
     const mats=await new MTLLoader(mgr).setPath(base).loadAsync(name+'.mtl'); mats.preload();
     return new OBJLoader(mgr).setMaterials(mats).loadAsync(def.url); }

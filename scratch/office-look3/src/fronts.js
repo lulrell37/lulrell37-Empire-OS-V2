@@ -9,6 +9,9 @@ import {SHADOWS} from './quality.js';
 import {LAND_Y} from './roadmesh.js';
 import {beachItems} from './beach.js';
 const NEAR=60,GROUND={dune_grass:26,beach_wrack:26};   // the small ground things drop to their LOD sooner
+// ...and past FAR_MAX they aren't drawn at all: a clump of dune grass 160 m off is a pixel or two on the sand, yet every clump on the
+// whole beach was drawn (247,000 triangles from the street, 2026-12-21, the lag work)
+const FAR_MAX={dune_grass:160,beach_wrack:120};
 export const GLOW={warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5]};
 // the buildings' fronts and the stands: where each stands, the way it faces, and (amenities.js) the plain rectangle he can't walk through
 export const STANDS={
@@ -57,7 +60,8 @@ export class FrontsKit{
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id],R=GROUND[id]||NEAR;
       const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');
       const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
-      const ok=!!d.near,sets={near:ok?near:[],far:ok?vis.filter(it=>!isNear(it)):vis};
+      const fm=FAR_MAX[id],inFar=it=>!fm||!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<fm;
+      const ok=!!d.near,sets={near:ok?near:[],far:(ok?vis.filter(it=>!isNear(it)):vis).filter(inFar)};
       for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
         for(const m0 of ms){const A=m0.userData.alt;for(const [m,Lm] of A?[[m0,L.filter(it=>!it.noSign)],[A,L.filter(it=>it.noSign)]]:[[m0,L]]){
           m.count=Lm.length;m.visible=Lm.length>0;Lm.forEach((it,i)=>m.setMatrixAt(i,this.T.copy(this.matrixOf(id,it)).multiply(m.userData.local)));m.instanceMatrix.needsUpdate=true;}}}}}

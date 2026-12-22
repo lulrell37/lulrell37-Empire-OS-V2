@@ -29,7 +29,7 @@ function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])
   // Kenney's pieces are OBJ + MTL (plain colours); everything else glTF
   const load=d.type==='obj'?new MTLLoader(mgr).setPath(d.url.replace(/[^/]+$/,'')).loadAsync(d.url.split('/').pop().replace(/\.obj$/,'.mtl'))
       .then(m=>{m.preload();return new OBJLoader(mgr).setMaterials(m).loadAsync(d.url);}).then(s=>({scene:s}))
-    :gltfLoader(mgr).loadAsync(d.url);
+    :gltfLoader(mgr).loadAsync(d.url).catch(e=>{if(!d.orig)throw e;console.warn('slim prop missing, using the original',key);return gltfLoader(mgr).loadAsync(d.orig);});
   return cache[ck]=load.then(g=>{const s=g.scene;
     s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,d.part?{}:d.wall?{wall:true}:{prop:true});}});
     shareTextures(s);   // one copy of each photo texture across every fixture file

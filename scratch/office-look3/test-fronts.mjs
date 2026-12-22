@@ -7,7 +7,7 @@ await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;const wait=ms=>new Promise(r=>setTimeout(r,ms));return JSON.stringify(await (async()=>{${js}})())})()`));
 let r=await J(`const F=g.fronts();F.view(-25,0);for(let i=0;i<200;i++){F.update();await wait(30);if(F.models.studio_front.near&&F.models.tower_front.far)break;}F.dirty=true;F.update();const s=F.stats();F.view(-30,70);for(let i=0;i<200;i++){F.update();await wait(30);if(Object.entries(F.models).every(([k,d])=>/restroom_park|truck/.test(k)||d.far))break;}return {counts:s.counts,studio:s.loaded.studio_front,beach:Object.fromEntries(Object.entries(F.models).map(([k,d])=>[k,!!d.far]))}`);
 console.log('  ',JSON.stringify(r));
-ok(['studio_front','tower_front','food_cart','food_truck','restroom','restroom_park'].every(k=>r.counts[k]===1),'every front and stand is placed once');
+ok(['studio_front','food_cart','food_truck','restroom','restroom_park'].every(k=>r.counts[k]===1)&&r.counts.tower_front===2,'every front and stand is placed once (the tower front twice: Empire Tower and his own tower, 2026-12-19)');
 ok(r.studio.near===1,'The Studio entrance is drawn at full detail up close');
 ok(['beach_umbrella','beach_lounger','lifeguard_tower','volleyball_net','dune_grass','beach_wrack'].every(k=>r.counts[k]>0&&r.beach[k]),'the beach has umbrellas, loungers, tower, net, grass and tide line, and they load');
 r=await J(`return {fit:g.treeFit,over:g.treeOverlaps().slice(0,5),n:g.treesPlaced().length}`);console.log('  ',JSON.stringify(r));

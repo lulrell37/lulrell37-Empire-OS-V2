@@ -1,3 +1,4 @@
+import {slim} from './slimProps.js';
 // The estates' furniture: Poly Haven models (CC0, 1k glTF), fetched by fetch-city-assets.mjs into assets/city/ph, packed by pack-city.mjs.
 // Plain data (no three.js) so the Node scripts can read it. fit: the default size in metres (h / w / d); place() can override it per copy.
 const P=n=>`assets/city/ph/${n}/${n}.gltf`,O=n=>`assets/ph/${n}/${n}.gltf`;
@@ -125,3 +126,5 @@ Object.assign(ECAT, {
 for (const k of ['gLetters', 'gEV', 'gReel', 'gPeg', 'gTyres', 'xMirR', 'xMirO', 'mkHood', 'mkShelf', 'mkUp50', 'mkUp60', 'mkUp80', 'xTowel', 'xmasWreath'])
   if (ECAT[k]) ECAT[k].wall = true;
 for (const k of KW) ECAT[k] = {url: `assets/models/interior/${k}.glb`, fit: {scale: 1}};
+// the heaviest Poly Haven props use their slim copies (slimProps.js)
+slim(ECAT);
