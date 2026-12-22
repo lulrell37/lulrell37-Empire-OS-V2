@@ -214,6 +214,7 @@ db.init()
     require('./redeploy').guardReports();
     // A J.A.R.V.I.S. turn the restart cut off: he says so on Telegram and picks it back up.
     setTimeout(() => require('./jarvisEngine').recover().catch((e) => console.error('jarvis recover failed:', e.message)), 25000);
+    setTimeout(() => require('./workers').seedLessons().catch((e) => console.error('job lessons failed:', e.message)), 240000);
     setTimeout(() => require('./workers').recover().catch((e) => console.error('workers failed: recover:', e.message)), 30000);
     setTimeout(() => require('./tradeJournal').fixBadFills().catch((e) => console.error('trade journal failed: bad-fill fix:', e.message)), 45000);
     // Persona jobs the restart cut off (clip scans, edits, transcripts, research): A.R.A. says so and each restarts once. Waits for a healthy server.

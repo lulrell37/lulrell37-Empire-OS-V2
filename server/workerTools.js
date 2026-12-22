@@ -124,10 +124,15 @@ async function logCall(id, tags, outcome) {
 }
 
 // The Confirm card, on J.A.R.V.I.S.'s bot (A.R.A.'s if his isn't set up).
-async function sendCard(c) {
+// A job A.R.A. handed over asks through her chat (owner, 2026-12-22), like everything else from it.
+async function botId(workerId) {
+  const tg = require('./telegram'), w = workerId ? await require('./workers').get(workerId).catch(() => null) : null;
+  return w && (w.askedBy === 'ara' || w.owner === 'ara') && tg.botFor('ara') && tg.botFor('ara').isConfigured() ? 'ara' : 'jarvis';
+}
+async function sendCard(c, workerId) {
   if (d().sendCard) return d().sendCard(c);
   const tg = require('./telegram');
-  const bot = tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? tg.botFor('jarvis') : tg.botFor('ara');
+  const bot = await botId(workerId) === 'ara' ? tg.botFor('ara') : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? tg.botFor('jarvis') : tg.botFor('ara');
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send the Confirm card on');
   await bot.sendMessage(tg.OWNER_ID, `${c.label}?\n\n${c.detail}`, {
     log: false,
@@ -167,7 +172,7 @@ async function run(id, text) {
       try {
         const c = await propose(id, t);
         confirms.push(c);
-        out.push(`⏳ ${t.name}: waiting on Mr. Burrus's Confirm tap (card sent on J.A.R.V.I.S.'s bot). It has NOT run.`);
+        out.push(`⏳ ${t.name}: waiting on Mr. Burrus's Confirm tap (the card is in his chat). It has NOT run.`);
       } catch (e) { out.push(`⚠️ ${t.name}: could not create the Confirm card — ${e.message}. Not run.`); }
     } else direct.push(t);
   }
@@ -193,10 +198,10 @@ async function run(id, text) {
     const fx = await pr.applyEffects(body, sink.deliver, 'jarvis', { ownerText: '' }).catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
     for (const n of [...fx.notes, ...sink.notes]) out.push(`✓ ${n}`);
     for (const w of [...fx.warnings, ...sink.warnings]) out.push(`⚠️ ${w}`);
-    for (const c of [...fx.confirms, ...sink.confirms]) { confirms.push(c); out.push(`⏳ waiting on Mr. Burrus's Confirm tap: ${c.label} (card sent on J.A.R.V.I.S.'s bot). It has NOT run.`); }
+    for (const c of [...fx.confirms, ...sink.confirms]) { confirms.push(c); out.push(`⏳ waiting on Mr. Burrus's Confirm tap: ${c.label} (the card is in his chat). It has NOT run.`); }
   }
   for (const c of confirms) {
-    try { await sendCard(c); } catch (e) {
+    try { await sendCard(c, id); } catch (e) {
       console.error(`workers failed: tool confirm card for #${id}: ${e.message}`);
       require('./loud').tellAra(`worker-tool-card-${id}`, `Job #${id} asked for something that needs your tap (${c.label}), but I couldn't send the card: ${e.message}`);
       out.push(`⚠️ the Confirm card for "${c.label}" could not be sent: ${e.message}`);
@@ -281,7 +286,7 @@ async function runConfirmed(pl) {
   const media = require('./telegramMedia');
   if (media.MEDIA_TAGS.has(pl.name)) {
     const tg = require('./telegram');
-    const bot = tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? tg.botFor('jarvis') : tg.botFor('ara');
+    const bot = await botId(pl.worker) === 'ara' ? tg.botFor('ara') : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? tg.botFor('jarvis') : tg.botFor('ara');
     const items = media.mediaFromTags([{ name: pl.name, arg: pl.arg }]);
     const failed = await media.sendMedia(bot, tg.OWNER_ID, items);
     return failed.length ? `Not sent: ${failed.join('; ')}` : `${pl.name} sent.`;

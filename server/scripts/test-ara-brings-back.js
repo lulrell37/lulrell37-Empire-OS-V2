@@ -12,17 +12,18 @@ Module._load = function (req, parent, ...rest) {
 };
 const loud = []; process.env.WORKER_TG_BOARD = 'off'; process.env.GITHUB_TOKEN = '';
 const W = require('../workers'), wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
-const told = [], voiced = [];
-const deps = (x = {}) => ({ tell: async (t, o, opt) => { told.push({ t, o: o || 'jarvis', opt }); }, voice: async (t, o) => { voiced.push(o || 'jarvis'); }, onDone: () => false, saveNote: async () => null,
+const told = [], voiced = [], kept = [];
+const deps = (x = {}) => ({ keep: async (id, t) => { kept.push({ id, t }); }, tell: async (t, o, opt) => { told.push({ t, o: o || 'jarvis', opt }); }, voice: async (t, o) => { voiced.push(o || 'jarvis'); }, onDone: () => false, saveNote: async () => null,
   deadLinks: async (t) => (/dead\.example/.test(t) ? [{ url: 'https://dead.example/page', why: '404' }] : []), code: () => new Promise(() => {}), ...x });
 const job = (o) => ({ id: '9', kind: 'code', title: 'Fix the preview', status: 'done', createdAt: Date.now() - 6e4, endedAt: Date.now(), pushed: 'worker/9 pushed', issueUrl: 'https://github.com/x/y/issues/9', result: 'DONE\nThe preview opens now: https://good.example/site', ...o });
 const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); await wait(); return { ara: told.filter((x) => x.o === 'ara'), jarvis: told.filter((x) => x.o !== 'ara') }; };
 
 (async () => {
   W._setDeps(deps()); await W.list();
-  // she asked for it: his full report in his chat, then one short text from her, with the link and the live line
+  // she asked for it: nothing in his chat, one text from her with the link and the live line; his history keeps the full report
   let r = await run(job({ askedBy: 'ara' }));
-  assert.strictEqual(r.jarvis.length, 1); assert.strictEqual(r.ara.length, 1);
+  assert.strictEqual(r.jarvis.length, 0, 'nothing in his chat'); assert.deepStrictEqual(voiced, [], 'and no voice note there'); assert.strictEqual(r.ara.length, 1);
+  assert.strictEqual(kept.length, 1); assert.strictEqual(kept[0].id, 'jarvis'); assert.match(kept[0].t, /I've finished — "Fix the preview"/);
   assert.match(r.ara[0].t, /J\.A\.R\.V\.I\.S\. finished what you had me give him: Fix the preview/); assert.match(r.ara[0].t, /https:\/\/good\.example\/site/); assert.match(r.ara[0].t, /Not yet\. Say "push" and he ships it/);
   assert.strictEqual(r.ara[0].opt.voice, true); assert.ok(r.ara[0].opt.spoken && !/https?:/.test(r.ara[0].opt.spoken), 'she says it, no web address read out'); assert.ok(!/worker|github\.com/i.test(r.ara[0].t), r.ara[0].t);
   // he ordered it from J.A.R.V.I.S. himself, or it is her own job: nothing extra
@@ -30,15 +31,26 @@ const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); awa
   // a dead link never reaches him through her
   r = await run(job({ askedBy: 'ara', result: 'DONE\nPreview: https://dead.example/page' }));
   assert.ok(!r.ara[0].t.includes('dead.example')); assert.match(r.ara[0].t, /did not open for me/);
+  // the pictures he put in Drive come from her, each with its link, also when it is research (its note and link)
+  r = await run(job({ askedBy: 'ara', uploads: { folder: 'https://drive.google.com/drive/folders/F1', title: 't', files: [{ name: 'home.png', link: 'https://drive.google.com/file/d/A1' }] } }));
+  assert.match(r.ara[0].t, /home\.png: https:\/\/drive\.google\.com\/file\/d\/A1/); assert.match(r.ara[0].t, /folders\/F1/); assert.match(r.ara[0].opt.spoken, /He put 1 file in your Drive/);
+  r = await run(job({ askedBy: 'ara', kind: 'research', result: 'Cotton is up 4% this year.', noteTitle: 'Research — Cotton', noteLink: 'https://drive.google.com/file/d/N1' }));
+  assert.strictEqual(r.jarvis.length, 0); assert.match(r.ara[0].t, /Cotton is up 4%[\s\S]*file\/d\/N1/);
+  // a job he gave J.A.R.V.I.S. himself still reports in J.A.R.V.I.S.'s chat, and single messages about a job follow the same rule
+  assert.strictEqual((await run(job({}))).jarvis.length, 1);
+  told.length = 0; await W.tellFor(job({ askedBy: 'ara' }), 'x'); await W.tellFor(job({}), 'y'); await W.tellFor(job({ owner: 'ara' }), 'z'); assert.deepStrictEqual(told.map((x) => x.o), ['ara', 'jarvis', 'ara']);
   // failed and cut off are said as such
   r = await run(job({ askedBy: 'ara', status: 'failed', pushed: '', result: 'FAILED\nThe build broke.' })); assert.match(r.ara[0].t, /^❌ J\.A\.R\.V\.I\.S\. couldn't finish/); assert.match(r.ara[0].t, /nothing from this went live/);
   r = await run(job({ askedBy: 'ara', status: 'needs_you', partial: true, noVerdict: true })); assert.match(r.ara[0].t, /cut off before he finished/); assert.ok(!/S\. finished/.test(r.ara[0].t));
   // what she still has out with him is named; others' jobs are not
-  Object.assign(W._list(), { 21: { id: '21', title: 'Donation button', status: 'running', askedBy: 'ara' }, 22: { id: '22', title: 'Something else', status: 'running' } });
-  r = await run(job({ askedBy: 'ara' })); assert.match(r.ara[0].t, /He still has "Donation button" going/); assert.ok(!/Something else/.test(r.ara[0].t));
+  Object.assign(W._list(), { 21: { id: '21', title: 'Donation button', status: 'running', askedBy: 'ara', kind: 'code', createdAt: Date.now(), percent: 50, plan: [{ name: 'Read the page', done: true }, { name: 'Wire the button', done: false }, { name: 'Test it', done: false }] }, 22: { id: '22', title: 'Something else', status: 'running' } });
+  r = await run(job({ askedBy: 'ara' })); assert.match(r.ara[0].t, /He still has "Donation button" \(50%\) going/);
+  // she can see how far along he is: percent, steps done, on now, still to do
+  const rec = await W.jobRecord(); assert.match(rec, /50%, 1 of 3 steps done\. DONE: Read the page\. ON NOW: Wire the button\. STILL TO DO: Test it/); assert.match(rec, /never say you can't see how far along/);
+  assert.match(await W.tag('ARA_JOB_STATUS', ''), /ON NOW: Wire the button/); assert.ok(!/Something else/.test(r.ara[0].t));
   for (const k of ['21', '22']) delete W._list()[k];
   // a send that fails is never silent
-  W._setDeps(deps({ tell: async (t, o) => { if (o === 'ara') throw new Error('telegram down'); } })); await W.list(); loud.length = 0; W._report(job({ askedBy: 'ara' })); await wait(); assert.strictEqual(loud.length, 1); assert.match(loud[0], /His report is in his chat/);
+  W._setDeps(deps({ tell: async (t, o) => { if (o === 'ara') throw new Error('telegram down'); } })); await W.list(); loud.length = 0; W._report(job({ askedBy: 'ara' })); await wait(); assert.strictEqual(loud.length, 1); assert.match(loud[0], /Fix the preview" is finished\. .*good\.example/s);
   // the job remembers who asked, through a real start tag
   W._setDeps(deps()); await W.list();
   await W.tag('WORKER_START', 'code | Asked by her | do the thing', { askedBy: 'ara' }).catch(() => {}); await W.tag('WORKER_START', 'code | Asked by him | do the other thing').catch(() => {});

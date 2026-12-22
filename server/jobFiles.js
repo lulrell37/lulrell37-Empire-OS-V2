@@ -18,7 +18,7 @@ const d = () => deps || (deps = {
   workers: () => require('./workers'),
   tools: () => require('./workerTools'),
   sync: () => require('./syncStore'),
-  tell: (text) => require('./workers')._tell(text),
+  tell: (text, w) => require('./workers').tellFor(w, text),
 });
 
 // A name that is only a file name: no path parts, no control characters, never hidden / empty.
@@ -106,12 +106,15 @@ function receive(req, dest) {
 const bursts = new Map(); // worker id -> { timer, files, folder, title }
 function noteHim(w, title, folder, file) {
   let b = bursts.get(String(w.id));
-  if (!b) { b = { files: 0, folder, title }; bursts.set(String(w.id), b); }
-  b.files++; b.folder = folder;
+  if (!b) { b = { files: 0, list: [], folder, title }; bursts.set(String(w.id), b); }
+  b.files++; b.folder = folder; b.list.push(file);
   if (b.timer) clearTimeout(b.timer);
   b.timer = setTimeout(async () => {
     bursts.delete(String(w.id));
-    try { await d().tell(`📁 I put ${b.files} file${b.files === 1 ? '' : 's'} in your Drive for "${b.title}".\nFolder: ${folderLink(b.folder)}`); }
+    // Each file's own link, and from A.R.A. when she handed the job over (owner, 2026-12-22: "jarvis is saying he put picture in drive but ara isn't telling that and giving me the drive links").
+    const links = b.list.slice(0, 12).map((f) => `• ${f.name}: ${f.link}`).join('\n'), more = b.list.length > 12 ? `\n…and ${b.list.length - 12} more in the folder` : '';
+    const now = (await Promise.resolve(d().workers().get(w.id)).catch(() => null)) || w, hers = now.askedBy === 'ara' && now.owner !== 'ara';
+    try { await d().tell(`📁 ${hers ? 'J.A.R.V.I.S.' : 'I'} put ${b.files} file${b.files === 1 ? '' : 's'} in your Drive for "${b.title}".\n${links}${more}\nFolder: ${folderLink(b.folder)}`, now); }
     catch (e) { console.error(`job files failed: telegram note for #${w.id}: ${e.message}`); }
   }, NOTE_MS());
   if (b.timer.unref) b.timer.unref();

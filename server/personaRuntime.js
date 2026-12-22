@@ -447,7 +447,7 @@ PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./jarvisEngine').ENGINE_MODEL_TOOL;
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./jobLessons').TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./transcribeUsage').USAGE_TOOLS;
@@ -565,7 +565,7 @@ function araToolsFor(groups) {
   const g = require('./araToolGroups');
   const core = ARA_TOOLS.replace(section(FIRM[0], TRADING[1]), '');
   return [core, lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES, false), require('./transcribe').TRANSCRIBE_TOOLS, require('./briefIntent').TOOL, require('./araScene').TOOLS,
-    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS,
+    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS, require('./jobLessons').TOOLS,
     require('./openThreads').OPEN_THREADS_TOOLS, require('./ownerProfile').SET_RULE_TOOLS, require('./moneyWatch').MONEY_TOOLS, require('./chatHistory').CHAT_HISTORY_TOOLS,
     ...groups.map(araGroupText), g.index(groups)].filter(Boolean).join('\n');
 }
@@ -715,7 +715,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 // Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
 async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START', askedBy = '' } = {}) {
   const W = require('./workers');
@@ -806,6 +806,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
       }
+      if (name === 'DOMAIN_LOOKUP' && arg) return require('./domainLookup').lookup(arg).catch((e) => { console.error(`domain lookup failed: ${e.message}`); return `DOMAIN_LOOKUP failed: ${e.message}.`; });
+      if (require('./jobLessons').NAMES.has(name) && ['ara', 'jarvis'].includes(persona)) return require('./jobLessons').tag(name, arg, { asked }).catch((e) => { console.error(`job lessons failed: ${e.message}`); return `${name} failed: ${e.message}. Nothing changed.`; });
       if (name === 'OPEN_SITE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) { // looks only, so a question may use it
         try { const r = await require('./openSite').open(arg, persona); if (sink && sink.media) sink.media.push(...r.media); return r.text; }
         catch (e) { console.error('open site failed:', e.message); return `OPEN_SITE failed: ${e.message}. Nothing was opened.`; }
@@ -1192,6 +1194,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
   }
   if (!(sink && sink.group)) {
     const got = (await Promise.all(tags.map(one))).filter(Boolean).join('\n\n');
+    if (depth === 0 && sink && sink.onDoing) { if (sink.passed) { require('./araDesk').did(sink.passed.id, `${sink.early || ''}\n\n${got}`); sink.early = ''; } else sink.early = `${sink.early || ''}\n\n${got}`; }
     return got && depth === 0 && sink && sink.passed ? `${got}\n\n${await meanwhile(persona, sink)}` : got;
   }
   // In the group chat the hand-offs go one at a time, each hearing the ones before.
@@ -1267,7 +1270,7 @@ const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVEN
 // landed somewhere other than asked, and actions waiting on the owner's tap.
 // `full` — a persona carrying out an instruction Mr. Burrus passed through
 // A.R.A. (or another persona) gets her whole write set for it.
-async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '' } = {}) {
+async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '' } = {}) {
   const notes = [];
   const warnings = [];
   const confirms = [];
@@ -1360,7 +1363,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         (/✓/.test(said) ? notes : warnings).push(said.replace(/^EXEC_MEET: ✓? ?/, ''));
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
-        runDeepResearch(arg, deliver, persona);
+        runDeepResearch(arg, deliver, persona, to);
       } else if (name === 'REDEPLOY' && persona === 'jarvis' && await require('./intentJudge').orders('redeploy', ownerText, 'redeploy the server (deploy, push it live, go live, restart the server)')) {
         // Redeploying is his job (owner, 2026-11-23: "the only thing he should do is small
         // things, pushing code, redeployment"): on his own ask, no Confirm tap. A delay so
@@ -1489,6 +1492,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
+    id === 'jarvis' ? await require('./jobLessons').block().catch(() => '') : '',
     ['jarvis', 'ara'].includes(id) ? await require('./sitePreview').block().catch(() => '') : '', // the real preview links (2026-12-22)
     id === 'ara' ? await require('./workers').jobRecord().catch(() => '') : '', // what ran comes from the record (2026-12-19)
     emotionFor(id),
@@ -1588,7 +1592,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // "done" that didn't happen.
   if (T) T.check(); // he stopped this hand-off: its writes never run
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: from === 'ara' || chain.includes('ara') ? 'ara' : '' })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');
@@ -1834,11 +1838,11 @@ async function resumeVenture(a, deliver) {
   // A venture job only exists because he tapped Yes, so a restart carries on from that, never asks again.
   return runVentureConfirmed({ persona: a.persona || 'ara', text: String(a.text || '') });
 }
-async function runDeepResearch(topic, deliver, persona = 'ara') {
+async function runDeepResearch(topic, deliver, persona = 'ara', to = '') { // to: whose chat it lands in after a restart (hers when she handed it over)
   const say = deliver.voiced || deliver;
   // Live progress (server/jobProgress.js): the research call is one long step.
   const jobs = require('./jobProgress');
-  const jid = jobs.start(persona, `Deep research: ${String(topic).slice(0, 50)}`, ['Search the web and write the brief', 'Save the note'], { kind: 'deep_research', args: { topic: String(topic).slice(0, 4000), persona }, to: persona });
+  const jid = jobs.start(persona, `Deep research: ${String(topic).slice(0, 50)}`, ['Search the web and write the brief', 'Save the note'], { kind: 'deep_research', args: { topic: String(topic).slice(0, 4000), persona, to: to || persona }, to: to || persona });
   try {
     jobs.step(jid, 'Search the web and write the brief');
     const brief = await claudeText(DR_SYSTEM, `Research this thoroughly:\n\n${String(topic).slice(0, 4000)}`, {
@@ -2100,12 +2104,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // On the phone with him in the game: answered at once (J.A.R.V.I.S. on his plain model, with every tag; a job still goes to the background).
   if (call) sys = `${sys}\n\n${CALL_BLOCK}`;
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
+  if (persona === 'ara' && !replay) { const k = require('./araDesk').knows(); if (k) sys = `${sys}\n\n${k}`; }
   if (persona === 'ara') sys = `${sys}\n\n${await require('./workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)}`; // 2026-12-19: what ran, from the record, never from memory
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   if (!replay && given == null && !resumes && !queue && !/^\[/.test(String(userText || '').trim()) && require('./personas').pureHypothetical(userText)) sys = `${sys}\n\n${require('./personas').PURE_HYPO_BLOCK}`; // 2026-12-10: a thought experiment never pulls his real ledger
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
   if (persona === 'scribe') { const rs = await require('./scribeRealStory').block().catch(() => ''); if (rs) sys = `${sys}\n\n${rs}`; } // his real life: the only source of personal facts
+  if (persona === 'jarvis') { const jl = await require('./jobLessons').block().catch(() => ''); if (jl) sys = `${sys}\n\n${jl}`; }
   { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one short question runs what was waiting.
   const AC = require('./araConfirm');
@@ -2342,7 +2348,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
-  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {

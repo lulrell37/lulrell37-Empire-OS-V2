@@ -73,7 +73,8 @@ function fakeGitHub() {
   assert.strictEqual(all.filter((w) => w.owner === 'ara').length, 3);
   assert.strictEqual(all.filter((w) => w.owner !== 'ara').length, 6);
   const aStatus = await W.tag('ARA_JOB_STATUS', '');
-  assert.match(aStatus, /group chat fix/); assert.doesNotMatch(aStatus, /his job/); noWorker(aStatus, 'her status');
+  assert.match(aStatus, /group chat fix/); const own = aStatus.split('\n\n[THE JOB RECORD')[0]; assert.doesNotMatch(own, /his job/); noWorker(own, 'her status');
+  assert.match(aStatus, /J\.A\.R\.V\.I\.S\.'s, code\) "his job/, 'and how far his are, labelled his (owner, 2026-12-22)');
   assert.match(aStatus, /shared with J\.A\.R\.V\.I\.S\./);
   const jStatus = await W.tag('WORKER_STATUS', '');
   assert.match(jStatus, /his job 1/); assert.doesNotMatch(jStatus, /group chat fix/); noWorker(jStatus, 'his status');
