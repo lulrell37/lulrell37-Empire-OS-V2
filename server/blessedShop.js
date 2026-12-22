@@ -271,7 +271,8 @@ function sameDesign(title, match) {
 }
 const colorRe = (c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/gr[ae]y/i, 'gr[ae]y')}\\b`, 'i');
 // "Black Tee Gray Head": the color right in front of "head" is the head's, whatever color the shirt is.
-const headColor = (t) => { const m = String(t || '').match(/\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|gold|purple|orange|yellow)\s+heads?\b/i); return m ? m[1].toLowerCase().replace('grey', 'gray') : ''; };
+const TWO_HEADS = /\b(pink|green|gr[ae]y)\s*(?:heads?)?\s*[&/,+-]?\s*(?!\1)(pink|green|gr[ae]y)\s+heads?\b/i; // "Green & Gray Heads": which one isn't said
+const headColor = (t) => { if (TWO_HEADS.test(String(t || ''))) return 'two'; const m = String(t || '').match(/\b(white|black|gr[ae]y|pink|green|red|blue|navy|cream|tan|brown|gold|purple|orange|yellow)\s+heads?\b/i); return m ? m[1].toLowerCase().replace('grey', 'gray') : ''; };
 // The product with only some of its colors for sale.
 function onlyColors(p, colors) {
   const off = new Set(shape(p).variants.filter((v) => !colors.includes(v.color)).map((v) => v.id));
