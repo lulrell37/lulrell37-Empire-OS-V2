@@ -171,6 +171,8 @@ app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
 // Blessed Visionary's website (server/site-blessed): public, also at the root of blessedvisionary.com.
 app.use('/blessed', require('./routes/blessedSite').router);
+// Either site while it is still on a branch: /preview/empire/<job number>/ (server/sitePreview.js).
+app.use('/preview', require('./sitePreview').router);
 // Empire City, the game and the app's home screen (routes/city.js): public page + its streamed files, from the `empire-city`
 // release; its data calls need the key.
 app.use('/city', require('./routes/city').router);
