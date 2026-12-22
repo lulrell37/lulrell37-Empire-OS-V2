@@ -1484,6 +1484,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
+    ['jarvis', 'ara'].includes(id) ? await require('./sitePreview').block().catch(() => '') : '', // the real preview links (2026-12-22)
     id === 'ara' ? await require('./workers').jobRecord().catch(() => '') : '', // what ran comes from the record (2026-12-19)
     emotionFor(id),
     id === 'ara' ? araToolsFor(require('./araToolGroups').pick(`${asked || ''}\n${message}`)) : genericTools(id),

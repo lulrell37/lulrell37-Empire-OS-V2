@@ -74,4 +74,32 @@ async function linksFor(w) {
   } catch (e) { console.error(`site preview failed: links for #${w.id}: ${e.message}`); return []; }
 }
 const HOW = () => `HIS WEBSITES BEFORE THEY ARE LIVE: a site still on a branch opens on his own server at ${base() || '<server>'}/preview/empire/<job number>/ (tarellbempire.com) and ${base() || '<server>'}/preview/blessed/<job number>/ (Blessed Visionary). That is the ONLY preview link to give him; write it whole, as a plain link he can tap. Never htmlpreview, githack, a github.com page or a link you put together from a branch name.`;
-module.exports = { router, linksFor, resolve, HOW, SITES, _setDeps: (x) => { deps = x; refs.clear(); files.clear(); held = 0; } };
+// THE LINKS THEMSELVES, in his and A.R.A.'s prompt every turn (owner, 2026-12-22: "does jarvis know about the links?"). His finished report
+// carried the link and three minutes later he told him there was none: the job list he reads never showed it. Kept in the setting so a
+// link outlives the job list (one day); a branch that is gone or already in main drops out by itself. No AI.
+const KEY = 'site_previews', KEEP = 14 * 24 * 3600e3, LOOK_MS = 60e3;
+const S = () => (deps && deps.settings) || require('./syncStore');
+const jobs = () => (deps && deps.jobs ? deps.jobs() : require('./workers').siteJobs());
+let ready = { at: 0, v: null }, looking = null;
+async function stillWaiting(x) { // on a branch and not in main; GitHub not answering = keep it
+  try { const { owner, repo } = D().repo(), c = await D().gh(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(x.branch)}`); return !(c && c.ahead_by === 0); } catch (e) { return e && e.status === 404 ? false : !/\b404\b|not found/i.test(e.message); }
+}
+async function look() {
+  const now = Date.now(); let kept = []; try { kept = JSON.parse(await S().getSetting(KEY, '[]') || '[]'); } catch { /* starts over from the job list */ }
+  kept = (Array.isArray(kept) ? kept : []).filter((x) => x && x.url && now - x.at < KEEP);
+  for (const w of await jobs()) { if (kept.some((x) => x.branch === w.branch && x.at >= (w.endedAt || 0))) continue; const l = await linksFor(w); if (!l.length) continue;
+    kept = kept.filter((x) => x.branch !== w.branch); for (const x of l) kept.push({ ...x, branch: w.branch, title: String(w.title || '').slice(0, 80), at: w.endedAt || now }); }
+  const keep = await Promise.all(kept.map(stillWaiting)); kept = kept.filter((_, i) => keep[i]).sort((a, b) => b.at - a.at).slice(0, 12);
+  await S().setSetting(KEY, JSON.stringify(kept)); return kept;
+}
+// at most `ms` of waiting; a slow look keeps going and is there for the next turn
+async function readyLinks({ ms = 4000 } = {}) {
+  if (ready.v && Date.now() - ready.at < LOOK_MS) return ready.v;
+  looking = looking || look().then((v) => { ready = { at: Date.now(), v }; return v; }).catch((e) => { console.error('site preview failed: the list of links:', e.message); return null; }).finally(() => { looking = null; });
+  const v = await Promise.race([looking, new Promise((r) => setTimeout(r, ms, null).unref())]); return v || ready.v;
+}
+async function block() {
+  const l = await readyLinks(); if (!l) return `[HIS WEBSITE PREVIEW LINKS could not be read this second. Never say there is no link: run the job status first.]`; if (!l.length) return '';
+  return `[HIS WEBSITE PREVIEW LINKS — live from the server, they open right now. When he asks for a link, a preview or to see a site, answer with these whole, as plain links he can tap, newest first; never say there is no link, never offer screenshots instead, and don't say "not merged, so no link": these open before anything is merged.]\n${l.map((x) => `- ${x.name}, "${x.title}": ${x.url}`).join('\n')}`;
+}
+module.exports = { router, readyLinks, block, linksFor, resolve, HOW, SITES, _setDeps: (x) => { deps = x; ready = { at: 0, v: null }; looking = null; refs.clear(); files.clear(); held = 0; } };

@@ -24,6 +24,17 @@ const srv = app.listen(0, async () => { try {
   assert.deepStrictEqual(await (await get('/blessed/517/api/products')).json(), { items: [{ id: 1 }], checkout: false });
   assert.deepStrictEqual(await P.linksFor({ id: '517', kind: 'code', branch: 'worker/517-remove-marketplace' }), [{ site: 'empire', name: 'the Empire site', url: 'https://his.example/preview/empire/517/' }]);
   assert.deepStrictEqual(await P.linksFor({ id: '3', kind: 'browse' }), []); assert.match(P.HOW(), /his\.example\/preview\/blessed/);
-  down = true; assert.deepStrictEqual(await P.linksFor({ id: '517', kind: 'code', branch: 'worker/517-remove-marketplace' }), []); assert.strictEqual((await get('/empire/5170/')).status, 502);
+  // his and A.R.A.'s prompt carry the links themselves, from finished jobs, and they outlive the job list
+  const kv = {}, base0 = { repo: () => ({ owner: 'o', repo: 'r' }), products: async () => [], fetch: async () => ({ status: 200, ok: true, arrayBuffer: async () => Buffer.from('x'.repeat(900)) }), settings: { getSetting: async (k, f) => kv[k] ?? f, setSetting: async (k, v) => { kv[k] = v; } } };
+  let ahead = 2, gone = false; const gh = async (p) => { if (p.includes('/compare/')) { if (gone) throw new Error('GitHub 404 Not Found'); return { ahead_by: ahead, files: [{ filename: 'server/site-empire/charity.html' }] }; } return [{ ref: 'refs/heads/worker/518-donate', object: { sha: 'abc' } }]; };
+  const job = { id: '518', kind: 'code', branch: 'worker/518-donate', title: 'Donation button', endedAt: Date.now() };
+  P._setDeps({ ...base0, gh, jobs: async () => [job] }); let bl = await P.block(); assert.match(bl, /"Donation button": https:\/\/his\.example\/preview\/empire\/518\//); assert.match(bl, /never say there is no link/);
+  P._setDeps({ ...base0, gh, jobs: async () => [] }); assert.match(await P.block(), /preview\/empire\/518/, 'still there when the job list has moved on');
+  P._setDeps({ ...base0, gh: async () => { throw new Error('GitHub 502'); }, jobs: async () => [] }); assert.match(await P.block(), /empire\/518/, 'GitHub down keeps it');
+  P._setDeps({ ...base0, gh, jobs: async () => { throw new Error('db'); } }); assert.match(await P.block(), /could not be read/);
+  ahead = 0; P._setDeps({ ...base0, gh, jobs: async () => [] }); assert.strictEqual(await P.block(), '', 'in main: nothing left to preview');
+  kv.site_previews = JSON.stringify([{ site: 'empire', name: 'x', url: 'u', branch: 'b', at: Date.now() }]); gone = true; P._setDeps({ ...base0, gh, jobs: async () => [] }); assert.strictEqual(await P.block(), '', 'branch deleted');
+  P._setDeps({ ...base0, gh: async () => { throw new Error('GitHub 502'); }, jobs: async () => [] });
+  assert.deepStrictEqual(await P.linksFor({ id: '517', kind: 'code', branch: 'worker/517-remove-marketplace' }), []); assert.strictEqual((await get('/empire/5170/')).status, 502);
   console.log('site preview: all pass'); process.exit(0);
 } catch (e) { console.error(e); process.exit(1); } });
