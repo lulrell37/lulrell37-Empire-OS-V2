@@ -125,7 +125,7 @@ body:has(#simP[style*="flex"]) #lifePill,body:has(#simP[style*="flex"]) #needs{o
 @media (min-width:900px) and (min-height:480px){#sideWrap{top:calc(max(10px,var(--sat)) + 80px)}}
 /* short screens (a phone on its side, a small tablet): two buttons across, the levels in one row, so nothing runs off the bottom */
 @media (max-height:620px){#sideWrap{gap:6px;align-items:flex-end}#side{display:grid;grid-template-columns:auto auto;border-radius:22px;padding:3px}#side button{width:42px;height:38px}
- #side #zOut,#side #rL{margin:0}#side #rL::after{display:none}#levels{flex-direction:row-reverse;padding:3px;border-radius:22px}#lvN{min-width:20px;height:24px;font-size:13px}#levels button{width:32px;height:38px}}
+ #side #zOut,#side #rL{margin:0}#side #rL::after{display:none}#levels{flex-direction:column;padding:2px;border-radius:20px}#lvN{min-width:20px;height:24px;font-size:13px}#levels button{width:34px;height:30px}}
 
 /* ---------- modal sheets: places, help */
 .sheet{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);z-index:30!important;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-sizing:border-box;
@@ -251,14 +251,18 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 /* owner, 2026-12-22: "remove the instructions from off the screen" and "why is the bar on the right so big… not a single strip down like before":
    no hint strip (messages still come as toasts); the camera controls are one slim column on every screen, the level picker beside it on short ones */
 #hint{display:none!important}
+#sideWrap,body #sideWrap{flex-direction:column!important;align-items:center!important}
 /* owner, 2026-12-22: "everything looks crowded": on a phone held sideways (a short screen) the whole HUD is drawn smaller, so the
    game gets the room. Same layout, same buttons; zoom keeps taps where they're drawn. */
-@media (max-height:500px){#top,#lifePill,#needs,#sideWrap,#hhbar,#toast,#queue{zoom:.78}}
-@media (max-height:380px){#top,#lifePill,#needs,#sideWrap,#hhbar,#toast,#queue{zoom:.7}}
+#top,#lifePill,#needs{transform-origin:top left}#sideWrap{transform-origin:top right}#hhbar,#toast,#queue{transform-origin:bottom left}
+#top{width:calc((100vw - 20px) / var(--hs,1))}
+@media (max-height:500px){:root{--hs:.78}}
+@media (max-height:380px){:root{--hs:.7}}
+#top,#lifePill,#needs,#sideWrap,#hhbar,#queue{scale:var(--hs,1)}
 #side,body #side{display:flex!important;flex-direction:column;grid-template-columns:none;border-radius:20px;padding:2px}
 #side button,#levels button{width:38px;height:38px}
 #side #zOut{margin-bottom:3px}#side #rL{margin-top:3px}
-@media (max-height:620px){#sideWrap{flex-direction:row-reverse;align-items:flex-start;gap:6px}#side button,#levels button{width:34px;height:32px}#side #zOut{margin-bottom:2px}#side #rL{margin-top:2px}}
+@media (max-height:620px){#sideWrap{gap:6px}#side button,#levels button{width:34px;height:32px}#side #zOut{margin-bottom:2px}#side #rL{margin-top:2px}}
 `;
 
 const el = document.createElement('style'); el.id = 'empire-skin'; el.textContent = CSS;
@@ -273,7 +277,24 @@ function tidy(b) {
   const lab = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join('').trim();
   if (lab && b.title !== lab && !b.dataset.keepTitle) { b.title = lab; b.setAttribute('aria-label', lab); }
 }
+// The character card and the needs panel sit just under the time-and-weather card, measured, never a fixed gap (owner, 2026-12-22:
+// "the needs things is overlapping the time and weather": on his phone that card came out taller than the gap). Zoom-aware.
+function stackLeft() {
+  const loc = document.getElementById('locCard'), pill = document.getElementById('lifePill'), needs = document.getElementById('needs');
+  if (!loc || !pill) return;
+  const z = () => 1;   // the HUD is shrunk with `scale` (transform-origin top), so its top is where it's drawn
+  const b = loc.getBoundingClientRect().bottom + 8; pill.style.top = (b / z(pill)) + 'px';
+  // the camera strip: centred down the right side, the level picker under it (owner, 2026-12-22)
+  const side = document.getElementById('sideWrap');
+  if (side) { const r = side.getBoundingClientRect(), zs = z(side), topMin = loc.getBoundingClientRect().bottom + 8;
+    side.style.top = (Math.max(topMin, (innerHeight - r.height) / 2) / zs) + 'px'; }
+  if (needs) { const pb = pill.getBoundingClientRect(); needs.style.top = ((pb.height ? pb.bottom : b) + 8) / z(needs) + 'px'; }
+}
 function setup() {
+  { let q = 0; const go = () => { if (!q) q = requestAnimationFrame(() => { q = 0; stackLeft(); }); };
+    addEventListener('resize', go); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(go) : null;
+    const watch = () => { for (const id of ['locCard', 'lifePill', 'sideWrap']) { const e = document.getElementById(id); if (e && ro && !e._stackWatched) { e._stackWatched = 1; ro.observe(e); } } go(); };
+    watch(); setInterval(watch, 2000); }
   const top = document.getElementById('top'), dock = document.getElementById('dock'); if (!top || !dock) return;
   const take = () => { for (const c of [...top.children]) if (c.tagName === 'BUTTON' && c.id !== 'bTime') dock.appendChild(c); dock.querySelectorAll('button').forEach(tidy); };
   take();
