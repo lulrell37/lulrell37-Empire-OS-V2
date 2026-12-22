@@ -229,6 +229,8 @@ function sameDesign(title, match) {
   for (const w of match) left = left.replace(norm(w).trim(), ' ');
   return !left.replace(/\bheads?\b/g, ' ').trim();
 }
+// The looks a product brings to a card: one per color, with its back print.
+const looksOf = (p, back = '') => { const s = shape(p); return !s ? [] : (s.colors.length ? s.colors : ['']).map((c) => `${String(c).toLowerCase()}|${back}`); };
 // Printify products belonging to a shirt: its exact ids if listed, else titles holding every match word.
 // Listed ids (with the back print each carries) plus any product whose title names the shirt, so a new
 // colorway made in Printify later joins by itself. Returns [{ p, back }].
@@ -240,10 +242,18 @@ function productsFor(sh, all) {
     const p = all.find((x) => String(x.id) === id);
     if (live(p)) out.set(id, { p, back: e && typeof e === 'object' && e.back ? String(e.back) : '' });
   }
-  for (const p of all) {
+  // Two products of the same color (and back print) can't share a card: the picker could only ever reach the first. The one with
+  // the plainest name is the shirt; the other gets its own card (unlisted). A listed id is his word and always joins.
+  const taken = new Set([...out.values()].flatMap(({ p, back }) => looksOf(p, back)));
+  for (const p of [...all].sort((x, y) => String(x.title || '').length - String(y.title || '').length)) {
     // Same kind only: a "Mark 11:24 Mountain Case" or a Doves Fly hoodie is its own card, never a color of the shirt.
     if (out.has(String(p.id)) || !isBlessed(p) || kindOf(p) !== (sh.kind || 'shirt') || !hasAll(p.title, sh.match) || !sameDesign(p.title, sh.match)) continue;
-    const back = (Array.isArray(sh.backPrint) ? sh.backPrint : []).find((c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(p.title)) || '';
+    const backs = Array.isArray(sh.backPrint) ? sh.backPrint : [];
+    const back = backs.find((c) => new RegExp(`\\b${String(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/gr[ae]y/i, 'gr[ae]y')}\\b`, 'i').test(p.title)) || '';
+    if (backs.length && !back && /\b(heads?|prints?)\b/i.test(p.title)) continue; // a back print he hasn't named: never sold as one of the others
+    const looks = looksOf(p, back);
+    if (looks.some((l) => taken.has(l))) continue;
+    looks.forEach((l) => taken.add(l));
     out.set(String(p.id), { p, back });
   }
   return [...out.values()];
@@ -309,7 +319,9 @@ function unlisted(shirts, all) {
     const kind = kindOf(p);
     const k = designKey(p.title) || (kind === 'shirt' ? '' : kind); // "Blessed Visionary Black Hoodie" can only be the hoodie
     if (!k) continue; // the title names no design ("Blessed Visionary Black Tee"): never guessed, listed for him in notShown
-    const g = `${kind}|${k}`;
+    let g = `${kind}|${k}`;
+    const looks = looksOf(p); // same design name AND same color as one already on that card: its own card, so both can be bought
+    if (groups.has(g) && groups.get(g).some((q) => { const have = looksOf(q); return looks.some((l) => have.includes(l)); })) g += ` ${p.id}`;
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(p);
   }

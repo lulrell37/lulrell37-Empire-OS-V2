@@ -57,7 +57,16 @@ const near = ['Mark 11:24 Mountain Tee', 'Blessed Visionary Mark 11:24 Long Slee
 assert.ok(shirts.every((sh) => !S.productsFor(sh, near).length)); assert.deepStrictEqual(S.unlisted(shirts, near).map((u) => u.sh.title), near.map((p) => p.title));
 // ...while his real ones, and the gray head to come, still join theirs.
 for (const [key, t] of [['mark-11-24', 'Blessed Visionary Mark 11:24 Tee'], ['doves-fly', 'Blessed Visionary Doves Fly White Tee'], ['dove-logo', 'Blessed Visionary Dove Logo White'], ['basic-tee', 'Blessed Visionary White Basic'], ['basic-tee', 'Blessed Visionary Basic Tee Gray Head']]) assert.strictEqual(S.productsFor(shirts.find((x) => x.key === key), [P('r', t)]).length, 1, t);
-assert.deepStrictEqual(S.unlisted(shirts, [P('a', 'Blessed Visionary Lion Hoodie Black'), P('b', 'Blessed Visionary Lion Hoodie White')]).map((u) => [u.sh.title, u.prods.length]), [['Blessed Visionary Lion Hoodie', 2]]);
+// The same color twice can't share a card: every product stays visible and is ordered as itself.
+const C = (id, title, color) => P(id, title, { options: [{ type: 'color', values: [{ id: 9, title: color }] }, { type: 'size', values: [{ id: 1, title: 'M' }] }], variants: [{ id: 7, price: 2999, is_enabled: true, options: [9, 1] }] });
+const cards = (list) => [...shirts.map((sh) => S.merge(sh, S.productsFor(sh, list), '')).filter(Boolean), ...S.unlisted(shirts, list).map((u) => S.merge(u.sh, u.prods, ''))];
+const same = [C('new', 'Blessed Visionary Mark 11:24 Tee Red Print', 'Black'), C('old', 'Blessed Visionary Mark 11:24 Tee', 'Black'), C('w', 'Blessed Visionary Mark 11:24 White Tee', 'White'), C('rh', 'Blessed Visionary Basic Tee Red Head', 'Black'), C('gh', 'Blessed Visionary Basic Tee Grey Head', 'Black'), C('l1', 'Blessed Visionary Lion Tee', 'Black'), C('l2', 'Blessed Visionary Lion Back Print Tee', 'Black')];
+const got = cards(same); const where = (id) => got.filter((c) => c.variants.some((v) => v.product === id));
+for (const p of same) assert.strictEqual(where(p.id).length, 1, `${p.title} is on exactly one card`);
+for (const c of got) { const seen = c.variants.map((v) => [v.color, v.back, v.size].join('|')); assert.strictEqual(new Set(seen).size, seen.length, `${c.title}: every pick is one product`); }
+assert.strictEqual(new Set(got.map((c) => c.id)).size, got.length); assert.strictEqual(where('old')[0].id, 'mark-11-24', 'the plain name keeps the card'); assert.strictEqual(where('w')[0].id, 'mark-11-24');
+assert.strictEqual(where('gh')[0].variants[0].back, 'Gray'); assert.notStrictEqual(where('rh')[0].id, 'basic-tee', 'a red head is never sold as a pink one');
+assert.deepStrictEqual(S.unlisted(shirts, [C('a', 'Blessed Visionary Lion Hoodie Black', 'Black'), C('b', 'Blessed Visionary Lion Hoodie White', 'White')]).map((u) => [u.sh.title, u.prods.length]), [['Blessed Visionary Lion Hoodie', 2]]);
 // A case with a finish: both can be picked, each at its own price; a finish with one value isn't a choice.
 const fin = (names) => S.shape(P('fc', 'Mark 11:24 Mountain Case', { options: [{ type: 'size', values: [{ id: 1, title: 'iPhone 17' }] }, { name: 'Surface', type: 'surface', values: names.map((t, i) => ({ id: 10 + i, title: t })) }],
   variants: names.map((t, i) => ({ id: 7 + i, price: 2999 + i * 200, is_enabled: true, options: [1, 10 + i] })) })).variants.map((v) => [v.size, v.price]);
