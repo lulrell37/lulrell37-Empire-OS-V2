@@ -32,13 +32,19 @@
     prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous photo'); next.setAttribute('aria-label', 'Next photo');
     big.appendChild(img); big.appendChild(tag); if (photos.length > 1) { big.appendChild(prev); big.appendChild(next); }
     var labelOf = function (x) { return x.chart ? 'Size chart' : [x.color, x.back ? x.back + ' back print' : ''].filter(Boolean).join(' · '); };
-    // The picked look's own photos come first; the rest follow; size charts stay last.
+    // One fixed order, look by look as they are sold, size charts last: the arrows walk through every photo there is.
     function mine(x) { return (!x.color || x.color === sel.color) && (!x.back || x.back === sel.back); }
-    function sort() { photos = photos.map(function (x, i) { return { x: x, i: i, r: (x.chart ? 2 : 0) + (mine(x) ? 0 : 1) }; }).sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (o) { return o.x; }); }
+    var looks = []; vs.forEach(function (v) { var k = (v.color || '') + '|' + (v.back || ''); if (looks.indexOf(k) < 0) looks.push(k); });
+    photos = photos.map(function (x, i) { var n = looks.indexOf((x.color || '') + '|' + (x.back || '')); return { x: x, i: i, r: (x.chart ? 1000 : 0) + (n < 0 ? 500 : n) }; }).sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (o) { return o.x; });
+    // The photo that shows what is picked: that color's own (its back when the back print is what makes it different).
+    function lead() {
+      var v = made({ color: sel.color, back: sel.back })[0], hit = v && photos.filter(function (x) { return x.src === v.image; })[0];
+      return Math.max(0, photos.indexOf(hit || photos.filter(function (x) { return !x.chart && mine(x); })[0]));
+    }
     function paint() {
       var x = photos[at]; if (!x) { big.hidden = true; return; }
       img.src = x.src; img.alt = BV.nameOf(p) + (labelOf(x) ? ', ' + labelOf(x) : ''); tag.textContent = labelOf(x); tag.hidden = !tag.textContent;
-      thumbs.forEach(function (t) { var on = t.x === x; t.b.classList.toggle('on', on); t.b.setAttribute('aria-current', on ? 'true' : 'false'); });
+      thumbs.forEach(function (t) { var on = t.x === x; t.b.classList.toggle('on', on); t.b.setAttribute('aria-current', on ? 'true' : 'false'); if (on && strip.scrollTo) strip.scrollTo({ left: t.b.offsetLeft - strip.offsetLeft - (strip.clientWidth - t.b.clientWidth) / 2, behavior: 'smooth' }); });
     }
     function go(n) {
       at = (n + photos.length) % photos.length; var x = photos[at];
@@ -48,7 +54,7 @@
     var x0 = null, y0 = 0; // a finger swipe, only when it is clearly sideways
     big.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
     big.addEventListener('touchend', function (e) { if (x0 === null || photos.length < 2) return; var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(at + (dx < 0 ? 1 : -1)); }, { passive: true });
-    sort();
+    at = lead();
     photos.forEach(function (x) {
       var b = el('button', 'pdp-thumb'), t = el('img'); b.type = 'button'; b.setAttribute('aria-label', 'Photo: ' + (labelOf(x) || BV.nameOf(p))); t.src = x.src; t.alt = ''; t.loading = 'lazy'; b.appendChild(t);
       b.addEventListener('click', function () { go(photos.indexOf(x)); }); thumbs.push({ b: b, x: x }); strip.appendChild(b);
@@ -93,7 +99,7 @@
         if (!quiet || (sel.size && !t.size)) note.textContent = 'Switched to ' + [t.color, t.back ? t.back + ' back print' : ''].filter(Boolean).join(' · ') + (sel.size && !t.size ? '. ' + sel.size + " isn't made in that one; pick a size." : ', the closest one we make.');
       }
       var looked = t.color !== sel.color || t.back !== sel.back, cur = photos[at];
-      sel = t; sort(); at = quiet ? Math.max(0, photos.indexOf(cur)) : (looked || (cur && cur.chart && !want.size) ? 0 : Math.max(0, photos.indexOf(cur)));
+      sel = t; if (!quiet && (looked || (cur && cur.chart))) at = lead();
       sync();
     }
     function chosen() { return sel.size || !(p.sizes || []).length ? made(sel)[0] : null; }
@@ -107,7 +113,6 @@
           o.b.classList.toggle('on', on); o.b.setAttribute('aria-pressed', on ? 'true' : 'false'); o.b.classList.toggle('off', !made(t).length);
         });
       });
-      thumbs.sort(function (a, b) { return photos.indexOf(a.x) - photos.indexOf(b.x); }).forEach(function (t) { strip.appendChild(t.b); });
       paint();
     }
     // ---- how many, and into the cart

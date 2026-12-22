@@ -245,5 +245,5 @@ a.cart-name:hover { color: var(--gold); }
 .co-paytitle { scroll-margin-top: 90px; }
 .co-done { max-width: 640px; }
 .btn:disabled { opacity: .55; cursor: default; transform: none; }
-@media (max-width: 860px) { .pdp-grid, .co-grid { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .pdp-grid, .co-grid { grid-template-columns: minmax(0, 1fr); } } /* minmax: many photos scroll in their strip, never widen the page */
 @media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
