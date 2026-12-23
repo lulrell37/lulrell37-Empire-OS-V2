@@ -270,8 +270,8 @@ export function buildInterior(scene,plan,o={}){
     // swing the doors: people = [[x,z], ...] on this floor (him, the household)
     update(dt,people){const f=floors[cur];if(!f||!inside)return;for(const d of f.doors){let near=false;for(const p of people)if(Math.hypot(p[0]-d.mid[0],p[1]-d.mid[1])<1.5){near=true;break;}
       const tgt=near?1.66:d.ajar;if(Math.abs(d.a-tgt)>.002){d.a+=(tgt-d.a)*Math.min(1,dt*(near?5:2.2));d.pv.rotation.y=d.closed+d.dir*d.a;}}},
-    // …and through a well the floor above is there to look up at while the camera is under this one's ceiling
-    view(camY){for(const f of floors)f.ceil.visible=camY<f.y+f.h-.05;const i=vf??cur,f=floors[i];if(inside&&f&&floors[i+1]&&f.rooms.some(r=>r.well))floors[i+1].group.visible=camY<f.y+f.h-.05;},
+    // …and through a well, or up an open stair, the floor above is there to look up at while the camera is under this one's ceiling
+    view(camY){for(const f of floors)f.ceil.visible=camY<f.y+f.h-.05;const i=vf??cur,f=floors[i];if(inside&&f&&floors[i+1]&&(f.stairs.length||f.rooms.some(r=>r.well)))floors[i+1].group.visible=camY<f.y+f.h-.05;},
     // stairs: the tap points at the bottom and top of each flight
     stairPoints(){const out=[];floors.forEach((f,fi)=>{for(const S of f.stairs){const e=stairEnds(S);const y0=f.y,y1=floors[S.to].y,B=[X(e.bottom[0]),Z(e.bottom[1])],T=[X(e.top[0]),Z(e.top[1])],up=e.path.map(([x,z,k])=>[X(x),Z(z),y0+(y1-y0)*k]);
       // flight = the walk up (or down) the treads: foot of the flight at its floor, a turn's landing, head of it at the other floor

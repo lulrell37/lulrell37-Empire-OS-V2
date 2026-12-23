@@ -5,7 +5,7 @@ import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
 import {hash} from './trees.js';import {buildLake} from './lake.js';
 import {Batch,col} from './util.js';
-import {DION as D,STEPH as H,spin,dionStalls,stephStalls} from './hillsLayout.js';
+import {hillY,drapeBatch} from './hills.js';import {DION as D,STEPH as H,JACKIE as J,spin,dionStalls,stephStalls,jackieStalls,jackieWalk} from './hillsLayout.js';
 const PI=Math.PI,h=hash;
 const oval=(cx,cz,rx,rz,n=64)=>close(Array.from({length:n},(_,i)=>[cx+rx*Math.cos(i/n*2*PI),cz+rz*Math.sin(i/n*2*PI)]));
 const box=(a,b,c,d,r=.02)=>round(a,b,c,d,r,6);
@@ -38,7 +38,7 @@ export function buildHillsHomes(scene){const S=new Site(scene,'empirewood',.14),
   for(let lx=-26;lx<27;lx+=1.35)P('shrub_02',lx,-33.1,.95+h(lx,6,17)*.3);
   stephGround(S);
   S.finish([...dionStalls(),...stephStalls()]);for(const m of S.meshes)m.position.y=.02;   // above the grass, which isn't cut in the hills (roadmesh.js)
-  S.water=poolWater(scene,S);S.lake=buildLake(scene);return S;}
+  S.water=poolWater(scene,S);S.lake=buildLake(scene);jackieGround(scene);return S;}
 
 // ---- S.T.E.P.H.A.N.I.E.'s: a court of pale stone with a pink ring let into it, a bay for her cars, and behind the house a walk between the
 // money trees down to the jetty; round it all long grasses and pines, open where the lake is
@@ -66,8 +66,37 @@ function stephGround(S){const W=p=>p.map(q=>spin(H,...q)),C=H.court,J=H.jetty;
   for(let lz=-22;lz>-60;lz-=5.2){P(h(lz,1,33)<.5?'pine_stone':'oak_live',33+h(lz,2,33)*3,lz,9+h(lz,3,33)*3);P(h(lz,4,33)<.5?'pine_stone':'jacaranda_tree',-32-h(lz,5,33)*3,lz,8+h(lz,6,33)*3);
     for(const s of [-1,1])P('shrub_02',s>0?29.5:-29.6,lz-2+h(lz,s,34),1+h(lz,s,35)*.5);}}
 
+// ---- Jackie's: a winding drive of grey-blue pavers down from Summit Lane to the garage, the patio along the living room, a path between them past the pond;
+// hedges, palms and lawn in front, and the natural hillside, pines and grasses, below the pool. Everything lies on the slope (hills.js drapeBatch).
+function jackieGround(scene){const S=new Site(scene,'empirewood',.14),W=p=>p.map(q=>spin(J,...q)),{white}=S.C;
+  const line=smooth([[0,J.road+.7],[0,J.gate-1],[-1.2,24.4],[-6.2,20.6],[-13,18.8],[-18.6,16.6],[-20.6,12.4]],1.1);
+  const mouth=e=>[-1,1].map(s=>{const o=[[0,J.road+.7],[0,J.road-4.2]];for(let i=0;i<=9;i++){const a=i/9*PI/2;o.push([s*(J.drive/2+e+3.4*(1-Math.cos(a))),J.road-3.4+3.4*Math.sin(a)+.1]);}return close(o);});
+  const path=smooth([[-.6,12.4],[-1.6,15],[-1.5,18.2],[-3.4,21.4]],.9);
+  const drv=e=>[strip(line,J.drive+e*2),box(-26.6-e,10.3-e,-15.2+e,17.4+e,1.4),...mouth(e)].map(W).map(p=>[p]),pat=e=>[box(-4.2-e,9.35,18.9+e,13.4+e,.7),box(16.35-e,8.4,18.85+e,10,.05),strip(path,2.3+e*2)].map(W).map(p=>[p]);
+  const bed=[W(box(3.25,7,16.38,10.66,.02))],D0=polygonClipping.union(...drv(0)),D1=polygonClipping.union(...drv(.34)),P0=polygonClipping.difference(polygonClipping.union(...pat(0)),bed,D1),P1=polygonClipping.difference(polygonClipping.union(...pat(.26)),bed,D1);
+  const st=S.b('stone'),pv=S.b('pave');
+  fillPolys(st,polygonClipping.difference(D1,D0),.036,1.5,col('#4a4e57'));fillPolys(st,polygonClipping.difference(P1,P0),.036,1.5,col('#4a4e57'));
+  fillPolys(pv,D0,.03,1.6,col('#a9b0bd'));fillPolys(pv,P0,.03,1.2,col('#b9c0cd'));
+  for(const k in S.B)drapeBatch(S.B[k],{maxEdge:2});
+  S.finish([]);for(const m of S.meshes)m.position.y=.03;
+  // ---- planting
+  const P=(k,lx,lz,t,sink=.06)=>{const [x,z]=spin(J,lx,lz);S.plant(k,x,z,t,hillY(x,z)-sink);};
+  const free=(lx,lz,m=.8)=>jackieWalk(lx,lz)==null&&!line.some(q=>Math.hypot(q[0]-lx,q[1]-lz)<J.drive/2+m)&&!path.some(q=>Math.hypot(q[0]-lx,q[1]-lz)<1.2+m)&&!(lx>-27.4-m&&lx<-14.6+m&&lz>9&&lz<18+m)&&!(lx>-4.6-m&&lx<19.2+m&&lz>8&&lz<13.8+m);
+  for(const s of [-1,1])for(let lx=9.8;lx<27;lx+=1.0)P(h(lx,s,41)<.8?'shrub_02':'shrub_01',s*lx,J.gate+.4+(h(lx,s,42)-.5)*.2,1.25+h(lx,s,43)*.25);      // the hedge along the road
+  for(const [lx,lz,t] of [[7.4,24.6,8.4],[14.8,23.4,9.6],[20.6,16.4,8.8],[-9.4,25.2,9.2],[-13.6,11.6,7.8],[22.6,9.2,9.4]])P(h(lx,lz,44)<.5?'palm_coconut':'palm_coconut_b',lx,lz,t);
+  P('jacaranda_tree',-22,24,7.2);P('oak_live',24.6,24.6,8.6);P('jacaranda_tree',17.4,20.4,5.8);
+  for(let i=0;i<=6;i++){P('shrub_04',-6.2+i*.02,14.2+i*.7,.5+h(i,1,45)*.2);P('shrub_01',2.2+i*1.15,14.6+Math.sin(i*1.4)*.25,.5+h(i,2,45)*.25);}
+  for(let k=4;k<line.length-5;k+=1){const [x,z]=line[k],s=k%2?1:-1,a=line[k-1],b=line[k+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l,nz=(b[0]-a[0])/l,q=[x+nx*s*(J.drive/2+.95),z+nz*s*(J.drive/2+.95)];if(q[1]<J.gate-1.4&&free(...q,.2))P(k%3?'shrub_04':'shrub_01',...q,.45+h(k,3,46)*.2);}
+  // the wild hillside: thick at the sides and under the pool, kept low where the view is
+  for(let i=0;i<150;i++){const lx=-41+h(i,1,47)*78,lz=-39+h(i,2,47)*62,[x,z]=spin(J,lx,lz);if(x<-1114||!free(lx,lz,1.6)||(Math.abs(lx-1.5)<19.5&&lz>-29.5))continue;const below=lz<-29,tree=h(i,3,47);if(lz>6&&Math.abs(lx)<27)continue;
+    if(below&&Math.abs(lx-1)<17){if(tree<.7)P(tree<.35?'shrub_02':'shrub_04',lx,lz,.7+h(i,4,47)*.6);}
+    else if(tree<.42)P(tree<.24?'pine_stone':'oak_live',lx,lz,7.5+h(i,4,47)*4);else P(tree<.7?'shrub_01':'shrub_02',lx,lz,.8+h(i,4,47)*.8);}
+  // ---- the pool and the round spa
+  const b=new Batch(),[px,pz]=spin(J,J.spa[0],J.spa[1]),R=J.spa[2]-.03;fillPolys(b,[[round(...J.pool,J.poolR,10).map(p=>spin(J,...p))]],J.T+J.water,1,col('#ffffff'));fillPolys(b,[[oval(px,pz,R,R,48)]],J.T+J.water+.12,1,col('#ffffff'));
+  const m=waterSkin({color:0x2f9fc4,roughness:.06,opacity:.5,envMapIntensity:1.25,emissive:0x1787b8,emissiveIntensity:0}),o=new THREE.Mesh(b.geo(),m);o.name='empirewood-jackie-water';o.userData.areaFixed='empirewood';o.userData.noMerge=true;o.renderOrder=3;o.receiveShadow=true;scene.add(o);WATERS.push(m);return S;}
+
 // ---- the pool's water: clear over the mosaic, moving ripples, the light they throw. t = seconds (update)
-const TIME={value:0},NIGHT={value:0};
+const TIME={value:0},NIGHT={value:0},WATERS=[];
 // moving ripples on still water; web = how strong the net of light on the bottom is
 export function waterSkin(o,web=.34){const m=new THREE.MeshPhysicalMaterial({metalness:0,transparent:true,depthWrite:false,...o});
   m.onBeforeCompile=s=>{s.uniforms.uT=TIME;s.vertexShader='varying vec3 vPW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;');
@@ -81,4 +110,4 @@ function poolWater(scene,S){const b=new Batch(),ring=(r,q)=>round(...r,q,14).map
   fillPolys(b,[[ring(D.pool,D.poolR),ring(D.island,D.islandR)]],D.water,1,col('#ffffff'));
   const m=waterSkin({color:0x3fb4c6,roughness:.06,opacity:.5,envMapIntensity:1.25,emissive:0x1d9fb8,emissiveIntensity:0});
   const o=new THREE.Mesh(b.geo(),m);o.name='empirewood-pool-water';o.userData.areaFixed='empirewood';o.userData.noMerge=true;o.renderOrder=3;o.receiveShadow=true;scene.add(o);return o;}
-export function tickPools(t,night,S){TIME.value=t%3600;if(S&&S.water)S.water.material.emissiveIntensity=night*.55;}
+export function tickPools(t,night,S){TIME.value=t%3600;if(S&&S.water)S.water.material.emissiveIntensity=night*.55;for(const m of WATERS)m.emissiveIntensity=night*.55;}

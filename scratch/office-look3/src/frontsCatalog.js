@@ -442,6 +442,142 @@ export const FRONTS_GLB={
   },
   "tris": 345564
  },
+ "jackie_deck1": {
+  "url": "assets/models/fronts/jackie_deck1.glb",
+  "lod": "assets/models/fronts/jackie_deck1_lod.glb",
+  "size": [
+   26,
+   4.821,
+   4.5
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4098
+ },
+ "jackie_deck2": {
+  "url": "assets/models/fronts/jackie_deck2.glb",
+  "lod": "assets/models/fronts/jackie_deck2_lod.glb",
+  "size": [
+   16,
+   3.611,
+   2.7
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2590
+ },
+ "jackie_garage": {
+  "url": "assets/models/fronts/jackie_garage.glb",
+  "lod": "assets/models/fronts/jackie_garage_lod.glb",
+  "size": [
+   12.4,
+   5.727,
+   9.4
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4200
+ },
+ "jackie_gate": {
+  "url": "assets/models/fronts/jackie_gate.glb",
+  "lod": "assets/models/fronts/jackie_gate_lod.glb",
+  "size": [
+   18.5,
+   2.665,
+   1.395
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 44892
+ },
+ "jackie_house": {
+  "url": "assets/models/fronts/jackie_house.glb",
+  "lod": "assets/models/fronts/jackie_house_lod.glb",
+  "size": [
+   31.7,
+   16.1,
+   22
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 176634
+ },
+ "jackie_planter": {
+  "url": "assets/models/fronts/jackie_planter.glb",
+  "lod": "assets/models/fronts/jackie_planter_lod.glb",
+  "size": [
+   0.932,
+   1.54,
+   0.937
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3572
+ },
+ "jackie_pond": {
+  "url": "assets/models/fronts/jackie_pond.glb",
+  "lod": "assets/models/fronts/jackie_pond_lod.glb",
+  "size": [
+   8.629,
+   1.839,
+   7.196
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 48340
+ },
+ "jackie_terrace": {
+  "url": "assets/models/fronts/jackie_terrace.glb",
+  "lod": "assets/models/fronts/jackie_terrace_lod.glb",
+  "size": [
+   37.322,
+   10.2,
+   36.111
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 165590
+ },
  "jetbridge": {
   "url": "assets/models/fronts/jetbridge.glb",
   "lod": "assets/models/fronts/jetbridge_lod.glb",

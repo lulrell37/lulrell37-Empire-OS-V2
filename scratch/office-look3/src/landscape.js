@@ -33,7 +33,7 @@ export const WOODS={
   city:{mix:MEADOW},suburbs:{mix:MEADOW},midtown:{mix:MEADOW},
   // box: the ground to plant. keep: courtyards, gardens, terraces and approaches laid out by their builders. open: share left as meadow
   chapel:{mix:CHURCH,box:[-634,-514,-486,-356],keep:[[-592,-474,-528,-404]],step:9,open:.42},
-  empirewood:{mix:MEADOW,box:[-1148,-1192,-914,-428],keep:[[-1040,-766,-955,-690],[-1030,-690,-955,-618],[-1100,-893,-949,-779]],step:8.4,open:.56,clear:[[-1104,-773,16],[-1101,-836,9]],
+  empirewood:{mix:MEADOW,box:[-1148,-1192,-914,-428],keep:[[-1040,-766,-955,-690],[-1030,-690,-955,-618],[-1100,-893,-949,-779],[-1110,-993,-1047,-934]],step:8.4,open:.56,clear:[[-1104,-773,16],[-1101,-836,9]],
     avenues:[['Empire Hills Drive','palm_royal',11,13.5,15],['Summit Lane','jacaranda_tree',6.5,8,13],['Clubhouse Road','oak_live',9,11.5,17],['Valley Road','cypress_italian',8.5,11,11]]},
   gotham:{mix:NORTH,box:[2186,-254,2334,-66],keep:[[2222,-206,2298,-104]],step:8,open:.34},
   airport:{mix:[['oak_live',.45,7,10.5],['tree_small_02',.40,5.5,8],['pine_stone',.15,9,12]],box:[-776,252,-240,316],keep:[[-732,236,-420,316],[-420,232,-370,262],[-420,268,-236,287],[-645,270,-600,318]],step:9,open:.40},

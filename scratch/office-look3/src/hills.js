@@ -15,6 +15,8 @@ const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t
 // flat ground: [x0,z0,x1,z1, blend metres]. Wayne Manor with its forecourt and gardens, the mansion with the lab under it.
 // Estates add theirs (hillsLayout.js) before the map is made.
 export const PADS=[[372,-6,486,86,8]].map(([a,b,c,d,e])=>[a+HILLS_SHIFT.dx,b+HILLS_SHIFT.dz,c+HILLS_SHIFT.dx,d+HILLS_SHIFT.dz,e]);   // Wayne Manor's pad went with it to Gotham Heights
+// a lot that isn't flat (Jackie's, cut into the slope): f(x,z,height so far) → height
+export function addShape(f){PADS.push(f);}
 export function addPad(x0,z0,x1,z1,blend=10){PADS.push([x0,z0,x1,z1,blend]);}
 
 // ---- the lake (owner, 2026-12-22, S.T.E.P.H.A.N.I.E.'s house: "her house should be by some water"). Mirror Lake lies in the hollow behind her
@@ -38,7 +40,7 @@ export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)ret
   h*=sm(L.x0,L.x0+32,x)*sm(L.x1,L.x1-32,x)*sm(L.z0,L.z0+26,z)*sm(L.z1,L.z1-24,z);
   return h;}
 function padded(x,z){let h=baseH(x,z);
-  for(const [x0,z0,x1,z1,b] of PADS){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);if(d>=b)continue;
+  for(const P of PADS){if(typeof P==='function'){h=P(x,z,h);continue;}const [x0,z0,x1,z1,b]=P,dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);if(d>=b)continue;
     const lv=baseH((x0+x1)/2,(z0+z1)/2);h=h+(lv-h)*(1-sm(0,b,d));}
   return dug(x,z,h);}
 

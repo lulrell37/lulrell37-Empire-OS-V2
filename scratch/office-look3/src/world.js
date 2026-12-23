@@ -14,7 +14,7 @@ import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay} from './venueSites.js';
-import {buildHighways,wayDist} from './highways.js';import {buildAirport,airportLamps} from './airport.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,hillsNav} from './hillsLayout.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
+import {buildHighways,wayDist} from './highways.js';import {buildAirport,airportLamps} from './airport.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -37,6 +37,7 @@ export let NET=null;
 export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MARINA.dockX1)return MARINA.deck;for(const b of BRIDGES){const dx=Math.abs(x-b.x);if(dx<b.hw&&z>BRIDGE_SPAN.z0&&z<BRIDGE_SPAN.z1){return bridgeY(z)+(b.model==='causeway'&&dx>6.25?.15:0);}}   // the causeway's sidewalks stand a kerb above its road
   if(x<-240&&x>-780&&z>104&&z<318)return airportY(x,z);if(x<-925&&x>-1150&&z>-90&&z<112)return westgateY(x,z);if(x<-325&&x>-525&&z>-262&&z<-92)return universityY(x,z);
   if(x>-1040&&x<-972&&z>-870&&z<-802){const y=dionY(x,z);if(y!=null)return y;}
+  if(x>-1106&&x<-1068&&z>-986&&z<-948){const y=jackieY(x,z);if(y!=null)return y;}
   if(x>-1022&&x<-960&&z>-733&&z<-629){const y=stephY(x,z);if(y!=null)return y;}
   if(z>50&&z<82){const s=sandY(x,z);if(s!=null)return s;}
   if(NET&&((x>-200&&x<200&&z>-200&&z<77.4)||(x>MIDTOWN_LAND[0]&&x<MIDTOWN_LAND[2]&&z>MIDTOWN_LAND[1]&&z<MIDTOWN_LAND[3]))&&!onRoad(NET,x,z))return LAND_Y;return hillY(x,z);}

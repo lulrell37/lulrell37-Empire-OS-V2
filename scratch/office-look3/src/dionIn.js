@@ -24,11 +24,11 @@ export function facade(fi,rooms,ws,doors,FC=FACE,OUTC=OUT){const out=[],at=(x,z)
     const cut=new Set([s0,s1]);for(const [p,q] of FC[fi][side].k){if(p>s0&&p<s1)cut.add(p);if(q>s0&&q<s1)cut.add(q);}const K=[...cut].sort((p,q)=>p-q),flip=side[0]==='S'||side[0]==='W';   // the left of a wall is the inside
     for(let i=0;i<K.length-1;i++){const p=K[i],q=K[i+1],m=(p+q)/2,seg=FC[fi][side].k.find(k=>m>k[0]&&m<k[1]),P=v=>vert?[c,v]:[v,c],o={a:P(flip?q:p),b:P(flip?p:q)},pos=v=>flip?q-v:v-p;
       if(seg&&seg[2]==='g'){out.push({...o,glass:true,noTransom:true,ext:true,open:doors.filter(d=>d[0]===side&&d[1]>p&&d[1]<q).map(d=>{d.used=true;return {at:pos(d[1]),w:d[2]};}).sort((u,v)=>u.at-v.at)});}
-      else out.push({...o,t:.24,ext:true,r:OUTC,open:seg?[{at:(q-p)/2,w:Math.min(1.1,q-p-.3),kind:'window',sill:.14,h:3.1}]:[]});}}
+      else out.push({...o,t:.24,ext:true,r:OUTC,open:seg?[{at:(q-p)/2,w:Math.min(1.1,q-p-.3),kind:'window',sill:.14,h:3.1,...seg[3]}]:[]});}}
   return out;}
 // everything a quarter turn: (x,z) → (-z,x)
 const T2=(x,z)=>[-z,x],TR=([a,b,c,d])=>[-d,a,-b,c],DIR={n:'e',e:'s',s:'w',w:'n'};
-function turn(p){for(const f of p.floors){f.rooms=f.rooms.map(r=>({...r,x0:-r.z1,x1:-r.z0,z0:r.x0,z1:r.x1,...(r.well?{well:TR(r.well)}:{})}));f.walls=f.walls.map(w=>({...w,a:T2(...w.a),b:T2(...w.b)}));
+export function turn(p){for(const f of p.floors){f.rooms=f.rooms.map(r=>({...r,x0:-r.z1,x1:-r.z0,z0:r.x0,z1:r.x1,...(r.well?{well:TR(r.well)}:{})}));f.walls=f.walls.map(w=>({...w,a:T2(...w.a),b:T2(...w.b)}));
     f.stairs=f.stairs.map(s=>{const [x,z]=T2(s.x,s.z);return {...s,x,z,dir:DIR[s.dir]};});f.items=f.items.map(i=>{const [x,z]=T2(i.x,i.z);return {...i,x,z,yaw:i.yaw-E};});f.blocks=f.blocks.map(TR);f.rods=(f.rods||[]).map(r=>{const [x,z]=T2(r.x,r.z);return {...r,x,z};});
     f.uses=f.uses.map(u=>{const [x,z]=T2(u.x,u.z),[a,y0,b,c,y1,d]=u.box,q=TR([a,b,c,d]);return {...u,x,z,go:T2(...u.go),box:[q[0],y0,q[1],q[2],y1,q[3]]};});}
   const [sx,sz]=T2(p.spawn[0],p.spawn[1]);p.spawn=[sx,sz,p.spawn[2]];const D=p.door,[dx,dz]=T2(D[0],D[1]),[gx,gz]=T2(D[3],D[4]);p.door=[dx,dz,D[2],gx,gz];

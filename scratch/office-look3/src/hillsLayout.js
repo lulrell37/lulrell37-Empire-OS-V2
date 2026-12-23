@@ -1,7 +1,7 @@
 // Empire Hills' estates (the world plan: "gated estates on the slopes"; owner, 2026-12-22: "Dion's house should be huge and has a swimming
 // pool surrounding the home"), numbers only: the map, the walking grid, the swimming and the tests read it. Models: tools/city/hills.py.
 // hillsHomes.js draws the ground and the water, dionIn.js holds the inside.
-import {addPad,LAKE,lakeIn,lakeEdge} from './hills.js';
+import {addPad,addShape,LAKE,lakeIn,lakeEdge} from './hills.js';
 const PI=Math.PI;
 export const spin=(o,lx,lz)=>[o.x+lx*Math.cos(o.yaw)+lz*Math.sin(o.yaw),o.z-lx*Math.sin(o.yaw)+lz*Math.cos(o.yaw)];
 export const unspin=(o,x,z)=>{const dx=x-o.x,dz=z-o.z,c=Math.cos(o.yaw),s=Math.sin(o.yaw);return [dx*c-dz*s,dx*s+dz*c];};
@@ -50,6 +50,40 @@ export function stephWalk(lx,lz){const a=Math.abs(lx);if(onJetty(lx,lz,.2))retur
   if(H.trees.some(([x,z])=>Math.hypot(lx-x,lz-z)<1.5))return 0;
   return null;}
 
+// ---- Jackie's hillside house (REQUESTS 0c2; owner, 2026-12-22: "modern, not a box, give it some shape… the pool and the view"). On the west slope off
+// Summit Lane: the front (east) is level with the road, the floor under it walks out to a pool terrace held up over the drop, the hills falling away behind it.
+// Models: tools/city/jackie.py; jackieIn.js holds the inside. Local metres as for the others: z out of the front door, y from the front court.
+export const JACKIE={x:-1079,z:-965,yaw:PI/2,T:8.6,floor:.3,levels:[-3.4,.3,4.2],low:-3.45,bed:-5.2,house:[-13,-8,14.4,9.2],
+  terrace:[-15.5,-26,19.2,-7.6],pool:[-10,-23.4,6,-15],poolR:.5,water:-3.6,basin:-5.0,spa:[10.6,-19.6,2],steps:[16.4,-8.4,18.8,7.4],porch:[-4,5.6,3,8.6],
+  gate:29,road:33.2,drive:5.6,garage:{lx:-20.6,lz:7},pond:[10.5,17.5],lot:[-30,-30,27,31]};
+const J=JACKIE;
+export const jackieLocal=(x,z)=>unspin(J,x,z);
+export const JACKIE_DOOR={at:spin(J,0,5.8),go:spin(J,0,7.4),pool:spin(J,-1,-8.3),poolGo:spin(J,-1,-9.8),yaw:J.yaw};
+export const inJPool=(lx,lz,m=0)=>inset(lx,lz,J.pool,J.poolR)>m||J.spa[2]-Math.hypot(lx-J.spa[0],lz-J.spa[1])>m;
+{const sm=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);},out=(v,a,b,p,q)=>v<a?(a-v)/p:v>b?(v-b)/q:0;
+  addShape((x,z,h)=>{const [lx,lz]=jackieLocal(x,z);if(Math.abs(lx)>48||Math.abs(lz)>48)return h;
+    h+=(J.T-h)*(1-sm(0,1,Math.hypot(out(lx,-29,24,14,14),out(lz,-4,28,22,10))));                    // the front, level with the road
+    return h+(J.T+J.bed-h)*(1-sm(0,1,Math.max(out(lx,-14.6,19.4,3.4,7),out(lz,-25.6,4.9,9,1.9))));});}   // the cut the lower floor and the terrace stand in
+const jStep=lz=>J.low*Math.max(0,Math.min(1,(J.steps[3]-lz)/(J.steps[3]-J.steps[1])));
+// the ground under his feet there (the pool terrace, the outside steps, the porch); null on the lawn
+export function jackieY(x,z){const [lx,lz]=jackieLocal(x,z);const [a,b,c,d]=J.terrace,S=J.steps,Q=J.porch;
+  if(lx>S[0]-.2&&lx<S[2]+.2&&lz>=S[1]&&lz<S[3]+.3)return J.T+jStep(lz);
+  if(lx>=a&&lx<=c&&lz>=b&&lz<=d)return J.T+J.low;
+  if(lx>Q[0]&&lx<Q[2]&&lz>=Q[1]-1&&lz<Q[3]+.9)return J.T+J.floor*Math.max(0,Math.min(1,(Q[3]+.8-lz)/.8));
+  return null;}
+// 1 = he can stand there, 0 = not, null = as the lawn is
+export function jackieWalk(lx,lz){const [a,b,c,d]=J.terrace,S=J.steps,Q=J.porch,G=J.garage;
+  if(lx>S[0]&&lx<S[2]&&lz>-9.4&&lz<S[3]+1)return 1;
+  if(lx>14&&lx<S[2]+.9&&lz>-8.4&&lz<S[3]+.2)return 0;                       // the steps' own walls
+  if(lz<=-8.3&&lx>a-.6&&lx<c+.6&&lz>b-.6){if(inset(lx,lz,J.terrace,.3)<.7)return 0;if(inJPool(lx,lz,-.15))return 0;return JFURN.some(([p,q,u,v])=>lx>p&&lx<u&&lz>q&&lz<v)?0:1;}
+  if(lx>Q[0]+.4&&lx<Q[2]-.2&&lz>6&&lz<Q[3]+1.4)return 1;
+  if(lx>-15.4&&lx<16.4&&lz>-8.4&&lz<(lx>3?10.8:9))return 0;
+  if(lx>2.7&&lx<4.1&&lz>5&&lz<10.6)return 0;                               // the long wall
+  if(lx<-14&&lx>-27.2&&lz>3&&lz<11.4)return 0;                             // the garage
+  if(Math.hypot((lx-J.pond[0])/4.4,(lz-J.pond[1])/3.1)<1)return 0;
+  return null;}
+const JFURN=[[-9.4,-13.6,-2.4,-11.2],[9.6,-13.4,14.4,-9.4]];                // the loungers, the fire table
+
 // ---- what stands on the lot
 let ITEMS=null;
 export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=0,obb,more)=>{const [x,z]=spin(D,lx,lz);o.push({id,x,y:0,z,yaw:D.yaw+yaw,...(obb?{obb}:{}),area:'empirewood',...more});};
@@ -62,9 +96,14 @@ export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=
   pH('steph_gate',0,H.gate,0,[[-3.75,0,.5,.5],[3.75,0,.5,.5],...[1,-1].flatMap(s=>[[s*5.6,.4,1.2,.6],[s*8,1.6,1.4,1]])]);
   pH('steph_kennel',H.kennel[0],H.kennel[1],0,[[0,0,.95,.8]]);
   H.trees.forEach(([x,z],i)=>pH('money_tree',x,z,i*2.4));
+  const pJ=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(J,lx,lz);o.push({id,x,y:J.T,z,yaw:J.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
+  pJ('jackie_house',0,0);pJ('jackie_deck1',0,0);pJ('jackie_deck2',0,0);pJ('jackie_terrace',0,0);
+  pJ('jackie_garage',J.garage.lx,J.garage.lz);pJ('jackie_pond',J.pond[0],J.pond[1]);pJ('jackie_gate',0,J.gate,0,[[-3.4,0,.5,.5],[3.4,0,.5,.5],[-6.6,0,2.8,.3],[6.6,0,2.8,.3]]);
+  for(const [lx,lz] of [[4.9,9.9],[7.4,9.9],[9.9,9.9],[12.4,9.9],[-5.4,7.4],[-7.6,7.4]])pJ('jackie_planter',lx,lz,0,[[0,0,.45,.45]]);
   return ITEMS=o;}
 // his own cars and his guests', nose to the lawn
 export const dionStalls=()=>D.stalls.lz.map(lz=>{const [x,z]=spin(D,(D.stalls.lx0+D.stalls.lx1)/2+.2,lz);return {x,z,yaw:0};});
+export const jackieStalls=()=>[[-23,14.2],[-18.3,14.2]].map(([lx,lz])=>{const [x,z]=spin(J,lx,lz);return {x,z,yaw:PI/2};});
 export const stephStalls=()=>H.stalls.map(([lx,lz])=>{const [x,z]=spin(H,lx-2.2,lz);return {x,z,yaw:PI/2};});
 // ---- walking: cell by cell, by what the middle of the cell stands on
 export function hillsNav(nav){const c=nav.cell,[lx0,lz0,lx1,lz1]=[-34,-34,34,32];
@@ -75,6 +114,8 @@ export function hillsNav(nav){const c=nav.cell,[lx0,lz0,lx1,lz1]=[-34,-34,34,32]
   // S.T.E.P.H.A.N.I.E.'s: the house, the steps, the trees, the jetty out over the water
   {const [ax,az]=spin(H,30,18),[bx,bz]=spin(H,-30,-84);for(let j=nav.iz(az);j<=nav.iz(bz);j++)for(let i=nav.ix(ax);i<=nav.ix(bx);i++){const x=nav.cx(i),z=nav.cz(j),v=stephWalk(...stephLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}
     for(const s of [-1,1]){const [p,q]=spin(H,s*10.5,H.gate+2),[u,w]=spin(H,s*34,H.gate+2);nav.block(Math.min(p,u),q-.6,Math.max(p,u),w+.6,0);}}
+  // Jackie's: the house, the steps down its side, the terrace round the pool, the garage
+  {const [ax,az]=spin(J,20,-28),[bx,bz]=spin(J,-28,13);for(let j=nav.iz(Math.min(az,bz));j<=nav.iz(Math.max(az,bz));j++)for(let i=nav.ix(Math.min(ax,bx));i<=nav.ix(Math.max(ax,bx));i++){const x=nav.cx(i),z=nav.cz(j),v=jackieWalk(...jackieLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}}
   // the hedge along the road, either side of the gate
   for(const s of [-1,1]){const [ax,az]=spin(D,s*9.5,D.gate-1),[bx,bz]=spin(D,s*(D.lot[2]-1),D.gate-1);nav.block(Math.min(ax,bx)-.5,Math.min(az,bz)-.3,Math.max(ax,bx)+.5,Math.max(az,bz)+.3,0);}}
 // 1 = he can stand there, 0 = not, null = leave it as the lawn is
@@ -90,10 +131,13 @@ const FURN=[[-25.6,-21.2],[-7.5,2.1]];   // loungers on the back deck; the fire 
 export const hillsLights=()=>{const o=[],p=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(D,lx,lz);o.push({x,y,z,r,k});};
   p(-5.5,15.6,D.T+.03,5,8);p(5.5,15.6,D.T+.03,5,8);p(0,29,.9,5,5);for(const s of [-1,1]){p(s*3.6,D.gate+1.4,.06,5,8);p(s*8,D.court.lz-12,.06,5,6);p(s*8,D.court.lz+12,.06,5,6);}for(const q of [-8.9,-2.9,2.9,8.9])p(-32,D.garage.lz+q,.06,5,7);p(21.5,-28,D.T+.03,6,7);
   const q=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(H,lx,lz);o.push({x,y,z,r,k});};
-  q(0,14.8,.5,6,8);q(0,-14.8,.5,6,8);for(const s of [-1,1]){q(s*3.8,H.gate+1.2,.06,5,8);q(s*17,H.court.lz,.06,6,6);for(const j of [0,1,2])q(-8+s*1.9,-27.5-j*7.4,.06,4.5,6);}q(-8,H.jetty.lz-16.5,.46,6,7);q(H.kennel[0],H.kennel[1]+2,.05,3.5,5);return o;};
+  q(0,14.8,.5,6,8);q(0,-14.8,.5,6,8);for(const s of [-1,1]){q(s*3.8,H.gate+1.2,.06,5,8);q(s*17,H.court.lz,.06,6,6);for(const j of [0,1,2])q(-8+s*1.9,-27.5-j*7.4,.06,4.5,6);}q(-8,H.jetty.lz-16.5,.46,6,7);q(H.kennel[0],H.kennel[1]+2,.05,3.5,5);
+  const w=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(J,lx,lz);o.push({x,y:J.T+y,z,r,k});};w(0,7.8,.33,4.5,8);for(const s of [-1,1])w(s*3.4,J.gate+1,.05,4.5,7);w(-20.6,12.6,.05,6,7);w(8,11.4,.05,5,6);for(const x of [-12,-2,12])w(x,-9.6,J.low+.03,5,7);w(12,-11.4,J.low+.03,4.5,9);w(17.6,6.8,0,3.5,6);return o;};
 // ---- swimming (swim.js): where the water is, what he has to duck under, and a lap of it
 export const SWIMS=[{id:'dion',area:'empirewood',name:"Dion's pool",water:D.water,floor:D.basin,box:(()=>{const [a,b]=spin(D,-28,-27),[c,d]=spin(D,28,22);return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)];})(),
   wet:(x,z,m=0)=>{const [lx,lz]=dionLocal(x,z);return inPool(lx,lz,m);},under:(x,z)=>{const [lx,lz]=dionLocal(x,z);return onBridge(lx,lz,.9);},
   lap:[[0,19.2],[20,19.2],[24.8,14],[24.8,-17],[20,-21.7],[-20,-21.7],[-24.8,-17],[-24.8,14],[-20,19.2]].map(q=>spin(D,...q)),lapM:170,lapSay:'A lap round the house…',lapLabel:'🏊 Swim laps round the house'},
   {id:'lake',area:'empirewood',name:'Mirror Lake',water:LAKE.water,floor:LAKE.water-LAKE.deep,box:[LAKE.x-50,LAKE.z-40,LAKE.x+50,LAKE.z+40],
-    wet:(x,z,m=0)=>lakeIn(x,z)>m+.5,lap:Array.from({length:14},(_,i)=>lakeEdge(i/14*2*PI,-7)),lapSay:'Once round the lake…',lapLabel:'🏊 Swim round the lake'}];
+    wet:(x,z,m=0)=>lakeIn(x,z)>m+.5,lap:Array.from({length:14},(_,i)=>lakeEdge(i/14*2*PI,-7)),lapSay:'Once round the lake…',lapLabel:'🏊 Swim round the lake'},
+  {id:'jackie',area:'empirewood',name:"Jackie's pool",water:J.T+J.water,floor:J.T+J.basin,box:(()=>{const [a,b]=spin(J,-10.5,-24),[c,d]=spin(J,13,-14.5);return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)];})(),
+    wet:(x,z,m=0)=>inJPool(...jackieLocal(x,z),m),lap:[[-8.8,-16.4],[4.8,-16.4],[4.8,-22],[-8.8,-22]].map(q=>spin(J,...q)),lapM:38,lapSay:'Up and down the pool, the hills under him…',lapLabel:"🏊 Swim laps in Jackie's pool"}];

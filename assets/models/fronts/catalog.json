@@ -547,6 +547,174 @@
       ]
     }
   },
+  "jackie_deck1": {
+    "file": "jackie_deck1.glb",
+    "lod": "jackie_deck1_lod.glb",
+    "size": [
+      26.0,
+      4.821,
+      4.5
+    ],
+    "triangles": 4098,
+    "lodTriangles": 900,
+    "bytes": 1249860,
+    "lodBytes": 127020,
+    "description": "Jackie's lower deck",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_deck2": {
+    "file": "jackie_deck2.glb",
+    "lod": "jackie_deck2_lod.glb",
+    "size": [
+      16.0,
+      3.611,
+      2.7
+    ],
+    "triangles": 2590,
+    "lodTriangles": 568,
+    "bytes": 1127872,
+    "lodBytes": 101432,
+    "description": "Jackie's upper balcony",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_garage": {
+    "file": "jackie_garage.glb",
+    "lod": "jackie_garage_lod.glb",
+    "size": [
+      12.4,
+      5.727,
+      9.4
+    ],
+    "triangles": 4200,
+    "lodTriangles": 924,
+    "bytes": 1544700,
+    "lodBytes": 174404,
+    "description": "Jackie's garage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_gate": {
+    "file": "jackie_gate.glb",
+    "lod": "jackie_gate_lod.glb",
+    "size": [
+      18.5,
+      2.665,
+      1.395
+    ],
+    "triangles": 44892,
+    "lodTriangles": 9876,
+    "bytes": 2246416,
+    "lodBytes": 647308,
+    "description": "Jackie's gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_house": {
+    "file": "jackie_house.glb",
+    "lod": "jackie_house_lod.glb",
+    "size": [
+      31.7,
+      16.1,
+      22.0
+    ],
+    "triangles": 176634,
+    "lodTriangles": 38859,
+    "bytes": 5226424,
+    "lodBytes": 1921908,
+    "description": "Jackie's house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_planter": {
+    "file": "jackie_planter.glb",
+    "lod": "jackie_planter_lod.glb",
+    "size": [
+      0.932,
+      1.54,
+      0.937
+    ],
+    "triangles": 3572,
+    "lodTriangles": 785,
+    "bytes": 153708,
+    "lodBytes": 53684,
+    "description": "A white planter with a clipped ball",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_pond": {
+    "file": "jackie_pond.glb",
+    "lod": "jackie_pond_lod.glb",
+    "size": [
+      8.629,
+      1.839,
+      7.196
+    ],
+    "triangles": 48340,
+    "lodTriangles": 10634,
+    "bytes": 2008252,
+    "lodBytes": 481072,
+    "description": "The rock pond by Jackie's living room",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "jackie_terrace": {
+    "file": "jackie_terrace.glb",
+    "lod": "jackie_terrace_lod.glb",
+    "size": [
+      37.322,
+      10.2,
+      36.111
+    ],
+    "triangles": 165590,
+    "lodTriangles": 36429,
+    "bytes": 6005020,
+    "lodBytes": 2078692,
+    "description": "Jackie's pool terrace",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "jetbridge": {
     "file": "jetbridge.glb",
     "lod": "jetbridge_lod.glb",
