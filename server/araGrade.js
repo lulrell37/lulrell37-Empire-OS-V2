@@ -25,7 +25,7 @@ const MAX_REDO = () => Math.max(0, Math.min(4, num(process.env.ARA_GRADE_REDOS, 
 let deps = null, chain = Promise.resolve();
 const D = () => deps || {
   store: require('./syncStore'), on: () => require('./switches').isOn('ara_grade'),
-  ask: (s, u) => require('./llm').claudeText(s, [{ role: 'user', content: u }], { maxTokens: 1600, model: process.env.ARA_GRADE_MODEL || 'claude-opus-5-5', timeoutMs: 180e3, source: 'ara grade' }),
+  ask: (s, u) => require('./llm').claudeText(s, [{ role: 'user', content: u }], { maxTokens: 5000, model: process.env.ARA_GRADE_MODEL || 'claude-opus-5-6', timeoutMs: 180e3, source: 'ara grade' }),
   eye: () => require('./qualityEye'),
   post: (from, text) => require('./groupChat').post(from, text),
   cancel: (id) => require('./personaTools').cancelPending(id),

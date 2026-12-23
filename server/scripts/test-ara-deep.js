@@ -90,7 +90,7 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
   // 6. The deep call: Claude only (no Grok), extended thinking, big budget, DEEP MODE block appended, source "ara: deep"; failure and empty throw.
   calls.length = 0; const msgs = [{ role: 'user', content: DEEP_Q }];
   assert.strictEqual(await AD.answer('SYSTEM', msgs), 'A long thoughtful answer.');
-  const c = calls[0]; assert.strictEqual(c.o.noGrok, true); assert.ok(c.o.thinking >= 2000); assert.ok(c.o.maxTokens >= 4000); assert.strictEqual(c.o.source, 'ara: deep'); assert.strictEqual(c.o.model, 'claude-opus-5-5');
+  const c = calls[0]; assert.strictEqual(c.o.noGrok, true); assert.ok(c.o.thinking >= 2000); assert.ok(c.o.maxTokens >= 4000); assert.strictEqual(c.o.source, 'ara: deep'); assert.strictEqual(c.o.model, 'claude-opus-5-6');
   assert.ok(c.sys.startsWith('SYSTEM') && c.sys.includes('DEEP MODE') && /short-reply rule is OFF/.test(c.sys)); assert.strictEqual(c.msgs, msgs);
   // a newer model that is refused falls to the older Claude (Grok allowed last) before the turn gives up
   AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async (sys, m, o) => { calls.push({ o }); if (o.model === 'claude-sonnet-5-5') throw new Error('model not found'); return 'from the older one'; } });

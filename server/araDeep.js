@@ -15,7 +15,7 @@
 // counts +2, so a deep question with any other sign of difficulty gets Opus). Casual stays on Grok.
 const { getSetting, setSetting } = require('./syncStore');
 
-const MODEL = () => process.env.ARA_DEEP_MODEL || 'claude-opus-5-5';
+const MODEL = () => process.env.ARA_DEEP_MODEL || 'claude-opus-5-6';
 const CLASSIFIER_MODEL = () => process.env.ARA_DEEP_CLASSIFIER_MODEL || 'claude-haiku-5-5';
 const THINKING_TOKENS = () => Math.max(2000, Number(process.env.ARA_DEEP_THINKING) || 12000);
 const MAX_TOKENS = () => Math.max(4000, Number(process.env.ARA_DEEP_MAX_TOKENS) || 16000);
