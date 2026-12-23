@@ -51,7 +51,7 @@ export const AREAS = [
   { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'built', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
   { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'built', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
   { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay; Wayne Manor on the hills above it', state: 'built', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
-  { id: 'savage', name: 'The Savage Land', sub: 'a jungle island out to sea: boat or plane only', state: 'planned', color: '#6fbf5a', shape: blob(2650, 2380, 480, 340, 37, .28, 18), streets: 'none' },
+  { id: 'savage', name: 'The Savage Land', sub: 'a jungle island out to sea: the boat from Empire Pier', state: 'built', color: '#6fbf5a', shape: blob(2650, 2380, 480, 340, 37, .28, 18), streets: 'none' },
 ];
 
 // the road network (owner, 2026-12-22: "I don't like how it's only one road to get to all of these places"): a beltway loop round
@@ -135,7 +135,7 @@ export const PINS = [
   { name: "Doom's castle", x: 940, z: -2650, state: 'built', icon: '🏯' },
   { name: 'Gotham', x: 2008, z: 560, state: 'built', icon: '🌃' },
   { name: 'Empire Beach', x: 330, z: 1600, state: 'built', icon: '🏖️' },
-  { name: 'The Savage Land', x: 2650, z: 2380, state: 'planned', icon: '🦖' },
+  { name: 'The Savage Land', x: 2650, z: 2380, state: 'built', icon: '🦖' },
 ];
 
 // woods: [x, z, trees, radius]

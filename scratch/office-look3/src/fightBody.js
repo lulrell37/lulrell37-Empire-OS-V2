@@ -4,6 +4,8 @@ import {unturn} from './contact.js';
 import * as THREE from 'three';
 import {clipNamed,upperOf,lowerOf} from './anim.js';import {clipAt,MOVES} from './combatSim.js';
 export const WALKS=['Sword_Idle','Idle_Shield_Loop','Jog_Fwd_Loop','Jog_Bwd_Loop','Jog_Left_Loop','Jog_Right_Loop','Jog_Fwd_L_Loop','Jog_Fwd_R_Loop','Jog_Bwd_L_Loop','Jog_Bwd_R_Loop','Walk_Fwd_Loop','Walk_Bwd_Loop','Walk_L_Loop','Walk_R_Loop','Sprint_Loop','Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Spell_Simple_Idle_Loop','GroundSit_Enter','GroundSit_Idle_Loop','GroundSit_Exit','PickUp_Kneeling','Interact','Push_Loop','Celebration','Idle_FoldArms_Loop','PunchKick_Enter','NinjaJump_Idle_Loop','NinjaJump_Land','Crouch_Idle_Loop','Idle_No_Loop','Idle_Talking_Loop'];
+// what a man on the Savage Land does with his hands (savagePlay.js)
+export const WILDCLIPS=['Idle_Loop','Walk_Loop','TreeChopping_Loop','Mining_Loop','Farm_Harvest','Farm_PickingTree','Drink','Consume','Fixing_Kneeling','Idle_Torch_Loop','Swim_Fwd_Loop','Swim_Idle_Loop','Driving_Loop','Sitting_Idle_Loop','Crouch_Fwd_Loop','Bow_Aim_Neutral','Chest_Open','Farm_ScatteringSeeds'];
 const cl=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // the way of walking for a direction seen from the body (0 = ahead, + = to his left)
 export function gait(a,v){const fast=v>2.6,k=Math.round(a/(Math.PI/4));if(fast)return ['Jog_Fwd_Loop','Jog_Fwd_L_Loop','Jog_Left_Loop','Jog_Bwd_L_Loop','Jog_Bwd_Loop','Jog_Bwd_R_Loop','Jog_Right_Loop','Jog_Fwd_R_Loop'][(k+8)%8];return ['Walk_Fwd_Loop','Walk_L_Loop','Walk_Bwd_Loop','Walk_R_Loop'][(Math.round(a/(Math.PI/2))+4)%4];}
@@ -18,6 +20,8 @@ export class FightBody{
     if(over){const c=C(over.clip);if(c)this.set(m,'a',c,over.loop?this.t%c.duration:Math.min(over.t||0,c.duration-.001),over.fade??.25);this.set(m,'u',null,0,.2);}
     else if(f.m){const M=MOVES[f.m],[n,t]=clipAt(M,f.t/(M.hit?f.w.heft:1)),c=C(n);const fresh=this.last!==f.m+f.n0;if(c)this.set(m,'a',c,t,f.m==='hit'||f.m==='hithead'?.05:.11);this.set(m,'u',null,0,.1);
       if(f.m==='drink'){}}
+    // nothing near to be afraid of: he walks like anyone
+    else if(this.easy){const v=f.walk||0,n=v<.25?'Idle_Loop':v>4.9?'Sprint_Loop':v>2.6?'Jog_Fwd_Loop':'Walk_Loop',c=C(n);if(v>.25)this.ph=((this.ph||0)+dt*cl(v/PACE[n.slice(0,4)],.5,1.7))%1e6;if(c)this.set(m,'a',c,(v>.25?this.ph:this.t)%c.duration,.2);this.set(m,'u',null,0,.2);}
     else{const v=f.walk||0,br=this.kind==='brawl'&&!f.guard,uT=c=>br?.60+.055*Math.sin(this.t*2.6):this.t%c.duration,husk=this.kind==='husk',guard=f.guard,up=C(guard?'Idle_Shield_Loop':this.kind==='brawl'?'PunchKick_Enter':husk?'Zombie_Idle_Loop':this.kind==='hexer'?'Spell_Simple_Idle_Loop':'Sword_Idle');
       if(v>.25){const n=husk?'Zombie_Walk_Fwd_Loop':f.run?'Sprint_Loop':gait(wrap(Math.atan2(f.vx,f.vz)-f.yaw),v),c=C(n),p=PACE[n.slice(0,4)]*(f.scale||1);this.ph=((this.ph||0)+dt*cl(v/p,.5,1.7))%1e6;const t=this.ph%c.duration;if(husk||f.run){this.set(m,'a',c,t,.16);this.set(m,'u',null,0,.16);}else{this.set(m,'a',lowerOf(c),t,.16);this.set(m,'u',upperOf(up),uT(up),.16);}}
       else{this.set(m,'a',up,uT(up),.2);this.set(m,'u',null,0,.2);}}

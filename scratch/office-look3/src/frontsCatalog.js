@@ -3570,6 +3570,23 @@ export const FRONTS_GLB={
   },
   "tris": 5168
  },
+ "hw_arrow": {
+  "url": "assets/models/fronts/hw_arrow.glb",
+  "lod": "assets/models/fronts/hw_arrow_lod.glb",
+  "size": [
+   0.031,
+   0.75,
+   0.035
+  ],
+  "anchors": {
+   "origin": [
+    -0.0045,
+    0.36,
+    -0.0001
+   ]
+  },
+  "tris": 120
+ },
  "hw_axe": {
   "url": "assets/models/fronts/hw_axe.glb",
   "lod": "assets/models/fronts/hw_axe_lod.glb",
@@ -3638,6 +3655,23 @@ export const FRONTS_GLB={
   },
   "tris": 160
  },
+ "hw_bow": {
+  "url": "assets/models/fronts/hw_bow.glb",
+  "lod": "assets/models/fronts/hw_bow_lod.glb",
+  "size": [
+   0.195,
+   1.242,
+   0.05
+  ],
+  "anchors": {
+   "origin": [
+    0.0724,
+    0.621,
+    0
+   ]
+  },
+  "tris": 3678
+ },
  "hw_cape": {
   "url": "assets/models/fronts/hw_cape.glb",
   "lod": "assets/models/fronts/hw_cape_lod.glb",
@@ -3671,6 +3705,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 9088
+ },
+ "hw_club": {
+  "url": "assets/models/fronts/hw_club.glb",
+  "lod": "assets/models/fronts/hw_club_lod.glb",
+  "size": [
+   0.159,
+   0.792,
+   0.14
+  ],
+  "anchors": {
+   "origin": [
+    -0.0012,
+    0.1203,
+    -0.0063
+   ]
+  },
+  "tris": 2080
  },
  "hw_cuisse": {
   "url": "assets/models/fronts/hw_cuisse.glb",
@@ -3722,6 +3773,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 520
+ },
+ "hw_flintspear": {
+  "url": "assets/models/fronts/hw_flintspear.glb",
+  "lod": "assets/models/fronts/hw_flintspear_lod.glb",
+  "size": [
+   0.111,
+   2.15,
+   0.066
+  ],
+  "anchors": {
+   "origin": [
+    -0.0176,
+    0.8502,
+    0.0004
+   ]
+  },
+  "tris": 3312
  },
  "hw_g_bala": {
   "url": "assets/models/fronts/hw_g_bala.glb",
@@ -4352,6 +4420,57 @@ export const FRONTS_GLB={
   },
   "tris": 1468
  },
+ "hw_ironaxe": {
+  "url": "assets/models/fronts/hw_ironaxe.glb",
+  "lod": "assets/models/fronts/hw_ironaxe_lod.glb",
+  "size": [
+   0.215,
+   0.716,
+   0.072
+  ],
+  "anchors": {
+   "origin": [
+    -0.0475,
+    0.1009,
+    0
+   ]
+  },
+  "tris": 2316
+ },
+ "hw_ironpick": {
+  "url": "assets/models/fronts/hw_ironpick.glb",
+  "lod": "assets/models/fronts/hw_ironpick_lod.glb",
+  "size": [
+   0.439,
+   0.702,
+   0.079
+  ],
+  "anchors": {
+   "origin": [
+    -0.0172,
+    0.1008,
+    0
+   ]
+  },
+  "tris": 1716
+ },
+ "hw_ironspear": {
+  "url": "assets/models/fronts/hw_ironspear.glb",
+  "lod": "assets/models/fronts/hw_ironspear_lod.glb",
+  "size": [
+   0.11,
+   2.15,
+   0.064
+  ],
+  "anchors": {
+   "origin": [
+    -0.017,
+    0.8502,
+    0.0001
+   ]
+  },
+  "tris": 3132
+ },
  "hw_kite": {
   "url": "assets/models/fronts/hw_kite.glb",
   "lod": "assets/models/fronts/hw_kite_lod.glb",
@@ -4368,6 +4487,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 2468
+ },
+ "hw_longbow": {
+  "url": "assets/models/fronts/hw_longbow.glb",
+  "lod": "assets/models/fronts/hw_longbow_lod.glb",
+  "size": [
+   0.171,
+   1.563,
+   0.05
+  ],
+  "anchors": {
+   "origin": [
+    0.0605,
+    0.7816,
+    0
+   ]
+  },
+  "tris": 3678
  },
  "hw_longsword": {
   "url": "assets/models/fronts/hw_longsword.glb",
@@ -4539,6 +4675,40 @@ export const FRONTS_GLB={
   },
   "tris": 471
  },
+ "hw_stoneaxe": {
+  "url": "assets/models/fronts/hw_stoneaxe.glb",
+  "lod": "assets/models/fronts/hw_stoneaxe_lod.glb",
+  "size": [
+   0.215,
+   0.716,
+   0.072
+  ],
+  "anchors": {
+   "origin": [
+    -0.0475,
+    0.1009,
+    0
+   ]
+  },
+  "tris": 2316
+ },
+ "hw_stonepick": {
+  "url": "assets/models/fronts/hw_stonepick.glb",
+  "lod": "assets/models/fronts/hw_stonepick_lod.glb",
+  "size": [
+   0.439,
+   0.702,
+   0.079
+  ],
+  "anchors": {
+   "origin": [
+    -0.0172,
+    0.1008,
+    0
+   ]
+  },
+  "tris": 1686
+ },
  "hw_tabard": {
   "url": "assets/models/fronts/hw_tabard.glb",
   "lod": "assets/models/fronts/hw_tabard_lod.glb",
@@ -4589,6 +4759,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 1568
+ },
+ "hw_torch": {
+  "url": "assets/models/fronts/hw_torch.glb",
+  "lod": "assets/models/fronts/hw_torch_lod.glb",
+  "size": [
+   0.084,
+   0.69,
+   0.084
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.16,
+    0
+   ]
+  },
+  "tris": 2108
  },
  "hw_tower": {
   "url": "assets/models/fronts/hw_tower.glb",
@@ -6612,6 +6799,550 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 27864
+ },
+ "sv_bed": {
+  "url": "assets/models/fronts/sv_bed.glb",
+  "lod": "assets/models/fronts/sv_bed_lod.glb",
+  "size": [
+   1.906,
+   0.318,
+   2.473
+  ],
+  "anchors": {
+   "origin": [
+    -0.0001,
+    0.0133,
+    0.0211
+   ]
+  },
+  "tris": 3632
+ },
+ "sv_bench": {
+  "url": "assets/models/fronts/sv_bench.glb",
+  "lod": "assets/models/fronts/sv_bench_lod.glb",
+  "size": [
+   1.9,
+   1.197,
+   0.681
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.005,
+    0.0005
+   ]
+  },
+  "tris": 5862
+ },
+ "sv_boulder": {
+  "url": "assets/models/fronts/sv_boulder.glb",
+  "lod": "assets/models/fronts/sv_boulder_lod.glb",
+  "size": [
+   4.52,
+   2.718,
+   3.303
+  ],
+  "anchors": {
+   "origin": [
+    -0.1461,
+    0.17,
+    -0.1372
+   ]
+  },
+  "tris": 6720
+ },
+ "sv_broad": {
+  "url": "assets/models/fronts/sv_broad.glb",
+  "lod": "assets/models/fronts/sv_broad_lod.glb",
+  "size": [
+   2.404,
+   1.717,
+   2.56
+  ],
+  "anchors": {
+   "origin": [
+    0.108,
+    0.1116,
+    0.1068
+   ]
+  },
+  "tris": 3840
+ },
+ "sv_bush": {
+  "url": "assets/models/fronts/sv_bush.glb",
+  "lod": "assets/models/fronts/sv_bush_lod.glb",
+  "size": [
+   1.573,
+   0.922,
+   1.548
+  ],
+  "anchors": {
+   "origin": [
+    -0.023,
+    0.137,
+    0.002
+   ]
+  },
+  "tris": 12146
+ },
+ "sv_chest": {
+  "url": "assets/models/fronts/sv_chest.glb",
+  "lod": "assets/models/fronts/sv_chest_lod.glb",
+  "size": [
+   1.1,
+   0.767,
+   0.76
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -0.0198,
+    -0.0087
+   ]
+  },
+  "tris": 3184
+ },
+ "sv_dead": {
+  "url": "assets/models/fronts/sv_dead.glb",
+  "lod": "assets/models/fronts/sv_dead_lod.glb",
+  "size": [
+   3.969,
+   9.272,
+   5.453
+  ],
+  "anchors": {
+   "origin": [
+    -0.4027,
+    0.9809,
+    -0.0855
+   ]
+  },
+  "tris": 7176
+ },
+ "sv_door": {
+  "url": "assets/models/fronts/sv_door.glb",
+  "lod": "assets/models/fronts/sv_door_lod.glb",
+  "size": [
+   1.308,
+   1.991,
+   0.278
+  ],
+  "anchors": {
+   "origin": [
+    -0.5777,
+    -0.0498,
+    -0.0427
+   ]
+  },
+  "tris": 1976
+ },
+ "sv_doorway": {
+  "url": "assets/models/fronts/sv_doorway.glb",
+  "lod": "assets/models/fronts/sv_doorway_lod.glb",
+  "size": [
+   3.109,
+   2.8,
+   0.274
+  ],
+  "anchors": {
+   "origin": [
+    -0.0005,
+    0,
+    -0.0394
+   ]
+  },
+  "tris": 3932
+ },
+ "sv_drift": {
+  "url": "assets/models/fronts/sv_drift.glb",
+  "lod": "assets/models/fronts/sv_drift_lod.glb",
+  "size": [
+   2.809,
+   0.799,
+   1.524
+  ],
+  "anchors": {
+   "origin": [
+    -0.0267,
+    -0.008,
+    0.0413
+   ]
+  },
+  "tris": 7172
+ },
+ "sv_fence": {
+  "url": "assets/models/fronts/sv_fence.glb",
+  "lod": "assets/models/fronts/sv_fence_lod.glb",
+  "size": [
+   3.005,
+   2.287,
+   1.167
+  ],
+  "anchors": {
+   "origin": [
+    0.0024,
+    0.335,
+    -0.0686
+   ]
+  },
+  "tris": 3478
+ },
+ "sv_fern": {
+  "url": "assets/models/fronts/sv_fern.glb",
+  "lod": "assets/models/fronts/sv_fern_lod.glb",
+  "size": [
+   1.601,
+   0.493,
+   1.249
+  ],
+  "anchors": {
+   "origin": [
+    -0.1046,
+    0.1897,
+    0.0165
+   ]
+  },
+  "tris": 4560
+ },
+ "sv_fire": {
+  "url": "assets/models/fronts/sv_fire.glb",
+  "lod": "assets/models/fronts/sv_fire_lod.glb",
+  "size": [
+   1.6,
+   1.061,
+   1.357
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.05,
+    0.0017
+   ]
+  },
+  "tris": 8406
+ },
+ "sv_floor": {
+  "url": "assets/models/fronts/sv_floor.glb",
+  "lod": "assets/models/fronts/sv_floor_lod.glb",
+  "size": [
+   3.136,
+   3.398,
+   3.14
+  ],
+  "anchors": {
+   "origin": [
+    0.015,
+    3.4,
+    0.0062
+   ]
+  },
+  "tris": 4854
+ },
+ "sv_iron": {
+  "url": "assets/models/fronts/sv_iron.glb",
+  "lod": "assets/models/fronts/sv_iron_lod.glb",
+  "size": [
+   2.672,
+   1.315,
+   1.711
+  ],
+  "anchors": {
+   "origin": [
+    -0.0665,
+    0.145,
+    -0.0287
+   ]
+  },
+  "tris": 2880
+ },
+ "sv_kapok": {
+  "url": "assets/models/fronts/sv_kapok.glb",
+  "lod": "assets/models/fronts/sv_kapok_lod.glb",
+  "size": [
+   20.989,
+   26.491,
+   19.219
+  ],
+  "anchors": {
+   "origin": [
+    -0.9347,
+    0.7352,
+    -0.4844
+   ]
+  },
+  "tris": 53284
+ },
+ "sv_loose": {
+  "url": "assets/models/fronts/sv_loose.glb",
+  "lod": "assets/models/fronts/sv_loose_lod.glb",
+  "size": [
+   0.599,
+   0.082,
+   0.614
+  ],
+  "anchors": {
+   "origin": [
+    -0.036,
+    0.0088,
+    0.0031
+   ]
+  },
+  "tris": 2880
+ },
+ "sv_obsidian": {
+  "url": "assets/models/fronts/sv_obsidian.glb",
+  "lod": "assets/models/fronts/sv_obsidian_lod.glb",
+  "size": [
+   1.972,
+   1.441,
+   1.938
+  ],
+  "anchors": {
+   "origin": [
+    0.0667,
+    0.0794,
+    -0.0772
+   ]
+  },
+  "tris": 1684
+ },
+ "sv_palm": {
+  "url": "assets/models/fronts/sv_palm.glb",
+  "lod": "assets/models/fronts/sv_palm_lod.glb",
+  "size": [
+   5.779,
+   9.816,
+   5.971
+  ],
+  "anchors": {
+   "origin": [
+    -1.5832,
+    0.4521,
+    -0.4685
+   ]
+  },
+  "tris": 7928
+ },
+ "sv_ramp": {
+  "url": "assets/models/fronts/sv_ramp.glb",
+  "lod": "assets/models/fronts/sv_ramp_lod.glb",
+  "size": [
+   2.409,
+   3.689,
+   3.118
+  ],
+  "anchors": {
+   "origin": [
+    -0.0001,
+    0.1435,
+    0.0009
+   ]
+  },
+  "tris": 2436
+ },
+ "sv_reed": {
+  "url": "assets/models/fronts/sv_reed.glb",
+  "lod": "assets/models/fronts/sv_reed_lod.glb",
+  "size": [
+   1.182,
+   2.65,
+   1.148
+  ],
+  "anchors": {
+   "origin": [
+    0.0536,
+    0.5005,
+    -0.1238
+   ]
+  },
+  "tris": 1312
+ },
+ "sv_ribs": {
+  "url": "assets/models/fronts/sv_ribs.glb",
+  "lod": "assets/models/fronts/sv_ribs_lod.glb",
+  "size": [
+   5.339,
+   3.097,
+   14.916
+  ],
+  "anchors": {
+   "origin": [
+    -0.0003,
+    0.3807,
+    -1.9726
+   ]
+  },
+  "tris": 20726
+ },
+ "sv_rock": {
+  "url": "assets/models/fronts/sv_rock.glb",
+  "lod": "assets/models/fronts/sv_rock_lod.glb",
+  "size": [
+   2.337,
+   1.158,
+   1.892
+  ],
+  "anchors": {
+   "origin": [
+    0.1151,
+    0.105,
+    -0.1541
+   ]
+  },
+  "tris": 1920
+ },
+ "sv_roof": {
+  "url": "assets/models/fronts/sv_roof.glb",
+  "lod": "assets/models/fronts/sv_roof_lod.glb",
+  "size": [
+   3.607,
+   0.634,
+   3.68
+  ],
+  "anchors": {
+   "origin": [
+    -0.0021,
+    0.6535,
+    -0.0354
+   ]
+  },
+  "tris": 5524
+ },
+ "sv_saddle_l": {
+  "url": "assets/models/fronts/sv_saddle_l.glb",
+  "lod": "assets/models/fronts/sv_saddle_l_lod.glb",
+  "size": [
+   1.456,
+   1.591,
+   1.339
+  ],
+  "anchors": {
+   "origin": [
+    0.0077,
+    1.3799,
+    0.0844
+   ]
+  },
+  "tris": 9472
+ },
+ "sv_saddle_s": {
+  "url": "assets/models/fronts/sv_saddle_s.glb",
+  "lod": "assets/models/fronts/sv_saddle_s_lod.glb",
+  "size": [
+   0.604,
+   1.023,
+   0.718
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.812,
+    0.0028
+   ]
+  },
+  "tris": 6700
+ },
+ "sv_saddle_x": {
+  "url": "assets/models/fronts/sv_saddle_x.glb",
+  "lod": "assets/models/fronts/sv_saddle_x_lod.glb",
+  "size": [
+   1.787,
+   1.951,
+   1.466
+  ],
+  "anchors": {
+   "origin": [
+    0.0077,
+    1.7399,
+    0.0208
+   ]
+  },
+  "tris": 9472
+ },
+ "sv_tree": {
+  "url": "assets/models/fronts/sv_tree.glb",
+  "lod": "assets/models/fronts/sv_tree_lod.glb",
+  "size": [
+   9.726,
+   13.599,
+   11.252
+  ],
+  "anchors": {
+   "origin": [
+    -0.3513,
+    0.4128,
+    0.8188
+   ]
+  },
+  "tris": 10240
+ },
+ "sv_tree_b": {
+  "url": "assets/models/fronts/sv_tree_b.glb",
+  "lod": "assets/models/fronts/sv_tree_b_lod.glb",
+  "size": [
+   8.688,
+   11.31,
+   9.075
+  ],
+  "anchors": {
+   "origin": [
+    0.6692,
+    0.4989,
+    -0.3954
+   ]
+  },
+  "tris": 7762
+ },
+ "sv_treefern": {
+  "url": "assets/models/fronts/sv_treefern.glb",
+  "lod": "assets/models/fronts/sv_treefern_lod.glb",
+  "size": [
+   3.777,
+   4.647,
+   4.399
+  ],
+  "anchors": {
+   "origin": [
+    -0.0364,
+    0.3293,
+    -0.1519
+   ]
+  },
+  "tris": 4456
+ },
+ "sv_wall": {
+  "url": "assets/models/fronts/sv_wall.glb",
+  "lod": "assets/models/fronts/sv_wall_lod.glb",
+  "size": [
+   3.109,
+   2.8,
+   0.274
+  ],
+  "anchors": {
+   "origin": [
+    -0.0005,
+    0,
+    -0.0394
+   ]
+  },
+  "tris": 3656
+ },
+ "sv_window": {
+  "url": "assets/models/fronts/sv_window.glb",
+  "lod": "assets/models/fronts/sv_window_lod.glb",
+  "size": [
+   3.109,
+   2.8,
+   1.072
+  ],
+  "anchors": {
+   "origin": [
+    -0.0005,
+    0,
+    -0.4383
+   ]
+  },
+  "tris": 5174
  },
  "tankcar": {
   "url": "assets/models/fronts/tankcar.glb",

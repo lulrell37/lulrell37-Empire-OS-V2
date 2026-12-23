@@ -43,8 +43,12 @@ export class QuestPlay{
   // a fresh fight round him, wherever he wakes or rests
   reset(at){for(const a of this.live)this.store(a);this.live=[];this.arena=null;this.boss=null;this.fallT=0;this.sit=null;this.F=new Fight({seed:1+Math.floor(this.t*10)%997,open:(x,z)=>this.open(x,z),see:(a,b)=>this.sight(a,b)});this.me=this.F.addHero(this.h.rec(),at.x,at.z,at.yaw||0);this.put();this.spawnT=0;if(this.friend)this.join();}
   open(x,z){if(this.hard(x,z,.3))return false;const A=this.arena;if(A){const d=hyp(x-A.x,z-A.z);if(d>A.r&&d<A.r+1.2)return false;}return true;}
+  // where his own feet are (a house he built has floors), what the camera may not pass, and what he is doing when he is neither fighting nor walking
+  footing(){return this.gy(this.me.x,this.me.z);}
+  veil(x,z,y){return this.hard(x,z,.12)&&y<this.gy(x,z)+4.2;}
+  stance(){return null;}
   sight(a,b){const n=Math.ceil(hyp(a.x-b.x,a.z-b.z)/1.1);for(let i=1;i<n;i++)if(this.hard(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,-.1))return false;return true;}
-  put(){const P=this.h.P,m=this.me;P.x=m.x;P.z=m.z;P.yaw=m.yaw;P.y=this.gy(m.x,m.z);P.mode='city';}
+  put(){const P=this.h.P,m=this.me;P.x=m.x;P.z=m.z;P.yaw=m.yaw;P.y=this.footing();P.mode='city';}
   get tier(){return Math.floor((this.h.rec().lvl-1)/4);}
   // ---- bodies: made once per kind and used again
   body(kind){const p=(this.pool[kind]||(this.pool[kind]=[])).pop();if(p){p.fig.visible=true;return p;}const W=this.wardrobe[kind],h=this.h,f=h.makeFigure({shirt:W.top,pants:W.low,skin:W.skin,hair:W.hair||'#1a1512'});f.userData.noMerge=true;f.userData.area=this.area;if(f.userData.label)f.userData.label.visible=false;f.position.y=-90;h.scene.add(f);const fem=W.g==='f';this.n=(this.n||0)+1;
@@ -104,7 +108,7 @@ export class QuestPlay{
     if(this.act){const A=this.act;A.t+=dt;m.yaw=Math.atan2(A.face[0]-m.x,A.face[1]-m.z);if(A.t>=A.T){this.act=null;A.then();}}
     if(m.hp<=0&&!this.fallT)this.fell();
     this.arenas();this.put();const y=P.y;f.position.set(m.x,y,m.z);f.rotation.set(0,m.yaw,0);P.moving=m.walk>.4;
-    const over=this.sit?this.sit.t<1.2?{clip:'GroundSit_Enter',t:this.sit.t}:{clip:'GroundSit_Idle_Loop',loop:1}:this.act?{clip:this.act.clip,t:this.act.t}:null;
+    const over=this.sit?this.sit.t<1.2?{clip:'GroundSit_Enter',t:this.sit.t}:{clip:'GroundSit_Idle_Loop',loop:1}:this.act?{clip:this.act.clip,t:this.act.t}:this.stance();
     if(!this.hb.pose(m,dt,over))f.userData.setPose&&f.userData.setPose({moving:P.moving,speed:4.6},dt);
     this.bodies(dt);this.land.update(dt,m.x,m.z);return true;}
   // everyone else, each where his part of the fight has him
@@ -134,10 +138,10 @@ export class QuestPlay{
       if(L.up)h.later(()=>{S.toll();h.status(`⭐ Level ${r.lvl}. ${r.pts} points to spend at a brazier.`,4200);},900);h.save();}}
   fell(){const h=this.h,r=h.rec();r.falls++;this.fallT=1;h.sound.toll();this.card('You fell','Nothing is lost',1);h.save();h.later(()=>this.dark(()=>{if(!this.on)return;this.wake(BRAZIERS.find(b=>b.id===r.brazier)||BRAZIERS[0]);}),2700);}
   // ---- the camera behind his shoulder; it never goes into a wall or under the ground
-  eye(dt){if(!this.on||!this.me)return false;const {cam,camera}=this.h,m=this.me,L=m.lock,y=this.gy(m.x,m.z);if(this.pitch==null||cam.pitch!==this.pc){if(this.pc!=null)this.pitch=cl((this.pitch??.26)+(cam.pitch-this.pc),-.25,1.1);this.pc=cam.pitch;}
+  eye(dt){if(!this.on||!this.me)return false;const {cam,camera}=this.h,m=this.me,L=m.lock,y=this.footing();if(this.pitch==null||cam.pitch!==this.pc){if(this.pc!=null)this.pitch=cl((this.pitch??.26)+(cam.pitch-this.pc),-.25,1.1);this.pc=cam.pitch;}
     if(L){const want=Math.atan2(m.x-L.x,m.z-L.z);cam.yaw+=wrap(want-cam.yaw)*(1-Math.exp(-dt*6));}
     const boss=L&&L.boss,D=cl(cam.dist*.42,3.3,8.5)*(boss?1.18:1),at=this.look||(this.look=V(m.x,y+1.5,m.z));const k=1-Math.exp(-dt*11);if(hyp(at.x-m.x,at.z-m.z)>8)at.set(m.x,y+1.5,m.z);const tx=m.x+Math.cos(cam.yaw)*.34,tz=m.z-Math.sin(cam.yaw)*.34;at.x+=(tx-at.x)*k;at.z+=(tz-at.z)*k;at.y+=(y+1.52-at.y)*k;
-    const p=L?cl(this.pitch,.12,.5):this.pitch,cp=Math.cos(p),dx=Math.sin(cam.yaw)*cp,dy=Math.sin(p),dz=Math.cos(cam.yaw)*cp;let d=.5;for(;d<D;d+=.2){const x=at.x+dx*d,z=at.z+dz*d;if(this.hard(x,z,.12)&&at.y+dy*d<this.gy(x,z)+4.2)break;}d=Math.max(.7,Math.min(D,d)-.25);this.d=this.d==null||d<this.d?d:this.d+(d-this.d)*(1-Math.exp(-dt*4));
+    const p=L?cl(this.pitch,.12,.5):this.pitch,cp=Math.cos(p),dx=Math.sin(cam.yaw)*cp,dy=Math.sin(p),dz=Math.cos(cam.yaw)*cp;let d=.5;for(;d<D;d+=.2){const x=at.x+dx*d,z=at.z+dz*d;if(this.veil(x,z,at.y+dy*d))break;}d=Math.max(.7,Math.min(D,d)-.25);this.d=this.d==null||d<this.d?d:this.d+(d-this.d)*(1-Math.exp(-dt*4));
     const ex=at.x+dx*this.d,ez=at.z+dz*this.d,ey=Math.max(at.y+dy*this.d,this.gy(ex,ez)+.42);this.shake=Math.max(0,this.shake-dt*1.6);const s=this.shake*this.shake*.22,j=a=>Math.sin(this.t*a)*s;camera.position.set(ex+j(71),ey+j(83),ez+j(67));camera.lookAt(at.x,at.y+(L?.05:.1),at.z);
     cam.sx=cam.tx=m.x;cam.sz=cam.tz=m.z;cam.sy=cam.ty=y+1;return true;}
   grade(sky){if(this.on)grade(this.h.scene,sky,this.arena?1.25:1);}

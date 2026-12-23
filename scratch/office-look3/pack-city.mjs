@@ -8,11 +8,12 @@ import {VEH_GLB} from './src/vehicleCatalog.js';
 import {STREET_GLB} from './src/streetCatalog.js';
 import {MARINE_GLB} from './src/marineCatalog.js';
 import {FRONTS_GLB} from './src/frontsCatalog.js';
+import {CREATURE_GLB} from './src/creatureCatalog.js';
 import {NEON_GLB} from './src/neonCatalog.js';
 import {BRIDGE_GLB} from './src/bridgeCatalog.js';
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 export const FACADES=['018','019','020','021','022','023','024','025'];
-export const SURFACES=['sand','clay','metalroof','deck','asphalt','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain'];
+export const SURFACES=['sand','clay','metalroof','deck','asphalt','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain','junglefloor'];
 export function packCity(){const files=[];
   for(const f of FACADES)for(const k of['color','normal','rough','metal','emission'])files.push(`assets/city/facade/${f}/${k}.jpg`);
   for(const s of SURFACES)for(const k of['color','normal','rough'])files.push(`assets/city/surf/${s}/${k}.jpg`);
@@ -36,6 +37,8 @@ export function packCity(){const files=[];
   for(const d of Object.values(MARINE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/marine.py)');models.push(f);}
   // the river bridges (tools/city/bridge.py, Blender)
   for(const d of Object.values(FRONTS_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/fronts.py)');models.push(f);}
+  // the Savage Land's animals (tools/creatures/dinos.py, Blender)
+  for(const d of Object.values(CREATURE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/creatures/dinos.py)');models.push(f);}
   for(const d of Object.values(BRIDGE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/bridge.py)');models.push(f);}
   // neon signs (tools/city/neon.py, Blender)
   for(const d of Object.values(NEON_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/neon.py)');models.push(f);}

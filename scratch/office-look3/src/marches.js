@@ -1,7 +1,7 @@
 // The Marches drawn (marchesPlan.js has the numbers; the ruins are fronts.js items from tools/city/marches.py): one ground blending dead grass, mud, cart-track gravel
 // and bare rock, black water in the low places, wind-blown grass round him, the woods closing it in, mountains past them, and ash and mist in the air.
 import * as THREE from 'three';
-import {surface} from './pbr.js';import {plantFixed,hash,have} from './trees.js';import {col} from './util.js';
+import {surface} from './pbr.js';import {cardSet,hash,have} from './trees.js';import {col} from './util.js';
 import {MR,SITES,PIT,roadD,marchY,pitY,fbm,solid,marchItems} from './marchesPlan.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},[X0,Z0,X1,Z1]=MR.box;
 const fix=(o,n)=>{o.name='marches-'+n;o.userData.areaFixed='marches';return o;};
@@ -31,8 +31,9 @@ export class Marches{
   // the black pond of Drowned Hallow, and rain standing in the ruts
   water(){const S=SITES.village,mat=new THREE.MeshStandardMaterial({color:0x0d1210,roughness:.045,metalness:.1,envMapIntensity:1.1,transparent:true,opacity:.93});const blob=(x,z,rx,rz,y,k)=>{const s=new THREE.Shape(),n=30;for(let i=0;i<=n;i++){const a=i/n*PI*2,r=.78+.42*fbm(Math.cos(a)*1.3+k,Math.sin(a)*1.3,k);s[i?'lineTo':'moveTo'](Math.cos(a)*r*rx,Math.sin(a)*r*rz);}const m=fix(new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-PI/2),mat),'water');m.position.set(x,y,z);this.scene.add(m);};
     for(let i=0;i<64;i++){const x=X0+20+hash(i,31,2)*380,z=Z0+20+hash(i,32,2)*380,r=roadD(x,z);if((r<2.6||Math.hypot(x-S.x,z-S.z)<S.r-4)&&!solid(x,z,.9)&&pitY(x,z)==null)blob(x,z,.5+hash(i,33,2)*1.1,.4+hash(i,34,2)*.7,marchY(x,z)+.022,i);}}
-  woods(){const kinds=['spruce_alpine','spruce_alpine_b'].filter(have);if(!kinds.length)return;const put=(x,z,k)=>plantFixed('marches',kinds[k%kinds.length],x,z,11+hash(x,z,5)*9,marchY(x,z)-.3);
-    for(let x=X0+3;x<X1;x+=6.4)for(let z=Z0+3;z<Z1-12;z+=6.4){const u=x+(hash(x,z,1)-.5)*5.6,v=z+(hash(x,z,2)-.5)*5.6,e=Math.min(u-X0,X1-u,v-Z0),in_=e>9;if(in_&&(fbm(u/34,v/34,81)<.57||roadD(u,v)<7||Object.values(SITES).some(S=>Math.hypot(u-S.x,v-S.z)<S.r+5)))continue;if(in_&&hash(x,z,3)<.35)continue;put(u,v,Math.floor(hash(x,z,4)*9));}}
+  woods(){const kinds=['spruce_alpine','spruce_alpine_b'].filter(have);if(!kinds.length)return;const L={},put=(x,z,k)=>{const n=kinds[k%kinds.length];(L[n]||(L[n]=[])).push(x,marchY(x,z)-.3,z,11+hash(x,z,5)*9,hash(x,z,3)*PI*2);};   // his first visit is long after buildTrees, so the cards are made here (they never showed, found 2026-12-23)
+    for(let x=X0+3;x<X1;x+=6.4)for(let z=Z0+3;z<Z1-12;z+=6.4){const u=x+(hash(x,z,1)-.5)*5.6,v=z+(hash(x,z,2)-.5)*5.6,e=Math.min(u-X0,X1-u,v-Z0),in_=e>9;if(in_&&(fbm(u/34,v/34,81)<.57||roadD(u,v)<7||Object.values(SITES).some(S=>Math.hypot(u-S.x,v-S.z)<S.r+5)))continue;if(in_&&hash(x,z,3)<.35)continue;put(u,v,Math.floor(hash(x,z,4)*9));}
+    for(const n in L)cardSet(this.scene,n,L[n],'marches');}
   // mountains on every side but the castle's: three ranges, each paler
   far(){const mat=surface('rock',{envMapIntensity:.15,fog:true});for(const [k,r,h] of [[0,265,64],[1,390,128],[2,560,230]]){const n=110,P=[],C=[],U=[],I=[],cx=(X0+X1)/2,cz=(Z0+Z1)/2,snow=col('#e8ecef'),rock=col('#6f7470');for(let j=0;j<=9;j++)for(let i=0;i<=n;i++){const a=PI*(.93+1.14*i/n)*1-0,q=j/9,R=r+q*r*.42,x=cx+Math.cos(a)*R*1.05,z=cz+Math.sin(a)*R,c=.45+.95*fbm(i*.19+k*9,k*3.3,61+k),y=-6+h*c*Math.sin(Math.min(1,q*1.25)*PI/2)*(.8+.5*fbm(x/42,z/42,66+k))*(q>.8?1-(q-.8)*1.6:1);P.push(x,y,z);U.push(a*R/17,y/17);const t=rock.clone().lerp(snow,sm((y-h*.72)/(h*.3)));C.push(t.r,t.g,t.b);if(i<n&&j<9){const b=j*(n+1)+i;I.push(b,b+n+1,b+1,b+1,b+n+1,b+n+2);}}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();const m=fix(new THREE.Mesh(g,mat),'range');mat.side=THREE.DoubleSide;this.scene.add(m);}}

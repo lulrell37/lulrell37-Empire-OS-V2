@@ -33,6 +33,8 @@ export const SURFACES={asphalt:'Asphalt025C',paving:'PavingStones128',grass:'Gra
   whitemarble:'Marble012',calacatta:'Marble021',lightoak:'WoodFloor051',herring:'WoodFloor034',carpet:'Carpet016',carpetw:'Carpet014',bathtile:'Tiles133A',subway:'Tiles136A',porcelain:'Tiles107',
   // the Bayshore beach (2026-12-18): pale fine sand
   sand:'Ground093C',
+  // the Savage Land's forest floor (2026-12-23)
+  junglefloor:'Ground037',
   // the suburb home designs (houses.js, 2026-12-18): Spanish clay barrel tile, seamed metal roofing, porch deck planks
   clay:'RoofingTiles006',metalroof:'CorrugatedSteel005',deck:'Planks037A'};
 for(const[k,id]of Object.entries(SURFACES)){await acg(id,['Color','NormalGL','Roughness'],`${A}/surf/${k}`);console.log('surface',k,id);}

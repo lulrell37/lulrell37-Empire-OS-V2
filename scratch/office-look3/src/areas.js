@@ -38,6 +38,8 @@ export const AREAS={
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
   // Gotham itself on the far shore of the bay (2026-12-23, gothamPlan.js): down the estate road from Wayne Manor on to Grand Avenue. Always night there
   gothcity:  {name:'Gotham',        sub:'Grand Avenue · the docks · Blackmere · the dead fairground',box:[1620,372,2168,872],entry:{x:2008,z:404,yaw:0},color:'#8791b8'},
+  // out to sea, by boat off the end of Empire Pier (2026-12-23, savagePlan.js): walked only in savagePlay.js
+  savage:    {name:'The Savage Land',sub:'Nobody is coming. Pick up a stone',box:[2230,2060,3070,2700],entry:{x:2329,z:2440,yaw:Math.PI/2},color:'#6fbf5a'},
   // beyond the castle's back wall (2026-12-23, marchesPlan.js): walked only in questPlay.js, in by the postern
   marches:   {name:'The Marches',   sub:'Drowned Hallow · the quarry · the abbey · Thornhold',box:[830,-3330,1250,-2895],entry:{x:1040,z:-2914,yaw:Math.PI},color:'#9fb08a'},
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
@@ -75,6 +77,7 @@ export const EXITS=[
   {area:'empirewood',to:'city',x:-1129,z:-760,go:[-1125,-760],label:'⇠ EMPIRE CITY'},
   {area:'gotham',to:'gothcity',x:2240,z:-118,go:[2243,-120.5],label:'⇣ GOTHAM'},
   {area:'gothcity',to:'gotham',x:2002,z:394,go:[2004,404],label:'⇡ WAYNE MANOR'},
+  {area:'beach',to:'savage',x:445.4,z:1664,go:[443.6,1664],label:'🚤 THE SAVAGE LAND'},
   {area:'gothcity',to:'city',x:2014,z:394,go:[2012,404],label:'⇠ EMPIRE CITY'},
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},

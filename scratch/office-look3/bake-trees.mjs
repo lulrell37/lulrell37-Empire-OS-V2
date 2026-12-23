@@ -3,6 +3,7 @@
 // in headless Chrome: lit like a bright overcast day, photographed from FRAMES angles around it (slightly from below eye level, the way
 // you see a tree from the street) into one atlas with a clear background. trees.js draws each tree as a camera-facing card that shows
 // the frame for the angle he's looking from, so walking round a tree turns it the way the real one would.
+// sv_*: the Savage Land's own trees (tools/city/savage.py), read from assets/models/fronts.
 // Run `node fetch-city-assets.mjs` first. pack-city.mjs packs the results.
 import fs from 'fs';import os from 'os';import path from 'path';import * as esbuild from 'esbuild';import {launch,serveDir} from './lib.mjs';
 export const TREES=['tree_small_02','jacaranda_tree','island_tree_02','fir_tree_01','shrub_01','shrub_02','shrub_04','palm_coconut','palm_coconut_b','palm_royal','oak_live','cypress_italian','pine_stone','spruce_alpine','spruce_alpine_b','bush_box','bush_bloom','bush_lav'];   // the last eight: tools/city/trees.py
@@ -17,7 +18,7 @@ import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GL
 const FR=${FRAMES},CELL=${CELL},COLS=${COLS},ROWS=Math.ceil(FR/COLS);
 const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(CELL,CELL);
 r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.setClearColor(0x000000,0);document.body.appendChild(r.domElement);
-window.bake=async(name)=>{const g=await new GLTFLoader().loadAsync('assets/city/ph/'+name+'/'+name+'.gltf');const s=new THREE.Scene();s.add(g.scene);
+window.bake=async(name)=>{const g=await new GLTFLoader().loadAsync(/^sv_/.test(name)?'assets/models/fronts/'+name+'.glb':'assets/city/ph/'+name+'/'+name+'.gltf');const s=new THREE.Scene();s.add(g.scene);
   g.scene.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material)){m.side=THREE.DoubleSide;if(m.map)m.map.anisotropy=8;if(m.transparent||m.alphaTest){m.transparent=false;m.alphaTest=.45;}}});
   s.add(new THREE.HemisphereLight(0xe8f0ff,0x6b5d48,1.6));const sun=new THREE.DirectionalLight(0xfff2e0,2.2);sun.position.set(.4,1,.5);s.add(sun);const fill=new THREE.DirectionalLight(0xdfe8ff,.6);fill.position.set(-.6,.3,-.4);s.add(fill);
   const b=new THREE.Box3().setFromObject(g.scene),c=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3());
@@ -39,7 +40,7 @@ await esbuild.build({entryPoints:[path.join(tmp,'entry.js')],bundle:true,format:
 fs.writeFileSync(path.join(tmp,'index.html'),'<!doctype html><body style="margin:0;background:transparent"><script type="module" src="bake.js"></script>');
 const url=await serveDir(tmp);const b=await launch({w:CELL,h:CELL,port:9491});
 await b.send('Page.navigate',{url:url+'index.html'});for(let i=0;i<60&&!(await b.ev('!!window.ready'));i++)await new Promise(r=>setTimeout(r,500));
-for(const n of want){const t=Date.now();if(!fs.existsSync(path.join(HERE,'assets/city/ph',n,n+'.gltf'))){console.log('skip (not fetched)',n);continue;}
+for(const n of want){const t=Date.now();if(!fs.existsSync(/^sv_/.test(n)?path.join(HERE,'assets/models/fronts',n+'.glb'):path.join(HERE,'assets/city/ph',n,n+'.gltf'))){console.log('skip (not fetched)',n);continue;}
   try{const j=JSON.parse(await b.ev(`window.bake(${JSON.stringify(n)})`));const png=path.join(tmp,n+'.png');fs.writeFileSync(png,Buffer.from(j.png.split(',')[1],'base64'));
     const {execFileSync}=await import('child_process');execFileSync('magick',[png,'-define','webp:alpha-quality=90','-quality','88',path.join(OUT,n+'.webp')]);
     delete j.png;fs.writeFileSync(path.join(OUT,n+'.json'),JSON.stringify(j));console.log(n,`${Math.round(fs.statSync(path.join(OUT,n+'.webp')).size/1024)} KB, ${j.height.toFixed(1)} m tall,`,((Date.now()-t)/1000).toFixed(0)+' s');}

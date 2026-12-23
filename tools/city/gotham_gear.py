@@ -210,6 +210,41 @@ def hw_g_rang():
     Fc = [tuple(range(n))[::-1], tuple(range(2 * n, 3 * n))] + [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in (0, 1) for i in range(n)]; return K.done([K.skin(M, 'black', V, Fc, 0)], 'a throwing wing', dir=(.2, -.4, 1))
 
 
+def hw_helm_bone():
+    """the Savage Land's bone helm: a raptor's skull tied on over a hide cap, its snout out over the brow and its teeth down past the eyes. Game axes, on the same head"""
+    M = Lz(); R = random.Random(12); P = [skull(M, 'hidecap', 1.595, 1.776, .007, cut=lambda p: p.z > .0 and p.y < 1.668, n=64, k=30, wob=.004, thick=.004)]
+    # sections from the back of the skull to the tip of the snout: z, half width, top, how far the sides hang down
+    S = [(-.200, .052, 1.742, .050), (-.170, .082, 1.778, .078), (-.120, .101, 1.802, .104), (-.060, .106, 1.808, .112), (-.010, .098, 1.800, .106), (.030, .078, 1.784, .092), (.075, .058, 1.764, .078), (.125, .047, 1.748, .068), (.170, .038, 1.735, .058), (.200, .026, 1.722, .044), (.214, .008, 1.706, .020)]
+    L = [S[0][0] + (S[-1][0] - S[0][0]) * i / 84 for i in range(85)]; n = 56
+    def sec(z):
+        p, q = next((p, q) for p, q in zip(S, S[1:]) if p[0] - 1e-6 <= z <= q[0] + 1e-6); t = (z - p[0]) / (q[0] - p[0]); t = t * t * (3 - 2 * t) * .5 + t * .5; return [a + (b - a) * t for a, b in zip(p[1:], q[1:])]
+    def pt(z, u, off=0):                                  # u: -1 (its right edge) .. 1 (its left edge)
+        w, top, dr = sec(z); a = u * 1.62; s, c = math.sin(a), math.cos(a); brow = .010 * math.exp(-((z - .012) / .022) ** 2) * math.exp(-((abs(u) - .52) / .20) ** 2); crest = .006 * math.exp(-(u / .10) ** 2) * (1 if z < .05 else .5)
+        return Vector(((w + off + brow) * math.copysign(abs(s) ** .82, s), top - dr * (1 - max(0, c) ** .9) + (dr * .10 * (abs(u) - .97) / .03 if abs(u) > .97 else 0) + crest + brow + off * c, z))
+    hole = lambda z, u: any(((z - a) / b) ** 2 + ((abs(u) - c) / d) ** 2 < 1 for a, b, c, d in ((-.008, .027, .70, .20), (.066, .022, .72, .15), (.172, .010, .55, .16), (-.085, .034, .34, .15), (-.105, .030, .84, .10)))
+    b = bmesh.new(); G = [[b.verts.new(cv(*pt(z, -1 + 2 * j / n))) for j in range(n + 1)] for z in L]
+    for i in range(len(L) - 1):
+        for j in range(n):
+            if not hole((L[i] + L[i + 1]) / 2, -1 + 2 * (j + .5) / n): b.faces.new((G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]))
+    bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); rim = [v for v in b.verts if any(e.is_boundary for e in v.link_edges)]
+    for _ in range(4): bmesh.ops.smooth_vert(b, verts=rim, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces); me = bpy.data.meshes.new('rs'); b.to_mesh(me); b.free(); o = bpy.data.objects.new('rs', me); bpy.context.scene.collection.objects.link(o); me.materials.append(M['svbone']); [setattr(q, 'use_smooth', True) for q in me.polygons]
+    for v in me.vertices: v.co += v.normal * .0016 * K.noise.noise(v.co * 42)
+    C.uv_box(o, .4); C.solidify(o, .007); P.append(C.apply_mods(o))
+    for s in (-1, 1):                                     # the teeth: curved, uneven, hung along the edge of the jaw
+        z = -.004
+        while z < .196:
+            q = pt(z, s * .985); h = (.013 + .012 * R.random()) * (1 if z < .15 else .75); P.append(limb(M, 'svbone', [cv(q.x, q.y + .004, q.z), cv(q.x + s * .001, q.y - h * .55, q.z - .001), cv(q.x - s * .002, q.y - h, q.z - .006)], [.0042, .0031, .0004], 7, .05, int(z * 900) + 3)); z += .0118 + .003 * R.random()
+        for y0, y1, z0 in ((1.70, 1.64, -.07), (1.69, 1.63, -.13)):       # hide ties, down from holes in the bone to the cap
+            q = pt(z0, s * .93, .004); P.append(C.tube('tie', [cv(*q), cv(q.x + s * .004, (q.y + y1) / 2, q.z - .004), cv(s * .092, y1 - .01, z0 - .012)], radius=.0028, mat=M['svrope'], res=4, bevel_res=2))
+        for k in range(3):                                # feathers off the back
+            a = pt(-.165 + .03 * k, s * .8, .003); d = Vector((s * (.35 + .2 * k), -.55, -.9)).normalized(); w = Vector((0, 1, 0)).cross(d).normalized(); l = .085 + .02 * k; F_ = [[cv(*(a + d * l * t + Vector((0, -.02 * t * t, 0)) + w * .009 * math.sin(math.pi * min(1, t * .92 + .06)) ** .6 * e)) for e in (-1, 0, 1)] for t in [i / 12 for i in range(13)]]
+            P.append(C.loft('ft', F_, M['feather'], closed=False)); P.append(limb(M, 'svbone', [cv(*a), cv(*(a + d * l * .95 + Vector((0, -.018, 0))))], [.0012, .0004], 5, 0, 1))
+    return K.done(P, 'a helm made of a raptor skull', dir=(-.55, -1, .25))
+
+
+F.Lazy.MAKE.update({'svbone': lambda: C.pbr('sv_bone', asset='Rock030', tint=(.66, .60, .47), mix=.9, rough=.7, normal=.5), 'hidecap': lambda: C.pbr('sv_hide', asset='Leather026', tint=(.27, .165, .085), mix=.9, rough=.85, normal=1.2),
+    'svrope': lambda: C.pbr('sv_rope', asset='Fabric026', tint=(.42, .33, .19), mix=.9, rough=.95, normal=1.2), 'feather': lambda: flat('sv_feather', (.24, .07, .035), .75)})
 BUILDERS = {k: v for k, v in globals().items() if k.startswith('hw_g_') and callable(v)}
 if __name__ == '__main__':
     C.run(BUILDERS)

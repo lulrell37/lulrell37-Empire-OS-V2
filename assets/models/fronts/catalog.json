@@ -4607,6 +4607,28 @@
     },
     "_none": 0
   },
+  "hw_arrow": {
+    "file": "hw_arrow.glb",
+    "lod": "hw_arrow_lod.glb",
+    "size": [
+      0.031,
+      0.75,
+      0.035
+    ],
+    "triangles": 120,
+    "lodTriangles": 25,
+    "bytes": 1022792,
+    "lodBytes": 74652,
+    "description": "arrow",
+    "anchors": {
+      "origin": [
+        -0.0045,
+        0.36,
+        -0.0001
+      ]
+    },
+    "_none": 0
+  },
   "hw_axe": {
     "file": "hw_axe.glb",
     "lod": "hw_axe_lod.glb",
@@ -4695,6 +4717,28 @@
     },
     "_none": 0
   },
+  "hw_bow": {
+    "file": "hw_bow.glb",
+    "lod": "hw_bow_lod.glb",
+    "size": [
+      0.195,
+      1.242,
+      0.05
+    ],
+    "triangles": 3678,
+    "lodTriangles": 809,
+    "bytes": 2111296,
+    "lodBytes": 182824,
+    "description": "hunting bow",
+    "anchors": {
+      "origin": [
+        0.0724,
+        0.621,
+        0.0
+      ]
+    },
+    "_none": 0
+  },
   "hw_cape": {
     "file": "hw_cape.glb",
     "lod": "hw_cape_lod.glb",
@@ -4735,6 +4779,28 @@
         0.0,
         -1.0508,
         0.1187
+      ]
+    },
+    "_none": 0
+  },
+  "hw_club": {
+    "file": "hw_club.glb",
+    "lod": "hw_club_lod.glb",
+    "size": [
+      0.159,
+      0.792,
+      0.14
+    ],
+    "triangles": 2080,
+    "lodTriangles": 457,
+    "bytes": 1654264,
+    "lodBytes": 153324,
+    "description": "knotted club",
+    "anchors": {
+      "origin": [
+        -0.0012,
+        0.1203,
+        -0.0063
       ]
     },
     "_none": 0
@@ -4801,6 +4867,28 @@
         0,
         0,
         0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_flintspear": {
+    "file": "hw_flintspear.glb",
+    "lod": "hw_flintspear_lod.glb",
+    "size": [
+      0.111,
+      2.15,
+      0.066
+    ],
+    "triangles": 3312,
+    "lodTriangles": 727,
+    "bytes": 2103460,
+    "lodBytes": 182368,
+    "description": "spear",
+    "anchors": {
+      "origin": [
+        -0.0176,
+        0.8502,
+        0.0004
       ]
     },
     "_none": 0
@@ -5619,6 +5707,72 @@
     },
     "_none": 0
   },
+  "hw_ironaxe": {
+    "file": "hw_ironaxe.glb",
+    "lod": "hw_ironaxe_lod.glb",
+    "size": [
+      0.215,
+      0.716,
+      0.072
+    ],
+    "triangles": 2316,
+    "lodTriangles": 508,
+    "bytes": 2178152,
+    "lodBytes": 183016,
+    "description": "iron axe",
+    "anchors": {
+      "origin": [
+        -0.0475,
+        0.1009,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_ironpick": {
+    "file": "hw_ironpick.glb",
+    "lod": "hw_ironpick_lod.glb",
+    "size": [
+      0.439,
+      0.702,
+      0.079
+    ],
+    "triangles": 1716,
+    "lodTriangles": 376,
+    "bytes": 2155756,
+    "lodBytes": 176320,
+    "description": "pick",
+    "anchors": {
+      "origin": [
+        -0.0172,
+        0.1008,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_ironspear": {
+    "file": "hw_ironspear.glb",
+    "lod": "hw_ironspear_lod.glb",
+    "size": [
+      0.11,
+      2.15,
+      0.064
+    ],
+    "triangles": 3132,
+    "lodTriangles": 689,
+    "bytes": 2202960,
+    "lodBytes": 190328,
+    "description": "spear",
+    "anchors": {
+      "origin": [
+        -0.017,
+        0.8502,
+        0.0001
+      ]
+    },
+    "_none": 0
+  },
   "hw_kite": {
     "file": "hw_kite.glb",
     "lod": "hw_kite_lod.glb",
@@ -5637,6 +5791,28 @@
         0.0,
         0.5275,
         -0.0048
+      ]
+    },
+    "_none": 0
+  },
+  "hw_longbow": {
+    "file": "hw_longbow.glb",
+    "lod": "hw_longbow_lod.glb",
+    "size": [
+      0.171,
+      1.563,
+      0.05
+    ],
+    "triangles": 3678,
+    "lodTriangles": 809,
+    "bytes": 2504428,
+    "lodBytes": 225924,
+    "description": "horn bow",
+    "anchors": {
+      "origin": [
+        0.0605,
+        0.7816,
+        0.0
       ]
     },
     "_none": 0
@@ -5861,6 +6037,50 @@
     },
     "_none": 0
   },
+  "hw_stoneaxe": {
+    "file": "hw_stoneaxe.glb",
+    "lod": "hw_stoneaxe_lod.glb",
+    "size": [
+      0.215,
+      0.716,
+      0.072
+    ],
+    "triangles": 2316,
+    "lodTriangles": 508,
+    "bytes": 2074980,
+    "lodBytes": 174036,
+    "description": "stone axe",
+    "anchors": {
+      "origin": [
+        -0.0475,
+        0.1009,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_stonepick": {
+    "file": "hw_stonepick.glb",
+    "lod": "hw_stonepick_lod.glb",
+    "size": [
+      0.439,
+      0.702,
+      0.079
+    ],
+    "triangles": 1686,
+    "lodTriangles": 370,
+    "bytes": 2051900,
+    "lodBytes": 166900,
+    "description": "pick",
+    "anchors": {
+      "origin": [
+        -0.0172,
+        0.1008,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
   "hw_tabard": {
     "file": "hw_tabard.glb",
     "lod": "hw_tabard_lod.glb",
@@ -5923,6 +6143,28 @@
         -0.0007,
         -1.6871,
         0.1057
+      ]
+    },
+    "_none": 0
+  },
+  "hw_torch": {
+    "file": "hw_torch.glb",
+    "lod": "hw_torch_lod.glb",
+    "size": [
+      0.084,
+      0.69,
+      0.084
+    ],
+    "triangles": 2108,
+    "lodTriangles": 462,
+    "bytes": 2454532,
+    "lodBytes": 192236,
+    "description": "torch",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.16,
+        -0.0
       ]
     },
     "_none": 0
@@ -8478,6 +8720,710 @@
         0
       ]
     }
+  },
+  "sv_bed": {
+    "file": "sv_bed.glb",
+    "lod": "sv_bed_lod.glb",
+    "size": [
+      1.906,
+      0.318,
+      2.473
+    ],
+    "triangles": 3632,
+    "lodTriangles": 798,
+    "bytes": 856720,
+    "lodBytes": 101728,
+    "description": "bedroll of hides",
+    "anchors": {
+      "origin": [
+        -0.0001,
+        0.0133,
+        0.0211
+      ]
+    },
+    "_none": 0
+  },
+  "sv_bench": {
+    "file": "sv_bench.glb",
+    "lod": "sv_bench_lod.glb",
+    "size": [
+      1.9,
+      1.197,
+      0.681
+    ],
+    "triangles": 5862,
+    "lodTriangles": 1289,
+    "bytes": 5121516,
+    "lodBytes": 433340,
+    "description": "workbench",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.005,
+        0.0005
+      ]
+    },
+    "_none": 0
+  },
+  "sv_boulder": {
+    "file": "sv_boulder.glb",
+    "lod": "sv_boulder_lod.glb",
+    "size": [
+      4.52,
+      2.718,
+      3.303
+    ],
+    "triangles": 6720,
+    "lodTriangles": 1478,
+    "bytes": 1372460,
+    "lodBytes": 120056,
+    "description": "boulder",
+    "anchors": {
+      "origin": [
+        -0.1461,
+        0.17,
+        -0.1372
+      ]
+    },
+    "_none": 0
+  },
+  "sv_broad": {
+    "file": "sv_broad.glb",
+    "lod": "sv_broad_lod.glb",
+    "size": [
+      2.404,
+      1.717,
+      2.56
+    ],
+    "triangles": 3840,
+    "lodTriangles": 844,
+    "bytes": 88692,
+    "lodBytes": 27340,
+    "description": "elephant leaves",
+    "anchors": {
+      "origin": [
+        0.108,
+        0.1116,
+        0.1068
+      ]
+    },
+    "_none": 0
+  },
+  "sv_bush": {
+    "file": "sv_bush.glb",
+    "lod": "sv_bush_lod.glb",
+    "size": [
+      1.573,
+      0.922,
+      1.548
+    ],
+    "triangles": 12146,
+    "lodTriangles": 2672,
+    "bytes": 966640,
+    "lodBytes": 180852,
+    "description": "berry bush",
+    "anchors": {
+      "origin": [
+        -0.023,
+        0.137,
+        0.002
+      ]
+    },
+    "_none": 0
+  },
+  "sv_chest": {
+    "file": "sv_chest.glb",
+    "lod": "sv_chest_lod.glb",
+    "size": [
+      1.1,
+      0.767,
+      0.76
+    ],
+    "triangles": 3184,
+    "lodTriangles": 700,
+    "bytes": 2658820,
+    "lodBytes": 225468,
+    "description": "storage chest",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.0198,
+        -0.0087
+      ]
+    },
+    "_none": 0
+  },
+  "sv_dead": {
+    "file": "sv_dead.glb",
+    "lod": "sv_dead_lod.glb",
+    "size": [
+      3.969,
+      9.272,
+      5.453
+    ],
+    "triangles": 7176,
+    "lodTriangles": 1578,
+    "bytes": 1158896,
+    "lodBytes": 122112,
+    "description": "drowned tree, hung with moss",
+    "anchors": {
+      "origin": [
+        -0.4027,
+        0.9809,
+        -0.0855
+      ]
+    },
+    "_none": 0
+  },
+  "sv_door": {
+    "file": "sv_door.glb",
+    "lod": "sv_door_lod.glb",
+    "size": [
+      1.308,
+      1.991,
+      0.278
+    ],
+    "triangles": 1976,
+    "lodTriangles": 434,
+    "bytes": 2055780,
+    "lodBytes": 168416,
+    "description": "door",
+    "anchors": {
+      "origin": [
+        -0.5777,
+        -0.0498,
+        -0.0427
+      ]
+    },
+    "_none": 0
+  },
+  "sv_doorway": {
+    "file": "sv_doorway.glb",
+    "lod": "sv_doorway_lod.glb",
+    "size": [
+      3.109,
+      2.8,
+      0.274
+    ],
+    "triangles": 3932,
+    "lodTriangles": 956,
+    "bytes": 2112288,
+    "lodBytes": 187732,
+    "description": "doorway",
+    "anchors": {
+      "origin": [
+        -0.0005,
+        0.0,
+        -0.0394
+      ]
+    },
+    "_none": 0
+  },
+  "sv_drift": {
+    "file": "sv_drift.glb",
+    "lod": "sv_drift_lod.glb",
+    "size": [
+      2.809,
+      0.799,
+      1.524
+    ],
+    "triangles": 7172,
+    "lodTriangles": 1576,
+    "bytes": 1133820,
+    "lodBytes": 103884,
+    "description": "driftwood",
+    "anchors": {
+      "origin": [
+        -0.0267,
+        -0.008,
+        0.0413
+      ]
+    },
+    "_none": 0
+  },
+  "sv_fence": {
+    "file": "sv_fence.glb",
+    "lod": "sv_fence_lod.glb",
+    "size": [
+      3.005,
+      2.287,
+      1.167
+    ],
+    "triangles": 3478,
+    "lodTriangles": 892,
+    "bytes": 2103364,
+    "lodBytes": 185824,
+    "description": "stake wall",
+    "anchors": {
+      "origin": [
+        0.0024,
+        0.335,
+        -0.0686
+      ]
+    },
+    "_none": 0
+  },
+  "sv_fern": {
+    "file": "sv_fern.glb",
+    "lod": "sv_fern_lod.glb",
+    "size": [
+      1.601,
+      0.493,
+      1.249
+    ],
+    "triangles": 4560,
+    "lodTriangles": 1003,
+    "bytes": 763868,
+    "lodBytes": 113596,
+    "description": "fern",
+    "anchors": {
+      "origin": [
+        -0.1046,
+        0.1897,
+        0.0165
+      ]
+    },
+    "_none": 0
+  },
+  "sv_fire": {
+    "file": "sv_fire.glb",
+    "lod": "sv_fire_lod.glb",
+    "size": [
+      1.6,
+      1.061,
+      1.357
+    ],
+    "triangles": 8406,
+    "lodTriangles": 1848,
+    "bytes": 2853396,
+    "lodBytes": 240192,
+    "description": "campfire, with a spit",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.05,
+        0.0017
+      ]
+    },
+    "_none": 0
+  },
+  "sv_floor": {
+    "file": "sv_floor.glb",
+    "lod": "sv_floor_lod.glb",
+    "size": [
+      3.136,
+      3.398,
+      3.14
+    ],
+    "triangles": 4854,
+    "lodTriangles": 1066,
+    "bytes": 3015036,
+    "lodBytes": 236764,
+    "description": "foundation",
+    "anchors": {
+      "origin": [
+        0.015,
+        3.4,
+        0.0062
+      ]
+    },
+    "_none": 0
+  },
+  "sv_iron": {
+    "file": "sv_iron.glb",
+    "lod": "sv_iron_lod.glb",
+    "size": [
+      2.672,
+      1.315,
+      1.711
+    ],
+    "triangles": 2880,
+    "lodTriangles": 632,
+    "bytes": 1683328,
+    "lodBytes": 147440,
+    "description": "rust-streaked rock",
+    "anchors": {
+      "origin": [
+        -0.0665,
+        0.145,
+        -0.0287
+      ]
+    },
+    "_none": 0
+  },
+  "sv_kapok": {
+    "file": "sv_kapok.glb",
+    "lod": "sv_kapok_lod.glb",
+    "size": [
+      20.989,
+      26.491,
+      19.219
+    ],
+    "triangles": 53284,
+    "lodTriangles": 11722,
+    "bytes": 3523356,
+    "lodBytes": 900048,
+    "description": "old giant: a kapok on roots like walls",
+    "anchors": {
+      "origin": [
+        -0.9347,
+        0.7352,
+        -0.4844
+      ]
+    },
+    "_none": 0
+  },
+  "sv_loose": {
+    "file": "sv_loose.glb",
+    "lod": "sv_loose_lod.glb",
+    "size": [
+      0.599,
+      0.082,
+      0.614
+    ],
+    "triangles": 2880,
+    "lodTriangles": 632,
+    "bytes": 1302448,
+    "lodBytes": 102764,
+    "description": "loose stones",
+    "anchors": {
+      "origin": [
+        -0.036,
+        0.0088,
+        0.0031
+      ]
+    },
+    "_none": 0
+  },
+  "sv_obsidian": {
+    "file": "sv_obsidian.glb",
+    "lod": "sv_obsidian_lod.glb",
+    "size": [
+      1.972,
+      1.441,
+      1.938
+    ],
+    "triangles": 1684,
+    "lodTriangles": 370,
+    "bytes": 1283612,
+    "lodBytes": 109904,
+    "description": "obsidian",
+    "anchors": {
+      "origin": [
+        0.0667,
+        0.0794,
+        -0.0772
+      ]
+    },
+    "_none": 0
+  },
+  "sv_palm": {
+    "file": "sv_palm.glb",
+    "lod": "sv_palm_lod.glb",
+    "size": [
+      5.779,
+      9.816,
+      5.971
+    ],
+    "triangles": 7928,
+    "lodTriangles": 1744,
+    "bytes": 1854212,
+    "lodBytes": 231744,
+    "description": "palm, leaning to the sea",
+    "anchors": {
+      "origin": [
+        -1.5832,
+        0.4521,
+        -0.4685
+      ]
+    },
+    "_none": 0
+  },
+  "sv_ramp": {
+    "file": "sv_ramp.glb",
+    "lod": "sv_ramp_lod.glb",
+    "size": [
+      2.409,
+      3.689,
+      3.118
+    ],
+    "triangles": 2436,
+    "lodTriangles": 534,
+    "bytes": 1720860,
+    "lodBytes": 138248,
+    "description": "steps",
+    "anchors": {
+      "origin": [
+        -0.0001,
+        0.1435,
+        0.0009
+      ]
+    },
+    "_none": 0
+  },
+  "sv_reed": {
+    "file": "sv_reed.glb",
+    "lod": "sv_reed_lod.glb",
+    "size": [
+      1.182,
+      2.65,
+      1.148
+    ],
+    "triangles": 1312,
+    "lodTriangles": 288,
+    "bytes": 652264,
+    "lodBytes": 73744,
+    "description": "reeds",
+    "anchors": {
+      "origin": [
+        0.0536,
+        0.5005,
+        -0.1238
+      ]
+    },
+    "_none": 0
+  },
+  "sv_ribs": {
+    "file": "sv_ribs.glb",
+    "lod": "sv_ribs_lod.glb",
+    "size": [
+      5.339,
+      3.097,
+      14.916
+    ],
+    "triangles": 20726,
+    "lodTriangles": 4558,
+    "bytes": 2248284,
+    "lodBytes": 259928,
+    "description": "the bones on the point",
+    "anchors": {
+      "origin": [
+        -0.0003,
+        0.3807,
+        -1.9726
+      ]
+    },
+    "_none": 0
+  },
+  "sv_rock": {
+    "file": "sv_rock.glb",
+    "lod": "sv_rock_lod.glb",
+    "size": [
+      2.337,
+      1.158,
+      1.892
+    ],
+    "triangles": 1920,
+    "lodTriangles": 422,
+    "bytes": 1274796,
+    "lodBytes": 93480,
+    "description": "rock",
+    "anchors": {
+      "origin": [
+        0.1151,
+        0.105,
+        -0.1541
+      ]
+    },
+    "_none": 0
+  },
+  "sv_roof": {
+    "file": "sv_roof.glb",
+    "lod": "sv_roof_lod.glb",
+    "size": [
+      3.607,
+      0.634,
+      3.68
+    ],
+    "triangles": 5524,
+    "lodTriangles": 1214,
+    "bytes": 1631596,
+    "lodBytes": 176308,
+    "description": "roof",
+    "anchors": {
+      "origin": [
+        -0.0021,
+        0.6535,
+        -0.0354
+      ]
+    },
+    "_none": 0
+  },
+  "sv_saddle_l": {
+    "file": "sv_saddle_l.glb",
+    "lod": "sv_saddle_l_lod.glb",
+    "size": [
+      1.456,
+      1.591,
+      1.339
+    ],
+    "triangles": 9472,
+    "lodTriangles": 2083,
+    "bytes": 1985684,
+    "lodBytes": 198108,
+    "description": "saddle",
+    "anchors": {
+      "origin": [
+        0.0077,
+        1.3799,
+        0.0844
+      ]
+    },
+    "_none": 0
+  },
+  "sv_saddle_s": {
+    "file": "sv_saddle_s.glb",
+    "lod": "sv_saddle_s_lod.glb",
+    "size": [
+      0.604,
+      1.023,
+      0.718
+    ],
+    "triangles": 6700,
+    "lodTriangles": 1473,
+    "bytes": 1928872,
+    "lodBytes": 182428,
+    "description": "saddle",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.812,
+        0.0028
+      ]
+    },
+    "_none": 0
+  },
+  "sv_saddle_x": {
+    "file": "sv_saddle_x.glb",
+    "lod": "sv_saddle_x_lod.glb",
+    "size": [
+      1.787,
+      1.951,
+      1.466
+    ],
+    "triangles": 9472,
+    "lodTriangles": 2082,
+    "bytes": 1985540,
+    "lodBytes": 199544,
+    "description": "saddle",
+    "anchors": {
+      "origin": [
+        0.0077,
+        1.7399,
+        0.0208
+      ]
+    },
+    "_none": 0
+  },
+  "sv_tree": {
+    "file": "sv_tree.glb",
+    "lod": "sv_tree_lod.glb",
+    "size": [
+      9.726,
+      13.599,
+      11.252
+    ],
+    "triangles": 10240,
+    "lodTriangles": 2252,
+    "bytes": 936104,
+    "lodBytes": 186752,
+    "description": "jungle tree",
+    "anchors": {
+      "origin": [
+        -0.3513,
+        0.4128,
+        0.8188
+      ]
+    },
+    "_none": 0
+  },
+  "sv_tree_b": {
+    "file": "sv_tree_b.glb",
+    "lod": "sv_tree_b_lod.glb",
+    "size": [
+      8.688,
+      11.31,
+      9.075
+    ],
+    "triangles": 7762,
+    "lodTriangles": 1707,
+    "bytes": 1893576,
+    "lodBytes": 251892,
+    "description": "spreading tree",
+    "anchors": {
+      "origin": [
+        0.6692,
+        0.4989,
+        -0.3954
+      ]
+    },
+    "_none": 0
+  },
+  "sv_treefern": {
+    "file": "sv_treefern.glb",
+    "lod": "sv_treefern_lod.glb",
+    "size": [
+      3.777,
+      4.647,
+      4.399
+    ],
+    "triangles": 4456,
+    "lodTriangles": 980,
+    "bytes": 755784,
+    "lodBytes": 110712,
+    "description": "tree fern",
+    "anchors": {
+      "origin": [
+        -0.0364,
+        0.3293,
+        -0.1519
+      ]
+    },
+    "_none": 0
+  },
+  "sv_wall": {
+    "file": "sv_wall.glb",
+    "lod": "sv_wall_lod.glb",
+    "size": [
+      3.109,
+      2.8,
+      0.274
+    ],
+    "triangles": 3656,
+    "lodTriangles": 876,
+    "bytes": 2105488,
+    "lodBytes": 185292,
+    "description": "wall",
+    "anchors": {
+      "origin": [
+        -0.0005,
+        0.0,
+        -0.0394
+      ]
+    },
+    "_none": 0
+  },
+  "sv_window": {
+    "file": "sv_window.glb",
+    "lod": "sv_window_lod.glb",
+    "size": [
+      3.109,
+      2.8,
+      1.072
+    ],
+    "triangles": 5174,
+    "lodTriangles": 1138,
+    "bytes": 2145040,
+    "lodBytes": 196180,
+    "description": "wall with a window",
+    "anchors": {
+      "origin": [
+        -0.0005,
+        0.0,
+        -0.4383
+      ]
+    },
+    "_none": 0
   },
   "tankcar": {
     "file": "tankcar.glb",

@@ -10,7 +10,7 @@ export const GRIP=V(.722,1.384,-.05);           // the middle of a closed fist i
 // what each piece of armour is made of (combatSim.js PIECES)
 export const PIECE={helm:[],chest:['chest','fauld','spaulder','arm'],gauntlets:['vambrace','gauntlet'],greaves:['tasset','cuisse','greave','sabaton'],cape:['cape']};
 // the look of each set: [metal, how rough, trim, cloth]
-export const LOOK={cross:['#c9ced4',.24,'#c69a45','#e9e4d8'],iron:['#4a4d52',.5,'#2c2e31','#40383a'],ash:['#2b2927',.62,'#7a3a1c','#2c2422'],bell:['#8b6a35',.38,'#3c4038','#4b4a34'],crown:['#d2a94c',.25,'#e6e8ea','#1d5a38'],
+export const LOOK={hide:['#8a6a48',.9,'#4e3520','#7a5b3c'],bone:['#d8ccb0',.7,'#d8ccb0','#4e3520'],cross:['#c9ced4',.24,'#c69a45','#e9e4d8'],iron:['#4a4d52',.5,'#2c2e31','#40383a'],ash:['#2b2927',.62,'#7a3a1c','#2c2422'],bell:['#8b6a35',.38,'#3c4038','#4b4a34'],crown:['#d2a94c',.25,'#e6e8ea','#1d5a38'],
   levy:['#4b4640',.72,'#33302c','#4a4036'],spear:['#555a5e',.55,'#3a352e','#5a2a24'],brute:['#5b5049',.75,'#3d332b','#5b4a36'],aldric:['#3a3633',.5,'#8c4a1f','#1f1a18'],warden:['#5f6a4e',.5,'#2f3a30','#2a2f28'],doom:['#6f7a74',.3,'#c69a45','#1f5c3a'],thorn:['#4a2a2c',.6,'#6b2f2a','#3a1a20'],hexer:['#3b3436',.6,'#5a3038','#2a2430'],
   // Gotham (gothamPlay.js): the suits are dull hard rubber, not plate
   suit:['#1b1d20',.62,'#2c2f33','#121315'],bat:['#22252a',.6,'#6a5520','#0c0d10'],cat:['#121215',.42,'#3a3b40','#101014'],hunt:['#2c1f38',.58,'#8c8f96','#3a2350'],robin:['#5a1519',.55,'#1f3a24','#1c2f20'],batg:['#15161a',.55,'#8a6d22','#0d0e11'],batw:['#17171a',.5,'#7c1218','#5c0d14'],wing:['#15181f',.5,'#1f5fa8','#10131a'],
@@ -18,23 +18,28 @@ export const LOOK={cross:['#c9ced4',.24,'#c69a45','#e9e4d8'],iron:['#4a4d52',.5,
 const cache=new Map(),url=id=>{const [n,f]=id.split('~'),g=FRONTS_GLB['hw_'+n];return g&&(f&&g.lod||g.url);};
 export const loadPiece=id=>{if(!cache.has(id)){const u=url(id);cache.set(id,u?loadParts(u).catch(e=>{console.warn('harness',id,e&&e.message);return [];}):Promise.resolve([]));}return cache.get(id);};
 const mats=new Map();
-function metal(src,look,paint){const n=src.name.split('.')[0],role=n==='hw_metal'?0:n==='hw_trim'?2:/tabard|velvet|mr_cloth/.test(n)?3:n==='hw_hood'?3:-1;if(role<0)return src;const L=LOOK[look]||LOOK.iron,c=role===0&&paint?paint:L[role],k=n+c+L[1];if(mats.has(k))return mats.get(k);const m=src.clone();m.color.set(c);if(role===0||role===2){m.metalness=.92;m.roughness=role?L[1]+.06:L[1];if(m.map)m.map=null;m.envMapIntensity=1.25;}else m.side=THREE.DoubleSide;mats.set(k,m);return m;}
+// the Savage Land's sets aren't metal: they wear the leather, fur and bone of the things made there. look -> [plates on the body, plates on the limbs, trim, cloth]
+const SOFT={hide:['sv_hide_light','sv_hide','sv_hide','sv_hide_light'],bone:['sv_hide','sv_bone','sv_bone','sv_hide']},donor=new Map();let donors=null;
+const softMats=()=>donors||(donors=Promise.all(['sv_saddle_l','hw_longbow'].map(id=>{const g=FRONTS_GLB[id];return g?loadParts(g.lod||g.url).then(ps=>{for(const p of ps)donor.set(p.mat.name.split('.')[0],p.mat);}):0;})).catch(e=>{donors=null;console.warn('harness soft',e&&e.message);}));
+function soft(src,role,look,id){const n=SOFT[look][role===0?(/^(chest|helm)/.test(id)?0:1):role],d=donor.get(n);if(!d)return null;const k='soft-'+n+(role===3?'-c':'');if(mats.has(k))return mats.get(k);const m=d.clone();if(role===3)m.side=THREE.DoubleSide;mats.set(k,m);return m;}
+function metal(src,look,paint,id=''){const n=src.name.split('.')[0],role=n==='hw_metal'?0:n==='hw_trim'?2:/tabard|velvet|mr_cloth/.test(n)?3:n==='hw_hood'?3:-1;if(role<0)return src;if(SOFT[look]){const q=soft(src,role,look,id);if(q)return q;}const L=LOOK[look]||LOOK.iron,c=role===0&&paint?paint:L[role],k=n+c+L[1];if(mats.has(k))return mats.get(k);const m=src.clone();m.color.set(c);if(role===0||role===2){m.metalness=.92;m.roughness=role?L[1]+.06:L[1];if(m.map)m.map=null;m.envMapIntensity=1.25;}else m.side=THREE.DoubleSide;mats.set(k,m);return m;}
 export class Harness{
   constructor(fig){this.fig=fig;this.want=null;this.of=new Map();this.held={};this.sw={f:0,b:0,c:.1};this.t=Math.random()*9;}
   // w: {helm:'cross'|'hood'|'bellhelm'|'thorncrown', parts:['chest',…], look, looks:{chest:'iron'}, paint, r:'longsword', l:'kite'}
-  async wear(w){this.want=w;const one=[...(w.helm?[LOOKHELM(w.helm)]:[]),...(w.parts||[]),...(w.r?[w.r]:[]),...(w.l?[w.l]:[])],ids=one.flatMap(i=>[i,i+'~far']);await Promise.all(ids.map(loadPiece));if(this.want!==w)return;this.P=new Map(await Promise.all(ids.map(async i=>[i,await loadPiece(i)])));for(const s of this.of.values())this.strip(s);this.of.clear();}
+  async wear(w){this.want=w;const one=[...(w.helm?[LOOKHELM(w.helm)]:[]),...(w.parts||[]),...(w.r?[w.r]:[]),...(w.l?[w.l]:[])],ids=one.flatMap(i=>[i,i+'~far']);await Promise.all([...ids.map(loadPiece),...(SOFT[w.look]||Object.values(w.looks||{}).some(l=>SOFT[l])?[softMats()]:[])]);if(this.want!==w)return;this.P=new Map(await Promise.all(ids.map(async i=>[i,await loadPiece(i)])));for(const s of this.of.values())this.strip(s);this.of.clear();}
   strip(s){for(const o of s.all)if(o.parent)o.parent.remove(o);for(const h of s.hid)h.visible=true;for(const b of s.small)b.scale.setScalar(1);}
   off(){this.want=null;for(const s of this.of.values())this.strip(s);this.of.clear();}
   // a body has two models (near and far): each is dressed the first time it is shown
   dress(m){const far=m===((this.fig.userData.rigged||{}).models||{}).lod,G=id=>(far&&this.P.get(id+'~far'))||this.P.get(id)||[];const s={all:[],hid:[],small:[],skirt:[],cape:[],m},w=this.want,root=m.root;let sk=null;root.traverse(o=>{if(o.isSkinnedMesh&&!sk)sk=o.skeleton;});if(!sk)return s;const I=n=>sk.bones.findIndex(b=>b.name===n),D=this.measure(root,sk);
     const hang=(id,bone,look,flip,kind)=>{const i=I(bone);if(i<0)return;const base=bone.replace(/_[lr]$/,''),key=REF[base]?base:base+'_l',d=D[key]||V(),g=new THREE.Group();g.matrixAutoUpdate=false;const bind=new THREE.Matrix4();if(flip)bind.makeScale(-1,1,1);bind.multiply(new THREE.Matrix4().makeTranslation(d.x,d.y,d.z));g.matrix.multiplyMatrices(sk.boneInverses[i],bind);g.userData.base=g.matrix.clone();
-      for(const p of G(id)){const q=new THREE.Mesh(p.geo,metal(p.mat,look,w.paint));q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.receiveShadow=true;q.frustumCulled=false;g.add(q);}g.name='harness-'+id;sk.bones[i].add(g);s.all.push(g);if(kind)s[kind].push([g,id,d]);return g;};
+      for(const p of G(id)){const q=new THREE.Mesh(p.geo,metal(p.mat,look,w.paint,id));q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.receiveShadow=true;q.frustumCulled=false;g.add(q);}g.name='harness-'+id;sk.bones[i].add(g);s.all.push(g);if(kind)s[kind].push([g,id,d]);return g;};
     const L=id=>(w.looks&&w.looks[id])||w.look;
     for(const id of w.parts||[]){const [b,two]=PART[id]||[];if(!b)continue;for(const e of two?['l','r']:[''])hang(id,e?`${b}_${e}`:b,L(id),e==='r',/^skirt/.test(id)?'skirt':id==='cape'?'cape':null);}
-    if(w.helm){hang(LOOKHELM(w.helm),'Head',w.helmLook||(LOOK[w.helm]?w.helm:w.look),false);if(!w.hair)root.traverse(o=>{if((o.isSkinnedMesh||o.isGroup)&&/^hair_/.test(o.name)&&o.visible){o.visible=false;s.hid.push(o);}});}
+    if(w.helm){hang(LOOKHELM(w.helm),'Head',w.helmLook||(LOOK[w.helm]||SOFT[w.helm]?w.helm:w.look),false);if(!w.hair)root.traverse(o=>{if((o.isSkinnedMesh||o.isGroup)&&/^hair_/.test(o.name)&&o.visible){o.visible=false;s.hid.push(o);}});}
     // the open hand folds away inside the closed one
     if((w.parts||[]).some(p=>p==='gauntlet'||p==='glove'))for(const e of ['l','r']){const b=sk.bones[I('hand_'+e)];if(!b)continue;s.small.push(b);const k=.34;b.scale.setScalar(k);for(const g of b.children)if(g.name==='harness-gauntlet'||g.name==='harness-glove'){g.matrix.premultiply(new THREE.Matrix4().makeScale(1/k,1/k,1/k));}}
     const inHand=(id,e)=>{const i=I('hand_'+e),b=sk.bones[i];if(!b)return null;const g=new THREE.Group();g.matrixAutoUpdate=false;const k=b.scale.x||1,sg=e==='l'?1:-1,B=e==='l'&&SHIELD.has(id)?new THREE.Matrix4().makeBasis(V(-1,0,0),V(0,0,1),V(0,1,0)).setPosition(GRIP.x-.05,GRIP.y+.035,GRIP.z):new THREE.Matrix4().makeBasis(V(0,sg,0),V(0,0,1),V(sg,0,0)).setPosition(sg*GRIP.x,GRIP.y,GRIP.z);
+      if(/bow$/.test(id))B.makeBasis(V(sg,0,0),V(0,0,1),V(0,-sg,0)).setPosition(sg*GRIP.x,GRIP.y,GRIP.z);   // a bow: its back away from him
       g.matrix.makeScale(1/k,1/k,1/k).multiply(sk.boneInverses[i]).multiply(B);for(const p of G(id)){const q=new THREE.Mesh(p.geo,metal(p.mat,w.rLook||w.look,null));q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.frustumCulled=false;g.add(q);}g.name='held-'+id;b.add(g);s.all.push(g);return g;};
     if(w.r)s.r=inHand(w.r,'r');if(w.l)s.l=inHand(w.l,'l');s.pel=sk.bones[I('pelvis')];s.knee=[sk.bones[I('calf_l')],sk.bones[I('calf_r')]];s.hip=[sk.bones[I('thigh_l')],sk.bones[I('thigh_r')]];s.chest=sk.bones[I('spine_03')];return s;}
   // how far this body's limbs lie from the ones the plates were cut to
@@ -53,7 +58,7 @@ export class Harness{
   // where the blade is now: hilt and point, in the world
   edge(len=.95){const s=this.now,g=s&&s.r;if(!g)return null;g.updateWorldMatrix(true,false);return [V(0,.1,0).applyMatrix4(g.matrixWorld),V(0,len,0).applyMatrix4(g.matrixWorld)];}
 }
-const CHEST=-.20,SHIELD=new Set(['kite','heater','tower','round']),LOOKHELM=h=>['cross','iron','ash','bell','crown'].includes(h)?'helm_'+h:h,_m=new THREE.Matrix4(),_r=new THREE.Matrix4();
+const CHEST=-.20,SHIELD=new Set(['kite','heater','tower','round']),LOOKHELM=h=>['cross','iron','ash','bell','crown','bone'].includes(h)?'helm_'+h:h,_m=new THREE.Matrix4(),_r=new THREE.Matrix4();
 // turn a hung piece about the body's side-to-side axis through a point of the bind pose
 function swing(g,a,p){g.matrix.copy(g.userData.base).multiply(_m.makeTranslation(p.x,p.y,p.z)).multiply(_r.makeRotationX(-a)).multiply(_m.makeTranslation(-p.x,-p.y,-p.z));g.matrixWorldNeedsUpdate=true;}
 // what his record says he wears

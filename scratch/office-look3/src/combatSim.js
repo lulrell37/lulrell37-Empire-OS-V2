@@ -144,7 +144,8 @@ export class Fight{
   drive(inp){this.in=inp;}
   lockNext(){const h=this.hero,L=this.alive(1).filter(e=>this.dist(e,h)<22&&this.sight(h,e)).sort((a,b)=>this.dist(a,h)-this.dist(b,h));if(!L.length){h.lock=null;return null;}const i=h.lock?L.findIndex(e=>e.id===h.lock.id):-1;h.lock=i>=0&&L.length===1?null:L[(i+1)%L.length];return h.lock;}
   // ---- a blade arriving
-  strike(a,b,m,k=1){const back=Math.abs(wrap(Math.atan2(a.x-b.x,a.z-b.z)-b.yaw)),bm=b.m&&MOVES[b.m];
+  strike(a,b,m,k=1){if(b.on)b=b.on;   // on something's back: it takes the blow
+    const back=Math.abs(wrap(Math.atan2(a.x-b.x,a.z-b.z)-b.yaw)),bm=b.m&&MOVES[b.m];
     if(bm&&bm.safe&&b.t>bm.safe[0]&&b.t<bm.safe[1]){if(!b.dodged){b.dodged=true;this.say('dodge',{f:b,by:a});}return 'miss';}
     if(bm&&bm.parry&&b.t>bm.parry[0]&&b.t<bm.parry[1]&&back<1.2&&!m.ring){a.poise=0;this.stop(a,a.boss&&(a.parried=(a.parried||0)+1)%2?'hit':'stagger');this.say('parry',{f:b,by:a});return 'parry';}
     let d=a.dmg*m.dmg*k*(.94+this.rnd()*.12),p=m.poise*(a.w.poise||1);
@@ -157,13 +158,13 @@ export class Fight{
     return 'hit';}
   stop(f,k){f.want=null;this.go(f,k,f.yaw);}
   wake(f){if(f.ai.st!=='idle')return;f.ai.st='hunt';f.ai.t=.4;this.say('seen',{f});for(const o of this.f)if(o.side===f.side&&o!==f&&o.ai&&o.ai.st==='idle'&&this.dist(o,f)<7)this.wake(o);}
-  move(f,dx,dz){const L=Math.hypot(dx,dz);if(L<1e-6)return;const n=Math.ceil(L/.2);for(let i=0;i<n;i++){const x=f.x+dx/n,z=f.z+dz/n;if(this.open(x,z)){f.x=x;f.z=z;}else if(this.open(x,f.z))f.x=x;else if(this.open(f.x,z))f.z=z;else return;}}
+  move(f,dx,dz){const L=Math.hypot(dx,dz);if(L<1e-6)return;const n=Math.ceil(L/.2);for(let i=0;i<n;i++){const x=f.x+dx/n,z=f.z+dz/n;if(this.open(x,z,f)){f.x=x;f.z=z;}else if(this.open(x,f.z,f))f.x=x;else if(this.open(f.x,z,f))f.z=z;else return;}}
   turn(f,to,k){f.yaw+=cl(wrap(to-f.yaw),-k,k);f.yaw=wrap(f.yaw);}
   // ---- one step
   step(dt){this.ev=[];this.t+=dt;for(const f of this.f){f.dodged=f.m&&f.dodged;f.ox=f.x;f.oz=f.z;if(f.m)this.run(f,dt);else f.dodged=false;if(f.hp<=0)continue;
       f.rest=Math.max(0,f.rest-dt);if(!f.rest)f.sp=Math.min(f.spMax,f.sp+dt*(f.guard?16:f.run?-9:40)*(f.stats?.8+.35*f.stats.light:1));if(f.run)f.sp=Math.max(-5,f.sp-dt*9);f.poise=Math.min(f.poiseMax,f.poise+dt*f.poiseMax*(f.calm>0?0:.35));f.calm=Math.max(0,(f.calm||0)-dt);
       if(f.hero)this.heroStep(f,dt);else if(!f.hold)this.think(f,dt);}
-    for(let i=0;i<this.f.length;i++)for(let j=i+1;j<this.f.length;j++){const a=this.f[i],b=this.f[j];if(a.hp<=0||b.hp<=0)continue;const d=this.dist(a,b),R=a.R+b.R;if(d<R){const ux=d>.001?(b.x-a.x)/d:1,uz=d>.001?(b.z-a.z)/d:0,k=(R-d)/2,h=a.boss?.15:b.boss?1.85:1;this.move(a,-ux*k*h,-uz*k*h);this.move(b,ux*k*(2-h),uz*k*(2-h));}}
+    for(let i=0;i<this.f.length;i++)for(let j=i+1;j<this.f.length;j++){const a=this.f[i],b=this.f[j];if(a.hp<=0||b.hp<=0||a.on===b||b.on===a)continue;const d=this.dist(a,b),R=a.R+b.R;if(d<R){const ux=d>.001?(b.x-a.x)/d:1,uz=d>.001?(b.z-a.z)/d:0,k=(R-d)/2,h=a.boss?.15:b.boss?1.85:1;this.move(a,-ux*k*h,-uz*k*h);this.move(b,ux*k*(2-h),uz*k*(2-h));}}
     if(this.haz.length)this.hazards(dt);this.fly(dt);for(const f of this.f){if(f.slowT&&!f.hero)f.slowT=Math.max(0,f.slowT-dt);f.vx=(f.x-f.ox)/dt;f.vz=(f.z-f.oz)/dt;f.walk=Math.hypot(f.vx,f.vz);}
     return this.ev;}
   run(f,dt){const m=MOVES[f.m],k=m.hit?f.w.heft:1,t0=f.t/k;f.t+=dt;const t=f.t/k,L=lenOf(m);

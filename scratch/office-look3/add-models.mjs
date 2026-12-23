@@ -7,7 +7,7 @@ const m=/<script>window\.__PACK=(\{[^]*?\});window\.__PACKINFO=(\{[^]*?\});<\/sc
 const pack=JSON.parse(m[1]),info=JSON.parse(m[2]),files={};
 // characters/<id>: that person's full and far body (assets/models/characters in the repo, named as rigged.js charPath does)
 for(const f of process.argv.slice(2).filter(f=>f.startsWith('characters/')))for(const e of ['','_lod']){const p=`../../assets/models/${f}${e}.glb`;files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
-for(const f of process.argv.slice(2).filter(f=>!f.startsWith('characters/')&&f!=='photos'&&f!=='trees'&&f!=='shop'&&!/Anims$/.test(f)))for(const n of fs.readdirSync('assets/models/'+f))if(/\.glb$/.test(n))files[`assets/models/${f}/${n}`]={buf:fs.readFileSync(`assets/models/${f}/${n}`),mime:'model/gltf-binary',ext:'.glb'};
+for(const f of process.argv.slice(2).filter(f=>!f.startsWith('characters/')&&f!=='photos'&&f!=='trees'&&f!=='shop'&&!f.startsWith('surf/')&&!/Anims$/.test(f)))for(const n of fs.readdirSync('assets/models/'+f))if(/\.glb$/.test(n))files[`assets/models/${f}/${n}`]={buf:fs.readFileSync(`assets/models/${f}/${n}`),mime:'model/gltf-binary',ext:'.glb'};
 // socialAnims: the animation pack (pack-social-anims.mjs)
 if(process.argv.includes('socialAnims')){const p='../../assets/models/socialAnims.glb';files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
 if(process.argv.includes('combatAnims')){const p='../../assets/models/combatAnims.glb';files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
@@ -16,6 +16,8 @@ if(process.argv.includes('photos')){const {photoCaps}=await import('./sizes.mjs'
   await Promise.all([0,1,2].map(async()=>{for(let q;q=L.pop();){const [f,px]=q;files[f]={ext:/png$/.test(f)?'.png':'.jpg',mime:'image/jpeg',buf:await new Promise((r,x)=>execFile('magick',[f,'-resize',`${px}x${px}>`,'-quality','88',/png$/.test(f)?'png:-':'jpg:-'],{encoding:'buffer',maxBuffer:3e7},(e,o)=>e?x(e):r(o)))};}}));}
 // trees: the baked tree atlases (bake-trees.mjs) that aren't in the build yet, or changed
 if(process.argv.includes('trees'))for(const n of fs.readdirSync('assets/city/impostor'))if(/\.(webp|json)$/.test(n))files['assets/city/impostor/'+n]={buf:fs.readFileSync('assets/city/impostor/'+n),mime:/webp$/.test(n)?'image/webp':'application/json',ext:/webp$/.test(n)?'.webp':'.json'};
+// surf/<name>: one photo material (fetch-city-assets.mjs) that isn't in the build yet; <key>@lo is the small one ?q=low uses
+for(const f of process.argv.slice(2).filter(f=>f.startsWith('surf/')))for(const k of ['color','normal','rough']){const p=`assets/city/${f}/${k}.jpg`,{execFileSync}=await import('child_process');const at=(px,q)=>execFileSync('magick',[p,'-resize',`${px}x${px}>`,'-quality',String(q),'jpg:-'],{maxBuffer:3e7});files[p]={buf:at(2048,88),mime:'image/jpeg',ext:'.jpg',avg:'#'+execFileSync('magick',[p,'-resize','1x1!','-depth','8','rgb:-']).toString('hex')};files[p+'@lo']={buf:at(k==='color'?1024:512,82),mime:'image/jpeg',ext:'.jpg'};}
 // shop: the build catalogue's pictures (bake-shop.mjs)
 if(process.argv.includes('shop'))files['assets/city/shop/home-shop.webp']={buf:fs.readFileSync('assets/city/shop/home-shop.webp'),mime:'image/webp',ext:'.webp'};
 const want=Object.keys(files);splitGlbs(files);
