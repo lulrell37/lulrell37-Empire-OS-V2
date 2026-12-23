@@ -57,19 +57,18 @@
   };
 
   // A branch preview shows the live server's list, which can't have a product only this branch adds: those come from preview-adds.json
-  // (real Printify data), each only while the live list lacks it. The real site never asks for that file.
+  // (real Printify data), only while the live server is on the older code (its list has no `photos`): once this code is live its own list
+  // decides, so a shirt he takes down is gone from every preview too. The real site never asks for that file.
   var preview = /\/preview\/blessed\//.test(String(location.pathname || ''));
   BV.withAdds = function (items, more, now) {
     if (!more || !Array.isArray(more.items) || !(now < Date.parse(more.until))) return items;
     more.items.forEach(function (a) {
-      var p = items.filter(function (x) { return x.id === a.id; })[0]; if (!p) return;
+      var p = items.filter(function (x) { return x.id === a.id; })[0]; if (!p || p.photos) return;
       var fresh = (a.variants || []).filter(function (v) { return !(p.variants || []).some(function (o) { return String(o.product) === String(v.product); }); });
       if (!fresh.length) return;
       var isNew = function (id) { return fresh.some(function (v) { return String(v.product) === String(id); }); };
       var add = function (key, vals) { p[key] = (p[key] || []).concat(vals.filter(function (x, i) { return x && (p[key] || []).indexOf(x) < 0 && vals.indexOf(x) === i; })); };
       add('images', (a.images || []).filter(function (u) { return isNew((String(u).match(/\/mockup\/([^/]+)\//) || [])[1]); }));
-      if (p.photos) p.photos = p.photos.concat((a.photos || []).filter(function (x) { return isNew(x.product); }));
-      if (p.details) Object.keys(a.details || {}).forEach(function (id) { if (isNew(id)) p.details[id] = a.details[id]; });
       p.variants = (p.variants || []).concat(fresh);
       [['colors', 'color'], ['backs', 'back'], ['sizes', 'size']].forEach(function (k) { add(k[0], fresh.map(function (v) { return v[k[1]]; })); });
       // In the order the real site has them: all of one color together, its back prints in the same order in each.

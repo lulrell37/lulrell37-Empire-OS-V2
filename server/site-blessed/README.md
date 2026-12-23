@@ -78,5 +78,5 @@ A change to a page's `.js` or `.css`: raise the `?v=` number in the three `.html
 A pushed branch opens on his own server at `/preview/blessed/<job number>/` (`server/sitePreview.js`), always its newest commit, with the
 live server's list of shirts. Nothing can be bought or sent there, and the shipping cost isn't worked out. A browser keeps nothing for
 a preview page, so the cart rides along in the links there. While the live server is on older code its list has no size charts and no
-Printify descriptions; both show once this code is live. It also can't know a product a branch adds to `shirts.json`: put that one in
-`preview-adds.json` (this shop code's own output for it, real Printify data; read by previews only, `withAdds` in `shop.js`). (The old one-file preview in `docs/preview/` and its builder are gone, job #521.)
+Printify descriptions; both show once this code is live. It also can't know the three Basic Tees job #526 added to
+`shirts.json`, so previews take those from `preview-adds.json` (`withAdds` in `shop.js`; ignored once this code is live, then it can be deleted). (The old one-file preview in `docs/preview/` and its builder are gone, job #521.)

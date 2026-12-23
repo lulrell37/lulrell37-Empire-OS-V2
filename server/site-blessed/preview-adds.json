@@ -1,5 +1,5 @@
 {
- "_note": "ONLY for a branch preview (/preview/blessed/…), never read by the real site: a preview shows the live server's list, which can't know a product this branch adds. Made by blessedShop.js from Printify's own answer on 2026-12-22 (job #526). Each product is used only while the live list lacks it, and none after 'until'.",
+ "_note": "ONLY for a branch preview (/preview/blessed/…), never read by the real site: a preview shows the live server's list, which can't know a product this branch adds. Made by blessedShop.js from Printify's own answer on 2026-12-22 (job #526). Used only while the live server is on the code before this branch, and never after 'until'. Delete it any time after this is live.",
  "until": "2027-02-20",
  "items": [
   {
@@ -133,71 +133,7 @@
     "https://images.printify.com/mockup/6b2b1ca67ed02a3d170f45b4/12100/102006/copy-of-blessed-visionary-white-basic.jpg?camera_label=back-2",
     "https://images.printify.com/mockup/6b2b1e512506c51ff60bd8aa/12124/102005/copy-of-blessed-visionary-black-tee.jpg?camera_label=front-2",
     "https://images.printify.com/mockup/6b2b1e512506c51ff60bd8aa/12124/102006/copy-of-blessed-visionary-black-tee.jpg?camera_label=back-2"
-   ],
-   "photos": [
-    {
-     "src": "https://images.printify.com/mockup/6b2b1d30515e0d7788031be4/12100/102005/copy-of-copy-of-blessed-visionary-white-basic.jpg?camera_label=front-2",
-     "color": "White",
-     "product": "6b2b1d30515e0d7788031be4",
-     "back": "Green"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1d30515e0d7788031be4/12100/102006/copy-of-copy-of-blessed-visionary-white-basic.jpg?camera_label=back-2",
-     "color": "White",
-     "product": "6b2b1d30515e0d7788031be4",
-     "back": "Green"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1ca67ed02a3d170f45b4/12100/102005/copy-of-blessed-visionary-white-basic.jpg?camera_label=front-2",
-     "color": "White",
-     "product": "6b2b1ca67ed02a3d170f45b4",
-     "back": "Gray"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1ca67ed02a3d170f45b4/12100/102006/copy-of-blessed-visionary-white-basic.jpg?camera_label=back-2",
-     "color": "White",
-     "product": "6b2b1ca67ed02a3d170f45b4",
-     "back": "Gray"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1e512506c51ff60bd8aa/12124/102005/copy-of-blessed-visionary-black-tee.jpg?camera_label=front-2",
-     "color": "Black",
-     "product": "6b2b1e512506c51ff60bd8aa",
-     "back": "Gray"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1e512506c51ff60bd8aa/12124/102006/copy-of-blessed-visionary-black-tee.jpg?camera_label=back-2",
-     "color": "Black",
-     "product": "6b2b1e512506c51ff60bd8aa",
-     "back": "Gray"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1d30515e0d7788031be4/12100/101998/copy-of-copy-of-blessed-visionary-white-basic.jpg?camera_label=size-chart",
-     "color": "White",
-     "chart": true,
-     "product": "6b2b1d30515e0d7788031be4",
-     "back": "Green"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1ca67ed02a3d170f45b4/12100/101998/copy-of-blessed-visionary-white-basic.jpg?camera_label=size-chart",
-     "color": "White",
-     "chart": true,
-     "product": "6b2b1ca67ed02a3d170f45b4",
-     "back": "Gray"
-    },
-    {
-     "src": "https://images.printify.com/mockup/6b2b1e512506c51ff60bd8aa/12124/101998/copy-of-blessed-visionary-black-tee.jpg?camera_label=size-chart",
-     "color": "Black",
-     "chart": true,
-     "product": "6b2b1e512506c51ff60bd8aa",
-     "back": "Gray"
-    }
-   ],
-   "details": {
-    "6b2b1d30515e0d7788031be4": "Blessed Visionary Ultar Heavy Cotton T-Shirt. Blessed Visionar Logo On Front With Visionary Logo On Back",
-    "6b2b1ca67ed02a3d170f45b4": "Blessed Visionary Ultar Heavy Cotton T-Shirt. Blessed Visionar Logo On Front With Visionary Logo On Back",
-    "6b2b1e512506c51ff60bd8aa": "Blessed Visionary Ultar Cotton T-Shirt. Blessed Visionar Logo On Front With Visionary Logo On Back"
-   }
+   ]
   }
  ]
 }
