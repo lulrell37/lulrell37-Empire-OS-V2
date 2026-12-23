@@ -3,8 +3,24 @@
 // World metres. North is -z.
 import {addLate,lakeIn} from './hills.js';
 const sm=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
-export const CLUB={house:{x:-1061,z:-577,w:40,d:22,y:6,yaw:Math.PI},   // front to the road's end (north), terrace to the course
-  tennis:[{x:-1131,z:-633},{x:-1111,z:-633}],court:[10.97,23.77],run:[18.3,36.6],lot:[-1050,-664,-1018,-636]};
+export const CLUB={house:{x:-1061,z:-577,w:40,d:22,y:4.9,yaw:Math.PI},   // front to the road's end (north), terrace to the course
+  tennis:[{x:-1131,z:-633},{x:-1111,z:-633}],court:[10.97,23.77],run:[18.3,36.6],
+  lot:{x0:-1056,z0:-661,x1:-1022,z1:-643.6,y:.45,stalls:[-1053.4,-1024.6,10],way:-652.3},   // the car park: two rows, one way in from the road
+  // the drive: off the road's end, under the covered porch, back to the road's end
+  loop:[[-1057.5,-611],[-1064.5,-607.6],[-1071,-603.6],[-1074.2,-598],[-1072.4,-593.8],[-1067,-592.1],[-1061,-591.9],[-1055.4,-592.1],[-1050.6,-593.7],[-1047.6,-597.4],[-1047.6,-602.5],[-1049.4,-610]],
+  bed:[-1061,-600.4,3.1],bulb:[-1051,-620,14],floor:.15,terrace:[-20,-18,20,-11],porch:[-5.4,11,5.4,18.4]};
+// the clubhouse's own coordinates (front +lz, terrace -lz) and back
+export const clubAt=(lx,lz)=>[CLUB.house.x-lx,CLUB.house.z-lz],clubLocal=(x,z)=>[CLUB.house.x-x,CLUB.house.z-z];
+// the floor under his feet at the porch, the arcade and the terrace; null on the lawn
+export function clubY(x,z){const [lx,lz]=clubLocal(x,z),C=CLUB,y=C.house.y+C.floor,[a,b,c,d]=C.terrace,[p,q,r,s]=C.porch;if(lx>=a&&lx<=c&&lz>=b&&lz<=d||Math.abs(lx)<8&&lz<=-8&&lz>-11.5)return y;
+  if(lx>-3&&lx<3&&lz<b&&lz>b-.8)return y-C.floor*(b-lz)/.8;if(lx>=p&&lx<=r&&lz>=q&&lz<=s)return C.house.y+(lz<12?C.floor:.03);return null;}
+// where nobody can walk there: [lx, lz, half width, half depth]
+export const CLUB_BLOCKS=[[0,1.5,8,9.4],[-14,-1.5,6,9.4],[14,-1.5,6,9.4],[-10,9.95,2,2],...[-7.8,-4.68,-1.56,1.56,4.68,7.8].map(x=>[x,-10.75,.25,.25]),...[-5.1,-1.75,1.75,5.1].map(x=>[x,18.1,.28,.28]),[-5.1,11.9,.28,.28],[5.1,11.9,.28,.28],[-2.35,11.75,.42,.42],[2.35,11.75,.42,.42]];
+export const RAIL_BLOCKS=[[-11.4,-17.8,8.4,.22],[11.4,-17.8,8.4,.22],[-19.8,-14.6,.22,3.2],[19.8,-14.6,.22,3.2]];
+// lamps along the drive, round the road's end and by the car park
+export const CLUB_LAMPS=[[-1070,-609.4],[-1077.6,-602],[-1077.4,-594.6],[-1044.4,-594.6],[-1044.2,-603],[-1035,-627],[-1067.5,-624],[-1058.5,-640.5],[-1039,-641.8],[-1056.8,-662.2],[-1021.2,-662.2]];
+export const TENNIS_BLOCKS=[[0,-18.75,19.6,.12],[0,18.75,19.6,.12],...[-19.6,19.6].flatMap(x=>[[x,-9.9,.12,8.85],[x,9.9,.12,8.85]]),[-10,0,6.4,.1],[10,0,6.4,.1],[-16.4,0,.3,3.4],[16.4,0,.3,3.4],...[-19.25,0,19.25].flatMap(x=>[[x,-10.5,.2,.2],[x,10.5,.2,.2]]),[-5,-14.6,.25,.2],[5,-14.6,.25,.2]];
+export const CLUB_TABLES=[[-16.6,-14.6],[-12.2,-15.2],[12.2,-15.2],[16.6,-14.6],[-6.6,-15.4],[6.6,-15.4]];
 // each hole: the line it is played along (tee, bends, middle of the green), half width of the fairway, the green's two radii and turn, its sand
 export const HOLES=[
   {n:1,name:'Homeward View',par:3,line:[[-1094,-566],[-1098,-463]],fw:9,green:[9.5,7.5,.4],sand:[[-1084,-466,4.2,2.8,.9],[-1106,-475,3,4.4,.2]]},
@@ -32,7 +48,10 @@ export function lieAt(x,z){if(lakeIn(x,z)>0)return 'water';if(sandAt(x,z)<1)retu
 // the ground: level tees, greens with one soft tilt, dished sand, the clubhouse's own level. Runs before the map is made (hillsLayout.js imports this file).
 const base=new Map();                                   // the hill's height at each tee and green, read once
 export function shapeClub(raw){const at=(x,z)=>{const k=x+','+z;if(!base.has(k))base.set(k,raw(x,z));return base.get(k);};
-  addLate((x,z,h)=>{if(x<-1150||x>-905||z<-670||z>-424)return h;const wet=lakeIn(x,z);if(wet>-1)return h;const h0=h,C=CLUB.house,ox=Math.max(0,Math.abs(x-C.x)-C.w/2-5),oz=Math.max(0,Math.abs(z-C.z)-C.d/2-7);
+  addLate((x,z,h)=>{if(x<-1150||x>-905||z<-670||z>-424)return h;const wet=lakeIn(x,z);if(wet>-1)return h;const h0=h,C=CLUB.house,ox=Math.max(0,Math.abs(x-C.x)-C.w/2-3),oz=Math.max(0,z<C.z?C.z-z-19.4:z-C.z-19.2);
+    // south of the terrace the hill is cut back, so the terrace looks down the course (its rolls stay, a tenth of their height)
+    {const c=C.y-.12-.007*Math.max(0,z-C.z-19),k=(1-sm(20,38,Math.abs(x+1057)))*sm(-572,-560,z)*(1-sm(-478,-452,z));if(h>c)h+=(c+(h-c)*.1-h)*k;}
+    {const L=CLUB.lot,d=Math.hypot(Math.max(0,L.x0-x-1,x-L.x1-1),Math.max(0,L.z0-z-1,z-L.z1-1));h+=(L.y-h)*(1-sm(0,6,d));}
     h+=(C.y-h)*(1-sm(0,13,Math.hypot(ox,oz)));
     for(const c of CLUB.tennis){const d=Math.hypot(Math.max(0,Math.abs(x-c.x)-CLUB.run[0]/2-1),Math.max(0,Math.abs(z-c.z)-CLUB.run[1]/2-1));h+=(0-h)*(1-sm(0,8,d));}
     let edge=9;for(const H of HOLES){const [gx,gz]=H.line.at(-1),q=greenAt(H,x,z),R=Math.min(H.green[0],H.green[1]),k=q*R;edge=Math.min(edge,q);

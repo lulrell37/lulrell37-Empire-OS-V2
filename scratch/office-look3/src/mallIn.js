@@ -12,7 +12,7 @@ export const ESC={rise:4.9,run:8.8,w:1,steps:22,z:6,at:[{x:.86,up:true},{x:-.86,
 // the line the steps follow: flat, easing into the slope, easing out, flat (q = metres north of the foot). The model (b_escalator) has the same bends
 export function escY(q){const {rise:R,run:L}=ESC,s=R/L,a=-.378,b=.722,k=s*.72*.49;if(q<=a)return 0;if(q<b){const t=(q-a)/(b-a);return k*t*t;}if(q<=L-b)return k+(R-2*k)*(q-b)/(L-2*b);if(q<L-a){const t=(L-a-q)/(b-a);return R-k*t*t;}return R;}
 // the shops: [what, price, kind]. kind: what it does for him (main.js): style, gift, tech, sport, toy, book, home, food…
-export const SHOPS={
+export const SHOPS={mlproshop:{who:'The golf professional',line:'New season, and the irons are in.',goods:[['Dozen balls, club crest',58,'sport'],['Cabretta glove',34,'sport'],['Club polo shirt',95,'style'],['Rope-front cap',42,'style'],['Leather stand bag',420,'sport'],['Forged irons, set of seven',1650,'sport'],['Persimmon driver',780,'sport']]},
   mlclothes:{who:'Crown & Thread',line:'New coats on the left rail, knits on the table.',goods:[['Camel overcoat',420,'style'],['Navy field jacket',180,'style'],['Selvedge jeans',95,'style'],['Merino knit',85,'style']]},
   mlshoe:{who:'Sole District',line:'Every pair on that wall is in the back in your size.',goods:[['Court Classic sneakers',110,'style'],['High-top Empires',145,'style'],['Suede runners',125,'style']]},
   mljewel:{who:'Regalia',line:'Tell me what the occasion is and I will tell you which tray.',goods:[['Gold signet ring',850,'gem'],['Steel dive watch',1400,'gem'],['Ruby pendant',620,'gem'],['Emerald ring',2300,'gem']]},
@@ -23,7 +23,7 @@ export const SHOPS={
   mlbook:{who:'Chapter One',line:'New titles on the round table, everything else by the author.',goods:[['Crowns, a history',28,'book'],['The Long Road',19,'book'],['Night City, a thriller',17,'book']]},
   mlhome:{who:'Hearth & Home',line:'Lamps are lit so you can see what you are getting.',goods:[['Brass table lamp',95,'home'],['Glazed vase',45,'home'],['Pair of cushions',60,'home']]},
 };
-export const FOODS={mlfood1:['Big Crown Burger',[['Crown burger',9.5,34],['Double',12,44],['Fries',4,14],['Shake',5.5,16]]],mlfood2:['Napoli Slice',[['Margherita slice',5,22],['Pepperoni slice',5.75,24],['Whole pie',22,70],['Garlic knots',4.5,14]]],
+export const FOODS={mlclubdine:['The Terrace Room',[['Sea bass, lemon butter',48,46],['Rib eye, bone in',72,58],['Club sandwich',24,34],['Tomato soup and toast',16,22],['Lemon tart',14,12]]],mlclubbar:['The Nineteenth Hole',[['Iced tea and lemonade',7,4],['Old fashioned',19,2],['Ginger beer',6,3],['Sliders, three',18,26],['Bar nuts, warm',9,10]]],mlfood1:['Big Crown Burger',[['Crown burger',9.5,34],['Double',12,44],['Fries',4,14],['Shake',5.5,16]]],mlfood2:['Napoli Slice',[['Margherita slice',5,22],['Pepperoni slice',5.75,24],['Whole pie',22,70],['Garlic knots',4.5,14]]],
   mlfood3:['Golden Wok',[['Orange chicken',10.5,38],['Lo mein',9.75,34],['Fried rice',8.5,30],['Spring rolls',5,14]]],mlfood4:['Sweet Court',[['Two scoops',6,16],['Sundae',8,22],['Waffle cone',7,18],['Milkshake',6.5,16]]],
   mlfood5:['Crown Coffee',[['Espresso',3.5,3],['Cappuccino',5,8],['Iced latte',5.5,8],['Blueberry muffin',4,16]]]};
 export const FILMS=[['Crown of the City',14],['Last Train North',14],['The Savage Coast',14]];

@@ -67,7 +67,9 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
   // after sky.update each frame: underground = no sun, dim; inside a building = a warm lamp near the player
   out.light=(sky,mode,P)=>{const z=out.zone(mode,P.x,P.z),down=underAt(mode,P),under=!!down;sky.sunL.visible=!under;if(under){sky.hemi.intensity=down==='lab'?.8:1.25;sky.hemi.color.set(down==='lab'?0xd8e8ff:0x9aa8d8);}
     const y=(under?LY:0)+4.5;const warm=z==='chapel'?[1,0xffd9a0,90]:z==='wayne'?[1,0xffd8a8,110]:z==='keep'?[1,0xffb070,110]:mode==='cave'?[1,0x8ad0ff,300]:[0,0xffffff,0];
-    rig[0].position.set(P.x,y,P.z);rig[0].color.setHex(warm[1]);rig[0].intensity=warm[0]*warm[2]*(mobile?1.2:1);rig[1].position.set(P.x+5,y,P.z-6);rig[1].color.setHex(warm[1]);rig[1].intensity=warm[0]*warm[2]*.45;};
+    rig[0].position.set(P.x,y,P.z);rig[0].color.setHex(warm[1]);rig[0].intensity=warm[0]*warm[2]*(mobile?1.2:1);rig[1].position.set(P.x+5,y,P.z-6);rig[1].color.setHex(warm[1]);rig[1].intensity=warm[0]*warm[2]*.45;
+    // or, out on a floodlit court at night (tennisPlay.js), one over each player
+    const f=out.flood,n=sky.s&&sky.s.night||0;if(f&&!warm[0]&&n>.02)rig.forEach((l,i)=>{const q=f[i];l.position.set(q[0],q[1],q[2]);l.color.setHex(0xf4f6ff);l.intensity=115*n;});};
   // someone here walks to a spot (to answer the door, and back): out.send(id,x,z,yaw,then)
   out.send=(id,x,z,yaw,then)=>{const a=actors.find(q=>q.id===id);if(!a||!a.group.visible)return false;const nav=a.home?homes[a.home].floors[a.floor].nav:a.mode==='city'?world.nav:out.navFor(a.mode),pa=nav&&nav.path(a.x,a.z,x,z);if(!pa)return false;a.gesture=null;a.go={path:pa,yaw,then};return true;};
   const strollStep=(a,dt)=>{const g=a.go,t=g.path[0];if(!t){a.go=null;a.yaw=g.yaw;a.fig.rotation.y=g.yaw;if(g.then)g.then();return;}

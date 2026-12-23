@@ -512,9 +512,13 @@ beverly hills vibe. This is empire hills not the actual mountains"): `src/hillsA
 
 **Jackie's house is DONE inside and out (2026-12-23, not pushed, not published):** `src/jackieIn.js` (3 floors, 31 rooms), `src/jackieHome.js`, lot in `hillsLayout.js`, ground
 `hillsHomes.js` jackieGround, models `tools/city/jackie.py`, `tools/interiors/jackie.py`. Checks: `test-jackie-in`, `test-jackie-game` (~40 s), `check-pieces.mjs jackie`.
-**NOW: the country club (end of Clubhouse Road).** Done: the plan `src/clubPlan.js` (six par 3s, the fifth over Mirror Lake; range, two tennis courts, clubhouse spot), cut into the
-hills' height map (`hills.js` addLate), and golf's sums `src/golf.js` (flight, spin, bounce, roll, cup, caddie); `node test-golf.mjs` proves the course. TO DO: draw the course
-(fairways, greens, sand, flags), the clubhouse model and inside, tennis, `golfPlay.js` (played like `hoopsPlay.js`), the map pin (worldPlan.js:113 has the wrong spot), keep trees off it.
+**The country club is DONE inside and out (2026-12-23, not pushed, not published):** plan `src/clubPlan.js`, course `golf.js` / `golfPlay.js`, grounds `club.js`, clubhouse + loggia + courts
+`tools/city/club.py`, 12 rooms `src/clubIn.js` + `tools/interiors/clubin.py` (real garden outside the round windows; `sky.setUnder(2)` = warm room reflections there). **Tennis is playable:**
+`tennis.js` (ball, shots, score), `tennisPlay.js` (HIT as the ring closes, a hit or a match against Elena, lit at night by `places.flood`, the two spare point lights); `test-tennis.mjs`,
+`test-tennis-game.mjs [pictures]`. The walking grid is 2 m squares: an opening in a fence needs a whole free square. Finger weights on both grips wait with the people models.
+**The hillside homes are DONE (2026-12-23):** `tools/city/hillhomes.py` (Mediterranean villa, white Georgian, glass house, each with a pool garden) on nine of the twelve lots in `hillsAround.js`
+(the rest keep Jackie's / Stephanie's shapes), joined by winding lanes (`LANES`, drawn in `horizon.js`). They are seen from the hills, not visited: no walking map or insides out there.
+**NEXT: the walls audit (below), then build mode, then the rest of the map.**
 **Dion's house is DONE inside and out (not pushed, not published):** plan `src/dionIn.js` (4 levels, 46 rooms), lot `src/hillsLayout.js`, in-game glue `src/dionHome.js` + `main.js`
 (`dionTick`, `dionAct`), butler `src/butler.js`, basketball `src/hoops.js` (sums) + `src/hoopsPlay.js` (played), robot shop `src/robots.js`, pieces `tools/interiors/dion.py`, shell and
 court `tools/city/hills.py`. Checks: `node check-pieces.mjs` (real sizes: nothing inside anything; the hall chandelier hangs in the two-storey well, that one line is right),

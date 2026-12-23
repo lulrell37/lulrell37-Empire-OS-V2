@@ -108,6 +108,10 @@ export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=
   pJ('jackie_garage',J.garage.lx,J.garage.lz);pJ('jackie_pond',J.pond[0],J.pond[1]);pJ('jackie_gate',0,J.gate,0,[[-3.4,0,.5,.5],[3.4,0,.5,.5],[-6.6,0,2.8,.3],[6.6,0,2.8,.3]]);
   o[o.length-1].y+=.3;   // the gate stands on the road's verge
   for(const [lx,lz] of [[4.9,9.9],[7.4,9.9],[9.9,9.9],[12.4,9.9],[-5.4,7.4],[-7.6,7.4]])pJ('jackie_planter',lx,lz,0,[[0,0,.45,.45]]);
+  // the country club (clubPlan.js): the clubhouse, its covered drive, the terrace with its tables, the tennis courts' nets and fences
+  {const C=CLUB.house,pC=(id,lx,lz,yaw=0,obb)=>{const [x,z]=clubAt(lx,lz);o.push({id,x,y:C.y+(id==='club_table'?CLUB.floor:0),z,yaw:C.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
+    pC('club_house',0,0,0,CLUB_BLOCKS);pC('club_porch',0,0);pC('club_loggia',0,0);pC('club_terrace',0,0,0,RAIL_BLOCKS);{const [p,q]=CLUB.tennis;o.push({id:'club_tennis',x:(p.x+q.x)/2,y:.05,z:p.z,yaw:0,obb:TENNIS_BLOCKS,area:'empirewood'});}CLUB_TABLES.forEach(([lx,lz],i)=>pC('club_table',lx,lz,i*.7,[[0,0,.8,.8]]));}
+  for(const [x,z] of CLUB_LAMPS)o.push({id:'uni_lamp',x,y:hillY(x,z),z,yaw:0,obb:[[0,0,.2,.2]],area:'empirewood'});
   return ITEMS=o;}
 // his own cars and his guests', nose to the lawn
 export const dionStalls=()=>D.stalls.lz.map(lz=>{const [x,z]=spin(D,(D.stalls.lx0+D.stalls.lx1)/2+.2,lz);return {x,z,yaw:0};});
@@ -140,7 +144,8 @@ export const hillsLights=()=>{const o=[],p=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=s
   p(-5.5,15.6,D.T+.03,5,8);p(5.5,15.6,D.T+.03,5,8);p(0,29,.9,5,5);for(const s of [-1,1]){p(s*3.6,D.gate+1.4,.06,5,8);p(s*8,D.court.lz-12,.06,5,6);p(s*8,D.court.lz+12,.06,5,6);}for(const q of [-8.9,-2.9,2.9,8.9])p(-32,D.garage.lz+q,.06,5,7);p(21.5,-28,D.T+.03,6,7);
   const q=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(H,lx,lz);o.push({x,y,z,r,k});};
   q(0,14.8,.5,6,8);q(0,-14.8,.5,6,8);for(const s of [-1,1]){q(s*3.8,H.gate+1.2,.06,5,8);q(s*17,H.court.lz,.06,6,6);for(const j of [0,1,2])q(-8+s*1.9,-27.5-j*7.4,.06,4.5,6);}q(-8,H.jetty.lz-16.5,.46,6,7);q(H.kennel[0],H.kennel[1]+2,.05,3.5,5);
-  const w=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(J,lx,lz);o.push({x,y:J.T+y,z,r,k});};w(0,7.8,.33,4.5,8);for(const s of [-1,1])w(s*3.4,J.gate+1,.05,4.5,7);w(-20.6,12.6,.05,6,7);w(8,11.4,.05,5,6);for(const x of [-12,-2,12])w(x,-9.6,J.low+.03,5,7);w(12,-11.4,J.low+.03,4.5,9);w(17.6,6.8,0,3.5,6);return o;};
+  const w=(lx,lz,y=.05,r=6,k=8)=>{const [x,z]=spin(J,lx,lz);o.push({x,y:J.T+y,z,r,k});};w(0,7.8,.33,4.5,8);for(const s of [-1,1])w(s*3.4,J.gate+1,.05,4.5,7);w(-20.6,12.6,.05,6,7);w(8,11.4,.05,5,6);for(const x of [-12,-2,12])w(x,-9.6,J.low+.03,5,7);w(12,-11.4,J.low+.03,4.5,9);w(17.6,6.8,0,3.5,6);
+  const g=(lx,lz,y=.18,r=6,k=8)=>{const [x,z]=clubAt(lx,lz);o.push({x,y:CLUB.house.y+y,z,r,k});};for(const q of [-1,1]){g(q*3.2,15,.05,5,9);g(q*3.1,-9.6,.18,5,8);g(q*12.2,-12.6,.18,5,7);g(q*15.8,-12.6,.18,5,7);}for(const c of CLUB.tennis)for(const a of [-9.5,0,9.5])for(const b of [-5,5])o.push({x:c.x+b,y:.08,z:c.z+a,r:9,k:12});for(const [x,z] of CLUB_LAMPS)o.push({x,y:hillY(x,z)+.05,z,r:8,k:10});return o;};
 // ---- swimming (swim.js): where the water is, what he has to duck under, and a lap of it
 export const SWIMS=[{id:'dion',area:'empirewood',name:"Dion's pool",water:D.water,floor:D.basin,box:(()=>{const [a,b]=spin(D,-28,-27),[c,d]=spin(D,28,22);return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)];})(),
   wet:(x,z,m=0)=>{const [lx,lz]=dionLocal(x,z);return inPool(lx,lz,m);},under:(x,z)=>{const [lx,lz]=dionLocal(x,z);return onBridge(lx,lz,.9);},
@@ -151,5 +156,5 @@ export const SWIMS=[{id:'dion',area:'empirewood',name:"Dion's pool",water:D.wate
     wet:(x,z,m=0)=>inJPool(...jackieLocal(x,z),m),lap:[[-8.8,-16.4],[4.8,-16.4],[4.8,-22],[-8.8,-22]].map(q=>spin(J,...q)),lapM:38,lapSay:'Up and down the pool, the hills under him…',lapLabel:"🏊 Swim laps in Jackie's pool"}];
 
 // ---- the country club at the end of Clubhouse Road: its levels, greens and sand are cut into the same height map (clubPlan.js)
-import {shapeClub} from './clubPlan.js';import {baseH} from './hills.js';
+import {shapeClub,CLUB,clubAt,CLUB_BLOCKS,RAIL_BLOCKS,CLUB_TABLES,TENNIS_BLOCKS,CLUB_LAMPS} from './clubPlan.js';import {baseH,hillY} from './hills.js';
 shapeClub(baseH);

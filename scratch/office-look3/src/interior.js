@@ -219,7 +219,7 @@ export function buildInterior(scene,plan,o={}){
       for(const op of opens){const w=op.w||.9;
         if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR);}
         else if(op.kind==='door'||op.kind==='arch'){const top=Math.min(hgt,op.h||2.1);opening(g,P,ux,uz,nx,nz,t,op.at,w,top,RL,RR,op.kind==='door'?op:null);}
-        if(op.kind==='window')windowIn(g,P,ux,uz,nx,nz,t,op.at,w,op.sill||.9,op.h||2.2,RL,RR);
+        if(op.kind==='window')(op.round?windowRound:windowIn)(g,P,ux,uz,nx,nz,t,op.at,w,op.sill||.9,op.h||2.2,RL,RR,op);
         if(op.kind==='elevator')elevator(g,P,ux,uz,nx,nz,t,op.at,w,Math.min(hgt,op.h||2.3));}}
     // ---- stairs (from this floor up to floor `to`)
     for(const S of F.stairs||[])stair(g,plan.rail?{...S,wood:hex(plan.rail)}:S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
@@ -360,6 +360,28 @@ function roundArch(g,P,ux,uz,nx,nz,t,at,w,top,colL,colR){const hw=w/2,rise=Math.
   // (the jambs are the wall pieces' own end returns, drawn full height; drawing them again here z-fought)
   for(let i=0;i<n;i++){const [s1,y1,a1]=pt(i),[s2,y2,a2]=pt(i+1),am=(a1+a2)/2;const N=[-Math.cos(am)*ux,-Math.sin(am),-Math.cos(am)*uz];
     g.quad('paint',P(s1,y1,1),P(s2,y2,1),P(s2,y2,-1),P(s1,y1,-1),N,[[0,0],[1,0],[1,1],[0,1]],plaster);}}
+// a round-headed window or garden door (op.round; the country club): a half circle on top, slim bars with a fan in the head, a moulding that follows the curve
+function windowRound(g,P,ux,uz,nx,nz,t,at,w,sill,top,RL,RR,op){const hw=w/2,spring=top-hw,n=28,bar=hex(op.bar||'#21493b'),Nz=[nx,0,nz],up=[0,1,0],U=[ux,0,uz];
+  const pt=(i,r=hw)=>{const a=Math.PI*(1-i/n);return [at+r*Math.cos(a),spring+r*Math.sin(a),a];},J=(a,b,c,d,N,col)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]],col);
+  for(const side of [1,-1]){const R=side>0?RL:RR,N=[nx*side,0,nz*side],col=R?hex(R.wall||'#f1ede6'):hex('#f1ede6');
+    for(let i=0;i<n;i++){const [s1,y1]=pt(i),[s2,y2]=pt(i+1),cs=i<n/2?at-hw:at+hw;g.tri('paint',P(s1,y1,side),P(s2,y2,side),P(cs,top,side),N,[s1,y1],[s2,y2],[cs,top],col);}
+    if(!R)continue;const tc=hex(R.trim||'#f6f3ec'),q=(s,y,o)=>{const p=P(s,y,side);return [p[0]+N[0]*o,p[1],p[2]+N[2]*o];};
+    // the moulding: a flat face, a raised outer bead
+    const rings=[[hw,0],[hw,.016],[hw+.065,.016],[hw+.07,.030],[hw+.095,.030],[hw+.10,0]];
+    for(let k=0;k<rings.length-1;k++){const [r1,o1]=rings[k],[r2,o2]=rings[k+1],dr=r2-r1,d0=o2-o1,l=Math.hypot(dr,d0)||1,nr=-d0/l,no=dr/l;
+      for(let i=0;i<n;i++){const [a1,b1,t1]=pt(i,r1),[a2,b2,t2]=pt(i+1,r1),[c1,d1]=pt(i,r2),[c2,d2]=pt(i+1,r2),am=(t1+t2)/2;J(q(a1,b1,o1),q(a2,b2,o1),q(c2,d2,o2),q(c1,d1,o2),[Math.cos(am)*nr*ux+N[0]*no,Math.sin(am)*nr,Math.cos(am)*nr*uz+N[2]*no],tc);}
+      for(const e of [-1,1])J(q(at+e*r1,sill,o1),q(at+e*r1,spring,o1),q(at+e*r2,spring,o2),q(at+e*r2,sill,o2),[e*nr*ux+N[0]*no,0,e*nr*uz+N[2]*no],tc);}
+    if(sill>.2){g.sweep('trim',P(at-hw-.12,sill,side),P(at+hw+.12,sill,side),N,up,STOOL,{caps:true,col:tc});g.sweep('trim',P(at-hw-.09,sill-.025,side),P(at+hw+.09,sill-.025,side),[0,-1,0],N,[[0,0],[0,.014],[.09,.014],[.1,0]],{col:tc});}}
+  // the reveal: two jambs, the sill, the curved head
+  for(const [s,d] of [[at-hw,1],[at+hw,-1]])J(P(s,sill,1),P(s,sill,-1),P(s,spring,-1),P(s,spring,1),[ux*d,0,uz*d]);J(P(at-hw,sill,1),P(at+hw,sill,1),P(at+hw,sill,-1),P(at-hw,sill,-1),up);
+  for(let i=0;i<n;i++){const [s1,y1,a1]=pt(i),[s2,y2,a2]=pt(i+1),am=(a1+a2)/2;J(P(s1,y1,1),P(s2,y2,1),P(s2,y2,-1),P(s1,y1,-1),[-Math.cos(am)*ux,-Math.sin(am),-Math.cos(am)*uz]);}
+  // the frame and the bars
+  const rod=(a,b,c,d,W=.032,D=.045)=>{const l=Math.hypot(c-a,d-b);if(l<.03)return;const dx=(c-a)/l,dy=(d-b)/l;g.sweep('trim',P(a,b,0),P(c,d,0),[-dy*ux,dx,-dy*uz],Nz,roundRect(W,D,.006).map(p=>[p[0],p[1]]),{closed:true,col:bar});},f=hw-.035,dbl=sill<.2,mid=op.bars||(w>1.5?3:2);
+  for(const e of [-1,1])rod(at+e*f,sill,at+e*f,spring,.07,.06);rod(at-hw,sill+.04,at+hw,sill+.04,dbl?.16:.07,.06);rod(at-hw,spring,at+hw,spring,.06,.06);for(let i=0;i<n;i++){const [a,b]=pt(i,f),[c,d]=pt(i+1,f);rod(a,b,c,d,.07,.06);}
+  for(let i=1;i<=mid;i++){const s=at-hw+w*i/(mid+1);rod(s,sill,s,spring,dbl&&mid%2&&i===(mid+1)/2?.12:.032);}const rows=Math.max(2,Math.round((spring-sill)/.62));for(let i=1;i<rows;i++){const y=sill+(spring-sill)*i/rows;rod(at-hw,y,at+hw,y);}
+  const r0=hw*.36;for(let i=0;i<12;i++){const A=k=>Math.PI*k/12,p=k=>[at+r0*Math.cos(A(k)),spring+r0*Math.sin(A(k))];rod(...p(i),...p(i+1));}for(const k of [1,2,3,4,5]){const a=Math.PI*k/6;rod(at+r0*Math.cos(a),spring+r0*Math.sin(a),at+f*Math.cos(a),spring+f*Math.sin(a));}
+  g.quad('glass',P(at-hw,sill,0),P(at+hw,sill,0),P(at+hw,spring,0),P(at-hw,spring,0),Nz,[[0,0],[1,0],[1,1],[0,1]]);
+  for(let i=0;i<n;i++){const [a,b]=pt(i),[c,d]=pt(i+1);g.tri('glass',P(at,spring,0),P(c,d,0),P(a,b,0),Nz,[.5,0],[.6,1],[.4,1]);}}
 function opening(g,P,ux,uz,nx,nz,t,at,w,top,RL,RR,door){const U=[ux,0,uz];
   const s0=at-w/2,s1=at+w/2,lin=.018;
   // jamb linings (18 mm boards proud of the plaster by 2 mm each side)

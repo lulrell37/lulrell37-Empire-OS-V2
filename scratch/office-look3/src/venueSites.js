@@ -31,7 +31,9 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   {id:'science',own:true,name:'Science Hall',title:'Empire University Science Hall',area:'university',x:-370,y:0,z:-161,yaw:-Math.PI/2,clear:[],door:[0,9.3],go:[0,12.6],size:[2.8,3.2],blocks:[],lot:[0,0,46,24],lights:[]},
   {id:'founders',own:true,name:'Founders Hall',title:'Empire University Founders Hall',area:'university',x:-425,y:0,z:-222,yaw:0,clear:[],door:[0,14.3],go:[0,17.8],size:[2.8,3.2],blocks:[],lot:[0,0,54,30],lights:[]},
   {id:'hallA',own:true,name:'Northstar Hall',title:'Northstar Residence Hall',area:'university',x:-489,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
-  {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]}];
+  {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
+  // the country club on Empire Hills: the house and its porch are hillsLayout.js's pieces (tools/city/club.py), the inside clubIn.js
+  {id:'club',own:true,name:'Country Club',title:'Empire Hills Country Club',live:true,shell:['club_house'],area:'empirewood',x:-1061,y:5.05,z:-577,yaw:Math.PI,clear:[],door:[0,11.2],go:[0,13.4],size:[2.6,3.2],blocks:[],lot:[0,0,42,24],lights:[]}];
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)

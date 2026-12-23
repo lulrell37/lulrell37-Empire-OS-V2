@@ -153,6 +153,108 @@ export const FRONTS_GLB={
   },
   "tris": 24584
  },
+ "club_house": {
+  "url": "assets/models/fronts/club_house.glb",
+  "lod": "assets/models/fronts/club_house_lod.glb",
+  "size": [
+   41.794,
+   15.36,
+   24.299
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 217524
+ },
+ "club_loggia": {
+  "url": "assets/models/fronts/club_loggia.glb",
+  "lod": "assets/models/fronts/club_loggia_lod.glb",
+  "size": [
+   16.24,
+   5.911,
+   3.807
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 14212
+ },
+ "club_porch": {
+  "url": "assets/models/fronts/club_porch.glb",
+  "lod": "assets/models/fronts/club_porch_lod.glb",
+  "size": [
+   12.291,
+   6.512,
+   8.391
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 56168
+ },
+ "club_table": {
+  "url": "assets/models/fronts/club_table.glb",
+  "lod": "assets/models/fronts/club_table_lod.glb",
+  "size": [
+   2.84,
+   2.71,
+   2.84
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0003,
+    0
+   ]
+  },
+  "tris": 17838
+ },
+ "club_tennis": {
+  "url": "assets/models/fronts/club_tennis.glb",
+  "lod": "assets/models/fronts/club_tennis_lod.glb",
+  "size": [
+   41.398,
+   7.07,
+   37.576
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 29384
+ },
+ "club_terrace": {
+  "url": "assets/models/fronts/club_terrace.glb",
+  "lod": "assets/models/fronts/club_terrace_lod.glb",
+  "size": [
+   40.18,
+   2.645,
+   7.77
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 70296
+ },
  "controltower": {
   "url": "assets/models/fronts/controltower.glb",
   "lod": "assets/models/fronts/controltower_lod.glb",
@@ -407,6 +509,108 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 31024
+ },
+ "hh_georgian": {
+  "url": "assets/models/fronts/hh_georgian.glb",
+  "lod": "assets/models/fronts/hh_georgian_lod.glb",
+  "size": [
+   33.68,
+   13.016,
+   16.284
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 217925
+ },
+ "hh_georgian_garden": {
+  "url": "assets/models/fronts/hh_georgian_garden.glb",
+  "lod": "assets/models/fronts/hh_georgian_garden_lod.glb",
+  "size": [
+   33,
+   2.627,
+   51.22
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.36,
+    -2.4901
+   ]
+  },
+  "tris": 150382
+ },
+ "hh_glass": {
+  "url": "assets/models/fronts/hh_glass.glb",
+  "lod": "assets/models/fronts/hh_glass_lod.glb",
+  "size": [
+   32.4,
+   9.31,
+   23.7
+  ],
+  "anchors": {
+   "origin": [
+    2,
+    0.06,
+    -0.25
+   ]
+  },
+  "tris": 169696
+ },
+ "hh_glass_garden": {
+  "url": "assets/models/fronts/hh_glass_garden.glb",
+  "lod": "assets/models/fronts/hh_glass_garden_lod.glb",
+  "size": [
+   33.499,
+   3.16,
+   50.367
+  ],
+  "anchors": {
+   "origin": [
+    1.2919,
+    0.36,
+    -3.3163
+   ]
+  },
+  "tris": 79950
+ },
+ "hh_villa": {
+  "url": "assets/models/fronts/hh_villa.glb",
+  "lod": "assets/models/fronts/hh_villa_lod.glb",
+  "size": [
+   28.594,
+   10.79,
+   17.915
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 159324
+ },
+ "hh_villa_garden": {
+  "url": "assets/models/fronts/hh_villa_garden.glb",
+  "lod": "assets/models/fronts/hh_villa_garden_lod.glb",
+  "size": [
+   29.468,
+   3.16,
+   50.967
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 72494
  },
  "highschool": {
   "url": "assets/models/fronts/highschool.glb",

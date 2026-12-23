@@ -6,7 +6,7 @@ import {buildInterior} from './interior.js';import {place,forget} from './estate
 import {VENUE_PLANS} from './venuePlans.js';
 import {VENUES,venue,venueAt} from './venueSites.js';
 import {HOME_AREA} from './areas.js';
-import {ESC,escY} from './mallIn.js';
+import {ESC,escY} from './mallIn.js';import {buildLiveHome} from './dionHome.js';import {half} from './stephIn.js';
 export const VN={ox:2700,oz:2000};
 const LAMPS=9;
 export class Venues{
@@ -14,7 +14,7 @@ export class Venues{
   // the entrances he can tap
   doors(){if(this._d)return this._d;const nav=this.h.world.nav;return this._d=VENUES.map(v=>{const [x,z]=venueAt(v,...v.door),[gx,gz]=venueAt(v,...v.go),n=nav.nearest(gx,gz,8)||[gx,gz],w=v.size[0]/2;
     return {k:'venue',id:v.id,name:v.name,x,z,r:3.4,go:n,box:[x-w,0,z-w,x+w,v.size[1],z+w]};});}
-  build(id){if(this.open&&this.open.id===id)return this.open.home;this.close();const v=venue(id);HOME_AREA.vn=v.area;const plan=VENUE_PLANS[id](),{scene,homes,amen}=this.h,lamps=this.lamps,X=x=>VN.ox+x,Z=z=>VN.oz+z;let home=null,uses=[];
+  build(id){if(this.open&&this.open.id===id)return this.open.home;this.close();const v=venue(id);HOME_AREA.vn=v.area;if(v.live)return this.buildLive(id,v);const plan=VENUE_PLANS[id](),{scene,homes,amen}=this.h,lamps=this.lamps,X=x=>VN.ox+x,Z=z=>VN.oz+z;let home=null,uses=[];
     const door=this.doors().find(d=>d.id===id);
     const drop=scope(()=>{home=buildInterior(scene,plan,{...VN,area:v.area,exit:{x:door.go[0],z:door.go[1],yaw:v.yaw}});
       plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);
@@ -31,11 +31,18 @@ export class Venues{
     // its floors and grounds get their photos now (the start set was registered long ago) and give them back when it comes down
     const photos=scope(()=>register(home.root));
     const at=c=>({x:X(c.x),z:Z(c.z),floor:c.floor||0}),cells=(plan.cells||[]).map(at),beds=(plan.beds||[]).map(at),birth=plan.birth?at(plan.birth):null;this.open={id,home,moving,plan,drop,photos,uses,cells,beds,birth,gone:0};return home;}
+  // a building that stands open to its own ground (v.live; the country club): the rooms go up inside the real one, turned as it is (a half turn), and through the
+  // glass is the place itself. v.shell = the models that step aside while he's in; the porch, the terrace and the garden stay
+  buildLive(id,v){const {scene,homes,amen}=this.h,plan=half({bed:[0,0,0,0,0,null],spots:{},...VENUE_PLANS[id]()}),door=this.doors().find(d=>d.id===id),X=x=>v.x+x,Z=z=>v.z+z;delete plan.bed;delete plan.bedBox;let home=null;
+    const drop=scope(()=>{home=buildLiveHome(scene,plan,{ox:v.x,oz:v.z,y0:v.y,area:v.area,exit:{x:door.go[0],z:door.go[1],yaw:v.yaw},yaw:v.yaw+Math.PI,lid:v.lid||[v.lot[2],v.lot[3]],lids:1});});
+    home.onView=inside=>{if(this.h.shell)this.h.shell(v.shell||[],inside);};home.title=v.title;home.venue=id;homes.vn=home;const photos=scope(()=>register(home.root));
+    const uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));amen.spots.push(...uses);
+    this.open={id,home,moving:dt=>home.tick(dt),plan,drop,photos,uses,cells:[],beds:[],birth:null,gone:0,live:true};return home;}
   update(dt){const O=this.open;if(!O)return;if(O.moving)O.moving(dt);const {P}=this.h;if(P.mode==='home'&&P.home==='vn'){O.gone=0;return;}if((O.gone+=dt)>2.5)this.close();}
   // where a save should put him: outside the entrance (the inside only exists while he's in it)
   outside(){const e=this.open&&this.open.home.exit;return e?{mode:'city',x:e.x,z:e.z,yaw:e.yaw,home:'tarell',floor:0}:null;}
-  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.photos();O.drop();for(const u of O.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
-    for(const f of O.home.floors){forget(f.furniture);forget(f.ceil);f.furniture.removeFromParent();}for(const l of this.lamps)l.removeFromParent();
+  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;if(O.live){O.home.inside(false);O.home.empty();}O.photos();O.drop();for(const u of O.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
+    for(const f of O.home.floors){forget(f.furniture);forget(f.ceil);f.furniture.removeFromParent();}if(!O.live)for(const l of this.lamps)l.removeFromParent();
     O.home.root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});scene.remove(O.home.root);if(homes.vn===O.home)delete homes.vn;}
 }
 // what the windows look out on: the paved forecourt, the street in front and lawn at the back

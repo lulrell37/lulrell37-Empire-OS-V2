@@ -10,7 +10,7 @@ export function size(key){const d=ECAT[key];if(!d||d.type==='obj'||!fs.existsSyn
       for(let k=0;k<8;k++){const v=[k&1?a.max[0]:a.min[0],k&2?a.max[1]:a.min[1],k&4?a.max[2]:a.min[2]].map(q=>q/nz);for(let r=0;r<3;r++){const q=T[r]*v[0]+T[4+r]*v[1]+T[8+r]*v[2]+T[12+r];mn[r]=Math.min(mn[r],q);mx[r]=Math.max(mx[r],q);}}}
     for(const c of n.children||[])go(c,T);};
   for(const r of j.scenes[j.scene||0].nodes)go(r,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
-  const s=[0,1,2].map(i=>mx[i]-mn[i]),f=d.fit,k=f.h?f.h/s[1]:f.w?f.w/s[0]:f.d/s[2];return s.map(v=>+(v*k).toFixed(2));}
+  const s=[0,1,2].map(i=>mx[i]-mn[i]),f=d.fit,k=f.h?f.h/s[1]:f.w?f.w/s[0]:f.d?f.d/s[2]:1;return s.map(v=>+(v*k).toFixed(2));}
 // how sharp each photo of a furniture piece needs to be (pack-city.mjs, owner 2026-12-21: the lag). A 25 cm picture frame carried nine
 // 1024 px photos (40 MB of graphics memory), more than the couch. One pixel per millimetre of the piece's longest side, rounded up to
 // 256 / 512 / 1024, is still sharper than the screen can show with the camera right up on it. Photos shared by pieces take the largest.

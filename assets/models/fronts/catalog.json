@@ -190,6 +190,132 @@
       ]
     }
   },
+  "club_house": {
+    "file": "club_house.glb",
+    "lod": "club_house_lod.glb",
+    "size": [
+      41.794,
+      15.36,
+      24.299
+    ],
+    "triangles": 217524,
+    "lodTriangles": 47855,
+    "bytes": 11020360,
+    "lodBytes": 3442248,
+    "description": "The Empire Hills Country Club",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "club_loggia": {
+    "file": "club_loggia.glb",
+    "lod": "club_loggia_lod.glb",
+    "size": [
+      16.24,
+      5.911,
+      3.807
+    ],
+    "triangles": 14212,
+    "lodTriangles": 3126,
+    "bytes": 2330844,
+    "lodBytes": 371148,
+    "description": "The clubhouse's arcade on the terrace",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "club_porch": {
+    "file": "club_porch.glb",
+    "lod": "club_porch_lod.glb",
+    "size": [
+      12.291,
+      6.512,
+      8.391
+    ],
+    "triangles": 56168,
+    "lodTriangles": 12356,
+    "bytes": 2613484,
+    "lodBytes": 905884,
+    "description": "The clubhouse's covered drive",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "club_table": {
+    "file": "club_table.glb",
+    "lod": "club_table_lod.glb",
+    "size": [
+      2.84,
+      2.71,
+      2.84
+    ],
+    "triangles": 17838,
+    "lodTriangles": 3924,
+    "bytes": 1273468,
+    "lodBytes": 210936,
+    "description": "A terrace table",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0003,
+        -0.0
+      ]
+    }
+  },
+  "club_tennis": {
+    "file": "club_tennis.glb",
+    "lod": "club_tennis_lod.glb",
+    "size": [
+      41.398,
+      7.07,
+      37.576
+    ],
+    "triangles": 29384,
+    "lodTriangles": 6464,
+    "bytes": 1673904,
+    "lodBytes": 343232,
+    "description": "The tennis courts",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "club_terrace": {
+    "file": "club_terrace.glb",
+    "lod": "club_terrace_lod.glb",
+    "size": [
+      40.18,
+      2.645,
+      7.77
+    ],
+    "triangles": 70296,
+    "lodTriangles": 15464,
+    "bytes": 2413948,
+    "lodBytes": 655120,
+    "description": "The clubhouse terrace",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "controltower": {
     "file": "controltower.glb",
     "lod": "controltower_lod.glb",
@@ -497,6 +623,132 @@
     "bytes": 1822828,
     "lodBytes": 387244,
     "description": "aircraft hangar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hh_georgian": {
+    "file": "hh_georgian.glb",
+    "lod": "hh_georgian_lod.glb",
+    "size": [
+      33.68,
+      13.016,
+      16.284
+    ],
+    "triangles": 217925,
+    "lodTriangles": 47942,
+    "bytes": 8927540,
+    "lodBytes": 2582004,
+    "description": "A white Georgian on the hill",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hh_georgian_garden": {
+    "file": "hh_georgian_garden.glb",
+    "lod": "hh_georgian_garden_lod.glb",
+    "size": [
+      33.0,
+      2.627,
+      51.22
+    ],
+    "triangles": 150382,
+    "lodTriangles": 33084,
+    "bytes": 6153352,
+    "lodBytes": 2144656,
+    "description": "The Georgian's garden",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.36,
+        -2.4901
+      ]
+    }
+  },
+  "hh_glass": {
+    "file": "hh_glass.glb",
+    "lod": "hh_glass_lod.glb",
+    "size": [
+      32.4,
+      9.31,
+      23.7
+    ],
+    "triangles": 169696,
+    "lodTriangles": 37332,
+    "bytes": 4263500,
+    "lodBytes": 1506532,
+    "description": "A glass house on the hill",
+    "anchors": {
+      "origin": [
+        2.0,
+        0.06,
+        -0.25
+      ]
+    }
+  },
+  "hh_glass_garden": {
+    "file": "hh_glass_garden.glb",
+    "lod": "hh_glass_garden_lod.glb",
+    "size": [
+      33.499,
+      3.16,
+      50.367
+    ],
+    "triangles": 79950,
+    "lodTriangles": 17589,
+    "bytes": 2899916,
+    "lodBytes": 1181288,
+    "description": "The glass house's pool garden",
+    "anchors": {
+      "origin": [
+        1.2919,
+        0.36,
+        -3.3163
+      ]
+    }
+  },
+  "hh_villa": {
+    "file": "hh_villa.glb",
+    "lod": "hh_villa_lod.glb",
+    "size": [
+      28.594,
+      10.79,
+      17.915
+    ],
+    "triangles": 159324,
+    "lodTriangles": 35051,
+    "bytes": 6622308,
+    "lodBytes": 2308732,
+    "description": "A Mediterranean villa on the hill",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hh_villa_garden": {
+    "file": "hh_villa_garden.glb",
+    "lod": "hh_villa_garden_lod.glb",
+    "size": [
+      29.468,
+      3.16,
+      50.967
+    ],
+    "triangles": 72494,
+    "lodTriangles": 15948,
+    "bytes": 2780900,
+    "lodBytes": 1052908,
+    "description": "The villa's pool garden and drive",
     "anchors": {
       "origin": [
         0,

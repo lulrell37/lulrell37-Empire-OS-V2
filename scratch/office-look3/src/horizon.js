@@ -4,7 +4,7 @@
 //   - the air: Miami's haze lies low. The higher he stands the further he sees (sky.js multiplies its fog by sky.air).
 import * as THREE from 'three';
 import {RIDGES} from './worldPlan.js';import {surface} from './pbr.js';import {hash,plantFixed} from './trees.js';
-import {sm,noise,peakY,aroundY,AROUND,ESTATES} from './hillsAround.js';
+import {sm,noise,peakY,aroundY,AROUND,ESTATES,LANES,LANE_W,laneAt} from './hillsAround.js';
 const C=h=>new THREE.Color(h),SCRUB=C('#4d6038'),SCRUB2=C('#6b7746'),GOLD=C('#b3a468'),DRY=C('#e6dcae'),LUSH=C('#c3d6a9'),WOOD=C('#a5ba8c');
 const boxOf=r=>{const f=(k,s)=>s*Math.max(...r.line.map(q=>s*q[k]))+s*r.w*1.5;return [f(0,-1),f(1,-1),f(0,1),f(1,1)];};
 // a height field as a mesh. tint(colour, x, z, y, steepness)
@@ -32,10 +32,16 @@ export class Horizon{
     // the hills next door, in the same grass as the area's own edges (landscape.js), burnt gold on the crowns, lawns round the houses
     const g0=surface('grass'),gm=g0.map?g0:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
     const near=keep(new THREE.Mesh(field(aroundY,AROUND,low?8:6,(t,x,z,y)=>{t.copy(LUSH).lerp(DRY,sm(.45,.72,noise(x/58,z/58)*.7+y/130)).lerp(WOOD,sm(.55,.8,noise(x/33+3,z/33))*.8);for(const e of ESTATES){const d=Math.hypot(x-e.x,z-e.z);if(d<44)t.lerp(LUSH,1-sm(28,44,d));}}),gm));near.name='hills-around';near.receiveShadow=true;
+    // the lanes between the drives: a strip of worn asphalt with a pale verge either side, laid on the land cut for it
+    {const P=[],K=[],U=[],I=[],S=[[-3.3,-.5,.36,.31,.22],[-2.75,.13,.50,.45,.35],[-LANE_W,.17,.50,.45,.35],[-LANE_W,.175,.115,.115,.12],[0,.21,.14,.14,.142],[LANE_W,.175,.115,.115,.12],[LANE_W,.17,.50,.45,.35],[2.75,.13,.50,.45,.35],[3.3,-.5,.36,.31,.22]];
+      for(const l of LANES){let u=0;l.forEach((p,k)=>{const a=l[Math.max(0,k-1)],b=l[Math.min(l.length-1,k+1)],m=Math.hypot(b[0]-a[0],b[2]-a[2])||1,nx=-(b[2]-a[2])/m,nz=(b[0]-a[0])/m,o=P.length/3;if(k)u+=Math.hypot(p[0]-l[k-1][0],p[2]-l[k-1][2]);
+        for(const [w,h,r,g,c] of S){P.push(p[0]+nx*w,p[1]+h,p[2]+nz*w);K.push(r,g,c);U.push(w/4,u/4);}if(k)for(let q=0;q<S.length-1;q++){const A=o-S.length+q;I.push(A,A+1,o+q,A+1,o+q+1,o+q);}});}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
+      const m=keep(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,envMapIntensity:.3,side:THREE.DoubleSide})));m.name='hill-lanes';m.receiveShadow=true;}
     // round each house a ring of palms and cypresses, over the rest loose oaks and jacarandas
     this.trees=0;const P=(k,x,z,t)=>{const y=aroundY(x,z);if(y>1&&plantFixed('empirewood',k,x,z,t,y-.3))this.trees++;};
-    ESTATES.forEach((e,n)=>{for(let i=0;i<17;i++){const a=i/17*6.283+hash(n,i,21)*.25,d=29+hash(n,i,22)*9;P(i%3===0?'palm_royal':i%3===1?'cypress_italian':hash(n,i,24)<.6?'palm_coconut':'jacaranda_tree',e.x+Math.cos(a)*d,e.z+Math.sin(a)*d,(i%3===2?7:10.5)+hash(n,i,23)*3.5);}});
-    for(let gx=AROUND[0];gx<AROUND[2];gx+=15)for(let gz=AROUND[1];gz<AROUND[3];gz+=15){const x=gx+hash(gx,gz,5)*13,z=gz+hash(gx,gz,6)*13;if(x<-1480||x>-680||z<-1560||noise(x/60+8,z/60)+hash(gx,gz,7)*.25<.66||ESTATES.some(e=>Math.hypot(x-e.x,z-e.z)<44))continue;
+    ESTATES.forEach((e,n)=>{for(let i=0;i<17;i++){const a=i/17*6.283+hash(n,i,21)*.25,d=29+hash(n,i,22)*9,off=Math.abs(Math.sin(a-Math.PI/2+e.yaw));if(off<.55||laneAt(e.x+Math.cos(a)*d,e.z+Math.sin(a)*d)[0]<5)continue;P(i%3===0?'palm_royal':i%3===1?'cypress_italian':hash(n,i,24)<.6?'palm_coconut':'jacaranda_tree',e.x+Math.cos(a)*d,e.z+Math.sin(a)*d,(i%3===2?7:10.5)+hash(n,i,23)*3.5);}});
+    for(let gx=AROUND[0];gx<AROUND[2];gx+=15)for(let gz=AROUND[1];gz<AROUND[3];gz+=15){const x=gx+hash(gx,gz,5)*13,z=gz+hash(gx,gz,6)*13;if(x<-1480||x>-680||z<-1560||noise(x/60+8,z/60)+hash(gx,gz,7)*.25<.66||ESTATES.some(e=>Math.hypot(x-e.x,z-e.z)<44)||laneAt(x,z)[0]<6)continue;
       const k=hash(gx,gz,8);P(k<.5?'oak_live':k<.72?'cypress_italian':k<.86?'palm_royal':'jacaranda_tree',x,z,8+hash(gx,gz,9)*4.5);}
     // downtown and Midtown's own walls and roofs (world.js, before the areas are split: the arrays are shared, not copied)
     const sky=this.town=new THREE.Group();sky.name='far-downtown';sky.userData.areaShared=true;sky.visible=false;root.add(sky);

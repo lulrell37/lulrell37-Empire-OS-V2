@@ -21,6 +21,7 @@ export function buildLiveHome(scene,plan,o){const OX=o.ox,OZ=o.oz,X=x=>OX+x,Z=z=
   const fill=i=>{gone[i]=0;if(drops[i])return;const F=home.floors[i];drops[i]=scope(()=>{for(const t of plan.floors[i].items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);});};
   home.furnishNow=()=>{fill(home.spawn.floor||0);};
   home.tick=dt=>{plan.floors.forEach((f,i)=>{if(wants(i))return fill(i);if(!drops[i])return;if((gone[i]+=dt)>8){drops[i]();drops[i]=null;const F=home.floors[i].furniture;forget(F);F.clear();}});};
+  home.empty=()=>drops.forEach((d,i)=>{if(!d)return;d();drops[i]=null;const F=home.floors[i].furniture;forget(F);F.clear();});
   // one fixed set of lamps, over the biggest rooms of the floor he looks at (a different number of lamps would make every material compile again)
   for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
   const lamps=Array.from({length:LAMPS},()=>new THREE.PointLight(0xfff0dc,0,10,1.6)),lg=new THREE.Group();lg.name=plan.name+'-lamps';lamps.forEach(l=>lg.add(l));home.root.add(lg);

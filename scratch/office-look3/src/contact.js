@@ -114,12 +114,12 @@ export function reachTo(fig, target, w = 1, side = 'r') {
 export function gripHand(fig,at,dir,face,side='r'){const A=bonesOf(fig);if(!A||A.simple)return reachTo(fig,at,1,side);const m=fig.userData.rigged.active,F=m.fing||(m.fing={}),B=F[side]||(F[side]=['index','middle','ring','pinky'].map(n=>[1,2,3].map(i=>m.root.getObjectByName(`${n}_0${i}_${side}`))).concat([[2,3].map(i=>m.root.getObjectByName('thumb_0'+i+'_'+side))]));
   const h=A['hand_'+side],d=dir.clone().normalize(),z=face.clone().addScaledVector(d,-face.dot(d)).normalize(),sg=side==='r'?1:-1,o=V().crossVectors(z,d),palmN=z.clone().multiplyScalar(sg);
   const along=d.clone().multiplyScalar(.72).addScaledVector(o,.69).normalize(),k=d.clone().multiplyScalar(.69).addScaledVector(o,-.72).normalize();   // wrist to knuckles; little finger to forefinger
-  const wrist=at.clone().addScaledVector(along,-.088).addScaledVector(palmN,-.034);fig.updateMatrixWorld(true);const Fr=frame(A),sh=wp(A['upperarm_'+side],V()),pole=sh.clone().addScaledVector(Fr.right,sg*.3).addScaledVector(Fr.up,-.6);ik2(A['upperarm_'+side],A['lowerarm_'+side],h,wrist,pole,1);
-  if(!B[0][0]||!B[3][0])return true;for(const f of B)for(const b of f)if(b){if(!b.userData.rest)b.userData.rest=b.quaternion.clone();b.quaternion.copy(b.userData.rest);}h.updateMatrixWorld(true);   // from the open hand every frame, never on top of the last one
+  const wrist=at.clone().addScaledVector(along,-.088).addScaledVector(palmN,-.034);fig.updateMatrixWorld(true);const Fr=frame(A),sh=wp(A['upperarm_'+side],V()),pole=sh.clone().addScaledVector(Fr.right,sg*.3).addScaledVector(Fr.up,-.6);ik2(A['upperarm_'+side],A['lowerarm_'+side],h,wrist,pole,1);h.updateWorldMatrix(true,false);const slip=wp(h,V()).sub(wrist);   // how far short of the place the arm stopped: what he holds moves with the hand
+  if(!B[0][0]||!B[3][0])return slip;for(const f of B)for(const b of f)if(b){if(!b.userData.rest)b.userData.rest=b.quaternion.clone();b.quaternion.copy(b.userData.rest);}h.updateMatrixWorld(true);   // from the open hand every frame, never on top of the last one
   const basis=(k,y)=>{const Y=y.clone().normalize(),K=k.clone().addScaledVector(Y,-k.dot(Y)).normalize();return new THREE.Matrix4().makeBasis(K,Y,V().crossVectors(K,Y));};
   const ix=wp(B[0][0],V()),pk=wp(B[3][0],V()),hp=wp(h,V()),now=basis(ix.clone().sub(pk),ix.clone().add(pk).multiplyScalar(.5).sub(hp));
   turnWorld(h,new THREE.Quaternion().setFromRotationMatrix(basis(k,along).multiply(now.invert())));
-  const curl=(b,a)=>b&&turnWorld(b,new THREE.Quaternion().setFromAxisAngle(k,a*sg));for(let i=0;i<4;i++){curl(B[i][0],.75);curl(B[i][1],1.15);curl(B[i][2],.6);}return true;}
+  const curl=(b,a)=>b&&turnWorld(b,new THREE.Quaternion().setFromAxisAngle(k,a*sg));for(let i=0;i<4;i++){curl(B[i][0],.75);curl(B[i][1],1.15);curl(B[i][2],.6);}return slip;}
 
 // let go: the fingers back as they were
 export function openHands(fig){const A=bonesOf(fig),F=A&&!A.simple&&fig.userData.rigged.active.fing;if(F)for(const k in F)for(const f of F[k])for(const b of f)if(b&&b.userData.rest)b.quaternion.copy(b.userData.rest);}

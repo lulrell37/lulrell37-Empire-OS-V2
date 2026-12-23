@@ -149,7 +149,8 @@ def tex_rug(name, w, d, art, size=1024):
 
 def grain(seed, c, k=0.22):
     r = np.random.default_rng(seed)
-    n = np.kron(r.random((256, 256)), np.ones((4, 4))) * 0.5 + r.random((1024, 1024)) * 0.5
+    q = c.shape[0]
+    n = np.kron(r.random((q // 4, q // 4)), np.ones((4, 4))) * 0.5 + r.random((q, q)) * 0.5
     return np.clip(c * (1 - k / 2 + k * n[..., None]), 0, 1)
 
 
