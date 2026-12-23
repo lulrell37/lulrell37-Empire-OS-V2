@@ -149,13 +149,13 @@ export class Traffic{
   parkAround(){if(!this.useParked||!this.focus)return;const keep=new Set();
     for(const e of this.nearEdges(this.radius)){if(!(e.t.park>0))continue;keep.add(e.id);if(this.parkedOn.has(e.id))continue;const list=[];
       for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>(e.quiet?.14:.5))continue;   // suburb families park in their drives
-        const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police')continue;
+        const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police'||t.kind==='bike')continue;   // a motorbike's model has its rider on it: it rides, it never stands parked
         const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if(!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
         list.push({id:`p${e.id}.${side}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw,paint:hash(`pc${e.id}|${side}|${i}`),parked:true,brake:false});}
       this.parkedOn.set(e.id,list);}
     // car parks: about half full, the same cars in the same bays each time (this.lots: [{id,spots:[{x,z,yaw}],cx,cz}])
     for(const L of this.lots||[]){if(Math.hypot(L.cx-this.focus[0],L.cz-this.focus[1])>260)continue;const k='lot:'+L.id;keep.add(k);if(this.parkedOn.has(k))continue;const list=[];
-      L.spots.forEach((p,i)=>{const H=n=>{let h=Math.imul(i+1,2654435761)^Math.imul(n+3,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return ((h^h>>>16)>>>0)/4294967296;};if(H(0)>L.full)return;const T=this.types.filter(t=>t&&!['bus','police'].includes(t.kind)&&t.len<5.3),t=T[Math.floor(H(1)*T.length)];if(!t)return;
+      L.spots.forEach((p,i)=>{const H=n=>{let h=Math.imul(i+1,2654435761)^Math.imul(n+3,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return ((h^h>>>16)>>>0)/4294967296;};if(H(0)>L.full)return;const T=this.types.filter(t=>t&&!['bus','police','bike'].includes(t.kind)&&t.len<5.3),t=T[Math.floor(H(1)*T.length)];if(!t)return;
         list.push({id:`${k}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw+(H(2)<.25?Math.PI:0),paint:H(3),parked:true,brake:false});});this.parkedOn.set(k,list);}
     for(const id of [...this.parkedOn.keys()])if(!keep.has(id))this.parkedOn.delete(id);
     this.parked=[...this.parkedOn.values()].flat();}
@@ -287,7 +287,7 @@ export class Traffic{
     const was=c.round||0;
     if(!b){c.waitT=0;c.roundTo=0;if(Math.abs(was)<.7||c.path)c.ask=null;   // still half over there: they go on holding back until he's home
       if(was){const d=dt*(.15+c.v*.3);c.round=Math.abs(was)<=d?0:was-Math.sign(was)*d;}}
-    else{if(!c.roundTo)c.tight=(c.waitT||0)>12;const need=k.ext+w+(c.tight?.2:.4),   // boxed in for a while (his car across both lanes): he squeezes by the kerb
+    else{if(!c.roundTo)c.tight=(c.waitT||0)>12;const need=k.ext+w+(c.tight?.2:.4)+(c.len>7?.2:0),   // a long truck swings its corners wider; boxed in for a while (his car across both lanes): he squeezes by the kerb
         left=Math.max(0,k.l+need),right=Math.min(0,k.l-need);
       if(!c.roundTo){if(c.v<.4&&c.why==='blocker'&&!(c.hitStop>0))c.waitT=(c.waitT||0)+dt;if(!(c.waitT>4)||c.shift)return;
         const room=c.lane===c.e.t.lanes-1?Math.max(0,c.e.t.lw/2-w)+(c.tight?.65:.35):0,go=right>=-room?right:c.lane<c.e.t.lanes-1?right:left,S=Math.sign(go),sx=Math.sin(c.yaw),sz=Math.cos(c.yaw);   // the inside lane uses the lane beside it, not the oncoming side

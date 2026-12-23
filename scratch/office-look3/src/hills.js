@@ -17,6 +17,8 @@ const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t
 export const PADS=[[372,-6,486,86,8]].map(([a,b,c,d,e])=>[a+HILLS_SHIFT.dx,b+HILLS_SHIFT.dz,c+HILLS_SHIFT.dx,d+HILLS_SHIFT.dz,e]);   // Wayne Manor's pad went with it to Gotham Heights
 // a lot that isn't flat (Jackie's, cut into the slope): f(x,z,height so far) → height
 export function addShape(f){PADS.push(f);}
+// …or worked on last, after the lake is dug and the roads are cut (the country club's greens on its shore); never within a few metres of a road
+const LATE=[];export function addLate(f){LATE.push(f);}
 export function addPad(x0,z0,x1,z1,blend=10){PADS.push([x0,z0,x1,z1,blend]);}
 
 // ---- the lake (owner, 2026-12-22, S.T.E.P.H.A.N.I.E.'s house: "her house should be by some water"). Mirror Lake lies in the hollow behind her
@@ -71,10 +73,10 @@ export function buildHills(net){const {x0,z0,x1,z1,cell}=HILLS;NX=Math.round((x1
   const R=14;
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=x0+i*cell,z=z0+j*cell;let h=padded(x,z),best=null,bd=1e9;
     for(const r of roads){if(x<r.bb[0]-R-14||x>r.bb[2]+R+14||z<r.bb[1]-R-14||z>r.bb[3]+R+14)continue;const [s,,d]=r.L.nearest(x,z);
-      let flat=r.hw+1.5;if(r.bulbA&&s<.5)flat=Math.max(flat,r.bulbA+2);if(r.bulbB&&s>r.L.len-.5)flat=Math.max(flat,r.bulbB+2);
-      const w=1-sm(flat,flat+R,d);if(w<=0)continue;const k=Math.min(r.n,s/r.step),k0=Math.floor(k),f=k-k0,rh=r.h[k0]+(r.h[Math.min(r.n,k0+1)]-r.h[k0])*f;
-      const dd=d-flat;if(dd<bd){bd=dd;best=[rh,w];}}
-    if(best)h=h+(best[0]-h)*best[1];out[j*NX+i]=h;}
+      // the round turning place at a road's end is measured from its middle and takes the road's height beside it, so the ground meets it without a step
+      let dd=d-r.hw-1.5;if(r.bulbA)dd=Math.min(dd,Math.hypot(x-r.e.line.p[0][0],z-r.e.line.p[0][1])-r.bulbA-2);if(r.bulbB){const q=r.e.line.p[r.e.line.p.length-1];dd=Math.min(dd,Math.hypot(x-q[0],z-q[1])-r.bulbB-2);}
+      if(dd>=R||dd>=bd)continue;const k=Math.min(r.n,s/r.step),k0=Math.floor(k),f=k-k0;bd=dd;best=[r.h[k0]+(r.h[Math.min(r.n,k0+1)]-r.h[k0])*f,1-sm(0,R,dd)];}
+    if(best)h=h+(best[0]-h)*best[1];const off=sm(1,7,bd);if(off>0)for(const f of LATE)h+=(f(x,z,h)-h)*off;out[j*NX+i]=h;}
   HF=out;return {cells:NX*NZ,roads:roads.length,max:Math.max(...out)};}
 
 // the ground's height (0 outside the hills)

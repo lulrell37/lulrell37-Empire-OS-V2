@@ -141,3 +141,7 @@ export const SWIMS=[{id:'dion',area:'empirewood',name:"Dion's pool",water:D.wate
     wet:(x,z,m=0)=>lakeIn(x,z)>m+.5,lap:Array.from({length:14},(_,i)=>lakeEdge(i/14*2*PI,-7)),lapSay:'Once round the lake…',lapLabel:'🏊 Swim round the lake'},
   {id:'jackie',area:'empirewood',name:"Jackie's pool",water:J.T+J.water,floor:J.T+J.basin,box:(()=>{const [a,b]=spin(J,-10.5,-24),[c,d]=spin(J,13,-14.5);return [Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)];})(),
     wet:(x,z,m=0)=>inJPool(...jackieLocal(x,z),m),lap:[[-8.8,-16.4],[4.8,-16.4],[4.8,-22],[-8.8,-22]].map(q=>spin(J,...q)),lapM:38,lapSay:'Up and down the pool, the hills under him…',lapLabel:"🏊 Swim laps in Jackie's pool"}];
+
+// ---- the country club at the end of Clubhouse Road: its levels, greens and sand are cut into the same height map (clubPlan.js)
+import {shapeClub} from './clubPlan.js';import {baseH} from './hills.js';
+shapeClub(baseH);

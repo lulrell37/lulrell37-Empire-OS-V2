@@ -816,3 +816,10 @@ His words: "finish dions hous fully first. When you get to stephanie house, redo
 - [ ] Bedrooms IN THE LAB for the two clones, Spock and the alien. Clones like the Powerpuff Girls: one blue bedroom, one green bedroom.
 - [ ] Access rule: only Stephanie, Malaysia and her robot (Kayla) may come up to the house; clones, Spock and the alien stay in the lab.
 - Order now: Dion's house fully -> Stephanie's house and lab -> Jackie's -> the rest of the Hills.
+
+## Amazon in the game (owner, 2026-12-23) [TO DO, LATER]
+His words: "speaking of delivery car we need amazon in the game, later build".
+- [ ] Amazon in the game. Only that and "later" are his. Ask him what he wants in it before building.
+- Ideas of ours to offer him, not agreed: order from the phone, a van drives to his door and the driver leaves the parcel, he opens it into his inventory
+  or home; a warehouse in the industrial district (goes with ports / factories); delivery driver and warehouse jobs; parcels stolen off porches.
+- What is there already to build on: delivery vans double-parking with hazards (traffic), the phone, stores.
