@@ -70,7 +70,7 @@ async function context(persona, asked = '') {
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
   if (asked) require('../newestWord').hear(asked, persona); // typed in the app
-  { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
+  { const rj = require('../rejection'); if (asked) { require('../qualityEye').heard(persona, asked).catch(() => {}); await rj.record(persona, asked).catch(() => {}); } parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
   if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   if (persona === 'ara' || persona === 'atlas') parts.push(require('../cityGame').MONEY_TOOLS, await require('../cityGame').walletLine()); // his pocket + bank, same as Telegram
   parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram

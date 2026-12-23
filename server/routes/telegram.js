@@ -332,6 +332,8 @@ async function handleMessages(personaId, bot, msgs) {
   const started = Date.now();
   // He sounds annoyed → that persona's chat is reviewed on its own (server/annoyanceReview.js); never holds the turn up.
   if (!require('../groupChat').isGroupChat(msg.chat)) require('../annoyanceReview').consider(personaId, text).catch(() => {});
+  // What he says about work he was just given teaches A.R.A. his taste (server/qualityEye.js); never holds the turn up.
+  if (!inGroupChat) require('../qualityEye').heard(personaId, text).catch(() => {});
   // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
