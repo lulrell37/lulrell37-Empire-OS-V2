@@ -7,7 +7,7 @@ let store = {}, answers = [], asks = [], posts = [], cancelled = [], on = true, 
 const deps = {
   store: { getSetting: async (k, d) => store[k] ?? d, setSetting: async (k, v) => { store[k] = v; } }, on: async () => on,
   ask: async (s, u) => { asks.push(u); const a = answers.shift(); if (a instanceof Error) throw a; return typeof a === 'string' ? a : JSON.stringify(a); },
-  post: async (from, t) => { posts.push([from, t]); }, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }),
+  post: async (from, t) => { posts.push([from, t]); }, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '',
 };
 const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
 const A = { grade: 'A', why: 'all there', fix: [] }, C = { grade: 'C', why: 'two short', fix: ['There are 5 posts and he asked for 7'] }, B = { grade: 'B', why: 'generic', fix: ['Use his real prices'] };
@@ -79,5 +79,9 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
     const o = await go(s, async (m, k) => { k.media.push({ name: 'ARTWORK', arg: 'x' }); return link; }); assert.ok(/COULD NOT OPEN/.test(asks[0])); assert.equal(o, link); assert.ok(!s.media[0].buffer); assert.deepEqual(s.notes, []);
     s = fresh([C, A]); G._set({ ...deps, open: (x) => E.open(x) }); eyes({ text: async () => '' }); await go(s, async () => link); assert.ok(/it is EMPTY/.test(asks[0]));
     s = fresh([A]); G._set({ ...deps, open: async () => { throw new Error('x'); } }); assert.equal((await go(s, async () => 'seven')).startsWith('seven'), true); ok('grades the real work, not the receipt'); }
+  { // his own rules are what good means; a failed read never stops a grade
+    let s = fresh([A]), whose = ''; G._set({ ...deps, rules: async (w) => { whose = w; return '- [scribe] Nothing soft or generic.'; } }); await go(s, async () => 'seven');
+    assert.ok(/HIS STANDING RULES[^]*Nothing soft or generic/.test(asks[0])); assert.ok(whose);
+    s = fresh([A]); G._set({ ...deps, rules: async () => { throw new Error('db'); } }); assert.ok((await go(s, async () => 'seven')).startsWith('seven')); assert.ok(!/HIS STANDING RULES \(/.test(asks[0])); ok('grades on his own rules'); }
   console.log(`ara grade: ${n} groups pass`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
