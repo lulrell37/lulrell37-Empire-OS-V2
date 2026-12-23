@@ -110,7 +110,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   for (const f of fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'))) assert.ok(!JS_REF.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} leads to the Marketplace page`);
   const menu = fs.readFileSync(path.join(ROOT, 'menu.html'), 'utf8');
   const shop = (menu.match(/<h3>Shop<\/h3>([\s\S]*?)<\/div>/) || [])[1] || '';
-  for (const p of ['empire-merch.html', 'deals.html']) assert.ok(shop.includes(`href="${p}"`), `the Shop group keeps ${p}`);
+  assert.ok(shop.includes('href="empire-merch.html"'), 'the Shop group keeps the store');
   // Every other page is still listed on "All pages": only Marketplace is missing.
   const listed = new Set([...menu.matchAll(/href="([^"]+)"/g)].map((m) => (m[1] === './' ? 'index.html' : m[1])));
   assert.deepStrictEqual(pages.filter((f) => !listed.has(f)), ['empire-map.html', 'marketplace.html'], 'All pages lists everything except Marketplace (and the old map address, which now opens the real map)');
@@ -123,7 +123,6 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   // … and what it must leave alone.
   for (const ok of ['<p>Sell on Amazon\'s marketplace.</p>', '<a href="https://www.facebook.com/marketplace/">Facebook</a>', '<h2>Demystify the stock market</h2>',
     '<li>List it on a marketplace like Etsy or eBay</li>', '<a href="deals.html">Deals</a>', '<a href="empire-merch.html">Empire Store</a>']) assert.deepStrictEqual(marketTraces(ok), [], `left alone: ${ok}`);
-  assert.ok(!JS_REF.test("sign(k, 'Deals', 10) // market stalls"), 'the Deals building is not Marketplace');
 }
 {
   // The script that rebuilds the pages from Canva must not bring it back: run it on a tiny design
@@ -144,13 +143,13 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
     const r = spawnSync('python3', [path.join(src, 'gen.py')], { cwd: dir, encoding: 'utf8', env: { ...process.env, OUT: path.join(dir, 'site') } });
     assert.strictEqual(r.status, 0, `the rebuild script runs: ${r.stderr}`);
     const read = (f) => fs.readFileSync(path.join(dir, 'site', f), 'utf8');
-    for (const f of ['index.html', 'menu.html', 'empire-map.html', 'deals.html', 'something-new.html']) {
+    for (const f of ['index.html', 'menu.html', 'empire-map.html', 'something-new.html']) {
       assert.deepStrictEqual(marketTraces(read(f)), [], `a rebuild puts Marketplace back on ${f}`);
       assert.ok(!read(f).includes('name="robots"'), `a rebuild hides ${f} from search`);
     }
     assert.ok(read('marketplace.html').includes('<meta name="robots" content="noindex">'), 'a rebuild keeps the page, unlisted');
-    for (const f of ['index.html', 'menu.html', 'empire-map.html']) assert.ok(read(f).includes('href="deals.html"'), `a rebuild still links Deals on ${f}`);
-    for (const f of ['consulting', 'testimonials', 'application-assistance', 'lets-do-business']) assert.ok(!fs.existsSync(path.join(dir, 'site', `${f}.html`)), `a rebuild never writes ${f}`);
+    for (const f of ['index.html', 'menu.html', 'empire-map.html']) assert.ok(!/deals\.html|>\s*deals\s*</i.test(read(f)), `a rebuild puts Deals back on ${f}`);
+    for (const f of ['consulting', 'testimonials', 'application-assistance', 'lets-do-business', 'deals']) assert.ok(!fs.existsSync(path.join(dir, 'site', `${f}.html`)), `a rebuild never writes ${f}`);
     for (const f of ['index.html', 'menu.html', 'empire-map.html']) { assert.ok(!/(consulting|testimonials|application-assistance|lets-do-business)\.html/.test(read(f)), `a rebuild links no page he took off (${f})`); assert.ok(read(f).includes('empire-hq.html') && read(f).includes('empire-digital.html'), `a rebuild keeps the new pages (${f})`); }
     assert.ok(read('empire-map.html').includes('<span>Empire Digital</span>') && !/<span>(Consulting|Lets do business)<\/span>/.test(read('empire-map.html')), 'a rebuild uses the new names on the map');
     assert.ok(read('menu.html').includes('href="miscellaneous.html"'), 'a rebuild still lists Miscellaneous');
@@ -213,7 +212,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const addr = [...html.matchAll(/<address>([\s\S]*?)<\/address>/g)].map((m) => m[1]);
   assert.deepStrictEqual(addr, ['45035 Worth Ave #1001<br>California, MD 20619<br>United States'], 'his address, once, exactly as it was on the page');
   assert.strictEqual((html.match(/Worth Ave/g) || []).length, 1, 'the old copy of the address is gone');
-  for (const rule of ['.give {', '.givecard {', '.givelabel {']) assert.ok(css.includes(rule), `style.css has ${rule}`);
+  for (const rule of ['.givecard {', '.givelabel {']) assert.ok(css.includes(rule), `style.css has ${rule}`);
   assert.ok(/@media \(max-width: \d+px\) \{ \.givecard \{ grid-template-columns: 1fr/.test(css), 'on a phone the two halves stack');
 }
 {
@@ -221,7 +220,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   const want = { 'index.html': ['https://youtube.com/@realliferell', 'charity.html', 'https://x.com/TarellB01'], 'motivation.html': ['https://www.instagram.com/tarelltalks'], 'networking.html': ['1FAIpQLSeX4JwhHoPGFYGRRPpUbjpbTIynoS8DFIsZEveudhC2HXsgHA'],
     'money.html': ['entrepreneurship.html', 'opportunity.html'], 'opportunity.html': ['remote-jobs.html', 'money.html'],
     'discipline.html': ['blueprint.html', 'empire-merch.html'], 'entrepreneurship.html': ['blueprint.html', 'invest.html', '1FAIpQLSdtgNq69m1gey2RVSrF'], 'time-to-get-rich.html': ['blueprint.html', 'invest.html', 'entrepreneurship.html'],
-    'remote-jobs.html': ['R1109244', 'R1132810', 'R1114969', 'R1128373', 'R1055334'], 'deals.html': ['https://amzn.to/3SkNwae'], 'charity.html': ['https://youtu.be/g44Wt2OkgfU'] };
+    'remote-jobs.html': ['R1109244', 'R1132810', 'R1114969', 'R1128373', 'R1055334'], 'charity.html': ['https://youtu.be/g44Wt2OkgfU'] };
   for (const [f, list] of Object.entries(want)) {
     const main = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/<main>[\s\S]*<\/main>/)[0], hrefs = [...main.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     for (const w of list) assert.ok(hrefs.some((h) => h.includes(w)), `${f} still links to ${w}`);
@@ -264,6 +263,38 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   strict.equal(say(misc.match(/<p class="creed">[\s\S]*?<\/p>/)[0]), 'Bring ambition to life. Go from concept to conquest. Make the impossible happen. Build what others imagine. Manipulate potential into power. Turn gold into results. Create things history remembers.', 'his card, word for word');
   assert.ok(/<p class="creed">[\s\S]*?<\/p>\s*<p class="mine">/.test(misc), 'the yellow line comes directly below');
   strict.equal(say(misc.match(/<p class="mine">[\s\S]*?<\/p>/)[0]), "Your dreams, my reality. Let's make it happen.");
+}
+{
+  // Job #527 (owner, 2026-12-22): Deals is off the site; one look on every page (the same red glow, a white bar between sections);
+  // nothing placed by hand, so nothing can overlap; his own gym picture with every workout on its spot.
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'), main = (f) => read(f).match(/<main[\s\S]*?<\/main>/)[0], own = pages.filter((f) => f !== 'empire-map.html');
+  const DEALS = /\bdeals?\b/i;
+  for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|json|css)$/.test(x))) assert.ok(!DEALS.test(read(f)), `${f} still says "${(read(f).match(DEALS) || [])[0]}"`);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'deals.html')), 'the Deals page is gone');
+  for (const bad of ['<a href="deals.html">x</a>', "{ id: 'deals' }", 'Empire Deals']) assert.ok(DEALS.test(bad), `caught: ${bad}`);
+  for (const ok of ['an ideal place', 'Ideals', 'he dealt with it']) assert.ok(!DEALS.test(ok), `left alone: ${ok}`);
+  // one glow, one bar, set once for every section there is
+  assert.strictEqual((css.match(/--glow:/g) || []).length, 1, 'one red glow, in one place');
+  assert.ok(/\nmain > section \{[^}]*background: var\(--glow\)/.test(css) && /\nmain > section \+ section \{ border-top: 4px solid #fff; \}/.test(css), 'every section has the glow, and a white bar between it and the next');
+  assert.ok(!/#2a0d0b|#000317/.test(css + own.map(main).join('')), 'no page keeps a colour of its own');
+  for (const f of own) {
+    const m = main(f), body = m.replace(/^<main[^>]*>|<\/main>$/g, '').trim();
+    assert.ok(/^<section\b[\s\S]*<\/section>$/.test(body), `${f}: everything on it is in a section, so it has the glow and the bars`);
+    assert.ok(!/class="(?:el|cv)\b|\sstyle="(?:[^"]*;)?\s*(?:position|left|top|width|height|background)[a-z-]*\s*:/.test(m), `${f}: something on it is placed or coloured by hand`);
+  }
+  assert.ok(!/\.cv\b|\.el\b/.test(css), 'the placed-by-percent rules are gone');
+  // the gym: the picture is there, small enough, and all seven workouts sit inside it on a real page
+  const gymMain = main('gym.html'), spots = [...gymMain.matchAll(/<a class="gymspot" href="([a-z-]+\.html)" style="--x:([\d.]+);--y:([\d.]+)">([^<]+)<\/a>/g)].map((x) => [x[4], x[1], +x[2], +x[3]]);
+  assert.deepStrictEqual(spots.map((x) => x[0]).sort(), ['Arms', 'Back', 'Boxing', 'Chest', 'Core', 'Full Body', 'Legs']);
+  for (const [n, to, x, y] of spots) assert.ok(fs.existsSync(path.join(ROOT, to)) && x > .05 && x < .92 && y > .1 && y < .97, `${n} is on the picture and goes to a page`);
+  const at = Object.fromEntries(spots.map(([n, , x, y]) => [n, [x, y]]));
+  assert.ok(Math.abs(at.Boxing[0] - .127) < .02 && Math.abs(at.Boxing[1] - .54) < .05, 'Boxing is on the punching bag');
+  assert.ok(at.Arms[0] > .74 && at.Legs[0] > .56 && at.Legs[0] < .7, 'Arms is by the weights, Legs in the squat rack');
+  for (const f of ['workouts', 'hall', 'dumbbells']) { const s = fs.statSync(path.join(ROOT, 'pics', `${f}.webp`)).size; assert.ok(s > 5000 && s < 250000 && gymMain.includes(`pics/${f}.webp`), `pics/${f}.webp is there, small and used`); }
+  // plain misspellings from the Canva pages stay fixed
+  const all = own.map(main).join(' ');
+  for (const w of [/\bwherer\b/i, /\bestae\b/i, /\bcotrol\b/i, /\badavantage\b/i, /your ife\b/i, /\bTarel\b/]) assert.ok(!w.test(all), `${w} is back`);
+  assert.ok(!/<h2[^>]*>\s*<\/h2>/.test(all) && !/href="#"/.test(all), 'no empty title and no link to nowhere');
 }
 // The mishearing must not exist anywhere in the repo.
 {
@@ -395,7 +426,7 @@ const srv = app.listen(0, async () => {
       r = await fetch(`${base}/marketplace`); assert.strictEqual(r.status, 200, 'the page file still opens by its own address');
     }
     r = await fetch(`${base}/../package.json`); assert.notStrictEqual(r.status, 200);
-    for (const [old, now] of [['let-s-do-business', 'empire-hq'], ['lets-do-business', 'empire-hq'], ['consulting', 'empire-digital'], ['application-assistance', 'empire-digital'], ['testimonials', 'empire-digital']]) for (const end of ['', '.html', '/']) {
+    for (const [old, now] of [['let-s-do-business', 'empire-hq'], ['lets-do-business', 'empire-hq'], ['consulting', 'empire-digital'], ['application-assistance', 'empire-digital'], ['testimonials', 'empire-digital'], ['deals', '']]) for (const end of ['', '.html', '/']) {
       r = await fetch(`${base}/${old}${end}`, { redirect: 'manual' });
       assert.strictEqual(r.status, 301, old + end); assert.strictEqual(r.headers.get('location'), `/empire/${now}`);
     }

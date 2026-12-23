@@ -15,7 +15,7 @@
   "name": "Empire Map",
   "slug": "empire-map",
   "canva_page": 4,
-  "description": "The Empire Map: pick where you want to go, from the Blueprint, Motivation and Financial Literacy to the gym, church, deals and charity."
+  "description": "The Empire Map: pick where you want to go, from the Blueprint, Motivation and Financial Literacy to the gym, church, store and charity."
  },
  {
   "name": "Motivation",
@@ -202,12 +202,6 @@
   "slug": "boxing",
   "canva_page": 42,
   "description": "Boxing from the Empire gym: a video playlist of boxing fundamentals and training."
- },
- {
-  "name": "Deals",
-  "slug": "deals",
-  "canva_page": 43,
-  "description": "Empire Deals: promo codes for big discounts on everyday products, from fans and lights to earbuds and home goods."
  },
  {
   "name": "Marketplace",

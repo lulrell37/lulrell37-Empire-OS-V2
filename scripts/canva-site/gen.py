@@ -27,7 +27,7 @@ FONT = {
 GFONTS = 'family=Cinzel:wght@400;700&family=Cinzel+Decorative:wght@700&family=Abril+Fatface&family=Shrikhand&family=Black+Ops+One&family=Arimo:wght@400;700&family=Be+Vietnam+Pro:wght@400;700&family=Tiro+Bangla&family=Great+Vibes&family=Playfair+Display:wght@400;700&family=Anton&family=Montserrat:wght@400;800&family=Michroma&family=Special+Elite&family=Inter:wght@400;700'
 
 # Nice names + slugs
-NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': 'Empire HQ', 'consulting': 'Empire Digital', 'Consulting': 'Empire Digital', 'deals': 'Deals', 'marketplace': 'Marketplace',
+NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': 'Empire HQ', 'consulting': 'Empire Digital', 'Consulting': 'Empire Digital', 'marketplace': 'Marketplace',
          'digital products': 'Digital Products', 'ai business': 'AI Business', 'affiliate marketing': 'Affiliate Marketing',
          'Financial terms': 'Financial Terms', 'Application assistance': 'Application Assistance', 'Life Insurance opportunity': 'Life Insurance Opportunity'}
 
@@ -38,7 +38,8 @@ HIDDEN = {'marketplace'}
 # Pages he took off the site (owner, 2026-12-22, job #522): never written again. Empire HQ, Empire Digital and Miscellaneous
 # were rewritten by hand here, so after a rebuild keep the repo's own empire-hq / empire-digital / miscellaneous files,
 # and opportunity too (its application-assistance half was taken out by hand).
-GONE = {'application-assistance', 'testimonials'}
+# Deals too (job #527). Since job #527 EVERY page is a hand-written flowing layout: a rebuild from Canva would bring the overlaps back.
+GONE = {'application-assistance', 'testimonials', 'deals'}
 HAND = {'Miscellaneous': 'miscellaneous.html'}  # written by hand, not in his Canva design; All pages lists it all the same
 
 
@@ -58,6 +59,9 @@ for p in pages:
     seen[name] = slug
     p['name'], p['slug'] = name, slug
 pages = [p for p in pages if p['slug'] not in GONE]
+for p in pages:  # a label that only names Deals goes with the page
+    for s in p['sections']:
+        s['els'] = [e for e in s['els'] if re.sub(r'\s+', ' ', e.get('text') or '').strip().lower() not in ('deals', 'empire deals')]
 BY_PID = {p['pid']: p for p in pages if p['pid']}
 PAGE_FOR = {}
 for p in pages:
@@ -68,7 +72,7 @@ ALIAS = {'the blueprint': 'Blueprint', 'blueprint': 'Blueprint', 'job acquisitio
          'donate to charity': 'Charity', 'i want to donate to charity': 'Charity', 'empire store': 'Empire Merch', 'empire\nstore': 'Empire Merch',
          'empire merchandise': 'Empire Merch', 'networking center': 'Networking', 'networking\ncenter': 'Networking', 'networking': 'Networking',
          'financial literacy': 'Financial Literacy', 'we teach financial literacy': 'Financial Literacy', 'services': 'Empire Digital',
-         'deals': 'Deals', 'gym': 'Gym', 'church': 'Church', 'discipline': 'Discipline', 'motivation': 'Motivation', 'money': 'Money',
+         'gym': 'Gym', 'church': 'Church', 'discipline': 'Discipline', 'motivation': 'Motivation', 'money': 'Money',
          'opportunity': 'Opportunity', "lets do business": 'Empire HQ', 'business': 'Empire HQ', 'heavenly father': 'Church',
          'i want to make  money': 'Money', 'i want to make money': 'Money', 'i want to level up mentaly': 'Motivation',
          'i want to level up my life': 'Discipline', 'i want to network': 'Networking', 'i want to start a business': 'Entrepreneurship',
@@ -379,7 +383,7 @@ GROUPS = [('Start here', ['Home', 'Empire Map']),
           ('Business', ['Empire HQ', 'Empire Digital', 'Miscellaneous', 'Entrepreneurship', 'Digital Products', 'AI Business', 'Affiliate Marketing', 'Digital real estate', 'Opportunity', 'Life Insurance Opportunity', 'Networking']),
           ('Jobs', ['Remote Jobs']),
           ('Gym', ['Gym', 'Chest', 'Arms', 'Back', 'Core', 'Legs', 'Full body', 'Boxing']),
-          ('Shop', ['Empire Merch', 'Deals']),
+          ('Shop', ['Empire Merch']),
           ('Legal', ['Disclaimers'])]
 
 

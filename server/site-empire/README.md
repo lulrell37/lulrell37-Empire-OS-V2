@@ -60,7 +60,7 @@ lists every geometry type in the scene (`banned` must be empty). `tourkit.js` is
 cornices, hip and gable roofs, arches, columns, lathe-turned pieces, tree crowns, painted facade textures in metres, merging by
 material). `tourcity.js` is the city (street grid, kerbs, markings, crosswalks, cars, lamps, trees, the coastline with its
 seawall, and `building()` / `fillBlock()` for the ordinary blocks: shopfronts, setbacks, rowhouses, mansards, rooftop plant).
-`tour3d.js` places the 13 landmarks (each its own architecture: Art Deco tower, Gothic church, Greek-temple invest, corner
+`tour3d.js` places the 12 landmarks (each its own architecture: Art Deco tower, Gothic church, Greek-temple invest, corner
 bank, triumphal arch…), the plaza, mall, square, park and greens, the waterfront park and piers, and runs the camera (a close-up
 looks at a building's front from whichever side keeps Empire HQ's tower out of the way). Never add a stock shape: model it.
 
