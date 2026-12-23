@@ -737,8 +737,9 @@ async function meanwhile(persona, sink) {
   return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back. HIS NEWEST WORD WINS: if anything he said since changes or takes back what this was about, your answer follows that, and if you already passed the old version on or started it, send the correction now with its tag.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
 }
 
-const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE']);
+const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN']);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
+  const autos = require('./autos'); asked = autos.hisOrder(asked); // one of his standing orders going off: its words are his
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
   let one = async (t) => { stepFor(track, t); return one0(t); };
@@ -759,6 +760,12 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       // A question starts nothing: no job, push, build, browse, switch, stop, trade or redeploy (owner, 2026-12-19). Code, no AI.
       if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked)) {
         return `${name} refused: NOT STARTED, NOT RUN — his message is a question, and a question never starts or changes anything (his standing rule). No card was made. Answer his question plainly. If something needs doing, say what in one line; it happens when he tells you to do it.`;
+      }
+      const off = autos.blocked(name, arg); if (off) return off;
+      if (autos.TAGS.has(name) || require('./knobs').TAGS.has(name)) {
+        if (depth > 1) return `${name}: NOTHING changed, only his own message does this.`;
+        try { return await (autos.TAGS.has(name) ? autos : require('./knobs')).tag(name, arg, { asked, persona, convo }); }
+        catch (e) { console.error(`${autos.TAGS.has(name) ? 'automations' : 'settings'} failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}. Tell him it did NOT save.`; }
       }
       if (name === 'TOOLS' && persona === 'ara') {
         const g = require('./araToolGroups').named(arg);
@@ -1302,6 +1309,7 @@ async function newestBeforeWrites(sink, persona, replies, again) {
   return fresh[fresh.length - 1];
 }
 async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '' } = {}) {
+  const autos = require('./autos'); ownerText = autos.hisOrder(ownerText);
   const notes = [];
   const warnings = [];
   const confirms = [];
@@ -1311,6 +1319,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
     const key = `${name}:${arg}`;
     if (done.has(key)) continue;
     done.add(key);
+    const off = autos.blocked(name, arg); if (off) { warnings.push(off); continue; }
     if (name === 'BUILD_REQUEST' && ['jarvis', 'ara'].includes(persona) && require('./workers').codeReady()) continue; // ran as a job in runInjections
     try {
       if (name === 'SAVE_NOTE' && arg.includes('|')) {
@@ -2106,6 +2115,7 @@ const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you rig
 async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null, turn = 0 } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
+  if (!wasGiven && !group) userText = await require('./autos').expand(ROSTER[personaId] ? personaId : 'ara', userText); // a phrase he taught this persona
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
   const [ctx, gs, custom, mem] = await Promise.all([
@@ -2124,6 +2134,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (savedAsk && history.length && history[history.length - 1].role === 'user' && String(history[history.length - 1].content).includes(String(userText).trim())) history.pop(); // it's already in the thread
   const toolGroups = persona === 'ara' ? require('./araToolGroups').pick(userText, history) : [];
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
+  sys = `${sys}\n\n${await require('./autos').block(persona).catch((e) => { console.error(`automations failed: prompt: ${e.message}`); return ''; })}`;
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
   // repo itself, so the code brief is only for the plain-model fallback.
   let engine = persona === 'jarvis' && !replay && !call && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;

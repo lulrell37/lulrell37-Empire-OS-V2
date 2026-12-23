@@ -436,7 +436,7 @@ module.exports.jarvisOutOfBand = jarvisOutOfBand;
 // Any persona's turn that didn't start from his message (a build he was waiting
 // on went live, server/featureRequests.js): it runs like a normal turn and goes
 // out on that persona's bot (A.R.A.'s if it has none), voice and all.
-async function personaOutOfBand(personaId, text) {
+async function personaOutOfBand(personaId, text, { quiet: silentOn = null } = {}) { // silentOn: a reply that means "nothing to say" is not sent (his standing orders)
   const id = tg.botFor(personaId) && tg.botFor(personaId).isConfigured() ? personaId : 'ara';
   const bot = tg.botFor(id);
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return false;
@@ -448,7 +448,7 @@ async function personaOutOfBand(personaId, text) {
   };
   const ft = require('../followThrough'), follow = String(text).startsWith(ft.FOLLOW_PREFIX);
   // Her second try at an older question waits for a newer one and never talks over it (followThrough.SINCE).
-  const quiet = follow ? ft.QUIET : null, silent = (r) => !!r && (r.silent || (!!quiet && quiet.test(String(r.text || ''))));
+  const quiet = follow ? ft.QUIET : silentOn, silent = (r) => !!r && (r.silent || (!!quiet && quiet.test(String(r.text || ''))));
   let began = Date.now(), result = await turnFn(personaId, text, deliver, { quiet });
   if (silent(result)) return true;
   // He wrote while it ran: that answer comes first, then this one is looked at again in its light.

@@ -36,7 +36,11 @@ const LEVELS = [
 
 const enabled = () => process.env.STEPH_QUIZ !== 'off';
 const hourET = (now = new Date()) => parseInt(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', hour12: false }).format(now), 10) % 24;
-const inWindow = (now = new Date()) => { const h = hourET(now); return h >= START_HOUR && h < END_HOUR; };
+// His own settings (server/knobs.js): the hours, how often, how many reminders. The numbers above are the built-in ones.
+const knob = (k) => require('./knobs').get(k);
+const hour12 = (h) => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+const inWindow = (now = new Date()) => { const h = hourET(now); return h >= knob('quiz_from_hour') && h < knob('quiz_to_hour'); };
+const dueNow = (now = new Date()) => { const K = require('./knobs'), m = K.toMin(K.etClock(+now)) - knob('quiz_from_hour') * 60; return inWindow(now) && m >= 0 && (m - (m % 5)) % knob('quiz_every_min') === 0; };
 const timeET = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
 function between(rand, [lo, hi]) { return lo + Math.floor(rand() * (hi - lo + 1)); }
@@ -73,14 +77,14 @@ async function load() {
   try { return JSON.parse(raw) || {}; } catch { return {}; }
 }
 
-const REMIND_MAX = Math.max(1, Number(process.env.STEPH_QUIZ_REMINDERS) || 3);
+const remindMax = () => knob('quiz_reminders');
 const dayET = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ms));
 
 function reminderText(qs, n, at, word) {
   const list = qs.map((q, i) => `${i + 1}. ${q.a} × ${q.b} = ?`).join('\n');
   const lead = n === 1
     ? `⏰ You haven't answered the ones I sent at ${timeET(at)}, Mr. Burrus. No new set until these are done:`
-    : n < REMIND_MAX
+    : n < remindMax()
       ? `⏰ Still waiting on these from ${timeET(at)}. Five numbers, that's all I need:`
       : `⏰ Last reminder. These have been sitting since ${timeET(at)}. Answer them, or the next one goes to A.R.A.:`;
   return `${lead}\n\n${list}\n\nJust the numbers, in order.${spelling.wordLine(word)}`;
@@ -155,7 +159,7 @@ function lessonHold({ lastHeard = 0, lastSetAt = 0, doneDay = '', now = Date.now
   if (lastSetAt && dayET(lastSetAt) === today) return ''; // sets already began today
   if (doneDay === today) return ''; // today's lessons are done
   if (lastHeard && dayET(lastHeard) === today && now - lastHeard < LESSON_QUIET_MS) return `holding for the lesson (he's been in her chat in the last ${Math.round(LESSON_QUIET_MS / 60e3)} minutes; sets start when it's done)`;
-  if (hourET(new Date(now)) < LESSON_BY_HOUR) return `holding for the lesson until ${LESSON_BY_HOUR} AM ET (no lesson done yet today)`;
+  if (hourET(new Date(now)) < knob('lesson_by_hour')) return `holding for the lesson until ${hour12(knob('lesson_by_hour'))} ET (no lesson done yet today)`;
   return '';
 }
 // He's talking with her right now (a lesson, a question): no drill reminders or hand-offs to A.R.A. on top of that.
@@ -165,7 +169,7 @@ const talkingNow = (lastHeard, now) => !!lastHeard && now - lastHeard < BUSY_MS;
 // The cron: one set, if it's waking hours and the drill is on.
 async function tick({ force = false, now = new Date() } = {}) {
   if (!enabled()) return { skipped: 'STEPH_QUIZ=off' };
-  if (!force && !inWindow(now)) return { skipped: 'outside 8 AM-10 PM ET' };
+  if (!force && !inWindow(now)) return { skipped: `outside ${hour12(knob('quiz_from_hour'))}-${hour12(knob('quiz_to_hour'))} ET` };
   if (!force && !(await isOn())) return { skipped: 'paused ([QUIZ_ON] resumes it)' };
   if (!force && await require('./away').isAway('stephanie').catch(() => false)) return { skipped: 'he told her he is busy (away)' };
   const last = await load();
@@ -191,7 +195,7 @@ async function tick({ force = false, now = new Date() } = {}) {
     if (last.shortAt && t - last.shortAt < SHORT_QUIET_MS) return { skipped: 'he answered it (short set); waiting for him to say which one he skipped' };
     const reminders = last.reminders || 0;
     if (last.escalated) return { skipped: 'waiting on his answers (A.R.A. already told him)' };
-    if (reminders < REMIND_MAX) {
+    if (reminders < remindMax()) {
       await d().send(reminderText(last.questions, reminders + 1, last.at, last.word));
       await setSetting('steph_quiz', JSON.stringify({ ...last, reminders: reminders + 1, remindedAt: t }));
       return { reminded: reminders + 1 };
@@ -471,6 +475,6 @@ async function quizTag(name, arg, asked = '') {
 }
 
 const QUIZ_TAGS = new Set(['QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW']);
-const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${REMIND_MAX} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. A pause lasts the rest of that day only; each morning the code holds the sets for the lesson: until a lesson is checked off or you emit [LESSON_END], or he's been quiet in your chat for an hour, or 11 AM ET if no lesson happened; then they start. While he's talking with you, an unanswered set gets no reminders and isn't handed to A.R.A. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
+const QUIZ_TOOLS = ` - MULTIPLICATION DRILL — you send him 5 multiplication questions every 30 min, 8 AM-10 PM ET, on your own, and each set carries that day's 5th-grade spelling word (one new word a day, never repeated; the code picks it, you check his spelling of it). If he hasn't answered a set, the next turns remind him of it instead of sending new ones (${remindMax()} reminders), then you hand it to A.R.A. and she tells him; after that you wait for his answers. [QUIZ_SCORE: n] records how many he got right after you grade a set. [QUIZ_NOW] sends a new set now; [QUIZ_OFF] / [QUIZ_ON] pause and resume the drill — only when he asks. A pause lasts the rest of that day only; each morning the code holds the sets for the lesson: until a lesson is checked off or you emit [LESSON_END], or he's been quiet in your chat for an hour, or 11 AM ET if no lesson happened; then they start. While he's talking with you, an unanswered set gets no reminders and isn't handed to A.R.A. If he says he won't do it UNTIL something ("until our lesson is finished", "after I eat"), that's not off: emit [HOLD: stephanie | the drill | his condition] so the sets, reminders and A.R.A.'s telling-off wait, and end it yourself with [HOLD_END: id] when his condition is met.`;
 
-module.exports = { lessonHold, LESSON_BY_HOUR, talkingNow, pauseForToday, LESSON_QUIET_MS, inventedSet, OWN_SET_ROUND, NO_OWN_SET, araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, REMIND_MAX, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled, drillJudged };
+module.exports = { dueNow, lessonHold, LESSON_BY_HOUR, talkingNow, pauseForToday, LESSON_QUIET_MS, inventedSet, OWN_SET_ROUND, NO_OWN_SET, araDrillBlock, nextDay, isOn, quietIntent, drillIntent, applyDrillIntent, readAnswers, grade, breakdown, gradeTurn, get REMIND_MAX() { return remindMax(); }, reminderText, _setDeps: (x) => { deps = x; }, makeQuiz, quizText, tick, quizBlock, quizTag, QUIZ_TAGS, QUIZ_TOOLS, inWindow, LEVELS, enabled, drillJudged };

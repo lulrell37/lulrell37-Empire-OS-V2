@@ -53,7 +53,10 @@ function creditStatus() {
 // Anthropic API -> Grok. The subscription is skipped while it's parked on a
 // usage limit (claudeSub.js resumes it at the reported reset time); the API
 // and Grok are skipped while their accounts are known to be out of credits.
-async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source, thinking = 0, noGrok = false } = {}) {
+// His own notes on how a desk writes, added to that desk's calls only (which desk = the file that called).
+function hisNotes(system, stack) { try { return require('./knobs').deskSystem(system, require('./claudeSource').fromStack(stack).file); } catch (e) { console.error(`settings failed: desk note: ${e.message}`); return system; } }
+async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source, thinking = 0, noGrok = false, plain = false } = {}) {
+  if (!plain) system = hisNotes(system, new Error().stack); // how he wants this desk to write (server/knobs.js)
   const src = require('./claudeSource').resolve(source, new Error().stack); // measuring only
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   const errs = [];
@@ -151,6 +154,7 @@ async function responsesText(body, { job = 'responses', timeoutMs = 180000 } = {
 // because the id is the same one the rest of this file calls.
 // `web` adds live web search; `x: false` drops X, for when that's switched off.
 async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000, job = 'x search' } = {}) {
+  system = hisNotes(system, new Error().stack);
   const G = require('./grokSub');
   if (!(G.enabled() && await G.loggedIn())) throw new Error('Grok subscription is not logged in ([GROK_LOGIN])');
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);
@@ -219,6 +223,7 @@ async function geminiText(model, system, messages, maxTokens) {
 // `claudeModel`: the Claude model for this call when it runs on Claude (server/modelPick.js picks Sonnet or Opus per message);
 // unset = claudeText's default, exactly as before.
 async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true, sub = false, job = 'other', claudeModel } = {}) {
+  system = hisNotes(system, new Error().stack);
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   if (!fallback && api && api !== 'anthropic') {
     if (api === 'google') return geminiText(model, system, msgs, maxTokens);

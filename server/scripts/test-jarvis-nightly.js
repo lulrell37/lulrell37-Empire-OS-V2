@@ -103,7 +103,7 @@ const h = 3600e3;
   // wiring: schedule with a switch key at 9 PM ET, the sentinel watches its failures
   const fs = require('fs');
   const idx = fs.readFileSync(require.resolve('../index'), 'utf8');
-  assert.ok(/schedule\('jarvis_nightly', '0 21 \* \* \*'[\s\S]{0,200}jarvis nightly failed[\s\S]{0,80}America\/New_York/.test(idx));
+  assert.ok(/timed\('jarvis_nightly', 'times_jarvis_nightly'[\s\S]{0,200}jarvis nightly failed/.test(idx) && require('../knobs').KNOBS.times_jarvis_nightly.def === '21:00');
   assert.ok(/startJarvisNightlyCron\(\);/.test(idx));
   assert.ok(require('../switches').SWITCHES.jarvis_nightly);
   assert.deepStrictEqual(require('../switches').match('jarvis nightly'), ['jarvis_nightly']);

@@ -540,8 +540,9 @@ async function runWordReminder() {
 
 // On boot: if the server was down at 6 and it's still morning, send the missed one.
 async function catchUp() {
-  const h = hourET();
-  if (h < 6 || h >= 11) return { skipped: 'outside catch-up window' };
+  // From his brief time (a few minutes after, so it never races the main run) to five hours later.
+  const K = require('./knobs'), late = K.toMin(K.etClock()) - K.toMin(K.get('times_morning_brief'));
+  if (late < 5 || late >= 300) return { skipped: 'outside catch-up window' };
   // Only the scheduled/boot brief obeys the switch; his on-demand /brief (force) never does.
   if (!(await require('./switches').isOn('morning_brief').catch(() => true))) return { skipped: 'morning_brief switch is off' };
   return runMorningBrief();

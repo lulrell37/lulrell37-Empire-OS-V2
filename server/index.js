@@ -9,13 +9,18 @@ const cron = require('node-cron');
 // never run blind (2026-11-27: two quiz sets at once during the crash loop).
 // A run skipped because its switch is off or he said he's busy is recorded (cronWatch):
 // the sentinel tells him a loop is still off, and [SWITCHES] says what was skipped.
-const schedule = (key, spec, fn, opts) => cron.schedule(spec, async () => {
+const guarded = (key, slot, fn) => async () => {
   const cw = require('./cronWatch');
   if (!(await require('./switches').isOn(key).catch(() => true))) return cw.skipped(key, 'switch');
   if (await require('./away').keyAway(key).catch(() => false)) return cw.skipped(key, 'away'); // he told that persona he's busy
-  if (!(await claimSlot(`${key}|${spec}`))) return;
+  if (!(await claimSlot(`${key}|${slot}`))) return;
   try { return await fn(); } catch (e) { console.error(`${key.replace(/_/g, ' ')} failed: ${e && e.message}`); } // a job that throws is never an unhandled rejection
-}, opts);
+};
+const schedule = (key, spec, fn, opts) => cron.schedule(spec, guarded(key, spec, fn), opts);
+// Runs at the times he set by saying so (server/knobs.js), read again every minute: changing one needs no restart.
+const knobs = require('./knobs');
+knobs.start();
+const timed = (key, knob, fn, days = '*') => { const go = guarded(key, knob, fn); return cron.schedule(`* * * * ${days}`, () => { if (knobs.isTime(knob)) return go(); }, { timezone: 'America/New_York' }); };
 const { claimSlot } = require('./cronClaims');
 const db = require('./db');
 const auth = require('./auth');
@@ -352,7 +357,7 @@ function startNightlyReviewCron() {
 function startJarvisNightlyCron() {
   const jn = require('./jarvisNightly');
   if (!jn.enabled()) return console.log('jarvis nightly report disabled (JARVIS_NIGHTLY=off)');
-  schedule('jarvis_nightly', '0 21 * * *', () => jn.tick().catch((e) => console.error('jarvis nightly failed:', e.message)), { timezone: 'America/New_York' });
+  timed('jarvis_nightly', 'times_jarvis_nightly', () => jn.tick().catch((e) => console.error('jarvis nightly failed:', e.message)));
   console.log('jarvis nightly report scheduled (9:00 PM ET)');
 }
 
@@ -378,7 +383,7 @@ function startOwnerProfileCron() {
 function startDayNudgeCron() {
   if (String(process.env.DAY_NUDGE || '').toLowerCase() === 'off') return console.log('day nudge cron disabled (DAY_NUDGE=off)');
   const dn = require('./dayNudge');
-  schedule('day_nudge', '0 11,15,19 * * *', () => dn.tick().catch((e) => console.error('day nudge failed:', e.message)), { timezone: 'America/New_York' });
+  timed('day_nudge', 'times_day_nudge', () => dn.tick().catch((e) => console.error('day nudge failed:', e.message)));
   console.log('day nudge cron scheduled (11 AM, 3 PM, 7 PM ET)');
 }
 
@@ -407,6 +412,7 @@ function startNudgeCron() {
 function startReminderCron() {
   if (process.env.REMINDERS === 'off') return console.log('reminder cron disabled (REMINDERS=off)');
   const reminders = require('./reminders');
+  schedule('autos', '* * * * *', () => require('./autos').tick().then((r) => { if (r && r.ran) console.log('automations: ran', r.ran); }).catch((e) => console.error('automations failed:', e.message))); // his standing orders
   schedule('reminders', '* * * * *', () => reminders.tick().catch((e) => console.error('reminder cron failed:', e.message)));
   console.log('reminder cron scheduled (every minute)');
 }
@@ -434,13 +440,13 @@ function startMorningBriefCron() {
   if (process.env.MORNING_BRIEF === 'off') return console.log('morning brief cron disabled (MORNING_BRIEF=off)');
   if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('morning_brief', "morning brief cron off (A.R.A.'s Telegram bot not configured)");
   const report = (label) => (r) => { console.log(`morning brief${label}:`, JSON.stringify(r)); if (r && r.skipped && !/already sent|outside catch-up/.test(r.skipped)) console.error(`morning brief failed: skipped${label} (${r.skipped})`); };
-  schedule('morning_brief', '0 6 * * *', () => {
+  timed('morning_brief', 'times_morning_brief', () => {
     morningBrief.runMorningBrief()
       .then(report(''))
       .catch((e) => console.error('morning brief failed:', e.message));
-  }, { timezone: 'America/New_York' });
+  });
   // A 6:00 run that failed, was skipped or lost its slot is retried every 20 min until 11 AM (not at :00, so it never races the main run).
-  schedule('morning_brief', '10,30,50 6-10 * * *', () => morningBrief.catchUp().then(report(' (retry)')).catch((e) => console.error('morning brief failed:', e.message)), { timezone: 'America/New_York' });
+  schedule('morning_brief', '10,30,50 4-15 * * *', () => morningBrief.catchUp().then((r) => (r && /outside catch-up/.test(r.skipped || '') ? null : report(' (retry)')(r))).catch((e) => console.error('morning brief failed:', e.message)), { timezone: 'America/New_York' });
   morningBrief.catchUp().then(report(' (startup)')).catch((e) => console.error('morning brief failed: startup catch-up:', e.message));
   console.log('morning brief cron scheduled (06:00 ET)');
 }
@@ -450,11 +456,11 @@ function startMorningBriefCron() {
 function startWordReminderCron() {
   if (process.env.WORD_REMINDER === 'off') return console.log('word reminder cron disabled (WORD_REMINDER=off)');
   if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('word_reminder', "word reminder cron off (A.R.A.'s Telegram bot not configured)");
-  schedule('word_reminder', '0 9,12,15,18,21 * * *', () => {
+  timed('word_reminder', 'times_word_reminder', () => {
     morningBrief.runWordReminder()
       .then((r) => console.log('word reminder:', JSON.stringify(r)))
       .catch((e) => console.error('word reminder failed:', e.message));
-  }, { timezone: 'America/New_York' });
+  });
   console.log('word reminder cron scheduled (9a/12p/3p/6p/9p ET)');
 }
 
@@ -519,22 +525,21 @@ function startTalonAutoTradeCron() {
   console.log('T.A.L.O.N. auto-trade cron scheduled (every 5m, scans on each auto_trade_interval_min candle close)');
   // Nightly trading recap from A.R.A. on Telegram. TRADE_RECAP=off to stop.
   if (process.env.TRADE_RECAP !== 'off') {
-    schedule('trade_recap', '0 21 * * *', () => {
+    timed('trade_recap', 'times_trade_recap', () => {
       require('./talonAlerts').runDailyRecap()
         .then((r) => console.log('trade recap:', JSON.stringify(r)))
         .catch((e) => console.error('trade recap failed:', e.message));
-    }, { timezone: 'America/New_York' });
+    });
   }
   // T.A.L.O.N.'s market update relayed through A.R.A. (read, prediction,
   // positions). TALON_UPDATES=off to stop; TALON_UPDATE_HOURS=9,12,15,18 (ET, on the half hour).
   if (process.env.TALON_UPDATES !== 'off') {
-    const hours = (process.env.TALON_UPDATE_HOURS || '9,12,15,18').replace(/[^0-9,]/g, '') || '9,12,15,18';
-    schedule('talon_updates', `30 ${hours} * * *`, () => {
+    timed('talon_updates', 'times_talon_updates', () => {
       require('./talonUpdate').runMarketUpdate()
         .then((r) => console.log('talon market update:', JSON.stringify(r)))
         .catch((e) => console.error('talon market update failed:', e.message));
-    }, { timezone: 'America/New_York' });
-    console.log(`T.A.L.O.N. market update cron scheduled (:30 past ${hours} ET)`);
+    });
+    console.log(`T.A.L.O.N. market update cron scheduled (${knobs.get('times_talon_updates')} ET)`);
   }
 }
 
@@ -559,7 +564,7 @@ function startNewsWireCron() {
   // Breaking watch: every few minutes, around the clock (server/newsWire.js).
   if (process.env.BREAKING_WATCH !== 'off') {
     const every = newsWire.everyMin();
-    schedule('breaking_watch', `*/${every} * * * *`, () => newsWire.breakingWatch()
+    schedule('breaking_watch', '*/5 * * * *', () => newsWire.breakingWatch()
       .then((r) => { if (r && r.sent) console.log('breaking watch: sent —', r.headline.slice(0, 100)); })
       .catch((e) => console.error('breaking watch failed:', e.message)));
     console.log(`W.I.R.E. breaking watch scheduled (every ${every}m)`);
@@ -597,7 +602,7 @@ function startAtlasInvestCron() {
 // every 30 min, 8 AM-10 PM ET, on her own bot. STEPH_QUIZ=off stops it.
 function startStephanieQuizCron() {
   if (process.env.STEPH_QUIZ === 'off') return console.log('Stephanie quiz cron disabled (STEPH_QUIZ=off)');
-  schedule('stephanie_quiz', '0,30 8-21 * * *', () => require('./stephanieQuiz').tick()
+  schedule('stephanie_quiz', '*/5 * * * *', () => (require('./stephanieQuiz').dueNow() ? require('./stephanieQuiz').tick() : Promise.resolve(null))
     .then((r) => { if (r && r.sent) console.log('stephanie quiz: sent, level', r.level); })
     .catch((e) => console.error('stephanie quiz failed:', e.message)), { timezone: 'America/New_York' });
   console.log('Stephanie quiz cron scheduled (every 30m, 8 AM-10 PM ET)');
@@ -654,7 +659,7 @@ function startBookFollowCron() {
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.
 function startSeleneTrendsCron() {
   if (process.env.SELENE_TRENDS === 'off') return console.log('S.E.L.E.N.E. Instagram watch cron disabled (SELENE_TRENDS=off)');
-  schedule('instagram_watch', '0 7 * * 1,4', () => require('./seleneTrends').runInstagramWatch().then((r) => console.log('instagram watch:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('instagram watch failed:', e.message)), { timezone: 'America/New_York' });
+  timed('instagram_watch', 'times_instagram_watch', () => require('./seleneTrends').runInstagramWatch().then((r) => console.log('instagram watch:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('instagram watch failed:', e.message)), '1,4');
   console.log('S.E.L.E.N.E. Instagram watch cron scheduled (07:00 ET Mon + Thu)');
 }
 

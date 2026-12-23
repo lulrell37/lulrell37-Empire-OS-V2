@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['LOGIN_LINK', 'LOGINS', 'MONEY_SOURCE', 'MONEY_SOURCES', 'EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
+const SHARED = new Set(['AUTO_SET', 'AUTOS', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN', 'SETTING', 'SETTINGS', 'DESK_NOTE', 'LOGIN_LINK', 'LOGINS', 'MONEY_SOURCE', 'MONEY_SOURCES', 'EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -44,8 +44,9 @@ async function passoffs(persona) {
   return `[PASS-OFFS — ${who} in the last ${PASSOFF_HOURS} hours, on Telegram and in his app's activity tab, oldest first. They're not in this chat thread, but you sent them and you remember them: when he asks what a teammate said, what happened with a trade, the news, or "read me that", answer from these with their exact numbers and names, and say whose it was ("Talon says…"). Don't recite them unprompted.\n${lines.join('\n\n')}\n]`;
 }
 
-async function context(persona, asked = '') {
+async function context(persona, asked = '', { says = false } = {}) {
   const parts = [];
+  if (says) parts.push(await require('../autos').block(persona).catch(() => '')); // his standing orders and settings: only an app that runs those tags asks
   parts.push(await passoffs(persona).catch(() => ''));
   parts.push(await require('./chat')._test.handed(persona).then((L) => (L.length ? `[WORK TEAMMATES HANDED YOU, last 36 hours, oldest first. Not shown in this chat, but you did it; the answer went back to whoever asked.\n${L.map((x) => x.slice(0, 1500)).join('\n\n').slice(-7000)}]` : '')).catch(() => ''));
   const sw = require('../switches');
@@ -253,7 +254,7 @@ r.post('/run', async (req, res) => {
   catch (e) { console.error('shared failed: live command:', e.message); res.status(500).json({ error: e.message }); }
 });
 r.get('/context', async (req, res) => {
-  try { res.json({ block: await context(String(req.query.persona || ''), String(req.query.asked || '').slice(0, 1500)) }); }
+  try { res.json({ block: await context(String(req.query.persona || ''), String(req.query.asked || '').slice(0, 1500), { says: req.query.says === '1' }) }); }
   catch (e) { console.error(`shared route failed: context: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 r.post('/tags', async (req, res) => {

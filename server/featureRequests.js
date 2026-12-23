@@ -27,7 +27,7 @@
 const { getSetting, setSetting } = require('./syncStore');
 
 const enabled = () => process.env.FEATURE_REQUESTS !== 'off';
-const PER_DAY = () => Number(process.env.FEATURE_REQ_PER_DAY) || 5;
+const PER_DAY = () => require('./knobs').get('feature_builds_per_day');
 const SAME_MS = 7 * 24 * 3600e3;
 
 const words = (t) => new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length > 3));

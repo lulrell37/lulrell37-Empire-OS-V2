@@ -46,6 +46,7 @@ const SWITCHES = {
   scout_outreach: ['S.C.O.U.T.\'s cold outreach emails', 'outreach cold email scout outreach'],
   site_desk: ['the website desk (S.C.O.U.T. + J.A.R.V.I.S. building sites for local businesses)', 'website desk site desk websites'],
   auto_clip: ['R.O.G.U.E.\'s auto clips', 'auto clips auto clip clips'],
+  autos: ['his standing orders (everything he asked to repeat, run at a set time or happen on his phrase)', 'standing orders automations autos routines'],
   morning_brief: ['A.R.A.\'s morning brief', 'morning brief'],
   daily_briefing: ['the 5:10 AM daily briefing', 'daily briefing'],
   exec_team: ['the executive team\'s daily meeting (A.R.A., A.T.L.A.S., S.E.L.E.N.E.)', 'executive team executive meeting exec team exec meeting executives daily meeting'],

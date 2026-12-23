@@ -25,7 +25,7 @@ const { getSetting, setSetting } = require('./syncStore');
 const clip = require('./clipScan');
 
 const KEY = 'auto_clip';
-const MAX_PER_DAY = Number(process.env.AUTO_CLIP_MAX_PER_DAY || 3);
+const maxPerDay = () => require('./knobs').get('auto_clip_per_day'); // his setting
 const MIN_SEC = Number(process.env.AUTO_CLIP_MIN_MIN || 3) * 60;
 const MAX_CHANNELS = 10;
 const BLOCK_HOLD_MS = 3 * 864e5;
@@ -143,7 +143,7 @@ async function addChannel(arg) {
   const feed = await fetchFeed(ch.id).catch(() => []);
   s.channels.push({ ...ch, since: feed.length ? feed[0].published : Date.now(), addedAt: Date.now(), ...(topic ? { topic } : {}) });
   await save(s);
-  return `watching ${ch.name} (${ch.url}). Starting from its next upload: every new video over ${MIN_SEC / 60} minutes gets clipped and sent to him, ${MAX_PER_DAY} a day at most.${topicNote(topic)}`;
+  return `watching ${ch.name} (${ch.url}). Starting from its next upload: every new video over ${MIN_SEC / 60} minutes gets clipped and sent to him, ${maxPerDay()} a day at most.${topicNote(topic)}`;
 }
 
 async function setTopic(arg) {
@@ -176,7 +176,7 @@ async function listText() {
   const lines = s.channels.map((c) => `- ${c.name} (${c.url})${c.topic ? ` — only "${c.topic}"` : ''}, watched since ${new Date(c.addedAt).toLocaleDateString('en-US', { timeZone: 'America/New_York' })}`);
   const q = s.queue.length ? `\nWaiting to be clipped: ${s.queue.map((v) => `"${v.title}"`).join(', ')}` : '';
   const last = s.done.slice(-3).reverse().map((d) => `"${d.title}" (${d.status}${d.why ? `: ${d.why}` : ''})`).join('; ');
-  return `${lines.join('\n')}${q}${last ? `\nLatest: ${last}` : ''}\n${s.day === todayET() ? s.ranToday : 0} of ${MAX_PER_DAY} scans used today.`;
+  return `${lines.join('\n')}${q}${last ? `\nLatest: ${last}` : ''}\n${s.day === todayET() ? s.ranToday : 0} of ${maxPerDay()} scans used today.`;
 }
 
 async function tag(name, arg) {
@@ -225,7 +225,7 @@ async function tick() {
     // 2. One scan per tick, oldest first, within the daily cap.
     for (let n = 0; n < 15; n++) {
     const v = s.queue[0];
-    if (!v || s.ranToday >= MAX_PER_DAY) return { queued: s.queue.length };
+    if (!v || s.ranToday >= maxPerDay()) return { queued: s.queue.length };
     const meta = await clip.videoInfo(v.url).catch((e) => ({ error: e.message }));
     const finish = async (status, why) => {
       const st = await load();
@@ -279,6 +279,6 @@ async function tick() {
   } finally { busy = false; }
 }
 
-const AUTO_CLIP_TOOLS = ` - [AUTO_CLIP: YouTube channel link, or any video of theirs] — watch that channel: every new upload over ${MIN_SEC / 60} minutes is clip-scanned on its own (viewer signals, the 3-5 best moments, finished 9:16 clips) and sent to him on Telegram from A.R.A., ${MAX_PER_DAY} scans a day at most. Starts from the channel's NEXT upload. To clip only one subject from a channel (e.g. GTA), add it after a pipe: [AUTO_CLIP: channel link | GTA] — uploads whose title or tags don't mention it are skipped; [AUTO_CLIP_TOPIC: channel | topic] changes it ("any" clears it). [AUTO_CLIP_OFF: channel name] stops one; [AUTO_CLIP_LIST] shows what's watched and the latest runs. Report only what the result says.`;
+const AUTO_CLIP_TOOLS = ` - [AUTO_CLIP: YouTube channel link, or any video of theirs] — watch that channel: every new upload over ${MIN_SEC / 60} minutes is clip-scanned on its own (viewer signals, the 3-5 best moments, finished 9:16 clips) and sent to him on Telegram from A.R.A., ${maxPerDay()} scans a day at most. Starts from the channel's NEXT upload. To clip only one subject from a channel (e.g. GTA), add it after a pipe: [AUTO_CLIP: channel link | GTA] — uploads whose title or tags don't mention it are skipped; [AUTO_CLIP_TOPIC: channel | topic] changes it ("any" clears it). [AUTO_CLIP_OFF: channel name] stops one; [AUTO_CLIP_LIST] shows what's watched and the latest runs. Report only what the result says.`;
 
 module.exports = { topicTerms, matchesTopic, splitArg, setTopic, tick, tag, addChannel, removeChannel, listText, parseFeed, newUploads, resolveChannel, AUTO_CLIP_TOOLS, enabled };
