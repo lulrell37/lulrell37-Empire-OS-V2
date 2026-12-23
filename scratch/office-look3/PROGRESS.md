@@ -1022,3 +1022,4 @@ bedroom furnished properly: walnut slats behind the bed (a finish can now be on 
 pictures of its own (`jk_art1`, `jk_art2`, `tools/interiors/jackie.py`). Sent to Drive: whole house (front, back, above, night), gate, pool deck, upstairs plan,
 the whole master suite. New interior GLBs land in `../../assets/models/interior`: copy them to `assets/models/interior`, then `node add-models.mjs interior`
 and `node js-build.mjs dist/city`.
+The office on the middle floor is **Jackie's** (his words, 2026-12-23): her own shelves (`jk_shelf`), the night-city picture (`jk_art3`; its LOD is the full model, the reduced one made the moon a polygon), the red armchair, curtains. Jackie's house is finished and photographed; next is the country club clubhouse.

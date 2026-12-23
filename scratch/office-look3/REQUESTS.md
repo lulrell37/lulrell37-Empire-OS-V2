@@ -102,6 +102,7 @@ He described the layout (no photo). Modern, "not a box, give it some shape", one
 - Upstairs: a large hallway; her bedroom is the biggest, on the RIGHT above the living room, with a door to the upper balcony.
 - Two balconies (upper and lower deck), a pool, the view. [TO DO, after the estate roads]
 - Her household (same day): Jackie, her husband Jaquan and their baby girl live there. [TO DO]
+- [DONE] The office on the middle floor of Jackie's house is **Jackie's** office, not Jaquan's (owner, 2026-12-23).
 - His 2 reference pictures (same day; kept in private-photos/, never committed: jackie-house-living.png, jackie-house-kitchen.png):
   - Living room: a full wall of floor-to-ceiling glass in thin dark-grey frames (three big panes), looking onto a patio of grey pavers,
     white square planters with clipped shrubs, a rock waterfall, a lawn and the road beyond. Light grey walls, light birch floor.

@@ -46,7 +46,7 @@ export function jackiePlan(){const [H0,H1,H2]=JCLEAR,L=new JFloor(0,[13,-8,5]),G
   const g=[r('entry','Entrance',-3.4,1.2,3.4,5.6,'oak',W,{g:'open',lamp:14}),r('living','Living room',3.4,1.9,13,8,'oak',W,{g:'open',lamp:20}),r('livb','Reading corner',8.4,-2.2,13,1.9,'oak',W,{g:'open',lamp:10}),
     r('mid','Hall',-3.4,-2.2,3.4,1.2,'oak',W,{g:'open',lamp:10}),r('kitchen','Kitchen',-3.4,-8,13,-2.2,'oak',W,{g:'open',lamp:20}),r('dining','Dining room',-13,-8,-3.4,2,'oak',W,{g:'open',lamp:18}),
     r('tvw','The TV wall',4,1.2,8.4,1.9,'oak','#26272b',{under:true,lamp:false,ceil:true}),r('tvs','Hall',3.4,1.2,4,1.9,'oak',W,{g:'open',lamp:false,under:true}),r('stv','Stair',3.4,-2.2,8.4,1.2,'oak',W,{void:'open'}),
-    r('bath','Bathroom',-7.4,2,-3.4,5.6,'blackmarble','#d2d3d6',{lamp:9}),r('office',"Jaquan's office",-13,2,-7.4,5.6,'oak','#5a5c62',{lamp:11,trim:'#3b3c41'})];
+    r('bath','Bathroom',-7.4,2,-3.4,5.6,'blackmarble','#d2d3d6',{lamp:9}),r('office',"Jackie's office",-13,2,-7.4,5.6,'oak','#5a5c62',{lamp:11,trim:'#3b3c41'})];
   const go=[['d',-3.4,3.2,.95],['d',-8.6,2,.95]],gd=[['S2',0,1.5],['N',-1.2,2.2],['N',-9,2.6]];
   g.push(r('deck1','Lower deck',-13,-12.5,13,-8,'oak',W,{deck:true,ceil:false,lamp:false,edge:'none'}));
   {const {put,blk,use,wall,art,pot,drape}=kit(G);
@@ -70,9 +70,9 @@ export function jackiePlan(){const [H0,H1,H2]=JCLEAR,L=new JFloor(0,[13,-8,5]),G
     // ---- the dining room, on the left, over the view
     put('jkRug',-8.4,-3.6);put('jkDtable',-8.4,-3.6);blk(-8.4,-3.6,2.5,2.3);use('dndine','The dining table',-8.4,-3.6,-8.4,-1.8,2.2,2,1.1);for(const q of [-.6,.6])put('mlPend1',-8.4+q,-3.6,0,1.95);wall('jkConsole',-10.9,2,'n',2,.48);art('mlArt5',-10.9,2,'n',1.4);pot(-12.3,-7.3);pot(-4.3,-7.3,'pplant1');for(const x of [-12.05,-4.4])drape(x,-8,'s');art('mlArt3',-5.4,2,'n',1.4);
     use('dnview','The view down the hill',-6.2,-7.9,-6.2,-7.0,2,.4,2.4);
-    // ---- the bathroom, Jaquan's office
+    // ---- the bathroom, Jackie's office
     G.shower(-6.7,5.6,'n');G.toilet(-4.6,5.6,'n');G.sink(-7.4,3.2,'e',false);G.towel(-5.4,2,'s');
-    G.desk(-13,3.8,'e',{k:'xDesk'});wall('shelves3',-9.95,5.6,'n',1.3,.4);wall('jkRecords',-7.4,4.2,'w',1.6,.1,1.2,false);put('xArm',-8.3,5.0,PI+.5);blk(-8.3,5.0,.9,.9);use('mlread','Armchair',-8.3,5,-9.3,4.3,.9,.9,1);put('xRugO',-10.4,3.6);}
+    G.desk(-13,3.8,'e',{k:'xDesk'});wall('jkShelf',-10.9,2,'s',2.4,.36);art('jkArt3',-13,3.8,'e',1.35);for(const x of [-11.3,-9.1])drape(x,5.6,'n');pot(-12.45,5.05,'pplant1',.25);wall('jkRecords',-7.4,4.2,'w',1.6,.1,1.2,false);put('jkArm',-8.35,4.75,PI+.6);blk(-8.35,4.75,1.05,1.05);use('mlread','The red armchair',-8.35,4.75,-9.5,4.0,1,1,1);put('xRugO',-10.2,3.95);}
   // ============================================================ upstairs
   const u=[r('hall','Upstairs hall',-9,-2.2,3.4,1.2,'oak',W,{g:'up',lamp:14}),r('loft','The loft',-1.8,-8,8.4,-2.2,'oak',W,{g:'up',lamp:18}),r('ustv','Stair',3.4,-2.2,8.4,1.2,'oak',W,{void:'up',top:true}),
     r('guestb','Spare bedroom',-9,-8,-1.8,-2.2,'carpetw','#c4c6ca',{lamp:14}),r('nursery','The nursery',-9,1.2,-2.4,5.6,'oak','#ead7da',{lamp:13,trim:'#f4eced'}),r('ubath','Hall bathroom',-2.4,1.2,3.4,5.6,'tile','#d2d3d6',{lamp:10}),

@@ -471,7 +471,8 @@ def b_bed():
 D.MAKE.update({
     'cvb': lambda: flat('jk_canvasblack', (0.018, 0.018, 0.021), 0.8), 'cvw': lambda: flat('jk_canvaswhite', (0.80, 0.78, 0.75), 0.85),
     'pr0': lambda: flat('jk_paintred', (0.50, 0.012, 0.012), 0.42), 'pr1': lambda: flat('jk_paintwine', (0.17, 0.006, 0.010), 0.45), 'pg0': lambda: flat('jk_paintgrey', (0.30, 0.31, 0.33), 0.5),
-    'pg1': lambda: flat('jk_paintdark', (0.075, 0.078, 0.085), 0.5), 'pw': lambda: flat('jk_paintwhite', (0.84, 0.83, 0.81), 0.45), 'pgold': lambda: flat('jk_goldleaf', (0.72, 0.46, 0.16), 0.28, metal=1.0),
+    'pg1': lambda: flat('jk_paintdark', (0.075, 0.078, 0.085), 0.5), 'pw': lambda: flat('jk_paintwhite', (0.84, 0.83, 0.81), 0.45), 'walnutj': lambda: pbr('jk_walnutshelf', asset='Wood051', tint=(0.20, 0.105, 0.055), mix=0.85, rough=0.45, normal=0.6, size=512), 'bkgrey': lambda: flat('jk_bookgrey', (0.16, 0.165, 0.18), 0.6), 'bkbrown': lambda: flat('jk_bookbrown', (0.20, 0.085, 0.035), 0.6), 'bknavy': lambda: flat('jk_booknavy', (0.03, 0.05, 0.12), 0.6),
+    'pgold': lambda: flat('jk_goldleaf', (0.72, 0.46, 0.16), 0.28, metal=1.0),
 })
 
 
@@ -532,6 +533,102 @@ def b_art2():
                     x, z = u[0] + (v[0] - u[0]) * g, u[2] + (v[2] - u[2]) * g
                     P.append(pipe(M, 'cvb', [(x, y - 0.002, z), (x + 0.018 * math.cos(a), y - 0.002, z - 0.055 * (1.25 - j / 7))], 0.0028))
     return P, "A red sun over the hills, with palms", {'origin': (0, 0, 0)}
+
+
+
+def b_art3():
+    """the city at night in upright strokes, white and grey on black, a red moon behind it"""
+    M, P, r = Lz(), [], random.Random(11)
+    W, H = 2.0, 1.0
+    P += [rb(M, 'cvb', (W, 0.02, H), (0, 0.01, 0), 0.002)] + [rb(M, 'bar', (W + 0.05, 0.045, 0.025), (0, 0, s * (H / 2 + 0.0125)), 0.004) for s in (-1, 1)] + [rb(M, 'bar', (0.025, 0.045, H), (s * (W / 2 + 0.0125), 0, 0), 0.004) for s in (-1, 1)]
+    P.append(turned(M, 'pr0', [(0, 0), (0.205, 0), (0.21, 0.003), (0.205, 0.006), (0, 0.006)], (0.42, 0.0, 0.16), RX(90), 72))
+    x = -W / 2 + 0.03
+    while x < W / 2 - 0.06:                               # a tower at a time: its width, its height, the strokes that draw it
+        w = r.uniform(0.07, 0.17)
+        h = (0.16 + 0.50 * math.exp(-((x + 0.25) / 0.42) ** 2)) * r.uniform(0.62, 1.12)
+        m, n = r.choice(('pw', 'pg0', 'pg0', 'pg1')), int(w / 0.0115)
+        step = r.random() < 0.4
+        for i in range(n):
+            q = x + i * 0.0115
+            if q > W / 2 - 0.03: break
+            t = -0.40 + h * (1 if not step or 0.25 < i / n < 0.75 else 0.84)
+            P.append(pipe(M, m, [(q, -0.012, -0.40), (q, -0.012, t)], 0.0042))
+        if r.random() < 0.3: P.append(pipe(M, m, [(x + w / 2, -0.012, -0.40 + h), (x + w / 2, -0.012, -0.34 + h)], 0.003))
+        x += w + 0.010
+    P += [pipe(M, 'pg1' if k else 'pw', [(-W / 2 + 0.02, -0.008, -0.415 - 0.016 * k), (W / 2 - 0.02, -0.008, -0.415 - 0.016 * k)], 0.0045) for k in range(5)]
+    return P, "The city at night, a red moon", {'origin': (0, 0, 0)}
+
+
+def b_shelf():
+    """Jackie's shelves: black steel uprights, thick walnut boards with a line of light under each, and her things on them"""
+    M, P, r = Lz(), [], random.Random(3)
+    W, D, H = 2.4, 0.34, 2.12
+    wal = lambda size, at_: rb(M, 'walnutj', size, at_, 0.004)
+    for x in (-W / 2 + 0.015, -0.4, 0.4, W / 2 - 0.015):
+        P += [rb(M, 'matte', (0.028, 0.028, H), (x, y, H / 2), 0.002) for y in (-D / 2 + 0.014, D / 2 - 0.014)]
+    Z = (0.10, 0.62, 1.00, 1.38, 1.76, 2.10)
+    for k, z in enumerate(Z):
+        P.append(wal((W - 0.002, D + 0.01, 0.036), (0, 0, z)))
+        if k: P.append(pipe(M, 'whitel', [(-W / 2 + 0.05, D / 2 - 0.05, z - 0.021), (W / 2 - 0.05, D / 2 - 0.05, z - 0.021)], 0.004))
+    for x in (-0.8, 0.0, 0.8):                            # cupboards along the bottom
+        P += [rb(M, 'blackw', (0.74, 0.30, 0.46), (x, 0.01, 0.36), 0.004)] + [rb(M, 'blackw', (0.362, 0.018, 0.45), (x + s * 0.184, -0.150, 0.36), 0.004) for s in (-1, 1)] + [rb(M, 'pgold', (0.008, 0.014, 0.16), (x + s * 0.022, -0.164, 0.40), 0.002) for s in (-1, 1)]
+    top = lambda k: Z[k] + 0.018
+
+    def books(x0, x1, z, lean=False):
+        x = x0
+        while x < x1 - 0.02:
+            t, h, d = r.uniform(0.018, 0.046), r.uniform(0.19, 0.285), r.uniform(0.15, 0.20)
+            if x + t > x1: break
+            c, y = r.choice(('lacq', 'redlac', 'bkgrey', 'sheetw', 'bkbrown', 'bknavy', 'lacq', 'bkgrey')), -0.02
+            P.append(rb(M, 'sheetw', (t - 0.006, d - 0.008, h - 0.010), (x + t / 2, y + 0.003, z + h / 2), 0.001))      # the pages
+            P.extend(rb(M, c, (0.003, d, h), (x + (0.0015 if s < 0 else t - 0.0015), y, z + h / 2), 0.001) for s in (-1, 1))
+            P.append(rb(M, c, (t, 0.006, h), (x + t / 2, y - d / 2, z + h / 2), 0.002))
+            for q in (0.16, 0.80): P.append(rb(M, 'pgold' if c != 'sheetw' else 'lacq', (t * 0.8, 0.001, 0.004), (x + t / 2, y - d / 2 - 0.0033, z + h * q), 0.0))
+            x += t + 0.0012
+
+    def flat_books(x, z, n):
+        for i in range(n):
+            w, t = 0.27 - i * 0.018, r.uniform(0.022, 0.036)
+            c = ('lacq', 'sheetw', 'redlac', 'bkgrey')[i % 4]
+            P.append(at(rb(M, 'sheetw', (w - 0.01, 0.19, t - 0.007), (0, 0, 0), 0.001), (x, -0.01, z + t / 2), RZ(r.uniform(-5, 5))))
+            P.extend(at(rb(M, c, (w, 0.20, 0.003), (0, 0, s * (t / 2 - 0.0015)), 0.001), (x, -0.01, z + t / 2)) for s in (-1, 1))
+            z += t
+        return z
+    # first board: the turntable, its records, the speakers
+    z = top(1)
+    P += [rb(M, 'blackw', (0.46, 0.31, 0.07), (0.0, -0.005, z + 0.045), 0.008)] + [turned(M, 'lacq', [(0, 0), (0.018, 0), (0.016, 0.012), (0, 0.012)], (a, b, z), None, 16) for a in (-0.19, 0.19) for b in (-0.12, 0.11)]
+    P += [turned(M, 'bar', [(0, 0), (0.142, 0), (0.144, 0.012), (0, 0.012)], (-0.05, -0.005, z + 0.080), None, 60), turned(M, 'lacq', [(0, 0), (0.138, 0), (0.138, 0.0025), (0, 0.0025)], (-0.05, -0.005, z + 0.092), None, 60), turned(M, 'redlac', [(0, 0), (0.046, 0), (0.046, 0.001), (0, 0.001)], (-0.05, -0.005, z + 0.0945), None, 40)]
+    P += [ring(M, 'bkgrey', q, 0.0007, (-0.05, -0.005, z + 0.0947), None, 60) for q in (0.06, 0.082, 0.104, 0.126)]
+    P += [turned(M, 'bar', [(0, 0), (0.022, 0), (0.020, 0.034), (0, 0.034)], (0.165, 0.085, z + 0.08), None, 26), pipe(M, 'bar', [(0.165, 0.085, z + 0.108), (0.150, -0.03, z + 0.108), (0.075, -0.085, z + 0.100)], 0.004), rb(M, 'lacq', (0.018, 0.03, 0.010), (0.070, -0.089, z + 0.099), 0.002)]
+    for x in (-0.55, 0.55):
+        P += [rb(M, 'lacq', (0.19, 0.24, 0.31), (x, 0.0, z + 0.155), 0.010)]
+        for dz, a in ((0.10, 0.068), (0.225, 0.030)):
+            P += [turned(M, 'bkgrey', [(a, 0), (a + 0.006, 0.004), (a, 0.007), (a * 0.80, 0.002), (a * 0.36, -0.018 * a / 0.07), (a * 0.30, -0.008), (0, -0.002)], (x, -0.121, z + dz), RX(90), 40)]
+    for s in (-1, 1):                                      # records standing in their sleeves
+        for i in range(24):
+            P.append(at(rb(M, ('lacq', 'bkgrey', 'redlac', 'sheetw', 'bknavy', 'bkbrown')[r.randrange(6)], (0.0045, 0.30, 0.305), (0, 0, 0), 0.0008), (s * 1.06 - 0.10 + i * 0.0085, 0.005, z + 0.153), RY(r.uniform(-1.5, 1.5))))
+    # second board: books, a camera, a framed picture
+    z = top(2)
+    books(-1.16, -0.45, z); books(0.62, 1.15, z)
+    P += [rb(M, 'lacq', (0.145, 0.062, 0.088), (-0.18, -0.03, z + 0.044), 0.010), rb(M, 'bar', (0.143, 0.060, 0.022), (-0.18, -0.03, z + 0.088), 0.006), rb(M, 'lacq', (0.044, 0.050, 0.026), (-0.18, -0.03, z + 0.110), 0.006),
+          turned(M, 'lacq', [(0, 0), (0.034, 0), (0.034, 0.020), (0.031, 0.022), (0.031, 0.050), (0.027, 0.052), (0.024, 0.044), (0, 0.040)], (-0.18, -0.060, z + 0.045), RX(90), 40), ring(M, 'redlac', 0.0325, 0.0014, (-0.18, -0.093, z + 0.045), RX(90), 40)]
+    flat_books(0.18, z, 4)
+    # third board: the headphones on their stand, two awards, books lying down
+    z = top(3)
+    P += [turned(M, 'blackw', [(0, 0), (0.075, 0), (0.075, 0.014), (0, 0.016)], (-0.80, 0, z), None, 40), pipe(M, 'bar', [(-0.80, 0.02, z), (-0.80, 0.02, z + 0.235)], 0.006), pipe(M, 'lacq', [(-0.80 + 0.088 * math.cos(q), 0, z + 0.145 + 0.108 * math.sin(q)) for q in [math.pi * j / 18 for j in range(19)]], 0.0085)]
+    for s in (-1, 1): P += [at(turned(M, 'lacq', [(0, -0.018), (0.040, -0.018), (0.044, -0.006), (0.044, 0.010), (0.036, 0.018), (0, 0.018)], (0, 0, 0), None, 36), (-0.80 + s * 0.086, 0, z + 0.125), RY(90)), at(turned(M, 'redlac', [(0, 0), (0.030, 0), (0.030, 0.002), (0, 0.002)], (0, 0, 0), None, 32), (-0.80 + s * 0.1045, 0, z + 0.125), RY(90 * s))]
+    for x, h in ((-0.10, 0.25), (0.13, 0.20)):             # cups
+        P += [rb(M, 'lacq', (0.085, 0.085, 0.045), (x, 0, z + 0.0225), 0.004), rb(M, 'pgold', (0.05, 0.002, 0.020), (x, -0.0435, z + 0.023), 0.0), turned(M, 'pgold', [(0, 0), (0.030, 0), (0.028, 0.008), (0.008, 0.022), (0.007, 0.05), (0.016, 0.062), (0.040, 0.092), (0.047, 0.135), (0.049, h - 0.05), (0.045, h - 0.05), (0.043, 0.135), (0.034, 0.095), (0, 0.075)], (x, 0, z + 0.045), None, 44)]
+        P += [pipe(M, 'pgold', [(x + s * 0.044, 0, z + 0.045 + h - 0.066), (x + s * 0.074, 0, z + 0.045 + h - 0.072), (x + s * 0.070, 0, z + 0.045 + h - 0.110), (x + s * 0.040, 0, z + 0.045 + h - 0.125)], 0.0035) for s in (-1, 1)]
+    e = flat_books(0.80, z, 5)
+    P += [turned(M, 'redlac', [(0, 0), (0.030, 0), (0.052, 0.030), (0.050, 0.070), (0.022, 0.110), (0.020, 0.125), (0.026, 0.132), (0.018, 0.130), (0, 0.10)], (0.80, -0.01, e), None, 40)]
+    # top: more books, a globe
+    z = top(4)
+    books(-0.36, 0.30, z); books(0.45, 0.90, z)
+    P += [turned(M, 'blackw', [(0, 0), (0.07, 0), (0.066, 0.014), (0.012, 0.022), (0.010, 0.05), (0, 0.05)], (-0.80, 0, z), None, 40), turned(M, 'bkgrey', [(0.112 * math.cos(q), 0.112 * math.sin(q)) for q in [-math.pi / 2 + math.pi * j / 28 for j in range(29)]], (-0.80, 0, z + 0.165), RY(23), 44)]
+    P += [at(ring(M, 'pgold', 0.1125 * math.cos(q), 0.0012, (0, 0, 0), None, 48), (-0.80 + 0.1125 * math.sin(q) * math.sin(math.radians(23)), 0, z + 0.165 + 0.1125 * math.sin(q) * math.cos(math.radians(23))), RY(23)) for q in (-0.9, -0.45, 0, 0.45, 0.9)]
+    P += [pipe(M, 'pgold', [(-0.80 + 0.124 * math.cos(q), 0, z + 0.165 + 0.124 * math.sin(q)) for q in [math.radians(-90 - 23 + 180 * j / 20) for j in range(21)]], 0.004)]
+    return P, "Jackie's shelves, with her things on them", {}
 
 
 BUILDERS = {'jk_' + n[2:]: f for n, f in list(globals().items()) if n.startswith('b_') and callable(f) and getattr(f, '__module__', '') == __name__}
