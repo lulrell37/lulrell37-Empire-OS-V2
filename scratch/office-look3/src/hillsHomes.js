@@ -90,7 +90,7 @@ function jackieGround(scene){const S=new Site(scene,'empirewood',.14),W=p=>p.map
   // the wild hillside: thick at the sides and under the pool, kept low where the view is
   for(let i=0;i<150;i++){const lx=-41+h(i,1,47)*78,lz=-39+h(i,2,47)*62,[x,z]=spin(J,lx,lz);if(x<-1114||!free(lx,lz,1.6)||(Math.abs(lx-1.5)<19.5&&lz>-29.5))continue;const below=lz<-29,tree=h(i,3,47);if(lz>6&&Math.abs(lx)<27)continue;
     if(below&&Math.abs(lx-1)<17){if(tree<.7)P(tree<.35?'shrub_02':'shrub_04',lx,lz,.7+h(i,4,47)*.6);}
-    else if(tree<.42)P(tree<.24?'pine_stone':'oak_live',lx,lz,7.5+h(i,4,47)*4);else P(tree<.7?'shrub_01':'shrub_02',lx,lz,.8+h(i,4,47)*.8);}
+    else if(tree<.42)P(tree<.16?'palm_royal':tree<.30?'cypress_italian':'oak_live',lx,lz,(tree<.16?10:7.5)+h(i,4,47)*4);else P(tree<.7?'shrub_01':'shrub_02',lx,lz,.8+h(i,4,47)*.8);}
   // ---- the pool and the round spa
   const b=new Batch(),[px,pz]=spin(J,J.spa[0],J.spa[1]),R=J.spa[2]-.03;fillPolys(b,[[round(...J.pool,J.poolR,10).map(p=>spin(J,...p))]],J.T+J.water,1,col('#ffffff'));fillPolys(b,[[oval(px,pz,R,R,48)]],J.T+J.water+.12,1,col('#ffffff'));
   const m=waterSkin({color:0x2f9fc4,roughness:.06,opacity:.5,envMapIntensity:1.25,emissive:0x1787b8,emissiveIntensity:0}),o=new THREE.Mesh(b.geo(),m);o.name='empirewood-jackie-water';o.userData.areaFixed='empirewood';o.userData.noMerge=true;o.renderOrder=3;o.receiveShadow=true;scene.add(o);WATERS.push(m);return S;}

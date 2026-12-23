@@ -90,7 +90,7 @@ Also (same day): "check all walls too, I see characters walking through them" �
 
 **The view (owner, 2026-12-23) [TO DO NOW]:** "when I said hillside, the house is supposed to be on the hill and have a great view of the distance and see
 the city in the distance, mountains and all." Found: the lot is only 8.6 m up, the decks and pool look west (away from the city, which is south-east), and the
-mountains (worldPlan RIDGES) are only on the map. Then (same day): "make the hill top like part of the mountains". Wanted: well up on a real hillside, decks and pool looking over the drop to the city, mountains on the horizon.
+mountains (worldPlan RIDGES) are only on the map. Then (same day): "make the hill top like part of the mountains". Then: "im not feeling the giant mountain infront" → low foothills near, peaks only in the distance. Then, FINAL: "right there should be open and give it more of a hollywood rich beverly hills vibe. This is empire hills not the actual mountains" → no rock, no snow, no peaks: open rolling hills, palms, estates. Wanted: well up on a real hillside, decks and pool looking over the drop to the city, mountains on the horizon.
 
 He described the layout (no photo). Modern, "not a box, give it some shape", one of the hillside houses with a pool and a view.
 - Finishes: birch floors, light tan; theme black, red and grey; a modern front door.

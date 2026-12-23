@@ -61,7 +61,10 @@ export const jackieLocal=(x,z)=>unspin(J,x,z);
 export const JACKIE_DOOR={at:spin(J,0,5.8),go:spin(J,0,7.4),pool:spin(J,-1,-8.3),poolGo:spin(J,-1,-9.8),yaw:J.yaw};
 export const inJPool=(lx,lz,m=0)=>inset(lx,lz,J.pool,J.poolR)>m||J.spa[2]-Math.hypot(lx-J.spa[0],lz-J.spa[1])>m;
 {const sm=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);},out=(v,a,b,p,q)=>v<a?(a-v)/p:v>b?(v-b)/q:0;
-  addShape((x,z,h)=>{const [lx,lz]=jackieLocal(x,z);if(Math.abs(lx)>90||lz>48||lz<-110)return h;
+  addShape((x,z,h)=>{const [lx,lz]=jackieLocal(x,z);
+    // across the road from her gate the land lies open and drops away: nothing there stands above the road (owner, 2026-12-23: "right there should be open")
+    if(lz>34&&lz<150&&Math.abs(lx)<150){const c=J.T+.4-.16*Math.max(0,lz-40),k=sm(34,42,lz)*(1-sm(100,150,Math.abs(lx)));if(h>c)h+=(c-h)*k;}
+    if(Math.abs(lx)>90||lz>48||lz<-110)return h;
     // the brow: past the pool the hill falls away, so the decks look out over everything (owner, 2026-12-23)
     const side=(1-sm(52,88,Math.abs(lx)))*sm(-4,-24,lz)*(1-sm(-80,-108,lz));if(side>0){const cap=J.T+J.bed-.5-.36*Math.max(0,-26-lz)-.05*Math.max(0,Math.abs(lx)-18);if(h>cap)h+=(cap-h)*side;}
     {const c=J.T+.6-.10*Math.max(0,Math.abs(lx)-32),k=(1-sm(64,90,Math.abs(lx)))*sm(-30,-14,lz);if(h>c)h+=(c-h)*k;}   // …and nothing beside it stands higher

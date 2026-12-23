@@ -31,6 +31,8 @@ function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])
       .then(m=>{m.preload();return new OBJLoader(mgr).setMaterials(m).loadAsync(d.url);}).then(s=>({scene:s}))
     :gltfLoader(mgr).loadAsync(d.url).catch(e=>{if(!d.orig)throw e;console.warn('slim prop missing, using the original',key);return gltfLoader(mgr).loadAsync(d.orig);});
   return cache[ck]=load.then(g=>{const s=g.scene;
+    if(key==='xRugO')s.traverse(o=>{const n=o.isMesh&&o.geometry.attributes.normal;if(!n)return;for(let i=0;i<n.count;i++)if(n.getY(i)>.55)n.setXYZ(i,0,1,0);n.needsUpdate=true;});   // its scan's normals lean out from the middle: it shone like a dome
+    
     s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,d.part?{}:d.wall?{wall:true}:{prop:true});}});
     shareTextures(s);   // one copy of each photo texture across every fixture file
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}

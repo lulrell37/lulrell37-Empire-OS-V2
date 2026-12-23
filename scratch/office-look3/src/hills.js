@@ -10,7 +10,7 @@ export const HILLS_SHIFT={dx:-1417,dz:-760};
 const L={x0:300,z0:-430,x1:475,z1:330};
 // the summit (owner, 2026-12-23: "hillside… on the hill and have a great view of the distance and see the city"): the top of Empire Hills, ~55 m, wider than the
 // old hills so its sides are slopes, not cliffs. Jackie's house stands on its brow and looks south over everything
-const TOP={x0:226,x1:506,z0:-508,h:33},topH=(x,z)=>TOP.h*sm(-196,-338,z)*sm(TOP.x0+4,332,x)*(1-sm(442,TOP.x1-4,x))*sm(TOP.z0+4,-452,z);   // high all the way back: the mountain takes over there (massif.js)
+const TOP={x0:226,x1:506,z0:-508,h:33},topH=(x,z)=>TOP.h*sm(-196,-338,z)*sm(TOP.x0+4,332,x)*(1-sm(442,TOP.x1-4,x))*sm(TOP.z0+4,-452,z);   // high all the way back: past it the land falls open to the hills next door (hillsAround.js)
 export const HILLS={x0:TOP.x0+HILLS_SHIFT.dx,z0:TOP.z0+HILLS_SHIFT.dz,x1:TOP.x1+HILLS_SHIFT.dx,z1:L.z1+HILLS_SHIFT.dz,cell:2};
 const MAX_GRADE=.11;
 const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};

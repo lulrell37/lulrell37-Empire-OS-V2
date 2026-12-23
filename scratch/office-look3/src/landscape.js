@@ -7,7 +7,6 @@
 //   - avenues: trees in rows along the private drives.
 // The trees are trees.js cards (tools/city/trees.py models and the photo scans). Everything is placed by position, so it is the same
 // every time. Pure placement; trees.js draws.
-import {massifY} from './massif.js';
 import {wayCut,wayDist} from './highways.js';import {riverGap} from './river.js';import {TOWN_KEEP} from './latveriaTown.js';
 import * as THREE from 'three';
 import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import {surface} from './pbr.js';import {hillY} from './hills.js';import {onRoad,nearestEdge} from './roads.js';import {col} from './util.js';
@@ -27,6 +26,7 @@ export const EDGES={
 };
 // what grows where: [species, share, height from, to]
 const MEADOW=[['oak_live',.42,8,12.5],['tree_small_02',.30,6,9.5],['pine_stone',.11,10.5,14.5],['jacaranda_tree',.07,6.5,8.5],['cypress_italian',.10,8,12]];
+const BEVERLY=[['palm_royal',.22,10.5,15],['cypress_italian',.20,8,12.5],['oak_live',.22,8,11.5],['jacaranda_tree',.16,6.5,9],['palm_coconut',.10,8,11],['tree_small_02',.10,5.5,8]];   // Empire Hills (owner, 2026-12-23: "hollywood rich beverly hills vibe")
 const CHURCH=[['oak_live',.42,8,12],['tree_small_02',.38,6,9],['cypress_italian',.20,8,12]];
 const NORTH=[['spruce_alpine',.36,12,19],['spruce_alpine_b',.30,13,21],['oak_live',.20,9,13],['fir_tree_01',.14,11,15]];
 const ALPINE=[['spruce_alpine',.55,12,21],['spruce_alpine_b',.37,14,23],['fir_tree_01',.08,12,16]];
@@ -34,7 +34,7 @@ export const WOODS={
   city:{mix:MEADOW},suburbs:{mix:MEADOW},midtown:{mix:MEADOW},
   // box: the ground to plant. keep: courtyards, gardens, terraces and approaches laid out by their builders. open: share left as meadow
   chapel:{mix:CHURCH,box:[-634,-514,-486,-356],keep:[[-592,-474,-528,-404]],step:9,open:.42},
-  empirewood:{mix:MEADOW,box:[-1148,-1192,-914,-428],keep:[[-1040,-766,-955,-690],[-1030,-690,-955,-618],[-1100,-893,-949,-779],[-1118,-1150,-946,-1066],[-1148,-672,-906,-428]],step:8.4,open:.56,clear:[[-1104,-773,16],[-1101,-836,9]],
+  empirewood:{mix:BEVERLY,box:[-1148,-1192,-914,-428],keep:[[-1040,-766,-955,-690],[-1030,-690,-955,-618],[-1100,-893,-949,-779],[-1118,-1150,-946,-1066],[-1148,-672,-906,-428]],step:8.4,open:.56,clear:[[-1104,-773,16],[-1101,-836,9]],
     avenues:[['Empire Hills Drive','palm_royal',11,13.5,15],['Summit Lane','jacaranda_tree',6.5,8,13],['Clubhouse Road','oak_live',9,11.5,17],['Valley Road','cypress_italian',8.5,11,11]]},
   gotham:{mix:NORTH,box:[2186,-254,2334,-66],keep:[[2222,-206,2298,-104]],step:8,open:.34},
   airport:{mix:[['oak_live',.45,7,10.5],['tree_small_02',.40,5.5,8],['pine_stone',.15,9,12]],box:[-776,252,-240,316],keep:[[-732,236,-420,316],[-420,232,-370,262],[-420,268,-236,287],[-645,270,-600,318]],step:9,open:.40},
@@ -74,7 +74,7 @@ export function plantLandscape({net,nav,spots=[]}){const st={ridge:0,woods:0,ave
   for(const [area,list] of Object.entries(EDGES)){const W=WOODS[area];if(!W)continue;const all=list,cx=(Math.min(...all.map(r=>r[0]))+Math.max(...all.map(r=>r[2])))/2,cz=(Math.min(...all.map(r=>r[1]))+Math.max(...all.map(r=>r[3])))/2;
     const S=7.6;for(const r of list){const [x0,z0,x1,z1,along]=r,mid=along==='x'?(z0+z1)/2:(x0+x1)/2,inward=area==='city'?(along==='x'?-1:-1):area==='suburbs'?(along==='x'?1:-1):Math.sign((along==='x'?cz:cx)-mid)||1,half=(along==='x'?z1-z0:x1-x0)/2;
       for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,63)-.5)*S*.9,z=gz+(hash(gx,gz,64)-.5)*S*.9,o=((along==='x'?z:x)-mid)/half*inward;   // o: -1 the far foot, 0 the crest, 1 the near foot
-        if(o<-.28||o>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||(area==='empirewood'&&massifY(x,z)>y)||wayDist(x,z,area,9)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
+        if(o<-.28||o>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||wayDist(x,z,area,9)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
         if(fbm(x/33,z/33,71)<.30+(o>.7?.16:0))continue;const m=pick(W.mix,x,z);if(!m)continue;plantFixed(area,m[0],x,z,tall(m,x,z),y-.25);st.ridge++;}}}
   // where nothing may be planted
   const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};

@@ -30,7 +30,7 @@ export const WATER = {
 
 export const RIDGES = [   // mountain ranges, drawn as peaks along a line
   { line: [[-2500, -1720], [-2120, -1500], [-1950, -1220], [-1890, -880], [-1980, -500], [-2240, -160]], w: 260 },     // behind Empire Hills
-  { line: [[-1300, -1950], [-600, -1850], [100, -1780], [700, -1900], [1150, -1820], [1700, -1950], [2400, -1850], [3300, -2000]], w: 220 },   // the northern range: Latveria is beyond it
+  { line: [[-1300, -1950], [-600, -1850], [100, -1780], [700, -1900], [1150, -1820], [1700, -1950], [2400, -1850], [3300, -2000]], w: 220, h: .9 },   // the northern range: Latveria is beyond it
 ];
 
 export const AREAS = [
