@@ -39,6 +39,7 @@ const GREY=new THREE.Color(.55,.58,.62),GREY_N=new THREE.Color(.06,.07,.09);
 // hour, top, horizon, sunColor, sunIntensity, hemiSky, hemiGround, hemiInt, window glow
 // Miami (owner, "GTA 6 Miami style"): a saturated cyan-blue sky over a pale, humid, slightly warm horizon all day, a long golden
 // hour, and dusk that goes peach -> coral -> hot pink -> violet before the night's deep blue
+const G_SKY=new THREE.Color('#5a6a8c'),G_GND=new THREE.Color('#3a3230'),G_MOON=new THREE.Color('#a9bbe0');
 const KEYS=[
  [0,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
  [5,'#0c1630','#3b3d68','#ffb08a',.25,'#2a3558','#161a28',.5,1.0],
@@ -100,6 +101,8 @@ export class Sky{
       if(g>0){for(const m of [this.mat,this.envMat]){m.uniforms.top.value.lerp(grey,g*.8);m.uniforms.hor.value.lerp(grey,g*.7);m.uniforms.sunCol.value.multiplyScalar(1-g*.85);}
         this.sunL.intensity*=1-g*.75;this.hemi.color.lerp(grey,g*.5);this.scene.fog.color.lerp(grey,g*.7);}
       this.scene.fog.density=.0016*(this.air??1)*(1+g*.7+w.fog*9+(w.rain+w.snow)*3);
+      // Gotham's own night: the city's light thrown back by the cloud, and a cold moon behind it, so a man in black can be seen against the street
+      if(this.gloom){this.hemi.intensity=Math.max(this.hemi.intensity,3.4);this.hemi.color.lerp(G_SKY,.7);this.hemi.groundColor.lerp(G_GND,.7);this.sunL.intensity=Math.max(this.sunL.intensity,2.6);this.sunL.color.lerp(G_MOON,.7);}
       if(this.flash>0){this.hemi.intensity+=this.flash*3;this.sunL.intensity+=this.flash*2;}}
     const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8).lerp(GREY.clone().multiplyScalar(.8).lerp(GREY_N,s.night),this.wxNow.cloud*.6);
     const shown=Math.round(this.clouds.length*(.25+.75*Math.max(this.wxNow.cloud,.15)));this.clouds.forEach((c,i)=>{c.material.color.copy(cc);c.visible=i<shown;c.material.opacity=.6+.35*this.wxNow.cloud;});

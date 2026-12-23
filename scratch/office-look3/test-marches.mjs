@@ -27,7 +27,7 @@ await shot('rest');
 {const r=await J(`const o={};Q.friend='doom';go(887+12,-3142,-Math.PI/2);await until(()=>(Q.me.max=Q.me.hp=9999)&&Q.live.some(a=>a.kind==='aldric'&&a.dressed&&a.fig.userData.rigged)&&Q.live.some(a=>a.kind==='doom'&&a.dressed&&a.fig.userData.rigged),40,.03);o.arena=!!Q.arena;o.doom=Q.live.some(a=>a.kind==='doom');o.shut=!Q.open(887+15.5,-3142);o.name=Q.boss&&Q.boss.f.name;Q.me.max=Q.me.hp=9999;Q.F.lockNext();await run(60);return o;`);
  ok(r.arena&&r.shut&&r.doom,'the abbey closes round him, Doom with him: '+JSON.stringify(r));}
 await shot('aldric');
-{const r=await J(`const o={},r=Q.h.rec(),a=Q.boss,sets={...r.sets};a.f.hp=1;Q.F.strike(Q.me,a.f,{dmg:3,poise:1});for(const e of Q.F.ev)Q.event(e);await run(10);o.set=r.sets.ash;o.open=!Q.arena;await wait(100);Q.h.leave();await until(()=>!Q.on&&!g.busy&&g.area==='latveria',40,.05);o.area=g.area;o.off=!Q.on;o.nav=!!g.navFor().at(P.x,P.z);o.plates=Q.ha.of.size;return o;`);
+{const r=await J(`const o={},r=Q.h.rec(),a=Q.boss,sets={...r.sets};a.f.hp=1;Q.F.strike(Q.me,a.f,{dmg:3,poise:1});await run(10);o.set=r.sets.ash;o.open=!Q.arena;await wait(100);Q.h.leave();await until(()=>!Q.on&&!g.busy&&g.area==='latveria',40,.05);o.area=g.area;o.off=!Q.on;o.nav=!!g.navFor().at(P.x,P.z);o.plates=Q.ha.of.size;return o;`);
  ok(r.set&&r.open,'Aldric falls: the Ashen plate is his, the way is open');ok(r.off&&r.area==='latveria'&&r.nav&&!r.plates,'home through the postern, armour off: '+JSON.stringify(r));}
 ok(!b.errors.length,'no errors: '+b.errors.slice(0,3).join(' | '));
 }catch(e){ok(false,'stopped: '+(e&&e.message||e).slice(0,400));}finally{console.log(fails?fails+' FAILED':'ALL PASS',Math.round(process.uptime())+'s');b.close();process.exit(fails?1:0);}

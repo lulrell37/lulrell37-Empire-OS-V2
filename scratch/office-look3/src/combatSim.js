@@ -102,12 +102,12 @@ Object.assign(FOES,{
   batter:man({name:'Man with a bat',hp:112,dmg:24,poise:36,reach:1.75,look:'batter',xp:28,crowns:[4,10],moves:[['s1',5,0,2.2],['s2',3,0,2.1],['bk',1,.5,2]]}),
   pitcher:man({name:'Bottle thrower',hp:80,poise:18,speed:2.9,see:18,xp:30,look:'pitcher',keep:[5,10],moves:[['lob',6,3,15],['b1',2,0,1.8]]}),
   bruiser:man({name:'Bruiser',hp:235,dmg:33,poise:88,speed:2.1,xp:52,crowns:[9,19],scale:1.13,look:'bruiser',rest:[1.2,2.5],moves:[['b2',4,0,2],['bk',3,.5,2.2],['big',3,0,2.4]]}),
-  jack:{boss:1,name:'Tom Tatters',title:'He wants the whole city to laugh until it falls over.',hp:1080,dmg:26,poise:140,speed:3.1,see:26,xp:520,crowns:[90,140],reach:1.8,look:'jack',rest:[.7,1.6],phase:.5,trick:'fireworks',trickT:9,moves:[['s12',5,0,2.4],['bk',3,.4,2.2],['lob3',3,4,14]],rage:[['spin',4,0,2.6]]},
-  riddle:{boss:1,name:'The Examiner',title:'Every question has one answer. He is standing on it.',hp:1250,dmg:42,poise:150,speed:2.7,see:26,xp:560,crowns:[90,140],reach:2.2,look:'riddle',rest:[.8,1.7],keep:[1.5,7],phase:.5,trick:'question',trickT:10,trickM:'bolt',moves:[['bolt',4,3.4,16],['s2',4,0,2.6],['lunge',3,3,6]],rage:[['volley',4,3,16]]},
-  fear:{boss:1,name:'Doctor Harrow Pell',title:'He bottled what frightens you. He would like to watch you drink it.',hp:1300,dmg:40,poise:140,speed:2.9,see:28,xp:640,crowns:[100,150],reach:1.7,look:'fear',rest:[.6,1.5],keep:[1,8],phase:.5,trick:'gas',trickT:10,moves:[['claw',4,0,2.1],['lob',4,4,14],['s12',3,0,2.2]],rage:[['lunge',4,3,6.5]]},
+  jack:{boss:1,name:'Tom Tatters',title:'He wants the whole city to laugh until it falls over.',hp:1210,dmg:21,poise:140,speed:3.1,see:26,xp:520,crowns:[90,140],reach:1.8,look:'jack',rest:[.7,1.6],phase:.5,trick:'fireworks',trickT:9,moves:[['s12',5,0,2.4],['bk',3,.4,2.2],['lob3',3,4,14]],rage:[['spin',4,0,2.6]]},
+  riddle:{boss:1,name:'The Examiner',title:'Every question has one answer. He is standing on it.',hp:1500,dmg:39,poise:150,speed:2.7,see:26,xp:560,crowns:[90,140],reach:2.2,look:'riddle',rest:[.8,1.7],keep:[1.5,7],phase:.5,trick:'question',trickT:10,trickM:'bolt',moves:[['bolt',4,3.4,16],['s2',4,0,2.6],['lunge',3,3,6]],rage:[['volley',4,3,16]]},
+  fear:{boss:1,name:'Doctor Harrow Pell',title:'He bottled what frightens you. He would like to watch you drink it.',hp:1560,dmg:37,poise:140,speed:2.9,see:28,xp:640,crowns:[100,150],reach:1.7,look:'fear',rest:[.6,1.5],keep:[1,8],phase:.5,trick:'gas',trickT:10,moves:[['claw',4,0,2.1],['lob',4,4,14],['s12',3,0,2.2]],rage:[['lunge',4,3,6.5]]},
   gilt:{boss:1,name:'Augustin Gilt',title:'He owns the docks, the judges and the band.',hp:1300,dmg:31,poise:200,speed:2.3,see:24,xp:600,crowns:[140,220],reach:1.7,scale:1.08,look:'gilt',rest:[1.1,2.2],phase:.5,trick:'call',trickT:15,trickM:'parry',moves:[['b1',4,0,2],['b2',4,0,2],['big',3,0,2.5]],rage:[['slam',3,1,4]]},
   green:{boss:1,name:'Sister Hemlock',title:'She means to give the city back to the weeds.',hp:1450,dmg:41,poise:160,speed:3.0,see:28,xp:700,crowns:[100,160],reach:1.9,look:'green',rest:[.6,1.4],keep:[2,8],phase:.5,trick:'roots',trickT:8,trickM:'bolt',moves:[['bolt',4,4,18],['s12',4,0,2.5],['lunge',3,3,6]],rage:[['volley',4,3,18]]},
-  tonnage:{boss:1,name:'Tonnage',title:'A crane fell on him once. The crane lost.',hp:2250,dmg:45,poise:300,speed:2.2,see:24,xp:760,crowns:[120,190],reach:1.8,scale:1.4,look:'tonnage',rest:[.9,1.9],phase:.55,trick:'quake',trickT:11,trickM:'slam',moves:[['b2',4,0,2.6],['big',4,0,2.8],['bk',2,.5,2.6]],rage:[['lunge',4,4,8]]},
+  tonnage:{boss:1,name:'Tonnage',title:'A crane fell on him once. The crane lost.',hp:2250,dmg:38,poise:300,speed:2.2,see:24,xp:760,crowns:[120,190],reach:1.8,scale:1.4,look:'tonnage',rest:[.9,1.9],phase:.55,trick:'quake',trickT:11,trickM:'slam',moves:[['b2',4,0,2.6],['big',4,0,2.8],['bk',2,.5,2.6]],rage:[['lunge',4,4,8]]},
   rime:{boss:1,name:'Rime',title:'Everything he ever loved, he keeps at forty below.',hp:1900,dmg:48,poise:260,speed:2.1,see:26,xp:820,crowns:[120,200],reach:1.9,scale:1.12,look:'rime',rest:[.8,1.7],keep:[1,8],phase:.5,trick:'frost',trickT:7.5,trickM:'bolt',moves:[['bolt',4,4,18],['big',4,0,2.8],['s2',3,0,2.4]],rage:[['slam',4,1.5,5]]}});
 const ally=(name,o={})=>({name,hp:620,dmg:32,poise:150,speed:3.6,reach:1.4,see:18,look:'ally',rest:[.35,1],moves:[['p1',3,0,1.9],['p2',4,0,1.9],['p3',3,0,1.9],['k1',3,.4,2.1],['lob',2,4,14]],...o});
 export const ALLIES={batman:ally('Batman',{hp:900,dmg:40,poise:240}),selina:ally('Selina',{speed:4.1,moves:[['claw',4,0,2],['p2',3,0,1.9],['k1',3,.4,2.1],['bk',2,.4,2.1]]}),huntress:ally('Huntress',{keep:[4,9],moves:[['lob',6,3,15],['k1',3,.4,2.1],['p2',2,0,1.9]]}),robin:ally('Robin',{hp:480,dmg:27,speed:4.1,scale:.88,reach:1.7,moves:[['s1',4,0,2.2],['s12',4,0,2.3],['lob',2,4,14]]}),
@@ -118,9 +118,10 @@ export const tierUp=(f,n)=>({...f,hp:Math.round(f.hp*(1+.22*n)),dmg:f.dmg*(1+.13
 let uid=1;
 export class Fight{
   // open(x,z) = he can stand there. seed = the same fight again for a test
-  constructor({open=()=>true,seed=7,see=()=>true}={}){this.open=open;this.sight=see;this.r=seed*7919+13;this.f=[];this.bolts=[];this.haz=[];this.ev=[];this.t=0;this.hero=null;}
+  constructor({open=()=>true,seed=7,see=()=>true}={}){this.open=open;this.sight=see;this.r=seed*7919+13;this.f=[];this.bolts=[];this.haz=[];this.ev=[];this.early=[];this.t=0;this.hero=null;}
   rnd(){this.r=(this.r*9301+49297)%233280;return this.r/233280;}
-  say(k,o={}){this.ev.push({k,...o});}
+  // what is said between two steps (a button pressed) is heard at the next one
+  say(k,o={}){(this.busy?this.ev:this.early).push({k,...o});}
   addHero(rec,x,z,yaw=0){const s=heroStats(rec);this.hero=this.mk({side:0,name:'You',x,z,yaw,max:s.hp,hp:s.hp,sp:s.sp,spMax:s.sp,fp:s.fp,fpMax:s.fp,poiseMax:s.poise,dmg:s.dmg,def:s.def,stats:s,flasks:rec.flasks,w:WEAPONS[rec.weapon],shield:rec.shield&&!WEAPONS[rec.weapon].two?SHIELDS[rec.shield]:null,speed:5.0,hero:true});return this.hero;}
   addFoe(kind,x,z,yaw=0,{tier=0,home=null,side=1}={}){const F=kind==='doom'?DOOM:side===0&&ALLIES[kind]?ALLIES[kind]:tierUp(FOES[kind],tier);return this.mk({side,kind,F,name:F.name,x,z,yaw,max:F.hp,hp:F.hp,poiseMax:F.poise,dmg:F.dmg,def:0,w:{reach:F.reach,heft:1,narrow:F.narrow},speed:F.speed,scale:F.scale||1,...(F.R?{R:F.R}:{}),home:home||[x,z],ai:{st:'idle',t:1+this.rnd()*2,side:this.rnd()<.5?-1:1},boss:F.boss});}
   mk(o){const f={id:uid++,sp:100,spMax:100,poise:o.poiseMax,m:null,t:0,did:0,vx:0,vz:0,guard:false,lock:null,rest:0,walk:0,run:false,R:.36*(o.scale||1),...o};this.f.push(f);return f;}
@@ -134,7 +135,7 @@ export class Fight{
     if(!this.can(f)){f.want=[k,dir,.32];return false;}          // pressed a little early: it goes off as soon as it can
     f.want=null;if((k==='light'||k==='heavy'||k==='roll'||k==='parry')&&f.sp<=2){this.say('tired',{f});return false;}
     if(k==='light'||k==='heavy'){const w=this.weakNear(f);if(w){f.yaw=Math.atan2(w.x-f.x,w.z-f.z);w.pinned=true;return this.go(f,H.crit);}
-      const was=f.m&&MOVES[f.m];if(k==='light')return this.go(f,f.run&&!was?H.dash:was&&was.next&&!was.heavy?was.next:H.light);return this.go(f,was&&was.heavy&&was.next?was.next:H.heavy);}
+      const was=MOVES[f.m||f.chain&&f.chain[0]];f.chain=null;if(k==='light')return this.go(f,f.run&&!was?H.dash:was&&was.next&&!was.heavy?was.next:H.light);return this.go(f,was&&was.heavy&&was.next?was.next:H.heavy);}
     if(k==='roll'){f.want=null;return this.go(f,'roll',dir==null?f.yaw+(f.lock?PI:0):dir);}
     if(k==='parry')return f.shield?this.go(f,'parry'):false;
     if(k==='drink'){if(!f.flasks){this.say('empty',{f});return false;}return this.go(f,'drink');}
@@ -161,12 +162,12 @@ export class Fight{
   move(f,dx,dz){const L=Math.hypot(dx,dz);if(L<1e-6)return;const n=Math.ceil(L/.2);for(let i=0;i<n;i++){const x=f.x+dx/n,z=f.z+dz/n;if(this.open(x,z,f)){f.x=x;f.z=z;}else if(this.open(x,f.z,f))f.x=x;else if(this.open(f.x,z,f))f.z=z;else return;}}
   turn(f,to,k){f.yaw+=cl(wrap(to-f.yaw),-k,k);f.yaw=wrap(f.yaw);}
   // ---- one step
-  step(dt){this.ev=[];this.t+=dt;for(const f of this.f){f.dodged=f.m&&f.dodged;f.ox=f.x;f.oz=f.z;if(f.m)this.run(f,dt);else f.dodged=false;if(f.hp<=0)continue;
+  step(dt){this.ev=this.early;this.early=[];this.busy=true;this.t+=dt;for(const f of this.f){f.dodged=f.m&&f.dodged;f.ox=f.x;f.oz=f.z;if(f.m)this.run(f,dt);else f.dodged=false;if(f.hp<=0)continue;
       f.rest=Math.max(0,f.rest-dt);if(!f.rest)f.sp=Math.min(f.spMax,f.sp+dt*(f.guard?16:f.run?-9:40)*(f.stats?.8+.35*f.stats.light:1));if(f.run)f.sp=Math.max(-5,f.sp-dt*9);f.poise=Math.min(f.poiseMax,f.poise+dt*f.poiseMax*(f.calm>0?0:.35));f.calm=Math.max(0,(f.calm||0)-dt);
       if(f.hero)this.heroStep(f,dt);else if(!f.hold)this.think(f,dt);}
     for(let i=0;i<this.f.length;i++)for(let j=i+1;j<this.f.length;j++){const a=this.f[i],b=this.f[j];if(a.hp<=0||b.hp<=0||a.on===b||b.on===a)continue;const d=this.dist(a,b),R=a.R+b.R;if(d<R){const ux=d>.001?(b.x-a.x)/d:1,uz=d>.001?(b.z-a.z)/d:0,k=(R-d)/2,h=a.boss?.15:b.boss?1.85:1;this.move(a,-ux*k*h,-uz*k*h);this.move(b,ux*k*(2-h),uz*k*(2-h));}}
     if(this.haz.length)this.hazards(dt);this.fly(dt);for(const f of this.f){if(f.slowT&&!f.hero)f.slowT=Math.max(0,f.slowT-dt);f.vx=(f.x-f.ox)/dt;f.vz=(f.z-f.oz)/dt;f.walk=Math.hypot(f.vx,f.vz);}
-    return this.ev;}
+    this.busy=false;return this.ev;}
   run(f,dt){const m=MOVES[f.m],k=m.hit?f.w.heft:1,t0=f.t/k;f.t+=dt;const t=f.t/k,L=lenOf(m);
     if(m.go&&t0<m.open&&f.m!=='die'){const A=m.hit?[Math.max(0,m.hit[0]-.25),m.hit[1]]:[0,Math.min(L,m.open)],T=A[1]-A[0],d=m.go*Math.max(0,Math.min(A[1],t)-Math.max(A[0],t0))/T*(f.scale||1);
       const tgt=f.hero?f.lock:f.tgt;let g=d;if(m.hit&&tgt&&!m.safe){const gap=this.dist(f,tgt)-f.R-tgt.R-.55;g=Math.min(d,Math.max(0,gap));}this.move(f,Math.sin(f.dir)*g,Math.cos(f.dir)*g);}
@@ -175,7 +176,7 @@ export class Fight{
     if(m.ring&&t>=m.hit[0]&&t0<m.hit[0])this.say('slam',{f});
     if(m.shoot&&t>=m.shoot&&t0<m.shoot){if(f.show)f.show=0;else this.shoot(f,m);}
     if(m.heal&&t>=m.heal&&t0<m.heal){f.flasks--;const h=f.max*.46;f.hp=Math.min(f.max,f.hp+h);this.say('heal',{f,h:Math.round(h)});}
-    if(f.m!=='die'&&(t>=L||(t>=m.open&&(f.hero&&this.in&&(Math.hypot(this.in.x||0,this.in.z||0)>.2||this.in.guard)||f.want)))){if(f.pinned)f.pinned=false;f.m=null;f.t=0;f.dodged=false;}}
+    if(f.m!=='die'&&(t>=L||(t>=m.open&&f.hero&&!f.want&&this.in&&(Math.hypot(this.in.x||0,this.in.z||0)>.2||this.in.guard)))){if(f.hero&&m.next)f.chain=[f.m,.35];if(f.pinned)f.pinned=false;f.m=null;f.t=0;f.dodged=false;}}
   shoot(f,m){const T=f.hero?f.lock||this.ahead(f):f.tgt,a=T?Math.atan2(T.x-f.x,T.z-f.z):f.yaw,n=m.shots||1;for(let i=0;i<n;i++){const y=a+(i-(n-1)/2)*(m.spread||0);this.bolts.push({id:uid++,x:f.x+Math.sin(y)*.7,z:f.z+Math.cos(y)*.7,yaw:y,by:f,to:T,v:m.power||f.w.set==='bow'&&f.m==='shot'?m.power?34:27:f.hero?15:f.boss?11.5:9.5,t:0,arrow:f.w.set==='bow'&&(f.m==='shot'||f.m==='draw'),dmg:f.w.set==='bow'&&f.m!=='throw'?m.power||1:f.hero?f.stats.spell/f.dmg:m.dmg||1});}this.say('shoot',{f});}
   // ---- trouble on the ground: a ring that shows where, then goes off, and what it leaves behind (gas, frost, fire). kind is for the eye
   lay(by,x,z,o={}){const h={id:uid++,by,side:by?by.side:1,x,z,r:1.7,wait:1.1,life:0,dmg:1,kind:'bomb',t:0,...o};this.haz.push(h);this.say('mark',{x,z,h});return h;}
@@ -196,7 +197,8 @@ export class Fight{
   fly(dt){this.bolts=this.bolts.filter(b=>{b.t+=dt;if(b.to&&b.to.hp>0&&b.t<.8)b.yaw+=cl(wrap(Math.atan2(b.to.x-b.x,b.to.z-b.z)-b.yaw),-dt*.9,dt*.9);b.x+=Math.sin(b.yaw)*b.v*dt;b.z+=Math.cos(b.yaw)*b.v*dt;
       for(const e of this.f)if(e.side!==b.by.side&&e.hp>0&&Math.hypot(e.x-b.x,e.z-b.z)<e.R+.22){const r=this.strike({...b.by,x:b.x-Math.sin(b.yaw),z:b.z-Math.cos(b.yaw),w:b.by.w},e,{dmg:b.dmg,poise:14,ring:1});if(r==='miss')return true;this.say('burst',{x:b.x,z:b.z,f:e});return false;}
       if(b.t>2.6||b.t>.15&&!this.open(b.x,b.z)){this.say('burst',{x:b.x,z:b.z});return false;}return true;});}
-  heroStep(f,dt){const I=this.in||{},L=Math.hypot(I.x||0,I.z||0);if(f.lock&&(f.lock.hp<=0||this.dist(f,f.lock)>26))f.lock=null;
+  // f.chain: a step on the stick between two blows does not lose his place in the combination
+  heroStep(f,dt){if(f.chain&&(f.chain[1]-=dt)<=0||f.m&&f.chain)f.chain=null;const I=this.in||{},L=Math.hypot(I.x||0,I.z||0);if(f.lock&&(f.lock.hp<=0||this.dist(f,f.lock)>26))f.lock=null;
     if(f.want){f.want[2]-=dt;if(f.want[2]<=0)f.want=null;else if(this.can(f)){const [k,d]=f.want;f.m=f.m&&MOVES[f.m].next?f.m:null;this.act(k,d);return;}}
     const m=f.m&&MOVES[f.m];f.guard=!!(I.guard&&f.shield&&!f.m&&f.sp>0);f.run=!!(I.run&&L>.5&&!f.m&&f.sp>0&&!f.guard);if(m&&!m.slow)return;
     f.slowT=Math.max(0,(f.slowT||0)-dt);if(!f.slowT)f.held=0;const v=f.speed*(f.slowT?.42:1)*(m?m.slow:1)*(f.guard?.42:f.run?1.32:f.lock?.72:.86)*Math.min(1,L)*(.9+.1*f.stats.light);
@@ -208,7 +210,7 @@ export class Fight{
     if(A.st==='idle'&&f.side===1){const seen=Math.abs(wrap(Math.atan2(T.x-f.x,T.z-f.z)-f.yaw))<1.25||D<4.5;if(!seen||!this.sight(f,T)||D>F.see)return;this.wake(f);}
     f.tgt=T;D=this.dist(f,T);A.t-=dt;if(f.m)return;const to=Math.atan2(T.x-f.x,T.z-f.z);this.turn(f,to,dt*(f.boss?4:3.4));
     if(f.boss&&!f.raged&&f.hp<f.max*F.phase){f.raged=true;f.speed*=1.15;this.say('rage',{f});A.t=.3;}
-    if(F.trick&&A.st!=='idle'&&(f.tt=(f.tt??F.trickT*.6)-dt)<=0){f.tt=F.trickT*(f.raged?.72:1)*(.85+this.rnd()*.3);this.trick(f,T);this.go(f,F.trickM||'lob',to);f.m&&(f.show=1);A.t=1.2;return;}
+    if(F.trick&&A.st!=='idle'&&(f.tt=(f.tt??F.trickT*.35)-dt)<=0){f.tt=F.trickT*(f.raged?.72:1)*(.85+this.rnd()*.3);this.trick(f,T);this.go(f,F.trickM||'lob',to);f.m&&(f.show=1);A.t=1.2;return;}
     const busy=this.f.filter(o=>o!==f&&o.side===f.side&&o.m&&MOVES[o.m].dmg).length,turnOk=f.boss||busy<2;
     if(A.t<=0&&turnOk&&Math.abs(wrap(to-f.yaw))<.6){const gap=D-T.R,all=[...F.moves,...(f.raged?F.rage:[])].filter(q=>gap>=q[2]*(f.scale||1)&&gap<=q[3]*(f.scale||1));if(all.length){let n=all.reduce((a,q)=>a+q[1],0)*this.rnd();for(const q of all){n-=q[1];if(n<=0){this.go(f,q[0],to);A.t=lenOf(MOVES[q[0]])+F.rest[0]+(F.rest[1]-F.rest[0])*this.rnd()*(f.raged?.6:1);return;}}}}
     const K=F.keep,near=(K?K[0]:turnOk?F.near||1.35:(F.near||1.35)+2.05)*(f.scale||1),far=K?K[1]:near+1;
