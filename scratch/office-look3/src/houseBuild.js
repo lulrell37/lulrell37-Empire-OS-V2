@@ -3,12 +3,12 @@
 // and tap where it goes), the catalogue, copy, sell, paint, floors, walls, rooms, doors and windows; undo and redo. What fits is outlined green; what doesn't, red,
 // with why. Prices are Empire City dollars, never his real money. The sums are homeEdit.js, the home itself is homeLive.js.
 import * as THREE from 'three';
-import * as H from './homeEdit.js';import {SHOP,shopItem,nameOf,priceOf,RESALE} from './homeShop.js';import {withFloor,place1,drop1} from './homeLive.js';
+import * as H from './homeEdit.js';import {SHOP,shopItem,nameOf,priceOf,RESALE} from './homeShop.js';import {withFloor,place1,drop1,dye1} from './homeLive.js';import {DYES} from './dye.js';
 import {svg} from './icons.js';import {url as assetURL} from './stream.js';
 const PI=Math.PI,$$=n=>'$'+Math.round(n).toLocaleString('en-US'),COST={wall:70,paint:6,floor:22};
-const TOOLS=[['hand','Move','bhand'],['buy','Catalogue','bshop'],['copy','Copy','bcopy'],['sell','Sell','bsell'],['paint','Paint','bpaint'],['floor','Floors','bfloor'],['wall','Walls','bwall'],['room','Room','broom'],['door','Doors','bdoor']];
+const TOOLS=[['hand','Move','bhand'],['buy','Catalogue','bshop'],['copy','Copy','bcopy'],['sell','Sell','bsell'],['dye','Recolour','bdye'],['paint','Paint','bpaint'],['floor','Floors','bfloor'],['wall','Walls','bwall'],['room','Room','broom'],['door','Doors','bdoor']];
 const WALLK=[['draw','Wall'],['half','Half wall'],['glass','Glass wall'],['rail','Railing'],['pull','Pull a side'],['gone','Take out']];
-const HINT={hand:'Drag a thing to move it, or tap it. Drag the floor to look around.',buy:'Pick something, then tap where it goes.',copy:'Tap a thing to get another one like it.',sell:'Tap a thing to sell it.',paint:'Pick a colour, then tap a room.',floor:'Pick a floor, then tap a room.',
+const HINT={hand:'Drag a thing to move it, or tap it. Drag the floor to look around.',buy:'Pick something, then tap where it goes.',copy:'Tap a thing to get another one like it.',sell:'Tap a thing to sell it.',dye:'Pick a colour, then tap a thing.',paint:'Pick a colour, then tap a room.',floor:'Pick a floor, then tap a room.',
   wall:'Drag along the floor to draw a wall.',half:'Drag along the floor to draw a half wall.',glass:'Drag along the floor to draw a glass wall.',rail:'Drag along the floor to draw a railing.',pull:'Drag an inside wall: the rooms on both sides follow.',gone:'Tap an inside wall to take it out.',room:'Drag a rectangle to make a room. It gets a door.',door:'Pick one, then tap a wall. Tap one already there to slide it or close it up.'};
 const CSS=`
 body.hbuild .hud:not(#side):not(#levels):not(#toast):not(.hbk),body.hbuild #dock,body.hbuild #bottomL,body.hbuild #callPill,body.hbuild #hhbar,body.hbuild #queue,body.hbuild #bJarvis{display:none!important}
@@ -34,7 +34,7 @@ body.hbuild .hud:not(#side):not(#levels):not(#toast):not(.hbk),body.hbuild #dock
 @media (max-width:560px){#htop .nm{display:none}#hbar .tl{min-width:56px}}`;
 export class HouseBuild{
   // h: {scene,camera,canvas,planeHit(px,py,y),rayAt(px,py),cam,P,sim,home() -> the home he's in,walls (WALLS),toast,busy(),onStart(),onStop(),shade (cutaway uniforms)}
-  constructor(h){this.h=h;this.on=false;this.tool='hand';this.held=null;this.wallK='draw';this.open='door';this.color=H.PAINTS[2];this.oneWall=false;this.floorK='oak';this.fine=false;this.past=[];this.next=[];this.catId='seats';this.q='';
+  constructor(h){this.h=h;this.on=false;this.tool='hand';this.held=null;this.wallK='draw';this.open='door';this.color=H.PAINTS[2];this.oneWall=false;this.floorK='oak';this.hue=DYES[8][0];this.fine=false;this.past=[];this.next=[];this.catId='seats';this.q='';
     const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);const mk=(id,html)=>{const d=document.createElement('div');d.id=id;d.className='hbk';d.innerHTML=html;document.body.appendChild(d);for(const e of ['pointerdown','wheel','touchstart'])d.addEventListener(e,v=>v.stopPropagation());return d;};
     this.top=mk('htop','<span><b>Build mode</b> <span class="nm"></span> · <span class="cash"></span></span><button data-done>Done</button>');this.top.querySelector('[data-done]').onclick=()=>this.stop();
     const b=this.bar=mk('hbar','<div class="say"></div><div class="cat"><div class="tabs"></div><div class="grid"></div></div><div class="row pick"></div><div class="row tools"></div>');this.el={say:b.querySelector('.say'),cat:b.querySelector('.cat'),tabs:b.querySelector('.tabs'),grid:b.querySelector('.grid'),pick:b.querySelector('.pick'),tools:b.querySelector('.tools')};
@@ -61,6 +61,7 @@ export class HouseBuild{
   options(){const R=this.el.pick;R.innerHTML='';const chip=(t,f,on,cls='chip')=>{const b=document.createElement('button');b.className=cls+(on?' on':'');b.innerHTML=t;b.onclick=f;R.append(b);return b;},again=f=>()=>{f();this.options();this.say();};
     if(this.held){chip(svg('rotl'),()=>this.turn(-1)).title='Turn left';chip(svg('rotr'),()=>this.turn(1)).title='Turn right';chip('✓ Place',()=>this.put());chip('✕ Cancel',()=>this.let());if(!this.held.fresh)chip('Sell '+$$(priceOf(this.held.p.key)*RESALE),()=>this.sellHeld());chip('Fine',again(()=>{this.fine=!this.fine;}),this.fine).title='Off the grid, turning 15° at a time';}
     else if(this.tool==='paint'){chip('Whole room',again(()=>this.oneWall=false),!this.oneWall);chip('One wall',again(()=>this.oneWall=true),this.oneWall);for(const c of H.PAINTS){const b=chip('',again(()=>this.color=c),this.color===c,'sw');b.style.backgroundColor=c;b.ariaLabel='Colour '+c;}}
+    else if(this.tool==='dye'){chip('Its own colour',again(()=>this.hue=null),!this.hue);for(const [c,n] of DYES){const b=chip('',again(()=>this.hue=c),this.hue===c,'sw');b.style.backgroundColor=c;b.title=b.ariaLabel=n;}}
     else if(this.tool==='floor')for(const [k,n] of H.FLOORS)chip(n,again(()=>this.floorK=k),this.floorK===k);
     else if(this.tool==='wall')for(const [k,n] of WALLK)chip(n,again(()=>{this.wallK=k;}),this.wallK===k);
     else if(this.tool==='door'){for(const o of H.OPENINGS)chip(`${o.name} · ${$$(o.price)}`,again(()=>{this.open=o.kind;this.sel=null;}),this.open===o.kind);if(this.sel){chip('◀ Slide',()=>this.slide(-.25));chip('Slide ▶',()=>this.slide(.25));chip('Close it up',()=>this.closeUp());}}
@@ -75,7 +76,7 @@ export class HouseBuild{
     if(!L.length)G.innerHTML='<b style="padding:14px">Nothing by that name.</b>';}
   // a new one in his hand, in the middle of what he's looking at
   fetch(key,like){const price=priceOf(key);if(this.cash()<price)return this.say(`That's ${$$(price)}. You have ${$$(this.cash())}`);this.let();const {cam}=this.h,x=cam.px-this.ox,z=cam.pz-this.oz,h=this.h.home().floors[this.fi].h;
-    const p={id:'n'+Date.now().toString(36)+(this.n=(this.n||0)+1),key,x,z,yaw:like?like.yaw:Math.round(cam.yaw/(PI/2))*(PI/2),y:H.kindOf(key)==='wall'?(like?like.y:H.hangY(key,h)):0,...(like&&like.fit?{fit:like.fit}:{})};this.hold(p,{fresh:true,cost:price,turned:!!like});if(this.tool==='buy')this.el.cat.style.display='none';}
+    const p={id:'n'+Date.now().toString(36)+(this.n=(this.n||0)+1),key,x,z,yaw:like?like.yaw:Math.round(cam.yaw/(PI/2))*(PI/2),y:H.kindOf(key)==='wall'?(like?like.y:H.hangY(key,h)):0,...(like&&like.fit?{fit:like.fit}:{}),...(like&&like.dye?{dye:like.dye}:{})};this.hold(p,{fresh:true,cost:price,turned:!!like});if(this.tool==='buy')this.el.cat.style.display='none';}
   // ---- holding a thing
   hold(p,o={}){const L=this.live,list=this.list,R=o.fresh?[]:H.riders(list,p);this.toldWhy='';this.held={p,from:o.fresh?null:p,riders:R,fresh:!!o.fresh,cost:o.cost||0,turned:!!o.turned,off:o.off||[0,0]};const q=o.fresh?this.fit(p.x,p.z):p;if(o.fresh){L.put(this.fi,q);this.held.p=q;}this.options();this.say();this.check();}
   rest(){const h=this.held,no=new Set([h.p.id,...h.riders.map(r=>r.id)]);return this.list.filter(q=>!no.has(q.id));}
@@ -83,7 +84,7 @@ export class HouseBuild{
   move(x,z){const h=this.held,q=this.fit(x+h.off[0],z+h.off[1]);if(q.x===h.p.x&&q.z===h.p.z&&q.yaw===h.p.yaw&&q.y===h.p.y&&q.floating===h.p.floating)return;h.p=q;this.live.move(this.fi,q);this.carry();this.check();}
   carry(){const h=this.held;h.now=h.riders.map(r=>H.carry(r,h.from,h.p));for(const r of h.now)this.live.move(this.fi,r);}
   turn(k){const h=this.held;if(!h)return;if(H.kindOf(h.p.key)==='wall')return this.say('It faces out from its wall');h.turned=true;const s=this.fine?PI/12:PI/4;h.p={...h.p,yaw:Math.round((h.p.yaw+(k>0?-s:s))/s)*s};delete h.p.wall;const q=H.settle(this.F,h.p,{grid:this.fine?.02:.25,list:this.rest(),reach:0});h.p=q;this.live.move(this.fi,q);this.carry();this.check();}
-  edits(){const h=this.held,b=this.live.fl[this.fi].base;let e=place1(this.live.e(this.fi),b,h.p);for(const r of h.now||[])e=place1(e,b,r);return e;}
+  edits(){const h=this.held,b=this.live.fl[this.fi].base;let e=place1(this.live.e(this.fi),b,h.p);for(const r of h.now||[])e=place1(e,b,r);if(h.fresh&&h.p.dye)e=dye1(e,h.p.id,h.p.dye);return e;}
   check(){const h=this.held,f=h.from;h.why=f&&f.x===h.p.x&&f.z===h.p.z&&f.yaw===h.p.yaw&&f.y===h.p.y?null:H.whyNot(this.F,this.rest(),h.p,{stairs:this.stairs})||(H.solid(h.p.key)?this.live.shut(this.fi,this.edits()):null);this.marks();const w=h.why||'';if(w!==this.toldWhy){this.toldWhy=w;this.say();if(w){this.el.say.textContent=w;this.el.say.classList.add('no');}}return h.why;}
   put(){const h=this.held;if(!h)return;if(h.why)return this.say(h.why);const e=this.edits();this.held=null;if(h.fresh||h.p.x!==h.from.x||h.p.z!==h.from.z||h.p.yaw!==h.from.yaw||h.p.y!==h.from.y)this.commit(e,h.cost,h.fresh?`${nameOf(h.p.key)} · ${$$(h.cost)}`:null);this.marks();this.options();this.say();if(this.tool==='buy')this.shop(),this.el.cat.style.display='flex';}
   // let go without placing: back where it was (or back to the shop)
@@ -91,7 +92,7 @@ export class HouseBuild{
   sellHeld(){const h=this.held;if(!h)return;this.let();if(!h.fresh)this.sell(h.from);}
   sell(p){const L=this.live,b=L.fl[this.fi].base,R=H.riders(this.list,p);let e=drop1(L.e(this.fi),b,p.id),got=priceOf(p.key)*RESALE;for(const r of R){e=drop1(e,b,r.id);got+=priceOf(r.key)*RESALE;}if(this.commit(e,-Math.round(got)))this.h.toast(`Sold: ${nameOf(p.key)}${R.length?' and what stood on it':''} · +${$$(got)}`,2000);this.options();this.say();}
   // ---- one change made: checked, paid for, kept for undo, saved
-  commit(e,cost=0,msg){const L=this.live,fi=this.fi;if(cost>0&&this.cash()<cost){this.say(`That's ${$$(cost)}. You have ${$$(this.cash())}`);return false;}const was=L.E,E=withFloor(was,fi,{move:null,gone:null,add:null,rooms:null,walls:null,...e});L.set(E);
+  commit(e,cost=0,msg){const L=this.live,fi=this.fi;if(cost>0&&this.cash()<cost){this.say(`That's ${$$(cost)}. You have ${$$(this.cash())}`);return false;}const was=L.E,E=withFloor(was,fi,{move:null,gone:null,add:null,dye:null,rooms:null,walls:null,...e});L.set(E);
     // walls: does everything still stand, and can everybody still get everywhere? If not, back to how it was
     this.past.push({E:was,cost,fi});if(this.past.length>80)this.past.shift();this.next=[];this.h.sim.pay(this.me(),-cost);L.save();if(msg)this.h.toast(msg,1800);this.marks();return true;}
   // a change to rooms or walls (o = what homeEdit gave back)
@@ -127,7 +128,7 @@ export class HouseBuild{
   end(x,z){const a=this.draw0,b=this.corner(x,z);if(this.tool==='room')return b;return Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1])?[b[0],a[1]]:[a[0],b[1]];}
   hover(px,py){if(!this.on||this.drag||!this.held)return;const q=this.at(px,py);if(q){this.held.off=[0,0];this.move(...q);}}
   tap(px,py){if(!this.on)return false;const q=this.at(px,py);if(this.held){if(q){this.held.off=[0,0];this.move(...q);if(!this.held.why)this.put();else this.say(this.held.why);}return true;}
-    if(this.tool==='hand'||this.tool==='copy'||this.tool==='sell'){const p=this.pick(px,py);if(!p){if(this.tool!=='hand')this.say();return true;}if(this.tool==='hand')this.hold(p);else if(this.tool==='sell')this.sell(p);else this.fetch(p.key,p);return true;}
+    if(this.tool==='hand'||this.tool==='copy'||this.tool==='sell'||this.tool==='dye'){const p=this.pick(px,py);if(!p){if(this.tool!=='hand')this.say();return true;}if(this.tool==='hand')this.hold(p);else if(this.tool==='sell')this.sell(p);else if(this.tool==='dye'){if((p.dye||null)!==this.hue)this.commit(dye1(this.live.e(this.fi),p.id,this.hue));this.say();}else this.fetch(p.key,p);return true;}
     if(!q)return true;const F=this.F,r=H.roomAt(F,...q);
     if(this.tool==='paint'){const o=H.paintWalls(F,...q,this.color,this.oneWall),m=r?((r.x1-r.x0)+(r.z1-r.z0))*2*F.h:0,c=Math.round((this.oneWall?m/4:m)*COST.paint);this.rebuild(o,o.why?0:c,o.why?null:`Painted · ${$$(c)}`);}
     else if(this.tool==='floor'){const o=H.layFloor(F,...q,this.floorK),c=r?Math.round((r.x1-r.x0)*(r.z1-r.z0)*COST.floor):0;this.rebuild(o,o.why?0:c,o.why?null:`New floor · ${$$(c)}`);}

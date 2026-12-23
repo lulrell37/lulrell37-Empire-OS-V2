@@ -703,10 +703,10 @@ Minutes later: "well we're here and you remember, so we need a way people can pu
 
 "i want the ability to go into build mode and edit the houses if that's not already a thing. Use sims 4 build mode as the reference."
 What exists: whole homes only, Suburbs only (`buildmode.js`: place / new look / bulldoze a lot). NOT there yet, and what this asks for:
-- [NOT STARTED] **Inside any home**: time stops, the camera goes free over the floor he picks, and he edits the house itself. Tools as Sims 4 has them:
+- [DONE 2026-12-23, not published] **Inside any home**: time stops, the camera goes free over the floor he picks, and he edits the house itself. Tools as Sims 4 has them:
   hand (pick up, move, turn in 45° / free, put back), catalogue by room and by kind with prices and search, eyedropper (copy), sledgehammer (sell),
   design (every finish of a piece), paint walls and floors (one wall, one room), undo / redo.
-- [NOT STARTED] **Walls and rooms**: draw a wall, draw a room and pull its sides, take a wall out, doors / arches / windows put into a wall and slid along it,
+- [PART DONE 2026-12-23: all but stairs, levels, roofs, terraces and pools] **Walls and rooms**: draw a wall, draw a room and pull its sides, take a wall out, doors / arches / windows put into a wall and slid along it,
   stairs, fences and rails, levels up and down, roofs over a new room, terraces and pools.
 - Rules: nothing may shut a doorway or leave a room nobody can reach (red outline and why); a moved bed still sleeps, a moved stove still cooks; saved per
   home in the game save; people walk by the new plan at once; works by touch, mouse and controller.

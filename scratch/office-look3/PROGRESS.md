@@ -518,7 +518,16 @@ beverly hills vibe. This is empire hills not the actual mountains"): `src/hillsA
 `test-tennis-game.mjs [pictures]`. The walking grid is 2 m squares: an opening in a fence needs a whole free square. Finger weights on both grips wait with the people models.
 **The hillside homes are DONE (2026-12-23):** `tools/city/hillhomes.py` (Mediterranean villa, white Georgian, glass house, each with a pool garden) on nine of the twelve lots in `hillsAround.js`
 (the rest keep Jackie's / Stephanie's shapes), joined by winding lanes (`LANES`, drawn in `horizon.js`). They are seen from the hills, not visited: no walking map or insides out there.
-**NEXT: the walls audit (below), then build mode, then the rest of the map.**
+**Build mode inside homes is DONE except the list at the end (2026-12-23, not pushed, not published).** The Build button inside the penthouse, Dion's, Stephanie's mansion, her lab, Jackie's or
+any neighbour's house: time stops, walls drop, free camera. Move / turn (45°, or 15° on Fine), catalogue (218 pieces, 13 kinds, search, prices, pictures), copy, sell (70% back), recolour, paint
+(room or one wall), floors, walls (solid, half, glass, railing), pull a side, take a wall out, draw a room, doors / arches / windows put in and slid, undo / redo; mouse, touch and controller. Red outline and
+the reason when something doesn't fit, shuts a doorway or cuts a room off. Paid in Empire City dollars (never `life.s.money`). Saved in `sim.s.homeEdit[key]` (neighbours `nb:<lot>`).
+Code: `src/homeEdit.js` (sums), `homeLive.js` (the 3D home), `houseBuild.js` (the screen), `homeShop.js` (catalogue), `dye.js` (recolour), `pieceSizes.js` (`gen-pieces.mjs`); catalogue pictures
+`bake-shop.mjs`, then `node add-models.mjs shop`. Checks: `test-home-edit.mjs`, `test-house-build.mjs`, `test-neighbors.mjs 0 0`; pictures `build-pics.mjs`. The venues and the garage can't be changed (it says so).
+**Not in yet:** stairs, adding or removing levels, roofs, terraces, pools. An inside sits in a finished outside (`fronts`, `hills`), so these need the outside to change with it.
+`test-life.mjs` often hits the memory guard on this machine (~1.48 GB free against 1.5); its last complete run failed only on the car check, since loosened (rolling stop; no free kerb). Once, right after the patrol,
+his walk to the coffee bar never started; the same walk from the same spot worked 4 of 4, so the cause is unknown (the test now taps again).
+**NEXT: the rest of the map** (then build mode's missing list, and the Wayne / chapel / keep insides below).
 **Dion's house is DONE inside and out (not pushed, not published):** plan `src/dionIn.js` (4 levels, 46 rooms), lot `src/hillsLayout.js`, in-game glue `src/dionHome.js` + `main.js`
 (`dionTick`, `dionAct`), butler `src/butler.js`, basketball `src/hoops.js` (sums) + `src/hoopsPlay.js` (played), robot shop `src/robots.js`, pieces `tools/interiors/dion.py`, shell and
 court `tools/city/hills.py`. Checks: `node check-pieces.mjs` (real sizes: nothing inside anything; the hall chandelier hangs in the two-storey well, that one line is right),
@@ -556,7 +565,7 @@ Skipped by him: a pie menu on every item.
    view); a few other hillside homes (only some); the country club (clubhouse at CL, golf course z 175-325, tennis);
    swimming as a real activity (pools + beach). Every house: modern open-plan living core, but bedrooms / baths / office /
    laundry / closets / garage are walled rooms with doors (REQUESTS 0b) — use `neighborPlans.js` + `interior.js`.
-   **Walls (he sees characters walk through them):** audit 2026-12-22: office personas walk straight when no path
+   **Walls (he sees characters walk through them):** (most of this fixed 2026-12-22/23; still open: Wayne, chapel and keep insides) audit 2026-12-22: office personas walk straight when no path
    (`main.js:403` goTo fallback), followers cut corners (`followStep` `main.js:424`), patrol Batman slides (`lifeplay.js:263`),
    drag over walls (`main.js:923`), Wayne / mansion / chapel / keep interiors on the 2 m `world.nav`. Open-box interiors to
    redo with real rooms: Dion's house (suburbs), Wayne Manor, the mansion, the lab (5 doorless halls), chapel, the keep.

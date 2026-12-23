@@ -42,7 +42,8 @@ function solids(W,I){const ops=(W.open||[]).filter(walkable).map(o=>[o.at-opW(o)
 // ---- the furniture as it stands now: the plan's own pieces with his changes on them
 export function pieces(base,e){const out=[],mv=e&&e.move||{},gone=new Set(e&&e.gone||[]);
   for(const b of base){if(gone.has(b.id))continue;const m=mv[b.id];out.push(m?{...b,x:m[0],z:m[1],yaw:m[2],y:m[3]}:b);}
-  for(const a of e&&e.add||[])out.push(a);return out;}
+  for(const a of e&&e.add||[])out.push(a);
+  const D=e&&e.dye;return D?out.map(p=>D[p.id]?{...p,dye:D[p.id]}:p):out;}   // dye: {id:'#colour'} (dye.js)
 const span=p=>{const h=sizeOf(p.key,p.fit)[1];return [p.y||0,(p.y||0)+h];};
 // what a small thing would stand on at this spot: the highest top under it (a table, a counter), or the floor
 export function surfaceAt(list,x,z,not){let y=0,on=null;for(const p of list){if(p===not||p.id===not||kindOf(p.key)!=='floor'||p.y>.05)continue;const c=shopItem(p.key);if(isSeat(p.key)||c&&(c.cat==='seats'||c.cat==='beds'&&!/night|nstand|dresser|commode/.test(p.key)))continue;

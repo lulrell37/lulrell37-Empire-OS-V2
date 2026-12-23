@@ -21,7 +21,7 @@ export class HomeLive{
   pieces(fi,e=this.e(fi)){return H.pieces(this.fl[fi].base,e);}
   plan2(fi,e=this.e(fi)){const L=this.fl[fi];return {rooms:e.rooms||L.rooms0,walls:e.walls||L.walls0,h:this.home.floors[fi].h};}
   // ---- furniture in the room
-  put(fi,p){const {home}=this,f=home.floors[fi],R=this.fl[fi].recs;let rec=null;const drop=scope(()=>{rec=stand(f.furniture,p.key,home.ox+p.x,f.y+p.y,home.oz+p.z,p.yaw,p.fit);});R.set(p.id,{rec,drop,p});return rec;}
+  put(fi,p){const {home}=this,f=home.floors[fi],R=this.fl[fi].recs;let rec=null;const drop=scope(()=>{rec=stand(f.furniture,p.key,home.ox+p.x,f.y+p.y,home.oz+p.z,p.yaw,p.fit);});if(p.dye)rec.dye(p.dye);R.set(p.id,{rec,drop,p});return rec;}
   move(fi,p){const r=this.fl[fi].recs.get(p.id);if(!r)return;r.p=p;r.rec.move(this.home.ox+p.x,this.home.floors[fi].y+p.y,this.home.oz+p.z,p.yaw);}
   take(fi,id){const R=this.fl[fi].recs,r=R.get(id);if(!r)return;R.delete(id);r.drop();r.rec.remove();}
   fill(fi){const L=this.fl[fi];if(!L.in){L.in=true;for(const p of this.pieces(fi))this.put(fi,p);}return()=>{L.in=false;for(const r of L.recs.values())r.drop();L.recs.clear();};}   // the home's own builder clears the group
@@ -30,7 +30,7 @@ export class HomeLive{
   apply(fi,first){const L=this.fl[fi],e=this.e(fi),f=this.home.floors[fi],want=e.rooms?JSON.stringify([e.rooms,e.walls]):null;
     if(want!==L.drawn){L.drawn=want;const F=this.plan2(fi);this.home.redraw(fi,{rooms:F.rooms,walls:F.walls});if(L.photos)L.photos();L.photos=scope(()=>register(f.group));}
     const now=this.pieces(fi);if(L.in){const at=new Map(now.map(p=>[p.id,p]));for(const id of [...L.recs.keys()])if(!at.has(id))this.take(fi,id);
-      for(const p of now){const r=L.recs.get(p.id);if(!r)this.put(fi,p);else this.move(fi,p);}}
+      for(const p of now){const r=L.recs.get(p.id);if(!r)this.put(fi,p);else{this.move(fi,p);r.rec.dye(p.dye);}}}
     f.nav.walk.set(this.walk(fi,e,f.bare));this.useSpots(fi,now);if(!first)this.home.refresh();}
   walk(fi,e,shell){const L=this.fl[fi];return H.walkMap(L.G,{shell0:L.shell0,full0:L.full0,shell},L.base,this.pieces(fi,e));}
   // ---- the places things are used from. where(): each one's {id,name,x,z,go,box} in plan metres with these pieces, or gone
@@ -54,4 +54,6 @@ export class HomeLive{
 export function withFloor(E,fi,ch){const n=clone(E),f={...(n.floors[fi]||{}),...clone(ch)};for(const k in f)if(f[k]==null||Array.isArray(f[k])&&!f[k].length||!Array.isArray(f[k])&&typeof f[k]==='object'&&!Object.keys(f[k]).length)delete f[k];if(Object.keys(f).length)n.floors[fi]=f;else delete n.floors[fi];return n;}
 export function place1(e,base,p){const r=v=>Math.round(v*1000)/1000,b=base.find(q=>q.id===p.id);if(b){const m={...(e.move||{})};if(b.x===p.x&&b.z===p.z&&b.yaw===p.yaw&&b.y===p.y)delete m[p.id];else m[p.id]=[r(p.x),r(p.z),r(p.yaw),r(p.y)];return {...e,move:m,gone:(e.gone||[]).filter(i=>i!==p.id)};}
   const a=(e.add||[]).filter(q=>q.id!==p.id);a.push({id:p.id,key:p.key,x:r(p.x),z:r(p.z),yaw:r(p.yaw),y:r(p.y),...(p.fit?{fit:p.fit}:{})});return {...e,add:a};}
-export function drop1(e,base,id){const m={...(e.move||{})};delete m[id];return base.some(b=>b.id===id)?{...e,move:m,gone:[...(e.gone||[]).filter(i=>i!==id),id]}:{...e,add:(e.add||[]).filter(q=>q.id!==id)};}
+// a piece in another colour (null = its own)
+export function dye1(e,id,hex){const d={...(e.dye||{})};if(hex)d[id]=hex;else delete d[id];return {...e,dye:d};}
+export function drop1(e,base,id){if(e.dye&&e.dye[id])e=dye1(e,id,null);const m={...(e.move||{})};delete m[id];return base.some(b=>b.id===id)?{...e,move:m,gone:[...(e.gone||[]).filter(i=>i!==id),id]}:{...e,add:(e.add||[]).filter(q=>q.id!==id)};}
