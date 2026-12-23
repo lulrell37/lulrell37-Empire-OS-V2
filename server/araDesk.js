@@ -69,9 +69,10 @@ function frontDeskBlock(onJob, now = Date.now()) {
 // What counts as doing, not talking.
 const DOING = new Set(['RELAY_TO', 'BROWSE', 'DEEP_RESEARCH', 'TRANSCRIBE', 'CLIP_SCAN', 'RAW_EDIT', 'STYLE_LEARN', 'NEWS_NOW', 'BREAKING_NOW', 'WOKE_READ', 'THEORY_NOW', 'TALON_RUN', 'TALON_UPDATE', 'STOCK_DESK', 'MORNING_BRIEF', 'MONDAY_SCRIPTS', 'DELEGATE', 'PROJECT_START', 'SITE_LOGIN', 'ARTWORK', 'DESIGN', 'PRINTIFY_PRODUCT', 'PRINTIFY_SAMPLES', 'PRINTIFY_MOCKUPS']);
 const FREE = new Set(['TOOLS', 'ARA_TASK_NOTE', 'STOP_JOBS', 'JOBS']); // opening a tool list or steering work isn't a round of work
+const LIGHT = /^(?:QUIZ|LESSON|COURSE|ROADMAP|SPELLING)_/; // S.T.E.P.H.A.N.I.E. grading or keeping her place is talking, not work
 // names: the tags of this round; round: how many rounds of lookups this turn has had, this one included.
 function needsDoing(names, round = 1) {
-  const real = names.filter((n) => !FREE.has(n));
+  const real = names.filter((n) => !FREE.has(n) && !LIGHT.test(n));
   if (!real.length) return false;
   return real.some((n) => DOING.has(n)) || real.filter((n) => n === 'SEARCH_WEB').length > 1 || real.length > 3 || round > 1;
 }
@@ -130,6 +131,13 @@ async function converse({ text, turn, late, doingNow = false, savedAsk = false }
   return { text: said, spoken: said, footer: '', confirms: [], media: [], passed: id };
 }
 
+// Every other persona, the same thing he sees with her (owner, 2026-12-23: "just reuse for all personas"): the moment it's real work
+// they say "I'm on it" and the bar is in their chat; the answer comes when it's done. One thing at a time, in their own queue.
+function held({ say, turn }) {
+  let said = '';
+  return turn({ onDoing: () => { if (said) return null; said = onIt(); Promise.resolve().then(() => say(said)).catch((e) => console.error(`ara desk failed: saying "on it": ${e.message}`)); return { said, id: 0 }; } });
+}
+
 // [ARA_TASK_NOTE: number | what he said]: his own words go to the work that is running.
 function note(arg, asked) {
   const t = /^\s*#?(\d+)?\s*\|?\s*([\s\S]*)$/.exec(String(arg || '')) || [];
@@ -173,4 +181,4 @@ async function sheBuilds(asked) {
 // Her tag names → workers.tag with owner 'ara'.
 const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
-module.exports = { did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };
+module.exports = { held, LIGHT, did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };

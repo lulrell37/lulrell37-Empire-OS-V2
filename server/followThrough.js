@@ -124,7 +124,7 @@ const ASK_ROUND = (said) => `[Your reply asks Mr. Burrus: "${said}". His rule (e
 // turn, never from a follow-up itself (no loops), at most FOLLOW_MAX (3) pending.
 const pending = new Map();
 const FOLLOW_MAX = 8;
-const DELAY_MS = () => (Number(process.env.FOLLOW_UP_DELAY_S) || 120) * 1000;
+const DELAY_MS = () => (Number(process.env.FOLLOW_UP_DELAY_S) || 5) * 1000;
 const FOLLOW_PREFIX = '[SENT ON YOUR OWN — a follow-up you promised him';
 // He wrote to S.T.E.P.H.A.N.I.E. again: that turn answers him, so what she promised before it is not sent on top (owner, 2026-12-22:
 // "Correction, Mr. Burrus…" and "Quick clarification…" landed in the middle of what he had already moved on from).
@@ -143,12 +143,10 @@ const heardSince = (persona, at) => (heardAt.get(persona) || 0) >= at;
 const QUIET = /^\W*NOTHING\W*$/i;
 const IDLE_MAX_MS = 30 * 60e3; // a hung turn can't hold a follow-up for ever (araDesk drops one after 30 min too)
 const isBusy = (persona) => persona === 'ara' && !!require('./araDesk').current();
-// What he sees when an answer is really coming back by itself, and how it opens when it lands.
-const backLine = (now = Date.now()) => `⏳ **I'm not done with this. I'm coming back to you by about ${new Date(now + DELAY_MS() + 3 * 60000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })}. You don't have to do anything.**`;
-function backOn(text) {
-  const m = /He asked: "([\s\S]*?)"\. (?:His words there|Come back to him)/.exec(String(text || '')), q = m ? String(require('./ownerWords').own(m[1]) || '').replace(/\s+/g, ' ').trim() : '';
-  return `↩️ **Back on${q ? `:** "${q.length > 90 ? `${q.slice(0, 90).replace(/\s+\S*$/, '')}…` : q}"` : ' what I owed you**'}`;
-}
+// "I don't understand the coming back to you. I just want to see something, like a progress bar. Ara does it correctly already" (owner,
+// 2026-12-23): her promise is taken out, she says "I'm on it", and the work starts right then with its bar in the chat (personaBoards).
+const onItNow = (reply, said) => { const r = dropSide(String(reply || ''), said).trim(), w = require('./araDesk').onIt(); return r ? `${r}\n\n${w}` : w; };
+const askedIn = (text) => { const m = /He asked: "([\s\S]*?)"\. (?:His words there|Come back to him)/.exec(String(text || '')); return m ? String(require('./ownerWords').own(m[1]) || '').replace(/\s+/g, ' ').trim() : ''; };
 async function untilFree(persona, { busy = isBusy, stepMs = 5000, maxMs = IDLE_MAX_MS } = {}) {
   const t0 = Date.now();
   while (busy(persona) && Date.now() - t0 < maxMs) await new Promise((r) => { const t = setTimeout(r, stepMs); if (t.unref) t.unref(); });
@@ -175,7 +173,7 @@ function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELA
   const t = setTimeout(() => {
     pending.delete(key);
     const go = run || ((p, m) => require('./routes/telegram').personaOutOfBand(p, m));
-    untilFree(persona, wait).then(() => go(persona, persona === 'ara' && heardSince(persona, asked) ? `${text}${SINCE()}` : text)).catch((e) => console.error(`follow through failed: ${persona}: ${e.message}`));
+    untilFree(persona, wait).then(() => go(persona, heardSince(persona, asked) ? `${text}${SINCE()}` : text)).catch((e) => console.error(`follow through failed: ${persona}: ${e.message}`));
   }, delayMs);
   if (t.unref) t.unref();
   pending.set(key, t);
@@ -465,4 +463,4 @@ const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so 
 
 // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
 const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
-module.exports = { backLine, backOn, heard, heardSince, untilFree, SINCE, QUIET, dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };
+module.exports = { onItNow, askedIn, heard, heardSince, untilFree, SINCE, QUIET, dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };

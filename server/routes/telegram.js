@@ -338,7 +338,7 @@ async function handleMessages(personaId, bot, msgs) {
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
     // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
-    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver) });
+    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver), say: (t) => sendTurnResult(personaId, bot, chatId, { text: t, spoken: t, footer: '', confirms: [], media: [] }, text, deliver) });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {
@@ -353,11 +353,13 @@ async function handleMessages(personaId, bot, msgs) {
 // it" while that same turn finishes in the background; `late` sends its answer. No time limit. Every other persona (and A.R.A. in
 // the group chat) keeps the one-turn-at-a-time queue.
 let turnFn = runPersonaTurn; // tests swap it
-async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, late = async () => {} }) {
+async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, late = async () => {}, say = null }) {
   const AD = require('../araDesk');
   if (personaId !== 'ara' || inGroupChat || !AD.enabled()) {
     if (personaId === 'stephanie' && !inGroupChat) require('../followThrough').dropFollowUps(personaId);
-    return require('../turnQueue').serialize(personaId, async () => turnFn(personaId, text, deliver, { group: inGroupChat, voice }));
+    if (!inGroupChat) require('../followThrough').heard(personaId);
+    const run = (o = {}) => turnFn(personaId, text, deliver, { group: inGroupChat, voice, ...o });
+    return require('../turnQueue').serialize(personaId, async () => (say && !inGroupChat && personaId !== 'ara' ? AD.held({ say, turn: run }) : run()));
   }
   return AD.converse({ text, late, turn: (o) => turnFn(personaId, text, deliver, { group: false, voice, ...o }) });
 }
@@ -452,8 +454,8 @@ async function personaOutOfBand(personaId, text, { quiet: silentOn = null } = {}
   let began = Date.now(), result = await turnFn(personaId, text, deliver, { quiet });
   if (silent(result)) return true;
   // He wrote while it ran: that answer comes first, then this one is looked at again in its light.
-  for (let n = 0; n < 2 && follow && personaId === 'ara' && result && !(result.media || []).length && !(result.confirms || []).length && ft.heardSince('ara', began); n++) {
-    await ft.untilFree('ara');
+  for (let n = 0; n < 2 && follow && result && !(result.media || []).length && !(result.confirms || []).length && ft.heardSince(personaId, began); n++) {
+    await ft.untilFree(personaId);
     began = Date.now();
     result = await turnFn(personaId, `${text}${ft.SINCE(result.text)}`, deliver, { quiet });
     if (silent(result)) return true;
@@ -464,7 +466,6 @@ async function personaOutOfBand(personaId, text, { quiet: silentOn = null } = {}
     if (silent(result)) return true;
     if (result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) { console.error(`follow through failed: ${personaId}: came back twice with nothing ("${String(result.text || '').slice(0, 80)}"), not sent`); return false; }
   }
-  if (follow && result && result.text) result = { ...result, text: `${ft.backOn(text)}\n\n${result.text}` };
   await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   return true;
 }

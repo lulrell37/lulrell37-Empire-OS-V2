@@ -153,7 +153,7 @@ function ROUND(v) {
 const REWRITE = (v, rec, again = false) => `[What you asked for has now run, and the reply you drafted doesn't match it. ${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}\n\nWHAT REALLY HAPPENED:\n${cut(rec, 5000)}\n\nWrite your reply to him again so every word is true: what went through, what didn't and the real reason the record shows (which service, what it said), never an excuse or a guess.${again ? ' You will try it again by yourself in about 2 minutes and come back to him: say that.' : ' Do not promise a retry.'} Same voice, short. No tags. ${HUSH}]`;
 
 const GOING = 'What I just had was not confirmed, so I took it out.';
-const AGAIN = "I'm going at it again now and I'll come back to you in a couple of minutes.";
+const AGAIN = "I'm on it again right now.";
 // The last resort, no AI: the sentence that isn't true comes out and the plain truth goes in. Nothing false is left, ever.
 function strip(reply, v, again = false) {
   const truth = `${v.truth || (v.guessed ? GOING : 'That has not been done yet.')}${again ? ` ${AGAIN}` : ''}`;

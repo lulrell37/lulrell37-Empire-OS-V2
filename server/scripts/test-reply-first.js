@@ -16,8 +16,20 @@ const S = require('../claudeSource'), C = require('../claudeSub');
   let r = await Q.tick({ now: new Date(at('12:00')) }); assert(/30 minutes ago/.test(r.skipped), JSON.stringify(r));
   r = await Q.tick({ now: new Date(at('13:00')) }).catch((e) => ({ err: e.message })); assert(!/minutes ago; he wants/.test(r.skipped || ''), JSON.stringify(r));
   console.log('ok: every hour means an hour after the last one');
-  const F = require('../followThrough'); assert(/coming back to you by about 12:07 PM/.test(F.backLine(at('12:02')))); let went = '';
+  // The work starts right away and says so; nobody reads "I'll come back to you" (his words, 2026-12-23).
+  const F = require('../followThrough'); let went = ''; const promise = "Let me check it properly and I'll come back to you in a couple minutes.";
+  const out = F.onItNow(`The last set went out at 11:30 AM. ${promise}`, promise); assert(/^The last set went out at 11:30 AM\.\n\n(?:I'm on it|On it|Working on it|Doing it now)/.test(out) && !/come back|coming back/.test(out), out);
+  assert(/^(?:I'm on it|On it|Working on it|Doing it now)/.test(F.onItNow(promise, promise)));
   F.scheduleFollowUp('stephanie', 'Let me check it properly', '[HE IS REPLYING TO YOUR MESSAGE from Wed: "x". What he says next is about THAT message, not whatever came in after it.]\nStephanie, why did you just send me this?', { delayMs: 1, wait: { maxMs: 0 }, run: async (p, m) => { went = m; } });
-  await new Promise((q) => setTimeout(q, 60)); assert(/^↩️ \*\*Back on:\*\* ".*why did you just send me this\?"$/.test(F.backOn(went)), F.backOn(went));
-  console.log('ok: he is told she is coming back, and the answer says what it is about'); process.exit(0);
+  await new Promise((q) => setTimeout(q, 60)); assert.strictEqual(F.askedIn(went), 'Stephanie, why did you just send me this?');
+  // Every persona: "I'm on it" once, the moment it's work, then the answer.
+  const A = require('../araDesk'), said = []; const r2_ = await A.held({ say: (t) => said.push(t), turn: async ({ onDoing }) => { const a = onDoing(), b = onDoing(); assert(a.said && b === null); return { text: 'answer' }; } });
+  await new Promise((q) => setTimeout(q, 5)); assert.strictEqual(said.length, 1); assert.strictEqual(r2_.text, 'answer');
+  assert(!A.needsDoing(['QUIZ_SCORE', 'LESSON_POS', 'LESSON_DONE', 'COURSE_STATUS'], 1), 'grading a drill is talking'); assert(A.needsDoing(['RELAY_TO'], 1));
+  // Through Telegram's own path, for a persona that isn't her.
+  const TG = require('../routes/telegram'); let opts = null; const says = [];
+  TG._setTurnFn(async (p, t, d, o) => { opts = o; o.onDoing && o.onDoing(); return { text: 'done' }; });
+  await TG._araAwareTurn('stephanie', 'find me a book', () => {}, { say: (t) => says.push(t) }); await new Promise((q) => setTimeout(q, 5)); assert.strictEqual(says.length, 1);
+  await TG._araAwareTurn('stephanie', 'find me a book', () => {}, { inGroupChat: true, say: (t) => says.push(t) }); assert(!opts.onDoing); TG._setTurnFn(null);
+  console.log('ok: "I\'m on it" and the bar for every persona, no "coming back"'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
