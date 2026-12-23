@@ -14,7 +14,7 @@ import {
   rng, canvasTex, rect, chamfer, notched, offset, xform, bounds, area, prism, band, cornice, cap, loft, hipRoof, gableRoof,
   gableWall, profileX, profileZ, archHole, member, turned, flutedShaft, crown, Kit,
 } from './tourkit.js';
-import { PITCH, N, ROADS, SIDEWALK, blockRect, materials, signMaterial, panel, coastline, tree, lamp, car, fillBlock } from './tourcity.js';
+import { PITCH, N, ROADS, SIDEWALK, blockRect, materials, signMaterial, panel, coastline, tree, lamp, car, building, lots, fillBlock } from './tourcity.js';
 
 const GOLD = 0xd4af37;
 
@@ -32,7 +32,6 @@ export const PLACES = [
   { id: 'motivation', name: 'Motivation', href: 'motivation.html', line: 'Fuel for the grind.' },
   { id: 'blueprint', name: 'Blueprint', href: 'blueprint.html', line: 'The Blueprint.' },
   { id: 'networking', name: 'Networking', href: 'networking.html', line: 'The networking center.' },
-  { id: 'deals', name: 'Deals', href: 'deals.html', line: 'Current deals.' },
 ];
 
 // Where each one stands: its block, the street it fronts ('n' 's' 'e' 'w') and how far along it.
@@ -49,8 +48,11 @@ const SITES = {
   motivation: { block: [0, 2], at: [0, 160], rot: 0 },
   blueprint: { block: [2, -1], face: 's', along: -12 },
   networking: { block: [0, -1], face: 's', along: 0 },
-  deals: { block: [1, 1], face: 'w', along: 0 },
 };
+// An ordinary quarter of houses and shops between the pool and the Gym (owner, 2026-12-23: the place that stood here
+// is gone). It is low, so the Tower and Invest behind it stay in full view, and it has its own dice: every other block is
+// built exactly as before.
+const QUARTER = { block: [1, 1], seed: 11 };
 // What kind of ground each special block has (everything else is city blocks of buildings).
 const GROUND = { '0,0': 'plaza', '0,1': 'mall', '0,2': 'square', '-2,-1': 'park', '-1,-1': 'green', '-1,0': 'green' };
 
@@ -404,31 +406,6 @@ function build(id, k) {
       for (const y of [base + H * 0.4, base + H * 0.75, base + H, base + H + 10]) k.add('redLight', loft(oct(0.32, 0, 0), oct(0.06, 0, 0), y, y + 0.8)).blink = true;
       return { foot: P, top: 112, front: 12.4, labelTop: 75 };
     }
-    case 'deals': { // a covered market hall: brick arcade, raised clerestory roof, market stalls on the pavement
-      const P = rect(48, 32);
-      k.add(['roofDeck', 'f_shop'], prism(P, 4.8, G));
-      k.add(['roofDeck', 'f_brick'], prism(P, 4.4, G + 4.8));
-      k.add('stone', band(offset(P, 0.5), P, 0.6, G + 9.2));
-      const Y = G + 9.8;
-      for (const s of [-1, 1]) {
-        k.add('slate', profileX([[16.6 * s, 0], [7.4 * s, 3.7], [7.4 * s, 4.1], [16.6 * s, 0.4]], 48.8, -24.4, Y));
-        k.add('windowGlow', profileX([[7.6 * s, 3.6], [7.3 * s, 3.6], [7.3 * s, 6.6], [7.6 * s, 6.6]], 48, -24, Y));
-      }
-      k.add('metal', profileX([[-8.2, 6.4], [0, 9.6], [8.2, 6.4], [8.2, 6.8], [0, 10.0], [-8.2, 6.8]], 49, -24.5, Y));
-      for (const s of [-1, 1]) {
-        const end = [[-16, 0], [16, 0], [16, 0.4], [7.5, 3.9], [7.5, 6.8], [0, 9.8], [-7.5, 6.8], [-7.5, 3.9], [-16, 0.4]];
-        k.add('stone', profileX(end, 0.6, s > 0 ? 23.6 : -24.2, Y, 0, [archHole(0, 0.9, 11, 5.5, 'round')]));
-        k.add('windowGlow', profileX(archPts(0, 0.9, 11.2, 5.6, 'round'), 0.1, s > 0 ? 23.5 : -23.6, Y));
-      }
-      sign(k, 'Deals', 10, 1.8, 0, G + 6.8, 16.12);
-      for (let i = 0; i < 4; i++) { // stalls on the pavement in front
-        const x = -16.5 + i * 11, key = ['canvasRed', 'canvasGreen', 'canvasGold', 'canvasRed'][i];
-        k.add(['trim', 'trim'], prism(chamfer(4.4, 1.4, 0.1, x, 18.6), 1.0, G));
-        for (const [px, pz] of [[-2.2, 17.6], [2.2, 17.6], [-2.2, 20], [2.2, 20]]) k.add('iron', member([x + px, G, pz], [x + px, G + 2.7, pz], 0.12));
-        const c = hipRoof(5, 3, 1.0, G + 2.6, 0.3, x, 18.8); k.add(key, c);
-      }
-      return { foot: rect(48, 32), top: 26, front: 21 };
-    }
   }
   return { foot: rect(10, 10), top: 10 };
 }
@@ -601,6 +578,13 @@ function park(k, b, inner, r) {
   }
   for (const [x, z] of [[ib.x0 + 12, ib.z0 + 9], [b.cx + 12, b.cz - 15], [ib.x1 - 10, ib.z1 - 12]]) lamp(k, x, z, r() * 6, 0.2);
 }
+// The quarter: shops on its four corners, terraces and small flats between them round a planted court.
+function quarter(k, b, r) {
+  const court = rect(b.x1 - b.x0 - SIDEWALK * 2 - 28, b.z1 - b.z0 - SIDEWALK * 2 - 28, b.cx, b.cz), cb = bounds(court);
+  k.add(['grass', 'stone'], prism(court, 0.1, 0.18));
+  for (let i = 0; i < 6; i++) tree(k, cb.x0 + 4 + r() * (cb.x1 - cb.x0 - 8), cb.z0 + 4 + r() * (cb.z1 - cb.z0 - 8), r, 'broad', 0.28);
+  for (const lot of lots(b, r, 13)) building(k, lot, lot.corner === undefined ? (r() < 0.7 ? r.range(11, 14) : r.range(17, 19)) : r.range(17, 21), r);
+}
 // A lawn for a building that stands back in its own grounds, with trees about it.
 function greenBlock(k, b, inner, r, reserved) {
   k.add(['grass', 'concrete'], prism(inner, 0.2, 0));
@@ -673,8 +657,10 @@ export async function start({ canvas, labels, onError, spread, go = (href) => { 
     fronts.push(worldBox(info.foot, site, 6));
     built.push({ p, k, info, site });
   }
+  reserved.push(blockRect(...QUARTER.block));
   const city = new Kit(M);
   for (const step of layGround(city, M, r, reserved, fronts)) await breathe(step);
+  quarter(city, blockRect(...QUARTER.block), rng(QUARTER.seed));
   await breathe();
   const cityGroup = new THREE.Group();
   for (const m of city.eachMesh()) { cityGroup.add(m); await breathe(); }

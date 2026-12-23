@@ -30,6 +30,7 @@ body.open .top nav { display: flex; }
 /* Every page, one look (job #527, owner 2026-12-22): each section is one full-width band with the same red glow at its top and a white
    bar between it and the next. Nothing on a page is placed by hand (only the names on the gym picture, .gymspot): text and pictures
    follow each other, so nothing can land on anything at any width. A band that belongs to the one above it: class "join". */
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; } main { flex: 1 0 auto; display: flex; flex-direction: column; } main > section:last-child { flex: 1 0 auto; } /* a short page still ends in its footer at the bottom of the screen */
 main > section { position: relative; box-sizing: border-box; padding: clamp(44px, 6vw, 88px) max(20px, calc((100% - 1120px) / 2)); text-align: center; color: #fff; background: var(--glow); }
 main > section + section { border-top: 4px solid #fff; }
 main > section.join { border-top: 0; padding-top: 0; background: none; }

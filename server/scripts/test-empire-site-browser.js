@@ -10,15 +10,7 @@ if (!chrome) { console.log('no Chrome on this machine'); process.exit(77); }
 const WebSocket = require('ws'), express = require('express'), N = require('../newsletter'), site = require('../routes/empireSite');
 let answer = null; N.subscribe = async (e) => { if (answer === 'down') throw new Error('test: down'); return { email: e, token: 'a'.repeat(40), isNew: false }; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// Every line of text and every picture in the page's own part: which ones sit on each other, leave the screen or get cut off (job #522).
-const CLASHES = `const out=[], B=[]; scrollTo(0,0); const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
-  for(let n;(n=w.nextNode());){ if(!n.data.trim()||!n.parentElement.getClientRects().length) continue; const r=document.createRange(); r.selectNodeContents(n); const lines=[]; for(const q of r.getClientRects()){ const l=lines[lines.length-1]; if(l&&Math.abs(l.top-q.top)<2) l.right=Math.max(l.right,q.right); else if(q.width>1) lines.push({left:q.left,right:q.right,top:q.top,h:q.height}); }
-    for(const l of lines){ const b={what:n.data.trim().slice(0,30),l:l.left,r:l.right,t:l.top+l.h*.2,b:l.top+l.h*.8,n}; B.push(b); if(b.l<-1||b.r>document.documentElement.clientWidth+1) out.push(b.what+' leaves the screen');
-      for(let p=n.parentElement;p&&p.tagName!=='BODY';p=p.parentElement){ const c=getComputedStyle(p), q=p.getBoundingClientRect(), box=c.overflow!=='visible'||c.borderTopWidth!=='0px'||p.matches('.cta,.door,.dream,.idea'); if(box&&(b.l<q.left-1||b.r>q.right+1||b.t<q.top-1||b.b>q.bottom+1)) out.push(b.what+' is outside its box'); } } }
-  for(const i of document.querySelectorAll('main img')){ const q=i.getBoundingClientRect(); if(q.width) B.push({what:'picture '+i.getAttribute('src'),l:q.left,r:q.right,t:q.top,b:q.bottom}); }
-  for(const e of document.querySelectorAll('main .cta, main .idea input:not(.hp):not([type=hidden]), main .idea textarea, main .idea button')){ const q=e.getBoundingClientRect(); B.push({what:'button '+e.textContent,l:q.left,r:q.right,t:q.top,b:q.bottom,e}); }
-  for(let i=0;i<B.length;i++) for(let j=i+1;j<B.length;j++){ const a=B[i],b=B[j]; if((b.e&&a.n&&b.e.contains(a.n))||(a.e&&b.n&&a.e.contains(b.n))) continue; if(Math.min(a.r,b.r)-Math.max(a.l,b.l)>1&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>1) out.push(a.what+' x '+b.what); }
-  if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1) out.push('the page scrolls sideways'); return [B.length,out]`;
+const { CLASHES } = require('./empire-site-look');
 const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`waited ${ms} ms for: ${what}`); await wait(60); } };
 (async () => {
   try { await site.ensureMedia('VAHEPYT6tjw.mp4'); } catch (e) { console.log(`the site's media can't be fetched here (${e.message})`); process.exit(77); }
@@ -66,9 +58,9 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       }
       await g.go('church.html'); await g.tapOn('.burger');
       assert.deepStrictEqual(await g.run(`return [...document.querySelectorAll('#topmenu > *')].filter(e=>e.getBoundingClientRect().height>0).map(e=>e.textContent)`), ['Home', 'Map'], `${where}: the menu is Home and Map`);
-      await g.tap(w / 2, h - 60); assert.ok(!await g.run(`return document.body.classList.contains('open')`), `${where}: a tap elsewhere closes it`);
+      await g.tap(5, h - 60); assert.ok(!await g.run(`return document.body.classList.contains('open')`), `${where}: a tap elsewhere closes it`);
       // Map in the menu, from another page: the map is open, picture and links there before any 3D
-      const mapUp = () => g.run(`const d=document.getElementById('tourdlg'); if(!d||!d.open) return false; const L=[...d.querySelectorAll('.tlabel')].filter(e=>e.getBoundingClientRect().width>0); return L.length===13 && !/building the|loading|please wait/i.test(d.innerText)`).catch(() => false);
+      const mapUp = () => g.run(`const d=document.getElementById('tourdlg'); if(!d||!d.open) return false; const L=[...d.querySelectorAll('.tlabel')].filter(e=>e.getBoundingClientRect().width>0); return L.length===12 && !/building the|loading|please wait/i.test(d.innerText)`).catch(() => false);
       await g.tapOn('.burger'); await g.tapOn('#topmenu a[href="./#tour"]'); await until(mapUp, 6000, 'the map from the menu');
       // a tap on the building itself, in the picture, goes there at once: no waiting for the 3D
       if (await g.run(`return !document.getElementById('tourdlg').classList.contains('ready')`)) {
@@ -104,7 +96,7 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       }
       await g.size(w, h);
       // Empire HQ, Empire Digital, Miscellaneous: nothing on anything else at any width, no video, every button works, the yellow is readable
-      for (const f of ['empire-hq.html', 'empire-digital.html', 'miscellaneous.html', 'opportunity.html']) {
+      for (const f of ['empire-hq.html', 'empire-digital.html', 'miscellaneous.html', 'opportunity.html']) { // the other pages: test-empire-site-layout.js
         await g.go(f); await g.run(`for(const i of document.images) i.loading='eager'; await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))`);
         for (const W of w < 700 ? [320, 360, 375, 390, 414, 430, 600, 699] : [701, 768, 861, 1024, 1366, 1440, 1920, 2560]) {
           await g.size(W, h); await wait(120); const [n, bad] = await g.run(CLASHES);
@@ -164,11 +156,11 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       assert.deepStrictEqual(g.errors, [], `${where}: no script error on any page`);
       console.log(`PASS ${where}: header on ${pages.length} pages, map, store, blueprint, ${tiles} videos, sign-up`);
     }
-    // the map on every shape of screen: all 13 names inside it, none covered, in the picture and in the live city; a drag isn't a tap
+    // the map on every shape of screen: all 12 names inside it, none covered, in the picture and in the live city; a drag isn't a tap
     for (const [w, h] of [[844, 390], [320, 568], [568, 320], [768, 1024], [1920, 1080]]) {
       const g = await open(w, h); await g.go('#tour');
       const bad = () => g.run(`const s=document.querySelector('.tourstage').getBoundingClientRect(); return [...document.querySelectorAll('.tlabel')].filter(e=>{const r=e.getBoundingClientRect(), q=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return q!==e||r.top<s.top-1||r.bottom>s.bottom+1||r.left<s.left-1||r.right>s.right+1}).map(e=>e.textContent)`);
-      await until(() => g.run(`return document.querySelectorAll('.tlabel').length===13&&document.getElementById('tourdlg').open`), 5000, 'the map'); assert.deepStrictEqual(await bad(), [], `${w}x${h}: names in the picture`);
+      await until(() => g.run(`return document.querySelectorAll('.tlabel').length===12&&document.getElementById('tourdlg').open`), 5000, 'the map'); assert.deepStrictEqual(await bad(), [], `${w}x${h}: names in the picture`);
       if (w === 1920 && await g.run(`return !document.getElementById('tourdlg').classList.contains('ready')`)) {
         const [x, y] = await g.run(`const a=[...document.querySelectorAll('.tlabel')].find(x=>x.textContent==='Gym').getBoundingClientRect(); return [a.left+a.width/2,a.bottom+24]`);
         for (const [type, X] of [['mouseMoved', x - 200], ['mousePressed', x - 200], ['mouseMoved', x], ['mouseReleased', x], ['mousePressed', x], ['mouseMoved', x + 120], ['mouseMoved', x + 1], ['mouseReleased', x + 1]]) await g.send('Input.dispatchMouseEvent', { type, x: X, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -184,7 +176,7 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
     }
     // a finger on a building right beside another place's name opens the building, not the name (phones move a tap onto the nearest link)
     for (const live of [false, true]) for (const [x, y, page] of [[251, 430, 'networking'], [205, 390, 'empire-hq'], [165, 430, 'financial-literacy']]) {
-      const g = await open(390, 844); await g.go('#tour'); await until(() => g.run(`return document.querySelectorAll('.tlabel').length===13`), 5000, 'the map');
+      const g = await open(390, 844); await g.go('#tour'); await until(() => g.run(`return document.querySelectorAll('.tlabel').length===12`), 5000, 'the map');
       if (live) { await until(() => g.run(`return document.getElementById('tourdlg').classList.contains('ready')`), 90000, 'the live city'); await wait(250); }
       const under = await g.run(`return !!document.elementFromPoint(${x},${y}).closest('a')`); if (under) { console.log(`(a name is on ${x},${y} here)`); continue; }
       await g.tap(x, y); await g.landed(`/${page}.html`).catch(async () => { throw new Error(`${live ? 'live' : 'picture'} ${x},${y}: wanted ${page}, got ${await g.url()}`); });

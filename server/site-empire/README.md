@@ -4,6 +4,7 @@ Live at `<server>/empire/` (served by `server/routes/empireSite.js`). Rebuilt on
 Canva website design "Welcome to The Empire" (`DAG_bBmR7rI`), 39 of its 53 pages (he left out Canva
 pages 2, 5, 16, 20, 25, 29 and 46-53).
 
+- **Since job #527 nothing is placed by hand any more** (last section of this file); the next lines describe how it began.
 - **Pages** are plain HTML here (inside server/, because the self-updating boot downloads only server/), one file per page (`index.html` = Home). Edit them directly.
   On a computer every element sits where the Canva design put it (positions in %, text sized off the
   section width via container units); under 700px wide the same elements stack in one column
@@ -67,8 +68,7 @@ looks at a building's front from whichever side keeps Empire HQ's tower out of t
 **2026-12-22, job #517: Marketplace is switched off for now** (his call). `marketplace.html` stays, unlinked and `noindex`: no
 menu, footer, card, button or map place leads to it or names it, and `gen.py` skips it on a rebuild (`HIDDEN`). The test walks the
 site from Home and fails if any link, label or map building brings it back. To switch it on again: take it out of `HIDDEN`, drop
-the `noindex` line, add its link to the Shop group in `menu.html`, and change that test. "Deals" (a market hall on the 3D map) is a
-different page and stays.
+the `noindex` line, add its link to the Shop group in `menu.html`, and change that test.
 
 **Donate button (job #517):** the Charity page's button (`#donate-btn`) takes its address from ONE place, `donationUrl` in
 `settings.js` (his GoFundMe, given 2026-12-22), and opens it in a new tab. If that is ever emptied, or isn't a full `https://`
@@ -122,3 +122,17 @@ donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behi
   (`lets-do-business.html`, same branch). One change: "Empire Consulting" reads "Empire Digital" in the last paragraph. He turned the
   "We find the leaks" wording down: don't bring it back.
 - **Miscellaneous:** "Bring me your idea" is the heading of a form right on the page (`#idea`, sent like every other form). His card is untouched.
+
+**2026-12-22, job #527 (his words on the #525 preview; over everything above that differs):**
+- **Nothing may overlap, on any page.** The percent-placed Canva layout (`section.cv`, `.el`) is gone from every page and from
+  `style.css`: each page is flowing sections (`.two`, `.three`, `.books`, `.box`, `.topics`…). Never place text with left / top again:
+  the test refuses it. The one exception is the gym picture's buttons. A rebuild with `scripts/canva-site/gen.py` would bring the old layout back: don't.
+- **One look:** every `main > section` gets the same red glow (`--glow`, one place in `style.css`) and a white bar above it. A section that
+  belongs to the one above: `class="join"`. Text is white everywhere (some pages had black text left over from his light backgrounds).
+- **Deals is off the site:** page, map building, menu, links, pictures. Its old address opens Home. An ordinary block stands on its lot.
+- **The gym's pictures are his own originals** (`pics/`, from his live Canva site at tarellbempire.com, page `#page-1a`; the full 53-page PDF
+  export is in his Drive, "Welcome to The Empire_20261122…pdf"). Each `.gymspot` holds the exact place he gave it: `--x` / `--y` are parts of the
+  whole picture, `--cx --cy --cw --ch` say which part of it shows (a tighter cut on a phone, the buttons stay on their spots).
+- **"Home" and "Gym" on the workout pages are headings** (train at home, train at the gym), as in his design. They used to be links to the home page and the gym page by mistake.
+- **To see his original design:** the live Canva site is still at tarellbempire.com; `#page-<base36 number>` opens each page.
+- `test-empire-site-browser.js` now checks every page at 16 widths: no overlap, nothing cut off, the glow, the bars, readable words, and a tap on every workout.
