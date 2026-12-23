@@ -3,7 +3,7 @@ import {launch,pageUrl} from './lib.mjs';import fs from 'fs';
 const K=process.env.KIND||'rex',FPS=24,TEST=+process.env.TEST||0,D=`out/film/${K}`;fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D,{recursive:true});
 const b=await launch({w:960,h:540,port:9573}),E=b.ev,J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,Q=g.savager(),plan=g.savagePlan,wait=ms=>new Promise(r=>setTimeout(r,ms));return JSON.stringify(await(async()=>{${js}})()??null);})()`));
 // name, seconds, speed (hip heights / s), blow, camera: degrees round from the nose, distance, height, look height, all in hip heights
-const S=[['Standing',3,0,null,48,3.1,.9,.95],['Walking',5,.62,null,72,3.3,.85,.85],['Walking, from the front',4,.62,null,20,2.9,.75,.9],['Running',4.5,1.4,null,62,3.7,.8,.85],['Roaring',3,0,'croar',34,2.4,.8,1.05],['Biting',1.7,0,'cbite',60,2.7,.8,.9],['Jaw slam',2.3,0,'cjaws',52,2.8,.8,.9],['Tail swing',2.1,0,'ctail',125,3.7,1.2,.8],['Going down',3.4,0,'die',58,3.4,1.0,.55]];
+const S=[['Standing',3,0,null,48,3.1,.9,.95],['Walking',5,.62,null,72,3.3,.85,.85],['Walking, from the front',4,.62,null,20,2.9,.75,.9],['Running',4.5,2.5,null,62,3.7,.8,.85],['Roaring',3,0,'croar',34,2.4,.8,1.05],['Biting',1.7,0,'cbite',60,2.7,.8,.9],['Jaw slam',2.3,0,'cjaws',52,2.8,.8,.9],['Tail swing',2.1,0,'ctail',125,3.7,1.2,.8],['Going down',3.4,0,'die',58,3.4,1.0,.55]];
 try{await b.open(pageUrl()+'?q=low&t=10&capture=1&stream=1&at=chapel');await E('window.__game.pause(true);1');
 console.log(JSON.stringify(await J(`g.travel('savage');for(let i=0;i<900&&!Q.on;i++){g.step(.05);if(i%5===4)await wait(20);}for(let i=0;i<40;i++){g.step(.04);Q.after(.04);if(i%4===3)await wait(60);}
  const c=Q.isle.c.find(f=>f.kind==='${K}'&&f.hp>0);let best=null,bs=1e9;

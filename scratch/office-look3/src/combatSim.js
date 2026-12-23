@@ -116,6 +116,8 @@ MOVES.volley={...MOVES.bolt,shots:3,spread:.22,open:2.2,dmg:.85};
 export const DOOM={name:'Doom',hp:900,dmg:44,poise:400,speed:2.8,reach:1.9,see:16,look:'doom',rest:[.8,1.8],keep:[2,8],moves:[['bolt',5,3,18],['s12',3,0,2.6],['slam',1,1,4]]};
 export const tierUp=(f,n)=>({...f,hp:Math.round(f.hp*(1+.22*n)),dmg:f.dmg*(1+.13*n),xp:Math.round(f.xp*(1+.3*n)),crowns:f.crowns&&f.crowns.map(c=>Math.round(c*(1+.25*n)))});
 let uid=1;
+// the big ones wind up to a full run when he is far, and need room to slow down again
+export function haste(f,D,dt){const S=f.F.sprint;if(!S)return D>7?1.25:1;const w=D>8?S:D>5?1.25:1;f.hustle=(f.hustle||1)+Math.max(-dt*2.6,Math.min(dt*1.1,w-(f.hustle||1)));return f.hustle;}
 export class Fight{
   // open(x,z) = he can stand there. seed = the same fight again for a test
   constructor({open=()=>true,seed=7,see=()=>true}={}){this.open=open;this.sight=see;this.r=seed*7919+13;this.f=[];this.bolts=[];this.haz=[];this.ev=[];this.early=[];this.t=0;this.hero=null;}
@@ -214,7 +216,7 @@ export class Fight{
     const busy=this.f.filter(o=>o!==f&&o.side===f.side&&o.m&&MOVES[o.m].dmg).length,turnOk=f.boss||busy<2;
     if(A.t<=0&&turnOk&&Math.abs(wrap(to-f.yaw))<.6){const gap=D-T.R,all=[...F.moves,...(f.raged?F.rage:[])].filter(q=>gap>=q[2]*(f.scale||1)&&gap<=q[3]*(f.scale||1));if(all.length){let n=all.reduce((a,q)=>a+q[1],0)*this.rnd();for(const q of all){n-=q[1];if(n<=0){this.go(f,q[0],to);A.t=lenOf(MOVES[q[0]])+F.rest[0]+(F.rest[1]-F.rest[0])*this.rnd()*(f.raged?.6:1);return;}}}}
     const K=F.keep,near=(K?K[0]:turnOk?F.near||1.35:(F.near||1.35)+2.05)*(f.scale||1),far=K?K[1]:near+1;
-    if(D>far||A.t<=0&&!K&&D>near)this.walkTo(f,T.x,T.z,dt,D>7?1.25:1);else if(D<near*.8&&(K||!turnOk||A.t>.4))this.move(f,-Math.sin(to)*f.speed*.55*dt,-Math.cos(to)*f.speed*.55*dt);
+    if(D>far||A.t<=0&&!K&&D>near)this.walkTo(f,T.x,T.z,dt,haste(f,D,dt));else if(D<near*.8&&(K||!turnOk||A.t>.4))this.move(f,-Math.sin(to)*f.speed*.55*dt,-Math.cos(to)*f.speed*.55*dt);
     else{if(this.rnd()<dt*.35)A.side*=-1;this.move(f,Math.cos(to)*A.side*f.speed*.36*dt,-Math.sin(to)*A.side*f.speed*.36*dt);}}
   walkTo(f,x,z,dt,k=1){const p=this.path?this.path(f,x,z):null,tx=p?p[0]:x,tz=p?p[1]:z,a=Math.atan2(tx-f.x,tz-f.z);if(!f.tgt)this.turn(f,a,dt*4);const v=f.speed*k*dt;const ox=f.x,oz=f.z;this.move(f,Math.sin(a)*v,Math.cos(a)*v);if(Math.hypot(f.x-ox,f.z-oz)<v*.2){f.slide=(f.slide||1);this.move(f,Math.cos(a)*f.slide*v,-Math.sin(a)*f.slide*v);if(this.rnd()<dt*.8)f.slide*=-1;}}
 }
