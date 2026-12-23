@@ -1018,7 +1018,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 19164
+  "tris": 19328
  },
  "steph_deck2": {
   "url": "assets/models/fronts/steph_deck2.glb",
@@ -1035,7 +1035,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 35253
+  "tris": 35412
  },
  "steph_gate": {
   "url": "assets/models/fronts/steph_gate.glb",

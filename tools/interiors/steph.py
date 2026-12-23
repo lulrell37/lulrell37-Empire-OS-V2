@@ -639,6 +639,49 @@ def b_firebowl():
     return P, "A place to meditate: mat, flame, a copper screen", {}
 
 
+def b_wardrobe():
+    """a modern wardrobe: white lacquer carcass, two reeded smoked-glass doors with light behind them, two white doors with long brass pulls"""
+    M, P = Lz(), []
+    w, h, d, t = 2.2, 2.36, 0.62, 0.032
+    P += [rb(M, 'white', (w - 0.06, d - 0.08, 0.08), (0, 0.02, 0.04), 0.006), rb(M, 'white', (w, d, t), (0, 0, 0.096), 0.006), rb(M, 'white', (w, d, t), (0, 0, h - t / 2), 0.006), rb(M, 'white', (w, 0.02, h - 0.1), (0, d / 2 - 0.01, h / 2 + 0.04), 0.004)]
+    P += [rb(M, 'white', (t, d, h - 0.1), (s * (w / 2 - t / 2), 0, h / 2 + 0.04), 0.006) for s in (-1, 1)] + [rb(M, 'white', (t, d - 0.05, h - 0.14), (0, 0.02, h / 2 + 0.04), 0.004)]
+    fy = -d / 2 - 0.012
+    # the right half: closed doors, a finger-wide shadow between them
+    for x in (0.285, 0.815):
+        P.append(rb(M, 'white', (0.522, 0.022, h - 0.13), (x, fy, h / 2 + 0.04), 0.005))
+    for x in (0.51, 0.59):
+        P += [pipe(M, 'brassb', [(x, fy - 0.045, 0.62), (x, fy - 0.045, 1.72)], 0.009)] + [pipe(M, 'brassb', [(x, fy, z), (x, fy - 0.045, z)], 0.006) for z in (0.72, 1.62)]
+    # the left half: brass-framed reeded glass, clothes on a lit rail inside
+    for x in (-0.815, -0.285):
+        P += [rb(M, 'brassb', (0.522, 0.022, 0.018), (x, fy, z), 0.004) for z in (0.12, h - 0.04)] + [rb(M, 'brassb', (0.018, 0.022, h - 0.15), (x + s * 0.252, fy, h / 2 + 0.04), 0.004) for s in (-1, 1)]
+        P += [pipe(M, 'crys', [(x - 0.232 + i * 0.0242, fy, 0.13), (x - 0.232 + i * 0.0242, fy, h - 0.05)], 0.0121) for i in range(20)]
+    P += [pipe(M, 'brassb', [(-1.06, 0, 2.02), (-0.02, 0, 2.02)], 0.012), pipe(M, 'whitel', [(-1.06, -0.2, h - 0.045), (-0.02, -0.2, h - 0.045)], 0.007), rb(M, 'white', (1.03, d - 0.08, 0.024), (-0.545, 0.02, 0.62), 0.004)]
+    tones = ['pinkf', 'cream', 'bluef', 'char', 'cream', 'pinkf', 'wine', 'cream', 'char']
+    for i, m in enumerate(tones):
+        x, ln = -0.98 + i * 0.108, 0.86 + 0.22 * ((i * 7) % 5) / 5
+        P.append(loft('gar', [[(x + 0.034 * (0.7 + 0.5 * k) * math.cos(a) + 0.008 * math.sin(3 * a + i), (0.13 + 0.07 * k) * math.sin(a), 1.95 - ln * k) for a in [j * TAU / 18 for j in range(18)]] for k in (0, 0.12, 0.4, 0.7, 1.0)], M[m], cap_end=True))
+    P += [softbox('fold', (0.3, 0.34, 0.06), radius=0.025, step=0.05, mat=M[m], loc=(-0.85 + k * 0.36, 0.0, 0.145 + q * 0.062)) for k in range(3) for q, m in enumerate(('cream', 'pinkf', 'char')[: 3 - k % 2])]
+    return P, "A modern wardrobe with reeded glass doors", {}
+
+
+def b_sofa():
+    """a low modern sofa for two or three: rounded cream boucle on a steel sled base, loose back cushions"""
+    M, P = Lz(), []
+    L, D = 2.6, 1.0
+    P += [rb(M, 'alu', (L - 0.36, 0.035, 0.035), (0, y, 0.0175), 0.006) for y in (-0.34, 0.36)] + [rb(M, 'alu', (0.035, 0.74, 0.035), (s * (L / 2 - 0.2), 0.01, 0.0175), 0.006) for s in (-1, 1)]
+    P += [rb(M, 'alu', (0.035, 0.035, 0.13), (s * (L / 2 - 0.2), y, 0.08), 0.006) for s in (-1, 1) for y in (-0.34, 0.36)]
+    P.append(softbox('base', (L - 0.1, D - 0.06, 0.17), radius=0.075, step=0.07, mat=M['boucle'], loc=(0, 0, 0.215)))
+    w = (L - 0.5) / 2
+    for s in (-1, 1):
+        P.append(softbox('seat', (w - 0.01, 0.74, 0.17), radius=0.07, step=0.05, mat=M['boucle'], loc=(s * w / 2, -0.115, 0.365), deform=C.cushion_deform(0.02, 0.012, 0.004)))
+        P.append(softbox('arm', (0.25, D, 0.44), radius=0.12, step=0.05, mat=M['boucle'], loc=(s * (L / 2 - 0.125), 0, 0.37)))
+        P.append(at(softbox('bk', (w - 0.03, 0.2, 0.42), radius=0.09, step=0.05, mat=M['boucle'], deform=C.cushion_deform(0.02, 0.014, 0.006)), (s * w / 2, 0.2, 0.62), RX(-11)))
+    P.append(softbox('back', (L - 0.1, 0.24, 0.52), radius=0.115, step=0.06, mat=M['boucle'], loc=(0, D / 2 - 0.12, 0.47)))
+    for x, m, a, q in ((-0.86, 'pinkf', 12, 0.46), (-0.52, 'cream', -8, 0.38), (0.88, 'char', -11, 0.44)):
+        P.append(at(softbox('cu', (q, q, 0.15), radius=0.07, step=0.03, mat=M[m], deform=C.pillow_deform(1.05, 0.09, 3.0, 0.1, int(x * 10) + 40), uv=0.3), (x, -0.03, 0.66), RX(66) @ RZ(a)))
+    return P, "A low modern sofa in cream boucle", {}
+
+
 BUILDERS = {'st_' + n[2:]: f for n, f in list(globals().items()) if n.startswith('b_') and callable(f) and getattr(f, '__module__', '') == __name__}
 BUILDERS.update({'st_rugblue': lambda: rug('blue'), 'st_ruggreen': lambda: rug('green')})
 for _n in ('st_pupbody', 'st_puphead', 'st_pupleg', 'st_puptail'):      # keep their own origins: they turn about them

@@ -15,7 +15,8 @@ const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});r
 // screen point of a world point, through the game's own camera (after a render so the matrices are current)
 const proj=`const sp=(x,y,z)=>{g.render(0);const v=new g.camera.position.constructor(x,y,z).project(g.camera);const r=g.renderer.domElement.getBoundingClientRect();return [(v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top,v.z];};`;
 // his home is the two-floor penthouse (2026-12-17): goHome(f) puts him on floor f by its stairs (the spawn on the main floor); FY = that floor's height
-const goHome=(f=0)=>`if(g.pie.open)g.pie.close();g.P.home='tarell';const h=g.homes.tarell;h.setFloor(${f});g.setMode('home');const st=h.stairPoints().find(s=>s.floor===${f});const at=${f}===0?[h.spawn.x,h.spawn.z]:st.go;g.P.x=at[0];g.P.z=at[1];g.P.path=null;g.P.act=null;g.snapCam();const FY=h.floorY;`;
+// (what he was told before is dropped first: a new pick joins the queue behind it since 2026-12-21, doing.js)
+const goHome=(f=0)=>`if(g.pie.open)g.pie.close();g.doer.clear();for(let i=0;i<40&&g.doer.cur;i++)g.step(.1);g.P.home='tarell';const h=g.homes.tarell;h.setFloor(${f});g.setMode('home');const st=h.stairPoints().find(s=>s.floor===${f});const at=${f}===0?[h.spawn.x,h.spawn.z]:st.go;g.P.x=at[0];g.P.z=at[1];g.P.path=null;g.P.act=null;g.snapCam();const FY=h.floorY;`;
 const dlg=`const d=document.getElementById('dlg');const dl=d.style.display==='block'?[...d.querySelectorAll('.opts button')].map(b=>b.textContent):null;`;
 
 // PART=1 (his home, fixtures, phone) or PART=2 (people) or PART=3 (areas, menus) runs a third in its own browser: both in one run outgrow this machine
@@ -64,14 +65,16 @@ for(const [use,need,label] of [['toilet','bladder','Use the toilet'],['shower','
   ok(!r.err&&r.v>=(use==='sink'?18:95)&&r.act===null,`${label||use}: he walks into the bathroom and does it, ${need} goes up (${Math.round(r.v)})${r.err?' '+r.err:''}`);
   ok(use==='toilet'?r.sat&&r.inside:r.emote,`${label||use}: his character plays it (${use==='toilet'?'sits on the toilet':use==='shower'?'stands in the shower scrubbing':'washes at the sink'})`);}
 // every fixture in every home and place: a route from where you come in, ending where you stand to use it
-{const r=await J(`const P=g.places.places,out=[];const entry={wayne:P.wayne.inside,mansion:P.mansion.inside,chapel:P.chapel.inside,keep:P.latveria.inside,office:{x:g.office.elev.go[0],z:g.office.elev.go[1]},cave:P.cave.spawn,lab:P.lab.spawn,city:{x:25,z:-9}};
-    const navOf=(s)=>s.area.startsWith('home:')?(g.homes[s.area.slice(5)].floors&&s.floor!=null?g.homes[s.area.slice(5)].floors[s.floor].nav:g.homes[s.area.slice(5)].nav):s.area==='office'?g.office.nav:(s.area==='cave'||s.area==='lab')?g.places.navFor(s.area):g.world.nav;
+{const r=await J(`const P=g.places.places,out=[];const entry={wayne:P.wayne.inside,chapel:P.chapel.inside,keep:P.latveria.inside,office:{x:g.office.elev.go[0],z:g.office.elev.go[1]},cave:P.cave.spawn,city:{x:25,z:-9}};
+    const navOf=(s)=>s.area.startsWith('home:')?(g.homes[s.area.slice(5)].floors&&s.floor!=null?g.homes[s.area.slice(5)].floors[s.floor].nav:g.homes[s.area.slice(5)].nav):s.area==='office'?g.office.nav:s.area==='cave'?g.places.navFor(s.area):g.world.nav;
+    g.homes.mansion.secret.toggle(true,1e9);   // the bookcase open, or the elevator behind it can't be walked to (test-steph-game.mjs)
     for(const s of g.amen.spots){const n=navOf(s);let e=entry[s.area];
       // areas.js (job #428): the city is cut into walled areas, so an outdoor fixture is walked to from the entrance of the area it stands in
       if(s.area==='city'){const A=g.AREAS[g.areaAt(s.go[0],s.go[1])];if(A)e=A.entry;}if(s.area.startsWith('home:')){const hm=g.homes[s.area.slice(5)];e=hm.spawn;if(hm.floors&&s.floor){const st=hm.stairPoints().find(q=>q.floor===s.floor);e={x:st.go[0],z:st.go[1]};}}
       const pa=g.routeTo(n,e.x,e.z,s);const end=pa&&pa[pa.length-1];out.push({a:s.area,u:s.use,n:s.name,f:s.floor,ok:!!pa&&Math.hypot(end[0]-s.go[0],end[1]-s.go[1])<.8,via:!!s.via});}return out`);
+  const g_fine=['home:dion','home:mansion','home:lab'];   // planned rooms on a 0.25 m grid: the doorways are in the grid itself
   const bad=r.filter(x=>!x.ok);ok(!bad.length,`every fixture (${r.length}) has a walking route${bad.length?': none for '+bad.map(x=>x.a+' '+x.u).join(', '):''}`);
-  ok(r.filter(x=>['toilet','shower','sink'].includes(x.u)&&!/Kitchen/.test(x.n)).every(x=>x.via),'every bathroom fixture knows its room\'s doorway');
+  ok(r.filter(x=>['toilet','shower','sink'].includes(x.u)&&!/Kitchen/.test(x.n)&&!g_fine.includes(x.a)).every(x=>x.via),'every bathroom fixture on a coarse walking grid knows its room\'s doorway');
   const homes=[...new Set(r.filter(x=>x.a.startsWith('home:')&&x.u==='shower'&&x.ok).map(x=>x.a))];ok(homes.length>=2,'both homes (his, Dion\'s) have a shower he can get to: '+homes.join(', '));}
 // a real walk in an estate (Wayne Manor's bathroom, on the city's 2 m grid) ends at the toilet and uses it
 {const r=await J(`g.setMode('city');const P0=g.places.places.wayne.inside;g.P.x=P0.x;g.P.z=P0.z;g.P.path=null;g.P.act=null;g.snapCam();g.life.me.needs.bladder=5;const t=g.amen.spots.find(s=>s.area==='wayne'&&s.use==='toilet');

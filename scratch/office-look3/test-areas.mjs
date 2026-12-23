@@ -60,7 +60,7 @@ ok((await at()).mode==='office','rode up to the office');
 await E(`document.getElementById('bHome').click();1`);for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
 const h=await at();ok(h.area==='city'&&h.mode==='city'&&Math.hypot(h.x-75,h.z-(-61.6))<4,`Home from the office: at the door of his penthouse tower downtown (${h.where})`);
 // the other playable character is only drawn in his own area
-await go('suburbs');const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in the suburbs');
+await go('empirewood');const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in Empire Hills');
 await go('city');ok(!(await J(`return g.figs.dion.visible`)),'Dion is not drawn in the city');
 // edge signs take him on to the next area
 const ex=await J(`return g.interactables().filter(i=>i.k==='exit').map(i=>({to:i.to,open:g.world.nav.at(i.go[0],i.go[1])}))`);

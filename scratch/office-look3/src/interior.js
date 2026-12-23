@@ -107,7 +107,7 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   clinic:['terrazzo',{roughness:.45,color:0x7d9490},1.6],theatre:['terrazzo',{roughness:.4,color:0x5d8278},1.6],
   school:['terrazzo',{roughness:.35,color:0xb9b3a4},2],schoolblue:['terrazzo',{roughness:.4,color:0x7f96ad},2],schoolgreen:['carpet',{roughness:1,color:0x6f8a6c},1.2],schoolred:['terrazzo',{roughness:.4,color:0xb08a72},2],court:['lightoak',{roughness:.22,color:0xf3e6d6},2],   // the schools
   // Westgate Mall (mallIn.js)
-  epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],taupecarpet:['carpet',{roughness:1,color:0xa8977c},1.2],rosecarpet:['carpet',{roughness:1,color:0xb98d88},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
+  labresin:['terrazzo',{roughness:.2,color:0xe9edf2},.8],labdark:['epoxyflake',{roughness:.42,color:0x6b6d70},2.6],vulcanrug:['carpet',{roughness:1,color:0x4a3f40},1.2],epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],taupecarpet:['carpet',{roughness:1,color:0xa8977c},1.2],rosecarpet:['carpet',{roughness:1,color:0xb98d88},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
   roofdeck:['concrete',{roughness:.9,color:0x55585d},2.4],   // a dark sealed roof
   marblehome:['calacatta',{roughness:.2,color:0xa8a297},1.8],   // white marble indoors: real white marble gives back about half the light, so its veins show and it doesn't glare
   concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
@@ -265,8 +265,7 @@ export function buildInterior(scene,plan,o={}){
     get isInside(){return inside;},
     refresh(){const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
     // the stairs on his floor stay whole when the walls drop: their xz boxes (world), at most 4
-    keepBoxes(){const f=floors[vf??cur],out=[];for(const S of f.stairs){const e=stairEnds(S),w=(S.w||1.1)/2+.15;
-      const xs=[e.bottom[0],e.top[0]],zs=[e.bottom[1],e.top[1]];out.push([X(Math.min(...xs))-w,Z(Math.min(...zs))-w,X(Math.max(...xs))+w,Z(Math.max(...zs))+w]);}return out.slice(0,4);},
+    keepBoxes(){const f=floors[vf??cur],out=[];for(const S of f.stairs){const [x0,z0,x1,z1]=stairEnds(S).span;out.push([X(x0)-.3,Z(z0)-.3,X(x1)+.3,Z(z1)+.3]);}return out.slice(0,4);},
     // ceilings only when the camera is under them (called every frame)
     // swing the doors: people = [[x,z], ...] on this floor (him, the household)
     update(dt,people){const f=floors[cur];if(!f||!inside)return;for(const d of f.doors){let near=false;for(const p of people)if(Math.hypot(p[0]-d.mid[0],p[1]-d.mid[1])<1.5){near=true;break;}
@@ -274,10 +273,10 @@ export function buildInterior(scene,plan,o={}){
     // …and through a well the floor above is there to look up at while the camera is under this one's ceiling
     view(camY){for(const f of floors)f.ceil.visible=camY<f.y+f.h-.05;const i=vf??cur,f=floors[i];if(inside&&f&&floors[i+1]&&f.rooms.some(r=>r.well))floors[i+1].group.visible=camY<f.y+f.h-.05;},
     // stairs: the tap points at the bottom and top of each flight
-    stairPoints(){const out=[];floors.forEach((f,fi)=>{for(const S of f.stairs){const e=stairEnds(S);const y0=f.y,y1=floors[S.to].y,B=[X(e.bottom[0]),Z(e.bottom[1])],T=[X(e.top[0]),Z(e.top[1])];
-      // flight = the walk up (or down) the treads: foot of the flight at its floor, head of it at the other floor
-      out.push({floor:fi,to:S.to,x:B[0],z:B[1],go:[X(e.below[0]),Z(e.below[1])],land:[X(e.above[0]),Z(e.above[1])],flight:[[B[0],B[1],y0],[T[0],T[1],y1]]});
-      out.push({floor:S.to,to:fi,x:T[0],z:T[1],go:[X(e.above[0]),Z(e.above[1])],land:[X(e.below[0]),Z(e.below[1])],flight:[[T[0],T[1],y1],[B[0],B[1],y0]]});}});return out;},
+    stairPoints(){const out=[];floors.forEach((f,fi)=>{for(const S of f.stairs){const e=stairEnds(S);const y0=f.y,y1=floors[S.to].y,B=[X(e.bottom[0]),Z(e.bottom[1])],T=[X(e.top[0]),Z(e.top[1])],up=e.path.map(([x,z,k])=>[X(x),Z(z),y0+(y1-y0)*k]);
+      // flight = the walk up (or down) the treads: foot of the flight at its floor, a turn's landing, head of it at the other floor
+      out.push({floor:fi,to:S.to,x:B[0],z:B[1],go:[X(e.below[0]),Z(e.below[1])],land:[X(e.above[0]),Z(e.above[1])],flight:up});
+      out.push({floor:S.to,to:fi,x:T[0],z:T[1],go:[X(e.above[0]),Z(e.above[1])],land:[X(e.below[0]),Z(e.below[1])],flight:[...up].reverse()});}});return out;},
   };
   // spots the game needs (main.js interactables0): the front door, the computer, the bed
   // box = a size (square, 2.1 high) or [width, depth, height]; y from its floor (pick.js)
@@ -306,6 +305,7 @@ function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
 //   frames  two rows of moulded panels with a chair rail and a picture rail; fill = the colour inside them, rail = the mouldings' colour
 //   slats   upright timber battens on a dark backing, `y1` high, a cap and a warm lit line over it; mat = a photo wood (walnut, oak…)
 //   tile    glazed tiling to `y1` under a bullnose; mat = a photo tile
+//   flush   smooth lab panels with dark joints between them, a steel line at hand height and a thin lit line on top; fill = the panels' colour
 //   pilasters: true adds a fluted pilaster on every stretch too narrow for a panel, and between the panels every ~4.5 m
 const FLUTE=(w,d)=>{const p=[[-w/2,0],[-w/2,d]],n=5,e=.035,q=(w-2*e)/n;for(let i=0;i<n;i++){const x=-w/2+e+i*q;for(let j=0;j<=5;j++){const a=Math.PI*j/5;p.push([x+q/2-(q/2-.006)*Math.cos(a),d-.016*Math.sin(a)]);}}p.push([w/2,d],[w/2,0]);return p;};
 const PICRAIL=[[0,0],[.008,0],[.012,.012],[.024,.02],[.03,.034],[.03,.044],[.018,.05],[.01,.062],[0,.066]];
@@ -332,6 +332,11 @@ function finish(g,P,ux,uz,N,side,L,H,opens,R,wallC){const F=R.finish,U=[ux,0,uz]
     // over the openings: a long shallow panel; the picture rail runs the whole wall
     for(const o of over)panel(o.s0+.02,o.s1-.02,Math.max(o.top+.2,DADO+.13),top);
     g.sweep('trim',q(-.02,H-.44),q(L+.02,H-.44),N,V,PICRAIL,{col:trim});}
+  else if(F.style==='flush'){const y0=.12,yr=1.02,y1=F.y1||Math.min(H-.5,3.3),col=hex(F.fill||'#e9ecf0'),low=hex(F.low||F.fill||'#dfe3e9'),J=.014;for(const [a,b] of runs){const w=b-a;if(w<.12)continue;const n=Math.max(1,Math.round(w/(F.step||1.5))),pw=w/n;
+      g.quad('paint',q(a,y0,.003),q(b,y0,.003),q(b,y1,.003),q(a,y1,.003),N,[[0,0],[1,0],[1,1],[0,1]],hex('#3a3f48'));
+      for(let i=0;i<n;i++){const s=a+(i+.5)*pw,pr=roundRect(pw-J,.022,.006,2);g.sweep('trim',q(s,y0,.014),q(s,yr-.03,.014),U,N,pr,{closed:true,caps:true,col:low});g.sweep('trim',q(s,yr+.03,.014),q(s,y1,.014),U,N,pr,{closed:true,caps:true,col});}
+      g.sweep('trim',q(a,yr-.022,.004),q(b,yr-.022,.004),N,V,[[0,0],[.024,0],[.03,.006],[.03,.038],[.024,.044],[0,.044]],{closed:true,caps:true,col:hex(F.line||'#8f97a3')});
+      g.sweep('trim',q(a,y1),q(b,y1),N,V,[[0,0],[.05,0],[.056,.006],[.056,.03],[.05,.036],[0,.036]],{caps:true,col});g.sweep('walllight',q(a+.02,y1+.037),q(b-.02,y1+.037),N,V,[[.012,0],[.034,0],[.034,.008],[.012,.008]],{closed:true});}}
   else if(F.style==='slats'){const y0=.135,y1=F.y1||2.75,m='wallsurf:'+(F.mat||'walnut'),st=F.step||.092;for(const [a,b] of runs){const w=b-a;if(w<.2)continue;const n=Math.floor(w/st),e=(w-(n-1)*st)/2;
       g.quad('paint',q(a,y0,.004),q(b,y0,.004),q(b,y1,.004),q(a,y1,.004),N,[[0,0],[1,0],[1,1],[0,1]],hex(F.back||'#16130f'));
       for(let i=0;i<n;i++)g.sweep(m,q(a+e+i*st,y0,.021),q(a+e+i*st,y1,.021),U,N,BATTEN,{closed:true,col:F.tint?hex(F.tint):undefined});
@@ -471,9 +476,23 @@ function elevator(g,P,ux,uz,nx,nz,t,at,w,top){const U=[ux,0,uz];
       g.add('light',b,new THREE.Matrix4().makeRotationX(Math.PI/2).premultiply(new THREE.Matrix4().makeRotationY(Math.atan2(N[0],N[2]))).setPosition(bp[0],bp[1],bp[2]));}}}
 
 // a straight flight: S = {x,z (foot of the first riser, centre of its width), dir:'n'|'s'|'e'|'w' (going up), w, to, rail:'l'|'r'|'both'|'none'}
-function stairEnds(S){const d={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[S.dir||'n'],n=S.steps||16,run=S.run||.28,len=n*run;
-  return {d,len,bottom:[S.x-d[0]*.4,S.z-d[1]*.4],below:[S.x-d[0]*1.0,S.z-d[1]*1.0],top:[S.x+d[0]*(len+.3),S.z+d[1]*(len+.3)],above:[S.x+d[0]*(len+.9),S.z+d[1]*(len+.9)]};}
-function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S),d=e.d,n=S.steps||16,run=S.run||.28,riser=rise/n,w=S.w||1.1;
+// S.turn 'l' / 'r': up, a landing, turn that way and up again beside the first flight (its head is next to its foot). e.path = the walk up, [x, z, how
+// much of the rise is behind him]; e.span = the ground it covers
+const TGAP=.3;
+function stairEnds(S){const d={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[S.dir||'n'],n=S.steps||16,run=S.run||.28,w=S.w||1.1,sd=[-d[1],d[0]],at=(a,c=0)=>[S.x+d[0]*a+sd[0]*c,S.z+d[1]*a+sd[1]*c];
+  const n1=S.turn?Math.ceil(n/2):n,len=n1*run,span=(a0,a1,c0,c1)=>{const p=at(a0,c0),q=at(a1,c1);return [Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];};
+  if(!S.turn)return {d,len,bottom:at(-.4),below:at(-1),top:at(len+.3),above:at(len+.9),span:span(0,len,-w/2-.15,w/2+.15),path:[[...at(-.4),0],[...at(len+.3),1]]};
+  const o=(S.turn==='r'?1:-1)*(w+TGAP),n2=n-n1,h=len-n2*run,mid=n1/n,Ld=w+.1;
+  return {d,len,n1,n2,off:o,Ld,mid,at,bottom:at(-.4),below:at(-1),top:at(h-.3,o),above:at(h-.9,o),span:span(Math.min(0,h),len+Ld,o>0?-w/2-.15:o-w/2-.15,o>0?o+w/2+.15:w/2+.15),
+    path:[[...at(-.4),0],[...at(len),mid],[...at(len+Ld/2),mid],[...at(len+Ld/2,o),mid],[...at(len,o),mid],[...at(h-.3,o),1]]};}
+function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S);
+  if(S.turn){const [fx,fz]=e.at(e.len,e.off),op={n:'s',s:'n',e:'w',w:'e'}[S.dir||'n'],ym=rise*e.mid,w=S.w||1.1,m=S.tread||'floor:oak',rl=S.rail||S.turn;
+    stair(g,{...S,turn:null,steps:e.n1,rail:rl},{fy,X,Z,nav,rise:ym});stair(g,{...S,turn:null,steps:e.n2,x:fx,z:fz,dir:op,rail:rl},{fy:fy+ym,X,Z,nav,rise:rise-ym});
+    // the landing: a slab across both flights, its edge painted like the stringers, a rail across the gap between them
+    const p=e.at(e.len-.0,e.off>0?-w/2-.05:w/2+.05),q=e.at(e.len+e.Ld,e.off+(e.off>0?w/2+.05:-w/2-.05)),x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]),z0=Math.min(p[1],q[1]),z1=Math.max(p[1],q[1]),y=fy+ym;
+    g.box(m,X(x0),y-.04,Z(z0),X(x1),y,Z(z1),{tile:tileOf(m)});g.box(S.wood?'door':'trim',X(x0),y-.32,Z(z0),X(x1),y-.04,Z(z1),{faces:'xXyzZ',...(S.wood?{col:()=>S.wood}:{})});
+    nav.block(X(e.span[0]),Z(e.span[1]),X(e.span[2]),Z(e.span[3]),0);return e;}
+  const d=e.d,n=S.steps||16,run=S.run||.28,riser=rise/n,w=S.w||1.1;
   const side=[-d[1],0,d[0]];          // to the right going up
   const F=[d[0],0,d[1]];
   const at=(along,y,across)=>[X(S.x+d[0]*along+side[0]*across),fy+y,Z(S.z+d[1]*along+side[2]*across)];

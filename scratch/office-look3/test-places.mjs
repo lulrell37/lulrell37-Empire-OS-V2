@@ -46,35 +46,28 @@ ok(!cv.ground&&cv.floor===-60,'underground: the ground is hidden and the floor i
 await J(`const it=g.interactables().find(i=>i.k==='caveup');g.walkTo(it.go[0],it.go[1],()=>g.act('caveup'));return 1`);
 for(let i=0;i<40&&(await E('window.__game.P.mode!=="city"'));i++)await adv(5);
 ok((await E('window.__game.P.mode'))==='city'&&(await E('window.__game.world.ground.visible')),'the glowing pad takes him back up to the manor and the ground returns');
-// ---- 6 Mansion -> hatch -> BIG lab under it
-await J(`g.travel('mansion');return 1`);for(let i=0;i<30&&(await E('window.__game.busy'));i++)await adv(3);await adv(10);   // Wayne Manor is in Gotham Heights now: a loading screen to Empire Hills
-await J(`const p=g.places.places.mansion;g.P.x=p.inside.x;g.P.z=p.inside.z;g.P.path=null;g.snapCam();return 1`);
-const hatch=await J(`const it=g.interactables().find(i=>i.k==='hatch');return {reach:!!g.world.nav.path(g.P.x,g.P.z,it.go[0],it.go[1]),open:g.world.nav.at(it.go[0],it.go[1]),it}`);ok(hatch.reach&&hatch.open,'the hatch down to the lab can be walked to inside the mansion');
-await J(`const it=g.interactables().find(i=>i.k==='hatch');g.walkTo(it.go[0],it.go[1],()=>g.act('hatch'));return 1`);
-for(let i=0;i<40&&(await E('window.__game.P.mode!=="lab"'));i++)await adv(5);
-ok((await E('window.__game.P.mode'))==='lab','the hatch takes him down into the lab');await adv(10);
-const lab=await J(`const l=g.places.places.lab,n=g.places.navFor('lab');const M={X0:401-1417,X1:453-1417,Z0:19-760,Z1:55-760};   /* Empire Hills moved north-west */const ids=['spock','alien','clone_blue','clone_green','stephanie_lab'];const res={};for(const id of ids){const a=g.places.byId(id);res[id]={open:n.at(a.x,a.z),path:!!n.path(g.P.x,g.P.z,a.x,a.z),vis:a.group.visible}}
+// ---- 6 the lab under her house (the way down behind the bookcase is played in test-steph-game.mjs)
+await J(`g.travel('lab');return 1`);for(let i=0;i<60&&(await E('window.__game.busy||window.__game.P.home!=="lab"'));i++)await adv(3);await adv(10);
+const lab=await J(`const n=g.homes.lab.nav;const res={};for(const id of ['spock','alien','clone_blue','clone_green','stephanie_lab']){const a=g.places.byId(id);res[id]={open:n.at(a.x,a.z),path:!!n.path(g.P.x,g.P.z,a.x,a.z),vis:a.group.visible}}
  let open=0;for(let i=0;i<n.w;i++)for(let j=0;j<n.h;j++)if(n.walk[j*n.w+i])open++;
- return {res,areaOpen:open*n.cell*n.cell,w:n.w*n.cell,h:n.h*n.cell,floor:g.P.y,pad:!!n.path(g.P.x,g.P.z,l.pad.x,l.pad.z),under:M.X0>=n.x0&&M.X1<=n.x0+n.w*n.cell&&M.Z0>=n.z0&&M.Z1<=n.z0+n.h*n.cell,bots:g.places.bots.map(r=>r.name),guards:g.places.guards.length}`);
+ return {res,areaOpen:open*n.cell*n.cell,floor:g.homes.lab.floors[0].y,rooms:g.homes.lab.plan.floors[0].rooms.length,bots:g.places.bots.map(r=>r.name)}`);
 for(const id in lab.res)ok(lab.res[id].open&&lab.res[id].path&&lab.res[id].vis,`lab: ${id} is on open floor and can be walked up to`);
-ok(lab.w>=100&&lab.h>=70&&lab.areaOpen>4000,`the lab is BIG: ${lab.w} x ${lab.h} m with ${lab.areaOpen|0} m² of walkable floor (a full level, not a basement room)`);
-ok(lab.under&&lab.floor===-60,'the lab sits directly under the mansion footprint');ok(lab.pad,'the pink pad back up to the mansion is reachable');
-ok(lab.bots.length>=4&&lab.bots.includes('PINKY'),'robots in the lab, including a pink one: '+lab.bots.join(', '));
+ok(lab.areaOpen>1100&&lab.rooms>=16,`the lab is BIG: ${lab.rooms} rooms, ${lab.areaOpen|0} m² of floor to walk on`);
+ok(lab.floor===-60,'the lab is 60 m down');
+ok(lab.bots.length>=4&&lab.bots.includes('KAYLA'),'three robots in the lab, and Kayla up in the house: '+lab.bots.join(', '));
 // ---- 7 the look of the lab crew: Spock (real), alien, two clones
 const look=await J(`const f=id=>g.places.byId(id).fig;const P=x=>x.userData.P;
  const col=(m)=>'#'+m.material.color.getHexString();const kids=h=>{const o=[];h.traverse(c=>o.push(c));return o};
  const sp=f('spock'),al=f('alien'),cb=f('clone_blue'),cg=f('clone_green');
  const cones=h=>kids(P(h).head).filter(m=>m.isMesh&&m.geometry.type==='ConeGeometry').length;
  return {spockShirt:col(P(sp).torso),spockCones:cones(sp),spockHair:'#'+P(sp).head.children.find(c=>c.geometry&&c.geometry.type==='SphereGeometry'&&c.geometry.parameters.phiLength)?.material.color.getHexString(),alienHead:P(al).head.scale.y,alienSkin:'#'+P(al).head.children[0].material.color.getHexString(),blueTrim:kids(cb).some(m=>m.material&&m.material.color&&m.material.color.getHexString()==='4aa8ff'),greenTrim:kids(cg).some(m=>m.material&&m.material.color&&m.material.color.getHexString()==='4ade80'),pinkBots:g.places.bots.filter(b=>{let p=false;b.m.traverse(c=>{if(c.material&&c.material.color&&c.material.color.getHexString()==='ff6fae')p=true});return p}).length,houseBot:!!g.places.houseBot}`);
-ok(look.spockShirt==='#2a62c9','Spock wears the blue science uniform');ok(look.spockCones>=2,'Spock has pointed ears');ok(look.alienHead>1.2&&look.alienSkin==='#7be07b','the alien: big head, green skin');ok(look.blueTrim&&look.greenTrim,'one clone is blue-trimmed, the other green');ok(look.pinkBots>=1&&look.houseBot,'a pink robot in the lab and a pink house robot in the mansion');
+ok(look.spockShirt==='#2a62c9','Spock wears the blue science uniform');ok(look.spockCones>=2,'Spock has pointed ears');ok(look.alienHead>1.2&&look.alienSkin==='#7be07b','the alien: big head, green skin');ok(look.blueTrim&&look.greenTrim,'one clone is blue-trimmed, the other green');ok(look.pinkBots>=1&&look.houseBot,'Kayla, the pink house robot');
 // ---- 8 talk to each of them
 for(const id of ['spock','alien','clone_blue','stephanie_lab']){await J(`g.closeDialogue&&0;g.talkToActor(g.places.byId('${id}'));return 1`);for(let i=0;i<200&&!(await E('window.__game.dlg'));i++)await adv(2,.1);ok(await E('window.__game.dlg'),`tap ${id}: walks over and the dialogue opens`);await E(`[...document.querySelectorAll('#dlg .opts button')].pop().click();1`);}
 await J(`g.render(.05,true);return 1`);await b.shot('out/t-lab.png');
-// leave by the pad
-await J(`const it=g.interactables().find(i=>i.k==='labup');g.walkTo(it.go[0],it.go[1],()=>g.act('labup'));return 1`);for(let i=0;i<40&&(await E('window.__game.P.mode!=="city"'));i++)await adv(5);
-ok((await E('window.__game.P.mode'))==='city','back up from the lab to the mansion');
+await J(`g.travel('mansion');return 1`);for(let i=0;i<60&&(await E('window.__game.busy||window.__game.P.mode!=="city"'));i++)await adv(3);ok((await E('window.__game.P.mode'))==='city','out in front of her house');
 // ---- 9 fast travel (Places menu) reaches every place; the robots and the lift move
-for(const id of ['chapel','wayne','mansion','latveria','cave','lab']){await J(`g.travel('${id}');return 1`);for(let i=0;i<30&&(await E('window.__game.busy'));i++)await adv(3);const m=await J(`return {mode:g.P.mode,x:g.P.x,z:g.P.z,where:document.getElementById('where').textContent}`);ok(m.mode===(id==='cave'?'cave':id==='lab'?'lab':'city'),`Places menu → ${id} (${m.mode}, ${m.where})`);}
+for(const id of ['chapel','wayne','mansion','latveria','cave','lab']){await J(`g.travel('${id}');return 1`);for(let i=0;i<30&&(await E('window.__game.busy'));i++)await adv(3);const m=await J(`return {mode:g.P.mode,x:g.P.x,z:g.P.z,where:document.getElementById('where').textContent}`);ok(m.mode===(id==='cave'?'cave':id==='lab'?'home':'city'),`Places menu → ${id} (${m.mode}, ${m.where})`);}
 for(let i=0;i<40&&(await E('window.__game.busy'));i++)await adv(3);await adv(10,.1);
 const mv=await J(`let tot=0;const B=g.places.bots,pr=B.map(r=>[r.x,r.z]);for(let i=0;i<600;i++){g.step(.1);B.forEach((r,k)=>{tot+=Math.hypot(r.x-pr[k][0],r.z-pr[k][1]);pr[k]=[r.x,r.z]})}return tot`);ok(mv>20,`lab robots patrol on their own (${mv.toFixed(0)} m walked between them in a minute)`);
 // ---- 10 the redone city buildings

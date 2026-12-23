@@ -19,9 +19,9 @@ export function facade(fi,rooms,ws,doors,FC=FACE,OUTC=OUT){const out=[],at=(x,z)
   for(const w of ws){if(w.rail){out.push(w);continue;}const [ax,az]=w.a,[bx,bz]=w.b,vert=Math.abs(ax-bx)<.001,c=vert?ax:az,s0=vert?az:ax,s1=vert?bz:bx,mx=(ax+bx)/2,mz=(az+bz)/2,
       A=vert?at(mx-.1,mz):at(mx,mz-.1),B=vert?at(mx+.1,mz):at(mx,mz+.1),deck=(A&&A.deck)||(B&&B.deck);
     if(deck&&(!A||!B)){const d=(A||B);if(d.edge!=='none')out.push({a:w.a,b:w.b,rail:true});continue;}
-    const side=Object.keys(FC[fi]).find(k=>(k==='W'||k==='E')===vert&&Math.abs(FC[fi][k].at-c)<.02);
+    const side=Object.keys(FC[fi]).find(k=>/^[WE]/.test(k)===vert&&Math.abs(FC[fi][k].at-c)<.02);
     if(!side||(!w.ext&&!deck)){out.push(w);continue;}
-    const cut=new Set([s0,s1]);for(const [p,q] of FC[fi][side].k){if(p>s0&&p<s1)cut.add(p);if(q>s0&&q<s1)cut.add(q);}const K=[...cut].sort((p,q)=>p-q),flip=side==='S'||side==='W';   // the left of a wall is the inside
+    const cut=new Set([s0,s1]);for(const [p,q] of FC[fi][side].k){if(p>s0&&p<s1)cut.add(p);if(q>s0&&q<s1)cut.add(q);}const K=[...cut].sort((p,q)=>p-q),flip=side[0]==='S'||side[0]==='W';   // the left of a wall is the inside
     for(let i=0;i<K.length-1;i++){const p=K[i],q=K[i+1],m=(p+q)/2,seg=FC[fi][side].k.find(k=>m>k[0]&&m<k[1]),P=v=>vert?[c,v]:[v,c],o={a:P(flip?q:p),b:P(flip?p:q)},pos=v=>flip?q-v:v-p;
       if(seg&&seg[2]==='g'){out.push({...o,glass:true,noTransom:true,ext:true,open:doors.filter(d=>d[0]===side&&d[1]>p&&d[1]<q).map(d=>{d.used=true;return {at:pos(d[1]),w:d[2]};}).sort((u,v)=>u.at-v.at)});}
       else out.push({...o,t:.24,ext:true,r:OUTC,open:seg?[{at:(q-p)/2,w:Math.min(1.1,q-p-.3),kind:'window',sill:.14,h:3.1}]:[]});}}

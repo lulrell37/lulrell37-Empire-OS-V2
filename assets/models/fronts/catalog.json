@@ -1251,10 +1251,10 @@
       1.638,
       33.276
     ],
-    "triangles": 19164,
-    "lodTriangles": 4216,
-    "bytes": 1644632,
-    "lodBytes": 230656,
+    "triangles": 19328,
+    "lodTriangles": 4252,
+    "bytes": 1649528,
+    "lodBytes": 232600,
     "description": "The curved balcony of S.T.E.P.H.A.N.I.E.'s house",
     "anchors": {
       "origin": [
@@ -1272,10 +1272,10 @@
       6.697,
       33.385
     ],
-    "triangles": 35253,
-    "lodTriangles": 7755,
-    "bytes": 2136084,
-    "lodBytes": 343744,
+    "triangles": 35412,
+    "lodTriangles": 7789,
+    "bytes": 2140836,
+    "lodBytes": 345200,
     "description": "The roof terrace of S.T.E.P.H.A.N.I.E.'s house: observatory and drone pad",
     "anchors": {
       "origin": [

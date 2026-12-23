@@ -42,7 +42,8 @@ export const PLACED=[];
 export function place(group,key,x,y,z,yaw=0,fit){const sh=group.userData.shift,wx=x+(sh?sh.dx:0),wz=z+(sh?sh.dz:0);const rec={group,key,x:wx,y,z:wz,yaw,o:null};PLACED.push(rec);let o=null,p=null;return new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(o){group.add(o);return o;}
     if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
 function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit;
-    const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d/size.z;const inner=s.clone(true);inner.scale.setScalar(k);
+    const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d?f.d/size.z:1;   // {} = the size it was modelled at
+    const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
     const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);
     if(two){o.userData.light=inner;o.userData.r=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2;live.add(o);}return o;})

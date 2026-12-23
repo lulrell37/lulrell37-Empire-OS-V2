@@ -107,6 +107,7 @@ export class Sky{
       this.hemi.color.copy(FILL_SKY).lerp(NIGHT_SKY,n);this.hemi.groundColor.copy(FILL_GND).lerp(NIGHT_GND,n);this.hemi.intensity=.4+(.25-.4)*n;
       this.renderer.toneMappingExposure=.9*TM_GAIN;return;}
     this.renderer.toneMappingExposure=.95*TM_GAIN;
+    if(this.under){const env=this.roomEnv||(this.roomEnv=this.makeRoomEnv());if(this.scene.environment!==env){if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=env;}this.envHour=-99;return;}
     // outdoors (owner, 2026-12-18: "the in game photos drop realness"): cars, glass and wet paint reflect a real photographed sky
     // (the HDRIs Blender lights the studio with) instead of a painted gradient; day by day, night by night, dimmed with the light.
     // The gradient stays until they load, and on ?env=grad.
@@ -120,7 +121,14 @@ export class Sky{
         // outdoors gets its own copy dimmed in the pixels (three r160 has no scene.environmentIntensity): HDR_DAY / HDR_NIGHT
         if(ENV_HDR){const d=t.image.data,f=k==='night'?HDR_NIGHT:HDR_DAY;for(let i=0;i<d.length;i++)if((i&3)!==3)d[i]=Math.min(d[i]*f,4000);   /* the sun pixel would overflow the half-float maps */t.needsUpdate=true;this.hdrOut=this.hdrOut||{};this.hdrOut[k]=this.pm.fromEquirectangular(t).texture;}
         t.dispose();this.set(this.hour,true);res();},undefined,e=>{console.warn('office sky failed',k,e&&e.message);res();});}))));}
-  isHdr(t){const o=this.hdrOut||{};return t===this.hdr.day||t===this.hdr.night||t===o.day||t===o.night;}
+  isHdr(t){const o=this.hdrOut||{};return t===this.roomEnv||t===this.hdr.day||t===this.hdr.night||t===o.day||t===o.night;}
+  // the lab under S.T.E.P.H.A.N.I.E.'s house has no sky: its mirrors, floors and steel reflect a pale room with rows of light panels instead
+  setUnder(on){if(!!this.under===on)return;this.under=on;this.envHour=-99;this.set(this.hour,true);}
+  makeRoomEnv(){const sc=new THREE.Scene(),geo=new THREE.BoxGeometry(1,1,1),add=(c,k,x,y,z,w,h,d,side)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:side||THREE.FrontSide}));m.position.set(x,y,z);m.scale.set(w,h,d);sc.add(m);};
+    add('#d5dae2',.34,0,1.2,0,26,6.4,18,THREE.BackSide);add('#c9ced6',.2,0,-1.9,0,25.8,.1,17.8);                         // walls, floor
+    for(let i=-2;i<=2;i++)for(const z of [-5,0,5])add('#fff6ea',4.6,i*4.8,4.3,z,3.0,.1,.7);                                // ceiling panels
+    for(const s of [-1,1]){add('#8d96a3',.3,s*12.9,.1,0,.1,.12,17);add('#ff9ccb',1.6,s*12.85,3.2,0,.1,.07,17);for(let z=-6;z<=6;z+=3)add('#6d7683',.18,s*12.92,1,z,.06,5,.05);for(let x=-10;x<=10;x+=4)add('#6d7683',.18,x,1,s*8.92,.05,5,.06);}   // rail, a pink line, panel joints
+    const t=this.pm.fromScene(sc,.01,.1,60).texture;sc.traverse(o=>{if(o.material)o.material.dispose();});geo.dispose();return t;}
   setInterior(on){if(this.interior===on)return;this.interior=on;if(on)this.loadHdr();this.envHour=-99;this.set(this.hour,true);}
   async fetchWeather(){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,weather_code,cloud_cover,precipitation,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(TZ)}`);
       if(!r.ok)throw new Error('weather '+r.status);const c=(await r.json()).current||{};const l=looks(c.weather_code);

@@ -2,21 +2,22 @@
 // testing area, work station, debriefing changing area, shower, food court. the clones, spock and alien should have bedrooms in the lab… the clones are like
 // the powerpuff girls, one likes blue the other likes green, that should show in their bedrooms"). The hidden elevator (stephIn.js) is the only way in.
 // Plan as data like the other homes, so test-lab-in.mjs proves every room and piece can be walked to. Metres; the elevator is at +z.
+import {robe} from './stephIn.js';
 import {walls,Floor} from './neighborPlans.js';
 import {kit} from './dionIn.js';
 const PI=Math.PI,E=PI/2;
 export const LAB_H=4.7;
 export function labPlan(){const F=new Floor(0,[30,-20,20]);
   const W='#d9dde3',D='#3a3f4a',o={trim:'#aab0ba',crown:false,door:'#c4cad3'},r=(id,name,x0,z0,x1,z1,floor,wall,e={})=>({id,name,x0,z0,x1,z1,floor,wall,...o,trim:e.trim||wall,...e});
-  const panel=(fill=W,rail='#eef0f3',e={})=>({style:'frames',fill,rail,step:1.5,...e});
-  const rooms=[r('atrium','The core',-10,-9,10,11,'epoxylight',W,{lamp:26,lampColor:0xffc4e0,finish:panel()}),r('lobby','The elevator lobby',-4,11,4,20,'epoxylight',W,{lamp:12,lampColor:0xffd0e6,finish:panel('#e9ebef')}),
+  const panel=(fill='#eceff3',low='#d5dae2',e={})=>({style:'flush',fill,low,step:1.5,...e});
+  const rooms=[r('atrium','The core',-10,-9,10,11,'labresin',W,{lamp:26,lampColor:0xffc4e0,finish:panel()}),r('lobby','The elevator lobby',-4,11,4,20,'labresin',W,{lamp:12,lampColor:0xffd0e6,finish:panel()}),
     r('change','The changing area',-17,11,-4,20,'publicporcelain','#cfd8dc',{lamp:14}),r('wet','The showers',-30,11,-17,20,'publictile','#dfe7ea',{lamp:14,finish:{style:'tile',mat:'bathtile',tile:1.2,y1:2.6,tint:'#b9d3dc'}}),
     r('brief','The debriefing room',4,11,16,20,'navycarpet','#30343f',{lamp:12,lampColor:0xcfe4ff,trim:'#23262e'}),r('food','The food court',16,11,30,20,'foodtile','#e8dccb',{lamp:18,lampColor:0xfff0d6}),
-    r('work','The work station',-30,1,-10,11,'epoxylight',W,{lamp:22,finish:panel('#d3d8e0')}),r('sci','The science lab',-30,-9,-10,1,'clinic',W,{lamp:20,finish:panel('#dbe3e4')}),
-    r('test','The testing area',10,-4,30,11,'sealed',D,{lamp:22,lampColor:0xe8f2ff,trim:'#2b2f38'}),r('ctrl','The control room',10,-9,30,-4,'epoxylight',D,{lamp:12,lampColor:0xbfe0ff,trim:'#2b2f38'}),
-    r('cor','The bedroom corridor',-30,-11.4,30,-9,'epoxylight',W,{lamp:16}),
+    r('work','The work station',-30,1,-10,11,'labresin',W,{lamp:22,finish:panel('#e3e7ed','#c9d0da')}),r('sci','The science lab',-30,-9,-10,1,'clinic',W,{lamp:20,finish:panel('#e4ecec','#c6d5d6')}),
+    r('test','The testing area',10,-4,30,11,'labdark',D,{lamp:22,lampColor:0xe8f2ff,trim:'#2b2f38',finish:panel('#3a4250','#2c333f',{line:'#ff86b8'})}),r('ctrl','The control room',10,-9,30,-4,'labresin',D,{lamp:12,lampColor:0xbfe0ff,trim:'#2b2f38',finish:panel('#3a4250','#2c333f')}),
+    r('cor','The bedroom corridor',-30,-11.4,30,-9,'labresin',W,{lamp:16,finish:panel()}),
     r('blue',"Blue's bedroom",-30,-20,-21,-11.4,'carpetw','#a9cdf2',{lamp:13,lampColor:0xdcecff,trim:'#f3f7fc'}),r('green',"Green's bedroom",-21,-20,-12,-11.4,'carpetw','#b2dcae',{lamp:13,lampColor:0xe2ffe0,trim:'#f4fbf3'}),
-    r('common','The common room',-12,-20,12,-11.4,'oak','#dcd7d0',{lamp:20}),r('alien',"The alien's room",12,-20,21,-11.4,'sealed','#31473c',{lamp:11,lampColor:0xa6ffc0,trim:'#22332b'}),r('spock',"Spock's quarters",21,-20,30,-11.4,'station','#6b4a42',{lamp:10,lampColor:0xffc890,trim:'#4d342e'})];
+    r('common','The common room',-12,-20,12,-11.4,'oak','#dcd7d0',{lamp:20}),r('alien',"The alien's room",12,-20,21,-11.4,'sealed','#31473c',{lamp:11,lampColor:0xa6ffc0,trim:'#22332b'}),r('spock',"Spock's quarters",21,-20,30,-11.4,'vulcanrug','#7a5348',{lamp:12,lampColor:0xffc890,trim:'#4d342e',finish:panel('#8a6152','#5f4038',{line:'#ffb070'})})];
   const op=[['p',0,11,4],['a',-4,15.4,2],['a',-17,15.4,2.4],['a',4,14,2],['p',10,8.6,3],['p',10,-1,3],['a',22,11,3],['p',-10,6,4],['p',-10,-4,4],['a',-20,1,3],['p',20,-4,4],['p',-6,-9,3],['p',6,-9,3],
     ['d',-25.5,-11.4,1.1],['d',-16.5,-11.4,1.1],['p',0,-11.4,5],['d',16.5,-11.4,1.1],['d',25.5,-11.4,1.1]];
   const {put,blk,use,wall,art,pot}=kit(F);
@@ -49,7 +50,7 @@ export function labPlan(){const F=new Floor(0,[30,-20,20]);
   F.nook(7.4,-14.6,{t:'rtable2'});F.kitchen(8.2,-20,'s','fsdchb',{style:'k'});wall('unBookwall',2.6,-20,'s',3.05,1.1);wall('mlArt2',-12,-15.6,'e',2.7,.08,1.4,false);pot(-11.2,-19.2);pot(-11.2,-12.2);pot(11.2,-12.2,'pplant1');put('chess',10.4,-16.6,0,.5);put('mctable1',10.4,-16.6,0,0,{h:.5});blk(10.4,-16.6,.8,.8);put('dnArcade',-.8,-19.3);blk(-.8,-19.4,.9,.9);use('dnarcade','Hilltop Hoops',-.8,-19.4,-.8,-18.2,.8,.9,1.9);
   // ---- the blue clone: hearts and bubbles, everything soft, a mirror with lights ("the pretty one")
   {const s=F.set(-25.5,-20,'s');s.p('stBedblue',0,1.12);s.b(-.85,0,.85,2.3);for(const q of [-1,1]){s.p('night',q*1.2,.32);s.p('alamp',q*1.2,.3,0,.58);s.b(q*.85,0,q*1.5,.55);}F.uses.push({use:'bed',label:"Blue's bed",x:-25.5,z:-18.8,go:[-24.0,-18.0],box:[-26.4,0,-19.9,-24.6,1.4,-17.6]});}
-  wall('stNeonblue',-25.5,-20,'s',2.1,.06,2.3,false);put('stRugblue',-25.5,-15.7);wall('stVanity',-30,-17.4,'e',1.35,1.3).use('stvanity',"Blue's mirror",0,.3,0,1.6,[-.65,0,.65,.5],.4,1.7);F.closet(-30,-14.2,'e',2.2);wall('mlRack2',-21,-14.0,'w',1.76,.6).use('dnrack2',"Blue's clothes",0,.3,0,1.3,[-.85,0,.85,.6],0,1.8);put('ottoman',-27.4,-12.8);blk(-27.4,-12.8,.6,.6);wall('mlShoes',-21,-17.4,'w',2.6,.45);pot(-29.3,-12.1,'anthurium',.25);put('whale',-24.6,-13.2,.6);
+  wall('stNeonblue',-25.5,-20,'s',2.1,.06,2.3,false);put('stRugblue',-25.5,-15.7);wall('stVanity',-30,-17.4,'e',1.35,1.3).use('stvanity',"Blue's mirror",0,.3,0,1.6,[-.65,0,.65,.5],.4,1.7);robe(F,-30,-14.2,'e');wall('mlRack2',-21,-14.0,'w',1.76,.6).use('dnrack2',"Blue's clothes",0,.3,0,1.3,[-.85,0,.85,.6],0,1.8);put('ottoman',-27.4,-12.8);blk(-27.4,-12.8,.6,.6);wall('mlShoes',-21,-17.4,'w',2.6,.45);pot(-29.3,-12.1,'anthurium',.25);
   // ---- the green clone: stars and a bolt, a punch of a room; weights, a hoop, a desk ("the quiet one")
   {const s=F.set(-16.5,-20,'s');s.p('stBedgreen',0,1.12);s.b(-.85,0,.85,2.3);for(const q of [-1,1]){s.p('night',q*1.2,.32);s.p('alamp',q*1.2,.3,0,.58);s.b(q*.85,0,q*1.5,.55);}F.uses.push({use:'bed',label:"Green's bed",x:-16.5,z:-18.8,go:[-15.0,-18.0],box:[-17.4,0,-19.9,-15.6,1.4,-17.6]});}
   wall('stNeongreen',-16.5,-20,'s',1.9,.06,2.3,false);put('stRuggreen',-16.5,-15.7);wall('mlWeights',-21,-17.4,'e',1.96,.7).use('dnrack',"Green's weights",0,.35,0,1.5,[-.95,0,.95,.7],0,1.5);wall('dnBike',-21,-13.6,'e',.7,1.3).use('dntread',"Green's bike",0,.6,0,1.9,[-.35,0,.35,1.25],0,1.4);F.desk(-12,-13.6,'w',{k:'xDesk'});wall('xBooks',-12,-17.4,'w',1.24,.44);pot(-12.7,-19.4,'fern',.3);
@@ -57,6 +58,8 @@ export function labPlan(){const F=new Floor(0,[30,-20,20]);
   put('stPod',16.5,-17.6);blk(16.5,-17.6,1.8,2.9);F.uses.push({use:'bed',label:"The alien's pod",x:16.5,z:-17.6,go:[18.0,-17.4],box:[15.7,0,-19,17.3,1.4,-16.2]});for(const [x,z] of [[13.1,-18.8],[19.9,-18.8],[13.1,-13.0]]){put('stTank',x,z);blk(x,z,1.5,1.5);}use('sttank','Plants from home',13.1,-13,14.4,-13.4,1.5,1.5,2.7);wall('unSpecimens',21,-16.2,'w',1.86,.5);for(const x of [14.9,18.1])pot(x,-19.3,'fern',.35);
   // ---- Spock: a hard bed, a flame to sit in front of, an instrument, a desk with nothing on it that isn't used
   put('stSpockbed',28.9,-17.8,-0);blk(28.9,-17.8,1.4,2.5);F.uses.push({use:'bed',label:"Spock's bed",x:28.9,z:-17.8,go:[27.6,-17.4],box:[28.3,0,-18.9,29.5,1,-16.7]});put('stFirebowl',23.4,-18.7);blk(23.4,-18.9,1.6,1.3);use('stmeditate','The flame',23.4,-18.7,23.4,-17,1.5,1.2,2);wall('unBookwall',21,-13.6,'e',3.05,1.1);F.desk(30,-13.9,'w',{k:'xDesk'});wall('unStill',26,-20,'s',1.16,.8);
+  // a chart of the stars, planets turning over the middle of the floor, his telescope, a chessboard with a game half played, his robes
+  put('unPlanets',25.5,-15.2,0,LAB_H-1.46,{w:2.8});put('rtable1',25.5,-15.3);put('chess',25.5,-15.3,.3,.74,{w:.42});put('xDChair',25.5,-14.4,PI);put('xDChair',25.5,-16.2);blk(25.5,-15.3,1.3,2.5);use('mlread','The chessboard',25.5,-15.3,24.1,-15.3,1,1,1.2);art('scPeriodic',30,-16,'w',1.5);art('unPoster1',21,-17.2,'e',1.5);robe(F,28.2,-11.4,'n');
   // ---- the corridor
   for(const x of [-21,21])art('mlArt3',x,-9,'n',1.4);use('stview','Down the corridor',-29.6,-10.2,-28.4,-10.2,.3,2,2);
   put('unPlanets',16.5,-14.2,0,1.9,{w:2.4});

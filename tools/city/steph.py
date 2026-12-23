@@ -83,8 +83,9 @@ def flow(b, r, waves, z, d=0.0):
 def ribbon(M, sh, z0, z1, m='shell', under='softwood', light='pinklight'):
     """a floor plate on a flowing outline: a full, rounded nose, timber under it, a line of light tucked behind the edge"""
     t = z1 - z0
-    prof = [(z0, 0.42), (z0 + 0.03 * t, 0.2), (z0 + 0.16 * t, 0.07), (z0 + 0.42 * t, 0.0), (z0 + 0.7 * t, 0.012), (z0 + 0.92 * t, 0.08), (z1, 0.16)]
-    o = C.loft('rib', [flow(*sh, z, d) for z, d in prof], M[m], cap_start=True, cap_end=True)
+    # open underneath: the timber closes it. (A white plate 2 cm above the timber showed through it in patches from a distance.)
+    prof = [(z0, 0.70), (z0, 0.42), (z0 + 0.03 * t, 0.2), (z0 + 0.16 * t, 0.07), (z0 + 0.42 * t, 0.0), (z0 + 0.7 * t, 0.012), (z0 + 0.92 * t, 0.08), (z1, 0.16)]
+    o = C.loft('rib', [flow(*sh, z, d) for z, d in prof], M[m], cap_start=False, cap_end=True)
     C.smooth_by_angle(o, 50)
     C.uv_box(o, 2.6)
     u = C.loft('sof', [flow(*sh, z, 0.62) for z in (z0 - 0.025, z0 + 0.01)], M[under], cap_start=True, smooth=False)

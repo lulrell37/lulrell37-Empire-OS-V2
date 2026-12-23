@@ -19,7 +19,7 @@ export function buildLiveHome(scene,plan,o){const OX=o.ox,OZ=o.oz,X=x=>OX+x,Z=z=
   // the furniture comes in with him, the floor he looks at and the one under it, and goes again a little after he has left them
   const drops=plan.floors.map(()=>null),gone=plan.floors.map(()=>0),wants=i=>home.isInside&&(i===home.viewFloor||i===home.viewFloor-1);
   const fill=i=>{gone[i]=0;if(drops[i])return;const F=home.floors[i];drops[i]=scope(()=>{for(const t of plan.floors[i].items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);});};
-  home.furnishNow=()=>{fill(0);};
+  home.furnishNow=()=>{fill(home.spawn.floor||0);};
   home.tick=dt=>{plan.floors.forEach((f,i)=>{if(wants(i))return fill(i);if(!drops[i])return;if((gone[i]+=dt)>8){drops[i]();drops[i]=null;const F=home.floors[i].furniture;forget(F);F.clear();}});};
   // one fixed set of lamps, over the biggest rooms of the floor he looks at (a different number of lamps would make every material compile again)
   for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];

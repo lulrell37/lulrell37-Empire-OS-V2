@@ -9,6 +9,8 @@ import {url,manager,fetchBuf,track} from './stream.js';
 
 const DIR='assets/city/impostor/';
 export const LEAFY=['tree_small_02','jacaranda_tree','island_tree_02'],CONIFER=['fir_tree_01'],SHRUBS=['shrub_02','shrub_01','shrub_04'];
+// the downloaded shrubs are a sheet of loose sprigs side by side, not a bush (found 2026-12-22): our own full ones (tools/city/trees.py) are drawn for them
+const BUSH={shrub_01:'bush_bloom',shrub_02:'bush_box',shrub_04:'bush_lav'},DRAW=n=>BUSH[n]&&have(BUSH[n])?BUSH[n]:n;
 // palms (2026-12-18, the Miami look): our own Blender models, tools/city/palms.py
 export const PALMS=['palm_coconut','palm_coconut_b'],ROYAL=['palm_royal'];
 const placed=new Map();   // name -> [x,y,z,height,rot, ...]
@@ -87,8 +89,8 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
     for(const [k,L] of by)sets.push([name,L,k]);}
   for(const [area,by] of fixed)for(const [name,L] of by)sets.push([name,L,area,true]);
   const mats=new Map();
-  const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+name+'.json')));meta.ref=REF(name,meta);
-      const map=await new THREE.TextureLoader(manager).loadAsync(DIR+name+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
+  const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);
+      const map=await new THREE.TextureLoader(manager).loadAsync(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(1.7,1.7,1.6),alphaTest:.5,roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
   for(const [name,a,area,edge] of sets){const n=a.length/5;if(!n)continue;

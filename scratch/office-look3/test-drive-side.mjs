@@ -52,7 +52,7 @@ function game(over={}){const toasts=[];const P={x:0,z:0,yaw:0,mode:'city',path:n
 {const g=game();const d=new Drive(g.h);ok(d.onTap({x:5,z:5})===false,'a tap on foot is not taken by the car');d.toggle();ok(d.onTap({x:d.car.x,z:d.car.z+40})===true&&d.path,'a tap while driving sets the car driving there');
   for(let i=0;i<30*20&&d.path;i++)d.update(1/30);ok(!d.path&&Math.hypot(d.car.x-g.P.x,0)<1e-9,'it drives there by itself and stops');
   ok(d.onTap(null)===true,'a tap on the sky while driving is ignored, not a walk');}
-{const g=game({free:(x,z)=>Math.abs(x)<1&&Math.abs(z)<1});const d=new Drive(g.h);ok(d.toggle()===false&&!d.driving&&g.toasts.some(t=>/No room/.test(t)),'no room for the car anywhere near: it says so, nothing breaks');}
+{const g=game({free:(x,z)=>Math.abs(x)<1&&Math.abs(z)<1});const d=new Drive(g.h);ok(d.toggle()===false&&!d.driving&&g.toasts.some(t=>/No parking spot/.test(t)),'no room for the car anywhere near: it says so, nothing breaks');}
 {const g=game();const d=new Drive(g.h);d.toggle();g.life.s.side.cars.tarell={x:'oops'};d.getOut();ok(isFinite(g.life.s.side.cars.tarell.x),'a broken saved spot is replaced when he parks');
   g.life.s.side='junk';ok(d.parked()===null&&typeof g.life.s.side==='object','a save with a broken side record does not crash the car');}
 
@@ -97,7 +97,7 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
 {const g=sgame();const s=new Side(g.h);const mk=who=>({who,text:'hi',options:[{label:'What?'},{label:'Goodbye',end:true}]});
   const d=s.dress(mk('BATMAN — Tactical Strategist'));ok(d.options[1].k==='side:patrol'&&d.options.at(-1).end,'Batman\'s dialogue: "Go on patrol" goes in before Goodbye');
   s.dress(d);ok(d.options.filter(o=>o.k==='side:patrol').length===1,'dressing twice never doubles it');
-  g.P.mode='lab';ok(s.dress(mk('S.T.E.P.H.A.N.I.E. — Scientist · lab outfit')).options.some(o=>o.k==='side:lab'),'S.T.E.P.H.A.N.I.E. in the lab: "Run an experiment"');
+  g.P.mode='home';g.P.home='lab';ok(s.dress(mk('S.T.E.P.H.A.N.I.E. — Scientist · lab outfit')).options.some(o=>o.k==='side:lab'),'S.T.E.P.H.A.N.I.E. in the lab: "Run an experiment"');
   g.P.mode='office';ok(!s.dress(mk('S.T.E.P.H.A.N.I.E. — Scientist')).options.some(o=>o.k),'in the office she is at work: no lab option there');
   g.P.mode='city';for(const who of['Batman Jones — jogger','Ms. Batmanova — dog walker','A.R.A. — Chief of Staff','S.T.E.P.H.A.N.I.E.\'s robot — helper','🚨 Mugging','Wayne — builder'])ok(!s.dress(mk(who)).options.some(o=>o.k),'no activity for "'+who+'"');
   ok(s.dress(null)===null&&s.dress({who:'BATMAN — x'}).options===undefined,'a dialogue with no options is left alone');
@@ -119,14 +119,14 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
   s.update(.1);ok(s.patrol.state==='travel','no call until he is there');g.P.mode='city';g.setArea('city');s.update(.1);ok(s.patrol.state==='call','in the city: the first call');}
 {const g=sgame({free:(x,z)=>Math.abs(x)<5&&Math.abs(z)<5});const s=new Side(g.h);g.setArea('city');s.startPatrol();s.update(.1);ok(s.patrol.state==='idle'&&!s.patrol.call,'nowhere reachable for a call: it waits, nothing breaks');}
 // the lab, start to finish
-{const g=sgame();const s=new Side(g.h);g.P.mode='lab';g.setArea('empirewood');s.pick({k:'side:lab'});ok(g.dlg.open&&/S\.T\.E\.P\.H\.A\.N\.I\.E\./.test(g.dlg.d.who)&&g.dlg.d.options.some(o=>o.sideExp==='glow')&&!g.dlg.d.options.some(o=>o.sideExp==='alien'),'the lab: he walks to her bench, picks from the experiments his level allows');
+{const g=sgame();const s=new Side(g.h);g.P.mode='home';g.P.home='lab';g.setArea('empirewood');s.pick({k:'side:lab'});ok(g.dlg.open&&/S\.T\.E\.P\.H\.A\.N\.I\.E\./.test(g.dlg.d.who)&&g.dlg.d.options.some(o=>o.sideExp==='glow')&&!g.dlg.d.options.some(o=>o.sideExp==='alien'),'the lab: he walks to her bench, picks from the experiments his level allows');
   const fun=g.life.me.needs.fun;g.pick('Glow serum');ok(g.P.act&&g.P.act.emote==='interact','he works at the bench (his character plays it)');
   let r;for(let i=0;i<3;i++){const step=EXPERIMENTS[0].steps[i];r=g.pick(step.opts[step.best]);}
   ok(r&&/science XP/.test(r.text)&&s.labState.runs===1&&s.labState.xp>0&&!g.P.act,'three steps, then the result and the XP; he steps back from the bench');
   ok(g.life.me.needs.fun>fun&&g.life.rel('stephanie_lab').friend>0,'it is fun and builds his friendship with her');
   g.pick('Another one');ok(g.dlg.open&&s.lab&&s.lab.state==='choose','"Another one": back to the list');
   g.pick('Robot');g.dlg.open=false;s.update(.1);ok(!s.lab&&!g.P.act&&s.labState.runs===1,'walking away mid-experiment shelves it: nothing half-done is saved');}
-{const g=sgame();const s=new Side(g.h);g.P.mode='city';s.startLab();ok(g.h.traveled==='lab'&&s.lab.state==='travel','at the mansion: she takes him down to the lab first');g.P.mode='lab';s.update(.1);ok(g.dlg.open&&s.lab&&s.lab.state==='choose','in the lab: the experiment list');}
+{const g=sgame();const s=new Side(g.h);g.P.mode='city';s.startLab();ok(g.h.traveled==='lab'&&s.lab.state==='travel','at the mansion: she takes him down to the lab first');g.P.mode='home';g.P.home='lab';s.update(.1);ok(g.dlg.open&&s.lab&&s.lab.state==='choose','in the lab: the experiment list');}
 {const g=sgame();const s=new Side(g.h);g.life.s.side=5;ok(s.hero&&s.labState&&typeof g.life.s.side==='object','a broken side record in the save is replaced, not a crash');ok(/Rookie/.test(s.summary()),'summary: '+s.summary());}
 
 // what can go wrong (round 2)

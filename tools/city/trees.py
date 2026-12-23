@@ -117,10 +117,41 @@ def spruce(name,seed,H=16,thin=1.0):
                 for u in range(c):
                     p=q.lerp(e,(u+.6)/c);k=.10+.75*s*R.uniform(.6,1.1);tuft(l,p,(sd*sg*.8+o*.8+Vector((0,0,-.35))).normalized(),R,int(13*thin)+3,.17,.013,dk,mix(dk,lt,min(1,k+.25)),.75)
     b.obj(name+'_bark',mb);l.obj(name+'_leaf',ml);export(name)
+# ---- garden bushes (2026-12-22): the downloaded shrub_01 / 02 / 04 are a sheet of loose sprigs in a row, not a bush; trees.js draws these for them
+def shell(l,R,w,h,n,size,dk,lt,rough,face=.8):               # leaves over a rounded, slightly lumpy mound, facing out; a dark core stops the ground showing through
+    ph=[R.random()*9 for _ in range(6)]
+    def pt(a,e):
+        q=1+rough*(math.sin(a*3+ph[0]+e*2)+.7*math.sin(a*5-ph[1]+e*4)+.5*math.sin(a*9+ph[2]-e*7)+.6*math.sin(e*6+ph[3]))
+        return Vector((math.cos(a)*math.cos(e)**.72*w*.5*q,math.sin(a)*math.cos(e)**.72*w*.5*q,h*(.10+.90*math.sin(e)**.8)*q*(1 if e>.25 else .75+e)))
+    for i in range(12):
+        for j in range(24):
+            e0,e1=i/12*math.pi/2,(i+1)/12*math.pi/2;a0,a1=j/24*TAU,(j+1)/24*TAU;Q=[pt(a0,e0)*.86,pt(a1,e0)*.86,pt(a1,e1)*.86,pt(a0,e1)*.86];l.face(Q,[mix(dk,(0,0,0),.35)]*4)
+    for i in range(n):
+        a=i*2.39996;e=math.asin(min(1,(i+.5)/n));p=pt(a,e);o=Vector((p.x,p.y,(p.z-h*.35)*.9)).normalized();k=R.uniform(.86,1.03);p=p*k;d=(o*face+rv(R)*.85+Vector((0,0,.25))).normalized()
+        t=max(0,min(1,.18+.55*(p.z/h)+.9*(k-.92)*3+R.uniform(-.16,.16)));L=size*R.uniform(.7,1.25);leaf(l,p,d,o,L,L*.32,mix(dk,lt,t*.75),mix(dk,lt,t))
+    return pt
+def bush_box(name):                                          # a clipped round of small glossy leaves: hedges
+    mb,ml=reset();R=random.Random(21);l=M();shell(l,R,1.0,.86,15000,.044,(.016,.045,.014),(.150,.265,.070),.018);l.obj(name+'_leaf',ml);export(name)
+def bush_bloom(name):                                        # a loose dome with round white and pink flower heads
+    mb,ml=reset();R=random.Random(22);l=M();pt=shell(l,R,1.0,.72,5200,.085,(.020,.055,.018),(.200,.330,.095),.05)
+    for i in range(46):
+        a=i*2.39996+R.uniform(-.2,.2);e=math.asin(.16+.82*(i+.5)/46);c=pt(a,e)*1.04;r=R.uniform(.045,.068);base=[(.86,.80,.78),(.84,.50,.60),(.80,.66,.74)][i%3]
+        for _ in range(120):
+            v=rv(R);q=c+v*r;f=mix(tuple(x*.62 for x in base),base,.5+.5*v.z);s=v.cross(rv(R)).normalized()*.013;u=v.cross(s).normalized()*.013;l.face([q-s,q-u,q+s,q+u],[f]*4)
+    l.obj(name+'_leaf',ml);export(name)
+def bush_lav(name):                                          # lavender: a low grey-green cushion under a haze of upright lilac spikes
+    mb,ml=reset();R=random.Random(23);l=M()
+    for i in range(3600):
+        a=R.random()*TAU;q=R.random()**.5*.30;b=Vector((math.cos(a)*q,math.sin(a)*q,0));o=Vector((math.cos(a),math.sin(a),0))*q*1.5;L=R.uniform(.22,.36);t=R.random();leaf(l,b,(Vector((0,0,1))+o*1.5+rv(R)*.22).normalized(),rv(R),L,.009,mix((.045,.075,.040),(.20,.26,.16),t*.5),mix((.045,.075,.040),(.27,.34,.22),t))
+    for i in range(330):
+        a=i*2.39996;q=math.sqrt((i+.5)/330);o=Vector((math.cos(a),math.sin(a),0))*q;b=o*.24+Vector((0,0,.12));e=o*.47+Vector((0,0,.60-.18*q*q+R.uniform(-.05,.05)));d=(e-b).normalized();s=d.cross(rv(R)).normalized()*.0028;l.face([b-s,b+s,e],[(.12,.18,.09)]*3)
+        for k in range(26):
+            p=e-d*(k/26)*.13;v=(rv(R)+d*.5).normalized();c=mix((.16,.09,.30),(.46,.33,.66),R.random());leaf(l,p,v,d,.020,.008,c,c)
+    l.obj(name+'_leaf',ml);export(name)
 def export(name):
     d=os.path.join(out,name);os.makedirs(d,exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(d,name+'.gltf'),export_format='GLTF_SEPARATE',export_vertex_color='ACTIVE',export_apply=True)
     print('EXPORTED',name,sum(len(o.data.polygons) for o in bpy.data.objects if o.type=='MESH'),'faces',flush=True)
-JOBS={'oak_live':lambda n:oak(n,4),'cypress_italian':lambda n:cypress(n,7),'pine_stone':lambda n:stone_pine(n,11),'spruce_alpine':lambda n:spruce(n,3),'spruce_alpine_b':lambda n:spruce(n,9,18,.72)}
+JOBS={'oak_live':lambda n:oak(n,4),'cypress_italian':lambda n:cypress(n,7),'pine_stone':lambda n:stone_pine(n,11),'spruce_alpine':lambda n:spruce(n,3),'spruce_alpine_b':lambda n:spruce(n,9,18,.72),'bush_box':bush_box,'bush_bloom':bush_bloom,'bush_lav':bush_lav}
 for k,f in JOBS.items():
     if not want or k in want:f(k)

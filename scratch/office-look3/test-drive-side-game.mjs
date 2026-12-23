@@ -51,7 +51,7 @@ await E('window.__game.pause(true);localStorage.clear();1');
 
 // ---- the lab with S.T.E.P.H.A.N.I.E.
 {const r=await J(`await go('lab');const s=g.places.byId('stephanie_lab');g.talkToActor(s);for(let i=0;i<400&&!g.dlg;i++){g.step(.1);await wait(20);}return {o:dl(),mode:g.P.mode,x:g.P.x,z:g.P.z,path:g.P.path&&g.P.path.length,busy:g.busy}`);
-  ok(r.mode==='lab'&&r.o&&r.o.some(x=>/Run an experiment/.test(x)),'in the lab, her dialogue has "Run an experiment together" '+JSON.stringify(r));}
+  ok(r.mode==='home'&&r.o&&r.o.some(x=>/Run an experiment/.test(x)),'in the lab, her dialogue has "Run an experiment together" '+JSON.stringify(r));}
 {const r=await J(`click('Run an experiment');for(let i=0;i<200&&!(g.side.lab&&g.side.lab.state==='choose');i++){g.step(.1);if(i%10==9)await wait(5);}const list=dl();click('Glow serum');const act=g.P.act&&g.P.act.emote;
     const exp=g.side.lab&&g.side.lab.exp;for(let i=0;i<3;i++){await steps(1);const st=exp.steps[i];click(st.opts[st.best]);}await steps(1);const t=document.querySelector('#dlg .txt').textContent;
     return {list,act,t,lab:g.side.labState,actAfter:g.P.act}`);
