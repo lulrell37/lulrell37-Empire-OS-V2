@@ -44,8 +44,10 @@ export class DinoRig{
     let lk=0;if(look&&!down)lk=cl(wrap(Math.atan2(look.x-f.x,look.z-f.z)-f.yaw),-1.15,1.15);this.look+=(lk*(1-this.graze)-this.look)*(1-Math.exp(-dt*4));
     // the ground under it: the back lies along the slope, the feet each find their own
     const sy=Math.sin(f.yaw),cy=Math.cos(f.yaw),g0=this.ground(f.x,f.z),reach=H*(this.quad?.75:.3)*sc,slope=cl(Math.atan2(this.ground(f.x+sy*reach,f.z+cy*reach)-this.ground(f.x-sy*reach,f.z-cy*reach),2*reach),-.4,.4)*(this.quad?1:.35);
+    // on a hillside one side's ground is lower: the body comes down until that leg reaches it, and the uphill leg bends
+    let low=0;for(const L of this.L)low=Math.min(low,(this.ground(f.x+(L.foot.x*cy+L.foot.z*sy)*sc,f.z+(L.foot.z*cy-L.foot.x*sy)*sc)-g0)/sc);this.low=(this.low||0)+(cl(low,-.24*H,0)-(this.low||0))*k;
     // ---- the back
-    const h=this.B.hips,r=this.rest.hips;h.position.set(r.x+s1*G.sway*.5*H*go*up,r.y+H*(P.hy-G.bob*(.5+.5*c2)*go*(1+run)-.02*go*run)*up+P.air*H*(up)-lie*(r.y-H*(this.quad?.30:.24))+(br*.006*H*(1-go)),r.z+P.hz*H*up);
+    const h=this.B.hips,r=this.rest.hips;h.position.set(r.x+s1*G.sway*.5*H*go*up,r.y+this.low*up+H*(P.hy-G.bob*(.5+.5*c2)*go*(1+run)-.02*go*run)*up+P.air*H*(up)-lie*(r.y-H*(this.quad?.30:.24))+(br*.006*H*(1-go)),r.z+P.hz*H*up);
     this.turn('hips',(P.hp-slope+(run*.05+c2*.018*go))*up,P.ht+s1*G.sway*go*up,(P.hr-s1*G.sway*.6*go)*up+lie*1.38*this.side);
     this.turn('spine',(-P.hp*.15+br*.008)*up,-s1*G.sway*.6*go*up+cl(this.yr*.10,-.2,.2),s1*G.sway*.3*go*up);this.turn('chest',(-P.hp*.25-c2*.02*go+br*.010)*up,-s1*G.sway*.6*go*up+cl(this.yr*.12,-.22,.22)-lie*.06*this.side,s1*G.sway*.3*go*up);
     // ---- neck, head, jaw: the head is held still while the body moves under it, and looks at what matters

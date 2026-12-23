@@ -1062,7 +1062,7 @@ barracks, mess, armoury, motor pool, flight line, airstrip, parade ground, the o
 
 ## Next step (current, 2026-12-23 night)
 
-**T-rex (2026-12-23): sculpted, baked, in the built game, seen in pictures** (`KIND=rex node shot-dino.mjs`; pictures go through `window.__shotCam`, or the game's own camera takes over). Still to do on it: on a steep slope one foot hangs in the air (body should lean with the ground). Raptor is next, same way.
+**T-rex (2026-12-23): sculpted, baked, in the built game, seen in pictures** (`KIND=rex node shot-dino.mjs`; pictures go through `window.__shotCam`, or the game's own camera takes over). Still to do on it: on a steep slope one foot hangs in the air (body should lean with the ground). Film of its moves: `KIND=rex node film-dino.mjs && ./film-dino.sh rex` (15 min, background). Seen in it, to fix: tail swing folds the tail back on its body; run looks like a fast walk; walk is stiff (weight, head, hips); jaw slam stops too high; hillside footing (`low`, dinoBody.js) not yet looked at on a slope. Raptor is next, same way.
 
 Play tests pass: `test-marches`, `test-gotham`, `test-savage`, `test-beach`, `test-castle-game` and all the sims.
 **`test-areas` is NOT reliably passing: memory.** Every check passes, but the browser's peak is now 3.2-3.5 GB (it was about 2.2 GB) as areas were added: one run finished, the next was stopped by its
