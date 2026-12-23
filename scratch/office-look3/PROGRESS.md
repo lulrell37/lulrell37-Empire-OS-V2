@@ -1,7 +1,5 @@
 # Empire City rebuild: progress file
 
-**T-rex (2026-12-23): sculpted, baked, in the built game, seen in pictures** (`KIND=rex node shot-dino.mjs`; pictures go through `window.__shotCam`, or the game's own camera takes over). Still to do on it: on a steep slope one foot hangs in the air (body should lean with the ground). Raptor is next, same way.
-
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
@@ -1063,6 +1061,9 @@ barracks, mess, armoury, motor pool, flight line, airstrip, parade ground, the o
 (Empire Beach, Latveria, the Marches, Gotham and the Savage Land were all built after this was written; see below.)
 
 ## Next step (current, 2026-12-23 night)
+
+**T-rex (2026-12-23): sculpted, baked, in the built game, seen in pictures** (`KIND=rex node shot-dino.mjs`; pictures go through `window.__shotCam`, or the game's own camera takes over). Still to do on it: on a steep slope one foot hangs in the air (body should lean with the ground). Raptor is next, same way.
+
 Play tests pass: `test-marches`, `test-gotham`, `test-savage`, `test-beach`, `test-castle-game` and all the sims.
 **`test-areas` is NOT reliably passing: memory.** Every check passes, but the browser's peak is now 3.2-3.5 GB (it was about 2.2 GB) as areas were added: one run finished, the next was stopped by its
 3,500 MB watchdog, the next by the machine guard. Don't raise the limit. **Do this before the Marches get bigger:** find what stays in memory after leaving an area (textures, page heap about 850 MB); it matters on his phone. Run them ONE at a time with nothing heavy beside them:
