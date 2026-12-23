@@ -65,6 +65,8 @@
 
   // Back from Stripe with an order number: the server asks Stripe, and only then is it called paid.
   var order = (String(location.search || '').match(/[?&]order=(bv-[A-Za-z0-9]{16,40})(?:&|$)/) || [])[1];
+  // No email address on the site (his order, 2026-12-22), so "Write to us" opens the contact form.
+  function writeUs(before, after) { var p = el('p', null, before), a = el('a', 'write-us', 'Write to us'); a.href = './#contact'; p.appendChild(a); p.appendChild(document.createTextNode(after)); return p; }
   function result(tries) {
     done.hidden = false; wait.hidden = true; done.textContent = '';
     done.appendChild(el('p', null, 'Checking your payment…'));
@@ -78,9 +80,9 @@
         done.appendChild(el('p', null, 'Paid: ' + money(j.total) + '. Your order number is ' + j.order + '.'));
         done.appendChild(el('p', null, j.held ? "We're looking over the details and will email you if we need anything." : "Everything is printed to order for you. You'll get an email when it ships."));
       } else if (j.stopped) {
-        done.appendChild(el('h2', null, 'This order was stopped')); done.appendChild(el('p', null, "It isn't being made, because the payment is being returned. Your order number is " + j.order + '. Questions? Write to us.'));
+        done.appendChild(el('h2', null, 'This order was stopped')); done.appendChild(writeUs("It isn't being made, because the payment is being returned. Your order number is " + j.order + '. Questions? ', '.'));
       } else if (j.checking) {
-        done.appendChild(el('h2', null, "We're checking your payment")); done.appendChild(el('p', null, "Please don't pay again. Your order number is " + j.order + ". Write to us if you don't hear back today."));
+        done.appendChild(el('h2', null, "We're checking your payment")); done.appendChild(writeUs("Please don't pay again. Your order number is " + j.order + '. ', " if you don't hear back today."));
       } else {
         done.appendChild(el('h2', null, 'That payment hasn\'t gone through')); done.appendChild(el('p', null, "If you didn't finish paying, nothing was charged and your cart is still here. If you did pay, give it a minute and reload this page before trying again. Your order number is " + order + '.'));
         begin();

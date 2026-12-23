@@ -10,8 +10,6 @@
   document.querySelectorAll('.nav nav a').forEach(function (a) {
     a.addEventListener('click', function () { nav.classList.remove('open'); btn && btn.setAttribute('aria-expanded', 'false'); });
   });
-  var yr = document.getElementById('yr');
-  if (yr) yr.textContent = new Date().getFullYear();
   document.querySelectorAll('form[data-kind]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();

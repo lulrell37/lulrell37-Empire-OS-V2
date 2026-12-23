@@ -19,9 +19,28 @@ assert.ok(/KJV/.test(html), 'the hero verse is labelled KJV');
 assert.ok(!/Every verse is quoted from the King James/.test(html), 'no claim that every verse is KJV: the case carries his chosen wording of Mark 11:24');
 // His real contact and Instagram, S.C.R.I.B.E.'s copy. No product, price or picture is typed into the page (job #520).
 assert.match(html, /Wear the vision before the world sees it\./);
-assert.ok(/href="https:\/\/www\.instagram\.com\/tarellb01"/.test(html), 'Instagram link');
-assert.ok(/mailto:tarellburrus@gmail\.com/.test(html), 'his business email');
-assert.ok(!/tarotbursts/i.test(html), 'never the misheard email');
+// Job #528 (owner, 2026-12-22), on every page and in every file of the site, so a page added later is held to it too: no email address
+// of his, one Instagram (blessedvisionary1), the year 2024 typed in and never worked out from today's date.
+const EMAIL = /[A-Za-z0-9._%+-]+(?:@|&#64;|%40)[A-Za-z0-9-]+\.[A-Za-z]{2,}/, pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'));
+assert.deepStrictEqual(pages.sort(), ['checkout.html', 'index.html', 'product.html']);
+assert.ok(EMAIL.test('a@b.co') && !EMAIL.test('Instagram · @blessedvisionary1') && !EMAIL.test('type="email" name="email"'), 'a handle or an email box is not an address');
+for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|css|json|md|svg|txt|xml)$/.test(x))) {
+  const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  assert.ok(!EMAIL.test(t) && !/(?:href="|href=')mailto:/i.test(t), `${f}: no email address`);
+  assert.ok(!/tarellb01|tarellburrus/i.test(t), `${f}: nothing of the old email or Instagram`);
+  assert.ok(!/getFullYear|id="yr"/.test(t), `${f}: no year worked out from the clock`);
+}
+for (const f of pages) {
+  const t = fs.readFileSync(path.join(ROOT, f), 'utf8'), foot = (t.match(/<footer[\s\S]*?<\/footer>/) || [''])[0], shown = t.replace(/<!--[\s\S]*?-->|<script[\s\S]*?<\/script>|<[^>]+>/g, ' ');
+  const ig = [...t.matchAll(/https?:\/\/[^"']*instagram\.com[^"']*/g)].map((m) => m[0]);
+  assert.ok(ig.length >= 1 && ig.every((u) => u === 'https://www.instagram.com/blessedvisionary1/'), `${f}: the new Instagram everywhere: ${ig}`);
+  assert.match(foot, /instagram\.com\/blessedvisionary1\//, `${f}: Instagram in the footer`);
+  assert.match(foot, /<p class="small">© 2024 Blessed Visionary\. All rights reserved\.<\/p>/, `${f}: © 2024`);
+  assert.deepStrictEqual([...new Set(shown.match(/\b(?:19|20)\d\d\b/g))], ['2024'], `${f}: no other year on the page`);
+  assert.ok(!/<(a|p|li)\b[^>]*>\s*<\/\1>/.test(foot), `${f}: nothing empty left in the footer`);
+}
+assert.match(html, />Instagram · @blessedvisionary1<\/a>/);
+assert.match(html, /<form class="contact-form" data-kind="contact">/, 'the contact form is still how people write');
 assert.ok(!/etsy\.com\/listing\/4628223731/.test(html), 'no link to the Etsy draft (a draft is a dead page to the public)');
 assert.ok(!/zodiac/i.test(html), 'one God-focused brand, no zodiac');
 assert.ok(!/\$\d+\.00\b/.test(html), 'no round-number pricing');
