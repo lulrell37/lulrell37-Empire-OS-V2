@@ -38,7 +38,7 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
     const mv=v=>v&&typeof v==='object'&&typeof v.x==='number'&&typeof v.z==='number'?{...v,x:v.x+dx,z:v.z+dz}:v;const o={};for(const k in r)o[k]=k==='nav'?r[k]:mv(r[k]);return o;};
   out.places.chapel={id:'chapel',name:"Abraham's chapel",...lot('chapel',CHAPEL_SHIFT,gCity,{nav:shiftNav(world.nav,CHAPEL_SHIFT.dx,CHAPEL_SHIFT.dz)},buildChapel),mode:'city',persona:'abraham'};
   out.places.wayne={id:'wayne',name:'Wayne Manor',...lot('wayne',WAYNE_SHIFT,gCity,{nav:shiftNav(world.nav,WAYNE_SHIFT.dx,WAYNE_SHIFT.dz)},buildWayne),mode:'city',persona:'batman'};
-  out.places.latveria={id:'latveria',name:'Latveria',...lot('latveria',LATV_SHIFT,gCity,{nav:shiftNav(world.nav,LATV_SHIFT.dx,LATV_SHIFT.dz)},buildLatveria),mode:'city',persona:'doom'};
+  out.places.latveria={id:'latveria',name:'Latveria',...lot('latveria',LATV_SHIFT,gCity,{nav:shiftNav(world.nav,LATV_SHIFT.dx,LATV_SHIFT.dz)},buildLatveria),mode:'city'};out.places.keep={id:'keep',name:'Castle Doom',mode:'home',home:'keep',persona:'doom'};
   {const {dx,dz}=LATV_SHIFT;out.places.latveria.boxes=out.places.latveria.boxes.map(b=>({...b,x0:b.x0+dx,x1:b.x1+dx,z0:b.z0+dz,z1:b.z1+dz}));}   // the town's houses, for the camera
   K.flush(gCity);out.roofs=K.meshes;
   // ---- S.T.E.P.H.A.N.I.E.'s household and the people of the lab, inside their homes
@@ -61,17 +61,19 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
   // lights: two shared point lights follow the player so interiors glow without 15 lights in the scene
   const rig=[new THREE.PointLight(0xffe2b0,0,30,1.5),new THREE.PointLight(0xffd0a0,0,22,1.5)];rig.forEach(l=>scene.add(l));
   const inBox=(x,z,X0,Z0,X1,Z1)=>x>X0&&x<X1&&z>Z0&&z<Z1;
-  out.zone=(mode,x,z)=>mode==='cave'?'cave':inBox(x,z,CHAPEL_W.X0,CHAPEL_W.Z0,CHAPEL_W.X1,CHAPEL_W.Z1)?'chapel':inBox(x,z,WAYNE_W.X0,WAYNE_W.Z0,WAYNE_W.X1,WAYNE_W.Z1)?'wayne':inBox(x,z,KEEP_W.X0,KEEP_W.Z0,KEEP_W.X1,KEEP_W.Z1)?'keep':null;
+  out.zone=(mode,x,z)=>mode==='cave'?'cave':inBox(x,z,CHAPEL_W.X0,CHAPEL_W.Z0,CHAPEL_W.X1,CHAPEL_W.Z1)?'chapel':inBox(x,z,WAYNE_W.X0,WAYNE_W.Z0,WAYNE_W.X1,WAYNE_W.Z1)?'wayne':null;
   out.setMode=m=>{curMode=m;gCave.visible=m==='cave';world.ground.visible=m!=='cave';};
   const underAt=(mode,P)=>mode==='cave'?'cave':mode==='home'&&homes[P.home]&&homes[P.home].under?'lab':null;   // where no sun reaches
   // after sky.update each frame: underground = no sun, dim; inside a building = a warm lamp near the player
   out.light=(sky,mode,P)=>{const z=out.zone(mode,P.x,P.z),down=underAt(mode,P),under=!!down;sky.sunL.visible=!under;if(under){sky.hemi.intensity=down==='lab'?.8:1.25;sky.hemi.color.set(down==='lab'?0xd8e8ff:0x9aa8d8);}
-    const y=(under?LY:0)+4.5;const warm=z==='chapel'?[1,0xffd9a0,90]:z==='wayne'?[1,0xffd8a8,110]:z==='keep'?[1,0xffb070,110]:mode==='cave'?[1,0x8ad0ff,300]:[0,0xffffff,0];
+    const y=(under?LY:0)+4.5;const warm=z==='chapel'?[1,0xffd9a0,90]:z==='wayne'?[1,0xffd8a8,110]:mode==='cave'?[1,0x8ad0ff,300]:[0,0xffffff,0];
     rig[0].position.set(P.x,y,P.z);rig[0].color.setHex(warm[1]);rig[0].intensity=warm[0]*warm[2]*(mobile?1.2:1);rig[1].position.set(P.x+5,y,P.z-6);rig[1].color.setHex(warm[1]);rig[1].intensity=warm[0]*warm[2]*.45;
     // or, out on a floodlit court at night (tennisPlay.js), one over each player
     const f=out.flood,n=sky.s&&sky.s.night||0;if(f&&!warm[0]&&n>.02)rig.forEach((l,i)=>{const q=f[i];l.position.set(q[0],q[1],q[2]);l.color.setHex(0xf4f6ff);l.intensity=115*n;});};
   // someone here walks to a spot (to answer the door, and back): out.send(id,x,z,yaw,then)
   out.send=(id,x,z,yaw,then)=>{const a=actors.find(q=>q.id===id);if(!a||!a.group.visible)return false;const nav=a.home?homes[a.home].floors[a.floor].nav:a.mode==='city'?world.nav:out.navFor(a.mode),pa=nav&&nav.path(a.x,a.z,x,z);if(!pa)return false;a.gesture=null;a.go={path:pa,yaw,then};return true;};
+  // put someone at a spot of their home (its name, or [x,z,floor,yaw] in the plan's numbers), on whatever floor that is; a.hold = {sit} keeps them there, facing its way
+  out.put=(id,k)=>{const a=actors.find(q=>q.id===id);if(!a||!a.home)return null;const h=homes[a.home],s=Array.isArray(k)?{x:h.ox+k[0],z:h.oz+k[1],floor:k[2],yaw:k[3]}:h.at(k);a.go=null;Object.assign(a,{x:s.x,z:s.z,floor:s.floor,yaw:s.yaw});const g=homeGroup(a.home,s.floor);if(g!==a.group){a.group=g;g.add(a.fig);}a.y=g.position.y;a.fig.position.set(a.x,0,a.z);a.fig.rotation.y=a.yaw;return a;};
   const strollStep=(a,dt)=>{const g=a.go,t=g.path[0];if(!t){a.go=null;a.yaw=g.yaw;a.fig.rotation.y=g.yaw;if(g.then)g.then();return;}
     const dx=t[0]-a.x,dz=t[1]-a.z,d=Math.hypot(dx,dz),s=Math.min(3.4*dt,d);if(d<.12)g.path.shift();else{a.x+=dx/d*s;a.z+=dz/d*s;let df=((Math.atan2(dx,dz)-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*10);}
     a.fig.position.x=a.x;a.fig.position.z=a.z;a.fig.userData.setPose({moving:true,sit:false,speed:3.4},dt);};
@@ -80,7 +82,7 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
   out.me=()=>null;const FOLK={stephanie_home:'stephanie',stephanie_lab:'stephanie'};
   out.update=(dt,mode,P)=>{T+=dt;const me=out.me();for(const g of inHome.values()){const h=homes[g.userData.home];g.visible=mode==='home'&&P.home===g.userData.home&&g.userData.floor<=h.viewFloor;}for(const a of actors)if(a.home)a.fig.visible=(FOLK[a.id]||a.id)!==me;
     {const z=mode==='city'?out.zone('city',P.x,P.z):null;for(const k in out.roofs)if(k.startsWith('roof_'))out.roofs[k].visible=k!=='roof_'+z;}for(const f of anim)f(dt,T);
-    for(const a of actors){const vis=a.group.visible;if(!vis)continue;if(a.go){strollStep(a,dt);continue;}const d=Math.hypot(P.x-a.x,P.z-a.z);let yaw=a.yaw;if(P.mode===a.mode&&d<9&&(!a.home||homes[a.home].floor===a.floor)){const want=Math.atan2(P.x-a.x,P.z-a.z);let df=((want-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*3);}else{let df=((yaw-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*2);}
+    for(const a of actors){const vis=a.group.visible;if(!vis)continue;if(a.go){strollStep(a,dt);continue;}if(a.hold&&a.hold.sit){a.fig.rotation.y=a.yaw;a.fig.userData.setPose({moving:false,sit:true,look:Math.sin(T*.4)*.08,speed:2},dt);continue;}const d=Math.hypot(P.x-a.x,P.z-a.z);let yaw=a.yaw;if(P.mode===a.mode&&d<9&&(!a.home||homes[a.home].floor===a.floor)){const want=Math.atan2(P.x-a.x,P.z-a.z);let df=((want-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*3);}else{let df=((yaw-a.fig.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.fig.rotation.y+=df*Math.min(1,dt*2);}
       a.fig.userData.setPose({moving:false,sit:false,look:a.gesture?0:Math.sin(T*.5+a.x)*.25,speed:2,gesture:gesturePose(a.gesture)},dt);}
     for(const b of bots){if(!b.group.visible)continue;if(b.path&&b.path.length){const t=b.path[0],dx=t[0]-b.x,dz=t[1]-b.z,dd=Math.hypot(dx,dz);if(dd<.3){b.path.shift();if(!b.path.length)b.path=null;}else{const s=Math.min(b.speed*dt,dd);b.x+=dx/dd*s;b.z+=dz/dd*s;b.m.rotation.y=Math.atan2(dx,dz);b.m.position.y=Math.abs(Math.sin(T*8))*.04;}}
       else{b.wait-=dt;if(b.wait<=0){b.wait=2+Math.random()*4;for(let k=0;k<8&&!b.path;k++){const x=b.x+(Math.random()-.5)*40,z=b.z+(Math.random()-.5)*30;if(b.nav.at(x,z)){const pa=b.nav.path(b.x,b.z,x,z);if(pa&&pa.length)b.path=pa;}}}}

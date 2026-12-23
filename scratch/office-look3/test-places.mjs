@@ -13,13 +13,13 @@ for(const id of ['abraham','batman','doom']){ok(!off.order.includes(id)&&!off.fi
 ok(off.order.length===8&&off.figs.length===8&&!off.figs.includes('jarvis'),'the office holds exactly the eight (J.A.R.V.I.S. has no body)');
 const A=await J(`return g.places.actors.map(a=>({id:a.id,persona:a.persona,place:a.place,mode:a.mode,x:a.x,z:a.z,color:a.color,name:a.name,vis:a.group.visible}))`);
 const at=(id)=>A.find(a=>a.id===id);
-ok(at('abraham').place==='chapel'&&at('batman').place==='wayne'&&at('batman_cave').place==='cave'&&at('doom').place==='latveria','Abraham at the chapel, Batman at Wayne Manor and in the Batcave, Doom in Latveria');
+ok(at('abraham').place==='chapel'&&at('batman').place==='wayne'&&at('batman_cave').place==='cave'&&at('doom').place==='keep','Abraham at the chapel, Batman at Wayne Manor and in the Batcave, Doom in his castle');
 ok(at('stephanie_home').place==='mansion'&&at('malaysia').place==='mansion'&&at('stephanie_lab').place==='lab','Stephanie and Malaysia in the mansion, Stephanie in her lab outfit in the lab');
 for(const id of ['spock','alien','clone_blue','clone_green'])ok(at(id)&&at(id).place==='lab','lab staff: '+id);
 // colours straight from the app's persona file
 const src=fs.readFileSync('../../src/personas/personas.js','utf8');for(const [id,aid] of [['abraham','abraham'],['batman','batman'],['doom','doom']]){const m=src.match(new RegExp(`${id}:\\{id:'${id}'[^]*?color:'(#[0-9A-Fa-f]{6})'`));ok(m&&m[1].toLowerCase()===at(aid).color.toLowerCase(),`${id} colour ${at(aid).color} = app ${m&&m[1]}`);}
 // ---- 2 every ground-level place can be walked to from the plaza, and its person reached
-for(const [pid,actor] of [['chapel','abraham'],['wayne','batman'],['mansion','stephanie_home'],['latveria','doom']]){
+for(const [pid,actor] of [['chapel','abraham'],['wayne','batman'],['mansion','stephanie_home']]){
   const r=await J(`const p=g.places.places['${pid}'],a=g.places.byId('${actor}'),n=g.world.nav;const d=p.doorstep,en=g.AREAS[g.areaAt(d.x,d.z)].entry;return {doorOpen:n.at(d.x,d.z),toDoor:!!n.path(en.x,en.z,d.x,d.z),inOpen:n.at(p.inside.x,p.inside.z),toInside:!!n.path(d.x,d.z,p.inside.x,p.inside.z),actorOpen:n.at(a.x,a.z)||[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[0,2.5],[2.5,0],[-2.5,0],[0,-2.5]].some(([dx,dz])=>n.at(a.x+dx,a.z+dz)&&!!n.path(d.x,d.z,a.x+dx,a.z+dz)),toActor:!!n.path(d.x,d.z,a.x,a.z)||[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[0,2.5],[2.5,0],[-2.5,0],[0,-2.5]].some(([dx,dz])=>n.at(a.x+dx,a.z+dz)&&!!n.path(d.x,d.z,a.x+dx,a.z+dz))}`);
   ok(r.doorOpen&&r.toDoor,`${pid}: doorstep is open ground and there is a walking route from its area's entrance`);ok(r.inOpen&&r.toInside,`${pid}: you can walk in through the door to the inside`);ok(r.actorOpen&&r.toActor,`${pid}: ${actor} can be walked up to (on open floor or right next to them)`);}
 // real walk: from the plaza to Wayne Manor's door, with the game stepping, takes a sensible time
@@ -27,8 +27,8 @@ await J(`g.P.x=2260;g.P.z=-148;g.P.path=null;g.snapCam();return 1`);   // Gotham
 const walked=await J(`const d=g.places.places.wayne.doorstep;g.walkTo(d.x,d.z);let t=0;for(let i=0;i<3000&&g.P.path;i++){g.step(.1);t+=.1}return {t,x:g.P.x,z:g.P.z,left:!!g.P.path}`);
 ok(!walked.left&&Math.hypot(walked.x-2260,walked.z+152)<2,`actually walks from the Gotham Heights entrance to Wayne Manor's front door (${walked.t.toFixed(0)} s)`);
 // ---- 3 Latveria is set apart from the city, and is a real town + castle
-const lat=await J(`const e=g.AREAS.latveria.entry,D=g.places.places.latveria;return {far:-e.z-200,door:[D.inside.x,D.inside.z],zone:g.places.zone('city',D.inside.x,D.inside.z)}`);
-ok(lat.far>1500&&lat.zone==='keep',`Latveria is its own country, ${lat.far} m north of the city's edge, beyond the range (${JSON.stringify(lat)})`);
+const lat=await J(`const e=g.AREAS.latveria.entry,H=g.homeById('keep');return {far:-e.z-200,home:H&&H.name,zone:g.places.zone('city',940,-2636)}`);
+ok(lat.far>1500&&lat.home==='castle'&&!lat.zone,`Latveria is its own country, ${lat.far} m north of the city's edge, beyond the range (${JSON.stringify(lat)})`);
 const latMesh=await J(`let tris=0;g.places.gCity.traverse(o=>{if(o.isMesh&&o.geometry.index)tris+=o.geometry.index.count/3});return {tris}`);ok(latMesh.tris>3000,`the new places are built, not empty (${latMesh.tris|0} triangles at ground level)`);
 // ---- 4 inside a building the roof lifts so you can see in; outside it comes back
 await J(`g.P.x=2260;g.P.z=-162;g.P.path=null;g.snapCam();for(let i=0;i<3;i++)g.step(.1);return 1`);

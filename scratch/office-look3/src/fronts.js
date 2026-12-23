@@ -2,7 +2,7 @@
 // bronze elevator, the hot dog cart, the taco truck, the public restrooms, and everything that stands on the sand (beach.js). They
 // replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail within NEAR metres of the camera and its
 // LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
-import * as THREE from 'three';
+import {castleItems} from './castle.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
 import {FRONTS_GLB} from './frontsCatalog.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
@@ -12,12 +12,14 @@ import {batchReady} from './merge.js';
 import {riverRocks} from './river.js';
 import {latveriaItems} from './latveriaTown.js';
 import {venueItems,blockTurned} from './venueSites.js';
-import {airportItems,apronView} from './airportPlan.js';import {westgateItems} from './westgatePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';import {aroundItems} from './hillsAround.js';import {lakeRocks} from './lake.js';import {portItems} from './portPlan.js';import {lakeItems} from './lakePlan.js';import {fortItems} from './fortPlan.js';import {bayRocks} from './bay.js';
+import {airportItems,apronView} from './airportPlan.js';import {westgateItems} from './westgatePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';import {aroundItems} from './hillsAround.js';import {lakeRocks} from './lake.js';import {portItems} from './portPlan.js';import {lakeItems} from './lakePlan.js';import {fortItems} from './fortPlan.js';import {bayRocks} from './bay.js';import {beachItems as oceanItems} from './beachPlan.js';
 const NEAR=60,GROUND={dune_grass:26,beach_wrack:26,lat_timber:40,lat_baroque:40,lat_arcade:40,lat_tavern:40,lat_oriel:40,lat_stall:26,lat_stall_b:26,lat_barrels:24,lat_cart:26,lat_lamp:26,uni_lamp:30,dion_house:80,jackie_house:70,club_house:80,club_loggia:70,club_porch:60,club_terrace:60,club_table:22,club_tennis:50,jackie_deck1:60,jackie_deck2:60,jackie_terrace:60,jackie_garage:50,jackie_gate:50,jackie_pond:34,jackie_planter:22,steph_house:70,steph_deck1:60,steph_deck2:60,steph_gate:50,steph_jetty:50,steph_kennel:30,money_tree:17,dion_court:80,dion_terrace:80,dion_gate:60,dion_garage:60,lat_well:30,lat_fountain:40,lat_statue:45,lat_cathedral:75,lat_rock:34,lat_rock_b:34,rwylight:20,taxilight:20,bagtrain:26,fueltruck:40,apronmast:36,windsock:40,papi:30,terminal:95,hangar:80,airliner:75,airliner_b:75,con40:34,con40_b:34,con40_c:34,con40_r:34,con20:34,sts:85,sts_trolley:50,spreader:40,rtg:60,cship:95,factory:85,warehouse:80,powerplant:85,cooltower:80,dockhall:60,scrap_a:42,scrap_b:36,bales:30,fender:22,bollard:22,chassis:36,bufferstop:26,substation:50,watertower:55};   // the small ground things drop to their LOD sooner
 // ...and past FAR_MAX they aren't drawn at all: a clump of dune grass 160 m off is a pixel or two on the sand, yet every clump on the
 // whole beach was drawn (247,000 triangles from the street, 2026-12-21, the lag work)
 const FAR_MAX={dune_grass:160,beach_wrack:120};
-export const GLOW={hill_room:[.05,.85],hill_room_dark:[.02,.4],warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],neon_blue_globe:[.35,2.8],lat_window:[.05,1.25],uni_window_lit:[.05,1.25],uni_pane_dim:[.02,.12],warm_dial:[.35,1.5],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4],field_white:[.4,3.4],field_blue:[.3,3.2],field_red:[.7,3],neon_red_tail:[.8,3],neon_green_nav:[.8,3],term_glass_lit:[.02,.7],sign_gold_lit:[.03,1.5]};
+// house fronts washed by street light and floodlights after dark: name of the paint → [how strong, colour of the light]. The paint's own photo carries it
+export const WASH=n=>/^bd_(white|pink|mint|sky|butter|peach|lilac|coral|aqua|sand)$/.test(n)?[.20,'#ffd9b0']:/^cd_wall/.test(n)?[.085,'#8fe6b4']:/^cd_(copper|coping)/.test(n)?[.06,'#a6e8c0']:null;
+export const GLOW={mr_fire:[2.2,3.4],mr_coal:[1.2,2.2],cd_fire:[.6,3.4],cd_coal:[.6,2.6],cd_ghost:[.6,3.2],neon_teal:[.7,3.1],neon_amber:[.7,3],neon_violet:[.7,3.1],hill_room:[.05,.85],hill_room_dark:[.02,.4],warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],neon_blue_globe:[.35,2.8],lat_window:[.05,1.25],uni_window_lit:[.05,1.25],uni_pane_dim:[.02,.12],warm_dial:[.35,1.5],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4],field_white:[.4,3.4],field_blue:[.3,3.2],field_red:[.7,3],neon_red_tail:[.8,3],neon_green_nav:[.8,3],term_glass_lit:[.02,.7],sign_gold_lit:[.03,1.5]};
 const PAINT=/^(lat_(lime|ochre|rose|sage)|port_box)$/,white=new THREE.Color(1,1,1),paint=new THREE.Color();   // stucco: one model, each house its own colour (it.tint)
 // the buildings' fronts and the stands: where each stands, the way it faces, and (amenities.js) the plain rectangle he can't walk through
 export const STANDS={
@@ -49,7 +51,7 @@ function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
-    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...portItems(),...lakeItems(),...fortItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...castleItems(),...marchItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...portItems(),...lakeItems(),...fortItems(),...oceanItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
       if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){const wx=it.x+lx*c+lz*sn,wz=it.z-lx*sn+lz*c,w=hw*Math.abs(c)+hd*Math.abs(sn),d=hw*Math.abs(sn)+hd*Math.abs(c);nav.block(wx-w,wz-d,wx+w,wz+d,0);}}
       if(nav&&it.obb)blockTurned(nav,it);
       if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}
@@ -61,6 +63,7 @@ export class FrontsKit{
   build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name,thin=/^(dune_blade|seaweed|shell)/.test(n);
         if(GLOW[n]&&!this.glow.has(p.mat)){this.glow.set(p.mat,GLOW[n]);this.night(this.k);}
+        {const w=WASH(n);if(w&&!this.glow.has(p.mat)){p.mat.emissive=new THREE.Color(w[1]);if(p.mat.map)p.mat.emissiveMap=p.mat.map;else p.mat.emissive.multiply(p.mat.color);p.mat.needsUpdate=true;this.glow.set(p.mat,[0,w[0]]);this.night(this.k);}}
         if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;}
         if(n==='hill_water'||n==='hill_fall'){p.mat.transparent=true;p.mat.opacity=n==='hill_water'?.66:.42;p.mat.depthWrite=false;p.mat.side=THREE.DoubleSide;}
         if(/canvas_|dune_blade/.test(n))p.mat.side=THREE.DoubleSide;

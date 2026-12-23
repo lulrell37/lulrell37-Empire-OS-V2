@@ -1,0 +1,16 @@
+// node test-beach-plan.mjs: Empire Beach in numbers: nothing stands in anything else, the ground has no cliffs, every place can be walked to, the waves behave.
+import {EB,beachItems,beachNav,beachY,sandH,HOTELS,LOUNGE,GUARDS,SKIS,BUOYS,castleAt,beachSwim,onPier,beachStalls} from './src/beachPlan.js';
+import {shoreZ,seaU,waveY,SEA,bedAt,depthAt} from './src/oceanSim.js';import {Nav} from './src/util.js';import {AREAS} from './src/areas.js';import fs from 'fs';
+let n=0,bad=0;const ok=(v,m)=>{n++;if(!v){bad++;console.log('FAIL',m);}};
+const L=beachItems(),box=i=>i.obb?i.obb.map(([x,z,w,d])=>{const c=Math.cos(i.yaw),s=Math.sin(i.yaw),X=i.x+x*c+z*s,Z=i.z-x*s+z*c,W=Math.abs(w*c)+Math.abs(d*s),D=Math.abs(w*s)+Math.abs(d*c);return [X-W,Z-D,X+W,Z+D,i.id];}):[];
+const B=L.flatMap((i,k)=>box(i).map(b=>[...b,k]));for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j];if(a[5]!==b[5])ok(!(a[0]<b[2]-.05&&a[2]>b[0]+.05&&a[1]<b[3]-.05&&a[3]>b[1]+.05),`${a[4]} ${a.slice(0,2).map(v=>v.toFixed(1))} stands in ${b[4]} ${b.slice(0,2).map(v=>v.toFixed(1))}`);}
+const cat=JSON.parse(fs.readFileSync('../../assets/models/fronts/catalog.json','utf8'));const miss=[...new Set(L.map(i=>i.id))].filter(id=>!cat[id]);if(process.argv[2]!=='plan')ok(!miss.length,'models not built yet: '+miss.join(' '));
+for(let x=EB.x0;x<EB.x1;x+=3)for(let z=1583;z<shoreZ(x)+12;z+=.5)if(!onPier(x,z,1))ok(Math.abs(sandH(x,z+.5)-sandH(x,z))<.24,`a step in the sand at ${x},${z}: ${(sandH(x,z+.5)-sandH(x,z)).toFixed(2)}`);
+for(let x=EB.x0;x<EB.x1;x+=10)ok(shoreZ(x)>1636&&shoreZ(x)<1676,`the shore at ${x}: ${shoreZ(x)}`);
+const nav=new Nav(100,1460,240,180,2);beachNav(nav);for(const b of B)nav.block(b[0],b[1],b[2],b[3],0);const E=AREAS.beach?AREAS.beach.entry:{x:330,z:1553};const to=(x,z,why)=>{const q=nav.nearest(x,z,6),p=q&&nav.path(E.x,E.z,q[0],q[1]);ok(p&&p.length,'cannot walk to '+why+` (${x.toFixed(0)},${z.toFixed(0)})`);};
+for(const [id,x] of HOTELS)to(x,1526,id);to(EB.bar.x,EB.bar.z+5,'the bar');to(EB.hut.x,EB.hut.z+3,'the hut');to(...castleAt(),'the castle');for(const c of EB.courts)to(c[0]+3,c[1]+3,'a court');for(const g of GUARDS)to(g.x,g.z+6,'a guard tower');to(EB.wheel.x,EB.wheel.z-6,'the wheel');to(426,1702,'the booths');to(SKIS[0].x,shoreZ(SKIS[0].x)+9,'the jet skis');to(EB.road.x,1476,'the road out');
+for(const s of SKIS)ok(depthAt(s.x,s.z)>.8,'a jet ski aground '+depthAt(s.x,s.z));for(const b of BUOYS)ok(depthAt(b.x,b.z)>3&&!onPier(b.x,b.z,8),'a buoy badly placed');
+const S=beachSwim(()=>SEA);ok(S.wet(360,shoreZ(360)+20)&&!S.wet(360,shoreZ(360)+5)&&!S.wet(440,1700),'where he swims');
+let hi=-9,lo=9;for(let t=0;t<60;t+=.25)for(let u=-6;u<160;u+=2){const y=waveY(u,300,t);hi=Math.max(hi,y);lo=Math.min(lo,y);if(u>4)ok(SEA+y>bedAt(u)-.02||u<8,`the trough bares the bottom at u ${u}`);}ok(hi>.6&&hi<1.5&&lo>-.7,`waves between ${lo.toFixed(2)} and ${hi.toFixed(2)}`);
+let far=-99;for(let t=0;t<40;t+=.2)for(let u=-14;u<2;u+=.2)if(SEA+waveY(u,300,t)>bedAt(u))far=Math.max(far,-u);ok(far>1&&far<6,'the wash runs '+far.toFixed(1)+' m up the sand');
+console.log(L.length+' items, '+B.length+' that block, the wash runs '+far.toFixed(1)+' m, waves '+lo.toFixed(2)+'..'+hi.toFixed(2));console.log(bad?`${bad} of ${n} FAILED`:`ALL PASS (${n} checks)`);process.exit(bad?1:0);

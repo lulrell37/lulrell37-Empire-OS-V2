@@ -102,6 +102,1111 @@ export const FRONTS_GLB={
   },
   "tris": 88636
  },
+ "bc_arch": {
+  "url": "assets/models/fronts/bc_arch.glb",
+  "lod": "assets/models/fronts/bc_arch_lod.glb",
+  "size": [
+   14.3,
+   7.15,
+   0.9
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 11472
+ },
+ "bc_ball": {
+  "url": "assets/models/fronts/bc_ball.glb",
+  "lod": "assets/models/fronts/bc_ball_lod.glb",
+  "size": [
+   0.21,
+   0.21,
+   0.21
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3888
+ },
+ "bc_bar": {
+  "url": "assets/models/fronts/bc_bar.glb",
+  "lod": "assets/models/fronts/bc_bar_lod.glb",
+  "size": [
+   9.877,
+   4.924,
+   6.948
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 101434
+ },
+ "bc_bench": {
+  "url": "assets/models/fronts/bc_bench.glb",
+  "lod": "assets/models/fronts/bc_bench_lod.glb",
+  "size": [
+   1.9,
+   1.049,
+   0.802
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1808
+ },
+ "bc_board": {
+  "url": "assets/models/fronts/bc_board.glb",
+  "lod": "assets/models/fronts/bc_board_lod.glb",
+  "size": [
+   0.557,
+   0.33,
+   2.2
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2880
+ },
+ "bc_boards": {
+  "url": "assets/models/fronts/bc_boards.glb",
+  "lod": "assets/models/fronts/bc_boards_lod.glb",
+  "size": [
+   3.5,
+   2.709,
+   0.7
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 17928
+ },
+ "bc_booth_a": {
+  "url": "assets/models/fronts/bc_booth_a.glb",
+  "lod": "assets/models/fronts/bc_booth_a_lod.glb",
+  "size": [
+   6.1,
+   4.375,
+   4.955
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 158344
+ },
+ "bc_booth_b": {
+  "url": "assets/models/fronts/bc_booth_b.glb",
+  "lod": "assets/models/fronts/bc_booth_b_lod.glb",
+  "size": [
+   6.1,
+   4.375,
+   4.955
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 200980
+ },
+ "bc_booth_c": {
+  "url": "assets/models/fronts/bc_booth_c.glb",
+  "lod": "assets/models/fronts/bc_booth_c_lod.glb",
+  "size": [
+   6.1,
+   4.375,
+   4.955
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 61544
+ },
+ "bc_bucket": {
+  "url": "assets/models/fronts/bc_bucket.glb",
+  "lod": "assets/models/fronts/bc_bucket_lod.glb",
+  "size": [
+   0.256,
+   0.22,
+   0.256
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 728
+ },
+ "bc_buoy": {
+  "url": "assets/models/fronts/bc_buoy.glb",
+  "lod": "assets/models/fronts/bc_buoy_lod.glb",
+  "size": [
+   1.1,
+   1.99,
+   1.1
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 792
+ },
+ "bc_castle1": {
+  "url": "assets/models/fronts/bc_castle1.glb",
+  "lod": "assets/models/fronts/bc_castle1_lod.glb",
+  "size": [
+   1.407,
+   0.295,
+   1.437
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 432
+ },
+ "bc_castle2": {
+  "url": "assets/models/fronts/bc_castle2.glb",
+  "lod": "assets/models/fronts/bc_castle2_lod.glb",
+  "size": [
+   1.9,
+   0.613,
+   1.929
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4728
+ },
+ "bc_castle3": {
+  "url": "assets/models/fronts/bc_castle3.glb",
+  "lod": "assets/models/fronts/bc_castle3_lod.glb",
+  "size": [
+   1.9,
+   0.613,
+   1.929
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 12532
+ },
+ "bc_castle4": {
+  "url": "assets/models/fronts/bc_castle4.glb",
+  "lod": "assets/models/fronts/bc_castle4_lod.glb",
+  "size": [
+   1.9,
+   1.299,
+   1.929
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20152
+ },
+ "bc_castle5": {
+  "url": "assets/models/fronts/bc_castle5.glb",
+  "lod": "assets/models/fronts/bc_castle5_lod.glb",
+  "size": [
+   2.38,
+   1.557,
+   2.38
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 22468
+ },
+ "bc_cooler": {
+  "url": "assets/models/fronts/bc_cooler.glb",
+  "lod": "assets/models/fronts/bc_cooler_lod.glb",
+  "size": [
+   0.702,
+   0.451,
+   0.565
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8148
+ },
+ "bc_dog": {
+  "url": "assets/models/fronts/bc_dog.glb",
+  "lod": "assets/models/fronts/bc_dog_lod.glb",
+  "size": [
+   0.111,
+   0.081,
+   0.19
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3888
+ },
+ "bc_drink": {
+  "url": "assets/models/fronts/bc_drink.glb",
+  "lod": "assets/models/fronts/bc_drink_lod.glb",
+  "size": [
+   0.097,
+   0.242,
+   0.106
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4624
+ },
+ "bc_floss": {
+  "url": "assets/models/fronts/bc_floss.glb",
+  "lod": "assets/models/fronts/bc_floss_lod.glb",
+  "size": [
+   0.197,
+   0.415,
+   0.197
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5898
+ },
+ "bc_gondola": {
+  "url": "assets/models/fronts/bc_gondola.glb",
+  "lod": "assets/models/fronts/bc_gondola_lod.glb",
+  "size": [
+   2.478,
+   2.3,
+   2.058
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20512
+ },
+ "bc_guard_a": {
+  "url": "assets/models/fronts/bc_guard_a.glb",
+  "lod": "assets/models/fronts/bc_guard_a_lod.glb",
+  "size": [
+   5.228,
+   7.1,
+   4.55
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 29052
+ },
+ "bc_guard_b": {
+  "url": "assets/models/fronts/bc_guard_b.glb",
+  "lod": "assets/models/fronts/bc_guard_b_lod.glb",
+  "size": [
+   5.228,
+   7.1,
+   4.55
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 29196
+ },
+ "bc_guard_c": {
+  "url": "assets/models/fronts/bc_guard_c.glb",
+  "lod": "assets/models/fronts/bc_guard_c_lod.glb",
+  "size": [
+   5.228,
+   7.1,
+   4.55
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 29724
+ },
+ "bc_hut": {
+  "url": "assets/models/fronts/bc_hut.glb",
+  "lod": "assets/models/fronts/bc_hut_lod.glb",
+  "size": [
+   8.5,
+   4.049,
+   6.565
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 64136
+ },
+ "bc_lamp": {
+  "url": "assets/models/fronts/bc_lamp.glb",
+  "lod": "assets/models/fronts/bc_lamp_lod.glb",
+  "size": [
+   2.06,
+   3.97,
+   0.58
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2888
+ },
+ "bc_parasol_a": {
+  "url": "assets/models/fronts/bc_parasol_a.glb",
+  "lod": "assets/models/fronts/bc_parasol_a_lod.glb",
+  "size": [
+   2.811,
+   2.691,
+   2.806
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3400
+ },
+ "bc_parasol_b": {
+  "url": "assets/models/fronts/bc_parasol_b.glb",
+  "lod": "assets/models/fronts/bc_parasol_b_lod.glb",
+  "size": [
+   2.811,
+   2.691,
+   2.806
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3400
+ },
+ "bc_parasol_c": {
+  "url": "assets/models/fronts/bc_parasol_c.glb",
+  "lod": "assets/models/fronts/bc_parasol_c_lod.glb",
+  "size": [
+   2.811,
+   2.691,
+   2.67
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4136
+ },
+ "bc_pier": {
+  "url": "assets/models/fronts/bc_pier.glb",
+  "lod": "assets/models/fronts/bc_pier_lod.glb",
+  "size": [
+   14.04,
+   9.5,
+   12
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 9652
+ },
+ "bc_pierhead": {
+  "url": "assets/models/fronts/bc_pierhead.glb",
+  "lod": "assets/models/fronts/bc_pierhead_lod.glb",
+  "size": [
+   14.5,
+   9.5,
+   23
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 16520
+ },
+ "bc_prail": {
+  "url": "assets/models/fronts/bc_prail.glb",
+  "lod": "assets/models/fronts/bc_prail_lod.glb",
+  "size": [
+   3.12,
+   1.235,
+   0.13
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1184
+ },
+ "bc_rail": {
+  "url": "assets/models/fronts/bc_rail.glb",
+  "lod": "assets/models/fronts/bc_rail_lod.glb",
+  "size": [
+   3.15,
+   1.245,
+   0.15
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2084
+ },
+ "bc_ring": {
+  "url": "assets/models/fronts/bc_ring.glb",
+  "lod": "assets/models/fronts/bc_ring_lod.glb",
+  "size": [
+   0.136,
+   0.016,
+   0.136
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 864
+ },
+ "bc_scope": {
+  "url": "assets/models/fronts/bc_scope.glb",
+  "lod": "assets/models/fronts/bc_scope_lod.glb",
+  "size": [
+   0.533,
+   1.435,
+   0.65
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 6504
+ },
+ "bc_shower": {
+  "url": "assets/models/fronts/bc_shower.glb",
+  "lod": "assets/models/fronts/bc_shower_lod.glb",
+  "size": [
+   1.3,
+   2.52,
+   1.3
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4496
+ },
+ "bc_ski_a": {
+  "url": "assets/models/fronts/bc_ski_a.glb",
+  "lod": "assets/models/fronts/bc_ski_a_lod.glb",
+  "size": [
+   1.267,
+   1.228,
+   3.47
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19576
+ },
+ "bc_ski_b": {
+  "url": "assets/models/fronts/bc_ski_b.glb",
+  "lod": "assets/models/fronts/bc_ski_b_lod.glb",
+  "size": [
+   1.267,
+   1.228,
+   3.47
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20104
+ },
+ "bc_ski_c": {
+  "url": "assets/models/fronts/bc_ski_c.glb",
+  "lod": "assets/models/fronts/bc_ski_c_lod.glb",
+  "size": [
+   1.267,
+   1.228,
+   3.47
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20656
+ },
+ "bc_spade": {
+  "url": "assets/models/fronts/bc_spade.glb",
+  "lod": "assets/models/fronts/bc_spade_lod.glb",
+  "size": [
+   0.12,
+   0.047,
+   0.483
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 104
+ },
+ "bc_steps": {
+  "url": "assets/models/fronts/bc_steps.glb",
+  "lod": "assets/models/fronts/bc_steps_lod.glb",
+  "size": [
+   5.9,
+   1.823,
+   2.396
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2344
+ },
+ "bc_table": {
+  "url": "assets/models/fronts/bc_table.glb",
+  "lod": "assets/models/fronts/bc_table_lod.glb",
+  "size": [
+   2.61,
+   2.45,
+   2.61
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4256
+ },
+ "bc_ticket": {
+  "url": "assets/models/fronts/bc_ticket.glb",
+  "lod": "assets/models/fronts/bc_ticket_lod.glb",
+  "size": [
+   2.54,
+   4.18,
+   2.826
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4682
+ },
+ "bc_towel_a": {
+  "url": "assets/models/fronts/bc_towel_a.glb",
+  "lod": "assets/models/fronts/bc_towel_a_lod.glb",
+  "size": [
+   1.738,
+   0.464,
+   1.754
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8652
+ },
+ "bc_towel_b": {
+  "url": "assets/models/fronts/bc_towel_b.glb",
+  "lod": "assets/models/fronts/bc_towel_b_lod.glb",
+  "size": [
+   1.738,
+   0.464,
+   1.754
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8652
+ },
+ "bc_volley": {
+  "url": "assets/models/fronts/bc_volley.glb",
+  "lod": "assets/models/fronts/bc_volley_lod.glb",
+  "size": [
+   12.314,
+   3,
+   0.24
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 9184
+ },
+ "bc_wheel": {
+  "url": "assets/models/fronts/bc_wheel.glb",
+  "lod": "assets/models/fronts/bc_wheel_lod.glb",
+  "size": [
+   26.609,
+   26.609,
+   2.469
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 26816
+ },
+ "bc_wheelbase": {
+  "url": "assets/models/fronts/bc_wheelbase.glb",
+  "lod": "assets/models/fronts/bc_wheelbase_lod.glb",
+  "size": [
+   14.1,
+   16.1,
+   7.642
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8708
+ },
+ "bd_albatross": {
+  "url": "assets/models/fronts/bd_albatross.glb",
+  "lod": "assets/models/fronts/bd_albatross_lod.glb",
+  "size": [
+   20.039,
+   32.65,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 97375
+ },
+ "bd_coral": {
+  "url": "assets/models/fronts/bd_coral.glb",
+  "lod": "assets/models/fronts/bd_coral_lod.glb",
+  "size": [
+   22.039,
+   19.85,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 85473
+ },
+ "bd_flamingo": {
+  "url": "assets/models/fronts/bd_flamingo.glb",
+  "lod": "assets/models/fronts/bd_flamingo_lod.glb",
+  "size": [
+   29.239,
+   21.7,
+   25.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 114129
+ },
+ "bd_lagoon": {
+  "url": "assets/models/fronts/bd_lagoon.glb",
+  "lod": "assets/models/fronts/bd_lagoon_lod.glb",
+  "size": [
+   19.239,
+   17.6,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 66817
+ },
+ "bd_marquise": {
+  "url": "assets/models/fronts/bd_marquise.glb",
+  "lod": "assets/models/fronts/bd_marquise_lod.glb",
+  "size": [
+   22.18,
+   29.3,
+   23.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 89993
+ },
+ "bd_meridian": {
+  "url": "assets/models/fronts/bd_meridian.glb",
+  "lod": "assets/models/fronts/bd_meridian_lod.glb",
+  "size": [
+   25.239,
+   29.3,
+   23.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 96553
+ },
+ "bd_moonray": {
+  "url": "assets/models/fronts/bd_moonray.glb",
+  "lod": "assets/models/fronts/bd_moonray_lod.glb",
+  "size": [
+   25.239,
+   21.85,
+   23.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 99913
+ },
+ "bd_pelican": {
+  "url": "assets/models/fronts/bd_pelican.glb",
+  "lod": "assets/models/fronts/bd_pelican_lod.glb",
+  "size": [
+   18.98,
+   23.2,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 67887
+ },
+ "bd_royale": {
+  "url": "assets/models/fronts/bd_royale.glb",
+  "lod": "assets/models/fronts/bd_royale_lod.glb",
+  "size": [
+   24.18,
+   18.75,
+   23.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 76485
+ },
+ "bd_scoops": {
+  "url": "assets/models/fronts/bd_scoops.glb",
+  "lod": "assets/models/fronts/bd_scoops_lod.glb",
+  "size": [
+   15.239,
+   11.25,
+   16.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 49459
+ },
+ "bd_seaglass": {
+  "url": "assets/models/fronts/bd_seaglass.glb",
+  "lod": "assets/models/fronts/bd_seaglass_lod.glb",
+  "size": [
+   20.039,
+   21.65,
+   22.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 83019
+ },
+ "bd_starfish": {
+  "url": "assets/models/fronts/bd_starfish.glb",
+  "lod": "assets/models/fronts/bd_starfish_lod.glb",
+  "size": [
+   19.239,
+   18.3,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 70657
+ },
+ "bd_sunset": {
+  "url": "assets/models/fronts/bd_sunset.glb",
+  "lod": "assets/models/fronts/bd_sunset_lod.glb",
+  "size": [
+   22.039,
+   18.5,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 84057
+ },
+ "bd_tangerine": {
+  "url": "assets/models/fronts/bd_tangerine.glb",
+  "lod": "assets/models/fronts/bd_tangerine_lod.glb",
+  "size": [
+   19.239,
+   18.3,
+   21.04
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 71671
+ },
+ "bd_tower_a": {
+  "url": "assets/models/fronts/bd_tower_a.glb",
+  "lod": "assets/models/fronts/bd_tower_a_lod.glb",
+  "size": [
+   29.695,
+   88.9,
+   23.696
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 49310
+ },
+ "bd_tower_b": {
+  "url": "assets/models/fronts/bd_tower_b.glb",
+  "lod": "assets/models/fronts/bd_tower_b_lod.glb",
+  "size": [
+   36.998,
+   69.7,
+   18.999
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 37396
+ },
+ "bd_tower_c": {
+  "url": "assets/models/fronts/bd_tower_c.glb",
+  "lod": "assets/models/fronts/bd_tower_c_lod.glb",
+  "size": [
+   24.093,
+   108.1,
+   24.095
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 57654
+ },
  "beach_lounger": {
   "url": "assets/models/fronts/beach_lounger.glb",
   "lod": "assets/models/fronts/beach_lounger_lod.glb",

@@ -2,9 +2,8 @@
 import {LATV_SHIFT} from './latvShift.js';import {layTown} from './latveriaTown.js';
 import * as THREE from 'three';
 import {col,cv,CT,Nav,rng,cyl} from './util.js';
-import {box,tbox,floorQ,cone,roofX,roofZ,tower,wallLine,shell,pane,tree,cypress,deco,makeRobot} from './kit.js';
-import {doomExterior,doomInterior} from './estates.js';
-import {Batch} from './util.js';
+import {box,tbox,floorQ,cone,roofX,roofZ,pane,tree,cypress,deco,makeRobot} from './kit.js';
+import {layCastle} from './castle.js';
 
 export const LATV={X0:489,X1:591,Z0:-163,Z1:-95,gate:540};
 export const KEEP={X0:521,X1:559,Z0:-151,Z1:-121,door:540};
@@ -40,17 +39,9 @@ export function buildStephPeople(c){const {person,actor,labelSprite}=c,R=rng(808
 // ---------------- Latveria ----------------
 export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,gate}=LATV;const St=K.b('stone'),Sd=K.b('solid'),Cb=K.b('cobble'),E=K.b('emit'),Pl=K.b('plaster'),Wd=K.b('wood');const R=rng(5150);
   const green='#2c6a44',gold='#d4a017',slate='#2d3a38';
-  // courtyard cobbles and curtain wall with gate, merlons, corner towers
-  // the walls' walk-blocking stays exactly as before; what you see is estates.js (2026-12-12: real-style fortress, photo stone)
-  const NB=new Batch(),wo={t:2.8};wallLine(NB,nav,X0,Z0,X1,Z0,9,'#9a9a98',wo);wallLine(NB,nav,X0,Z0,X0,Z1,9,'#9a9a98',wo);wallLine(NB,nav,X1,Z0,X1,Z1,9,'#9a9a98',wo);wallLine(NB,nav,X0,Z1,X1,Z1,9,'#9a9a98',{...wo,gaps:[[gate,6,5.2]]});
-  doomExterior(c,LATV,KEEP);
-  for(const dx of[-2.6,0,2.6])box(Sd,gate+dx-.12,.5,Z1-.2,gate+dx+.12,5.2,Z1+.2,'#1a1a1c');box(Sd,gate-3,3.6,Z1-.2,gate+3,3.8,Z1+.2,'#1a1a1c');
-  // the keep (throne hall inside) -- stone, roof, towers, warm slit windows
-  shell(K.b('castle'),nav,KEEP.X0,KEEP.Z0,KEEP.X1,KEEP.Z1,18,'#d6d4ce',{s:[KEEP.door,4,5]},{tile:3.2});
-  for(const [x,z] of[[KEEP.X0,KEEP.Z0],[KEEP.X1,KEEP.Z0],[KEEP.X0,KEEP.Z1],[KEEP.X1,KEEP.Z1]])nav.block(x-2.6,z-2.6,x+2.6,z+2.6,0);
-  for(const dx of[-12,12]){box(E,540+dx-1.2,3.5,KEEP.Z1+.3,540+dx+1.2,14,KEEP.Z1+.34,green);box(E,540+dx-.15,3.5,KEEP.Z1+.35,540+dx+.15,14,KEEP.Z1+.38,gold);}
-  // throne hall interior: estates.js (2026-12-12)
-  doomInterior(c,KEEP);
+  // walls, towers, gatehouse, great hall and Doom's tower: Blender models (castle.js, drawn by fronts.js); the inside is castleIn.js
+  const cbox=layCastle(nav);
+  floorQ(Cb,X0+1,Z0+1,X1-1,Z1-1,.02,'#9a988f',1);
   // courtyard: two doombots at the gate (its well and stalls are the town's models, latveriaTown.js)
   for(const dx of[-4.5,4.5]){const d=makeRobot('#4a5a52',{labelSprite:c.labelSprite,label:'DOOMBOT'});d.scale.setScalar(1.15);d.position.set(gate+dx,0,Z1-3);d.rotation.y=0;c.gCity.add(d);c.guards.push(d);}
   // the town below the gate: real modelled houses, square, cathedral, fountain and statue (latveriaTown.js, 2026-12-22)
@@ -58,6 +49,6 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   for(const [x,z,s] of[[497,-58,1.1],[494,-72,1.2],[592,-52,1.05],[588,-24,1.1],[590,-4,1],[494,-14,1.05],[493,-38,1.15]])tree(K,nav,x,z,s,'#3f7a3a');
   c.tags.push(sprite('LATVERIA',gate,12,-10,'#8fe0a8',1.6));c.tags.push(sprite('👑 DOOM\'S KEEP',gate,50,-156,'#8fe0a8',1.2));
   const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);
-  actor({id:'doom',name:'DOOM',role:'Monarch of Latveria',place:'latveria',mode:'city',fig:dm,x:540,z:-144.6,yaw:0,color:'#3F6B3A',
+  actor({id:'doom',name:'DOOM',role:'Monarch of Latveria',place:'keep',at:['keep','doom'],fig:dm,color:'#3F6B3A',
     lines:{hi:'You stand before Doom. Speak, Mr. Burrus, and be brief.',a:'Latveria does not ask. It decides. So should you.',b:'Every kingdom is built on one man who refused to be small.'}});
-  return {boxes,doorstep:{x:540,z:-88},inside:{x:540,z:-136},gate:{x:540,z:-98}};}
+  return {boxes:[...boxes,...cbox],doorstep:{x:540,z:-88},gate:{x:540,z:-98}};}

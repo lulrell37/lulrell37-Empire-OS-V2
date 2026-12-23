@@ -135,7 +135,7 @@
     ],
     "triangles": 11472,
     "lodTriangles": 2522,
-    "bytes": 270504,
+    "bytes": 270576,
     "lodBytes": 81000,
     "description": "EMPIRE PIER arch in lights",
     "anchors": {
@@ -146,6 +146,52 @@
       ]
     },
     "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_ball": {
+    "file": "bc_ball.glb",
+    "lod": "bc_ball_lod.glb",
+    "size": [
+      0.21,
+      0.21,
+      0.21
+    ],
+    "triangles": 3888,
+    "lodTriangles": 854,
+    "bytes": 181224,
+    "lodBytes": 49212,
+    "description": "volleyball",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.105,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_bar": {
+    "file": "bc_bar.glb",
+    "lod": "bc_bar_lod.glb",
+    "size": [
+      9.877,
+      4.924,
+      6.948
+    ],
+    "triangles": 101434,
+    "lodTriangles": 22314,
+    "bytes": 5987240,
+    "lodBytes": 1568964,
+    "description": "the High Tide bar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.02,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "bc_bench": {
@@ -171,6 +217,374 @@
     "mountedAt": -0.011,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "bc_board": {
+    "file": "bc_board.glb",
+    "lod": "bc_board_lod.glb",
+    "size": [
+      0.557,
+      0.33,
+      2.2
+    ],
+    "triangles": 2880,
+    "lodTriangles": 632,
+    "bytes": 592140,
+    "lodBytes": 73924,
+    "description": "surfboard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.13,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_boards": {
+    "file": "bc_boards.glb",
+    "lod": "bc_boards_lod.glb",
+    "size": [
+      3.5,
+      2.709,
+      0.7
+    ],
+    "triangles": 17928,
+    "lodTriangles": 3944,
+    "bytes": 1344532,
+    "lodBytes": 230656,
+    "description": "rack of surfboards",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.125,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_booth_a": {
+    "file": "bc_booth_a.glb",
+    "lod": "bc_booth_a_lod.glb",
+    "size": [
+      6.1,
+      4.375,
+      4.955
+    ],
+    "triangles": 158344,
+    "lodTriangles": 34834,
+    "bytes": 8168024,
+    "lodBytes": 1514996,
+    "description": "ring toss booth",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.005,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_booth_b": {
+    "file": "bc_booth_b.glb",
+    "lod": "bc_booth_b_lod.glb",
+    "size": [
+      6.1,
+      4.375,
+      4.955
+    ],
+    "triangles": 200980,
+    "lodTriangles": 44214,
+    "bytes": 9199048,
+    "lodBytes": 1687588,
+    "description": "cotton candy booth",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.005,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_booth_c": {
+    "file": "bc_booth_c.glb",
+    "lod": "bc_booth_c_lod.glb",
+    "size": [
+      6.1,
+      4.375,
+      4.955
+    ],
+    "triangles": 61544,
+    "lodTriangles": 13538,
+    "bytes": 5638312,
+    "lodBytes": 845468,
+    "description": "snack booth",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.005,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_bucket": {
+    "file": "bc_bucket.glb",
+    "lod": "bc_bucket_lod.glb",
+    "size": [
+      0.256,
+      0.22,
+      0.256
+    ],
+    "triangles": 728,
+    "lodTriangles": 160,
+    "bytes": 413160,
+    "lodBytes": 36452,
+    "description": "bucket",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_buoy": {
+    "file": "bc_buoy.glb",
+    "lod": "bc_buoy_lod.glb",
+    "size": [
+      1.1,
+      1.99,
+      1.1
+    ],
+    "triangles": 792,
+    "lodTriangles": 174,
+    "bytes": 18588,
+    "lodBytes": 6928,
+    "description": "race buoy",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.45,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_castle1": {
+    "file": "bc_castle1.glb",
+    "lod": "bc_castle1_lod.glb",
+    "size": [
+      1.407,
+      0.295,
+      1.437
+    ],
+    "triangles": 432,
+    "lodTriangles": 95,
+    "bytes": 405772,
+    "lodBytes": 33496,
+    "description": "sandcastle, stage 1",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.05,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_castle2": {
+    "file": "bc_castle2.glb",
+    "lod": "bc_castle2_lod.glb",
+    "size": [
+      1.9,
+      0.613,
+      1.929
+    ],
+    "triangles": 4728,
+    "lodTriangles": 1039,
+    "bytes": 502620,
+    "lodBytes": 58124,
+    "description": "sandcastle, stage 2",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.05,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_castle3": {
+    "file": "bc_castle3.glb",
+    "lod": "bc_castle3_lod.glb",
+    "size": [
+      1.9,
+      0.613,
+      1.929
+    ],
+    "triangles": 12532,
+    "lodTriangles": 2757,
+    "bytes": 1180176,
+    "lodBytes": 169520,
+    "description": "sandcastle, stage 3",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.05,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_castle4": {
+    "file": "bc_castle4.glb",
+    "lod": "bc_castle4_lod.glb",
+    "size": [
+      1.9,
+      1.299,
+      1.929
+    ],
+    "triangles": 20152,
+    "lodTriangles": 4433,
+    "bytes": 1346336,
+    "lodBytes": 212776,
+    "description": "sandcastle, stage 4",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.05,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_castle5": {
+    "file": "bc_castle5.glb",
+    "lod": "bc_castle5_lod.glb",
+    "size": [
+      2.38,
+      1.557,
+      2.38
+    ],
+    "triangles": 22468,
+    "lodTriangles": 4941,
+    "bytes": 4272772,
+    "lodBytes": 556456,
+    "description": "sandcastle, stage 5",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.077,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_cooler": {
+    "file": "bc_cooler.glb",
+    "lod": "bc_cooler_lod.glb",
+    "size": [
+      0.702,
+      0.451,
+      0.565
+    ],
+    "triangles": 8148,
+    "lodTriangles": 1792,
+    "bytes": 159884,
+    "lodBytes": 42692,
+    "description": "cool box",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_dog": {
+    "file": "bc_dog.glb",
+    "lod": "bc_dog_lod.glb",
+    "size": [
+      0.111,
+      0.081,
+      0.19
+    ],
+    "triangles": 3888,
+    "lodTriangles": 854,
+    "bytes": 90184,
+    "lodBytes": 30100,
+    "description": "hot dog",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.005,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_drink": {
+    "file": "bc_drink.glb",
+    "lod": "bc_drink_lod.glb",
+    "size": [
+      0.097,
+      0.242,
+      0.106
+    ],
+    "triangles": 4624,
+    "lodTriangles": 1016,
+    "bytes": 617600,
+    "lodBytes": 84432,
+    "description": "drink from the beach bar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.075,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_floss": {
+    "file": "bc_floss.glb",
+    "lod": "bc_floss_lod.glb",
+    "size": [
+      0.197,
+      0.415,
+      0.197
+    ],
+    "triangles": 5898,
+    "lodTriangles": 1296,
+    "bytes": 1269796,
+    "lodBytes": 149460,
+    "description": "cotton candy",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.11,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
   "bc_gondola": {
     "file": "bc_gondola.glb",
     "lod": "bc_gondola_lod.glb",
@@ -194,6 +608,98 @@
     "mountedAt": -2.22,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "bc_guard_a": {
+    "file": "bc_guard_a.glb",
+    "lod": "bc_guard_a_lod.glb",
+    "size": [
+      5.228,
+      7.1,
+      4.55
+    ],
+    "triangles": 29052,
+    "lodTriangles": 6390,
+    "bytes": 3892696,
+    "lodBytes": 600804,
+    "description": "lifeguard house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_guard_b": {
+    "file": "bc_guard_b.glb",
+    "lod": "bc_guard_b_lod.glb",
+    "size": [
+      5.228,
+      7.1,
+      4.55
+    ],
+    "triangles": 29196,
+    "lodTriangles": 6422,
+    "bytes": 4288500,
+    "lodBytes": 662088,
+    "description": "lifeguard house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_guard_c": {
+    "file": "bc_guard_c.glb",
+    "lod": "bc_guard_c_lod.glb",
+    "size": [
+      5.228,
+      7.1,
+      4.55
+    ],
+    "triangles": 29724,
+    "lodTriangles": 6538,
+    "bytes": 3977404,
+    "lodBytes": 616576,
+    "description": "lifeguard house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_hut": {
+    "file": "bc_hut.glb",
+    "lod": "bc_hut_lod.glb",
+    "size": [
+      8.5,
+      4.049,
+      6.565
+    ],
+    "triangles": 64136,
+    "lodTriangles": 14108,
+    "bytes": 3574628,
+    "lodBytes": 689104,
+    "description": "surf and jet ski hire",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.02,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
   "bc_lamp": {
     "file": "bc_lamp.glb",
     "lod": "bc_lamp_lod.glb",
@@ -215,6 +721,75 @@
       ]
     },
     "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_parasol_a": {
+    "file": "bc_parasol_a.glb",
+    "lod": "bc_parasol_a_lod.glb",
+    "size": [
+      2.811,
+      2.691,
+      2.806
+    ],
+    "triangles": 3400,
+    "lodTriangles": 747,
+    "bytes": 2143596,
+    "lodBytes": 229752,
+    "description": "beach umbrella",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_parasol_b": {
+    "file": "bc_parasol_b.glb",
+    "lod": "bc_parasol_b_lod.glb",
+    "size": [
+      2.811,
+      2.691,
+      2.806
+    ],
+    "triangles": 3400,
+    "lodTriangles": 747,
+    "bytes": 2227648,
+    "lodBytes": 235736,
+    "description": "beach umbrella",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_parasol_c": {
+    "file": "bc_parasol_c.glb",
+    "lod": "bc_parasol_c_lod.glb",
+    "size": [
+      2.811,
+      2.691,
+      2.67
+    ],
+    "triangles": 4136,
+    "lodTriangles": 908,
+    "bytes": 2141640,
+    "lodBytes": 230996,
+    "description": "beach umbrella",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "bc_pier": {
@@ -263,6 +838,29 @@
     "mountedAt": -9.5,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "bc_pierramp": {
+    "file": "bc_pierramp.glb",
+    "lod": "bc_pierramp_lod.glb",
+    "size": [
+      14.05,
+      8.335,
+      30.066
+    ],
+    "triangles": 41840,
+    "lodTriangles": 9203,
+    "bytes": 2491408,
+    "lodBytes": 593212,
+    "description": "the pier ramp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -5.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
   "bc_prail": {
     "file": "bc_prail.glb",
     "lod": "bc_prail_lod.glb",
@@ -307,6 +905,29 @@
       ]
     },
     "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_ring": {
+    "file": "bc_ring.glb",
+    "lod": "bc_ring_lod.glb",
+    "size": [
+      0.136,
+      0.016,
+      0.136
+    ],
+    "triangles": 864,
+    "lodTriangles": 190,
+    "bytes": 21404,
+    "lodBytes": 7132,
+    "description": "a ring for the ring toss",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.008,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "bc_scope": {
@@ -355,6 +976,98 @@
     "mountedAt": -0.06,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "bc_ski_a": {
+    "file": "bc_ski_a.glb",
+    "lod": "bc_ski_a_lod.glb",
+    "size": [
+      1.267,
+      1.228,
+      3.47
+    ],
+    "triangles": 19576,
+    "lodTriangles": 4306,
+    "bytes": 846684,
+    "lodBytes": 137516,
+    "description": "jet ski",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.34,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_ski_b": {
+    "file": "bc_ski_b.glb",
+    "lod": "bc_ski_b_lod.glb",
+    "size": [
+      1.267,
+      1.228,
+      3.47
+    ],
+    "triangles": 20104,
+    "lodTriangles": 4422,
+    "bytes": 859528,
+    "lodBytes": 140020,
+    "description": "jet ski",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.34,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_ski_c": {
+    "file": "bc_ski_c.glb",
+    "lod": "bc_ski_c_lod.glb",
+    "size": [
+      1.267,
+      1.228,
+      3.47
+    ],
+    "triangles": 20656,
+    "lodTriangles": 4544,
+    "bytes": 871960,
+    "lodBytes": 143756,
+    "description": "jet ski",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.34,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_spade": {
+    "file": "bc_spade.glb",
+    "lod": "bc_spade_lod.glb",
+    "size": [
+      0.12,
+      0.047,
+      0.483
+    ],
+    "triangles": 104,
+    "lodTriangles": 22,
+    "bytes": 5668,
+    "lodBytes": 2852,
+    "description": "spade",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.015,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
   "bc_steps": {
     "file": "bc_steps.glb",
     "lod": "bc_steps_lod.glb",
@@ -376,6 +1089,121 @@
       ]
     },
     "mountedAt": -0.35,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_table": {
+    "file": "bc_table.glb",
+    "lod": "bc_table_lod.glb",
+    "size": [
+      2.61,
+      2.45,
+      2.61
+    ],
+    "triangles": 4256,
+    "lodTriangles": 936,
+    "bytes": 2311712,
+    "lodBytes": 259980,
+    "description": "beach bar table",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.1,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_ticket": {
+    "file": "bc_ticket.glb",
+    "lod": "bc_ticket_lod.glb",
+    "size": [
+      2.54,
+      4.18,
+      2.826
+    ],
+    "triangles": 4682,
+    "lodTriangles": 1030,
+    "bytes": 635964,
+    "lodBytes": 94736,
+    "description": "ticket booth",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_towel_a": {
+    "file": "bc_towel_a.glb",
+    "lod": "bc_towel_a_lod.glb",
+    "size": [
+      1.738,
+      0.464,
+      1.754
+    ],
+    "triangles": 8652,
+    "lodTriangles": 1902,
+    "bytes": 2735184,
+    "lodBytes": 344888,
+    "description": "beach towel and bag",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.016,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_towel_b": {
+    "file": "bc_towel_b.glb",
+    "lod": "bc_towel_b_lod.glb",
+    "size": [
+      1.738,
+      0.464,
+      1.754
+    ],
+    "triangles": 8652,
+    "lodTriangles": 1902,
+    "bytes": 3339156,
+    "lodBytes": 427452,
+    "description": "beach towel and bag",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.016,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_volley": {
+    "file": "bc_volley.glb",
+    "lod": "bc_volley_lod.glb",
+    "size": [
+      12.314,
+      3.0,
+      0.24
+    ],
+    "triangles": 9184,
+    "lodTriangles": 2020,
+    "bytes": 2132304,
+    "lodBytes": 259768,
+    "description": "beach volleyball net",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.4,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "bc_wheel": {
@@ -424,6 +1252,52 @@
     "mountedAt": 0.0,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "bd_albatross": {
+    "file": "bd_albatross.glb",
+    "lod": "bd_albatross_lod.glb",
+    "size": [
+      20.039,
+      32.65,
+      21.04
+    ],
+    "triangles": 97375,
+    "lodTriangles": 21422,
+    "bytes": 6908632,
+    "lodBytes": 1709052,
+    "description": "Albatross, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_coral": {
+    "file": "bd_coral.glb",
+    "lod": "bd_coral_lod.glb",
+    "size": [
+      22.039,
+      19.85,
+      21.04
+    ],
+    "triangles": 85473,
+    "lodTriangles": 18803,
+    "bytes": 6204440,
+    "lodBytes": 1459344,
+    "description": "Coral Court, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
   "bd_flamingo": {
     "file": "bd_flamingo.glb",
     "lod": "bd_flamingo_lod.glb",
@@ -434,9 +1308,170 @@
     ],
     "triangles": 114129,
     "lodTriangles": 25107,
-    "bytes": 7231476,
-    "lodBytes": 1842980,
+    "bytes": 7256372,
+    "lodBytes": 1847420,
     "description": "The Flamingo, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_lagoon": {
+    "file": "bd_lagoon.glb",
+    "lod": "bd_lagoon_lod.glb",
+    "size": [
+      19.239,
+      17.6,
+      21.04
+    ],
+    "triangles": 66817,
+    "lodTriangles": 14699,
+    "bytes": 5735256,
+    "lodBytes": 1290252,
+    "description": "Lagoon, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_marquise": {
+    "file": "bd_marquise.glb",
+    "lod": "bd_marquise_lod.glb",
+    "size": [
+      22.18,
+      29.3,
+      23.04
+    ],
+    "triangles": 89993,
+    "lodTriangles": 19797,
+    "bytes": 6173496,
+    "lodBytes": 1455280,
+    "description": "Marquise, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_meridian": {
+    "file": "bd_meridian.glb",
+    "lod": "bd_meridian_lod.glb",
+    "size": [
+      25.239,
+      29.3,
+      23.04
+    ],
+    "triangles": 96553,
+    "lodTriangles": 21240,
+    "bytes": 6547900,
+    "lodBytes": 1619460,
+    "description": "Meridian, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_moonray": {
+    "file": "bd_moonray.glb",
+    "lod": "bd_moonray_lod.glb",
+    "size": [
+      25.239,
+      21.85,
+      23.04
+    ],
+    "triangles": 99913,
+    "lodTriangles": 21979,
+    "bytes": 6624452,
+    "lodBytes": 1625344,
+    "description": "Moonray, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_pelican": {
+    "file": "bd_pelican.glb",
+    "lod": "bd_pelican_lod.glb",
+    "size": [
+      18.98,
+      23.2,
+      21.04
+    ],
+    "triangles": 67887,
+    "lodTriangles": 14934,
+    "bytes": 5648328,
+    "lodBytes": 1223792,
+    "description": "Pelican, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_royale": {
+    "file": "bd_royale.glb",
+    "lod": "bd_royale_lod.glb",
+    "size": [
+      24.18,
+      18.75,
+      23.04
+    ],
+    "triangles": 76485,
+    "lodTriangles": 16826,
+    "bytes": 5790124,
+    "lodBytes": 1266352,
+    "description": "Palm Royale, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_scoops": {
+    "file": "bd_scoops.glb",
+    "lod": "bd_scoops_lod.glb",
+    "size": [
+      15.239,
+      11.25,
+      16.04
+    ],
+    "triangles": 49459,
+    "lodTriangles": 10880,
+    "bytes": 5022016,
+    "lodBytes": 1028196,
+    "description": "Scoops, a deco hotel",
     "anchors": {
       "origin": [
         0,
@@ -457,9 +1492,78 @@
     ],
     "triangles": 83019,
     "lodTriangles": 18263,
-    "bytes": 6078748,
-    "lodBytes": 1480496,
+    "bytes": 6094444,
+    "lodBytes": 1483240,
     "description": "Seaglass, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_starfish": {
+    "file": "bd_starfish.glb",
+    "lod": "bd_starfish_lod.glb",
+    "size": [
+      19.239,
+      18.3,
+      21.04
+    ],
+    "triangles": 70657,
+    "lodTriangles": 15543,
+    "bytes": 5993304,
+    "lodBytes": 1348160,
+    "description": "Starfish, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_sunset": {
+    "file": "bd_sunset.glb",
+    "lod": "bd_sunset_lod.glb",
+    "size": [
+      22.039,
+      18.5,
+      21.04
+    ],
+    "triangles": 84057,
+    "lodTriangles": 18491,
+    "bytes": 6191412,
+    "lodBytes": 1452520,
+    "description": "Sunset Club, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_tangerine": {
+    "file": "bd_tangerine.glb",
+    "lod": "bd_tangerine_lod.glb",
+    "size": [
+      19.239,
+      18.3,
+      21.04
+    ],
+    "triangles": 71671,
+    "lodTriangles": 15766,
+    "bytes": 6014360,
+    "lodBytes": 1379604,
+    "description": "Tangerine, a deco hotel",
     "anchors": {
       "origin": [
         0,
@@ -480,8 +1584,54 @@
     ],
     "triangles": 49310,
     "lodTriangles": 10847,
-    "bytes": 3293048,
-    "lodBytes": 898576,
+    "bytes": 3307056,
+    "lodBytes": 900792,
+    "description": "condo tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_tower_b": {
+    "file": "bd_tower_b.glb",
+    "lod": "bd_tower_b_lod.glb",
+    "size": [
+      36.998,
+      69.7,
+      18.999
+    ],
+    "triangles": 37396,
+    "lodTriangles": 8226,
+    "bytes": 2750128,
+    "lodBytes": 694196,
+    "description": "condo tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_tower_c": {
+    "file": "bd_tower_c.glb",
+    "lod": "bd_tower_c_lod.glb",
+    "size": [
+      24.093,
+      108.1,
+      24.095
+    ],
+    "triangles": 57654,
+    "lodTriangles": 12682,
+    "bytes": 3634792,
+    "lodBytes": 1021580,
     "description": "condo tower",
     "anchors": {
       "origin": [
@@ -641,6 +1791,138 @@
         0
       ]
     }
+  },
+  "cd_curtain": {
+    "file": "cd_curtain.glb",
+    "lod": "cd_curtain_lod.glb",
+    "size": [
+      8.2,
+      16.87,
+      5.1
+    ],
+    "triangles": 3718,
+    "lodTriangles": 816,
+    "bytes": 643100,
+    "lodBytes": 146884,
+    "description": "Castle Doom: a bay of the curtain wall",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.5,
+        -0.85
+      ]
+    },
+    "_none": 0
+  },
+  "cd_donjon": {
+    "file": "cd_donjon.glb",
+    "lod": "cd_donjon_lod.glb",
+    "size": [
+      17.866,
+      91.3,
+      17.866
+    ],
+    "triangles": 56898,
+    "lodTriangles": 12517,
+    "bytes": 2815836,
+    "lodBytes": 793068,
+    "description": "Castle Doom: Doom's tower",
+    "anchors": {
+      "origin": [
+        -0.0,
+        1.5,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "cd_gate": {
+    "file": "cd_gate.glb",
+    "lod": "cd_gate_lod.glb",
+    "size": [
+      26.36,
+      40.295,
+      9.96
+    ],
+    "triangles": 45379,
+    "lodTriangles": 9983,
+    "bytes": 2395316,
+    "lodBytes": 700144,
+    "description": "Castle Doom: the gatehouse",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.5,
+        -1.0
+      ]
+    },
+    "_none": 0
+  },
+  "cd_keep": {
+    "file": "cd_keep.glb",
+    "lod": "cd_keep_lod.glb",
+    "size": [
+      43.668,
+      40.5,
+      36.084
+    ],
+    "triangles": 90240,
+    "lodTriangles": 19852,
+    "bytes": 4463772,
+    "lodBytes": 1199388,
+    "description": "Castle Doom: the great hall",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        14.792
+      ]
+    },
+    "_none": 0
+  },
+  "cd_tower": {
+    "file": "cd_tower.glb",
+    "lod": "cd_tower_lod.glb",
+    "size": [
+      15.8,
+      46.66,
+      15.8
+    ],
+    "triangles": 24616,
+    "lodTriangles": 5415,
+    "bytes": 1282700,
+    "lodBytes": 387200,
+    "description": "Castle Doom: corner tower",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.5,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "cd_tower_s": {
+    "file": "cd_tower_s.glb",
+    "lod": "cd_tower_s_lod.glb",
+    "size": [
+      11.2,
+      36.325,
+      11.2
+    ],
+    "triangles": 17344,
+    "lodTriangles": 3814,
+    "bytes": 1051980,
+    "lodBytes": 296240,
+    "description": "Castle Doom: wall tower",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.5,
+        -0.0
+      ]
+    },
+    "_none": 0
   },
   "chassis": {
     "file": "chassis.glb",
@@ -2181,6 +3463,820 @@
       ]
     }
   },
+  "hw_arm": {
+    "file": "hw_arm.glb",
+    "lod": "hw_arm_lod.glb",
+    "size": [
+      0.186,
+      0.178,
+      0.159
+    ],
+    "triangles": 314,
+    "lodTriangles": 69,
+    "bytes": 170704,
+    "lodBytes": 15448,
+    "description": "worn: arm",
+    "anchors": {
+      "origin": [
+        -0.3767,
+        -1.3004,
+        0.1558
+      ]
+    },
+    "_none": 0
+  },
+  "hw_axe": {
+    "file": "hw_axe.glb",
+    "lod": "hw_axe_lod.glb",
+    "size": [
+      0.044,
+      0.84,
+      0.254
+    ],
+    "triangles": 404,
+    "lodTriangles": 88,
+    "bytes": 1179004,
+    "lodBytes": 69404,
+    "description": "a bearded axe",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.24,
+        -0.051
+      ]
+    },
+    "_none": 0
+  },
+  "hw_bellhammer": {
+    "file": "hw_bellhammer.glb",
+    "lod": "hw_bellhammer_lod.glb",
+    "size": [
+      0.3,
+      1.72,
+      0.308
+    ],
+    "triangles": 2984,
+    "lodTriangles": 656,
+    "bytes": 199260,
+    "lodBytes": 34704,
+    "description": "the bell hammer",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.75,
+        0.0112
+      ]
+    },
+    "_none": 0
+  },
+  "hw_bellhelm": {
+    "file": "hw_bellhelm.glb",
+    "lod": "hw_bellhelm_lod.glb",
+    "size": [
+      0.41,
+      0.389,
+      0.412
+    ],
+    "triangles": 2850,
+    "lodTriangles": 627,
+    "bytes": 199880,
+    "lodBytes": 36276,
+    "description": "the warden's bell",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4423,
+        0.1048
+      ]
+    },
+    "_none": 0
+  },
+  "hw_belt": {
+    "file": "hw_belt.glb",
+    "lod": "hw_belt_lod.glb",
+    "size": [
+      0.439,
+      0.041,
+      0.468
+    ],
+    "triangles": 160,
+    "lodTriangles": 35,
+    "bytes": 229372,
+    "lodBytes": 47652,
+    "description": "worn: belt",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.0304,
+        0.1274
+      ]
+    },
+    "_none": 0
+  },
+  "hw_cape": {
+    "file": "hw_cape.glb",
+    "lod": "hw_cape_lod.glb",
+    "size": [
+      0.744,
+      1.242,
+      0.189
+    ],
+    "triangles": 96,
+    "lodTriangles": 21,
+    "bytes": 117288,
+    "lodBytes": 34948,
+    "description": "worn: cape",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.2089,
+        0.3582
+      ]
+    },
+    "_none": 0
+  },
+  "hw_chest": {
+    "file": "hw_chest.glb",
+    "lod": "hw_chest_lod.glb",
+    "size": [
+      0.441,
+      0.469,
+      0.38
+    ],
+    "triangles": 928,
+    "lodTriangles": 204,
+    "bytes": 275984,
+    "lodBytes": 29596,
+    "description": "worn: chest",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.0508,
+        0.1188
+      ]
+    },
+    "_none": 0
+  },
+  "hw_cuisse": {
+    "file": "hw_cuisse.glb",
+    "lod": "hw_cuisse_lod.glb",
+    "size": [
+      0.239,
+      0.317,
+      0.236
+    ],
+    "triangles": 104,
+    "lodTriangles": 22,
+    "bytes": 160260,
+    "lodBytes": 12764,
+    "description": "worn: cuisse",
+    "anchors": {
+      "origin": [
+        -0.1113,
+        -0.56,
+        0.1293
+      ]
+    },
+    "_none": 0
+  },
+  "hw_fauld": {
+    "file": "hw_fauld.glb",
+    "lod": "hw_fauld_lod.glb",
+    "size": [
+      0.483,
+      0.293,
+      0.396
+    ],
+    "triangles": 520,
+    "lodTriangles": 114,
+    "bytes": 256384,
+    "lodBytes": 25924,
+    "description": "worn: fauld",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.765,
+        0.137
+      ]
+    },
+    "_none": 0
+  },
+  "hw_flask": {
+    "file": "hw_flask.glb",
+    "lod": "hw_flask_lod.glb",
+    "size": [
+      0.082,
+      0.13,
+      0.082
+    ],
+    "triangles": 520,
+    "lodTriangles": 114,
+    "bytes": 141500,
+    "lodBytes": 14108,
+    "description": "a flask of ember wine",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_gauntlet": {
+    "file": "hw_gauntlet.glb",
+    "lod": "hw_gauntlet_lod.glb",
+    "size": [
+      0.226,
+      0.134,
+      0.172
+    ],
+    "triangles": 5836,
+    "lodTriangles": 1283,
+    "bytes": 879680,
+    "lodBytes": 92116,
+    "description": "a closed gauntlet",
+    "anchors": {
+      "origin": [
+        -0.6641,
+        -1.327,
+        0.0659
+      ]
+    },
+    "_none": 0
+  },
+  "hw_glove": {
+    "file": "hw_glove.glb",
+    "lod": "hw_glove_lod.glb",
+    "size": [
+      0.164,
+      0.101,
+      0.111
+    ],
+    "triangles": 2668,
+    "lodTriangles": 585,
+    "bytes": 510912,
+    "lodBytes": 39428,
+    "description": "a closed glove",
+    "anchors": {
+      "origin": [
+        -0.6941,
+        -1.346,
+        0.0403
+      ]
+    },
+    "_none": 0
+  },
+  "hw_greatsword": {
+    "file": "hw_greatsword.glb",
+    "lod": "hw_greatsword_lod.glb",
+    "size": [
+      0.039,
+      1.701,
+      0.34
+    ],
+    "triangles": 6260,
+    "lodTriangles": 1376,
+    "bytes": 1042988,
+    "lodBytes": 116164,
+    "description": "a greatsword",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.301,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_greave": {
+    "file": "hw_greave.glb",
+    "lod": "hw_greave_lod.glb",
+    "size": [
+      0.234,
+      0.5,
+      0.26
+    ],
+    "triangles": 366,
+    "lodTriangles": 80,
+    "bytes": 173516,
+    "lodBytes": 16312,
+    "description": "worn: greave",
+    "anchors": {
+      "origin": [
+        -0.1787,
+        -0.085,
+        0.1257
+      ]
+    },
+    "_none": 0
+  },
+  "hw_heater": {
+    "file": "hw_heater.glb",
+    "lod": "hw_heater_lod.glb",
+    "size": [
+      0.517,
+      0.586,
+      0.131
+    ],
+    "triangles": 2180,
+    "lodTriangles": 479,
+    "bytes": 1214224,
+    "lodBytes": 133748,
+    "description": "a heater shield",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.2779,
+        -0.0048
+      ]
+    },
+    "_none": 0
+  },
+  "hw_helm_ash": {
+    "file": "hw_helm_ash.glb",
+    "lod": "hw_helm_ash_lod.glb",
+    "size": [
+      0.461,
+      0.805,
+      0.374
+    ],
+    "triangles": 1564,
+    "lodTriangles": 344,
+    "bytes": 208064,
+    "lodBytes": 30588,
+    "description": "worn: helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.1103,
+        0.0626
+      ]
+    },
+    "_none": 0
+  },
+  "hw_helm_bell": {
+    "file": "hw_helm_bell.glb",
+    "lod": "hw_helm_bell_lod.glb",
+    "size": [
+      0.396,
+      1.171,
+      0.358
+    ],
+    "triangles": 1468,
+    "lodTriangles": 321,
+    "bytes": 281324,
+    "lodBytes": 32140,
+    "description": "worn: helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.7846,
+        0.0707
+      ]
+    },
+    "_none": 0
+  },
+  "hw_helm_cross": {
+    "file": "hw_helm_cross.glb",
+    "lod": "hw_helm_cross_lod.glb",
+    "size": [
+      0.227,
+      0.274,
+      0.269
+    ],
+    "triangles": 672,
+    "lodTriangles": 146,
+    "bytes": 256956,
+    "lodBytes": 25816,
+    "description": "worn: helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.543,
+        0.1023
+      ]
+    },
+    "_none": 0
+  },
+  "hw_helm_crown": {
+    "file": "hw_helm_crown.glb",
+    "lod": "hw_helm_crown_lod.glb",
+    "size": [
+      0.271,
+      0.297,
+      0.364
+    ],
+    "triangles": 1124,
+    "lodTriangles": 246,
+    "bytes": 271308,
+    "lodBytes": 30876,
+    "description": "worn: helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.543,
+        0.0817
+      ]
+    },
+    "_none": 0
+  },
+  "hw_helm_iron": {
+    "file": "hw_helm_iron.glb",
+    "lod": "hw_helm_iron_lod.glb",
+    "size": [
+      0.271,
+      0.312,
+      0.35
+    ],
+    "triangles": 1112,
+    "lodTriangles": 243,
+    "bytes": 271676,
+    "lodBytes": 31080,
+    "description": "worn: helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.543,
+        0.0747
+      ]
+    },
+    "_none": 0
+  },
+  "hw_hood": {
+    "file": "hw_hood.glb",
+    "lod": "hw_hood_lod.glb",
+    "size": [
+      0.546,
+      0.543,
+      0.398
+    ],
+    "triangles": 1468,
+    "lodTriangles": 322,
+    "bytes": 830084,
+    "lodBytes": 67960,
+    "description": "a hood",
+    "anchors": {
+      "origin": [
+        -0.0004,
+        -1.3359,
+        0.1367
+      ]
+    },
+    "_none": 0
+  },
+  "hw_kite": {
+    "file": "hw_kite.glb",
+    "lod": "hw_kite_lod.glb",
+    "size": [
+      0.607,
+      0.956,
+      0.131
+    ],
+    "triangles": 2468,
+    "lodTriangles": 542,
+    "bytes": 1224972,
+    "lodBytes": 137196,
+    "description": "a kite shield",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.5275,
+        -0.0048
+      ]
+    },
+    "_none": 0
+  },
+  "hw_longsword": {
+    "file": "hw_longsword.glb",
+    "lod": "hw_longsword_lod.glb",
+    "size": [
+      0.034,
+      1.121,
+      0.231
+    ],
+    "triangles": 4148,
+    "lodTriangles": 912,
+    "bytes": 975604,
+    "lodBytes": 92212,
+    "description": "a longsword",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.131,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_maul": {
+    "file": "hw_maul.glb",
+    "lod": "hw_maul_lod.glb",
+    "size": [
+      0.184,
+      1.205,
+      0.358
+    ],
+    "triangles": 324,
+    "lodTriangles": 70,
+    "bytes": 2321764,
+    "lodBytes": 145564,
+    "description": "a quarry maul",
+    "anchors": {
+      "origin": [
+        -0.0009,
+        0.5,
+        -0.004
+      ]
+    },
+    "_none": 0
+  },
+  "hw_round": {
+    "file": "hw_round.glb",
+    "lod": "hw_round_lod.glb",
+    "size": [
+      0.632,
+      0.632,
+      0.19
+    ],
+    "triangles": 1508,
+    "lodTriangles": 330,
+    "bytes": 1135604,
+    "lodBytes": 74492,
+    "description": "a gate spear\u2019s shield",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.316,
+        -0.0341
+      ]
+    },
+    "_none": 0
+  },
+  "hw_rusted": {
+    "file": "hw_rusted.glb",
+    "lod": "hw_rusted_lod.glb",
+    "size": [
+      0.04,
+      0.915,
+      0.19
+    ],
+    "triangles": 1028,
+    "lodTriangles": 226,
+    "bytes": 569300,
+    "lodBytes": 41608,
+    "description": "a levy\u2019s sword",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.115,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_sabaton": {
+    "file": "hw_sabaton.glb",
+    "lod": "hw_sabaton_lod.glb",
+    "size": [
+      0.137,
+      0.104,
+      0.275
+    ],
+    "triangles": 288,
+    "lodTriangles": 63,
+    "bytes": 168708,
+    "lodBytes": 15248,
+    "description": "worn: sabaton",
+    "anchors": {
+      "origin": [
+        -0.234,
+        0.166,
+        0.0737
+      ]
+    },
+    "_none": 0
+  },
+  "hw_skirtb": {
+    "file": "hw_skirtb.glb",
+    "lod": "hw_skirtb_lod.glb",
+    "size": [
+      0.547,
+      0.451,
+      0.13
+    ],
+    "triangles": 1396,
+    "lodTriangles": 306,
+    "bytes": 316564,
+    "lodBytes": 167376,
+    "description": "worn: skirtB",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.5997,
+        0.3376
+      ]
+    },
+    "_none": 0
+  },
+  "hw_skirtf": {
+    "file": "hw_skirtf.glb",
+    "lod": "hw_skirtf_lod.glb",
+    "size": [
+      0.547,
+      0.451,
+      0.143
+    ],
+    "triangles": 1396,
+    "lodTriangles": 306,
+    "bytes": 316564,
+    "lodBytes": 167424,
+    "description": "worn: skirtF",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.5997,
+        -0.0976
+      ]
+    },
+    "_none": 0
+  },
+  "hw_spaulder": {
+    "file": "hw_spaulder.glb",
+    "lod": "hw_spaulder_lod.glb",
+    "size": [
+      0.201,
+      0.239,
+      0.231
+    ],
+    "triangles": 784,
+    "lodTriangles": 171,
+    "bytes": 249940,
+    "lodBytes": 21832,
+    "description": "worn: spaulder",
+    "anchors": {
+      "origin": [
+        -0.2012,
+        -1.2348,
+        0.1501
+      ]
+    },
+    "_none": 0
+  },
+  "hw_spear": {
+    "file": "hw_spear.glb",
+    "lod": "hw_spear_lod.glb",
+    "size": [
+      0.039,
+      2.47,
+      0.14
+    ],
+    "triangles": 1222,
+    "lodTriangles": 268,
+    "bytes": 1220432,
+    "lodBytes": 74252,
+    "description": "a winged spear",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.06,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_staff": {
+    "file": "hw_staff.glb",
+    "lod": "hw_staff_lod.glb",
+    "size": [
+      0.079,
+      2.056,
+      0.218
+    ],
+    "triangles": 471,
+    "lodTriangles": 103,
+    "bytes": 283728,
+    "lodBytes": 30640,
+    "description": "a hexer\u2019s staff",
+    "anchors": {
+      "origin": [
+        -0.008,
+        0.9504,
+        -0.0802
+      ]
+    },
+    "_none": 0
+  },
+  "hw_tabard": {
+    "file": "hw_tabard.glb",
+    "lod": "hw_tabard_lod.glb",
+    "size": [
+      0.407,
+      0.421,
+      0.447
+    ],
+    "triangles": 3408,
+    "lodTriangles": 749,
+    "bytes": 406876,
+    "lodBytes": 195612,
+    "description": "worn: tabard",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.0508,
+        0.1178
+      ]
+    },
+    "_none": 0
+  },
+  "hw_tasset": {
+    "file": "hw_tasset.glb",
+    "lod": "hw_tasset_lod.glb",
+    "size": [
+      0.202,
+      0.249,
+      0.068
+    ],
+    "triangles": 92,
+    "lodTriangles": 20,
+    "bytes": 159144,
+    "lodBytes": 12560,
+    "description": "worn: tasset",
+    "anchors": {
+      "origin": [
+        -0.1147,
+        -0.6281,
+        -0.0921
+      ]
+    },
+    "_none": 0
+  },
+  "hw_thorncrown": {
+    "file": "hw_thorncrown.glb",
+    "lod": "hw_thorncrown_lod.glb",
+    "size": [
+      0.271,
+      0.263,
+      0.312
+    ],
+    "triangles": 1568,
+    "lodTriangles": 343,
+    "bytes": 323600,
+    "lodBytes": 42124,
+    "description": "Mother Thorn's crown",
+    "anchors": {
+      "origin": [
+        -0.0007,
+        -1.6871,
+        0.1057
+      ]
+    },
+    "_none": 0
+  },
+  "hw_tower": {
+    "file": "hw_tower.glb",
+    "lod": "hw_tower_lod.glb",
+    "size": [
+      0.646,
+      1.127,
+      0.131
+    ],
+    "triangles": 2180,
+    "lodTriangles": 479,
+    "bytes": 1214364,
+    "lodBytes": 136052,
+    "description": "a tower shield",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.5582,
+        -0.0048
+      ]
+    },
+    "_none": 0
+  },
+  "hw_vambrace": {
+    "file": "hw_vambrace.glb",
+    "lod": "hw_vambrace_lod.glb",
+    "size": [
+      0.255,
+      0.117,
+      0.196
+    ],
+    "triangles": 104,
+    "lodTriangles": 21,
+    "bytes": 160264,
+    "lodBytes": 12768,
+    "description": "worn: vambrace",
+    "anchors": {
+      "origin": [
+        -0.5394,
+        -1.3277,
+        0.1012
+      ]
+    },
+    "_none": 0
+  },
   "jackie_deck1": {
     "file": "jackie_deck1.glb",
     "lod": "jackie_deck1_lod.glb",
@@ -3201,6 +5297,842 @@
         0
       ]
     }
+  },
+  "mr_altar": {
+    "file": "mr_altar.glb",
+    "lod": "mr_altar_lod.glb",
+    "size": [
+      4.6,
+      1.63,
+      2.6
+    ],
+    "triangles": 1764,
+    "lodTriangles": 388,
+    "bytes": 1405544,
+    "lodBytes": 119388,
+    "description": "the altar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "mr_apse": {
+    "file": "mr_apse.glb",
+    "lod": "mr_apse_lod.glb",
+    "size": [
+      20.266,
+      12.096,
+      10.883
+    ],
+    "triangles": 32292,
+    "lodTriangles": 7104,
+    "bytes": 3217404,
+    "lodBytes": 647848,
+    "description": "the apse",
+    "anchors": {
+      "origin": [
+        -0.8509,
+        0.2324,
+        -2.1414
+      ]
+    },
+    "_none": 0
+  },
+  "mr_bell": {
+    "file": "mr_bell.glb",
+    "lod": "mr_bell_lod.glb",
+    "size": [
+      4.241,
+      3.232,
+      4.69
+    ],
+    "triangles": 3554,
+    "lodTriangles": 781,
+    "bytes": 1327848,
+    "lodBytes": 114300,
+    "description": "the great cracked bell",
+    "anchors": {
+      "origin": [
+        -0.0489,
+        0.1715,
+        0.1956
+      ]
+    },
+    "_none": 0
+  },
+  "mr_belltree": {
+    "file": "mr_belltree.glb",
+    "lod": "mr_belltree_lod.glb",
+    "size": [
+      9.391,
+      9.489,
+      7.524
+    ],
+    "triangles": 8931,
+    "lodTriangles": 1963,
+    "bytes": 698232,
+    "lodBytes": 123752,
+    "description": "the hanged bell",
+    "anchors": {
+      "origin": [
+        -0.441,
+        0.1864,
+        -0.2732
+      ]
+    },
+    "_none": 0
+  },
+  "mr_blocks": {
+    "file": "mr_blocks.glb",
+    "lod": "mr_blocks_lod.glb",
+    "size": [
+      3.544,
+      1.358,
+      2.256
+    ],
+    "triangles": 660,
+    "lodTriangles": 144,
+    "bytes": 1812224,
+    "lodBytes": 123332,
+    "description": "cut blocks",
+    "anchors": {
+      "origin": [
+        -0.2705,
+        0.0306,
+        -0.5225
+      ]
+    },
+    "_none": 0
+  },
+  "mr_boulder": {
+    "file": "mr_boulder.glb",
+    "lod": "mr_boulder_lod.glb",
+    "size": [
+      3.636,
+      1.704,
+      2.934
+    ],
+    "triangles": 7116,
+    "lodTriangles": 1564,
+    "bytes": 1756432,
+    "lodBytes": 159320,
+    "description": "a boulder",
+    "anchors": {
+      "origin": [
+        -0.2562,
+        0.375,
+        -0.1593
+      ]
+    },
+    "_none": 0
+  },
+  "mr_boulder_b": {
+    "file": "mr_boulder_b.glb",
+    "lod": "mr_boulder_b_lod.glb",
+    "size": [
+      2.673,
+      2.39,
+      2.577
+    ],
+    "triangles": 7116,
+    "lodTriangles": 1564,
+    "bytes": 1760376,
+    "lodBytes": 161508,
+    "description": "a boulder",
+    "anchors": {
+      "origin": [
+        -0.1755,
+        0.6,
+        0.089
+      ]
+    },
+    "_none": 0
+  },
+  "mr_brazier": {
+    "file": "mr_brazier.glb",
+    "lod": "mr_brazier_lod.glb",
+    "size": [
+      1.355,
+      1.66,
+      1.441
+    ],
+    "triangles": 7024,
+    "lodTriangles": 1544,
+    "bytes": 2121680,
+    "lodBytes": 229360,
+    "description": "a cold brazier",
+    "anchors": {
+      "origin": [
+        0.1029,
+        0.0935,
+        0.0306
+      ]
+    },
+    "_none": 0
+  },
+  "mr_brazier_fire": {
+    "file": "mr_brazier_fire.glb",
+    "lod": "mr_brazier_fire_lod.glb",
+    "size": [
+      0.575,
+      0.945,
+      0.846
+    ],
+    "triangles": 2688,
+    "lodTriangles": 591,
+    "bytes": 99780,
+    "lodBytes": 38260,
+    "description": "its fire",
+    "anchors": {
+      "origin": [
+        0.0084,
+        -1.08,
+        -0.0773
+      ]
+    },
+    "_none": 0
+  },
+  "mr_cart": {
+    "file": "mr_cart.glb",
+    "lod": "mr_cart_lod.glb",
+    "size": [
+      2.632,
+      1.457,
+      4.925
+    ],
+    "triangles": 3008,
+    "lodTriangles": 661,
+    "bytes": 731896,
+    "lodBytes": 65968,
+    "description": "a broken cart",
+    "anchors": {
+      "origin": [
+        0.3662,
+        0.0609,
+        -0.4372
+      ]
+    },
+    "_none": 0
+  },
+  "mr_cliff": {
+    "file": "mr_cliff.glb",
+    "lod": "mr_cliff_lod.glb",
+    "size": [
+      11.6,
+      9.885,
+      7.786
+    ],
+    "triangles": 6608,
+    "lodTriangles": 1452,
+    "bytes": 1492496,
+    "lodBytes": 182656,
+    "description": "a quarry face",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.4331,
+        1.6484
+      ]
+    },
+    "_none": 0
+  },
+  "mr_crane": {
+    "file": "mr_crane.glb",
+    "lod": "mr_crane_lod.glb",
+    "size": [
+      3.6,
+      6.904,
+      6.872
+    ],
+    "triangles": 2900,
+    "lodTriangles": 638,
+    "bytes": 2621396,
+    "lodBytes": 180332,
+    "description": "the quarry crane",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -1.6362
+      ]
+    },
+    "_none": 0
+  },
+  "mr_cross": {
+    "file": "mr_cross.glb",
+    "lod": "mr_cross_lod.glb",
+    "size": [
+      1.186,
+      1.828,
+      0.705
+    ],
+    "triangles": 1200,
+    "lodTriangles": 264,
+    "bytes": 1883632,
+    "lodBytes": 151316,
+    "description": "a wayside cross",
+    "anchors": {
+      "origin": [
+        0.0041,
+        0.0718,
+        0.0042
+      ]
+    },
+    "_none": 0
+  },
+  "mr_deadtree": {
+    "file": "mr_deadtree.glb",
+    "lod": "mr_deadtree_lod.glb",
+    "size": [
+      8.304,
+      7.958,
+      4.35
+    ],
+    "triangles": 4203,
+    "lodTriangles": 923,
+    "bytes": 467320,
+    "lodBytes": 76520,
+    "description": "a dead tree",
+    "anchors": {
+      "origin": [
+        0.9377,
+        0.1992,
+        0.3654
+      ]
+    },
+    "_none": 0
+  },
+  "mr_fence": {
+    "file": "mr_fence.glb",
+    "lod": "mr_fence_lod.glb",
+    "size": [
+      5.24,
+      1.357,
+      0.313
+    ],
+    "triangles": 352,
+    "lodTriangles": 76,
+    "bytes": 390816,
+    "lodBytes": 39688,
+    "description": "a broken fence",
+    "anchors": {
+      "origin": [
+        -0.0193,
+        0.1056,
+        0.0141
+      ]
+    },
+    "_none": 0
+  },
+  "mr_forge": {
+    "file": "mr_forge.glb",
+    "lod": "mr_forge_lod.glb",
+    "size": [
+      3.045,
+      1.967,
+      1.478
+    ],
+    "triangles": 3892,
+    "lodTriangles": 856,
+    "bytes": 2077492,
+    "lodBytes": 197836,
+    "description": "a field forge",
+    "anchors": {
+      "origin": [
+        -0.1275,
+        0.0255,
+        -0.0612
+      ]
+    },
+    "_none": 0
+  },
+  "mr_gate": {
+    "file": "mr_gate.glb",
+    "lod": "mr_gate_lod.glb",
+    "size": [
+      12.7,
+      7.671,
+      7.523
+    ],
+    "triangles": 9320,
+    "lodTriangles": 2050,
+    "bytes": 2973276,
+    "lodBytes": 341712,
+    "description": "Thornhold's gate",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.2484,
+        0.7227
+      ]
+    },
+    "_none": 0
+  },
+  "mr_grave": {
+    "file": "mr_grave.glb",
+    "lod": "mr_grave_lod.glb",
+    "size": [
+      0.968,
+      1.246,
+      0.447
+    ],
+    "triangles": 880,
+    "lodTriangles": 192,
+    "bytes": 1878228,
+    "lodBytes": 149556,
+    "description": "a gravestone",
+    "anchors": {
+      "origin": [
+        0.0423,
+        0.2532,
+        -0.0414
+      ]
+    },
+    "_none": 0
+  },
+  "mr_grave_b": {
+    "file": "mr_grave_b.glb",
+    "lod": "mr_grave_b_lod.glb",
+    "size": [
+      1.056,
+      1.624,
+      0.537
+    ],
+    "triangles": 1040,
+    "lodTriangles": 228,
+    "bytes": 1880392,
+    "lodBytes": 150184,
+    "description": "a gravestone",
+    "anchors": {
+      "origin": [
+        -0.0184,
+        0.2496,
+        -0.0444
+      ]
+    },
+    "_none": 0
+  },
+  "mr_guard": {
+    "file": "mr_guard.glb",
+    "lod": "mr_guard_lod.glb",
+    "size": [
+      1.2,
+      3.12,
+      1.2
+    ],
+    "triangles": 2954,
+    "lodTriangles": 649,
+    "bytes": 1939504,
+    "lodBytes": 171840,
+    "description": "a stone warden",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "mr_house": {
+    "file": "mr_house.glb",
+    "lod": "mr_house_lod.glb",
+    "size": [
+      9.56,
+      5.581,
+      7.461
+    ],
+    "triangles": 29512,
+    "lodTriangles": 6492,
+    "bytes": 4649432,
+    "lodBytes": 734296,
+    "description": "a house without a roof",
+    "anchors": {
+      "origin": [
+        0.7766,
+        0.1179,
+        -0.0693
+      ]
+    },
+    "_none": 0
+  },
+  "mr_house2": {
+    "file": "mr_house2.glb",
+    "lod": "mr_house2_lod.glb",
+    "size": [
+      9.63,
+      5.554,
+      7.478
+    ],
+    "triangles": 29776,
+    "lodTriangles": 6550,
+    "bytes": 4665684,
+    "lodBytes": 738748,
+    "description": "a house without a roof",
+    "anchors": {
+      "origin": [
+        0.8133,
+        0.0914,
+        -0.0608
+      ]
+    },
+    "_none": 0
+  },
+  "mr_nave": {
+    "file": "mr_nave.glb",
+    "lod": "mr_nave_lod.glb",
+    "size": [
+      7.72,
+      9.056,
+      4.162
+    ],
+    "triangles": 9832,
+    "lodTriangles": 2163,
+    "bytes": 2252060,
+    "lodBytes": 286076,
+    "description": "a bay of the abbey nave",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1713,
+        -0.0809
+      ]
+    },
+    "_none": 0
+  },
+  "mr_nave_b": {
+    "file": "mr_nave_b.glb",
+    "lod": "mr_nave_b_lod.glb",
+    "size": [
+      7.64,
+      4.773,
+      4.127
+    ],
+    "triangles": 5348,
+    "lodTriangles": 1176,
+    "bytes": 2007856,
+    "lodBytes": 210980,
+    "description": "a bay of the abbey nave",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.2374,
+        -0.0633
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oreheap": {
+    "file": "mr_oreheap.glb",
+    "lod": "mr_oreheap_lod.glb",
+    "size": [
+      1.002,
+      0.366,
+      0.872
+    ],
+    "triangles": 4480,
+    "lodTriangles": 984,
+    "bytes": 1435792,
+    "lodBytes": 121028,
+    "description": "good iron",
+    "anchors": {
+      "origin": [
+        -0.0361,
+        -0.0212,
+        0.0181
+      ]
+    },
+    "_none": 0
+  },
+  "mr_pit": {
+    "file": "mr_pit.glb",
+    "lod": "mr_pit_lod.glb",
+    "size": [
+      41.616,
+      6.404,
+      28.787
+    ],
+    "triangles": 97800,
+    "lodTriangles": 21515,
+    "bytes": 7130360,
+    "lodBytes": 1815100,
+    "description": "the Bell Pit",
+    "anchors": {
+      "origin": [
+        6.4306,
+        0.2742,
+        -0.0027
+      ]
+    },
+    "_none": 0
+  },
+  "mr_postern": {
+    "file": "mr_postern.glb",
+    "lod": "mr_postern_lod.glb",
+    "size": [
+      26.2,
+      12.55,
+      3.05
+    ],
+    "triangles": 3622,
+    "lodTriangles": 795,
+    "bytes": 709972,
+    "lodBytes": 157796,
+    "description": "the postern gate",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.675
+      ]
+    },
+    "_none": 0
+  },
+  "mr_rubble": {
+    "file": "mr_rubble.glb",
+    "lod": "mr_rubble_lod.glb",
+    "size": [
+      3.51,
+      1.329,
+      2.832
+    ],
+    "triangles": 2008,
+    "lodTriangles": 440,
+    "bytes": 1471028,
+    "lodBytes": 131560,
+    "description": "a fallen pier",
+    "anchors": {
+      "origin": [
+        -0.1492,
+        0.2164,
+        -0.1559
+      ]
+    },
+    "_none": 0
+  },
+  "mr_sally": {
+    "file": "mr_sally.glb",
+    "lod": "mr_sally_lod.glb",
+    "size": [
+      3.32,
+      4.161,
+      1.22
+    ],
+    "triangles": 3000,
+    "lodTriangles": 660,
+    "bytes": 2014540,
+    "lodBytes": 165036,
+    "description": "the postern from inside",
+    "anchors": {
+      "origin": [
+        0.21,
+        0.0,
+        -0.44
+      ]
+    },
+    "_none": 0
+  },
+  "mr_satchel": {
+    "file": "mr_satchel.glb",
+    "lod": "mr_satchel_lod.glb",
+    "size": [
+      0.753,
+      0.479,
+      0.527
+    ],
+    "triangles": 5860,
+    "lodTriangles": 1288,
+    "bytes": 675784,
+    "lodBytes": 66680,
+    "description": "the courier's satchel",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1054,
+        0.1626
+      ]
+    },
+    "_none": 0
+  },
+  "mr_thorns": {
+    "file": "mr_thorns.glb",
+    "lod": "mr_thorns_lod.glb",
+    "size": [
+      6.783,
+      6.937,
+      9.439
+    ],
+    "triangles": 3510,
+    "lodTriangles": 772,
+    "bytes": 429460,
+    "lodBytes": 58872,
+    "description": "briars",
+    "anchors": {
+      "origin": [
+        0.0149,
+        1.9995,
+        0.7016
+      ]
+    },
+    "_none": 0
+  },
+  "mr_throne": {
+    "file": "mr_throne.glb",
+    "lod": "mr_throne_lod.glb",
+    "size": [
+      10.591,
+      6.353,
+      10.709
+    ],
+    "triangles": 4412,
+    "lodTriangles": 970,
+    "bytes": 2097548,
+    "lodBytes": 167252,
+    "description": "Mother Thorn's seat",
+    "anchors": {
+      "origin": [
+        -0.3105,
+        0.3767,
+        0.7352
+      ]
+    },
+    "_none": 0
+  },
+  "mr_tower": {
+    "file": "mr_tower.glb",
+    "lod": "mr_tower_lod.glb",
+    "size": [
+      7.96,
+      9.161,
+      9.429
+    ],
+    "triangles": 22240,
+    "lodTriangles": 4892,
+    "bytes": 3380280,
+    "lodBytes": 539364,
+    "description": "a broken tower",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1797,
+        -0.7347
+      ]
+    },
+    "_none": 0
+  },
+  "mr_tower_b": {
+    "file": "mr_tower_b.glb",
+    "lod": "mr_tower_b_lod.glb",
+    "size": [
+      7.96,
+      5.577,
+      9.63
+    ],
+    "triangles": 14716,
+    "lodTriangles": 3236,
+    "bytes": 2940692,
+    "lodBytes": 409908,
+    "description": "a broken tower",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.2504,
+        -0.8348
+      ]
+    },
+    "_none": 0
+  },
+  "mr_wall": {
+    "file": "mr_wall.glb",
+    "lod": "mr_wall_lod.glb",
+    "size": [
+      6.36,
+      5.14,
+      4.27
+    ],
+    "triangles": 5588,
+    "lodTriangles": 1228,
+    "bytes": 1797844,
+    "lodBytes": 210640,
+    "description": "a broken bay of castle wall",
+    "anchors": {
+      "origin": [
+        0.0023,
+        0.2038,
+        -0.0979
+      ]
+    },
+    "_none": 0
+  },
+  "mr_wall_b": {
+    "file": "mr_wall_b.glb",
+    "lod": "mr_wall_b_lod.glb",
+    "size": [
+      6.368,
+      4.131,
+      4.101
+    ],
+    "triangles": 3784,
+    "lodTriangles": 832,
+    "bytes": 1692560,
+    "lodBytes": 179796,
+    "description": "a broken bay of castle wall",
+    "anchors": {
+      "origin": [
+        -0.0134,
+        0.2442,
+        -0.2704
+      ]
+    },
+    "_none": 0
+  },
+  "mr_wall_low": {
+    "file": "mr_wall_low.glb",
+    "lod": "mr_wall_low_lod.glb",
+    "size": [
+      5.228,
+      1.403,
+      2.798
+    ],
+    "triangles": 2552,
+    "lodTriangles": 560,
+    "bytes": 1316384,
+    "lodBytes": 121092,
+    "description": "a field wall",
+    "anchors": {
+      "origin": [
+        0.003,
+        0.0491,
+        -0.0808
+      ]
+    },
+    "_none": 0
+  },
+  "mr_well": {
+    "file": "mr_well.glb",
+    "lod": "mr_well_lod.glb",
+    "size": [
+      2.368,
+      2.322,
+      2.374
+    ],
+    "triangles": 2934,
+    "lodTriangles": 645,
+    "bytes": 2623852,
+    "lodBytes": 199988,
+    "description": "a well",
+    "anchors": {
+      "origin": [
+        0.0017,
+        0.0209,
+        -0.0016
+      ]
+    },
+    "_none": 0
   },
   "papi": {
     "file": "papi.glb",

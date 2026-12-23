@@ -134,7 +134,7 @@ export const PINS = [
   { name: 'Latveria town', x: 940, z: -2545, state: 'built', icon: '👑' },
   { name: "Doom's castle", x: 940, z: -2650, state: 'built', icon: '🏯' },
   { name: 'Gotham', x: 2150, z: 520, state: 'planned', icon: '🌃' },
-  { name: 'Empire Beach', x: 330, z: 1600, state: 'planned', icon: '🏖️' },
+  { name: 'Empire Beach', x: 330, z: 1600, state: 'built', icon: '🏖️' },
   { name: 'The Savage Land', x: 2650, z: 2380, state: 'planned', icon: '🦖' },
 ];
 

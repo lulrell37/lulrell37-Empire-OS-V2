@@ -103,6 +103,7 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   carpet:['carpet',{roughness:1},1.2],carpetw:['carpetw',{roughness:1},1.2],tile:['bathtile',{roughness:.3},1.2],porcelain:['porcelain',{roughness:.25},1.8],terrazzo:['terrazzo',{roughness:.3},2.4],
   checker:['checker',{roughness:.3},2],rubber:['epoxyflake',{roughness:.6,color:0x5c625c},2],
   epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3],
+  castleflags:['flags',{roughness:.62,color:0x8d8a82},2.6],   // Castle Doom: worn dark flagstones
   // public buildings: grey-green station terrazzo, hard-wearing blue carpet, sealed dark concrete
   publictile:['bathtile',{roughness:.4,color:0x8d979a},1.2],publicporcelain:['porcelain',{roughness:.38,color:0x8b9094},1.8],
   clinic:['terrazzo',{roughness:.45,color:0x7d9490},1.6],theatre:['terrazzo',{roughness:.4,color:0x5d8278},1.6],

@@ -48,7 +48,7 @@ export async function loadGLB(path){
 }
 // The animation library is authored on the mannequin, whose armature carries a x100 scale: its position keys are in
 // 1/100 m. Our bodies are in metres, so the position keys are multiplied by 100 (rotations are unit-free).
-const fixPos=c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;};
+export const fixPos=c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;};
 // The social and everyday acts (anim.js; pack-social-anims.mjs): the same convention, so they load the same way. If they can't
 // load, the walking / sitting / talking clips still do (the acts then simply don't play) and the reason is logged.
 export const SOCIAL_PATH='../../assets/models/socialAnims.glb';

@@ -41,16 +41,17 @@ export function reliefTexture(N=1024){if(REL)return REL;const T=9,H=new Float32A
   const t=new THREE.DataTexture(D,N,N);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;t.needsUpdate=true;return REL=t;}
 const sig=x=>1/(1+Math.exp(-x));
 
-function sandMaterial(base,{low}){const rel=reliefTexture(low?512:1024);base.name='sand';
+// coast: the ocean beach (beachfront.js), whose wet band follows aU, the metres seaward of the waterline, instead of the river's straight one
+export function sandMaterial(base,{low,coast=false}){const rel=reliefTexture(low?512:1024);base.name='sand';
   base.onBeforeCompile=s=>{s.uniforms.uRel={value:rel};
-    s.vertexShader='varying vec3 vSand;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSand=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=`varying vec3 vSand;uniform sampler2D uRel;
+    s.vertexShader=(coast?'attribute float aU;varying float vU;\n':'')+'varying vec3 vSand;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(coast?'vU=aU;':'')+'vSand=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader=`${coast?'varying float vU;':''}varying vec3 vSand;uniform sampler2D uRel;
 float sh2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh2(i),sh2(i+vec2(1.,0.)),f.x),mix(sh2(i+vec2(0.,1.)),sh2(i+vec2(1.,1.)),f.x),f.y);}
 vec4 relief(vec2 p){float k=smoothstep(.42,.58,sn(p*.11));vec2 q=vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/7.3;vec4 a=texture2D(uRel,p/9.),b=texture2D(uRel,q);
   vec2 sb=b.xy*2.-1.;sb=vec2(sb.x*.8+sb.y*.6,-sb.x*.6+sb.y*.8);b.xy=sb*.5+.5;return mix(a,b,k);}
-float wetness(vec3 p){float e=p.z+sn(vec2(p.x*.35,2.))*1.4+sn(vec2(p.x*1.3,7.))*.4;return smoothstep(76.9,78.6,e);}
-float foam(vec3 p){float e=p.z+sn(vec2(p.x*.35,2.))*.5+sn(vec2(p.x*1.3,7.))*.25,l=sn(p.xz*5.)*.6+sn(p.xz*13.)*.4;
+float wetness(vec3 p){${coast?'float w=vU+sn(vec2(p.x*.16,2.))*2.2+sn(vec2(p.x*.7,7.))*.6;return smoothstep(-3.4,-1.6,w);':''}float e=p.z+sn(vec2(p.x*.35,2.))*1.4+sn(vec2(p.x*1.3,7.))*.4;return smoothstep(76.9,78.6,e);}
+float foam(vec3 p){${coast?'return 0.;':''}float e=p.z+sn(vec2(p.x*.35,2.))*.5+sn(vec2(p.x*1.3,7.))*.25,l=sn(p.xz*5.)*.6+sn(p.xz*13.)*.4;
   return smoothstep(.45,.62,l+.35*(1.-smoothstep(0.,.35,abs(e-79.25))))*(1.-smoothstep(.1,.5,abs(e-79.25)));}
 `+s.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
@@ -64,7 +65,7 @@ float foam(vec3 p){float e=p.z+sn(vec2(p.x*.35,2.))*.5+sn(vec2(p.x*1.3,7.))*.25,
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n  roughnessFactor=mix(max(roughnessFactor,.82),.22,wetness(vSand)*.85);')
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   {vec2 g=(relief(vSand.xz).xy*2.-1.)*(1.-.8*wetness(vSand));normal=normalize(normal-(viewMatrix*vec4(g.x*1.7,0.,g.y*1.7,0.)).xyz);}`);};
-  base.customProgramCacheKey=()=>'bayshore-sand';return base;}
+  base.customProgramCacheKey=()=>'bayshore-sand'+(coast?'-coast':'');return base;}
 
 // one mesh for all the sand, a vertex about every 45 cm
 export function buildSand(material,{low=false}={}){const P=[],N=[],U=[],C=[],I=[];

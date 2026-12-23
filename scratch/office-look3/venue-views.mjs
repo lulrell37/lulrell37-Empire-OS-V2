@@ -8,7 +8,7 @@
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {execFileSync} from 'child_process';
 const spec=JSON.parse(fs.readFileSync(process.argv[2])),out=process.argv[3],N=+(process.env.N||2),PAD=40,W=640,H=360,iw=W-2*PAD,ih=H-2*PAD,FW=iw*N,FH=ih*N;
 const b=await launch({w:W,h:H,port:+(process.env.PORT||9561)});
-if(!await b.open(pageUrl()+`?q=low&capture=1&stream=1&still=1&shadows=1&post=1&t=${process.env.T||12}`)){console.log('did not open',b.errors.slice(0,2));b.close();process.exit(1);}
+if(!await b.open(pageUrl()+`?q=low&capture=1&stream=1&still=1&shadows=1&post=1&wx=${process.env.WX||'clear'}&t=${process.env.T||12}`)){console.log('did not open',b.errors.slice(0,2));b.close();process.exit(1);}
 const J=js=>b.ev(`(async()=>{const g=window.__game,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05,w=40)=>{for(let i=0;i<n;i++){g.step(dt);await wait(w);}};${js}})()`);
 await J(`for(const el of document.querySelectorAll('body *'))if(el.tagName!=='CANVAS'&&!el.querySelector('canvas'))el.style.visibility='hidden';g.pause(true);g.scene.traverse(o=>{if(o.isSprite)o.layers.set(9);if(o.name==="played-tarell")o.traverse(q=>q.layers.set(9));});
   if(${JSON.stringify(spec.travel||'')}){let r=false;for(let i=0;i<40&&!r;i++){r=g.travel(${JSON.stringify(spec.travel||'')});if(!r)await run(4,.1);}await run(60,.1);}${spec.pre||''};${spec.enter?`g.enterVenue(${JSON.stringify(spec.enter)});await run(60,.1);`:''}${spec.home?`g.enterHome(${JSON.stringify(spec.home)});await run(80,.1);`:''}return 1`);

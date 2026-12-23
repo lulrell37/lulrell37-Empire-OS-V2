@@ -1,0 +1,13 @@
+// node test-chess.mjs: the rules of chess counted against the known numbers of positions, and Doom's play: he finds a mate, takes a hanging queen, finishes a game.
+import {start,moves,play,over,think,key,words,inCheck} from './src/chess.js';
+let n=0,bad=0;const ok=(v,m)=>{n++;if(!v){bad++;console.log('FAIL',m);}};
+const perft=(g,d)=>{const L=moves(g);if(d===1)return L.length;let s=0;for(const m of L)s+=perft(play(g,m),d-1);return s;};
+const fen=t=>{const [b,w,c,e]=t.split(' ');return {b:b.replace(/\//g,'').replace(/\d/g,x=>'.'.repeat(+x)).split(''),w:w==='w',c:c==='-'?'':c,ep:e&&e!=='-'?(8-+e[1])*8+'abcdefgh'.indexOf(e[0]):-1,half:0};};
+for(const [f,L] of [[null,[20,400,8902]],['r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -',[48,2039]],['8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -',[14,191,2812,43238]],['r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq -',[6,264,9467]],['rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -',[44,1486]]]){const g=f?fen(f):start();L.forEach((v,i)=>{const p=perft(g,i+1);ok(p===v,`${f||'the start'} at ${i+1}: ${p}, should be ${v}`);});}
+const run=(g,o)=>{const t=think(g,o);let m,k=0;while((m=t.next(50))===undefined&&k++<4000);return m;};
+{const g=fen('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - -'),m=run(g,{depth:2});ok(m&&words(g,m)==='rook to d8, mate','back rank mate: '+(m&&words(g,m)));}
+{const g=fen('rnb1kbnr/pppp1ppp/8/4p1q1/3PP3/8/PPP2PPP/RNBQKBNR w KQkq -'),m=run(g,{depth:3});ok(m&&/bishop takes g5/.test(words(g,m)),'takes the queen: '+(m&&words(g,m)));}
+{const g=fen('7k/5Q2/6K1/8/8/8/8/8 b - -');ok(over(g)&&over(g).why==='stalemate','stalemate');const h=fen('7k/6Q1/6K1/8/8/8/8/8 b - -');ok(over(h).why==='mate'&&over(h).win==='w','mate');ok(over(fen('7k/8/6K1/8/8/8/8/8 b - -')).why==='bare kings','bare kings');}
+{let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;let g=start(),seen={},k=0,o,slow=0;while(!(o=over(g,seen))&&k<240){const t0=performance.now(),m=run(g,g.w?{depth:1,slip:90,rnd,seen}:{depth:2,rnd,seen});slow=Math.max(slow,performance.now()-t0);ok(moves(g).some(q=>q.f===m.f&&q.t===m.t),'a legal move');g=play(g,m);seen[key(g)]=(seen[key(g)]||0)+1;ok(!inCheck(g,!g.w),'nobody leaves his king in check');k++;}console.log(`a game: ${k} moves, ${o?o.why+' '+(o.win||'drawn'):'still going'}, longest thought ${slow.toFixed(0)} ms`);ok(o&&o.win!=='w','the deeper player does not lose');}
+{const t=performance.now();const g0=fen('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -'),m=run(g0,{depth:3});console.log('three deep in the opening:',words(g0,m),(performance.now()-t).toFixed(0)+' ms');}
+console.log(bad?`${bad} of ${n} FAILED`:`ALL PASS (${n} checks)`);process.exit(bad?1:0);

@@ -96,7 +96,7 @@ export class Sky{
     {const w=this.wx,g=Math.min(1,w.cloud*.75+w.rain*.25+w.snow*.2+w.fog*.3),grey=GREY.clone().lerp(GREY_N,s.night);
       if(g>0){for(const m of [this.mat,this.envMat]){m.uniforms.top.value.lerp(grey,g*.8);m.uniforms.hor.value.lerp(grey,g*.7);m.uniforms.sunCol.value.multiplyScalar(1-g*.85);}
         this.sunL.intensity*=1-g*.75;this.hemi.color.lerp(grey,g*.5);this.scene.fog.color.lerp(grey,g*.7);}
-      this.scene.fog.density=.0016*(this.air??1)*(1+g*2.5+w.fog*9+(w.rain+w.snow)*3);
+      this.scene.fog.density=.0016*(this.air??1)*(1+g*.7+w.fog*9+(w.rain+w.snow)*3);
       if(this.flash>0){this.hemi.intensity+=this.flash*3;this.sunL.intensity+=this.flash*2;}}
     const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8).lerp(GREY.clone().multiplyScalar(.8).lerp(GREY_N,s.night),this.wx.cloud*.6);
     const shown=Math.round(this.clouds.length*(.25+.75*Math.max(this.wx.cloud,.15)));this.clouds.forEach((c,i)=>{c.material.color.copy(cc);c.visible=i<shown;c.material.opacity=.6+.35*this.wx.cloud;});
@@ -140,10 +140,10 @@ export class Sky{
   setInterior(on){if(this.interior===on)return;this.interior=on;if(on)this.loadHdr();this.envHour=-99;this.set(this.hour,true);}
   async fetchWeather(){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,weather_code,cloud_cover,precipitation,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(TZ)}`);
       if(!r.ok)throw new Error('weather '+r.status);const c=(await r.json()).current||{};const l=looks(c.weather_code);
-      this.wx={cloud:Math.max(l.cloud||0,(+c.cloud_cover||0)/100),rain:l.rain||0,snow:l.snow||0,fog:l.fog||0,storm:l.storm||0,label:l.label,temp:c.temperature_2m==null?null:Math.round(c.temperature_2m),wind:+c.wind_speed_10m||0,at:Date.now()};
+      if(this.forced)return;this.wx={cloud:Math.max(l.cloud||0,(+c.cloud_cover||0)/100),rain:l.rain||0,snow:l.snow||0,fog:l.fog||0,storm:l.storm||0,label:l.label,temp:c.temperature_2m==null?null:Math.round(c.temperature_2m),wind:+c.wind_speed_10m||0,at:Date.now()};
       this.set(this.hour,true);}catch(e){console.warn('weather failed',e&&e.message);}}   // keeps the last reading; clear sky until the first
   // ?wx=rain|snow|storm|fog|clear tries a look in a browser
-  forceWeather(k){const m={clear:0,rain:63,snow:73,storm:95,fog:45,cloudy:3}[k];if(m==null)return;const l=looks(m);this.wx={cloud:l.cloud||0,rain:l.rain||0,snow:l.snow||0,fog:l.fog||0,storm:l.storm||0,label:l.label,temp:null};this.fetchWeather=async()=>{};this.set(this.hour,true);}
+  forceWeather(k){const m={clear:0,rain:63,snow:73,storm:95,fog:45,cloudy:3}[k];if(m==null)return;this.forced=true;const l=looks(m);this.wx={cloud:l.cloud||0,rain:l.rain||0,snow:l.snow||0,fog:l.fog||0,storm:l.storm||0,label:l.label,temp:null};this.fetchWeather=async()=>{};this.set(this.hour,true);}
   setOutdoor(on){this.outdoor=on;if(this.precip)this.precip.visible=false;}
   // rain streaks / snowflakes in a box that travels with the camera (outdoors only)
   precipTick(dt,cam){const w=this.wx,amt=Math.max(w.rain,w.snow);

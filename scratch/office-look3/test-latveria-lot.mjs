@@ -12,15 +12,13 @@ try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1'),'page loads');await E
  const t=await go('latveria');ok(t.r&&t.area==='latveria'&&Math.hypot(t.x-940,t.z+2492)<5,'travel puts him at the foot of the main street '+JSON.stringify(t));
  const s=await J(`const pl=g.places,d=pl.actors.find(a=>a.id==='doom'),n=g.world.nav;return {d:[d.x,d.z],zone:pl.zone('city',940,-2636),old:pl.zone('city',540,-136),up:!!n.path(g.P.x,g.P.z,940,-2588),
    street:n.at(940,-2540),out:!!n.path(940,-2492,940,-2478.5),city:!!n.path(940,-2492,25,-9),trees:g.trees?g.trees.length:null,ms:(()=>{const t=performance.now();for(let i=0;i<20;i++)n.path(25,-9,-100,-150);return (performance.now()-t)/20})()}`);
- ok(Math.hypot(s.d[0]-940,s.d[1]+2644.6)<1,'Doom is in his hall '+JSON.stringify(s.d));ok(s.zone==='keep'&&s.old!=='keep','the throne hall is at the new spot, not the old one');
+ ok(Math.abs(s.d[0]-940)<19&&Math.abs(s.d[1]+2636)<15,'Doom is in his castle '+JSON.stringify(s.d));ok(s.zone!=='keep'&&s.old!=='keep','no walk-through hall is left at either spot');
  ok(s.up&&s.street,'the main street can be walked up to the castle');ok(s.out&&!s.city,'the way out can be reached, and nobody walks to the city');console.log('  a path across downtown takes',s.ms.toFixed(1),'ms');
  const errs0=b.errors.length;   // measuring the drawn meshes below logs errors of its own for geometry the game has already handed to the GPU
  const here=await J(`return ${meshesNear(940,-2600,90)}.length`);ok(here>6,'the castle and town are drawn there ('+here+' meshes)');
- const w=await J(`const P=g.P;g.walkTo(940,-2632);for(let i=0;i<1600&&P.path&&P.path.length;i++){g.step(1/30);if(i%30===29)await wait(5);}
-   for(let k=0;k<8;k++){const bt=[...document.querySelectorAll('#dlg button')].find(q=>/Knock/.test(q.textContent));if(bt){bt.click();break;}await steps(10);}
-   for(let i=0;i<600;i++){g.step(1/30);if(i%30===29)await wait(5);if(g.knock().state('keep').in)break;}
-   g.walkTo(940,-2632);for(let i=0;i<900&&P.path&&P.path.length;i++){g.step(1/30);if(i%30===29)await wait(5);}return {x:+P.x.toFixed(1),z:+P.z.toFixed(1),in:g.knock().state('keep').in}`);
- ok(Math.hypot(w.x-940,w.z+2632)<3.5,'he walks up the street, knocks and gets into the throne hall '+JSON.stringify(w));
+ const w=await J(`const P=g.P,d=g.interactables().find(i=>i.k==='keep');g.walkTo(d.go[0],d.go[1]);for(let i=0;i<1600&&P.path&&P.path.length;i++){g.step(1/30);if(i%30===29)await wait(5);}g.act('keep',d);await steps(5);
+   const bt=[...document.querySelectorAll('#dlg button')].find(q=>/knocker/.test(q.textContent));if(bt)bt.click();for(let i=0;i<600&&P.mode!=='home';i++){g.step(1/30);if(i%30===29)await wait(5);}return {at:!!d,mode:P.mode,home:P.home}`);
+ ok(w.mode==='home'&&w.home==='keep','he walks up the street, strikes the knocker and is let into the castle '+JSON.stringify(w));
  const c=await go('tower');ok(c.r&&c.area==='city','and back to the city');
  const old=await J(`return ${meshesNear(540,-100,60)}`);ok(old.length===0,'nothing of it is left at the old spot '+JSON.stringify(old.slice(0,5)));
  ok(errs0===0,'no page errors '+b.errors.slice(0,3));if(process.env.SHOT)await b.shot(process.env.SHOT);

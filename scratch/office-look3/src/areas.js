@@ -33,7 +33,11 @@ export const AREAS={
   lakeside:  {name:'Lakeside',      sub:'Lake Serene · the Boathouse · the homes on the water', box:[-890,474,-506,756],entry:{x:-689.5,z:535.5,yaw:0},color:'#9be3c7'},
   // out on the Northern Highway (2026-12-23, fortPlan.js): he comes in through the gate on Liberty Avenue, headquarters on his right
   fort:      {name:'Fort Empire',   sub:'Headquarters · the parade ground · the obstacle course · the range', box:[1140,-1398,1518,-1106],entry:{x:1192,z:-1233.6,yaw:Math.PI/2},color:'#8fa36a'},
+  // the ocean front south of the Beltway (2026-12-23, beachPlan.js): he comes in on Ocean Drive's pavement by the palm park, the sea ahead
+  beach:     {name:'Empire Beach',  sub:'Ocean Drive · the boardwalk · the pier and the wheel · the surf', box:[140,1470,520,1960],entry:{x:236,z:1549,yaw:0},color:'#ff9fb8'},
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
+  // beyond the castle's back wall (2026-12-23, marchesPlan.js): walked only in questPlay.js, in by the postern
+  marches:   {name:'The Marches',   sub:'Drowned Hallow · the quarry · the abbey · Thornhold',box:[830,-3330,1250,-2895],entry:{x:1040,z:-2914,yaw:Math.PI},color:'#9fb08a'},
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
 };
 export const AREA_IDS=Object.keys(AREAS);
@@ -76,6 +80,9 @@ export const EXITS=[
   {area:'lakeside',to:'suburbs',x:-693,z:479,go:[-695.5,482],label:'⇡ THE SUBURBS'},
   {area:'city',to:'fort',x:-25,z:-194,go:[-25,-192.6],label:'⇡ FORT EMPIRE'},
   {area:'fort',to:'city',x:1150,z:-1236,go:[1158,-1233.6],label:'⇠ EMPIRE CITY'},
+  {area:'suburbs',to:'beach',x:-22,z:452,go:[-22,448],label:'⇣ EMPIRE BEACH'},
+  {area:'city',to:'beach',x:-172.5,z:54,go:[-169.5,54],label:'⇠ EMPIRE BEACH'},
+  {area:'beach',to:'city',x:242.5,z:1497,go:[242.6,1500],label:'⇡ EMPIRE CITY'},
   {area:'city',to:'latveria',x:25,z:-194,go:[25,-192.6],label:'⇡ LATVERIA'},   // the Northern Highway leaves here (worldPlan.js)
   {area:'latveria',to:'city',x:940,z:-2476,go:[940,-2478.5],label:'⇣ EMPIRE CITY'},
 ];

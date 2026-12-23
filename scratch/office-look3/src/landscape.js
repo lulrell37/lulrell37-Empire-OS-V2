@@ -49,6 +49,9 @@ export const WOODS={
   fort:{mix:NORTH},
   latveria:{mix:ALPINE,box:[866,-2726,1034,-2452],keep:[[880,-2676,1000,-2586],...TOWN_KEEP],step:7.6,open:.30},
 };
+// country seen past an area's edge, drawn only from there: [box, mix, step, share left open, kept clear]
+const COAST=[['palm_coconut',.20,8,12],['palm_royal',.10,10,14],['oak_live',.34,8,12],['pine_stone',.16,10,14],['tree_small_02',.20,6,9]];
+export const GROVES={beach:{box:[-260,1010,900,1428],mix:COAST,step:11.5,open:.36}};
 // ---- smooth noise 0..1 from a position
 const sm=t=>t*t*(3-2*t);
 function noise(x,z,k){const i=Math.floor(x),j=Math.floor(z),u=sm(x-i),v=sm(z-j),a=hash(i,j,k),b=hash(i+1,j,k),c=hash(i,j+1,k),d=hash(i+1,j+1,k);return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v;}
@@ -85,6 +88,8 @@ export function plantLandscape({net,nav,spots=[]}){const st={ridge:0,woods:0,ave
       for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,63)-.5)*S*.9,z=gz+(hash(gx,gz,64)-.5)*S*.9,o=((along==='x'?z:x)-mid)/half*inward;   // o: -1 the far foot, 0 the crest, 1 the near foot
         if(o<-.28||o>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||wayDist(x,z,area,9)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
         if(fbm(x/33,z/33,71)<.30+(o>.7?.16:0))continue;const m=pick(W.mix,x,z);if(!m)continue;plantFixed(area,m[0],x,z,tall(m,x,z),y-.25);st.ridge++;}}}
+  for(const [area,G] of Object.entries(GROVES)){const [x0,z0,x1,z1]=G.box,S=G.step;for(let gx=x0;gx<x1;gx+=S)for(let gz=z0;gz<z1;gz+=S){const x=gx+(hash(gx,gz,81)-.5)*S,z=gz+(hash(gx,gz,82)-.5)*S;
+      if(fbm(x/62,z/62,83)<.28+G.open*.45||onRoad(net,x,z)||wayDist(x,z,null,12)<6||riverGap(x,z)<.9)continue;const q=nearestEdge(net,x,z,30);if(q&&q.d<q.e.hw+6)continue;const m=pick(G.mix,x,z);if(m){plantFixed(area,m[0],x,z,tall(m,x,z),-.1);st.grove=(st.grove||0)+1;}}}
   // where nothing may be planted
   const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};
   const placed=treesPlaced().map(t=>[t.x,t.z]);

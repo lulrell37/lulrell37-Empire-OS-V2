@@ -1,6 +1,6 @@
 // node test-venues.mjs [police] : the walk-in public buildings' floor plans (venuePlans.js), checked like the neighbours' houses (test-neighbor-plans.mjs):
 // a wall, a doorway or other furniture, and he can walk from the front door to every room, bed, toilet, stove and stair. MAP=1 draws them.
-import {VENUE_PLANS as VP} from './src/venuePlans.js';const PLAN_IDS=Object.keys(VP),neighborPlan=id=>VP[id]();import {Nav} from './src/util.js';import {size} from './sizes.mjs';
+import {VENUE_PLANS as VP} from './src/venuePlans.js';import {castlePlan} from './src/castleIn.js';VP.castle=castlePlan;const PLAN_IDS=Object.keys(VP),neighborPlan=id=>VP[id]();import {Nav} from './src/util.js';import {size} from './sizes.mjs';
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('FAIL '+m);}};const want=process.argv[2];const SZ={};const sz=k=>SZ[k]===undefined?SZ[k]=size(k):SZ[k];
 for(const id of PLAN_IDS){if(want&&id!==want)continue;for(const seed of [1]){const p=neighborPlan(id,seed),T=`${id}/${seed}`;ok(!p.lost.length,T+': openings off their wall '+JSON.stringify(p.lost));
   p.floors.forEach((f,fi)=>{const xs=f.rooms.flatMap(r=>[r.x0,r.x1]),zs=f.rooms.flatMap(r=>[r.z0,r.z1]),x0=Math.min(...xs)-1,z0=Math.min(...zs)-1,C=.25;
