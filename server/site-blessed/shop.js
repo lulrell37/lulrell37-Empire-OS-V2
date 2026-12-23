@@ -72,6 +72,9 @@
       if (p.details) Object.keys(a.details || {}).forEach(function (id) { if (isNew(id)) p.details[id] = a.details[id]; });
       p.variants = (p.variants || []).concat(fresh);
       [['colors', 'color'], ['backs', 'back'], ['sizes', 'size']].forEach(function (k) { add(k[0], fresh.map(function (v) { return v[k[1]]; })); });
+      // In the order the real site has them: all of one color together, its back prints in the same order in each.
+      var at = function (v) { return (p.colors || []).indexOf(v.color) * 100 + (p.backs || []).indexOf(v.back); };
+      p.variants = p.variants.map(function (v, i) { return { v: v, i: i }; }).sort(function (x, y) { return at(x.v) - at(y.v) || x.i - y.i; }).map(function (x) { return x.v; });
     });
     return items;
   };

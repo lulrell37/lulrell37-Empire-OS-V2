@@ -81,7 +81,7 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
 
   // 2. This server's own answer, with every photo and the size charts, and the three missing Basic Tees in Printify: they join by
   // themselves, by name, and each shows only its own.
-  const cat = S.catalog(), basic = cat.find((x) => x.key === 'basic-tee'), cams = ['front-2', 'back-2', 'size-chart', 'folded'], ids = basic.printify.map((x) => x.id);
+  const cat = S.catalog(), basic = cat.find((x) => x.key === 'basic-tee'), cams = ['front-2', 'back-2', 'size-chart', 'folded'], ids = ['6b24675929c8cd23cb0fff92', '6b2468947521aeec0e0e2252', '6b246f67df0a4e984902be41']; assert.ok(ids.every((id) => basic.printify.some((x) => x.id === id)));
   const shop = [product(ids[0], 'Blessed Visionary White Basic', ['White'], cams), product(ids[1], 'Blessed Visionary Black Tee', ['Black'], cams), product(ids[2], 'Blessed Visionary Black Tee', ['Black'], cams)];
   const card = () => S.merge(basic, S.productsFor(basic, shop), 'x');
   assert.deepStrictEqual(await walk(card(), { 'White|Pink': 3, 'Black|Pink': 3, 'Black|Green': 3 }), 3);
@@ -147,6 +147,8 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
   for (const [id, [look, price]] of Object.entries(NEW)) { const vs = tee.variants.filter((v) => v.product === id); assert.strictEqual(vs.length, 4); vs.forEach((v) => { assert.strictEqual(`${v.color}|${v.back}`, look); assert.strictEqual(v.price, price); assert.ok(v.image.includes(`/${id}/`) && /back/.test(v.image)); }); }
   assert.deepStrictEqual(S.notShown(cat, six6), []); assert.deepStrictEqual(S.unlisted(cat, six6), []);
   const bg = await open(tee, '&color=Black&back=Gray&size=M'); assert.match(bg.one('pdp-price').textContent, /^\$29\.99$/); bg.tap('look', 'White'); assert.deepStrictEqual(bg.lit(), ['White', 'Gray', 'M'], 'the head stays, the shirt changes'); assert.match(bg.one('pdp-price').textContent, /^\$24\.99$/);
+  // The little pictures on the front page: the white ones, then the black ones, the heads in the same order. The preview has them the same way.
+  const inOrder = (it) => [...new Set(it.variants.map((v) => `${v.color}|${v.back}`))], ROWS = ['White|Pink', 'White|Green', 'White|Gray', 'Black|Pink', 'Black|Green', 'Black|Gray']; assert.deepStrictEqual(inOrder(tee), ROWS);
   // Another copy he makes later is never guessed onto the card: it is listed for J.A.R.V.I.S. to look at.
   const later = { ...copy(six6[5]), id: 'later' }; assert.ok(!S.productsFor(basic, [...six6, later]).some((x) => x.p.id === 'later')); assert.deepStrictEqual(S.notShown(cat, [...six6, later]).map((p) => p.id), ['later']);
   // One of them with no price, switched off or gone from Printify: that one is left out, the page and the other five stay. With no photo: it can still be bought, and shows none of the others'.
@@ -160,6 +162,8 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
   const adds = JSON.parse(read('preview-adds.json')), prev = { path: '/preview/blessed/526/product', adds, asked: [] }, old = copy(live[3]); old.variants.forEach((v) => { delete v.image; });
   for (const v of adds.items[0].variants) assert.deepStrictEqual(v, tee.variants.find((x) => x.product === v.product && x.id === v.id), 'the same as the real thing');
   assert.deepStrictEqual(Object.keys(NEW).sort(), [...new Set(adds.items[0].variants.map((v) => v.product))].sort()); assert.ok(!/cost|token|print_areas|profit/i.test(JSON.stringify(adds) + JSON.stringify(six6)), 'nothing private in a public file');
+  const w9 = { document: {}, window: {}, location: {} }; vm.runInNewContext(read('shop.js'), w9); const soon = Date.parse(adds.until) - 1;
+  assert.deepStrictEqual(inOrder(w9.window.BV.withAdds([copy(old)], copy(adds), soon)[0]), ROWS); assert.deepStrictEqual(copy(w9.window.BV.withAdds(copy(live.slice(0, 3)), copy(adds), soon)), live.slice(0, 3), 'the other shirts are untouched'); assert.deepStrictEqual(copy(w9.window.BV.withAdds([copy(tee)], copy(adds), soon)), [copy(tee)]);
   if (Date.now() < Date.parse(adds.until)) { looks += await walk(old, P6, prev, tee); await walk(live[3], P6, prev, tee); assert.ok(prev.asked.includes('preview-adds.json')); await walk(tee, P6, prev); for (const x of live.slice(0, 3)) await walk(x, null, prev); }
   await walk(live[3], n[3], { path: '/preview/blessed/526/product' }); await walk(live[3], n[3], { path: '/preview/blessed/526/product', adds: null }); await walk(live[3], n[3], { path: '/preview/blessed/526/product', adds: { ...adds, until: '2026-01-01' } });
   for (const at of ['/blessed/product', '/product']) { const o = { path: at, adds, asked: [] }; await walk(live[3], n[3], o); assert.ok(o.asked.length && o.asked.every((u) => u === 'api/products')); }
