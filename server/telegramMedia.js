@@ -198,12 +198,38 @@ async function renderChart(config) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+// One picture made (or fetched) ahead of sending, so A.R.A. can look at it before she grades it (gradeEyes.js): { png, filename, caption }.
+async function renderPicture(it) {
+  const grab = async (url) => {
+    const u = new URL(url), h = u.hostname;
+    if (!/^https?:$/.test(u.protocol) || !h.includes('.') || /^[\d.]+$|:|\.(?:local|internal)$/i.test(h)) throw new Error('not a public picture link');
+    const res = await fetch(u, { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`the picture link answered ${res.status}`);
+    if (Number(res.headers.get('content-length')) > 12e6) throw new Error('picture too big to look at');
+    return Buffer.from(await res.arrayBuffer());
+  };
+  switch (it.name) {
+    case 'GENERATE_IMAGE': { const r = await generateImage(it.arg); return { png: Buffer.isBuffer(r) ? r : await grab(r), caption: it.arg.slice(0, 1000) }; }
+    case 'ARTWORK': return { png: await generateArtwork(it.arg), filename: 'artwork.png', caption: it.arg.slice(0, 1000) };
+    case 'DESIGN': { const d = await require('./designRender').designFromTag(it.arg); return { png: d.png, filename: `${d.kind}.png`, caption: d.caption }; }
+    case 'DIAGRAM': return { png: await renderDiagram(it.arg), filename: 'diagram.png' };
+    case 'CHART': return { png: await renderChart(it.arg), filename: 'chart.png' };
+    case 'SEND_PHOTO': case 'SEND_IMAGE': return { png: await grab(it.url) };
+    default: throw new Error(`${it.name} is not a picture`);
+  }
+}
+
 // Send each item; returns a warning line per failure (nothing for successes —
 // the media itself is the receipt).
 async function sendMedia(bot, chatId, items) {
   const warnings = [];
   for (const it of items) {
     try {
+      if (it.buffer && !it.kind && !/^SEND_(?:VIDEO|AUDIO|FILE|DOCUMENT)$/.test(it.name)) { // already made and looked at (gradeEyes.js): send that very picture
+        await bot.sendChatAction(chatId, 'upload_photo');
+        await bot.sendFile(chatId, 'photo', it.buffer, { log: false, filename: it.filename, caption: it.caption });
+        continue;
+      }
       switch (it.name) {
         case 'GENERATE_IMAGE':
           await bot.sendChatAction(chatId, 'upload_photo');
@@ -278,4 +304,4 @@ const MEDIA_TOOLS = ` LINKS, PHOTOS, DIAGRAMS, FILES — there's no limit on wha
  - [SEND_LOCATION: latitude | longitude] — drop a map pin.
  Several in one reply is fine; they arrive right after your text. Don't say "I can't send images/links" — you can.`;
 
-module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia, generateArtwork, artworkSize };
+module.exports = { MEDIA_TAGS, MEDIA_TOOLS, toTelegramHtml, forSpeech, confirmScript, pullMarkdownImages, mediaFromTags, sendMedia, renderPicture, generateArtwork, artworkSize };

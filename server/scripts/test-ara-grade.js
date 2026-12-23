@@ -7,7 +7,7 @@ let store = {}, answers = [], asks = [], posts = [], cancelled = [], on = true, 
 const deps = {
   store: { getSetting: async (k, d) => store[k] ?? d, setSetting: async (k, v) => { store[k] = v; } }, on: async () => on,
   ask: async (s, u) => { asks.push(u); const a = answers.shift(); if (a instanceof Error) throw a; return typeof a === 'string' ? a : JSON.stringify(a); },
-  post: async (from, t) => { posts.push([from, t]); }, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText,
+  post: async (from, t) => { posts.push([from, t]); }, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }),
 };
 const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
 const A = { grade: 'A', why: 'all there', fix: [] }, C = { grade: 'C', why: 'two short', fix: ['There are 5 posts and he asked for 7'] }, B = { grade: 'B', why: 'generic', fix: ['Use his real prices'] };
@@ -67,5 +67,17 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
   { const s = fresh([C, new Error('down')]); let i = 0; const out = await go(s, async () => `t${++i}`); assert.ok(out.startsWith('t2') && /could not be graded/.test(out)); assert.deepEqual(s.notes, []); ok('an ungraded redo is said as such'); }
   { assert.ok(/sent it back[\s\S]*keep everything that is right/.test(require('../workerRerun').issueNote({}, { kind: 'grade', reason: 'x' }, 1)));
     const src = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8'); assert.equal((src.match(/araGrade'\)\.run\(/g) || []).length, 2); ok('wiring'); }
+  { // the work itself: the note is opened and read, pictures are made once, looked at, and that same picture is sent
+    const E = require('../gradeEyes'), png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2]), looks = []; let made = 0;
+    const eyes = (o = {}) => E._set({ file: async (id) => ({ id, name: 'Shirt posts', mimeType: 'application/vnd.google-apps.document' }), text: async () => 'POST ONE: wear your faith out loud', bytes: async () => png, make: async () => { made++; return { png, filename: 'artwork.png', caption: 'cap' }; }, look: async (i, p) => { looks.push(p); return 'The word reads BLESED. Misspelled.'; }, ...o });
+    const link = 'saved: [Shirt posts](https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUv/edit)';
+    let s = fresh([A]); G._set({ ...deps, open: (x) => E.open(x) }); eyes(); await go(s, async (m, k) => { k.media.push({ name: 'ARTWORK', arg: 'BLESSED on black' }); return link; });
+    assert.ok(asks[0].includes('POST ONE: wear your faith') && asks[0].includes('reads BLESED'), 'she reads and looks'); assert.ok(looks[0].includes('BLESSED on black'));
+    assert.equal(made, 1); assert.ok(Buffer.isBuffer(s.media[0].buffer)); assert.ok(!JSON.stringify(s.media).includes('buffer'), 'a picture never lands in a saved list');
+    const sent = [], bot = { personaId: 'ara', sendChatAction: async () => {}, sendFile: async (...a) => { sent.push(a); } }; const w = await require('../telegramMedia').sendMedia(bot, 1, s.media); assert.deepEqual(w, []); assert.equal(sent[0][2], s.media[0].buffer); assert.equal(sent[0][3].caption, 'cap');
+    s = fresh([{ grade: 'NONE', why: 'the note could not be opened' }]); G._set({ ...deps, open: (x) => E.open(x) }); eyes({ file: async () => { throw new Error('google 500'); }, make: async () => { throw new Error('openai 429'); } });
+    const o = await go(s, async (m, k) => { k.media.push({ name: 'ARTWORK', arg: 'x' }); return link; }); assert.ok(/COULD NOT OPEN/.test(asks[0])); assert.equal(o, link); assert.ok(!s.media[0].buffer); assert.deepEqual(s.notes, []);
+    s = fresh([C, A]); G._set({ ...deps, open: (x) => E.open(x) }); eyes({ text: async () => '' }); await go(s, async () => link); assert.ok(/it is EMPTY/.test(asks[0]));
+    s = fresh([A]); G._set({ ...deps, open: async () => { throw new Error('x'); } }); assert.equal((await go(s, async () => 'seven')).startsWith('seven'), true); ok('grades the real work, not the receipt'); }
   console.log(`ara grade: ${n} groups pass`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
