@@ -91,13 +91,14 @@ export const inHills=(x,z)=>x>=HILLS.x0&&x<=HILLS.x1&&z>=HILLS.z0&&z<=HILLS.z1;
 
 // lay flat ground geometry (util.js Batch: p, n, u, c, i) onto the hills: triangles in the hills are split until no edge is over
 // maxEdge, then every vertex is lifted by the hill (plus lift) and its normal tilted to the slope. Everything else is untouched.
-export function drapeBatch(b,{maxEdge=3,lift=0}={}){if(!HF||!b.p.length)return b;
+// fine = [x0,z0,x1,z1,edge]: a stretch where the ground has small shapes (bunkers, greens) and is split closer
+export function drapeBatch(b,{maxEdge=3,lift=0,fine=null}={}){if(!HF||!b.p.length)return b;
   const P=b.p,N=b.n,U=b.u,C=b.c,I=b.i,np=[],nn=[],nu=[],nc=[],ni=[],map=new Map();
   const vert=k=>{if(map.has(k))return map.get(k);const id=np.length/3;np.push(P[k*3],P[k*3+1],P[k*3+2]);nn.push(N[k*3],N[k*3+1],N[k*3+2]);nu.push(U[k*2],U[k*2+1]);nc.push(C[k*3],C[k*3+1],C[k*3+2]);map.set(k,id);return id;};
   const mid=new Map();const half=(a,c)=>{const key=a<c?a+','+c:c+','+a;if(mid.has(key))return mid.get(key);const id=np.length/3;
     for(const [arr,src,w] of [[np,np,3],[nn,nn,3],[nc,nc,3]])for(let q=0;q<w;q++)arr.push((src[a*w+q]+src[c*w+q])/2);nu.push((nu[a*2]+nu[c*2])/2,(nu[a*2+1]+nu[c*2+1])/2);mid.set(key,id);return id;};
-  const L2=(a,c)=>(np[a*3]-np[c*3])**2+(np[a*3+2]-np[c*3+2])**2,m2=maxEdge*maxEdge;
-  const split=(a,c,d,depth)=>{const ab=L2(a,c),bc=L2(c,d),ca=L2(d,a),m=Math.max(ab,bc,ca);if(m<=m2||depth>14){ni.push(a,c,d);return;}
+  const m2=maxEdge*maxEdge,f2=fine?(maxEdge/fine[4])**2:1,L2=(a,c)=>{const d=(np[a*3]-np[c*3])**2+(np[a*3+2]-np[c*3+2])**2;if(!fine)return d;const x=(np[a*3]+np[c*3])/2,z=(np[a*3+2]+np[c*3+2])/2;return x>fine[0]&&x<fine[2]&&z>fine[1]&&z<fine[3]?d*f2:d;};
+  const split=(a,c,d,depth)=>{const ab=L2(a,c),bc=L2(c,d),ca=L2(d,a),m=Math.max(ab,bc,ca);if(m<=m2||depth>22){ni.push(a,c,d);return;}
     if(m===ab){const e=half(a,c);split(a,e,d,depth+1);split(e,c,d,depth+1);}else if(m===bc){const e=half(c,d);split(a,c,e,depth+1);split(a,e,d,depth+1);}
     else{const e=half(d,a);split(a,c,e,depth+1);split(e,c,d,depth+1);}};
   const pad=6;

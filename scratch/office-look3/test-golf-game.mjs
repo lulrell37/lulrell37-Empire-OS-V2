@@ -1,0 +1,27 @@
+// node test-golf-game.mjs : golf played in the real game (?q=low, small window, guards in lib.mjs; the ball is moved by render(), which a stepped test never calls: step() below moves it): he walks to the first tee, swings by the bar as a finger would,
+// follows his ball, putts out by the caddie's marks, a card is kept; then the lake's penalty on the fifth, and the range. The sums are test-golf.mjs.
+import {launch,pageUrl} from './lib.mjs';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const b=await launch({w:480,h:270,port:9546});
+ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=14&capture=1&stream=1'),'page loads '+b.errors.join(' | '));
+const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),step=dt=>{g.step(dt);const q=g.golf();if(q&&q.on)q.update(dt);},run=async(n,dt=.05)=>{for(let i=0;i<n;i++){step(dt);if(i%10===9)await wait(3);}};
+  const until=async(f,s=30,dt=.05)=>{for(let i=0;i<s/dt;i++){if(f())return true;step(dt);if(i%10===9)await wait(3);}return !!f();};
+  const G=()=>g.golf();
+  // a full swing by the buttons: hold to the strength wanted, let go, tap when the needle is at the line (or at n)
+  const swing=async(k,n=0)=>{const q=G();q.press();for(let i=0;i<200&&q.bar&&q.bar.up&&q.bar.k<k;i++)step(1/60);q.release();for(let i=0;i<300&&q.bar&&q.bar.n>n;i++)step(1/60);if(q.bar)q.press();};
+  const out=await(async()=>{${js}})();return JSON.stringify(out===undefined?null:out);})()`));
+await b.ev('window.__game.pause(true);1');
+{const r=await J(`for(let i=0;i<60;i++){if(g.travel('club'))break;await run(4,.1);}await until(()=>!g.busy&&g.interactables().some(i=>i.k==='golf'),40,.1);await run(20,.1);const N=g.world.nav,t=g.interactables().filter(i=>i.k==='golf');const o={n:t.length,paths:t.map(i=>!!N.path(P.x,P.z,i.go[0],i.go[1]))};
+  P.x=-1086;P.z=-556;P.path=null;await run(5);const one=g.interactables().find(i=>i.k==='golf'&&i.n===1);g.act('golf',one);await run(3);o.dlg=document.getElementById('dlg').textContent;[...document.querySelectorAll('#dlg button')].find(q=>q.textContent.includes('Just this')).click();await wait(200);await run(3);o.on=!!(G()&&G().on);o.closed=document.getElementById('dlg').style.display;o.at=await until(()=>G().at,30);o.d=Math.hypot(P.x-G().ball.p[0],P.z-G().ball.p[2]);o.lie=G().g.lie(P.x,P.z);o.club=G().club;return o`);
+  ok(r.n===7&&r.paths.every(Boolean),'six tees and the range, all reachable on foot '+JSON.stringify(r.paths));ok(/Par 3/.test(r.dlg)&&r.on&&r.closed==='none','the tee asks, then the round starts');ok(r.at&&r.d>.5&&r.d<.9,`he stands to the ball (${(+r.d).toFixed(2)} m) with the ${r.club}`);}
+{const r=await J(`const q=G(),t=q.tip,y0=q.ball.p[1];await swing(t);const o={sw:!!q.sw,strokes:q.strokes};let top=0;await until(()=>{top=Math.max(top,q.ball.p[1]-y0);return !q.fly&&!q.sw&&q.strokes>0&&q.after<=0&&q.ball.state==='rest';},40,1/30);o.top=top;o.left=q.left();o.at=await until(()=>q.at,60);o.loose=!!g.cam.loose;o.d=Math.hypot(P.x-q.ball.p[0],P.z-q.ball.p[2]);o.stat=q.el.querySelector('.sc').textContent;return o`);
+  ok(r.sw&&r.strokes===1,'held, let go, tapped: he swings');ok(r.top>8,`the ball flies, ${(+r.top).toFixed(0)} m up`);ok(r.left<35,`and finishes ${(+r.left).toFixed(1)} m from the cup`);ok(r.at&&r.d<.9&&!r.loose,'he walks up to it: '+r.stat);}
+{const r=await J(`const q=G();let n=0;while(q.on&&q.card.length===0&&n++<12){if(!await until(()=>q.at,60))return{stuck:[P.x,P.z,q.ball.p,q.strokes]};
+   // reads the green: a few lines, a few strengths, in his head
+   const B=q.ball.constructor,b0=q.ball;let best=null;for(const dk of [.85,.92,1,1.08,1.16])for(const dy of q.club==='putter'?[-.12,-.07,-.03,0,.03,.07,.12]:[-.02,0,.02]){const t=new B(q.g,q.cup).place(b0.p[0],b0.p[2]);t.hit(q.club,q.yaw+dy,Math.min(1,q.tip*dk));t.run();const e=t.state==='in'?-1:t.state==='wet'?999:Math.hypot(t.p[0]-q.cup[0],t.p[2]-q.cup[1]);if(!best||e<best[0])best=[e,dy,q.tip*dk];}
+   q.yaw+=best[1];await swing(best[2]);await until(()=>q.card.length||(!q.fly&&!q.sw&&q.after<=0),40,1/30);}const c=q.card.slice();await until(()=>!q.on,20);return{n,c,on:q.on,last:q.last,ui:q.el.style.display,hand:g.life&&0}`);
+  ok(r.c&&r.c.length===1&&r.c[0][2]<=8,'the hole is played out: '+JSON.stringify(r.c||r));ok(r.on===false&&r.ui==='none'&&r.last&&r.last.n===1,'and the card is signed');}
+{const r=await J(`P.x=-930;P.z=-600;P.path=null;await run(5);g.golfer().start(5,{only:true});const q=G();await until(()=>q.at,30);const c=q.club;while(q.club!=='sandw')q.next();const p0=[...q.ball.p];await swing(.9);const f=await until(()=>q.strokes===2,20,1/30);await until(()=>q.at,40);const l=q.g.lie(q.ball.p[0],q.ball.p[2]);const o={c,f,l,s:q.strokes,nav:!!g.world.nav.nearest(P.x,P.z,1)};q.stop();return o`);ok(r.f&&r.l!=='water'&&r.s===2,`short on the fifth is in the lake: a penalty and a dry drop (${r.l}, caddie said ${r.c})`);}
+{const r=await J(`P.x=-984;P.z=-568;P.path=null;await run(5);g.golfer().start(1,{range:true});const q=G();await until(()=>q.at,30);const o={at:q.at,tip:q.tip};await swing(.8);await until(()=>!q.fly&&!q.sw&&q.after<=0&&q.at,40,1/30);o.s=q.strokes;o.b=[q.ball.p[0],q.ball.p[2]];q.stop();return o`);ok(r.at&&r.s===1&&Math.abs(r.b[0]+985)<.1,'the range gives him another ball');}
+ok(!b.errors.length,'no errors: '+b.errors.slice(0,3).join(' | '));
+console.log(fails?fails+' FAILED':'ALL PASS',Math.round(process.uptime())+'s');b.close();process.exit(fails?1:0);

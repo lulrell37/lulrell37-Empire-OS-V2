@@ -325,7 +325,7 @@ export function buildWorld(scene,mobile,quality=1){
     for(const l of L){const H=snap(12+mr()*mr()*34,3.6),q=mr(),mat=q<.4?'brick':q<.72?'concrete':'glass';
       const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,mr()<.2?'lshape':'box',true));out.lots.push({...bb,h:H,obb:l});}}
   // ---------- ground ----------
-  const gGeo=grassGeometry(net,[CITY_LAND,MIDTOWN_LAND,SUBURB_LAND],{drape:b=>drapeBatch(b,{maxEdge:3})});
+  const gGeo=grassGeometry(net,[CITY_LAND,MIDTOWN_LAND,SUBURB_LAND],{drape:b=>drapeBatch(b,{maxEdge:3,fine:[-1120,-628,-906,-432,1]})});
   const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
   // under the city and the suburbs too, well below: the neighbour's ground isn't drawn from here, and past the hills' gaps it was a pale hole
   {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[60,-440],[246,-440],[246,-214],[60,-214],[60,-440]]],[[[-200,95],[200,95],[200,470],[-200,470],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}

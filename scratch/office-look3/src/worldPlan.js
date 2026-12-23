@@ -110,7 +110,7 @@ export const PINS = [
   { name: 'Empire High', x: 90, z: 389, state: 'built', icon: '🎓' },
   { name: 'Chapel on the hill', x: -560, z: -432, state: 'built', icon: '✝', note: 'one small hilltop lot' },
   { name: 'Gatehouse', x: -1104, z: -773, state: 'built', icon: '🚧' },
-  { name: 'Country club & golf', x: -720, z: -880, state: 'planned', icon: '⛳' },
+  { name: 'Country club & golf', x: -1061, z: -590, state: 'built', icon: '⛳' },
   { name: "Jackie's hillside house", x: -1079, z: -965, state: 'built', icon: '🏠' },
   { name: 'Wayne Manor', x: 2260, z: -170, state: 'built', icon: '🦇', note: 'on the wooded hills above Gotham, the Batcave under it' },
   { name: 'The Batcave', x: 2330, z: -110, state: 'built', icon: '🕳' },

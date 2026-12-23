@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {Site,round,smooth,strip,close} from './sitekit.js';
 import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
-import {hash} from './trees.js';import {buildLake} from './lake.js';
+import {hash} from './trees.js';import {buildLake} from './lake.js';import {buildClub} from './club.js';
 import {Batch,col} from './util.js';
 import {hillY,drapeBatch} from './hills.js';import {DION as D,STEPH as H,JACKIE as J,spin,dionStalls,stephStalls,jackieStalls,jackieWalk} from './hillsLayout.js';
 const PI=Math.PI,h=hash;
@@ -38,7 +38,7 @@ export function buildHillsHomes(scene){const S=new Site(scene,'empirewood',.14),
   for(let lx=-26;lx<27;lx+=1.35)P('shrub_02',lx,-33.1,.95+h(lx,6,17)*.3);
   stephGround(S);
   S.finish([...dionStalls(),...stephStalls()]);for(const m of S.meshes)m.position.y=.02;   // above the grass, which isn't cut in the hills (roadmesh.js)
-  S.water=poolWater(scene,S);S.lake=buildLake(scene);jackieGround(scene);return S;}
+  S.water=poolWater(scene,S);S.lake=buildLake(scene);jackieGround(scene);S.club=buildClub(scene);return S;}
 
 // ---- S.T.E.P.H.A.N.I.E.'s: a court of pale stone with a pink ring let into it, a bay for her cars, and behind the house a walk between the
 // money trees down to the jetty; round it all long grasses and pines, open where the lake is
