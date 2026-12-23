@@ -11,7 +11,10 @@ export const GRIP=V(.722,1.384,-.05);           // the middle of a closed fist i
 export const PIECE={helm:[],chest:['chest','fauld','spaulder','arm'],gauntlets:['vambrace','gauntlet'],greaves:['tasset','cuisse','greave','sabaton'],cape:['cape']};
 // the look of each set: [metal, how rough, trim, cloth]
 export const LOOK={cross:['#c9ced4',.24,'#c69a45','#e9e4d8'],iron:['#4a4d52',.5,'#2c2e31','#40383a'],ash:['#2b2927',.62,'#7a3a1c','#2c2422'],bell:['#8b6a35',.38,'#3c4038','#4b4a34'],crown:['#d2a94c',.25,'#e6e8ea','#1d5a38'],
-  levy:['#4b4640',.72,'#33302c','#4a4036'],spear:['#555a5e',.55,'#3a352e','#5a2a24'],brute:['#5b5049',.75,'#3d332b','#5b4a36'],aldric:['#3a3633',.5,'#8c4a1f','#1f1a18'],warden:['#5f6a4e',.5,'#2f3a30','#2a2f28'],doom:['#6f7a74',.3,'#c69a45','#1f5c3a'],thorn:['#4a2a2c',.6,'#6b2f2a','#3a1a20'],hexer:['#3b3436',.6,'#5a3038','#2a2430']};
+  levy:['#4b4640',.72,'#33302c','#4a4036'],spear:['#555a5e',.55,'#3a352e','#5a2a24'],brute:['#5b5049',.75,'#3d332b','#5b4a36'],aldric:['#3a3633',.5,'#8c4a1f','#1f1a18'],warden:['#5f6a4e',.5,'#2f3a30','#2a2f28'],doom:['#6f7a74',.3,'#c69a45','#1f5c3a'],thorn:['#4a2a2c',.6,'#6b2f2a','#3a1a20'],hexer:['#3b3436',.6,'#5a3038','#2a2430'],
+  // Gotham (gothamPlay.js): the suits are dull hard rubber, not plate
+  suit:['#1b1d20',.62,'#2c2f33','#121315'],bat:['#22252a',.6,'#6a5520','#0c0d10'],cat:['#121215',.42,'#3a3b40','#101014'],hunt:['#2c1f38',.58,'#8c8f96','#3a2350'],robin:['#5a1519',.55,'#1f3a24','#1c2f20'],batg:['#15161a',.55,'#8a6d22','#0d0e11'],batw:['#17171a',.5,'#7c1218','#5c0d14'],wing:['#15181f',.5,'#1f5fa8','#10131a'],
+  plain:['#2b2c2e',.7,'#232324','#26272a'],jack:['#4b2a4a',.7,'#8a6a1e','#6d5a3a'],riddle:['#1d3a2a',.6,'#a4803a','#16241c'],fear:['#4c4636',.8,'#5b5648','#8f8264'],boss:['#26242a',.6,'#a4803a','#2a2a31'],green:['#2d3b28',.8,'#4a3d25','#33482c'],brute:['#3b3a38',.7,'#4c4a46','#2c3038'],cold:['#56646e',.5,'#8fb6c9','#73848f']};
 const cache=new Map(),url=id=>{const [n,f]=id.split('~'),g=FRONTS_GLB['hw_'+n];return g&&(f&&g.lod||g.url);};
 export const loadPiece=id=>{if(!cache.has(id)){const u=url(id);cache.set(id,u?loadParts(u).catch(e=>{console.warn('harness',id,e&&e.message);return [];}):Promise.resolve([]));}return cache.get(id);};
 const mats=new Map();
@@ -28,7 +31,7 @@ export class Harness{
       for(const p of G(id)){const q=new THREE.Mesh(p.geo,metal(p.mat,look,w.paint));q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.receiveShadow=true;q.frustumCulled=false;g.add(q);}g.name='harness-'+id;sk.bones[i].add(g);s.all.push(g);if(kind)s[kind].push([g,id,d]);return g;};
     const L=id=>(w.looks&&w.looks[id])||w.look;
     for(const id of w.parts||[]){const [b,two]=PART[id]||[];if(!b)continue;for(const e of two?['l','r']:[''])hang(id,e?`${b}_${e}`:b,L(id),e==='r',/^skirt/.test(id)?'skirt':id==='cape'?'cape':null);}
-    if(w.helm){hang(LOOKHELM(w.helm),'Head',w.helmLook||(LOOK[w.helm]?w.helm:w.look),false);root.traverse(o=>{if((o.isSkinnedMesh||o.isGroup)&&/^hair_/.test(o.name)&&o.visible){o.visible=false;s.hid.push(o);}});}
+    if(w.helm){hang(LOOKHELM(w.helm),'Head',w.helmLook||(LOOK[w.helm]?w.helm:w.look),false);if(!w.hair)root.traverse(o=>{if((o.isSkinnedMesh||o.isGroup)&&/^hair_/.test(o.name)&&o.visible){o.visible=false;s.hid.push(o);}});}
     // the open hand folds away inside the closed one
     if((w.parts||[]).some(p=>p==='gauntlet'||p==='glove'))for(const e of ['l','r']){const b=sk.bones[I('hand_'+e)];if(!b)continue;s.small.push(b);const k=.34;b.scale.setScalar(k);for(const g of b.children)if(g.name==='harness-gauntlet'||g.name==='harness-glove'){g.matrix.premultiply(new THREE.Matrix4().makeScale(1/k,1/k,1/k));}}
     const inHand=(id,e)=>{const i=I('hand_'+e),b=sk.bones[i];if(!b)return null;const g=new THREE.Group();g.matrixAutoUpdate=false;const k=b.scale.x||1,sg=e==='l'?1:-1,B=e==='l'&&SHIELD.has(id)?new THREE.Matrix4().makeBasis(V(-1,0,0),V(0,0,1),V(0,1,0)).setPosition(GRIP.x-.05,GRIP.y+.035,GRIP.z):new THREE.Matrix4().makeBasis(V(0,sg,0),V(0,0,1),V(sg,0,0)).setPosition(sg*GRIP.x,GRIP.y,GRIP.z);

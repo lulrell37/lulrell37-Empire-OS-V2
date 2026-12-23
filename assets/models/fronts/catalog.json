@@ -3253,6 +3253,1128 @@
       ]
     }
   },
+  "gt_a": {
+    "file": "gt_a.glb",
+    "lod": "gt_a_lod.glb",
+    "size": [
+      25.337,
+      74.4,
+      25.578
+    ],
+    "triangles": 55460,
+    "lodTriangles": 6936,
+    "bytes": 6327132,
+    "lodBytes": 517676,
+    "description": "Gotham: an apartment tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_alleylamp": {
+    "file": "gt_alleylamp.glb",
+    "lod": "gt_alleylamp_lod.glb",
+    "size": [
+      2.38,
+      3.782,
+      1.025
+    ],
+    "triangles": 944,
+    "lodTriangles": 207,
+    "bytes": 126176,
+    "lodBytes": 24392,
+    "description": "Gotham: a back door and its lamp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_asygate": {
+    "file": "gt_asygate.glb",
+    "lod": "gt_asygate_lod.glb",
+    "size": [
+      11.6,
+      8.243,
+      4.404
+    ],
+    "triangles": 13720,
+    "lodTriangles": 3018,
+    "bytes": 920236,
+    "lodBytes": 162548,
+    "description": "Gotham: the asylum gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_asylum": {
+    "file": "gt_asylum.glb",
+    "lod": "gt_asylum_lod.glb",
+    "size": [
+      52.992,
+      46.341,
+      22.075
+    ],
+    "triangles": 42650,
+    "lodTriangles": 5628,
+    "bytes": 5230088,
+    "lodBytes": 498416,
+    "description": "Gotham: Blackmere Asylum",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_b": {
+    "file": "gt_b.glb",
+    "lod": "gt_b_lod.glb",
+    "size": [
+      23.92,
+      39.05,
+      25.66
+    ],
+    "triangles": 31948,
+    "lodTriangles": 3246,
+    "bytes": 5102504,
+    "lodBytes": 325204,
+    "description": "Gotham: a brick tenement",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_bags": {
+    "file": "gt_bags.glb",
+    "lod": "gt_bags_lod.glb",
+    "size": [
+      1.399,
+      0.829,
+      0.82
+    ],
+    "triangles": 864,
+    "lodTriangles": 190,
+    "bytes": 17108,
+    "lodBytes": 4984,
+    "description": "Gotham: rubbish bags",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_bench": {
+    "file": "gt_bench.glb",
+    "lod": "gt_bench_lod.glb",
+    "size": [
+      1.8,
+      1.037,
+      0.746
+    ],
+    "triangles": 2900,
+    "lodTriangles": 638,
+    "bytes": 706920,
+    "lodBytes": 66084,
+    "description": "Gotham: a bench",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_bin": {
+    "file": "gt_bin.glb",
+    "lod": "gt_bin_lod.glb",
+    "size": [
+      0.6,
+      0.919,
+      0.594
+    ],
+    "triangles": 1240,
+    "lodTriangles": 271,
+    "bytes": 525888,
+    "lodBytes": 56704,
+    "description": "Gotham: a bin",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_bollard": {
+    "file": "gt_bollard.glb",
+    "lod": "gt_bollard_lod.glb",
+    "size": [
+      1.246,
+      0.64,
+      0.589
+    ],
+    "triangles": 1060,
+    "lodTriangles": 232,
+    "bytes": 655184,
+    "lodBytes": 50344,
+    "description": "Gotham: a bollard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_c": {
+    "file": "gt_c.glb",
+    "lod": "gt_c_lod.glb",
+    "size": [
+      25.659,
+      105.0,
+      25.659
+    ],
+    "triangles": 41406,
+    "lodTriangles": 8230,
+    "bytes": 3911628,
+    "lodBytes": 535068,
+    "description": "Gotham: a black tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_cage": {
+    "file": "gt_cage.glb",
+    "lod": "gt_cage_lod.glb",
+    "size": [
+      54.44,
+      29.417,
+      28.42
+    ],
+    "triangles": 44768,
+    "lodTriangles": 2058,
+    "bytes": 3738436,
+    "lodBytes": 192020,
+    "description": "Gotham: the Gilded Cage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_carousel": {
+    "file": "gt_carousel.glb",
+    "lod": "gt_carousel_lod.glb",
+    "size": [
+      13.075,
+      9.1,
+      13.077
+    ],
+    "triangles": 45944,
+    "lodTriangles": 10107,
+    "bytes": 3471828,
+    "lodBytes": 457952,
+    "description": "Gotham: the carousel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_cathedral": {
+    "file": "gt_cathedral.glb",
+    "lod": "gt_cathedral_lod.glb",
+    "size": [
+      55.574,
+      93.0,
+      42.4
+    ],
+    "triangles": 53918,
+    "lodTriangles": 3574,
+    "bytes": 4681040,
+    "lodBytes": 346620,
+    "description": "Gotham: the cathedral of St. Alban",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_cause": {
+    "file": "gt_cause.glb",
+    "lod": "gt_cause_lod.glb",
+    "size": [
+      12.0,
+      9.214,
+      8.6
+    ],
+    "triangles": 582,
+    "lodTriangles": 128,
+    "bytes": 1451760,
+    "lodBytes": 93172,
+    "description": "Gotham: the causeway",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_chem": {
+    "file": "gt_chem.glb",
+    "lod": "gt_chem_lod.glb",
+    "size": [
+      67.75,
+      70.3,
+      48.5
+    ],
+    "triangles": 37804,
+    "lodTriangles": 3006,
+    "bytes": 5362888,
+    "lodBytes": 427984,
+    "description": "Gotham: Halloran Chemical",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_cityhall": {
+    "file": "gt_cityhall.glb",
+    "lod": "gt_cityhall_lod.glb",
+    "size": [
+      54.64,
+      47.6,
+      26.32
+    ],
+    "triangles": 36895,
+    "lodTriangles": 3188,
+    "bytes": 2955740,
+    "lodBytes": 253244,
+    "description": "Gotham: City Hall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_clock": {
+    "file": "gt_clock.glb",
+    "lod": "gt_clock_lod.glb",
+    "size": [
+      50.64,
+      107.0,
+      25.0
+    ],
+    "triangles": 51066,
+    "lodTriangles": 4922,
+    "bytes": 4957188,
+    "lodBytes": 402084,
+    "description": "Gotham: the Meridian Clock",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_crane": {
+    "file": "gt_crane.glb",
+    "lod": "gt_crane_lod.glb",
+    "size": [
+      6.3,
+      21.58,
+      19.26
+    ],
+    "triangles": 6796,
+    "lodTriangles": 1494,
+    "bytes": 2143472,
+    "lodBytes": 243136,
+    "description": "Gotham: a dock crane",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_crates": {
+    "file": "gt_crates.glb",
+    "lod": "gt_crates_lod.glb",
+    "size": [
+      1.423,
+      1.34,
+      0.873
+    ],
+    "triangles": 4752,
+    "lodTriangles": 1044,
+    "bytes": 716488,
+    "lodBytes": 89556,
+    "description": "Gotham: crates",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_d": {
+    "file": "gt_d.glb",
+    "lod": "gt_d_lod.glb",
+    "size": [
+      25.177,
+      46.6,
+      25.248
+    ],
+    "triangles": 48018,
+    "lodTriangles": 4910,
+    "bytes": 5050864,
+    "lodBytes": 344440,
+    "description": "Gotham: a hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_drums": {
+    "file": "gt_drums.glb",
+    "lod": "gt_drums_lod.glb",
+    "size": [
+      1.29,
+      0.9,
+      1.266
+    ],
+    "triangles": 2148,
+    "lodTriangles": 472,
+    "bytes": 182284,
+    "lodBytes": 31084,
+    "description": "Gotham: drums",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_dumpster": {
+    "file": "gt_dumpster.glb",
+    "lod": "gt_dumpster_lod.glb",
+    "size": [
+      2.22,
+      2.325,
+      1.235
+    ],
+    "triangles": 1992,
+    "lodTriangles": 438,
+    "bytes": 192016,
+    "lodBytes": 36912,
+    "description": "Gotham: a dumpster",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_e": {
+    "file": "gt_e.glb",
+    "lod": "gt_e_lod.glb",
+    "size": [
+      25.82,
+      35.9,
+      25.82
+    ],
+    "triangles": 32056,
+    "lodTriangles": 2444,
+    "bytes": 4110264,
+    "lodBytes": 269520,
+    "description": "Gotham: a counting house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_el": {
+    "file": "gt_el.glb",
+    "lod": "gt_el_lod.glb",
+    "size": [
+      14.9,
+      7.571,
+      12.0
+    ],
+    "triangles": 2184,
+    "lodTriangles": 480,
+    "bytes": 1074008,
+    "lodBytes": 88372,
+    "description": "Gotham: a bay of the elevated line",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_elstation": {
+    "file": "gt_elstation.glb",
+    "lod": "gt_elstation_lod.glb",
+    "size": [
+      23.9,
+      10.72,
+      30.6
+    ],
+    "triangles": 26448,
+    "lodTriangles": 5818,
+    "bytes": 3159732,
+    "lodBytes": 484464,
+    "description": "Gotham: the elevated station",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_f": {
+    "file": "gt_f.glb",
+    "lod": "gt_f_lod.glb",
+    "size": [
+      24.83,
+      38.7,
+      25.13
+    ],
+    "triangles": 32186,
+    "lodTriangles": 2130,
+    "bytes": 4881304,
+    "lodBytes": 229272,
+    "description": "Gotham: a brick loft",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_freighter": {
+    "file": "gt_freighter.glb",
+    "lod": "gt_freighter_lod.glb",
+    "size": [
+      10.542,
+      17.78,
+      59.7
+    ],
+    "triangles": 6248,
+    "lodTriangles": 1374,
+    "bytes": 1702052,
+    "lodBytes": 186256,
+    "description": "Gotham: a tramp steamer",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_fun_coaster": {
+    "file": "gt_fun_coaster.glb",
+    "lod": "gt_fun_coaster_lod.glb",
+    "size": [
+      50.433,
+      16.415,
+      21.199
+    ],
+    "triangles": 23656,
+    "lodTriangles": 5204,
+    "bytes": 1572780,
+    "lodBytes": 380100,
+    "description": "Gotham: the broken coaster",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_fun_gate": {
+    "file": "gt_fun_gate.glb",
+    "lod": "gt_fun_gate_lod.glb",
+    "size": [
+      14.2,
+      16.1,
+      3.344
+    ],
+    "triangles": 22728,
+    "lodTriangles": 5000,
+    "bytes": 1963272,
+    "lodBytes": 243216,
+    "description": "Gotham: the fairground gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_fun_house": {
+    "file": "gt_fun_house.glb",
+    "lod": "gt_fun_house_lod.glb",
+    "size": [
+      21.36,
+      11.459,
+      17.08
+    ],
+    "triangles": 19620,
+    "lodTriangles": 4315,
+    "bytes": 1724772,
+    "lodBytes": 262372,
+    "description": "Gotham: the fun house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_fun_stall": {
+    "file": "gt_fun_stall.glb",
+    "lod": "gt_fun_stall_lod.glb",
+    "size": [
+      4.6,
+      3.7,
+      3.804
+    ],
+    "triangles": 8328,
+    "lodTriangles": 1831,
+    "bytes": 2207308,
+    "lodBytes": 214584,
+    "description": "Gotham: a stall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_fun_tent": {
+    "file": "gt_fun_tent.glb",
+    "lod": "gt_fun_tent_lod.glb",
+    "size": [
+      17.68,
+      10.3,
+      15.539
+    ],
+    "triangles": 3972,
+    "lodTriangles": 873,
+    "bytes": 2448684,
+    "lodBytes": 228424,
+    "description": "Gotham: the show tent",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_fun_wheel": {
+    "file": "gt_fun_wheel.glb",
+    "lod": "gt_fun_wheel_lod.glb",
+    "size": [
+      16.0,
+      16.361,
+      3.0
+    ],
+    "triangles": 9320,
+    "lodTriangles": 2050,
+    "bytes": 2177036,
+    "lodBytes": 266708,
+    "description": "Gotham: the stopped wheel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_g": {
+    "file": "gt_g.glb",
+    "lod": "gt_g_lod.glb",
+    "size": [
+      25.337,
+      80.0,
+      25.337
+    ],
+    "triangles": 59734,
+    "lodTriangles": 7252,
+    "bytes": 5356100,
+    "lodBytes": 528576,
+    "description": "Gotham: the newspaper tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_glass": {
+    "file": "gt_glass.glb",
+    "lod": "gt_glass_lod.glb",
+    "size": [
+      46.2,
+      24.675,
+      23.8
+    ],
+    "triangles": 48028,
+    "lodTriangles": 808,
+    "bytes": 2735588,
+    "lodBytes": 88008,
+    "description": "Gotham: the conservatory",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_h": {
+    "file": "gt_h.glb",
+    "lod": "gt_h_lod.glb",
+    "size": [
+      24.04,
+      45.55,
+      24.93
+    ],
+    "triangles": 39774,
+    "lodTriangles": 5702,
+    "bytes": 5378072,
+    "lodBytes": 478996,
+    "description": "Gotham: twin tenements",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_hydrant": {
+    "file": "gt_hydrant.glb",
+    "lod": "gt_hydrant_lod.glb",
+    "size": [
+      0.432,
+      0.831,
+      0.392
+    ],
+    "triangles": 6094,
+    "lodTriangles": 1340,
+    "bytes": 221672,
+    "lodBytes": 48356,
+    "description": "Gotham: a hydrant",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_icehouse": {
+    "file": "gt_icehouse.glb",
+    "lod": "gt_icehouse_lod.glb",
+    "size": [
+      48.3,
+      15.9,
+      26.405
+    ],
+    "triangles": 9568,
+    "lodTriangles": 532,
+    "bytes": 2035672,
+    "lodBytes": 136656,
+    "description": "Gotham: the ice house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_isle": {
+    "file": "gt_isle.glb",
+    "lod": "gt_isle_lod.glb",
+    "size": [
+      104.284,
+      6.606,
+      90.596
+    ],
+    "triangles": 4016,
+    "lodTriangles": 883,
+    "bytes": 1394452,
+    "lodBytes": 134280,
+    "description": "Gotham: the asylum rock",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_lamp": {
+    "file": "gt_lamp.glb",
+    "lod": "gt_lamp_lod.glb",
+    "size": [
+      2.058,
+      5.05,
+      0.52
+    ],
+    "triangles": 2928,
+    "lodTriangles": 643,
+    "bytes": 153468,
+    "lodBytes": 34964,
+    "description": "Gotham: a street lamp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_newsbox": {
+    "file": "gt_newsbox.glb",
+    "lod": "gt_newsbox_lod.glb",
+    "size": [
+      1.48,
+      1.158,
+      0.467
+    ],
+    "triangles": 1572,
+    "lodTriangles": 344,
+    "bytes": 261308,
+    "lodBytes": 47112,
+    "description": "Gotham: news boxes",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_orpheum": {
+    "file": "gt_orpheum.glb",
+    "lod": "gt_orpheum_lod.glb",
+    "size": [
+      54.34,
+      33.5,
+      27.575
+    ],
+    "triangles": 47568,
+    "lodTriangles": 2270,
+    "bytes": 5320360,
+    "lodBytes": 250836,
+    "description": "Gotham: the Orpheum",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_phone": {
+    "file": "gt_phone.glb",
+    "lod": "gt_phone_lod.glb",
+    "size": [
+      1.02,
+      2.79,
+      1.044
+    ],
+    "triangles": 2840,
+    "lodTriangles": 624,
+    "bytes": 906396,
+    "lodBytes": 95840,
+    "description": "Gotham: a telephone kiosk",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_police": {
+    "file": "gt_police.glb",
+    "lod": "gt_police_lod.glb",
+    "size": [
+      47.54,
+      38.0,
+      25.31
+    ],
+    "triangles": 32490,
+    "lodTriangles": 2718,
+    "bytes": 3268272,
+    "lodBytes": 218840,
+    "description": "Gotham: police headquarters",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_shed": {
+    "file": "gt_shed.glb",
+    "lod": "gt_shed_lod.glb",
+    "size": [
+      48.24,
+      12.4,
+      25.056
+    ],
+    "triangles": 8140,
+    "lodTriangles": 368,
+    "bytes": 3821356,
+    "lodBytes": 246164,
+    "description": "Gotham: a dock shed",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_stack": {
+    "file": "gt_stack.glb",
+    "lod": "gt_stack_lod.glb",
+    "size": [
+      0.84,
+      2.2,
+      0.831
+    ],
+    "triangles": 1068,
+    "lodTriangles": 234,
+    "bytes": 544652,
+    "lodBytes": 59164,
+    "description": "Gotham: a steam stack",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_statue": {
+    "file": "gt_statue.glb",
+    "lod": "gt_statue_lod.glb",
+    "size": [
+      3.4,
+      6.35,
+      3.2
+    ],
+    "triangles": 8596,
+    "lodTriangles": 1891,
+    "bytes": 794808,
+    "lodBytes": 117092,
+    "description": "Gotham: Justice",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_train": {
+    "file": "gt_train.glb",
+    "lod": "gt_train_lod.glb",
+    "size": [
+      2.79,
+      3.58,
+      11.54
+    ],
+    "triangles": 3544,
+    "lodTriangles": 779,
+    "bytes": 576036,
+    "lodBytes": 83980,
+    "description": "Gotham: a car of the elevated",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_tug": {
+    "file": "gt_tug.glb",
+    "lod": "gt_tug_lod.glb",
+    "size": [
+      5.259,
+      8.8,
+      16.72
+    ],
+    "triangles": 4062,
+    "lodTriangles": 893,
+    "bytes": 1570724,
+    "lodBytes": 143568,
+    "description": "Gotham: a tug",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_vats": {
+    "file": "gt_vats.glb",
+    "lod": "gt_vats_lod.glb",
+    "size": [
+      53.78,
+      35.513,
+      32.345
+    ],
+    "triangles": 25186,
+    "lodTriangles": 572,
+    "bytes": 1379548,
+    "lodBytes": 78080,
+    "description": "Gotham: the tank farm",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "gt_wayne": {
+    "file": "gt_wayne.glb",
+    "lod": "gt_wayne_lod.glb",
+    "size": [
+      52.142,
+      165.0,
+      26.142
+    ],
+    "triangles": 68176,
+    "lodTriangles": 14054,
+    "bytes": 5076640,
+    "lodBytes": 851128,
+    "description": "Gotham: Wayne Tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
   "hangar": {
     "file": "hangar.glb",
     "lod": "hangar_lod.glb",
@@ -3467,20 +4589,20 @@
     "file": "hw_arm.glb",
     "lod": "hw_arm_lod.glb",
     "size": [
-      0.186,
-      0.178,
-      0.159
+      0.184,
+      0.175,
+      0.153
     ],
-    "triangles": 314,
-    "lodTriangles": 69,
-    "bytes": 170704,
-    "lodBytes": 15448,
+    "triangles": 5168,
+    "lodTriangles": 1136,
+    "bytes": 401992,
+    "lodBytes": 77588,
     "description": "worn: arm",
     "anchors": {
       "origin": [
-        -0.3767,
-        -1.3004,
-        0.1558
+        -0.3759,
+        -1.301,
+        0.1576
       ]
     },
     "_none": 0
@@ -3599,20 +4721,20 @@
     "file": "hw_chest.glb",
     "lod": "hw_chest_lod.glb",
     "size": [
-      0.441,
+      0.431,
       0.469,
-      0.38
+      0.373
     ],
-    "triangles": 928,
-    "lodTriangles": 204,
-    "bytes": 275984,
-    "lodBytes": 29596,
+    "triangles": 9088,
+    "lodTriangles": 1998,
+    "bytes": 651352,
+    "lodBytes": 149008,
     "description": "worn: chest",
     "anchors": {
       "origin": [
         0.0,
         -1.0508,
-        0.1188
+        0.1187
       ]
     },
     "_none": 0
@@ -3621,18 +4743,18 @@
     "file": "hw_cuisse.glb",
     "lod": "hw_cuisse_lod.glb",
     "size": [
-      0.239,
+      0.238,
       0.317,
       0.236
     ],
-    "triangles": 104,
-    "lodTriangles": 22,
-    "bytes": 160260,
-    "lodBytes": 12764,
+    "triangles": 1664,
+    "lodTriangles": 365,
+    "bytes": 232036,
+    "lodBytes": 36128,
     "description": "worn: cuisse",
     "anchors": {
       "origin": [
-        -0.1113,
+        -0.1115,
         -0.56,
         0.1293
       ]
@@ -3643,14 +4765,14 @@
     "file": "hw_fauld.glb",
     "lod": "hw_fauld_lod.glb",
     "size": [
-      0.483,
+      0.479,
       0.293,
       0.396
     ],
-    "triangles": 520,
-    "lodTriangles": 114,
-    "bytes": 256384,
-    "lodBytes": 25924,
+    "triangles": 6760,
+    "lodTriangles": 1487,
+    "bytes": 545064,
+    "lodBytes": 108196,
     "description": "worn: fauld",
     "anchors": {
       "origin": [
@@ -3694,7 +4816,7 @@
     "triangles": 5836,
     "lodTriangles": 1283,
     "bytes": 879680,
-    "lodBytes": 92116,
+    "lodBytes": 92212,
     "description": "a closed gauntlet",
     "anchors": {
       "origin": [
@@ -3754,19 +4876,19 @@
     "lod": "hw_greave_lod.glb",
     "size": [
       0.234,
-      0.5,
-      0.26
+      0.499,
+      0.254
     ],
-    "triangles": 366,
-    "lodTriangles": 80,
-    "bytes": 173516,
-    "lodBytes": 16312,
+    "triangles": 6000,
+    "lodTriangles": 1319,
+    "bytes": 446708,
+    "lodBytes": 90812,
     "description": "worn: greave",
     "anchors": {
       "origin": [
-        -0.1787,
+        -0.1783,
         -0.085,
-        0.1257
+        0.1247
       ]
     },
     "_none": 0
@@ -3798,19 +4920,19 @@
     "lod": "hw_helm_ash_lod.glb",
     "size": [
       0.461,
-      0.805,
-      0.374
+      0.372,
+      0.339
     ],
-    "triangles": 1564,
-    "lodTriangles": 344,
-    "bytes": 208064,
-    "lodBytes": 30588,
+    "triangles": 9448,
+    "lodTriangles": 2078,
+    "bytes": 563448,
+    "lodBytes": 130816,
     "description": "worn: helm",
     "anchors": {
       "origin": [
         0.0,
-        -1.1103,
-        0.0626
+        -1.543,
+        0.0767
       ]
     },
     "_none": 0
@@ -3819,20 +4941,20 @@
     "file": "hw_helm_bell.glb",
     "lod": "hw_helm_bell_lod.glb",
     "size": [
-      0.396,
-      1.171,
-      0.358
+      0.268,
+      0.411,
+      0.339
     ],
-    "triangles": 1468,
-    "lodTriangles": 321,
-    "bytes": 281324,
-    "lodBytes": 32140,
+    "triangles": 14584,
+    "lodTriangles": 3208,
+    "bytes": 812476,
+    "lodBytes": 170368,
     "description": "worn: helm",
     "anchors": {
       "origin": [
         0.0,
-        -0.7846,
-        0.0707
+        -1.543,
+        0.0767
       ]
     },
     "_none": 0
@@ -3841,20 +4963,20 @@
     "file": "hw_helm_cross.glb",
     "lod": "hw_helm_cross_lod.glb",
     "size": [
-      0.227,
+      0.222,
       0.274,
-      0.269
+      0.261
     ],
-    "triangles": 672,
-    "lodTriangles": 146,
-    "bytes": 256956,
-    "lodBytes": 25816,
+    "triangles": 4368,
+    "lodTriangles": 960,
+    "bytes": 417792,
+    "lodBytes": 69632,
     "description": "worn: helm",
     "anchors": {
       "origin": [
         0.0,
         -1.543,
-        0.1023
+        0.1042
       ]
     },
     "_none": 0
@@ -3863,20 +4985,20 @@
     "file": "hw_helm_crown.glb",
     "lod": "hw_helm_crown_lod.glb",
     "size": [
-      0.271,
+      0.268,
       0.297,
-      0.364
+      0.356
     ],
-    "triangles": 1124,
-    "lodTriangles": 246,
-    "bytes": 271308,
-    "lodBytes": 30876,
+    "triangles": 11280,
+    "lodTriangles": 2480,
+    "bytes": 680204,
+    "lodBytes": 151504,
     "description": "worn: helm",
     "anchors": {
       "origin": [
         0.0,
         -1.543,
-        0.0817
+        0.0857
       ]
     },
     "_none": 0
@@ -3885,20 +5007,20 @@
     "file": "hw_helm_iron.glb",
     "lod": "hw_helm_iron_lod.glb",
     "size": [
-      0.271,
-      0.312,
-      0.35
+      0.268,
+      0.31,
+      0.339
     ],
-    "triangles": 1112,
-    "lodTriangles": 243,
-    "bytes": 271676,
-    "lodBytes": 31080,
+    "triangles": 14424,
+    "lodTriangles": 3172,
+    "bytes": 743608,
+    "lodBytes": 179200,
     "description": "worn: helm",
     "anchors": {
       "origin": [
         0.0,
         -1.543,
-        0.0747
+        0.0767
       ]
     },
     "_none": 0
@@ -4040,13 +5162,13 @@
     "lod": "hw_sabaton_lod.glb",
     "size": [
       0.137,
-      0.104,
+      0.102,
       0.275
     ],
-    "triangles": 288,
-    "lodTriangles": 63,
-    "bytes": 168708,
-    "lodBytes": 15248,
+    "triangles": 4608,
+    "lodTriangles": 1013,
+    "bytes": 367476,
+    "lodBytes": 77292,
     "description": "worn: sabaton",
     "anchors": {
       "origin": [
@@ -4105,19 +5227,19 @@
     "file": "hw_spaulder.glb",
     "lod": "hw_spaulder_lod.glb",
     "size": [
-      0.201,
-      0.239,
-      0.231
+      0.2,
+      0.234,
+      0.228
     ],
-    "triangles": 784,
-    "lodTriangles": 171,
-    "bytes": 249940,
-    "lodBytes": 21832,
+    "triangles": 12768,
+    "lodTriangles": 2807,
+    "bytes": 490016,
+    "lodBytes": 74144,
     "description": "worn: spaulder",
     "anchors": {
       "origin": [
-        -0.2012,
-        -1.2348,
+        -0.2016,
+        -1.2373,
         0.1501
       ]
     },
@@ -4193,20 +5315,20 @@
     "file": "hw_tasset.glb",
     "lod": "hw_tasset_lod.glb",
     "size": [
-      0.202,
-      0.249,
-      0.068
+      0.187,
+      0.24,
+      0.061
     ],
-    "triangles": 92,
-    "lodTriangles": 20,
-    "bytes": 159144,
-    "lodBytes": 12560,
+    "triangles": 1472,
+    "lodTriangles": 322,
+    "bytes": 220732,
+    "lodBytes": 31924,
     "description": "worn: tasset",
     "anchors": {
       "origin": [
-        -0.1147,
-        -0.6281,
-        -0.0921
+        -0.1143,
+        -0.6303,
+        -0.0922
       ]
     },
     "_none": 0
@@ -4260,19 +5382,19 @@
     "lod": "hw_vambrace_lod.glb",
     "size": [
       0.255,
-      0.117,
+      0.115,
       0.196
     ],
-    "triangles": 104,
-    "lodTriangles": 21,
-    "bytes": 160264,
-    "lodBytes": 12768,
+    "triangles": 1664,
+    "lodTriangles": 366,
+    "bytes": 232052,
+    "lodBytes": 36608,
     "description": "worn: vambrace",
     "anchors": {
       "origin": [
         -0.5394,
-        -1.3277,
-        0.1012
+        -1.3286,
+        0.1011
       ]
     },
     "_none": 0
@@ -5328,10 +6450,10 @@
       12.096,
       10.883
     ],
-    "triangles": 32292,
-    "lodTriangles": 7104,
-    "bytes": 3217404,
-    "lodBytes": 647848,
+    "triangles": 31060,
+    "lodTriangles": 6832,
+    "bytes": 3145500,
+    "lodBytes": 626728,
     "description": "the apse",
     "anchors": {
       "origin": [
@@ -5416,10 +6538,10 @@
       1.704,
       2.934
     ],
-    "triangles": 7116,
-    "lodTriangles": 1564,
-    "bytes": 1756432,
-    "lodBytes": 159320,
+    "triangles": 6796,
+    "lodTriangles": 1494,
+    "bytes": 1367032,
+    "lodBytes": 129820,
     "description": "a boulder",
     "anchors": {
       "origin": [
@@ -5438,10 +6560,10 @@
       2.39,
       2.577
     ],
-    "triangles": 7116,
-    "lodTriangles": 1564,
-    "bytes": 1760376,
-    "lodBytes": 161508,
+    "triangles": 6796,
+    "lodTriangles": 1494,
+    "bytes": 1371188,
+    "lodBytes": 131956,
     "description": "a boulder",
     "anchors": {
       "origin": [
@@ -5566,18 +6688,18 @@
     "file": "mr_cross.glb",
     "lod": "mr_cross_lod.glb",
     "size": [
-      1.186,
+      1.037,
       1.828,
       0.705
     ],
-    "triangles": 1200,
-    "lodTriangles": 264,
-    "bytes": 1883632,
-    "lodBytes": 151316,
+    "triangles": 560,
+    "lodTriangles": 122,
+    "bytes": 1486112,
+    "lodBytes": 118728,
     "description": "a wayside cross",
     "anchors": {
       "origin": [
-        0.0041,
+        -0.0705,
         0.0718,
         0.0042
       ]
@@ -5658,10 +6780,10 @@
       7.671,
       7.523
     ],
-    "triangles": 9320,
-    "lodTriangles": 2050,
-    "bytes": 2973276,
-    "lodBytes": 341712,
+    "triangles": 8680,
+    "lodTriangles": 1908,
+    "bytes": 2576916,
+    "lodBytes": 304304,
     "description": "Thornhold's gate",
     "anchors": {
       "origin": [
@@ -5676,20 +6798,20 @@
     "file": "mr_grave.glb",
     "lod": "mr_grave_lod.glb",
     "size": [
-      0.968,
-      1.246,
-      0.447
+      0.761,
+      1.231,
+      0.283
     ],
-    "triangles": 880,
-    "lodTriangles": 192,
-    "bytes": 1878228,
-    "lodBytes": 149556,
+    "triangles": 240,
+    "lodTriangles": 52,
+    "bytes": 1480824,
+    "lodBytes": 117760,
     "description": "a gravestone",
     "anchors": {
       "origin": [
-        0.0423,
+        0.042,
         0.2532,
-        -0.0414
+        0.0409
       ]
     },
     "_none": 0
@@ -5698,20 +6820,20 @@
     "file": "mr_grave_b.glb",
     "lod": "mr_grave_b_lod.glb",
     "size": [
-      1.056,
+      0.857,
       1.624,
-      0.537
+      0.325
     ],
-    "triangles": 1040,
-    "lodTriangles": 228,
-    "bytes": 1880392,
-    "lodBytes": 150184,
+    "triangles": 400,
+    "lodTriangles": 88,
+    "bytes": 1483492,
+    "lodBytes": 118148,
     "description": "a gravestone",
     "anchors": {
       "origin": [
-        -0.0184,
+        -0.0461,
         0.2496,
-        -0.0444
+        0.0619
       ]
     },
     "_none": 0
@@ -5724,10 +6846,10 @@
       3.12,
       1.2
     ],
-    "triangles": 2954,
-    "lodTriangles": 649,
-    "bytes": 1939504,
-    "lodBytes": 171840,
+    "triangles": 2314,
+    "lodTriangles": 509,
+    "bytes": 1542988,
+    "lodBytes": 139872,
     "description": "a stone warden",
     "anchors": {
       "origin": [
@@ -5746,10 +6868,10 @@
       5.581,
       7.461
     ],
-    "triangles": 29512,
-    "lodTriangles": 6492,
-    "bytes": 4649432,
-    "lodBytes": 734296,
+    "triangles": 28840,
+    "lodTriangles": 6344,
+    "bytes": 4185004,
+    "lodBytes": 693780,
     "description": "a house without a roof",
     "anchors": {
       "origin": [
@@ -5766,18 +6888,18 @@
     "size": [
       9.63,
       5.554,
-      7.478
+      7.487
     ],
-    "triangles": 29776,
-    "lodTriangles": 6550,
-    "bytes": 4665684,
-    "lodBytes": 738748,
+    "triangles": 27564,
+    "lodTriangles": 6064,
+    "bytes": 4111712,
+    "lodBytes": 672084,
     "description": "a house without a roof",
     "anchors": {
       "origin": [
         0.8133,
         0.0914,
-        -0.0608
+        -0.0564
       ]
     },
     "_none": 0
@@ -5787,13 +6909,13 @@
     "lod": "mr_nave_lod.glb",
     "size": [
       7.72,
-      9.056,
+      8.722,
       4.162
     ],
-    "triangles": 9832,
-    "lodTriangles": 2163,
-    "bytes": 2252060,
-    "lodBytes": 286076,
+    "triangles": 8620,
+    "lodTriangles": 1895,
+    "bytes": 1822592,
+    "lodBytes": 238848,
     "description": "a bay of the abbey nave",
     "anchors": {
       "origin": [
@@ -5809,13 +6931,13 @@
     "lod": "mr_nave_b_lod.glb",
     "size": [
       7.64,
-      4.773,
+      5.226,
       4.127
     ],
-    "triangles": 5348,
-    "lodTriangles": 1176,
-    "bytes": 2007856,
-    "lodBytes": 210980,
+    "triangles": 4664,
+    "lodTriangles": 1026,
+    "bytes": 1609204,
+    "lodBytes": 174080,
     "description": "a bay of the abbey nave",
     "anchors": {
       "origin": [
@@ -5924,7 +7046,7 @@
     ],
     "triangles": 3000,
     "lodTriangles": 660,
-    "bytes": 2014540,
+    "bytes": 2014300,
     "lodBytes": 165036,
     "description": "the postern from inside",
     "anchors": {
@@ -6010,10 +7132,10 @@
       9.161,
       9.429
     ],
-    "triangles": 22240,
-    "lodTriangles": 4892,
-    "bytes": 3380280,
-    "lodBytes": 539364,
+    "triangles": 21280,
+    "lodTriangles": 4680,
+    "bytes": 2922064,
+    "lodBytes": 494284,
     "description": "a broken tower",
     "anchors": {
       "origin": [
@@ -6032,10 +7154,10 @@
       5.577,
       9.63
     ],
-    "triangles": 14716,
-    "lodTriangles": 3236,
-    "bytes": 2940692,
-    "lodBytes": 409908,
+    "triangles": 13756,
+    "lodTriangles": 3026,
+    "bytes": 2482908,
+    "lodBytes": 365220,
     "description": "a broken tower",
     "anchors": {
       "origin": [

@@ -629,6 +629,23 @@ export const FRONTS_GLB={
   },
   "tris": 16520
  },
+ "bc_pierramp": {
+  "url": "assets/models/fronts/bc_pierramp.glb",
+  "lod": "assets/models/fronts/bc_pierramp_lod.glb",
+  "size": [
+   14.05,
+   8.335,
+   30.066
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 41840
+ },
  "bc_prail": {
   "url": "assets/models/fronts/bc_prail.glb",
   "lod": "assets/models/fronts/bc_prail_lod.glb",
@@ -1325,6 +1342,108 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 316
+ },
+ "cd_curtain": {
+  "url": "assets/models/fronts/cd_curtain.glb",
+  "lod": "assets/models/fronts/cd_curtain_lod.glb",
+  "size": [
+   8.2,
+   16.87,
+   5.1
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1.5,
+    -0.85
+   ]
+  },
+  "tris": 3718
+ },
+ "cd_donjon": {
+  "url": "assets/models/fronts/cd_donjon.glb",
+  "lod": "assets/models/fronts/cd_donjon_lod.glb",
+  "size": [
+   17.866,
+   91.3,
+   17.866
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1.5,
+    0
+   ]
+  },
+  "tris": 56898
+ },
+ "cd_gate": {
+  "url": "assets/models/fronts/cd_gate.glb",
+  "lod": "assets/models/fronts/cd_gate_lod.glb",
+  "size": [
+   26.36,
+   40.295,
+   9.96
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1.5,
+    -1
+   ]
+  },
+  "tris": 45379
+ },
+ "cd_keep": {
+  "url": "assets/models/fronts/cd_keep.glb",
+  "lod": "assets/models/fronts/cd_keep_lod.glb",
+  "size": [
+   43.668,
+   40.5,
+   36.084
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    14.792
+   ]
+  },
+  "tris": 90240
+ },
+ "cd_tower": {
+  "url": "assets/models/fronts/cd_tower.glb",
+  "lod": "assets/models/fronts/cd_tower_lod.glb",
+  "size": [
+   15.8,
+   46.66,
+   15.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1.5,
+    0
+   ]
+  },
+  "tris": 24616
+ },
+ "cd_tower_s": {
+  "url": "assets/models/fronts/cd_tower_s.glb",
+  "lod": "assets/models/fronts/cd_tower_s_lod.glb",
+  "size": [
+   11.2,
+   36.325,
+   11.2
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1.5,
+    0
+   ]
+  },
+  "tris": 17344
  },
  "chassis": {
   "url": "assets/models/fronts/chassis.glb",
@@ -2567,6 +2686,635 @@ export const FRONTS_GLB={
   },
   "tris": 345564
  },
+ "hw_arm": {
+  "url": "assets/models/fronts/hw_arm.glb",
+  "lod": "assets/models/fronts/hw_arm_lod.glb",
+  "size": [
+   0.184,
+   0.175,
+   0.153
+  ],
+  "anchors": {
+   "origin": [
+    -0.3759,
+    -1.301,
+    0.1576
+   ]
+  },
+  "tris": 5168
+ },
+ "hw_axe": {
+  "url": "assets/models/fronts/hw_axe.glb",
+  "lod": "assets/models/fronts/hw_axe_lod.glb",
+  "size": [
+   0.044,
+   0.84,
+   0.254
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.24,
+    -0.051
+   ]
+  },
+  "tris": 404
+ },
+ "hw_bellhammer": {
+  "url": "assets/models/fronts/hw_bellhammer.glb",
+  "lod": "assets/models/fronts/hw_bellhammer_lod.glb",
+  "size": [
+   0.3,
+   1.72,
+   0.308
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.75,
+    0.0112
+   ]
+  },
+  "tris": 2984
+ },
+ "hw_bellhelm": {
+  "url": "assets/models/fronts/hw_bellhelm.glb",
+  "lod": "assets/models/fronts/hw_bellhelm_lod.glb",
+  "size": [
+   0.41,
+   0.389,
+   0.412
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.4423,
+    0.1048
+   ]
+  },
+  "tris": 2850
+ },
+ "hw_belt": {
+  "url": "assets/models/fronts/hw_belt.glb",
+  "lod": "assets/models/fronts/hw_belt_lod.glb",
+  "size": [
+   0.439,
+   0.041,
+   0.468
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.0304,
+    0.1274
+   ]
+  },
+  "tris": 160
+ },
+ "hw_cape": {
+  "url": "assets/models/fronts/hw_cape.glb",
+  "lod": "assets/models/fronts/hw_cape_lod.glb",
+  "size": [
+   0.744,
+   1.242,
+   0.189
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -0.2089,
+    0.3582
+   ]
+  },
+  "tris": 96
+ },
+ "hw_chest": {
+  "url": "assets/models/fronts/hw_chest.glb",
+  "lod": "assets/models/fronts/hw_chest_lod.glb",
+  "size": [
+   0.431,
+   0.469,
+   0.373
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.0508,
+    0.1187
+   ]
+  },
+  "tris": 9088
+ },
+ "hw_cuisse": {
+  "url": "assets/models/fronts/hw_cuisse.glb",
+  "lod": "assets/models/fronts/hw_cuisse_lod.glb",
+  "size": [
+   0.238,
+   0.317,
+   0.236
+  ],
+  "anchors": {
+   "origin": [
+    -0.1115,
+    -0.56,
+    0.1293
+   ]
+  },
+  "tris": 1664
+ },
+ "hw_fauld": {
+  "url": "assets/models/fronts/hw_fauld.glb",
+  "lod": "assets/models/fronts/hw_fauld_lod.glb",
+  "size": [
+   0.479,
+   0.293,
+   0.396
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -0.765,
+    0.137
+   ]
+  },
+  "tris": 6760
+ },
+ "hw_flask": {
+  "url": "assets/models/fronts/hw_flask.glb",
+  "lod": "assets/models/fronts/hw_flask_lod.glb",
+  "size": [
+   0.082,
+   0.13,
+   0.082
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 520
+ },
+ "hw_gauntlet": {
+  "url": "assets/models/fronts/hw_gauntlet.glb",
+  "lod": "assets/models/fronts/hw_gauntlet_lod.glb",
+  "size": [
+   0.226,
+   0.134,
+   0.172
+  ],
+  "anchors": {
+   "origin": [
+    -0.6641,
+    -1.327,
+    0.0659
+   ]
+  },
+  "tris": 5836
+ },
+ "hw_glove": {
+  "url": "assets/models/fronts/hw_glove.glb",
+  "lod": "assets/models/fronts/hw_glove_lod.glb",
+  "size": [
+   0.164,
+   0.101,
+   0.111
+  ],
+  "anchors": {
+   "origin": [
+    -0.6941,
+    -1.346,
+    0.0403
+   ]
+  },
+  "tris": 2668
+ },
+ "hw_greatsword": {
+  "url": "assets/models/fronts/hw_greatsword.glb",
+  "lod": "assets/models/fronts/hw_greatsword_lod.glb",
+  "size": [
+   0.039,
+   1.701,
+   0.34
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.301,
+    0
+   ]
+  },
+  "tris": 6260
+ },
+ "hw_greave": {
+  "url": "assets/models/fronts/hw_greave.glb",
+  "lod": "assets/models/fronts/hw_greave_lod.glb",
+  "size": [
+   0.234,
+   0.499,
+   0.254
+  ],
+  "anchors": {
+   "origin": [
+    -0.1783,
+    -0.085,
+    0.1247
+   ]
+  },
+  "tris": 6000
+ },
+ "hw_heater": {
+  "url": "assets/models/fronts/hw_heater.glb",
+  "lod": "assets/models/fronts/hw_heater_lod.glb",
+  "size": [
+   0.517,
+   0.586,
+   0.131
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.2779,
+    -0.0048
+   ]
+  },
+  "tris": 2180
+ },
+ "hw_helm_ash": {
+  "url": "assets/models/fronts/hw_helm_ash.glb",
+  "lod": "assets/models/fronts/hw_helm_ash_lod.glb",
+  "size": [
+   0.461,
+   0.372,
+   0.339
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.543,
+    0.0767
+   ]
+  },
+  "tris": 9448
+ },
+ "hw_helm_bell": {
+  "url": "assets/models/fronts/hw_helm_bell.glb",
+  "lod": "assets/models/fronts/hw_helm_bell_lod.glb",
+  "size": [
+   0.268,
+   0.411,
+   0.339
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.543,
+    0.0767
+   ]
+  },
+  "tris": 14584
+ },
+ "hw_helm_cross": {
+  "url": "assets/models/fronts/hw_helm_cross.glb",
+  "lod": "assets/models/fronts/hw_helm_cross_lod.glb",
+  "size": [
+   0.222,
+   0.274,
+   0.261
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.543,
+    0.1042
+   ]
+  },
+  "tris": 4368
+ },
+ "hw_helm_crown": {
+  "url": "assets/models/fronts/hw_helm_crown.glb",
+  "lod": "assets/models/fronts/hw_helm_crown_lod.glb",
+  "size": [
+   0.268,
+   0.297,
+   0.356
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.543,
+    0.0857
+   ]
+  },
+  "tris": 11280
+ },
+ "hw_helm_iron": {
+  "url": "assets/models/fronts/hw_helm_iron.glb",
+  "lod": "assets/models/fronts/hw_helm_iron_lod.glb",
+  "size": [
+   0.268,
+   0.31,
+   0.339
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.543,
+    0.0767
+   ]
+  },
+  "tris": 14424
+ },
+ "hw_hood": {
+  "url": "assets/models/fronts/hw_hood.glb",
+  "lod": "assets/models/fronts/hw_hood_lod.glb",
+  "size": [
+   0.546,
+   0.543,
+   0.398
+  ],
+  "anchors": {
+   "origin": [
+    -0.0004,
+    -1.3359,
+    0.1367
+   ]
+  },
+  "tris": 1468
+ },
+ "hw_kite": {
+  "url": "assets/models/fronts/hw_kite.glb",
+  "lod": "assets/models/fronts/hw_kite_lod.glb",
+  "size": [
+   0.607,
+   0.956,
+   0.131
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.5275,
+    -0.0048
+   ]
+  },
+  "tris": 2468
+ },
+ "hw_longsword": {
+  "url": "assets/models/fronts/hw_longsword.glb",
+  "lod": "assets/models/fronts/hw_longsword_lod.glb",
+  "size": [
+   0.034,
+   1.121,
+   0.231
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.131,
+    0
+   ]
+  },
+  "tris": 4148
+ },
+ "hw_maul": {
+  "url": "assets/models/fronts/hw_maul.glb",
+  "lod": "assets/models/fronts/hw_maul_lod.glb",
+  "size": [
+   0.184,
+   1.205,
+   0.358
+  ],
+  "anchors": {
+   "origin": [
+    -0.0009,
+    0.5,
+    -0.004
+   ]
+  },
+  "tris": 324
+ },
+ "hw_round": {
+  "url": "assets/models/fronts/hw_round.glb",
+  "lod": "assets/models/fronts/hw_round_lod.glb",
+  "size": [
+   0.632,
+   0.632,
+   0.19
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.316,
+    -0.0341
+   ]
+  },
+  "tris": 1508
+ },
+ "hw_rusted": {
+  "url": "assets/models/fronts/hw_rusted.glb",
+  "lod": "assets/models/fronts/hw_rusted_lod.glb",
+  "size": [
+   0.04,
+   0.915,
+   0.19
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.115,
+    0
+   ]
+  },
+  "tris": 1028
+ },
+ "hw_sabaton": {
+  "url": "assets/models/fronts/hw_sabaton.glb",
+  "lod": "assets/models/fronts/hw_sabaton_lod.glb",
+  "size": [
+   0.137,
+   0.102,
+   0.275
+  ],
+  "anchors": {
+   "origin": [
+    -0.234,
+    0.166,
+    0.0737
+   ]
+  },
+  "tris": 4608
+ },
+ "hw_skirtb": {
+  "url": "assets/models/fronts/hw_skirtb.glb",
+  "lod": "assets/models/fronts/hw_skirtb_lod.glb",
+  "size": [
+   0.547,
+   0.451,
+   0.13
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -0.5997,
+    0.3376
+   ]
+  },
+  "tris": 1396
+ },
+ "hw_skirtf": {
+  "url": "assets/models/fronts/hw_skirtf.glb",
+  "lod": "assets/models/fronts/hw_skirtf_lod.glb",
+  "size": [
+   0.547,
+   0.451,
+   0.143
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -0.5997,
+    -0.0976
+   ]
+  },
+  "tris": 1396
+ },
+ "hw_spaulder": {
+  "url": "assets/models/fronts/hw_spaulder.glb",
+  "lod": "assets/models/fronts/hw_spaulder_lod.glb",
+  "size": [
+   0.2,
+   0.234,
+   0.228
+  ],
+  "anchors": {
+   "origin": [
+    -0.2016,
+    -1.2373,
+    0.1501
+   ]
+  },
+  "tris": 12768
+ },
+ "hw_spear": {
+  "url": "assets/models/fronts/hw_spear.glb",
+  "lod": "assets/models/fronts/hw_spear_lod.glb",
+  "size": [
+   0.039,
+   2.47,
+   0.14
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1.06,
+    0
+   ]
+  },
+  "tris": 1222
+ },
+ "hw_staff": {
+  "url": "assets/models/fronts/hw_staff.glb",
+  "lod": "assets/models/fronts/hw_staff_lod.glb",
+  "size": [
+   0.079,
+   2.056,
+   0.218
+  ],
+  "anchors": {
+   "origin": [
+    -0.008,
+    0.9504,
+    -0.0802
+   ]
+  },
+  "tris": 471
+ },
+ "hw_tabard": {
+  "url": "assets/models/fronts/hw_tabard.glb",
+  "lod": "assets/models/fronts/hw_tabard_lod.glb",
+  "size": [
+   0.407,
+   0.421,
+   0.447
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.0508,
+    0.1178
+   ]
+  },
+  "tris": 3408
+ },
+ "hw_tasset": {
+  "url": "assets/models/fronts/hw_tasset.glb",
+  "lod": "assets/models/fronts/hw_tasset_lod.glb",
+  "size": [
+   0.187,
+   0.24,
+   0.061
+  ],
+  "anchors": {
+   "origin": [
+    -0.1143,
+    -0.6303,
+    -0.0922
+   ]
+  },
+  "tris": 1472
+ },
+ "hw_thorncrown": {
+  "url": "assets/models/fronts/hw_thorncrown.glb",
+  "lod": "assets/models/fronts/hw_thorncrown_lod.glb",
+  "size": [
+   0.271,
+   0.263,
+   0.312
+  ],
+  "anchors": {
+   "origin": [
+    -0.0007,
+    -1.6871,
+    0.1057
+   ]
+  },
+  "tris": 1568
+ },
+ "hw_tower": {
+  "url": "assets/models/fronts/hw_tower.glb",
+  "lod": "assets/models/fronts/hw_tower_lod.glb",
+  "size": [
+   0.646,
+   1.127,
+   0.131
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.5582,
+    -0.0048
+   ]
+  },
+  "tris": 2180
+ },
+ "hw_vambrace": {
+  "url": "assets/models/fronts/hw_vambrace.glb",
+  "lod": "assets/models/fronts/hw_vambrace_lod.glb",
+  "size": [
+   0.255,
+   0.115,
+   0.196
+  ],
+  "anchors": {
+   "origin": [
+    -0.5394,
+    -1.3286,
+    0.1011
+   ]
+  },
+  "tris": 1664
+ },
  "jackie_deck1": {
   "url": "assets/models/fronts/jackie_deck1.glb",
   "lod": "assets/models/fronts/jackie_deck1_lod.glb",
@@ -3382,6 +4130,652 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 68772
+ },
+ "mr_altar": {
+  "url": "assets/models/fronts/mr_altar.glb",
+  "lod": "assets/models/fronts/mr_altar_lod.glb",
+  "size": [
+   4.6,
+   1.63,
+   2.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1764
+ },
+ "mr_apse": {
+  "url": "assets/models/fronts/mr_apse.glb",
+  "lod": "assets/models/fronts/mr_apse_lod.glb",
+  "size": [
+   20.266,
+   12.096,
+   10.883
+  ],
+  "anchors": {
+   "origin": [
+    -0.8509,
+    0.2324,
+    -2.1414
+   ]
+  },
+  "tris": 31060
+ },
+ "mr_bell": {
+  "url": "assets/models/fronts/mr_bell.glb",
+  "lod": "assets/models/fronts/mr_bell_lod.glb",
+  "size": [
+   4.241,
+   3.232,
+   4.69
+  ],
+  "anchors": {
+   "origin": [
+    -0.0489,
+    0.1715,
+    0.1956
+   ]
+  },
+  "tris": 3554
+ },
+ "mr_belltree": {
+  "url": "assets/models/fronts/mr_belltree.glb",
+  "lod": "assets/models/fronts/mr_belltree_lod.glb",
+  "size": [
+   9.391,
+   9.489,
+   7.524
+  ],
+  "anchors": {
+   "origin": [
+    -0.441,
+    0.1864,
+    -0.2732
+   ]
+  },
+  "tris": 8931
+ },
+ "mr_blocks": {
+  "url": "assets/models/fronts/mr_blocks.glb",
+  "lod": "assets/models/fronts/mr_blocks_lod.glb",
+  "size": [
+   3.544,
+   1.358,
+   2.256
+  ],
+  "anchors": {
+   "origin": [
+    -0.2705,
+    0.0306,
+    -0.5225
+   ]
+  },
+  "tris": 660
+ },
+ "mr_boulder": {
+  "url": "assets/models/fronts/mr_boulder.glb",
+  "lod": "assets/models/fronts/mr_boulder_lod.glb",
+  "size": [
+   3.636,
+   1.704,
+   2.934
+  ],
+  "anchors": {
+   "origin": [
+    -0.2562,
+    0.375,
+    -0.1593
+   ]
+  },
+  "tris": 6796
+ },
+ "mr_boulder_b": {
+  "url": "assets/models/fronts/mr_boulder_b.glb",
+  "lod": "assets/models/fronts/mr_boulder_b_lod.glb",
+  "size": [
+   2.673,
+   2.39,
+   2.577
+  ],
+  "anchors": {
+   "origin": [
+    -0.1755,
+    0.6,
+    0.089
+   ]
+  },
+  "tris": 6796
+ },
+ "mr_brazier": {
+  "url": "assets/models/fronts/mr_brazier.glb",
+  "lod": "assets/models/fronts/mr_brazier_lod.glb",
+  "size": [
+   1.355,
+   1.66,
+   1.441
+  ],
+  "anchors": {
+   "origin": [
+    0.1029,
+    0.0935,
+    0.0306
+   ]
+  },
+  "tris": 7024
+ },
+ "mr_brazier_fire": {
+  "url": "assets/models/fronts/mr_brazier_fire.glb",
+  "lod": "assets/models/fronts/mr_brazier_fire_lod.glb",
+  "size": [
+   0.575,
+   0.945,
+   0.846
+  ],
+  "anchors": {
+   "origin": [
+    0.0084,
+    -1.08,
+    -0.0773
+   ]
+  },
+  "tris": 2688
+ },
+ "mr_cart": {
+  "url": "assets/models/fronts/mr_cart.glb",
+  "lod": "assets/models/fronts/mr_cart_lod.glb",
+  "size": [
+   2.632,
+   1.457,
+   4.925
+  ],
+  "anchors": {
+   "origin": [
+    0.3662,
+    0.0609,
+    -0.4372
+   ]
+  },
+  "tris": 3008
+ },
+ "mr_cliff": {
+  "url": "assets/models/fronts/mr_cliff.glb",
+  "lod": "assets/models/fronts/mr_cliff_lod.glb",
+  "size": [
+   11.6,
+   9.885,
+   7.786
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.4331,
+    1.6484
+   ]
+  },
+  "tris": 6608
+ },
+ "mr_crane": {
+  "url": "assets/models/fronts/mr_crane.glb",
+  "lod": "assets/models/fronts/mr_crane_lod.glb",
+  "size": [
+   3.6,
+   6.904,
+   6.872
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    -1.6362
+   ]
+  },
+  "tris": 2900
+ },
+ "mr_cross": {
+  "url": "assets/models/fronts/mr_cross.glb",
+  "lod": "assets/models/fronts/mr_cross_lod.glb",
+  "size": [
+   1.037,
+   1.828,
+   0.705
+  ],
+  "anchors": {
+   "origin": [
+    -0.0705,
+    0.0718,
+    0.0042
+   ]
+  },
+  "tris": 560
+ },
+ "mr_deadtree": {
+  "url": "assets/models/fronts/mr_deadtree.glb",
+  "lod": "assets/models/fronts/mr_deadtree_lod.glb",
+  "size": [
+   8.304,
+   7.958,
+   4.35
+  ],
+  "anchors": {
+   "origin": [
+    0.9377,
+    0.1992,
+    0.3654
+   ]
+  },
+  "tris": 4203
+ },
+ "mr_fence": {
+  "url": "assets/models/fronts/mr_fence.glb",
+  "lod": "assets/models/fronts/mr_fence_lod.glb",
+  "size": [
+   5.24,
+   1.357,
+   0.313
+  ],
+  "anchors": {
+   "origin": [
+    -0.0193,
+    0.1056,
+    0.0141
+   ]
+  },
+  "tris": 352
+ },
+ "mr_forge": {
+  "url": "assets/models/fronts/mr_forge.glb",
+  "lod": "assets/models/fronts/mr_forge_lod.glb",
+  "size": [
+   3.045,
+   1.967,
+   1.478
+  ],
+  "anchors": {
+   "origin": [
+    -0.1275,
+    0.0255,
+    -0.0612
+   ]
+  },
+  "tris": 3892
+ },
+ "mr_gate": {
+  "url": "assets/models/fronts/mr_gate.glb",
+  "lod": "assets/models/fronts/mr_gate_lod.glb",
+  "size": [
+   12.7,
+   7.671,
+   7.523
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.2484,
+    0.7227
+   ]
+  },
+  "tris": 8680
+ },
+ "mr_grave": {
+  "url": "assets/models/fronts/mr_grave.glb",
+  "lod": "assets/models/fronts/mr_grave_lod.glb",
+  "size": [
+   0.761,
+   1.231,
+   0.283
+  ],
+  "anchors": {
+   "origin": [
+    0.042,
+    0.2532,
+    0.0409
+   ]
+  },
+  "tris": 240
+ },
+ "mr_grave_b": {
+  "url": "assets/models/fronts/mr_grave_b.glb",
+  "lod": "assets/models/fronts/mr_grave_b_lod.glb",
+  "size": [
+   0.857,
+   1.624,
+   0.325
+  ],
+  "anchors": {
+   "origin": [
+    -0.0461,
+    0.2496,
+    0.0619
+   ]
+  },
+  "tris": 400
+ },
+ "mr_guard": {
+  "url": "assets/models/fronts/mr_guard.glb",
+  "lod": "assets/models/fronts/mr_guard_lod.glb",
+  "size": [
+   1.2,
+   3.12,
+   1.2
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2314
+ },
+ "mr_house": {
+  "url": "assets/models/fronts/mr_house.glb",
+  "lod": "assets/models/fronts/mr_house_lod.glb",
+  "size": [
+   9.56,
+   5.581,
+   7.461
+  ],
+  "anchors": {
+   "origin": [
+    0.7766,
+    0.1179,
+    -0.0693
+   ]
+  },
+  "tris": 28840
+ },
+ "mr_house2": {
+  "url": "assets/models/fronts/mr_house2.glb",
+  "lod": "assets/models/fronts/mr_house2_lod.glb",
+  "size": [
+   9.63,
+   5.554,
+   7.487
+  ],
+  "anchors": {
+   "origin": [
+    0.8133,
+    0.0914,
+    -0.0564
+   ]
+  },
+  "tris": 27564
+ },
+ "mr_nave": {
+  "url": "assets/models/fronts/mr_nave.glb",
+  "lod": "assets/models/fronts/mr_nave_lod.glb",
+  "size": [
+   7.72,
+   8.722,
+   4.162
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.1713,
+    -0.0809
+   ]
+  },
+  "tris": 8620
+ },
+ "mr_nave_b": {
+  "url": "assets/models/fronts/mr_nave_b.glb",
+  "lod": "assets/models/fronts/mr_nave_b_lod.glb",
+  "size": [
+   7.64,
+   5.226,
+   4.127
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.2374,
+    -0.0633
+   ]
+  },
+  "tris": 4664
+ },
+ "mr_oreheap": {
+  "url": "assets/models/fronts/mr_oreheap.glb",
+  "lod": "assets/models/fronts/mr_oreheap_lod.glb",
+  "size": [
+   1.002,
+   0.366,
+   0.872
+  ],
+  "anchors": {
+   "origin": [
+    -0.0361,
+    -0.0212,
+    0.0181
+   ]
+  },
+  "tris": 4480
+ },
+ "mr_pit": {
+  "url": "assets/models/fronts/mr_pit.glb",
+  "lod": "assets/models/fronts/mr_pit_lod.glb",
+  "size": [
+   41.616,
+   6.404,
+   28.787
+  ],
+  "anchors": {
+   "origin": [
+    6.4306,
+    0.2742,
+    -0.0027
+   ]
+  },
+  "tris": 97800
+ },
+ "mr_postern": {
+  "url": "assets/models/fronts/mr_postern.glb",
+  "lod": "assets/models/fronts/mr_postern_lod.glb",
+  "size": [
+   26.2,
+   12.55,
+   3.05
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    -0.675
+   ]
+  },
+  "tris": 3622
+ },
+ "mr_rubble": {
+  "url": "assets/models/fronts/mr_rubble.glb",
+  "lod": "assets/models/fronts/mr_rubble_lod.glb",
+  "size": [
+   3.51,
+   1.329,
+   2.832
+  ],
+  "anchors": {
+   "origin": [
+    -0.1492,
+    0.2164,
+    -0.1559
+   ]
+  },
+  "tris": 2008
+ },
+ "mr_sally": {
+  "url": "assets/models/fronts/mr_sally.glb",
+  "lod": "assets/models/fronts/mr_sally_lod.glb",
+  "size": [
+   3.32,
+   4.161,
+   1.22
+  ],
+  "anchors": {
+   "origin": [
+    0.21,
+    0,
+    -0.44
+   ]
+  },
+  "tris": 3000
+ },
+ "mr_satchel": {
+  "url": "assets/models/fronts/mr_satchel.glb",
+  "lod": "assets/models/fronts/mr_satchel_lod.glb",
+  "size": [
+   0.753,
+   0.479,
+   0.527
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.1054,
+    0.1626
+   ]
+  },
+  "tris": 5860
+ },
+ "mr_thorns": {
+  "url": "assets/models/fronts/mr_thorns.glb",
+  "lod": "assets/models/fronts/mr_thorns_lod.glb",
+  "size": [
+   6.783,
+   6.937,
+   9.439
+  ],
+  "anchors": {
+   "origin": [
+    0.0149,
+    1.9995,
+    0.7016
+   ]
+  },
+  "tris": 3510
+ },
+ "mr_throne": {
+  "url": "assets/models/fronts/mr_throne.glb",
+  "lod": "assets/models/fronts/mr_throne_lod.glb",
+  "size": [
+   10.591,
+   6.353,
+   10.709
+  ],
+  "anchors": {
+   "origin": [
+    -0.3105,
+    0.3767,
+    0.7352
+   ]
+  },
+  "tris": 4412
+ },
+ "mr_tower": {
+  "url": "assets/models/fronts/mr_tower.glb",
+  "lod": "assets/models/fronts/mr_tower_lod.glb",
+  "size": [
+   7.96,
+   9.161,
+   9.429
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.1797,
+    -0.7347
+   ]
+  },
+  "tris": 21280
+ },
+ "mr_tower_b": {
+  "url": "assets/models/fronts/mr_tower_b.glb",
+  "lod": "assets/models/fronts/mr_tower_b_lod.glb",
+  "size": [
+   7.96,
+   5.577,
+   9.63
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.2504,
+    -0.8348
+   ]
+  },
+  "tris": 13756
+ },
+ "mr_wall": {
+  "url": "assets/models/fronts/mr_wall.glb",
+  "lod": "assets/models/fronts/mr_wall_lod.glb",
+  "size": [
+   6.36,
+   5.14,
+   4.27
+  ],
+  "anchors": {
+   "origin": [
+    0.0023,
+    0.2038,
+    -0.0979
+   ]
+  },
+  "tris": 5588
+ },
+ "mr_wall_b": {
+  "url": "assets/models/fronts/mr_wall_b.glb",
+  "lod": "assets/models/fronts/mr_wall_b_lod.glb",
+  "size": [
+   6.368,
+   4.131,
+   4.101
+  ],
+  "anchors": {
+   "origin": [
+    -0.0134,
+    0.2442,
+    -0.2704
+   ]
+  },
+  "tris": 3784
+ },
+ "mr_wall_low": {
+  "url": "assets/models/fronts/mr_wall_low.glb",
+  "lod": "assets/models/fronts/mr_wall_low_lod.glb",
+  "size": [
+   5.228,
+   1.403,
+   2.798
+  ],
+  "anchors": {
+   "origin": [
+    0.003,
+    0.0491,
+    -0.0808
+   ]
+  },
+  "tris": 2552
+ },
+ "mr_well": {
+  "url": "assets/models/fronts/mr_well.glb",
+  "lod": "assets/models/fronts/mr_well_lod.glb",
+  "size": [
+   2.368,
+   2.322,
+   2.374
+  ],
+  "anchors": {
+   "origin": [
+    0.0017,
+    0.0209,
+    -0.0016
+   ]
+  },
+  "tris": 2934
  },
  "papi": {
   "url": "assets/models/fronts/papi.glb",

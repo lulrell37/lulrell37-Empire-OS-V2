@@ -1,6 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
+import {unturn} from './contact.js';
 import {shareTextures} from './matCache.js';
 import * as THREE from 'three';
 import {gltfLoader} from './gltf.js';
@@ -108,7 +109,7 @@ export class RiggedBody{
   // what the mouth says (face.js): the words of a line, or a real voice while it plays
   say(text){this.face.say(text);}
   voice(on,level){this.face.voice(on,level);}
-  _tick0(m,dt){if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
+  _tick0(m,dt){unturn(m);if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
     const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
     const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
     m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)));   // arms hang and swing against the legs

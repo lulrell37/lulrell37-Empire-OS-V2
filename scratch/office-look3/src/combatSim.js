@@ -29,17 +29,35 @@ export const MOVES={
   spin:{seq:[['Sword_Heavy_D',2.33,.95]],hit:[.9,1.5],dmg:1.6,poise:45,go:1.8,arc:3.2,open:2.6,heavy:1},
   lunge:{seq:[['Sword_Dash',1.57,.85]],hit:[.72,1.14],dmg:1.4,poise:30,go:4.4,arc:.7,open:2.2},
   bolt:{seq:[['Spell_Simple_Enter',.53,.55],['Spell_Simple_Shoot',.5,.8]],shoot:1.12,dmg:1.1,poise:14,open:2.1},
-  claw:{seq:[['Zombie_Scratch',1.8,1.25]],hit:[.55,1.0],dmg:.9,poise:14,go:1.0,arc:1.2,open:1.8}};
+  claw:{seq:[['Zombie_Scratch',1.8,1.25]],hit:[.55,1.0],dmg:.9,poise:14,go:1.0,arc:1.2,open:1.8},
+  // bare hands (Gotham, gothamSim.js): jab, cross, a low hook, the uppercut; a kick and a knee. Times are where the fist or foot is furthest out in the clip
+  p1:{seq:[['Punch_Jab',.87,1.35]],hit:[.09,.22],dmg:.8,poise:11,sp:8,go:.5,arc:1.1,next:'p2',open:.32},
+  p2:{seq:[['Punch_Cross',1.0,1.3]],hit:[.14,.28],dmg:1,poise:15,sp:9,go:.5,arc:1.1,next:'p3',open:.42},
+  p3:{seq:[['Melee_Hook',.47],['Melee_Hook_Rec',.6,1.3]],hit:[.18,.36],dmg:1.4,poise:26,sp:12,go:.7,arc:1.4,next:'p4',open:.56},
+  p4:{seq:[['Melee_Uppercut',1.07,1.15]],hit:[.26,.56],dmg:1.9,poise:44,sp:14,go:.6,arc:1.1,next:'p1',open:.76},
+  k1:{seq:[['Kick',1.1,1.15]],hit:[.36,.56],dmg:1.9,poise:42,sp:19,go:.7,arc:1.0,next:'k2',open:.74,heavy:1},
+  k2:{seq:[['Melee_Knee',.87],['Melee_Knee_Rec',.23]],hit:[.42,.64],dmg:2.1,poise:46,sp:20,go:.8,arc:1.0,next:'k1',open:.78,heavy:1},
+  pdash:{seq:[['Kick',1.1,1.1]],hit:[.38,.6],dmg:1.8,poise:40,sp:18,go:2.8,arc:1.0,open:.8},
+  pcrit:{seq:[['Melee_Combo',2.27,1.35]],hit:[.72,1.0],dmg:3.6,poise:90,sp:0,go:.5,arc:1.6,open:1.5,crit:1,safe:[0,1.6]},
+  throw:{seq:[['OverhandThrow',1.33,1.7]],sp:6,fp:11,shoot:.24,open:.5},
+  // and theirs
+  b1:{seq:[['Punch_Cross',1.0,.62]],hit:[.34,.52],dmg:.9,poise:13,go:.8,arc:1.0,open:1.25},
+  b2:{seq:[['Melee_Hook',.47,.6],['Melee_Hook_Rec',.6]],hit:[.34,.62],dmg:1.15,poise:20,go:.9,arc:1.25,open:1.35},
+  bk:{seq:[['Kick',1.1,.72]],hit:[.6,.88],dmg:1.4,poise:34,go:1.1,arc:1.0,open:1.5,heavy:1},
+  lob:{seq:[['OverhandThrow',1.33,.85]],shoot:.47,dmg:1,poise:14,open:1.5},lob3:{seq:[['OverhandThrow',1.33,.8]],shoot:.5,shots:3,spread:.26,dmg:.8,poise:14,open:1.6}};
 export const lenOf=m=>m.seq.reduce((a,[,s,v=1])=>a+s/v,0);
 // the clip and the second of it at time t into a move
 export function clipAt(m,t){for(const [n,s,v=1] of m.seq){const L=s/v;if(t<L)return [n,t*v];t-=L;}const [n,s]=m.seq[m.seq.length-1];return [n,s-.001];}
 // ---- what he carries. dmg base; reach from his middle; str/dex/foc = what it grows with; heft slows the swing
 export const WEAPONS={longsword:{name:'Longsword',dmg:34,reach:1.85,str:.6,dex:.6,heft:1},greatsword:{name:'Greatsword',dmg:52,reach:2.35,str:1.15,dex:.2,heft:1.22,two:1,lvl:4},
-  spear:{name:'Winged spear',dmg:31,reach:2.65,str:.35,dex:.85,heft:1.02,narrow:.6,lvl:3},axe:{name:'Bearded axe',dmg:41,reach:1.65,str:1.0,dex:.25,heft:1.1,poise:1.35,lvl:2},gauntlet:{name:"Doom's gauntlet",dmg:26,reach:1.45,str:.3,dex:.3,foc:.9,heft:.88,lvl:8}};
+  spear:{name:'Winged spear',dmg:31,reach:2.65,str:.35,dex:.85,heft:1.02,narrow:.6,lvl:3},axe:{name:'Bearded axe',dmg:41,reach:1.65,str:1.0,dex:.25,heft:1.1,poise:1.35,lvl:2},gauntlet:{name:"Doom's gauntlet",dmg:26,reach:1.45,str:.3,dex:.3,foc:.9,heft:.88,lvl:8},
+  fists:{name:'Bare hands',dmg:27,reach:1.35,str:.7,dex:.6,heft:1,two:1,set:'fists',town:1},baton:{name:'Batons',dmg:33,reach:1.6,str:.5,dex:.8,heft:.92,two:1,set:'baton',town:1,lvl:4}};
+// what the buttons do with each kind of weapon
+const HANDS={sword:{light:'l1',heavy:'h1',dash:'dash',crit:'crit',cast:'cast'},fists:{light:'p1',heavy:'k1',dash:'pdash',crit:'pcrit',cast:'throw'},baton:{light:'l1',heavy:'k1',dash:'pdash',crit:'crit',cast:'throw'}};
 export const SHIELDS={kite:{name:'Kite shield',hold:.86,sp:.75},heater:{name:'Heater shield',hold:.78,sp:.65},tower:{name:'Tower shield',hold:.97,sp:.85,lvl:5}};
 // armour: five pieces, each with its own defence and weight; +n on each from the forge
 export const PIECES={helm:{def:4,kg:4},chest:{def:10,kg:12},gauntlets:{def:3,kg:3},greaves:{def:5,kg:6},cape:{def:1,kg:1}};
-export const SETS={cross:{name:'The Cross',k:1,from:'Given to him by Doom, long ago'},iron:{name:'Marcher iron',k:.85,lvl:1},ash:{name:'Ashen plate',k:1.15,boss:'aldric'},bell:{name:"The bell warden's plate",k:1.3,boss:'warden'},crown:{name:'Latverian green',k:1.45,boss:'thorn'}};
+export const SETS={cross:{name:'The Cross',k:1,from:'Given to him by Doom, long ago'},iron:{name:'Marcher iron',k:.85,lvl:1},ash:{name:'Ashen plate',k:1.15,boss:'aldric'},bell:{name:"The bell warden's plate",k:1.3,boss:'warden'},crown:{name:'Latverian green',k:1.45,boss:'thorn'},suit:{name:'The suit',k:1.0,town:1}};
 export const STATS=['vigour','endurance','strength','dexterity','focus'];
 export const MATS={ore:'Marcher iron',star:'Star iron',ember:'Ember salt'};
 // ---- his record in Latveria (person.latveria)
@@ -68,17 +86,34 @@ export const FOES={
   aldric:{boss:1,name:'Aldric, the Ashen Castellan',title:'He held the abbey after everyone he held it for was gone.',hp:1750,dmg:50,poise:210,speed:2.7,see:26,xp:620,crowns:[160,220],reach:2.5,scale:1.12,look:'aldric',rest:[.7,1.7],phase:.5,moves:[['s12',4,0,3.0],['big',3,0,3.2],['lunge',3,3.6,7],['spin',2,0,2.8]],rage:[['slam',4,2,5]]},
   warden:{boss:1,name:'The Bell Warden',title:'Under the hill, something still rings the hours.',hp:3100,dmg:66,poise:330,speed:2.1,see:26,xp:980,crowns:[240,330],reach:2.9,scale:1.42,look:'warden',rest:[1,2.1],phase:.55,moves:[['big',5,0,3.6],['slam',4,1.5,5.5],['spin',2,0,3.4]],rage:[['lunge',4,4,8]]},
   thorn:{boss:1,name:'Mother Thorn',title:'The old fortress grew over her. She let it.',hp:3300,dmg:62,poise:230,speed:3.0,see:30,xp:1300,crowns:[300,420],reach:2.2,scale:1.06,look:'thorn',rest:[.6,1.4],keep:[0,7],phase:.5,moves:[['bolt',5,4,20],['s12',4,0,2.8],['lunge',3,3.4,7.4],['spin',2,0,2.6]],rage:[['volley',5,3,20]]}};
+// ---- Gotham's (gothamSim.js): the rogues' crews, seven rogues of our own, and the family beside him
+const man=(o)=>({hp:100,dmg:20,poise:30,speed:2.7,see:13,xp:22,crowns:[3,8],reach:1.35,look:'thug',rest:[.8,2],...o});
+Object.assign(FOES,{
+  thug:man({name:'Street tough',moves:[['b1',5,0,1.8],['b2',3,0,1.8],['bk',2,.6,2]]}),
+  batter:man({name:'Man with a bat',hp:112,dmg:24,poise:36,reach:1.75,look:'batter',xp:28,crowns:[4,10],moves:[['s1',5,0,2.2],['s2',3,0,2.1],['bk',1,.5,2]]}),
+  pitcher:man({name:'Bottle thrower',hp:80,poise:18,speed:2.9,see:18,xp:30,look:'pitcher',keep:[5,10],moves:[['lob',6,3,15],['b1',2,0,1.8]]}),
+  bruiser:man({name:'Bruiser',hp:235,dmg:33,poise:88,speed:2.1,xp:52,crowns:[9,19],scale:1.13,look:'bruiser',rest:[1.2,2.5],moves:[['b2',4,0,2],['bk',3,.5,2.2],['big',3,0,2.4]]}),
+  jack:{boss:1,name:'Tom Tatters',title:'He wants the whole city to laugh until it falls over.',hp:1080,dmg:26,poise:140,speed:3.1,see:26,xp:520,crowns:[90,140],reach:1.8,look:'jack',rest:[.7,1.6],phase:.5,trick:'fireworks',trickT:9,moves:[['s12',5,0,2.4],['bk',3,.4,2.2],['lob3',3,4,14]],rage:[['spin',4,0,2.6]]},
+  riddle:{boss:1,name:'The Examiner',title:'Every question has one answer. He is standing on it.',hp:1250,dmg:42,poise:150,speed:2.7,see:26,xp:560,crowns:[90,140],reach:2.2,look:'riddle',rest:[.8,1.7],keep:[1.5,7],phase:.5,trick:'question',trickT:10,trickM:'bolt',moves:[['bolt',4,3.4,16],['s2',4,0,2.6],['lunge',3,3,6]],rage:[['volley',4,3,16]]},
+  fear:{boss:1,name:'Doctor Harrow Pell',title:'He bottled what frightens you. He would like to watch you drink it.',hp:1300,dmg:40,poise:140,speed:2.9,see:28,xp:640,crowns:[100,150],reach:1.7,look:'fear',rest:[.6,1.5],keep:[1,8],phase:.5,trick:'gas',trickT:10,moves:[['claw',4,0,2.1],['lob',4,4,14],['s12',3,0,2.2]],rage:[['lunge',4,3,6.5]]},
+  gilt:{boss:1,name:'Augustin Gilt',title:'He owns the docks, the judges and the band.',hp:1300,dmg:31,poise:200,speed:2.3,see:24,xp:600,crowns:[140,220],reach:1.7,scale:1.08,look:'gilt',rest:[1.1,2.2],phase:.5,trick:'call',trickT:15,trickM:'parry',moves:[['b1',4,0,2],['b2',4,0,2],['big',3,0,2.5]],rage:[['slam',3,1,4]]},
+  green:{boss:1,name:'Sister Hemlock',title:'She means to give the city back to the weeds.',hp:1450,dmg:41,poise:160,speed:3.0,see:28,xp:700,crowns:[100,160],reach:1.9,look:'green',rest:[.6,1.4],keep:[2,8],phase:.5,trick:'roots',trickT:8,trickM:'bolt',moves:[['bolt',4,4,18],['s12',4,0,2.5],['lunge',3,3,6]],rage:[['volley',4,3,18]]},
+  tonnage:{boss:1,name:'Tonnage',title:'A crane fell on him once. The crane lost.',hp:2250,dmg:45,poise:300,speed:2.2,see:24,xp:760,crowns:[120,190],reach:1.8,scale:1.4,look:'tonnage',rest:[.9,1.9],phase:.55,trick:'quake',trickT:11,trickM:'slam',moves:[['b2',4,0,2.6],['big',4,0,2.8],['bk',2,.5,2.6]],rage:[['lunge',4,4,8]]},
+  rime:{boss:1,name:'Rime',title:'Everything he ever loved, he keeps at forty below.',hp:1900,dmg:48,poise:260,speed:2.1,see:26,xp:820,crowns:[120,200],reach:1.9,scale:1.12,look:'rime',rest:[.8,1.7],keep:[1,8],phase:.5,trick:'frost',trickT:7.5,trickM:'bolt',moves:[['bolt',4,4,18],['big',4,0,2.8],['s2',3,0,2.4]],rage:[['slam',4,1.5,5]]}});
+const ally=(name,o={})=>({name,hp:620,dmg:32,poise:150,speed:3.6,reach:1.4,see:18,look:'ally',rest:[.35,1],moves:[['p1',3,0,1.9],['p2',4,0,1.9],['p3',3,0,1.9],['k1',3,.4,2.1],['lob',2,4,14]],...o});
+export const ALLIES={batman:ally('Batman',{hp:900,dmg:40,poise:240}),selina:ally('Selina',{speed:4.1,moves:[['claw',4,0,2],['p2',3,0,1.9],['k1',3,.4,2.1],['bk',2,.4,2.1]]}),huntress:ally('Huntress',{keep:[4,9],moves:[['lob',6,3,15],['k1',3,.4,2.1],['p2',2,0,1.9]]}),robin:ally('Robin',{hp:480,dmg:27,speed:4.1,scale:.88,reach:1.7,moves:[['s1',4,0,2.2],['s12',4,0,2.3],['lob',2,4,14]]}),
+  batgirl:ally('Batgirl',{dmg:36,speed:4.0,scale:.95}),batwoman:ally('Batwoman',{dmg:36}),nightwing:ally('Nightwing',{speed:4.0,reach:1.7,moves:[['s12',4,0,2.3],['s2',3,0,2.2],['k1',3,.4,2.1],['pdash',2,2.4,4.4]]})};
 MOVES.volley={...MOVES.bolt,shots:3,spread:.22,open:2.2,dmg:.85};
 export const DOOM={name:'Doom',hp:900,dmg:44,poise:400,speed:2.8,reach:1.9,see:16,look:'doom',rest:[.8,1.8],keep:[2,8],moves:[['bolt',5,3,18],['s12',3,0,2.6],['slam',1,1,4]]};
 export const tierUp=(f,n)=>({...f,hp:Math.round(f.hp*(1+.22*n)),dmg:f.dmg*(1+.13*n),xp:Math.round(f.xp*(1+.3*n)),crowns:f.crowns&&f.crowns.map(c=>Math.round(c*(1+.25*n)))});
 let uid=1;
 export class Fight{
   // open(x,z) = he can stand there. seed = the same fight again for a test
-  constructor({open=()=>true,seed=7,see=()=>true}={}){this.open=open;this.sight=see;this.r=seed*7919+13;this.f=[];this.bolts=[];this.ev=[];this.t=0;this.hero=null;}
+  constructor({open=()=>true,seed=7,see=()=>true}={}){this.open=open;this.sight=see;this.r=seed*7919+13;this.f=[];this.bolts=[];this.haz=[];this.ev=[];this.t=0;this.hero=null;}
   rnd(){this.r=(this.r*9301+49297)%233280;return this.r/233280;}
   say(k,o={}){this.ev.push({k,...o});}
   addHero(rec,x,z,yaw=0){const s=heroStats(rec);this.hero=this.mk({side:0,name:'You',x,z,yaw,max:s.hp,hp:s.hp,sp:s.sp,spMax:s.sp,fp:s.fp,fpMax:s.fp,poiseMax:s.poise,dmg:s.dmg,def:s.def,stats:s,flasks:rec.flasks,w:WEAPONS[rec.weapon],shield:rec.shield&&!WEAPONS[rec.weapon].two?SHIELDS[rec.shield]:null,speed:5.0,hero:true});return this.hero;}
-  addFoe(kind,x,z,yaw=0,{tier=0,home=null,side=1}={}){const F=kind==='doom'?DOOM:tierUp(FOES[kind],tier);return this.mk({side,kind,F,name:F.name,x,z,yaw,max:F.hp,hp:F.hp,poiseMax:F.poise,dmg:F.dmg,def:0,w:{reach:F.reach,heft:1,narrow:F.narrow},speed:F.speed,scale:F.scale||1,home:home||[x,z],ai:{st:'idle',t:1+this.rnd()*2,side:this.rnd()<.5?-1:1},boss:F.boss});}
+  addFoe(kind,x,z,yaw=0,{tier=0,home=null,side=1}={}){const F=kind==='doom'?DOOM:side===0&&ALLIES[kind]?ALLIES[kind]:tierUp(FOES[kind],tier);return this.mk({side,kind,F,name:F.name,x,z,yaw,max:F.hp,hp:F.hp,poiseMax:F.poise,dmg:F.dmg,def:0,w:{reach:F.reach,heft:1,narrow:F.narrow},speed:F.speed,scale:F.scale||1,home:home||[x,z],ai:{st:'idle',t:1+this.rnd()*2,side:this.rnd()<.5?-1:1},boss:F.boss});}
   mk(o){const f={id:uid++,sp:100,spMax:100,poise:o.poiseMax,m:null,t:0,did:0,vx:0,vz:0,guard:false,lock:null,rest:0,walk:0,run:false,R:.36*(o.scale||1),...o};this.f.push(f);return f;}
   alive(side){return this.f.filter(f=>f.side===side&&f.hp>0);}
   dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
@@ -86,15 +121,15 @@ export class Fight{
   can(f){return f.hp>0&&(!f.m||f.t>=MOVES[f.m].open*this.heft(f));}
   heft(f){const m=f.m&&MOVES[f.m];return m&&m.hit?f.w.heft:1;}
   go(f,k,dir=null){const m=MOVES[k];f.m=k;f.t=0;f.did=0;f.hitIds=[];f.dir=dir==null?f.yaw:dir;f.guard=false;if(m.sp){f.sp=Math.max(-20,f.sp-m.sp);f.rest=.7;}if(m.fp)f.fp-=m.fp;this.say('move',{f,m:k});return true;}
-  act(k,dir=null){const f=this.hero;if(!f||f.hp<=0)return false;
+  act(k,dir=null){const f=this.hero;if(!f||f.hp<=0)return false;const H=HANDS[f.w.set||'sword'];
     if(!this.can(f)){f.want=[k,dir,.32];return false;}          // pressed a little early: it goes off as soon as it can
     f.want=null;if((k==='light'||k==='heavy'||k==='roll'||k==='parry')&&f.sp<=2){this.say('tired',{f});return false;}
-    if(k==='light'||k==='heavy'){const w=this.weakNear(f);if(w){f.yaw=Math.atan2(w.x-f.x,w.z-f.z);w.pinned=true;return this.go(f,'crit');}
-      const was=f.m&&MOVES[f.m];if(k==='light')return this.go(f,f.run&&!was?'dash':was&&was.next&&!was.heavy?was.next:'l1');return this.go(f,was&&was.heavy&&was.next?was.next:'h1');}
+    if(k==='light'||k==='heavy'){const w=this.weakNear(f);if(w){f.yaw=Math.atan2(w.x-f.x,w.z-f.z);w.pinned=true;return this.go(f,H.crit);}
+      const was=f.m&&MOVES[f.m];if(k==='light')return this.go(f,f.run&&!was?H.dash:was&&was.next&&!was.heavy?was.next:H.light);return this.go(f,was&&was.heavy&&was.next?was.next:H.heavy);}
     if(k==='roll'){f.want=null;return this.go(f,'roll',dir==null?f.yaw+(f.lock?PI:0):dir);}
     if(k==='parry')return f.shield?this.go(f,'parry'):false;
     if(k==='drink'){if(!f.flasks){this.say('empty',{f});return false;}return this.go(f,'drink');}
-    if(k==='cast'){if(f.fp<MOVES.cast.fp){this.say('nofocus',{f});return false;}return this.go(f,'cast');}return false;}
+    if(k==='cast'){if(f.fp<MOVES[H.cast].fp){this.say('nofocus',{f});return false;}return this.go(f,H.cast);}return false;}
   weakNear(f){return this.f.find(e=>e.side!==f.side&&e.hp>0&&e.m==='stagger'&&!e.pinned&&this.dist(e,f)<1.5+e.R+f.R&&Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))<1.2);}
   // ---- the hero's stick and buttons: {x, z} in the world, run, guard
   drive(inp){this.in=inp;}
@@ -118,9 +153,9 @@ export class Fight{
   // ---- one step
   step(dt){this.ev=[];this.t+=dt;for(const f of this.f){f.dodged=f.m&&f.dodged;f.ox=f.x;f.oz=f.z;if(f.m)this.run(f,dt);else f.dodged=false;if(f.hp<=0)continue;
       f.rest=Math.max(0,f.rest-dt);if(!f.rest)f.sp=Math.min(f.spMax,f.sp+dt*(f.guard?16:f.run?-9:40)*(f.stats?.8+.35*f.stats.light:1));if(f.run)f.sp=Math.max(-5,f.sp-dt*9);f.poise=Math.min(f.poiseMax,f.poise+dt*f.poiseMax*(f.calm>0?0:.35));f.calm=Math.max(0,(f.calm||0)-dt);
-      if(f.hero)this.heroStep(f,dt);else this.think(f,dt);}
+      if(f.hero)this.heroStep(f,dt);else if(!f.hold)this.think(f,dt);}
     for(let i=0;i<this.f.length;i++)for(let j=i+1;j<this.f.length;j++){const a=this.f[i],b=this.f[j];if(a.hp<=0||b.hp<=0)continue;const d=this.dist(a,b),R=a.R+b.R;if(d<R){const ux=d>.001?(b.x-a.x)/d:1,uz=d>.001?(b.z-a.z)/d:0,k=(R-d)/2,h=a.boss?.15:b.boss?1.85:1;this.move(a,-ux*k*h,-uz*k*h);this.move(b,ux*k*(2-h),uz*k*(2-h));}}
-    this.fly(dt);for(const f of this.f){f.vx=(f.x-f.ox)/dt;f.vz=(f.z-f.oz)/dt;f.walk=Math.hypot(f.vx,f.vz);}
+    if(this.haz.length)this.hazards(dt);this.fly(dt);for(const f of this.f){if(f.slowT&&!f.hero)f.slowT=Math.max(0,f.slowT-dt);f.vx=(f.x-f.ox)/dt;f.vz=(f.z-f.oz)/dt;f.walk=Math.hypot(f.vx,f.vz);}
     return this.ev;}
   run(f,dt){const m=MOVES[f.m],k=m.hit?f.w.heft:1,t0=f.t/k;f.t+=dt;const t=f.t/k,L=lenOf(m);
     if(m.go&&t0<m.open&&f.m!=='die'){const A=m.hit?[Math.max(0,m.hit[0]-.25),m.hit[1]]:[0,Math.min(L,m.open)],T=A[1]-A[0],d=m.go*Math.max(0,Math.min(A[1],t)-Math.max(A[0],t0))/T*(f.scale||1);
@@ -128,10 +163,25 @@ export class Fight{
     if(m.hit&&t<m.hit[0]*.8){const tgt=f.hero?f.lock:f.tgt;if(tgt&&tgt.hp>0){this.turn(f,Math.atan2(tgt.x-f.x,tgt.z-f.z),dt*(f.hero?9:f.boss?3.2:2.6));f.dir=f.yaw;}}
     for(const [w,i] of [[m.hit,0],[m.hit2,1]])if(w&&t>=w[0]&&t0<=w[1]){const reach=(m.ring?m.ring:f.w.reach)*(f.scale||1);for(const e of this.f){const key=e.id+':'+i;if(e.side===f.side||e.hp<=0||f.hitIds.includes(key))continue;const d=this.dist(f,e)-e.R;if(d>reach)continue;if(Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))>m.arc*(f.w.narrow||1)&&d>.5)continue;f.hitIds.push(key);this.strike(f,e,m);if(f.m==='stagger'||f.hp<=0)return;}}
     if(m.ring&&t>=m.hit[0]&&t0<m.hit[0])this.say('slam',{f});
-    if(m.shoot&&t>=m.shoot&&t0<m.shoot)this.shoot(f,m);
+    if(m.shoot&&t>=m.shoot&&t0<m.shoot){if(f.show)f.show=0;else this.shoot(f,m);}
     if(m.heal&&t>=m.heal&&t0<m.heal){f.flasks--;const h=f.max*.46;f.hp=Math.min(f.max,f.hp+h);this.say('heal',{f,h:Math.round(h)});}
     if(f.m!=='die'&&(t>=L||(t>=m.open&&(f.hero&&this.in&&(Math.hypot(this.in.x||0,this.in.z||0)>.2||this.in.guard)||f.want)))){if(f.pinned)f.pinned=false;f.m=null;f.t=0;f.dodged=false;}}
   shoot(f,m){const T=f.hero?f.lock||this.ahead(f):f.tgt,a=T?Math.atan2(T.x-f.x,T.z-f.z):f.yaw,n=m.shots||1;for(let i=0;i<n;i++){const y=a+(i-(n-1)/2)*(m.spread||0);this.bolts.push({id:uid++,x:f.x+Math.sin(y)*.7,z:f.z+Math.cos(y)*.7,yaw:y,by:f,to:T,v:f.hero?15:f.boss?11.5:9.5,t:0,dmg:f.hero?f.stats.spell/f.dmg:m.dmg||1});}this.say('shoot',{f});}
+  // ---- trouble on the ground: a ring that shows where, then goes off, and what it leaves behind (gas, frost, fire). kind is for the eye
+  lay(by,x,z,o={}){const h={id:uid++,by,side:by?by.side:1,x,z,r:1.7,wait:1.1,life:0,dmg:1,kind:'bomb',t:0,...o};this.haz.push(h);this.say('mark',{x,z,h});return h;}
+  hazards(dt){this.haz=this.haz.filter(h=>{const t0=h.t;h.t+=dt;if(h.t<h.wait)return true;const in_=this.f.filter(e=>e.side!==h.side&&e.hp>0&&Math.hypot(e.x-h.x,e.z-h.z)<h.r+e.R*.5);
+      if(t0<h.wait){this.say('boom',{x:h.x,z:h.z,h});if(h.dmg&&h.by&&h.by.hp>0)for(const e of in_){if(this.strike({...h.by,x:h.x,z:h.z,w:h.by.w},e,{dmg:h.dmg,poise:h.poise||30,ring:1,heavy:h.heavy})==='miss')e.lucky=1;}}
+      if(h.life)for(const e of in_){if(h.slow)e.slowT=.25;if(h.grab&&!e.held){e.held=1;e.slowT=1.3;}if(h.dot&&!(e.m&&MOVES[e.m].safe)){e.hp=Math.max(e.hero?1:0,e.hp-h.dot*dt);if(e.hero)this.say('burn',{f:e,h});}}
+      return h.t<h.wait+h.life;});}
+  // what each of Gotham's rogues does that nobody else does
+  trick(f,T){const R=()=>this.rnd(),k=f.F.trick,a0=R()*2*PI,far=f.raged?1.35:1;this.say('trick',{f,trick:k});
+    if(k==='fireworks')for(let i=0;i<Math.round(5*far);i++){const a=a0+i*2.4,r=i?1.6+R()*3.4:0;this.lay(f,T.x+Math.sin(a)*r,T.z+Math.cos(a)*r,{r:1.6,wait:.95+i*.17,dmg:.75,kind:'firework'});}
+    else if(k==='question'){const h=f.home,n=6,safe=Math.floor(R()*n);for(let i=0;i<n;i++)if(i!==safe){const a=i/n*2*PI;this.lay(f,h[0]+Math.sin(a)*4.6,h[1]+Math.cos(a)*4.6,{r:2.7,wait:f.raged?1.5:2.0,dmg:1.15,kind:'question',poise:40});}this.lay(null,h[0]+Math.sin(safe/n*2*PI)*4.6,h[1]+Math.cos(safe/n*2*PI)*4.6,{side:f.side,r:2.7,wait:f.raged?1.5:2.0,dmg:0,kind:'answer'});}
+    else if(k==='gas')for(let i=0;i<Math.round(3*far);i++){const a=a0+i*2.1,r=i?3+R()*2:0;this.lay(f,T.x+Math.sin(a)*r,T.z+Math.cos(a)*r,{r:2.4,wait:.8,life:7,dmg:0,dot:7,kind:'gas'});}
+    else if(k==='roots')for(let i=0;i<Math.round(4*far);i++){const v=.55*i;this.lay(f,T.x+T.vx*v+(R()-.5)*1.2,T.z+T.vz*v+(R()-.5)*1.2,{r:1.35,wait:.9+i*.28,life:2.4,dmg:.6,slow:1,grab:1,kind:'roots'});}
+    else if(k==='frost'){const a=Math.atan2(T.x-f.x,T.z-f.z);for(const s of f.raged?[-.42,0,.42]:[0])for(let i=1;i<=7;i++)this.lay(f,f.x+Math.sin(a+s)*i*1.7,f.z+Math.cos(a+s)*i*1.7,{r:1.15,wait:.55+i*.09,life:4.5,dmg:.7,slow:1,kind:'frost'});}
+    else if(k==='quake'){for(let q=0;q<(f.raged?3:2);q++)for(let i=0;i<8+q*4;i++){const n=8+q*4,a=i/n*2*PI+q*.3;this.lay(f,f.x+Math.sin(a)*(2.4+q*2.3),f.z+Math.cos(a)*(2.4+q*2.3),{r:1.15,wait:.8+q*.42,dmg:.9,poise:45,kind:'quake'});}}
+    else if(k==='call')this.say('call',{f,n:f.raged?2:1});}
   ahead(f){return this.alive(1-f.side).filter(e=>this.dist(e,f)<18&&Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))<.6).sort((a,b)=>this.dist(a,f)-this.dist(b,f))[0]||null;}
   fly(dt){this.bolts=this.bolts.filter(b=>{b.t+=dt;if(b.to&&b.to.hp>0&&b.t<.8)b.yaw+=cl(wrap(Math.atan2(b.to.x-b.x,b.to.z-b.z)-b.yaw),-dt*.9,dt*.9);b.x+=Math.sin(b.yaw)*b.v*dt;b.z+=Math.cos(b.yaw)*b.v*dt;
       for(const e of this.f)if(e.side!==b.by.side&&e.hp>0&&Math.hypot(e.x-b.x,e.z-b.z)<e.R+.22){const r=this.strike({...b.by,x:b.x-Math.sin(b.yaw),z:b.z-Math.cos(b.yaw),w:b.by.w},e,{dmg:b.dmg,poise:14,ring:1});if(r==='miss')return true;this.say('burst',{x:b.x,z:b.z,f:e});return false;}
@@ -139,7 +189,7 @@ export class Fight{
   heroStep(f,dt){const I=this.in||{},L=Math.hypot(I.x||0,I.z||0);if(f.lock&&(f.lock.hp<=0||this.dist(f,f.lock)>26))f.lock=null;
     if(f.want){f.want[2]-=dt;if(f.want[2]<=0)f.want=null;else if(this.can(f)){const [k,d]=f.want;f.m=f.m&&MOVES[f.m].next?f.m:null;this.act(k,d);return;}}
     const m=f.m&&MOVES[f.m];f.guard=!!(I.guard&&f.shield&&!f.m&&f.sp>0);f.run=!!(I.run&&L>.5&&!f.m&&f.sp>0&&!f.guard);if(m&&!m.slow)return;
-    const v=f.speed*(m?m.slow:1)*(f.guard?.42:f.run?1.32:f.lock?.72:.86)*Math.min(1,L)*(.9+.1*f.stats.light);
+    f.slowT=Math.max(0,(f.slowT||0)-dt);if(!f.slowT)f.held=0;const v=f.speed*(f.slowT?.42:1)*(m?m.slow:1)*(f.guard?.42:f.run?1.32:f.lock?.72:.86)*Math.min(1,L)*(.9+.1*f.stats.light);
     if(L>.12){const a=Math.atan2(I.x,I.z);this.move(f,I.x/L*v*dt,I.z/L*v*dt);if(!f.lock||f.run)this.turn(f,a,dt*11);}
     if(f.lock&&!f.run)this.turn(f,Math.atan2(f.lock.x-f.x,f.lock.z-f.z),dt*10);}
   // ---- how they think: see him, close in, circle while another has the turn, strike, step back
@@ -148,6 +198,7 @@ export class Fight{
     if(A.st==='idle'&&f.side===1){const seen=Math.abs(wrap(Math.atan2(T.x-f.x,T.z-f.z)-f.yaw))<1.25||D<4.5;if(!seen||!this.sight(f,T)||D>F.see)return;this.wake(f);}
     f.tgt=T;D=this.dist(f,T);A.t-=dt;if(f.m)return;const to=Math.atan2(T.x-f.x,T.z-f.z);this.turn(f,to,dt*(f.boss?4:3.4));
     if(f.boss&&!f.raged&&f.hp<f.max*F.phase){f.raged=true;f.speed*=1.15;this.say('rage',{f});A.t=.3;}
+    if(F.trick&&A.st!=='idle'&&(f.tt=(f.tt??F.trickT*.6)-dt)<=0){f.tt=F.trickT*(f.raged?.72:1)*(.85+this.rnd()*.3);this.trick(f,T);this.go(f,F.trickM||'lob',to);f.m&&(f.show=1);A.t=1.2;return;}
     const busy=this.f.filter(o=>o!==f&&o.side===f.side&&o.m&&MOVES[o.m].dmg).length,turnOk=f.boss||busy<2;
     if(A.t<=0&&turnOk&&Math.abs(wrap(to-f.yaw))<.6){const gap=D-T.R,all=[...F.moves,...(f.raged?F.rage:[])].filter(q=>gap>=q[2]*(f.scale||1)&&gap<=q[3]*(f.scale||1));if(all.length){let n=all.reduce((a,q)=>a+q[1],0)*this.rnd();for(const q of all){n-=q[1];if(n<=0){this.go(f,q[0],to);A.t=lenOf(MOVES[q[0]])+F.rest[0]+(F.rest[1]-F.rest[0])*this.rnd()*(f.raged?.6:1);return;}}}}
     const K=F.keep,near=(K?K[0]:turnOk?1.35:3.4)*(f.scale||1),far=K?K[1]:near+1;

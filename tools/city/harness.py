@@ -79,7 +79,10 @@ def hug(o, tree):
     hw = max(abs(v.co.y - my - k * (v.co.x - mx)) for v in b.verts)
     for v in b.verts:
         off = v.co.y - my - k * (v.co.x - mx); q = Vector((v.co.x, -1, v.co.z)); hit = tree.ray_cast(q, Vector((0, 1, 0)))
-        if hit[0]: v.co.y = hit[0].y + (-.0035 if off < 0 else .004) * min(1, abs(off) / max(hw, 1e-6) * 1.6)
+        if not hit[0] or hit[0].y > -.045:                              # round the side: down onto the plate, square to it
+            c, nn, _, _ = tree.find_nearest(Vector((v.co.x * .97, -.06, v.co.z)))
+            if c: v.co.x, v.co.y = c.x + nn.x * (.0035 if off < 0 else -.004), c.y + nn.y * (.0035 if off < 0 else -.004)
+        else: v.co.y = hit[0].y + (-.0035 if off < 0 else .004) * min(1, abs(off) / max(hw, 1e-6) * 1.6)
     b.to_mesh(o.data); b.free(); o.data.update()
 
 
@@ -92,7 +95,7 @@ def worn(kind, tags, fn, desc, **cam):
     out = []
     for i, o in enumerate(keep):
         nm = o.data.materials[0].name if o.data.materials else ''; nf = len(o.data.polygons)
-        if nf >= 20 and nm.startswith(('hw_metal', 'hw_trim')):          # beaten plate: no corners along its curves, and a rolled edge
+        if nf >= 8 and nm.startswith(('hw_metal', 'hw_trim')):          # beaten plate: no corners along its curves, and a rolled edge
             m = o.modifiers.new('round', 'SUBSURF'); m.levels = m.render_levels = 2 if nf < 170 else 1
         o = C.apply_mods(o); o.data.transform(o.matrix_basis); o.matrix_basis = Matrix.Identity(4); keep[i] = o
     if tags == ('helm',):

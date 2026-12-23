@@ -88,22 +88,25 @@ export class Sky{
     this.interior=false;this.hdr={};later(()=>this.loadHdr());
     this.envScene=new THREE.Scene();this.envMat=skyMaterial();this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,8),this.envMat));this.pm=new THREE.PMREMGenerator(renderer);this.envHour=-99;
     this.set(this.hour,true);}
-  set(h,force){this.hour=((h%24)+24)%24;const s=skyAt(this.hour);this.s=s;const a=(this.hour-6)/12*Math.PI;const day=this.hour>5.2&&this.hour<19.8;
+  // Gotham (gotham.js): it is never day there and it rains about seven hours in ten, in spells of twenty-odd minutes everyone shares
+  setGloom(on){on=!!on;if(!!this.gloom===on)return;this.gloom=on;this.envHour=-99;this.set(this.hour,true);}
+  get wxNow(){if(!this.gloom)return this.wx;const k=Math.floor(Date.now()/(23*60e3)),f=Math.abs(Math.sin(k*127.1+3.7)*43758.5453)%1,g=Math.abs(Math.sin(k*311.7+1.3)*24634.6345)%1,r=this.gloomRain??(f<.7?.55+g*.45:0);return {cloud:.92,rain:r,snow:0,fog:r?.05:.12,storm:r>.85?1:0,wind:6,label:r?'Rain':'Overcast'};}
+  set(h,force){this.hour=((h%24)+24)%24;const H=this.gloom&&this.hour>4.4&&this.hour<20.6?20.6:this.hour;const s=skyAt(H);this.s=s;const a=(H-6)/12*Math.PI;const day=H>5.2&&H<19.8;
     const dir=day?new THREE.Vector3(-Math.cos(a)*.9,Math.sin(a),-.35):new THREE.Vector3(.4,.7,.3);dir.normalize();this.dir=dir;
     for(const m of [this.mat,this.envMat]){m.uniforms.top.value.copy(s.top);m.uniforms.hor.value.copy(s.hor);m.uniforms.sunDir.value.copy(dir);m.uniforms.sunCol.value.copy(s.sun).multiplyScalar(day?1:.35);m.uniforms.night.value=s.night;m.uniforms.glow.value=day?Math.max(0,1-s.si/2.2):0;}
     this.sunL.color.copy(s.sun);this.sunL.intensity=s.si;this.hemi.color.copy(s.hs);this.hemi.groundColor.copy(s.hg);this.hemi.intensity=s.hi;
     this.scene.fog.color.copy(s.hor).lerp(s.top,.12);this.win=s.win;
-    {const w=this.wx,g=Math.min(1,w.cloud*.75+w.rain*.25+w.snow*.2+w.fog*.3),grey=GREY.clone().lerp(GREY_N,s.night);
+    {const w=this.wxNow,g=Math.min(1,w.cloud*.75+w.rain*.25+w.snow*.2+w.fog*.3),grey=GREY.clone().lerp(GREY_N,s.night);
       if(g>0){for(const m of [this.mat,this.envMat]){m.uniforms.top.value.lerp(grey,g*.8);m.uniforms.hor.value.lerp(grey,g*.7);m.uniforms.sunCol.value.multiplyScalar(1-g*.85);}
         this.sunL.intensity*=1-g*.75;this.hemi.color.lerp(grey,g*.5);this.scene.fog.color.lerp(grey,g*.7);}
       this.scene.fog.density=.0016*(this.air??1)*(1+g*.7+w.fog*9+(w.rain+w.snow)*3);
       if(this.flash>0){this.hemi.intensity+=this.flash*3;this.sunL.intensity+=this.flash*2;}}
-    const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8).lerp(GREY.clone().multiplyScalar(.8).lerp(GREY_N,s.night),this.wx.cloud*.6);
-    const shown=Math.round(this.clouds.length*(.25+.75*Math.max(this.wx.cloud,.15)));this.clouds.forEach((c,i)=>{c.material.color.copy(cc);c.visible=i<shown;c.material.opacity=.6+.35*this.wx.cloud;});
+    const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8).lerp(GREY.clone().multiplyScalar(.8).lerp(GREY_N,s.night),this.wxNow.cloud*.6);
+    const shown=Math.round(this.clouds.length*(.25+.75*Math.max(this.wxNow.cloud,.15)));this.clouds.forEach((c,i)=>{c.material.color.copy(cc);c.visible=i<shown;c.material.opacity=.6+.35*this.wxNow.cloud;});
     if(this.interior&&(this.hdr.day||this.hdr.night)){const n=s.night,env=(n>.5?this.hdr.night:this.hdr.day)||this.hdr.day||this.hdr.night;
       if(this.scene.environment!==env){if(this.scene.environment&&!this.isHdr(this.scene.environment))this.scene.environment.dispose();this.scene.environment=env;}
       this.scene.environmentIntensity=.9+(.45-.9)*n;this.envHour=-99;
-      this.sunL.color.copy(s.sun).lerp(WARM,1-n);this.sunL.intensity=Math.min(2.2,s.si*.85)*(1-Math.min(1,this.wx.cloud*.6+this.wx.rain*.2));   // matches look test 2 on the floor (measured: open roof here, so a touch under its 2.4), dims with the clock
+      this.sunL.color.copy(s.sun).lerp(WARM,1-n);this.sunL.intensity=Math.min(2.2,s.si*.85)*(1-Math.min(1,this.wxNow.cloud*.6+this.wxNow.rain*.2));   // matches look test 2 on the floor (measured: open roof here, so a touch under its 2.4), dims with the clock
       this.hemi.color.copy(FILL_SKY).lerp(NIGHT_SKY,n);this.hemi.groundColor.copy(FILL_GND).lerp(NIGHT_GND,n);this.hemi.intensity=.4+(.25-.4)*n;
       this.renderer.toneMappingExposure=.9*TM_GAIN;return;}
     this.renderer.toneMappingExposure=.95*TM_GAIN;
@@ -146,7 +149,7 @@ export class Sky{
   forceWeather(k){const m={clear:0,rain:63,snow:73,storm:95,fog:45,cloudy:3}[k];if(m==null)return;this.forced=true;const l=looks(m);this.wx={cloud:l.cloud||0,rain:l.rain||0,snow:l.snow||0,fog:l.fog||0,storm:l.storm||0,label:l.label,temp:null};this.fetchWeather=async()=>{};this.set(this.hour,true);}
   setOutdoor(on){this.outdoor=on;if(this.precip)this.precip.visible=false;}
   // rain streaks / snowflakes in a box that travels with the camera (outdoors only)
-  precipTick(dt,cam){const w=this.wx,amt=Math.max(w.rain,w.snow);
+  precipTick(dt,cam){const w=this.wxNow,amt=Math.max(w.rain,w.snow);
     if(!this.outdoor||amt<=0){if(this.precip)this.precip.visible=false;return;}
     const snow=w.snow>w.rain,N=Math.round((this.mobile?1800:4200)*amt);
     if(!this.precip||this.precip.userData.snow!==snow||this.precip.userData.n!==N){if(this.precip){this.scene.remove(this.precip);this.precip.geometry.dispose();this.precip.material.dispose();}
@@ -160,7 +163,7 @@ export class Sky{
       if(a[i]>35)a[i]-=70;else if(a[i]<-35)a[i]+=70;if(!snow){a[i+3]=a[i];}}
     p.geometry.attributes.position.needsUpdate=true;p.position.set(Math.round(cam.position.x),cam.position.y-20,Math.round(cam.position.z));p.visible=true;}
   update(dt,focus,renderCam){if(this.real&&this.auto)this.set(etHour());else if(this.auto)this.set(this.hour+dt*this.speed);
-    if(this.wx.storm&&this.outdoor){if(this.flash>0)this.flash=Math.max(0,this.flash-dt*4);else if(Math.random()<dt/9)this.flash=1;}else this.flash=0;
+    if(this.wxNow.storm&&this.outdoor){if(this.flash>0)this.flash=Math.max(0,this.flash-dt*4);else if(Math.random()<dt/9)this.flash=1;}else this.flash=0;
     this.precipTick(dt,renderCam);
     this.dome.position.copy(renderCam.position);
     this.sunL.position.set(focus.x+this.dir.x*120,focus.y+this.dir.y*120+10,focus.z+this.dir.z*120);this.sunL.target.position.copy(focus);this.sunL.target.updateMatrixWorld();

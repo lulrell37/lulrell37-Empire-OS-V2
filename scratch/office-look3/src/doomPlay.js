@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import * as C from './chess.js';import {doomAt,standing,rankOf,esteem,insult,banished,favour,FAVOURS,Forge,HOT,Runes,PTS,LESSONS,TIMES} from './doomSim.js';
 import {newRecord,need,spend,STATS,WEAPONS,SHIELDS,SETS,PIECES,MATS,forge as forgeUp,forgeCost,canPay} from './combatSim.js';
-import {gripHand,reachTo,openHands,bodyTurn} from './contact.js';import {place} from './estateProps.js';
+import {gripHand,reachTo,openHands,bodyTurn} from './contact.js';import {instance} from './estateProps.js';
+// these move about in his hands: a copy straight into the group, never streamed by where it stands (they stand at the group's origin)
+const place=(g,k,x,y,z,yaw=0)=>instance(k).then(o=>{if(o){o.rotation.y=yaw;g.add(o);}});
 const PI=Math.PI,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),cl=(v,a,b)=>v<a?a:v>b?b:v,ease=t=>t*t*(3-2*t),UP=V(0,1,0),cap=s=>s[0].toUpperCase()+s.slice(1);
 const BOARD={x:4,z:-8,y:.72+.032,s:.06},ANVIL=[-11,-10.6],BY=.945,BD=V(.86,0,-.51).normalize(),RUNE=[-10.7,1.52,8.9],TAB={x:12.07,z:6.9,y:.81};
 const STAY={chess:[4,-7.12,PI,1],fire:[-13.05,-11.85,PI,0],anvil:[-11.05,-9.96,PI,0],tub:[-10.42,-9.96,PI,0],lesson:[-10.7,7.9,0,1],feast:[11.5,6.9,PI/2,0],time:[-5.4,-5.7,PI,1]};
@@ -59,11 +61,11 @@ export class DoomPlay{
       if(op.k==='mock2'){insult(r,this.now());h.save();h.later(()=>{h.close();h.gate();},2600);return {text:'“Out. Come back tomorrow, when you have remembered who you are speaking to.” Two doombots are already beside you.',opts:[]};}
       if(op.k.startsWith('f:')){const q=favour(r,op.k.slice(2),h.day());h.save();return {text:q.ok||q.no,opts:top()};}return {text:'',opts:top()};});}
   // forearm to forearm, as soldiers do it
-  grip(){const a=this.doom,P=this.h.P;if(!a)return;const y=Math.atan2(P.x-a.x,P.z-a.z),d=1.02;let p=this.h.home.nav.nearest(a.x+Math.sin(y)*d,a.z+Math.cos(y)*d,1.5);if(p)[P.x,P.z]=p;P.yaw=Math.atan2(a.x-P.x,a.z-P.z);this.gr={t:0};this.h.fill({social:14,fun:4});this.like(1.5);this.h.status('Forearm to forearm. His gauntlet is cold, and he does not let go first.',3400);}
+  grip(){const a=this.doom,P=this.h.P;if(!a)return;const y=Math.atan2(P.x-a.x,P.z-a.z),d=.68;P.x=a.x+Math.sin(y)*d;P.z=a.z+Math.cos(y)*d;P.path=null;P.yaw=Math.atan2(a.x-P.x,a.z-P.z);this.gr={t:0};this.h.fill({social:14,fun:4});this.like(1.5);this.h.status('Forearm to forearm. His gauntlet is cold, and he does not let go first.',3400);}
   // ---- his own record: what he is in Latveria, and the points he has to spend
   record(){const h=this.h,say=()=>{const r=this.rec();return `Level ${r.lvl} (${r.xp} of ${need(r.lvl)} to the next). ${rankOf(standing(r))}. ${r.crowns} crowns, ${Object.entries(r.mats).filter(m=>m[1]).map(([m,n])=>n+' '+MATS[m].toLowerCase()).join(', ')||'no metal'}.<br>`+STATS.map(s=>`${cap(s)} ${r.stats[s]}`).join(' · ')+(r.pts?`<br><b>${r.pts} points to spend</b>`:'');},opts=()=>[...(this.rec().pts?STATS.map(s=>({label:'+ '+cap(s),k:s})):[]),{label:'Step back',end:true}];
     return h.dialog({who:'The war table',text:'All of Latveria, river to ridge. '+say(),options:opts()},op=>{spend(this.rec(),op.k);h.save();return {text:say(),opts:opts()};});}
-  gear(key){const h=this.h,r=()=>this.rec();if(key==='dmarms'){const opts=()=>[...Object.entries(WEAPONS).filter(([k,w])=>r().weapons[k]!=null||(w.lvl||1)<=r().lvl).map(([k,w])=>({label:`${r().weapon===k?'✓ ':''}${w.name}${r().weapons[k]?' +'+r().weapons[k]:''}`,k:'w:'+k})),...Object.entries(SHIELDS).filter(([k,s])=>(s.lvl||1)<=r().lvl).map(([k,s])=>({label:`${r().shield===k?'✓ ':''}${s.name}`,k:'s:'+k})),{label:'Step back',end:true}];
+  gear(key){const h=this.h,r=()=>this.rec();if(key==='dmarms'){const opts=()=>[...Object.entries(WEAPONS).filter(([k,w])=>!w.town&&(r().weapons[k]!=null||(w.lvl||1)<=r().lvl)).map(([k,w])=>({label:`${r().weapon===k?'✓ ':''}${w.name}${r().weapons[k]?' +'+r().weapons[k]:''}`,k:'w:'+k})),...Object.entries(SHIELDS).filter(([k,s])=>(s.lvl||1)<=r().lvl).map(([k,s])=>({label:`${r().shield===k?'✓ ':''}${s.name}`,k:'s:'+k})),{label:'Step back',end:true}];
       return h.dialog({who:'The weapon rack',text:'Oiled, edged, and every one of them used. More come down as you rise in Latveria.',options:opts()},op=>{const [a,k]=op.k.split(':');if(a==='w'){r().weapon=k;if(r().weapons[k]==null)r().weapons[k]=0;}else r().shield=k;h.act('use',1);h.sound.steel();h.save();return {text:a==='w'?`${WEAPONS[k].name}. ${WEAPONS[k].two?'It wants both hands.':'It sits well in the hand.'}`:SHIELDS[k].name+'.',opts:opts()};});}
     const opts=()=>[...Object.entries(SETS).filter(([k,s])=>r().sets[k]||s.lvl&&s.lvl<=r().lvl).map(([k,s])=>({label:`${Object.values(r().armour).every(v=>v&&v[0]===k)?'✓ ':''}${s.name}`,k})),{label:'Step back',end:true}];
     return h.dialog({who:'Armour on its stands',text:'The white tabard with the red cross stands first. Doom gave it to you long ago; the straps are still set to you.',options:opts()},op=>{for(const p in PIECES)r().armour[p]=[op.k,(r().armour[p]||[0,0])[1]];h.act('use',1.6);h.sound.steel();h.save();return {text:SETS[op.k].name+' is laid out for you.'+(SETS[op.k].from?' '+SETS[op.k].from+'.':''),opts:opts()};});}
@@ -94,7 +96,7 @@ export class DoomPlay{
   // the piece in the air, and whose hand it is in
   chessHands(f){const M=this.mv,D=this.doom&&this.doom.fig;if(!M){return;}const [m,a,b]=M.L[M.i],t=M.t,k=ease(cl((t-.24)/.5,0,1)),p=a.clone().lerp(b,k);p.y+=Math.sin(k*PI)*.10;m.position.copy(m.parent.worldToLocal(p.clone()));const fig=M.by==='w'?f:D;if(!fig)return;
     const top=p.clone();top.y+=.105;const s=M.by==='w'?1:-1;top.z+=s*.035;const rest=this.w(BOARD.x+s*.2,.80,BOARD.z+s*.46,1),reach=t<.24?ease(t/.24):t>.82?1-ease((t-.82)/.18):1,q=rest.lerp(top,Math.max(reach,M.i?1:0,M.i<M.L.length-1&&t>.5?1:0));
-    if(M.by==='w'){const away=cl((this.w(0,0,-7.12,1).z-q.z)-.55,0,.5);bodyTurn(fig,.28+away*1.1,0,.1);}reachTo(fig,q,1,'r');}
+    if(M.by==='w'){const away=cl((this.w(0,0,-7.12,1).z-q.z)-.55,0,.5);bodyTurn(fig,.50+away*1.3,.12,-.12);}reachTo(fig,q,1,'r');}
   // ================================================================ the forge
   forgeMenu(){const h=this.h,r=this.rec(),L=[[r.weapon,WEAPONS[r.weapon].name,r.weapons[r.weapon]||0,'weapon'],...Object.entries(r.armour).filter(a=>a[1]).map(([p,v])=>[p,`${cap(p)} of ${SETS[v[0]].name.replace(/^The /,'the ')}`,v[1],'piece'])];
     const price=c=>c?`${c.crowns} crowns, ${Object.keys(MATS).filter(m=>c[m]).map(m=>c[m]+' '+MATS[m].toLowerCase()).join(', ')}`:'as good as it can be';
@@ -162,7 +164,7 @@ export class DoomPlay{
   update(dt){if(!this.mode)return false;const h=this.h,P=h.P,f=h.player();if(P.mode!=='home'||P.home!=='keep'||P.downT>0){this.end();return false;}this.t+=dt;const [,,yaw,fl]=STAY[this.at];if(h.home.floor!==fl)h.home.setFloor(fl);P.y=h.home.floors[fl].y;P.yaw=yaw;P.moving=false;f.position.set(P.x,P.y,P.z);f.rotation.set(0,yaw,0);f.userData.setPose({moving:false,sit:this.at==='chess'||this.at==='feast'},dt);this[this.mode+'Tick'](dt);return true;}
   // after the bodies are posed and the camera is placed
   after(dt){const f=this.h.player();if(this.pl)for(let i=0;i<this.pl.length;i++)if(this.pl[i]>0){this.pl[i]-=dt;const k=i*3;this.pv[k+1]-=6*dt;for(let j=0;j<3;j++)this.pp[k+j]+=this.pv[k+j]*dt;if(this.pl[i]<=0)this.pp[k+1]=-90;this.sp.geometry.attributes.position.needsUpdate=true;}
-    if(this.gr){const g=this.gr,a=this.doom;g.t+=dt;const k=Math.min(1,g.t*2.4,(2.2-g.t)*2.4);if(k<=0||!a){this.gr=null;openHands(f);}else{const m=V((a.x+this.h.P.x)/2,this.h.P.y+1.12,(a.z+this.h.P.z)/2);m.y+=Math.sin(g.t*7)*.012;reachTo(f,m,k,'r');reachTo(a.fig,m,k,'r');}}
+    if(this.gr){const g=this.gr,a=this.doom;g.t+=dt;const k=Math.min(1,g.t*2.4,(2.2-g.t)*2.4);if(k<=0||!a){this.gr=null;openHands(f);}else{const m=V((a.x+this.h.P.x)/2,this.h.P.y+1.25,(a.z+this.h.P.z)/2);m.y+=Math.sin(g.t*7)*.012;bodyTurn(f,.20*k,.16*k,-.14*k);reachTo(f,m,k,'r');reachTo(a.fig,m,k,'r');}}
     if(!this.mode)return;const H=this[this.mode+'Hands'];if(H)H.call(this,f);if(this.view){const c=this.h.camera,[p,l]=this.view;if(!this.cp||this.t<.05){this.cp=p.clone();this.cl=l.clone();}const k=1-Math.exp(-5*dt);this.cp.lerp(p,k);this.cl.lerp(l,k);c.position.copy(this.cp);c.lookAt(this.cl);c.updateMatrixWorld();}}
 }
 const near=(home,s)=>home.floors[s.floor].nav.nearest(s.x,s.z,4)||[s.x,s.z];

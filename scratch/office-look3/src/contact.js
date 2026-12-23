@@ -28,7 +28,14 @@ export function bonesOf(fig) {
   const B = m.cbones; return B.spine_03 && B.upperarm_l && B.hand_r ? B : null;
 }
 // rotate a bone by a WORLD-space rotation q (keeps its children attached), then refresh its matrices
+// What we add is on top of the clip's pose for THIS frame only. three's mixer leaves a bone alone while its clip holds it still, so without undoing it
+// first (unturn, before the mixer runs) every frame's lean was added to the last one's and a seated man's back slowly went right round.
+export function unturn(m) {
+  if (!m || !m.root) return; if (!m.allBones) { m.allBones = []; m.root.traverse(o => { if (o.isBone) m.allBones.push(o); }); }
+  for (const b of m.allBones) if (b.userData.preTurn) { b.quaternion.copy(b.userData.preTurn); b.userData.preTurn = null; }
+}
 function turnWorld(b, q) {
+  if (!b.userData.preTurn) b.userData.preTurn = b.quaternion.clone();
   b.parent.getWorldQuaternion(_q2); const pw = _q2.clone(), wq = b.getWorldQuaternion(new THREE.Quaternion());
   b.quaternion.copy(pw.invert().multiply(q.clone().multiply(wq))); b.updateMatrixWorld(true);
 }

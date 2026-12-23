@@ -36,6 +36,8 @@ export const AREAS={
   // the ocean front south of the Beltway (2026-12-23, beachPlan.js): he comes in on Ocean Drive's pavement by the palm park, the sea ahead
   beach:     {name:'Empire Beach',  sub:'Ocean Drive · the boardwalk · the pier and the wheel · the surf', box:[140,1470,520,1960],entry:{x:236,z:1549,yaw:0},color:'#ff9fb8'},
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
+  // Gotham itself on the far shore of the bay (2026-12-23, gothamPlan.js): down the estate road from Wayne Manor on to Grand Avenue. Always night there
+  gothcity:  {name:'Gotham',        sub:'Grand Avenue · the docks · Blackmere · the dead fairground',box:[1620,372,2168,872],entry:{x:2008,z:404,yaw:0},color:'#8791b8'},
   // beyond the castle's back wall (2026-12-23, marchesPlan.js): walked only in questPlay.js, in by the postern
   marches:   {name:'The Marches',   sub:'Drowned Hallow · the quarry · the abbey · Thornhold',box:[830,-3330,1250,-2895],entry:{x:1040,z:-2914,yaw:Math.PI},color:'#9fb08a'},
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
@@ -71,6 +73,9 @@ export const EXITS=[
   {area:'suburbs',to:'city',x:0,z:106,go:[0,107.4],label:'⇡ EMPIRE CITY'},
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},
   {area:'empirewood',to:'city',x:-1129,z:-760,go:[-1125,-760],label:'⇠ EMPIRE CITY'},
+  {area:'gotham',to:'gothcity',x:2240,z:-118,go:[2243,-120.5],label:'⇣ GOTHAM'},
+  {area:'gothcity',to:'gotham',x:2002,z:394,go:[2004,404],label:'⇡ WAYNE MANOR'},
+  {area:'gothcity',to:'city',x:2014,z:394,go:[2012,404],label:'⇠ EMPIRE CITY'},
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},
   {area:'port',to:'city',x:895,z:240.5,go:[899,239.8],label:'⇠ EMPIRE CITY'},

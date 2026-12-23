@@ -2,7 +2,7 @@
 // bronze elevator, the hot dog cart, the taco truck, the public restrooms, and everything that stands on the sand (beach.js). They
 // replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail within NEAR metres of the camera and its
 // LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
-import {castleItems} from './castle.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
+import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
 import {FRONTS_GLB} from './frontsCatalog.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
@@ -19,7 +19,7 @@ const NEAR=60,GROUND={dune_grass:26,beach_wrack:26,lat_timber:40,lat_baroque:40,
 const FAR_MAX={dune_grass:160,beach_wrack:120};
 // house fronts washed by street light and floodlights after dark: name of the paint → [how strong, colour of the light]. The paint's own photo carries it
 export const WASH=n=>/^bd_(white|pink|mint|sky|butter|peach|lilac|coral|aqua|sand)$/.test(n)?[.20,'#ffd9b0']:/^cd_wall/.test(n)?[.085,'#8fe6b4']:/^cd_(copper|coping)/.test(n)?[.06,'#a6e8c0']:null;
-export const GLOW={mr_fire:[2.2,3.4],mr_coal:[1.2,2.2],cd_fire:[.6,3.4],cd_coal:[.6,2.6],cd_ghost:[.6,3.2],neon_teal:[.7,3.1],neon_amber:[.7,3],neon_violet:[.7,3.1],hill_room:[.05,.85],hill_room_dark:[.02,.4],warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],neon_blue_globe:[.35,2.8],lat_window:[.05,1.25],uni_window_lit:[.05,1.25],uni_pane_dim:[.02,.12],warm_dial:[.35,1.5],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4],field_white:[.4,3.4],field_blue:[.3,3.2],field_red:[.7,3],neon_red_tail:[.8,3],neon_green_nav:[.8,3],term_glass_lit:[.02,.7],sign_gold_lit:[.03,1.5]};
+export const GLOW={gt_lit:[.9,.5],gt_lit_cool:[.8,.4],gt_dim:[.25,.25],gt_neon_red:[3.4,0],gt_neon_green:[3,0],gt_neon_blue:[3.2,0],gt_neon_amber:[3,0],gt_lamp:[3.2,.6],gt_rose:[.8,.3],gt_rose_blue:[.8,.3],gt_rose_amber:[.9,.3],gt_clockface:[1.1,.4],gt_toxic:[2,.4],gt_red_lamp:[4,0],gt_searchlight:[4,0],mr_fire:[2.2,3.4],mr_coal:[1.2,2.2],cd_fire:[.6,3.4],cd_coal:[.6,2.6],cd_ghost:[.6,3.2],neon_teal:[.7,3.1],neon_amber:[.7,3],neon_violet:[.7,3.1],hill_room:[.05,.85],hill_room_dark:[.02,.4],warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],neon_blue_globe:[.35,2.8],lat_window:[.05,1.25],uni_window_lit:[.05,1.25],uni_pane_dim:[.02,.12],warm_dial:[.35,1.5],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4],field_white:[.4,3.4],field_blue:[.3,3.2],field_red:[.7,3],neon_red_tail:[.8,3],neon_green_nav:[.8,3],term_glass_lit:[.02,.7],sign_gold_lit:[.03,1.5]};
 const PAINT=/^(lat_(lime|ochre|rose|sage)|port_box)$/,white=new THREE.Color(1,1,1),paint=new THREE.Color();   // stucco: one model, each house its own colour (it.tint)
 // the buildings' fronts and the stands: where each stands, the way it faces, and (amenities.js) the plain rectangle he can't walk through
 export const STANDS={
@@ -51,7 +51,7 @@ function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
-    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...castleItems(),...marchItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...portItems(),...lakeItems(),...fortItems(),...oceanItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...castleItems(),...marchItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...portItems(),...lakeItems(),...fortItems(),...oceanItems(),...gothamItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
       if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){const wx=it.x+lx*c+lz*sn,wz=it.z-lx*sn+lz*c,w=hw*Math.abs(c)+hd*Math.abs(sn),d=hw*Math.abs(sn)+hd*Math.abs(c);nav.block(wx-w,wz-d,wx+w,wz+d,0);}}
       if(nav&&it.obb)blockTurned(nav,it);
       if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}

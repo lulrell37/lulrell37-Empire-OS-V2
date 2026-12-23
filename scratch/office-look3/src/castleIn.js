@@ -28,7 +28,7 @@ export function castlePlan(){const [H,HU]=CASTLE_H,r=(id,name,x0,z0,x1,z1,floor,
     for(const [k,x,z,a] of [['statue',-6.0,-12.4,0],['statue',6.0,-12.4,0]]){put(k,x,z,a,0,{h:3.2});blk(x,z,1.3,1.3);}
     // the war room: Latveria on the table, the board of missions, his chair, maps
     put('cxWarmap',-13.2,7.4);blk(-13.2,7.4,3.5,2.3);use('dmmap','The war table',-13.2,7.4,-13.2,9.3,3.4,2.2,1.5);G.over_('cxChand',-13.2,7.4,3.7);
-    G.set(-13.2,1,'s');put('cxMission',-16.4,1.32);blk(-16.4,1.3,2.5,.5);use('dmboard','The mission board',-16.4,1.35,-16.4,2.7,2.4,.4,2.5,.6);
+    G.set(-13.2,1,'s');put('cxMission',-16.4,1.5);blk(-16.4,1.3,2.5,.5);use('dmboard','The mission board',-16.4,1.35,-16.4,2.7,2.4,.4,2.5,.6);
     put('cxChair',-13.2,4.9,0);blk(-13.2,4.8,.9,.9);for(const [x,z,a] of [[-15.9,7.4,E],[-10.5,7.4,-E]]){put('cxChair',x,z,a);blk(x,z,.9,.9);}
     G.set(-X,7.4,'e').p('cxBanner',0,.12,0,1.6);round('cxBrazier',-17.4,13.4,1.05);round('cxBrazier',-9.0,13.4,1.05);for(const x of [-10.4])G.set(x,1,'s').p('cxBanner',0,.12,0,1.4);
     // the armoury: forge, anvil, racks, five harnesses on their stands
@@ -38,7 +38,7 @@ export function castlePlan(){const [H,HU]=CASTLE_H,r=(id,name,x0,z0,x1,z1,floor,
     round('cxBrazier',-15.2,-.1+-.2,1.05);G.over_('cxChand',-13.6,-6.4,3.7);
     // the banquet hall: the state table, the great fire
     put('cxFeast',12.6,8.6,E);blk(12.6,8.6,1.7,6.2);use('dmfeast','A place at the table',12.6,8.6,10.8,8.6,1.5,5.8,1.1);for(const q of [-1,1])for(const z of [6.9,10.3]){put('cxBench',12.6+q*1.12,z,E);}blk(12.6,8.6,2.8,6.0);
-    put('cxChair',12.6,4.7,0);blk(12.6,4.6,.9,.9);put('cxChair',12.6,12.5,PI);blk(12.6,12.6,.9,.9);G.set(X,7.4,'w').p('cxFire',0,.56);blk(X-.75,7.4,1.7,4.2);use('dmfire','The great fire',X-.6,7.4,16.0,7.4,1.2,3.8,2.4);
+    put('cxChair',12.6,4.7,0);blk(12.6,4.6,.9,.9);put('cxChair',12.6,12.5,PI);blk(12.6,12.6,.9,.9);G.set(X,7.4,'w').p('cxFire',0,1.12);blk(X-.75,7.4,1.7,4.2);use('dmfire','The great fire',X-.6,7.4,16.0,7.4,1.2,3.8,2.4);
     for(const z of [6.4,10.8])G.over_('cxChand',12.6,z,3.6);G.set(12.4,0,'s').p('cxBanner',0,.12,0,1.4);G.set(15.4,0,'s').p('hsServe',0,.6,0,0,{w:3.0});blk(15.4,.65,3.1,1.1);
     // kitchen, washroom
     G.kitchen(14.94,-Z,'s','pfbschdop',{style:'k'});put('mkIsland',14.4,-9.6);blk(14.4,-9.6,3.1,1.2);
@@ -53,7 +53,7 @@ export function castlePlan(){const [H,HU]=CASTLE_H,r=(id,name,x0,z0,x1,z1,floor,
   for(const x of [-15.4,-10.7,-6,0,6,])uo.push(['w',x,Z,1.7,.9,3.7]);for(const z of [5.2,10.6])uo.push(['w',-X,z,1.7,.9,3.7]);uo.push(['w',-X,0,1.4,.9,3.4],['w',X,0,1.4,.9,3.4],['w',X,5.2,1.6,.9,3.6],['w',13.8,Z,1.5,1.4,3.4]);for(const z of [-5,-11])uo.push(['w',-X,z,1.7,1.2,3.7]);for(const x of [-14,-4.6,4,15])uo.push(['w',x,-Z,1.7,1.0,3.6]);uo.push(['w',X,-9.8,1.5,.9,3.5]);
   const F=new StoneFloor(u);{const {put,blk,use,art,pot}=kit(F);
     // the library: books on every wall, his desk before the window, two chairs at a small fire
-    for(const [x,z,f] of [[-16.6,1.6,'s'],[-13.4,1.6,'s'],[-7.2,1.6,'s'],[-3,4.4,'w'],[-3,7.6,'w'],[-3,10.8,'w']]){F.set(x,z,f).p('cxBooks',0,.28);if(f==='s')blk(x,z+.3,3.2,.7);else blk(x-.3,z,.7,3.2);}
+    for(const [x,z,f] of [[-16.5,1.6,'s'],[-13.4,1.6,'s'],[-7.2,1.6,'s'],[-3,4.4,'w'],[-3,7.6,'w'],[-3,10.8,'w']]){F.set(x,z,f).p('cxBooks',0,.45);if(f==='s')blk(x,z+.3,3.2,.7);else blk(x-.3,z,.7,3.2);}
     use('dmbooks','The library shelves',-7.2,1.9,-7.2,3.1,3,.5,3);put('cxDesk',-10.7,11.6,PI);blk(-10.7,11.6,2.6,1.25);put('cxChair',-10.7,13.0,PI);blk(-10.7,13.1,.9,.9);use('dmdesk',"Doom's desk",-10.7,11.6,-10.7,10.0,2.5,1.1,1.4);
     put('unGlobe',-16.8,8.0);blk(-16.8,8,1.05,1.05);put('ciRug',-10.7,6.8);for(const [x,a] of [[-12.4,.9],[-9.0,-.9]]){put('ciWing',x,6.6,a);blk(x,6.6,.95,.95);}use('dmlesson','A chair by the books',-12.4,6.6,-12.2,7.8,.9,.9,1.2);put('cxBrazier',-10.7,5.0);blk(-10.7,5,1.05,1.05);F.over_('cxChand',-10.7,8.4,3.5,{h:2.0});
     // the laboratory: the time platform, benches, instruments, the holographic globe

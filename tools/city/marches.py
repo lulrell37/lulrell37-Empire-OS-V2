@@ -238,9 +238,9 @@ def mr_postern():
 def mr_sally():
     """the same small door from inside, in the foot of the curtain wall: pointed arch, planks, iron straps, a bar across it, a torch"""
     M, P = Lz(), []
-    P += [K.archivolt(M, 'coping', 0, 1.7, 2.1, 'gothic', -.30, .34, .34, jamb=0), box(M, 'coping', (2.9, 1.0, .16), (0, -.55, .08), .04, 2), box(M, 'blkd', (1.9, .10, 2.9), (0, .12, 1.45), .02, 1)]
+    P += [K.archivolt(M, 'coping', 0, 1.7, 2.1, 'gothic', -.30, .34, .34, jamb=0), box(M, 'coping', (2.9, 1.0, .16), (0, -.55, .08), .04, 2), box(M, 'blkd', (1.9, .10, 2.6), (0, .12, 1.3), .02, 1)]
     for s in (-1, 1): P += [box(M, 'coping', (.36, .42, .42), (s * 1.02, -.22, .21 + .42 * k), .03, 2) for k in range(5)]
-    P += [box(M, 'beam', (.27, .10, 2.9 - abs(k - 2.5) * .30), (-.70 + .28 * k, -.08, 1.45 - abs(k - 2.5) * .15), .012, 1) for k in range(6)] + [box(M, 'rust', (1.62, .035, .11), (0, -.15, z), .01, 1) for z in (.55, 1.95)]
+    P += [box(M, 'beam', (.275, .10, 3.5 - abs(k - 2.5) * .36), (-.70 + .28 * k, -.02, 1.75 - abs(k - 2.5) * .18), .012, 1) for k in range(6)] + [box(M, 'rust', (1.62, .035, .11), (0, -.15, z), .01, 1) for z in (.55, 1.95)]
     P += [box(M, 'beam', (2.0, .13, .17), (0, -.24, 1.22), .02, 2)] + [box(M, 'rust', (.10, .22, .30), (s * .84, -.22, 1.22), .015, 1) for s in (-1, 1)] + [turned(M, 'rust', [(0, 0), (.035, 0), (.045, .02), (.02, .04), (0, .04)], (x, -.17, z), None, 10) for x in (-.62, -.2, .2, .62) for z in (.55, 1.95)]
     P += move(K.L.torch(M) if hasattr(K.L, 'torch') else [turned(M, 'rust', [(0, -.5), (.03, -.5), (.05, -.1), (.12, .1), (.10, .1), (0, 0)], (0, 0, 0), None, 14)] + flames(M, 0, 0, .05, .34, 5, .09), (-1.75, -.42, 2.2))
     return done(P, 'the postern from inside', dir=(-.4, -1, .15))

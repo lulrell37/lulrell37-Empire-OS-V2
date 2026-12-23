@@ -31,7 +31,7 @@ export const WAYS=[
   // the university: from downtown's west side along the campus, then up to the Hills Parkway
   {name:'College Avenue',kind:'ave',p:[[-186,-101],[-215,-104],[-260,-107],[-300,-104],[-321.5,-104]],meets:'ab'},
   {name:'College Avenue',kind:'ave',p:[[-528.5,-104],[-545,-106],[-562,-118],[-574,-145],[-578,-190],[-574,-232],[-566,-258]]},
-  {name:'Wayne Estate Road',kind:'gravel',p:[[2260,-104],[2260,-88],[2254,-66],[2238,-44],[2212,-24],[2170,-4],[2110,24],[2020,60]]},
+  {name:'Wayne Estate Road',kind:'gravel',p:[[2260,-104],[2260,-88],[2254,-66],[2238,-44],[2212,-24],[2170,-4],[2110,24],[2050,60],[2016,120],[2004,200],[2008,300],[2008,374]]},
   // each side of the river sees its own way on
   {area:'city',name:'Empire Avenue',kind:'ave',p:[[0,99.9],[0,112],[5,126],[20,146],[48,164],[90,180],[150,192]]},
   {area:'city',name:'Park Walk',kind:'path',p:[[-57,99],[-57,108],[-61,118],[-73,132],[-95,146],[-130,156]]},
