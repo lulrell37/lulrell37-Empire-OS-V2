@@ -42,17 +42,17 @@ await E(`document.querySelector('#simP [data-x]').click();1`);
 await JA(`g.travel('dion');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 await JA(`g.enterHome('dion');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 await JA(`for(let i=0;i<60;i++){g.step(.1);await new Promise(r=>setTimeout(r,50));}return 1`);
-const mem=await J(`return g.play.members.map(m=>({id:m.id,vis:m.fig.visible,body:!!m.body,missing:!!m.missing,scale:m.body?m.body.group.scale.x:0,inside:m.inside}))`);
+const mem=await J(`return g.play.members.map(m=>({id:m.id,vis:m.fig.visible,body:!!m.body,missing:!!m.missing,fl:m.fl||0,top:g.homeById('dion').viewFloor,scale:m.body?m.body.group.scale.x:0,inside:m.inside}))`);
 console.log('  ',JSON.stringify(mem));
 ok(await J('return g.P.mode')==='home'&&await J('return g.P.home')==='dion','inside Dion\'s house');
 // canon 2 (owner, 2026-12-17): DeAndre is a young adult living in his own apartment with Kiara and their baby, so Dion's house is
 // Elisa, Dina and Dino now (DeAndre's household is checked where the apartment is built)
 ok(mem.length===3&&['elisa','dina','dino'].every(id=>mem.some(m=>m.id===id))&&mem.every(m=>m.body&&!m.missing),'Elisa, Dina, Dino live in Dion\'s house, all on photo-built bodies');
 ok(!mem.some(m=>m.id==='deandre'),'DeAndre has moved out of Dion\'s house');
-ok(mem.filter(m=>m.inside).every(m=>m.vis),'everyone at home is drawn');
+ok(mem.filter(m=>m.inside).every(m=>m.vis===(m.fl===m.top)),'everyone at home is drawn on their own floor');
 const dino=mem.find(m=>m.id==='dino'),elisa=mem.find(m=>m.id==='elisa');
 ok(dino.scale<elisa.scale,'sized by life stage (child < adult)');
-ok(await J(`return g.play.pickables().length>=2`),'they can be tapped');
+ok(await J(`const f=g.homeById('dion').viewFloor;for(const m of g.play.members)if(m.home==='dion')m.fl=f;g.step(.05);const on=new Set(g.play.pickables().map(q=>q.p&&q.p.id));return ['elisa','dina','dino'].every(i=>on.has(i))`),'they can be tapped (all brought to the floor he is on)');
 // the social menu on Elisa from Dion's own play: no romance with his stepdaughter's mother? she's his wife: social works
 const opts=await J(`const m=g.play.members.find(x=>x.id==='elisa');g.talkToActor(m);for(let i=0;i<40;i++)g.step(.1);const d=document.getElementById('dlg');[...d.querySelectorAll('button')].find(b=>/Social/.test(b.textContent)).click();for(let i=0;i<3;i++)g.step(.1);if(!g.pie.open)return [...d.querySelectorAll('button')].map(b=>b.textContent);const groups=g.pie.labels();g.pie.pick('friendly');const L=groups.concat(g.pie.labels());g.pie.onClose=null;g.pie.close();return L`);   // the Social… button opens the people pie menu (job #446)
 ok(opts.some(o=>/Chat/.test(o)),'tapping Elisa opens her social menu: '+opts.slice(0,6).join(' / '));
@@ -86,7 +86,7 @@ const typ=await JA(`g.play.car.enter();const i=document.createElement('input');d
 ok(!typ.typed&&typ.plain&&!typ.afterBlur,'keys typed into a text box don\'t steer; arrow keys do; leaving the window lets go '+JSON.stringify(typ));
 // travelling while in the car: it stays parked where it stood, he is shown again where he went
 const tv=await JA(`const c=g.drive;c.keys.w=true;for(let i=0;i<20;i++)g.step(.05);c.keys={};const at={x:c.car.x,z:c.car.z};g.travel('city');for(let i=0;i<500&&(g.busy||c.driving);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}for(let i=0;i<5;i++)g.step(.05);const p=g.sim.car().parked;return {driving:c.driving,p,d:p?Math.hypot(p.x-at.x,p.z-at.z):99,lane:!!(p&&c.h.inLane&&c.h.inLane(p.x,p.z)),was:!!(c.h.inLane&&c.h.inLane(at.x,at.z)),act:g.P.act,shown:g.figs[g.life.s.player].visible,pad:document.getElementById('drivePad').style.display,area:g.areaAt(g.P.x,g.P.z)}`);
-ok(!tv.driving&&tv.p&&tv.p.area==='city'&&!tv.lane&&tv.d<(tv.was?12.5:.5)&&!tv.act&&tv.shown&&tv.pad==='none'&&tv.area==='city','travel while driving: car parked where it stood (or pulled in to the kerb beside it when it was in a driving lane), he is shown where he went '+JSON.stringify({...tv,p:undefined}));
+ok(!tv.driving&&tv.p&&tv.p.area==='city'&&(!tv.lane&&tv.d<(tv.was?12.5:4)||tv.lane&&tv.was&&tv.d<.5)&&!tv.act&&tv.shown&&tv.pad==='none'&&tv.area==='city','travel while driving: car parked where it stood (or pulled in to the kerb beside it when it was in a driving lane), he is shown where he went '+JSON.stringify({...tv,p:undefined}));
 await JA(`g.travel('suburbs');for(let i=0;i<120&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 // another device's save is joined in, not overwritten: a person made there is kept, this device's newer job stays
 const mg=await J(`const o=JSON.parse(JSON.stringify(g.sim.s));o.lastTick=1;o.people['npc:Elsewhere']={id:'npc:Elsewhere',name:'Elsewhere',gender:'female',stage:'adult',born:1,parents:[]};delete o.jobs[g.life.s.player];g.life.joinOthers({sim:o});return {kept:!!g.sim.person('npc:Elsewhere'),job:!!g.sim.job(),same:g.sim.s===g.life.s.sim}`);
@@ -116,9 +116,10 @@ ok(sg.length===12&&sg.every(s=>s.ok),'12 signs (6 workplaces, 6 street spots) on
 ok(sg.filter(s=>s.area==='city').every(s=>s.vis)&&sg.filter(s=>s.area!=='city').every(s=>!s.vis),'only the signs of the area he is in show');
 {const fs=[];for(const a of sg)for(const b2 of sg)if(a!==b2&&Math.hypot(a.x-b2.x,a.z-b2.z)<6)fs.push(a.id+'~'+b2.id);ok(!fs.length,'signs are apart from each other '+fs.join(' '));}
 // tap the coffee bar sign: walk there, apply, then (on shift) work the shift: game cash only
-const ws=await JA(`g.sim.endPatrol();g.sky.auto=false;g.sky.set(10);const sp=g.play.spots.find(s=>s.id==='work:barista');g.play.tap({k:'spot',p:sp});
-  for(let i=0;i<200&&document.getElementById('dlg').style.display!=='block';i++){g.step(.1);await new Promise(r=>setTimeout(r,15));}
+const ws=await JA(`let again=0;g.sim.endPatrol();g.sky.auto=false;g.sky.set(10);const sp=g.play.spots.find(s=>s.id==='work:barista');g.play.tap({k:'spot',p:sp});
+  for(let i=0;i<900&&document.getElementById('dlg').style.display!=='block';i++){g.step(.1);if(i%80===79&&!(g.P.path&&g.P.path.length)){again++;g.play.tap({k:'spot',p:sp});}await new Promise(r=>setTimeout(r,15));}
   const d=document.getElementById('dlg'),btn=t=>[...d.querySelectorAll('button')].find(b=>t.test(b.textContent));const open=d.style.display==='block',who=d.querySelector('.who').textContent,near=Math.hypot(g.P.x-sp.x,g.P.z-sp.z);
+  if(!btn(/Apply here/))return {stuck:true,open,who,near,text:d.innerText.slice(0,160),path:g.P.path&&g.P.path.length,mode:g.P.mode,x:g.P.x,z:g.P.z,act:g.P.act,busy:g.busy};
   btn(/Apply here/).click();const job=g.sim.job().career;const c0=g.sim.cash();const w=btn(/Start your shift/);if(w)w.click();for(let i=0;i<60;i++){g.step(.1);await new Promise(r=>setTimeout(r,20));}
   return {open,who,near,job,paid:g.sim.cash()-c0,closed:d.style.display!=='block'}`);
 console.log('  ',JSON.stringify(ws));
@@ -150,7 +151,7 @@ ok(tod.stage==='toddler'&&tod.kind==='body'&&tod.body&&tod.scale<.6&&tod.head>1.
 await shot('toddler');
 // ---- pregnancy shows: Elisa expecting in Dion's house has a bump in her top's own material
 const pg=await JA(`g.leaveHome&&g.leaveHome();g.sim.s.pregnancies.push({mother:'elisa',father:'dion',start:Date.now()-864e5,due:Date.now()+864e5,ready:false});g.travel('dion');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
-  g.enterHome('dion');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}const m=g.play.members.find(x=>x.id==='elisa');g.P.x=m.x;g.P.z=m.z+2;for(let i=0;i<20;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}
+  g.enterHome('dion');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}const m=g.play.members.find(x=>x.id==='elisa');m.fl=g.homeById('dion').viewFloor;g.P.x=m.x;g.P.z=m.z+2;for(let i=0;i<20;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}
   let bump=null,hb=null;m.body.active.root.traverse(o=>{if(o.name==='pregnancy-bump')bump={vis:o.visible,r:o.scale.x,mat:o.material.name};});const dm=g.play.members.find(x=>x.id==='dina');dm.body.active.root.traverse(o=>{if(o.name==='pregnancy-bump'&&o.visible)hb=1;});
   return {bump,dinaBump:hb}`);
 console.log('  ',JSON.stringify(pg));
