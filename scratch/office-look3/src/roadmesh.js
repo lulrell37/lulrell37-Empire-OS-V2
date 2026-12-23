@@ -39,18 +39,18 @@ const SETT=col('#b4aea3'),WHITE=col('#e9e8e1'),YELLOW=col('#e3b53a'),KERB=col('#
 // the grass everything else stands on, cut out under the paved city, the suburb's own lawn and every road, so grass can never show
 // through a street (owner, 2026-12-18: "the grass got back on the street"). It used to be one 8 km sheet 8 cm under the roads: triangles
 // that big have no depth precision, and it won over the paving up close. Near tiles are 100 m for the same reason.
-export function grassGeometry(net,boxes,{size=4000,near=1200,cell=100,tile=4,drape=null}={}){const b=new Batch(),W=col('#ffffff');
+export function grassGeometry(net,boxes,{size=4000,near=1200,cell=100,tile=4,drape=null,holes=[]}={}){const b=new Batch(),W=col('#ffffff');
   const rect=(x0,z0,x1,z1)=>[[[x0,z0],[x1,z0],[x1,z1],[x0,z1],[x0,z0]]];
   // boxes are cut half a metre inside their edge, so no gap opens along it
   const cuts=boxes.map(([x0,z0,x1,z1])=>rect(x0+.5,z0+.5,x1-.5,z1-.5));
   const bb=poly=>{let a=1e9,c=1e9,d=-1e9,e=-1e9;for(const [x,z] of poly[0]){a=Math.min(a,x);c=Math.min(c,z);d=Math.max(d,x);e=Math.max(e,z);}return [a,c,d,e];};
-  const all=[...cuts,...net.road].map(q=>({q,b:bb(q)}));
+  const all=[...cuts,...holes.map(h=>[h]),...net.road].map(q=>({q,b:bb(q)}));
   // Empire Hills (hills.js): the grass isn't cut under its roads there, the draped road lies on top, so no seam can open on a slope
   const inHill=(x,z)=>drape&&x>=LIFT_BOX[0]&&x<LIFT_BOX[2]&&z>=LIFT_BOX[1]&&z<LIFT_BOX[3];
   for(let x=-near;x<near;x+=cell)for(let z=-near;z<near;z+=cell){const hit=inHill(x+cell/2,z+cell/2)?[]:all.filter(({b:[a,c,d,e]})=>a<x+cell&&d>x&&c<z+cell&&e>z).map(h=>h.q),R=rect(x,z,x+cell,z+cell);
     fillPolys(b,hit.length?polygonClipping.difference([R],...hit.map(h=>[h])):[R],0,tile,W);}
   for(const [x0,z0,x1,z1] of [[-size,-size,size,-near],[-size,near,size,size],[-size,-near,-near,near],[near,-near,size,near]])
-    for(let x=x0;x<x1-1;x+=400)for(let z=z0;z<z1-1;z+=400)fillPolys(b,[rect(x,z,Math.min(x1,x+400),Math.min(z1,z+400))],0,tile,W);
+    for(let x=x0;x<x1-1;x+=400)for(let z=z0;z<z1-1;z+=400){const R=rect(x,z,Math.min(x1,x+400),Math.min(z1,z+400)),hit=holes.filter(h=>h.some(p=>p[0]>x-300&&p[0]<x+700&&p[1]>z-300&&p[1]<z+700));fillPolys(b,hit.length?polygonClipping.difference([R],...hit.map(h=>[[h]])):[R],0,tile,W);}
   if(drape)drape(b);return b.geo();}
 // cityLand: [[x0,z0,x1,z1], …] paved land (raised), one box per built-up district; suburb: [x0,z0,x1,z1] lawn area (kerb + sidewalk strips, land not raised)
 export function roadMeshes(net,{cityLand,suburb,bridges=[]}){

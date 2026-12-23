@@ -27,6 +27,8 @@ export const AREAS={
   westgate:  {name:'Westgate',      sub:'Westgate Mall · shops, food court, cinema', box:[-1150,-90,-925,112],entry:{x:-1030,z:9,yaw:Math.PI},color:'#f0a3c2'},
   // between downtown and the chapel's hill (2026-12-22, universityPlan.js): he comes in at the main gate, looking up the quad
   university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-92],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
+  // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall
+  port:      {name:'Industrial District & Port', sub:'Empire Works · Warehouse 7 · the container terminal', box:[888,108,1152,404],entry:{x:1070,z:239.8,yaw:-Math.PI/2},color:'#e08a3c'},
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
 };
@@ -62,6 +64,8 @@ export const EXITS=[
   {area:'chapel',to:'city',x:-560,z:-464,go:[-560,-461.5],label:'⇣ EMPIRE CITY'},
   {area:'empirewood',to:'city',x:-1129,z:-760,go:[-1125,-760],label:'⇠ EMPIRE CITY'},
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
+  {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},
+  {area:'port',to:'city',x:895,z:240.5,go:[899,239.8],label:'⇠ EMPIRE CITY'},
   {area:'city',to:'latveria',x:25,z:-194,go:[25,-192.6],label:'⇡ LATVERIA'},   // the Northern Highway leaves here (worldPlan.js)
   {area:'latveria',to:'city',x:940,z:-2476,go:[940,-2478.5],label:'⇣ EMPIRE CITY'},
 ];

@@ -267,6 +267,69 @@ def bufferstop():
     return bake(P + ST.build(M)), 'buffer stop', {'origin': (0, 0, 0)}, {'_keep_origin': True}
 
 
+def xsignal():
+    """a level crossing's signal, facing -Y: mast on a plinth, the crossbuck, two hooded lamps, the bell, the motor that lifts the arm"""
+    ST.by.clear()
+    M, P = F.Lazy(), []
+    box(M, 'tiltd', (0.95, 0.95, 0.28), (0, 0, 0.1), 0.04)
+    P.append(turned(M, 'zinc', [(0, 4.05), (0.06, 4.04), (0.075, 3.98), (0.075, 0.42), (0.17, 0.36), (0.2, 0.24)], (0, 0, 0), segs=20))
+    for a in (45, 135, 225, 315):
+        P.append(turned(M, 'cast', [(0, 0.09), (0.03, 0.085), (0.035, 0)], (0.24 * math.cos(math.radians(a)), 0.24 * math.sin(math.radians(a)), 0.24), segs=8))
+    for sg in (-1, 1):
+        T = Matrix.Translation((0, -0.12 - 0.02 * (sg > 0), 3.45)) @ RY(sg * 42)
+        ST.add('cprint', (1.75, 0.022, 0.24), (0, 0, 0), 0.008, T, 0.5)
+        for q in (-0.105, 0.105):
+            ST.add('redb', (1.7, 0.004, 0.012), (0, -0.0125, q), 0.0, T, 0.5)
+    for sg, t in ((-1, 'RAIL       ROAD'), (1, 'CROSSING')):
+        P.append(skew(print_(M, t, 0.155, (0, 0, 0), m='dark'), sg * 42, (0, -0.142 - 0.02 * (sg > 0), 3.45)))
+    box(M, 'cprint', (0.62, 0.02, 0.3), (0, -0.1, 2.92), 0.005)
+    P.append(skew(print_(M, '4 TRACKS', 0.12, (0, 0, 0), m='dark'), 0, (0, -0.12, 2.92)))
+    P.append(C.tube('xa', [(-0.42, -0.1, 2.42), (0.42, -0.1, 2.42)], radius=0.03, mat=M['zinc'], res=1, bevel_res=4))
+    for sx in (-0.38, 0.38):
+        P.append(turned(M, 'dark', [(0, 0.02), (0.29, 0.02), (0.3, 0.0), (0.29, -0.02), (0.13, -0.03), (0.12, -0.16), (0, -0.18)], (sx, -0.2, 2.42), RX(90), 32))
+        P.append(turned(M, 'redb', [(0, 0.035), (0.07, 0.03), (0.105, 0.0)], (sx, -0.225, 2.42), RX(90), 24))
+        hood = [[(sx + 0.13 * math.cos(math.radians(a)), y, 2.42 + 0.13 * math.sin(math.radians(a))) for a in range(-10, 191, 20)] for y in (-0.22, -0.46)]
+        o = C.loft('hd', hood, M['dark'], closed=False)
+        C.solidify(o, 0.008)
+        P.append(o)
+    P.append(turned(M, 'zinc', [(0, 0.16), (0.08, 0.14), (0.14, 0.05), (0.15, 0.0), (0.03, 0.0), (0.03, -0.08)], (0, 0, 4.12), segs=24))
+    box(M, 'zinc', (0.42, 0.42, 0.62), (0, 0.3, 1.1), 0.03)
+    box(M, 'dgrey', (0.34, 0.01, 0.5), (0, 0.515, 1.1), 0.0)
+    P.append(turned(M, 'cast', [(0, 0.16), (0.09, 0.16), (0.1, 0.14), (0.1, 0)], (0.1, 0.3, 1.1), RY(-90), 18))
+    return bake([p for p in P if p] + ST.build(M)), 'crossing signal', {'origin': (0, 0, 0)}, {'_keep_origin': True}
+
+
+def skew(o, deg, loc):
+    """lettering lying in the wall plane, turned about Y"""
+    return at(o, loc, RY(deg))
+
+
+def xarm():
+    """the arm: origin on its pivot, lying out along -X, red and white, three lamps on top, counterweights behind"""
+    ST.by.clear()
+    M, P = F.Lazy(), []
+    for y in (-0.3, 0.3):
+        beam('zinc', (0.0, y, 0), (0.75, y, 0), 0.05, 0.14, 0.01)
+        beam('zinc', (0.0, y, 0), (-0.7, y * 0.12, 0), 0.05, 0.12, 0.01)
+        box(M, 'cast', (0.36, 0.09, 0.42), (0.78, y, -0.02), 0.02)
+    n = 11
+    for k in range(n):
+        a, b = -0.62 - k * 0.45, -0.62 - (k + 1) * 0.45
+        w = 0.15 - 0.055 * k / n
+        ST.add('redb' if k % 2 else 'cprint', (0.45, 0.045, w), ((a + b) / 2, 0, 0), 0.004, Matrix.Identity(4), 0.5)
+    for x in (-1.6, -3.4, -5.45):
+        P.append(turned(M, 'navr', [(0, 0.17), (0.05, 0.15), (0.065, 0.08), (0.065, 0.03), (0.04, 0)], (x, 0, 0.05), segs=16))
+    P.append(turned(M, 'cast', [(0, 0.33), (0.07, 0.33), (0.07, -0.33), (0, -0.33)], (0, 0, 0), RX(90), 16))
+    return bake(P + ST.build(M)), 'crossing arm', {'origin': (0, 0, 0)}, {'_keep_origin': True}
+
+
+def xlamp():
+    """a lit red lens, laid over the signal's dark one. Facing -Y, origin on the lens"""
+    ST.by.clear()
+    M = F.Lazy()
+    return bake([turned(M, 'navr', [(0, 0.05), (0.06, 0.042), (0.1, 0.02), (0.112, 0.0)], (0, 0, 0), RX(90), 24)]), 'crossing lamp', {'origin': (0, 0, 0)}, {'_keep_origin': True}
+
+
 # ---------------------------------------------------------------- buildings
 def sash(w, o, nx, nz, lit=0.35, vent=True):
     """a big steel factory window: a grid of small panes, some lit, some replaced, a centre-pivot light"""
@@ -1034,4 +1097,4 @@ def grapple():
 if __name__ == '__main__':
     C.run({'rtrack': track, 'loco': loco, 'boxcar': boxcar, 'hopper': hopper, 'tankcar': tankcar, 'bufferstop': bufferstop, 'factory': factory, 'warehouse': warehouse,
            'powerplant': powerplant, 'cooltower': cooltower, 'substation': substation, 'dockhall': dockhall, 'portgate': portgate, 'watertower': watertower,
-           'scrap_a': scrap(5, 5.5, 4.2, 330), 'scrap_b': scrap(9, 3.6, 2.6, 180), 'bales': bales, 'grapple': grapple})
+           'scrap_a': scrap(5, 5.5, 4.2, 330), 'scrap_b': scrap(9, 3.6, 2.6, 180), 'bales': bales, 'grapple': grapple, 'xsignal': xsignal, 'xarm': xarm, 'xlamp': xlamp})

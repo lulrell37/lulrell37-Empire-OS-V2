@@ -68,6 +68,23 @@ export const FRONTS_GLB={
   },
   "tris": 70232
  },
+ "bales": {
+  "url": "assets/models/fronts/bales.glb",
+  "lod": "assets/models/fronts/bales_lod.glb",
+  "size": [
+   7.111,
+   2.776,
+   4.738
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 73920
+ },
  "ballfield": {
   "url": "assets/models/fronts/ballfield.glb",
   "lod": "assets/models/fronts/ballfield_lod.glb",
@@ -152,6 +169,74 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 24584
+ },
+ "bollard": {
+  "url": "assets/models/fronts/bollard.glb",
+  "lod": "assets/models/fronts/bollard_lod.glb",
+  "size": [
+   0.84,
+   0.69,
+   0.84
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 720
+ },
+ "boxcar": {
+  "url": "assets/models/fronts/boxcar.glb",
+  "lod": "assets/models/fronts/boxcar_lod.glb",
+  "size": [
+   16.8,
+   4.523,
+   3.31
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 15750
+ },
+ "bufferstop": {
+  "url": "assets/models/fronts/bufferstop.glb",
+  "lod": "assets/models/fronts/bufferstop_lod.glb",
+  "size": [
+   1.989,
+   1.426,
+   2.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 316
+ },
+ "chassis": {
+  "url": "assets/models/fronts/chassis.glb",
+  "lod": "assets/models/fronts/chassis_lod.glb",
+  "size": [
+   2.44,
+   1.34,
+   12.275
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 6248
  },
  "club_house": {
   "url": "assets/models/fronts/club_house.glb",
@@ -255,6 +340,91 @@ export const FRONTS_GLB={
   },
   "tris": 70296
  },
+ "con20": {
+  "url": "assets/models/fronts/con20.glb",
+  "lod": "assets/models/fronts/con20_lod.glb",
+  "size": [
+   6.076,
+   2.588,
+   2.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5189
+ },
+ "con40": {
+  "url": "assets/models/fronts/con40.glb",
+  "lod": "assets/models/fronts/con40_lod.glb",
+  "size": [
+   12.21,
+   2.588,
+   2.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5760
+ },
+ "con40_b": {
+  "url": "assets/models/fronts/con40_b.glb",
+  "lod": "assets/models/fronts/con40_b_lod.glb",
+  "size": [
+   12.21,
+   2.588,
+   2.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5872
+ },
+ "con40_c": {
+  "url": "assets/models/fronts/con40_c.glb",
+  "lod": "assets/models/fronts/con40_c_lod.glb",
+  "size": [
+   12.21,
+   2.588,
+   2.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 6064
+ },
+ "con40_r": {
+  "url": "assets/models/fronts/con40_r.glb",
+  "lod": "assets/models/fronts/con40_r_lod.glb",
+  "size": [
+   12.21,
+   2.588,
+   2.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 7955
+ },
  "controltower": {
   "url": "assets/models/fronts/controltower.glb",
   "lod": "assets/models/fronts/controltower_lod.glb",
@@ -271,6 +441,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 11278
+ },
+ "cooltower": {
+  "url": "assets/models/fronts/cooltower.glb",
+  "lod": "assets/models/fronts/cooltower_lod.glb",
+  "size": [
+   36.4,
+   46.99,
+   36.4
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19212
+ },
+ "cship": {
+  "url": "assets/models/fronts/cship.glb",
+  "lod": "assets/models/fronts/cship_lod.glb",
+  "size": [
+   139.53,
+   33.84,
+   23.5
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 48040
  },
  "dion_court": {
   "url": "assets/models/fronts/dion_court.glb",
@@ -374,6 +578,23 @@ export const FRONTS_GLB={
   },
   "tris": 135230
  },
+ "dockhall": {
+  "url": "assets/models/fronts/dockhall.glb",
+  "lod": "assets/models/fronts/dockhall_lod.glb",
+  "size": [
+   29.141,
+   9.9,
+   19.13
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 99688
+ },
  "dune_grass": {
   "url": "assets/models/fronts/dune_grass.glb",
   "lod": "assets/models/fronts/dune_grass_lod.glb",
@@ -407,6 +628,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 179433
+ },
+ "factory": {
+  "url": "assets/models/fronts/factory.glb",
+  "lod": "assets/models/fronts/factory_lod.glb",
+  "size": [
+   63.33,
+   47.102,
+   50.9
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 121845
+ },
+ "fender": {
+  "url": "assets/models/fronts/fender.glb",
+  "lod": "assets/models/fronts/fender_lod.glb",
+  "size": [
+   2.257,
+   2.475,
+   1.065
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1116
  },
  "food_cart": {
   "url": "assets/models/fronts/food_cart.glb",
@@ -492,6 +747,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 131034
+ },
+ "grapple": {
+  "url": "assets/models/fronts/grapple.glb",
+  "lod": "assets/models/fronts/grapple_lod.glb",
+  "size": [
+   3.32,
+   8.554,
+   12.725
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 18060
  },
  "hangar": {
   "url": "assets/models/fronts/hangar.glb",
@@ -628,6 +900,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 274642
+ },
+ "hopper": {
+  "url": "assets/models/fronts/hopper.glb",
+  "lod": "assets/models/fronts/hopper_lod.glb",
+  "size": [
+   16.6,
+   4.625,
+   3.22
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 16300
  },
  "hospital": {
   "url": "assets/models/fronts/hospital.glb",
@@ -1088,6 +1377,23 @@ export const FRONTS_GLB={
   },
   "tris": 17204
  },
+ "loco": {
+  "url": "assets/models/fronts/loco.glb",
+  "lod": "assets/models/fronts/loco_lod.glb",
+  "size": [
+   18.2,
+   4.267,
+   3
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 45246
+ },
  "mall": {
   "url": "assets/models/fronts/mall.glb",
   "lod": "assets/models/fronts/mall_lod.glb",
@@ -1173,6 +1479,40 @@ export const FRONTS_GLB={
   },
   "tris": 61588
  },
+ "portgate": {
+  "url": "assets/models/fronts/portgate.glb",
+  "lod": "assets/models/fronts/portgate_lod.glb",
+  "size": [
+   26.011,
+   8.248,
+   10.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 17188
+ },
+ "powerplant": {
+  "url": "assets/models/fronts/powerplant.glb",
+  "lod": "assets/models/fronts/powerplant_lod.glb",
+  "size": [
+   45.32,
+   62.1,
+   51.557
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 64482
+ },
  "precinct": {
   "url": "assets/models/fronts/precinct.glb",
   "lod": "assets/models/fronts/precinct_lod.glb",
@@ -1189,6 +1529,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 201386
+ },
+ "ptractor": {
+  "url": "assets/models/fronts/ptractor.glb",
+  "lod": "assets/models/fronts/ptractor_lod.glb",
+  "size": [
+   2.485,
+   3.29,
+   6.1
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 16896
  },
  "pz_bench": {
   "url": "assets/models/fronts/pz_bench.glb",
@@ -1309,6 +1666,40 @@ export const FRONTS_GLB={
   },
   "tris": 19544
  },
+ "rtg": {
+  "url": "assets/models/fronts/rtg.glb",
+  "lod": "assets/models/fronts/rtg_lod.glb",
+  "size": [
+   12.26,
+   17.992,
+   25.64
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 22250
+ },
+ "rtrack": {
+  "url": "assets/models/fronts/rtrack.glb",
+  "lod": "assets/models/fronts/rtrack_lod.glb",
+  "size": [
+   12,
+   0.515,
+   5.2
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1488
+ },
  "rwylight": {
   "url": "assets/models/fronts/rwylight.glb",
   "lod": "assets/models/fronts/rwylight_lod.glb",
@@ -1342,6 +1733,74 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 118025
+ },
+ "scrap_a": {
+  "url": "assets/models/fronts/scrap_a.glb",
+  "lod": "assets/models/fronts/scrap_a_lod.glb",
+  "size": [
+   12.823,
+   6.249,
+   12.813
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 63788
+ },
+ "scrap_b": {
+  "url": "assets/models/fronts/scrap_b.glb",
+  "lod": "assets/models/fronts/scrap_b_lod.glb",
+  "size": [
+   8.179,
+   4.837,
+   8.483
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 44592
+ },
+ "spreader": {
+  "url": "assets/models/fronts/spreader.glb",
+  "lod": "assets/models/fronts/spreader_lod.glb",
+  "size": [
+   12.578,
+   2.107,
+   2.538
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1052
+ },
+ "stacker": {
+  "url": "assets/models/fronts/stacker.glb",
+  "lod": "assets/models/fronts/stacker_lod.glb",
+  "size": [
+   12.26,
+   6.64,
+   10.585
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20742
  },
  "steph_deck1": {
   "url": "assets/models/fronts/steph_deck1.glb",
@@ -1445,6 +1904,40 @@ export const FRONTS_GLB={
   },
   "tris": 26240
  },
+ "sts": {
+  "url": "assets/models/fronts/sts.glb",
+  "lod": "assets/models/fronts/sts_lod.glb",
+  "size": [
+   22.5,
+   58.78,
+   76.041
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 55364
+ },
+ "sts_trolley": {
+  "url": "assets/models/fronts/sts_trolley.glb",
+  "lod": "assets/models/fronts/sts_trolley_lod.glb",
+  "size": [
+   5.8,
+   5.902,
+   8.372
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 6344
+ },
  "studio_front": {
   "url": "assets/models/fronts/studio_front.glb",
   "lod": "assets/models/fronts/studio_front_lod.glb",
@@ -1461,6 +1954,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 87128
+ },
+ "substation": {
+  "url": "assets/models/fronts/substation.glb",
+  "lod": "assets/models/fronts/substation_lod.glb",
+  "size": [
+   17.5,
+   8.001,
+   10.25
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 27864
+ },
+ "tankcar": {
+  "url": "assets/models/fronts/tankcar.glb",
+  "lod": "assets/models/fronts/tankcar_lod.glb",
+  "size": [
+   16.2,
+   4.927,
+   3.18
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 17508
  },
  "taxilight": {
   "url": "assets/models/fronts/taxilight.glb",
@@ -1666,6 +2193,40 @@ export const FRONTS_GLB={
   },
   "tris": 9184
  },
+ "warehouse": {
+  "url": "assets/models/fronts/warehouse.glb",
+  "lod": "assets/models/fronts/warehouse_lod.glb",
+  "size": [
+   58.366,
+   12.558,
+   44.591
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 90382
+ },
+ "watertower": {
+  "url": "assets/models/fronts/watertower.glb",
+  "lod": "assets/models/fronts/watertower_lod.glb",
+  "size": [
+   11.8,
+   32.616,
+   10.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8309
+ },
  "windsock": {
   "url": "assets/models/fronts/windsock.glb",
   "lod": "assets/models/fronts/windsock_lod.glb",
@@ -1682,5 +2243,56 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 3768
+ },
+ "xarm": {
+  "url": "assets/models/fronts/xarm.glb",
+  "lod": "assets/models/fronts/xarm_lod.glb",
+  "size": [
+   6.53,
+   0.45,
+   0.69
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1148
+ },
+ "xlamp": {
+  "url": "assets/models/fronts/xlamp.glb",
+  "lod": "assets/models/fronts/xlamp_lod.glb",
+  "size": [
+   0.224,
+   0.224,
+   0.05
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 120
+ },
+ "xsignal": {
+  "url": "assets/models/fronts/xsignal.glb",
+  "lod": "assets/models/fronts/xsignal_lod.glb",
+  "size": [
+   1.454,
+   4.32,
+   0.995
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2420
  }
 };

@@ -7,7 +7,7 @@
 //   - avenues: trees in rows along the private drives.
 // The trees are trees.js cards (tools/city/trees.py models and the photo scans). Everything is placed by position, so it is the same
 // every time. Pure placement; trees.js draws.
-import {wayCut,wayDist} from './highways.js';import {riverGap} from './river.js';import {TOWN_KEEP} from './latveriaTown.js';
+import {wayCut,wayDist} from './highways.js';import {bayDist} from './bayPlan.js';import {LINES as RAILS} from './port.js';import {riverGap} from './river.js';import {TOWN_KEEP} from './latveriaTown.js';
 import * as THREE from 'three';
 import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import {surface} from './pbr.js';import {hillY} from './hills.js';import {onRoad,nearestEdge} from './roads.js';import {col} from './util.js';
 
@@ -22,6 +22,7 @@ export const EDGES={
   airport:[[-866,60,-782,420,'z',30],[-216,176,-140,420,'z',26],[-866,322,-640,410,'x',30],[-618,322,-140,410,'x',28]],   // across the river from downtown: open to the water and along the runway
   westgate:[[-1232,-150,-1146,180,'z',26],[-1232,-168,-880,-86,'x',30],[-1232,106,-880,186,'x',24],[-928,-150,-884,180,'z',17]],   // Westgate Mall, inside the Beltway's west side
   university:[[-612,-330,-522,-60,'z',24],[-326,-330,-262,-122,'z',20],[-612,-334,-262,-258,'x',28]],   // the campus: open to the river on the south
+  port:[[868,18,1240,108,'x',24],[1152,60,1236,352,'z',22],[706,196,790,322,'z',21]],   // the port: the bay on the south, the Beltway on the west; a wooded hill the railway goes into
   latveria:[[756,-2836,862,-2350,'z',62],[1038,-2836,1144,-2350,'z',62],[756,-2850,1144,-2728,'x',78],[756,-2452,1144,-2350,'x',46]],   // the valley Doom's town lies in
 };
 // what grows where: [species, share, height from, to]
@@ -40,6 +41,7 @@ export const WOODS={
   airport:{mix:[['oak_live',.45,7,10.5],['tree_small_02',.40,5.5,8],['pine_stone',.15,9,12]],box:[-776,252,-240,316],keep:[[-732,236,-420,316],[-420,232,-370,262],[-420,268,-236,287],[-645,270,-600,318]],step:9,open:.40},
   westgate:{mix:[['oak_live',.44,7,11],['tree_small_02',.36,5.5,8.5],['pine_stone',.12,9,12.5],['jacaranda_tree',.08,6,8]],box:[-1146,-86,-929,108],keep:[[-1096,-66,-964,66],[-968,2,-925,33]],step:8.6,open:.40},
   university:{mix:[['oak_live',.52,8,12],['tree_small_02',.32,6,9],['pine_stone',.10,10,13],['jacaranda_tree',.06,6,8]],box:[-522,-259,-328,-94],keep:[[-519,-241,-333,-94]],step:7.6,open:.25},
+  port:{mix:MEADOW},
   latveria:{mix:ALPINE,box:[866,-2726,1034,-2452],keep:[[880,-2676,1000,-2586],...TOWN_KEEP],step:7.6,open:.30},
 };
 // ---- smooth noise 0..1 from a position
@@ -51,7 +53,9 @@ const fbm=(x,z,k=0)=>noise(x,z,k)*.55+noise(x*2.1,z*2.1,k+1)*.29+noise(x*4.3,z*4
 // height of a ridge at a point: a hill across its width, its crest rising and falling along it, spurs and gullies down the sides
 export function ridgeY([x0,z0,x1,z1,along,H=34],x,z,area=null){const u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0),c=along==='x'?v:u,a=along==='x'?x:z;if(c<=0||c>=1)return -.2;
   const crest=.46+.62*fbm(a/74,along==='x'?z0:x0,31),wob=c+.16*(fbm(x/38,z/38,37)-.5)*Math.sin(Math.PI*c);
-  const p=Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,wob)))),1.15);return Math.max(-.2,p*crest*H*(.80+.42*fbm(x/21,z/21,41))*riverGap(x,z)*wayCut(x,z,area)-.2);}
+  const p=Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,wob)))),1.15);return Math.max(-.2,p*crest*H*(.80+.42*fbm(x/21,z/21,41))*riverGap(x,z)*wayCut(x,z,area)*portGap(x,z,area)*(area==='port'?Math.min(1,Math.min(a-(along==='x'?x0:z0),(along==='x'?x1:z1)-a)/34)**.8:1)-.2);}   // the port's hills come down at their ends
+// open to the bay, and a cutting for the railway up to its tunnel
+function portGap(x,z,area){if(area!=='port')return 1;const b=Math.max(0,Math.min(1,(bayDist(x,z)-4)/34));let k=b*b*(3-2*b);if(x>758){const d=Math.abs(z-RAILS[0][0][1]),t=Math.max(0,Math.min(1,(d-3.4)/11));k*=t*t*(3-2*t);}return k;}
 export function buildEdges(scene){const out={};
   const m0=surface('grass'),mat=m0.map?m0:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
   const dry=col('#dedfb9'),lush=col('#c3d6a9'),wood=col('#a5ba8c'),tmp=new THREE.Color();

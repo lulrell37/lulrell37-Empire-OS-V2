@@ -83,6 +83,27 @@
       ]
     }
   },
+  "bales": {
+    "file": "bales.glb",
+    "lod": "bales_lod.glb",
+    "size": [
+      7.111,
+      2.776,
+      4.738
+    ],
+    "triangles": 73920,
+    "lodTriangles": 16262,
+    "bytes": 3715840,
+    "lodBytes": 1138104,
+    "description": "crushed cars",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "ballfield": {
     "file": "ballfield.glb",
     "lod": "ballfield_lod.glb",
@@ -187,6 +208,90 @@
         1.1,
         1.4,
         5.35
+      ]
+    }
+  },
+  "bollard": {
+    "file": "bollard.glb",
+    "lod": "bollard_lod.glb",
+    "size": [
+      0.84,
+      0.69,
+      0.84
+    ],
+    "triangles": 720,
+    "lodTriangles": 158,
+    "bytes": 231320,
+    "lodBytes": 20932,
+    "description": "mooring bollard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "boxcar": {
+    "file": "boxcar.glb",
+    "lod": "boxcar_lod.glb",
+    "size": [
+      16.8,
+      4.523,
+      3.31
+    ],
+    "triangles": 15750,
+    "lodTriangles": 3464,
+    "bytes": 957372,
+    "lodBytes": 206036,
+    "description": "boxcar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "bufferstop": {
+    "file": "bufferstop.glb",
+    "lod": "bufferstop_lod.glb",
+    "size": [
+      1.989,
+      1.426,
+      2.8
+    ],
+    "triangles": 316,
+    "lodTriangles": 68,
+    "bytes": 115148,
+    "lodBytes": 16760,
+    "description": "buffer stop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "chassis": {
+    "file": "chassis.glb",
+    "lod": "chassis_lod.glb",
+    "size": [
+      2.44,
+      1.34,
+      12.275
+    ],
+    "triangles": 6248,
+    "lodTriangles": 1373,
+    "bytes": 784288,
+    "lodBytes": 86020,
+    "description": "container chassis",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },
@@ -316,6 +421,111 @@
       ]
     }
   },
+  "con20": {
+    "file": "con20.glb",
+    "lod": "con20_lod.glb",
+    "size": [
+      6.076,
+      2.588,
+      2.446
+    ],
+    "triangles": 5189,
+    "lodTriangles": 1140,
+    "bytes": 594704,
+    "lodBytes": 87204,
+    "description": "shipping container BAYLINE",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "con40": {
+    "file": "con40.glb",
+    "lod": "con40_lod.glb",
+    "size": [
+      12.21,
+      2.588,
+      2.446
+    ],
+    "triangles": 5760,
+    "lodTriangles": 1267,
+    "bytes": 628740,
+    "lodBytes": 96780,
+    "description": "shipping container EMPIRE LINE",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "con40_b": {
+    "file": "con40_b.glb",
+    "lod": "con40_b_lod.glb",
+    "size": [
+      12.21,
+      2.588,
+      2.446
+    ],
+    "triangles": 5872,
+    "lodTriangles": 1291,
+    "bytes": 633680,
+    "lodBytes": 98856,
+    "description": "shipping container HARLOW",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "con40_c": {
+    "file": "con40_c.glb",
+    "lod": "con40_c_lod.glb",
+    "size": [
+      12.21,
+      2.588,
+      2.446
+    ],
+    "triangles": 6064,
+    "lodTriangles": 1334,
+    "bytes": 637632,
+    "lodBytes": 99400,
+    "description": "shipping container MERIDIAN",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "con40_r": {
+    "file": "con40_r.glb",
+    "lod": "con40_r_lod.glb",
+    "size": [
+      12.21,
+      2.588,
+      2.446
+    ],
+    "triangles": 7955,
+    "lodTriangles": 1749,
+    "bytes": 721980,
+    "lodBytes": 115108,
+    "description": "shipping container POLAR",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "controltower": {
     "file": "controltower.glb",
     "lod": "controltower_lod.glb",
@@ -329,6 +539,48 @@
     "bytes": 1620752,
     "lodBytes": 198520,
     "description": "control tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "cooltower": {
+    "file": "cooltower.glb",
+    "lod": "cooltower_lod.glb",
+    "size": [
+      36.4,
+      46.99,
+      36.4
+    ],
+    "triangles": 19212,
+    "lodTriangles": 4226,
+    "bytes": 973176,
+    "lodBytes": 186816,
+    "description": "cooling tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "cship": {
+    "file": "cship.glb",
+    "lod": "cship_lod.glb",
+    "size": [
+      139.53,
+      33.84,
+      23.5
+    ],
+    "triangles": 48040,
+    "lodTriangles": 10568,
+    "bytes": 2278076,
+    "lodBytes": 644328,
+    "description": "container ship Empire Meridian",
     "anchors": {
       "origin": [
         0,
@@ -463,6 +715,27 @@
       ]
     }
   },
+  "dockhall": {
+    "file": "dockhall.glb",
+    "lod": "dockhall_lod.glb",
+    "size": [
+      29.141,
+      9.9,
+      19.13
+    ],
+    "triangles": 99688,
+    "lodTriangles": 21931,
+    "bytes": 5076564,
+    "lodBytes": 1840096,
+    "description": "dockworkers' hall and The Anchor bar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "dune_grass": {
     "file": "dune_grass.glb",
     "lod": "dune_grass_lod.glb",
@@ -497,6 +770,48 @@
     "bytes": 9009884,
     "lodBytes": 3127320,
     "description": "Riverside Elementary School",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "factory": {
+    "file": "factory.glb",
+    "lod": "factory_lod.glb",
+    "size": [
+      63.33,
+      47.102,
+      50.9
+    ],
+    "triangles": 121845,
+    "lodTriangles": 26805,
+    "bytes": 6591164,
+    "lodBytes": 1802952,
+    "description": "factory: Empire Works",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fender": {
+    "file": "fender.glb",
+    "lod": "fender_lod.glb",
+    "size": [
+      2.257,
+      2.475,
+      1.065
+    ],
+    "triangles": 1116,
+    "lodTriangles": 244,
+    "bytes": 448044,
+    "lodBytes": 38204,
+    "description": "quay fender",
     "anchors": {
       "origin": [
         0,
@@ -607,6 +922,27 @@
         -1.4215,
         0.0,
         -2.1632
+      ]
+    }
+  },
+  "grapple": {
+    "file": "grapple.glb",
+    "lod": "grapple_lod.glb",
+    "size": [
+      3.32,
+      8.554,
+      12.725
+    ],
+    "triangles": 18060,
+    "lodTriangles": 3973,
+    "bytes": 1053536,
+    "lodBytes": 220220,
+    "description": "scrap handler",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },
@@ -770,6 +1106,27 @@
     "bytes": 13981960,
     "lodBytes": 4480828,
     "description": "Empire High School",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hopper": {
+    "file": "hopper.glb",
+    "lod": "hopper_lod.glb",
+    "size": [
+      16.6,
+      4.625,
+      3.22
+    ],
+    "triangles": 16300,
+    "lodTriangles": 3586,
+    "bytes": 1019868,
+    "lodBytes": 207488,
+    "description": "covered hopper",
     "anchors": {
       "origin": [
         0,
@@ -1348,6 +1705,27 @@
     "mountedAt": -0.25,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "loco": {
+    "file": "loco.glb",
+    "lod": "loco_lod.glb",
+    "size": [
+      18.2,
+      4.267,
+      3.0
+    ],
+    "triangles": 45246,
+    "lodTriangles": 9954,
+    "bytes": 1581988,
+    "lodBytes": 449264,
+    "description": "switcher locomotive",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "mall": {
     "file": "mall.glb",
     "lod": "mall_lod.glb",
@@ -1453,6 +1831,48 @@
       ]
     }
   },
+  "portgate": {
+    "file": "portgate.glb",
+    "lod": "portgate_lod.glb",
+    "size": [
+      26.011,
+      8.248,
+      10.8
+    ],
+    "triangles": 17188,
+    "lodTriangles": 3780,
+    "bytes": 1261608,
+    "lodBytes": 222692,
+    "description": "port gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "powerplant": {
+    "file": "powerplant.glb",
+    "lod": "powerplant_lod.glb",
+    "size": [
+      45.32,
+      62.1,
+      51.557
+    ],
+    "triangles": 64482,
+    "lodTriangles": 14185,
+    "bytes": 3193264,
+    "lodBytes": 936852,
+    "description": "power plant",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "precinct": {
     "file": "precinct.glb",
     "lod": "precinct_lod.glb",
@@ -1466,6 +1886,27 @@
     "bytes": 9299164,
     "lodBytes": 3007948,
     "description": "Empire City Police, 1st Precinct",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ptractor": {
+    "file": "ptractor.glb",
+    "lod": "ptractor_lod.glb",
+    "size": [
+      2.485,
+      3.29,
+      6.1
+    ],
+    "triangles": 16896,
+    "lodTriangles": 3716,
+    "bytes": 1064096,
+    "lodBytes": 152220,
+    "description": "terminal tractor",
     "anchors": {
       "origin": [
         0,
@@ -1621,6 +2062,48 @@
       ]
     }
   },
+  "rtg": {
+    "file": "rtg.glb",
+    "lod": "rtg_lod.glb",
+    "size": [
+      12.26,
+      17.992,
+      25.64
+    ],
+    "triangles": 22250,
+    "lodTriangles": 4895,
+    "bytes": 1460868,
+    "lodBytes": 232688,
+    "description": "yard gantry crane",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rtrack": {
+    "file": "rtrack.glb",
+    "lod": "rtrack_lod.glb",
+    "size": [
+      12.0,
+      0.515,
+      5.2
+    ],
+    "triangles": 1488,
+    "lodTriangles": 326,
+    "bytes": 1793336,
+    "lodBytes": 117424,
+    "description": "railway track 12 m",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "rwylight": {
     "file": "rwylight.glb",
     "lod": "rwylight_lod.glb",
@@ -1655,6 +2138,90 @@
     "bytes": 2610296,
     "lodBytes": 758620,
     "description": "yellow school bus",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "scrap_a": {
+    "file": "scrap_a.glb",
+    "lod": "scrap_a_lod.glb",
+    "size": [
+      12.823,
+      6.249,
+      12.813
+    ],
+    "triangles": 63788,
+    "lodTriangles": 14033,
+    "bytes": 2409712,
+    "lodBytes": 792200,
+    "description": "scrap heap",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "scrap_b": {
+    "file": "scrap_b.glb",
+    "lod": "scrap_b_lod.glb",
+    "size": [
+      8.179,
+      4.837,
+      8.483
+    ],
+    "triangles": 44592,
+    "lodTriangles": 9809,
+    "bytes": 1924296,
+    "lodBytes": 534800,
+    "description": "scrap heap",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "spreader": {
+    "file": "spreader.glb",
+    "lod": "spreader_lod.glb",
+    "size": [
+      12.578,
+      2.107,
+      2.538
+    ],
+    "triangles": 1052,
+    "lodTriangles": 231,
+    "bytes": 360776,
+    "lodBytes": 39964,
+    "description": "container spreader",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "stacker": {
+    "file": "stacker.glb",
+    "lod": "stacker_lod.glb",
+    "size": [
+      12.26,
+      6.64,
+      10.585
+    ],
+    "triangles": 20742,
+    "lodTriangles": 4562,
+    "bytes": 1078536,
+    "lodBytes": 178928,
+    "description": "reach stacker",
     "anchors": {
       "origin": [
         0,
@@ -1789,6 +2356,48 @@
       ]
     }
   },
+  "sts": {
+    "file": "sts.glb",
+    "lod": "sts_lod.glb",
+    "size": [
+      22.5,
+      58.78,
+      76.041
+    ],
+    "triangles": 55364,
+    "lodTriangles": 12180,
+    "bytes": 2418296,
+    "lodBytes": 639568,
+    "description": "ship to shore crane",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "sts_trolley": {
+    "file": "sts_trolley.glb",
+    "lod": "sts_trolley_lod.glb",
+    "size": [
+      5.8,
+      5.902,
+      8.372
+    ],
+    "triangles": 6344,
+    "lodTriangles": 1394,
+    "bytes": 732704,
+    "lodBytes": 105932,
+    "description": "crane trolley and cab",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "studio_front": {
     "file": "studio_front.glb",
     "lod": "studio_front_lod.glb",
@@ -1807,6 +2416,48 @@
         -0.1643,
         0.0,
         -3.71
+      ]
+    }
+  },
+  "substation": {
+    "file": "substation.glb",
+    "lod": "substation_lod.glb",
+    "size": [
+      17.5,
+      8.001,
+      10.25
+    ],
+    "triangles": 27864,
+    "lodTriangles": 6129,
+    "bytes": 1335628,
+    "lodBytes": 281780,
+    "description": "substation",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "tankcar": {
+    "file": "tankcar.glb",
+    "lod": "tankcar_lod.glb",
+    "size": [
+      16.2,
+      4.927,
+      3.18
+    ],
+    "triangles": 17508,
+    "lodTriangles": 3850,
+    "bytes": 969468,
+    "lodBytes": 219928,
+    "description": "tank car",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },
@@ -2064,6 +2715,48 @@
     "mountedAt": -0.3,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
+  "warehouse": {
+    "file": "warehouse.glb",
+    "lod": "warehouse_lod.glb",
+    "size": [
+      58.366,
+      12.558,
+      44.591
+    ],
+    "triangles": 90382,
+    "lodTriangles": 19883,
+    "bytes": 3030268,
+    "lodBytes": 1170096,
+    "description": "warehouse 7",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "watertower": {
+    "file": "watertower.glb",
+    "lod": "watertower_lod.glb",
+    "size": [
+      11.8,
+      32.616,
+      10.8
+    ],
+    "triangles": 8309,
+    "lodTriangles": 1827,
+    "bytes": 927772,
+    "lodBytes": 120408,
+    "description": "water tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "windsock": {
     "file": "windsock.glb",
     "lod": "windsock_lod.glb",
@@ -2077,6 +2770,69 @@
     "bytes": 708548,
     "lodBytes": 89476,
     "description": "windsock",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "xarm": {
+    "file": "xarm.glb",
+    "lod": "xarm_lod.glb",
+    "size": [
+      6.53,
+      0.45,
+      0.69
+    ],
+    "triangles": 1148,
+    "lodTriangles": 252,
+    "bytes": 299440,
+    "lodBytes": 38884,
+    "description": "crossing arm",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "xlamp": {
+    "file": "xlamp.glb",
+    "lod": "xlamp_lod.glb",
+    "size": [
+      0.224,
+      0.224,
+      0.05
+    ],
+    "triangles": 120,
+    "lodTriangles": 25,
+    "bytes": 3868,
+    "lodBytes": 2056,
+    "description": "crossing lamp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "xsignal": {
+    "file": "xsignal.glb",
+    "lod": "xsignal_lod.glb",
+    "size": [
+      1.454,
+      4.32,
+      0.995
+    ],
+    "triangles": 2420,
+    "lodTriangles": 532,
+    "bytes": 705308,
+    "lodBytes": 74820,
+    "description": "crossing signal",
     "anchors": {
       "origin": [
         0,
