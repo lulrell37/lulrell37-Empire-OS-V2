@@ -7,6 +7,7 @@
 //   - avenues: trees in rows along the private drives.
 // The trees are trees.js cards (tools/city/trees.py models and the photo scans). Everything is placed by position, so it is the same
 // every time. Pure placement; trees.js draws.
+import {massifY} from './massif.js';
 import {wayCut,wayDist} from './highways.js';import {riverGap} from './river.js';import {TOWN_KEEP} from './latveriaTown.js';
 import * as THREE from 'three';
 import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import {surface} from './pbr.js';import {hillY} from './hills.js';import {onRoad,nearestEdge} from './roads.js';import {col} from './util.js';
@@ -17,7 +18,7 @@ export const EDGES={
   suburbs:[[-260,26,260,79,'x',30],[206,100,262,480,'z',34]],
   midtown:[[232,-520,300,-150,'z',30],[80,-520,300,-434,'x',30],[62,-224,300,-140,'x',26]],
   chapel:[[-700,-580,-640,-290,'z',32],[-480,-580,-420,-290,'z',32],[-700,-580,-420,-520,'x',36],[-700,-350,-420,-290,'x',26]],   // its own lot (2026-12-22)
-  empirewood:[[-1226,-1266,-1158,-354,'z',36],[-907,-1266,-839,-354,'z',32],[-1226,-1266,-839,-1198,'x',44],[-1226,-422,-839,-354,'x',26]],   // the hills run to the summit (hills.js), north-west since 2026-12-22
+  empirewood:[[-1226,-1266,-1158,-354,'z',36],[-907,-1266,-839,-354,'z',32],[-1226,-422,-839,-354,'x',26]],   // the hills run to the summit (hills.js), north-west since 2026-12-22
   gotham:[[2112,-326,2182,6,'z',38],[2338,-326,2408,6,'z',38],[2112,-326,2408,-258,'x',46],[2112,-62,2408,6,'x',30]],   // Wayne Manor's hill (2026-12-22)
   airport:[[-866,60,-782,420,'z',30],[-216,176,-140,420,'z',26],[-866,322,-640,410,'x',30],[-618,322,-140,410,'x',28]],   // across the river from downtown: open to the water and along the runway
   westgate:[[-1232,-150,-1146,180,'z',26],[-1232,-168,-880,-86,'x',30],[-1232,106,-880,186,'x',24],[-928,-150,-884,180,'z',17]],   // Westgate Mall, inside the Beltway's west side
@@ -73,7 +74,7 @@ export function plantLandscape({net,nav,spots=[]}){const st={ridge:0,woods:0,ave
   for(const [area,list] of Object.entries(EDGES)){const W=WOODS[area];if(!W)continue;const all=list,cx=(Math.min(...all.map(r=>r[0]))+Math.max(...all.map(r=>r[2])))/2,cz=(Math.min(...all.map(r=>r[1]))+Math.max(...all.map(r=>r[3])))/2;
     const S=7.6;for(const r of list){const [x0,z0,x1,z1,along]=r,mid=along==='x'?(z0+z1)/2:(x0+x1)/2,inward=area==='city'?(along==='x'?-1:-1):area==='suburbs'?(along==='x'?1:-1):Math.sign((along==='x'?cz:cx)-mid)||1,half=(along==='x'?z1-z0:x1-x0)/2;
       for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,63)-.5)*S*.9,z=gz+(hash(gx,gz,64)-.5)*S*.9,o=((along==='x'?z:x)-mid)/half*inward;   // o: -1 the far foot, 0 the crest, 1 the near foot
-        if(o<-.28||o>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||wayDist(x,z,area,9)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
+        if(o<-.28||o>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||(area==='empirewood'&&massifY(x,z)>y)||wayDist(x,z,area,9)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
         if(fbm(x/33,z/33,71)<.30+(o>.7?.16:0))continue;const m=pick(W.mix,x,z);if(!m)continue;plantFixed(area,m[0],x,z,tall(m,x,z),y-.25);st.ridge++;}}}
   // where nothing may be planted
   const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};

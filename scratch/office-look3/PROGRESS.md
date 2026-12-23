@@ -504,7 +504,10 @@ Hills -> build mode -> the rest of the map. Robot and people models are ON HOLD 
 (-1029,-1116) yaw PI, T 52 (`hillsLayout.js` JACKIE, its brow and cap shapes), on a wider, higher hilltop (`hills.js` TOP), Empire Hills Drive rerouted behind it (`roads.js`),
 pool and decks looking south over the valley. `src/horizon.js` (new): the RIDGES of worldPlan.js as real mountains, downtown's own walls kept visible from other areas
 (`world.farTown`), clearer air the higher he stands (`sky.air`). The west range moved off the river. The numbers in the next paragraph about the old lot are history.
-**Golf is playable** (`src/golfPlay.js`, `test-golf-game.mjs`); the hands on the club (`contact.js` gripHand) still need a last look: in pictures the fingers stay open.
+**Golf is playable** (`src/golfPlay.js`, `test-golf-game.mjs`); the hands on the club stay open: in Mr. Burrus's body model every hand vertex is weighted to `hand_r` alone, none to the finger bones,
+so `contact.js` gripHand bends bones that move nothing. That is a model fix (finger weights), waiting with the people models.
+**The hilltop is part of the mountains** (his words, 2026-12-23; `src/massif.js`): MASSIF rises right behind her road to the snow and joins the northern range, a lower arm
+comes down to the west, `cragY` brings the stone out of the slopes and under the pool; `horizon.js` draws it, plants the conifers and closes the walking map round the stone.
 
 **Jackie's house is DONE inside and out (2026-12-23, not pushed, not published):** `src/jackieIn.js` (3 floors, 31 rooms), `src/jackieHome.js`, lot in `hillsLayout.js`, ground
 `hillsHomes.js` jackieGround, models `tools/city/jackie.py`, `tools/interiors/jackie.py`. Checks: `test-jackie-in`, `test-jackie-game` (~40 s), `check-pieces.mjs jackie`.
