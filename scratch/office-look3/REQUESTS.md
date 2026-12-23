@@ -86,7 +86,7 @@ every new building; the existing ones are audited and fixed one by one.
 foundations, a walk-out lower floor on the downhill side, decks out over the drop, drives climbing to the garage. Only some homes, not all ("not all homes just some"); one of them is Jackie's mansion (2026-12-22). [IN PROGRESS]
 Also (same day): "check all walls too, I see characters walking through them" — every wall blocks every mover. [TO DO]
 
-## 0c2. Jackie's house, from his memory (owner, 2026-12-22)
+## 0c2. Jackie's house, from his memory (owner, 2026-12-22) [HOUSE DONE 2026-12-23; the people wait]
 
 He described the layout (no photo). Modern, "not a box, give it some shape", one of the hillside houses with a pool and a view.
 - Finishes: birch floors, light tan; theme black, red and grey; a modern front door.

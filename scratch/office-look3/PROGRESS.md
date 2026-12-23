@@ -500,6 +500,11 @@ so the code was checked against the real models, but **it is not published**. To
 ## Next step (current, 2026-12-21) — HIS ORDER
 **NEWEST ORDER (2026-12-22 night): S.T.E.P.H.A.N.I.E.'s house and lab from scratch (REQUESTS.md "STEPHANIE'S HOUSE") -> Jackie's hillside house -> the rest of the
 Hills -> build mode -> the rest of the map. Robot and people models are ON HOLD until he says so.**
+**Jackie's house is DONE inside and out (2026-12-23, not pushed, not published):** `src/jackieIn.js` (3 floors, 31 rooms), `src/jackieHome.js`, lot in `hillsLayout.js`, ground
+`hillsHomes.js` jackieGround, models `tools/city/jackie.py`, `tools/interiors/jackie.py`. Checks: `test-jackie-in`, `test-jackie-game` (~40 s), `check-pieces.mjs jackie`.
+**NOW: the country club (end of Clubhouse Road).** Done: the plan `src/clubPlan.js` (six par 3s, the fifth over Mirror Lake; range, two tennis courts, clubhouse spot), cut into the
+hills' height map (`hills.js` addLate), and golf's sums `src/golf.js` (flight, spin, bounce, roll, cup, caddie); `node test-golf.mjs` proves the course. TO DO: draw the course
+(fairways, greens, sand, flags), the clubhouse model and inside, tennis, `golfPlay.js` (played like `hoopsPlay.js`), the map pin (worldPlan.js:113 has the wrong spot), keep trees off it.
 **Dion's house is DONE inside and out (not pushed, not published):** plan `src/dionIn.js` (4 levels, 46 rooms), lot `src/hillsLayout.js`, in-game glue `src/dionHome.js` + `main.js`
 (`dionTick`, `dionAct`), butler `src/butler.js`, basketball `src/hoops.js` (sums) + `src/hoopsPlay.js` (played), robot shop `src/robots.js`, pieces `tools/interiors/dion.py`, shell and
 court `tools/city/hills.py`. Checks: `node check-pieces.mjs` (real sizes: nothing inside anything; the hall chandelier hangs in the two-storey well, that one line is right),
