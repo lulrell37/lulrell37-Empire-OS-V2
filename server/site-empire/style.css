@@ -141,7 +141,7 @@ main > .film { padding: 0; background: #000; } .film video { width: 100%; aspect
 .cta.small { font: 600 13px/1 'Cinzel', serif; padding: 10px 14px; letter-spacing: .05em; }
 
 /* map + menu */
-.hero-map { min-height: 70vh; }
+.hero-map { min-height: 70vh; } main.hero-map { background: var(--glow); } /* the newsletter's leave page (routes/empireSite.js) */
 .display { font-family: 'Cinzel', serif; font-size: clamp(40px, 8vw, 110px); text-align: center; margin: 0 0 8px; color: #fff; }
 .lede { text-align: center; color: var(--muted); margin: 0 0 32px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }

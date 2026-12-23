@@ -276,6 +276,7 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
   // one glow, one bar, set once for every section there is
   assert.strictEqual((css.match(/--glow:/g) || []).length, 1, 'one red glow, in one place');
   assert.ok(/\nmain > section \{[^}]*background: var\(--glow\)/.test(css) && /\nmain > section \+ section \{ border-top: 4px solid #fff; \}/.test(css), 'every section has the glow, and a white bar between it and the next');
+  assert.ok(/main\.hero-map \{ background: var\(--glow\)/.test(css) && fs.readFileSync(path.join(__dirname, '..', 'routes', 'empireSite.js'), 'utf8').includes('<main class="hero-map">'), 'the newsletter leave page has the same glow');
   assert.ok(!/#2a0d0b|#000317/.test(css + own.map(main).join('')), 'no page keeps a colour of its own');
   for (const f of own) {
     const m = main(f), body = m.replace(/^<main[^>]*>|<\/main>$/g, '').trim();
