@@ -174,7 +174,7 @@ function botsInUse() {
   const set = new Set(Object.keys(state || {}));
   const now = Date.now();
   const recentFail = J().all().filter((j) => noted(j) && now - j.endedAt <= FAIL_NOTE_MS);
-  for (const j of [...J().shown(), ...recentFail]) { const a = boardBot(j.persona); if (a && j.persona !== 'jarvis') set.add(a); if (j.from) { const f = boardBot(j.from); if (f && j.from !== 'jarvis') set.add(f); } }
+  for (const j of [...J().shown(), ...recentFail]) { const a = boardBot(j.persona); if (a && j.persona !== 'jarvis') set.add(a); if (j.root && j.root !== 'jarvis') { const r = boardBot(j.root); if (r) set.add(r); } if (j.from) { const f = boardBot(j.from); if (f && j.from !== 'jarvis') set.add(f); } }
   set.delete('jarvis');
   return [...set];
 }

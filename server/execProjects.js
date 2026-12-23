@@ -23,7 +23,7 @@ const D = () => ({ ...base, ...(deps || {}) });
 const base = {
   now: () => Date.now(),
   think: (system, user, maxTokens = 1200) => require('./llm').claudeText(system, user, { maxTokens, source: 'exec team' }),
-  relay: (id, msg, from, sink) => require('./personaRuntime').relayToPersona(id, msg, { from, depth: 1, asked: '', sink, claude: true }),
+  relay: (id, msg, from, sink) => require('./jobProgress').withBoss('ara', () => require('./personaRuntime').relayToPersona(id, msg, { from, depth: 1, asked: '', sink, claude: true })), // on A.R.A.'s board
   build: (title, task) => require('./workers').start({ kind: 'code', title, task, purpose: 'exec' }),
   job: async (id) => require('./workers').get(id),
   on: () => require('./switches').isOn('exec_projects').catch(() => true),

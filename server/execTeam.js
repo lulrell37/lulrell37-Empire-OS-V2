@@ -36,7 +36,8 @@ let deps = null;
 const D = () => deps || {
   now: () => Date.now(),
   think: (system, user, maxTokens = 700) => require('./llm').claudeText(system, user, { maxTokens, source: 'exec team' }),
-  relay: (id, msg, from) => require('./personaRuntime').relayToPersona(id, msg, { from, depth: 1, asked: '', claude: true }),
+  // The meeting is A.R.A.'s: whoever asks a teammate in it, the progress shows in her chat (owner, 2026-12-23: "selene progress show in her chat, it should show in ara's").
+  relay: (id, msg, from) => require('./jobProgress').withBoss('ara', () => require('./personaRuntime').relayToPersona(id, msg, { from, depth: 1, asked: '', claude: true })),
   facts,
   dead: async (text) => (await require('./linkCheck').deadLinks(text)).map((x) => x.url || x),
   send: (text) => require('./execProjects').tell(text), // kept and sent later while he is away
@@ -384,7 +385,7 @@ async function tag(name, arg, { asked = '', persona = 'ara' } = {}) {
   const direction = [given, given || mine.split(/\s+/).length >= 25 ? `His own message: ${mine}` : ''].filter(Boolean).join('\n').slice(0, 8000);
   if (busy) { if (!direction) return 'EXEC_MEET: they are already meeting right now.'; const r = await say(direction); return r.ok ? 'EXEC_MEET: ✓ they were already meeting; his direction is in the room now and all three answer it point by point.' : `EXEC_MEET: they are already meeting, and his direction did not get in: ${r.why}.`; }
   meet({ direction }).then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });
-  return 'EXEC_MEET: ✓ A.R.A., A.T.L.A.S. and S.E.L.E.N.E. are sitting down now. It takes several minutes; the outcome comes from A.R.A. by itself, and in the game he can watch it in the Empire Tower office.';
+  return 'EXEC_MEET: ✓ A.R.A., A.T.L.A.S. and S.E.L.E.N.E. are sitting down now. It takes several minutes; the whole meeting reaches him from A.R.A. in ONE message when it is over, and in the game he can watch it in the Empire Tower office. All three have his points: never also send them to A.T.L.A.S. or S.E.L.E.N.E., and never tell him one member\'s part early. Just say in a line that they are meeting.';
 }
 // She runs the ship (owner, 2026-12-21: "I need ara to act like a coo, she runs the ship"; then: "i dont want to change who she is or how
 // she acts"). So this is only what she decides and how she runs work; never her personality, voice or the way she talks to him.
@@ -409,4 +410,9 @@ async function block(id) {
   return `${id === 'ara' ? `${COO}\n` : ''}[EXECUTIVE TEAM — ${me}${m ? ` Last meeting ${m.day}: ${m.headline}` : ''}${board ? `\nPROJECTS, live:\n${board}` : ''}]\n${id === 'ara' ? `${START}\n` : ''}${TOOL}${money}`;
 }
 
-module.exports = { _test: { known }, COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };
+// He asked for the meeting and got A.T.L.A.S.'s part first, then the meeting (owner, 2026-12-23: "i only want the full thing"): she had
+// called it AND sent the same points to A.T.L.A.S. In a turn that calls the meeting, nothing goes to the other two on the side.
+const CALLS = /\[(?:EXEC_MEET|COUNCIL_CONVENE)\b/;
+const inMeeting = (id, text, ran) => id !== 'ara' && !!EXECS[id] && enabled() && (CALLS.test(text || '') || [...(ran || [])].some((t) => CALLS.test(t)));
+
+module.exports = { inMeeting, _test: { known }, COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };

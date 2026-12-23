@@ -1140,6 +1140,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (!id || !msg) return `RELAY_TO "${arg}": couldn't route that.`;
         if (id === persona) return `RELAY_TO "${ref}": that's you — just answer him directly.`;
         if (depth >= MAX_RELAY_DEPTH) return `RELAY_TO "${ref}": this job is already ${depth} hand-offs deep — finish it with what you have and say what's still open.`;
+        if (depth === 0 && require('./execTeam').inMeeting(id, text, sink && sink.ran)) {
+          if (sink) (sink.relayed || (sink.relayed = new Set())).add(id); // reached: the meeting has them
+          return `RELAY_TO "${ref}": not sent, and it doesn't need to be: ${ROSTER[id].name} is answering this in the executive meeting you just called. He wants the whole meeting in one message, never one member's part first. Say in one line that they are meeting; the full thing goes to him by itself.`;
+        }
         if (chain.includes(id)) return `RELAY_TO "${ref}": ${ROSTER[id].name} is already on this job (they handed it to you) — finish your part and give it back in your answer.`;
         // Top level: the conversation stays in this chat unless he made clear he wants the team (owner, 2026-12-11): named them,
         // asked for a hand-off or the team (code, relayAllowed), or meant it (one cheap model read, server/teamIntent.js).
@@ -1638,7 +1642,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // "done" that didn't happen.
   if (T) T.check(); // he stopped this hand-off: its writes never run
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: chain[0] || from })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: chain[0] || require('./jobProgress').boss() || from })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');
