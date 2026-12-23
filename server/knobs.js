@@ -36,6 +36,7 @@ const num = (name, words, def, min, max, o = {}) => ({ kind: 'num', name, words,
 const times = (name, words, def, o = {}) => ({ kind: 'times', name, words, def, max: 6, ...o });
 const text = (name, words, def, o = {}) => ({ kind: 'text', name, words, def, ...o });
 // Another module already owns it (its own tag, with its own rules about today's run): the change goes through that.
+const parts = (name, words, options, def, o = {}) => ({ kind: 'parts', name, words, options, def, ...o });
 const via = (name, words, read, write) => ({ kind: 'via', name, words, read, write });
 
 const KNOBS = {
@@ -55,7 +56,7 @@ const KNOBS = {
   // how many, how often
   idea_cards: via('S.T.E.P.H.A.N.I.E.\'s idea cards a day', 'stephanie idea cards card per a day how many', async () => { try { const s = JSON.parse(await D().getSetting('idea_cards', '{}')).settings || {}; return `${s.count || 5} a day, ${s.from || '09:00'}-${s.to || '21:00'}`; } catch { return '5 a day'; } },
     (v, asked) => require('./ideaCards').tag('IDEA_CARDS_SET', /=/.test(v) ? v : `count=${String(v).replace(/[^0-9]/g, '')}`, { asked })),
-  quiz_every_min: num('minutes between multiplication sets', 'stephanie multiplication drill quiz sets how often minutes between every', 30, 15, 360, { unit: 'minutes', step: 5 }),
+  quiz_every_min: num('minutes between multiplication sets (math problems)', 'stephanie math problems multiplication drill quiz sets how often minutes between every', 30, 15, 360, { unit: 'minutes', step: 5 }),
   quiz_from_hour: num('the first hour of multiplication sets', 'stephanie multiplication drill quiz start first hour', 8, 5, 20, { hour: true }),
   quiz_to_hour: num('the hour multiplication sets end', 'stephanie multiplication drill quiz end stop last hour', 22, 9, 24, { hour: true }),
   quiz_reminders: num('drill reminders before A.R.A. hears about it', 'stephanie drill quiz reminders before ara', 3, 1, 10, { env: () => process.env.STEPH_QUIZ_REMINDERS }),
@@ -70,6 +71,9 @@ const KNOBS = {
   auto_atlas_interval_hours: num('hours between A.T.L.A.S.\'s money reviews', 'atlas money review how often hours', 24, 4, 336, { unit: 'hours' }),
   feature_builds_per_day: num('things personas may have built on their own a day', 'feature builds requests per a day personas build', 5, 0, 20, { env: () => process.env.FEATURE_REQ_PER_DAY }),
   jarvis_session_gap_min: num('minutes before J.A.R.V.I.S. starts a fresh session', 'jarvis session gap minutes fresh', 5, 1, 240, { unit: 'minutes' }),
+  // what is in things
+  brief_parts: parts('the parts of A.R.A.\'s morning brief', 'morning brief parts sections what is in', { weather: 'weather', calendar: 'calendar schedule', money: 'money income sales spending', email: 'email mail inbox', threads: 'threads open started', news: 'news', gold: 'gold watch', talon: 'talon trading trades positions markets', trending: 'trending x twitter trends', course: 'course lesson stephanie school', word: 'word verse fact' },
+    'weather,calendar,email,threads,news,gold,talon,trending,course,word'),
   // how things come out
   voice_speed: num('how fast every persona talks', 'voice voices talk talking speech speed fast slow', 1, 0.75, 2, { float: true }),
   rogue_clip_speed: num('how fast finished clips play', 'rogue clip clips video speed', 1.5, 1, 1.5, { float: true, not: [1.1] }),
@@ -84,6 +88,7 @@ const mem = new Map(); let notes = {}, readAt = 0;
 function valid(k, raw) { // the stored text -> a usable value, or null
   if (raw == null || String(raw).trim() === '') return null;
   if (k.kind === 'times') { const t = readTimes(raw); return t && t.length <= k.max ? t.join(',') : null; }
+  if (k.kind === 'parts') { const p = String(raw).split(',').filter((x) => k.options[x]); return p.length ? p.join(',') : null; }
   if (k.kind === 'num') { const n = Number(raw); return Number.isFinite(n) ? Math.min(k.max, Math.max(k.min, n)) : null; }
   return String(raw).trim();
 }
@@ -145,7 +150,7 @@ const DESKS = {
   instagram_watch: { name: 'S.E.L.E.N.E.\'s Instagram watch', words: 'selene instagram watch trends', files: ['seleneTrends.js'] },
   stock_desk: { name: 'A.T.L.A.S.\'s stock picks', words: 'atlas stock stocks picks', files: ['atlasInvest.js'] },
   auto_atlas: { name: 'A.T.L.A.S.\'s money review', words: 'atlas money review', files: ['autoAtlas.js'] },
-  morning_brief: { name: 'A.R.A.\'s morning brief', words: 'ara morning brief', files: ['morningBrief.js'] },
+  morning_brief: { name: 'A.R.A.\'s morning brief', words: 'ara morning brief', also: ' This only changes how the parts are WRITTEN. Which parts are in it (shorter, only some of them) is NOT changed yet: that is [SETTING: morning brief parts | weather, calendar, money], emit it now if that is what he asked.', files: ['morningBrief.js'] },
   day_nudge: { name: 'A.R.A.\'s day nudges', words: 'ara day nudge nudges', files: ['dayNudge.js'] },
   daily_briefing: { name: 'the word, verse and fact of the day', words: 'word verse fact of the day', files: ['dailyBriefing.js'] },
   talon_updates: { name: 'T.A.L.O.N.\'s market updates', words: 'talon market update updates', files: ['talonUpdate.js'] },
@@ -188,10 +193,24 @@ async function change(words, value, asked) {
     if (t.length > k.max) return `SETTING: ${k.name} takes ${k.max === 1 ? 'one time' : `at most ${k.max} times`}. NOTHING changed.`;
     if (k.from && t.some((x) => toMin(x) < toMin(k.from) || toMin(x) > toMin(k.to))) return `SETTING: ${k.name} can be from ${clock(k.from)} to ${clock(k.to)}. NOTHING changed.`;
     next = t.join(',');
+  } else if (k.kind === 'parts') {
+    const read = (x) => { const w = toks(x).filter((y) => !['the', 'my', 'and', 'of', 'day', 'only', 'just', 's', 'a'].includes(y)); return w.length ? Object.keys(k.options).filter((o) => w.every((y) => toks(k.options[o]).some((z) => z === y || `${z}s` === y || z === `${y}s`))) : []; };
+    const m = /^(add|with|include|remove|without|drop|no|take out)\s+(.+)$/i.exec(v), bits = (m ? m[2] : v).split(/,|;|&|\band\b/i).map((x) => x.trim()).filter(Boolean), got = bits.map(read), bad = bits.filter((_, i) => got[i].length !== 1);
+    if (!bits.length || bad.length) return `SETTING: ${k.name}: there is no part called "${bad.join('", "')}". NOTHING changed. The parts are: ${Object.keys(k.options).join(', ')}.`;
+    const pick = got.map((x) => x[0]), cur = get(key).split(','), want = !m ? pick : /^(add|with|include)$/i.test(m[1]) ? [...cur, ...pick] : cur.filter((x) => !pick.includes(x));
+    next = Object.keys(k.options).filter((o) => want.includes(o)).join(','); if (!next) return `SETTING: that leaves nothing in ${k.name}. NOTHING changed. To stop it altogether: [SWITCH_OFF: morning brief].`;
   } else if (k.kind === 'num') {
     let n = null; const s = v.toLowerCase();
     if (k.hour) { const t = readTime(v); if (t) { if (!/:00$/.test(t)) return `SETTING: ${k.name} is a whole hour. NOTHING changed.`; n = +t.slice(0, 2); if (n === 0 && k.max >= 24) n = 24; } }
     else { const m = /^(?:every\s+)?(-?\d+(?:\.\d+)?)\s*(x|times|%|hours?|hrs?|h|minutes?|mins?|m|a day|per day)?$/.exec(s); if (m) { n = Number(m[1]); if (/^h/.test(m[2] || '') && k.unit === 'minutes') n *= 60; if (/^m/.test(m[2] || '') && k.unit === 'hours') n /= 60; if (m[2] === '%') n /= 100; } }
+    // "a little faster", "a lot less": a step from what it is now. Fast / slow only for a speed; "more often" is a shorter gap.
+    const r = n == null && !k.hour && !k.only && /^(?:make it |go )?(a (?:little|bit|tad)(?: bit)? |slightly |a lot |much |way )?(faster|slower|more often|less often|more|less|fewer|higher|lower)$/.exec(s);
+    if (r && (/fast|slow/.test(r[2]) ? /speed|how fast/.test(k.name) : /often/.test(r[2]) ? /^minutes|^hours/.test(k.name) : !/^minutes|^hours/.test(k.name))) {
+      const up = /faster|^more$|higher|less often/.test(r[2]), by = /lot|much|way/.test(r[1] || '') ? 0.5 : r[1] ? 0.1 : 0.2;
+      const c = Number(before), d = k.float ? Math.max(0.05, c * by * (/speed|how fast/.test(k.name) ? 0.8 : 1)) : Math.max(1, Math.round(c * by));
+      n = Math.min(k.max, Math.max(k.min, Math.round((up ? c + d : c - d) * 100) / 100)); if (k.not && k.not.includes(n)) n = Math.round((n + (up ? 0.05 : -0.05)) * 100) / 100;
+      if (n === c) return `SETTING: ${k.name} is already ${show(key, before)}, as far as it goes. NOTHING changed.`;
+    }
     if (n == null || !Number.isFinite(n)) return `SETTING: couldn't read "${v}" as ${k.hour ? 'an hour (write 9 AM or 21:00)' : 'a number'}. NOTHING changed.`;
     if (!k.float && !Number.isInteger(n)) return `SETTING: ${k.name} is a whole number. NOTHING changed.`;
     if (n < k.min || n > k.max || (k.only && !k.only.includes(n)) || (k.not && k.not.includes(n))) return `SETTING: ${k.name} can be ${range(k)}${k.not ? ` (not ${k.not.join(', ')})` : ''}. ${v} is outside that, so NOTHING changed. Tell him the limit.`;
@@ -217,7 +236,7 @@ async function note(words, value) {
   if (cur.length >= NOTES_MAX) return `DESK_NOTE: ${DESKS[k].name} already has ${NOTES_MAX} notes, so NOTHING was saved. They are: ${cur.map((n) => `"${n.text}"`).join('; ')}. Clear them with [DESK_NOTE: ${DESKS[k].name} | clear] and save one that says it all.`;
   const next = { ...notes, [k]: [...cur, { at: Date.now(), text: v }] };
   await D().setSetting('desk_notes', JSON.stringify(next)); notes = next;
-  return `DESK_NOTE: ✓ ${DESKS[k].name} will be written that way from the next one on: "${v}". [DESK_NOTE: ${DESKS[k].name} | clear] undoes it.`;
+  return `DESK_NOTE: ✓ ${DESKS[k].name} will be written that way from the next one on: "${v}".${DESKS[k].also || ''} [DESK_NOTE: ${DESKS[k].name} | clear] undoes it.`;
 }
 
 async function tag(name, arg, { asked = '' } = {}) {
@@ -235,4 +254,5 @@ function changedLine() {
   return l.length ? `HE CHANGED THESE (they win over any time or number in your instructions): ${l.join('; ')}.` : '';
 }
 
-module.exports = { KNOBS, DESKS, BY_FILE, TAGS, get, load, start, isTime, etClock, find, findDesk, readTime, readTimes, toMin, clock, deskSystem, tag, changedLine, _setDeps: (x) => { deps = x; mem.clear(); notes = {}; readAt = 0; } };
+const names = () => Object.values(KNOBS).map((k) => `${k.name.replace(/^the /, '')}${k.options ? ` (${Object.keys(k.options).join(', ')})` : ''}`).join('; ');
+module.exports = { names, KNOBS, DESKS, BY_FILE, TAGS, get, load, start, isTime, etClock, find, findDesk, readTime, readTimes, toMin, clock, deskSystem, tag, changedLine, _setDeps: (x) => { deps = x; mem.clear(); notes = {}; readAt = 0; } };

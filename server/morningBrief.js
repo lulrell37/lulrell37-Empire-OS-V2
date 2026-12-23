@@ -384,19 +384,21 @@ async function buildBrief() {
   const linked = await google.googleLinked().catch(() => false);
   const noGoogle = (label) => async () => `${label}\n(Google isn't linked on the server — connect it in the app's Settings.)`;
   const dateLine = new Date().toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  const [weather, cal, mail, news, gold, talon, trending, hud, course, threads] = await Promise.all([
-    section('🌦 WEATHER', () => weatherSection()),
-    section('📅 CALENDAR — TODAY', linked ? () => calendarSection(google) : noGoogle('📅 CALENDAR — TODAY')),
-    section('📧 EMAIL', linked ? () => emailSection(google) : noGoogle('📧 EMAIL')),
-    section('📰 NEWS', newsSection),
-    section('🥇 GOLD WATCH — TODAY', goldWatchSection),
-    section('📡 T.A.L.O.N. — MARKETS & OUR POSITIONS', talonSection),
-    section('🔥 TRENDING ON X', trendingSection),
-    section('📖 WORD / VERSE / FACT', hudSection),
-    section('🎓 S.T.E.P.H.A.N.I.E. — WHERE YOU LEFT OFF', linked ? () => require('./stephanieCourse').briefSection() : noGoogle('🎓 S.T.E.P.H.A.N.I.E. — WHERE YOU LEFT OFF')),
-    section('🧵 OPEN THREADS — WHAT YOU STARTED', linked ? threadsSection : noGoogle('🧵 OPEN THREADS — WHAT YOU STARTED')),
+  const parts = require('./knobs').get('brief_parts').split(','), on = (k) => parts.includes(k); // the parts he wants in it
+  const [weather, cal, mail, news, gold, talon, trending, hud, course, threads, money] = await Promise.all([
+    on('weather') && section('🌦 WEATHER', () => weatherSection()),
+    on('calendar') && section('📅 CALENDAR — TODAY', linked ? () => calendarSection(google) : noGoogle('📅 CALENDAR — TODAY')),
+    on('email') && section('📧 EMAIL', linked ? () => emailSection(google) : noGoogle('📧 EMAIL')),
+    on('news') && section('📰 NEWS', newsSection),
+    on('gold') && section('🥇 GOLD WATCH — TODAY', goldWatchSection),
+    on('talon') && section('📡 T.A.L.O.N. — MARKETS & OUR POSITIONS', talonSection),
+    on('trending') && section('🔥 TRENDING ON X', trendingSection),
+    on('word') && section('📖 WORD / VERSE / FACT', hudSection),
+    on('course') && section('🎓 S.T.E.P.H.A.N.I.E. — WHERE YOU LEFT OFF', linked ? () => require('./stephanieCourse').briefSection() : noGoogle('🎓 S.T.E.P.H.A.N.I.E. — WHERE YOU LEFT OFF')),
+    on('threads') && section('🧵 OPEN THREADS — WHAT YOU STARTED', linked ? threadsSection : noGoogle('🧵 OPEN THREADS — WHAT YOU STARTED')),
+    on('money') && section('💵 MONEY THIS MONTH', async () => `💵 MONEY THIS MONTH\n${await require('./moneyWatch').monthText()}`),
   ]);
-  return [`Good morning, Mr. Burrus. Here's your brief.\n\n🗓 ${dateLine}`, weather, cal, mail, threads, news, gold, talon, trending, course, hud].filter(Boolean).join('\n\n━━━━━━━━━━\n\n');
+  return [`Good morning, Mr. Burrus. Here's your brief.\n\n🗓 ${dateLine}`, weather, cal, money, mail, threads, news, gold, talon, trending, course, hud].filter(Boolean).join('\n\n━━━━━━━━━━\n\n');
 }
 
 // A.R.A. reads it to him too, like every other Telegram reply. The text brief is
