@@ -2,7 +2,7 @@
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/savage-pics',{recursive:true});
 const b=await launch({w:1100,h:620,port:9571}),E=b.ev,only=process.env.ONLY;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,Q=g.savager(),P=g.P,plan=g.savagePlan,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.04)=>{for(let i=0;i<n;i++){g.step(dt);Q.after(dt);if(Q.me)Q.me.hp=Math.max(Q.me.hp,400);if(i%6===5)await wait(12);}};
- const look=(x,y,z,tx,ty,tz)=>{const G=plan.savageY(x,z),w=plan.waterY(x,z);g.camera.position.set(x,Math.max(G,w==null?-99:w)+y,z);g.camera.lookAt(tx,ty,tz);g.camera.updateMatrixWorld();g.render(.016,true);};
+ const look=(x,y,z,tx,ty,tz)=>{const G=plan.savageY(x,z),w=plan.waterY(x,z);window.__shotCam=[x,Math.max(G,w==null?-99:w)+y,z,tx,ty,tz];g.render(.016,true);};
  const go=(x,z,yaw)=>{Q.reset({x,z,yaw});g.cam.yaw=yaw+Math.PI;};return JSON.stringify(await(async()=>{${js}})()??null);})()`));
 const snap=async n=>{await b.shot(`out/savage-pics/${n}.png`);console.log('saved',n);};
 try{await b.open(pageUrl()+'?q=low&t=10&capture=1&stream=1&at=chapel');await E('window.__game.pause(true);1');

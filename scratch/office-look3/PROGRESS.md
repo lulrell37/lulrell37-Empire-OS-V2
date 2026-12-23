@@ -1,5 +1,7 @@
 # Empire City rebuild: progress file
 
+**T-rex (2026-12-23): sculpted, baked, in the built game, seen in pictures** (`KIND=rex node shot-dino.mjs`; pictures go through `window.__shotCam`, or the game's own camera takes over). Still to do on it: on a steep slope one foot hangs in the air (body should lean with the ground). Raptor is next, same way.
+
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
