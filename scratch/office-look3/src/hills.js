@@ -13,6 +13,9 @@ const L={x0:300,z0:-430,x1:475,z1:330};
 const TOP={x0:226,x1:506,z0:-508,h:33},topH=(x,z)=>TOP.h*sm(-196,-338,z)*sm(TOP.x0+4,332,x)*(1-sm(442,TOP.x1-4,x))*sm(TOP.z0+4,-452,z);   // high all the way back: past it the land falls open to the hills next door (hillsAround.js)
 export const HILLS={x0:TOP.x0+HILLS_SHIFT.dx,z0:TOP.z0+HILLS_SHIFT.dz,x1:TOP.x1+HILLS_SHIFT.dx,z1:L.z1+HILLS_SHIFT.dz,cell:2};
 const MAX_GRADE=.11;
+// Empire Hills Drive climbs like a canyon road, so it is up on the summit and level before it passes Jackie's gate (owner, 2026-12-23: the gate "looks like it's floating").
+// CLIMB: the heights its two bends are built at, in the old numbers
+const CANYON=.137,gradeOf=e=>e.name==='Empire Hills Drive'?CANYON:MAX_GRADE,CLIMB=[[372,-166,11.4],[436,-262,30.6]];
 const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 
 // flat ground: [x0,z0,x1,z1, blend metres]. Wayne Manor with its forecourt and gardens, the mansion with the lab under it.
@@ -58,16 +61,17 @@ export function buildHills(net){const {x0,z0,x1,z1,cell}=HILLS;NX=Math.round((x1
   // one height per junction / road end, shared by every road meeting there, then eased until no road between two of them is steeper
   // than MAX_GRADE overall (a junction on a steep hillside is cut in or built up a little)
   const key=q=>Math.round(q[0])+','+Math.round(q[1]),NH=new Map();
-  for(const e of mine)for(const q of [e.line.p[0],e.line.p[e.line.p.length-1]])if(!NH.has(key(q)))NH.set(key(q),padded(q[0],q[1]));
-  for(let it=0;it<200;it++){let moved=false;for(const e of mine){const ka=key(e.line.p[0]),kb=key(e.line.p[e.line.p.length-1]),a=NH.get(ka),b=NH.get(kb),lim=e.line.len*MAX_GRADE*.92;
+  for(const e of mine)for(const q of [e.line.p[0],e.line.p[e.line.p.length-1]])if(!NH.has(key(q))){const c=CLIMB.find(c=>Math.hypot(q[0]-c[0]-HILLS_SHIFT.dx,q[1]-c[1]-HILLS_SHIFT.dz)<6);NH.set(key(q),c?c[2]:padded(q[0],q[1]));}
+  for(let it=0;it<200;it++){let moved=false;for(const e of mine){const ka=key(e.line.p[0]),kb=key(e.line.p[e.line.p.length-1]),a=NH.get(ka),b=NH.get(kb),lim=e.line.len*gradeOf(e)*(e.name==='Empire Hills Drive'?.98:.92);
       if(Math.abs(a-b)>lim){const over=(Math.abs(a-b)-lim)/2*Math.sign(a-b);NH.set(ka,a-over);NH.set(kb,b+over);moved=true;}}if(!moved)break;}
   const roads=[];for(const e of mine){const p=e.line.p;
     const L=e.line,n=Math.max(2,Math.ceil(L.len/2)),step=L.len/n,h=new Float32Array(n+1);
     for(let k=0;k<=n;k++){const q=L.at(k*step);h[k]=padded(q[0],q[1]);}
     const ha=NH.get(key(p[0])),hb=NH.get(key(p[p.length-1]));h[0]=ha;h[n]=hb;
     for(let pass=0;pass<3;pass++){const c=h.slice();for(let k=1;k<n;k++){let s=0,w=0;for(let j=-6;j<=6;j++){const i=k+j;if(i<0||i>n)continue;s+=c[i];w++;}h[k]=s/w;}h[0]=ha;h[n]=hb;}
+    if(gradeOf(e)===CANYON&&Math.min(ha,hb)>5)for(let k=1;k<n;k++)h[k]=Math.max(h[k],ha+(hb-ha)*k/n);   // an even climb, no dip after a bend
     // every point inside both ends' reach, then neighbour to neighbour, the ends never moved
-    const g=MAX_GRADE*step;for(let k=1;k<n;k++)h[k]=Math.max(ha-k*g,hb-(n-k)*g,Math.min(h[k],ha+k*g,hb+(n-k)*g));
+    const g=gradeOf(e)*step;for(let k=1;k<n;k++)h[k]=Math.max(ha-k*g,hb-(n-k)*g,Math.min(h[k],ha+k*g,hb+(n-k)*g));
     for(let k=1;k<n;k++)h[k]=Math.max(h[k-1]-g,Math.min(h[k],h[k-1]+g));
     for(let k=n-1;k>0;k--)h[k]=Math.max(h[k+1]-g,Math.min(h[k],h[k+1]+g));
     let bb=[1e9,1e9,-1e9,-1e9];for(const q of p){bb=[Math.min(bb[0],q[0]),Math.min(bb[1],q[1]),Math.max(bb[2],q[0]),Math.max(bb[3],q[1])];}

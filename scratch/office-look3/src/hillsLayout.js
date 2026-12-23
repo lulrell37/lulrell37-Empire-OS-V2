@@ -106,6 +106,7 @@ export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=
   const pJ=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(J,lx,lz);o.push({id,x,y:J.T,z,yaw:J.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
   pJ('jackie_house',0,0);pJ('jackie_deck1',0,0);pJ('jackie_deck2',0,0);pJ('jackie_terrace',0,0);
   pJ('jackie_garage',J.garage.lx,J.garage.lz);pJ('jackie_pond',J.pond[0],J.pond[1]);pJ('jackie_gate',0,J.gate,0,[[-3.4,0,.5,.5],[3.4,0,.5,.5],[-6.6,0,2.8,.3],[6.6,0,2.8,.3]]);
+  o[o.length-1].y+=.3;   // the gate stands on the road's verge
   for(const [lx,lz] of [[4.9,9.9],[7.4,9.9],[9.9,9.9],[12.4,9.9],[-5.4,7.4],[-7.6,7.4]])pJ('jackie_planter',lx,lz,0,[[0,0,.45,.45]]);
   return ITEMS=o;}
 // his own cars and his guests', nose to the lawn
