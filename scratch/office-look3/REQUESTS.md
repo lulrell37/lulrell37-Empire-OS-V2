@@ -848,3 +848,10 @@ His words: "Also give aisha an apartment in the city too. Take her out the offic
 ## Wayne Manor and the Batcave: REBUILD (seen in pictures 2026-12-23) [TO DO]
 Only MOVED on 2026-12-22, never rebuilt; wrongly told him they were done. Batcave (`places_a.js` buildCave) is still box rock walls, cone stalagmites, a box Batmobile, plain
 suit cases, and the sky shows over it. The manor (`estates.js`) is one hall with no other rooms, block hedges and lamps, a fairy-tale castle roof. Pictures: `shot-wayne.mjs`.
+
+## The city apartments: four different buildings, all fancy (owner, 2026-12-23) [TO DO]
+"Dont have them all in the sam building but they all can have fancy apartments": A.R.A., A.I.S.H.A., Koby (India, Isaiah), DeAndre (Kiara, Amara). Each in its OWN building in the city
+(own lobby, look and view), every one a fancy apartment, each to its owner's taste.
+
+## The Savage Land, seen in pictures 2026-12-23 (`shot-savage.mjs`) [TO POLISH]
+Plays through, but: the ground is one flat olive colour in the jungle, volcano rock meets it in smeared dark patches (also by the lake), low fern leaves are plain diamonds.
