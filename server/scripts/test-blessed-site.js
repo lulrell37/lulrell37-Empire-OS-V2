@@ -8,7 +8,8 @@ const path = require('path');
 const Module = require('module');
 const ROOT = path.join(__dirname, '..', 'site-blessed');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+for (const [, raw] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+  const href = raw.replace(/\?v=\d+$/, '');
   if (/^(https?:|mailto:)/.test(href)) continue;
   if (href.startsWith('#')) { assert.ok(href === '#top' ? html.includes('id="top"') : html.includes(`id="${href.slice(1)}"`), `anchor ${href} has a section`); continue; }
   assert.ok(fs.existsSync(path.join(ROOT, href)), `index.html uses ${href}, which isn't in site-blessed`);
@@ -16,9 +17,7 @@ for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 assert.ok(!/empire os|\bai\b|artificial intelligence/i.test(html), 'the brand site never mentions Empire OS or AI (his rule)');
 assert.ok(/KJV/.test(html), 'the hero verse is labelled KJV');
 assert.ok(!/Every verse is quoted from the King James/.test(html), 'no claim that every verse is KJV: the case carries his chosen wording of Mark 11:24');
-// The current stuff (2026-12-19, job #493): the first drop, his real contact and Instagram, S.C.R.I.B.E.'s copy.
-assert.match(html, /id="first-drop"[\s\S]*Mark 11:24 Mountain Case[\s\S]*\$29\.99[\s\S]*Tough magnetic silicone/);
-assert.match(html, /Faith you can hold in your hand\./);
+// His real contact and Instagram, S.C.R.I.B.E.'s copy. No product, price or picture is typed into the page (job #520).
 assert.match(html, /Wear the vision before the world sees it\./);
 assert.ok(/href="https:\/\/www\.instagram\.com\/tarellb01"/.test(html), 'Instagram link');
 assert.ok(/mailto:tarellburrus@gmail\.com/.test(html), 'his business email');
@@ -26,8 +25,28 @@ assert.ok(!/tarotbursts/i.test(html), 'never the misheard email');
 assert.ok(!/etsy\.com\/listing\/4628223731/.test(html), 'no link to the Etsy draft (a draft is a dead page to the public)');
 assert.ok(!/zodiac/i.test(html), 'one God-focused brand, no zodiac');
 assert.ok(!/\$\d+\.00\b/.test(html), 'no round-number pricing');
-const svg = fs.readFileSync(path.join(ROOT, 'case-mark-11-24.svg'), 'utf8');
-assert.match(svg, /MARK 11:24/); assert.ok(!/<script|on\w+=/i.test(svg), 'the case picture has no script');
+// His real logo (2026-12-20, the B + dove photo): header, footer, Our Story and the tab / home-screen icon; the old star placeholder is gone.
+assert.ok(!/logo\.svg|data-placeholder="logo"/.test(html), 'no placeholder logo left on the page');
+assert.match(html, /<header[\s\S]*?<img class="logo" src="logo\.jpg"[\s\S]*?<\/header>/, 'header shows his logo');
+assert.match(html, /<link rel="icon" href="favicon\.ico"/); assert.match(html, /<link rel="icon" href="favicon-32\.png"/); assert.match(html, /<link rel="apple-touch-icon" href="apple-touch-icon\.png"/);
+// The item page and checkout: every file and every link back to the front page is real; one form's fields; no card field of our own.
+for (const f of ['product.html', 'checkout.html']) {
+  const pg = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  for (const [, raw] of pg.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (/^(https?:|mailto:)/.test(raw)) continue;
+    const [file, hash] = raw.replace(/\?v=\d+/, '').split('#');
+    if (hash) { assert.ok(file === './' && html.includes(`id="${hash}"`), `${f}: ${raw} lands`); continue; }
+    assert.ok(file === './' || fs.existsSync(path.join(ROOT, file)), `${f} uses ${raw}`);
+  }
+  assert.ok(!/empire os|zodiac|\$\d/i.test(pg.replace(/<!--[\s\S]*?-->/g, '')), `${f}: nothing typed in`);
+}
+const co = fs.readFileSync(path.join(ROOT, 'checkout.html'), 'utf8');
+assert.deepStrictEqual([...co.matchAll(/<(?:input|select)[^>]* name="([^"]+)"/g)].map((m) => m[1]), ['name', 'email', 'phone', 'address1', 'address2', 'city', 'state', 'zip'], 'who and where, and never a card number');
+assert.ok(!/cc-number|card number|cvc/i.test(co));
+for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png']) {
+  const b = fs.readFileSync(path.join(ROOT, f));
+  assert.ok(b.length > 500 && b.length < 120000, `${f} is a real, small image (${b.length} bytes)`);
+}
 
 const sent = [];
 const siteSettings = {};
@@ -60,7 +79,9 @@ const srv = app.listen(0, async () => {
     let r = await fetch(`${base}/blessed/`); assert.strictEqual(r.status, 200); assert.match(await r.text(), /Wear the <em>vision/);
     r = await fetch(`${base}/blessed`, { redirect: 'manual' }); assert.strictEqual(r.status, 301); assert.strictEqual(r.headers.get('location'), '/blessed/');
     r = await fetch(`${base}/blessed/styles.css`); assert.strictEqual(r.status, 200);
-    r = await fetch(`${base}/blessed/case-mark-11-24.svg`); assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /svg/);
+    r = await fetch(`${base}/blessed/photo-hero.jpg`); assert.strictEqual(r.status, 404, 'an empty photo slot is a plain 404, never the page');
+    for (const f of ['logo.jpg', 'logo-square.jpg', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png']) { r = await fetch(`${base}/blessed/${f}`); assert.strictEqual(r.status, 200, f); assert.match(r.headers.get('content-type'), /image/, f); }
+    r = await asHost('/favicon.ico', 'blessedvisionary.com'); assert.strictEqual(r.status, 200, 'the tab icon is at the brand domain root too'); assert.match(r.headers.get('content-type'), /icon/);
     r = await fetch(`${base}/blessed/README.md`); assert.strictEqual(r.status, 404, 'README not served');
     r = await fetch(`${base}/blessed/..%2Froutes%2FblessedSite.js`); assert.strictEqual(r.status, 404, 'no way out of the folder');
     // The domain gets the site at its root, www too, any case.
@@ -80,7 +101,7 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(sent[0].t, 'site_leads'); assert.strictEqual(sent[0].d.site, 'blessed');
     assert.match(sent[1].t, /Blessed Visionary[\s\S]*Jay[\s\S]*jay@x\.co[\s\S]*Wholesale/);
     r = await post({ kind: 'newsletter', email: 'fan@x.co' }, 'blessedvisionary.com'); assert.strictEqual(r.status, 200);
-    assert.match(sent[3].t, /first drop: fan@x\.co/);
+    assert.match(sent[3].t, /Blessed Visionary list: fan@x\.co/);
     assert.strictEqual((await post({ kind: 'contact', name: 'No way to reach' })).status, 400);
     assert.strictEqual((await post({ kind: 'newsletter', email: 'bad' })).status, 400);
     const n = sent.length;
@@ -97,8 +118,22 @@ const srv = app.listen(0, async () => {
     siteSettings.blessed_shop = 'off';
     r = await fetch(`${base}/blessed/api/products`); assert.strictEqual(r.status, 200);
     j = await r.json(); assert.deepStrictEqual(j.items, []); assert.strictEqual(j.checkout, false);
-    r = await fetch(`${base}/blessed/api/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"product":"doves-fly","variant":1}' });
-    assert.strictEqual(r.status, 503, 'checkout closed');
+    r = await fetch(`${base}/blessed/api/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"items":[{"from":"a","variant":1,"qty":1}]}' });
+    assert.strictEqual(r.status, 503, 'checkout closed'); j = await r.json(); assert.ok(j.soon && /opening soon/i.test(j.error) && !j.url, 'said plainly, no payment page');
+    // An item's own page and checkout open at /blessed/ and on the brand domain, even while Printify can't be read.
+    delete siteSettings.blessed_shop;
+    for (const p of ['product?item=doves-fly', 'product', 'checkout', 'shop.js', 'product.js', 'checkout.js']) {
+      r = await fetch(`${base}/blessed/${p}`); assert.strictEqual(r.status, 200, p);
+      r = await asHost(`/${p}`, 'blessedvisionary.com'); assert.strictEqual(r.status, 200, `${p} on the domain`);
+    }
+    // A shared link to one color carries that color's photo, not the first one's (job #523).
+    const shopMod = require('../blessedShop'), realList = shopMod.publicProducts;
+    shopMod.publicProducts = async () => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'blessed-products.json'), 'utf8')).items;
+    const og = async (q) => ((await (await fetch(`${base}/blessed/product?item=${q}`)).text()).match(/og:image" content="([^"]*)/) || [])[1];
+    assert.match(await og('mark-11-24&color=White'), /12100/); assert.match(await og('mark-11-24&color=Black'), /12124/); assert.match(await og('basic-tee&color=Black&back=Green'), /6b246f67df0a4e984902be41/); assert.match(await og('mark-11-24&color=%3Cb%3E&color=x'), /mockup/);
+    shopMod.publicProducts = realList;
+    r = await fetch(`${base}/blessed/api/order?id=nope`); assert.strictEqual(r.status, 404); r = await fetch(`${base}/blessed/api/order`); assert.strictEqual(r.status, 404);
+    r = await fetch(`${base}/blessed/api/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); assert.strictEqual(r.status, 400); assert.ok((await r.json()).fields.includes('zip'), 'what is missing is named');
     r = await fetch(`${base}/blessed/api/stripe-webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=00' }, body: '{"type":"checkout.session.completed"}' });
     assert.strictEqual(r.status, 400, 'an unsigned webhook is refused');
     r = await fetch(`${base}/blessed/shirts.json`); assert.strictEqual(r.status, 404, 'the catalog file isn\'t served');

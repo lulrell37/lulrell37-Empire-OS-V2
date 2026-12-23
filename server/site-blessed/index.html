@@ -4,30 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blessed Visionary — Faith-Inspired Streetwear</title>
-<meta name="description" content="Blessed Visionary: faith-inspired streetwear, phone cases and accessories, made for people building something bigger than themselves. First drop: the Mark 11:24 Mountain Case. Join the list.">
+<meta name="description" content="Blessed Visionary: faith-inspired streetwear, made for people building something bigger than themselves. Scripture and statements on heavyweight cotton, printed to order for you.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Blessed Visionary — Faith-Inspired Streetwear">
-<meta property="og:description" content="Wear the vision. Faith-inspired streetwear, phone cases and accessories. Join the list for the first drop.">
+<meta property="og:description" content="Wear the vision. Faith-inspired streetwear, printed to order for you.">
 <meta name="theme-color" content="#0e0d0b">
-<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=526">
 </head>
-<body>
-<!-- PLACEHOLDERS: the logo (logo.svg), brand colors (top of styles.css) and the product
-     pictures are stand-ins until Mr. Burrus sends the real ones. See README.md. -->
-<header class="nav" id="top">
+<body id="top">
+<!-- The logo is his real one (logo.jpg, logo-square.jpg, favicon*); a new one goes in under the same file names. Product pictures,
+     titles and prices all come live from Printify. PHOTO SLOTS for the pictures Mr. Burrus is sending: every element with data-photo
+     below. Drop the picture into this folder under the name in data-photo and it shows, no code change; until then the slot stays
+     as designed. PLACEHOLDERS: the brand colors (top of styles.css). See README.md. -->
+<header class="nav">
   <a class="brand" href="#top" aria-label="Blessed Visionary home">
-    <img src="logo.svg" alt="" width="34" height="34" data-placeholder="logo">
+    <img class="logo" src="logo.jpg" alt="Blessed Visionary logo" width="62" height="47">
     <span>Blessed&nbsp;Visionary</span>
   </a>
+  <button class="cart-btn" type="button" aria-label="Cart, empty"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8z"/><path d="M9 10V6a3 3 0 0 1 6 0v4" stroke-linecap="round"/></svg><span class="cart-n" hidden>0</span></button>
   <button class="menu" aria-label="Menu" aria-expanded="false">☰</button>
   <nav>
-    <a href="#first-drop">First Drop</a>
-    <a href="#shop" class="nav-shop" hidden>Shop</a>
-    <a href="#collections">Collections</a>
+    <a href="#shop" class="to-shop">Shop</a>
+    <a href="#collections" class="to-collections" hidden>Collections</a>
     <a href="#story">Our Story</a>
     <a href="#drop">Join the List</a>
     <a href="#contact">Contact</a>
@@ -35,14 +40,15 @@
 </header>
 
 <main>
-  <section class="hero">
+  <!-- PHOTO SLOT "hero": photo-hero.jpg (wide, 1920 x 1080 or bigger), behind the headline. -->
+  <section class="hero" data-photo="photo-hero.jpg">
     <div class="hero-inner">
       <p class="eyebrow">Faith-inspired streetwear</p>
       <h1>Wear the <em>vision.</em></h1>
-      <p class="lead">Clothing, phone cases and accessories for the one still building in silence. Wear the vision before the world sees it.</p>
+      <p class="lead">Clothing for the one still building in silence. Wear the vision before the world sees it.</p>
       <div class="cta">
-        <a class="btn" href="#drop">Get first access</a>
-        <a class="btn ghost" href="#first-drop">See the first drop</a>
+        <a class="btn to-shop" href="#shop">Shop now</a>
+        <a class="btn ghost" href="#drop">Join the list</a>
       </div>
     </div>
     <blockquote class="verse">
@@ -51,68 +57,47 @@
     </blockquote>
   </section>
 
-  <section class="band" aria-label="What we stand for">
-    <span>Faith</span><span>Vision</span><span>Discipline</span><span>Purpose</span><span>Faith</span><span>Vision</span><span>Discipline</span><span>Purpose</span>
-  </section>
-
-  <section id="first-drop" class="section product">
-    <div class="product-art">
-      <img src="case-mark-11-24.svg" alt="Mark 11:24 Mountain Case: a mountain with sunlight on its peak and the verse below" width="400" height="800" data-placeholder="product photo">
-    </div>
-    <div>
-      <p class="eyebrow">The First Drop</p>
-      <h2>Mark 11:24 Mountain Case</h2>
-      <p class="tag">Faith you can hold in your hand.</p>
-      <p>A mountain with the first light on its peak, and the verse underneath: “whatever you ask for in prayer, believe that you have received it, and it will be yours.” Something real in front of your eyes every one of the hundred times a day you pick up your phone.</p>
-      <ul class="specs">
-        <li><span>Price</span><strong>$29.99</strong></li>
-        <li><span>Case</span><strong>Tough magnetic silicone</strong></li>
-        <li><span>Made</span><strong>Printed to order for you</strong></li>
-        <li><span>Verse</span><strong>Mark 11:24</strong></li>
-      </ul>
-      <p class="soon">Launching soon</p>
-      <div class="cta"><a class="btn" href="#drop">Tell me when it's live</a></div>
+  <!-- The moving line: ONE strip holding the same words twice, moved as one piece by exactly one copy (-50%), so the second copy
+       lands where the first began and the loop has no seam. Both copies must stay identical. -->
+  <section class="band" role="img" aria-label="Purpose, Faith, Vision, Discipline">
+    <div class="band-strip" aria-hidden="true">
+      <div class="band-copy"><span>Purpose</span><i>✦</i><span>Faith</span><i>✦</i><span>Vision</span><i>✦</i><span>Discipline</span><i>✦</i><span>Purpose</span><i>✦</i><span>Faith</span><i>✦</i><span>Vision</span><i>✦</i><span>Discipline</span><i>✦</i><span>Purpose</span><i>✦</i><span>Faith</span><i>✦</i><span>Vision</span><i>✦</i><span>Discipline</span><i>✦</i></div>
+      <div class="band-copy"><span>Purpose</span><i>✦</i><span>Faith</span><i>✦</i><span>Vision</span><i>✦</i><span>Discipline</span><i>✦</i><span>Purpose</span><i>✦</i><span>Faith</span><i>✦</i><span>Vision</span><i>✦</i><span>Discipline</span><i>✦</i><span>Purpose</span><i>✦</i><span>Faith</span><i>✦</i><span>Vision</span><i>✦</i><span>Discipline</span><i>✦</i></div>
     </div>
   </section>
 
   <section id="shop" class="section shop" hidden>
     <div class="head">
       <p class="eyebrow">The Shop</p>
-      <h2>Shirts</h2>
+      <h2 class="shop-title">Shirts</h2>
       <p class="sub">Printed to order for you.</p>
     </div>
-    <p class="msg shop-note" role="status"></p>
-    <div class="grid shop-grid"></div>
+    <!-- Filled by site.js from Printify: Shirts, then Hoodies, Phone Cases and Accessories, each only when it has something live. -->
+    <div class="shop-kinds"></div>
   </section>
 
-  <section id="collections" class="section">
+  <!-- One tile per kind that is live in Printify, with that item's own picture (site.js). Hidden while there is only one kind. -->
+  <section id="collections" class="section" hidden>
     <div class="head">
       <p class="eyebrow">Collections</p>
       <h2>Made to be worn with intention</h2>
     </div>
-    <div class="grid">
-      <article class="card">
-        <a class="ph ph-case" href="#first-drop" data-placeholder="product photo"><img src="case-mark-11-24.svg" alt="" loading="lazy"><span>Phone Cases</span></a>
-        <h3>Phone Cases</h3><p>Faith you can hold in your hand. A verse you see every time you pick up your phone.</p><a class="soon" href="#first-drop">First drop: Mark 11:24 Mountain Case</a>
-      </article>
-      <article class="card">
-        <div class="ph ph1" data-placeholder="product photo"><span>Tees</span></div>
-        <h3>Tees</h3><p>Heavyweight cotton. Scripture and statements that start conversations.</p><span class="soon">Coming soon</span>
-      </article>
-      <article class="card">
-        <div class="ph ph2" data-placeholder="product photo"><span>Hoodies</span></div>
-        <h3>Hoodies</h3><p>Built for early mornings, late nights and everything you're building in between.</p><span class="soon">Coming soon</span>
-      </article>
-      <article class="card">
-        <div class="ph ph4" data-placeholder="product photo"><span>Accessories</span></div>
-        <h3>Accessories</h3><p>Mugs, hats and everyday pieces that keep the vision in front of you.</p><span class="soon">Coming soon</span>
-      </article>
+    <div class="grid tiles"></div>
+  </section>
+
+  <!-- PHOTO SLOTS "look": photo-look-1.jpg, photo-look-2.jpg, … up to photo-look-9.jpg, in order. The section shows once the first is in. -->
+  <section id="looks" class="section looks-wall" data-photo-row="photo-look-" hidden>
+    <div class="head">
+      <p class="eyebrow">Worn</p>
+      <h2>Wear the vision</h2>
     </div>
+    <div class="grid wall"></div>
   </section>
 
   <section id="story" class="section split">
-    <div class="art" data-placeholder="brand photo">
-      <img src="logo.svg" alt="" data-placeholder="logo">
+    <!-- PHOTO SLOT "story": photo-story.jpg (square, 1200 x 1200) takes the place of the logo here. -->
+    <div class="art" data-photo="photo-story.jpg">
+      <img class="logo-square" src="logo-square.jpg" alt="Blessed Visionary logo" width="512" height="512">
     </div>
     <div>
       <p class="eyebrow">Our Story</p>
@@ -130,7 +115,7 @@
   <section id="drop" class="section drop">
     <p class="eyebrow">The List</p>
     <h2>Be first in line.</h2>
-    <p>Join the list and hear the moment the Mark 11:24 Mountain Case goes live, before anyone else.</p>
+    <p>Join the list and hear about every new drop before anyone else.</p>
     <form class="signup" data-kind="newsletter">
       <label class="hp">Website <input name="website" tabindex="-1" autocomplete="off"></label>
       <input type="email" name="email" placeholder="Your email" required aria-label="Your email">
@@ -142,7 +127,7 @@
   <section id="contact" class="section contact">
     <div class="head">
       <p class="eyebrow">Contact</p>
-      <h2>Questions, wholesale or collabs</h2>
+      <h2>Orders, questions, wholesale or collabs</h2>
     </div>
     <form class="contact-form" data-kind="contact">
       <label class="hp">Website <input name="website" tabindex="-1" autocomplete="off"></label>
@@ -164,11 +149,12 @@
 </main>
 
 <footer class="foot">
-  <div class="brand"><img src="logo.svg" alt="" width="28" height="28" data-placeholder="logo"><span>Blessed&nbsp;Visionary™</span></div>
+  <div class="brand"><img class="logo" src="logo.jpg" alt="" width="50" height="38"><span>Blessed&nbsp;Visionary™</span></div>
   <p>Wear the vision.</p>
   <p class="social"><a href="https://www.instagram.com/tarellb01" target="_blank" rel="noopener" aria-label="Instagram">Instagram</a><a href="mailto:tarellburrus@gmail.com">tarellburrus@gmail.com</a></p>
   <p class="small">© <span id="yr">2026</span> Blessed Visionary. All rights reserved.</p>
 </footer>
-<script src="site.js"></script>
+<script src="shop.js?v=526"></script>
+<script src="site.js?v=526"></script>
 </body>
 </html>

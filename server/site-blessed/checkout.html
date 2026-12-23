@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout — Blessed Visionary</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Blessed Visionary: faith-inspired streetwear, made for people building something bigger than themselves. Scripture and statements on heavyweight cotton, printed to order for you.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blessed Visionary — Faith-Inspired Streetwear">
+<meta property="og:description" content="Wear the vision. Faith-inspired streetwear, printed to order for you.">
+<meta name="theme-color" content="#0e0d0b">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=526">
+</head>
+<body>
+<!-- Checkout: who and where, then Printify's own shipping cost to that address, then Stripe's payment page (never a card field of ours).
+     Until a live Stripe key is saved the last step says "Checkout opening soon" and nothing is charged, saved or ordered. -->
+<header class="nav">
+  <a class="brand" href="./" aria-label="Blessed Visionary home">
+    <img class="logo" src="logo.jpg" alt="Blessed Visionary logo" width="62" height="47">
+    <span>Blessed&nbsp;Visionary</span>
+  </a>
+  <button class="cart-btn" type="button" aria-label="Cart, empty"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8z"/><path d="M9 10V6a3 3 0 0 1 6 0v4" stroke-linecap="round"/></svg><span class="cart-n" hidden>0</span></button>
+  <button class="menu" aria-label="Menu" aria-expanded="false">☰</button>
+  <nav>
+    <a href="./#shop">Shop</a>
+    <a href="./#story">Our Story</a>
+    <a href="./#drop">Join the List</a>
+    <a href="./#contact">Contact</a>
+  </nav>
+</header>
+<main>
+  <section class="section co">
+    <a class="pdp-back" href="./#shop">← Keep shopping</a>
+    <h1 class="co-title">Checkout</h1>
+    <p class="msg co-wait" role="status">One second…</p>
+    <div class="co-done" role="status" hidden></div>
+    <div class="co-grid" hidden>
+      <form class="co-form" novalidate>
+        <h2>1. Where it ships</h2>
+        <label>Full name<input name="name" autocomplete="name" required></label>
+        <label>Email<input type="email" name="email" autocomplete="email" inputmode="email" required></label>
+        <label>Phone (optional)<input type="tel" name="phone" autocomplete="tel" inputmode="tel"></label>
+        <label>Street address<input name="address1" autocomplete="address-line1" required></label>
+        <label>Apartment, suite (optional)<input name="address2" autocomplete="address-line2"></label>
+        <label>City<input name="city" autocomplete="address-level2" required></label>
+        <div class="co-two">
+          <label>State<select name="state" autocomplete="address-level1" required><option value="">Choose</option><option value="AL">Alabama</option><option value="AK">Alaska</option><option value="AZ">Arizona</option><option value="AR">Arkansas</option><option value="CA">California</option><option value="CO">Colorado</option><option value="CT">Connecticut</option><option value="DE">Delaware</option><option value="DC">District of Columbia</option><option value="FL">Florida</option><option value="GA">Georgia</option><option value="HI">Hawaii</option><option value="ID">Idaho</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="IA">Iowa</option><option value="KS">Kansas</option><option value="KY">Kentucky</option><option value="LA">Louisiana</option><option value="ME">Maine</option><option value="MD">Maryland</option><option value="MA">Massachusetts</option><option value="MI">Michigan</option><option value="MN">Minnesota</option><option value="MS">Mississippi</option><option value="MO">Missouri</option><option value="MT">Montana</option><option value="NE">Nebraska</option><option value="NV">Nevada</option><option value="NH">New Hampshire</option><option value="NJ">New Jersey</option><option value="NM">New Mexico</option><option value="NY">New York</option><option value="NC">North Carolina</option><option value="ND">North Dakota</option><option value="OH">Ohio</option><option value="OK">Oklahoma</option><option value="OR">Oregon</option><option value="PA">Pennsylvania</option><option value="RI">Rhode Island</option><option value="SC">South Carolina</option><option value="SD">South Dakota</option><option value="TN">Tennessee</option><option value="TX">Texas</option><option value="UT">Utah</option><option value="VT">Vermont</option><option value="VA">Virginia</option><option value="WA">Washington</option><option value="WV">West Virginia</option><option value="WI">Wisconsin</option><option value="WY">Wyoming</option></select></label>
+          <label>ZIP code<input name="zip" autocomplete="postal-code" inputmode="numeric" maxlength="10" required></label>
+        </div>
+        <p class="cart-look">We ship in the United States.</p>
+        <button class="btn" type="submit">Continue to payment</button>
+        <p class="msg" role="status"></p>
+      </form>
+      <aside class="co-sum">
+        <h2>Your order</h2>
+        <div class="co-lines"></div>
+        <dl class="co-totals"></dl>
+        <h2 class="co-paytitle">2. Payment</h2>
+        <div class="co-pay"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="brand"><img class="logo" src="logo.jpg" alt="" width="50" height="38"><span>Blessed&nbsp;Visionary™</span></div>
+  <p>Wear the vision.</p>
+  <p class="social"><a href="https://www.instagram.com/tarellb01" target="_blank" rel="noopener" aria-label="Instagram">Instagram</a><a href="mailto:tarellburrus@gmail.com">tarellburrus@gmail.com</a></p>
+  <p class="small">© <span id="yr">2026</span> Blessed Visionary. All rights reserved.</p>
+</footer>
+<script src="shop.js?v=526"></script>
+<script src="site.js?v=526"></script>
+<script src="checkout.js?v=526"></script>
+</body>
+</html>
