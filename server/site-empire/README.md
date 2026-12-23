@@ -109,9 +109,16 @@ donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behi
 - **Empire HQ** is the new name of Empire Tower / "Let's Do Business" (map label, list, sign on the building, page, address
   `empire-hq`). The building itself did not change. No video on it. It lists two services only: **Empire Digital** and
   **Miscellaneous**. Construction, Outdoor Maintenance, Website Development, Consulting and Resume Writing are off.
-- **Empire Digital** (`empire-digital`) is his one business offer: "We find the leaks. AI fixes them." It took the place of the
-  Consulting page. **Miscellaneous** holds his business card word for word; the last line is bright yellow. Never reword it.
+- **Empire Digital** (`empire-digital`) is his one business offer. It took the place of the Consulting page (its wording: job #525 below). **Miscellaneous** holds his business card word for word; the last line is bright yellow. Never reword it.
 - **Off the site:** Consulting, Application Assistance (resume services and the application packages) and its Testimonials. Their
   addresses redirect to Empire Digital (`MOVED` in `routes/empireSite.js`); git history has the pages (before this job).
 - These three pages are plain flowing layouts (`.biz` in `style.css`), so text can't overlap. The browser test measures every line,
   picture and button at 16 widths.
+
+**2026-12-22, job #525 (his words on the #522 preview):**
+- **Empire HQ:** each big block IS the button (`a.door`, the whole of it). No button inside a block, nothing red on that page's own part.
+- **Empire Digital says the old words again**, word for word from the #519 Consulting page (`consulting.html` on branch
+  `worker/519-empire-site-rebuild-header-map`), in #522's layout; its block on Empire HQ has the old Consulting card's words
+  (`lets-do-business.html`, same branch). One change: "Empire Consulting" reads "Empire Digital" in the last paragraph. He turned the
+  "We find the leaks" wording down: don't bring it back.
+- **Miscellaneous:** "Bring me your idea" is the heading of a form right on the page (`#idea`, sent like every other form). His card is untouched.

@@ -227,23 +227,40 @@ for (const f of pages.filter((x) => x !== 'marketplace.html')) {
     for (const w of list) assert.ok(hrefs.some((h) => h.includes(w)), `${f} still links to ${w}`);
   }
   assert.ok(!/8x2dR88d00hc7U72Rp2ZO00/.test(fs.readFileSync(path.join(ROOT, 'blueprint.html'), 'utf8')), 'the Stripe link that was switched off is not on the Blueprint page');
-  for (const [id, f] of [['agenda', 'financial-literacy.html'], ['how', 'empire-digital.html']]) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(h.includes(`id="${id}"`) && h.includes(`href="#${id}"`), `${f}: #${id} is there`); }
+  for (const [id, f] of [['agenda', 'financial-literacy.html'], ['services', 'empire-digital.html']]) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(h.includes(`id="${id}"`) && h.includes(`href="#${id}"`), `${f}: #${id} is there`); }
 }
 {
   // Job #522 (owner, 2026-12-22): Empire Tower is Empire HQ, one business page (Empire Digital) plus Miscellaneous, nothing else on it.
   const { strict } = assert, read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'), say = (h) => h.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
-  const GONE = /empire tower|consulting|r[eé]sum[eé] ?writing|rewrite your resume|application-assistance|application\s+assistance|testimonials\.html|>testimonials<|lets-do-business|let(&#x27;|'|’)?s do business/i;
+  const GONE = /empire tower|consulting(?! services\b)|r[eé]sum[eé] ?writing|rewrite your resume|application-assistance|application\s+assistance|testimonials\.html|>testimonials<|lets-do-business|let(&#x27;|'|’)?s do business/i;
   for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|json|css)$/.test(x))) assert.ok(!GONE.test(read(f)), `${f} still says "${(read(f).match(GONE) || [])[0]}"`);
-  for (const bad of ['<a href="consulting.html">Services</a>', 'Empire Tower', "Let&#x27;s Do Business", 'Resume Writing']) assert.ok(GONE.test(bad), `caught: ${bad}`);
-  for (const ok of ['You are encouraged to consult with a licensed professional', 'Empire HQ', 'the Tower to the arch', 'business idea']) assert.ok(!GONE.test(ok), `left alone: ${ok}`);
+  for (const bad of ['<a href="consulting.html">Services</a>', 'Empire Tower', "Let&#x27;s Do Business", 'Resume Writing', 'Empire Consulting can elevate']) assert.ok(GONE.test(bad), `caught: ${bad}`);
+  for (const ok of ['You are encouraged to consult with a licensed professional', 'Empire HQ', 'the Tower to the arch', 'business idea', 'We provide results-driven consulting services designed', 'Schedule a consultation.']) assert.ok(!GONE.test(ok), `left alone: ${ok}`);
   for (const f of ['lets-do-business', 'consulting', 'application-assistance', 'testimonials']) assert.ok(!fs.existsSync(path.join(ROOT, `${f}.html`)), `${f} is off the site`);
   const hq = read('empire-hq.html').match(/<main[\s\S]*<\/main>/)[0], dig = read('empire-digital.html').match(/<main[\s\S]*<\/main>/)[0], misc = read('miscellaneous.html').match(/<main[\s\S]*<\/main>/)[0];
   strict.deepEqual([...hq.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]), ['Empire Digital', 'Miscellaneous'], 'Empire HQ lists two services');
   strict.deepEqual([...hq.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ['empire-digital.html', 'miscellaneous.html']);
   assert.ok(!/<video|<iframe|\.mp4|youtu/.test(hq), 'no video on Empire HQ');
   for (const [f, n] of [['empire-hq.html', 'Empire HQ'], ['empire-digital.html', 'Empire Digital'], ['miscellaneous.html', 'Miscellaneous']]) assert.ok(read(f).includes(`<title>${n} — The Empire</title>`) && read(f).includes(`og:title" content="${n} — The Empire"`), `${f}: its title`);
-  strict.equal(say(dig.match(/<h1[\s\S]*?<\/h1>/)[0]), 'We find the leaks. AI fixes them.');
-  assert.ok(!/Architects of|Bespoke|Rigorous|Corporate|market leadership/i.test(dig), 'none of the old consulting copy');
+  // Job #525 (owner, 2026-12-22): the blocks on Empire HQ are the buttons, with none inside them and no red; Empire Digital says his old
+  // Consulting page's own words again (branch worker/519, consulting.html and the Consulting card of lets-do-business.html).
+  const doors = [...hq.matchAll(/<a class="door" href="([^"]+)">([\s\S]*?)<\/a>/g)];
+  strict.deepEqual(doors.map((d) => d[1]), ['empire-digital.html', 'miscellaneous.html']);
+  for (const [, to, inside] of doors) assert.ok(!/class="[^"]*cta|<button|<a\b|data-form/.test(inside), `no button inside the ${to} block`);
+  assert.ok(!/class="cta"/.test(hq) && !/bring me your idea|see how it works/i.test(hq), 'no red button on Empire HQ');
+  strict.equal(say(doors[0][2]), 'Empire DigitalArchitects of Corporate Dominance.We provide results-driven consulting services designed to help businesses grow, operate more efficiently, and solve real problems. Our approach is straightforward—identify what’s holding you back, implement proven strategies, and deliver measurable results. Whether it’s improving operations, increasing revenue, or optimizing your systems, we focus on solutions that actually move your business forward.');
+  strict.deepEqual([...dig.matchAll(/<(h1|h2|h3|p|button|a)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => say(m[2])), ['Empire Digital',
+    'Architects of Corporate Dominance.',
+    'We partner with visionary leaders to navigate complexity, accelerate growth, and build enduring market leadership. Precision strategy for the modern enterprise.',
+    'Schedule Consultation', 'Explore Services', 'The Empire Methodology', 'Data-driven insight meets executive intuition.',
+    'Rigorous Diagnostics', 'We begin by dissecting your current state with uncompromising clarity, utilizing proprietary analytical frameworks to unearth hidden inefficiencies and opportunities.',
+    'Bespoke Strategy Design', 'Off-the-shelf solutions fail in complex environments. We engineer custom strategic roadmaps tailored to your unique market position and organizational DNA.',
+    'Flawless Execution', 'A strategy is only as good as its implementation. We partner with your leadership teams to ensure seamless execution, driving change management and measurable results.',
+    'Initiate the transformation.', "Connect with our senior partners to discuss how Empire Digital can elevate your enterprise's trajectory. All inquiries are treated with strict confidentiality",
+    'Contact Us'], 'the old words, all of them, and nothing else');
+  for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|json)$/.test(x))) assert.ok(!/find the leaks|finds the leaks|AI fixes them|find my leaks|same leak/i.test(read(f)), `${f}: the wording he turned down`);
+  for (const [f, n] of [['empire-hq.html', 'Empire HQ'], ['empire-digital.html', 'Empire Digital']]) assert.ok(say(read(f).match(/name="description" content="([^"]+)"/)[1]) === JSON.parse(read('pages.json')).find((p) => p.name === n).description, `${f}: pages.json has the same description`);
+  assert.ok(/<section class="bizend" id="idea">\s*<h2>Bring me your idea<\/h2>[\s\S]*?<form class="lead idea" data-kind="contact">[\s\S]*?name="name"[^>]*required[\s\S]*?name="email"[^>]*required[\s\S]*?name="message"[^>]*required[\s\S]*?name="topic" value="Bring me your idea[^"]*"[\s\S]*?class="hp" name="website"[\s\S]*?<button>[\s\S]*?class="msg"/.test(misc), '"Bring me your idea" sits right on its form');
   strict.equal(say(misc.match(/<p class="creed">[\s\S]*?<\/p>/)[0]), 'Bring ambition to life. Go from concept to conquest. Make the impossible happen. Build what others imagine. Manipulate potential into power. Turn gold into results. Create things history remembers.', 'his card, word for word');
   assert.ok(/<p class="creed">[\s\S]*?<\/p>\s*<p class="mine">/.test(misc), 'the yellow line comes directly below');
   strict.equal(say(misc.match(/<p class="mine">[\s\S]*?<\/p>/)[0]), "Your dreams, my reality. Let's make it happen.");

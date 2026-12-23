@@ -14,9 +14,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const CLASHES = `const out=[], B=[]; scrollTo(0,0); const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
   for(let n;(n=w.nextNode());){ if(!n.data.trim()||!n.parentElement.getClientRects().length) continue; const r=document.createRange(); r.selectNodeContents(n); const lines=[]; for(const q of r.getClientRects()){ const l=lines[lines.length-1]; if(l&&Math.abs(l.top-q.top)<2) l.right=Math.max(l.right,q.right); else if(q.width>1) lines.push({left:q.left,right:q.right,top:q.top,h:q.height}); }
     for(const l of lines){ const b={what:n.data.trim().slice(0,30),l:l.left,r:l.right,t:l.top+l.h*.2,b:l.top+l.h*.8,n}; B.push(b); if(b.l<-1||b.r>document.documentElement.clientWidth+1) out.push(b.what+' leaves the screen');
-      for(let p=n.parentElement;p&&p.tagName!=='BODY';p=p.parentElement){ const c=getComputedStyle(p), q=p.getBoundingClientRect(), box=c.overflow!=='visible'||c.borderTopWidth!=='0px'||p.matches('.cta,.door,.dream'); if(box&&(b.l<q.left-1||b.r>q.right+1||b.t<q.top-1||b.b>q.bottom+1)) out.push(b.what+' is outside its box'); } } }
+      for(let p=n.parentElement;p&&p.tagName!=='BODY';p=p.parentElement){ const c=getComputedStyle(p), q=p.getBoundingClientRect(), box=c.overflow!=='visible'||c.borderTopWidth!=='0px'||p.matches('.cta,.door,.dream,.idea'); if(box&&(b.l<q.left-1||b.r>q.right+1||b.t<q.top-1||b.b>q.bottom+1)) out.push(b.what+' is outside its box'); } } }
   for(const i of document.querySelectorAll('main img')){ const q=i.getBoundingClientRect(); if(q.width) B.push({what:'picture '+i.getAttribute('src'),l:q.left,r:q.right,t:q.top,b:q.bottom}); }
-  for(const e of document.querySelectorAll('main .cta')){ const q=e.getBoundingClientRect(); B.push({what:'button '+e.textContent,l:q.left,r:q.right,t:q.top,b:q.bottom,e}); }
+  for(const e of document.querySelectorAll('main .cta, main .idea input:not(.hp):not([type=hidden]), main .idea textarea, main .idea button')){ const q=e.getBoundingClientRect(); B.push({what:'button '+e.textContent,l:q.left,r:q.right,t:q.top,b:q.bottom,e}); }
   for(let i=0;i<B.length;i++) for(let j=i+1;j<B.length;j++){ const a=B[i],b=B[j]; if((b.e&&a.n&&b.e.contains(a.n))||(a.e&&b.n&&a.e.contains(b.n))) continue; if(Math.min(a.r,b.r)-Math.max(a.l,b.l)>1&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>1) out.push(a.what+' x '+b.what); }
   if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1) out.push('the page scrolls sideways'); return [B.length,out]`;
 const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`waited ${ms} ms for: ${what}`); await wait(60); } };
@@ -116,11 +116,33 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
         await g.size(w, h);
       }
       await g.go('empire-hq.html'); assert.ok((await g.run(`document.querySelector('.bizend').style.marginTop='-300px'; ${CLASHES}`))[1].length > 0, 'the overlap check does catch an overlap');
-      await g.go('empire-hq.html'); await g.tapOn('.door[href="empire-digital.html"] h2'); await g.landed('/empire-digital.html');
+      // the whole block is the button (job #525): a tap on its corners, its empty edge, its title, its words, all open the page; nothing red
+      const RED = `const out=[]; for(const e of document.querySelectorAll('main *')) for(const p of ['', '::before', '::after']){ const c=getComputedStyle(e,p||null), v=(c.backgroundColor.match(/[\\d.]+/g)||[]).map(Number); if(e.getClientRects().length && v.length>=3 && (v[3]===undefined||v[3]>.2) && v[0]>110 && v[0]>v[1]*1.8 && v[0]>v[2]*1.8) out.push(e.tagName+p+' '+e.textContent.trim().slice(0,30)); } return out`;
+      await g.go('empire-digital.html'); assert.ok((await g.run(RED)).length, 'the red check does catch a red button');
+      await g.go('empire-hq.html'); assert.deepStrictEqual(await g.run(RED), [], `${where}: nothing red on Empire HQ`);
+      for (const W of w < 700 ? [320, 375, 600] : [768, 1440]) { await g.size(W, h); await wait(120); // every point of each block is that block's link, edge to edge
+        assert.deepStrictEqual(await g.run(`const out=[]; for(const d of document.querySelectorAll('.door')){ for(let fy=.02;fy<1;fy+=.08) for(let fx=.03;fx<1;fx+=.0855){ const r0=d.getBoundingClientRect(); scrollTo({top:scrollY+r0.top+r0.height*fy-innerHeight/2,behavior:'instant'}); const r=d.getBoundingClientRect(), q=document.elementFromPoint(r.left+r.width*fx,r.top+r.height*fy); if(!q||q.closest('a')!==d) out.push([d.getAttribute('href'),fx,fy]); } } return out`), [], `at ${W}: the whole block`); }
+      await g.size(w, h);
+      for (const page of ['empire-digital.html', 'miscellaneous.html']) for (const [fx, fy] of [[.5, .5], [.06, .05], [.94, .95], [.5, .97], [.04, .5]]) {
+        await g.go('empire-hq.html');
+        const p = await g.run(`const d=document.querySelector('.door[href="${page}"]'), r0=d.getBoundingClientRect(); scrollTo({top:scrollY+r0.top+r0.height*${fy}-innerHeight/2,behavior:'instant'}); const r=d.getBoundingClientRect(); return [r.left+r.width*${fx},r.top+r.height*${fy}]`);
+        await g.tap(...p); await g.landed('/' + page);
+      }
+      await g.go('empire-hq.html'); await g.run(`document.querySelector('.door[href="miscellaneous.html"]').focus()`); for (const type of ['rawKeyDown', 'char', 'keyUp']) await g.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'char' ? '\r' : undefined }); await g.landed('/miscellaneous.html');
+      await g.go('empire-digital.html');
       const formOpens = async (sel, title) => { await g.tapOn(sel); assert.strictEqual(await until(() => g.run(`const d=document.getElementById('formdlg'); return d.open&&d.querySelector('.ftitle').textContent`), 3000, `${sel} opens the form`), title); await g.run(`document.getElementById('formdlg').close()`); };
-      await formOpens('.bizhero .cta', 'Empire Digital: find my leaks'); await formOpens('.bizend .cta', 'Empire Digital: contact me');
-      await g.tapOn('.cta.plain'); await until(() => g.run(`const t=document.querySelector('#how .eyebrow').getBoundingClientRect().top; return t>document.querySelector('header.top').getBoundingClientRect().bottom && t<innerHeight*.6`), 4000, 'How it works, clear of the header');
-      await g.go('empire-hq.html'); await g.tapOn('.door[href="miscellaneous.html"] .cta'); await g.landed('/miscellaneous.html'); await formOpens('.bizend .cta', 'Miscellaneous: my idea');
+      await formOpens('.bizhero .cta', 'Schedule Consultation'); await formOpens('.bizend .cta', 'Contact me');
+      await g.tapOn('.cta.plain'); await until(() => g.run(`const t=document.querySelector('#services').getBoundingClientRect().top; return t>document.querySelector('header.top').getBoundingClientRect().bottom && t<innerHeight*.6`), 4000, 'Explore Services, clear of the header');
+      // Miscellaneous: "Bring me your idea" is the form right there; what is typed is what goes out, once, and an empty one goes nowhere
+      await g.go('miscellaneous.html');
+      await g.run(`window.sent=[]; window.fetch=(u,o)=>{ sent.push([u,JSON.parse(o.body)]); return new Promise(r=>setTimeout(()=>r(new Response('{"ok":true}',{status:200})),150)); }`);
+      await g.tapOn('.idea button'); await wait(200); assert.strictEqual(await g.run('return sent.length'), 0, 'an empty idea is not sent');
+      for (const [sel, words] of [['[name=name]', 'Test Visitor'], ['[name=email]', 'visitor@example.com'], ['textarea', 'A treehouse.']]) { await g.tapOn(`.idea ${sel}`); await g.send('Input.insertText', { text: words }); }
+      await g.tapOn('.idea button'); await g.tapOn('.idea button');
+      assert.ok(/we'll be in touch/.test(await until(() => g.run(`const t=document.querySelector('.idea .msg').textContent; return /touch|Couldn/.test(t)&&t`), 4000, 'the idea is sent')));
+      const sent = await g.run('return sent'); assert.strictEqual(sent.length, 1, 'sent once'); assert.strictEqual(sent[0][0], 'api/form');
+      assert.deepStrictEqual({ ...sent[0][1], page: '' }, { name: 'Test Visitor', email: 'visitor@example.com', message: 'A treehouse.', topic: 'Bring me your idea — Miscellaneous — The Empire', website: '', kind: 'contact', page: '' });
+      assert.strictEqual(await g.run(`return document.querySelector('.idea [name=topic]').value`), 'Bring me your idea — Miscellaneous — The Empire', 'ready for the next one');
       const contrast = await g.run(`const lum=c=>{const v=c.match(/[\\d.]+/g).slice(0,3).map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]}; const a=lum(getComputedStyle(document.querySelector('.dream .mine')).color), b=lum(getComputedStyle(document.querySelector('.dream')).backgroundColor); return (a+.05)/(b+.05)`);
       assert.ok(contrast >= 7, `the yellow line is easy to read (${contrast})`);
       await g.go('empire-hq.html'); await formOpens('.bizend .cta', 'Contact me');

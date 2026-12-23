@@ -256,7 +256,7 @@ dialog.tour.flat .tour3d, dialog.tour.flat .hint .live { display: none; }
 .biz { --yellow: #ffe600; background: radial-gradient(ellipse 120% 620px at top, #2a0d0b 0%, rgba(11,11,11,0) 72%); }
 .biz section { box-sizing: border-box; max-width: 1160px; margin: 0 auto; padding: clamp(40px, 6vw, 84px) 20px; }
 .biz h1, .biz h2, .biz h3 { font-family: 'Cinzel', serif; color: #fff; line-height: 1.2; margin: 0 0 .5em; overflow-wrap: break-word; }
-.biz h1, .biz h2, .biz h3, .bizend p, .bizhead p, .bizwhy p:last-child { text-wrap: balance; }
+.biz h1, .biz h2, .biz h3, .bizend p, .bizhead p { text-wrap: balance; }
 .biz h1 { font-size: clamp(30px, 4vw, 52px); }
 .biz h2 { font-size: clamp(25px, 3.6vw, 44px); }
 .biz h3 { font-size: clamp(20px, 2vw, 25px); }
@@ -266,20 +266,18 @@ dialog.tour.flat .tour3d, dialog.tour.flat .hint .live { display: none; }
 .biz .cta { display: inline-block; font: 700 17px/1.3 'Cinzel', serif; padding: 15px 26px; text-align: center; text-decoration: none; }
 .biz .cta.plain { background: none; box-shadow: inset 0 0 0 1px var(--gold); }
 .biz .mine { color: var(--yellow); }
-.biz .mine span, .biz .hl span { display: inline-block; } /* a line breaks between the sentences, not inside one */
+.biz .mine span { display: inline-block; } /* a line breaks between the sentences, not inside one */
 .bizbtns { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
 .bizhero, .bizrow { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
 .bizrow { grid-template-columns: 1fr 1.15fr; }
 .bizhero .eyebrow { font-size: clamp(22px, 2.6vw, 32px); }
-.leaks { list-style: none; margin: 0 0 1.4em; padding: 0; }
-.leaks li { padding: .75em 0 .75em 1.1em; border-left: 3px solid var(--red); margin-bottom: 10px; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.45; background: rgba(255,255,255,.04); }
-.bizsteps { text-align: center; }
-.bizsteps ol { list-style: none; counter-reset: step; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: left; }
+.biz .bizrow + .bizsteps { padding-top: 0; }
+.bizsteps ol { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: left; }
 .bizsteps li { counter-increment: step; padding: clamp(22px, 2.6vw, 34px); border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(0,0,0,.6)); }
 .bizsteps li::before { content: counter(step); display: block; font: 700 40px/1 'Cinzel', serif; color: var(--gold); margin-bottom: 16px; }
-.bizsteps li p, .door p:last-of-type { margin-bottom: 0; }
-.bizhead, .bizwhy, .bizend { text-align: center; }
-.bizwhy p:last-child, .bizend p { max-width: 760px; margin-inline: auto; }
+.bizsteps li p, .door p { margin-bottom: 0; }
+.bizhead, .bizend { text-align: center; }
+.bizend p { max-width: 760px; margin-inline: auto; }
 .bizend p { margin-bottom: 1.6em; }
 .biz .bizhead { padding-bottom: 0; }
 .biz .bizhead h1 { font-size: clamp(29px, 7vw, 84px); margin-bottom: .25em; }
@@ -290,8 +288,10 @@ dialog.tour.flat .tour3d, dialog.tour.flat .hint .live { display: none; }
 .door:hover, .door:focus-visible { transform: translateY(-4px); border-color: var(--gold); outline: none; }
 .door h2 { font-size: clamp(23px, 3vw, 38px); }
 .door strong { font: 700 clamp(18px, 1.8vw, 23px)/1.4 'Cinzel', serif; color: var(--gold); margin-bottom: 1em; }
-.door .cta { margin-top: auto; }
-.door p { padding-bottom: 28px; }
+.door:active { transform: scale(.985); border-color: var(--gold); } /* the whole block is the button (job #525): no button inside it */
+.door h2::after { content: "\00a0\2192"; content: "\00a0\2192" / ""; color: var(--gold); }
+.biz .idea { max-width: 620px; margin: 0 auto; padding: 0; }
+.idea button { padding: 15px 26px; font: 700 17px/1.3 'Cinzel', serif; }
 .doors + .bizend { padding-top: 0; }
 .biz .dream { max-width: 980px; margin: clamp(36px, 5vw, 64px) auto 0; padding: clamp(30px, 5vw, 68px) clamp(16px, 4vw, 56px); text-align: center; border: 1px solid var(--gold); border-radius: 16px; background: #070707; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 .creed span { display: block; font: 700 clamp(18px, 2.7vw, 33px)/1.35 'Cinzel', serif; color: #fff; margin-bottom: .6em; }
