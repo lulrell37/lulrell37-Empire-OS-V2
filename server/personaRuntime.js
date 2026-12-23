@@ -2693,7 +2693,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
   if (persona === 'ara' && !replay && !inScene()) reply = await require('./araNotes').finish(reply);
   if (persona === 'stephanie' && cantEligible && !replay) {
-    try { const sc = require('./stephanieCourse'); reply = sc.dropDrag(reply, userText, wasOpen); }
+    try { const sc = require('./stephanieCourse'); reply = sc.withHim(sc.dropDrag(reply, userText, wasOpen), userText, wasOpen); }
     catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }
   }
   // The rewrite can't put a dead link back in.

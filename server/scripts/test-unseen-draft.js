@@ -14,6 +14,14 @@ for (const [r, a] of [['You are right, I made that up. The real number is 12.', 
   const o = RC.dropUnseen(r, a); if (/two wrong prices/.test(r)) continue; assert.equal(o, r);
 }
 assert(/HAS NOT SEEN/.test(RC.ROUND({ verdict: 'UNTRUE', guessed: true })) && /HAS NOT SEEN/.test(RC.ROUND({ verdict: 'UNTRUE' })) && /HAS NOT SEEN/.test(RC.REWRITE({}, '')));
+// she goes with him: her real 9:56 AM reply (2026-12-23), and what must stay
+const nine = 'Lesson 4 — Process Synchronization and Critical Sections — five sections, confirmed from the record:\n\n1. The race condition problem\n2. Critical sections and mutual exclusion\n\nAll five are taught and checked off complete.\n\nAnd the record also confirms where we actually are right now: Lesson 6, Section 1. We already started it this morning and I taught you that section. So Lesson 4 isn\'t where we are — we\'re past it, on Lesson 6.\n\nWant to pick Lesson 6 back up, or you still want to dig at Lesson 4 first?';
+const said = 'I believe we are in Lesson Four. Now tell me the sections in Lesson Four. That\'s gonna help me determine if that\'s where we are.';
+t = SC.withHim(nine, said, ''); assert(/race condition/.test(t) && /mutual exclusion/.test(t) && !/past it|already started|actually are|pick Lesson 6|checked off/i.test(t), t);
+assert.equal(SC.withHim('No, Mr. Burrus — the sections are here: one, two, three.', 'Show me lesson 5', ''), 'The sections are here: one, two, three.');
+assert.equal(SC.withHim('No. The data gets overwritten, last writer wins.', 'They both keep it', 'what happens to their data?'), 'No. The data gets overwritten, last writer wins.'); // his answer was wrong: she says so
+assert.equal(SC.withHim('No, a mutex only lets one in at a time.', 'Does a mutex let two in?', ''), 'No, a mutex only lets one in at a time.');
+assert.equal(SC.withHim('We already covered locks, so semaphores build on them.', 'Keep going', ''), 'We already covered locks, so semaphores build on them.');
 (async () => {
   const out = await RC.makeTrue({ asked: ask, reply: 'x', v: { verdict: 'UNTRUE' }, write: async () => 'I lied to you just now. Lesson 5 was one short recap on December 15.', look: async () => ({ verdict: 'OK' }) });
   assert.equal(out, 'Lesson 5 was one short recap on December 15.');
