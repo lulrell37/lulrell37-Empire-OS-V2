@@ -371,7 +371,7 @@ main > .tight { padding-block: clamp(30px, 3.6vw, 52px); }
 .f .inter { font-family: 'Inter', sans-serif; letter-spacing: 0; margin: 0; }
 .f .anton p { font-size: clamp(18px, 1.75vw, 24px); }
 .f .mont { font-family: 'Montserrat', sans-serif; }
-.bpuse.explore { font-size: clamp(min(25px, 6.5vw), 3.6vw, 49px); } .two > *, .three > * { min-width: 0; }
+.bpuse.explore { font-size: clamp(min(25px, 6.5vw), 3.6vw, 49px); } .two > *, .three > * { min-width: 0; } .f .two h2 { font-size: clamp(min(27px, 7.2vw), 3.1vw, 42px); }
 .f .spark { font-size: clamp(19px, 5.1vw, 66px); letter-spacing: .06em; margin: 0; } .f .fade { background: linear-gradient(270deg, #8d8d8d 0%, #fff 60%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .four { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 2.4vw, 30px); }
 section > .plate:first-child { margin-top: 0; }
