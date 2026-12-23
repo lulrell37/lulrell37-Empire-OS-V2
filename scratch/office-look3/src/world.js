@@ -80,7 +80,7 @@ export function buildWorld(scene,mobile,quality=1){
   const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
   const nav=new Nav(-1180,-2760,1770,2280,2);/* x -1180..2360, z -2760..1800: the old map (x -172..640, z -440..) plus the chapel's lot, Wayne Manor's above Gotham and Empire Hills north-west */
-  nav.block(-1180,-2760,2360,-1240);nav.block(-1180,470,2360,1800);nav.block(-1180,-1240,-172,470);nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,470);nav.block(200,-440,640,470);nav.block(200,-440,244,-214,1);nav.block(854,-2736,1046,-2444,1);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);airportNav(nav);westgateNav(nav);universityNav(nav);portNav(nav);lakeNav(nav);fortNav(nav);oceanNav(nav);gothamNav(nav);hillsNav(nav);/* only the old map, the chapel's lot, Gotham Heights, Empire Hills and Latveria (north) can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  nav.block(-1180,-2760,2360,-1240);nav.block(-1180,470,2360,1800);nav.block(-1180,-1240,-172,470);nav.block(-200,-200,-172,470,1);/* the Ring Road's west side and the Suburbs' lanes (2026-12-23: an invisible wall ran down the road) */nav.block(-172,-1240,640,-440);nav.block(640,-1240,2360,470);nav.block(200,-440,640,470);nav.block(200,-440,244,-214,1);nav.block(854,-2736,1046,-2444,1);nav.block(-636,-516,-484,-354,1);nav.block(2184,-256,2336,-64,1);nav.block(-1150,-1194,-912,-426,1);airportNav(nav);westgateNav(nav);universityNav(nav);portNav(nav);lakeNav(nav);fortNav(nav);oceanNav(nav);gothamNav(nav);hillsNav(nav);/* only the old map, the chapel's lot, Gotham Heights, Empire Hills and Latveria (north) can be walked */const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -126,7 +126,7 @@ export function buildWorld(scene,mobile,quality=1){
   function building(x0,z0,x1,z1,H,mat,style,near,faceDirs){const Bt=near?B:FAR;const tint=col(pick(tints[mat])),rc=col(pick(roofCols));
     const wb=Bt[mat],rb=Bt.roof,off=()=>[Math.floor(R()*8)/8,Math.floor(R()*8)/8];
     const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
-    if(near){nav.block(x0-.4,z0-.4,x1+.4,z1+.4,0);out.lots.push({x0,z0,x1,z1,h:snap(H,3.6)});}
+    if(near){nav.block(x0-.15,z0-.15,x1+.15,z1+.15,0);out.lots.push({x0,z0,x1,z1,h:snap(H,3.6)});}
     if(style==='round')style='box';if(false){const r=Math.min(w,d)/2;cyl(wb,cx,cz,r,0,H,14,tint,1,TILE_H,TILE_W*1.3);const c=rc;
       for(let k=0;k<14;k++){}// roof disc
       const seg=14;for(let k=0;k<seg;k++){const a0=k/seg*Math.PI*2,a1=(k+1)/seg*Math.PI*2;rb.quad([cx,H,cz],[cx+Math.cos(a1)*r,H,cz+Math.sin(a1)*r],[cx+Math.cos(a0)*r,H,cz+Math.sin(a0)*r],[cx,H,cz],0,1,0,0,0,1,1,c);}
@@ -200,10 +200,8 @@ export function buildWorld(scene,mobile,quality=1){
     const c=Math.cos(l.yaw),s=Math.sin(l.yaw);XF=(x,z)=>[l.cx+x*c+z*s,l.cz-x*s+z*c];
     try{build();}finally{nav.block=nb;XF=(x,z)=>[x,z];out.lots.length=nl;}
     all.forEach((b,k)=>{for(let i=mark[k];i<b.p.length;i+=3){const x=b.p[i],z=b.p[i+2],nx=b.n[i],nz=b.n[i+2];b.p[i]=l.cx+x*c+z*s;b.p[i+2]=l.cz-x*s+z*c;b.n[i]=nx*c+nz*s;b.n[i+2]=-nx*s+nz*c;}});
-    navObb(l,.4);const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);return {x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs)};}
-  function navObb(l,pad){const cs=obbCorners({...l,w:l.w+pad*2,d:l.d+pad*2}),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]),c=Math.cos(l.yaw),s=Math.sin(l.yaw);
-    for(let z=Math.min(...zs);z<=Math.max(...zs);z+=nav.cell/2)for(let x=Math.min(...xs);x<=Math.max(...xs);x+=nav.cell/2){const dx=x-l.cx,dz=z-l.cz,a=dx*c-dz*s,b=dx*s+dz*c;
-      if(Math.abs(a)<=l.w/2+pad&&Math.abs(b)<=l.d/2+pad)nav.block(x-.01,z-.01,x+.01,z+.01,0);}}
+    navObb(l,.15);const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);return {x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs)};}
+  function navObb(l,pad){nav.turned(l.cx,l.cz,l.w/2+pad,l.d/2+pad,l.yaw);}
   const occ=makeOcc();out.occ=occ;
   for(const [a,b,c,d] of [[6,-44,44,-6],[-44,-44,-6,-6],[56,-94,94,-56]])reserve(occ,a,b,c,d);
   // the public buildings' own lots (venues.js), turned with the street
@@ -233,7 +231,7 @@ export function buildWorld(scene,mobile,quality=1){
     const V=new Batch();{let x=-REACH;for(const [a,b] of [...BRIDGES.map(b=>[b.x-b.hw-.1,b.x+b.hw+.1]).sort((p,q)=>p[0]-q[0]),[REACH,REACH]]){fillPolys(V,[[[[x,94.5],[a,94.5],[a,100],[x,100],[x,94.5]]]],.03,4,col('#ffffff'));x=b;}}   // not across the bridges' landings
     const v=new THREE.Mesh(V.geo(),surface('lawn',{color:0xe2ecd2}));v.name='river-verge';v.receiveShadow=true;v.userData.areaFixed='suburbs';scene.add(v);}   // the bank is open where the beach meets the water
   flat.quad([-REACH,-.4,RIVER.z1],[REACH,-.4,RIVER.z1],[REACH,-.4,RIVER.z0],[-REACH,-.4,RIVER.z0],0,1,0,0,0,1,1,col('#1a3a50'));
-  nav.block(-172,RIVER.z0-.6,172,RIVER.z1+.6,0);
+  nav.block(-200,RIVER.z0-.6,202,RIVER.z1+.6,0);
   nav.block(MARINA.dockX0+.5,MARINA.z0,MARINA.dockX1-.5,RIVER.z0+2.2,1);   // the docks are walkable (marina.js)
   const steel=col('#c7ccd2'),deck=col('#6d6d6a'),paint=col('#d9a441');
   // the bridges themselves are Blender models (bridges.js, tools/city/bridge.py); here only their walkable width (inside the parapets)

@@ -41,7 +41,7 @@ export class LifePlay {
     this.life.addJoiner((other) => { if (other && other.sim && typeof other.sim === 'object') { this.life.s.sim = ensureSim(mergeSim(other.sim, this.life.s.sim), Date.now()); this.sim.s = this.life.s.sim; } });
     this.life.nameOf = (id) => { const p = this.sim.person(id); return p ? p.name : null; };   // a household member's name while played
     this.ui = new SimUI({ sim: this.sim, life: this.life, toast: this.toast, playAs: (id) => this.playAs && this.playAs(id), where: () => this.where(), fade: (t, ms, fn) => this.fade(t, ms, fn),
-      travel: (id) => this.travel && this.travel(id), drive: () => this.drive && this.drive(), patrol: (cr) => this.setPatrol(cr), goCrime: (i) => this.goCrime(i), maternity: (r) => this.toMaternity && this.toMaternity(r), jail: (h) => this.toCell ? this.toCell(h) : this.toast('🚔 Locked up for ' + h + ' hours. Life › Street to pay bail.', 4200) });
+      travel: (id) => this.travel && this.travel(id), wayTo: (id) => this.wayTo && this.wayTo(id), drive: () => this.drive && this.drive(), patrol: (cr) => this.setPatrol(cr), goCrime: (i) => this.goCrime(i), maternity: (r) => this.toMaternity && this.toMaternity(r), jail: (h) => this.toCell ? this.toCell(h) : this.toast('🚔 Locked up for ' + h + ' hours. Life › Street to pay bail.', 4200) });
     if (this.top) { const b = document.createElement('button'); b.textContent = '⭐ Life'; b.id = 'bLife'; b.onclick = () => this.ui.toggle(); this.top.appendChild(b); }
     this.g = new THREE.Group(); this.g.name = 'life-family'; this.scene.add(this.g);
     this.markG = new THREE.Group(); this.markG.name = 'life-crimes'; this.scene.add(this.markG);
@@ -240,7 +240,7 @@ export class LifePlay {
       this.crimeMarks.push({ id: c.id, x: spot[0], z: spot[1], obj, col });
     }
   }
-  goCrime(i) { const m = this.crimeMarks.find((q) => q.id === i); if (!m) return; if (this.area() !== 'city' || this.P.mode !== 'city') { if (this.travel) this.travel('city'); return this.toast('Heading downtown. The markers are red pillars.'); } if (this.walkTo) this.walkTo(m.x, m.z, null, 1); }
+  goCrime(i) { const m = this.crimeMarks.find((q) => q.id === i); if (!m) return; if (this.area() !== 'city' || this.P.mode !== 'city') { if (this.wayTo) this.wayTo('tower'); return this.toast('Head downtown. The markers are red pillars.'); } if (this.walkTo) this.walkTo(m.x, m.z, null, 1); }
   updatePatrol(dt, t) {
     this.markG.visible = this.P.mode === 'city' && this.area() === 'city';
     for (const m of this.crimeMarks) { m.col.material.opacity = .2 + .12 * Math.sin(t * 4 + m.id); m.col.material.color.setHex(Math.sin(t * 6) > 0 ? 0xff2a2a : 0x2a5aff); }

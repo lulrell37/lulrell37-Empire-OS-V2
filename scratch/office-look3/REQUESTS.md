@@ -16,6 +16,24 @@ Status format: `[DONE]`, `[PARTLY]`, `[NOT STARTED]`.
 - [ ] "lets size the things onscreen back up… on mine they are really small now"
 - [ ] "i want to be able to control all functions of car, including start stop etc"
 - [ ] "my car still breaks when i get in it"
+- [ ] "The motor cycle is saying im hitting it but im feet away" (hit box)
+- [ ] "if i hit motorcycle they should fll off and npc vehicals should take damage too"
+- [~] ON HOLD (owner, 2026-12-23: "actually dont worry abuout mod shops noe"): mod shops, several around the map. Five buildings are modelled (`tools/city/modshop.py`, ms_brick / neon / dock / deco / goth in assets/models/fronts), not in the game or its catalogue. Repairs stay on the car's own menu.
+- [ ] "after bike went im stoll hitting something there inveisble"
+- [ ] "if i reverse i dont want my camera to turn around"
+- [ ] "cars hit box are too bog too, look int aall hit boxes"
+- [ ] "allow me tal walkwith wasd also"
+- [ ] "there are places i can not walk to, im tryngto cross a street and i cat walk over the" (check found invisible blocked squares inside the Ring Road and others)
+- [ ] "when i zoom out regular map it like it has to load or something cuz its baclack then it fills in. i need more fluid"
+- [ ] "still a littl laggy lets see what wlse we can about lag, the most we can do about lag"
+- [ ] "character wont com out of water at the beach"
+- [ ] "my camera wont alow me to go to all of stephanie house"
+- [ ] "I want to actullay see the experiment happen with setphanie not just talk about it" (the lab experiments, side.js: play them out, both of them at the bench)
+- [ ] "i should be able to zoom out way more than i am currently" (while on the street)
+- [ ] "i want the pie menu to be the only interaction menu that comes up, i dont like the other one, but everything on the other one should be accessible through the pie menu"
+- [ ] (in cutaway; "full wall drop is good") "all the walls do not drop. i cant remember exactly how sims does it but i know its not like this"
+- [ ] "lets have the pending thing to be done go up instaed of to the side like sims and give it soemthing aound it like sism"
+- [ ] "when im in car i need a low camera so i can see ahead"
 - [ ] "if im in the car my camera should never switch to arial view when imc lose to wall"
 - Order after that: Latveria, Gotham, Savage Land last; then nitpicks; then people. "Do not rush at all."
 

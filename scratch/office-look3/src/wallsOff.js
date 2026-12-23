@@ -15,7 +15,8 @@ export const ESTATES={
 const CURTAIN={x0:489+400,z0:-163-2500,x1:591+400,z1:-95-2500,out:8.5,in:5};
 const CAVE={x0:320+1904,z0:-110-96,x1:392+1904,z1:-46-96};   /* under Wayne Manor, moved with it */
 export function ring(e,h){const {x0,z0,x1,z1}=e,o=e.out,i=e.in;
-  return [rect(x0-o,z0-o,x1+o,z0+i,h),rect(x0-o,z1-i,x1+o,z1+o,h),rect(x0-o,z0+i,x0+i,z1-i,h),rect(x1-i,z0+i,x1+o,z1-i,h)];}
+  // `out`: the way the wall faces. In cutaway it drops whole while the camera is on that side of it (textures.js setLots)
+  return [[rect(x0-o,z0-o,x1+o,z0+i,h),[0,-1]],[rect(x0-o,z1-i,x1+o,z1+o,h),[0,1]],[rect(x0-o,z0+i,x0+i,z1-i,h),[-1,0]],[rect(x1-i,z0+i,x1+o,z1-i,h),[1,0]]].map(([b,out])=>({...b,out}));}
 const estate=e=>[...ring(e,LOW),...(e.more||[]).map(r=>rect(...r,LOW)),rect(e.x0-e.out,e.z0-e.out,e.x1+e.out,e.z1+e.out,e.eave,true)];
 const gap=(l,x,z)=>Math.hypot(Math.max(l.x0-x,0,x-l.x1),Math.max(l.z0-z,0,z-l.z1));
 export const MAX=20,REACH=42;

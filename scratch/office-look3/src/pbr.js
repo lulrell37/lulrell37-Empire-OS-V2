@@ -41,7 +41,7 @@ export const has=p=>!!url(p);
 const MATTE=new Set(['grass']);
 export function surface(name,o={}){const d=`assets/city/surf/${name}`;const map=tex(`${d}/color.jpg`,true);
   const m=new THREE.MeshStandardMaterial({map,normalMap:tex(`${d}/normal.jpg`),roughnessMap:MATTE.has(name)?null:tex(`${d}/rough.jpg`),roughness:1,vertexColors:true,color:map?0xffffff:0x999999,...o});
-  if(o.normalScale!=null)m.normalScale=new THREE.Vector2(o.normalScale,o.normalScale);return cutaway(streamed(m));}
+  m.userData.surf=name;if(o.normalScale!=null)m.normalScale=new THREE.Vector2(o.normalScale,o.normalScale);return cutaway(streamed(m));}
 // a facade material: the day photo, and its own lit windows as the emission map (night strength set by main.js through winMats)
 // tile = metres one texture repeat covers (square); floors = storeys in one repeat (3.6 m each)
 export const FACADE={'018':{floors:6,look:'mid'},'019':{floors:6,look:'mid'},'020':{floors:6,look:'mid'},'024':{floors:6,look:'mid'},

@@ -77,8 +77,8 @@ await go('wayne');c=await at();ok(c.mode==='city'&&c.area==='gotham','up to Wayn
 // the phone's Map lists every area and travels from it
 const mp=await J(`g.ui.openPhone('map');const L=[...document.querySelectorAll('#phone [data-go]')].map(d=>d.dataset.go);return L`);
 ok(['tower','home','wayne','chapel','latveria'].every(k=>mp.includes(k)),'the phone has a Map with every area: '+mp.join(','));
-await E(`document.querySelector('#phone [data-go="latveria"]').click();1`);for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-ok((await at()).area==='latveria','tapping Latveria on the phone\'s Map travels there');
+const was=(await at()).area;await E(`document.querySelector('#phone [data-go="latveria"]').click();1`);await adv(1);
+ok((await at()).area===was&&await E(`!!(window.__game.miniMap.way&&/Latveria/i.test(window.__game.miniMap.way.name))`),'tapping Latveria on the phone\'s Map sets a waypoint and moves nobody');
 // a stranger stranded on a border wall is moved off it (else they'd stand there for good)
 ok(await J(`return g.crowd.list.every(p=>g.world.nav.at(p.x,p.z)||!!g.world.nav.nearest(p.x,p.z,2))`),'no one in the street crowd starts on a border wall');
 // travel can't start twice at once, and a failure never leaves the game locked

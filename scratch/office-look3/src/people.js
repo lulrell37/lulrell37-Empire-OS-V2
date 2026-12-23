@@ -182,6 +182,8 @@ function lampMat(src){if(LAMPMATS.has(src))return LAMPMATS.get(src);const m=src.
     #if defined(USE_INSTANCING_COLOR)||defined(USE_COLOR)
     totalEmissiveRadiance*=vColor.r;
     #endif`);};m.customProgramCacheKey=()=>'carlamp';LAMPMATS.set(src,m);return m;}
+// what of a motorbike's model is its rider: hidden once he has been knocked off it (riders.js)
+export const RIDER=/^(rider|helmet|visor)/;
 export class Cars{
   constructor(scene,count,mobile){this.group=new THREE.Group();this.group.name='traffic';this.group.userData.areaShared=true;scene.add(this.group);
     this.body=this.lights=this.group;this.shadows=SHADOWS;this.nightK=0;this.cap=mobile?140:260;this.R=rng(77);
@@ -234,7 +236,7 @@ export class Cars{
       // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")
       const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0;
         const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):turns?wheelMat(p.mat):p.mat,cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
-        m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
+        m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.rider=RIDER.test(p.mat.name);m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
       d.parts=parts;const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
       if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
@@ -242,20 +244,21 @@ export class Cars{
   view(cx,cz){this.cam=[cx,cz];this.sim.setFocus(cx,cz);}
   // the close-up parts of a model already loaded (wrecks.js draws a dented car from them)
   nearParts(t){const d=this.types[t];return d&&d.near&&d.parts||null;}
-  size(c){const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6],k=c.type==='bus'?7:g&&g.family==='motorbike'?.25:/truck|stepvan|ambulance/.test(g&&g.family||'')?2.6:1;return {hl:s[2]/2,hw:Math.max(.3,s[0]/2*.94),m:k};}
+  size(c){const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6],k=c.type==='bus'?7:g&&g.family==='motorbike'?.25:/truck|stepvan|ambulance/.test(g&&g.family||'')?2.6:1;const bike=k===.25;return {hl:s[2]/2-(bike?.06:.08),hw:bike?.26:s[0]/2*.86,m:k,cut:bike?.1:.34};}   // the catalogue's width is mirror to mirror; the body is narrower
   pal(c){if(!c.pal){const gl=VEH_GLB[c.type];c.pal={body:new THREE.Color(gl&&gl.tint||PAINTS[Math.floor(c.paint*PAINTS.length)%PAINTS.length]),acc:new THREE.Color('#f4f4f2')};}return c.pal;}
   update(dt){if(!this.paused){this.sim.step(dt);this.tRot+=dt;this.tFree+=dt;
       if(this.tRot>ROTATE){this.tRot=0;this.rotate();}if(this.tFree>FREE_EVERY){this.tFree=0;this.freeUnused();}}
     const cam=this.cam,all=this.cars;const by=new Map();if(this.wrecks)this.wrecks.update(all.filter(c=>c.m&&this.types[c.type]),cam,this.nightK,(this.sim.time*1.6)%1<.5);
-    for(const c of all){if(!c.m)c.m=new THREE.Matrix4();this.e.set(0,c.yaw,0);this.q.setFromEuler(this.e);this.p.set(c.x,groundY(c.x,c.z)+.02,c.z);c.m.compose(this.p,this.q,this.sc);
+    for(const c of all){if(!c.m)c.m=new THREE.Matrix4();const ln=c.lean||0;this.e.set(0,c.yaw,ln,'YXZ');this.q.setFromEuler(this.e);this.p.set(c.x,groundY(c.x,c.z)+.02+Math.sin(Math.abs(ln))*.26,c.z);c.m.compose(this.p,this.q,this.sc);
       if(!c.parked)rollCar(c,(VEH_GLB[c.type]||{}).axles,dt);
       c.vis=(!this.areaOf||this.areaOf(c.x,c.z)===this.area)&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
       if(!this.types[c.type]){this.types[c.type]={};this.build(c.type,'far');}
       if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');}
+      {const T=this.types[c.type];c.ghost=!(c.wreckOn||T.near||T.far);}
       if(c.vis&&!c.wreckOn){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
     for(const [t,d] of Object.entries(this.types)){const mine=by.get(t)||[],nearOk=!!d.near;
-      for(const [kind,list0] of [['near',nearOk?mine.filter(c=>c.near):[]],['far',nearOk?mine.filter(c=>!c.near):mine]]){const ms=d[kind];if(!ms)continue;const list=list0.slice(0,this.cap);
-        for(const m of ms){const key=m.userData.paint,L=m.userData.local;m.count=list.length;
+      for(const [kind,list0] of [['near',nearOk?mine.filter(c=>c.near):[]],['far',nearOk?mine.filter(c=>!c.near):mine]]){const ms=d[kind];if(!ms)continue;const list1=list0.slice(0,this.cap),bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
+        for(const m of ms){const list=m.userData.rider?bare:list1;const key=m.userData.paint,L=m.userData.local;m.count=list.length;
           if(key==='brake'||key==='headlamp'){const nt=this.nightK,blink=(this.sim.time*1.6)%1<.5,lv=key==='brake'?c=>GLOW.setScalar(c.brake||(c.hazard&&blink)?1:.06+nt*.3):()=>GLOW.setScalar(.02+nt*.9);
             list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));m.setColorAt(i,lv(c));});}
           else list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));const P=this.pal(c);m.setColorAt(i,key&&P[key]?P[key]:WHITE_C);});

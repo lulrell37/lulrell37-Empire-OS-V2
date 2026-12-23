@@ -98,12 +98,13 @@ export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=
   put('dion_gate',0,D.gate,0,[[-3.6,0,.45,.45],[3.6,0,.45,.45],...[1,-1].flatMap(s=>[[s*5.2,.4,1,.5],[s*7,1.7,1,.9],[s*8.1,3.6,.6,1.4]])]);
   put('dion_garage',D.garage.lx,D.garage.lz,PI/2,[[0,0,13.7,4.6]]);
   put('dion_fountain',0,D.court.lz,0,[[0,0,6.2,4],[0,0,4,6.2]]);
-  const pH=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(H,lx,lz);o.push({id,x,y:0,z,yaw:H.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
+  // the balcony decks sit 2.5 cm under the floors indoors, whose tops they shared exactly (the two flickered through each other)
+  const pH=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(H,lx,lz);o.push({id,x,y:/_deck\d/.test(id)?-.025:0,z,yaw:H.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
   pH('steph_house',0,0);pH('steph_deck1',0,0);pH('steph_deck2',0,0);pH('steph_jetty',H.jetty.lx,H.jetty.lz);
   pH('steph_gate',0,H.gate,0,[[-3.75,0,.5,.5],[3.75,0,.5,.5],...[1,-1].flatMap(s=>[[s*5.6,.4,1.2,.6],[s*8,1.6,1.4,1]])]);
   pH('steph_kennel',H.kennel[0],H.kennel[1],0,[[0,0,.95,.8]]);
   H.trees.forEach(([x,z],i)=>pH('money_tree',x,z,i*2.4));
-  const pJ=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(J,lx,lz);o.push({id,x,y:J.T,z,yaw:J.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
+  const pJ=(id,lx,lz,yaw=0,obb)=>{const [x,z]=spin(J,lx,lz);o.push({id,x,y:(J.T)-(/_deck\d/.test(id)?.025:0),z,yaw:J.yaw+yaw,...(obb?{obb}:{}),area:'empirewood'});};
   pJ('jackie_house',0,0);pJ('jackie_deck1',0,0);pJ('jackie_deck2',0,0);pJ('jackie_terrace',0,0);
   pJ('jackie_garage',J.garage.lx,J.garage.lz);pJ('jackie_pond',J.pond[0],J.pond[1]);pJ('jackie_gate',0,J.gate,0,[[-3.4,0,.5,.5],[3.4,0,.5,.5],[-6.6,0,2.8,.3],[6.6,0,2.8,.3]]);
   o[o.length-1].y+=.3;   // the gate stands on the road's verge

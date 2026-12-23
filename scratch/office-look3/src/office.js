@@ -8,6 +8,7 @@ import {Nav,col,cv,CT,rng,lerp,clamp} from './util.js';
 import {makeFigure} from './people.js';
 import {labelSprite} from './textures.js';
 import {cutaway} from './textures.js';
+import {wallMap} from './wallCut.js';
 import {CAT} from './officeCatalog.js';
 
 // Persona colours: read from src/personas/personas.js (`color:`) -- see test.mjs, which fails if these drift.
@@ -304,7 +305,11 @@ function talonRoom(rg,Wd,Dp,r){ const bz=-Dp/2; const dsz=inst('desk').userData.
   for(const o of solids){ const k=o.userData.key; if(['chair','stool','rug','pillow'].includes(k)) continue; blockBox(o,.06); }
   for(const f of extras) wb4(f[0]+OC.x-.35,f[1]+OC.z-.35,f[0]+OC.x+.35,f[1]+OC.z+.35,0);
   wb4(OC.x+EXC-.3,OC.z+EZC-1.5,OC.x+FX,OC.z+EZC+1.5,0);
-  const out={nav,rooms:ROOMS,figs:{},seats:{},lights:[],spots:{},holoMeshes:[],extras,missing,roomGroups,inst,signs,plaques};
+  // cutaway: the glass round the floor, and each office's front and sides (wallCut.js), in world metres
+  let WM=null;const wm=()=>{if(WM)return WM;const w=[],S=(a,b,c,d)=>w.push({a:[OC.x+a,OC.z+b],b:[OC.x+c,OC.z+d]});S(-FX,-FZ,FX,-FZ);S(-FX,FZ,FX,FZ);S(-FX,-FZ,-FX,FZ);S(FX,-FZ,FX,FZ);
+    for(const r of ROOMS){if(r.face==='z'){S(r.x0,r.z1,r.x1,r.z1);S(r.x0,r.z0,r.x0,r.z1);S(r.x1,r.z0,r.x1,r.z1);}else{const x=r.face==='x'?r.x1:r.x0;S(x,r.z0,x,r.z1);S(r.x0,r.z0,r.x1,r.z0);S(r.x0,r.z1,r.x1,r.z1);}}
+    return WM=wallMap([{x0:OC.x-FX,z0:OC.z-FZ,x1:OC.x+FX,z1:OC.z+FZ}],w);};
+  const out={nav,wallMap:wm,rooms:ROOMS,figs:{},seats:{},lights:[],spots:{},holoMeshes:[],extras,missing,roomGroups,inst,signs,plaques};
   for(const r of ROOMS){ const rg=roomGroups[r.id].rg; const [sx,sz]=W(rg,...rg.userData.seat),[dx,dz]=W(rg,...rg.userData.desk); const sid=r.pid;
     out.seats[sid]={x:sx,z:sz,yaw:Math.atan2(dx-sx,dz-sz)}; const [gx,gz]=W(rg,0,roomGroups[r.id].Dp/2+1.4); out.spots[sid]={door:[gx,gz]}; }
   const at=(lx,lz)=>[OC.x+lx,OC.z+lz];

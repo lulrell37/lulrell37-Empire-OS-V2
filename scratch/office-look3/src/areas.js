@@ -55,7 +55,7 @@ export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
   if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';
   return areaAt(pos.x,pos.z)||'city';}
 // Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
-export const BORDERS=[[-200,99,200,102],[199,-214,202,472],[-200,458,202,472],[56,-444,62,-210],[60,-216,250,-210],[244,-444,250,-210],[60,-444,250,-438]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js
+export const BORDERS=[[-200,99,200,102],[-200,-214,200,-200],[199,-214,202,472],[-200,458,202,472],[56,-444,62,-210],[60,-216,250,-210],[244,-444,250,-210],[60,-444,250,-438]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
@@ -64,10 +64,10 @@ export const EXITS=[
   {area:'city',to:'midtown',x:0,z:-194,go:[0,-192.6],label:'⇡ MIDTOWN'},
   {area:'midtown',to:'city',x:66,z:-322.6,go:[68.6,-322.6],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'chapel',x:-50,z:-194,go:[-50,-192.6],label:"⇡ ABRAHAM'S CHAPEL"},
-  {area:'city',to:'airport',x:-172.5,z:37,go:[-169.5,37],label:'⇠ AIRPORT'},
+  {area:'city',to:'airport',x:-196,z:37,go:[-193,37],label:'⇠ AIRPORT'},
   {area:'airport',to:'city',x:-242,z:277.5,go:[-246,277.5],label:'⇢ EMPIRE CITY'},
   {area:'airport',to:'suburbs',x:-630,z:314,go:[-630,310.5],label:'⇣ THE SUBURBS'},
-  {area:'city',to:'westgate',x:-172.5,z:0,go:[-169.5,0],label:'⇠ WESTGATE MALL'},
+  {area:'city',to:'westgate',x:-196,z:0,go:[-193,0],label:'⇠ WESTGATE MALL'},
   {area:'westgate',to:'city',x:-929,z:17.5,go:[-932.5,17.5],label:'⇢ EMPIRE CITY'},
   {area:'city',to:'university',x:-162,z:-92,go:[-160,-92],label:'⇠ EMPIRE UNIVERSITY'},
   {area:'university',to:'city',x:-329,z:-104,go:[-332.5,-104],label:'⇢ EMPIRE CITY'},
@@ -81,19 +81,23 @@ export const EXITS=[
   {area:'gothcity',to:'city',x:2014,z:394,go:[2012,404],label:'⇠ EMPIRE CITY'},
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},
+  {area:'city',to:'gothcity',x:194,z:-69,go:[192.4,-67.6],label:'⇢ GOTHAM'},   // the way round the bay (2026-12-23: Gotham could only be reached by the old jump)
   {area:'port',to:'city',x:895,z:240.5,go:[899,239.8],label:'⇠ EMPIRE CITY'},
-  {area:'city',to:'lakeside',x:-172.5,z:27,go:[-169.5,27],label:'⇠ LAKESIDE'},
+  {area:'city',to:'lakeside',x:-196,z:27,go:[-193,27],label:'⇠ LAKESIDE'},
   {area:'lakeside',to:'city',x:-703,z:479,go:[-700.5,482],label:'⇡ EMPIRE CITY'},
   {area:'suburbs',to:'lakeside',x:22,z:452,go:[22,448],label:'⇣ LAKESIDE'},
   {area:'lakeside',to:'suburbs',x:-693,z:479,go:[-695.5,482],label:'⇡ THE SUBURBS'},
   {area:'city',to:'fort',x:-25,z:-194,go:[-25,-192.6],label:'⇡ FORT EMPIRE'},
   {area:'fort',to:'city',x:1150,z:-1236,go:[1158,-1233.6],label:'⇠ EMPIRE CITY'},
   {area:'suburbs',to:'beach',x:-22,z:452,go:[-22,448],label:'⇣ EMPIRE BEACH'},
-  {area:'city',to:'beach',x:-172.5,z:54,go:[-169.5,54],label:'⇠ EMPIRE BEACH'},
+  {area:'city',to:'beach',x:-196,z:54,go:[-193,54],label:'⇠ EMPIRE BEACH'},
   {area:'beach',to:'city',x:242.5,z:1497,go:[242.6,1500],label:'⇡ EMPIRE CITY'},
   {area:'city',to:'latveria',x:25,z:-194,go:[25,-192.6],label:'⇡ LATVERIA'},   // the Northern Highway leaves here (worldPlan.js)
   {area:'latveria',to:'city',x:940,z:-2476,go:[940,-2478.5],label:'⇣ EMPIRE CITY'},
 ];
+
+// is something heading (hx, hz) going out past this sign (not along the road in front of it)?
+export const outward=(e,hx,hz)=>{const dx=e.x-e.go[0],dz=e.z-e.go[1],L=Math.hypot(dx,dz)||1;return (hx*dx+hz*dz)/L;};
 
 // ---- one group per area under a parent, mixed meshes split by triangle
 const BIG=1000;   // an object this wide (the ground, the river, its banks) belongs to every area

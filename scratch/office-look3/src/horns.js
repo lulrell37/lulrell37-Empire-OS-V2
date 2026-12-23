@@ -3,7 +3,7 @@
 // only after his first tap or key (browsers require it); until then horns are silent, and never an error.
 let ctx=null,master=null,playing=0;
 function audio(){if(ctx)return ctx;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination);}catch(e){ctx=null;}return ctx;}
-for(const ev of ['pointerdown','keydown','touchstart'])window.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume();},{passive:true});
+if(typeof window!=='undefined')for(const ev of ['pointerdown','keydown','touchstart'])window.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume();},{passive:true});
 export function honk(dist,{long=false,pitch=1}={}){const c=ctx;if(!c||c.state!=='running'||playing>=3||dist>90)return false;
   const t=c.currentTime,dur=long?.75:.22+Math.random()*.15,vol=Math.min(.6,6/(dist+6))*(.7+Math.random()*.3);
   const g=c.createGain(),f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=900;f.Q.value=.9;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.015);
@@ -55,3 +55,14 @@ let skiT=0,washT=0;export const beachSound={splash(k){lakeSound.splash(k);},padd
 export const questSound={swing(k=1){puff(900+500*Math.random(),'bandpass',.2,.32*k,.9);},hit(k=1){tone('sine',150,60,.12,.5*k);puff(700,'lowpass',.13,.75*k);puff(3000,'bandpass',.05,.2*k);},block(k=1){tone('triangle',620,540,.22,.24*k);puff(2400,'bandpass',.09,.45*k);tone('sine',190,90,.12,.3*k);},parry(){tone('triangle',2100,2050,.7,.26);tone('sine',3350,3300,.5,.14);puff(4200,'highpass',.12,.4);tone('sine',130,60,.2,.4);},
   roll(){puff(380,'lowpass',.32,.42);puff(1500,'bandpass',.2,.1);},drink(){tone('sine',420,620,.12,.12);setTimeout(()=>tone('sine',430,650,.12,.12),190);setTimeout(()=>tone('sine',520,1040,.6,.10),420);},bolt(k=1){tone('sawtooth',210,720,.28,.07*k);puff(1500,'bandpass',.4,.3*k,2);},slam(k=1){tone('sine',88,32,.6,.9*k);puff(210,'lowpass',.7,1.1*k);puff(900,'bandpass',.4,.3*k);},
   growl(k=1,p=1){tone('sawtooth',92*p,58*p,.7,.13*k);puff(330*p,'bandpass',.7,.35*k,2.4);},flare(){puff(620,'bandpass',.9,.5,.6);puff(2200,'bandpass',.5,.16);tone('sine',170,240,.6,.1);},pick(){puff(1600,'bandpass',.09,.25);tone('triangle',1250,1230,.16,.09);},toll(){for(const [f,v,d] of [[98,.4,3.4],[196,.2,2.8],[233,.14,2.4],[294,.10,2],[392,.07,1.5]])tone('sine',f,f*.995,d,v);puff(300,'lowpass',.12,.4);}};
+
+// his own car: the starter, then an engine whose note follows the revs. engineSound('start'|'stop'), and 'run' each frame (rpm 0..1, gas 0..1)
+let eng=null;export function engineSound(what,a=0,gas=0,on=true){const c=ctx;if(!c||c.state!=='running')return false;const t=c.currentTime;
+  if(what==='start'){for(let i=0;i<4;i++)setTimeout(()=>{tone('sawtooth',74+i*4,58,.11,.13);puff(240,'bandpass',.1,.22,1.4);},i*115);if(a<35)setTimeout(()=>puff(900,'bandpass',.25,.2,.6),420);return true;}
+  if(what==='stop'){if(eng){const e=eng;eng=null;e.g.gain.cancelScheduledValues(t);e.g.gain.setTargetAtTime(0,t,.09);e.p.forEach(o=>o.stop(t+.7));}return true;}
+  if(!on)return false;
+  if(!eng){const g=c.createGain(),f=c.createBiquadFilter(),sh=c.createWaveShaper(),p=[];g.gain.value=0;f.type='lowpass';f.Q.value=.8;const cv=new Float32Array(257);for(let i=0;i<257;i++){const x=i/128-1;cv[i]=Math.tanh(2.2*x);}sh.curve=cv;f.connect(sh);sh.connect(g);g.connect(master);
+    for(const [ty,k,v] of [['sawtooth',1,.42],['sawtooth',1.505,.22],['triangle',.5,.5],['square',2.01,.07]]){const o=c.createOscillator(),q=c.createGain();o.type=ty;q.gain.value=v;o.connect(q);q.connect(f);o.start(t+.42);p.push(o);o.k=k;}
+    const n=c.sampleRate,b=c.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource(),q=c.createGain(),bp=c.createBiquadFilter();s.buffer=b;s.loop=true;bp.type='bandpass';bp.frequency.value=420;q.gain.value=.05;s.connect(bp);bp.connect(q);q.connect(g);s.start(t+.42);p.push(s);eng={g,f,p,nz:q};}
+  const hz=30+a*118;for(const o of eng.p)if(o.k)o.frequency.setTargetAtTime(hz*o.k,t,.05);eng.f.frequency.setTargetAtTime(170+a*900+gas*620,t,.07);eng.nz.gain.setTargetAtTime(.03+a*.12,t,.1);eng.g.gain.setTargetAtTime(.075+gas*.075+a*.03,t,.09);return true;}
+export function carClick(p=1,v=.3){tone('triangle',620*p,430*p,.035,v*.5);puff(2600,'highpass',.018,v*.45);}

@@ -11,7 +11,7 @@ export function serveDir(dir,port){if(servers[dir])return servers[dir];
     const f=path.join(dir,path.normalize(p));if(!f.startsWith(dir)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}
     r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream','cache-control':'max-age=3600'});fs.createReadStream(f).pipe(r);});
     s.listen(port||0,'127.0.0.1',()=>{s.unref();res(`http://127.0.0.1:${s.address().port}/city/`);});});return servers[dir];}
-const HERE=path.dirname(new URL(import.meta.url).pathname),ONE=path.join(HERE,'dist/empire-look3.html'),DIR=path.join(HERE,'dist/city');
+const HERE=path.dirname(new URL(import.meta.url).pathname),ONE=path.join(HERE,'dist/empire-look3.html'),DIR=process.env.LOOK3_DIR||path.join(HERE,'dist/city');
 // The streamed build is always used when it exists (2026-12-17: the 174 MB one-file build, decoded whole by Chrome, is what ran
 // this 8 GB machine out of memory). LOOK3_SINGLE=1 still opens the one-file build on purpose.
 export const folderBuild=()=>{if(process.env.LOOK3_SINGLE)return false;return fs.existsSync(path.join(DIR,'index.html'));};

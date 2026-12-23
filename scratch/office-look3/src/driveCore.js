@@ -2,7 +2,9 @@
 // A car is {x, z, yaw, v}: yaw uses the game's convention (forward = (sin yaw, cos yaw), like P.yaw = atan2(dx, dz)), v is
 // metres a second along forward (negative = reversing). free(x, z) says whether a ground point can be driven on (the walk grid
 // of the area he is in: roads, pavements and plazas, never a building, the river or another area).
-export const CAR={len:4.2,wid:1.8,maxF:20,maxR:6,acc:8,brake:16,drag:.9,roll:1.4,steer:1.7,hitLen:3.9,hitWid:1.5};
+export const CAR={len:4.2,wid:1.8,maxF:20,maxR:6,acc:8,brake:16,drag:.9,roll:1.4,steer:1.7,hitLen:4,hitWid:1.7};
+// his car's bodywork as a crash sees it (half length, half width, how much the corners are cut): measured off the model, mirrors left out
+export const CAR_BOX={hl:2.05,hw:.96,cut:.36};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const wrap=a=>{a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI;};
 export const fwd=yaw=>[Math.sin(yaw),Math.cos(yaw)];
@@ -10,19 +12,26 @@ export const fwd=yaw=>[Math.sin(yaw),Math.cos(yaw)];
 export const right=yaw=>[-Math.cos(yaw),Math.sin(yaw)];
 // the four corners and the nose of the car's footprint (a little inside the body, so a kerb-side lamp post doesn't stop it)
 export function footprint(x,z,yaw,c=CAR){const [fx,fz]=fwd(yaw),[rx,rz]=right(yaw),h=c.hitLen/2,w=c.hitWid/2;
-  return [[x+fx*h+rx*w,z+fz*h+rz*w],[x+fx*h-rx*w,z+fz*h-rz*w],[x-fx*h+rx*w,z-fz*h+rz*w],[x-fx*h-rx*w,z-fz*h-rz*w],[x+fx*h,z+fz*h],[x,z]];}
+  // the corners first (rounded off like a real bumper), then every ~70 cm round the sides: a lamp post can't slip in between
+  const o=[],at=(a,b)=>o.push([x+fx*a+rx*b,z+fz*a+rz*b]),k=.22;at(h-k,w);at(h-k,-w);at(k-h,w);at(k-h,-w);at(h,0);at(0,0);at(-h,0);at(h,w-k);at(h,k-w);at(-h,w-k);at(-h,k-w);
+  for(const a of [-.55,-.2,.2,.55])for(const s of [-1,1])at(h*a,s*w);return o;}
+export const blockedAt=(x,z,yaw,free,c=CAR)=>{let n=0;for(const [a,b] of footprint(x,z,yaw,c))if(!free(a,b))n++;return n;};
 export const fits=(x,z,yaw,free,c=CAR)=>footprint(x,z,yaw,c).every(([a,b])=>free(a,b));
-// One step. inp = {throttle: -1..1 (gas / brake-then-reverse), steer: -1..1 (+1 = right)}. Returns what happened this step.
+// One step. inp = {throttle: -1..1 (gas / brake-then-reverse), steer: -1..1 (+1 = right), hand: hand brake}. Returns what happened this step.
 export function stepCar(car,inp,dt,free,c=CAR){dt=Math.min(dt,.1);const th=clamp(+inp.throttle||0,-1,1),st=clamp(+inp.steer||0,-1,1);
   if(th>0)car.v+=(car.v<0?c.brake:c.acc)*th*dt;
   else if(th<0)car.v+=(car.v>0?-c.brake:-c.acc*.7)*-th*dt;
   else{const d=(c.roll+Math.abs(car.v)*c.drag*.05)*dt;car.v=Math.abs(car.v)<=d?0:car.v-Math.sign(car.v)*d;}
+  // the hand brake: the back wheels lock, it stops hard and the tail comes round
+  if(inp.hand){const d=11*dt;car.v=Math.abs(car.v)<=d?0:car.v-Math.sign(car.v)*d;}
   car.v=clamp(car.v,-c.maxR,c.maxF);
   // steering bites with speed (a parked car can't spin on the spot) and reverses when backing up, like a real one
   const bite=clamp(car.v/5,-1,1)*(1-clamp(Math.abs(car.v)/c.maxF,0,1)*.45);
-  const yaw=wrap(car.yaw-st*c.steer*bite*dt);
+  const yaw=wrap(car.yaw-st*c.steer*(inp.hand?1.5:1)*bite*dt);
   const [fx,fz]=fwd(yaw),nx=car.x+fx*car.v*dt,nz=car.z+fz*car.v*dt;
   if(fits(nx,nz,yaw,free,c)){car.x=nx;car.z=nz;car.yaw=yaw;return {hit:false};}
+  // already touching something (parked tight, pushed against a wall): any way that doesn't dig in deeper is open, so it is never stuck
+  {const now=blockedAt(car.x,car.z,car.yaw,free,c);if(now&&blockedAt(nx,nz,yaw,free,c)<=now){car.x=nx;car.z=nz;car.yaw=yaw;car.v=clamp(car.v,-3,3);return {hit:false};}}
   // blocked: try turning on the spot of the step (scraping along a wall), else stop with a small bounce
   if(fits(car.x,car.z,yaw,free,c))car.yaw=yaw;
   const speed=Math.abs(car.v),hard=speed>8,back=car.v<0;car.v=-car.v*.2;return {hit:true,hard,speed,back};}

@@ -85,6 +85,8 @@ export const GESTURES = {
   plate: { secs: 4, f: (t) => ({ lean: 0.14, headPitch: 0.4, R: { u: [0.1, -0.5, 0.85], l: [-0.35, -0.2 + 0.25 * Math.max(0, S(t * 3)), 0.9] }, L: { u: [0.14, -0.6, 0.76], l: [0.25, -0.3, 0.92] } }) },
   wash: { secs: 4, f: (t) => ({ lean: 0.16, headPitch: 0.4, R: { u: [0.1, -0.6, 0.78], l: [-0.4 + 0.12 * C(t * 6), -0.45, 0.8 + 0.1 * S(t * 6)] }, L: { u: [0.1, -0.6, 0.78], l: [-0.4 + 0.12 * C(t * 6 + 2), -0.45, 0.8 + 0.1 * S(t * 6 + 2)] } }) },
   season: { secs: 2.4, f: (t) => ({ lean: 0.06, headPitch: 0.3, R: { u: [0.2, -0.3, 0.9], l: [-0.2, 0.3 + 0.25 * S(t * 14), 0.9] }, L: { u: [0.2, -0.65, 0.7], l: [-0.1, -0.3, 0.95] } }) },
+  // over a workbench with the hands busy (labScene.js puts the hands on the thing itself)
+  bench: { secs: 4, f: (t) => ({ lean: 0.13, headPitch: 0.3 + 0.03 * S(t * 1.3), headYaw: 0.06 * S(t * 0.9) }) },
   meditate: { secs: 4, f: (t) => ({ kneel: 1, clip: 'kneel', R: A.waist, L: A.waist, headPitch: 0.2 }) },
 };
 export const gestureSecs = (k) => (GESTURES[k] && GESTURES[k].secs) || 0;

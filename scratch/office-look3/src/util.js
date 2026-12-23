@@ -11,6 +11,9 @@ export const col=h=>new THREE.Color(h);
 // ---- grid navigation: A* with 8 neighbours, no corner cutting, line-of-sight smoothing
 export class Nav{
   constructor(x0,z0,w,h,cell){this.x0=x0;this.z0=z0;this.w=w;this.h=h;this.cell=cell;this.walk=new Uint8Array(w*h).fill(1);
+    // what really stands in a square (2026-12-23: "hit boxes are too big"): paths are found on the squares, but the wheel, the keys and
+    // the stick move by free(), which looks at the true shape. walk: 1 open, 0 shut, 2 = shut to paths, shape decides
+    this.shape=new Map();
     // a search touches at most a few hundred thousand squares, so its working numbers sit in one hashed table for every map
     // (2026-12-22: the map reaches Latveria now; an entry per square would be 35 MB, mostly never used)
     this.run=0;}
@@ -23,7 +26,20 @@ export class Nav{
   at(x,z){return this.ok(this.ix(x),this.iz(z));}
   block(xa,za,xb,zb,val=0){const i0=Math.max(0,this.ix(Math.min(xa,xb))),i1=Math.min(this.w-1,this.ix(Math.max(xa,xb)-1e-6));
     const j0=Math.max(0,this.jz(Math.min(za,zb))),j1=Math.min(this.h-1,this.jz(Math.max(za,zb)-1e-6));
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)this.walk[j*this.w+i]=val;}
+    if(i1<i0||j1<j0)return;const w=Math.abs(xb-xa),d=Math.abs(zb-za);
+    if(val){for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*this.w+i;this.walk[k]=val;if(this.shape.size)this.shape.delete(k);}return;}
+    if((w<.45&&d<.45)||(i1-i0+1)*(j1-j0+1)>3000){for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)this.walk[j*this.w+i]=0;return;}   // a square shut by its middle, or a whole district
+    const r=[(xa+xb)/2,(za+zb)/2,w/2,d/2,1,0];for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*this.w+i;if(this.walk[k]===1)this.walk[k]=2;this.put(k,r);}}
+  put(k,r){const L=this.shape.get(k);if(L)L.push(r);else this.shape.set(k,[r]);}
+  // a turned box (hw, hd half sizes; yaw as the game's): the same squares shut as before, its true shape kept
+  turned(cx,cz,hw,hd,yaw){const c=Math.cos(yaw),s=Math.sin(yaw),r=[cx,cz,hw,hd,c,s],q=this.cell/2,ex=hw*Math.abs(c)+hd*Math.abs(s),ez=hw*Math.abs(s)+hd*Math.abs(c);
+    for(let a=-hw;;a=Math.min(hw,a+q)){for(let b=-hd;;b=Math.min(hd,b+q)){const i=this.ix(cx+a*c+b*s),j=this.iz(cz-a*s+b*c);if(i>=0&&j>=0&&i<this.w&&j<this.h){const k=j*this.w+i;if(this.walk[k]===1)this.walk[k]=2;}if(b>=hd)break;}if(a>=hw)break;}
+    for(let j=Math.max(0,this.iz(cz-ez));j<=Math.min(this.h-1,this.iz(cz+ez));j++)for(let i=Math.max(0,this.ix(cx-ex));i<=Math.min(this.w-1,this.ix(cx+ex));i++)this.put(j*this.w+i,r);}
+  // is this very point free (m = metres of body round it)
+  free(x,z,m=0){const i=this.ix(x),j=this.iz(z);if(i<0||j<0||i>=this.w||j>=this.h)return false;const k=j*this.w+i;if(!this.walk[k])return false;const L=this.shape.get(k);
+    if(L)for(const r of L){const dx=x-r[0],dz=z-r[1];if(Math.abs(dx*r[4]-dz*r[5])<r[2]+m&&Math.abs(dx*r[5]+dz*r[4])<r[3]+m)return false;}return true;}
+  // someone r metres wide standing here
+  room(x,z,r=.28){return this.free(x,z,r)&&this.free(x+r,z)&&this.free(x-r,z)&&this.free(x,z+r)&&this.free(x,z-r);}
   jz(z){return Math.floor((z-this.z0)/this.cell);}
   nearest(x,z,maxR=40){const i=this.ix(x),j=this.iz(z);if(this.ok(i,j))return[x,z];
     for(let r=1;r<maxR;r++){let best=null,bd=1e9;for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;

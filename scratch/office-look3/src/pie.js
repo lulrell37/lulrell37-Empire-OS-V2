@@ -36,7 +36,7 @@ export class Pie {
     this.el.addEventListener('pointerdown', (e) => { if (e.target === this.el) { e.stopPropagation(); this.close(); } });
   }
   // show({x, y, title, items:[{label, hint?, color?, items?, ...}]}, onPick(item)) — x, y = screen point (clamped on screen)
-  show(menu, onPick) { this.onPick = onPick; this.stack = [menu]; this.open = true; this.el.style.display = 'block'; this._draw(); }
+  show(menu, onPick) { this.dlg = false; this.onPick = onPick; this.stack = [menu]; this.open = true; this.el.style.display = 'block'; this._draw(); }
   // a choice that was still loading got its list: redraw it if he's looking at it, or at the ring it is on
   update(key, change) { const it = this.open && this.stack[0].items.find((x) => x.key === key); if (!it) return; Object.assign(it, change);
     if (this.stack.length === 1) this._draw(); else if (this.stack[1].key === key) { this.stack[1].items = it.items || []; this._draw(); } }

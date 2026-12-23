@@ -47,7 +47,7 @@ function game(over={}){const toasts=[];const P={x:0,z:0,yaw:0,mode:'city',path:n
 {const g=game();const d=new Drive(g.h);d.toggle();const cx=d.car.x;g.P.x+=50;d.update(1/30);ok(!d.driving&&g.P.x===cx+50&&g.life.s.side.cars.tarell.x===cx,'moved away by something else (travel, the Places menu): the car stays parked, he stays where he was put');}
 {const g=game();const d=new Drive(g.h);d.toggle();g.P.mode='home';d.update(1/30);ok(!d.driving,'going indoors while in the car parks it');}
 {const g=game();const d=new Drive(g.h);d.toggle();g.life.s.player='dion';g.P.x+=10;d.update(1/30);d.toggle();ok(d.driving&&g.life.s.side.cars.dion&&g.life.s.side.cars.tarell&&g.life.s.side.cars.dion!==g.life.s.side.cars.tarell,'Dion has his own car; Mr. Burrus\'s stays where he left it');}
-{const g=game();const d=new Drive(g.h);d.toggle();g.exits.push({area:'city',to:'suburbs',x:d.car.x,z:d.car.z+8});d.keys.w=true;for(let i=0;i<120&&d.driving;i++)d.update(1/30);
+{const g=game();const d=new Drive(g.h);d.toggle();g.exits.push({area:'city',to:'suburbs',x:d.car.x,z:d.car.z+8,go:[d.car.x,d.car.z+4]});d.keys.w=true;for(let i=0;i<120&&d.driving;i++)d.update(1/30);
   ok(g.h.exited&&g.h.exited.to==='suburbs'&&!d.driving,'driving up to an edge sign takes him on to the next area (car parked at the edge)');}
 {const g=game();const d=new Drive(g.h);ok(d.onTap({x:5,z:5})===false,'a tap on foot is not taken by the car');d.toggle();ok(d.onTap({x:d.car.x,z:d.car.z+40})===true&&d.path,'a tap while driving sets the car driving there');
   for(let i=0;i<30*20&&d.path;i++)d.update(1/30);ok(!d.path&&Math.hypot(d.car.x-g.P.x,0)<1e-9,'it drives there by itself and stops');
@@ -91,7 +91,7 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
   const fig=()=>{const o=new THREE.Group();o.userData.setPose=()=>{};return o;};
   Object.assign(g.h,{makeFigure:fig,labelSprite:()=>new THREE.Object3D(),deco:{cape(){},cowl(){},bat(){}},places:{byId:id=>id==='stephanie_lab'?{id,x:420,z:40}:id==='batman'?{id:'batman'}:null},
     later:(f)=>f(),openDialogue:(d,f)=>{dlg.open=true;dlg.d=d;dlg.f=f;dlg.view=null;},closeDialogue:()=>{dlg.open=false;},dlgOpen:()=>dlg.open,night:()=>false,advance:()=>{},
-    goTo:(x,z)=>{P.x=x;P.z=z;},travel:id=>{g.h.traveled=id;},stopCar:()=>{},driving:()=>false});
+    goTo:(x,z)=>{P.x=x;P.z=z;},wayTo:id=>{g.h.traveled=id;},lift:()=>{g.h.traveled='lift';},stopCar:()=>{},driving:()=>false});
   const pick=(label)=>{const o=(dlg.view||dlg.d.options).find(o=>o.label.includes(label));if(!o)return null;if(o.end){dlg.open=false;return null;}const r=dlg.f(o);if(r&&r.opts&&r.opts.length)dlg.view=r.opts;return r;};
   return {...g,dlg,pick};}
 {const g=sgame();const s=new Side(g.h);const mk=who=>({who,text:'hi',options:[{label:'What?'},{label:'Goodbye',end:true}]});
@@ -115,7 +115,7 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
   s.update(.1);ok(!g.dlg.open,'and it does not pop straight back up while he stands there');for(let i=0;i<90;i++)s.update(.1);ok(g.dlg.open,'after a few seconds there, he is asked again');g.dlg.open=false;s.patrol.state='call';
   g.P.x=0;g.P.z=0;const lost=s.hero.lost||0;s.patrol.call.left=.05;s.update(.1);ok((s.hero.lost||0)===lost+1&&!s.patrol.call,'the timer runs out: the suspect got away, it counts as lost');
   g.setArea('suburbs');s.update(.1);ok(!s.patrol&&!s.bat.visible,'leaving the city ends the patrol, Batman goes home');}
-{const g=sgame();const s=new Side(g.h);g.P.mode='cave';g.setArea('empirewood');s.startPatrol();ok(g.h.traveled==='city'&&s.patrol.state==='travel','in the Batcave: he heads downtown first');
+{const g=sgame();const s=new Side(g.h);g.P.mode='cave';g.setArea('empirewood');s.startPatrol();ok(g.h.traveled==='tower'&&s.patrol.state==='travel','in the Batcave: a waypoint downtown first');
   s.update(.1);ok(s.patrol.state==='travel','no call until he is there');g.P.mode='city';g.setArea('city');s.update(.1);ok(s.patrol.state==='call','in the city: the first call');}
 {const g=sgame({free:(x,z)=>Math.abs(x)<5&&Math.abs(z)<5});const s=new Side(g.h);g.setArea('city');s.startPatrol();s.update(.1);ok(s.patrol.state==='idle'&&!s.patrol.call,'nowhere reachable for a call: it waits, nothing breaks');}
 // the lab, start to finish
@@ -126,7 +126,7 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
   ok(g.life.me.needs.fun>fun&&g.life.rel('stephanie_lab').friend>0,'it is fun and builds his friendship with her');
   g.pick('Another one');ok(g.dlg.open&&s.lab&&s.lab.state==='choose','"Another one": back to the list');
   g.pick('Robot');g.dlg.open=false;s.update(.1);ok(!s.lab&&!g.P.act&&s.labState.runs===1,'walking away mid-experiment shelves it: nothing half-done is saved');}
-{const g=sgame();const s=new Side(g.h);g.P.mode='city';s.startLab();ok(g.h.traveled==='lab'&&s.lab.state==='travel','at the mansion: she takes him down to the lab first');g.P.mode='home';g.P.home='lab';s.update(.1);ok(g.dlg.open&&s.lab&&s.lab.state==='choose','in the lab: the experiment list');}
+{const g=sgame();const s=new Side(g.h);g.P.mode='city';s.startLab();ok(g.h.traveled==='lab'&&s.lab.state==='travel','away from the lab: a waypoint to her house first');g.P.mode='home';g.P.home='lab';s.update(.1);ok(g.dlg.open&&s.lab&&s.lab.state==='choose','in the lab: the experiment list');}
 {const g=sgame();const s=new Side(g.h);g.life.s.side=5;ok(s.hero&&s.labState&&typeof g.life.s.side==='object','a broken side record in the save is replaced, not a crash');ok(/Rookie/.test(s.summary()),'summary: '+s.summary());}
 
 // what can go wrong (round 2)

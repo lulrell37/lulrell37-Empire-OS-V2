@@ -277,7 +277,7 @@ def flask(M, x, y, z, m, s=1.0, kind=0):
     return [turned(M, 'glass', [(a * s, b * s) for a, b in pr], (x, y, z), None, 20), turned(M, m, [(a * s, b * s) for a, b in lq], (x, y, z), None, 18)]
 
 
-def b_demo():
+def b_demo(lab=False):
     """the lecturer's bench: panelled oak, a black top, a sink with a swan-neck tap, gas, glassware on a stand, a cradle of steel balls"""
     M, P, W, Dd, H = Lz(), [], 3.4, 0.9, 0.92
     P += [rb(M, 'black', (W - 0.12, Dd - 0.14, 0.1), (0, 0, 0.05), 0.004), rb(M, 'dkoak', (W - 0.04, Dd - 0.06, H - 0.14), (0, 0, 0.1 + (H - 0.14) / 2), 0.006), rb(M, 'epoxy', (W, Dd, 0.04), (0, 0, H - 0.02), 0.008)]
@@ -308,6 +308,8 @@ def b_demo():
     P += flask(M, bx, 0.03, H + 0.263, 'neptune', 1.25, 2)
     for i, (fx, fy, c, k) in enumerate(((-1.42, 0.12, 'green2', 0), (-1.28, -0.02, 'orange', 1), (-1.14, 0.16, 'red', 0), (-1.0, 0.0, 'sky', 1), (-1.36, 0.28, 'yellow', 2))):
         P += flask(M, fx, fy, H, c, 1.15, k)
+    if lab:                                                    # S.T.E.P.H.A.N.I.E.'s: that end stays clear, the experiments happen there (labScene.js)
+        return P, 'demonstration bench, the working end clear', {}
     # the cradle
     cx, cy = 0.2, -0.05
     P.append(rb(M, 'dkoak', (0.36, 0.2, 0.024), (cx, cy, H + 0.012), 0.006))
@@ -469,7 +471,7 @@ def b_fume():
     return P, 'fume cupboard', {}
 
 
-B = {'un_dino': b_dino, 'un_theatre': b_theatre, 'un_boards': b_boards, 'un_demo': b_demo, 'un_scope': b_scope, 'un_ammonite': b_ammonite, 'un_planets': b_planets, 'un_fume': b_fume}
+B = {'un_dino': b_dino, 'un_theatre': b_theatre, 'un_boards': b_boards, 'un_demo': b_demo, 'un_demolab': lambda: b_demo(True), 'un_scope': b_scope, 'un_ammonite': b_ammonite, 'un_planets': b_planets, 'un_fume': b_fume}
 def main(B):
     import traceback
     want = [a for a in C.args() if a in B] or list(B)

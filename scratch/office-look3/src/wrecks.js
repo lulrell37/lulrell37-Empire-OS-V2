@@ -30,20 +30,21 @@ export function setDent(U,world,dmg,roll=0,steer=0){U.uCarW.value.copy(world);U.
 function puffTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
   for(let i=0;i<26;i++){const a=i*2.4,r=34*Math.sqrt(i/26),px=64+Math.cos(a)*r,py=64+Math.sin(a)*r,s=16+((i*37)%14),g=x.createRadialGradient(px,py,0,px,py,s);g.addColorStop(0,'rgba(255,255,255,.2)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const gone=W=>!!W.off;
 export class Wrecks{
   // h: {scene, groundY, catalog (VEH_GLB), parts(type) -> close-up parts or null, pal(c), warm, lamp: {name: key}}
   constructor(h){this.h=h;this.g=new THREE.Group();this.g.name='wrecks';this.g.userData.areaShared=true;h.scene.add(this.g);this.by=new Map();this.puffs=[];this.bits=null;this.smokeT=0;}
   make(c,parts){const gl=this.h.catalog[c.type],U=dentUniforms(gl.size[2]/2,gl.size[0]/2),g=new THREE.Group();g.matrixAutoUpdate=false;g.visible=false;const pal=this.h.pal(c),W={g,U,type:c.type,mats:[],lamps:[],ready:false};
     for(const p of parts){const wheel=isWheelMat(p.mat.name)&&(p.geo.attributes.aWheel?true:tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0);
       const m=dentMat(p.mat,U,wheel),col=pal[p.key];if(col&&m.color)m.color.multiply(col);if(p.mat.name==='lamp_tail'||p.mat.name==='lamp_head')W.lamps.push({m,tail:p.mat.name==='lamp_tail'});W.mats.push(m);
-      const o=new THREE.Mesh(p.geo,m);o.matrixAutoUpdate=false;o.matrix.copy(p.local);o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;o.userData.noMerge=true;g.add(o);}
+      const o=new THREE.Mesh(p.geo,m);o.matrixAutoUpdate=false;o.matrix.copy(p.local);o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;o.userData.noMerge=true;o.userData.rider=/^(rider|helmet|visor)/.test(p.mat.name);g.add(o);}
     this.by.set(c,W);const put=()=>{if(this.by.get(c)===W){this.g.add(g);W.ready=true;}};const w=this.h.warm&&this.h.warm(g.children.slice());if(w)Promise.resolve(w).then(put,put);else put();return W;}
   drop(c){const W=this.by.get(c);if(!W)return;W.g.removeFromParent();for(const m of W.mats)m.dispose();this.by.delete(c);c.wreckOn=false;}
   // each picture, before the traffic is drawn: which dented cars draw themselves (c.wreckOn), and where
   update(all,cam,night=0,blink=false){const want=all.filter(c=>c.dmg&&c.near).sort((a,b)=>cam?Math.hypot(a.x-cam[0],a.z-cam[1])-Math.hypot(b.x-cam[0],b.z-cam[1]):0).slice(0,MAX),keep=new Set(want);
     for(const c of [...this.by.keys()])if(!keep.has(c)||this.by.get(c).type!==c.type)this.drop(c);
     for(const c of want){let W=this.by.get(c);if(!W){const parts=this.h.parts(c.type);if(!parts)continue;W=this.make(c,parts);}
-      c.wreckOn=W.ready;W.g.visible=W.ready&&c.vis!==false;if(!W.g.visible)continue;W.g.matrix.copy(c.m);W.g.matrixWorldNeedsUpdate=true;setDent(W.U,c.m,c.dmg,c.roll||0,c.steer||0);
+      c.wreckOn=W.ready;W.g.visible=W.ready&&c.vis!==false;if(!W.g.visible)continue;if(gone(W)!==!!c.down){W.off=!!c.down;for(const o of W.g.children)if(o.userData.rider)o.visible=!c.down;}W.g.matrix.copy(c.m);W.g.matrixWorldNeedsUpdate=true;setDent(W.U,c.m,c.dmg,c.roll||0,c.steer||0);
       for(const L of W.lamps)L.m.emissiveIntensity=L.tail?(c.dmg.d[1]>.55?0:14*(c.brake||(c.hazard&&blink)?1:.06+night*.3)):(c.dmg.d[0]>.45?0:6*(.02+night*.9));}}
   // ---- sparks, glass, smoke
   burst(x,y,z,v){const N=160;if(!this.bits){const geo=new THREE.BufferGeometry(),P=new THREE.BufferAttribute(new Float32Array(N*3).fill(-999),3),C=new THREE.BufferAttribute(new Float32Array(N*3),3);geo.setAttribute('position',P);geo.setAttribute('color',C);

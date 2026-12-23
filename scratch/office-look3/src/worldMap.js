@@ -6,6 +6,7 @@
 // The slow part (land, water, roads: planArt.drawBase) is kept in a picture and only repainted once he stops moving; names, pins
 // and his arrow are drawn fresh on top, 5 times a second. 2D canvas only: no images, no download, nothing in the 3D scene.
 import { drawBase, drawMarks } from './planArt.js';
+import { overRoads } from './wayfind.js';
 
 const CSS = `#wmap{position:fixed;inset:0;z-index:60;display:none;background:#0a0d13}
 #wmap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -21,26 +22,30 @@ const CORE = [-1900, -1250, 1100, 800];   // what it opens on: the city and ever
 export class WorldMap {
   // plan: the worldPlan module; pins: [{name,icon,x,z,state,go}]; net: the game's road network (drawn inside built areas up close);
   // here(): {x,z,yaw} on the plan, or null; go(id): travel there
-  constructor({ plan, pins, net, built, here, go }) {
-    Object.assign(this, { plan, pins, net, built: built || [], here, go });
+  constructor({ plan, pins, net, built, here, go, mark, way }) {
+    Object.assign(this, { plan, pins, net, built: built || [], here, go, mark, way });
     if (!document.getElementById('wmap-css')) { const s = document.createElement('style'); s.id = 'wmap-css'; s.textContent = CSS; document.head.appendChild(s); }
     const el = this.el = document.createElement('div'); el.id = 'wmap';
-    el.innerHTML = `<canvas></canvas><div class="wh">EMPIRE · THE WORLD<small>Tap a place to go there · dashed = coming</small></div>
+    el.innerHTML = `<canvas></canvas><div class="wh">EMPIRE · THE WORLD<small>Tap anywhere to set a waypoint · dashed = coming</small></div>
 <div class="wb wx"><button data-a="x" aria-label="Close map">✕</button></div><div class="wb wz"><button data-a="in" aria-label="Zoom in">＋</button><button data-a="out" aria-label="Zoom out">－</button><button data-a="fit" aria-label="The whole world">◎</button></div><div class="wt"></div>`;
     document.body.appendChild(el); this.cv = el.querySelector('canvas'); this.ctx = this.cv.getContext('2d'); this.toastEl = el.querySelector('.wt');
-    this.base = document.createElement('canvas'); this.bview = null;
+    this.base = document.createElement('canvas'); this.bview = null; this.far = null;
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = e => { e.stopPropagation(); const a = b.dataset.a;
-      if (a === 'x') this.close(); else if (a === 'fit') this.fitTo(this.plan.EXTENT); else { this.zoomAt(a === 'in' ? 1.4 : 1 / 1.4, innerWidth / 2, innerHeight / 2); this.paintBase(); this.draw(); } });
+      if (a === 'x') this.close(); else if (a === 'fit') this.fitTo(this.plan.EXTENT); else { this.glide(a === 'in' ? 1.6 : 1 / 1.6); } });
     this.view = { cx: 0, cz: 0, s: 1 };
     this.wire(); this.onResize = () => { if (this.open_) { this.bview = null; this.draw(); } }; addEventListener('resize', this.onResize);
   }
   get isOpen() { return !!this.open_; }
   open() { this.open_ = true; this.el.style.display = 'block'; this.fitTo(CORE); this.tick(); }
-  close() { this.open_ = false; this.el.style.display = 'none'; cancelAnimationFrame(this.raf); clearTimeout(this.rt); this.rt = 0; this.base.width = this.base.height = 1; this.bview = null; }
+  close() { this.open_ = false; this.el.style.display = 'none'; cancelAnimationFrame(this.raf); clearTimeout(this.rt); this.rt = 0; }
   toggle() { this.open_ ? this.close() : this.open(); }
   tick() { if (!this.open_) return; this.draw(); this.raf = requestAnimationFrame(() => setTimeout(() => this.tick(), 200)); }   // 5 a second: his arrow moves
+  // the whole world painted once and kept: always there behind the sharp layer, so zooming out or dragging never shows black while it paints
+  // (owner, 2026-12-23: "when i zoom out… its black then it fills in. i need more fluid")
+  paintFar() { const [x0, z0, x1, z1] = this.plan.EXTENT, mx = (x1 - x0) * .45, mz = (z1 - z0) * .45, X0 = x0 - mx, Z0 = z0 - mz, w = x1 - x0 + 2 * mx, h = z1 - z0 + 2 * mz, s = 2200 / Math.max(w, h);
+    const f = document.createElement('canvas'); f.width = Math.ceil(w * s); f.height = Math.ceil(h * s); drawBase(f.getContext('2d'), this.plan, x => (x - X0) * s, z => (z - Z0) * s, s, f.width, f.height); this.far = { cv: f, X0, Z0, s }; }
   fitTo([x0, z0, x1, z1]) { const W = innerWidth, H = innerHeight, pad = 24;
-    this.view = { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, s: Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (z1 - z0)) }; this.bview = null;
+    this.view = { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, s: Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (z1 - z0)) };
     const [e0, f0, e1, f1] = this.plan.EXTENT; this.minS = Math.min((W - 48) / (e1 - e0), (H - 48) / (f1 - f0)) * .9; this.draw(); }
   // world → screen. North (−z) up, east (+x) right, as on the minimap and the street signs.
   sx(x, v = this.view) { return innerWidth / 2 + (x - v.cx) * v.s; }
@@ -48,6 +53,8 @@ export class WorldMap {
   zoomAt(f, px, py) { const v = this.view, s = Math.max(this.minS || 0, Math.min(8, v.s * f));
     const wx = v.cx + (px - innerWidth / 2) / v.s, wz = v.cz + (py - innerHeight / 2) / v.s;
     v.s = s; v.cx = wx - (px - innerWidth / 2) / s; v.cz = wz - (py - innerHeight / 2) / s; this.draw(); }
+  // the buttons zoom smoothly instead of jumping
+  glide(f) { const s0 = this.view.s, t0 = performance.now(); cancelAnimationFrame(this.gr); const go = () => { const k = Math.min(1, (performance.now() - t0) / 260), e = k * (2 - k); this.zoomAt(s0 * Math.pow(f, e) / this.view.s, innerWidth / 2, innerHeight / 2); if (k < 1 && this.open_) this.gr = requestAnimationFrame(go); }; go(); }
   wire() {
     const cv = this.cv, pts = new Map(); let moved = 0, pinch = 0;
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
@@ -66,14 +73,17 @@ export class WorldMap {
   toast(t) { const e = this.toastEl; e.textContent = t; e.style.display = 'block'; clearTimeout(this.tt); this.tt = setTimeout(() => e.style.display = 'none', 2600); }
   tap(px, py) { let best = null, bd = 26;
     for (const h of this.hits || []) { const d = Math.hypot(h.x - px, h.y - py); if (d < bd) { bd = d; best = h; } }
-    if (!best) return; const p = best.p;
-    if (p.go) { if (this.go(p.go) === false) this.toast(`Can't go to ${p.name} right now: you're already there, or still on the way somewhere.`); else this.close(); }
+    // no pin there: that very spot, if it's somewhere he can get to
+    if (!best) { const v = this.view, x = v.cx + (px - innerWidth / 2) / v.s, z = v.cz + (py - innerHeight / 2) / v.s; if (this.mark && this.mark(x, z)) { this.toast('Waypoint set. The mini map shows the way.'); this.draw(); } else this.toast('Nothing to get to there yet.'); return; }
+    const p = best.p;
+    if (p.go) { if (this.go(p.go, p) === false) this.toast(`You're already at ${p.name}.`); else { this.toast(`Waypoint: ${p.name}. The mini map shows the way.`); this.draw(); } }
     else this.toast(`${p.name}: coming soon. It's on the build list.`); }
   // the slow layer, painted for the current view into this.base
-  paintBase() { const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1), b = this.base, v = { ...this.view };
+  // (with a margin of a third of the screen all round, so a drag stays sharp)
+  paintBase() { const M = 1.6, W = innerWidth * M, H = innerHeight * M, dpr = Math.min(1.5, devicePixelRatio || 1), b = this.base, v = { ...this.view };
     if (b.width !== Math.round(W * dpr) || b.height !== Math.round(H * dpr)) { b.width = Math.round(W * dpr); b.height = Math.round(H * dpr); }
     const c = b.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const X = x => this.sx(x, v), Z = z => this.sz(z, v);
+    const X = x => W / 2 + (x - v.cx) * v.s, Z = z => H / 2 + (z - v.cz) * v.s;
     drawBase(c, this.plan, X, Z, v.s, W, H);
     // up close, the game's real streets inside the areas that are built where they stand
     if (v.s > .9 && this.net) for (const e of this.net.edges || []) { const p = e.line && e.line.p; if (!p || p.length < 2) continue;
@@ -84,14 +94,19 @@ export class WorldMap {
   draw() {
     const cv = this.cv, dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, v = this.view;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    const c = this.ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#0a0d13'; c.fillRect(0, 0, W, H);
+    const c = this.ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#41513a'; c.fillRect(0, 0, W, H);
+    if (!this.far) this.paintFar(); { const F = this.far; c.drawImage(F.cv, this.sx(F.X0), this.sz(F.Z0), F.cv.width / F.s * v.s, F.cv.height / F.s * v.s); }
     const bv = this.bview, same = bv && bv.cx === v.cx && bv.cz === v.cz && bv.s === v.s;
-    if (!bv) this.paintBase();
-    else if (!same && !this.rt) this.rt = setTimeout(() => { this.rt = 0; if (this.open_) { this.paintBase(); this.draw(); } }, 140);   // once he pauses
-    { const b = this.bview, k = v.s / b.s, dx = W / 2 * (1 - k) + (b.cx - v.cx) * v.s, dy = H / 2 * (1 - k) + (b.cz - v.cz) * v.s;
-      c.drawImage(this.base, dx, dy, W * k, H * k); }
+    // sharp again once he stops moving it: never in the middle of a drag, where the repaint would make it stick
+    const at = v.cx + '/' + v.cz + '/' + v.s; if (!same && at !== this.want) { this.want = at; clearTimeout(this.rt); this.rt = setTimeout(() => { this.rt = 0; this.want = null; if (this.open_) { this.paintBase(); this.draw(); } }, bv ? 170 : 30); }
+    if (bv && v.s >= bv.s * .55) { const b = this.bview, k = v.s / b.s, w = W * 1.6 * k, h = H * 1.6 * k;
+      c.drawImage(this.base, W / 2 + (b.cx - v.cx) * v.s - w / 2, H / 2 + (b.cz - v.cz) * v.s - h / 2, w, h); }
     const X = x => this.sx(x), Z = z => this.sz(z);
     this.hits = drawMarks(c, this.plan, X, Z, v.s, W, H, this.pins);
+    // the way to his waypoint: the streets of the area he is in, or the roads of the whole map when it is in another one
+    const w = this.way && this.way(); if (w) { let L = w.line || []; if (w.legs && w.legs.length) { const h = this.here && this.here(), k = h && [Math.round(h.x / 20), Math.round(h.z / 20), w.x, w.z].join(); if (h && (!this.far_ || this.far_.k !== k)) this.far_ = { k, L: overRoads(this.plan.ROADS, [h.x, h.z], [w.x, w.z]) }; if (h) L = this.far_.L; }
+      if (L.length > 1) { c.lineCap = c.lineJoin = 'round'; c.beginPath(); L.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.strokeStyle = 'rgba(20,14,0,.85)'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#ffc93c'; c.lineWidth = 4; c.stroke(); }
+      const x = X(w.x), y = Z(w.z); c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - 4, y - 9, x - 11, y - 12, x - 11, y - 20); c.arc(x, y - 20, 11, Math.PI, 0); c.bezierCurveTo(x + 11, y - 12, x + 4, y - 9, x, y); c.fillStyle = '#ffc93c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#1a1200'; c.stroke(); c.beginPath(); c.arc(x, y - 20, 4, 0, 7); c.fillStyle = '#1a1200'; c.fill(); }
     // him: a gold arrow pointing the way he faces
     const me = this.here && this.here(); if (me && isFinite(me.x)) { const x = X(me.x), y = Z(me.z), a = me.yaw || 0;
       c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, 16, 0, 7); c.fillStyle = 'rgba(242,201,76,.22)'; c.fill(); c.rotate(-a + Math.PI);

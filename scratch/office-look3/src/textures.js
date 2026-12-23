@@ -28,15 +28,20 @@ export const CUT={uA:{value:new THREE.Vector3()},uB:{value:new THREE.Vector3(0,1
   uWall:{value:0},uFloor:{value:0},uKeep:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,0,0))},
   // walls everywhere else (wallsOff.js): uLot = centre + half size, uLotB = turn (cos, sin), the height it is cut at, 1 = a roof; the first
   // uLotS are estate walls, which furniture ignores
+  // cutaway in a building: the floor's map of its walls (wallCut.js); uMapB = corner x, z, 1/width, 1/depth; uMapOn 0 = none
+  uMap:{value:new THREE.DataTexture(new Uint8Array(4),1,1)},uMapB:{value:new THREE.Vector4(0,0,1,1)},uMapOn:{value:0},
   uLotN:{value:0},uLotS:{value:0},uLotM:{value:0},uLot:{value:Array.from({length:LOT_MAX},()=>new THREE.Vector4())},uLotB:{value:Array.from({length:LOT_MAX},()=>new THREE.Vector4())}};
-export function setLots(w,mode){const n=Math.min(LOT_MAX,w.boxes.length);CUT.uLotN.value=n;CUT.uLotS.value=w.strips;CUT.uLotM.value=mode;
-  for(let i=0;i<n;i++){const b=w.boxes[i];CUT.uLot.value[i].set(b.cx,b.cz,b.hx,b.hz);CUT.uLotB.value[i].set(b.c,b.s,b.h,b.roof?1:0);}}
+export function setWallMap(m,ox=0,oz=0){CUT.uMapOn.value=m?1:0;if(!m)return;if(!m.tex){m.tex=new THREE.DataTexture(m.data,m.w,m.h);m.tex.needsUpdate=true;}CUT.uMap.value=m.tex;CUT.uMapB.value.set(ox+m.x0,oz+m.z0,1/(m.w*m.cell),1/(m.h*m.cell));}
+export function setLots(w,mode,cam){const list=w.boxes.filter(b=>b.roof||mode>1||!b.out||!cam||hides(b,cam)),n=Math.min(LOT_MAX,list.length);CUT.uLotN.value=n;CUT.uLotS.value=mode>1?w.strips:n;CUT.uLotM.value=2;
+  for(let i=0;i<n;i++){const b=list[i];CUT.uLot.value[i].set(b.cx,b.cz,b.hx,b.hz);CUT.uLotB.value[i].set(b.c,b.s,b.h,b.roof?1:0);}}
 // "x-ray tunnel": fragments of buildings between the camera and the player are dithered away so towers never hide the player.
 // wall: true marks a home's own shell (walls, trim, doors, windows, glass) and things hung on its walls: those follow uWall
 // instead, cut clean, never dithered.
+// an estate's own wall drops when the camera is out past it (wallsOff.js gives each its outward side)
+const hides=(b,c)=>(c.x-b.cx)*b.out[0]+(c.z-b.cz)*b.out[1]>0;
 const TUNNEL='if(uOn>0.){vec3 ab=uB-uA;float t=clamp(dot(vWP-uA,ab)/dot(ab,ab),0.,1.);float d=distance(vWP,uA+ab*t);float R=2.6+(1.-t)*9.;if(t<.985&&d<R){float e=smoothstep(R*.65,R,d);float hh=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);if(hh>e)discard;}}';
 const WALLCUT='if(uWall>.5&&vWP.y>uFloor+.35){bool keep=false;for(int i=0;i<4;i++){vec4 k=uKeep[i];if(vWP.x>k.x&&vWP.x<k.z&&vWP.z>k.y&&vWP.z<k.w)keep=true;}'+
-  'if(!keep){if(uWall>1.5)discard;vec2 n=uA.xz-uB.xz;float L=length(n);if(L>.01&&dot(vWP.xz-uB.xz,n/L)>.3)discard;}}';
+  'if(!keep){if(uWall>1.5)discard;if(uMapOn>.5){vec2 mu=(vWP.xz-uMapB.xy)*uMapB.zw;if(mu.x>0.&&mu.y>0.&&mu.x<1.&&mu.y<1.){vec4 mw=texture2D(uMap,mu);if(mw.a>.5){float ms=dot(mw.xy*2.-1.,uA.xz-uB.xz),mb=floor(mw.z*255.+.5);if(ms>0.?mb>1.5:mod(mb,2.)>.5)discard;}}}else{vec2 n=uA.xz-uB.xz;float L=length(n);if(L>.01&&dot(vWP.xz-uB.xz,n/L)>.3)discard;}}}';
 const LOTCUT=from=>'if(uLotN>0){for(int i=0;i<'+LOT_MAX+';i++){if(i>=uLotN)break;'+(from?'if(i<uLotS)continue;':'')+'vec4 q=uLotB[i];if(vWP.y<q.z)continue;vec4 b=uLot[i];vec2 p=vWP.xz-b.xy;'+
   'if(abs(p.x*q.x-p.y*q.y)<b.z&&abs(p.x*q.y+p.y*q.x)<b.w){if(uLotM>1.5||q.w>.5)discard;vec2 n=uA.xz-uB.xz;float L=length(n);if(L>.01&&dot(vWP.xz-uB.xz,n/L)>.3)discard;}}}';
 // kinds: wall (above), prop = furniture (fades between the camera and him, never cut by an estate's wall line), lot = only drops with the
@@ -45,7 +50,7 @@ const KINDS={wall:['cutwall',WALLCUT],prop:['cutprop',TUNNEL+LOTCUT(true)],lot:[
 export function cutaway(mat,o){const kind=o&&o.wall?'wall':o&&o.prop?'prop':o&&o.lot?'lot':'cut',[key,CODE]=KINDS[kind];if(kind==='wall')mat.userData.wall=true;mat.userData.cutaway=kind;
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,CUT);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_BATCHING\nvWP=(modelMatrix*batchingMatrix*vec4(transformed,1.)).xyz;\n#elif defined(USE_INSTANCING)\nvWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\n');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec3 uA;uniform vec3 uB;uniform float uOn;uniform float uWall;uniform float uFloor;uniform vec4 uKeep[4];uniform int uLotN;uniform int uLotS;uniform float uLotM;uniform vec4 uLot['+LOT_MAX+'];uniform vec4 uLotB['+LOT_MAX+'];')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec3 uA;uniform vec3 uB;uniform float uOn;uniform float uWall;uniform float uFloor;uniform vec4 uKeep[4];uniform int uLotN;uniform int uLotS;uniform float uLotM;uniform vec4 uLot['+LOT_MAX+'];uniform vec4 uLotB['+LOT_MAX+'];'+(kind==='wall'?'uniform sampler2D uMap;uniform vec4 uMapB;uniform float uMapOn;':''))
    .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+CODE);};
   mat.customProgramCacheKey=()=>key;return mat;}
 export function wallMaterials(){

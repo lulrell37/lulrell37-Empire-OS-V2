@@ -26,10 +26,15 @@ export class Swim{
     playAct(this.h.player(),'swim',9999);this.h.status('Into the water…',1500);}
   to(x,z,then){const P=this.h.P,pa=this.navOf(this.s).path(P.x,P.z,x,z);if(!pa)return false;P.path=pa;P.onArrive=then||null;P.arrived=false;return true;}
   // out onto the deck nearest the spot he tapped, then on to that spot
-  out(x,z,then){const s=this.s,P=this.h.P,W=this.h.nav;if(!s||this.hop)return false;const D=W.nearest(x,z,24)||W.nearest(P.x,P.z,24);if(!D)return false;
+  out(x,z,then){const s=this.s,P=this.h.P,W=this.h.nav;if(!s||this.hop)return false;const D=W.nearest(x,z,24)||W.nearest(P.x,P.z,110);if(!D)return false;
     const go=()=>{const e=W.nearest(P.x,P.z,8);if(!e)return;P.path=null;P.yaw=Math.atan2(e[0]-P.x,e[1]-P.z);this.splash(P.x,P.z,.4);
       this.hop={x0:P.x,z0:P.z,y0:s.water-.6,x1:e[0],z1:e[1],y1:null,t:0,T:1.0,arc:.35,done:()=>{this.leave();if(then)then();else this.h.walk(x,z);}};playAct(this.h.player(),'getup',1.1);};
-    const w=this.navOf(s).nearest(D[0],D[1],30);if(!w)return false;if(Math.hypot(w[0]-P.x,w[1]-P.z)<.7){go();return true;}return this.to(w[0],w[1],go);}
+    // the water's edge on the way to where he tapped, however far up the beach that is (2026-12-23: a tap more than 15 m up the sand did nothing)
+    const N=this.navOf(s);let w=N.nearest(D[0],D[1],30);if(!w){const L=Math.hypot(P.x-D[0],P.z-D[1]);for(let q=0;q<=L&&!w;q+=1){const X=D[0]+(P.x-D[0])*q/L,Z=D[1]+(P.z-D[1])*q/L;if(N.at(X,Z))w=[X,Z];}}
+    if(!w)return this.climb(P.x,P.z,then);if(Math.hypot(w[0]-P.x,w[1]-P.z)<.7){go();return true;}return this.to(w[0],w[1],go);}
+  // out right here, if there is ground within reach (the keys and the stick: he swims at the shore and walks up it)
+  climb(x,z,then){const s=this.s,P=this.h.P,W=this.h.nav;if(!s||this.hop)return false;const e=W.nearest(x,z,8);if(!e||Math.hypot(e[0]-P.x,e[1]-P.z)>7)return false;P.path=null;P.onArrive=null;P.yaw=Math.atan2(e[0]-P.x,e[1]-P.z);this.splash(P.x,P.z,.4);
+    this.hop={x0:P.x,z0:P.z,y0:s.water-.6,x1:e[0],z1:e[1],y1:null,t:0,T:1,arc:.35,done:()=>{this.leave();if(then)then();}};playAct(this.h.player(),'getup',1.1);return true;}
   leave(){const f=this.h.player();stopAct(f);this.s=null;this.hop=null;this.h.P.swimY=null;if(this.m>5)this.h.status(`Out of the water. You swam ${Math.round(this.m)} m.`,2600);this.h.save&&this.h.save();}
   lap(){const s=this.s;if(!s||!s.lap)return false;const P=this.h.P,L=s.lap;let k=0,b=1e9;L.forEach((q,i)=>{const d=Math.hypot(q[0]-P.x,q[1]-P.z);if(d<b){b=d;k=i;}});let n=0;const m0=this.m;
     const next=()=>{if(!this.s)return;if(n===L.length){n=0;this.lapN++;this.h.fill({fun:10,energy:-4},'swam');this.h.skill(.15);this.h.status(`Lap ${this.lapN} done, ${Math.round(this.m-m0)} m. Still going: tap anywhere to stop.`,3200);}

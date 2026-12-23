@@ -57,7 +57,7 @@ export const venueItems=()=>VENUES.flatMap(v=>v.own?[]:[{id:v.model,x:v.x,y:v.y|
 // no parked car or tree where one of those stands
 export const venueProps=()=>VENUES.flatMap(v=>v.props||[]);
 // the rectangles above, turned with the building, closed cell by cell (a turned building's bounding box would close half the street)
-export function blockTurned(nav,it){const c=nav.cell/2;for(const [bx,bz,hw,hd] of it.obb)for(let a=-hw;a<=hw+1e-6;a+=c)for(let b=-hd;b<=hd+1e-6;b+=c){const [x,z]=spin(it.x,it.z,it.yaw,bx+a,bz+b);nav.block(x-.01,z-.01,x+.01,z+.01,0);}}
+export function blockTurned(nav,it){for(const [bx,bz,hw,hd] of it.obb){const [x,z]=spin(it.x,it.z,it.yaw,bx,bz);nav.turned(x,z,hw,hd,it.yaw);}}
 // what lights the pavement at its door after dark (main.js LampPools)
 export function venueLights(){return VENUES.flatMap(v=>(v.lights||[[-2.9,11.2,5,7],[2.9,11.2,5,7]]).map(([a,b,r,k])=>{const [x,z]=venueAt(v,a,b);return {x,y:(v.y||0)+.05,z,r,k};}));}
 // is this kerb spot in the way of a building's doors or drive? (world.js: palms and lamps skip it)

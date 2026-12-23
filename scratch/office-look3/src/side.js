@@ -34,7 +34,7 @@ export class Side{
   // ================= PATROL =================
   startPatrol(){const {P,toast}=this.h;if(this.patrol)return;this.patrol={state:'travel',t0:performance.now(),calls:0};this.buddy();
     if(P.mode==='city'&&this.h.area()==='city'){toast('Batman: "Stay close. The scanner is already lit up."',3200);}
-    else{toast('Batman: "Meet me downtown. Empire City."',3000);this.h.travel('city');}}
+    else{toast('Batman: "Meet me downtown. Empire City."',3000);this.h.wayTo('tower');}}
   endPatrol(msg){const p=this.patrol;if(!p)return;this.clearCall();this.patrol=null;if(this.bat)this.bat.visible=false;if(this.hud)this.hud.style.display='none';
     if(msg)this.h.toast(msg,3200);this.h.life.save&&this.h.life.save();}
   buddy(){if(this.bat)return;const f=this.h.makeFigure({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',big:true});
@@ -80,7 +80,7 @@ export class Side{
     if(op.sideEnd){this.h.later(()=>{this.h.closeDialogue();this.endPatrol('Batman: "Good work tonight. Same time tomorrow."');},10);return true;}return false;}
   updatePatrol(dt){const p=this.patrol;if(!p)return;const {P}=this.h,a=this.h.area();
     const inCity=P.mode==='city'&&a==='city';
-    if(p.state==='travel'){if(inCity&&!this.h.busy()){this.newCall();}else if(performance.now()-p.t0>45000)this.endPatrol('Batman: "You never made it downtown. I\'ll handle it."');}
+    if(p.state==='travel'){if(inCity&&!this.h.busy()){this.newCall();}}
     else if(!inCity&&P.mode!=='office'){this.endPatrol('Batman: "You left the city. I\'ll take it from here."');return;}
     else if(p.state==='idle'){p.idleT-=dt;if(p.idleT<=0&&inCity)this.newCall();}
     else if(p.state==='call'&&p.call){const c=p.call;c.left-=dt;c.ring.material.opacity=.55+Math.sin(performance.now()*.008)*.35;
@@ -108,31 +108,39 @@ export class Side{
   // ================= LAB =================
   inLab(){const {P}=this.h;return P.mode==='home'&&P.home==='lab';}
   stephLab(){const pl=this.h.places;return pl&&pl.byId?pl.byId('stephanie_lab'):null;}
-  startLab(){const {P,toast}=this.h;if(this.lab)return;
-    if(!this.inLab()){this.lab={state:'travel',t0:performance.now()};toast('S.T.E.P.H.A.N.I.E.: "Lab coat on. Follow me down."',3000);this.h.travel('lab');return;}
+  startLab(){const {P,toast}=this.h;if(this.lab&&this.lab.state!=='travel')return;
+    // from her house the elevator behind the bookcase takes them down; from anywhere else it's a waypoint to her door, and she waits
+    if(!this.inLab()){this.lab={state:'travel'};const up=P.mode==='home'&&P.home==='mansion';toast(up?'S.T.E.P.H.A.N.I.E.: "Lab coat on. Follow me down."':'S.T.E.P.H.A.N.I.E.: "Meet me at my house. The elevator is behind the bookcase."',3000);if(up)this.h.lift();else this.h.wayTo('lab');return;}
     this.lab={state:'walk'};const s=this.stephLab();if(s&&this.h.walkTo(s.x,s.z,()=>this.chooseExperiment(),1.7)){toast('Heading over to her bench…');}else this.chooseExperiment();}
   chooseExperiment(){const {openDialogue}=this.h,st=this.labState,lvl=labLevel(st.xp);this.lab={state:'choose'};
     const list=experimentsFor(lvl),locked=EXPERIMENTS.filter(e=>e.lvl>lvl);
     const text=`Science level ${lvl}${st.runs?' · '+st.runs+' experiments run':''}. What are we testing today?`+(locked.length?`\n(Level ${locked[0].lvl} unlocks: ${locked[0].name}.)`:'');
     openDialogue({who:'🧪 S.T.E.P.H.A.N.I.E.\'s lab',text,options:[...list.map(e=>({label:`${e.name} · ${e.field}`+(st.done&&st.done[e.id]?' ✓':''),sideExp:e.id})),{label:'Not today',end:true}]},op=>this.labPick(op));}
   labPick(op){const L=this.lab;if(!L)return {text:'',opts:[]};const {P,life}=this.h;
-    if(op.sideExp){const e=EXPERIMENTS.find(x=>x.id===op.sideExp);if(!e)return {text:'',opts:[]};this.lab={state:'run',exp:e,i:0,score:0,log:[]};P.act={emote:'interact'};return this.labStepView();}
-    if(op.sideChoice!=null&&L.state==='run'){const e=L.exp,step=e.steps[L.i],r=labStep(Math.random,labLevel(this.labState.xp),step,op.sideChoice);if(r.ok)L.score++;L.log.push((r.ok?'✓ ':'✗ ')+r.line);this.h.advance(20);L.i++;
+    if(op.sideExp){const e=EXPERIMENTS.find(x=>x.id===op.sideExp);if(!e)return {text:'',opts:[]};this.lab={state:'show',exp:e,i:0,score:0,log:[]};const S=this.h.labScene,L2=this.lab;if(!S){this.lab.state='run';P.act={emote:'interact'};return this.labStepView();}
+      this.h.later(()=>{this.h.closeDialogue();S.begin(e,()=>this.labAsk(L2));},10);return {text:'',opts:[]};}
+    if(op.sideChoice!=null&&L.state==='run'){const e=L.exp,step=e.steps[L.i],r=labStep(Math.random,labLevel(this.labState.xp),step,op.sideChoice);if(r.ok)L.score++;L.log.push((r.ok?'✓ ':'✗ ')+r.line);this.h.advance(20);const at=L.i++;if(this.h.labScene){L.state='show';this.h.later(()=>{this.h.closeDialogue();this.h.labScene.step(at,op.sideChoice,r.ok,()=>L.i<e.steps.length?this.labAsk(L,r.line):this.labDone(L,e,r));},10);return {text:'',opts:[]};}
       if(L.i<e.steps.length)return this.labStepView(r.line);
-      const g=labGrade(L.score),after=labAfter(this.labState,e,g);this.store().lab={xp:after.xp,runs:after.runs,done:after.done,breakthroughs:after.breakthroughs};
+      return this.labEnd(L,e,r);}
+    if(op.sideAgain){const S=this.h.labScene;this.h.later(()=>{this.h.closeDialogue();S&&S.end();this.lab=null;this.chooseExperiment();},10);return {text:'',opts:[]};}
+    return {text:'',opts:[]};}
+  // the next choice, once the last one has been played out at the bench (he may have walked off meanwhile)
+  labAsk(L,prev){if(this.lab!==L)return;L.state='run';const v=this.labStepView(prev);this.h.openDialogue({who:'🧪 '+L.exp.name,text:v.text,options:[...v.opts,{label:'Stop here',end:true}]},op=>this.labPick(op));}
+  // what came of it: seen first, then said
+  labDone(L,e,r){if(this.lab!==L)return;const v=this.labEnd(L,e,r);L.state='show';this.lab=L;this.h.labScene.finish(v.grade,()=>{if(this.lab!==L)return;L.state='done';this.h.openDialogue({who:'🧪 '+e.name,text:v.text,options:v.opts},op=>this.labPick(op));});}
+  labEnd(L,e,r){const {P,life}=this.h;const g=labGrade(L.score),after=labAfter(this.labState,e,g);this.store().lab={xp:after.xp,runs:after.runs,done:after.done,breakthroughs:after.breakthroughs};
       life.fill({fun:g.fun,energy:-8,social:8},g.moodlet);const s=this.stephLab(),rel=life.rel(s?s.id:'stephanie_lab');rel.friend=Math.max(-100,Math.min(100,rel.friend+g.friend));rel.name='S.T.E.P.H.A.N.I.E.';life.save&&life.save();
       this.lab={state:'done'};if(P.act&&P.act.emote==='interact')P.act=null;
       const lvl=labLevel(after.xp);const up=after.levelUp?`\n⭐ Science level ${lvl}!`+(after.unlocked.length?' Unlocked: '+after.unlocked.join(', ')+'.':''):'';
-      return {text:`${r.line}\n\n${g.label} ${g.line}\n+${g.xp} science XP · level ${lvl}${up}`,opts:[{label:'🧪 Another one',sideAgain:true},{label:'Done for now',end:true}]};}
-    if(op.sideAgain){this.h.later(()=>{this.h.closeDialogue();this.lab=null;this.chooseExperiment();},10);return {text:'',opts:[]};}
-    return {text:'',opts:[]};}
+      return {grade:g.k,text:`${r.line}\n\n${g.label} ${g.line}\n+${g.xp} science XP · level ${lvl}${up}`,opts:[{label:'🧪 Another one',sideAgain:true},{label:'Done for now',end:true}]};}
   labStepView(prev){const L=this.lab,e=L.exp,step=e.steps[L.i];
     return {text:(prev?prev+'\n\n':'')+`${e.name} · step ${L.i+1} of ${e.steps.length}\n${step.q}\nS.T.E.P.H.A.N.I.E.: ${step.hint}`,opts:step.opts.map((o,i)=>({label:o,sideChoice:i}))};}
   updateLab(){const L=this.lab;if(!L)return;const {P}=this.h;
-    if(L.state==='travel'){if(this.inLab()&&!this.h.busy()){this.lab=null;this.startLab();}else if(performance.now()-L.t0>45000)this.lab=null;return;}
+    if(L.state==='travel'){if(this.inLab()&&!this.h.busy()){this.lab=null;this.startLab();}return;}
     if(L.state==='walk'){if(!this.inLab()||(!P.path&&!P.onArrive&&!this.h.dlgOpen()))this.lab=null;return;}
+    if(L.state==='show'){if(!this.inLab()){this.h.labScene.end();this.lab=null;}return;}
     // he closed the dialogue or left: the bench is put away, nothing half-done is kept
-    if((L.state==='run'||L.state==='choose'||L.state==='done')&&!this.h.dlgOpen()){if(L.state==='run')this.h.toast('You step away from the bench. The experiment is shelved.');if(P.act&&P.act.emote==='interact')P.act=null;this.lab=null;}}
+    if((L.state==='run'||L.state==='choose'||L.state==='done')&&!this.h.dlgOpen()){if(L.state==='run')this.h.toast('You step away from the bench. The experiment is shelved.');if(P.act&&P.act.emote==='interact')P.act=null;this.lab=null;if(this.h.labScene)this.h.labScene.end();}}
   update(dt){this.updatePatrol(dt);this.updateLab(dt);}
   // the answer a dialogue pick gets when it is one of ours after the first screen (patrol results)
   onPick(op){return this.after(op);}

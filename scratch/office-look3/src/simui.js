@@ -243,7 +243,7 @@ export class SimUI {
       case 'goCrime': this.close(); if (this.goCrime) this.goCrime(+v); return;
       case 'endPatrol': if (this.patrol) this.patrol(null); return this.say(s.endPatrol());
       case 'exp': { const r = s.experiment(v); this.close(); return this.fade('🧪 Working in the lab…', 1800, () => this.say(r)); }
-      case 'toLab': this.close(); if (this.travel) this.travel('lab'); return;
+      case 'toLab': this.close(); if (this.wayTo) this.wayTo('lab'); return;
       case 'buy': { const [kind, withId] = v.split('|'); return this.say(s.buy(kind, withId || null)); }
       case 'car': return this.say(s.buyCar(v));
       case 'drive': this.close(); if (this.drive) this.drive(); return;

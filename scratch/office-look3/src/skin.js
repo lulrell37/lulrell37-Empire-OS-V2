@@ -162,6 +162,10 @@ body:has(#simP[style*="flex"]) #lifePill,body:has(#simP[style*="flex"]) #needs{o
 #dlg .who{position:absolute;top:-15px;left:18px;max-width:calc(100% - 36px);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#1b1405;
  background:linear-gradient(180deg,#f6d36b,#d4a017);box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
 #dlg .txt{font-size:15.5px;line-height:1.5;color:#f3f5f8;margin:0 0 12px;max-height:34vh;overflow:auto;font-weight:450;-webkit-user-select:text;user-select:text}
+/* beside the ring: only what is said. Its buttons are the ring's (main.js dlgPie), kept here out of sight */
+#dlg.ring{left:max(12px,var(--sal));right:auto;transform:none;bottom:auto;top:50%;translate:0 -50%;width:var(--cw,380px);z-index:71}#dlg.ring.tall{left:50%;top:max(70px,calc(var(--sat) + 62px));translate:-50% 0}
+#dlg.ring{animation:none}#dlg.ring .txt{margin:0;max-height:min(56vh,420px)}#dlg.ring.tall .txt{max-height:26vh}#dlg.ring .opts{position:absolute;left:0;bottom:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+#dlg.one{cursor:pointer}#dlg.one .opts{justify-content:flex-end}#dlg.one .opts button{min-height:34px;padding:5px 14px;border-radius:999px}
 #dlg .opts{display:flex;flex-wrap:wrap;gap:8px;max-height:40vh;overflow:auto}
 #dlg .opts button{min-height:44px;padding:9px 16px;border-radius:13px;font-size:13.5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
 @media (hover:hover){#dlg .opts button:hover{border-color:rgba(242,201,76,.6);background:rgba(242,201,76,.1)}}
@@ -254,15 +258,17 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 #sideWrap,body #sideWrap{flex-direction:column!important;align-items:center!important}
 /* owner, 2026-12-22: "everything looks crowded": on a phone held sideways (a short screen) the whole HUD is drawn smaller, so the
    game gets the room. Same layout, same buttons; zoom keeps taps where they're drawn. */
-#top,#lifePill,#needs{transform-origin:top left}#sideWrap{transform-origin:top right}#hhbar,#toast,#queue{transform-origin:bottom left}
+body.atbench :is(#top,#lifePill,#needs,#menu,#queue,#hhbar){opacity:0;pointer-events:none;transition:opacity .4s}#top,#lifePill,#needs{transform-origin:top left}#sideWrap{transform-origin:top right}#hhbar,#toast,#queue{transform-origin:bottom left}
 #top{width:calc((100vw - 20px) / var(--hs,1))}
-@media (max-height:500px){:root{--hs:.78}}
-@media (max-height:380px){:root{--hs:.7}}
+/* owner, 2026-12-23: "lets size the things onscreen back up… on mine they are really small now": full size again, a touch smaller only on a very short screen */
+@media (max-height:350px){:root{--hs:.88}}
 #top,#lifePill,#needs,#sideWrap,#hhbar,#queue{scale:var(--hs,1)}
 #side,body #side{display:flex!important;flex-direction:column;grid-template-columns:none;border-radius:20px;padding:2px}
-#side button,#levels button{width:38px;height:38px}
+#side button,#levels button{width:44px;height:42px}
 #side #zOut{margin-bottom:3px}#side #rL{margin-top:3px}
-@media (max-height:620px){#sideWrap{gap:6px}#side button,#levels button{width:34px;height:32px}#side #zOut{margin-bottom:2px}#side #rL{margin-top:2px}}
+@media (max-height:620px){#sideWrap{gap:6px}#side button,#levels button{width:42px;height:36px}#side #zOut{margin-bottom:2px}#side #rL{margin-top:2px}}
+/* a phone on its side: the floors sit beside the camera column (indoors, where the mini map isn't); outdoors there is only one level */
+@media (max-height:500px){#sideWrap{gap:5px;top:calc(max(8px,var(--sat)) + 60px)!important}#side button{height:33px}#levels{position:absolute!important;right:54px;top:0}#levels.one{display:none}}
 `;
 
 const el = document.createElement('style'); el.id = 'empire-skin'; el.textContent = CSS;

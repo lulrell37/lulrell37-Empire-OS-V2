@@ -136,11 +136,14 @@ export class Traffic{
   // a free kerbside parking spot near (x, z), in a street's parking lane (owner, 2026-12-22: his car was left in the only driving lane
   // of Flagler Street, traffic went round it, and the bus pulling back in was right in front of him when he drove off). Nearest first;
   // free(x,z,yaw) is the caller's own fit test (his car against walls); never on another parked car or a kept-clear door.
-  kerbSpot(x,z,r=18,free=null,len=4.6){let best=null,bd=r;
+  // room: nobody parked within a car length and a half of it, so he can pull straight out (2026-12-23: "my car still breaks when i get in
+  // it": he was put bumper to bumper behind a parked car and the first touch of the gas was a crash). Tight only when there is nothing else.
+  kerbSpot(x,z,r=18,free=null,len=4.6){return this.kerbSpot1(x,z,Math.max(r,40),free,len,true)||this.kerbSpot1(x,z,r,free,len,false);}
+  kerbSpot1(x,z,r,free,len,room){let best=null,bd=r;
     for(const e of this.edges){if(!(e.t.park>0))continue;const bb=e.bb2||(e.bb2=bbox(e.line.p));if(x<bb[0]-r-8||x>bb[2]+r+8||z<bb[1]-r-8||z>bb[3]+r+8)continue;
       const off=e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2;
       for(const side of [1,-1])for(let s=e.s0+6;s<=e.s1-6;s+=1){const p=this.pose(e,side,s,off),d=Math.hypot(p.x-x,p.z-z);if(d>=bd)continue;
-        if(this.parked.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<len+.8)||this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<(q.len||4.6)/2+len/2+.5))continue;
+        if(this.parked.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<(room?10.5:len+.8))||this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<(q.len||4.6)/2+len/2+.5))continue;
         if(this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+len/2+.6))continue;if(free&&!free(p.x,p.z,p.yaw))continue;bd=d;best={x:p.x,z:p.z,yaw:p.yaw};}}
     return best;}
   // is (x, z) in a driving lane (not the parking lane, not off the road)?
@@ -150,7 +153,7 @@ export class Traffic{
     for(const e of this.nearEdges(this.radius)){if(!(e.t.park>0))continue;keep.add(e.id);if(this.parkedOn.has(e.id))continue;const list=[];
       for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>(e.quiet?.14:.5))continue;   // suburb families park in their drives
         const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police'||t.kind==='bike')continue;   // a motorbike's model has its rider on it: it rides, it never stands parked
-        const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if(!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
+        const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if((this.his||[]).some(h=>Math.hypot(h[0]-p.x,h[1]-p.z)<11)||!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
         list.push({id:`p${e.id}.${side}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw,paint:hash(`pc${e.id}|${side}|${i}`),parked:true,brake:false});}
       this.parkedOn.set(e.id,list);}
     // car parks: about half full, the same cars in the same bays each time (this.lots: [{id,spots:[{x,z,yaw}],cx,cz}])

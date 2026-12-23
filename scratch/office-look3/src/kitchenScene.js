@@ -43,7 +43,7 @@ export class KitchenScene {
   put(key, x, y, z, yaw = 0) {
     const h = { key, o: null, x, y, z, yaw, gone: false, remove: () => this.remove(h), move: (nx, ny, nz, nyaw) => { h.x = nx; h.y = ny; h.z = nz; if (nyaw != null) h.yaw = nyaw; if (h.o) { h.o.position.set(nx, ny, nz); h.o.rotation.y = h.yaw; } } };
     this.items.add(h);
-    h.ready = instance(key, { origin: /^kw_(skillet|saucepan|pan_)/.test(key) }).then((o) => { if (!o || h.gone) return null; o.position.set(h.x, h.y, h.z); o.rotation.y = h.yaw; o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.material = Array.isArray(m.material) ? m.material.map(solid) : solid(m.material); } }); this.scene.add(o); h.o = o; return o; });
+    h.ready = instance(key, { origin: /^(kw_(skillet|saucepan|pan_)|lw_(burner|glovebox|sequencer|ray|bot$|bot_))/.test(key) }).then((o) => { if (!o || h.gone) return null; o.position.set(h.x, h.y, h.z); o.rotation.y = h.yaw; o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.material = Array.isArray(m.material) ? m.material.map(solid) : solid(m.material); } }); this.scene.add(o); h.o = o; return o; });
     return h;
   }
   remove(h) { if (!h || h.gone) return; h.gone = true; this.items.delete(h); for (const [f, c] of this.carried) if (c === h) this.carried.delete(f); if (h.o) h.o.removeFromParent(); }

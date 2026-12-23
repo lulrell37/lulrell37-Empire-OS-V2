@@ -10,7 +10,7 @@ import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';import {Health,c
 import {loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS,loadGLB,fixPos} from './rigged.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim,AVATARS} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
-import {labelSprite,CUT,setLots} from './textures.js';
+import {labelSprite,CUT,setLots,setWallMap} from './textures.js';
 import {buildPlaces,PLACE_PERSONAS,LY} from './places.js';
 import {CallBack} from './callback.js';import {Api} from './api.js';import {Life,PLAYABLE} from './life.js';import {socialOptions,doSocial,relBars,runSocial,socialGroups} from './social.js';import {Pie} from './pie.js';import {play as playAct,stop as stopAct} from './anim.js';import {startGesture,gesturePose,gestureLive,SELF_ACTS,clock} from './gestures.js';
 import {calendarOn} from './seasons.js';
@@ -21,10 +21,10 @@ import * as stream from './stream.js';import {startKtx} from './ktx.js';import {
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,tablet,tabletHold,holdTablet} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
-import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU} from './areas.js';
-import {WorldMap} from './worldMap.js';import * as PLAN from './worldPlan.js';
+import {AREAS,AREA_IDS,areaAt,areaOfPos,AreaSplit,BORDERS,EXITS,HOME_AREA,freeGPU,outward} from './areas.js';
+import {WorldMap} from './worldMap.js';import {AreaMap} from './areaMap.js';import {MiniMap} from './miniMap.js';import * as PLAN from './worldPlan.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
-import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights,venueProps} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
+import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {LabScene} from './labScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights,venueProps} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {STAGES,lookSpec} from './sim.js';
 import * as DEG from './degrees.js';
 import {VEH_GLB} from './vehicleCatalog.js';
@@ -39,7 +39,7 @@ import {Marina} from './marina.js';
 import {NeonKit} from './neon.js';
 import {Bridges} from './bridges.js';
 import {honk,crunch,knockSound,ballSound,golfSound,tennisSound} from './horns.js';import {doomSound} from './horns.js';import {DoomPlay} from './doomPlay.js';import {TennisPlay,PRO} from './tennisPlay.js';import {GolfPlay} from './golfPlay.js';import {clubStalls} from './club.js';import {Horizon} from './horizon.js';import {gothamLights} from './gothamPlan.js';import {beachStalls,beachLights,beachSwim} from './beachPlan.js';import {tickOcean,liveWave} from './ocean.js';import {oceanY} from './oceanSim.js';import {PortMoves,portFlood} from './portMoves.js';import {portLights,stalls as portStalls} from './portPlan.js';import {HOLES as GOLF,RANGE as GRANGE,CLUB} from './clubPlan.js';import {PortAct} from './portAct.js';import {lakeLights,lakeStalls,lakeSwim,holdDock,PIER as LAKE_PIER,lakeSpin,BOATHOUSE} from './lakePlan.js';import {LakePlay} from './lakePlay.js';import {BeachPlay} from './beachPlay.js';import {Staff} from './staff.js';import {fortLights,stalls as fortStalls} from './fortPlan.js';import {legOn,hipsOf} from './contact.js';import {lakeSound,fortSound,beachSound} from './horns.js';import {FortPlay} from './fortPlay.js';import * as FortSim from './fortSim.js';import {Meeting} from './meeting.js';
-import {Crash,whiplash} from './crashCore.js';
+import {Crash,whiplash} from './crashCore.js';import {Riders,OFF_V} from './riders.js';import {CAR_BOX} from './driveCore.js';
 import {Wrecks} from './wrecks.js';
 import {CamClear,TwoFingers} from './camClear.js';
 import {SimPeople} from './simBody.js';import {SimCreator} from './simCreator.js';import {newId as newSimId,blankSpec} from './simSpec.js';
@@ -149,7 +149,7 @@ if(residents)for(const r of residents.list)if(r.fig)r.fig.userData.areaShared=tr
 for(const b of BORDERS)world.nav.block(b[0],b[1],b[2],b[3],0);
 // anyone who started on a border wall steps off it onto their own side (else they'd stand there for good)
 for(const p of [...crowd.list,...(residents?residents.list:[])])if(!world.nav.at(p.x,p.z)){const n=world.nav.nearest(p.x,p.z,20);if(n){p.x=n[0];p.z=n[1];p.sx=n[0];p.sz=n[1];p.path=null;}}
-knock=makeKnock();const split=new AreaSplit(),_t0=performance.now();split.split(worldG);split.split(lifeG);split.split(amen.groups.city);merge.watchLoose(...OFFICE_ROOTS,...Object.values(amen.groups).filter(o=>o&&o.isObject3D),lifeG,...places.groups3d);
+knock=makeKnock();const split=new AreaSplit(),_t0=performance.now();split.split(worldG);split.split(lifeG);split.split(amen.groups.city);const areaMaps=new AreaMap({areas:AREAS,nav:world.nav,plan:PLAN});areaMaps.collect([worldG]);merge.watchLoose(...OFFICE_ROOTS,...Object.values(amen.groups).filter(o=>o&&o.isObject3D),lifeG,...places.groups3d);
 split.wrap(new THREE.Group(),'city');{const w=split.wraps[0];{const gf=new THREE.Group();gf.name='garage-front';w.add(gf);const gy=groundY(GARAGE.door[0]+.5,GARAGE.door[1]);placeProp(gf,'gDoor',GARAGE.door[0]+.1,gy,GARAGE.door[1],Math.PI/2);placeProp(gf,'gPortal',GARAGE.door[0]+.276,gy,GARAGE.door[1],Math.PI/2);
   for(const dz of[-2.75,2.75])placeProp(gf,'gBollard',GARAGE.door[0]+1.05,gy,GARAGE.door[1]+dz,0);
   // the apron: a sealed concrete pad from the door to the kerb with a yellow edge line each side (flat paint on the pavement)
@@ -316,9 +316,9 @@ const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:7,max:150,sx:25,sy:1,sz:
 // the estates' buildings too (chapel, Wayne Manor, the mansion, the keep), roofs included: the camera keeps clear of them
 const camClear=new CamClear();let camLots=null;const CAM_LOTS=()=>camLots&&camLots.n===world.lots.length?camLots:(camLots=[...world.lots,...PLACE_LOTS],camLots.n=world.lots.length,camLots);
 // every zoom goes through here. Held in by a building, zooming in starts from where the camera really is, not from where it would like to be
-function zoomBy(f){const at=f<1&&cam.shown!=null&&cam.shown<cam.dist-.3?cam.shown:cam.dist;if(at!==cam.dist)cam.zd=at;cam.dist=clamp(at*f,cam.min,cam.max);camClear.release();}
+function zoomBy(f){const at=f<1&&cam.shown!=null&&cam.shown<cam.dist-.3?cam.shown:cam.dist;if(at!==cam.dist)cam.zd=at;cam.dist=clamp(at*f,cam.min,P.mode==='city'&&!(drive&&drive.driving)?620:cam.max);camClear.release();}
 function placeCamera(dt,snap){if(window.__shotCam){const c=window.__shotCam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5]);return;}   // pictures only (photo scripts)
-if(fights()&&fights().eye(dt))return;
+if(fights()&&fights().eye(dt))return;if(labScene.on&&labScene.eye(dt)){CUT.uOn.value=0;CUT.uWall.value=0;return;}
 const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
   // zoom eases to cam.dist instead of jumping a step per wheel notch (owner, 2026-12-13: "zoom… kind of buggy going in and out")
   cam.zd=snap||cam.zd==null?cam.dist:cam.zd+(cam.dist-cam.zd)*(1-Math.exp(-12*dt));
@@ -333,10 +333,11 @@ const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.s
   { const suf=wallsNow(dt,inside?places.zone('city',P.x,P.z):null).lift;if(suf!==cam.hiOff){cam.hiOff=suf;scene.traverse(o=>{if(o.isMesh&&/^place-.*_h[ivc]$/.test(o.name))o.visible=!suf||!o.name.endsWith(suf);});}}
   // camClear.js: smooth all the way round, and turning never moves it back out by itself
   if(P.mode==='city'&&!inside){const ox=cam.tx-(cam.px0??cam.tx),oz=cam.tz-(cam.pz0??cam.tz),mv=P.moving||!!(drive&&drive.driving&&drive.car&&Math.abs(drive.car.v)>.5)||ox*ox+oz*oz>1e-6;cam.px0=cam.tx;cam.pz0=cam.tz;
-    const gone=wallsW.dropped,r=camClear.step(dt,gone.length?CAM_LOTS().filter(l=>!gone.some(g=>g===l||(g.x0===l.x0&&g.z0===l.z0))):CAM_LOTS(),cam.sx,cam.sy,cam.sz,cam.yaw,pitch,dist,{snap,moving:mv});cam.shown=r.dist;if(r.dist<dist-.001||r.pitch>pitch+.001){dist=r.dist;pitch=r.pitch;calc();}}else{camClear.reset();cam.shown=null;}
-  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=(P.mode==='home'&&!home.cutaway)||(P.mode==='city'&&!inside)?0:1;setLots(wallsW,WALLS?WALLS.mode:1);if(P.mode==='home'&&home.view)home.view(camera.position.y);
+    const gone=wallsW.dropped,r=camClear.step(dt,gone.length?CAM_LOTS().filter(l=>!gone.some(g=>g===l||(g.x0===l.x0&&g.z0===l.z0))):CAM_LOTS(),cam.sx,cam.sy,cam.sz,cam.yaw,pitch,dist,{snap,moving:mv,low:!!(drive&&drive.driving)});cam.shown=r.dist;if(r.dist<dist-.001||r.pitch>pitch+.001){dist=r.dist;pitch=r.pitch;calc();}}else{camClear.reset();cam.shown=null;}
+  if(typeof drive!=='undefined'&&drive.hoodCam&&P.mode==='city'){const c=drive.car,s=Math.sin(c.yaw),q=Math.cos(c.yaw),y=groundY(c.x,c.z)+1.24;camera.position.set(c.x+s*.42,y,c.z+q*.42);camera.lookAt(c.x+s*.42-Math.sin(cam.yaw)*10,y+.1-Math.sin(cam.pitch)*10,c.z+q*.42-Math.cos(cam.yaw)*10);return;}
+  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9),cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=(P.mode==='home'&&!home.cutaway)||(P.mode==='city'&&!inside)?0:1;setLots(wallsW,WALLS?WALLS.mode:1,camera.position);setWallMap(P.mode==='home'&&home.wallMap?home.wallMap():P.mode==='office'&&office.wallMap?office.wallMap():null,P.mode==='home'?home.ox:0,P.mode==='home'?home.oz:0);if(P.mode==='home'&&home.view)home.view(camera.position.y);
   // inside a home the walls follow the walls button (Sims up / cutaway / down) and nothing else is dithered away
-  if(P.mode==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=WALLS?WALLS.mode:1;CUT.uFloor.value=viewY();const kb=home.keepBoxes?home.keepBoxes():[];
+  if(P.mode==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=labScene.on?0:WALLS?WALLS.mode:1;CUT.uFloor.value=viewY();const kb=home.keepBoxes?home.keepBoxes():[];
     CUT.uKeep.value.forEach((v,i)=>{const b=kb[i];if(b)v.set(b[0],b[1],b[2],b[3]);else v.set(0,0,0,0);});}else{const m=WALLS?WALLS.mode:1;CUT.uWall.value=P.mode==='city'&&!inside&&m<2?0:m;CUT.uFloor.value=baseY();CUT.uKeep.value.forEach(v=>v.set(0,0,0,0));}}
 // at someone's front door: low and close behind him; null = back to how he had it
 let doorCam=null;function doorView(d){if(d){if(!doorCam)doorCam={pitch:cam.pitch,dist:cam.dist};cam.loose=false;cam.yaw=d.out>0?.35:Math.PI+.35;cam.pitch=.3;cam.dist=9;camClear.reset();}else if(doorCam){cam.pitch=doorCam.pitch;cam.dist=doorCam.dist;doorCam=null;}}
@@ -432,7 +433,7 @@ function stephAct(it,key){if(busy)return;if(key==='stback'){busy=true;fadeTo(1,3
   if(key==='stcase'){const S=homes.mansion.secret;P.yaw=Math.atan2(it.x-P.x,it.z-P.z);return openDialogue({who:'The bookcase',text:S.open?'It stands open. Behind it, a glass elevator.':'Robotics, genetics, three on puppies. One red book has no title, and no dust on it.',options:[...(S.open?[]:[{label:'📕 Pull the red book',k:'pull'}]),{label:'📖 Take one to read',k:'read'},{label:'Leave it',end:true}]},op=>{closeDialogue();
       if(op.k==='pull'){playAct(player,'use',1.2);later(()=>{S.toggle(true);status('Something clicks. The whole bookcase swings out.',3200);},900);}else if(op.k==='read')useFixture({...it,use:'mlread'},'mlread');return{text:'',opts:[]};});}
   if(key==='stcore')return openDialogue({who:'The core',text:'It hums through the floor. There is one pink button, and a note taped under it: "Do not. —S."',options:[{label:'🩷 Press it',k:'press'},{label:'Step away',end:true}]},op=>{if(op.k!=='press')return{text:''};playAct(player,'use',1);homes.lab.party=12;life.fill({fun:16},'happy');return{text:'Every light in the lab goes pink. Somewhere behind you: "I left a NOTE."',opts:[{label:'Worth it',end:true}]};});}
-function swimPie(px,py){pie.onClose=null;pie.show({x:px,y:py,title:swim.s&&swim.s.id==='lake'?'In the lake':'In the pool',items:[{key:'lap',label:swim.s&&swim.s.lapLabel||'🏊 Swim laps'},{key:'dive',label:'🤿 Dive under'},{key:'rest',label:'🌊 Stay here and tread water'},{key:'out',label:'🪜 Get out'}]},op=>{
+function swimPie(px,py){pie.onClose=null;pie.show({x:px,y:py,title:{lake:'In the lake',ocean:'In the ocean'}[swim.s&&swim.s.id]||'In the pool',items:[{key:'lap',label:swim.s&&swim.s.lapLabel||'🏊 Swim laps'},{key:'dive',label:'🤿 Dive under'},{key:'rest',label:'🌊 Stay here and tread water'},{key:'out',label:'🪜 Get out'}]},op=>{
   if(op.key==='lap')swim.lap();else if(op.key==='dive')swim.dive();else if(op.key==='rest'){P.path=null;P.onArrive=null;}else swim.out(P.x,P.z,()=>{});});}
 function swimTap(px,py){const s=swim.s,h=planeHit(px,py,s.water);if(!h||swim.hop)return;if(Math.hypot(h.x-P.x,h.z-P.z)<1.1)return swimPie(px,py);P.path=null;P.onArrive=null;
   if(s.wet(h.x,h.z)){if(swim.to(h.x,h.z))ring.position.set(h.x,s.water+.05,h.z),ring.material.opacity=1,ring.scale.setScalar(1);}else swim.out(h.x,h.z);}
@@ -461,11 +462,11 @@ function healthStep(dt){
   if(!(city&&drive.driving))people.push({p:P,kind:'player',r:.42});
   if(city){for(const n of crowd.list)if(Math.abs(n.x-cx)<150&&Math.abs(n.z-cz)<150&&areaAt(n.x,n.z)===area)people.push({p:n,kind:'npc',r:.38});
     if(residents)for(const r of residents.list)if(r.fig&&Math.abs(r.x-cx)<150&&Math.abs(r.z-cz)<150)people.push({p:r,kind:'resident',r:.4});
-    for(const c of T.cars)if(c.v>.8)list.push({id:c.id,x:c.x,z:c.z,yaw:c.yaw,v:c.v,len:c.len||4.6,wid:c.kind==='bus'?2.5:c.kind==='bike'?.9:1.9,ref:c});
-    if(drive.driving&&drive.car){const c=drive.car,v=Math.abs(c.v||0);list.push({id:'his',x:c.x,z:c.z,yaw:(c.v||0)<0?c.yaw+Math.PI:c.yaw,v,len:4.2,wid:1.8});}}
-  health.step(dt,list,people);
+    for(const c of T.cars)if(c.v>.8)list.push({id:c.id,x:c.x,z:c.z,yaw:c.yaw,v:c.v,...(s=>({len:s.hl*2,wid:s.hw*2}))(cars.size(c)),ref:c});
+    if(drive.driving&&drive.car){const c=drive.car,v=Math.abs(c.v||0);list.push({id:'his',x:c.x,z:c.z,yaw:(c.v||0)<0?c.yaw+Math.PI:c.yaw,v,len:CAR_BOX.hl*2,wid:CAR_BOX.hw*2});}}
+  if(city)people.push(...riders.people());health.step(dt,list,people);
   if(life.me)life.me.hp=P.hp;
-  for(const e of health.events.splice(0)){const p=e.p,k=e.who.kind,fig=k==='player'?player:k==='resident'?p.fig:(Math.hypot(p.x-cx,p.z-cz)<45?victimFig(p):null);
+  for(const e of health.events.splice(0)){if(riders.event(e))continue;const p=e.p,k=e.who.kind,fig=k==='player'?player:k==='resident'?p.fig:(Math.hypot(p.x-cx,p.z-cz)<45?victimFig(p):null);
     if(e.car&&e.car.ref)e.car.ref.hitStop=Math.max(e.car.ref.hitStop||0,6+Math.random()*4);
     if(e.kind==='knocked'||e.kind==='runover'){if(fig){playAct(fig,'knockback',.7);later(()=>{if(p.downT>0)playAct(fig,'lie',60);},650);}
       if(k==='player'){dropTrip();life.addMoodlet(e.kind==='runover'?'runover':'hitbycar');toast(`${HURT_SAY[e.kind]}! −${e.dmg} health${P.ko?' — you\'re out.':''}`,3500,{title:'Ouch'});}}
@@ -477,20 +478,23 @@ function healthStep(dt){
   for(const [p,v] of victims){v.fig.position.set(p.x,groundY(p.x,p.z),p.z);v.fig.rotation.y=p.yaw;if(P.mode!=='city')dropVictim(p);}}
 // ---- crashes (crashCore.js; owner, 2026-12-19: "cars need to be able to collide and take damage"): his car, driven or parked, against
 // the traffic and the parked cars, and whatever they are knocked into; sparks, glass, smoke and dents (wrecks.js); the bill is in the car's menu
-let tidyT=1;const crash=new Crash({size:c=>cars.size(c),free:(x,z)=>world.nav.at(x,z)&&!places.zone('city',x,z)});
+let tidyT=1;const crash=new Crash({size:c=>cars.size(c),free:(x,z)=>world.nav.free(x,z)&&!places.zone('city',x,z)});
 const wrecks=new Wrecks({scene,groundY,catalog:VEH_GLB,parts:t=>cars.nearParts(t),pal:c=>cars.pal(c),warm:l=>warmObjs(l,4000,true)});cars.wrecks=wrecks;
+const riders=new Riders({scene,groundY,makeFigure,health,parts:t=>cars.nearParts(t),sim:()=>cars.sim});
 function crashStep(dt){const T=cars.sim,hb=drive.body();const at=hb&&[hb.o.x,hb.o.z,hb.o.yaw];crash.step(dt,hb,T.cars,T.parked);if(hb&&(at[0]!==hb.o.x||at[1]!==hb.o.z||at[2]!==hb.o.yaw))drive.place();const cx=camera.position.x,cz=camera.position.z;
   for(const e of crash.events.splice(0)){crunch(Math.hypot(e.x-cx,e.z-cz),e.v);wrecks.burst(e.x,groundY(e.x,e.z)+.6,e.z,e.v);
+    // a motorbike that was hit hard: down it goes, and the rider off it
+    if(e.b)for(const [o,s,q] of [[e.a,-1,e.b],[e.b,1,e.a]])if(o.kind==='bike'&&!o.down&&e.v>OFF_V)riders.off(o,e.n[0]*s*e.v,e.n[1]*s*e.v,e.v,q===e.his&&hb.driving?'his':q.id);
     if(!e.his)continue;const who=hb.driving?drive.owner||drive.who:drive.who,d=e.his.dmg;drive.setDamage(d,who);if(!hb.driving){if(play&&play.sim)play.sim.save();continue;}
     drive.path=null;const hp=Math.round(d.hp),hurt=whiplash(e.dv);let say=`${e.kind==='wall'?'You hit something':'Crash'}! Your car is at ${hp}%.`;
     if(hurt&&life.me){health.hurt(P,Math.min(hurt,Math.max(0,(P.hp||100)-5)));life.me.hp=P.hp;life.addMoodlet('sore');say+=` −${hurt} health.`;}
     if(hp<60)say+=' It runs rough now: get out and tap it to repair it.';if(e.v>3)toast(say,3200,{title:'Your car'});}
-  const near=[];if(hb)near.push({x:hb.o.x,z:hb.o.z,yaw:hb.o.yaw,hl:hb.hl,dmg:hb.o.dmg});for(const c of cars.cars)if(c.dmg&&c.dmg.hp<45&&Math.hypot(c.x-cx,c.z-cz)<90)near.push({x:c.x,z:c.z,yaw:c.yaw,hl:cars.size(c).hl,dmg:c.dmg});wrecks.effects(dt,near);return hb;}
+  riders.step(dt,cx,cz);const near=[];if(hb)near.push({x:hb.o.x,z:hb.o.z,yaw:hb.o.yaw,hl:hb.hl,dmg:hb.o.dmg});for(const c of cars.cars)if(c.dmg&&c.dmg.hp<45&&Math.hypot(c.x-cx,c.z-cz)<90)near.push({x:c.x,z:c.z,yaw:c.yaw,hl:cars.size(c).hl,dmg:c.dmg});wrecks.effects(dt,near);return hb;}
 function updatePlayer(dt){let moving=false;if(P.downT>0||P.fly||P.gone>0)dropTrip();   /* knocked down (health.js) */if(P.climb){if(P.climbY==null)P.climbY=P.climb.pts[0][2];climbStep(dt);if(P.climb){player.position.set(P.x,P.climbY,P.z);player.rotation.y=P.yaw;P.y=P.climbY;P.moving=true;player.userData.setPose({moving:true,speed:3.2},dt);return;}}
   if(swim.on&&swim.update(dt))return;if(lake&&lake.on&&lake.update(dt))return;if(fort&&fort.on&&fort.update(dt))return;if(beach&&beach.on&&beach.update(dt))return;if(doomP&&doomP.on&&doomP.update(dt))return;if(fights()&&fights().update(dt))return;
   if(P.path&&P.path.length){const t=P.path[0],dx=t[0]-P.x,dz=t[1]-P.z,d=Math.hypot(dx,dz);const run=P.path.length>2||d>14;const sp=P.speed*(run?1.45:1);
     const look=P.mode==='city'&&cars.sim&&d>=.25&&carComing(P.x,P.z,P.x+dx/d*1.4,P.z+dz/d*1.4,cars.sim.cars);   // wait at the kerb for a car (health.js)
-    if(look&&(P.kerbT=(P.kerbT||0)+dt)<12){P.yaw=Math.atan2(dx,dz);}else{if(!look)P.kerbT=0;
+    if(look&&(P.kerbT=(P.kerbT||0)+dt)<3){P.yaw=Math.atan2(dx,dz);}else{if(!look)P.kerbT=0;
     if(d<.25){P.path.shift();if(!P.path.length){const f=P.onArrive;P.onArrive=null;P.path=null;if(f)f();}}else{const s=Math.min(sp*dt,d);P.x+=dx/d*s;P.z+=dz/d*s;let ty=Math.atan2(dx,dz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);moving=true;P.run=run;}}}
   if(!moving&&P.padMove&&P.padMove.t>0){moving=true;P.run=P.padMove.run;P.padMove.t-=dt;}
   if(area==='lakeside'&&P.mode==='city'&&P.swimY==null)holdDock(P);P.moving=moving;P.y=baseY();
@@ -766,18 +770,26 @@ function dishTap(it){const m=it.k==='dish'?cook.dishMenu(it):{title:'Dirty plate
 // carrying with both hands: the carry walk while he moves, arms out while he stands (kitchenScene puts the hands on it)
 function carryPose(moving){const h=kscene.holding(player);const want=h&&h.hands==='both'?(moving?'carry':'holdout'):null,cur=player.userData.act;
   if(want){if(!cur||cur.key!==want)playAct(player,want,9999);}else if(cur&&(cur.key==='carry'||cur.key==='holdout'))stopAct(player);}
-// the queue, bottom left (like The Sims): what he's doing first, then what's lined up; a tap cancels that one
+// what he's going to do, bottom left (like The Sims; owner, 2026-12-23: "go up instead of to the side… give it something around it"): a framed
+// panel that grows upward. At the bottom, in gold, what he's doing now; above it, in order, what's lined up. A tap on one cancels it
 const qEl=document.createElement('div');qEl.id='queue';document.body.appendChild(qEl);
-{const st=document.createElement('style');st.textContent=`#queue{position:fixed;left:max(10px,var(--sal,0px));bottom:calc(max(10px,var(--sab,0px)) + 58px);display:flex;gap:6px;z-index:30;pointer-events:none}
-#queue .q{pointer-events:auto;position:relative;width:44px;height:44px;border-radius:12px;background:rgba(14,18,27,.82);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.45)}
-#queue .q.run{width:54px;height:54px;font-size:27px;border:2px solid #f2c94c}
+{const st=document.createElement('style');st.textContent=`#queue{position:fixed;left:max(10px,var(--sal,0px));bottom:calc(max(10px,var(--sab,0px)) + 58px);display:flex;flex-direction:column-reverse;gap:4px;z-index:30;pointer-events:none;width:206px;box-sizing:border-box;padding:6px;border-radius:18px;
+ background:linear-gradient(180deg,rgba(20,25,37,.9),rgba(9,12,19,.93));border:1px solid rgba(242,201,76,.42);box-shadow:0 12px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#queue:empty{display:none}
+#queue .q{pointer-events:auto;position:relative;display:flex;align-items:center;gap:9px;min-height:40px;padding:3px 30px 3px 4px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);color:#dfe6ef;font:600 12.5px/1.2 system-ui,sans-serif;cursor:pointer;animation:qin .2s ease-out}
+#queue .q i{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:19px;background:rgba(0,0,0,.35)}
+#queue .q span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#queue .q.run{min-height:52px;color:#fff;font-weight:800;background:linear-gradient(90deg,rgba(242,201,76,.26),rgba(242,201,76,.07));border-color:#f2c94c}#queue .q.run i{width:44px;height:44px;font-size:25px;border-radius:12px;box-shadow:0 0 0 1.5px #f2c94c}
+#queue .q small{display:block;font:700 9.5px/1 system-ui;letter-spacing:.08em;color:#f2c94c;margin-bottom:3px}
 #queue .q.stopping{opacity:.45}
-#queue .q::after{content:'✕';position:absolute;top:-6px;right:-6px;width:17px;height:17px;border-radius:50%;background:#c0392b;color:#fff;font:700 10px/17px system-ui;text-align:center;opacity:0;transition:opacity .15s}
-#queue .q:hover::after{opacity:1}
-#queue .q small{position:absolute;bottom:-15px;left:0;font:600 9.5px/1 system-ui;color:#eef;white-space:nowrap;text-shadow:0 1px 2px #000}`;document.head.appendChild(st);}
-function drawQueue(){const L=doer.list();qEl.textContent='';for(const j of L){const b=document.createElement('div');b.className='q'+(j.running?' run':'')+(j.stopping?' stopping':'');b.textContent=j.icon||'•';b.title=j.label+' — tap to cancel';
-    if(j.running){const sm=document.createElement('small');sm.textContent=j.key==='tv'&&doer.cur&&doer.cur.watching?(()=>{const c=tvs.channelOf(doer.cur.watching);return c==='game'?'Video games':'TV: '+((CHANNELS.find(q=>q.id===c)||{}).name||'');})():j.label;b.appendChild(sm);}
-    b.addEventListener('pointerdown',e=>{e.stopPropagation();doer.cancel(j.id);});qEl.appendChild(b);}}
+#queue .q::after{content:'✕';position:absolute;right:8px;top:50%;margin-top:-9px;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font:700 10px/18px system-ui;text-align:center}
+@media (hover:hover){#queue .q:hover::after{background:#c0392b}}
+@keyframes qin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (max-height:500px){#queue{width:182px}#queue .q{min-height:34px}#queue .q i{width:28px;height:28px;font-size:16px}#queue .q.run{min-height:44px}#queue .q.run i{width:36px;height:36px;font-size:20px}}`;document.head.appendChild(st);}
+function drawQueue(){const L=doer.list(),room=innerHeight<500?3:6;qEl.textContent='';L.forEach((j,n)=>{if(n>room)return;const b=document.createElement('div');b.className='q'+(j.running?' run':'')+(j.stopping?' stopping':'');b.title=j.label+' — tap to cancel';
+    const ic=document.createElement('i'),tx=document.createElement('span');ic.textContent=j.icon||'•';tx.textContent=j.running&&j.key==='tv'&&doer.cur&&doer.cur.watching?(()=>{const c=tvs.channelOf(doer.cur.watching);return c==='game'?'Video games':'TV: '+((CHANNELS.find(q=>q.id===c)||{}).name||'');})():j.label;
+    if(j.running){const sm=document.createElement('small');sm.textContent=j.stopping?'STOPPING':'NOW';tx.prepend(sm);}if(n===room&&L.length>room+1){tx.textContent=`${L.length-room} more lined up`;ic.textContent='…';}
+    b.append(ic,tx);b.addEventListener('pointerdown',e=>{e.stopPropagation();doer.cancel(j.id);});qEl.appendChild(b);});}
 // the couch that faces a TV, and its free seat
 function couchSpots(){return interactables().filter(i=>i.k==='use'&&(i.use==='nap'||i.use==='relax'));}
 function seatFor(tv){const sp=couchSpots().map(s=>({...s,floor:s.floor??s.fl??0}));return seatForTv({x:tv.x,z:tv.z,floor:tv.floor??tv.fl??0},sp,st=>householdSeated(st));}
@@ -966,8 +978,18 @@ function holdFor(target,keeper){holdArrive=null;talkHold.begin(target,keeper);}
 const talkOn=()=>dlgOpen||pie.open||!!socialBusy||(!!holdArrive&&P.onArrive===holdArrive)||!!(talk&&talk.open)||!!chatFocus||chatFrac>0;
 let lineSaid=null;   // the newest line in the card, spoken by whoever he is talking to on the next frame (they may only just have become his partner)
 function openDialogue(d,onPick){dlgOpen=true;const e=$('dlg');e.style.display='block';const draw=(who,txt,opts)=>{e.innerHTML=`<div class="who">${who}</div><div class="txt">${txt}</div><div class="opts"></div>`;const o=e.querySelector('.opts');
-    lineSaid=txt;opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});};draw(d.who,d.text,d.options);}
-function closeDialogue(how){dlgRedraw=null;if(how!=='speak'&&how!=='keep'){talkHold.end();holdArrive=null;}dlgOpen=false;$('dlg').style.display='none';}
+    lineSaid=txt;opts.forEach(op=>{const b=document.createElement('button');b.textContent=op.label;b.onclick=()=>{if(op.end){closeDialogue(true);return;}const r=onPick(op);draw(d.who,r.text,r.opts||opts);};o.appendChild(b);});dlgPie(d.who,opts);};draw(d.who,d.text,d.options);}
+// every interaction is the pie menu (owner, 2026-12-23: "i want the pie menu to be the only interaction menu that comes up"): the choices of a
+// conversation, a counter, a door… sit on the ring, what is said shows in a small caption beside it. The middle of the ring says goodbye.
+// Under it the same buttons still exist, out of sight, so whatever a menu does it does exactly as before. One single answer ("Thanks") needs no
+// ring: the caption closes on a tap.
+function dlgPie(who,opts){const e=$('dlg');if(!dlgOpen)return;const bs=[...e.querySelectorAll('.opts button')],plain=document.createElement('div');plain.innerHTML=who;
+  e.classList.toggle('ring',bs.length>1);e.classList.toggle('one',bs.length===1);e.onclick=bs.length===1?ev=>{if(ev.target!==bs[0]&&!getSelection().toString())bs[0].click();}:null;if(bs.length<2){if(pie.dlg){pie.onClose=null;pie.close();pie.dlg=false;}return;}
+  const ei=opts.findIndex(o=>o.end||o.sideBack),end=ei>=0?bs[ei]:null,all=bs.map((b,i)=>({key:'d'+i,label:b.textContent,el:b})).filter(i=>i.el!==end),page=L=>L.length<=8?L:[...L.slice(0,7),{key:'more',label:'More…',items:page(L.slice(7))}];
+  const W=innerWidth,H=innerHeight,wide=W>H*1.15,items=page(all),R=pie.layout(items.length,0,0).R,x=wide?Math.max(W*.66,Math.min(W-R-90,W*.7)):W/2,y=wide?H/2:H*.64;
+  pie.onClose=null;pie.show({x,y,title:end?'✕ '+end.textContent:'✕ '+plain.textContent.split(/ [—·] /)[0].slice(0,18),items},it=>{pie.dlg=false;it.el.click();});pie.dlg=true;pie.onClose=()=>{pie.dlg=false;if(end)end.click();else closeDialogue(true);};
+  const cx=pie.layout(items.length,x,y).cx;e.style.setProperty('--cw',(wide?Math.max(200,Math.min(440,cx-R-92-24)):Math.min(460,W-24))+'px');e.classList.toggle('tall',!wide);}
+function closeDialogue(how){dlgRedraw=null;if(how!=='speak'&&how!=='keep'){talkHold.end();holdArrive=null;}dlgOpen=false;$('dlg').style.display='none';if(pie.dlg){pie.dlg=false;pie.onClose=null;pie.close();}}
 // his phone's Contacts (owner, 2026-12-13: "if I meet somebody, I start talking to them in-game, now they're in my contacts")
 const ACTOR_GENDER={malaysia:'female',spock:'male',alien:'male',clone_blue:'female',clone_green:'female'};
 function whereNow(place){if(place&&places.places[place]&&places.places[place].name)return places.places[place].name;const w=($('where').textContent||'').trim();return !w||w==='CITY'?'downtown Empire City':w.toLowerCase().replace(/(^|[\s·])\S/g,c=>c.toUpperCase());}
@@ -1178,7 +1200,9 @@ function panBy(dx,dy){if(!cam.loose){cam.loose=true;cam.px=cam.tx;cam.pz=cam.tz;
   const k=cam.dist*.0021,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
   cam.px+=(-cy*dx-sy*dy)*k;cam.pz+=(sy*dx-cy*dy)*k;
   if(hb&&hb.on)return hb.bound();
-  const lim=P.mode==='city'?160:P.mode==='office'?22:14,ox=cam.px-P.x,oz=cam.pz-P.z,d=Math.hypot(ox,oz);if(d>lim){cam.px=P.x+ox/d*lim;cam.pz=P.z+oz/d*lim;}}
+  // at home the camera goes anywhere over the house, not a few steps round him (owner, 2026-12-23: "my camera wont alow me to go to all of stephanie house")
+  if(P.mode==='home'&&home.bounds){const [x0,z0,x1,z1]=home.bounds();cam.px=clamp(cam.px,x0,x1);cam.pz=clamp(cam.pz,z0,z1);return;}
+  const lim=P.mode==='city'?160:P.mode==='office'?40:30,ox=cam.px-P.x,oz=cam.pz-P.z,d=Math.hypot(ox,oz);if(d>lim){cam.px=P.x+ox/d*lim;cam.pz=P.z+oz/d*lim;}}
 function follow0(){cam.loose=false;camClear.release();if(P.mode==='home'&&home.setView)home.setView(null);}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
@@ -1208,7 +1232,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY*(e.deltaMo
 function setLevel(d){if(P.mode!=='home'||!home.setView)return;const n=home.floors.length,v=Math.max(0,Math.min(n-1,viewFl()+d));if(v===viewFl())return;home.setView(v);lvSync();
   status('Level '+(v+1)+(v===home.floor?' · your floor':' · tap anywhere to go there'),1600);}
 let lvKey=null;function lvSync(){const on=P.mode==='home'&&!!home&&!!home.floors&&home.floors.length>1,v=on?viewFl():0,k=on?v+'/'+home.floor+'/'+home.floors.length:'one';if(k===lvKey)return;lvKey=k;$('levels').hidden=false;   // always there; one level = nothing to switch
-  if(!on){$('lvN').textContent=1;$('levels').classList.remove('away');$('lvUp').disabled=$('lvDn').disabled=true;return;}
+  $('levels').classList.toggle('one',!on);if(!on){$('lvN').textContent=1;$('levels').classList.remove('away');$('lvUp').disabled=$('lvDn').disabled=true;return;}
   $('lvN').textContent=v+1;$('levels').classList.toggle('away',v!==home.floor);$('lvUp').disabled=v>=home.floors.length-1;$('lvDn').disabled=v<=0;}
 $('lvUp').onclick=()=>setLevel(1);$('lvDn').onclick=()=>setLevel(-1);
 $('bWalls').onclick=()=>WALLS.set(WALLS.mode+1);WALLS.set(WALLS.mode,true);
@@ -1216,15 +1240,15 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test((e.target&&e.target.tagN
 $('zIn').onclick=()=>zoomBy(.8);$('zOut').onclick=()=>zoomBy(1.25);$('rL').onclick=()=>cam.yaw+=.5;$('rC').onclick=()=>{follow0();status('Camera back on you.',1400);};$('rR').onclick=()=>cam.yaw-=.5;
 $('bTime').onclick=()=>{if(sky.real){const w=sky.wx;status(fmtClock()+' Eastern'+(w.temp!=null?' · '+w.temp+'°F':'')+(w.label?' · '+w.label:'')+' in Waldorf, MD',3600);return;}const t=[7,12,18.6,22.5];const n=t.find(x=>x>sky.hour+.2)??t[0];sky.set(n,true);status('Time: '+fmtClock());};
 // Tower: in the city he walks to the elevator as before; from anywhere else it's the loading screen to the tower's doors.
-$('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'&&area==='city'){walkTo(25,-10.6,()=>act('tower'));status('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else travel('tower');};
-// Home: from another area (the office included) the loading screen puts him at his front door, no walk across town (owner, 2026-12-13);
+$('bTower').onclick=()=>{if(busy)return;if(P.mode==='city'&&area==='city'){walkTo(25,-10.6,()=>act('tower'));status('Walking to the Empire Tower…');}else if(P.mode==='office')walkTo(office.elev.go[0],office.elev.go[1],()=>act('elev'));else wayTo('tower');};
+// Home: from another area it is a waypoint to his front door (owner, 2026-12-23: no teleporting; it was a jump until then);
 // in the suburbs he walks the few steps in; at home it takes him out the door.
 // anyone in Dion's household goes home to Dion's
 $('bHome').onclick=()=>{if(busy)return;const dn=life.s.player==='dion'||((play&&play.sim.person(life.s.player))||{}).home==='dion';if(P.mode==='home'){if(!home.door){const l=amen.spots.find(q=>q.area==='home:'+P.home&&q.use==='stlift');return l&&walkTo(l.go[0],l.go[1],()=>stephAct(l,'stlift'));}if(home.door.floor!=null&&home.door.floor!==home.floor)return leaveHome();const g=home.door.go||[home.door.x,home.door.z-.7];return walkTo(g[0],g[1],()=>act('hdoor'));}
   if(P.mode==='city'&&area==='empirewood'&&dn&&Math.hypot(P.x-DION_DOOR.go[0],P.z-DION_DOOR.go[1])<60){status("Heading in to Dion's…",2400);if(walkTo(...DION_DOOR.go,()=>act('dion')))return;}
   // his penthouse: walk to the tower door if he's downtown near it, else the loading screen to it
   if(!dn&&P.mode==='city'&&area==='city'&&Math.hypot(P.x-PENT.door[0],P.z-PENT.door[1])<60){status('Heading home…',2400);if(walkTo(PENT.door[0],PENT.door[1]+2.2,()=>act('pent')))return;}
-  travel(dn?'dion':myHomeId()==='mansion'?'mansion':'home');};
+  wayTo(dn?'dion':myHomeId()==='mansion'?'mansion':'home','Home');};
 // the Places button opens the whole world on one map (owner, 2026-12-22); every place on it is a pin to tap. The list stays for the phone's Map app.
 // the map is the world plan he approved (2026-12-22). A built place's pin takes him there; a coming one says so.
 const PIN_GO={'Gotham':'gothcity','The Savage Land':'savage','Country club & golf':'club','Empire Tower':'tower','Police Precinct':'police','Empire General Hospital':'hospital','Empire International':'airport','Westgate Mall':'mall','Empire University':'university','Container port':'terminal','The Boathouse':'boathouse','Lake Serene beach':'lakebeach','Fort Empire':'fort','Empire Beach':'beach','Empire Works':'works',"Dockworkers' Hall":'dockhall','Riverside Elementary':'elementary','Empire High':'high','The Studio':'studio','Your penthouse':'home','The park':'park','Your house':'suburbs','Chapel on the hill':'chapel',
@@ -1232,13 +1256,21 @@ const PIN_GO={'Gotham':'gothcity','The Savage Land':'savage','Country club & gol
 const MAP_PINS=[...PLAN.PINS.map(p=>({...p,go:PIN_GO[p.name]})),{name:"Dion's house",icon:'🏡',x:DION.x,z:DION.z,state:'built',go:'dion'}];
 // areas still at their old spot: while he's in one, his arrow sits on the pin of the place he's nearest
 const MOVED_AT={};   // the chapel, Wayne Manor and Empire Hills are really on their spots now (2026-12-22)
-const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.midtown.box,AREAS.airport.box,AREAS.westgate.box,AREAS.university.box,AREAS.port.box,AREAS.lakeside.box,AREAS.fort.box,AREAS.beach.box,AREAS.gothcity.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box,AREAS.latveria.box,AREAS.marches.box,AREAS.savage.box],go:id=>travel(id),
+const worldMap=new WorldMap({plan:PLAN,pins:MAP_PINS,net:NET,built:[AREAS.city.box,AREAS.midtown.box,AREAS.airport.box,AREAS.westgate.box,AREAS.university.box,AREAS.port.box,AREAS.lakeside.box,AREAS.fort.box,AREAS.beach.box,AREAS.gothcity.box,AREAS.suburbs.box,AREAS.chapel.box,AREAS.gotham.box,AREAS.empirewood.box,AREAS.latveria.box,AREAS.marches.box,AREAS.savage.box],go:(id,p)=>wayTo(id,p&&p.name),mark:(x,z)=>wayAt(x,z),way:()=>miniMap.way&&{...miniMap.way,line:miniMap.line,legs:miniMap.legs},
   here:()=>{if(P.mode!=='city')return null;const a=areaAt(P.x,P.z);if(a==='city'||a==='midtown'||a==='airport'||a==='westgate'||a==='university'||a==='port'||a==='lakeside'||a==='fort'||a==='beach'||a==='gothcity'||a==='suburbs'||a==='chapel'||a==='gotham'||a==='empirewood'||a==='latveria'||a==='marches'||a==='savage')return{x:P.x,z:P.z,yaw:P.yaw};
     const ids=MOVED_AT[a];if(!ids)return null;let best=ids[0],bd=1e9;for(const id of ids){const t=TRAVEL[id];const d=Math.hypot(t.x-P.x,t.z-P.z);if(d<bd){bd=d;best=id;}}
     const pin=MAP_PINS.find(q=>q.go===best);return pin?{x:pin.x,z:pin.z,yaw:P.yaw}:null;}});
 window.__worldMap=worldMap;
+// A place he picks is a waypoint, never a jump (owner, 2026-12-23: "Teleportation should not be a thing"). travel() below stays for the story's own
+// moves (the hospital, the police, a flight he bought, the boat) and for stepping into somebody else he plays.
+const miniMap=new MiniMap({P,area:()=>area,exits:EXITS,areas:AREAS,areaAt,maps:areaMaps,cam,driving:()=>drive.driving,heading:()=>drive.driving&&drive.car?drive.car.yaw:P.yaw,hidden:()=>busy||!!fights(),save:w=>{life.s.way=w;life.save();},saved:()=>life.s.way,toast:status,openMap:()=>worldMap.open()});
+const WAY_DOOR={cave:'wayne',lab:'mansion'};
+function wayTo(id,name){const t=target(WAY_DOOR[id]||id)||(id==='marches'?target('keep'):null),n=name||(TRAVEL[id]&&TRAVEL[id].label)||(t&&t.label)||id;if(!t||t.mode!=='city')return false;
+  if(P.mode==='city'&&area===areaOfPos(t)&&Math.hypot(P.x-t.x,P.z-t.z)<5)return status('You are already there.',1800),false;
+  if(!miniMap.set({x:t.x,z:t.z,name:n}))return false;if(P.mode!=='city')status(`📍 ${n}. Head outside and follow the gold line on the mini map.`,3200);return true;}
+function wayAt(x,z){const a=areaAt(x,z);if(!a)return false;const n=world.nav.nearest(x,z,20);return miniMap.set({x:n?n[0]:x,z:n?n[1]:z,name:'Your waypoint'});}
 $('bPlaces').onclick=()=>{$('places').style.display='none';worldMap.toggle();};
-for(const b of document.querySelectorAll('#places button[data-go]'))b.onclick=()=>{$('places').style.display='none';travel(b.dataset.go);};
+for(const b of document.querySelectorAll('#places button[data-go]'))b.onclick=()=>{$('places').style.display='none';wayTo(b.dataset.go);};
 $('bHelp').onclick=()=>$('help').style.display='block';$('hClose').onclick=()=>$('help').style.display='none';
 
 const byName=Object.fromEntries(Object.values(PERSONAS).map(p=>[p.name.toLowerCase(),p.id]));
@@ -1428,7 +1460,7 @@ const ui=new LifeUI({api,life,PERSONAS,ORDER:['jarvis',...ORDER],toast,status,on
 talk=new TalkBox({onReply:(id,t)=>speaks(id,t),api,toast,status,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}});
 ui.onCatch=id=>{ui.closePhone();crewPie(id);};ui.onTalk=id=>speakWith(id);   // the phone's Messages
-play=new LifePlay({toCell:h=>toCell(h),toMaternity:()=>toHospital(o=>o.birth,'👶 The birthing room, Empire General. Welcome to the world.'),driveAcross:ex=>driveAcross(ex),exits:EXITS,act:(k,secs)=>{if(player)playAct(player,k,secs);},cam,scene,life,toast:status,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),playAs:id=>switchPlayer(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s),dialog:(d,h)=>openDialogue(d,h),closeDialog:()=>closeDialogue()});
+play=new LifePlay({toCell:h=>toCell(h),toMaternity:()=>toHospital(o=>o.birth,'👶 The birthing room, Empire General. Welcome to the world.'),driveAcross:ex=>driveAcross(ex),exits:EXITS,act:(k,secs)=>{if(player)playAct(player,k,secs);},cam,scene,life,toast:status,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),wayTo:id=>wayTo(id),playAs:id=>switchPlayer(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s),dialog:(d,h)=>openDialogue(d,h),closeDialog:()=>closeDialogue()});
 // real bodies for Mr. Burrus and Dion (owner, 2026-12-22: "the rigged ones are fine… me as well for now"): the same Create-A-SIM body
 // the neighbours have, in their own colours (Dion heavyset), until each is rebuilt from photos at A.R.A.'s level
 const OWN_LOOK={tarell:{base:'deandre',colors:{skin:'#8a5a3a',hair:'#0e0b09',eyes:'#2a1a10'},body:{height:1.02,build:1.04,shoulderW:1.08}},
@@ -1473,8 +1505,8 @@ function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)retur
 // the phone's Map: the same places as 🧭 Places, grouped by area; another area = the loading screen
 const MAP=[['city',['tower','studio']],['midtown',['hospital']],['airport',['airport']],['westgate',['mall']],['university',['university','founders','library','science','hallA','hallB']],['port',['port','works','ware7','dockhall','anchor','terminal']],['lakeside',['lakeside','boathouse','lakebeach']],['fort',['fort','fortcourse','fortrange']],['beach',['beach','boardwalk','pier','surf']],['suburbs',['home','dion','park','elementary','high']],['empirewood',['mansion','jackie','club']],['gotham',['wayne','cave']],['gothcity',['gothcity','docks','fairground','blackmere']],['chapel',['chapel']],['latveria',['latveria']],['marches',['marches']],['savage',['savage']]];
 ui.onMap=scr=>{scr.innerHTML=ui.head('Map')+MAP.map(([a,ids])=>`<div class="note" style="color:${AREAS[a].color};margin-top:8px">${AREAS[a].name.toUpperCase()}${a===area?' · YOU ARE HERE':''}</div>`+
-    ids.map(id=>`<div class="li" data-go="${id}">${TRAVEL[id].label}<small>${a===area?'here':'travel'}</small></div>`).join('')).join('');
-  ui.wire(scr);scr.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>{ui.closePhone();travel(d.dataset.go);});};
+    ids.map(id=>`<div class="li" data-go="${id}">${TRAVEL[id].label}<small>${a===area?'here':'📍 set waypoint'}</small></div>`).join('')).join('');
+  ui.wire(scr);scr.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>{ui.closePhone();wayTo(d.dataset.go);});};
 // Speak: in the app, its own chat screen in a window beside the persona (GameScreen) and the camera frames them in the open
 // part of the screen; in a browser, the text box (talkbox.js). at = {x(), z(), y, keep()} for a persona standing here.
 // in the app the chat is the app's own window over the game: while it is open their newest reply is looked up every few seconds, so
@@ -1521,9 +1553,20 @@ const padLayers=()=>[...LAYERS.map(id=>document.getElementById(id)).filter(Boole
 const shown=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
 function padWalk(lx,ly,run,dt){if(busy||P.climb||(P.act&&!P.act.drive&&P.act.use))return;if(offFloor(viewFl()))home.setView(null);P.path=null;P.onArrive=null;if(P.act&&!P.act.drive)P.act=null;
   const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),rx=-fz,rz=fx,mx=fx*-ly+rx*lx,mz=fz*-ly+rz*lx,m=Math.hypot(mx,mz);if(m<.01)return;if(lake&&lake.on){lake.pad={v:[lx,ly],t:.12};return;}if(fort&&fort.on)return fort.pad(lx,ly);if(beach&&beach.on)return beach.pad(lx,ly);if(doomP&&doomP.on||fights())return;if(tennis&&tennis.on)return tennis.pad(mx,mz);
-  const sp=P.speed*(run?1.45:1)*(swim.on?.38:1)*Math.min(1,m)*dt,dx=mx/m*sp,dz=mz/m*sp,nav=navFor(),ok=(x,z)=>!nav||nav.at(x,z);
+  const sp=P.speed*(run?1.45:1)*(swim.on?.38:1)*Math.min(1,m)*dt,dx=mx/m*sp,dz=mz/m*sp,nav=navFor(),ok=(x,z)=>!nav||(nav.room?nav.room(x,z)||!nav.room(P.x,P.z)&&nav.at(x,z):nav.at(x,z));
   if(ok(P.x+dx,P.z+dz)){P.x+=dx;P.z+=dz;}else if(ok(P.x+dx,P.z)){P.x+=dx;}else if(ok(P.x,P.z+dz)){P.z+=dz;}
+  else if(swim.on&&swim.climb(P.x+mx/m*2.4,P.z+mz/m*2.4))return;
   const ty=Math.atan2(mx,mz),df=((ty-P.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;P.yaw+=df*Math.min(1,dt*12);P.padMove={run,t:.12};}
+// W A S D (or the arrows) on foot, as well as tapping: the same walk as the controller's stick, Shift walks slowly. A place that has its
+// own keys (the surf, a fight, the lake) takes them before they get here
+const wasd={};const WALKK={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',ShiftLeft:'s',ShiftRight:'s'};
+addEventListener('keydown',e=>{const k=WALKK[e.code];if(!k||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable))return;wasd[k]=true;if(e.code.startsWith('Arrow')&&!drive.driving&&!padLayers().some(shown))e.preventDefault();});
+addEventListener('keyup',e=>{const k=WALKK[e.code];if(k)wasd[k]=false;});addEventListener('blur',()=>{for(const k in wasd)wasd[k]=false;});
+function wasdStep(dt){const lx=(wasd.r?1:0)-(wasd.l?1:0),ly=(wasd.d?1:0)-(wasd.u?1:0);if(!lx&&!ly||busy||drive.driving||(hb&&hb.on)||(lake&&lake.on)||(fort&&fort.on)||(beach&&beach.on)||(tennis&&tennis.on)||(doomP&&doomP.on)||fights()||padLayers().some(shown))return;
+  cam.loose=false;const L=Math.hypot(lx,ly),x=P.x,z=P.z;padWalk(lx/L,ly/L,!wasd.s,dt);edgeWalk(P.x-x,P.z-z);}
+// walked right up to a sign at the edge of town, heading out past it: on to the next place, no tap needed
+let edgeT=0;function edgeWalk(dx,dz){const L=Math.hypot(dx,dz);if(P.mode!=='city'||busy||L<1e-4||performance.now()<edgeT)return;
+  for(const e of EXITS)if(e.area===area&&Math.hypot(e.go[0]-P.x,e.go[1]-P.z)<1.7&&outward(e,dx/L,dz/L)>.6){edgeT=performance.now()+4000;act('exit',e);return;}}
 function padUse(){if(lake&&lake.on){lake.press();later(()=>lake.release(),lake.pw?700:260);return;}if(fort&&fort.on)return fort.press();if(beach&&beach.on){beach.press();later(()=>beach.release(),beach.mode==='toss'?430:beach.mode==='volley'?700:560);return;}if(doomP&&doomP.on){doomP.press();later(()=>doomP.release(),500);return;}if(tennis&&tennis.on)return tennis.press();let best=null,bd=2.8;for(const it of interactables()){const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<bd){bd=d;best=it;}}
   if(best)return hitThing(best);if(P.mode==='city'&&crowd&&crowd.list){let n=null,nd=2.6;for(const q of crowd.list){if(q.hidden)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<nd){nd=d;n=q;}}if(n)return talkToNpc(n);}
   status('Nothing to use here. Walk up to something or someone and press ✕.',2200);}
@@ -1543,10 +1586,11 @@ function step(dt){if(hb&&hb.on)return buildStep(dt);t+=dt;clock.t=t;gamepad.upda
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P);if(a!==area)setArea(a);}
-  drive.update(dt);side.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
+  drive.update(dt);side.update(dt);labScene.update(dt);miniMap.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
+  cars.sim.his=drive.owners().map(id=>drive.raw(id)).filter(c=>c&&isFinite(c.x)&&!c.garage).map(c=>[c.x,c.z]);   // nobody parks him in
   if(!cars.sim.where)cars.sim.where=()=>{const h=P.mode==='city'&&drive.body();return P.mode==='city'?[P,h&&h.o]:[];};
   streamT-=dt;if(streamT<=0){streamT=.25;indoorTick();propDetail(camera);if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.lakeHomes&&area==='lakeside')world.lakeHomes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);pools.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
-  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos=herePos();if(resumeRef)resumeRef.tick(dt);updatePlayer(dt);if(knock&&knock.step(dt)){P.moving=false;player.position.set(P.x,P.y+(P.lift||0),P.z);}talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
+  $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos=herePos();if(resumeRef)resumeRef.tick(dt);wasdStep(dt);updatePlayer(dt);if(knock&&knock.step(dt)){P.moving=false;player.position.set(P.x,P.y+(P.lift||0),P.z);}talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
     tidyT-=dt;if(tidyT<=0){tidyT=2;drive.tidy();}
     const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;const hb=crashStep(dt);if(!drive.driving)T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
     if(hb){const o=hb.o,still=Math.abs(o.v||0)<.4;T.blockers.push({x:o.x,z:o.z,yaw:o.yaw||0,hl:hb.hl,hw:hb.hw,car:true,still});}
@@ -1607,7 +1651,7 @@ function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.
   try{const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
     if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}
     return Promise.race([p,new Promise(r=>setTimeout(r,maxMs))]).catch(()=>{});}catch(e){console.warn('shader warm-up',e&&e.message);return Promise.resolve();}}
-function render(dt=0.016,snap=false){placeCamera(dt,snap);{const a=horizon.air(camera.position.y);if(Math.abs(a-(sky.air??1))>.004){scene.fog.density*=a/(sky.air??1);sky.air=a;}}applyTouch(dt);if(hoops&&hoops.on)hoops.update(dt);if(golf&&golf.on)golf.update(dt);if(area==='lakeside'&&P.mode==='city')laker().after(dt);if(staff||P.mode==='home'&&P.home==='vn')staffer().after(dt);if(area==='fort'&&P.mode==='city')forter().after(dt);if(area==='beach'&&P.mode==='city')beacher().after(dt);if(doomP)doomP.after(dt);if(fights())fights().after(dt);else if(gplay&&area==='gothcity')gplay.after(dt);if(tennis&&tennis.on)tennis.update(dt);if(portA||P.home==='vn'&&venues&&venues.open&&venues.open.id==='works')portAct().update(dt);if(world.hillsHomes.club&&P.mode==='city'&&area==='empirewood')world.hillsHomes.club.golf.tick(performance.now()/1000,P.x,P.z);kscene.afterPose(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
+function render(dt=0.016,snap=false){placeCamera(dt,snap);{const a=horizon.air(camera.position.y);if(Math.abs(a-(sky.air??1))>.004){scene.fog.density*=a/(sky.air??1);sky.air=a;}}applyTouch(dt);if(hoops&&hoops.on)hoops.update(dt);if(golf&&golf.on)golf.update(dt);if(area==='lakeside'&&P.mode==='city')laker().after(dt);if(staff||P.mode==='home'&&P.home==='vn')staffer().after(dt);if(area==='fort'&&P.mode==='city')forter().after(dt);if(area==='beach'&&P.mode==='city')beacher().after(dt);if(doomP)doomP.after(dt);if(fights())fights().after(dt);else if(gplay&&area==='gothcity')gplay.after(dt);if(tennis&&tennis.on)tennis.update(dt);if(portA||P.home==='vn'&&venues&&venues.open&&venues.open.id==='works')portAct().update(dt);if(world.hillsHomes.club&&P.mode==='city'&&area==='empirewood')world.hillsHomes.club.golf.tick(performance.now()/1000,P.x,P.z);kscene.afterPose(dt);labScene.afterPose(dt);merge.watch(world.homes&&world.homes.glb&&world.homes.glb.group,world.facadeKit&&world.facadeKit.group);merge.tick(dt,camera);
   if(chatFocus&&chatFrac){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w*chatFrac/2,0,w,h);}
   needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
   if(shadowEvery&&!snap){const m=renderer.shadowMap;m.autoUpdate=false;if(shadowN--<=0){m.needsUpdate=true;shadowN=sharp&&sharp.move<=.6?2:1;}}else renderer.shadowMap.autoUpdate=true;
@@ -1626,7 +1670,7 @@ function frame(now){const ms=now-lastFrame,dt=Math.min(.05,ms/1000);lastFrame=no
 // 🚗 from indoors or another part of town: out to where his car stands (in his garage, or parked on a street), then one more tap drives it
 function toCar(c){if(busy)return false;const t=c?{mode:'city',x:c.x+Math.cos(c.yaw||0)*1.9,z:c.z-Math.sin(c.yaw||0)*1.9,yaw:c.yaw||0,label:'Your car'}:{mode:'home',home:'garage',x:homes.garage.spawn.x,z:homes.garage.spawn.z,yaw:0,label:'Your garage'};
   if(areaOfPos(t)!==area)goArea(t,{msg:'Your car is right here. Tap 🚗 to get in.'});else if(c)swapTo('city',t.x,t.z,'Out to your car. Tap 🚗 to get in.',t.yaw);else{enterHome('garage');status('Down to your garage. Tap 🚗 to drive out.',3000);}return true;}
-const drive=new Drive({kerb:(x,z,fit,r=18)=>cars.sim.kerbSpot(x,z,r,fit),inLane:(x,z)=>cars.sim.inLane(x,z),toCar,warm:l=>warmObjs(l,4000,true),sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,onWall:(c,r)=>{const b=drive.body();if(b&&r.speed>1.5){const s=r.back?-1:1;crash.wall(crash.body(c,b),r.speed,Math.sin(c.yaw)*s,Math.cos(c.yaw)*s);}},inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
+const drive=new Drive({kerb:(x,z,fit,r=18)=>cars.sim.kerbSpot(x,z,r,fit),inLane:(x,z)=>cars.sim.inLane(x,z),toCar,warm:l=>warmObjs(l,4000,true),sim:()=>play&&play.sim,cross:ex=>driveAcross(ex),garageIn:c=>garageIn(c),garageOut:()=>garageOut(),garageSpot:(c,id)=>garageSpot(c,id),act:(k,secs)=>{if(player)playAct(player,k,secs);},night:()=>sky.s.night,scene,world,groundY,areaAt,area:()=>area,P,cam,life,toast:status,walkTo,exits:EXITS,onWall:(c,r)=>{const b=drive.body();if(b&&r.speed>1.5){const s=r.back?-1:1;crash.wall(crash.body(c,b),r.speed,Math.sin(c.yaw)*s,Math.cos(c.yaw)*s);}},inside:(x,z)=>!!places.zone('city',x,z),people:()=>{const L=[],near=(x,z)=>Math.abs(x-P.x)<30&&Math.abs(z-P.z)<30;for(const n of crowd.list)if(near(n.x,n.z))L.push([n.x,n.z]);if(residents)for(const r of residents.list)if(r.fig&&r.fig.visible&&near(r.x,r.z))L.push([r.x,r.z]);for(const r of riders.list)if(near(r.p.x,r.p.z)&&r.st!=='gone')L.push([r.p.x,r.p.z]);return L;},busy:()=>busy,onExit:e=>act('exit',e)});
 if(play)play.car.driveRef=()=>drive;   // one car: the life sim's tap menu drives drive.js's car
 // ---- the garage door, from the car and on foot
 // driving slowly up to the door, heading in: the door rolls up and the car goes into its bay (his first bay; Dion's the second)
@@ -1641,8 +1685,10 @@ function garageSpot(c,id){if(P.home!=='garage'||c.garage!=='pent')return null;co
 function garageMenu(){const has=drive.inGarage();openDialogue({who:'Garage',text:has?'Your car is in its bay.':'No car in here. Drive up to the door outside and it goes in.',
   options:[...(has?[{label:'🚗 Drive out',k:'drive'}]:[]),{label:'🚶 Walk out to the street',k:'walk'},{label:'Stay',end:true}]},op=>{
   if(op.k==='drive'){closeDialogue();garageOut();return{text:'',opts:[]};}if(op.k==='walk'){closeDialogue();leaveHome();return{text:'',opts:[]};}return{text:''};});}
-const side=new Side({act:(k,secs,f)=>{const fg=f||player;if(fg)playAct(fg,k,secs);},scene,world,groundY,areaAt,exits:EXITS,area:()=>area,P,life,toast:status,walkTo:(x,z,f,st)=>reachTo(x,z,f,st),places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
-  goTo:(x,z)=>{if(drive.driving)return drive.onTap({x,z});if(walkTo(x,z))showRing(x,z);},travel:id=>travel(id),
+const labScene=new LabScene({scene,kscene,P,camera,cam,mug:'lw_mug',player:()=>player,origin:()=>({x:homes.lab.ox,z:homes.lab.oz,y:places.byId('stephanie_lab').y}),steph:()=>player&&places.me&&places.me()==='stephanie'?null:places.byId('stephanie_lab'),actor:id=>places.me()===id?null:places.byId(id),
+  stroll:(a,x,z,then)=>{if(!places.send(a.id,x,z,a.yaw,then))then();},walkTo:(x,z,then)=>walkTo(x,z,then),dlgOpen:()=>dlgOpen,names:v=>{for(const f of [player,...places.actors.map(a=>a.fig)]){const l=f&&f.userData.label;if(l)l.visible=v;}for(const b of places.bots||[])if(b.home==='lab')b.m.visible=v;},snap:()=>snapCam()});
+const side=new Side({labScene,act:(k,secs,f)=>{const fg=f||player;if(fg)playAct(fg,k,secs);},scene,world,groundY,areaAt,exits:EXITS,area:()=>area,P,life,toast:status,walkTo:(x,z,f,st)=>reachTo(x,z,f,st),places,makeFigure,labelSprite,deco:figDeco,busy:()=>busy,later,
+  goTo:(x,z)=>{if(drive.driving)return drive.onTap({x,z});if(walkTo(x,z))showRing(x,z);},wayTo:id=>wayTo(id),lift:()=>rideLab(true),
   openDialogue:(d,f)=>openDialogue(d,f),closeDialogue:()=>closeDialogue(),dlgOpen:()=>dlgOpen,night:()=>sky.s.night>.5,advance:m=>sky.set(sky.hour+m/60),
   stopCar:()=>drive.getOut(),driving:()=>drive.driving});
 // Someone the walking grid can't reach (S.T.E.P.H.A.N.I.E. at her lab bench is closed in by the benches on the lab's 2 m grid, so
@@ -1680,7 +1726,7 @@ if(q.has('capture')&&AREAS[q.get('at')]){const e=AREAS[q.get('at')].entry;Object
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={doomer,quester,savagePlan,savager,toSavage,gothamer,toPatrol,fights,staffer,laker,forter,beacher,fortSim:FortSim,closeDialogue,portMoves,portAct,THREE,dye1,propInstance,homeShop:HomeShop,HE:HomeEditSums,enterHome,hb:()=>hb,homeById:id=>homes[id],dionAct:k=>dionAct(null,k),playRef:()=>play,hoops:()=>hoops,golf:()=>golf,golfer,tennis:()=>tennis,tenniser,horizon,butler:()=>butler,bots,Robots,robotShop,swim,air,navFor,figs,hhBar,cook,kscene,groceries,venues,enterVenue,toCell,toHospital,toWard,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={miniMap,labScene,openDialogue,wayTo,wayAt,areaMaps,riders,camera,panBy,doomer,quester,savagePlan,savager,toSavage,gothamer,toPatrol,fights,staffer,laker,forter,beacher,fortSim:FortSim,closeDialogue,portMoves,portAct,THREE,dye1,propInstance,homeShop:HomeShop,HE:HomeEditSums,enterHome,hb:()=>hb,homeById:id=>homes[id],dionAct:k=>dionAct(null,k),playRef:()=>play,hoops:()=>hoops,golf:()=>golf,golfer,tennis:()=>tennis,tenniser,horizon,butler:()=>butler,bots,Robots,robotShop,swim,air,navFor,figs,hhBar,cook,kscene,groceries,venues,enterVenue,toCell,toHospital,toWard,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,toCar,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,stephAct,get pup(){return pup;},pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import {Nav} from './util.js';
 import {surface} from './pbr.js';
 import {cutaway} from './textures.js';
+import {wallMap} from './wallCut.js';
 
 // ---------------------------------------------------------------- geometry buckets (one merged mesh per material)
 class Geo{
@@ -277,6 +278,10 @@ export function buildInterior(scene,plan,o={}){
       f.lights.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}l.color.set(r.lampColor||0xffe2bd);l.intensity=r.lamp||(A(r)>40?14:8);l.distance=Math.max(r.x1-r.x0,r.z1-r.z0)*1.6;l.position.set(X((r.x0+r.x1)/2),f.y+f.h-.35,Z((r.z0+r.z1)/2));});
       return this.refresh();},
     refresh(){const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
+    // the floor's map of its walls, for cutaway (wallCut.js); made again when build mode changes the walls
+    wallMap(){const f=floors[vf??cur];if(f.wmOf!==f.walls){f.wmOf=f.walls;if(f.wm&&f.wm.tex)f.wm.tex.dispose();f.wm=wallMap(f.rooms,f.walls);}return f.wm;},
+    // how far the camera may go: over the whole house (world metres)
+    bounds(){return [X(bx0)-3,Z(bz0)-3,X(bx1)+3,Z(bz1)+3];},
     // the stairs on his floor stay whole when the walls drop: their xz boxes (world), at most 4
     keepBoxes(){const f=floors[vf??cur],out=[];for(const S of f.stairs){const [x0,z0,x1,z1]=stairEnds(S).span;out.push([X(x0)-.3,Z(z0)-.3,X(x1)+.3,Z(z1)+.3]);}return out.slice(0,4);},
     // ceilings only when the camera is under them (called every frame)
