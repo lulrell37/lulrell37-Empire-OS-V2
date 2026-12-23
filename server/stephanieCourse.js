@@ -257,16 +257,37 @@ function plansIn(rows, items) {
   }
   return found;
 }
+// A lesson that never had a section plan: what her chat shows of it (2026-12-23: "show me Lesson 5 in those sections". On Dec 15 she
+// squeezed all of Lesson 5 into one message after a glitch and checked it off, and nothing on record said so, so she searched, came
+// back empty and told him she had made it up). Her own message headed "Lesson 5: <title>" is the proof, with its day and its points.
+function recapsIn(rows, items) {
+  const found = {};
+  for (const x of rows) {
+    if (x.role === 'user') continue;
+    const lines = String(x.content || '').split('\n').map((y) => y.trim());
+    lines.forEach((y, k) => {
+      const m = /^[*#\s]*Lesson\s+(\d+)\s*[:—–-]+\s*([^*]+?)[*\s]*$/i.exec(y), i = m ? Number(m[1]) - 1 : -1;
+      if (!items[i] || words(items[i].title) !== words(m[2])) return;
+      const points = [];
+      for (const z of lines.slice(k + 1)) { if (/^[*#\s]*(?:Lesson|Section)\s+\d+/i.test(z)) break; if (/^[-•]\s+/.test(z)) points.push(z.replace(/^[-•]\s+/, '').replace(/\*\*/g, '')); }
+      const at = Number(x.ts) || 0;
+      if (points.length && (!found[i + 1] || at < found[i + 1].at)) found[i + 1] = { title: items[i].title, points: points.slice(0, 6), at };
+    });
+  }
+  return found;
+}
+const dayName = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric' }).format(new Date(ms));
 let seeded = '';
 async function seedLog(st) {
   const key = String(st.course.week);
   if (seeded === key) return loadLog();
   const log = await loadLog();
   try {
-    const { rows } = await require('./db').query("SELECT role, content FROM tg_messages WHERE persona = 'stephanie' AND (content LIKE '%planned in%sections:%' OR content ILIKE '%section%') ORDER BY ts DESC LIMIT 1500");
+    const { rows } = await require('./db').query("SELECT role, content, ts FROM tg_messages WHERE persona = 'stephanie' AND (content LIKE '%planned in%sections:%' OR content ILIKE '%section%' OR content ILIKE '%lesson %') ORDER BY ts DESC LIMIT 2500");
     const found = plansIn(rows, st.items);
     let changed = false;
     for (const [n, f] of Object.entries(found)) if (!log[`${key}:${n}`] && f.score > 0) { log[`${key}:${n}`] = { title: f.title, sections: f.sections, at: Date.now() }; changed = true; }
+    for (const [n, f] of Object.entries(recapsIn(rows, st.items))) if (!log[`${key}:${n}`]) { log[`${key}:${n}`] = { title: f.title, recap: f.points, at: f.at }; changed = true; }
     if (changed) await setSetting(LOG_KEY, JSON.stringify(log));
     seeded = key;
   } catch (e) { console.error(`stephanie course failed: lesson record from chat: ${e.message}`); }
@@ -279,7 +300,7 @@ async function sectionsText(ref = '') {
   const line = (x, i) => {
     const l = live && live.lesson === i + 1 && words(live.title) === words(x.title) ? live : null;
     const rec = l || log[`${st.course.week}:${i + 1}`];
-    return `Lesson ${i + 1} (${x.title})${x.done ? ', complete' : ''}: ${rec ? `${rec.sections.length} sections: ${rec.sections.map((y, k) => `${k + 1}. ${y}`).join('; ')}` : 'no section list was saved'}.`;
+    return `Lesson ${i + 1} (${x.title})${x.done ? ', complete' : ''}: ${rec && !rec.sections ? `NEVER TAUGHT IN SECTIONS. It only got one short recap on ${dayName(rec.at)}, which covered: ${rec.recap.map((y) => y.replace(/[.;]+$/, '')).join('; ')}` : rec ? `${rec.sections.length} sections: ${rec.sections.map((y, k) => `${k + 1}. ${y}`).join('; ')}` : 'no section list was saved'}.`;
   };
   const want = String(ref || '').trim();
   if (want && !/^all$/i.test(want)) { const i = findLesson(st.items, want.replace(/^lesson\s*/i, '')); return i < 0 ? `There is no lesson "${want}" in this course.` : line(st.items[i], i); }
@@ -302,7 +323,7 @@ async function gotoLesson(arg) {
   const log = await seedLog(st), live = await loadLesson();
   let l = live && live.lesson === i + 1 && words(live.title) === words(st.items[i].title) ? live : null;
   const rec = log[`${st.course.week}:${i + 1}`];
-  if (!l && rec) l = { lesson: i + 1, title: st.items[i].title, sections: rec.sections, pos: 1, question: '', at: Date.now(), startedAt: Date.now() };
+  if (!l && rec && rec.sections) l = { lesson: i + 1, title: st.items[i].title, sections: rec.sections, pos: 1, question: '', at: Date.now(), startedAt: Date.now() };
   if (l) {
     const n = parseInt(String(sec || '').replace(/\D+/g, ''), 10);
     if (n >= 1 && n <= l.sections.length && n !== l.pos) { l.pos = n; l.question = ''; }
@@ -395,7 +416,7 @@ async function lessonBlock() {
   if (cur < 0) return '';
   const l = await loadLesson();
   const past = await sectionsText().catch((e) => { console.error(`stephanie course failed: section record: ${e.message}`); return ''; });
-  const rules = `${past ? ` SECTION NAMES, THE RECORD (exact; when he asks what a lesson's sections are or how many, answer from here at once, word for word, and nothing else; where it says no list was saved, say that once and stop): ${past.replace(/\n/g, ' ')}` : ''} HE KNOWS WHERE YOU ARE: when he says which lesson or section you're on, he's right. Emit [LESSON_GOTO: lesson | section] and carry on from there, in one reply. Never tell him about a tracker, a record, a fix or a save, and never ask for one to be built. ONE THING AT A TIME: when he asks you something, or tells you to hold on, answer only that. Don't tack your open question or "back to the lesson" on the end; go back when he says so. ALWAYS: if his message answers your open question (even loosely, even a doubled or voice-to-text-garbled word), the FIRST thing you say is whether he is right and why, then move on. Never ignore an answer. If his message is NOT an answer (keep going, a question of his own, a complaint, a new topic), never tell him it didn't answer your question and never open with "No": do what he said (answer his question, move on, switch topics). "Keep going" / "next" / "move on" means the NEXT section; on the last section it means the next lesson (that is his yes: [LESSON_DONE]). Never repeat a section he already answered or asked you to move past. Never announce or restate your teaching style or his instructions ("we'll keep it at a 10-year-old level with Gen Z lingo", "condensed, no looping"): just teach. When he switches to another subject in the middle of the lesson (the history track, his own question), emit [LESSON_ASIDE: that subject] and follow him there; when today's lessons are over ("that's it for today", "we're done"), emit [LESSON_END] so the drill can start. Plain words, about a 5th-grade level. Teach only sections in the plan; never say a section was covered unless you taught it in this chat; never ask whether the lesson is complete while a section is left or a question is open.${FORMAT_RULE}`;
+  const rules = `${past ? ` SECTION NAMES, THE RECORD (exact; when he asks what a lesson's sections are or how many, answer from here at once, word for word, and nothing else; where it says no list was saved, say that once and stop; where it says NEVER TAUGHT IN SECTIONS, tell him that plainly with what the recap covered, and offer to teach it properly: on his yes [LESSON_GOTO: that lesson], then [LESSON_PLAN]): ${past.replace(/\n/g, ' ')}` : ''} HE KNOWS WHERE YOU ARE: when he says which lesson or section you're on, he's right. Emit [LESSON_GOTO: lesson | section] and carry on from there, in one reply. Never tell him about a tracker, a record, a fix or a save, and never ask for one to be built. ONE THING AT A TIME: when he asks you something, or tells you to hold on, answer only that. Don't tack your open question or "back to the lesson" on the end; go back when he says so. ALWAYS: if his message answers your open question (even loosely, even a doubled or voice-to-text-garbled word), the FIRST thing you say is whether he is right and why, then move on. Never ignore an answer. If his message is NOT an answer (keep going, a question of his own, a complaint, a new topic), never tell him it didn't answer your question and never open with "No": do what he said (answer his question, move on, switch topics). "Keep going" / "next" / "move on" means the NEXT section; on the last section it means the next lesson (that is his yes: [LESSON_DONE]). Never repeat a section he already answered or asked you to move past. Never announce or restate your teaching style or his instructions ("we'll keep it at a 10-year-old level with Gen Z lingo", "condensed, no looping"): just teach. When he switches to another subject in the middle of the lesson (the history track, his own question), emit [LESSON_ASIDE: that subject] and follow him there; when today's lessons are over ("that's it for today", "we're done"), emit [LESSON_END] so the drill can start. Plain words, about a 5th-grade level. Teach only sections in the plan; never say a section was covered unless you taught it in this chat; never ask whether the lesson is complete while a section is left or a question is open.${FORMAT_RULE}`;
   if (!l || l.lesson !== cur + 1) return `[LESSON PLAN — none saved for lesson ${cur + 1}: ${st.items[cur].title}. Before you teach it, emit [LESSON_PLAN: section one; section two; section three] (3 to 5 short section titles, in teaching order) and then teach Section 1 only. After each section emit [LESSON_POS: n | the question you asked him, or none].${rules}]`;
   if (onAside(l)) return `[COURSE LESSON PAUSED — he switched to ${l.aside} today. Stay on ${l.aside} with him; don't bring up the course lesson, its sections or any old question until he goes back to it (then [LESSON_ASIDE: none]). The course is still at lesson ${l.lesson} (${l.title}), Section ${l.pos} of ${l.sections.length}.${rules}]`;
   const f = lessonFacts(l);
@@ -530,4 +551,4 @@ async function runTag(name, arg, asked) {
   return '';
 }
 
-module.exports = { gotoLesson, sectionsText, plansIn, dropDrag, aboutHerPlace, setAside, endForToday, liveQuestion, onAside, markDoneToday, wallOfText, FORMAT_RULE, planLesson, setPosition, lessonBlock, lessonProblem, loadLesson, lessonFacts, COURSE_TOOLS, COURSE_TAGS, courseTag, parseRoadmap, parseLessons, renderNote, findLesson, startCourse, setLesson, finishCourse, checkWeek, statusText, briefSection, readCourse };
+module.exports = { recapsIn, gotoLesson, sectionsText, plansIn, dropDrag, aboutHerPlace, setAside, endForToday, liveQuestion, onAside, markDoneToday, wallOfText, FORMAT_RULE, planLesson, setPosition, lessonBlock, lessonProblem, loadLesson, lessonFacts, COURSE_TOOLS, COURSE_TAGS, courseTag, parseRoadmap, parseLessons, renderNote, findLesson, startCourse, setLesson, finishCourse, checkWeek, statusText, briefSection, readCourse };

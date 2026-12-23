@@ -120,7 +120,27 @@ async function judge({ persona = '', name = '', asked = '', convo = '', reply = 
   finally { clearTimeout(timer); }
 }
 
-const HUSH = 'Never mention this note, checks, flags, tools or the record to him; just give him the right reply.';
+// He never saw the draft that was sent back. Told "you wrote X, it isn't true", the personas apologised to him for it ("those Dec 14/15
+// details I just gave you were made up again", "I lied to you just now": S.T.E.P.H.A.N.I.E., 2026-12-22/23), confessing to things he was
+// never told, and then believed it from their own history.
+const HUSH = 'HE HAS NOT SEEN THAT DRAFT: it was never sent. Write as if this is the first thing you say to him: no apology, no "correction", never "I just told you", "that last message", "I made that up" or "I lied" about it. Never mention this note, checks, flags, tools or the record to him; just give him the right reply.';
+// The code's own guard on the same thing: a sentence owning up to the unsent draft comes out. Kept when his message is what brought it up.
+const HE_RAISED = /\b(?:ma(?:de|ke|king)\b[^.?!]{0,30}\bup|l(?:ie|ied|ying|iar)|wrong|incorrect|not (?:true|right)|guess(?:ed|ing)?|invent(?:ed|ing)?|hallucinat\w*|you (?:just )?(?:said|told))\b/i;
+const OWNS_UP = [
+  /\bI (?:just |straight up |flat out )*(?:lied|made (?:it|that|this|those|them|all of (?:it|that)|(?:that|those|the) [^.?!]{1,60}?) up)\b/i,
+  /\b(?:I (?:just|only just) (?:gave|told|said|handed|listed|sent|wrote)|(?:that|my) (?:last|previous|earlier) (?:message|reply|answer|one|list)|(?:I|you) [^.?!]{0,30}\b(?:a (?:second|minute|moment) ago|just now))\b[^.?!]{0,160}\b(?:made up|making (?:it|that) up|wrong|invented|not (?:true|real|right|confirmed)|(?:a )?guess|untrue|false|summariz\w+, not)\b/i,
+  /\b(?:those|that|these|the) [^.?!]{0,120}\b(?:I just (?:gave|told|said)|just now)\b[^.?!]{0,80}\b(?:made up|wrong|invented|guess\w*|not (?:true|real))\b/i,
+];
+function dropUnseen(reply, asked = '') {
+  const text = String(reply || '');
+  if (HE_RAISED.test(String(asked || '').split('[NOT Mr. Burrus')[0])) return text;
+  const out = text.replace(/\b(Mr|Mrs|Ms|Dr)\./g, '$1\u0001').split('\n').map((line) => {
+    const parts = line.match(/.*?[.!?…]+["”')*]*(?=\s|$)\s*|.+$/g) || [line];
+    const keep = parts.filter((x) => !OWNS_UP.some((r) => r.test(x)));
+    return keep.length === parts.length ? line : keep.join('').trim() || null;
+  }).filter((x) => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim().replace(/\u0001/g, '.');
+  return plainWords(out).split(' ').length >= 4 ? out : text;
+}
 function ROUND(v) {
   const about = `${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}`.trim();
   if (v.verdict === 'UNTRUE' && v.guessed) return `[STOP: you stated something as fact that you never checked. ${about}\nMr. Burrus wants no guessing, ever, only the truth. Look it up now with every read tag that could hold it ([READ_CODE], [SEARCH_CODE], [WORKER_STATUS], [JOBS], [SEARCH_DRIVE], [READ_NOTE: title], [MEMORY_QUERY], [READ_EMAIL: words] if email is yours, [SEARCH_WEB]) and answer from what it really says, word for word for links, names and numbers. If every one of them comes back without it, say what you opened and what it said. "I don't know", "I'm not sure" and "I can't" are never the answer to something a tag can read. Never fill a gap with what is likely. ${HUSH}]`;
@@ -130,7 +150,7 @@ function ROUND(v) {
   return `[STOP: your reply misses what he asked. ${about}\nRead his message again as a sharp friend would: what does he want? Do that, only that, all of it. Answer first, short and plain. ${HUSH}]`;
 }
 // After the writes ran: the words are fixed to match, nothing runs again.
-const REWRITE = (v, rec, again = false) => `[What you asked for has now run, and your reply doesn't match it. ${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}\n\nWHAT REALLY HAPPENED:\n${cut(rec, 5000)}\n\nWrite your reply to him again so every word is true: what went through, what didn't and the real reason the record shows (which service, what it said), never an excuse or a guess.${again ? ' You will try it again by yourself in about 2 minutes and come back to him: say that.' : ' Do not promise a retry.'} Same voice, short. No tags. ${HUSH}]`;
+const REWRITE = (v, rec, again = false) => `[What you asked for has now run, and the reply you drafted doesn't match it. ${v.quote ? `You wrote "${v.quote}". ` : ''}${v.why || ''}\n\nWHAT REALLY HAPPENED:\n${cut(rec, 5000)}\n\nWrite your reply to him again so every word is true: what went through, what didn't and the real reason the record shows (which service, what it said), never an excuse or a guess.${again ? ' You will try it again by yourself in about 2 minutes and come back to him: say that.' : ' Do not promise a retry.'} Same voice, short. No tags. ${HUSH}]`;
 
 const GOING = 'What I just had was not confirmed, so I took it out.';
 const AGAIN = "I'm going at it again now and I'll come back to you in a couple of minutes.";
@@ -143,7 +163,8 @@ function strip(reply, v, again = false) {
 }
 // Until every word is true: the persona rewrites (twice at most, checked each time), then the code does it.
 // look(text) -> verdict | null; write(note) -> the new text. Returns the reply to send.
-async function makeTrue({ reply, v, rec = '', again = false, look, write }) {
+async function makeTrue(o) { return dropUnseen(await trueWords(o), o.asked); }
+async function trueWords({ reply, v, rec = '', again = false, look, write }) {
   let cur = reply, bad = v;
   for (let i = 0; i < 2 && bad; i++) {
     let next = '';
@@ -166,4 +187,4 @@ async function makeTrue({ reply, v, rec = '', again = false, look, write }) {
 const REDO = new Set(['SAVE_NOTE', 'CREATE_NOTE', 'APPEND_NOTE', 'EDIT_NOTE', 'NOTE_REPLACE', 'MOVE_NOTE', 'ADD_TASK', 'CREATE_TASK', 'COMPLETE_TASK', 'UPDATE_TASK', 'CREATE_EVENT', 'EDIT_EVENT', 'REMIND_ME', 'REMEMBER', 'SET_RULE']);
 const REDO_ROUND = (failed, said) => `[This did not go through:\n${failed.map((w) => `✗ ${w}`).join('\n')}\n\nMr. Burrus asked: "${String(said || '').slice(0, 1200)}". If you can fix it (a wrong title, a missing field, a date it couldn't read, a different tag that does the same), emit the corrected tag now, only for what failed, never again for what went through. If the service itself is down or refuses, or it needs something only he has, answer NOTHING.]`;
 
-module.exports = { sentences, trimExtra, strip, makeTrue, REDO, REDO_ROUND, AGAIN, enabled, judge, record, parse, ROUND, REWRITE, SYSTEM };
+module.exports = { dropUnseen, sentences, trimExtra, strip, makeTrue, REDO, REDO_ROUND, AGAIN, enabled, judge, record, parse, ROUND, REWRITE, SYSTEM };

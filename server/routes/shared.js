@@ -128,7 +128,7 @@ async function followLane(out, persona, reply, asked, final, tags) {
 // The app's final reply says something that isn't so: the same rewrite as Telegram, and the app shows this text instead.
 async function truthText({ persona, name, asked, reply, v, rec }) {
   const RC = require('../replyCheck');
-  return RC.makeTrue({ reply, v, rec, look: (t) => RC.judge({ persona, name, asked, reply: t, rec }),
+  return RC.makeTrue({ asked, reply, v, rec, look: (t) => RC.judge({ persona, name, asked, reply: t, rec }),
     write: (note, cur) => require('../intentJudge').ask(`You are ${name}, writing to Mr. Burrus in your own voice. Fix your reply so every word is true. Answer with the new reply only, no tags.`, `He asked: "${String(asked).slice(0, 2000)}"\n\nYour reply:\n<<${cur}>>\n\n${note}`, { spot: 'true reply', maxTokens: 700, timeoutMs: 12000 }) });
 }
 

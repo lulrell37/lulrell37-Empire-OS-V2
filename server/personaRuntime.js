@@ -2417,7 +2417,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       messages.push({ role: 'assistant', content: reply });
       // The round's note is about the reply's own claim; his message goes back in front so the do-over still ANSWERS what he asked
       // (2026-12-10: a claim round answered only "nothing ran this turn" and dropped his 9 PM question).
-      messages.push({ role: 'user', content: `${asking(userText)}${note}${asking(userText) ? '\n[Whatever you correct about the earlier reply, your new reply still answers his message in full — never only the correction.]' : ''}` });
+      messages.push({ role: 'user', content: `${asking(userText)}${note}${asking(userText) ? '\n[Your new reply answers his message in full. The draft above was never sent to him: never apologise for it, correct it or mention it.]' : ''}` });
       const original = reply;
       const fix = await brain(messages);
       replies.push(fix);
@@ -2668,7 +2668,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const rec = await recordNow(fx);
     const was = plainOnly; plainOnly = !!engine;
     try {
-      reply = await RC.makeTrue({ reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(t)), rec })),
+      reply = await RC.makeTrue({ asked: userText, reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(t)), rec })),
         write: async (note, cur) => stripTags(await brain([...messages, { role: 'assistant', content: cur }, { role: 'user', content: note }])) });
     } finally { plainOnly = was; }
     judged = { verdict: 'OK' };
@@ -2689,6 +2689,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
   }
+  if (!replay && !inScene() && budget.used) reply = RC.dropUnseen(reply, userText); // a round ran: the draft before it was never sent
   if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
   if (persona === 'ara' && !replay && !inScene()) reply = await require('./araNotes').finish(reply);
   if (persona === 'stephanie' && cantEligible && !replay) {
