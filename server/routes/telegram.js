@@ -445,10 +445,21 @@ async function personaOutOfBand(personaId, text) {
     return deliver(muted ? `${t}\n\n${muted}` : t);
   };
   const ft = require('../followThrough'), follow = String(text).startsWith(ft.FOLLOW_PREFIX);
-  let result = await runPersonaTurn(personaId, text, deliver);
+  // Her second try at an older question waits for a newer one and never talks over it (followThrough.SINCE).
+  const quiet = follow ? ft.QUIET : null, silent = (r) => !!r && (r.silent || (!!quiet && quiet.test(String(r.text || ''))));
+  let began = Date.now(), result = await turnFn(personaId, text, deliver, { quiet });
+  if (silent(result)) return true;
+  // He wrote while it ran: that answer comes first, then this one is looked at again in its light.
+  for (let n = 0; n < 2 && follow && personaId === 'ara' && result && !(result.media || []).length && !(result.confirms || []).length && ft.heardSince('ara', began); n++) {
+    await ft.untilFree('ara');
+    began = Date.now();
+    result = await turnFn(personaId, `${text}${ft.SINCE(result.text)}`, deliver, { quiet });
+    if (silent(result)) return true;
+  }
   // Coming back with nothing is worse than not coming back: one more real try, then it is logged, not sent.
   if (follow && result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) {
-    result = await runPersonaTurn(personaId, ft.HOLLOW_ROUND(result.text, text), deliver);
+    result = await turnFn(personaId, ft.HOLLOW_ROUND(result.text, text), deliver, { quiet });
+    if (silent(result)) return true;
     if (result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) { console.error(`follow through failed: ${personaId}: came back twice with nothing ("${String(result.text || '').slice(0, 80)}"), not sent`); return false; }
   }
   await sendTurnResult(personaId, bot, chatId, result, text, deliver);

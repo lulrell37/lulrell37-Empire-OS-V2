@@ -133,6 +133,21 @@ function dropFollowUps(persona) {
   for (const [k, t] of pending) if (k.startsWith(`${persona}:`)) { clearTimeout(t); pending.delete(k); n++; }
   return n;
 }
+// A.R.A. never answers an old question over the top of a newer one (owner, 2026-12-22, 7:49 PM: "ara just responded to me confirming
+// something isnt in drive while shes witing on a response from jarvis"). Her second try at his first question went out as "No, nothing
+// there" while the turn on his next message was still handing the job to J.A.R.V.I.S. Now a follow-up of hers waits until nothing of
+// hers is running, and if he wrote since, it is told so: it answers only what is still open, else NOTHING, which is never sent.
+const heardAt = new Map(); // persona -> when he last wrote to it
+const heard = (persona, now = Date.now()) => heardAt.set(persona, now);
+const heardSince = (persona, at) => (heardAt.get(persona) || 0) >= at;
+const QUIET = /^\W*NOTHING\W*$/i;
+const IDLE_MAX_MS = 30 * 60e3; // a hung turn can't hold a follow-up for ever (araDesk drops one after 30 min too)
+const isBusy = (persona) => persona === 'ara' && !!require('./araDesk').current();
+async function untilFree(persona, { busy = isBusy, stepMs = 5000, maxMs = IDLE_MAX_MS } = {}) {
+  const t0 = Date.now();
+  while (busy(persona) && Date.now() - t0 < maxMs) await new Promise((r) => { const t = setTimeout(r, stepMs); if (t.unref) t.unref(); });
+}
+const SINCE = (had = '') => `\n\n[HE HAS WRITTEN TO YOU SINCE, and you answered: it is in the chat above. His newest message is the one that counts. If what you told him since already covers this, or he moved on, or the thing is being made, looked for or checked right now by you or a teammate you handed it to (see the job record), answer exactly NOTHING: that result is his answer when it comes, and a "no" or "it isn't there" before then is wrong. Never repeat an action that already ran.${had ? ` You had this ready before his newer message; send only what of it is still true and still useful to him: "${String(had).slice(0, 3000)}"` : ''}]`;
 // A follow-up that brings nothing ("On it.", "Give me a couple minutes"). "Never, ever come back to me if you don't have what I asked you for."
 function hollow(text) {
   const t = stripQuoted(String(text || '')).trim();
@@ -141,7 +156,7 @@ function hollow(text) {
   return t.length < 400 && !!promisedCheck(t) && !/^\s*(?:[-*•]|\d+[.)])\s/m.test(t);
 }
 const HOLLOW_ROUND = (said, was = '') => `${FOLLOW_PREFIX}. You were about to send him "${String(said || '').slice(0, 200)}", which gives him nothing. He asked for the thing itself. Get it now with every tag that could hold it and answer with it. If everything came back without it, say in one plain line what you opened and that it isn't there. No promise to look again. Not his message — he didn't ask again.]${was ? `\n(What this follow-up was for: ${String(was).slice(0, 1500)})` : ''}`;
-function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS(), doIt = false } = {}) {
+function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS(), doIt = false, wait } = {}) {
   if (process.env.FOLLOW_THROUGH === 'off') return false;
   if (String(ownerText || '').startsWith(FOLLOW_PREFIX) || /^\[SENT ON YOUR OWN/.test(String(ownerText || ''))) return false;
   if (pending.size >= FOLLOW_MAX) return false;
@@ -150,10 +165,11 @@ function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELA
   const text = doIt
     ? `${FOLLOW_PREFIX}. A little while ago you told him: "${said}", but nothing ran, and he was told so. He asked: "${String(ownerText || '').slice(0, 1200)}". His words there are his order: do it now, for real, with the tags that do it (a background job with its start tag, a [RELAY_TO] to whoever does it, the note / task / lookup tag), and then tell him in one or two plain lines what is now actually running or done. Open with the thing itself: never "correction", "to clarify" or a story about what you said before. If something truly stops it, say exactly what and who has it. Never say it's happening unless a tag in this reply makes it happen. Not his message — he didn't ask again.]`
     : `${FOLLOW_PREFIX}. A little while ago you told him: "${said}". He asked: "${String(ownerText || '').slice(0, 600)}". Come back to him with the answer now: run whatever it takes (your tags, [RELAY_TO], a worker's or job's result if one was running) and tell him what you found, plainly. Open with the answer itself: never "correction", "to clarify" or a story about what you said before. If it's still running, say what it's at and when the result comes. Not his message — he didn't ask again.]`;
+  const asked = Date.now();
   const t = setTimeout(() => {
     pending.delete(key);
     const go = run || ((p, m) => require('./routes/telegram').personaOutOfBand(p, m));
-    Promise.resolve(go(persona, text)).catch((e) => console.error(`follow through failed: ${persona}: ${e.message}`));
+    untilFree(persona, wait).then(() => go(persona, persona === 'ara' && heardSince(persona, asked) ? `${text}${SINCE()}` : text)).catch((e) => console.error(`follow through failed: ${persona}: ${e.message}`));
   }, delayMs);
   if (t.unref) t.unref();
   pending.set(key, t);
@@ -443,4 +459,4 @@ const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so 
 
 // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
 const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
-module.exports = { dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };
+module.exports = { heard, heardSince, untilFree, SINCE, QUIET, dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };

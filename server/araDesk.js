@@ -98,6 +98,7 @@ const BOOT = `${Date.now()}`;
 // Returns the turn's own result, or { text: "I'm on it…", passed: id } the moment it became work.
 async function converse({ text, turn, late, doingNow = false, savedAsk = false }) {
   const busy = others(0);
+  require('./followThrough').heard('ara'); // an older follow-up of hers never talks over his newer message
   const id = begin(text), me = turns.get(id);
   let pass; const passed = new Promise((r) => { pass = r; });
   const onDoing = () => {
