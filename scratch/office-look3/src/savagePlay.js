@@ -44,7 +44,7 @@ export class SavagePlay extends QuestPlay{
   sight(a,b){const n=Math.ceil(hyp(a.x-b.x,a.z-b.z)/1.4);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;if(wallsNear(this.h.rec(),x,z,savageY(x,z)+.5,0))return false;}return true;}
   floats(){const m=this.me,w=waterY(m.x,m.z);return w!=null&&w-savageY(m.x,m.z)>1.22;}
   footing(){return this.y??savageY(this.me.x,this.me.z);}
-  foot(dt){const m=this.me,r=this.h.rec();if(this.y==null)this.y=floorAt(r,m.x,m.z,savageY(m.x,m.z)+1);const w=waterY(m.x,m.z),g=floorAt(r,m.x,m.z,this.y),t=w!=null?Math.max(g,w-1.22):g;if(t<this.y-.06&&!(w!=null&&t>g)){this.vy+=19*dt;this.y=Math.max(t,this.y-this.vy*dt);if(this.y===t){if(this.vy>8.5){m.hp=Math.max(1,m.hp-(this.vy-8.5)*9);this.hurtT=.5;this.h.sound.hit(.7);}this.vy=0;}}else{this.vy=0;this.y+=(t-this.y)*Math.min(1,dt*13);}}
+  foot(dt){const m=this.me,r=this.h.rec();if(this.y==null)this.y=floorAt(r,m.x,m.z,savageY(m.x,m.z)+1);const w=waterY(m.x,m.z),g=floorAt(r,m.x,m.z,this.y),t=w!=null&&w-savageY(m.x,m.z)>1.22?Math.max(g,w-.03):g;if(t<this.y-.06&&!(w!=null&&t>g)){this.vy+=19*dt;this.y=Math.max(t,this.y-this.vy*dt);if(this.y===t){if(this.vy>8.5){m.hp=Math.max(1,m.hp-(this.vy-8.5)*9);this.hurtT=.5;this.h.sound.hit(.7);}this.vy=0;}}else{this.vy=0;this.y+=(t-this.y)*Math.min(1,dt*13);}}
   // ---- his hands
   press(k){const m=this.me;if(!this.on||!m)return;if(this.box){if(k==='use'||k==='lock')this.panel(null);return;}
     if(this.plan){if(k==='light'||k==='use')return this.setDown();if(k==='heavy'){this.plan.h=(this.plan.h+1)%3;return this.h.status(['On the ground floor','On the first floor','On the second floor'][this.plan.h],1100);}if(k==='cast'||k==='roll'||k==='lock')return this.stopBuild();return;}
