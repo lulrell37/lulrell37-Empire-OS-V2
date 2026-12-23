@@ -860,3 +860,8 @@ Plays through, but: the ground is one flat olive colour in the jungle, volcano r
 "This looks absolutly yerrible. The models are terrible. The savage land looks terrible. Do it all over That is not the leve of quality, depth attention to detail, and realism we have been working withb"
 Every model (dinosaurs, trees, plants, rocks, hut, tools), the ground, water, volcano, light and air: remade at the level of Dion's / Jackie's houses and the A.R.A. render. Rules of play stay.
 Bar for each piece: a close-up at real size that he would accept, looked at before it goes in the game. NOT done until he has seen pictures and says so.
+
+## ORDER (owner, 2026-12-23, his newest): 1. Savage Land redone  2. Latveria done  3. Gotham done (with Wayne Manor and the Batcave rebuilt)  4. "Then the other stuff" (memory, apartments, bigger Marches...)
+"Fix that, I want Latveria and Gotham done after. Then the other stuff." Also "stop rushing": one piece at a time, each held to a close-up.
+
+- STANDING (2026-12-23): "i need picture of everything going forward": every finished piece goes to him as a picture, as it finishes.
