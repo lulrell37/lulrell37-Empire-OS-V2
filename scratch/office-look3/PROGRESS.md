@@ -1061,7 +1061,9 @@ barracks, mess, armoury, motor pool, flight line, airstrip, parade ground, the o
 (Empire Beach, Latveria, the Marches, Gotham and the Savage Land were all built after this was written; see below.)
 
 ## Next step (current, 2026-12-23 night)
-Play tests pass: `test-marches`, `test-gotham`, `test-savage`, `test-beach`, `test-castle-game`, `test-areas` and all the sims. Run them ONE at a time with nothing heavy beside them:
+Play tests pass: `test-marches`, `test-gotham`, `test-savage`, `test-beach`, `test-castle-game` and all the sims.
+**`test-areas` is NOT reliably passing: memory.** Every check passes, but the browser's peak is now 3.2-3.5 GB (it was about 2.2 GB) as areas were added: one run finished, the next was stopped by its
+3,500 MB watchdog, the next by the machine guard. Don't raise the limit. **Do this before the Marches get bigger:** find what stays in memory after leaving an area (textures, page heap about 850 MB); it matters on his phone. Run them ONE at a time with nothing heavy beside them:
 they wait on models loading in real time, and on a busy machine they fail with "not ready". Fixed on the way: combinations stopped at the first blow, Gotham was black at night,
 the city's Lakeside sign stood where he could not walk.
 **1. The Marches, bigger (his order, REQUESTS.md):** several different-looking regions walked with no loading, catacombs / caves / dungeons, a horse to ride and fight from, at least one
