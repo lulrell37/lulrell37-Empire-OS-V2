@@ -534,6 +534,14 @@ the robots' own models wait for the hold to lift]
   (longsword, greatsword, spear, axe, shields, Doom-tech gauntlet), weapon skills and enchantments; look carries into the life game
   only if worn.
 
+- [NOT STARTED] **The Marches bigger** (owner, 2026-12-23, asked if it is open world and told what it lacks next to Elden Ring: "lets make it bigger and
+  add those things tgat are still missing"): (1) a much larger map, several regions that each look different (not one landscape), still walked
+  freely with no loading inside; (2) **catacombs / caves / dungeons** under the ruins; (3) a **horse** to ride and fight from; (4) more **bosses**, at least
+  one to each new region, any order; more places, braziers, folk and missions to fill it. Original enemies only, never an ending, nothing lost for good.
+  Also still missing in Latveria: sparring with Doom, tours of castle and town, Doombot border patrols, engraving the cross on the armour.
+  Do the first play test of what is there (`test-marches.mjs`) before building on it. Memory: one region drawn at a time near him (the
+  8 GB test machine dies at ~1.5 GB free).
+
 ## 10. Gotham, Batman and villains
 
 - [DONE] (earlier) Batman crime patrols beside him, hero ranks, Batmobile workshop in the cave (`side.js`, `sideCore.js`,
