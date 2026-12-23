@@ -3,7 +3,8 @@
 Built 2026-12-19 (job #487), updated the same day (job #493) for blessedvisionary.com. `index.html`:
 hero with Proverbs 29:18 (KJV), the moving line, the shop, collections, Our Story (S.C.R.I.B.E.'s
 brand copy), the email list, a contact form and Instagram (@blessedvisionary1, 2026-12-22: the handle he gave, not yet
-confirmed by him). No email address of his is shown anywhere (his order, 2026-12-22): people write through the contact form. The
+confirmed by him). No email address of his is on any page (his order, 2026-12-22): people write through the contact form. (The "we got it"
+mail below still goes out from his linked Gmail, so whoever fills in a form sees that address as the sender.) The
 footer year is 2024, typed in, because he chose it. Served by `server/routes/blessedSite.js` at `/blessed/` and, once the domain points at this
 server, at the root of blessedvisionary.com. Forms land in `site_leads` (`site: 'blessed'`), reach him from
 A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. This file isn't served.
