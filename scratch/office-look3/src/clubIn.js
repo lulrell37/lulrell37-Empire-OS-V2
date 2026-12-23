@@ -4,7 +4,7 @@ import {walls,Floor} from './neighborPlans.js';import {kit} from './dionIn.js';
 const PI=Math.PI,E=PI/2,FACE={s:[0,1],n:[0,-1],e:[1,0],w:[-1,0]};
 export const CLUBIN={H:4.4,hw:20};
 // a wall with nothing behind it is an outside wall, thicker than one between two rooms, wherever on the plan it stands
-class ClubFloor extends Floor{constructor(rooms){super(0,[20,-11,11]);this.rooms=rooms;}
+export class ClubFloor extends Floor{constructor(rooms){super(0,[20,-11,11]);this.rooms=rooms;}
   off(x,z,f){const [a,b]=FACE[f],in_=(p,q)=>this.rooms.some(r=>p>r.x0&&p<r.x1&&q>r.z0&&q<r.z1),o=in_(x-a*.3+Math.abs(b)*.02,z-b*.3+Math.abs(a)*.02)?.075:.13;return [x+a*o,z+b*o];}}
 export function clubPlan(){const H=CLUBIN.H,W='#efe6d3',OAK='#5b3c26',r=(id,name,x0,z0,x1,z1,floor,wall,o={})=>({id,name,x0,z0,x1,z1,floor,wall,trim:'#f3ecdd',crown:'#f3ecdd',door:'#5b3c26',...o});
   const panel=(fill,rail,e={})=>({style:'frames',fill,rail,...e});

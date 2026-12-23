@@ -45,6 +45,8 @@ export function loopAt(k,t){t=((t%CYCLE)+CYCLE)%CYCLE;const n=t<HALF?0:1,r=RUNS[
 export const TRAIN={period:300,in:44,stand:120,out:44,off:[0,17.3,33.9,50.5,67.1,83.7],stop:998.4,far:655,gone:742};
 export function trainAt(t){t=((t%TRAIN.period)+TRAIN.period)%TRAIN.period;const {in:a,stand:b,out:c,stop,far}=TRAIN;let k,mv=0;if(t<a){const u=t/a;k=1-(1-u)**1.8;mv=1;}else if(t<a+b)k=1;else if(t<a+b+c){const u=(t-a-b)/c;k=1-u**1.8;mv=-1;}else k=0;const x=far+(stop-far)*k;
   return {x,moving:mv,gone:k===0,across:x+92>PT.lane.x-60&&x-9<PT.lane.x+6&&!!mv};}
+// the terminal works all night: near the quay the light from above is the masts' floodlights, not the moon
+export function portFlood(sky,P){const n=sky.s.night;if(n<.02)return;const k=n*Math.max(.18,Math.min(1,1-(290-P.z)/45));sky.sunL.color.setRGB(.42+.58*k,.5+.36*k,.72-.1*k);sky.sunL.intensity=sky.s.si+1.25*k;sky.hemi.intensity=sky.s.hi+.55*k;sky.hemi.color.copy(sky.s.hs);sky.hemi.color.r+=.35*k;sky.hemi.color.g+=.26*k;sky.hemi.color.b+=.1*k;}
 export class PortMoves{
   constructor(fronts){this.f=fronts;this.t=8;this.tt=0;this.it={};for(const L of Object.values(fronts.items))for(const i of L)if(i.mv)this.it[i.mv]=i;this.ropes=null;this.step(0,null);}
   // the crane's falls: four thin wires from trolley to spreader, drawn as one instanced set

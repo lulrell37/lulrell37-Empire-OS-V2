@@ -2,7 +2,7 @@
 // model (tools/city/civic.py) standing on its own lot, drawn by fronts.js; the inside is a floor plan (venuePlans.js) built when somebody
 // goes in and taken down once they have left, like the neighbours' houses (neighbors.js): one at a time, off the map at VN.
 import * as THREE from 'three';import {surface} from './pbr.js';
-import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
+import {buildInterior} from './interior.js';import {place,stand,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {VENUE_PLANS} from './venuePlans.js';
 import {VENUES,venue,venueAt} from './venueSites.js';
 import {HOME_AREA} from './areas.js';
@@ -20,12 +20,12 @@ export class Venues{
       plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);
         for(const t of f.over||[])place(F.ceil,t.key,X(t.x),F.y+f.h+(t.y||0),Z(t.z),t.yaw||0);} );
       uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));});
-    amen.spots.push(...uses);const moving=plan.escalators?escalators(home,X(0),home.floors[0].y,Z(0)):null;
+    amen.spots.push(...uses);const moving=plan.escalators?escalators(home,X(0),home.floors[0].y,Z(0)):plan.moves?plan.moves(home,X,Z,stand):null;
     // a fixed number of lamps for every building and floor (a different number makes every material compile again): they go to the biggest rooms
     for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
     while(lamps.length<LAMPS)lamps.push(new THREE.PointLight(0xfff0dc,0,10,1.6));const lg=new THREE.Group();lg.name='vn-lamps';for(const l of lamps)lg.add(l);home.root.add(lg);
     const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
-      lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+f.h-.35,VN.oz+(r.z0+r.z1)/2);});};
+      lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+(r.ch||f.h)-.35,VN.oz+(r.z0+r.z1)/2);});};
     const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
     home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1)),plan.apron));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
     // its floors and grounds get their photos now (the start set was registered long ago) and give them back when it comes down

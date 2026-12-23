@@ -136,6 +136,10 @@ export const CAREERS = {
   security: { name: 'Security', where: 'downtown', start: 18, end: 2, skill: 'fitness', levels: [['Guard', 95], ['Supervisor', 150], ['Chief', 230], ['Head of security', 360]] },
   lab: { name: "S.T.E.P.H.A.N.I.E.'s lab", where: 'Empire Hills', start: 10, end: 18, skill: 'science', levels: [['Lab assistant', 110], ['Researcher', 190], ['Lead scientist', 320], ['Director of research', 520]] },
   chef: { name: 'Restaurant', where: 'downtown', start: 15, end: 23, skill: 'cooking', levels: [['Line cook', 80], ['Sous chef', 140], ['Head chef', 230], ['Celebrity chef', 380]] },
+  // the port: worked for real, job by job (shifts.js), from the time clock inside
+  docks: { name: "Dockworkers' Local 214", where: 'the port', start: 6, end: 14, skill: 'fitness', real: "the Dockworkers' Hall", levels: [['Dockhand', 130], ['Lasher', 200], ['Crane operator', 320], ['Port foreman', 480]] },
+  plant: { name: 'Empire Works', where: 'the port', start: 7, end: 16, skill: 'mechanical', real: 'Empire Works', levels: [['Line worker', 120], ['Welder', 185], ['Line lead', 280], ['Plant manager', 440]] },
+  ware: { name: 'Warehouse 7', where: 'the port', start: 13, end: 22, skill: 'fitness', real: 'Warehouse 7', levels: [['Picker', 100], ['Forklift driver', 155], ['Shift lead', 235], ['Warehouse manager', 370]] },
 };
 export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street'];
 // ---- property for sale (Empire City dollars). Owned houses can be moved into; homes 'tarell' and 'dion' already exist.
@@ -202,6 +206,9 @@ export const WORKPLACES = {
   security: { area: 'city', at: [-54, -25], sign: '🛡 SECURITY OFFICE' },
   chef: { area: 'city', at: [36, 6], sign: '🍽 RESTAURANT · KITCHEN DOOR' },
   lab: { area: 'empirewood', at: [433 - 1417, 15 - 760], sign: "🧪 S.T.E.P.H.A.N.I.E.'S LAB · STAFF" },
+  docks: { area: 'port', at: [1112.6, 251], sign: '⚓ LOCAL 214 · HIRING HALL' },
+  plant: { area: 'port', at: [952, 224.5], sign: '🏭 EMPIRE WORKS · NOW HIRING' },
+  ware: { area: 'port', at: [1042, 205], sign: '📦 WAREHOUSE 7 · NOW HIRING' },
 };
 export const STREET_SPOTS = [
   { id: 'corner', area: 'city', at: [4, 46], sign: '🌃 THE CORNER', kinds: ['sell'] },
@@ -645,17 +652,24 @@ export class Sim {
   quit(who = this.me) { const j = this.job(who); if (!j) return { ok: false, text: 'No job to quit.' }; delete this.s.jobs[who]; this.save(); return { ok: true, text: this.note(`You quit ${CAREERS[j.career].name}.`) }; }
   onShift(hour, who = this.me) { const j = this.job(who); if (!j) return false; const c = CAREERS[j.career]; return c.start < c.end ? hour >= c.start - 1 && hour < c.end : hour >= c.start - 1 || hour < c.end; }
   // One shift (a Sims "rabbit hole": the screen fades while he's at work). Pay, performance, promotion.
-  work(hour, who = this.me) {
+  // may he start now? (the time clock at the port asks before he does the work)
+  canWork(hour, who = this.me) {
     const j = this.job(who); if (!j) return { ok: false, text: 'Get a job first (Life › Job).' };
     if (this.inJail(who)) return { ok: false, text: "Can't work from a cell." };
     if (this.life && this.life.refusesWork && this.life.refusesWork(who === this.me ? undefined : who)) return { ok: false, text: "Too bored and tense to work. Have some fun first (TV, a game, a night out)." };
     const day = Math.floor(this.now() / DAY); if (j.lastDay === day) return { ok: false, text: 'Already worked today. Come back tomorrow.' };
     if (!this.onShift(hour, who)) { const c = CAREERS[j.career]; return { ok: false, text: `Your shift is ${hr(c.start)}-${hr(c.end)}.` }; }
-    const c = CAREERS[j.career], mood = this.life.mood(), sk = this.skillLv(who, c.skill);
-    const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45);
+    return { ok: true, j };
+  }
+  // done: {part, score} = a shift worked for real (shifts.js): paid for the part he did, judged on how well
+  work(hour, who = this.me, done = null) {
+    let j = this.job(who);
+    if (done) { if (!j) return { ok: false, text: 'No job.' }; } else { const ok = this.canWork(hour, who); if (!ok.ok) return ok; j = ok.j; if (CAREERS[j.career].real) return { ok: false, text: `This one is worked for real. Clock in at the time clock inside ${CAREERS[j.career].real}.` }; }
+    const day = Math.floor(this.now() / DAY), c = CAREERS[j.career], mood = this.life.mood(), sk = this.skillLv(who, c.skill);
+    const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45) * (done ? done.part * (.3 + .9 * done.score) : 1);
     j.perf = clamp(j.perf + gain, 0, 100); j.shifts++; j.lastDay = day;
-    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1)); this.pay(who, pay); this.skill(who, c.skill, 0.35);
-    this.life.fill({ energy: -30, hunger: -25, fun: -15, social: 8 }, 'work');
+    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay); this.skill(who, c.skill, 0.35);
+    this.life.fill(done ? { social: 8 } : { energy: -30, hunger: -25, fun: -15, social: 8 }, 'work');
     let text = `Shift done at ${c.name}: +$${pay}. Performance ${Math.round(j.perf)}%.`;
     if (j.perf >= 100 && j.level < c.levels.length - 1) { j.level++; j.perf = 20; text += ` 🎉 Promoted to ${c.levels[j.level][0]}!`; this.stat(who, 'promos'); }
     this.note(text, who); this.check(); this.save(); return { ok: true, text, hours: (c.end - c.start + 24) % 24 || 8 };
@@ -671,6 +685,7 @@ export class Sim {
       const lvl = c.levels[j.level][0], day = Math.floor(this.now() / DAY);
       if (j.lastDay === day) return { text: `${c.name}: you already worked today, ${lvl}. Come back tomorrow.`, opts: [] };
       if (!this.onShift(hour, who)) return { text: `${c.name}: your shift as ${lvl} is ${hr(c.start)}-${hr(c.end)}.`, opts: [] };
+      if (c.real) return { text: `${c.name}: it's your shift, ${lvl}. Clock in at the time clock inside ${c.real}.`, opts: [] };
       return { text: `${c.name}: you're on the clock, ${lvl}.`, opts: [{ label: '💼 Start your shift', k: 'work' }] };
     }
     return { text: `${c.name} is hiring. ${shift}${j ? ` (You'd leave ${CAREERS[j.career].name}.)` : ''}`, opts: [{ label: `📝 Apply here (${c.levels[deg][0]})`, k: 'apply' }] };

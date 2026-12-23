@@ -5,7 +5,7 @@ export const CLASSES = 8, PER_CLASS = 4, FINAL_Q = 10, PASS = 0.6, PER_DAY = 3, 
 export const HOUSES = [{ id: 'hallA', name: 'Northstar Hall' }, { id: 'hallB', name: 'Oakhurst Hall' }];
 // [question, right answer, wrong, wrong]
 export const MAJORS = {
-  business: { name: 'Business', icon: '📈', room: 'the School of Business, upstairs in Founders Hall', use: 'unbiz', skill: 'logic', jobs: ['office', 'chef'], q: [
+  business: { name: 'Business', icon: '📈', room: 'the School of Business, upstairs in Founders Hall', use: 'unbiz', skill: 'logic', jobs: ['office', 'chef', 'ware'], q: [
     ['What is profit?', 'Money left after costs are paid', 'All the money that comes in', 'Money borrowed from a bank'],
     ['What does a balance sheet show?', 'What a business owns and owes on one day', 'Every sale made this year', 'The staff rota'],
     ['A shirt costs $10 and sells for $25. What is the gross profit on one?', '$15', '$25', '$35'],
@@ -73,7 +73,7 @@ export const MAJORS = {
     ['What is the center of an atom called?', 'The nucleus', 'The shell', 'The orbit'],
     ['What gives the Moon its light?', 'It reflects the Sun', 'It burns gas', 'It glows by itself'],
     ['Which organ makes insulin?', 'The pancreas', 'The heart', 'The lungs']] },
-  engineering: { name: 'Engineering', icon: '⚙️', room: 'the physics boards, upstairs in the Science Hall', use: 'uneng', skill: 'mechanical', jobs: ['mechanic'], q: [
+  engineering: { name: 'Engineering', icon: '⚙️', room: 'the physics boards, upstairs in the Science Hall', use: 'uneng', skill: 'mechanical', jobs: ['mechanic', 'plant', 'docks'], q: [
     ['Force equals mass times what?', 'Acceleration', 'Speed', 'Height'],
     ['What unit is force measured in?', 'Newtons', 'Watts', 'Volts'],
     ['Voltage equals current times what?', 'Resistance', 'Time', 'Weight'],

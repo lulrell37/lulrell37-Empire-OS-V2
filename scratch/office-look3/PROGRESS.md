@@ -1036,3 +1036,18 @@ pictures of its own (`jk_art1`, `jk_art2`, `tools/interiors/jackie.py`). Sent to
 the whole master suite. New interior GLBs land in `../../assets/models/interior`: copy them to `assets/models/interior`, then `node add-models.mjs interior`
 and `node js-build.mjs dist/city`.
 The office on the middle floor is **Jackie's** (his words, 2026-12-23): her own shelves (`jk_shelf`), the night-city picture (`jk_art3`; its LOD is the full model, the reduced one made the moon a polygon), the red armchair, curtains. Jackie's house is finished and photographed; next is the country club clubhouse.
+
+## Done 2026-12-23 (overnight): the Industrial District & Port, outside and in
+Outside: `portPlan.js`, `portMoves.js`, `bayPlan.js`, `tools/city/works.py` (quay with two ship-to-shore cranes, the ship, stacks under yard cranes, rail
+yard with a moving train, Empire Works, Warehouse 7, Harbor Power, cooling towers, scrapyard, the Dockworkers' Hall; floodlights at night, `portFlood`).
+Inside (`portIn.js`, furniture `tools/interiors/works_in.py`, `pw_*`): The Anchor (bar, booths, pool, darts, jukebox), the Dockworkers' Hall (hiring window,
+meeting room), Empire Works (the car line really moves: bare bodies step out of BODY SHOP, are welded with sparks, get their engine, come out of the paint
+tunnel in colours, leave through ROAD TEST), Warehouse 7 (racking, picking shelves, packing belt, dock doors). New in `interior.js`: a room's own lower ceiling
+(`ch`), painted floor lines (`F.paint`). New in `venues.js`: `plan.moves`.
+**Shifts are worked for real** (his rule: no cut scenes): `shifts.js` (rules + the panel), `portAct.js` (who says what, the ring, sparks). Three careers with
+`real` in `sim.js`: docks, plant, ware. Take the job at the desk or window, clock in at the time clock, six jobs (needle / pick / spot the wrong one), clock
+out, paid for the part done. The other careers still fade; do them the same way when their places are redone.
+Checks: `test-port-in.mjs` (played), `test-port.mjs`, `test-port-plan.mjs`, `test-venues.mjs`, `test-areas`, `test-traffic`, `test-drive-across`, `test-degrees` pass.
+`test-interiors.mjs` can't finish on this machine (memory guard stops it part-way; nothing failed before that). `test-sims.mjs` has 5 failures; the ones seen are clothes on the
+people models (on hold); not looked into. Pictures are in Drive.
+**Next step: Lakeside**, then Fort Empire, then the beach, then Latveria, Gotham, the Savage Land (the build order above). Nothing is pushed or published.

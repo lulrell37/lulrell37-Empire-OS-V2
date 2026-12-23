@@ -168,16 +168,18 @@ export function buildInterior(scene,plan,o={}){
       g.box('slab',X(r.x0),fy-.32,Z(r.z0),X(r.x1),fy-.02,Z(r.z1),{faces:'y'});
       nav.block(X(r.x0),Z(r.z0),X(r.x1),Z(r.z1),1);   // the whole room; its walls (and glass, rails) block their own strips below
       // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
-      if(r.ceil!==false){const w=r.well;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
-        for(const [a,b,c,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(c-a>.01&&d-b>.01)gc.box('ceil',X(a),fy+H,Z(b),X(c),fy+H+.02,Z(d),{faces:'y'});
+      if(r.ceil!==false){const w=r.well,HC=r.ch||H;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
+        for(const [a,b,c,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(c-a>.01&&d-b>.01)gc.box('ceil',X(a),fy+HC,Z(b),X(c),fy+HC+.02,Z(d),{faces:'y'});
         const nx=Math.max(1,Math.round((r.x1-r.x0)/1.9)),nz=Math.max(1,Math.round((r.z1-r.z0)/1.9));
         // coffer (a colour): a beamed ceiling, each beam with a stepped moulding, the lamps in the middle of their coffers
-        if(r.coffer&&!w){const col=hex(r.coffer),dk=()=>col,y=fy+H,sx=nx%2?1:2,sz=nz%2?1:2,B=(a,b,c,d,h)=>gc.box('door',X(a),y-h,Z(b),X(c),y,Z(d),{faces:'xXyzZ',col:dk});
+        if(r.coffer&&!w){const col=hex(r.coffer),dk=()=>col,y=fy+HC,sx=nx%2?1:2,sz=nz%2?1:2,B=(a,b,c,d,h)=>gc.box('door',X(a),y-h,Z(b),X(c),y,Z(d),{faces:'xXyzZ',col:dk});
           for(let i=0;i<=nx;i+=sx){const q=r.x0+i*(r.x1-r.x0)/nx,e=i===0?.11:i===nx?-.11:0;B(q+e-.1,r.z0,q+e+.1,r.z1,.2);B(q+e-.15,r.z0,q+e+.15,r.z1,.11);B(q+e-.19,r.z0,q+e+.19,r.z1,.045);}
           for(let j=0;j<=nz;j+=sz){const q=r.z0+j*(r.z1-r.z0)/nz,e=j===0?.11:j===nz?-.11:0;B(r.x0,q+e-.1,r.x1,q+e+.1,.198);B(r.x0,q+e-.15,r.x1,q+e+.15,.108);B(r.x0,q+e-.19,r.x1,q+e+.19,.043);}}
         if(r.lights!==false)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const lx=X(r.x0+(i+.5)*(r.x1-r.x0)/nx),lz=Z(r.z0+(j+.5)*(r.z1-r.z0)/nz);if(w&&lx>X(w[0])-.2&&lx<X(w[2])+.2&&lz>Z(w[1])-.2&&lz<Z(w[3])+.2)continue;
-          const ring=new THREE.TorusGeometry(.055,.008,6,20);gc.add('trim',ring,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.004,lz));
-          const lamp=new THREE.CircleGeometry(.05,20);gc.add('light',lamp,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+H-.006,lz));}}}
+          const ring=new THREE.TorusGeometry(.055,.008,6,20);gc.add('trim',ring,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+HC-.004,lz));
+          const lamp=new THREE.CircleGeometry(.05,20);gc.add('light',lamp,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+HC-.006,lz));}}}
+    // lines painted on the floor: [x0,z0,x1,z1,colour]
+    for(const [a,b,c,d,q] of F.paint||[]){const pc=hex(q);g.box('trim',X(a),fy,Z(b),X(c),fy+.004,Z(d),{faces:'Y',col:()=>pc});}
     // ---- walls
     const wallCol=(r,def)=>hex((r&&r.wall)||def||'#ece7de');
     for(const W of F.walls||[]){const [ax,az]=W.a,[bx,bz]=W.b,t=W.t||.14,L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;
@@ -238,7 +240,7 @@ export function buildInterior(scene,plan,o={}){
     const fur=new THREE.Group();fur.name='furniture';grp.add(fur);
     // room lights: one warm light per big room (none in closets / halls), off the ceiling
     const lights=[];for(const r of F.rooms){if(r.void||r.lamp===false)continue;const a=(r.x1-r.x0)*(r.z1-r.z0);if(a<9&&!r.lamp)continue;
-      const L=new THREE.PointLight(r.lampColor||0xffe2bd,r.lamp||(a>40?14:8),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+H-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
+      const L=new THREE.PointLight(r.lampColor||0xffe2bd,r.lamp||(a>40?14:8),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+(r.ch||H)-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
     return {i:fi,y:fy,h:H,nav,bare:nav.walk.slice(),doors,group:grp,ceil:cg,furniture:fur,lights,rooms:F.rooms,walls:F.walls||[],stairs:F.stairs||[]};};   // bare = where he could walk with no furniture in
   plan.floors.forEach((F,fi)=>floors.push(shell(F,fi)));
   // ---- the roof (a physical home seen from outside): a slab over every top-floor room that has a ceiling, a parapet cap round

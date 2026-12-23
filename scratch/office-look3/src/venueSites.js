@@ -31,6 +31,11 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   {id:'science',own:true,name:'Science Hall',title:'Empire University Science Hall',area:'university',x:-370,y:0,z:-161,yaw:-Math.PI/2,clear:[],door:[0,9.3],go:[0,12.6],size:[2.8,3.2],blocks:[],lot:[0,0,46,24],lights:[]},
   {id:'founders',own:true,name:'Founders Hall',title:'Empire University Founders Hall',area:'university',x:-425,y:0,z:-222,yaw:0,clear:[],door:[0,14.3],go:[0,17.8],size:[2.8,3.2],blocks:[],lot:[0,0,54,30],lights:[]},
   {id:'hallA',own:true,name:'Northstar Hall',title:'Northstar Residence Hall',area:'university',x:-489,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
+  // the port (portPlan.js PT; insides portIn.js): the bar and the hiring hall share one building, a door each
+  {id:'anchor',own:true,name:'The Anchor',title:'The Anchor',area:'port',x:1127.5,y:.15,z:262,yaw:Math.PI,clear:[],door:[1.9,8.2],go:[1.9,10.6],size:[2,2.8],blocks:[],lot:[0,0,13,16],lights:[]},
+  {id:'dockhall',own:true,name:"Dockworkers' Hall",title:"Dockworkers' Hall, Local 214",area:'port',x:1113.5,y:.15,z:262,yaw:Math.PI,clear:[],door:[-3.3,8.2],go:[-3.3,10.6],size:[2.4,2.8],blocks:[],lot:[0,0,15,16],lights:[]},
+  {id:'works',own:true,name:'Empire Works',title:'Empire Works',area:'port',x:944,y:.15,z:200,yaw:0,clear:[],door:[0,20.2],go:[0,22.8],size:[3.4,3.2],blocks:[],lot:[0,0,58,40],lights:[]},
+  {id:'ware7',own:true,name:'Warehouse 7',title:'Warehouse 7',area:'port',x:1020,y:.15,z:180,yaw:0,clear:[],door:[17.4,21.2],go:[17.4,23.8],size:[2.4,2.8],blocks:[],lot:[0,0,58,42],lights:[]},
   {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
   // the country club on Empire Hills: the house and its porch are hillsLayout.js's pieces (tools/city/club.py), the inside clubIn.js
   {id:'club',own:true,name:'Country Club',title:'Empire Hills Country Club',live:true,shell:['club_house'],area:'empirewood',x:-1061,y:5.05,z:-577,yaw:Math.PI,clear:[],door:[0,11.2],go:[0,13.4],size:[2.6,3.2],blocks:[],lot:[0,0,42,24],lights:[]}];

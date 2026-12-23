@@ -82,8 +82,8 @@ export function portItems(){const o=[],put=(id,x,z,yaw=0,obb,y=0,m={})=>o.push({
 // chain-link: the scrapyard, the substation, the terminal
 export const FENCES=[[892,112,972,112],[892,112,892,167],[892,167,972,167],[972,112,972,134],[972,146,972,167],[1055.4,187.4,1055.4,207.6],[1055.4,187.4,1076,187.4],[1076,187.4,1076,207.6],[1055.4,207.6,1063,207.6],[1068.4,207.6,1076,207.6],
   [905,293,968.6,293],[995.4,293,1148.4,293],[905,293,905,399],[1148.4,293,1148.4,399]];
-export const portLights=()=>{const o=[],y=.05;for(const x of [1026,1032.2,1038.4,1044.6])o.push({x:x-24.5,y,z:206,r:7,k:8});for(const x of [975,982,989])o.push({x,y,z:292,r:8,k:11});for(const [x,z] of [[968,304],[996,304],[968,366],[987.5,366],[1096,366],[1096,302],[911,366],[1139,372]])o.push({x,y,z,r:22,k:13});
-  o.push({x:944,y:.13,z:223,r:8,k:9},{x:1104,y:.18,z:220,r:9,k:10},{x:1125.6,y:.18,z:251,r:7,k:10},{x:1116.8,y:.18,z:251,r:7,k:9},{x:1037.4,y,z:203,r:8,k:10});for(const x of [930,960,1000,1018,1056,1080])o.push({x,y,z:392,r:15,k:10});return o;};
+export const portLights=()=>{const o=[],y=.05;for(const x of [1026,1032.2,1038.4,1044.6])o.push({x:x-24.5,y,z:206,r:7,k:8});for(const x of [975,982,989])o.push({x,y,z:292,r:8,k:11});for(const [x,z] of [[968,304],[996,304],[968,366],[987.5,366],[1096,366],[1096,302],[911,366],[1139,372]])o.push({x,y,z,r:26,k:7});
+  o.push({x:944,y:.13,z:223,r:8,k:9},{x:1104,y:.18,z:220,r:9,k:10},{x:1125.6,y:.18,z:251,r:7,k:10},{x:1116.8,y:.18,z:251,r:7,k:9},{x:1037.4,y,z:203,r:8,k:10});for(const x of [930,960,1000,1018,1056,1080])o.push({x,y,z:392,r:20,k:5});return o;};
 // closed to walking except this; then what stands in it (fronts.js blocks its own items)
 export function portNav(nav){nav.block(893,113,1147,398.6,1);const b=(x0,z0,x1,z1)=>nav.block(x0,z0,x1,z1,0);
   for(const [x0,z0,x1,z1] of FENCES)b(Math.min(x0,x1)-.25,Math.min(z0,z1)-.25,Math.max(x0,x1)+.25,Math.max(z0,z1)+.25);
