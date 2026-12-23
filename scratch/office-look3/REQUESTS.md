@@ -855,3 +855,8 @@ suit cases, and the sky shows over it. The manor (`estates.js`) is one hall with
 
 ## The Savage Land, seen in pictures 2026-12-23 (`shot-savage.mjs`) [TO POLISH]
 Plays through, but: the ground is one flat olive colour in the jungle, volcano rock meets it in smeared dark patches (also by the lake), low fern leaves are plain diamonds.
+
+## SAVAGE LAND: DO IT ALL OVER (owner, 2026-12-23) [IN PROGRESS, FIRST]
+"This looks absolutly yerrible. The models are terrible. The savage land looks terrible. Do it all over That is not the leve of quality, depth attention to detail, and realism we have been working withb"
+Every model (dinosaurs, trees, plants, rocks, hut, tools), the ground, water, volcano, light and air: remade at the level of Dion's / Jackie's houses and the A.R.A. render. Rules of play stay.
+Bar for each piece: a close-up at real size that he would accept, looked at before it goes in the game. NOT done until he has seen pictures and says so.
