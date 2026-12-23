@@ -4253,8 +4253,8 @@
     ],
     "triangles": 1068,
     "lodTriangles": 234,
-    "bytes": 544652,
-    "lodBytes": 59164,
+    "bytes": 210016,
+    "lodBytes": 30044,
     "description": "Gotham: a steam stack",
     "anchors": {
       "origin": [
@@ -4319,8 +4319,8 @@
     ],
     "triangles": 4062,
     "lodTriangles": 893,
-    "bytes": 1570724,
-    "lodBytes": 143568,
+    "bytes": 1236084,
+    "lodBytes": 114452,
     "description": "Gotham: a tug",
     "anchors": {
       "origin": [
@@ -4801,6 +4801,578 @@
         0,
         0,
         0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_bala": {
+    "file": "hw_g_bala.glb",
+    "lod": "hw_g_bala_lod.glb",
+    "size": [
+      0.2,
+      0.283,
+      0.235
+    ],
+    "triangles": 12840,
+    "lodTriangles": 2824,
+    "bytes": 1305512,
+    "lodBytes": 154392,
+    "description": "a balaclava",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4997,
+        0.0872
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_bat": {
+    "file": "hw_g_bat.glb",
+    "lod": "hw_g_bat_lod.glb",
+    "size": [
+      0.067,
+      0.866,
+      0.067
+    ],
+    "triangles": 4532,
+    "lodTriangles": 997,
+    "bytes": 1267400,
+    "lodBytes": 93500,
+    "description": "a bat",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.13,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_baton": {
+    "file": "hw_g_baton.glb",
+    "lod": "hw_g_baton_lod.glb",
+    "size": [
+      0.031,
+      0.556,
+      0.031
+    ],
+    "triangles": 728,
+    "lodTriangles": 160,
+    "bytes": 553604,
+    "lodBytes": 25976,
+    "description": "a baton",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_bottle": {
+    "file": "hw_g_bottle.glb",
+    "lod": "hw_g_bottle_lod.glb",
+    "size": [
+      0.073,
+      0.31,
+      0.069
+    ],
+    "triangles": 574,
+    "lodTriangles": 126,
+    "bytes": 680728,
+    "lodBytes": 62272,
+    "description": "a bottle with a rag in it",
+    "anchors": {
+      "origin": [
+        -0.0017,
+        0.08,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_cane": {
+    "file": "hw_g_cane.glb",
+    "lod": "hw_g_cane_lod.glb",
+    "size": [
+      0.062,
+      0.923,
+      0.058
+    ],
+    "triangles": 3220,
+    "lodTriangles": 708,
+    "bytes": 754784,
+    "lodBytes": 80452,
+    "description": "Tom Tatters\u2019 cane",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.14,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_cap": {
+    "file": "hw_g_cap.glb",
+    "lod": "hw_g_cap_lod.glb",
+    "size": [
+      0.231,
+      0.137,
+      0.302
+    ],
+    "triangles": 1706,
+    "lodTriangles": 375,
+    "bytes": 1138956,
+    "lodBytes": 123844,
+    "description": "a flat cap",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.6682,
+        0.0598
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_cat": {
+    "file": "hw_g_cat.glb",
+    "lod": "hw_g_cat_lod.glb",
+    "size": [
+      0.209,
+      0.29,
+      0.244
+    ],
+    "triangles": 15928,
+    "lodTriangles": 3504,
+    "bytes": 1909492,
+    "lodBytes": 199776,
+    "description": "a burglar's cowl and goggles",
+    "anchors": {
+      "origin": [
+        -0.0,
+        -1.4997,
+        0.0893
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_cowl": {
+    "file": "hw_g_cowl.glb",
+    "lod": "hw_g_cowl_lod.glb",
+    "size": [
+      0.2,
+      0.343,
+      0.235
+    ],
+    "triangles": 13020,
+    "lodTriangles": 2864,
+    "bytes": 1330008,
+    "lodBytes": 163916,
+    "description": "a cowl with ears",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4997,
+        0.0875
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_cowl2": {
+    "file": "hw_g_cowl2.glb",
+    "lod": "hw_g_cowl2_lod.glb",
+    "size": [
+      0.2,
+      0.308,
+      0.235
+    ],
+    "triangles": 13136,
+    "lodTriangles": 2888,
+    "bytes": 1331900,
+    "lodBytes": 164156,
+    "description": "a lighter cowl",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4997,
+        0.0875
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_domino": {
+    "file": "hw_g_domino.glb",
+    "lod": "hw_g_domino_lod.glb",
+    "size": [
+      0.181,
+      0.052,
+      0.077
+    ],
+    "triangles": 4068,
+    "lodTriangles": 894,
+    "bytes": 1143020,
+    "lodBytes": 119300,
+    "description": "a domino mask",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.6141,
+        0.0115
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_exam": {
+    "file": "hw_g_exam.glb",
+    "lod": "hw_g_exam_lod.glb",
+    "size": [
+      0.352,
+      0.359,
+      0.351
+    ],
+    "triangles": 7898,
+    "lodTriangles": 1737,
+    "bytes": 1904600,
+    "lodBytes": 210124,
+    "description": "The Examiner\u2019s cap and glass",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4395,
+        0.085
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_gilt": {
+    "file": "hw_g_gilt.glb",
+    "lod": "hw_g_gilt_lod.glb",
+    "size": [
+      0.276,
+      0.285,
+      0.351
+    ],
+    "triangles": 5920,
+    "lodTriangles": 1302,
+    "bytes": 1222688,
+    "lodBytes": 158988,
+    "description": "Gilt\u2019s hat and his other half",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.545,
+        0.0855
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_green": {
+    "file": "hw_g_green.glb",
+    "lod": "hw_g_green_lod.glb",
+    "size": [
+      0.306,
+      0.316,
+      0.336
+    ],
+    "triangles": 13517,
+    "lodTriangles": 2972,
+    "bytes": 1181536,
+    "lodBytes": 213248,
+    "description": "Sister Hemlock\u2019s crown",
+    "anchors": {
+      "origin": [
+        -0.0045,
+        -1.4797,
+        0.0886
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_ice": {
+    "file": "hw_g_ice.glb",
+    "lod": "hw_g_ice_lod.glb",
+    "size": [
+      0.23,
+      0.336,
+      0.258
+    ],
+    "triangles": 22940,
+    "lodTriangles": 5046,
+    "bytes": 2431724,
+    "lodBytes": 332272,
+    "description": "an iceman\u2019s hood",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4595,
+        0.0912
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_jack": {
+    "file": "hw_g_jack.glb",
+    "lod": "hw_g_jack_lod.glb",
+    "size": [
+      0.395,
+      0.365,
+      0.388
+    ],
+    "triangles": 16378,
+    "lodTriangles": 3603,
+    "bytes": 2085268,
+    "lodBytes": 260668,
+    "description": "Tom Tatters\u2019 face",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4993,
+        0.0387
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_mark": {
+    "file": "hw_g_mark.glb",
+    "lod": "hw_g_mark_lod.glb",
+    "size": [
+      0.2,
+      0.283,
+      0.248
+    ],
+    "triangles": 19754,
+    "lodTriangles": 4344,
+    "bytes": 2117984,
+    "lodBytes": 247540,
+    "description": "a blank face",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4997,
+        0.0811
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_pell": {
+    "file": "hw_g_pell.glb",
+    "lod": "hw_g_pell_lod.glb",
+    "size": [
+      0.217,
+      0.472,
+      0.296
+    ],
+    "triangles": 19278,
+    "lodTriangles": 4241,
+    "bytes": 2027336,
+    "lodBytes": 231628,
+    "description": "Doctor Pell\u2019s mask",
+    "anchors": {
+      "origin": [
+        -0.0009,
+        -1.3162,
+        0.0641
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_pipe": {
+    "file": "hw_g_pipe.glb",
+    "lod": "hw_g_pipe_lod.glb",
+    "size": [
+      0.054,
+      0.762,
+      0.054
+    ],
+    "triangles": 560,
+    "lodTriangles": 123,
+    "bytes": 143076,
+    "lodBytes": 19220,
+    "description": "a length of pipe",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.16,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_rag": {
+    "file": "hw_g_rag.glb",
+    "lod": "hw_g_rag_lod.glb",
+    "size": [
+      0.211,
+      0.289,
+      0.246
+    ],
+    "triangles": 15672,
+    "lodTriangles": 3446,
+    "bytes": 1392960,
+    "lodBytes": 186756,
+    "description": "a rag face",
+    "anchors": {
+      "origin": [
+        0.0002,
+        -1.4992,
+        0.0869
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_rang": {
+    "file": "hw_g_rang.glb",
+    "lod": "hw_g_rang_lod.glb",
+    "size": [
+      0.236,
+      0.004,
+      0.06
+    ],
+    "triangles": 104,
+    "lodTriangles": 22,
+    "bytes": 388668,
+    "lodBytes": 13304,
+    "description": "a throwing wing",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0022,
+        0.01
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_rime": {
+    "file": "hw_g_rime.glb",
+    "lod": "hw_g_rime_lod.glb",
+    "size": [
+      0.363,
+      0.72,
+      0.468
+    ],
+    "triangles": 8348,
+    "lodTriangles": 1835,
+    "bytes": 866448,
+    "lodBytes": 106036,
+    "description": "Rime\u2019s glass",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.12,
+        0.114
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_robin": {
+    "file": "hw_g_robin.glb",
+    "lod": "hw_g_robin_lod.glb",
+    "size": [
+      0.226,
+      0.335,
+      0.246
+    ],
+    "triangles": 10734,
+    "lodTriangles": 2360,
+    "bytes": 1659916,
+    "lodBytes": 163272,
+    "description": "a hood and mask",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4595,
+        0.0952
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_rule": {
+    "file": "hw_g_rule.glb",
+    "lod": "hw_g_rule_lod.glb",
+    "size": [
+      0.036,
+      1.27,
+      0.079
+    ],
+    "triangles": 1820,
+    "lodTriangles": 399,
+    "bytes": 620244,
+    "lodBytes": 47656,
+    "description": "the Examiner\u2019s pointer",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.33,
+        0.0004
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_sack": {
+    "file": "hw_g_sack.glb",
+    "lod": "hw_g_sack_lod.glb",
+    "size": [
+      0.242,
+      0.381,
+      0.278
+    ],
+    "triangles": 20840,
+    "lodTriangles": 4583,
+    "bytes": 1919552,
+    "lodBytes": 246816,
+    "description": "a sack",
+    "anchors": {
+      "origin": [
+        0.0002,
+        -1.419,
+        0.0866
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_straw": {
+    "file": "hw_g_straw.glb",
+    "lod": "hw_g_straw_lod.glb",
+    "size": [
+      0.37,
+      0.31,
+      0.473
+    ],
+    "triangles": 15368,
+    "lodTriangles": 3380,
+    "bytes": 1819452,
+    "lodBytes": 247392,
+    "description": "a straw hat over a rag",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4997,
+        0.085
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_ton": {
+    "file": "hw_g_ton.glb",
+    "lod": "hw_g_ton_lod.glb",
+    "size": [
+      0.238,
+      0.297,
+      0.258
+    ],
+    "triangles": 30838,
+    "lodTriangles": 6784,
+    "bytes": 850692,
+    "lodBytes": 201884,
+    "description": "Tonnage\u2019s iron",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.4994,
+        0.0889
       ]
     },
     "_none": 0

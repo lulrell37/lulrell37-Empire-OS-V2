@@ -44,6 +44,11 @@ export const MOVES={
   b1:{seq:[['Punch_Cross',1.0,.62]],hit:[.34,.52],dmg:.9,poise:13,go:.8,arc:1.0,open:1.25},
   b2:{seq:[['Melee_Hook',.47,.6],['Melee_Hook_Rec',.6]],hit:[.34,.62],dmg:1.15,poise:20,go:.9,arc:1.25,open:1.35},
   bk:{seq:[['Kick',1.1,.72]],hit:[.6,.88],dmg:1.4,poise:34,go:1.1,arc:1.0,open:1.5,heavy:1},
+  // the Savage Land (savageSim.js): a bow, quick or drawn right back; and what its creatures do (their bodies are dinoBody.js, so the names are its own)
+  shot:{seq:[['Bow_Notch',2.5,6],['Bow_Shoot',.67]],sp:7,shoot:.45,open:.78},draw:{seq:[['Bow_Notch',2.5,2.6],['Bow_Shoot',.67]],sp:16,shoot:1.0,open:1.35,power:2.1},
+  cnip:{seq:[['nip',.7]],hit:[.24,.38],dmg:1,poise:5,go:.7,arc:.9,open:.8},cbite:{seq:[['bite',1.15]],hit:[.44,.62],dmg:1,poise:20,go:1.2,arc:.85,open:1.2},cjaws:{seq:[['jaws',1.9]],hit:[.86,1.08],dmg:1.35,poise:60,go:1.6,arc:.75,open:2.0,heavy:1},
+  cpounce:{seq:[['pounce',1.35]],hit:[.46,.8],dmg:1.3,poise:34,go:4.6,arc:.8,open:1.5},cswipe:{seq:[['tail',1.5]],hit:[.62,.96],dmg:1.1,poise:52,go:0,arc:3.2,open:1.6,heavy:1},ccharge:{seq:[['charge',2.1]],hit:[.7,1.65],dmg:1.35,poise:60,go:9.5,arc:.7,open:2.2,heavy:1},
+  cbutt:{seq:[['butt',1.2]],hit:[.46,.66],dmg:1,poise:36,go:1.0,arc:.9,open:1.3,heavy:1},cstomp:{seq:[['stomp',2.2]],hit:[1.1,1.3],dmg:1.2,poise:60,go:0,arc:3.2,ring:3.4,open:2.4,heavy:1},croar:{seq:[['roar',2.4]],open:2.4},
   lob:{seq:[['OverhandThrow',1.33,.85]],shoot:.47,dmg:1,poise:14,open:1.5},lob3:{seq:[['OverhandThrow',1.33,.8]],shoot:.5,shots:3,spread:.26,dmg:.8,poise:14,open:1.6}};
 export const lenOf=m=>m.seq.reduce((a,[,s,v=1])=>a+s/v,0);
 // the clip and the second of it at time t into a move
@@ -52,12 +57,16 @@ export function clipAt(m,t){for(const [n,s,v=1] of m.seq){const L=s/v;if(t<L)ret
 export const WEAPONS={longsword:{name:'Longsword',dmg:34,reach:1.85,str:.6,dex:.6,heft:1},greatsword:{name:'Greatsword',dmg:52,reach:2.35,str:1.15,dex:.2,heft:1.22,two:1,lvl:4},
   spear:{name:'Winged spear',dmg:31,reach:2.65,str:.35,dex:.85,heft:1.02,narrow:.6,lvl:3},axe:{name:'Bearded axe',dmg:41,reach:1.65,str:1.0,dex:.25,heft:1.1,poise:1.35,lvl:2},gauntlet:{name:"Doom's gauntlet",dmg:26,reach:1.45,str:.3,dex:.3,foc:.9,heft:.88,lvl:8},
   fists:{name:'Bare hands',dmg:27,reach:1.35,str:.7,dex:.6,heft:1,two:1,set:'fists',town:1},baton:{name:'Batons',dmg:33,reach:1.6,str:.5,dex:.8,heft:.92,two:1,set:'baton',town:1,lvl:4}};
+// the Savage Land's, made by hand
+const stone=(name,dmg,reach,o={})=>({name,dmg,reach,str:.6,dex:.5,heft:1,two:1,town:1,wild:1,...o});
+Object.assign(WEAPONS,{stoneaxe:stone('Stone axe',22,1.6,{tool:'axe'}),stonepick:stone('Stone pick',21,1.6,{tool:'pick',heft:1.08}),ironaxe:stone('Iron axe',34,1.65,{tool:'axe',power:2}),ironpick:stone('Iron pick',33,1.65,{tool:'pick',power:2,heft:1.05}),
+  flintspear:stone('Flint spear',29,2.55,{narrow:.6,dex:.8,str:.4}),ironspear:stone('Iron spear',42,2.6,{narrow:.6,dex:.8,str:.4}),club:stone('Knotted club',17,1.65,{sleep:26,poise:1.3,str:.9}),torch:stone('Torch',14,1.5,{light:1}),bow:stone('Hunting bow',30,1.5,{set:'bow',dex:1.1,str:.2}),longbow:stone('Horn bow',44,1.5,{set:'bow',dex:1.1,str:.25})});
 // what the buttons do with each kind of weapon
-const HANDS={sword:{light:'l1',heavy:'h1',dash:'dash',crit:'crit',cast:'cast'},fists:{light:'p1',heavy:'k1',dash:'pdash',crit:'pcrit',cast:'throw'},baton:{light:'l1',heavy:'k1',dash:'pdash',crit:'crit',cast:'throw'}};
+const HANDS={sword:{light:'l1',heavy:'h1',dash:'dash',crit:'crit',cast:'cast'},fists:{light:'p1',heavy:'k1',dash:'pdash',crit:'pcrit',cast:'throw'},baton:{light:'l1',heavy:'k1',dash:'pdash',crit:'crit',cast:'throw'},bow:{light:'shot',heavy:'draw',dash:'shot',crit:'pcrit',cast:'throw'}};
 export const SHIELDS={kite:{name:'Kite shield',hold:.86,sp:.75},heater:{name:'Heater shield',hold:.78,sp:.65},tower:{name:'Tower shield',hold:.97,sp:.85,lvl:5}};
 // armour: five pieces, each with its own defence and weight; +n on each from the forge
 export const PIECES={helm:{def:4,kg:4},chest:{def:10,kg:12},gauntlets:{def:3,kg:3},greaves:{def:5,kg:6},cape:{def:1,kg:1}};
-export const SETS={cross:{name:'The Cross',k:1,from:'Given to him by Doom, long ago'},iron:{name:'Marcher iron',k:.85,lvl:1},ash:{name:'Ashen plate',k:1.15,boss:'aldric'},bell:{name:"The bell warden's plate",k:1.3,boss:'warden'},crown:{name:'Latverian green',k:1.45,boss:'thorn'},suit:{name:'The suit',k:1.0,town:1}};
+export const SETS={cross:{name:'The Cross',k:1,from:'Given to him by Doom, long ago'},iron:{name:'Marcher iron',k:.85,lvl:1},ash:{name:'Ashen plate',k:1.15,boss:'aldric'},bell:{name:"The bell warden's plate",k:1.3,boss:'warden'},crown:{name:'Latverian green',k:1.45,boss:'thorn'},suit:{name:'The suit',k:1.0,town:1},hide:{name:'Hide armour',k:.62,town:1},bone:{name:'Bone and hide',k:1.0,town:1}};
 export const STATS=['vigour','endurance','strength','dexterity','focus'];
 export const MATS={ore:'Marcher iron',star:'Star iron',ember:'Ember salt'};
 // ---- his record in Latveria (person.latveria)
@@ -113,7 +122,7 @@ export class Fight{
   rnd(){this.r=(this.r*9301+49297)%233280;return this.r/233280;}
   say(k,o={}){this.ev.push({k,...o});}
   addHero(rec,x,z,yaw=0){const s=heroStats(rec);this.hero=this.mk({side:0,name:'You',x,z,yaw,max:s.hp,hp:s.hp,sp:s.sp,spMax:s.sp,fp:s.fp,fpMax:s.fp,poiseMax:s.poise,dmg:s.dmg,def:s.def,stats:s,flasks:rec.flasks,w:WEAPONS[rec.weapon],shield:rec.shield&&!WEAPONS[rec.weapon].two?SHIELDS[rec.shield]:null,speed:5.0,hero:true});return this.hero;}
-  addFoe(kind,x,z,yaw=0,{tier=0,home=null,side=1}={}){const F=kind==='doom'?DOOM:side===0&&ALLIES[kind]?ALLIES[kind]:tierUp(FOES[kind],tier);return this.mk({side,kind,F,name:F.name,x,z,yaw,max:F.hp,hp:F.hp,poiseMax:F.poise,dmg:F.dmg,def:0,w:{reach:F.reach,heft:1,narrow:F.narrow},speed:F.speed,scale:F.scale||1,home:home||[x,z],ai:{st:'idle',t:1+this.rnd()*2,side:this.rnd()<.5?-1:1},boss:F.boss});}
+  addFoe(kind,x,z,yaw=0,{tier=0,home=null,side=1}={}){const F=kind==='doom'?DOOM:side===0&&ALLIES[kind]?ALLIES[kind]:tierUp(FOES[kind],tier);return this.mk({side,kind,F,name:F.name,x,z,yaw,max:F.hp,hp:F.hp,poiseMax:F.poise,dmg:F.dmg,def:0,w:{reach:F.reach,heft:1,narrow:F.narrow},speed:F.speed,scale:F.scale||1,...(F.R?{R:F.R}:{}),home:home||[x,z],ai:{st:'idle',t:1+this.rnd()*2,side:this.rnd()<.5?-1:1},boss:F.boss});}
   mk(o){const f={id:uid++,sp:100,spMax:100,poise:o.poiseMax,m:null,t:0,did:0,vx:0,vz:0,guard:false,lock:null,rest:0,walk:0,run:false,R:.36*(o.scale||1),...o};this.f.push(f);return f;}
   alive(side){return this.f.filter(f=>f.side===side&&f.hp>0);}
   dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
@@ -166,7 +175,7 @@ export class Fight{
     if(m.shoot&&t>=m.shoot&&t0<m.shoot){if(f.show)f.show=0;else this.shoot(f,m);}
     if(m.heal&&t>=m.heal&&t0<m.heal){f.flasks--;const h=f.max*.46;f.hp=Math.min(f.max,f.hp+h);this.say('heal',{f,h:Math.round(h)});}
     if(f.m!=='die'&&(t>=L||(t>=m.open&&(f.hero&&this.in&&(Math.hypot(this.in.x||0,this.in.z||0)>.2||this.in.guard)||f.want)))){if(f.pinned)f.pinned=false;f.m=null;f.t=0;f.dodged=false;}}
-  shoot(f,m){const T=f.hero?f.lock||this.ahead(f):f.tgt,a=T?Math.atan2(T.x-f.x,T.z-f.z):f.yaw,n=m.shots||1;for(let i=0;i<n;i++){const y=a+(i-(n-1)/2)*(m.spread||0);this.bolts.push({id:uid++,x:f.x+Math.sin(y)*.7,z:f.z+Math.cos(y)*.7,yaw:y,by:f,to:T,v:f.hero?15:f.boss?11.5:9.5,t:0,dmg:f.hero?f.stats.spell/f.dmg:m.dmg||1});}this.say('shoot',{f});}
+  shoot(f,m){const T=f.hero?f.lock||this.ahead(f):f.tgt,a=T?Math.atan2(T.x-f.x,T.z-f.z):f.yaw,n=m.shots||1;for(let i=0;i<n;i++){const y=a+(i-(n-1)/2)*(m.spread||0);this.bolts.push({id:uid++,x:f.x+Math.sin(y)*.7,z:f.z+Math.cos(y)*.7,yaw:y,by:f,to:T,v:m.power||f.w.set==='bow'&&f.m==='shot'?m.power?34:27:f.hero?15:f.boss?11.5:9.5,t:0,arrow:f.w.set==='bow'&&(f.m==='shot'||f.m==='draw'),dmg:f.w.set==='bow'&&f.m!=='throw'?m.power||1:f.hero?f.stats.spell/f.dmg:m.dmg||1});}this.say('shoot',{f});}
   // ---- trouble on the ground: a ring that shows where, then goes off, and what it leaves behind (gas, frost, fire). kind is for the eye
   lay(by,x,z,o={}){const h={id:uid++,by,side:by?by.side:1,x,z,r:1.7,wait:1.1,life:0,dmg:1,kind:'bomb',t:0,...o};this.haz.push(h);this.say('mark',{x,z,h});return h;}
   hazards(dt){this.haz=this.haz.filter(h=>{const t0=h.t;h.t+=dt;if(h.t<h.wait)return true;const in_=this.f.filter(e=>e.side!==h.side&&e.hp>0&&Math.hypot(e.x-h.x,e.z-h.z)<h.r+e.R*.5);
@@ -201,7 +210,7 @@ export class Fight{
     if(F.trick&&A.st!=='idle'&&(f.tt=(f.tt??F.trickT*.6)-dt)<=0){f.tt=F.trickT*(f.raged?.72:1)*(.85+this.rnd()*.3);this.trick(f,T);this.go(f,F.trickM||'lob',to);f.m&&(f.show=1);A.t=1.2;return;}
     const busy=this.f.filter(o=>o!==f&&o.side===f.side&&o.m&&MOVES[o.m].dmg).length,turnOk=f.boss||busy<2;
     if(A.t<=0&&turnOk&&Math.abs(wrap(to-f.yaw))<.6){const gap=D-T.R,all=[...F.moves,...(f.raged?F.rage:[])].filter(q=>gap>=q[2]*(f.scale||1)&&gap<=q[3]*(f.scale||1));if(all.length){let n=all.reduce((a,q)=>a+q[1],0)*this.rnd();for(const q of all){n-=q[1];if(n<=0){this.go(f,q[0],to);A.t=lenOf(MOVES[q[0]])+F.rest[0]+(F.rest[1]-F.rest[0])*this.rnd()*(f.raged?.6:1);return;}}}}
-    const K=F.keep,near=(K?K[0]:turnOk?1.35:3.4)*(f.scale||1),far=K?K[1]:near+1;
+    const K=F.keep,near=(K?K[0]:turnOk?F.near||1.35:(F.near||1.35)+2.05)*(f.scale||1),far=K?K[1]:near+1;
     if(D>far||A.t<=0&&!K&&D>near)this.walkTo(f,T.x,T.z,dt,D>7?1.25:1);else if(D<near*.8&&(K||!turnOk||A.t>.4))this.move(f,-Math.sin(to)*f.speed*.55*dt,-Math.cos(to)*f.speed*.55*dt);
     else{if(this.rnd()<dt*.35)A.side*=-1;this.move(f,Math.cos(to)*A.side*f.speed*.36*dt,-Math.sin(to)*A.side*f.speed*.36*dt);}}
   walkTo(f,x,z,dt,k=1){const p=this.path?this.path(f,x,z):null,tx=p?p[0]:x,tz=p?p[1]:z,a=Math.atan2(tx-f.x,tz-f.z);if(!f.tgt)this.turn(f,a,dt*4);const v=f.speed*k*dt;const ox=f.x,oz=f.z;this.move(f,Math.sin(a)*v,Math.cos(a)*v);if(Math.hypot(f.x-ox,f.z-oz)<v*.2){f.slide=(f.slide||1);this.move(f,Math.cos(a)*f.slide*v,-Math.sin(a)*f.slide*v);if(this.rnd()<dt*.8)f.slide*=-1;}}
