@@ -1145,7 +1145,7 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)re
   if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;
     const r=two.move(d,an,my);if(r.zoom!==1)zoomBy(r.zoom);cam.yaw+=r.turn;if(r.tilt)cam.pitch=clamp(cam.pitch+r.tilt*.0045,.2,1.38);return;}
   if(!p.moved||!drag)return;
-  if(drag.pid&&P.mode==='office'&&AI[drag.pid].state!=='follow'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){a.x=clamp(h.x,11.6,38.4);a.z=clamp(h.z,-34.4,-17.6);}}
+  if(drag.pid&&P.mode==='office'&&AI[drag.pid].state!=='follow'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){const x=clamp(h.x,11.6,38.4),z=clamp(h.z,-34.4,-17.6),n=office.nav.at(x,z)?[x,z]:office.nav.nearest(x,z,8);if(n){a.x=n[0];a.z=n[1];}}}
   else if(drag.turn){cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}
   else panBy(dx,dy);});
 const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
