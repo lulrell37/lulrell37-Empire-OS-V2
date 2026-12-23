@@ -51,6 +51,12 @@ const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); awa
   for (const k of ['21', '22']) delete W._list()[k];
   // a send that fails is never silent
   W._setDeps(deps({ tell: async (t, o) => { if (o === 'ara') throw new Error('telegram down'); } })); await W.list(); loud.length = 0; W._report(job({ askedBy: 'ara' })); await wait(); assert.strictEqual(loud.length, 1); assert.match(loud[0], /Fix the preview" is finished\. .*good\.example/s);
+  // she grades it first (server/araGrade.js, 2026-12-23): under an A it goes back in line and he hears nothing yet; then it comes with the grade
+  { const g = [{ grades: ['C'], line: 'My grade: C.', redo: 'A.R.A. graded it C. To be an A: 1) make it black' }, { grades: ['C', 'A'], line: 'My grade: C, sent back → A.', redo: '' }];
+    let asked2 = ''; W._setDeps(deps({ gradeJob: async () => g.shift(), research: (t) => { asked2 = t; return new Promise(() => {}); } })); await W.list(); const w = job({ id: '31', askedBy: 'ara', kind: 'research', task: 'find the price', attempts: 1 }); W._list()[31] = w;
+    r = await run(w); assert.strictEqual(told.length, 0, 'nothing to him yet'); assert.ok(['queued', 'running'].includes(w.status), w.status); assert.match(w.rerunReason, /make it black/); assert.strictEqual(w.grading, false); assert.match(asked2, /find the price[\s\S]*make it black/, 'the second go knows what to change');
+    Object.assign(w, { status: 'done', result: 'DONE\nIt is black now.' }); r = await run(w); assert.strictEqual(r.ara.length, 1); assert.match(r.ara[0].t, /My grade: C, sent back → A\./); delete W._list()[31];
+    W._setDeps(deps({ gradeJob: async () => { throw new Error('down'); } })); await W.list(); r = await run(job({ askedBy: 'ara' })); assert.strictEqual(r.ara.length, 1, 'grading down never holds a report'); }
   // the job remembers who asked, through a real start tag
   W._setDeps(deps()); await W.list();
   await W.tag('WORKER_START', 'code | Asked by her | do the thing', { askedBy: 'ara' }).catch(() => {}); await W.tag('WORKER_START', 'code | Asked by him | do the other thing').catch(() => {});

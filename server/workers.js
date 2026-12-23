@@ -220,7 +220,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
 // report to him is that brief, not a build report. No branch, commit or issue is ever made for it.
 async function runResearch(w, signal) {
   update(w, { progress: 'S.A.G.E. is researching it', step: 1 });
-  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '');
+  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '') + (w.rerunKind === 'grade' && w.rerunReason ? `\n\nThis is a second go. ${w.rerunReason}` : '');
   const aborted = new Promise((_, rej) => signal && signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true }));
   const { brief, title, link } = await Promise.race([d().research(task, 'sage'), aborted]);
   return { status: 'done', result: String(brief || ''), note: { title, link: link || '' } };
@@ -387,7 +387,7 @@ function armRerun(w) {
 }
 // He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
 async function rerunSwitchedOff(w) {
-  if (w.kind !== 'code' || !w.rerunAt) return false;
+  if (w.kind !== 'code' || !w.rerunAt || w.rerunKind === 'grade') return false; // that one finished; it is only being made better
   if (await require('./switches').isOn('worker_auto_rerun').catch(() => true)) return false;
   update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
   report(w);
@@ -411,7 +411,7 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
     rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
-    progress: dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
+    progress: dec.kind === 'grade' ? 'A.R.A. sent it back: doing it over' : dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
   });
   armRerun(w);
   if (dec.kind === 'failure' && failStreak >= R.NOTIFY_AFTER && !w.streakNoticed) {
@@ -421,7 +421,7 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
       require('./loud').tellAra(`rerun:${w.id}`, `"${w.title}" has failed ${R.NOTIFY_AFTER} runs in a row and keeps going; the notice couldn't be sent (${String(e.message).slice(0, 100)}).`);
     });
   }
-  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
+  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'grade' ? 'after A.R.A. graded it' : dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
 }
 // true = the run was turned into a rerun (no report to him now).
 async function autoRerun(w, out, aborted) {
@@ -851,11 +851,29 @@ function realReport(w) {
   });
   Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
     if (handled) return;
-    return defaultReport(w).then((full) => bringBack(w, full));
+    return gradedBack(w).then((again) => (again ? null : defaultReport(w).then((full) => bringBack(w, full))));
   }).catch((e) => {
     console.error(`workers failed: couldn't report #${w.id}: ${e.message}`);
     require('./loud').tellAra(`worker:${w.id}`, `${ownerOf(w) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
   });
+}
+// What A.R.A. gave J.A.R.V.I.S. is graded by her before it reaches Mr. Burrus (owner, 2026-12-23: under an A "she tell them to do it over
+// again"). true = it went back in line on the same branch and issue, and nothing is reported yet. Any trouble here = the report goes out.
+async function gradedBack(w) {
+  if (!herJob(w) || w.purpose || w.status !== 'done') return false;
+  update(w, { grading: true }); // a restart in the middle of it still reports (recover)
+  try {
+    const mayRedo = await require('./switches').isOn('worker_auto_rerun').catch(() => true);
+    const g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo });
+    if (w.status !== 'done') return true; // he started it again or stopped it meanwhile
+    if (!g) return false;
+    update(w, { grades: g.grades, gradeLine: g.line });
+    if (!g.redo) return false;
+    await queueRerun(w, { kind: 'grade', at: Date.now(), reason: g.redo });
+    pump();
+    return true;
+  } catch (e) { console.error(`ara grade failed: job #${w.id}: ${e.message}`); return false; }
+  finally { update(w, { grading: false }); }
 }
 // A research worker's report is the brief itself (owner, 2026-12-07: "I want it to look like a plain brief"):
 // title, findings, sources (they are in the brief), the Drive link. Never a branch, commit, run link or ship line.
@@ -918,7 +936,7 @@ async function bringBack(w, full = '') {
     const live = liveLine(w).replace("I'll ship it", 'he ships it').replace("I'll pick it up", 'he picks it up');
     const said = w.kind === 'research' ? [researchReport(w)] : p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || w.result || 'he left no words with it.').slice(0, 900)}`];
     const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said,
-      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
+      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), w.gradeLine, p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
     const spoken = [`J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...(w.kind === 'research' ? [spokenResearch(w)] : said), w.uploads && w.uploads.files.length && `He put ${w.uploads.files.length} file${w.uploads.files.length === 1 ? '' : 's'} in your Drive, the links are in the message.`, live].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, 'the link in the message').slice(0, 900);
     await throughHer(text, { spoken, full, to: w.askedBy });
     return true;
@@ -1226,6 +1244,7 @@ async function recover() {
   if (!enabled()) return;
   await load();
   for (const w of Object.values(list)) {
+    if (w.grading && w.status === 'done') { update(w, { recovered: true }); report(w); continue; } // the restart cut A.R.A.'s grading off: its report still goes out
     if (w.status !== 'running') continue;
     if (w.kind === 'code' && w.issue) { update(w, { status: 'queued', progress: 'Watching it again after a server restart', recovered: true }); continue; }
     if ((w.attempts || 0) >= 2) {

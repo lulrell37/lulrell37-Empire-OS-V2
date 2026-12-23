@@ -447,7 +447,7 @@ PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./jarvisEngine').ENGINE_MODEL_TOOL;
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./jobLessons').TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./jobLessons').TOOLS + '\n' + require('./araGrade').TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./transcribeUsage').USAGE_TOOLS;
@@ -566,7 +566,7 @@ function araToolsFor(groups) {
   const core = ARA_TOOLS.replace(section(FIRM[0], TRADING[1]), '');
   return [core, lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES, false), require('./transcribe').TRANSCRIBE_TOOLS, require('./briefIntent').TOOL, require('./araScene').TOOLS,
     require('./secondBrain').RULE, require('./blessedShop').SELLING_FACTS, require('./blessedShop').CHECK_FIRST,
-    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS, require('./jobLessons').TOOLS,
+    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS, require('./jobLessons').TOOLS, require('./araGrade').TOOLS,
     require('./openThreads').OPEN_THREADS_TOOLS, require('./ownerProfile').SET_RULE_TOOLS, require('./moneyWatch').MONEY_TOOLS, require('./chatHistory').CHAT_HISTORY_TOOLS,
     ...groups.map(araGroupText), g.index(groups)].filter(Boolean).join('\n');
 }
@@ -716,7 +716,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'GRADES', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 // Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
 async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START', askedBy = '' } = {}) {
   const W = require('./workers');
@@ -808,6 +808,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
       }
       if (name === 'DOMAIN_LOOKUP' && arg) return require('./domainLookup').lookup(arg).catch((e) => { console.error(`domain lookup failed: ${e.message}`); return `DOMAIN_LOOKUP failed: ${e.message}.`; });
+      if (require('./araGrade').NAMES.has(name) && ['ara', 'jarvis'].includes(persona)) return await require('./araGrade').tag(arg);
       if (require('./jobLessons').NAMES.has(name) && ['ara', 'jarvis'].includes(persona)) return require('./jobLessons').tag(name, arg, { asked }).catch((e) => { console.error(`job lessons failed: ${e.message}`); return `${name} failed: ${e.message}. Nothing changed.`; });
       if (name === 'OPEN_SITE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) { // looks only, so a question may use it
         try { const r = await require('./openSite').open(arg, persona); if (sink && sink.media) sink.media.push(...r.media); return r.text; }
@@ -1161,12 +1162,14 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         await gc.relayAsked(persona, id, msg);
         if (depth === 0) require('./delegation').noteOrder(persona, id, msg, asked);
         let answer;
-        try { answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] }); }
+        const hand = (m, s) => relayToPersona(id, m, { from: persona, convo, depth: depth + 1, sink: s, asked, chain: [...chain, persona] });
+        // What A.R.A. hands out comes back to be graded on what he told them to do; under an A it is done over (owner, 2026-12-23, server/araGrade.js).
+        try { answer = persona === 'ara' ? await require('./araGrade').run({ who: id, ask: msg, asked, sink, relay: hand }) : await hand(msg, sink); }
         catch (e) { if (depth === 0) require('./delegation').dropOrder(persona, id, asked); throw e; }
         // Not carried out = the same order may go again.
         if (depth === 0 && /NOT STARTED|not done|did not finish|didn'?t (?:go|run|start|finish)|failed|refused|couldn'?t/i.test(String(answer))) require('./delegation').dropOrder(persona, id, asked);
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
-        await gc.relayAnswered(id, answer, { from: persona, message: msg });
+        await gc.relayAnswered(id, String(answer).replace(/\n\n\[(?:YOU GRADED|HOLD:)[\s\S]*$/, ''), { from: persona, message: msg });
         return `${moved}YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
       }
       return '';
@@ -2053,7 +2056,8 @@ async function ventureRun(persona, text, sink) {
     const r = await V.runVenture(text, {
       asker: persona,
       decided,
-      relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
+      relay: (id, message) => { const hand = (m, s) => relayToPersona(id, m, { from: persona, depth: 1, sink: s, asked: text, chain: [persona] });
+        return persona === 'ara' ? require('./araGrade').run({ who: id, ask: message, asked: text, sink, relay: hand, tail: false }) : hand(message, sink); },
       businesses: async () => {
         const rows = await syncedRows('business_targets');
         const fresh = rows.filter((x) => x.business && before.get(String(x.business).toLowerCase()) !== JSON.stringify(x));
@@ -2383,7 +2387,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
-  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'GRADES', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {
