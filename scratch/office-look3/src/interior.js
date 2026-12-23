@@ -214,7 +214,7 @@ export function buildInterior(scene,plan,o={}){
             for(const [s0,s1] of cut)if(s1-s0>.02)g.sweep('trim',P(s0-.01,DADO-.03,side),P(s1+.01,DADO-.03,side),N,[0,1,0],RAILP,{col:hex(R.rail||R.trim||'#f6f3ec')});}
           if(R.crown!==false)g.sweep('trim',P(-.08,H,side),P(L+.08,H,side),N,[0,1,0],CROWN,{col:hex(R.trim||'#f6f3ec')});}}
       // the room's own wall finish (r.finish): moulded panels, timber slats, tiling, pilasters
-      if(!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish)finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
+      if(!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish&&(!R.finish.face||R.finish.face[0]*nx*side+R.finish.face[1]*nz*side>.9))finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
       // openings: jamb linings, architraves, doors, windows
       for(const op of opens){const w=op.w||.9;
         if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR);}
@@ -306,6 +306,7 @@ function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
 //   slats   upright timber battens on a dark backing, `y1` high, a cap and a warm lit line over it; mat = a photo wood (walnut, oak…)
 //   tile    glazed tiling to `y1` under a bullnose; mat = a photo tile
 //   flush   smooth lab panels with dark joints between them, a steel line at hand height and a thin lit line on top; fill = the panels' colour
+//   face: [x, z] puts it only on the wall that looks that way (the wall behind a bed)
 //   pilasters: true adds a fluted pilaster on every stretch too narrow for a panel, and between the panels every ~4.5 m
 const FLUTE=(w,d)=>{const p=[[-w/2,0],[-w/2,d]],n=5,e=.035,q=(w-2*e)/n;for(let i=0;i<n;i++){const x=-w/2+e+i*q;for(let j=0;j<=5;j++){const a=Math.PI*j/5;p.push([x+q/2-(q/2-.006)*Math.cos(a),d-.016*Math.sin(a)]);}}p.push([w/2,d],[w/2,0]);return p;};
 const PICRAIL=[[0,0],[.008,0],[.012,.012],[.024,.02],[.03,.034],[.03,.044],[.018,.05],[.01,.062],[0,.066]];

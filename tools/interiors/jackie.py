@@ -467,6 +467,73 @@ def b_bed():
     return P, "A black platform bed with a tall red tufted headboard", {}
 
 
+
+D.MAKE.update({
+    'cvb': lambda: flat('jk_canvasblack', (0.018, 0.018, 0.021), 0.8), 'cvw': lambda: flat('jk_canvaswhite', (0.80, 0.78, 0.75), 0.85),
+    'pr0': lambda: flat('jk_paintred', (0.50, 0.012, 0.012), 0.42), 'pr1': lambda: flat('jk_paintwine', (0.17, 0.006, 0.010), 0.45), 'pg0': lambda: flat('jk_paintgrey', (0.30, 0.31, 0.33), 0.5),
+    'pg1': lambda: flat('jk_paintdark', (0.075, 0.078, 0.085), 0.5), 'pw': lambda: flat('jk_paintwhite', (0.84, 0.83, 0.81), 0.45), 'pgold': lambda: flat('jk_goldleaf', (0.72, 0.46, 0.16), 0.28, metal=1.0),
+})
+
+
+def ribbons(M, f, n, x0, x1, z0, z1, y, mats, seed=0, rad=(0.004, 0.010)):
+    """strokes of thick paint: n lines that run together along f(x, k 0..1), kept inside the canvas"""
+    r, P = random.Random(seed), []
+    for i in range(n):
+        k, run, m = (i + r.uniform(0.2, 0.8)) / n, [], mats[min(len(mats) - 1, int(len(mats) * ((i / n + r.uniform(-0.06, 0.06)) % 1)))]
+        a = r.uniform(*rad)
+        for j in range(33):
+            x = x0 + (x1 - x0) * j / 32
+            z = f(x, k)
+            if z0 + a < z < z1 - a: run.append((x, y - a * 0.3, z))
+            else:
+                if len(run) > 2: P.append(pipe(M, m, run, a))
+                run = []
+        if len(run) > 2: P.append(pipe(M, m, run, a))
+    return P
+
+
+def b_art1():
+    """three tall black canvases over her dresser with one wave of red, grey, white and gold paint running through all of them"""
+    M, P = Lz(), []
+    for c in (-0.80, 0.0, 0.80):
+        P += [rb(M, 'cvb', (0.72, 0.035, 1.5), (c, 0, 0), 0.004)]
+        P += [rb(M, 'bar', (0.745, 0.05, 0.010), (c, 0.004, s * 0.757), 0.002) for s in (-1, 1)] + [rb(M, 'bar', (0.010, 0.05, 1.524), (c + s * 0.367, 0.004, 0), 0.002) for s in (-1, 1)]
+        w = lambda x, k: 0.30 * math.sin(1.75 * x + 0.5) + (k - 0.5) * (0.62 + 0.42 * math.sin(2.3 * x - 0.7)) + 0.05 * math.sin(6 * x + 9 * k)
+        P += ribbons(M, w, 46, c - 0.352, c + 0.352, -0.745, 0.745, -0.0175, ('pg1', 'pg0', 'pw', 'pg0', 'pr1', 'pr0', 'pr0', 'pr0', 'pgold', 'pr1', 'pg1'), 5)
+        v = lambda x, k: -0.42 + 0.22 * math.sin(2.1 * x + 2.4) + (k - 0.5) * 0.20
+        P += ribbons(M, v, 9, c - 0.352, c + 0.352, -0.745, 0.745, -0.0175, ('pg1', 'pgold', 'pg0'), 8, (0.003, 0.006))
+    return P, "Three black canvases with one wave of paint through them", {'origin': (0, 0, 0)}
+
+
+def b_art2():
+    """a red sun going down behind the hills, two palms in front of it: a white canvas in a black frame"""
+    M, P = Lz(), []
+    W, H = 2.3, 1.4
+    P += [rb(M, 'cvw', (W, 0.02, H), (0, 0.01, 0), 0.002)] + [rb(M, 'blackw', (W + 0.10, 0.055, 0.05), (0, 0, s * (H / 2 + 0.025)), 0.006) for s in (-1, 1)] + [rb(M, 'blackw', (0.05, 0.055, H), (s * (W / 2 + 0.025), 0, 0), 0.006) for s in (-1, 1)]
+    cx, cz, R = 0.28, 0.08, 0.46
+    for i in range(46):                                   # the sun, laid on in level strokes
+        z = -R + (i + 0.5) * 2 * R / 46
+        h = math.sqrt(R * R - z * z)
+        P.append(pipe(M, ('pr0', 'pr0', 'pr0', 'pr1')[(i * 7) % 11 % 4], [(cx + h * t, 0.0, cz + z) for t in (-1, -0.5, 0, 0.5, 1)], 0.0112))
+    for b, (z, amp, ph, ms) in enumerate(((-0.20, 0.10, 0.4, ('pg0', 'pg0', 'pw')), (-0.36, 0.09, 2.2, ('pg1', 'pg0')), (-0.52, 0.06, 4.0, ('cvb', 'cvb', 'pg1')))):   # three hills, the near one the darkest
+        P += ribbons(M, lambda x, k: z + amp * math.sin(2.2 * x + ph) + 0.03 * math.sin(5 * x + ph) - k * 0.17, 15, -W / 2 + 0.01, W / 2 - 0.01, -H / 2, H / 2, -0.012 - 0.012 * b, ms, 20 + b, (0.0075, 0.010))
+    for px, top, lean in ((-0.55, 0.40, 0.10), (-0.22, 0.20, -0.06)):   # the palms
+        y = -0.030
+        P.append(pipe(M, 'cvb', [(px + lean * t * t, y, -0.52 + (top + 0.52) * t) for t in [j / 8 for j in range(9)]], 0.010))
+        tx = px + lean
+        for q in range(11):
+            a = math.radians(-28 + q * 236 / 10)
+            L = 0.27 + 0.04 * math.sin(q * 2.3)
+            rib = [(tx + L * t * math.cos(a), y - 0.002, top + L * t * math.sin(a) - 0.22 * t * t) for t in [j / 6 for j in range(7)]]
+            P.append(pipe(M, 'cvb', rib, 0.004))
+            for j in range(1, 7):
+                for g in (0.0, 0.5):
+                    u = rib[j - 1]; v = rib[j]
+                    x, z = u[0] + (v[0] - u[0]) * g, u[2] + (v[2] - u[2]) * g
+                    P.append(pipe(M, 'cvb', [(x, y - 0.002, z), (x + 0.018 * math.cos(a), y - 0.002, z - 0.055 * (1.25 - j / 7))], 0.0028))
+    return P, "A red sun over the hills, with palms", {'origin': (0, 0, 0)}
+
+
 BUILDERS = {'jk_' + n[2:]: f for n, f in list(globals().items()) if n.startswith('b_') and callable(f) and getattr(f, '__module__', '') == __name__}
 if __name__ == '__main__':
     C.run(BUILDERS)

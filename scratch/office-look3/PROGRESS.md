@@ -1015,3 +1015,10 @@ New asks queued: taxi / Uber rides and a GTA 6-style minimap (REQUESTS 0e).
 
 
 **UI on the phone (2026-12-22, his ask):** the Places button opens the whole world on one map (`src/worldMap.js`: area tints, every road from the network, the river, a pin per place to tap and go, his arrow; drag, pinch, ◎ to fit; labels never overlap). The instruction strip is gone (messages still come as toasts); the right-side controls are one slim column again (the two-column block on short screens came from 2026-12-19); the household portraits are 32 px in the bottom-left corner; on a short screen (a phone held sideways) the whole HUD is drawn at 78% (70% under 380 px tall).
+
+**Jackie's house, his notes of 2026-12-22/23:** the front gate floated 3.5 m (Empire Hills Drive was still climbing where it passes her lot): the road now
+climbs evenly at up to `CANYON` .137 (`CLIMB`, `hills.js`) and runs level past her gate; no trees across the road from it (`landscape.js` clear). Master
+bedroom furnished properly: walnut slats behind the bed (a finish can now be on one wall only, `face`, `interior.js`), bench, dresser, second red chair, and two
+pictures of its own (`jk_art1`, `jk_art2`, `tools/interiors/jackie.py`). Sent to Drive: whole house (front, back, above, night), gate, pool deck, upstairs plan,
+the whole master suite. New interior GLBs land in `../../assets/models/interior`: copy them to `assets/models/interior`, then `node add-models.mjs interior`
+and `node js-build.mjs dist/city`.
