@@ -36,7 +36,7 @@ export class GothamPlay extends QuestPlay{
     this.sufferers(dt);}
   stage(){this.F=new Fight({seed:1+Math.floor(this.t*10)%997,open:(x,z)=>this.open(x,z),see:(a,b)=>this.sight(a,b)});this.spawnT=0;}
   // what the police scanner and the family say
-  heard(e){const h=this.h,say=(s,t=4200)=>{if(this.radio>0)return;this.radio=7;h.status(s,t);},who=id=>(FAMILY.find(f=>f.id===id)||{}).name;const near=c=>hyp(c.x-h.P.x,c.z-h.P.z)<130;
+  heard(e){const h=this.h,say=(s,t=4200)=>{if(this.radio>0)return;this.radio=7;h.status(s,t);},who=id=>(FAMILY.find(f=>f.id===id)||{}).name;const near=c=>hyp(c.x-h.P.x,c.z-h.P.z)<130;if(e.k==='ripe'||e.k==='escape')for(const k in this.lords)if(this.lords[k].site===e.r.id)delete this.beaten[k];   // out again: he can be met again
     if(e.k==='ripe'){this.radio=9;h.status(`🦇 The signal is lit: ${SCHEME[e.r.id]}. ${e.r.name}, at ${e.r.at}.`,8000);h.sound.toll();this.lit(true);}
     else if(e.k==='escape')say(`📻 ${e.r.name} is out of Blackmere.`,5200);else if(e.k==='call'&&(this.on||near(e.c)))say(`📻 ${e.c.say}. ${cap(e.c.where)}.`);else if(e.k==='over'&&e.by&&e.by!=='him'&&this.on&&near(e.c))say(`📻 ${who(e.by)}: “${cap(e.c.where)} is quiet.”`,3000);
     else if(e.k==='there'&&e.c&&e.c.mine)say(`${e.f.name} comes down off the roof.`,2600);}

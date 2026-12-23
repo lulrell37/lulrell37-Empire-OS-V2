@@ -16,7 +16,12 @@ export const LOOK={hide:['#8a6a48',.9,'#4e3520','#7a5b3c'],bone:['#d8ccb0',.7,'#
   suit:['#1b1d20',.62,'#2c2f33','#121315'],bat:['#22252a',.6,'#6a5520','#0c0d10'],cat:['#121215',.42,'#3a3b40','#101014'],hunt:['#2c1f38',.58,'#8c8f96','#3a2350'],robin:['#5a1519',.55,'#1f3a24','#1c2f20'],batg:['#15161a',.55,'#8a6d22','#0d0e11'],batw:['#17171a',.5,'#7c1218','#5c0d14'],wing:['#15181f',.5,'#1f5fa8','#10131a'],
   plain:['#2b2c2e',.7,'#232324','#26272a'],jack:['#4b2a4a',.7,'#8a6a1e','#6d5a3a'],riddle:['#1d3a2a',.6,'#a4803a','#16241c'],fear:['#4c4636',.8,'#5b5648','#8f8264'],boss:['#26242a',.6,'#a4803a','#2a2a31'],green:['#2d3b28',.8,'#4a3d25','#33482c'],brute:['#3b3a38',.7,'#4c4a46','#2c3038'],cold:['#56646e',.5,'#8fb6c9','#73848f']};
 const cache=new Map(),url=id=>{const [n,f]=id.split('~'),g=FRONTS_GLB['hw_'+n];return g&&(f&&g.lod||g.url);};
-export const loadPiece=id=>{if(!cache.has(id)){const u=url(id);cache.set(id,u?loadParts(u).catch(e=>{console.warn('harness',id,e&&e.message);return [];}):Promise.resolve([]));}return cache.get(id);};
+// the packed models stand on the ground at the middle of their own box; `origin` takes each back to where it was cut, on the body (or the grip of a sword)
+const home=(id,ps)=>{const o=((FRONTS_GLB['hw_'+id.split('~')[0]]||{}).anchors||{}).origin;return o?ps.map(p=>({...p,local:new THREE.Matrix4().makeTranslation(-o[0],-o[1],-o[2]).multiply(p.local)})):ps;};
+export const loadPiece=id=>{if(!cache.has(id)){const u=url(id);cache.set(id,u?loadParts(u).then(ps=>home(id,ps)).catch(e=>{console.warn('harness',id,e&&e.message);return [];}):Promise.resolve([]));}return cache.get(id);};
+// boots, trousers and sleeves are thicker than the bare man the legs were cut to: [wider, taller, longer, the height that stays put (0 its foot, 1 its top)]
+const FIT={sabaton:[1.24,1.62,1.2,0],greave:[1.13,1.24,1.1,1],cuisse:[1.07,1.04,1.07,.5]};
+const fit=id=>{const F=FIT[id],g=FRONTS_GLB['hw_'+id];if(!F||!g||!g.anchors)return null;const [ox,oy,oz]=g.anchors.origin,y=-oy+g.size[1]*F[3];return new THREE.Matrix4().makeTranslation(-ox,y,-oz).multiply(new THREE.Matrix4().makeScale(F[0],F[1],F[2])).multiply(new THREE.Matrix4().makeTranslation(ox,-y,oz));};
 const mats=new Map();
 // the Savage Land's sets aren't metal: they wear the leather, fur and bone of the things made there. look -> [plates on the body, plates on the limbs, trim, cloth]
 const SOFT={hide:['sv_hide_light','sv_hide','sv_hide','sv_hide_light'],bone:['sv_hide','sv_bone','sv_bone','sv_hide']},donor=new Map();let donors=null;
@@ -31,7 +36,7 @@ export class Harness{
   off(){this.want=null;for(const s of this.of.values())this.strip(s);this.of.clear();}
   // a body has two models (near and far): each is dressed the first time it is shown
   dress(m){const far=m===((this.fig.userData.rigged||{}).models||{}).lod,G=id=>(far&&this.P.get(id+'~far'))||this.P.get(id)||[];const s={all:[],hid:[],small:[],skirt:[],cape:[],m},w=this.want,root=m.root;let sk=null;root.traverse(o=>{if(o.isSkinnedMesh&&!sk)sk=o.skeleton;});if(!sk)return s;const I=n=>sk.bones.findIndex(b=>b.name===n),D=this.measure(root,sk);
-    const hang=(id,bone,look,flip,kind)=>{const i=I(bone);if(i<0)return;const base=bone.replace(/_[lr]$/,''),key=REF[base]?base:base+'_l',d=D[key]||V(),g=new THREE.Group();g.matrixAutoUpdate=false;const bind=new THREE.Matrix4();if(flip)bind.makeScale(-1,1,1);bind.multiply(new THREE.Matrix4().makeTranslation(d.x,d.y,d.z));g.matrix.multiplyMatrices(sk.boneInverses[i],bind);g.userData.base=g.matrix.clone();
+    const hang=(id,bone,look,flip,kind)=>{const i=I(bone);if(i<0)return;const base=bone.replace(/_[lr]$/,''),key=REF[base]?base:base+'_l',d=D[key]||V(),g=new THREE.Group();g.matrixAutoUpdate=false;const bind=new THREE.Matrix4();if(flip)bind.makeScale(-1,1,1);bind.multiply(new THREE.Matrix4().makeTranslation(d.x,d.y,d.z));const ft=fit(id);if(ft)bind.multiply(ft);g.matrix.multiplyMatrices(sk.boneInverses[i],bind);g.userData.base=g.matrix.clone();
       for(const p of G(id)){const q=new THREE.Mesh(p.geo,metal(p.mat,look,w.paint,id));q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.receiveShadow=true;q.frustumCulled=false;g.add(q);}g.name='harness-'+id;sk.bones[i].add(g);s.all.push(g);if(kind)s[kind].push([g,id,d]);return g;};
     const L=id=>(w.looks&&w.looks[id])||w.look;
     for(const id of w.parts||[]){const [b,two]=PART[id]||[];if(!b)continue;for(const e of two?['l','r']:[''])hang(id,e?`${b}_${e}`:b,L(id),e==='r',/^skirt/.test(id)?'skirt':id==='cape'?'cape':null);}

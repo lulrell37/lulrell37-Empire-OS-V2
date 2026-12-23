@@ -25,7 +25,8 @@ export class FightBody{
     else{const v=f.walk||0,br=this.kind==='brawl'&&!f.guard,uT=c=>br?.60+.055*Math.sin(this.t*2.6):this.t%c.duration,husk=this.kind==='husk',guard=f.guard,up=C(guard?'Idle_Shield_Loop':this.kind==='brawl'?'PunchKick_Enter':husk?'Zombie_Idle_Loop':this.kind==='hexer'?'Spell_Simple_Idle_Loop':'Sword_Idle');
       if(v>.25){const n=husk?'Zombie_Walk_Fwd_Loop':f.run?'Sprint_Loop':gait(wrap(Math.atan2(f.vx,f.vz)-f.yaw),v),c=C(n),p=PACE[n.slice(0,4)]*(f.scale||1);this.ph=((this.ph||0)+dt*cl(v/p,.5,1.7))%1e6;const t=this.ph%c.duration;if(husk||f.run){this.set(m,'a',c,t,.16);this.set(m,'u',null,0,.16);}else{this.set(m,'a',lowerOf(c),t,.16);this.set(m,'u',upperOf(up),uT(up),.16);}}
       else{this.set(m,'a',up,uT(up),.2);this.set(m,'u',null,0,.2);}}
-    unturn(m);if(m.relax)m.relax.reset();m.mixer.update(dt);if(m.relax)m.relax.keep(m.mixer);m.root.position.set(0,0,0);const b=this.fig.userData.rigged,w=b.face&&b.face.step(dt,{near:true});return true;}
+    unturn(m);if(m.relax)m.relax.reset();m.mixer.update(dt);if(m.relax){m.relax.keep(m.mixer);m.relax.lift(over&&/^Swim_/.test(over.clip)?0:1);}   // the soles on the ground, as rigged.js does for every other clip
+    m.root.position.set(0,0,0);const b=this.fig.userData.rigged,w=b.face&&b.face.step(dt,{near:true});return true;}
   // back to his own clips
   free(){const b=this.fig.userData.rigged;if(!b)return;for(const m of Object.values(b.models)){if(m.fb)for(const k in m.fb)if(m.fb[k])m.fb[k].a.stop();m.fb=null;m.curName=null;m.cur=null;}}
 }
