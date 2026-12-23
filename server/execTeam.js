@@ -44,6 +44,8 @@ const D = () => deps || {
   remember: (id, text) => require('./memory').memRemember(id, text, { source: 'exec team' }),
   projects: () => require('./execProjects'),
   books: () => require('./syncStore').syncedRows('business_targets'),
+  ledger: async () => (await require('./db').query("SELECT data, deleted, updated_at FROM sync_rows WHERE table_name = 'revenue'")).rows,
+  thread: () => require('./routes/chat').thread('ara', 16),
   retire: (name, why) => require('./personaTools').writeTag({ name: 'BUSINESS_RETIRE', arg: `${name} | ${why}` }, 'atlas'),
   tellAra: (k, t) => require('./loud').tellAra(k, t),
 };
@@ -80,6 +82,22 @@ async function facts() {
   return L.join('\n\n');
 }
 
+// What he and A.R.A. already worked out, read again before every turn: she goes on finding things out while they meet.
+async function known() {
+  const rows = (await D().thread()).filter((r) => D().now() - r.ts < 36 * 3600e3);
+  const at = (t) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(t), L = []; let n = 0;
+  for (const r of rows.reverse()) {
+    const c = String(r.content).split('[NOT Mr. Burrus')[0].replace(/\s+/g, ' ').trim().slice(0, r.role === 'user' ? 2500 : 1800);
+    if (!c) continue; if ((n += c.length) > 14000) break;
+    L.unshift(`${at(r.ts)} ${r.role === 'user' ? 'Mr. Burrus' : 'A.R.A. to him'}: ${c}`);
+  }
+  return L.join('\n');
+}
+async function bookState() {
+  const now = D().now(), names = (await D().books()).filter(active).map((b) => b.business);
+  return require('./execBooks').books(await D().ledger(), names, dayET(now).slice(0, 7), now);
+}
+
 // Each business against its target, the last three months. Every record is what reached his Gmail, his stores or was told to us.
 const active = (b) => b && b.business && b.active !== false && b.active !== 0;
 function performance(targets, revenue, now) {
@@ -106,7 +124,7 @@ async function getLive(after = -1) {
 const line = (id, text) => { const l = { n: live.lines.length, id, name: id === 'boss' ? 'Mr. Burrus' : (EXECS[id] || {}).name || id, text }; return publish({ lines: [...live.lines, l], speaking: null }); };
 // He walks in and speaks: it is in the room before the next one talks.
 async function say(text) {
-  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 1500);
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 4000);
   if (!t) return { ok: false, why: 'nothing was said' };
   if (!live.active || !busy) return { ok: false, why: 'they are not meeting right now' };
   await line('boss', t); return { ok: true };
@@ -115,6 +133,9 @@ async function say(text) {
 const RULES = `HOW THIS TEAM TALKS AND THINKS
 - Out loud, to each other, like three sharp people who run a real company: short sentences, first names, disagree when you disagree. No greetings, no speeches, no bullet points, no emotion labels. 90 words at most.
 - Only what is real. Every number is from the facts or a teammate's answer below; if it isn't there, don't say it, ASK for it. Never invent a customer, a price, a result or a date.
+- Start from what is already known. What A.R.A. found out or he explained is settled: use it, never ask him again, never call it a mystery. Newest wins over older figures. Her "very likely" stays "very likely".
+- Numbers are "corrected" only when the CORRECTIONS line says so. Until then say what is still wrong in them.
+- Say the real words. Never "as written", "see above", brackets or a blank to fill in.
 - Real-world, not textbook. Banned: "leverage social media", "build a brand", "create engaging content", "target your audience", "consider partnerships", or any step that would fit any business. Name the street, the site, the person to call, the price on the page, the words of the message.
 - THE OBJECTIVE OF EVERY BUSINESS, in his words: no money or the least money out, the most money in. Free before paid. Say what each move costs and what it brings, in dollars. What costs more than it earns gets fixed or cut.
 - The businesses he already has come first: what gets each one its next sale this week. New ones only on top of that.
@@ -133,7 +154,7 @@ function splitAsk(text) {
 
 function lastTime(s) {
   const m = s.meetings[s.meetings.length - 1], n = Object.entries(s.notice);
-  return `LAST MEETING${m ? ` (${m.day}): ${m.headline}\nStarted: ${(m.started || []).join('; ') || 'nothing'}${m.removed && m.removed.length ? `\nRemoved: ${m.removed.join('; ')}` : ''}` : ': this is the first one.'}
+  return `LAST MEETING${m ? ` (${m.day}): ${m.headline}\n${m.said ? `Said: ${Object.entries(m.said).map(([id, t]) => `${EXECS[id].name}: ${t || 'nothing'}`).join(' | ')}\n` : ''}${(m.points || []).length ? `His points, each broken down by all three (word for word in the note "Executive Meeting — ${m.day}"): ${m.points.join('; ')}\n` : ''}Started: ${(m.started || []).join('; ') || 'nothing'}${m.removed && m.removed.length ? `\nRemoved: ${m.removed.join('; ')}` : ''}` : ': this is the first one.'}
 ON NOTICE: ${n.map(([k, v]) => `${k} (since ${v.day}: ${v.problem}; has to reach ${v.target} by ${v.until})`).join('; ') || 'no business'}
 Pitched before, never pitch these again: ${s.pitched.join(', ') || 'none'}`;
 }
@@ -141,6 +162,7 @@ Pitched before, never pitch these again: ${s.pitched.join(', ') || 'none'}`;
 const STEP = '{"who":"teammate id, ara, atlas or selene","what":"one self-contained step, with the names, links and numbers needed","done":"what finished looks like","build":false}';
 const CLOSE = `Close the meeting: what you decide here starts right now. Answer with JSON only:
 {"headline":"the one thing that matters most today, under 90 characters",
+"said":{"ara":"what A.R.A. herself argued in this meeting, 1-2 plain sentences with her numbers","atlas":"the same for A.T.L.A.S.","selene":"the same for S.E.L.E.N.E."},
 "where":"where we really are, 2 short plain sentences with real numbers",
 "start":[{"name":"short project name (the exact name of a running project changes what is left of it)","business":"the existing business it is for, exact name, or empty","goal":"a result with a number and a date","why":"the evidence","money_out":"$ it costs, $0 when free","money_in":"$ it should bring and by when","steps":[${STEP}]}],
 "stop":[{"name":"a running project that isn't worth it","why":""}],
@@ -173,20 +195,49 @@ const pitchText = (p) => `💡 **New business, started: ${p.name}**\n${p.what}\n
 
 const json = (raw) => { try { return JSON.parse(/\{[\s\S]*\}/.exec(String(raw))[0]); } catch { return null; } };
 
-async function meet() {
+// ---- his direction, answered point by point (owner, 2026-12-23: "I don't want you to just agree with me. I need you to break it
+// down… what will work, what won't work, what we should change, what we should do"; the regroup said "post the bio" three times) ----
+const MAX_POINTS = 7;
+async function pointsOf(direction, context) {
+  const out = json(await D().think('You list what a business owner laid out, so nothing he said is skipped. JSON only.', `WHAT WAS SAID BEFORE (only to understand him):\n${context.slice(-6000)}\n\nHIS DIRECTION TO THE MEETING:\n<<<${direction}>>>\n\nLIST HIS POINTS: each separate plan, belief or wish about his businesses, money, content or time that his team should judge, in his order, at most ${MAX_POINTS} (join close ones). Keep each under 14 words, in his meaning. Leave out how he wants to be answered and orders already being done. If he points back to something he said before ("the direction I gave you"), take the points from there. Only a quick question or remark, nothing to judge: an empty list.\n{"points":["..."]}`, 700));
+  const p = out && Array.isArray(out.points) ? out.points.map((x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, MAX_POINTS) : null;
+  return p || (direction.split(/\s+/).length >= 25 ? [direction.slice(0, 400)] : []); // unreadable: his whole direction is the point, never dropped
+}
+const PARTS = [['works', 'Works'], ['wont', "Won't"], ['change', 'Change']];
+async function breakDown(id, points, room, settled) {
+  const H = (x) => require('./execBooks').honest(String(x || '').replace(/\s+/g, ' ').trim(), settled), got = {}; let say = '';
+  const ok = (a) => a && PARTS.every(([k]) => a[k] && a[k].length >= 12);
+  for (let i = 0; i < 2; i++) {
+    const need = points.map((p, n) => [n + 1, p]).filter(([n]) => !ok(got[n])); if (!need.length) break;
+    const out = json(await D().think(system(id), `${room}\n\nMR. BURRUS GAVE A DIRECTION AND WANTS IT BROKEN DOWN, NOT AGREED WITH. Judge EVERY point below from your own job${id === 'selene' ? ' (his content and channels are yours: say who would watch or buy, and why they would not)' : ''}. If a colleague already said it, add what they missed; never repeat them, never answer with one move for everything.\n${need.map(([n, p]) => `${n}. ${p}`).join('\n')}${i ? '\nYou left these out or half answered: do each one now, all three parts.' : ''}\n\nBREAK IT DOWN. JSON only, each part one plain sentence under 25 words, with the real reason or number:\n{"points":[{"n":1,"works":"what about it will work, and why","wont":"what will not work or could sink it; if you honestly see nothing, say what you checked","change":"what to do differently, and the first step"}],"say":"your honest read out loud to him, under 90 words, starting with what you disagree with most"}`, 2600));
+    for (const a of (out && Array.isArray(out.points) ? out.points : [])) { const n = Number(a && a.n); if (points[n - 1] && !ok(got[n])) got[n] = Object.fromEntries(PARTS.map(([k]) => [k, H(a[k]).slice(0, 320)])); }
+    if (out && out.say && !say) say = H(splitAsk(out.say).spoken);
+  }
+  return { id, say, got, missing: points.map((p, n) => n + 1).filter((n) => !ok(got[n])) };
+}
+const breakText = (b) => b.points.map((p, i) => `**${i + 1}. ${p}**\n${b.by.map((x) => `- ${EXECS[x.id].name}: ${x.missing.includes(i + 1) ? 'did not answer this one.' : PARTS.map(([k, l]) => `${l}: ${x.got[i + 1][k]}`).join(' ')}`).join('\n')}`).join('\n\n');
+const firstWords = (t) => { const p = String(t || '').replace(/\b([A-Z])\.(?=[A-Z]\.)/g, '$1\u0001').match(/[^.!?]+[.!?]+(?=\s|$)/g) || [String(t || '')]; return p.slice(0, 2).join(' ').replace(/\u0001/g, '.').replace(/\s+/g, ' ').trim().slice(0, 400); };
+
+async function meet({ direction = '' } = {}) {
   if (busy) return { skipped: 'they are already meeting' };
   busy = true;
   const s = await load().catch((e) => { busy = false; throw e; });
   const t0 = D().now(), day = dayET(t0);
   try {
     live = { active: true, id: `${day}-${t0}`, lines: [], speaking: 'ara', doing: 'Reading the numbers' }; await publish({});
-    const real = await D().facts();
+    const real = await D().facts(), EB = require('./execBooks');
+    const book = await bookState().catch((e) => { console.error(`exec team failed: books: ${e.message}`); return { text: `THE ENTRIES BEHIND THE TOTALS could not be read (${e.message}). Don't call any total corrected.`, settled: false }; });
+    let heard = await known().catch((e) => { console.error(`exec team failed: what he and A.R.A. said: ${e.message}`); return ''; });
+    const downs = []; let answered = 0; // his spoken lines already broken down
     const found = []; let asks = 0;
     const talk = () => live.lines.map((l) => `${l.name}: ${l.text}`).join('\n');
-    const room = () => `THE FACTS, read just now:\n${real}\n\n${lastTime(s)}\n\n${found.length ? `WHAT TEAMMATES BROUGHT BACK IN THIS MEETING:\n${found.map((f) => `${f.who}, asked "${f.q}":\n${f.a}`).join('\n\n')}\n\n` : ''}SAID SO FAR:\n${talk() || '(you open)'}`;
+    const room = () => `THE FACTS, read just now:\n${real}\n\n${book.text}\n\n${heard ? `ALREADY SAID AND FOUND OUT BETWEEN HIM AND A.R.A. (newest last; it wins over older figures):\n${heard}\n\n` : ''}${direction ? `MR. BURRUS'S DIRECTION FOR THIS MEETING:\n${direction}\n\n` : ''}${downs.map((b) => `HIS DIRECTION, BROKEN DOWN SO FAR:\n${breakText(b)}\n\n`).join('')}${lastTime(s)}\n\n${found.length ? `WHAT TEAMMATES BROUGHT BACK IN THIS MEETING:\n${found.map((f) => `${f.who}, asked "${f.q}":\n${f.a}`).join('\n\n')}\n\n` : ''}SAID SO FAR:\n${talk() || '(you open)'}`;
     const turn = async (id, brief) => {
-      await publish({ speaking: id, doing: '' });
-      const { spoken, ask } = splitAsk(await D().think(system(id), `${room()}\n\nYOUR TURN: ${brief}${live.lines.some((l) => l.id === 'boss') ? ' Mr. Burrus is in the room and spoke: answer him first.' : ''}`));
+      await publish({ speaking: id, doing: '' }); heard = await known().catch(() => heard);
+      const go = (more = '') => D().think(system(id), `${room()}\n\nYOUR TURN: ${brief}${live.lines.some((l) => l.id === 'boss') ? ' Mr. Burrus is in the room and spoke: answer him first.' : ''}${more}`).then(splitAsk);
+      let { spoken, ask } = await go(); const claim = !book.settled && EB.falselyFixed(spoken);
+      if (claim) { const again = await go(`\n\nYou just said "${claim}". That is false: read the CORRECTIONS line. Say your turn again without it, and say what is still wrong in the numbers.`); if (again.spoken) { spoken = again.spoken; ask = again.ask || ask; } }
+      spoken = EB.honest(spoken, book.settled);
       if (spoken) await line(id, spoken);
       if (ask && asks < MAX_ASKS) {
         asks++; await publish({ doing: `${(require('./personas').ROSTER[ask.id] || {}).name || ask.id} is on it: ${ask.msg.slice(0, 80)}` });
@@ -196,13 +247,30 @@ async function meet() {
         found.push({ who: (require('./personas').ROSTER[ask.id] || {}).name || ask.id, q: ask.msg, a: a.slice(0, 9000) });
       }
     };
+    // Whatever he laid out, given with the order or said in the room, gets all three of them, point by point.
+    const answerHim = async (first) => {
+      const boss = live.lines.filter((l) => l.id === 'boss'), fresh = [first ? direction : '', ...boss.slice(answered).map((l) => l.text)].filter(Boolean).join('\n');
+      answered = boss.length; if (!fresh) return;
+      await publish({ speaking: null, doing: 'Going through what you said, point by point' });
+      const b = { points: await pointsOf(fresh, heard), by: [] }; if (!b.points.length) return;
+      downs.push(b);
+      for (const id of ['atlas', 'selene', 'ara']) {
+        await publish({ speaking: id, doing: '' }); const x = await breakDown(id, b.points, room(), book.settled);
+        if (x.missing.length) console.error(`exec team failed: ${id} left out ${x.missing.length} of his ${b.points.length} points`);
+        b.by.push(x); if (x.say) await line(id, x.say);
+      }
+    };
+    await answerHim(true);
     await turn('ara', 'Open. What we started against what really came of it, what moved since, and which of his businesses needs us most today.');
     await turn('atlas', 'The money as it really is, and what it lets us do and not do. Go business by business: which one earns its place, which one costs more than it brings, and the cheapest way to more money in.');
     await turn('selene', 'The customers of the businesses he already has: who is really buying or could be this week, where, and what we say to them. If you see something people pay for that we don\'t sell, near him or online, say it and have sage check it.');
     await turn('ara', 'Push it forward with what came back. First the existing business with the shortest road to a sale. Then: is anything not worth keeping, and is there something new we should start? Send sage for proof if you would back it.');
+    await answerHim();
     await turn('atlas', 'Try to kill what is on the table: the sums, the time, what can go wrong. Say plainly what survives.');
     await turn('selene', 'Answer A.T.L.A.S. Then the exact next move for what survived: which people, which words, which day.');
-    await turn('ara', 'Decide, as COO. What starts today, who does it, what stops.');
+    await answerHim();
+    await turn('ara', 'Decide, as COO. What starts today, who does it, what stops.' + (downs.length ? ' It follows from the honest breakdown of his direction: name what we change because of it.' : ''));
+    await answerHim();
     // A business whose notice ran out is voted on, out loud: two of three takes it off the list.
     const removed = [], kept = [], P = D().projects(), books = (await D().books()).filter(active), named = (n) => books.find((b) => b.business.toLowerCase() === String(n || '').toLowerCase().trim());
     for (const [name, n] of Object.entries(s.notice)) {
@@ -225,7 +293,7 @@ async function meet() {
     }
     // The outcome
     await publish({ speaking: null, doing: 'Writing it up' });
-    const out = json(await D().think(system('ara'), `${room()}\n\n${CLOSE}`, 4000));
+    const out = json(await D().think(system('ara'), `${room()}\n\n${CLOSE}`, 4500));
     if (!out) throw new Error('the outcome came back unreadable');
     const cp = await checkPitch(out.pitch, { found: found.map((f) => f.a).join('\n'), pitched: s.pitched, have: (await D().books()).map((b) => b.business) });
     const held = out.pitch && !cp.ok ? [`"${out.pitch.name}" was not started: ${cp.why}`] : [];
@@ -252,13 +320,17 @@ async function meet() {
     }
     await publish({ active: false, speaking: null, doing: '' });
     const running = await (D().projectsOn || (() => require('./switches').isOn('exec_projects')))().catch(() => true);
-    const m = { day, at: t0, headline: String(out.headline || 'We met.').slice(0, 140), where: String(out.where || '').slice(0, 600), started: started.map((x) => x.line), stopped, removed, notices, pitch };
+    const honest = (x) => EB.honest(String(x || ''), book.settled), said = Object.fromEntries(Object.keys(EXECS).map((id) => {
+      const own = live.lines.filter((l) => l.id === id), t = honest((out.said || {})[id]).replace(/\s+/g, ' ').trim();
+      return [id, own.length ? (t.length >= 15 ? t.slice(0, 500) : firstWords(own[own.length - 1].text)) : ''];
+    }));
+    const m = { day, at: t0, headline: honest(out.headline || 'We met.').slice(0, 140), where: honest(out.where).slice(0, 600), said, points: downs.flatMap((b) => b.points), started: started.map((x) => x.line), stopped, removed, notices, pitch };
     const part = (h, l) => (l.length ? `${h}\n${l.map((x) => `- ${x}`).join('\n')}` : '');
-    const text = [`👑 **Executive meeting: ${m.headline}**`, m.where, part(running ? 'Started now:' : 'Decided, NOT started (projects are switched off; say "turn on the team\'s projects" and they run):', m.started), pitch ? pitchText(pitch) : '', part('Stopped:', stopped), part('Voted off your list (say "bring it back" to undo):', removed), part('Kept:', kept), part('On notice:', notices)].filter(Boolean).join('\n\n');
+    const text = [`👑 **Executive meeting: ${m.headline}**`, m.where, downs.length ? `**What you laid out, point by point:**\n\n${downs.map(breakText).join('\n\n')}` : '', part('**What each of them said:**', Object.entries(EXECS).map(([id, e]) => `${e.name} (${e.title}): ${m.said[id] || 'said nothing in this meeting.'}`)), part(running ? 'Started now:' : 'Decided, NOT started (projects are switched off; say "turn on the team\'s projects" and they run):', m.started), pitch ? pitchText(pitch) : '', part('Stopped:', stopped), part('Voted off your list (say "bring it back" to undo):', removed), part('Kept:', kept), part('On notice:', notices)].filter(Boolean).join('\n\n');
     await D().note(day, `${day}_${t0}`, `${text}\n\nWHAT WAS SAID\n${talk()}\n\nWHAT THE TEAM BROUGHT\n${found.map((f) => `${f.who} on "${f.q}":\n${f.a}`).join('\n\n') || 'nothing asked'}${held.length ? `\n\nNOT STARTED\n${held.join('\n')}` : ''}`).catch((e) => console.error(`exec team failed: note: ${e.message}`));
     const now = await load(); // the time may have been changed meanwhile
     now.meetings.push(m); now.notice = s.notice; if (m.pitch) now.pitched.push(m.pitch.name); now.today = { ...now.today, day, done: true }; await save(now);
-    for (const id of Object.keys(EXECS)) Promise.resolve().then(() => D().remember(id, `[Executive meeting ${day}] ${text}`.slice(0, 6000))).catch((e) => console.error(`exec team failed: memory: ${e.message}`));
+    for (const id of Object.keys(EXECS)) Promise.resolve().then(() => D().remember(id, `[Executive meeting ${day}] ${text}`)).catch((e) => console.error(`exec team failed: memory: ${e.message}`));
     try { await D().send(text); } catch (e) { throw Object.assign(e, { met: true }); }
     return { met: true, ...m };
   } catch (e) { await publish({ active: false, speaking: null, doing: '' }); throw e; } finally { busy = false; }
@@ -307,8 +379,11 @@ async function tag(name, arg, { asked = '', persona = 'ara' } = {}) {
     s.time = t; await save(s); return `EXEC_TIME: ✓ the executive team now meets every day at ${clock(t)} ET.`;
   }
   if (!enabled() || !(await require('./switches').isOn('exec_team').catch(() => true))) return 'EXEC_MEET: the executive meetings are switched off. [SWITCH_ON: executive team] turns them on.';
-  if (busy) return 'EXEC_MEET: they are already meeting right now.';
-  meet().then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });
+  // What he wants from it goes in whole: his own words, and what A.R.A. carried over from earlier in their talk.
+  const mine = String(require('./ownerWords').own(asked) || '').split('[NOT Mr. Burrus')[0].trim(), given = String(arg || '').trim();
+  const direction = [given, given || mine.split(/\s+/).length >= 25 ? `His own message: ${mine}` : ''].filter(Boolean).join('\n').slice(0, 8000);
+  if (busy) { if (!direction) return 'EXEC_MEET: they are already meeting right now.'; const r = await say(direction); return r.ok ? 'EXEC_MEET: ✓ they were already meeting; his direction is in the room now and all three answer it point by point.' : `EXEC_MEET: they are already meeting, and his direction did not get in: ${r.why}.`; }
+  meet({ direction }).then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });
   return 'EXEC_MEET: ✓ A.R.A., A.T.L.A.S. and S.E.L.E.N.E. are sitting down now. It takes several minutes; the outcome comes from A.R.A. by itself, and in the game he can watch it in the Empire Tower office.';
 }
 // She runs the ship (owner, 2026-12-21: "I need ara to act like a coo, she runs the ship"; then: "i dont want to change who she is or how
@@ -323,14 +398,14 @@ const COO = `[YOU RUN THE SHIP (his order, 2026-12-21). This is about the WORK o
 - Own misses: "that's on me, here's the fix", never "Jarvis didn't". With the team you are the boss: a clear order, what finished looks like, by when.
 - STILL HIS ALONE: spending money, signing, deleting, trades, his logins, putting code live, posting or messaging people outside from this chat, and starting a build he didn't ask for. Never bring in BATMAN or DOOM unless he names them. Never say it's being handled unless the tag is in this same reply.]`;
 const START = ' - [EXEC_START: name | goal | why | money out | money in | who: step ;; who: step] — your own way to the whole team: work you take away from the chat and run to the end: each step goes to that teammate, you judge what comes back, he is updated and only stopped on for what only he can do. Money out and money in each need a real number and where it comes from (0 is fine); up to 10 steps, each one complete on its own. Example step: sage: find 5 local gyms with no website, with phone and link.';
-const TOOL = ' - [EXEC_MEET] — the executive team (A.R.A. COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO) meets now. [EXEC_LAST] — what they decided last, what came of it, what waits on him. [EXEC_TIME: 10am] — when they meet every day. [EXEC_SAY: his words] — while they are meeting, says it in the room.\n - [EXEC_PROJECTS] — every project the team is running and what really came of each step. [EXEC_TELL: project | his words] — he answers what a project is stopped on, or says anything about it: it carries on with his words. [EXEC_STOP: project] — he wants it stopped. A business they voted off comes back with [BUSINESS_RESTORE: name].';
+const TOOL = ' - [EXEC_MEET: what he wants from it] — the executive team (A.R.A. COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO) meets now. When he gave a direction, now or earlier, put EVERY point he made in it, in his words: each of the three answers each point (what works, what won\'t, what to change). Bare [EXEC_MEET] for a normal meeting. [EXEC_LAST] — what they decided last, what came of it, what waits on him. [EXEC_TIME: 10am] — when they meet every day. [EXEC_SAY: his words] — while they are meeting, says it in the room.\n - [EXEC_PROJECTS] — every project the team is running and what really came of each step. [EXEC_TELL: project | his words] — he answers what a project is stopped on, or says anything about it: it carries on with his words. [EXEC_STOP: project] — he wants it stopped. A business they voted off comes back with [BUSINESS_RESTORE: name].';
 async function block(id) {
   if (!WHO.has(id) || !enabled()) return '';
   let s; try { s = await load(); } catch { return TOOL; }
   const m = s.meetings[s.meetings.length - 1];
   const board = await D().projects().text().catch(() => '');
   const me = EXECS[id] ? `You are the Empire's ${EXECS[id].title}. ${EXECS[id].job} ${id === 'ara' ? 'Mr. Burrus gave your word nearly the weight of his own: you decide, it starts, you tell him. Bring him only what only he can do.' : 'You speak up on your own when you see something, with real numbers and a next step, never textbook advice.'} The objective of every business: the least money out, the most money in.` : 'You are the Empire\'s CTO: A.R.A. is COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO; what A.R.A. approves for a project you build, and it goes live on Mr. Burrus\'s push.';
-  const money = id === 'ara' || id === 'atlas' ? `\n${require('./moneySources').TOOL}` : '';
+  const money = id === 'ara' || id === 'atlas' ? `\n${require('./moneySources').TOOL}\n${require('./moneyFix').TOOL}` : '';
   return `${id === 'ara' ? `${COO}\n` : ''}[EXECUTIVE TEAM — ${me}${m ? ` Last meeting ${m.day}: ${m.headline}` : ''}${board ? `\nPROJECTS, live:\n${board}` : ''}]\n${id === 'ara' ? `${START}\n` : ''}${TOOL}${money}`;
 }
 

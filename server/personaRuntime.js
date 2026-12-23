@@ -1089,6 +1089,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
       if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis', 'selene'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
+      if (require('./moneyFix').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneyFix').tag(name, arg, { asked, persona }).catch((e) => { console.error(`money fix failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '', persona }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
       if (require('./bookFollow').BOOK_FOLLOW_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./bookFollow').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book follow failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
@@ -1399,7 +1400,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         notes.push('added to council brief');
       } else if (name === 'COUNCIL_CONVENE') {
         // The daily council is the executive team now (owner, 2026-12-21; server/execTeam.js).
-        const said = await require('./execTeam').tag('EXEC_MEET', '', { asked: ownerText });
+        const said = await require('./execTeam').tag('EXEC_MEET', arg || '', { asked: ownerText });
         (/✓/.test(said) ? notes : warnings).push(said.replace(/^EXEC_MEET: ✓? ?/, ''));
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
