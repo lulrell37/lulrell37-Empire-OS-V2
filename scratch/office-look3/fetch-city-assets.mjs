@@ -38,6 +38,11 @@ export const SURFACES={asphalt:'Asphalt025C',paving:'PavingStones128',grass:'Gra
   // the suburb home designs (houses.js, 2026-12-18): Spanish clay barrel tile, seamed metal roofing, porch deck planks
   clay:'RoofingTiles006',metalroof:'CorrugatedSteel005',deck:'Planks037A'};
 for(const[k,id]of Object.entries(SURFACES)){await acg(id,['Color','NormalGL','Roughness'],`${A}/surf/${k}`);console.log('surface',k,id);}
+// photo grounds scanned by Poly Haven (CC0): Latveria's streets and Castle Doom's courtyard (2026-12-23, were a pattern drawn in code)
+export const PH_SURFACES={cobbles:'cobblestone_floor_08'};
+for(const[k,id]of Object.entries(PH_SURFACES)){const dir=`${A}/surf/${k}`;if(resOk(dir,PH_RES)&&['color','normal','rough'].every(m=>fs.existsSync(`${dir}/${m}.jpg`)))continue;
+  const f=await(await get(`https://api.polyhaven.com/files/${id}`)).json();for(const[m,n]of[['Diffuse','color'],['nor_gl','normal'],['Rough','rough']])await save((f[m][PH_RES]||f[m]['1k']).jpg.url,`${dir}/${n}.jpg`);
+  fs.writeFileSync(`${dir}/.res`,PH_RES);console.log('surface',k,id);}
 // street props + plants (Poly Haven 1k glTF)
 export const PROPS=['street_lamp_01','street_lamp_02','fire_hydrant','metal_trash_can','painted_wooden_bench','exterior_aircon_unit','concrete_road_barrier',
   'jacaranda_tree','tree_small_02','fir_tree_01','island_tree_02','shrub_01','shrub_02','shrub_04'];

@@ -52,6 +52,7 @@ F.Lazy.MAKE.update({
     'flame': lambda: glow('lat_flame', (1.0, 0.8, 0.5), (1.0, 0.62, 0.22), 3.0),
     'green': lambda: C.pbr('lat_shutter', asset='Wood051', tint=(0.05, 0.20, 0.11), mix=0.9, rough=0.6, normal=0.8),
     'petal': lambda: flat('lat_geranium', (0.70, 0.03, 0.04), 0.6),
+    'petal_d': lambda: flat('lat_geranium_pink', (0.78, 0.13, 0.20), 0.6),
     'verdigris': lambda: C.pbr('lat_verdigris', asset='Metal032', tint=(0.115, 0.165, 0.13), mix=0.88, rough=0.55, metal=0.6, normal=0.8),
     'copper': lambda: C.pbr('lat_copper_roof', asset='Metal032', tint=(0.20, 0.33, 0.27), mix=0.9, rough=0.6, metal=0.3, normal=0.6),
     'rock': lambda: C.pbr('lat_rock', asset='Rock030', tint=(0.36, 0.36, 0.34), mix=0.55, rough=0.92, normal=1.4),
@@ -156,6 +157,54 @@ def beam(M, a, b, w=0.2, d=0.09, m='oak', y=0.0, R=random):
     return at(o, ((a[0] + b[0]) / 2, y - d / 2 + 0.025, (a[1] + b[1]) / 2), RY(-math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))))
 
 
+def geraniums(M, x0, x1, y, z, R):
+    """A window box in bloom: round scalloped leaves on short stalks, trailing over the front, and ball-shaped heads of five-petalled florets."""
+    lv, fl, st = {'leaf': [], 'leaf_lite': []}, {'petal': [], 'petal_d': []}, []
+    w = x1 - x0
+
+    def leaf(p, r, yaw, tip):
+        rot = RZ(yaw) @ RX(tip)
+        n, pts = 9, []
+        for k in range(n):
+            a = TAU * k / n
+            rr = r * (1.0 if k % 2 else 0.86) * (0.62 if k == 0 else 1)
+            pts.append(Vector(p) + rot @ Vector((rr * math.sin(a), -rr * math.cos(a) * 0.95, 0.24 * rr)))
+        c = Vector(p)
+        for k in range(n):
+            q = [tuple(c), tuple(pts[k]), tuple(pts[(k + 1) % n])]
+            lv['leaf' if R.random() < 0.65 else 'leaf_lite'].append(q)
+
+    for k in range(int(w * 24)):
+        front = k % 3 == 0
+        leaf((x0 + R.random() * w, y - (0.135 if front else R.uniform(-0.09, 0.10)), z + (R.uniform(-0.12, 0.03) if front else R.uniform(0.02, 0.12))),
+             R.uniform(0.038, 0.062), R.uniform(-1.1, 1.1), math.radians(R.uniform(48, 88) if front else R.uniform(5, 45)))
+    heads = max(3, int(w * 7))
+    for k in range(heads):
+        front = k % 4 == 1
+        c = Vector((x0 + w * (k + 0.2 + 0.6 * R.random()) / heads, y - (0.15 if front else R.uniform(-0.05, 0.10)), z + (R.uniform(-0.06, 0.04) if front else R.uniform(0.13, 0.24))))
+        root = Vector((c.x + R.uniform(-0.03, 0.03), y, z))
+        for q in range(3):
+            a, b = TAU * q / 3, TAU * (q + 1) / 3
+            st.append([tuple(root + Vector((0.004 * math.cos(a), 0.004 * math.sin(a), 0))), tuple(root + Vector((0.004 * math.cos(b), 0.004 * math.sin(b), 0))),
+                       tuple(c + Vector((0.004 * math.cos(b), 0.004 * math.sin(b), 0))), tuple(c + Vector((0.004 * math.cos(a), 0.004 * math.sin(a), 0)))])
+        r, m = R.uniform(0.034, 0.05), 'petal' if R.random() < 0.6 else 'petal_d'
+        for i in range(13):   # florets spread evenly over the ball, none on its underside
+            zz = 1 - 1.45 * (i + 0.5) / 13
+            a = i * 2.39996 + k
+            n = Vector((math.sqrt(1 - zz * zz) * math.cos(a), math.sqrt(1 - zz * zz) * math.sin(a), zz))
+            if n.y > 0.75:
+                continue
+            u = n.cross(Vector((0.3, 0.2, 1))).normalized()
+            v = n.cross(u)
+            o, rr, sp = c + n * r, r * 0.62, R.random() * TAU
+            for p5 in range(5):
+                t = sp + TAU * p5 / 5
+                d, e = u * math.cos(t) + v * math.sin(t), u * -math.sin(t) + v * math.cos(t)
+                fl[m].append([tuple(o), tuple(o + d * rr * 0.75 - e * rr * 0.36 + n * rr * 0.18), tuple(o + d * rr + n * rr * 0.10), tuple(o + d * rr * 0.75 + e * rr * 0.36 + n * rr * 0.18)])
+    P = [mesh(M, m, q + [x[::-1] for x in q], 1.0, 'leaves') for m, q in lv.items() if q]
+    return P + [mesh(M, m, q, 1.0, 'bloom') for m, q in fl.items() if q] + [mesh(M, 'leaf', st, 1.0, 'stalks')]
+
+
 def window(M, x0, x1, z0, z1, y=0.0, t=0.2, bars=(1, 2), glass='pane', frame='oak', shutters=None, flowers=False, sill='dressed', surround=None, R=random):
     """A casement set back in its opening: frame, glazing bars, glass; a stone sill; optional shutters, surround and geraniums."""
     w, h, cx, cz, yf = x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, y + t - 0.07
@@ -184,11 +233,7 @@ def window(M, x0, x1, z0, z1, y=0.0, t=0.2, bars=(1, 2), glass='pane', frame='oa
             P.append(box(M, 'iron', (sw * 0.6, 0.012, 0.03), (c - sx * sw * 0.18, y - 0.1, cz + 0.33 * h), 0.003, 1))
     if flowers:
         P.append(box(M, 'plank', (w + 0.1, 0.24, 0.2), (cx, y - 0.21, z0 - 0.02), 0.012, 1))
-        for k in range(int(w * 26)):
-            a, l = R.random() * TAU, 0.07 + R.random() * 0.08
-            px, py, pz = x0 + R.random() * w, y - 0.21 + R.uniform(-0.12, 0.09), z0 + 0.08 + R.random() * 0.13 - (0.1 if k % 4 == 0 else 0)
-            q = [(px, py, pz), (px + l * math.cos(a), py + l * math.sin(a) * 0.6, pz + 0.03), (px + l * 0.5 * math.cos(a + 1), py + l * 0.4 * math.sin(a + 1) - 0.02, pz + l)]
-            P.append(mesh(M, 'petal' if k % 5 < 2 else ('leaf' if k % 2 else 'leaf_lite'), [q, q[::-1]], 1.0, 'flower'))
+        P += geraniums(M, x0, x1, y - 0.21, z0 + 0.07, R)
     return P
 
 

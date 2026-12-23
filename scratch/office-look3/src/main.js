@@ -943,8 +943,8 @@ function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();endSo
     if(t.home&&homes[t.home]){home=homes[t.home];P.home=t.home;if((t.mode||'city')==='home'&&home.furnishNow)home.furnishNow();if(home.setFloor)home.setFloor(t.floor||0);}setMode(t.mode||'city');P.x=t.x;P.z=t.z;P.yaw=t.yaw||0;
     const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}snapCam();cam.yaw=t.mode==='city'?(t.yaw||0)+Math.PI:cam.yaw;
     setArea(to);placeCamera(0,true);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);
-    const bar=areaEl.querySelector('.ab i');let k=0;tick=setInterval(()=>{k=Math.min(.95,k+.06);bar.style.width=(k*100|0)+'%';},120);
-    await Promise.race([(window.__areaWait||stream.ready)(),new Promise(r=>setTimeout(r,q.has('capture')?3000:9000))]);
+    const bar=areaEl.querySelector('.ab i');let k=0;tick=setInterval(()=>{k+=(.95-k)*.035;bar.style.width=(k*100|0)+'%';},120);
+    await Promise.race([Promise.all([(window.__areaWait||stream.ready)(),(t.mode||'city')==='city'?fronts.settled(P.x,P.z):0]),new Promise(r=>setTimeout(r,q.has('capture')?15000:30000))]);
     await warmShaders();const wait=Math.max(0,(q.has('capture')?0:1100)-(performance.now()-t0));await new Promise(r=>setTimeout(r,wait));
     clearInterval(tick);bar.style.width='100%';areaEl.style.opacity=0;setTimeout(()=>{areaEl.style.display='none';},q.has('capture')?0:450);
     hint();status(msg||('Welcome to '+(t.label||A.name)+'.'),2600);res(true);}

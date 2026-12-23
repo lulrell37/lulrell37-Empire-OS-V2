@@ -66,11 +66,12 @@ export function ridgeY([x0,z0,x1,z1,along,H=34],x,z,area=null){const u=(x-x0)/(x
 function portGap(x,z,area){if(area!=='port')return 1;const b=Math.max(0,Math.min(1,(bayDist(x,z)-4)/34));let k=b*b*(3-2*b);if(x>758){const d=Math.abs(z-RAILS[0][0][1]),t=Math.max(0,Math.min(1,(d-3.4)/11));k*=t*t*(3-2*t);}return k;}
 export function buildEdges(scene){const out={};
   const m0=surface('grass'),mat=m0.map?m0:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
-  const dry=col('#dedfb9'),lush=col('#c3d6a9'),wood=col('#a5ba8c'),tmp=new THREE.Color();
+  const dry=col('#dedfb9'),lush=col('#c3d6a9'),wood=col('#a5ba8c'),aDry=col('#b3a98a'),aMoss=col('#84906f'),aNeedle=col('#7a6c58'),tmp=new THREE.Color();
   for(const [area,list] of Object.entries(EDGES)){const P=[],U=[],C=[],I=[];
     for(const r of list){const [x0,z0,x1,z1]=r,nx=Math.ceil((x1-x0)/4.5),nz=Math.ceil((z1-z0)/4.5),b=P.length/3;
       for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=x0+(x1-x0)*i/nx,z=z0+(z1-z0)*j/nz,y=ridgeY(r,x,z,area);P.push(x,y,z);U.push(x/4,-z/4);
-        tmp.copy(dry).lerp(lush,Math.min(1,fbm(x/30,z/30,51)*1.5)).lerp(wood,Math.min(1,Math.max(0,y-1)/9));C.push(tmp.r,tmp.g,tmp.b);
+        if(area==='latveria')tmp.copy(aDry).lerp(aMoss,Math.min(1,Math.max(0,fbm(x/22,z/22,51)*2.2-.6))).lerp(aNeedle,Math.min(1,Math.max(0,y-1)/7)*(.55+.45*fbm(x/9,z/9,57)));   // Doom's valley: cold mountain grass, brown needle floor under the spruces
+        else tmp.copy(dry).lerp(lush,Math.min(1,fbm(x/30,z/30,51)*1.5)).lerp(wood,Math.min(1,Math.max(0,y-1)/9));C.push(tmp.r,tmp.g,tmp.b);
         if(i<nx&&j<nz){const q=b+j*(nx+1)+i;I.push(q,q+nx+1,q+1,q+1,q+nx+1,q+nx+2);}}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
     g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();

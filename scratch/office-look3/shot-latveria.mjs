@@ -5,7 +5,8 @@ const b=await launch({w:+process.env.W||1100,h:+process.env.HH||620,port:9573}),
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,Q=g.quester(),P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(Q&&Q.on)Q.after(dt);if(i%6===5)await wait(12);}};
  return JSON.stringify(await(async()=>{${js}})()??null);})()`));
 const snap=async n=>{await b.shot(`out/latveria-pics/${n}${tag}.png`);console.log('saved',n);};
-const cam=(c)=>E(`window.__shotCam=${JSON.stringify(c)};window.__game.render(.016,true);1`);
+// a few pictures drawn with pauses between: a model joins its batch on one, its shader is built, and it shows on the next
+const cam=(c)=>E(`(async()=>{window.__shotCam=${JSON.stringify(c)};window.__game.scene.traverse(o=>{if(o.isSprite&&o.visible)o.visible=false;});for(let i=0;i<9;i++){window.__game.render(i?.26:.016,true);await new Promise(r=>setTimeout(r,170));}return 1;})()`);
 // [name, where he stands (local town numbers), camera, target]
 const TOWN=[['1-high-street',[541.5,6],[540.6,2.2,10,539.5,6.5,-40]],['2-square',[528,-54],[517,3.4,-51,545,5,-76]],['3-castle-gate',[540,-88],[540,2.6,-68,540,15,-125]],['4-courtyard',[516,-102],[512,2.6,-99,541,12,-124]],
  ['5-above',[540,-60],[486,46,8,545,6,-85]],['6-cathedral',[538,-68],[529,2.4,-83,566,13,-66]],['7-house-close',[538.6,-20],[541.5,1.9,-15,535,4.4,-23]],['8-statue-close',[540,-72],[543.6,2.3,-71.8,540,3.4,-78]]];

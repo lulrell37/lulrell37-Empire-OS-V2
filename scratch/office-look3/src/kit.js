@@ -29,6 +29,8 @@ export function materials(winMats){const t=textures(),m={};
   // courtyard setts, clipped yew hedges, gravel; and a window glass that lights up at night (main.js drives everything in winMats)
   m.ashlar=surface('ashlar');m.castle=surface('castle');m.patina=surface('scales',{metalness:.3,roughness:.75});m.patina.map=null;m.patina.color.set(0x6fae92);   // copper patina: the tiles' relief + roughness, a verdigris colour
   m.crag=surface('rock');m.setts=surface('setts');
+  // Latveria's streets and Castle Doom's courtyard: photo-scanned cobbles (they were circles drawn in code until 2026-12-23)
+  m.cobbles=surface('cobbles',{envMapIntensity:.35});m.alp=surface('grass',{color:0xa09c80,envMapIntensity:.25});
   m.checker=surface('checker',{roughness:.25});m.parquet=surface('parquet');m.panel=surface('panel',{color:0x8a5a3a});m.velvet=surface('velvet');
   m.flags=surface('flags',{color:0xb4b0a6,envMapIntensity:.3});m.blackmarble=surface('blackmarble',{roughness:.2});m.cloth=surface('cloth',{color:0x8fd6a6});
   m.hedge=surface('lawn',{color:0x9ab08a});m.gravel=surface('gravel');m.slate=surface('slate');

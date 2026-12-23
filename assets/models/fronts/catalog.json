@@ -6410,10 +6410,10 @@
       17.508,
       12.1
     ],
-    "triangles": 24711,
-    "lodTriangles": 5436,
-    "bytes": 2466604,
-    "lodBytes": 556068,
+    "triangles": 27927,
+    "lodTriangles": 6143,
+    "bytes": 1736172,
+    "lodBytes": 583640,
     "description": "Latveria: arcaded house on the square",
     "anchors": {
       "origin": [
@@ -6431,10 +6431,10 @@
       17.7,
       12.268
     ],
-    "triangles": 35821,
-    "lodTriangles": 7880,
-    "bytes": 1941156,
-    "lodBytes": 710932,
+    "triangles": 38225,
+    "lodTriangles": 8409,
+    "bytes": 2090020,
+    "lodBytes": 741528,
     "description": "Latveria: baroque townhouse",
     "anchors": {
       "origin": [
@@ -6558,10 +6558,10 @@
       16.396,
       12.508
     ],
-    "triangles": 30719,
-    "lodTriangles": 6758,
-    "bytes": 2528764,
-    "lodBytes": 602732,
+    "triangles": 33123,
+    "lodTriangles": 7287,
+    "bytes": 1929556,
+    "lodBytes": 631904,
     "description": "Latveria: corner oriel house",
     "anchors": {
       "origin": [
@@ -6684,10 +6684,10 @@
       13.539,
       12.034
     ],
-    "triangles": 34554,
-    "lodTriangles": 7601,
-    "bytes": 2526160,
-    "lodBytes": 657320,
+    "triangles": 43162,
+    "lodTriangles": 9495,
+    "bytes": 2215448,
+    "lodBytes": 817144,
     "description": "Latveria: the Krone tavern",
     "anchors": {
       "origin": [
@@ -6705,10 +6705,10 @@
       14.99,
       12.833
     ],
-    "triangles": 29074,
-    "lodTriangles": 6396,
-    "bytes": 2564212,
-    "lodBytes": 578396,
+    "triangles": 34558,
+    "lodTriangles": 7602,
+    "bytes": 2094848,
+    "lodBytes": 635620,
     "description": "Latveria: oak-framed merchant house",
     "anchors": {
       "origin": [

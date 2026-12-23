@@ -9,6 +9,7 @@ import {SHADOWS} from './quality.js';
 import {LAND_Y} from './roadmesh.js';
 import {beachItems} from './beach.js';
 import {batchReady} from './merge.js';
+import {weather} from './weather.js';
 import {riverRocks} from './river.js';
 import {latveriaItems} from './latveriaTown.js';
 import {venueItems,blockTurned} from './venueSites.js';
@@ -61,7 +62,7 @@ export class FrontsKit{
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>5){this.cam=[x,z];this.dirty=true;}}
   setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name,thin=/^(dune_blade|seaweed|shell)/.test(n);
+    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name,thin=/^(dune_blade|seaweed|shell)/.test(n);weather(p.mat);
         if(GLOW[n]&&!this.glow.has(p.mat)){this.glow.set(p.mat,GLOW[n]);this.night(this.k);}
         {const w=WASH(n);if(w&&!this.glow.has(p.mat)){p.mat.emissive=new THREE.Color(w[1]);if(p.mat.map)p.mat.emissiveMap=p.mat.map;else p.mat.emissive.multiply(p.mat.color);p.mat.needsUpdate=true;this.glow.set(p.mat,[0,w[0]]);this.night(this.k);}}
         if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;}
@@ -78,6 +79,11 @@ export class FrontsKit{
     if(it.q)this.Q.copy(it.q);else if(it.pitch||it.roll)this.Q.setFromEuler(this.E.set(-(it.pitch||0),it.yaw,it.roll||0,'YXZ'));else this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s));
     if(it.pivot)this.M.multiply(this.T2.makeTranslation(it.pivot[0],it.pivot[1],it.pivot[2])).multiply(this.R2.makeRotationZ(it.lift||0));
     return this.M.multiply(this.O);}
+  // everything asked for round him is loaded and on screen (the loading screen waits on it: he used to land in an empty field, 2026-12-23)
+  async settled(x,z){this.cam=[x,z];this.dirty=true;this.update();let n=-1;const L=()=>Object.values(this.models).flatMap(d=>[d.nearP,d.farP]).filter(Boolean);
+    while(L().length!==n){n=L().length;await Promise.all(L());this.update();}
+    const shown=()=>Object.values(this.models).every(d=>['near','far'].every(k=>!d[k]||!d[k].some(m=>m.visible)||batchReady(d[k])));   // and past its shader build
+    for(let i=0;i<150&&(this.dirty||!shown());i++){await new Promise(r=>setTimeout(r,60));this.update();}}
   // the gate arm lifts (to 85°, about 1.4 s) while a car or he is within 22 m of the gate on its road, and drops again after
   gateTick(dt,pts){for(const it of this.items.gate_boom||[]){let near=false;for(const p of pts){if(Math.hypot(p.x-it.x,p.z-it.z)<22){near=true;break;}}
       const want=near?1.48:0,l=it.lift||0;if(Math.abs(want-l)>1e-3){it.lift=l+Math.sign(want-l)*Math.min(Math.abs(want-l),dt*1.1);this.dirty=true;}}}

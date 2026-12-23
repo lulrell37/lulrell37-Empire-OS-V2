@@ -10,6 +10,15 @@ Status format: `[DONE]`, `[PARTLY]`, `[NOT STARTED]`.
 
 ---
 
+## 2026-12-23, playing the pre-debut version (newest first, do these before new places)
+- [ ] "Teleportaion should not be a thing. If i click on a place on the map it should set a waypoint and tell me how to get there via the mini map like gta 6"
+- [ ] "i dont see amini map"
+- [ ] "lets size the things onscreen back up… on mine they are really small now"
+- [ ] "i want to be able to control all functions of car, including start stop etc"
+- [ ] "my car still breaks when i get in it"
+- [ ] "if im in the car my camera should never switch to arial view when imc lose to wall"
+- Order after that: Latveria, Gotham, Savage Land last; then nitpicks; then people. "Do not rush at all."
+
 ## Standing rules (apply to every piece; not tasks)
 
 1. **Highest quality, no rushing.** "The most detail, the most depth, attention to detail at the max for everything. Take your

@@ -13,7 +13,7 @@ import {NEON_GLB} from './src/neonCatalog.js';
 import {BRIDGE_GLB} from './src/bridgeCatalog.js';
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 export const FACADES=['018','019','020','021','022','023','024','025'];
-export const SURFACES=['sand','clay','metalroof','deck','asphalt','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain','junglefloor'];
+export const SURFACES=['cobbles','sand','clay','metalroof','deck','asphalt','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain','junglefloor'];
 export function packCity(){const files=[];
   for(const f of FACADES)for(const k of['color','normal','rough','metal','emission'])files.push(`assets/city/facade/${f}/${k}.jpg`);
   for(const s of SURFACES)for(const k of['color','normal','rough'])files.push(`assets/city/surf/${s}/${k}.jpg`);

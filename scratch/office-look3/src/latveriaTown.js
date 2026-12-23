@@ -56,7 +56,7 @@ export function layTown({nav,Cb,St,floorQ}){const boxes=[];
   q(534.4,-47.2,545.6,14,.03);q(509.8,-95,563.5,-47.2,.03);q(563.5,-95,606,-78,.028);q(563.5,-58.5,606,-47.2,.028);
   q(500,-47.2,509.8,6,.026);q(570.3,-47.2,580,6,.026);q(500,2.9,580,9,.024);q(500,-52,509.8,-47,.026);
   // dressed stone: the gutter down the middle of the street, kerb slabs along the fronts, two bands and a cross in the square
-  const st=(x0,z0,x1,z1)=>floorQ(St,x0,z0,x1,z1,.04,'#b9b2a4',2.2);
+  const st=(x0,z0,x1,z1)=>floorQ(St,x0,z0,x1,z1,.04,'#8f8a80',1.6);
   st(539.7,-46.6,540.3,13);for(const x of [534.9,544.3])st(x,-46.6,x+.8,4);
   st(511,-93,511.7,-49.4);st(560.4,-93,561.1,-49.4);st(511.7,-50.1,560.4,-49.4);st(511.7,-93,560.4,-92.3);
   return boxes;}
