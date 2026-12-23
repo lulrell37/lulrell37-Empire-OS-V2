@@ -12,9 +12,10 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
 ['server', '.github'].forEach((d) => walk(path.join(root, d)));
 assert.deepStrictEqual(bad, [], `still uses the Anthropic API: ${bad.join(', ')}`);
 
-const C = require('../claudeSub'), V = require('../vision'), G = require('../grokSub'); let avail = true, fail = null, got = null;
+const C = require('../claudeSub'), G = require('../grokSub'); let avail = true, fail = null, got = null;
 C.subscriptionAvailable = () => avail;
 C.claudeSubRun = async (system, messages, o) => { got = { system, messages, o }; if (fail) throw new Error(fail); if (o && o.onText) { o.onText('Hel'); o.onText('lo'); } return 'Hello'; };
+const V = require('../vision'); // after the stand-ins: it loads llm.js, which keeps its own copy of them
 V.lookAtImages = async (imgs, words) => `a red truck (${imgs[0].mime}, ${imgs[0].data.length} bytes, asked: ${words})`;
 G.enabled = () => true; G.loggedIn = async () => true; G.subChat = async () => 'from Grok';
 const realFetch = global.fetch; const L = require('../llm'), app = require('express')(); app.use('/ai', require('../routes/ai'));

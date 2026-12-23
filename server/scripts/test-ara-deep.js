@@ -118,9 +118,9 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
   const u = JSON.parse(store.ara_deep_usage); const day = Object.keys(u)[0]; assert.deepStrictEqual([u[day].claude, u[day].fallback, u[day].assistant, u[day].assistant_fallback], [2, 1, 1, 1]);
   console.error = oe;
 
-  // 8. claudeText: noGrok never reaches Grok; thinking reaches both Claude paths (static check of the wiring).
+  // 8. claudeText: noGrok never reaches Grok; thinking reaches Claude on his subscription, the only Claude path (static check of the wiring).
   const llm = fs.readFileSync(path.join(__dirname, '../llm.js'), 'utf8');
-  assert.ok(/if \(noGrok\) throw/.test(llm) && /type: 'adaptive'/.test(llm) && /thinking,? \}\)/.test(llm));
+  assert.ok(/if \(noGrok\) throw/.test(llm) && /claudeSubRun\([^;]*thinking \}\)/.test(llm));
   assert.ok(/MAX_THINKING_TOKENS/.test(fs.readFileSync(path.join(__dirname, '../claudeSub.js'), 'utf8')));
 
   // 9. Wiring in runPersonaTurn: gate before brain, deep first, a failure drops to the normal chatAs line, relays untouched.
