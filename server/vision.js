@@ -5,7 +5,7 @@
 // lands in tg_messages history: "what was on that label?" two messages later
 // still has something to go on.
 //
-// Photos: Claude API -> OpenAI gpt-4o -> Grok -> Gemini, first key that answers.
+// Photos: OpenAI gpt-4o -> Grok (his subscription) -> Gemini, first that answers.
 // Videos: Gemini watches the clip natively (picture + sound) when GEMINI_API_KEY
 // is set; otherwise ffmpeg pulls evenly spaced frames, Whisper transcribes the
 // audio track, and the frames go through the photo chain with the transcript.
@@ -14,28 +14,13 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const ffmpegPath = require('ffmpeg-static');
-const { CLAUDE_MODEL, keyFor, transcribe } = require('./llm');
+const { keyFor, transcribe } = require('./llm');
 
 const LOOK_PROMPT = `You are the eyes for a personal assistant who can't see this herself. Describe what's here so she can answer him as if she saw it: the subject, setting, people (appearance, expressions, what they're doing — never guess identities), objects, colors, and ALL visible text transcribed exactly (labels, screens, documents, receipts, signs, numbers). If it's a screenshot, document or chart, transcribe the content and structure. Note anything notable or unusual. Plain prose, no preamble, no opinions about what she should say.`;
 
 const MAX_FRAMES = 8;
 
 // --- providers ---------------------------------------------------------
-
-async function claudeLook(images, prompt) {
-  const content = [
-    ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mime, data: img.data.toString('base64') } })),
-    { type: 'text', text: prompt },
-  ];
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': keyFor('anthropic'), 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, system: LOOK_PROMPT, messages: [{ role: 'user', content }] }),
-  });
-  if (!res.ok) throw new Error(`anthropic ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const d = await res.json();
-  return (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
-}
 
 // OpenAI and xAI share the chat-completions image_url shape.
 async function openaiCompatLook(provider, images, prompt) {
@@ -80,7 +65,6 @@ async function geminiLook(media, prompt) {
 }
 
 const PHOTO_CHAIN = [
-  ['anthropic', claudeLook],
   ['openai', (imgs, p) => openaiCompatLook('openai', imgs, p)],
   ['xai', (imgs, p) => openaiCompatLook('xai', imgs, p)],
   ['google', geminiLook],

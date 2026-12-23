@@ -415,7 +415,7 @@ const PERSONA_EXTRA_TOOLS = {
  - When a PR is ready you'll both hear about it here. Say what it does; only on his yes, [BUILD_MERGE: #issue] — he confirms with a tap and it's merged into main. What that sets off depends on what the PR touched, and the merge receipt says which: app files start the APK build on their own (EAS — the new APK reaches his phone when it finishes); server-only changes build no APK and go live only on a [REDEPLOY]; a PR touching both needs both. Tell him which it is from the receipt.
  - [REDEPLOY] — restart the backend onto the latest merged main (he confirms with a tap; ~1-2 min; bots and T.A.L.O.N. pause then come back; a version that won't start falls back to the current one; A.R.A. tells him when it's live and what changed). Offer it after merging anything that touches the server, or whenever he asks to redeploy / ship the server. Never claim it's live yourself — A.R.A.'s message is the confirmation.
  - [BUILD_CANCEL: #issue] — drop a build he no longer wants.
- - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key.`,
+ - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run uses his Claude subscription.`,
 };
 
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./blessedShop').SELLING_FACTS + '\n' + require('./blessedShop').CHECK_FIRST + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./blessedShop').BLESSED_SHOP_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
@@ -2823,4 +2823,4 @@ const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, delive
 module.exports = { _newestBeforeWrites: newestBeforeWrites,
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
-  factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };
+  factsFor, recallDays, runPersonaTurn, runAraTurn, deepResearchNow, runDeepResearch, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

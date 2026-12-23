@@ -30,7 +30,7 @@ async function allowed(asked, persona) {
   const J = require('./intentJudge');
   if (!J.his(asked)) return false;
   let context = '';
-  try { const C = require('./routes/chat'); for (const id of new Set(['ara', persona])) { const a = (await C.thread(id, 4)).filter((r) => r.role === 'assistant').pop(); if (a) context += `What ${id === 'ara' ? 'A.R.A.' : 'A.T.L.A.S.'} last told him: """${a.content.slice(-900)}"""\n`; } } catch { /* judged on his words alone */ }
+  try { const C = require('./routes/chat'); for (const id of new Set(['ara', persona])) { const a = (await C.thread(id, 4)).filter((r) => r.role === 'assistant').pop(); if (a) context += `What ${id === 'ara' ? 'A.R.A.' : 'A.T.L.A.S.'} last told him: """${a.content.slice(-900)}"""\n`; } } catch (e) { console.error(`money fix failed: reading what he was last told: ${e.message}`); /* judged on his words alone */ }
   return J.orders('money fix', asked, 'correct his money records: fix, change, clean up, move or remove entries that are wrong, doubled or not real income or spending (telling them a number is wrong and should not be tracked counts; so does a yes to their offer to fix entries)', { context });
 }
 

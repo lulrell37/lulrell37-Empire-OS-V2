@@ -31,7 +31,7 @@ Without it tokens still register but pushes silently fail.
 
 `dailyBriefing.js` runs at 05:10 ET (plus once at boot). Generates the HUD Word +
 Fact + Verse of the day via Claude and writes them into `sync_rows`. Idempotent
-per day. Needs `ANTHROPIC_API_KEY`; set `DAILY_BRIEFING=off` to disable.
+per day. Runs on his Claude subscription, then Grok; set `DAILY_BRIEFING=off` to disable.
 
 ## A.R.A.'s morning brief (Telegram)
 
@@ -75,12 +75,12 @@ Each persona speaks on its **real provider** when that key is set on the server 
 A.R.A. on Grok (`XAI_API_KEY`), S.E.L.E.N.E. on GPT-4o (`OPENAI_API_KEY`), N.O.V.A.
 on Gemini (`GEMINI_API_KEY`), the rest on Claude — and falls back to
 `claude-sonnet-5` for any persona whose key is missing (or on an API error /
-empty reply). The web research always runs on Claude. Needs `ANTHROPIC_API_KEY`;
+empty reply). The web research runs on his Claude subscription, then Grok;
 set `COUNCIL=off` to disable. Tunables: `COUNCIL_ROUNDS`, `COUNCIL_RESEARCH_MAX`
 (default 8), `COUNCIL_SEARCH_MAX` (default 6). The persona roster is a distilled
 copy of `src/personas/personas.js` kept in `councilMeeting.js`.
 
-## Claude: subscription first, then API, then Grok
+## Claude: his subscription, then Grok (no metered Anthropic key)
 
 Every server-side Claude call (`llm.js` `claudeText` — Telegram personas,
 relays, memory recall, web/deep research, council, briefing, T.A.L.O.N., the
@@ -94,14 +94,12 @@ proxy runs in this order:
    usage-limit state on every call; once it says the limit is hit, the
    subscription is parked until the reset time it gave and everything goes to
    step 2, then the first call after the reset goes back to the subscription.
-   Requests it can't carry (images) go straight to the API.
-2. **Metered API** (`ANTHROPIC_API_KEY`, billed per token from
-   console.anthropic.com credits).
-3. **Grok** (`XAI_API_KEY`; search via xAI's `web_search` / `x_search` tools)
-   when the API account is out of credits.
+   A picture in an app turn is looked at first (`vision.js`) and described in its place.
+2. **Grok**, on his Grok subscription (search via xAI's `web_search` / `x_search` tools),
+   when the Claude subscription is limited, logged out or fails.
 
 A provider that answers with an out-of-credits / spending-limit error (xAI,
-Anthropic, OpenAI, Gemini) is skipped for 15 minutes rather than retried every
+OpenAI, Gemini) is skipped for 15 minutes rather than retried every
 turn; A.R.A. on Telegram (normally Grok) drops straight to Claude while xAI is
 empty. If every step is out, the bot says so in one line instead of relaying a
 raw provider error. `GET /health` shows the current state under `ai`.
@@ -166,8 +164,8 @@ curl localhost:3000/health
    - Build command: `cd server && npm ci`
    - Run command: `cd server && npm start`
    (The repo `.replit` already has this under `[deployment]`.)
-2. Deployment **Secrets**: `SYNC_TOKEN` (long random string), `ANTHROPIC_API_KEY`,
-   `XAI_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `MEM0_API_KEY`. For the Telegram bots:
+2. Deployment **Secrets**: `SYNC_TOKEN` (long random string), `CLAUDE_CODE_OAUTH_TOKEN` + `CLAUDE_SUBSCRIPTION=on`,
+   `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `MEM0_API_KEY`. For the Telegram bots:
    `TELEGRAM_OWNER_ID`, `PUBLIC_URL`, and one `TELEGRAM_BOT_TOKEN[_PERSONA]` per
    bot (see the Telegram section). For S.C.O.U.T. signals: `SCOUT_CRON=on` plus
    `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` and `YELP_API_KEY`.

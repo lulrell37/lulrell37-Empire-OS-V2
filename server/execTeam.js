@@ -409,4 +409,4 @@ async function block(id) {
   return `${id === 'ara' ? `${COO}\n` : ''}[EXECUTIVE TEAM — ${me}${m ? ` Last meeting ${m.day}: ${m.headline}` : ''}${board ? `\nPROJECTS, live:\n${board}` : ''}]\n${id === 'ara' ? `${START}\n` : ''}${TOOL}${money}`;
 }
 
-module.exports = { COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };
+module.exports = { _test: { known }, COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };

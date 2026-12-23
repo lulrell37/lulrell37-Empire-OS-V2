@@ -25,7 +25,7 @@
 // a result nobody collected goes out on Telegram (routes/telegram.js
 // jarvisOutOfBand), command tags and all.
 //
-// Auth is the Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), else ANTHROPIC_API_KEY.
+// Auth is the Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), never a metered key.
 // Without GITHUB_TOKEN there is no clone to work in, so it runs read-only in the
 // deployed checkout.
 const fs = require('fs');
@@ -106,7 +106,7 @@ const DESK_MS = () => (Number(process.env.JARVIS_DESK_MIN) || (process.env.JARVI
 
 function enabled() {
   if (process.env.JARVIS_ENGINE === 'off') return false;
-  return !!(process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_SUBSCRIPTION === 'on');
+  return !!(process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.CLAUDE_SUBSCRIPTION === 'on');
 }
 
 function resolveCli() {
@@ -302,7 +302,6 @@ function childEnv({ lean = false } = {}) {
   const env = {};
   for (const k of keep) if (process.env[k]) env[k] = process.env[k];
   if (process.env.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = process.env.CLAUDE_CODE_OAUTH_TOKEN;
-  else if (process.env.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
   if (process.env.GITHUB_TOKEN) { env.GITHUB_TOKEN = process.env.GITHUB_TOKEN; env.GH_TOKEN = process.env.GITHUB_TOKEN; }
   // Front-desk turns skip Claude Code's CLAUDE.md auto-load (@AGENTS.md, ~300 KB) and carry a section index instead (server/agentsIndex.js).
   if (lean) env.CLAUDE_CODE_DISABLE_CLAUDE_MDS = '1';

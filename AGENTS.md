@@ -448,8 +448,8 @@ instrument's `pricePrecision` (an off-tick stop can be dropped while the
 market order fills), the app's refuses an order with no stop, and modifies send
 `stopLossType`. Every 5-min reconcile runs `ensureStop` (`server/tradeJournal.js`)
 on each of his open positions: no stop on the broker → the journal stop is put
-back, or the position is closed if price is already through it. The cron runs on any of the Claude subscription,
-`ANTHROPIC_API_KEY` or `XAI_API_KEY` (his brain is `claudeText`'s chain). Every W.I.R.E. search and brief carries today's date; each headline has to carry the date it ran, and undated or older-than-yesterday ones go back to be removed (`freshHeadline`), a brief with none isn't sent, and a news trade only comes off today's news (`freshImpact`). W.I.R.E.'s
+back, or the position is closed if price is already through it. The cron runs on either the Claude subscription or
+his Grok subscription (his brain is `claudeText`'s chain). Every W.I.R.E. search and brief carries today's date; each headline has to carry the date it ran, and undated or older-than-yesterday ones go back to be removed (`freshHeadline`), a brief with none isn't sent, and a news trade only comes off today's news (`freshImpact`). W.I.R.E.'s
 8:30 AM ET data desk (`runEconDesk` in `server/newsWire.js`, `ECON_DESK=off` to
 stop) reads CPI/jobs/claims/etc. vs forecast and hands a gold BUY/SELL to
 T.A.L.O.N. on a clear surprise. Every W.I.R.E. news brief (breaking or on request) also goes to the
@@ -1279,6 +1279,12 @@ An integration-checked ship (the default) now sets off the same follow-ups a dir
 ## When J.A.R.V.I.S.'s engine is down, he says so and reads the ledger (worker #224, 2026-12-04)
 
 Claude Code hit its session limit and J.A.R.V.I.S. answered ten messages on the plain model, saying "nothing else was started" and "not a capability here" with no look at the workers; the empty-claim check also flagged those negative sentences. **Fixes:** when the engine fails (`personaRuntime.js` brain), `loud.tellAra('jarvis-engine-down')` tells him at once, and the fallback prompt gets `engineDownBlock` (live `[WORKER_STATUS]` ledger, "the pipeline lists build jobs, not workers", no "not a capability": use `[WORKER_START]` / `[WORKER_SHIP]`). `claimCheck.NOT_CLAIM` treats "No/Nothing else … were started" as a negation. `node server/scripts/test-engine-down.js`.
+
+## No metered Anthropic API anywhere (owner, 2026-12-23: "remove anthropic api out the code")
+
+`ANTHROPIC_API_KEY` and `api.anthropic.com` are gone. Every Claude persona, desk and J.A.R.V.I.S.'s engine runs on his Claude subscription (`claudeSub.js`, `CLAUDE_CODE_OAUTH_TOKEN`); when it is limited, logged out or fails, `claudeText` answers on his Grok subscription. Desks that used to refuse to start without the key (council, scout signals, W.I.R.E., outreach, A.T.L.A.S.'s review) ask `llm.brainReady()` (either subscription). The app's `/ai/anthropic` still exists as a name only: `claudeTurn` (`routes/ai.js`) runs it on the subscription, looks at any picture first (`describeImages` → `vision.js`) and puts what's in it into the turn; when Claude can't answer it returns an error that says "billing", which is what makes the app answer on Grok. Photos on Telegram go OpenAI → Grok → Gemini. The roster's `api: 'anthropic'` means "a Claude persona", not the API. `node server/scripts/test-no-anthropic-key.js` fails if either comes back.
+
+**An export that isn't there** (same day: "what he and A.R.A. said: require(...).thread is not a function"): the executive meeting and the money fixer called `routes/chat.thread`, which only `_test` gave out, and research jobs (`deepResearchNow` / `runDeepResearch`) weren't given out by `personaRuntime` either. Tests that stand in for a function must first check the real one exists (`test-exec-thread.js`, `test-money-fix.js`).
 
 ## Every Grok call on his X / SuperGrok subscription (`server/grokSub.js`, `GROK_SUB=off` to stop; worker #228, widened by worker #232, owner 2026-12-05 "Go")
 

@@ -1,6 +1,6 @@
 // Subscription-billed Claude, via the Claude Code CLI running headless.
 //
-// Instead of paying per token against ANTHROPIC_API_KEY, this drives the
+// Nothing here is paid per token: this drives the
 // `claude` binary authenticated with a long-lived OAuth token minted from a
 // Claude Pro/Max account, so calls draw down that subscription's usage pool.
 //
@@ -13,7 +13,7 @@
 // Limit handling: the CLI reports the subscription's rate-limit state on every
 // call (`rate_limit_event` — status + resetsAt). When it says "rejected" (usage
 // limit hit), the subscription is parked until that reset time and every caller
-// goes straight to the metered API; the first call after the reset tries the
+// is answered on Grok (llm.js); the first call after the reset tries the
 // subscription again. Any other CLI failure falls back to the API for that one
 // call only.
 const fs = require('fs');
@@ -50,13 +50,13 @@ function markLimited(resetsAtMs) {
   if (until > limitedUntil) {
     if (!limitedUntil) nextProbe = Date.now() + PROBE_MS;
     limitedUntil = until;
-    console.warn(`claude subscription: usage limit hit — on the metered API until ${new Date(until).toISOString()}`);
+    console.warn(`claude subscription: usage limit hit — answering on Grok until ${new Date(until).toISOString()}`);
   }
 }
 
 // A rejected login (expired / revoked CLAUDE_CODE_OAUTH_TOKEN) used to look
 // like any one-off CLI failure: every single call quietly fell through to the
-// metered API, forever, with nothing but a log line. Now it parks the
+// next provider, forever, with nothing but a log line. Now it parks the
 // subscription for an hour, tells the owner on Telegram once, and shows in
 // GET /health until a call succeeds again.
 const AUTH_COOLDOWN_MS = 60 * 60000;
@@ -67,11 +67,11 @@ const AUTH_RE = /authentication_failed|invalid.{0,20}(api key|token|bearer)|oaut
 function markAuthFailed(msg) {
   authFailedUntil = Date.now() + AUTH_COOLDOWN_MS;
   lastError = { at: Date.now(), kind: 'auth', message: String(msg).slice(0, 300) };
-  console.error(`claude subscription: LOGIN REJECTED (${lastError.message}) — every Claude call is on the metered API until CLAUDE_CODE_OAUTH_TOKEN is fixed. Retrying in 1h.`);
+  console.error(`claude subscription: LOGIN REJECTED (${lastError.message}) — every Claude call is answered on Grok until CLAUDE_CODE_OAUTH_TOKEN is fixed. Retrying in 1h.`);
   if (!ownerTold) {
     ownerTold = true;
     require('./telegram').notifyOwner(
-      `⚠️ Claude subscription login was rejected, so the server is billing the Anthropic API key instead.\n\n${lastError.message}\n\nFix: run \`claude setup-token\` on a machine logged into your Pro/Max account and put the new token in the deployment's CLAUDE_CODE_OAUTH_TOKEN secret, then republish.`,
+      `⚠️ Claude subscription login was rejected, so Claude's personas are answering on Grok until it's fixed.\n\n${lastError.message}\n\nFix: run \`claude setup-token\` on a machine logged into your Pro/Max account and put the new token in the deployment's CLAUDE_CODE_OAUTH_TOKEN secret, then republish.`,
       { voiceAfter: true },
     ).catch(() => {});
   }
@@ -155,7 +155,7 @@ function toCliPrompt(system, messages) {
 // late, froze). Two pools:
 //   cli   — the personas' one-shot calls: CLAUDE_CLI_MAX (2) at once; one that
 //           can't start in CLAUDE_CLI_WAIT_S (90 s) fails, so the caller uses
-//           the metered API instead of the server thrashing.
+//           Grok instead of the server thrashing.
 //   jarvis — J.A.R.V.I.S.'s own engine: always one of his own, so he's never
 //           stuck behind a worker (owner: "I need Jarvis open 100% of the time").
 //   heavy — browser workers on the server (a Chrome each): CLAUDE_HEAVY_MAX (1)
@@ -222,7 +222,7 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
     if (!p) return reject(new Error('claude cli: request has non-text content'));
     // Linux caps one argv string at 128 KiB (MAX_ARG_STRLEN), and a persona's
     // system prompt + chat history can pass that — the spawn then failed with
-    // E2BIG and the turn quietly went to the metered API. The conversation goes
+    // E2BIG and the turn quietly went elsewhere. The conversation goes
     // in on stdin; a system prompt that's too big for argv goes via a temp file.
     let sysFile = null;
     let sysArgs = ['--system-prompt', p.system];
@@ -247,7 +247,7 @@ function runCli(system, messages, { model = 'claude-sonnet-5', search = false, o
       '--setting-sources', '',
     ];
     if (search) args.push('--allowedTools', 'WebSearch');
-    // Drop the metered key from the child's env so the CLI authenticates with the
+    // Drop any API key left in the environment so the CLI authenticates with the
     // OAuth token (subscription), never the API key.
     const env = { ...process.env };
     delete env.ANTHROPIC_API_KEY;

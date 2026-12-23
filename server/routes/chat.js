@@ -121,4 +121,5 @@ router.post('/:persona', async (req, res) => {
 });
 
 router._test = { importMessages, isAlert, unmark, thread, alerts, handed, add, setDb: (x) => { db = x; } };
+router.thread = thread;   // the executive meeting and the money fixer read his chat with it
 module.exports = router;

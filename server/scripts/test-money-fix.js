@@ -7,6 +7,7 @@ ss.syncedRows = async (t) => (t === 'revenue' ? rev.map((r) => ({ ...r })) : [{ 
 ss.upsertSyncRow = async (t, id, d) => { rev = [...rev.filter((r) => r.sync_id !== id), { ...d, sync_id: id }]; };
 PT.deleteSyncRow = async (t, id) => { rev = rev.filter((r) => r.sync_id !== id); };
 J.orders = async (spot, asked, a, o) => { seen.push(o.context); return yes; };
+assert.strictEqual(typeof require('../routes/chat').thread, 'function', 'the real chat reader is there to be stood in for');   // 2026-12-23: it wasn't, and this stand-in hid it
 require('../routes/chat').thread = async () => [{ role: 'assistant', content: 'Want me to take the doubled Replit charge out?' }];
 const M = require('../moneyFix'), D = ss.todayET(), E = (id, amount, type, business, note, x = {}) => ({ sync_id: id, amount, type, business, note: `auto · ${note}`, date: D, auto: true, ...x });
 const reset = () => { rev = [E('aaaaaa11-x', 21.19, 'expense', 'Empire Digital', 'Google Play · Replit Core'), E('aaaaaa22-x', 21.19, 'expense', 'Empire Digital', 'Cash App · Replit Core via Google Play', { source_email: 'mail1' }), E('bbbbbb33-x', 10.59, 'income', 'Upwork Freelance Income', 'Upwork · Payment received')]; yes = true; for (const k of Object.keys(store)) delete store[k]; };

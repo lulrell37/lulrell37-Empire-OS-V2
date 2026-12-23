@@ -31,7 +31,7 @@
 // which bypasses the once-a-day guard (and COUNCIL=off) and stamps the transcript
 // note with the time so an off-schedule run doesn't overwrite the morning one.
 //
-// Disabled unless ANTHROPIC_API_KEY is set. Set COUNCIL=off to force off (a
+// Needs his Claude or Grok subscription. Set COUNCIL=off to force off (a
 // forced /council/run still goes through).
 // Personas speak on their real provider when its key is set on the server
 // (his Grok subscription for A.R.A., OPENAI_API_KEY for S.E.L.E.N.E., GEMINI_API_KEY for
@@ -61,10 +61,8 @@ const WEB_SEARCH_TOOL = [{ type: 'web_search_20250305', name: 'web_search', max_
 // Each council persona speaks on its OWN provider when that provider's key is set
 // on the server (OPENAI_API_KEY / GEMINI_API_KEY) — otherwise it
 // falls back to Claude. `api`/`model` mirror src/personas/personas.js.
-// The live web research always runs on Claude (only Anthropic's web_search tool
-// is wired here); ANTHROPIC_API_KEY is required for the feature regardless.
+// The live web research runs on claudeText's chain (Claude subscription, then Grok).
 const PROVIDER = {
-  anthropic: { base: 'https://api.anthropic.com', env: 'ANTHROPIC_API_KEY' },
   xai: { base: 'https://api.x.ai', env: '' },
   openai: { base: 'https://api.openai.com', env: 'OPENAI_API_KEY' },
   google: { base: 'https://generativelanguage.googleapis.com', env: 'GEMINI_API_KEY' },
@@ -173,7 +171,7 @@ async function endCouncilLive(error) {
 
 // Anthropic messages call. `tools` optional (web search). Joined text of all text
 // blocks. This is also the fallback for every non-Anthropic persona. Delegates to
-// llm.js so it shares the Grok fallback when Anthropic is out of credits.
+// llm.js so it shares the Grok fallback when Claude is out.
 async function claudeText(system, user, opts = {}) {
   return require('./llm').claudeText(system, user, { maxTokens: 700, ...opts });
 }
@@ -345,7 +343,7 @@ function contextBlock(ctx) {
 async function runCouncilMeeting(opts = {}) {
   const force = !!opts.force; // convened on demand — bypass the once-a-day guard and COUNCIL=off
   if (process.env.COUNCIL === 'off' && !force) return { skipped: 'disabled' };
-  if (!process.env.ANTHROPIC_API_KEY) return { skipped: 'no ANTHROPIC_API_KEY' };
+  if (!require('./llm').brainReady()) return { skipped: 'no Claude or Grok subscription' };
   const date = todayET();
   if (!force && (await getSetting('council_last_date')) === date) return { skipped: 'already ran today', date };
 

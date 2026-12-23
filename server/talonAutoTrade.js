@@ -469,11 +469,11 @@ async function status() {
   };
 }
 
-// His brain is claudeText: subscription -> Anthropic API -> Grok. Any one of
-// them is enough to trade; ANTHROPIC_API_KEY alone used to be required.
+// His brain is claudeText: Claude subscription -> Grok. Any one of
+// them is enough to trade; a metered key alone used to be required.
 function cronEnabled() {
   if (process.env.TALON_AUTOTRADE === 'off') return false;
-  return !!(process.env.ANTHROPIC_API_KEY || require('./grokSub').enabled() || require('./claudeSub').subscriptionEnabled());
+  return !!(require('./llm').brainReady());
 }
 
 module.exports = { tick, enableOnce, status, cronEnabled, fxOpen, enterSetup, ownBreakevenIds, openPairs };

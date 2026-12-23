@@ -421,7 +421,7 @@ function startReminderCron() {
 // 05:10 ET so it's ready before the owner's morning. Idempotent per day.
 function startDailyBriefingCron() {
   if (process.env.DAILY_BRIEFING === 'off') return console.log('daily briefing cron disabled (DAILY_BRIEFING=off)');
-  // No ANTHROPIC_API_KEY needed: the briefing runs on claudeText's chain (subscription, Grok…).
+  // The briefing runs on claudeText's chain (his Claude subscription, then Grok).
   // Idempotent per day, so 5:10 plus hourly retries until it's done (a missed or failed 5:10 no longer waits for the app).
   const go = (label) => () => runDailyBriefing()
     .then((r) => { console.log(`daily briefing${label}:`, JSON.stringify(r)); if (r && r.skipped && r.skipped !== 'disabled') console.error(`daily briefing failed: skipped (${r.skipped})`); })
@@ -472,7 +472,7 @@ function startWordReminderCron() {
 // bring it back.
 function startCouncilCron() {
   if (process.env.COUNCIL !== 'on') return console.log('council cron disabled (set COUNCIL=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('council', 'council cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('council', 'council cron off (no Claude or Grok subscription)');
   schedule('council', '0 5 * * *', () => {
     runCouncilMeeting()
       .then((r) => console.log('council meeting:', JSON.stringify(r)))
@@ -483,11 +483,11 @@ function startCouncilCron() {
 
 // Server-side S.C.O.U.T. — buying-intent signal discovery. Walks one grid cell
 // every SCOUT_INTERVAL_MIN minutes (default 30), writes warm leads into the sync
-// store. OFF by default; set SCOUT_CRON=on. Needs ANTHROPIC_API_KEY (qualify)
+// store. OFF by default; set SCOUT_CRON=on. Needs his Claude or Grok subscription (qualify)
 // and at least one source key (ADZUNA_APP_ID/KEY, YELP_API_KEY).
 function startScoutSignalCron() {
   if (process.env.SCOUT_CRON !== 'on') return console.log('scout signal cron disabled (set SCOUT_CRON=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_signals', 'scout signal cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('scout_signals', 'scout signal cron off (no Claude or Grok subscription)');
   const mins = Math.min(55, Math.max(10, parseInt(process.env.SCOUT_INTERVAL_MIN || '30', 10) || 30));
   schedule('scout_signals', `*/${mins} * * * *`, () => {
     runScoutSignalCycle()
@@ -516,7 +516,7 @@ function startBuildPollCron() {
 
 function startTalonAutoTradeCron() {
   if (process.env.TALON_AUTOTRADE === 'off') return console.log('T.A.L.O.N. auto-trade cron disabled (TALON_AUTOTRADE=off)');
-  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or Grok subscription)');
+  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude or Grok subscription)');
   talonAutoTrade.enableOnce().catch((e) => console.error('talon switch-on failed:', e.message));
   // T.A.L.O.N.'s old Nasdaq desk (1m triggers, server/talonNasdaq.js): retired 2026-11-26,
   // Nasdaq now trades on the gold/Bitcoin playbook. TALON_NASDAQ=on brings the desk back.
@@ -548,7 +548,7 @@ function startTalonAutoTradeCron() {
 // do on a given tick. NEWS_WIRE=off disables this instance's cron.
 function startNewsWireCron() {
   if (process.env.NEWS_WIRE === 'off') return console.log('W.I.R.E. news desk cron disabled (NEWS_WIRE=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no Claude or Grok subscription)');
   schedule('news_wire', '*/5 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
   // 8:30 AM ET data desk (CPI, jobs, claims…) -> a call on every market the numbers move, through
   // T.A.L.O.N. First read at 8:30:00 sharp, then every 30 s until a result or 8:40:00
@@ -577,7 +577,7 @@ function startNewsWireCron() {
 // this instance's cron. Needs Google linked (gmail.send) to actually send.
 function startScoutOutreachCron() {
   if (process.env.SCOUT_OUTREACH === 'off') return console.log('S.C.O.U.T. outreach cron disabled (SCOUT_OUTREACH=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_outreach', 'S.C.O.U.T. outreach cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('scout_outreach', 'S.C.O.U.T. outreach cron off (no Claude or Grok subscription)');
   schedule('scout_outreach', '*/5 * * * *', () => scoutOutreach.tick().catch((e) => console.error('scout outreach cron failed:', e.message)));
   console.log('S.C.O.U.T. outreach cron scheduled (every 5m, self-paced to auto_scout_interval_min)');
 }
@@ -692,7 +692,7 @@ function startSentinelCron() {
 
 function startAutoAtlasCron() {
   if (process.env.AUTO_ATLAS === 'off') return console.log('A.T.L.A.S. auto-review cron disabled (AUTO_ATLAS=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('auto_atlas', 'A.T.L.A.S. auto-review cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('auto_atlas', 'A.T.L.A.S. auto-review cron off (no Claude or Grok subscription)');
   schedule('auto_atlas', '*/30 * * * *', () => autoAtlas.tick().catch((e) => console.error('auto-atlas cron failed:', e.message)));
   console.log('A.T.L.A.S. auto-review cron scheduled (every 30m, self-paced to auto_atlas_interval_hours)');
 }
