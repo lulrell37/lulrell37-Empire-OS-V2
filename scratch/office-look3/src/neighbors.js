@@ -1,7 +1,7 @@
 // The neighbours' houses (owner, 2026-12-21): every house in the Suburbs has a door he can knock on and a furnished home behind it
 // (neighborPlans.js: a floor plan per design), with the people who live there (neighborFolk.js) going about their day in it. One house exists
 // at a time: it is built when somebody lets him in and taken down once he has left, so eighteen homes cost nothing while he's outside.
-import * as THREE from 'three';import {surface} from './pbr.js';
+import * as THREE from 'three';import {HomeLive} from './homeLive.js';import {surface} from './pbr.js';
 import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {neighborPlan} from './neighborPlans.js';import {household,isHome,hashKey} from './neighborFolk.js';
 import {lotKey,DESIGNS} from './houses.js';import {SimBody} from './simBody.js';import {lookSpec,STAGES} from './sim.js';
@@ -40,9 +40,11 @@ export class Neighbors{
   build(it,who){this.close();const {scene,homes,amen}=this.h,plan=neighborPlan(it.design,hashKey(it.key)),lamps=this.lamps;let home=null;
     const drop=scope(()=>{home=buildInterior(scene,plan,{...NB,area:'suburbs',exit:{x:it.go[0],z:it.go[1],yaw:it.yaw}});
       const X=x=>NB.ox+x,Z=z=>NB.oz+z,q=[];plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)q.push([F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit]);});
-      for(const a of q)place(...a);
+      if(!this.h.sim)for(const a of q)place(...a);
       it.uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:nb',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));});
     amen.spots.push(...it.uses);
+    // what he changed in this house in build mode (homeLive.js); it stands the furniture, his changes in
+    let edits=null;if(this.h.sim){edits=new HomeLive({key:'nb:'+it.key,id:'nb',home,plan,items:plan.floors.map(f=>f.items),name:it.H.title,amen,sim:this.h.sim(),uses:it.uses});scope(()=>edits.fillAll());}
     // always the same number of lamps, whatever the house or the floor (a different number makes every material compile again = a hitch):
     // they go to the biggest rooms of the floor he's looking at
     for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
@@ -84,7 +86,7 @@ export class Neighbors{
   // where a save should put him: outside this door (the inside only exists while he's in it)
   outside(){const e=this.open&&this.open.home.exit;return e?{mode:'city',x:e.x,z:e.z,yaw:e.yaw,home:'tarell',floor:0}:null;}
   // take it down: furniture zones, tap spots, bodies, walls
-  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;O.photos();O.drop();
+  close(){const O=this.open;if(!O)return;this.open=null;const {amen,homes,scene}=this.h;if(O.home.edits)O.home.edits.close();O.photos();O.drop();
     for(const u of O.it.uses){const i=amen.spots.indexOf(u);if(i>=0)amen.spots.splice(i,1);}
     for(const e of O.folk){if(e.body)e.body.dispose();e.lab.material.map&&e.lab.material.map.dispose();e.lab.material.dispose();e.fig.removeFromParent();}
     for(const f of O.home.floors){forget(f.furniture);f.furniture.removeFromParent();}for(const l of this.lamps)l.removeFromParent();

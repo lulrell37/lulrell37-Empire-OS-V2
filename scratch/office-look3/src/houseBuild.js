@@ -11,7 +11,7 @@ const WALLK=[['draw','Wall'],['half','Half wall'],['glass','Glass wall'],['rail'
 const HINT={hand:'Drag a thing to move it, or tap it. Drag the floor to look around.',buy:'Pick something, then tap where it goes.',copy:'Tap a thing to get another one like it.',sell:'Tap a thing to sell it.',paint:'Pick a colour, then tap a room.',floor:'Pick a floor, then tap a room.',
   wall:'Drag along the floor to draw a wall.',half:'Drag along the floor to draw a half wall.',glass:'Drag along the floor to draw a glass wall.',rail:'Drag along the floor to draw a railing.',pull:'Drag an inside wall: the rooms on both sides follow.',gone:'Tap an inside wall to take it out.',room:'Drag a rectangle to make a room. It gets a door.',door:'Pick one, then tap a wall. Tap one already there to slide it or close it up.'};
 const CSS=`
-body.hbuild .hud:not(#side):not(#levels):not(#toast):not(.hbk),body.hbuild #dock,body.hbuild #bottomL,body.hbuild #callPill{display:none!important}
+body.hbuild .hud:not(#side):not(#levels):not(#toast):not(.hbk),body.hbuild #dock,body.hbuild #bottomL,body.hbuild #callPill,body.hbuild #hhbar,body.hbuild #queue,body.hbuild #bJarvis{display:none!important}
 #hbar{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:26;display:none;flex-direction:column;gap:8px;width:min(860px,calc(100vw - 20px));color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none}
 #hbar>*{pointer-events:auto}
 #hbar .row{display:flex;align-items:center;gap:4px;padding:6px;border-radius:20px;background:var(--glass2,rgba(16,20,28,.88));border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow-x:auto;scrollbar-width:none}
@@ -26,9 +26,9 @@ body.hbuild .hud:not(#side):not(#levels):not(#toast):not(.hbk),body.hbuild #dock
 #hbar .cat{display:none;flex-direction:column;border-radius:20px;background:var(--glass2,rgba(16,20,28,.94));border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:min(46vh,430px)}
 #hbar .tabs{display:flex;gap:4px;overflow-x:auto;padding:8px 8px 0;scrollbar-width:none;flex:none}#hbar .tabs button{padding:0 12px;min-height:40px;white-space:nowrap;flex:none}
 #hbar .cat input{flex:none;width:150px;min-height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;padding:0 12px;font:inherit}
-#hbar .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;overflow:auto;padding:8px;overscroll-behavior:contain}
+#hbar .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:max-content;align-content:start;gap:8px;min-height:0;overflow:auto;padding:8px;overscroll-behavior:contain}
 #hbar .it{display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:4px;text-align:left;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09)}
-#hbar .it i{display:block;aspect-ratio:1;border-radius:10px;background:#dfe3e8 center/cover no-repeat}#hbar .it b{font-size:12px;line-height:1.2;font-weight:700}#hbar .it small{color:#f2c94c;font-size:12px}#hbar .it.dear small{color:#ff9a8f}
+#hbar .it i{display:block;aspect-ratio:1;border-radius:10px;background:#dfe3e8 center/cover no-repeat}#hbar .it.dk i{background-color:#1b2029}#hbar .it b{font-size:12px;line-height:1.2;font-weight:700}#hbar .it small{color:#f2c94c;font-size:12px}#hbar .it.dear small{color:#ff9a8f}
 #htop{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;display:none;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:18px;background:var(--glass2,rgba(16,20,28,.88));border:1px solid rgba(242,201,76,.45);color:#fff;font:600 13.5px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap;max-width:calc(100vw - 20px)}
 #htop b{color:#f2c94c}#htop button{min-height:42px;padding:0 18px;border-radius:13px;font:inherit;font-weight:800;color:#1a1406;background:#f2c94c;border:0;cursor:pointer}
 @media (max-width:560px){#htop .nm{display:none}#hbar .tl{min-width:56px}}`;
@@ -71,7 +71,7 @@ export class HouseBuild{
       for(const c of SHOP){const b=document.createElement('button');b.dataset.c=c.id;b.textContent=c.icon+' '+c.name;b.onclick=()=>{this.catId=c.id;this.q=i.value='';this.shop();G.scrollTop=0;};T.append(b);}
       const all=this.all=SHOP.flatMap(c=>c.items);let n=0;for(const it of all)it.n=n++;}
     for(const b of T.querySelectorAll('[data-c]'))b.classList.toggle('on',!this.q&&b.dataset.c===this.catId);const L=this.q?this.all.filter(i=>(i.name+' '+i.key).toLowerCase().includes(this.q)||SHOP.some(c=>c.items.includes(i)&&c.name.toLowerCase().includes(this.q))):SHOP.find(c=>c.id===this.catId).items,cash=this.cash();
-    const src=assetURL(SHEET.src),rows=Math.ceil(this.all.length/SHEET.cols);G.innerHTML='';for(const it of L){const b=document.createElement('button');b.className='it'+(it.price>cash?' dear':'');b.dataset.key=it.key;b.innerHTML=`<i style="background-image:url('${src}');background-size:${SHEET.cols*100}% ${rows*100}%;background-position:${it.n%SHEET.cols/(SHEET.cols-1)*100}% ${Math.floor(it.n/SHEET.cols)/(rows-1)*100}%"></i><b>${it.name}</b><small>${$$(it.price)}</small>`;b.onclick=()=>this.fetch(it.key);G.append(b);}
+    const src=assetURL(SHEET.src),rows=Math.ceil(this.all.length/SHEET.cols);G.innerHTML='';for(const it of L){const b=document.createElement('button');b.className='it'+(it.price>cash?' dear':'')+(/^stNeon/.test(it.key)?' dk':'');b.dataset.key=it.key;b.innerHTML=`<i style="background-image:url('${src}');background-size:${SHEET.cols*100}% ${rows*100}%;background-position:${it.n%SHEET.cols/(SHEET.cols-1)*100}% ${Math.floor(it.n/SHEET.cols)/(rows-1)*100}%"></i><b>${it.name}</b><small>${$$(it.price)}</small>`;b.onclick=()=>this.fetch(it.key);G.append(b);}
     if(!L.length)G.innerHTML='<b style="padding:14px">Nothing by that name.</b>';}
   // a new one in his hand, in the middle of what he's looking at
   fetch(key,like){const price=priceOf(key);if(this.cash()<price)return this.say(`That's ${$$(price)}. You have ${$$(this.cash())}`);this.let();const {cam}=this.h,x=cam.px-this.ox,z=cam.pz-this.oz,h=this.h.home().floors[this.fi].h;
@@ -150,4 +150,4 @@ export class HouseBuild{
     else if(this.sel&&this.on){const W=this.F.walls[this.sel.wi],o=W&&(W.open||[])[this.sel.oi];if(o){const I=H.wallInfo(W),w=o.w||.9;strip(I.at(o.at-w/2),I.at(o.at+w/2),.14);}}
     for(const [m,a] of [[this.line,V],[this.fillM,T]]){m.geometry.dispose();m.geometry=new THREE.BufferGeometry();m.geometry.setAttribute('position',new THREE.Float32BufferAttribute(a,3));m.material.color.set(bad?0xff5a4d:0x6fe08a);m.visible=a.length>0;}}
 }
-export const SHEET={src:'assets/models/ui/home-shop.webp',cols:15,px:128};
+export const SHEET={src:'assets/city/shop/home-shop.webp',cols:15}   // bake-shop.mjs;
